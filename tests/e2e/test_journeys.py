@@ -152,6 +152,31 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         context.close()
 
 
+@pytest.mark.parametrize("width", [320, 360, 390, 430])
+def test_home_quick_links_share_one_line_per_card_on_a_phone(browser, base_url, width):
+    """Owner, 29 Nov 2026: on a phone no quick-link card wraps its links onto a second line while another keeps them
+    on one. Every card's links sit on one line, inside the card, at common phone widths."""
+    context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/", wait_until="domcontentloaded")
+        expect(pg.locator(".x-qcard").first).to_be_visible(timeout=TIMEOUT)
+        cards = pg.evaluate("""() => [...document.querySelectorAll('.x-qcard')].map(card => {
+            const box = card.getBoundingClientRect();
+            const chips = [...card.querySelectorAll('.x-chip')].map(c => c.getBoundingClientRect());
+            return {tops: chips.map(r => Math.round(r.top)), inside: chips.every(r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5),
+                    clipped: [...card.querySelectorAll('.x-chip')].some(c => c.scrollWidth > c.clientWidth + 1)};
+        })""")
+        assert cards, "no quick-link cards"
+        for card in cards:
+            assert len(set(card["tops"])) == 1, (width, card)
+            assert card["inside"] and not card["clipped"], (width, card)
+        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+    finally:
+        context.close()
+
+
 def pick_satellite(page, satcat_id):
     """Pick one satellite in the search list (D-052) while the 2D map or list tab is open, where a pick filters to it
     (on the globe a pick selects it instead, roadmap 3.4): type its SATCAT number, click its row, wait for its chip."""
