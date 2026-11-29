@@ -79,7 +79,7 @@
 @container (max-width: 700px) {
   .x-frame .x-qcard { display: flex; flex-direction: column; }
   .x-frame .x-qcard { padding: 10px 8px; }
-  .x-frame .x-qc-head { font-size: 13px; gap: 6px; white-space: nowrap; margin-bottom: 8px; }   /* the title on one line too */
+  .x-frame .x-qc-head { font-size: 15px; font-weight: 700; gap: 6px; white-space: nowrap; margin-bottom: 9px; }   /* the title on one line too, a step above the links */
   .x-frame .x-qc-head .x-ico { width: 18px; height: 18px; flex: none; }
   .x-frame .x-qchips { flex-wrap: nowrap; gap: 6px; margin-top: auto; }   /* links line up across a row even when a heading wraps */
   .x-frame .x-qchips .x-chip { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 6px; font-size: 13px; white-space: nowrap; }
