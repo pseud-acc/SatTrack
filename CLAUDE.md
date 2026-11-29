@@ -62,6 +62,9 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
 - Merging app files to `main` deploys to Heroku automatically (`merge.yml`). Pipeline-, infra-, test-, CI- and
   docs-only merges don't.
 - Add a `CHANGELOG.md` entry under `[Unreleased]` for every user-visible change.
+- Releases (D-066) are cut when a batch of work is complete, not on every deploy: move `[Unreleased]` under a
+  `[x.y.z] - date` heading, bump `pyproject.toml` and `uv.lock` in the same PR (`tests/app/test_version.py` keeps them
+  in step), and tag the merge `vx.y.z`. The footer's build stamp identifies each deploy in between.
 - Commit only verified work. When an assumption turns out wrong, stop and write up options in the PR rather
   than working around it.
 - Record every architecture decision in `docs/DECISIONS.md` (context, decision, why, rejected options,

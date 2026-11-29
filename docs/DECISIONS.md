@@ -1051,7 +1051,7 @@ pattern).
 parent organisations (a different question: OneWeb's parent is Eutelsat).
 
 ## D-062 A page per object, written in full by the server
-**Status:** Proposed, 2026-11-29 (built in `feature/satellite-page`; the UX choices are the owner's to confirm).
+**Status:** Accepted, 2026-11-29 (owner, after trying the page on a local server; the sitemap lists every object).
 **Component:** `app/core/satellite_page.py`, `static/pages/satellite.js`, `assets/08_satellite.css`, the details
 card's "Page" link. Builds on D-054, D-059, D-061, D-024. Record: [D-062](decisions/D-062-satellite-page.md).
 
@@ -1077,3 +1077,50 @@ records; drawing every page at start-up.
 An object that leaves the element-set feed loses its page (404) until `catalogue_history` exists. Search engines are
 invited to ~33,000 pages. Open for the owner: the page's layout and labels, the "Page" link's name and whether it
 opens a new tab, analytics on these pages, the sitemap's scope (every object, debris included).
+
+## D-063 The list download: a CSV of the filtered objects that carries its own sources
+**Status:** Proposed, 2026-11-29 (built in roadmap 5.5; the owner's choices are listed in the record). **Component:**
+the List View, `app/core/list_download.py` (`POST /download/objects.csv`), `app/core/sources.py`. Builds on D-010,
+D-012, D-048, D-054, D-057. Record: [D-063](decisions/D-063-list-download-csv.md).
+
+**Context.** Roadmap 5.5: analysts and journalists need the filtered objects as a file they can cite. The list's only
+export was Dash's own button: 11 columns under display labels, no sources, dates or caution, no formula guard.
+
+**Decision.** A "Download CSV" button above the list posts the list's filter spec to a server route, which streams
+the objects the spec selects (the panel's count, SATCAT order) with every field of `objects` and `object_detail`
+under the contract's names (76 columns). Lines beginning `#` above the header carry the download time, the as-of
+dates, the filters in words, the three credits with the licence, and the conjunction caution; `pandas.read_csv(path,
+comment="#")` skips them. Text is always quoted; a cell starting with `=`, `+`, `-` or `@` gets a single quote in
+front (OWASP), also after a semicolon and in the notes; UTF-8 with a byte-order mark so Excel reads accented names.
+Rows are rendered once at start-up and kept as compressed blocks. Dash's export button is removed.
+
+**Why.** One code path on the server, tested over HTTP; flat memory per request; the citation cannot be separated
+from the data; the contract's names mean no mapping layer.
+
+**Rejected.** Keeping Dash's export; `dcc.Download` (the whole file as one JSON string in memory); building it in the
+browser (a second implementation; `object_detail` is not loaded there until a selection); parsing `object_detail`
+per request; notes after the data, in a second file, or as columns.
+
+**Consequences.** ~3.5 MB kept per worker and 1.5 to 2.7 s more start-up on the laptop; the file layout is now a
+public format; a contract field must be added to the column list (a test fails until it is).
+
+**Evidence.** Full 28 Nov 2026 snapshot (32,631 objects): 20.7 MB plain, 3.22 MB gzip, 0.45 to 1.2 s CPU compressed,
+under 2 MB of allocations per request; row counts equal plain pandas counts. Not measured on the dyno; Excel not run.
+
+## D-066 A release version and a build stamp, shown on every page
+**Status:** Accepted, 2026-11-29 (owner). **Component:** `app/core/version.py`, `app/build_info.txt`, the page footer.
+Record: [D-066](decisions/D-066-app-version-and-build-stamp.md).
+
+**Context.** Five deploys in a day, and a last release two weeks behind what was live; nothing on the site said which
+build a visitor was seeing.
+
+**Decision.** Two identifiers, shown together in a footer on every page and linked to the changelog: the release
+version (`pyproject.toml`, cut when a batch of work is complete) and a build stamp (the deploy's commit and date).
+The stamp is filled in by `git archive` through `export-subst`, since every deploy already sends `git archive HEAD`.
+2.2.0 is cut from everything merged since 2.1.0.
+
+**Why.** The version maps to a changelog section; the build says exactly what is live between releases. `export-subst`
+needs no build step, no Heroku setting and no change to the deploy script.
+
+**Rejected.** Bumping the version on every deploying PR (the number would move several times a day); showing it on
+the Sources page only; Heroku dyno metadata; a file written by the deploy script.

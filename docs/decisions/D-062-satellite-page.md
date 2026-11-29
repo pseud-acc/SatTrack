@@ -1,6 +1,6 @@
 # D-062 A page per object, written in full by the server
 
-**Status:** Proposed (built in this PR; the UX choices listed below are the owner's to confirm or redirect) ·
+**Status:** Accepted (owner, 29 Nov 2026, after trying the page on a local server: "happy with ... the page for analysts"; the sitemap lists every object, debris included: "do it for all"). The other UX choices listed below stand as built ·
 **Date:** 2026-11-29 · **PRs:** `feature/satellite-page`
 **Component:** `app/core/satellite_page.py` (the page, its records, `/sitemap.xml`, `/robots.txt`),
 `static/pages/satellite.js`, `assets/08_satellite.css`, the details card's "Page" link (`static/viewer/selection.js`)

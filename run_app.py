@@ -40,6 +40,7 @@ from app.layouts.layout_home import create_dash_layout as create_dash_layout_hom
 from app.layouts.layout_sat_visualisations import create_dash_layout as create_dash_layout_sat_visualisations
 from app.layouts.layout_sat_visualisations import lazy_tab_contents
 from app.layouts.layout_pages import create_explore_layout, create_faq_layout, create_sources_layout
+from app.layouts.components.footer import create_footer
 from app.callbacks.callback_navbar import page_for
 
 ## >>>>>>>> Initialize App <<<<<<<<<<<<
@@ -94,7 +95,8 @@ app.layout = html.Div([
     dcc.Location(id='url', refresh=False),  # URL router component
     navbar,  # Persistent navigation bar
     html.Div(id='navbar-content'),  # Container for navbar state updates
-    html.Div(id='page-content')  # Main content area (dynamically updated)
+    html.Div(id='page-content'),  # Main content area (dynamically updated)
+    create_footer(),  # Version and build, on every page (D-066)
 ])
 
 # Pages are rendered into page-content by the router below, so their components are not in app.layout at start-up.
@@ -117,6 +119,10 @@ register_all_callbacks(app)
 # Browser data files (docs/app-data-contract.md): GET /data/<dataset>.json, pre-compressed, with an ETag
 from app.core.data_files import register_data_routes  # noqa: E402
 register_data_routes(server)
+
+# The list download (roadmap 5.5, D-063): POST /download/objects.csv, the objects a filter spec selects as a CSV
+from app.core.list_download import register_download_route  # noqa: E402
+register_download_route(server, get_app_data)
 
 # Cesium viewer (roadmap 3.2): self-hosted vendor files, and with SATTRACK_CESIUM_VIEWER on, the security headers.
 # After every callback is registered: the CSP hashes cover the clientside callbacks' inline scripts.

@@ -1,0 +1,85 @@
+"""The version and build shown on every page (D-066).
+
+Scope: the release version is pyproject.toml's and matches the newest released section of CHANGELOG.md (so a release
+cannot be cut in one and forgotten in the other) and the lockfile; the build stamp is read only when git has filled it
+in, and git does fill it in when it archives the commit (which is how every deploy is made); the footer is on every
+page, links to the changelog and never shows an unfilled placeholder.
+"""
+import io
+import re
+import subprocess
+import tarfile
+import tomllib
+
+import pytest
+
+from _support import REPO_ROOT
+from app.core.version import CHANGELOG_URL, app_version, build, parse_build, version_line
+
+SHA = "44b7c7b2c146fce73f054beeb7e03fc00b7b8ff2"
+
+
+def test_version_is_the_newest_release_in_the_changelog_and_the_lockfile():
+    version = app_version()
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    assert tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"] == version
+    released = re.findall(r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$", (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), flags=re.M)
+    assert released and released[0][0] == version
+    assert [v for v, _ in released] == sorted((v for v, _ in released), key=lambda v: tuple(map(int, v.split("."))), reverse=True)
+    lock = tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))
+    assert next(p["version"] for p in lock["package"] if p["name"] == "sattrack") == version
+
+
+def test_build_stamp_is_read_only_when_git_has_filled_it_in():
+    assert parse_build(f"{SHA}\n2026-11-29T16:35:47+00:00\n") == {"commit": SHA, "short": "44b7c7b", "date": "29 Nov 2026"}
+    assert parse_build(f"{SHA}\n2026-01-05T09:00:00-05:00\n")["date"] == "5 Jan 2026"
+    for unfilled in ("$" + "Format:%H$\n$" + "Format:%cI$\n", "", SHA, f"{SHA}\nnot a date\n", f"{SHA[:12]}\n2026-11-29T16:35:47+00:00\n",
+                     f"{SHA.upper()}\n2026-11-29T16:35:47+00:00\n", f"{SHA}\n2026-11-29T16:35:47+00:00\nextra\n"):
+        assert parse_build(unfilled) is None, unfilled
+    assert build(REPO_ROOT / "no-such-file.txt") is None
+
+
+def test_version_line():
+    stamp = parse_build(f"{SHA}\n2026-11-29T16:35:47+00:00\n")
+    assert version_line("2.2.0", stamp) == "v2.2.0 · build 44b7c7b · 29 Nov 2026"
+    assert version_line("2.2.0", None) == "v2.2.0"
+
+
+def test_git_fills_the_stamp_in_when_it_archives_the_commit():
+    """Every deploy sends `git archive HEAD`; .gitattributes marks the file export-subst. Skipped where there is no
+    git history to archive (the Heroku-identical build check runs from an archive already)."""
+    try:
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        archive = subprocess.run(["git", "archive", "--format=tar", "HEAD", "app/build_info.txt"], cwd=REPO_ROOT,
+                                 capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("no git checkout with app/build_info.txt committed")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        text = tar.extractfile("app/build_info.txt").read().decode("utf-8")
+    stamp = parse_build(text)
+    assert stamp is not None and stamp["commit"] == head, text
+    assert "export-subst" in (REPO_ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+
+def walk(node):
+    if isinstance(node, list):
+        for child in node:
+            yield from walk(child)
+    elif isinstance(node, dict):
+        yield node
+        yield from walk(node.get("props", {}).get("children"))
+
+
+def test_footer_is_on_every_page_and_links_to_the_changelog(client):
+    """The footer is part of the page shell, outside the routed content, so every page carries it."""
+    import json
+    layout = json.loads(client.get("/_dash-layout").data)
+    shell = [n.get("props", {}).get("id") for n in layout["props"]["children"]]
+    assert shell.index("app-footer") > shell.index("page-content")
+    link = next(n for n in walk(layout) if n.get("props", {}).get("id") == "app-version")
+    assert link["props"]["href"] == CHANGELOG_URL and link["props"]["rel"] == "noopener noreferrer"
+    text = link["props"]["children"]
+    assert text.startswith(f"SatTrack v{app_version()}") and "$" not in text and "Format" not in text
+    stamp = build()
+    assert text == f"SatTrack {version_line(app_version(), stamp)}"
+    assert link["props"].get("data-commit") == (stamp["commit"] if stamp else None)

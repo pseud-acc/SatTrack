@@ -41,6 +41,7 @@ from app.core.catalogue_summary import build_summary
 from app.core.explore_data import build_explore
 from app.core.explore_render import render as render_explore
 from app.core.explore_faq import with_questions
+from app.core.list_download import COLUMNS as DOWNLOAD_COLUMNS, build_table as build_download_table
 
 # Global cache for app data (lazy initialization). gunicorn runs threaded workers (Procfile), so the first requests
 # can arrive together: the lock makes sure the data is loaded once per worker.
@@ -233,6 +234,10 @@ def initialise_app_data():
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
     print(f" - Satellite pages: {len(satellite_pages):,} objects, {satellite_pages.size():,} bytes compressed")
+    # The list download's rows (roadmap 5.5, D-063): every object's CSV row rendered once, from the same two parses
+    download = build_download_table(objects_doc, detail_records, tle_metadata)
+    print(f" - List download: {len(download['ids']):,} rows of {len(DOWNLOAD_COLUMNS)} columns, "
+          f"{sum(len(b) for b in download['blocks']):,} bytes compressed; details {'included' if download['has_details'] else 'not published'}")
     del detail_records
     print(f" - Catalogue summary: {summary['totals']['tracked']:,} tracked, {summary['totals']['working']:,} working; "
           f"details {'read' if summary['records'] else 'not published'}")
@@ -262,6 +267,7 @@ def initialise_app_data():
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
     app_data['data']['satellite_pages'] = satellite_pages   # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
+    app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
 
     # Visualisation filters
     app_data['filter'] = dict()

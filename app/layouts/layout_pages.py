@@ -13,10 +13,10 @@ from dash import html, dcc
 
 from app.core.state import get_app_data
 from app.core.catalogue_summary import VIEWS
+from app.core.sources import CAUTION, DATA_SOURCES, DOCS
 from app.layouts.components.filters.orbit_filter import ORBIT_HELP
 
 TRACKER = "/sat_visualisation"
-DOCS = "https://pseud-acc.github.io/SatTrack/"
 ROWS = 25          # entries listed per Explore page; the rest are counted in a line under the table
 
 
@@ -111,12 +111,7 @@ def create_sources_layout():
     return _page(
         "Sources and credits", "SatTrack takes its data only from the original publishers and updates it daily.",
         html.Div([
-            source("Orbits", "USSPACECOM via Space-Track.org", "https://www.space-track.org/",
-                   "Element sets for every tracked object, and each object's type."),
-            source("Details", "GCAT (J. McDowell, planet4589.org)", "https://planet4589.org/space/gcat/",
-                   "Owners, operators, manufacturers, launches, missions and status. CC BY 4.0."),
-            source("Groupings", "CelesTrak (Dr T.S. Kelso)", "https://celestrak.org/",
-                   "Constellation and satellite system groups, completed from GCAT."),
+            *[source(*entry) for entry in DATA_SOURCES],   # also cited in the list download
             source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",
                    "Worked out in your browser from the element sets with the SGP4 model (MIT). The globe is CesiumJS "
                    "(Apache-2.0) with Natural Earth imagery (public domain). The maps on the Explore pages use "
@@ -124,7 +119,7 @@ def create_sources_layout():
         ], className="st-points"),
         html.Section([
             html.H2("Using the data", className="st-home-h2"),
-            html.P("Public element sets must not be used for conjunction (collision) assessment.", id="sources-caution"),
+            html.P(CAUTION, id="sources-caution"),
             html.P(["Each selected object in the tracker has a Cite button that copies a citation with its sources and "
                     "dates. Column definitions and lineage are in the ",
                     html.A("data documentation", href=DOCS, target="_blank", rel="noopener noreferrer",
