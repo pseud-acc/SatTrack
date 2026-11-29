@@ -1050,6 +1050,34 @@ pattern).
 **Rejected.** A seed of every join (hand-kept); UCode alone (SpaceX split, OneWeb as "Eut. One Web"); rolling up to
 parent organisations (a different question: OneWeb's parent is Eutelsat).
 
+## D-062 A page per object, written in full by the server
+**Status:** Accepted, 2026-11-29 (owner, after trying the page on a local server; the sitemap lists every object).
+**Component:** `app/core/satellite_page.py`, `static/pages/satellite.js`, `assets/08_satellite.css`, the details
+card's "Page" link. Builds on D-054, D-059, D-061, D-024. Record: [D-062](decisions/D-062-satellite-page.md).
+
+**Context.** Roadmap 5.4: a shareable, citable page per satellite that search engines can index. Every other page is
+built in the browser by Dash, so its first response holds no content; and D-054 chose not to hold ~33,000 parsed
+detail records in each worker.
+
+**Decision.** `GET /satellite/<SATCAT number>` is a complete HTML document from a Flask route, not a Dash page: the
+details card's content with each section's source and date, a citation, the credits and the conjunction caution, a
+title, a description and a canonical address; the app's own stylesheets and analytics snippet; one small script for
+the phone menu and two copy buttons. It links into the tracker with the object selected, and the card links to it
+("Page"). The page's fields are kept as JSON in compressed blocks of 32 objects and one block is read per request.
+Anything else under `/satellite/` is a 404 marked `noindex`. `/sitemap.xml` lists every page; `/robots.txt` names it.
+
+**Why.** The facts are in the first response, so indexing and link previews do not depend on scripts, and the page is
+a few KB instead of the Dash bundle. The block store keeps D-054's memory reasoning.
+
+**Rejected.** The Explore pattern (content fetched by a script: not in the first response); writing the content into
+the Dash shell as well (drawn twice, depends on Dash internals); pages published by the pipeline; holding the parsed
+records; drawing every page at start-up.
+
+**Consequences.** The top bar and the card's wording each exist twice (Dash and plain HTML; JavaScript and Python).
+An object that leaves the element-set feed loses its page (404) until `catalogue_history` exists. Search engines are
+invited to ~33,000 pages. Open for the owner: the page's layout and labels, the "Page" link's name and whether it
+opens a new tab, analytics on these pages, the sitemap's scope (every object, debris included).
+
 ## D-063 The list download: a CSV of the filtered objects that carries its own sources
 **Status:** Proposed, 2026-11-29 (built in roadmap 5.5; the owner's choices are listed in the record). **Component:**
 the List View, `app/core/list_download.py` (`POST /download/objects.csv`), `app/core/sources.py`. Builds on D-010,

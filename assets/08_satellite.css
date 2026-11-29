@@ -1,0 +1,22 @@
+/* The page per object, /satellite/<SATCAT number> (roadmap 5.4, D-062; app/core/satellite_page.py). Built on the
+   Explore pages' .x-frame styles (assets/08_explore.css) and the design tokens; no colours of its own. */
+.x-frame .x-sat { max-width: 860px; }
+.x-frame .x-sat .x-ptitle { overflow-wrap: anywhere; }
+.x-frame .x-sat .x-plede { margin-bottom: 6px; }
+.x-frame .x-sat-status { margin: 0 0 6px; color: var(--muted); }
+.x-frame .x-sat-actions { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin: 18px 0 6px; }
+.x-frame .x-sat-actions button.x-chip, .x-frame .x-sat-sec button.x-chip { background: transparent; cursor: pointer; min-height: 32px; }
+.x-frame .x-sat-actions button.x-chip:focus-visible, .x-frame .x-sat-sec button.x-chip:focus-visible,
+.x-frame .x-sat .x-cta:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .x-sat-dl { display: grid; grid-template-columns: minmax(120px, 30%) 1fr; gap: 8px 16px; margin: 0; }
+.x-frame .x-sat-dl dt { color: var(--muted); font-weight: 400; }
+.x-frame .x-sat-dl dd { margin: 0; overflow-wrap: anywhere; }
+.x-frame .x-sat-from { color: var(--muted); font-size: 14px; }
+.x-frame .x-sat-unsure { color: var(--st-warn); font-size: 14px; }
+.x-frame .x-sat-cite { margin: 0 0 12px; max-width: 70ch; overflow-wrap: anywhere; user-select: all; }
+.x-frame .x-sat .x-srcline a { color: var(--accent-hi); }
+@media (max-width: 700px) {
+  .x-frame .x-sat-dl { grid-template-columns: 1fr; gap: 0; }
+  .x-frame .x-sat-dl dt { font-size: 13px; margin-top: 10px; }
+  .x-frame .x-sat-dl dt:first-child { margin-top: 0; }
+}
