@@ -20,7 +20,7 @@ When creating pull requests, use the following prefixes to indicate the type of 
 ## [Unreleased]
 
 ### Fixed
-- Home page quick links on a phone: the two links in each card now always share one line (before, some cards wrapped theirs onto a second line and others did not), and the links line up across a row of cards
+- Home page quick links on a phone: the two links in each card now always share one line (before, some cards wrapped theirs onto a second line and others did not), the links line up across a row of cards, and each card's title fits on one line
 - Satellite details stopped updating on 29 Nov because GCAT's Current Catalog gave two temporary IDs (S100518, S100519) to two objects each (two Starlinks, then the two stages of the Electron launch of 27 Nov). The pipeline now keeps the first row of a repeated ID in GCAT's file order, as it already does for the launch log, and reports the repeat as a warning; more than 10 still stop the update (D-060)
 - Rocket bodies and debris are always Inactive (D-053): six of them (five Chinese and Russian upper stages and a CZ-6A debris piece) showed as Active satellites because the status came from GCAT's current catalog while the type comes from Space-Track. `fct__satellite_master` now makes every `ROCKET BODY` and `DEBRIS` object Inactive, with `operational_status_source = 'space_track_object_type'` where GCAT had said Active, and a test fails on any Active junk. The filter panel's note says "always" instead of "almost all". Takes effect in the data at the next daily pipeline run
 
