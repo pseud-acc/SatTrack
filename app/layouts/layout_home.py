@@ -104,25 +104,24 @@ def records_strip(summary):
 
 
 def create_dash_layout(app):
-    summary = get_app_data()["data"]["summary"]
+    """The home page (D-059, owner's choices of 29 Nov 2026): the agreed headline and sub-line, one button,
+    quick links in four cards (drawn by app/core/explore_render.py), one way into Explore, the sources line."""
+    data = get_app_data()["data"]
+    t = data["summary"]["totals"]
+    quick = "quick" in data.get("explore_html", {})
     return html.Div([
-        hero(summary),
-        tiles(summary),
-        records_strip(summary),
         html.Section([
-            html.H2("More than dots on a globe", className="st-home-h2"),
-            html.Div([
-                _point("Everyone behind it", "Every owner, operator, manufacturer and launch agency, each with its role."),
-                _point("Sources you can cite", "Every fact shows its source and date. Copy a citation or a link to any object."),
-                _point("Uncertainty marked", "Estimated masses, approximate dates and uncertain matches are marked where they show."),
-                _point("Working, or still transmitting", "Whether a satellite still operates, has stopped but still transmits, or is silent, with the dates."),
-                _point("Constellations and systems", "How many satellites a network has, how many are active, and which one you are looking at."),
-                _point("The junk too", "Rocket bodies and debris beside working satellites, in the list and on the globe."),
-            ], className="st-points"),
-        ], className="st-home-section", id="home-why"),
-        html.Section([
-            html.H2("Where the data comes from", className="st-home-h2"),
-            html.P(["Orbits from USSPACECOM via Space-Track.org, details from GCAT, groupings from CelesTrak, updated "
-                    "daily. ", dcc.Link("Sources and credits", href="/sources", className="st-home-link")]),
-        ], className="st-home-section", id="home-sources"),
-    ], className="st-home")
+            html.H1(f"{n(t['tracked'])} tracked objects in Earth orbit.", id="home-title"),
+            html.P(f"{n(t['working'])} working satellites, alongside inactive satellites, rocket bodies and debris. "
+                   "Explore them live on one globe, by owner, mission, constellation and orbit.",
+                   className="st-lede2", id="home-lede"),
+            html.A("Open the tracker", href=TRACKER, className="btn btn-primary btn-lg st-home-cta", id="get-started-button"),
+            html.Div("Go straight to", className="st-qhead") if quick else None,
+            html.Div(id="home-quick", **{"data-st-fragment": "/explore/fragment/quick"}) if quick else None,
+        ], className="st-hero2"),
+        dcc.Link([html.Span([html.Strong("Explore the catalogue"),
+                             html.Span("Ownership, missions, orbits and launches, summarised from the catalogue.")]),
+                  html.Span("→", className="st-arrow")], href="/explore", className="st-explore-row", id="home-explore"),
+        html.P(["Orbits from USSPACECOM via Space-Track.org, details from GCAT, groupings from CelesTrak. ",
+                dcc.Link("Sources", href="/sources", className="st-home-link")], className="st-srcline", id="home-sources"),
+    ], className="st-home st-home2")

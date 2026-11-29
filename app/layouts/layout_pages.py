@@ -2,13 +2,12 @@
 The Explore, Sources and FAQ pages (D-059; owner's N2 choice of 28 Nov 2026: "less is more": Overview, Tracker, an
 Explore menu, Sources and FAQ).
 
-- Explore: a summary page and one page per view (constellations, satellite systems, operators, countries, missions,
-  orbits): the working satellites ranked by that view, every figure from app/core/catalogue_summary.py. The sub-menu
-  on each page is the same list as the top bar's Explore menu.
+- Explore: a summary page and one page per view. Each is a host element that assets/09_explore.js fills with the view
+  the server drew at start-up (app/core/explore_render.py, served at /explore/fragment/<view>). If the views could
+  not be drawn, the pages fall back to the ranked tables built here from app/core/catalogue_summary.py.
 - Sources: where each kind of data comes from, the required credits and the conjunction caution.
-- FAQ: six short answers, each a <details>. The wording comes from the app's own published definitions (the orbit
-  rules of the filter panel, D-047 for constellations and systems, D-053 for junk, GCAT's own phrases for operating
-  and transmitting), never from general knowledge.
+- FAQ: the questions and answers of app/core/explore_faq.py, fetched the same way; the six short answers built here
+  are the fall-back.
 """
 from dash import html, dcc
 
@@ -29,6 +28,8 @@ def explore_links():
     """(key, title, href, description) for the summary and each view: the Explore menu's items, in order."""
     out = [("summary", "Summary", "/explore", "The catalogue at a glance.")]
     out += [(key, title, f"/explore/{key}", text) for key, (title, text, _) in VIEWS.items()]
+    out.append(("launches", "Launches", "/explore/launches", "Launch sites and vehicles."))
+    out.append(("junk", "Space junk", "/explore/junk", "Inactive satellites, rocket bodies and debris."))
     return out
 
 
@@ -62,7 +63,14 @@ def _table(view, noun, working):
 
 
 def create_explore_layout(view_key=None):
-    """The Explore summary (view_key None or unknown) or one view's page."""
+    """The Explore summary (view_key None or unknown) or one view's page. A view drawn by app/core/explore_render.py
+    is fetched into the page by assets/09_explore.js; any other falls back to the ranked table."""
+    drawn = get_app_data()["data"].get("explore_html", {})
+    key = view_key if view_key in drawn and view_key not in ("quick", "faq") else ("summary" if view_key not in VIEWS else None)
+    if key in drawn:
+        return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host",
+                        id="page-explore" if key == "summary" else f"page-explore-{key}",
+                        **{"data-st-fragment": f"/explore/fragment/{key}"})
     summary = get_app_data()["data"]["summary"]
     totals, views = summary["totals"], summary["views"]
     if view_key not in VIEWS:
@@ -111,7 +119,8 @@ def create_sources_layout():
                    "Constellation and satellite system groups, completed from GCAT."),
             source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",
                    "Worked out in your browser from the element sets with the SGP4 model (MIT). The globe is CesiumJS "
-                   "(Apache-2.0) with Natural Earth imagery (public domain)."),
+                   "(Apache-2.0) with Natural Earth imagery (public domain). The maps on the Explore pages use "
+                   "Natural Earth country outlines (public domain)."),
         ], className="st-points"),
         html.Section([
             html.H2("Using the data", className="st-home-h2"),
@@ -154,6 +163,9 @@ def faq_items():
 
 
 def create_faq_layout():
+    if "faq" in get_app_data()["data"].get("explore_html", {}):   # drawn by app/core/explore_faq.py
+        return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id="page-faq",
+                        **{"data-st-fragment": "/explore/fragment/faq"})
     return _page("Questions and answers", None,
                  html.Div([html.Details([html.Summary(q, className="st-faq-q"), html.Div(a, className="st-faq-a")],
                                         className="st-faq", id=f"faq-{i + 1}") for i, (q, a) in enumerate(faq_items())],

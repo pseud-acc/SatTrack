@@ -24,7 +24,7 @@ import pandas as pd
 from dash import Dash
 from dash import Dash, html, dcc, page_registry, page_container
 import dash_bootstrap_components as dbc
-from dash.dependencies import Input, Output
+from dash.dependencies import Input, Output, State
 
 ## Internal Modules
 
@@ -125,11 +125,22 @@ register_viewer(app)
 
 ## >>>>>>>> Define Page Routing + Layouts <<<<<<<<<<<<
 
+@server.route("/explore/fragment/<view>")
+def explore_fragment(view):
+    """One Explore view, drawn at start-up (app/core/explore_render.py); assets/09_explore.js puts it in the page."""
+    from flask import abort, Response
+    fragment = get_app_data()["data"].get("explore_html", {}).get(view)
+    if fragment is None:
+        abort(404)
+    return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
+
+
 @app.callback(
     Output('page-content', 'children'),
-    Input('url', 'pathname')
+    Input('url', 'pathname'),
+    State('url', 'search'),
 )
-def display_page(pathname):
+def display_page(pathname, search=None):
     """
     Route URL pathname to appropriate page layout.
 
@@ -147,7 +158,7 @@ def display_page(pathname):
     """
     page = page_for(pathname)
     if page == "tracker":
-        return create_dash_layout_sat_visualisations(app)
+        return create_dash_layout_sat_visualisations(app, search)
     if page == "explore":   # /explore is the summary; /explore/<view> one view (an unknown view shows the summary)
         return create_explore_layout((pathname or "").rstrip("/").split("/explore/")[-1] if "/explore/" in pathname else None)
     if page == "sources":

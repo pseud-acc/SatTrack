@@ -1,10 +1,11 @@
 """Page tests: the home page and the Explore, Sources and FAQ pages (D-059), through the router callback
 (/_dash-update-component), on the sample data.
 
-Scope: every figure on the pages is the sample's own, worked out here with plain pandas from the sample's datasets
-(never with the app's summary code); the agreed hero wording; every link on the pages leads to a page the router
-knows, the tracker, or an external publisher; the Explore pages rank working satellites; the FAQ's six answers; the
-credits and the conjunction caution; no claim the app can't back ("open source" waits for the licence task, 3.7).
+Scope: the hero's figures are the sample's own, worked out here with plain pandas (never with the app's summary
+code), in the agreed wording; the home page is the hero, the quick links and one way into Explore; every link on the
+pages leads to a page the router knows, the tracker, or an external publisher; each Explore page and the FAQ fetches
+its server-drawn view (the views themselves: tests/app/test_explore.py); the credits and the conjunction caution; no
+claim the app can't back ("open source" waits for the licence task, 3.7).
 """
 import gzip
 import json
@@ -16,7 +17,6 @@ import pytest
 from _support import APP_DATA_DIR, objects_sample
 from app.callbacks.callback_navbar import page_for
 from app.core.catalogue_summary import VIEWS
-from app.layouts.components.filters.orbit_filter import ORBIT_HELP
 
 
 def text(children):
@@ -77,32 +77,6 @@ def test_hero_states_the_samples_own_numbers_in_the_agreed_words(callbacks, obje
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
 
 
-def test_tiles_show_counts_from_the_data(callbacks, objects, working):
-    home = page(callbacks, "/")
-    assert f"{len(working):,}" in text(by_id(home, "tile-orbits"))
-    constellations = working["satellite_constellation_name"].dropna().value_counts()
-    tile = text(by_id(home, "tile-constellations"))
-    assert tile.startswith(f"{len(constellations):,} ")
-    top = constellations.sort_index().sort_values(ascending=False, kind="stable")
-    assert top.index[0] in tile and f"{int(top.iloc[0]):,}" in tile
-    systems = {s for v in working["satellite_system_names"] for s in (v or [])}
-    assert text(by_id(home, "tile-systems")).startswith(f"{len(systems):,} ")
-    missions = {m for v in working["mission_category_labels"] for m in (v or [])}
-    assert text(by_id(home, "tile-missions")).startswith(f"{len(missions):,} ")
-    junk = int(objects["object_type"].isin(["ROCKET BODY", "DEBRIS"]).sum())
-    assert text(by_id(home, "tile-junk")).startswith(f"{junk:,} ")
-
-
-def test_records_strip_counts_come_from_object_detail(callbacks, details):
-    strip = " ".join(text(by_id(page(callbacks, "/"), "home-records")).split())   # one space between parts
-    still = int(((details["flag_still_operating"] == 0) & (details["flag_still_transmitting"] == 1)).sum())
-    several = int(details["owner_org_names"].map(lambda v: len(v or []) > 1).sum())
-    assert f"{still:,} satellites have stopped operating but still transmit" in strip
-    assert f"{several:,} objects have more than one owner on record" in strip
-    assert f"{int((details['flag_mass_estimated'] == 1).sum()):,} masses are marked as estimates" in strip
-    assert f"{int((details['flag_catalog_match_uncertain'] == 1).sum()):,} catalogue matches are marked as uncertain" in strip
-
-
 @pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq"] + [f"/explore/{k}" for k in VIEWS])
 def test_every_link_leads_somewhere(callbacks, path):
     """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
@@ -118,44 +92,48 @@ def test_every_link_leads_somewhere(callbacks, path):
             assert re.fullmatch(r"/sat_visualisation#v=1&sat=[1-9][0-9]*", href), href
 
 
-@pytest.mark.parametrize("key", list(VIEWS))
-def test_explore_view_ranks_working_satellites(callbacks, working, details, key):
-    tree = page(callbacks, f"/explore/{key}")
-    rows = [[text(td) for td in tr["props"]["children"]] for tr in walk(tree)
-            if tr.get("type") == "Tr" and tr["props"]["children"][0].get("type") == "Td"]
-    if key == "operators":
-        ops = working.merge(details[["satcat_id", "operator_name"]], on="satcat_id", how="left")["operator_name"]
-        counts = ops.dropna().value_counts()
-    elif key in ("systems", "missions"):
-        col = "satellite_system_names" if key == "systems" else "mission_category_labels"
-        counts = working[col].explode().dropna().value_counts()
-    else:
-        col = {"constellations": "satellite_constellation_name", "countries": "owner_country", "orbits": "orbit_class"}[key]
-        counts = working[col].dropna().value_counts()
-    want = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:25]
-    assert len(rows) == len(want) > 0
-    assert [(r[1], r[2]) for r in rows] == [(name, f"{n:,}") for name, n in want]
-    assert rows[0][3] == f"{100 * want[0][1] / len(working):.1f}%"
-    assert [r[0] for r in rows] == [str(i + 1) for i in range(len(rows))]
+def test_home_is_the_hero_the_quick_links_and_one_way_into_explore(callbacks):
+    """Owner, 29 Nov: a minimal home page. No tiles, records strip or second button; the quick links are drawn by
+    the server (tests/app/test_explore.py) and fetched into #home-quick."""
+    home = page(callbacks, "/")
+    assert by_id(home, "home-quick")["props"]["data-st-fragment"] == "/explore/fragment/quick"
+    assert by_id(home, "home-explore")["props"]["href"] == "/explore"
+    ids = {n.get("props", {}).get("id") for n in walk(home)}
+    assert not {i for i in ids if isinstance(i, str) and (i.startswith("tile-") or i == "home-records")}
+    assert [h for h in links(home) if h.startswith("/")] == ["/sat_visualisation", "/explore", "/sources"]
 
 
-def test_explore_summary_lists_every_view(callbacks):
-    tree = page(callbacks, "/explore")
-    for key, (title, _, _) in VIEWS.items():
-        assert title in text(by_id(tree, f"explore-card-{key}"))
-    assert set(links(tree)) >= {f"/explore/{k}" for k in VIEWS}
+def test_quick_links_offer_only_what_the_data_holds(client, objects):
+    """A quick link is shown only if its object or group is in the data, so none can lead nowhere."""
+    import html as html_lib
+    text = html_lib.unescape(client.get("/explore/fragment/quick").get_data(as_text=True))
+    ids = set(objects["satcat_id"])
+    for satcat_id in (25544, 48274, 20580, 25867):
+        assert (f"#v=1&sat={satcat_id}" in text) == (satcat_id in ids), satcat_id
+    constellations = set(objects["satellite_constellation_name"].dropna())
+    for name in ("Starlink", "OneWeb"):
+        assert (f"?constellation={name}" in text) == (name in constellations), name
+    systems = {s for v in objects["satellite_system_names"] for s in (v or [])}
+    for name in ("GPS", "Galileo"):
+        assert (f"?system={name}" in text) == (name in systems), name
 
 
-def test_faq_has_the_six_answers_from_the_apps_own_definitions(callbacks):
-    tree = page(callbacks, "/faq")
-    items = [n for n in walk(tree) if n.get("type") == "Details"]
-    assert len(items) == 6
-    whole = text(tree)
-    for code, (name, _, rule) in ORBIT_HELP.items():          # the orbit answer is the filter panel's own wording
-        assert f"{name} ({code}):" in whole and rule in whole
-    assert "near-identical satellites working together" in whole          # D-047
-    assert "believed to be still operating" in whole and "believed to be still transmitting" in whole   # GCAT's words
-    assert "must not be used for conjunction (collision) assessment" in whole
+DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]
+
+
+@pytest.mark.parametrize("path,view", [("/explore", "summary"), ("/faq", "faq")] + [(f"/explore/{k}", k) for k in DRAWN])
+def test_a_page_fetches_its_view(callbacks, path, view):
+    """Each Explore page and the FAQ is a host element that assets/09_explore.js fills from the server-drawn view."""
+    hosts = [n["props"]["data-st-fragment"] for n in walk({"props": {"children": page(callbacks, path)}})
+             if "data-st-fragment" in n.get("props", {})]
+    assert hosts == [f"/explore/fragment/{view}"]
+
+
+def test_explore_menu_lists_every_view():
+    from app.layouts.layout_pages import explore_links
+    assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/explore")] + [
+        (k, f"/explore/{k}") for k in ("constellations", "systems", "operators", "countries", "missions", "orbits",
+                                       "launches", "junk")]
 
 
 def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
@@ -168,7 +146,7 @@ def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
         "Public element sets must not be used for conjunction (collision) assessment.")
 
 
-@pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq"])
+@pytest.mark.parametrize("path", ["/", "/sources"])
 def test_no_claim_the_app_cannot_back(callbacks, path):
     whole = text(page(callbacks, path)).lower()
     for claim in ("open source", "open-source", "pass overhead", "15,000+"):

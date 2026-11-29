@@ -987,20 +987,29 @@ muted line until the pointer leaves or the camera moves. Phones keep tap-to-sele
 **Rejected.** Drawing on every hover at once; drawing on tap.
 
 ## D-059 The home page, the Explore pages, Sources and FAQ
-**Status:** Accepted, 2026-11-28 (owner, from three rounds of mockups and copy). Builds on D-044, D-047, D-054, D-056.
+**Status:** Accepted in two steps (owner): the top bar, hero wording and structure on 2026-11-28; the redesign of the
+home page, Explore pages and FAQ on 2026-11-29, over four rounds of mockups and a local preview. The wording of the
+FAQ answers and the Explore pages' notes is not yet signed off. Builds on D-044, D-047, D-053, D-054, D-056.
 Record: [D-059](decisions/D-059-home-page-and-explore.md).
 
-**Decision.** The top bar is Overview, Tracker, an Explore menu (a summary and six views), Sources and FAQ. The home
-page opens with "<N> tracked objects in Earth orbit." and the agreed sub-line, both numbers read from the data; then
-six index tiles, a "From SatTrack's records" strip, six points on what sets SatTrack apart, and the sources. Each
-Explore view ranks working satellites (by constellation, satellite system, operator, country, mission, orbit). The
-FAQ has six answers worded from the app's own definitions. Every figure comes from a summary counted at start-up.
+**Decision.** The top bar is Overview, Tracker, an Explore menu, Sources and FAQ. The home page is minimal: "<N>
+tracked objects in Earth orbit." and the agreed sub-line (both numbers read from the data), one button, carded quick
+links in four groups, one row into Explore. Explore is a summary of eight cards and a view each for countries,
+launches, orbits, missions, constellations, satellite systems, operators and space junk, drawn as maps, area charts,
+counted squares, dot rings and icon tiles rather than ranked tables. The FAQ is 29 questions in seven topics, each
+answer with SatTrack's own figure and its published sources; up to four of them also sit under each Explore view.
+Views are drawn once at start-up as HTML fragments and fetched into the page. Tracker links carry filters in the
+query string, limited to values the panel offers.
 
-**Why.** A professional front door for casual visitors and for analysts and journalists; the old page made claims
-the app couldn't back.
+**Why.** A professional front door for casual visitors and for analysts and journalists. The first build was "the
+bare minimum for data communication"; the old page made claims the app couldn't back.
 
-**Rejected.** Six top-bar tabs or a second row of tabs; ranked tables with bars or question cards for the summary;
-a typed-in headline number; "open source" before the licence task; a second font.
+**Rejected.** Six top-bar tabs or a second row of tabs; index tiles, a records strip and ranked tables (the first
+build); bar previews on the summary cards; operator and kind of operator in one chart; a wrapped, scrolling or
+drop-down topic picker for the FAQ; a typed-in headline number; "open source" before the licence task; a second font.
 
-**Deviations from the mockups.** No hero search box (quick links instead); "satellite systems" for "navigation
-systems"; Explore pages instead of pre-filtered tracker links (roadmap 3.5).
+**Deviations and open points.** A hand-written rule joins operator names GCAT lists separately (display only; owner
+to confirm); working satellites are blue here and red on the globe; chart colours are not yet design tokens; the
+drawing code is ported from the mockup generator (figures and links tested; restyle is follow-up); "space junk" now
+includes inactive satellites; ESA's and NASA's totals in the FAQ are dated quotes that will age. Re-entry history
+is roadmap 7.5b.

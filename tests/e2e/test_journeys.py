@@ -68,46 +68,85 @@ def open_tracker(page, base_url):
 
 def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     """D-059 (owner's N2 choice): Overview, Tracker, Explore (a menu), Sources and FAQ. The menu opens each view's
-    page; a home tile's link does too; Sources and FAQ open; nothing in the bar is a dead end."""
+    page; the home page's Explore row and a summary card do too; the FAQ's topics open their questions; Sources opens;
+    nothing in the bar is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    for key, heading in (("constellations", "Constellations"), ("systems", "Satellite systems"),
-                         ("operators", "Operators"), ("countries", "Countries"), ("missions", "Missions"),
-                         ("orbits", "Orbits"), ("summary", "Explore the catalogue")):
+    expect(page.locator("#home-quick .x-qcard").first).to_be_visible(timeout=TIMEOUT)
+    for key, heading in (("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
+                         ("operators", "Satellite operators"), ("countries", "Ownership by country"),
+                         ("missions", "Satellites by mission"), ("orbits", "Orbits and altitudes"),
+                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"),
+                         ("summary", "Explore the catalogue")):
         page.locator("#nav-explore").click()
         page.locator(f"#nav-explore-{key}").click()
-        expect(page.locator(".st-page-title")).to_have_text(heading, timeout=TIMEOUT)
+        expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
         expect(page.locator("#nav-explore .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
-    expect(page.locator(".st-tile").first).to_be_visible()
+    expect(page.locator(".x-card")).to_have_count(8)
     page.locator("#nav-home").click()
-    page.locator("#tile-constellations .st-tile-link").click()
-    expect(page).to_have_url(re.compile(r"/explore/constellations$"))
-    expect(page.locator(".st-rank-table tbody tr").first).to_be_visible(timeout=TIMEOUT)
+    page.locator("#home-explore").click()
+    expect(page).to_have_url(re.compile(r"/explore$"))
+    page.locator('.x-card[href="/explore/systems"]').click()
+    expect(page).to_have_url(re.compile(r"/explore/systems$"))
+    expect(page.locator(".x-scard").first).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator(".x-pagefaq .x-qa").first).to_be_visible()
     page.locator("#nav-faq").click()
-    expect(page.locator(".st-faq")).to_have_count(6)
-    page.locator(".st-faq-q").first.click()
-    expect(page.locator(".st-faq-a").first).to_be_visible()
+    expect(page.locator(".x-thead")).to_have_count(7, timeout=TIMEOUT)
+    expect(page.locator(".x-qa:visible")).to_have_count(0)            # every topic starts closed
+    page.locator(".x-thead").nth(1).click()
+    expect(page.locator(".x-thead").nth(1)).to_have_attribute("aria-expanded", "true")
+    page.locator(".x-qa:visible summary").first.click()
+    expect(page.locator(".x-ans:visible").first).to_be_visible()
+    page.locator(".x-openall").click()                                # laptop only: opens every topic and answer
+    expect(page.locator(".x-openall")).to_have_text("Close all")
+    assert page.locator(".x-ans:visible").count() == page.locator(".x-qa").count() > 20
+    page.locator(".x-openall").click()
+    expect(page.locator(".x-qa:visible")).to_have_count(0)
     page.locator("#nav-sources").click()
     expect(page.locator("#sources-caution")).to_be_visible()
     assert page.errors == []
 
 
+def test_a_summary_link_opens_the_tracker_filtered(page, base_url):
+    """A constellation card opens the tracker with that constellation set: its chip shows and the count is the
+    constellation's, not the catalogue's."""
+    page.goto(base_url + "/explore/constellations", wait_until="domcontentloaded")
+    card = page.locator(".x-ccard").first
+    expect(card).to_be_visible(timeout=TIMEOUT)
+    name = card.locator(".x-cc-name").inner_text()
+    card.click()
+    expect(page).to_have_url(re.compile(r"/sat_visualisation\?constellation="))
+    wait_for_globe(page)
+    expect(page.locator("#chip-constellation")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#chip-constellation-text")).to_contain_text(name)
+    assert page.errors == []
+
+
 def test_home_and_explore_fit_a_phone(browser, base_url):
-    """No sideways scrolling at phone width; the menu button opens the bar and the Explore menu works in it."""
+    """No sideways scrolling at phone width; the menu button opens the bar and the Explore menu works in it; the FAQ
+    has no 'Open all' on a phone."""
     context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     try:
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path in ("/", "/explore", "/explore/operators", "/faq", "/sources"):
+        for path, ready in (("/", ".x-qcard"), ("/explore", ".x-card"), ("/explore/operators", ".x-ttile"),
+                            ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-ktile"),
+                            ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
+                            ("/faq", ".x-thead"), ("/sources", "#sources-caution")):
             pg.goto(base_url + path, wait_until="domcontentloaded")
-            expect(pg.locator(".st-home")).to_be_visible(timeout=TIMEOUT)
+            expect(pg.locator(ready).first).to_be_visible(timeout=TIMEOUT)
             assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1, path
+        pg.goto(base_url + "/faq", wait_until="domcontentloaded")
+        expect(pg.locator(".x-thead").first).to_be_visible(timeout=TIMEOUT)
+        expect(pg.locator(".x-openall")).to_be_hidden()
+        pg.locator(".x-thead").first.tap()
+        expect(pg.locator(".x-qa:visible").first).to_be_visible()
         pg.locator("#navbar-toggler").tap()
         pg.locator("#nav-explore").tap()
         pg.locator("#nav-explore-missions").tap()
-        expect(pg.locator(".st-page-title")).to_have_text("Missions", timeout=TIMEOUT)
+        expect(pg.locator(".x-ptitle")).to_have_text("Satellites by mission", timeout=TIMEOUT)
         assert errors == []
     finally:
         context.close()
