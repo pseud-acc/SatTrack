@@ -1,5 +1,5 @@
 -- One row per jcat: ordered lists of every owner, manufacturer and launch agency org (codes and names)
--- for the app's multi-select org filter (VARCHAR[]).
+-- for the app's multi-select org filter (VARCHAR[]), with the operator's own and grouped names (D-061).
 with cte_int__jsr__satellite_catalogue as (
     select
         jcat
@@ -31,6 +31,13 @@ with cte_int__jsr__satellite_catalogue as (
         , org_code_order
         , org_name
     from {{ ref('int__jsr__org_launch_agency_map') }}
+)
+
+, cte_int__xsrc__org_operator_group as (
+    select
+        org_code
+        , operator_group_name
+    from {{ ref('int__xsrc__org_operator_group') }}
 )
 
 , cte_owner_org_lists as (
@@ -71,12 +78,16 @@ with cte_int__jsr__satellite_catalogue as (
         , coalesce(agencies.names, cast([] as varchar[])) as launch_agency_org_names
         -- display names: the first listed organisation of a composite GCAT code ('GSFC/ESA' -> GSFC)
         , owners.names[1] as operator_name
+        -- the operator's grouped name: one name for every GCAT phase or site of the same organisation; the
+        -- operator's own name when GCAT's orgs table lacks the code
+        , coalesce(opg.operator_group_name, owners.names[1]) as operator_group_name
         , makers.names[1] as manufacturer_name
         , {{ helper__audit_fields() }}
     from cte_int__jsr__satellite_catalogue as c
     left join cte_owner_org_lists as owners using (jcat)
     left join cte_manufacturer_org_lists as makers using (jcat)
     left join cte_launch_agency_org_lists as agencies using (jcat)
+    left join cte_int__xsrc__org_operator_group as opg on opg.org_code = owners.codes[1]
 )
 
 select * from cte_final

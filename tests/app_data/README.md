@@ -25,6 +25,10 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   28 Nov 2026 export (`run_2026-11-27T203808Z`) for the objects sample's satcat_ids: 380 records, as 4 sample
   objects (28361, 40350, 59228, 66586) had left the GP feed by then, which keeps the panel's "no details" path
   covered. Built with the export's envelope, contract validation and compression.
+  On 29 Nov 2026 (D-061) the file moved to schema 2: `operator_group_name` was added after `operator_name`, filled
+  from the pipeline's own `int__xsrc__org_operator_group` built on GCAT's orgs table of 29 Nov (looked up by each
+  record's first owner org code; 175 of the 380 records get a name different from `operator_name`); nothing else
+  changed.
 
 CI's Heroku build check (`.github/scripts/heroku_build_check.sh`) starts the app with
 `SATTRACK_APP_DATA_DIR` pointing here. For a local run without S3:

@@ -1,0 +1,4 @@
+org_ucode,operator_group_code,operator_group_name,definition_note
+SPXS,SPX,SpaceX,"GCAT lists SpaceX's Seattle (Redmond, Washington) organisation, the owner of the Starlink satellites, as its own Org Code 'SpaceX/Seattle' with no parent. SatTrack groups it with GCAT's 'SpaceX' (SPX, Hawthorne, California)."
+SPXTX,SPX,SpaceX,"GCAT lists SpaceX's McGregor, Texas site as its own Org Code 'SpaceX/McGregor' with no parent. SatTrack groups it with GCAT's 'SpaceX' (SPX)."
+ONEWEB,ONEWEB,OneWeb,"GCAT's phases of this organisation are 'One Web', 'One Web (NAA)' and, currently, 'Eut. One Web' (part of Eutelsat). SatTrack shows the name the operator and CelesTrak use for the constellation, 'OneWeb'; the group itself is GCAT's own UCode."

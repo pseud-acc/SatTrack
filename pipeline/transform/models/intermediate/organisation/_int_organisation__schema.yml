@@ -238,9 +238,86 @@ models:
         description: '{{ doc("col__launch_agency_org_names") }}'
       - name: operator_name
         description: '{{ doc("col__operator_name") }}'
+      - name: operator_group_name
+        description: '{{ doc("col__operator_group_name") }}'
       - name: manufacturer_name
         description: '{{ doc("col__manufacturer_name") }}'
       - name: inserted_date_time
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+  - name: int__xsrc__org_operator_group
+    description: "One row per GCAT Org Code: the operator group it belongs to (GCAT's UCode, the 'unified Org Code for all phases for this organization', or the group SatTrack's seed manual_operator_group moves that UCode into) and the group's name (the seed's, else GCAT's name for the group's current phase). D-061."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__org_operator_group__pk_unique
+          arguments: {check: pk_unique, columns: [org_code]}
+      - model_health:
+          name: mh__int__xsrc__org_operator_group__pk_not_null
+          arguments: {check: pk_not_null, columns: [org_code]}
+      - model_health:
+          name: mh__int__xsrc__org_operator_group__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__jsr__org_organisations')"
+            relationship: equal
+    columns:
+      - name: org_code
+        description: '{{ doc("col__org_code") }}'
+      - name: operator_group_code
+        description: '{{ doc("col__operator_group_code") }}'
+        data_tests:
+          - not_null:
+              name: not_null__int__xsrc__org_operator_group__operator_group_code
+      - name: operator_group_name
+        description: '{{ doc("col__operator_group_name") }}'
+        data_tests:
+          - not_null:
+              name: not_null__int__xsrc__org_operator_group__operator_group_name
+      - name: flag_operator_group_name_from_seed
+        description: '{{ doc("col__flag_operator_group_name_from_seed") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
+unit_tests:
+  - name: ut__int__xsrc__org_operator_group__ucode_seed_and_current_phase
+    description: >-
+      D-061 on rows from GCAT's orgs table (28 Nov 2026). One Web's three phases share UCode ONEWEB and take the
+      seed's name. SpaceX/Seattle (its own UCode, no parent) is moved into SpaceX by the seed. Planet's phases share
+      UCode COSMOG with no seed row, so the group takes GCAT's name for the current phase (still in operation, latest
+      start): Planet, not Cosmogia. The USAF/USSF phases likewise become USSF SSC. An organisation with one phase and
+      no seed row keeps its own name.
+    model: int__xsrc__org_operator_group
+    given:
+      - input: ref('int__jsr__org_organisations')
+        rows:
+          - {org_code: ONEWEB, org_ucode: ONEWEB, org_display_name: "One Web", org_start_date: "2015-01-01", flag_org_active: 0}
+          - {org_code: ONEWEBN, org_ucode: ONEWEB, org_display_name: "One Web (NAA)", org_start_date: "2021-01-01", flag_org_active: 0}
+          - {org_code: ONEWEBE, org_ucode: ONEWEB, org_display_name: "Eut. One Web", org_start_date: "2023-09-01", flag_org_active: 1}
+          - {org_code: SPXES, org_ucode: SPX, org_display_name: "SpaceX", org_start_date: "2002-01-01", flag_org_active: 0}
+          - {org_code: SPX, org_ucode: SPX, org_display_name: "SpaceX", org_start_date: "2007-08-01", flag_org_active: 1}
+          - {org_code: SPXS, org_ucode: SPXS, org_display_name: "SpaceX/Seattle", org_start_date: "2015-06-01", flag_org_active: 1}
+          - {org_code: COSMOG, org_ucode: COSMOG, org_display_name: "Cosmogia", org_start_date: "2010-12-01", flag_org_active: 0}
+          - {org_code: PLAN, org_ucode: COSMOG, org_display_name: "Planet", org_start_date: "2016-06-01", flag_org_active: 1}
+          - {org_code: AFSMC, org_ucode: AFWDD, org_display_name: "USAF SMC", org_start_date: "1992-07-01", flag_org_active: 0}
+          - {org_code: SFSSC, org_ucode: AFWDD, org_display_name: "USSF SSC", org_start_date: "2021-08-01", flag_org_active: 1}
+          - {org_code: KUIP, org_ucode: KUIP, org_display_name: "Kuiper Systems", org_start_date: null, flag_org_active: 1}
+      - input: ref('stg__sattrack__manual_operator_group')
+        rows:
+          - {org_ucode: SPXS, operator_group_code: SPX, operator_group_name: SpaceX}
+          - {org_ucode: ONEWEB, operator_group_code: ONEWEB, operator_group_name: OneWeb}
+    expect:
+      rows:
+        - {org_code: ONEWEB, operator_group_code: ONEWEB, operator_group_name: OneWeb, flag_operator_group_name_from_seed: 1}
+        - {org_code: ONEWEBN, operator_group_code: ONEWEB, operator_group_name: OneWeb, flag_operator_group_name_from_seed: 1}
+        - {org_code: ONEWEBE, operator_group_code: ONEWEB, operator_group_name: OneWeb, flag_operator_group_name_from_seed: 1}
+        - {org_code: SPXES, operator_group_code: SPX, operator_group_name: SpaceX, flag_operator_group_name_from_seed: 1}
+        - {org_code: SPX, operator_group_code: SPX, operator_group_name: SpaceX, flag_operator_group_name_from_seed: 1}
+        - {org_code: SPXS, operator_group_code: SPX, operator_group_name: SpaceX, flag_operator_group_name_from_seed: 1}
+        - {org_code: COSMOG, operator_group_code: COSMOG, operator_group_name: Planet, flag_operator_group_name_from_seed: 0}
+        - {org_code: PLAN, operator_group_code: COSMOG, operator_group_name: Planet, flag_operator_group_name_from_seed: 0}
+        - {org_code: AFSMC, operator_group_code: AFWDD, operator_group_name: "USSF SSC", flag_operator_group_name_from_seed: 0}
+        - {org_code: SFSSC, operator_group_code: AFWDD, operator_group_name: "USSF SSC", flag_operator_group_name_from_seed: 0}
+        - {org_code: KUIP, operator_group_code: KUIP, operator_group_name: "Kuiper Systems", flag_operator_group_name_from_seed: 0}

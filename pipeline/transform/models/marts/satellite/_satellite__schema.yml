@@ -157,6 +157,9 @@ models:
       - name: operator_name
         data_type: varchar
         description: '{{ doc("col__operator_name") }}'
+      - name: operator_group_name
+        data_type: varchar
+        description: '{{ doc("col__operator_group_name") }}'
       - name: manufacturer_name
         data_type: varchar
         description: '{{ doc("col__manufacturer_name") }}'

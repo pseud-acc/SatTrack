@@ -94,3 +94,36 @@ seeds:
           - accepted_values:
               name: accepted_values__manual_satellite_grouping__flag_hosted_system
               arguments: {values: [0, 1], quote: false}
+
+  # SatTrack's ad-hoc operator seed (D-061). GCAT's UCode is the golden source for operator groups; this file holds only
+  # the UCodes SatTrack moves into another group (one organisation's sites) or names. `operator_group_code` must be a
+  # GCAT Org Code; `operator_group_name` may be empty (the group then takes GCAT's current phase name), and every row
+  # of a group must give the same name.
+  - name: manual_operator_group
+    description: '{{ doc("tbl__sattrack__manual_operator_group") }}'
+    config:
+      column_types:
+        org_ucode: varchar
+        operator_group_code: varchar
+        operator_group_name: varchar
+        definition_note: varchar
+    columns:
+      - name: org_ucode
+        description: '{{ doc("col__org_ucode") }}'
+        data_tests:
+          - unique:
+              name: unique__manual_operator_group__org_ucode
+          - not_null:
+              name: not_null__manual_operator_group__org_ucode
+      - name: operator_group_code
+        description: '{{ doc("col__operator_group_code") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_operator_group__operator_group_code
+      - name: operator_group_name
+        description: '{{ doc("col__operator_group_name") }}'
+      - name: definition_note
+        description: '{{ doc("col__definition_note") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_operator_group__definition_note
