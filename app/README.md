@@ -7,7 +7,7 @@ Space-Track GP fields; TLE lines only as a fallback for an older file). Latitude
 ellipsoid, as on maps and other trackers.
 
 - **Stack:** Dash 4 + Dash Bootstrap Components 2 (CYBORG theme), Plotly 5, pandas, sgp4; served by gunicorn on a
-  Heroku Eco dyno (2 workers × 4 threads, 512 MB).
+  Heroku Eco dyno (2 workers × 8 threads, 512 MB).
 - **Data:** the pipeline's `satcat_tle.csv` and `last_data_update.csv` (Space-Track + GCAT), from S3 in
   production. See [pipeline/README.md](../pipeline/README.md) for how they're made.
 
@@ -166,7 +166,7 @@ stops with an error naming both.
 | `AWS_REGION` | Bucket region, default `eu-west-1` |
 | `SATTRACK_CESIUM_VIEWER` | `0` (or `false`, `no`, `off`) switches off the Cesium globe and its security headers; on by default since D-052 |
 | `SATTRACK_VENDOR_DIR` | Local runs and tests only: where `vendor/fetch.py` put the vendor files (default `static/vendor`) |
-| `PORT`, `WEB_CONCURRENCY` | Set by Heroku: gunicorn's port and worker count (each worker runs 4 threads: `--threads 4` in the Procfile, so a slow download of a data file holds one thread, not the worker; D-012) |
+| `PORT`, `WEB_CONCURRENCY` | Set by Heroku: gunicorn's port and worker count (each worker runs 8 threads: `--threads 8` in the Procfile, so a slow download of a data file holds one thread, not the worker; D-012, D-068) |
 
 ## List download
 

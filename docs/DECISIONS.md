@@ -1162,3 +1162,21 @@ needs no build step, no Heroku setting and no change to the deploy script.
 
 **Rejected.** Bumping the version on every deploying PR (the number would move several times a day); showing it on
 the Sources page only; Heroku dyno metadata; a file written by the deploy script.
+
+## D-068 Eight threads per gunicorn worker (amends D-012)
+**Status:** Accepted, 2026-11-29 (owner). **Component:** `Procfile`.
+Record: [D-068](decisions/D-068-gunicorn-eight-threads.md).
+
+**Context.** PR #105's first Heroku build check failed: with 4 slow downloads running, one page answered in 0.002 s
+and the next got no answer in 20 s; the re-run passed. Workers accept connections at random, so all 4 slow downloads
+can land on one worker of 4 threads (about one run in sixteen), and requests that worker accepts then wait. The same
+can happen in production.
+
+**Decision.** gunicorn runs `--threads 8` (was 4, D-012). The build check keeps 4 slow clients; a test checks that a
+worker has more threads than the check has slow clients.
+
+**Why.** Four slow clients can no longer fill a worker; threads share the worker's memory, so the 512 MB dyno is not
+at risk.
+
+**Rejected.** Retrying the check (hides a real stall); more workers (each holds its own copy of the data); gevent
+workers (new dependency and patching under Dash, larger than the problem).

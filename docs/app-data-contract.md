@@ -235,7 +235,7 @@ launch. 31 records, 0.6 kB Brotli.
   - an `ETag` (the SHA-256 of the bytes sent), `Cache-Control: no-cache` and `Vary: Accept-Encoding`;
   - a repeat visit downloads nothing (304, weak comparison, `*` accepted) until a run publishes new data. The 304
     is decided before any decompression.
-- **Workers:** gunicorn runs threaded workers (`--threads 4` in the Procfile). The file is larger than Heroku's 1 MB
+- **Workers:** gunicorn runs threaded workers (`--threads 8` in the Procfile). The file is larger than Heroku's 1 MB
   router buffer, so a slow download holds one thread, not a whole worker. CI's Heroku build check tests this with
   slow clients (D-012).
 - **Local runs and CI:** `SATTRACK_APP_DATA_DIR` works the same way. `tests/app_data/objects.json.{br,gz}` is a
