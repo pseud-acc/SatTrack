@@ -41,6 +41,7 @@ from app.core.catalogue_summary import build_summary
 from app.core.explore_data import build_explore
 from app.core.explore_render import render as render_explore
 from app.core.explore_faq import with_questions
+from app.core.list_download import COLUMNS as DOWNLOAD_COLUMNS, build_table as build_download_table
 
 # Global cache for app data (lazy initialization). gunicorn runs threaded workers (Procfile), so the first requests
 # can arrive together: the lock makes sure the data is loaded once per worker.
@@ -229,6 +230,10 @@ def initialise_app_data():
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
     # the catalogue is too thin to draw (a cut-down data set): the pages then fall back to their plain tables.
     explore_html = draw_explore(objects_doc["records"], detail_records)
+    # The list download's rows (roadmap 5.5, D-063): every object's CSV row rendered once, from the same two parses
+    download = build_download_table(objects_doc, detail_records, tle_metadata)
+    print(f" - List download: {len(download['ids']):,} rows of {len(DOWNLOAD_COLUMNS)} columns, "
+          f"{sum(len(b) for b in download['blocks']):,} bytes compressed; details {'included' if download['has_details'] else 'not published'}")
     del detail_records
     print(f" - Catalogue summary: {summary['totals']['tracked']:,} tracked, {summary['totals']['working']:,} working; "
           f"details {'read' if summary['records'] else 'not published'}")
@@ -257,6 +262,7 @@ def initialise_app_data():
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
+    app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
 
     # Visualisation filters
     app_data['filter'] = dict()

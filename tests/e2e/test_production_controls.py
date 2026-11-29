@@ -9,9 +9,15 @@ Runs the app as production does (`base_url`: the globe on, the default since D-0
      dataset (every object type), never with the app's code, so a control whose request the globe can't draw fails.
 
 Each effect runs on a fresh page, so effects don't depend on each other.
+
+The List View's download (roadmap 5.5, D-063) is checked the same way at the end: pressing it in the production page
+saves a file holding exactly the objects the visitor's filters ask for.
 """
 import gzip
+import io
 import json
+import re
+from pathlib import Path
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -258,3 +264,66 @@ def test_no_update_button(page, base_url):
     """Roadmap 3.3b: filters apply at once, so there's no Update button to press (or to do nothing)."""
     open_tracker(page, base_url)
     assert page.locator("#time-update-btn").count() == 0
+
+
+# ---- the List View's download (roadmap 5.5, D-063) ----------------------------------------------------------------
+
+LIST_FORM_CONTROLS = """() => [...document.querySelectorAll('#tab-list-body form button, #tab-list-body form input')]
+    .filter(e => e.type !== 'hidden' && e.getBoundingClientRect().width > 0).map(e => e.id)"""
+
+
+def asked_ids(df, s):
+    """The satcat_ids state `s` asks for, for the states used below (types, status, orbit): plain pandas."""
+    st = df["operational_status"]
+    keep = st.isin(s["status"]) | (st.isna() & ("Inactive" in s["status"]))
+    keep &= df["object_type"].isin(s["types"]) & df["orbit_class"].isin(s["orbit"])
+    return sorted(int(i) for i in df.loc[keep, "satcat_id"])
+
+
+def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
+    """The download control works in production: with Space junk mode on and LEO switched off, pressing "Download CSV"
+    in the List View saves a dated CSV whose rows are exactly the objects those filters ask for (the number the
+    control itself announces), with the data contract's field names, readable by pandas with comment="#", and with
+    the citation and the conjunction caution in it. The page stays where it was, with no errors."""
+    df = objects()
+    open_tracker(page, base_url)
+    open_sections(page)
+    page.get_by_label("Space junk mode").check()
+    _segment("orbit-filter-checkbox", "LEO")(page)
+    state = {**start_state(), "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"], "status": ["Active", "Inactive"],
+             "orbit": ["MEO", "GEO", "GSO", "HEO"]}
+    wanted = asked_ids(df, state)
+    assert 0 < len(wanted) < len(df) and len(wanted) == asked_for(df, state)
+    page.get_by_role("tab", name="List View").click()
+    expect(page.locator("#list-download-note")).to_contain_text(f"{len(wanted):,} objects matching the filters",
+                                                               timeout=CHANGE_TIMEOUT)
+    with page.expect_download(timeout=CHANGE_TIMEOUT) as started:
+        page.get_by_role("button", name="Download CSV").click()
+    download = started.value
+    assert re.fullmatch(r"sattrack-objects-\d{4}-\d{2}-\d{2}\.csv", download.suggested_filename)
+    body = Path(download.path()).read_bytes()
+    got = pd.read_csv(io.BytesIO(body), comment="#")
+    assert got["satcat_id"].tolist() == wanted
+    schema = json.loads((APP_DATA_DIR.parents[1] / "app" / "contracts" / "objects.schema.json").read_text("utf-8"))
+    fields = list(schema["$defs"]["record"]["properties"])
+    assert list(got.columns[:len(fields)]) == fields
+    notes = body.decode("utf-8-sig")
+    assert "USSPACECOM via Space-Track.org" in notes and "GCAT (J. McDowell, planet4589.org)" in notes
+    assert "CelesTrak (Dr T.S. Kelso)" in notes
+    assert "Public element sets must not be used for conjunction (collision) assessment." in notes
+    # the page is still the tracker's list, and nothing failed
+    expect(page.locator("#satellite-list tbody tr:has(td)").first).to_be_visible()
+    assert page.url.startswith(base_url + "/sat_visualisation")
+    # Chromium reports a form post that turns into a download as an aborted navigation: that one entry is the
+    # download itself, which arrived whole (checked above). Nothing else may fail.
+    assert [e for e in page.errors if e != f"request failed: {base_url}/download/objects.csv"] == []
+
+
+def test_the_list_offers_one_download_and_no_other_export(page, base_url):
+    """The table's own "Export" button (display labels, no sources) is gone, so the list has one way to download; a
+    new form control in the list tab without a check above fails here."""
+    open_tracker(page, base_url)
+    page.get_by_role("tab", name="List View").click()
+    expect(page.locator("#list-download")).to_be_visible(timeout=CHANGE_TIMEOUT)
+    assert page.locator("#tab-list-body button.export").count() == 0
+    assert page.evaluate(LIST_FORM_CONTROLS) == ["list-download"]
