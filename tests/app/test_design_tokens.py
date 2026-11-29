@@ -50,7 +50,7 @@ def test_assets_load_in_order():
     """Dash includes assets/*.css in filename order: Bootstrap, then the font, the tokens, then the component styles."""
     names = sorted(p.name for p in ASSETS.glob("*.css"))
     assert names == ["01_bootstrap-5.3.8.min.css", "02_source-sans-3.css", "03_tokens.css", "04_shell.css",
-                     "05_panel.css", "06_home.css"]
+                     "05_panel.css", "06_home.css", "08_explore.css", "08_explore_faq.css", "08_explore_more.css"]
 
 
 @pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/06_home.css", "static/viewer/viewer.css"])

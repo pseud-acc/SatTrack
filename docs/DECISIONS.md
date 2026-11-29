@@ -986,6 +986,35 @@ muted line until the pointer leaves or the camera moves. Phones keep tap-to-sele
 
 **Rejected.** Drawing on every hover at once; drawing on tap.
 
+## D-059 The home page, the Explore pages, Sources and FAQ
+**Status:** Accepted in two steps (owner): the top bar, hero wording and structure on 2026-11-28; the redesign of the
+home page, Explore pages and FAQ on 2026-11-29, over four rounds of mockups and a local preview, then their wording
+and the blue used for working satellites. Builds on D-044, D-047, D-053, D-054, D-056.
+Record: [D-059](decisions/D-059-home-page-and-explore.md).
+
+**Decision.** The top bar is Overview, Tracker, an Explore menu, Sources and FAQ. The home page is minimal: "<N>
+tracked objects in Earth orbit." and the agreed sub-line (both numbers read from the data), one button, carded quick
+links in four groups, one row into Explore. Explore is a summary of eight cards and a view each for countries,
+launches, orbits, missions, constellations, satellite systems, operators and space junk, drawn as maps, area charts,
+counted squares, dot rings and icon tiles rather than ranked tables. The FAQ is 29 questions in seven topics, each
+answer with SatTrack's own figure and its published sources; up to four of them also sit under each Explore view.
+Views are drawn once at start-up as HTML fragments and fetched into the page. Tracker links carry filters in the
+query string, limited to values the panel offers.
+
+**Why.** A professional front door for casual visitors and for analysts and journalists. The first build was "the
+bare minimum for data communication"; the old page made claims the app couldn't back.
+
+**Rejected.** Six top-bar tabs or a second row of tabs; index tiles, a records strip and ranked tables (the first
+build); bar previews on the summary cards; operator and kind of operator in one chart; a wrapped, scrolling or
+drop-down topic picker for the FAQ; a typed-in headline number; "open source" before the licence task; a second font.
+
+**Deviations and open points.** Operator names are grouped in the pipeline (D-061), not by a rule in the app; working
+satellites are blue here and red on the globe
+(accepted); chart colours are not yet design tokens; the
+drawing code is ported from the mockup generator (figures and links tested; restyle is follow-up); "space junk" now
+includes inactive satellites; ESA's and NASA's totals in the FAQ are dated quotes that will age. Re-entry history
+is roadmap 7.5b.
+
 ## D-060 Keep the first row of a repeated JCAT in GCAT's Current Catalog
 **Status:** Accepted, 2026-11-29 (owner). **Component:** dbt `int__jsr__satellite_current`. Builds on D-002.
 Record: [D-060](decisions/D-060-first-row-of-repeated-jcat-in-current-catalog.md).

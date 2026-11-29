@@ -1,0 +1,63 @@
+// Explore views (D-059): fills each [data-st-fragment] element with the server-drawn view, and
+// shows a chart's figures on hover or tap. The fragments are same-origin, drawn by app/core/explore_render.py.
+(function () {
+  "use strict";
+
+  function fill(el) {
+    if (el.dataset.stLoaded) return;
+    el.dataset.stLoaded = "1";
+    fetch(el.dataset.stFragment, { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
+      .then(function (text) { el.innerHTML = text; })
+      .catch(function () { el.textContent = "This view could not be loaded."; });
+  }
+
+  function scan() { document.querySelectorAll("[data-st-fragment]").forEach(fill); }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("DOMContentLoaded", scan);
+
+  // FAQ: a topic heading opens and closes its questions
+  document.addEventListener("click", function (e) {
+    var head = e.target.closest ? e.target.closest(".x-thead") : null;
+    if (!head) return;
+    var open = head.closest(".x-topic").classList.toggle("x-open");
+    head.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
+  // FAQ: "Open all" opens every topic and answer (so the browser's page search reaches them); again to close
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest(".x-openall") : null;
+    if (!btn) return;
+    var open = btn.getAttribute("aria-pressed") !== "true";
+    var page = btn.closest(".x-faqpage");
+    page.querySelectorAll(".x-topic").forEach(function (t) {
+      t.classList.toggle("x-open", open);
+      t.querySelector(".x-thead").setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    page.querySelectorAll("details.x-qa").forEach(function (d) { d.open = open; });
+    btn.setAttribute("aria-pressed", open ? "true" : "false");
+    btn.textContent = open ? "Close all" : "Open all";
+  });
+
+  var tip = null;
+  function show(e) {
+    var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!el) { if (tip) tip.hidden = true; return; }
+    if (!tip) { tip = document.createElement("div"); tip.id = "st-x-tip"; document.body.appendChild(tip); }
+    tip.textContent = "";
+    el.getAttribute("data-tip").split("|").forEach(function (part, i) {
+      var node = document.createElement(i ? "span" : "b");
+      node.textContent = part;
+      tip.appendChild(node);
+    });
+    tip.hidden = false;
+    var x = e.clientX + 14, y = e.clientY + 14, r = tip.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - 10;
+    if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - 10;
+    tip.style.left = Math.max(8, x) + "px";
+    tip.style.top = Math.max(8, y) + "px";
+  }
+  document.addEventListener("pointermove", show);
+  document.addEventListener("pointerdown", show);
+  document.addEventListener("scroll", function () { if (tip) tip.hidden = true; }, true);
+})();

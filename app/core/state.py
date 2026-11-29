@@ -22,6 +22,7 @@ import pandas as pd
 import hashlib
 import io
 import json
+from pathlib import Path
 import os
 import sys
 import threading
@@ -36,6 +37,10 @@ from app.helper.helper__app_data import create_data_filters, group_options
 from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
 from app.core.search_index import search_dataset
+from app.core.catalogue_summary import build_summary
+from app.core.explore_data import build_explore
+from app.core.explore_render import render as render_explore
+from app.core.explore_faq import with_questions
 
 # Global cache for app data (lazy initialization). gunicorn runs threaded workers (Procfile), so the first requests
 # can arrive together: the lock makes sure the data is loaded once per worker.
@@ -49,6 +54,17 @@ DATASET_ENCODINGS = {"br": ".json.br", "gzip": ".json.gz"}
 # The list view's columns from the objects dataset: what it shows, plus the element set it places objects with
 LIST_COLUMNS = list(dict.fromkeys(["satcat_id", "object_name", "object_id", "object_type", "operational_status",
                                    "orbit_class", "launch_year", "owner_country", *OMM_FIELDS_OBJECTS.values()]))
+
+
+def _detail_records(dataset):
+    '''object_detail's records from the app's copy ({encoding: {"body", "sha256"}}), or None when the dataset isn't
+    published or can't be read: the home page then leaves out what needs it (D-059).'''
+    import gzip
+    try:
+        doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
+        return doc["records"] if doc.get("dataset") == "object_detail" else None
+    except Exception:   # absent or unreadable: optional
+        return None
 
 
 def _dataset_entry(name, encoded):
@@ -206,6 +222,16 @@ def initialise_app_data():
     datasets["search"] = _dataset_entry("search", search_dataset(objects_doc))
     print(f" - Search list: {len(objects_doc['records']):,} objects, "
           f"{len(datasets['search']['br']['body']):,} bytes (Brotli)")
+    # The catalogue at a glance (home page and Explore pages, D-059): counted once, here, from the datasets
+    # themselves. object_detail (operators, the records strip) is parsed for the count and dropped again.
+    detail_records = _detail_records(datasets.get("object_detail"))
+    summary = build_summary(objects_doc["records"], detail_records)
+    # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
+    # the catalogue is too thin to draw (a cut-down data set): the pages then fall back to their plain tables.
+    explore_html = draw_explore(objects_doc["records"], detail_records)
+    del detail_records
+    print(f" - Catalogue summary: {summary['totals']['tracked']:,} tracked, {summary['totals']['working']:,} working; "
+          f"details {'read' if summary['records'] else 'not published'}")
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
@@ -229,6 +255,8 @@ def initialise_app_data():
     app_data['data']['tbl_col_map'] = tbl_column_map
     app_data['data']['datasets'] = datasets   # served by app/core/data_files.py
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
+    app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
+    app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
 
     # Visualisation filters
     app_data['filter'] = dict()
@@ -240,6 +268,19 @@ def initialise_app_data():
     app_data['viz_2d']['base_figure'] = figure_2d
 
     return app_data
+
+def draw_explore(objects, details):
+    """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn."""
+    agg = build_explore(objects, details)
+    if not agg:
+        return {}
+    world = json.loads((Path(__file__).parent / "data" / "world_110m.json").read_text(encoding="utf-8"))
+    try:
+        return with_questions(agg, render_explore(agg, world))
+    except (IndexError, KeyError, ZeroDivisionError, ValueError) as error:
+        print(f" - Explore views not drawn ({type(error).__name__}: {error}); showing the plain tables instead")
+        return {}
+
 
 def get_app_data():
     """Lazy initialization singleton"""

@@ -1,0 +1,39 @@
+/* Questions and answers (D-059): the FAQ page and the questions under each Explore view. */
+.x-frame .x-topicnav a:nth-child(2) { border-left-color: var(--line); color: var(--muted); }
+.x-frame .x-topicnav a:hover, .x-frame .x-topicnav a:focus-visible { border-left-color: var(--accent); color: var(--fg); }
+.x-frame .x-topic { scroll-margin-top: 70px; }
+.x-frame .x-qa summary:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .x-ans a { color: var(--accent-hi); }
+.x-frame .x-inlab { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.x-frame .x-cite a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.x-frame .x-cite a:hover { color: var(--fg); }
+.x-frame .x-pagefaq { margin-top: 44px; padding-top: 22px; border-top: 1px solid var(--line); }
+.x-frame .x-pagefaq h2 { font-size: 20px; margin: 0 0 6px; }
+.x-frame .x-morefaq { margin: 14px 0 0; font-size: 15px; }
+.x-frame .x-morefaq a { color: var(--accent-hi); text-decoration: none; }
+.x-frame .x-morefaq a:hover { text-decoration: underline; }
+@container (max-width: 700px) { .x-frame .x-topicnav a:nth-child(2) { border-color: var(--line); } }
+@media (max-width: 700px) { .x-frame .x-topicnav a:nth-child(2) { border-color: var(--line); } }
+/* the FAQ page: topics are the page, each opening its questions, at every width (owner, 29 Nov) */
+.x-frame .x-faqpage .x-faqmain { max-width: 780px; border-top: 1px solid var(--line); }
+.x-frame .x-faqpage .x-topic + .x-topic { margin-top: 0; }
+.x-frame .x-faqpage .x-topic { border-bottom: 1px solid var(--line); scroll-margin-top: 70px; }
+.x-frame .x-faqpage .x-topic h2 { margin: 0; font-size: 19px; }
+.x-frame .x-faqpage .x-thead { all: unset; font: inherit; color: inherit; display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 16px 2px; cursor: pointer; }
+.x-frame .x-faqpage .x-thead:hover { color: var(--accent-hi); }
+.x-frame .x-faqpage .x-thead:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .x-faqpage .x-thead small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.x-frame .x-faqpage .x-thead i { font-style: normal; font-weight: 400; font-size: 20px; color: var(--accent-hi); }
+.x-frame .x-faqpage .x-thead i::before { content: "+"; }
+.x-frame .x-faqpage .x-topic.x-open .x-thead i::before { content: "\2013"; }
+.x-frame .x-faqpage .x-tbody { display: none; padding: 0 0 10px 14px; }
+.x-frame .x-faqpage .x-topic.x-open .x-tbody { display: block; }
+.x-frame .x-faqpage .x-tbody .x-qa:last-child { border-bottom: 0; }
+.x-frame .x-faqpage .x-tbody .x-qa summary { font-size: 16px; }
+@container (max-width: 700px) { .x-frame .x-faqpage .x-topic h2 { font-size: 17px; } .x-frame .x-faqpage .x-thead { padding: 14px 2px; } .x-frame .x-faqpage .x-tbody { padding-left: 10px; } }
+/* "Open all": laptops only */
+.x-frame .x-faqtools { max-width: 780px; display: flex; justify-content: flex-end; margin: -6px 0 8px; }
+.x-frame .x-openall { all: unset; font: inherit; font-size: 14px; color: var(--accent-hi); cursor: pointer; padding: 4px 2px; }
+.x-frame .x-openall:hover { text-decoration: underline; }
+.x-frame .x-openall:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+@container (max-width: 700px) { .x-frame .x-faqtools { display: none; } }

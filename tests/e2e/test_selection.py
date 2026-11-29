@@ -95,6 +95,27 @@ def test_click_selects_and_the_panel_shows_the_headline_and_sources(page, viewer
     check_security(page)
 
 
+def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
+    """D-061: the Operator line and the one-line description use the grouped operator name, the one the Explore pages
+    count by; the Owner line keeps GCAT's own name for the organisation."""
+    open_viewer(page, viewer_url)
+    records = {r["satcat_id"]: r for r in sample_records()["records"]}
+    regrouped = [d for d in detail_records().values()
+                 if d["operator_group_name"] and d["operator_group_name"] != d["operator_name"]
+                 and d["operator_group_name"] not in " ".join(d["owner_org_names"])
+                 and records[d["satcat_id"]]["object_type"] == "PAYLOAD"]
+    assert regrouped, "the sample has no payload whose grouped operator name differs from GCAT's own"
+    det = regrouped[0]
+    page.evaluate(f"window.sattrackViewer.selectSatcat({det['satcat_id']})")
+    wait_detail(page)
+    panel = page.locator("#sattrack-select")
+    expect(panel.locator(".sattrack-select-desc")).to_contain_text(det["operator_group_name"])
+    facts = panel.locator(".sattrack-select-facts")
+    expect(facts).to_contain_text(det["operator_group_name"])       # Operator: grouped
+    expect(facts).to_contain_text(det["owner_org_names"][0])        # Owner: GCAT's own name
+    assert page.errors == []
+
+
 def geodetic(x, y, z):
     """WGS84 latitude, longitude (degrees) and height (km) from Earth-fixed km: Bowring's iteration, written here."""
     a, f = 6378.137, 1 / 298.257223563

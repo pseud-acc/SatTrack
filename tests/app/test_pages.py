@@ -1,0 +1,153 @@
+"""Page tests: the home page and the Explore, Sources and FAQ pages (D-059), through the router callback
+(/_dash-update-component), on the sample data.
+
+Scope: the hero's figures are the sample's own, worked out here with plain pandas (never with the app's summary
+code), in the agreed wording; the home page is the hero, the quick links and one way into Explore; every link on the
+pages leads to a page the router knows, the tracker, or an external publisher; each Explore page and the FAQ fetches
+its server-drawn view (the views themselves: tests/app/test_explore.py); the credits and the conjunction caution; no
+claim the app can't back ("open source" waits for the licence task, 3.7).
+"""
+import gzip
+import json
+import re
+
+import pandas as pd
+import pytest
+
+from _support import APP_DATA_DIR, objects_sample
+from app.callbacks.callback_navbar import page_for
+from app.core.catalogue_summary import VIEWS
+
+
+def text(children):
+    if children is None:
+        return ""
+    if isinstance(children, (str, int, float)):
+        return str(children)
+    if isinstance(children, list):
+        return " ".join(text(c) for c in children)
+    return text(children.get("props", {}).get("children"))
+
+
+def walk(node):
+    if isinstance(node, list):
+        for c in node:
+            yield from walk(c)
+    elif isinstance(node, dict):
+        yield node
+        yield from walk(node.get("props", {}).get("children"))
+
+
+def page(callbacks, path):
+    status, out = callbacks.call("page-content", "url.pathname", **{"url.pathname": path})
+    assert status == 200
+    return out["page-content.children"]
+
+
+def by_id(tree, cid):
+    return next(n for n in walk(tree) if n.get("props", {}).get("id") == cid)
+
+
+def links(tree):
+    return [n["props"]["href"] for n in walk(tree) if isinstance(n.get("props", {}).get("href"), str)]
+
+
+@pytest.fixture(scope="module")
+def objects():
+    return objects_sample()
+
+
+@pytest.fixture(scope="module")
+def details():
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "object_detail.json.gz").read_bytes()))
+    return pd.DataFrame.from_records(doc["records"])
+
+
+@pytest.fixture(scope="module")
+def working(objects):
+    return objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
+
+
+def test_hero_states_the_samples_own_numbers_in_the_agreed_words(callbacks, objects, working):
+    home = page(callbacks, "/")
+    assert text(by_id(home, "home-title")) == f"{len(objects):,} tracked objects in Earth orbit."
+    assert text(by_id(home, "home-lede")) == (
+        f"{len(working):,} working satellites, alongside inactive satellites, rocket bodies and debris. "
+        "Explore them live on one globe, by owner, mission, constellation and orbit.")
+    assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
+
+
+@pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq"] + [f"/explore/{k}" for k in VIEWS])
+def test_every_link_leads_somewhere(callbacks, path):
+    """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
+    or without a selection hash), or a publisher's site."""
+    for href in links(page(callbacks, path)):
+        if href.startswith("https://"):
+            continue
+        target = href.split("#")[0]
+        assert target == "/" or page_for(target) != "home", href
+        if target.startswith("/explore/"):
+            assert target.split("/explore/")[1] in VIEWS, href
+        if "#" in href:
+            assert re.fullmatch(r"/sat_visualisation#v=1&sat=[1-9][0-9]*", href), href
+
+
+def test_home_is_the_hero_the_quick_links_and_one_way_into_explore(callbacks):
+    """Owner, 29 Nov: a minimal home page. No tiles, records strip or second button; the quick links are drawn by
+    the server (tests/app/test_explore.py) and fetched into #home-quick."""
+    home = page(callbacks, "/")
+    assert by_id(home, "home-quick")["props"]["data-st-fragment"] == "/explore/fragment/quick"
+    assert by_id(home, "home-explore")["props"]["href"] == "/explore"
+    ids = {n.get("props", {}).get("id") for n in walk(home)}
+    assert not {i for i in ids if isinstance(i, str) and (i.startswith("tile-") or i == "home-records")}
+    assert [h for h in links(home) if h.startswith("/")] == ["/sat_visualisation", "/explore", "/sources"]
+
+
+def test_quick_links_offer_only_what_the_data_holds(client, objects):
+    """A quick link is shown only if its object or group is in the data, so none can lead nowhere."""
+    import html as html_lib
+    text = html_lib.unescape(client.get("/explore/fragment/quick").get_data(as_text=True))
+    ids = set(objects["satcat_id"])
+    for satcat_id in (25544, 48274, 20580, 25867):
+        assert (f"#v=1&sat={satcat_id}" in text) == (satcat_id in ids), satcat_id
+    constellations = set(objects["satellite_constellation_name"].dropna())
+    for name in ("Starlink", "OneWeb"):
+        assert (f"?constellation={name}" in text) == (name in constellations), name
+    systems = {s for v in objects["satellite_system_names"] for s in (v or [])}
+    for name in ("GPS", "Galileo"):
+        assert (f"?system={name}" in text) == (name in systems), name
+
+
+DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]
+
+
+@pytest.mark.parametrize("path,view", [("/explore", "summary"), ("/faq", "faq")] + [(f"/explore/{k}", k) for k in DRAWN])
+def test_a_page_fetches_its_view(callbacks, path, view):
+    """Each Explore page and the FAQ is a host element that assets/09_explore.js fills from the server-drawn view."""
+    hosts = [n["props"]["data-st-fragment"] for n in walk({"props": {"children": page(callbacks, path)}})
+             if "data-st-fragment" in n.get("props", {})]
+    assert hosts == [f"/explore/fragment/{view}"]
+
+
+def test_explore_menu_lists_every_view():
+    from app.layouts.layout_pages import explore_links
+    assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/explore")] + [
+        (k, f"/explore/{k}") for k in ("constellations", "systems", "operators", "countries", "missions", "orbits",
+                                       "launches", "junk")]
+
+
+def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
+    tree = page(callbacks, "/sources")
+    whole = text(tree)
+    for credit in ("USSPACECOM via Space-Track.org", "GCAT (J. McDowell, planet4589.org)", "CelesTrak (Dr T.S. Kelso)",
+                   "CC BY 4.0"):
+        assert credit in whole
+    assert text(by_id(tree, "sources-caution")) == (
+        "Public element sets must not be used for conjunction (collision) assessment.")
+
+
+@pytest.mark.parametrize("path", ["/", "/sources"])
+def test_no_claim_the_app_cannot_back(callbacks, path):
+    whole = text(page(callbacks, path)).lower()
+    for claim in ("open source", "open-source", "pass overhead", "15,000+"):
+        assert claim not in whole

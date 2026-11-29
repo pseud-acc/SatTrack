@@ -34,7 +34,29 @@ from app.core import filter_spec
 
 
 ## --- Define Dash layout ----
-def create_dash_layout(app):
+def preset_from(search, options):
+    """Filter values from a tracker link's query string (?constellation=Starlink&status=All&types=all): only known
+    controls, only values the panel offers. Anything else is ignored, so a mistyped link opens the usual view."""
+    from urllib.parse import parse_qs
+    from app.helper.helper__app_data import DEFAULT_ORBITS
+    query = parse_qs((search or "").lstrip("?")[:2000])
+    preset = {}
+    for key in ("constellation", "system", "owner", "launchvehicle", "purpose"):
+        offered = {(o["value"] if isinstance(o, dict) else o) for o in options.get(key, [])}
+        values = [v for v in query.get(key, []) if v in offered]
+        if values:
+            preset[key] = values
+    orbits = [v for v in query.get("orbit", []) if v in DEFAULT_ORBITS]
+    if orbits:
+        preset["orbit"] = orbits
+    if query.get("status", [""])[0] in ("All", "Active", "Inactive"):
+        preset["status"] = query["status"][0]
+    if query.get("types", [""])[0] == "all":
+        preset["types"] = ["PAYLOAD", "ROCKET BODY", "DEBRIS"]
+    return preset
+
+
+def create_dash_layout(app, search=None):
     """
     Create the main Dash layout for satellite visualization page.
 
@@ -54,6 +76,8 @@ def create_dash_layout(app):
     # positions with no round trip (D-042) and every view starts from the same spec. The panel's count, type counts,
     # chips and row summaries for the same values are rendered too (3.3b), so nothing runs at load.
     start = default_controls()
+    preset = preset_from(search, options)
+    start.update(preset)
     start_spec = filter_spec.validate(sidebar_filter_spec(**start))
     summary = panel_summary(filter_table, start)
 
@@ -82,6 +106,12 @@ def create_dash_layout(app):
 
     ], fluid=True, className="st-tracker px-2 px-md-3 pt-2 pt-md-3")
 
+    if preset:   # the controls open showing the link's values
+        from app.helper.helper__filter_display import CONTROLS
+        wanted = {CONTROLS[k]: v for k, v in preset.items()}
+        for component in layout._traverse():
+            if getattr(component, "id", None) in wanted:
+                component.value = wanted[component.id]
     return layout
 
 
