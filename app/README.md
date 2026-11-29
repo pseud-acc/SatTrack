@@ -104,6 +104,8 @@ synced folder), then `SATTRACK_CESIUM_VIEWER=1 SATTRACK_APP_DATA_DIR=tests/app_d
 |---|---|
 | `/` | Home: what the app does, data sources and their required credits, link to the tracker |
 | `/sat_visualisation` | Live tracker: filter sidebar, 3D globe, 2D map and table tabs |
+| `/satellite/<SATCAT number>` | One object's page (D-062): the details card's facts with sources and a citation. Not a Dash page: `core/satellite_page.py` writes the whole HTML document on the server, so search engines and link previews can read it; `static/pages/satellite.js` adds the phone menu and the copy buttons |
+| `/sitemap.xml`, `/robots.txt` | The site's pages and every object's page; robots names the sitemap (`core/satellite_page.py`) |
 
 | Callback module | Inputs | Updates |
 |---|---|---|

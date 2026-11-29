@@ -251,7 +251,7 @@ Each phase's hours are the sum of its task estimates, done tasks included; the p
 
 5.3 `feature/rollup-views` (optional) — Simple views by owner, manufacturer, bus, constellation that set the filter spec and fly the camera to the selection. (~2 h)
 
-5.4 `feature/satellite-page` — A shareable page per satellite (`/satellite/<id>`) built from the detail panel, linkable from search results and the globe, and indexable by search engines (README planned item "Satellite informational page"). Do it before 5.3. First on the analyst track, straight after 3.4. (~2 h)
+5.4 `feature/satellite-page` — **Done** (D-062): `/satellite/<SATCAT number>`, written in full by the server (title, description, canonical address; reads without JavaScript), linked from the details card ("Page") and linking back into the tracker with the object selected; `/sitemap.xml` and `/robots.txt`. Follow-ups in D-062: links from the search list's rows, the list view and the Explore pages; structured data. Original scope: A shareable page per satellite (`/satellite/<id>`) built from the detail panel, linkable from search results and the globe, and indexable by search engines (README planned item "Satellite informational page"). Do it before 5.3. First on the analyst track, straight after 3.4. (~2 h)
 
 5.5 `feature/list-download` — Download the objects matching the current filters as CSV, with the field names of the data contract, the as-of dates and the citation (USSPACECOM via Space-Track.org with the conjunction caution; GCAT CC-BY; CelesTrak for groupings) in the file. Added 28 Nov 2026 for analysts and journalists. (~2 h)
 

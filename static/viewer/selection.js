@@ -12,7 +12,8 @@
 //   an uncertain catalogue match);
 // - toggles for the orbit (one period, the past half faded), the ground track (half a period back, one ahead) and a
 //   camera that follows it (D-019); "Link" copies a link that opens the globe with it selected (D-024's hash,
-//   version and satellite only), "Cite" copies a one-line citation.
+//   version and satellite only), "Cite" copies a one-line citation, "Page" opens the object's own page
+//   (/satellite/<SATCAT number>, D-062).
 // The panel is a card at the bottom on phones and a side panel on wider screens. Exact values only: masses in kg,
 // no comparisons (owner, 28 Nov 2026). The details come from the object_detail dataset, which the worker fetches on
 // the first selection (D-054); until then, or if it can't be had, the panel shows the objects dataset's fields.
@@ -81,6 +82,8 @@ export function parseHash(hash) {
   return { satcatId: Number(sat) };
 }
 export const hashFor = (satcatId) => `#v=1&sat=${satcatId}`;
+// The object's own page (app/core/satellite_page.py, D-062)
+export const pageFor = (satcatId) => `/satellite/${Number(satcatId)}`;
 
 // The status line: Space-Track's type and SatTrack's status, then GCAT's operating and transmitting detail.
 // The type and status are in the description (describe); this line is GCAT's operating / transmitting detail.
@@ -467,6 +470,11 @@ export class Selection {
       b.addEventListener("click", () => this.copy(key, b));
       this.buttons[key] = b; actions.append(b);
     }
+    // "Page": the object's own page (/satellite/<SATCAT number>, roadmap 5.4, D-062), with these details at an
+    // address that can be shared, cited and found by search engines. A plain link; render() sets its address.
+    const pageLink = this.pageEl = el("a", "sattrack-select-copy sattrack-select-page", "Page");
+    pageLink.id = "sattrack-select-page"; pageLink.title = "Open this object's page";
+    actions.append(pageLink);
     this.sectionsEl = el("div", "sattrack-select-sections");
     this.noteEl = el("div", "sattrack-select-note");
     // The drag bar, name, – and × stay in view while the details scroll (owner, 28 Nov 2026)
@@ -541,6 +549,7 @@ export class Selection {
     if (!r) return;
     this.nameEl.textContent = displayName(r);
     this.descEl.textContent = describe(r, d);
+    this.pageEl.href = pageFor(r.satcat_id);
     this.statusEl.textContent = statusLine(r, d);
     const f = this.factsEl;
     f.textContent = "";
