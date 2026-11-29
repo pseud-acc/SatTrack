@@ -85,3 +85,6 @@
   .x-frame .x-qchips .x-chip { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 6px; font-size: 13px; white-space: nowrap; }
 }
 @container (max-width: 335px) { .x-frame .x-qcards { grid-template-columns: 1fr; } }
+/* constellation cards: the sparkline's caption sits on its own line under the year ticks, so the three never run
+   together on a narrow card (owner, 29 Nov) */
+.x-frame .x-cc-cap { font-size: 11px; color: var(--muted); margin-top: 1px; }

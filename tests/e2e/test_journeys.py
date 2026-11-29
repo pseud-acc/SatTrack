@@ -181,6 +181,30 @@ def test_home_quick_links_share_one_line_per_card_on_a_phone(browser, base_url, 
         context.close()
 
 
+def test_constellation_card_axis_labels_do_not_run_together_on_a_phone(browser, base_url):
+    """Owner, 29 Nov 2026: on a phone the sparkline's year ticks and its caption ran together ("1997launched per
+    year, 2026"). The two years share a line at the ends of the axis; the caption is on its own line beneath."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/explore/constellations", wait_until="domcontentloaded")
+        expect(pg.locator(".x-ccard").first).to_be_visible(timeout=TIMEOUT)
+        cards = pg.evaluate("""() => [...document.querySelectorAll('.x-ccard')].map(card => {
+            const [a, b] = [...card.querySelectorAll('.x-cc-axis span')].map(s => s.getBoundingClientRect());
+            const cap = card.querySelector('.x-cc-cap');
+            const box = cap.getBoundingClientRect();
+            const lh = parseFloat(getComputedStyle(cap).lineHeight) || box.height;
+            return {sameLine: Math.abs(a.top - b.top) < 1, apart: b.left - a.right, below: box.top >= a.bottom - 1,
+                    capLines: Math.round(box.height / lh)};
+        })""")
+        assert cards
+        for card in cards:
+            assert card["sameLine"] and card["apart"] > 20 and card["below"] and card["capLines"] == 1, card
+    finally:
+        context.close()
+
+
 def pick_satellite(page, satcat_id):
     """Pick one satellite in the search list (D-052) while the 2D map or list tab is open, where a pick filters to it
     (on the globe a pick selects it instead, roadmap 3.4): type its SATCAT number, click its row, wait for its chip."""
