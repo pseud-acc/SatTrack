@@ -406,7 +406,6 @@ def render(A, topo):
 
 
     # ================================================================ round 2 (owner's notes, 29 Nov)
-    _re = re
 
 
     def retitle(text, pairs):
@@ -418,21 +417,6 @@ def render(A, topo):
 
     # ---- home: quick links as cards
     GICON = {"Space stations": "Spaceship", "Space telescopes": "Astronomy", "Constellations": "Communications", "Navigation systems": "Navigation"}
-
-    # ---- operators: one row per organisation (names that differ only by a site or affiliate suffix are joined)
-    def op_base(nm):
-        b = _re.split(r"\s*[/(]", nm)[0].strip()
-        return _re.sub(r"^Eut\.\s*", "", b)
-
-
-    DISPLAY = {"One Web": "OneWeb"}
-    joined = {}
-    for o in A["operators_all"]:
-        if o["name"].startswith("Unknown"):
-            continue
-        k = op_base(o["name"])
-        j = joined.setdefault(k, {"name": DISPLAY.get(k, k), "w": 0, "cls": o["cls"], "parts": []})
-        j["w"] += o["w"]; j["parts"].append(o["name"])
 
     # ---- rockets: a line-up sized by objects still in orbit (area in proportion)
     STYLE = {"Falcon": "fairing", "Chang Zheng": "boost2", "Kosmos": "plain", "Delta": "strap", "Proton": "flare", "Tsiklon": "plain",
@@ -592,20 +576,16 @@ def render(A, topo):
                       + table(cs, "wird", "Owner", 14) + "</div>"
                       '<p class="srcline">Owner from Space-Track.org and GCAT. An object with several owners is counted under the first on record.</p>')
 
-    # ---- operators: looser joins, type icons, area by type
-    FIRST = {"USAF": "US Air Force", "USSF": "US Space Force", "PLA": "PLA", "VVKO": "VVKO", "NASA": "NASA", "ICEYE": "ICEYE", "Intelsat": "Intelsat",
-             "Echostar": "Echostar", "SES": "SES", "O3B": "SES", "Yaogan": "Yaogan"}
+    # ---- operators: one row per operator, as the pipeline groups them (operator_group_name, D-061); type icons
     joined = {}
     for o in A["operators_all"]:
         if o["name"].startswith("Unknown"):
             continue
-        k = op_base(o["name"])
-        k = FIRST.get(_re.split(r"[\s/(-]", k)[0], k)
-        j = joined.setdefault(k, {"name": DISPLAY.get(k, k), "w": 0, "cls": C_() , "parts_": []})
-        j["w"] += o["w"]; j["cls"][o["cls"]] += o["w"]; j["parts_"].append(o["name"])
+        j = joined.setdefault(o["name"], {"name": o["name"], "w": 0, "cls": C_()})
+        j["w"] += o["w"]; j["cls"][o["cls"]] += o["w"]
     TKEY = {"Business (commercial)": "com", "Civil": "civ", "Defense": "def", "Amateur/academic/non-profit": "aca"}
     TNAME = {"com": "Commercial", "civ": "Civil", "def": "Defence", "aca": "Academic and non-profit"}
-    ops = sorted(({"name": v["name"], "w": v["w"], "t": v["w"], "key": TKEY.get(v["cls"].most_common(1)[0][0], "com"), "n_names": len(v["parts_"])}
+    ops = sorted(({"name": v["name"], "w": v["w"], "t": v["w"], "key": TKEY.get(v["cls"].most_common(1)[0][0], "com")}
                   for v in joined.values()), key=lambda x: -x["w"])
     TICON = {
         "com": '<rect x="4" y="8" width="16" height="12" rx="1.5"/><path d="M9 8V5.500h6V8M4 13h16M11 13v2h2v-2"/>',
@@ -642,7 +622,7 @@ def render(A, topo):
                       + '<p class="hint">Each block is one operator, sized by its working satellites.</p></div>'
                       + f'<div class="panel"><div class="phead"><h2>The twelve largest</h2></div>{toplist}</div>'
                       + '<h2 class="sechead">By kind of operator</h2>' + typetiles +
-                      '<p class="srcline">Operator and ownership class from GCAT. Entries GCAT lists separately by site, affiliate or branch are shown as one operator.</p>')
+                      '<p class="srcline">Operator and ownership class from GCAT. An organisation GCAT lists under several names, over time or by site, is shown as one operator.</p>')
 
     # ---- constellations: one card each, satellites as dots around the Earth
     def swarm(count_w, count_i, per=10, gap=4.6):
@@ -679,16 +659,10 @@ def render(A, topo):
     MSHORT = {"Communications": "Communications", "Imaging (optical)": "Imaging", "Imaging (radar)": "Radar imaging"}
 
 
-    def opname(nm):
-        k = op_base(nm)
-        k = FIRST.get(_re.split(r"[\s/(-]", k)[0], k)
-        return DISPLAY.get(k, k)
-
-
     def ccard(c, lead=False):
         info = CI[c["name"]]
         m = info["mission"] or "Communications"
-        facts = (f'<div class="cfacts"><span>{icon(m)}{MSHORT.get(m, m)}</span><span>{esc(ONAME.get(info.get("orbit"), "") + ", " if info.get("orbit") else "")}{n(int(round(info["alt"], -1)))} km</span><span>{esc(opname(info["operator"] or ""))}</span></div>')
+        facts = (f'<div class="cfacts"><span>{icon(m)}{MSHORT.get(m, m)}</span><span>{esc(ONAME.get(info.get("orbit"), "") + ", " if info.get("orbit") else "")}{n(int(round(info["alt"], -1)))} km</span><span>{esc(info["operator"] or "")}</span></div>')
         yrs = info["years"]
         first = min(int(y) for y in yrs) if yrs else ""
         inact = f' · {n(c["i"])} inactive' if c["i"] else ""

@@ -20,6 +20,12 @@ def kind(record: dict) -> str:
     return "r" if record["object_type"] == "ROCKET BODY" else "d"
 
 
+def operator_of(detail: dict) -> str | None:
+    """An object's operator as one name per organisation: the pipeline's operator_group_name (D-061: GCAT's phases and
+    sites of one organisation under one name), or operator_name in a data set published before that field."""
+    return detail.get("operator_group_name") or detail.get("operator_name")
+
+
 def _group(objects, key, multi=False):
     groups = defaultdict(Counter)
     for r in objects:
@@ -58,7 +64,7 @@ def build_explore(objects: list[dict], details: list[dict] | None) -> dict | Non
     ops, opclass = Counter(), defaultdict(Counter)
     for r in objects:
         if kind(r) == "w":
-            name = det[r["satcat_id"]]["operator_name"]
+            name = operator_of(det[r["satcat_id"]])
             if name:
                 ops[name] += 1
                 for c in r["ownership_class_labels"]:
@@ -107,8 +113,8 @@ def build_explore(objects: list[dict], details: list[dict] | None) -> dict | Non
         alts = [(det[r["satcat_id"]]["apoapsis"] + det[r["satcat_id"]]["periapsis"]) / 2 for r in working
                 if det[r["satcat_id"]]["apoapsis"] is not None and det[r["satcat_id"]]["periapsis"] is not None]
         mission = Counter(m for r in working for m in r["mission_category_labels"]).most_common(1)
-        operator = Counter(det[r["satcat_id"]]["operator_name"] for r in working
-                           if det[r["satcat_id"]]["operator_name"]).most_common(1)
+        operator = Counter(operator_of(det[r["satcat_id"]]) for r in working
+                           if operator_of(det[r["satcat_id"]])).most_common(1)
         years = Counter(r["launch_year"] for r in members if r["launch_year"])
         orbit = Counter(r["orbit_class"] for r in working if r["orbit_class"]).most_common(1)
         info[cname] = {"alt": statistics.median(alts) if alts else 0, "mission": mission[0][0] if mission else None,

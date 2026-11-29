@@ -1008,8 +1008,8 @@ bare minimum for data communication"; the old page made claims the app couldn't 
 build); bar previews on the summary cards; operator and kind of operator in one chart; a wrapped, scrolling or
 drop-down topic picker for the FAQ; a typed-in headline number; "open source" before the licence task; a second font.
 
-**Deviations and open points.** A hand-written rule in the app joins operator names GCAT lists separately: interim,
-to be replaced by a pipeline field (owner, 29 Nov); working satellites are blue here and red on the globe
+**Deviations and open points.** Operator names are grouped in the pipeline (D-061), not by a rule in the app; working
+satellites are blue here and red on the globe
 (accepted); chart colours are not yet design tokens; the
 drawing code is ported from the mockup generator (figures and links tested; restyle is follow-up); "space junk" now
 includes inactive satellites; ESA's and NASA's totals in the FAQ are dated quotes that will age. Re-entry history

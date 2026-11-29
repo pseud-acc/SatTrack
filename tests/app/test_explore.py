@@ -128,6 +128,36 @@ def test_constellation_orbit_is_its_working_satellites_most_common(agg, objects,
         assert counts[agg["constellation_info"][name]["orbit"]] == counts.max(), name
 
 
+def test_operators_are_counted_by_the_pipelines_grouped_name():
+    """D-061: the operator of an object is the pipeline's operator_group_name (one name for every GCAT phase or site
+    of an organisation); a data set published before that field falls back to operator_name. Hand-made records."""
+    from app.core.explore_data import build_explore, operator_of
+    objects = [dict(r, satcat_id=i + 1) for i, r in enumerate(read("objects.json.gz")[:4])]
+    for r in objects:
+        r.update(object_type="PAYLOAD", operational_status="Active", ownership_class_labels=["Business (commercial)"])
+    blank = dict.fromkeys(read("object_detail.json.gz")[0])
+    names = [("SpaceX/Seattle", "SpaceX"), ("SpaceX", "SpaceX"), ("One Web (NAA)", "OneWeb"), ("Kuiper Systems", "Kuiper Systems")]
+    details = [dict(blank, satcat_id=i + 1, operator_name=own, operator_group_name=grouped)
+               for i, (own, grouped) in enumerate(names)]
+    got = {o["name"]: o["w"] for o in build_explore(objects, details)["operators_all"]}
+    assert got == {"SpaceX": 2, "OneWeb": 1, "Kuiper Systems": 1}
+    older = [{k: v for k, v in d.items() if k != "operator_group_name"} for d in details]
+    got = {o["name"]: o["w"] for o in build_explore(objects, older)["operators_all"]}
+    assert got == {"SpaceX/Seattle": 1, "SpaceX": 1, "One Web (NAA)": 1, "Kuiper Systems": 1}
+    assert operator_of({"operator_name": None}) is None and operator_of({"operator_name": "A", "operator_group_name": None}) == "A"
+
+
+def test_the_operators_view_shows_the_datas_names_unchanged(client, details, objects, kinds):
+    """The app applies no joining rule of its own: every operator named on the view is a name in the data."""
+    column = "operator_group_name" if "operator_group_name" in details else "operator_name"
+    working = objects[kinds == "w"].merge(details[["satcat_id", column]], on="satcat_id", how="left")
+    in_data = set(working[column].dropna())
+    shown = re.findall(r'class="x-ol-name">([^<]*)<', fragment(client, "operators"))
+    assert shown and {html.unescape(name) for name in shown} <= in_data
+    top = working[column].dropna().value_counts()
+    assert html.unescape(shown[0]) in set(top[top == top.max()].index)
+
+
 def test_no_details_means_no_views(agg):
     from app.core.explore_data import build_explore
     assert build_explore(read("objects.json.gz"), None) is None

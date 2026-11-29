@@ -3,8 +3,7 @@
 **Status:** Accepted in two steps (owner). 28 Nov 2026: the top bar, the hero wording and the page structure. 29 Nov
 2026: the redesign of the home page, the Explore pages and the FAQ, chosen over four rounds of mockups and a local
 preview build; the same day, after the PR was up, the wording of the FAQ answers and the Explore pages ("wording is
-fine") and blue for working satellites on these pages. **Open:** operator names are to come from the pipeline (see
-"Open for the owner"). · **Date:** 2026-11-29 · **PRs:** this PR (`feature/home-page`)
+fine") and blue for working satellites on these pages; operator names come from the pipeline (D-061). · **Date:** 2026-11-29 · **PRs:** this PR (`feature/home-page`)
 **Component:** the top bar (`layout_navbar`), the router and the view route (`run_app.py`), the home page
 (`layout_home`), the Explore, Sources and FAQ pages (`layout_pages`), the start-up figures
 (`app/core/catalogue_summary.py`, `app/core/explore_data.py`), the drawn views (`app/core/explore_render.py`,
@@ -51,8 +50,8 @@ https://claude.ai/artifact/49L8VQJ1Gbz7oeq8rPcWxR (FAQ topic picker).
   - Satellite systems: the same concept (one dot per working satellite on the ring of its orbit), grouped by
     purpose, with what each is for, its owner, orbit mix and launch years.
   - Operators: an area chart of operators, the twelve largest, and icon tiles by kind of operator, kept separate
-    (not operator and kind in one chart). Names GCAT lists separately by site, affiliate or branch are joined (all
-    OneWeb together; looser cases too); the Chinese names stay separate.
+    (not operator and kind in one chart). Names GCAT lists separately are joined in the pipeline (D-061: all OneWeb
+    together, SpaceX with its sites); the Chinese names stay separate.
   - Space junk: a breakdown page (the card no longer opens the tracker): icon tiles for inactive satellites, rocket
     bodies and debris; where it is; where the debris came from; space junk by owner country.
   - Plain single-colour horizontal bars are avoided; bars coloured by kind are acceptable.
@@ -93,7 +92,7 @@ CelesTrak). A test allows links to those hosts only.
 ## Deviations and things to know
 | Item | What was built | Why / what it means |
 |---|---|---|
-| Operator names | A short hand-written rule in the app joins GCAT's separate names (suffixes after "/" and in brackets, a first-word list such as USAF, NASA, Intelsat, SES) | Interim. Owner, 29 Nov: the grouping must be present in the pipeline (a manual seed or similar), not kept in the app. A pipeline field replaces this rule in a follow-up PR |
+| Operator names | The view shows the pipeline's `operator_group_name` (D-061: GCAT's own organisation codes plus a three-row seed), falling back to `operator_name` in data published before that field | Owner, 29 Nov: the grouping must be present in the pipeline, not kept in the app. The first build's hand-written joining rule is removed. Merge this PR after D-061's field is published, or the view shows GCAT's names unjoined ("SpaceX/Seattle") until it is |
 | Working satellites' colour | Blue on these pages; the globe uses red for active | Accepted (owner, 29 Nov): "fit UX to use case - and blue works well here". The four kinds needed four colours that read together |
 | New colours | Chart colours are literal values in `assets/08_explore*.css`, mapped from the tokens where one exists | D-044's "tokens only" test covers the panel, home and viewer styles, not these files yet; follow-up |
 | Drawing code | `explore_render.py` is ported from the mockup generator, with unused parts removed (output verified identical before and after) | Its figures and links are tested; restyling it to the repo's conventions is follow-up work, not a behaviour change |
@@ -104,8 +103,6 @@ CelesTrak). A test allows links to those hosts only.
 | Search box in the hero; second font; "open source" | Still left out | As on 28 Nov: roadmap 3.9; D-044; roadmap 3.7 |
 
 ## Open for the owner
-- **Operator names from the pipeline.** The app-side joining rule is interim; the grouped operator name is to be a
-  pipeline field (design to be agreed: GCAT's own organisation codes, a small seed, or both).
 - **Three answers rest partly on SatTrack's own reading** (the wording itself is accepted): the USSR answer (the owner
   on record is the owner at launch; matches the data, not checked against GCAT's documentation); apogee and perigee
   (standard definitions; the cited NASA page does not use the terms); "Sputnik 1 is no longer in orbit" (from its
