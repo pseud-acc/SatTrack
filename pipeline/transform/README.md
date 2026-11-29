@@ -49,12 +49,12 @@ flowchart LR
 | Intermediate | `models/intermediate/<entity>/` | table | `intermediate` | Business logic: de-duplication, mapping tables, matching GCAT to Space-Track (`int__xsrc__*`) |
 | Marts | `models/marts/<entity>/` | table, **contract enforced** | `marts`, `marts_tracking` | What consumers read: dimensions and facts that only assemble intermediate models |
 
-The 11 marts, by folder:
+The 17 marts, by folder:
 
 | Folder | Marts |
 |---|---|
 | `tracking` | `fct__gp_elements`: newest GP element set per tracked object |
-| `satellite` | `fct__satellite_master`: one row per satellite, GCAT details joined to Space-Track; feeds the app |
+| `satellite` | `fct__satellite_master`: one row per satellite, GCAT details joined to Space-Track; feeds the app; `dim__satellite_constellation`, `dim__satellite_system`, `fct__satellite_system` (D-047); `fct__satellite_reentry`: one row per GCAT object that has come down to Earth, with `dim__reentry_status` (GCAT's own wording for how) and `fct__satellite_launch_cohort` (objects by decade of launch: still in orbit, came down), D-064 |
 | `launch` | `dim__launch_site`, `dim__launch_vehicle`, `fct__launch_event` |
 | `organisation` | `dim__org`, `fct__launch_agency_org`, `fct__satellite_manufacturer_org`, `fct__satellite_owner_org` |
 | `geography` | `dim__country`, `fct__satellite_owner_country` |

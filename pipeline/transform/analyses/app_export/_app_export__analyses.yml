@@ -34,6 +34,34 @@ analyses:
       flags, gcat_updated_at). From fct__satellite_master (enrichment, left join), scoped by fct__gp_elements.
       Gaps stay null; lists are always lists. scripts/export_app_csvs.py wraps it in the dataset envelope and
       validates every record against app/contracts/object_detail.schema.json.
+  - name: app__reentries_recent
+    description: >-
+      The reentries_recent dataset for the app (reentries_recent.json.br / .gz; docs/app-data-contract.md, decisions
+      D-010 and D-064, roadmap 7.5b): one record per object of GCAT's standard catalogue (the Space-Track catalogue)
+      that came down to Earth on its own in the 12 months before GCAT's last update, keyed by jcat (satcat_id is a
+      field, null until Space-Track numbers the object), with the marts' own column names: name, designation, broad
+      type, launch date, GCAT's status code with its name and whether it was a landing, the descent date with its
+      GCAT precision, days from launch to descent, GCAT's location where it gives one, and the owner's state code at
+      re-entry. From fct__satellite_reentry and dim__reentry_status. GCAT data only (CC BY 4.0); the envelope
+      carries GCAT's citation and no Space-Track caution. scripts/export_app_csvs.py validates every record against
+      app/contracts/reentries_recent.schema.json; the dataset is optional (left out, not fatal, if its marts are
+      missing or a check fails).
+  - name: app__reentry_summary
+    description: >-
+      The reentry_summary dataset for the app (reentry_summary.json.br / .gz; D-010, D-064, roadmap 7.5b): one
+      record per year of descent, broad object type and GCAT status code, keyed by those three fields together, with
+      the number of standard-catalogue objects that came down to Earth on their own and the median days from launch
+      to descent. Behind re-entries per year by kind, how they came down and time in orbit. From
+      fct__satellite_reentry and dim__reentry_status. GCAT data only. Validated against
+      app/contracts/reentry_summary.schema.json; optional.
+  - name: app__reentry_launch_cohorts
+    description: >-
+      The reentry_launch_cohorts dataset for the app (reentry_launch_cohorts.json.br / .gz; D-010, D-064, roadmap
+      7.5b): one record per decade of launch and broad object type, keyed by the two together, with how many
+      standard-catalogue objects were launched, how many GCAT says are still in orbit, how many came down to Earth
+      and how many ended another way. Behind share still in orbit by decade of launch. From
+      fct__satellite_launch_cohort. GCAT data only. Validated against
+      app/contracts/reentry_launch_cohorts.schema.json; optional.
   - name: app__last_data_update
     description: >-
       last_data_update.csv for the app: Source, Last Download, Last Update (dd/mm/YYYY, HH:MM:SS); rows SpaceTrack_GP

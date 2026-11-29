@@ -11,6 +11,11 @@ from __future__ import annotations
 
 import html
 import re
+import time
+from datetime import datetime, timezone
+
+from . import audit
+from .raw_writer import land_records
 
 CODE_LABELS_URL = "https://planet4589.org/space/gcat/web/cat/pcols.html"
 # label domain -> sentence that precedes its table on the page
@@ -63,3 +68,84 @@ def parse_code_labels(page: str) -> list[dict]:
         records += [{"domain": domain, "gcat_code": code, "gcat_meaning": meaning, "short_label": label}
                     for (code, meaning), label in zip(rows, labels)]
     return records
+
+
+# --- Phase status codes (roadmap 7.5b, D-064) -------------------------------------------------------
+PHASE_STATUS_URL = "https://planet4589.org/space/gcat/web/intro/phases.html"
+PHASE_STATUS_HEADER = ["Status value", "Description", "Interpretation", "Externality"]
+
+
+def parse_phase_statuses(page: str) -> list[dict]:
+    """GCAT's table of phase status codes (phases.html), verbatim: one record per code with GCAT's description,
+    interpretation and externality, and the heading of the group it is listed under (what the Dest field holds).
+    A code written "TOA (was ALO)" keeps the current code and drops the bracketed note.
+    Raises GcatDocsError when the table's header is missing, no row parses or a code repeats."""
+    marker = "<TH>".join(PHASE_STATUS_HEADER[:2])
+    i = page.find("<TR><TH>" + marker)
+    if i < 0:
+        raise GcatDocsError(f"status table header not found on {PHASE_STATUS_URL} (page layout changed?)")
+    k = page.upper().find("</TABLE", i)
+    records, group = [], None
+    for row in re.findall(r"<TR>(.*?)</TR>", page[i:k], flags=re.I | re.S):
+        cells = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", c))).strip()
+                 for c in re.split(r"<T[DH][^>]*>", row, flags=re.I)[1:]]
+        if cells == PHASE_STATUS_HEADER:
+            continue
+        if len(cells) == 1:                     # a group heading spanning the table
+            group = cells[0]
+            continue
+        if len(cells) not in (3, 4) or not cells[0] or not cells[1]:   # GCAT leaves the last cell off one row (EN)
+            raise GcatDocsError(f"unexpected status row on {PHASE_STATUS_URL}: {cells!r}")
+        cells = (cells + [""])[:4]
+        records.append({"status_code": re.sub(r"\s*\(.*\)$", "", cells[0]), "status_description": cells[1],
+                        "status_interpretation": cells[2], "status_externality": cells[3],
+                        "status_group": group})
+    codes = [r["status_code"] for r in records]
+    dupes = sorted({c for c in codes if codes.count(c) > 1})
+    if not records or dupes:
+        raise GcatDocsError(f"status table on {PHASE_STATUS_URL}: no rows parsed or repeated codes {dupes}")
+    return records
+
+
+def ingest_doc_table(con, ops, ctx, name: str, url: str, parser, *, get, is_fresh, keep_last: bool = False):
+    """Land one of GCAT's code tables (the code labels of pcols.html, the phase status codes of phases.html) as
+    raw_jsr.<name>, parsed from its documentation page by `parser`. `get(url)` returns (response, retries) and raises
+    RuntimeError when it gives up; `is_fresh(table)` says whether the landed copy is young enough to reuse.
+
+    A failed download or a layout change raises, so the enrichment unit keeps its last good build instead of losing
+    the codes' meanings. With keep_last (the phase status codes, D-064) the landed copy is kept instead when there
+    is one: the failure is recorded in audit.ingestion_call and returned as the table's result, and the copy's age
+    shows in the jsr source's freshness check. Without a landed copy the failure raises either way."""
+    table = f"raw_jsr.{name}"
+    if is_fresh(table):
+        audit.record_call(ops, ctx.run_id, source="jsr", target_table=table, url=url,
+                          started_at=datetime.now(timezone.utc), duration_s=0.0, http_status=None, bytes=0, rows=None,
+                          retries=0, flag_skipped_fresh=1, error=None)
+        return "skipped_fresh"
+    t0 = time.time()
+    err, rows, retries, status, size = None, 0, 0, None, 0
+    try:
+        r, retries = get(url)
+        status, size = r.status_code, len(r.content)
+        if status == 200:
+            records = parser(r.content.decode("latin-1"))
+            rows = land_records(con, ctx, "raw_jsr", name, records, source_url=url,
+                                source_updated_at=None, source_file=url.rsplit("/", 1)[-1])
+        else:
+            err = f"HTTP {status}"
+    except GcatDocsError as exc:
+        err = f"parse: {exc}"
+    except RuntimeError as exc:   # the download gave up after its retries
+        err = f"download: {exc}"
+    except Exception as exc:  # noqa: BLE001 - anything else while parsing or landing: recorded, then handled as above
+        err = f"parse: {type(exc).__name__}: {exc}"
+    audit.record_call(ops, ctx.run_id, source="jsr", target_table=table, url=url,
+                      started_at=datetime.fromtimestamp(t0, timezone.utc), duration_s=time.time() - t0,
+                      http_status=status, bytes=size, rows=rows, retries=retries, flag_skipped_fresh=0, error=err)
+    has_copy = con.execute("select count(*) from duckdb_tables() where schema_name = 'raw_jsr' and table_name = ?",
+                           [name]).fetchone()[0] > 0
+    if err and keep_last and has_copy:
+        return f"kept_last_copy ({err})"
+    if err:
+        raise RuntimeError(f"GCAT {name}: {err}")
+    return rows

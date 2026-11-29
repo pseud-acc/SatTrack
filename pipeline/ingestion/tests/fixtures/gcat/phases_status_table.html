@@ -1,0 +1,59 @@
+<!-- Trimmed copy of https://planet4589.org/space/gcat/web/intro/phases.html (GCAT, J. McDowell, CC BY 4.0),
+     fetched 29 Nov 2026: the status table only, markup unchanged. -->
+<TABLE BORDER=1>
+<TR><TH>Status value<TH>Description<TH WIDTH=600>Interpretation<TH WIDTH=200>Externality</TR>
+<TR><TD COLSPAN=4><B>Cases with t2 and Dest both empty</B></TR>
+<TR><TD>O<TD>In orbit<TD WIDTH=600>Sep from P at t1, still in free flight<TD WIDTH=200>Free</TR>
+<TR><TD>AO<TD>Attached in orbit<TD WIDTH=600>Attached to P from t1 to present<TD WIDTH=200>External</TR>
+<TR><TD>AO IN<TD>Attached inside<TD WIDTH=600>Inside P from t1 to present<TD WIDTH=200>Internal</TR>
+<TR><TD>UDK<TD>Undocked<TD WIDTH=600>Docked to P from t1 to t2, sep from P at t2<TD WIDTH=200>External to free</TR>
+<TR><TD>REL<TD>Released<TD WIDTH=600>Attached to P from t1 to t2, sep from P at t2<TD WIDTH=200>External to free</TR>
+<TR><TD>DEP<TD>Deployed<TD WIDTH=600>Same as REL but for objects on planetary surface<TD WIDTH=200>External to free</TR>
+<TR><TD>TO<TD>Takeoff<TD WIDTH=600>Launch from C surface (C is a small body, not a world)<TD WIDTH=200>Free</TR>
+<TR><TD>TOA (was ALO)<TD>Attached at takeoff<TD WIDTH=600>Attached to P from t1 to t2 including at launch from C surface.<TD WIDTH=200>External</TR>
+<TR><TD>OX<TD>In orbit (probably) but lost<TD WIDTH=600>As O, but no recent tracking data<TD WIDTH=200>Free</TR>
+<TR><TD COLSPAN=4><B>Dest is always blank but t2 is not</B></TR>
+<TR><TD>E<TD>Exploded<TD WIDTH=600>Sep from P at t1, free in orbit until breakup at t2. Next phase of this object is a debris fragment.<TD WIDTH=200>Free</TR>
+<TR><TD>N<TD>Renamed<TD WIDTH=600>In orbit from t1 to t2, name or owner changed at t2. Next phase reflects new name and owner<TD WIDTH=200>Free</TR>
+<TR><TD>NA<TD>Renamed attached<TD WIDTH=600>Attached to P from t1 to t2, name or owner changed at t2. Next phase reflects new name and owner<TD WIDTH=200>External</TR>
+<TR><TD>LEASE<TD>Lease<TD WIDTH=600>Temporary lease from main owner from t1 to t2. SatType code is PA. <TD WIDTH=200>Free</TR>
+<TR><TD COLSPAN=4><B>Dest is a location on C, or C itself, or blank (see also 'Dest is a body name' below)</B></TR>
+<TR><TD>S<TD>Targeted suborbital entry/impact<TD WIDTH=600>Sep from P at t1, crashed or destroyed in atmosphere at t2 at end of launch trajectory<TD WIDTH=200>Free</TR>
+<TR><TD>R<TD>Reentered<TD WIDTH=600>Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay<TD WIDTH=200>Free</TR>
+<TR><TD>D<TD>Deorbited<TD WIDTH=600>Sep from P at t1, destroyed in C's atmosphere at t2 via active deorbit maneuver<TD WIDTH=200>Free</TR>
+<TR><TD>L<TD>Landed<TD WIDTH=600>Sep from P at t1, landed or splashed down on C's surface at t2<TD WIDTH=200>Free</TR>
+<TR><TD>LF<TD>Failed landing<TD WIDTH=600>Intact on reaching Earth surface but actually destroyed on or immediately after impact<TD WIDTH=200>Free</TR>
+<TR><TD>AS<TD>Suborbital reentered attached<TD WIDTH=600>Attached to P from t1 to t2 when P reentered<TD WIDTH=200>External</TR>
+<TR><TD>AR<TD>Reentered attached<TD WIDTH=600>Attached to P from t1 to t2 when P reentered<TD WIDTH=200>External</TR>
+<TR><TD>AR IN<TD>Reentered inside<TD WIDTH=600>Inside P from t1 to t2 when P reentered<TD WIDTH=200>Internal</TR>
+<TR><TD>AL<TD>Landed attached<TD WIDTH=600>Attached to P from t1 to t2 when P landed<TD WIDTH=200>External</TR>
+<TR><TD>AL IN<TD>Landed inside<TD WIDTH=600>Inside  P from t1 to t2 when P landed<TD WIDTH=200>Internal</TR>
+<TR><TD>TX<TD>Transmission ended<TD WIDTH=600>Operated on C's surface from t1 to t2<TD WIDTH=200>Free</TR>
+<TR><TD>F<TD>Failed<TD WIDTH=600>Sep from P at t1, crashed or destroyed at t2 during launch failure<TD WIDTH=200>Free</TR>
+<TR><TD>AF<TD>Failed attached<TD WIDTH=600>Attached to P at all times until it and P crashed or destroyed at t2 during launch failure<TD WIDTH=200>External or internal.</TR>
+<TR><TD COLSPAN=4><B>Dest is a JCAT from D catalog (deep space). JCAT ID used in deep space catalog for this object is given by the Dest value.</B></TR>
+<TR><TD>DSO<TD>Deep space<TD WIDTH=600>Sep from P at t1, passed deep space boundary at t2. <TD WIDTH=200>Free</TR>
+<TR><TD>DSA<TD>Deep space attached<TD WIDTH=600>Attached to P since t1, passed deep space boundary at t2.<TD WIDTH=200>External</TR>
+<TR><TD>DSA IN<TD>Deep space inside <TD WIDTH=600>Inside P since t1, passed deep space boundary at t2. <TD WIDTH=200>Internal</TR>
+<TR><TD>LO<TD>Liftoff<TD WIDTH=600>Launch from C surface (C is a world but not Earth), catalog reassigned to dest<TD WIDTH=200>Free</TR>
+<TR><TD>LOA<TD>Reflight attached<TD WIDTH=600>Launch from C surface (C is a world but not Earth) aboard parent object, catalog reassigned to dest<TD WIDTH=200>External or Internal</TR>
+<TR><TD COLSPAN=4><B>Dest is a JCAT from the main catalogs (not from D catalog)</B></TR>
+<TR><TD>DK<TD>Docked<TD WIDTH=600>Sep from P at t1, docked with D at t2<TD WIDTH=200>Free to External</TR>
+<TR><TD>GRP<TD>Grappled<TD WIDTH=600>Sep from P at t1, docked with D at t2<TD WIDTH=200>Free to External</TR>
+<TR><TD>ATT<TD>Attached<TD WIDTH=600>Was attached to P at t1, then attached to D at t2<TD WIDTH=200>External.</TR>
+<TR><TD>TFR<TD>Transfer<TD WIDTH=600>Inside P at t1, moved inside D at t2<TD WIDTH=200>Internal</TR>
+<TR><TD>TFR E<TD>Transfer external<TD WIDTH=600>Inside P at t1, moved to exterior of D at t2<TD WIDTH=200>Internal to External</TR>
+<TR><TD>TFR IN<TD>Transfer in<TD WIDTH=600>Outside P at t1, moved to interior of D at t2<TD WIDTH=200>External to Internal (same as RET)</TR>
+<TR><TD>C<TD>Collided<TD WIDTH=600>Collided with D at t2<TD WIDTH=200>Free</TR>
+<TR><TD>EVA DP<TD>Spacewalk (depress)<TD WIDTH=600>Inside P at t1, began depressurization of airlock of D at t2<TD WIDTH=200>Internal to External</TR>
+<TR><TD>EVA RP<TD>Spacewalk (repress)<TD WIDTH=600>Depressurized airlock of P at t1, repressurized airlock of D at t2<TD WIDTH=200>Internal to tethered or free to Internal</TR>
+<TR><TD>REFLT<TD>Reflight<TD WIDTH=600>Object reassigned to a new catalog number on its next flight<TD WIDTH=200>Not applicable</TR>
+<TR><TD COLSPAN=4><B>Dest is a body name</B></TR>
+<TR><TD>EO<TD>Escape<TD WIDTH=600>Left P's SOI at t1, In C's SOI from t1 to t2, entered D's SOI at t2<TD WIDTH=200>Free</TR>
+<TR><TD>EAO<TD>Escape attached<TD WIDTH=600>Attached to P from t1 to t2. In C's SOI till t2, then in D's SOI<TD WIDTH=200>External</TR>
+<TR><TD>EN<TD>Encounter<TD WIDTH=600>same as EO, but denotes specifically a single flyby of the central body P with periapsis time equal to te (ODate value), before departing the SOI at t2.</TR>
+<TR><TD>OI<TD>Orbit insertion<TD WIDTH=600>Left P's SOI at t1, entered C's SOI at t1 and entered a bound orbit around C at t2. This will be paired with a next phase with an empty Parent (implied equal to C) describing the phase that begins with orbit insertion and ending with landing, impact or orbit departure OE.</TR>
+<TR><TD>OE<TD>Orbit escape<TD WIDTH=600>In orbit around C at t1, performed escape burn at t2. Next phase will describe the phase from escape burn to departing sphere of influence.</TR>
+<TR><TD COLSPAN=4><B>Special cases</B></TR>
+<TR><TD>ERR<TD>Error<TD WIDTH=600>No object corresponding to this entry (tracking or cataloging errors)<TD WIDTH=200>-</TR>
+</TABLE>

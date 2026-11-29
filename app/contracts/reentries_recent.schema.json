@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/reentries_recent.schema.json",
+  "title": "SatTrack reentries_recent dataset",
+  "description": "Objects of GCAT's standard catalogue (the Space-Track catalogue) that came down to Earth on their own, not attached to or inside another object, in the 12 months before GCAT's last update: when, how, where if GCAT says, and how long after launch (docs/app-data-contract.md, decisions D-010 and D-064). Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Source: GCAT (J. McDowell, planet4589.org), CC BY 4.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "reentries_recent"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the re-entry marts (the enrichment unit's run)."
+    },
+    "key": {
+      "const": "jcat",
+      "description": "The field that identifies a record (GCAT's JCAT; satcat_id is null until Space-Track numbers an object, D-064)."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation. The dataset holds GCAT data only (CC BY 4.0)."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field is carried, so there is no Space-Track caution."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jcat",
+        "satcat_id",
+        "cospar_id",
+        "gcat_name",
+        "sat_type_class",
+        "gcat_launch_date",
+        "gcat_launch_date_precision",
+        "reentry_status_code",
+        "reentry_status_name",
+        "flag_landed",
+        "flag_reentry_status_uncertain",
+        "descent_date",
+        "descent_date_precision",
+        "days_from_launch_to_descent",
+        "descent_location",
+        "descent_longitude",
+        "descent_latitude",
+        "flag_descent_location_uncertain",
+        "current_owner_state_code"
+      ],
+      "properties": {
+        "jcat": {
+          "type": "string",
+          "pattern": "^S[0-9]+$",
+          "description": "GCAT's catalogue identifier (standard catalogue, prefix S), e.g. S45731; the key."
+        },
+        "satcat_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Space-Track catalogue number; null when GCAT has no number for the object yet."
+        },
+        "cospar_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "International designator (GCAT Piece), e.g. 2020-038T."
+        },
+        "gcat_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's name for the object, e.g. Starlink 1465."
+        },
+        "sat_type_class": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "P",
+            "R",
+            "C",
+            "D",
+            null
+          ],
+          "description": "Broad object type, the first letter of GCAT's Type: P payload, R rocket stage, C component, D debris. Null for the few entries GCAT types otherwise."
+        },
+        "gcat_launch_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "GCAT's launch date (UTC), %Y-%m-%d."
+        },
+        "gcat_launch_date_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT precision of the launch date (day, month, year ...; a trailing ? for an uncertain date)."
+        },
+        "reentry_status_code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the object came down: GCAT's phase status code (R reentered, D deorbited, L landed, LF failed landing, S targeted suborbital entry today; a new code is allowed). Derived from the wording of GCAT's Current Catalog (D-064)."
+        },
+        "reentry_status_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT's short description of the status code, verbatim, e.g. Reentered, Deorbited, Landed."
+        },
+        "flag_landed": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when the status means the object reached Earth's surface (a landing, shown as its own kind), else 0."
+        },
+        "flag_reentry_status_uncertain": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when GCAT marks the object's fate as uncertain."
+        },
+        "descent_date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "When the object came down (GCAT DDate as written, UTC), %Y-%m-%dT%H:%M:%S; read it with descent_date_precision."
+        },
+        "descent_date_precision": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT precision of the descent date (second, minute, day, month ...; a trailing ? for an uncertain date). Show only as much of the date as this allows."
+        },
+        "days_from_launch_to_descent": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Whole days from GCAT's launch date to its descent date; for debris, counted from the parent's launch."
+        },
+        "descent_location": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where the object came down, as GCAT writes it (free text or longitude and latitude), e.g. 104W 18S?; null when GCAT gives none, which is the usual case."
+        },
+        "descent_longitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Degrees, east positive; null unless GCAT gives coordinates."
+        },
+        "descent_latitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -90,
+          "maximum": 90,
+          "description": "Degrees, north positive; null unless GCAT gives coordinates."
+        },
+        "flag_descent_location_uncertain": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when GCAT marks the location as uncertain; null when there is no location."
+        },
+        "current_owner_state_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's code for the country or body of the owner at re-entry (GCAT codes, not ISO), e.g. US."
+        }
+      }
+    }
+  }
+}

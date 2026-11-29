@@ -16,9 +16,12 @@ checked, and the file is written pre-compressed twice: <dataset>.json.br (Brotli
 Only when every file passes are the temp files renamed over the published ones (os.replace), followed by
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
+A feature dataset marked `optional` (the re-entry datasets, D-064) never stops the files the tracker needs: when its
+marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
+the manifest's `skipped_datasets` with the reason and reported on stderr.
 
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
-manifest.json.
+reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz}, manifest.json.
 
 Why read the analyses directly rather than `dbt compile`: the only Jinja allowed is ref(), which resolves to a
 table in the live DB, so no dbt run (and no project-wide parse) is needed at export time. `dbt parse` still sees
@@ -54,13 +57,6 @@ MART_SCHEMAS = ("marts", "marts_tracking")
 MIN_SATELLITE_ROWS = 1000   # the old pipeline's own sanity floor for a catalogue download
 CONTRACTS_DIR = ROOT.parent / "app" / "contracts"   # JSON Schemas of the datasets (the app owns the contract)
 
-# The browser datasets (D-010): analysis app__<name> -> files <name>.json.br and <name>.json.gz, validated against
-# app/contracts/<name>.schema.json. schema: the envelope's version (raise it when a field is renamed or changes
-# meaning); min_records: a sanity floor like MIN_SATELLITE_ROWS.
-DATASETS = {
-    "objects": {"schema": 2, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047
-    "object_detail": {"schema": 2, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 3.4, D-054; 2: D-061
-}
 # Carried in every dataset's header (CLAUDE.md: public outputs with Space-Track fields cite the source and keep the
 # caution; GCAT is CC BY; CelesTrak's group lists are credited wherever shown, D-026).
 ATTRIBUTION = [
@@ -69,6 +65,27 @@ ATTRIBUTION = [
     "Constellation groups: CelesTrak (Dr T.S. Kelso)",
 ]
 CAUTION = "Public element sets must not be used for conjunction (collision) assessment."
+# The re-entry datasets hold GCAT data only (D-064): GCAT's citation, and no Space-Track caution (null).
+GCAT_ATTRIBUTION = ["Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0"]
+
+# The browser datasets (D-010): analysis app__<name> -> files <name>.json.br and <name>.json.gz, validated against
+# app/contracts/<name>.schema.json.
+#   schema: the envelope's version (raise it when a field is renamed or changes meaning);
+#   key: the field that identifies a record, or a list of fields when it takes several (D-064);
+#   min_records: a sanity floor like MIN_SATELLITE_ROWS;
+#   attribution, caution: the header's citation and caution (default: ATTRIBUTION and CAUTION);
+#   run: whose run id the header carries, "tracking" (default) or "details" (the enrichment unit's);
+#   optional: a feature dataset that is left out, not fatal, when its marts are missing or its checks fail.
+REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
+DATASETS = {
+    "objects": {"schema": 2, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047
+    "object_detail": {"schema": 2, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 3.4, D-054; 2: D-061
+    # Re-entry history (7.5b, D-064): GCAT only, keyed by GCAT's JCAT or by the fields of an aggregate
+    "reentries_recent": {**REENTRY, "key": "jcat", "min_records": 1},
+    "reentry_summary": {**REENTRY, "key": ["descent_year", "sat_type_class", "reentry_status_code"],
+                        "min_records": 100},
+    "reentry_launch_cohorts": {**REENTRY, "key": ["launch_decade", "sat_type_class"], "min_records": 10},
+}
 
 
 def dataset_files(name: str) -> list[str]:
@@ -97,6 +114,10 @@ _JINJA = re.compile(r"\{\{|\{%|\{#")
 
 class ExportError(Exception):
     pass
+
+
+class MissingMart(ExportError):
+    """An analysis refers to a mart that is not in the database (its unit has not built it yet)."""
 
 
 def _sql_path(path: Path) -> str:
@@ -140,6 +161,8 @@ def resolve_refs(con, sql: str) -> str:
         rows = con.execute(
             "select schema_name from duckdb_tables() where database_name = current_database() "
             "and table_name = ? and schema_name in (?, ?)", [model, *MART_SCHEMAS]).fetchall()
+        if not rows:
+            raise MissingMart(f"ref('{model}'): no such mart table in the database")
         if len(rows) != 1:
             raise ExportError(f"ref('{model}'): expected one mart table, found {len(rows)}")
         return f'"{rows[0][0]}"."{model}"'
@@ -164,8 +187,9 @@ def check_file(con, path: Path, csv_name: str) -> int:
 
 def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: str) -> tuple[bytes, int]:
     """Run a dataset analysis and return (the envelope as UTF-8 JSON, record count) after checking it against the
-    contract: every record valid under app/contracts/<name>.schema.json, the key unique and sorted, the count
-    above the dataset's floor. Raises ExportError with the first few problems."""
+    contract: every record valid under app/contracts/<name>.schema.json, the key (one field, or several taken
+    together) unique and sorted, the count above the dataset's floor. Raises ExportError with the first few
+    problems."""
     spec = DATASETS[name]
     cur = con.execute(sql)
     cols = [d[0] for d in cur.description]
@@ -177,8 +201,8 @@ def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: st
         "generated_at": generated_at,
         "run_id": run_id,
         "key": spec["key"],
-        "attribution": ATTRIBUTION,
-        "caution": CAUTION,
+        "attribution": spec.get("attribution", ATTRIBUTION),
+        "caution": spec.get("caution", CAUTION),
         "records": records,
     }
     schema = json.loads((CONTRACTS_DIR / f"{name}.schema.json").read_text(encoding="utf-8"))
@@ -186,9 +210,10 @@ def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: st
     if errors:
         shown = [f"{'/'.join(map(str, e.absolute_path)) or '(envelope)'}: {e.message}" for e in errors[:5]]
         raise ExportError(f"{name}: {len(errors)} contract violations, e.g.\n    " + "\n    ".join(shown))
-    keys = [r[spec["key"]] for r in records]
-    if keys != sorted(set(keys)):
-        raise ExportError(f"{name}: {spec['key']} is not unique and sorted")
+    key = spec["key"]
+    keys = [tuple(r[k] for k in key) if isinstance(key, list) else r[key] for r in records]
+    if any(k is None or (isinstance(k, tuple) and None in k) for k in keys) or keys != sorted(set(keys)):
+        raise ExportError(f"{name}: {key} is not unique and sorted")
     if len(records) < spec["min_records"]:
         raise ExportError(f"{name}: only {len(records)} records (< {spec['min_records']})")
     # allow_nan=False: NaN/Infinity are not JSON; the schema's number checks already exclude them
@@ -213,6 +238,7 @@ def export(out_dir: Path, db: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     temps: dict[str, Path] = {}
     files = []
+    skipped = []
     try:
         generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with connect(db, read_only=True) as con:
@@ -235,10 +261,22 @@ def export(out_dir: Path, db: Path) -> Path:
                 from {details}
             """).fetchone()
             for output, raw in analyses.items():
-                sql = resolve_refs(con, raw)
                 analysis = f"transform/analyses/app_export/{PREFIX}{output.removesuffix('.csv')}.sql"
+                spec = DATASETS.get(output, {})
+                try:
+                    sql = resolve_refs(con, raw)
+                    if output in DATASETS:
+                        run_id = det[1] if spec.get("run") == "details" else pos[1]
+                        body, rows = build_dataset(con, sql, output, run_id, generated_at)
+                except ExportError as exc:
+                    if not spec.get("optional"):
+                        raise
+                    # a feature dataset never holds back the tracker's files: left out of this export, and said so
+                    reason = "marts not built yet" if isinstance(exc, MissingMart) else "failed its checks"
+                    skipped.append({"dataset": output, "reason": reason, "detail": str(exc)[:500]})
+                    print(f"app export: {output} left out ({reason}): {exc}", file=sys.stderr)
+                    continue
                 if output in DATASETS:
-                    body, rows = build_dataset(con, sql, output, pos[1], generated_at)
                     encoded = {f"{output}.json.br": brotli.compress(body, quality=11, lgwin=24),
                                f"{output}.json.gz": gzip.compress(body, compresslevel=9, mtime=0)}
                     for file_name, data in encoded.items():
@@ -263,6 +301,7 @@ def export(out_dir: Path, db: Path) -> Path:
             "details_run_id": det[1],
             "details_built_at": _iso(det[2]),
             "gcat_updated_at": _iso(det[0]),
+            "skipped_datasets": skipped,
             "files": files,
         }
         mtmp = out_dir / ".manifest.json.tmp"

@@ -21,6 +21,10 @@ When creating pull requests, use the following prefixes to indicate the type of 
 
 ### Added
 - Download the list as CSV (roadmap 5.5, D-063): a "Download CSV" button above the List View saves the objects your filters select, of every object type you have switched on, as `sattrack-objects-<date>.csv`. The file has every field of the data (76 columns, named as in the [data documentation](https://pseud-acc.github.io/SatTrack/): element sets, status, owners, operators, manufacturers, launch date, site and vehicle, mass, and where each fact came from), and it starts with notes saying when it was downloaded, how fresh the data is, which filters were applied, and how to credit USSPACECOM via Space-Track.org, GCAT (CC BY 4.0) and CelesTrak, with the caution that public element sets must not be used for conjunction (collision) assessment. The notes are lines beginning with `#`: Excel shows them above the table, and `pandas.read_csv(path, comment="#")` skips them. Text that a spreadsheet could run as a formula is made safe. It replaces the table's old "Export" button, which saved 11 columns with no sources
+- Re-entry history in the data pipeline (roadmap 7.5b, D-064); nothing changes on the site yet. Every object GCAT records as having come down to Earth (44,948 on 29 Nov 2026: re-entered, deorbited, landed, or came down attached to another object) is now kept in a new table with when, how, where if known, and how long after launch, and the ways of coming down carry GCAT's own descriptions. Three small data files are published for a later Explore tab: the last 12 months' re-entries (about 1,400 objects), counts per year by kind of object and how they came down, and how many objects launched in each decade are still in orbit. They hold GCAT data only (CC BY 4.0) and are served at `/data/reentries_recent.json`, `/data/reentry_summary.json` and `/data/reentry_launch_cohorts.json`.
+
+### Fixed
+- A GCAT date written with a lower-case month (`2026 nov 21 1802`, the re-entry of Starlink 1465) is now read like any other; before, the date was left empty.
 
 ## [2.2.0] - 2026-11-29
 

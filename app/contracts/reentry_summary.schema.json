@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/reentry_summary.schema.json",
+  "title": "SatTrack reentry_summary dataset",
+  "description": "Objects of GCAT's standard catalogue (the Space-Track catalogue) that came down to Earth on their own, counted by year of descent, broad object type and how they came down, with the median time from launch (docs/app-data-contract.md, decisions D-010 and D-064). One record per (descent_year, sat_type_class, reentry_status_code), sorted by them. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Source: GCAT (J. McDowell, planet4589.org), CC BY 4.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "reentry_summary"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the re-entry marts (the enrichment unit's run)."
+    },
+    "key": {
+      "const": [
+        "descent_year",
+        "sat_type_class",
+        "reentry_status_code"
+      ],
+      "description": "The field that identifies a record: these fields taken together (an aggregate has no single key field, D-064)."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation. The dataset holds GCAT data only (CC BY 4.0)."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field is carried, so there is no Space-Track caution."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "descent_year",
+        "sat_type_class",
+        "reentry_status_code",
+        "reentry_status_name",
+        "flag_landed",
+        "object_count",
+        "median_days_from_launch_to_descent"
+      ],
+      "properties": {
+        "descent_year": {
+          "type": "integer",
+          "minimum": 1957,
+          "description": "Year the objects came down (UTC), from GCAT's descent date."
+        },
+        "sat_type_class": {
+          "type": "string",
+          "enum": [
+            "P",
+            "R",
+            "C",
+            "D"
+          ],
+          "description": "Broad object type, the first letter of GCAT's Type: P payload, R rocket stage, C component, D debris."
+        },
+        "reentry_status_code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the object came down: GCAT's phase status code (R reentered, D deorbited, L landed, LF failed landing, S targeted suborbital entry today; a new code is allowed). Derived from the wording of GCAT's Current Catalog (D-064)."
+        },
+        "reentry_status_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT's short description of the status code, verbatim, e.g. Reentered, Deorbited, Landed."
+        },
+        "flag_landed": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when the status means the object reached Earth's surface (a landing, shown as its own kind), else 0."
+        },
+        "object_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of objects."
+        },
+        "median_days_from_launch_to_descent": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Median whole days from launch to descent over the objects that have both dates; null when none has."
+        }
+      }
+    }
+  }
+}

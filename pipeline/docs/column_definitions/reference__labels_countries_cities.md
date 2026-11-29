@@ -47,3 +47,15 @@ Sources by table:
 | 27 | geonames.name | `geonames_country_name` | The English name of the country in GeoNames' country list (e.g. "Turkey"). | In `raw_geonames.countries` as `name`, from geonamescache `get_countries()`. Second name list of the owner country (batch 8 #11). |
 
 Reviewer note: **GCAT's orgs table is also a country registry.** Orgs of type CY, IGO or AP carry GCAT's country codes, including historic ones (SU, CSSR) and IGOs (ESA), with English names (`ShortEName`/`EName`). Since GCAT `State` and `StateCode` values must be such orgs, they can be named from GCAT itself, and pycountry is only needed for Space-Track codes and ISO alignment. It's a possible simplification of D3, raised for discussion rather than decided.
+
+## Batch 14a: GCAT phase status codes (`phases.html` status table → `stg__jsr__gcat_phase_status`; roadmap 7.5b, D-064)
+
+Source: GCAT "Phases and Status Values", https://planet4589.org/space/gcat/web/intro/phases.html. Its table of status values (Status value, Description, Interpretation, Externality, under headings that say what the Dest field holds) is parsed at ingestion by `ingestion/sattrack_ingest/gcat_docs.py` and landed unchanged as `raw_jsr.gcat_phase_status`: 47 codes on 29 Nov 2026. In GCAT's table P is the parent object, C the central body, t1 the phase start and t2 the phase end.
+
+| # | Source.column | Proposed name | Proposed definition (from source) | SatTrack note |
+|---|---|---|---|---|
+| 1 | gcat_phase_status.status_code | `phase_status` | (shared block, batch 1 #13) | **Detail:** PK. GCAT's "Status value". A code GCAT renamed ("TOA (was ALO)") keeps its current name. |
+| 2 | gcat_phase_status.status_description | `phase_status_description` | GCAT's short description of a phase status code, verbatim from the "Description" column of its status table. E.g. `Reentered` for `R`; `Deorbited` for `D`; `Landed` for `L`. | **Detail:** Verbatim (HTML tags removed, whitespace collapsed). |
+| 3 | gcat_phase_status.status_interpretation | `phase_status_interpretation` | GCAT's full interpretation of a phase status code, verbatim from its status table. E.g. for `R`: "Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay"; for `D`: "... via active deorbit maneuver". | **Detail:** Verbatim. P is the parent object, C the central body, t1 and t2 the phase start and end (GCAT's symbols). |
+| 4 | gcat_phase_status.status_externality | `phase_status_externality` | GCAT's "externality" of a phase status: whether the object "is free, attached to a parent object externally, or is it inside its parent object". E.g. `Free` for `R`; `External` for `AR`; `Internal` for `AR IN`. | **Detail:** Verbatim; blank or `-` in GCAT's table becomes NULL (codes `EN`, `ERR`). Some codes describe a change, e.g. "Free to External" for `DK` (docked). |
+| 5 | gcat_phase_status.status_group | `phase_status_group` | The heading GCAT lists a phase status code under, which says what the `Dest` field holds for it. E.g. "Dest is a location on C, or C itself, or blank" for `R`, `D` and `L`. | **Detail:** Verbatim. Staging only. |

@@ -144,3 +144,32 @@ models:
       - model_health:
           name: mh__stg__jsr__gcat_code_labels__row_count_match
           arguments: {check: row_count_match, compare_to: "source('jsr', 'gcat_code_labels')", relationship: equal}
+  - name: stg__jsr__gcat_phase_status
+    description: "GCAT phase status codes (phases.html), renamed and cast."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__gcat_phase_status__pk_unique
+          arguments: {check: pk_unique, columns: [phase_status]}
+      - model_health:
+          name: mh__stg__jsr__gcat_phase_status__pk_not_null
+          arguments: {check: pk_not_null, columns: [phase_status]}
+      - model_health:
+          name: mh__stg__jsr__gcat_phase_status__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'gcat_phase_status')", relationship: equal}
+    columns:
+      - name: phase_status
+        description: '{{ doc("col__phase_status") }}'
+      - name: phase_status_description
+        description: '{{ doc("col__phase_status_description") }}'
+      - name: phase_status_interpretation
+        description: '{{ doc("col__phase_status_interpretation") }}'
+      - name: phase_status_externality
+        description: '{{ doc("col__phase_status_externality") }}'
+      - name: phase_status_group
+        description: '{{ doc("col__phase_status_group") }}'
+      - name: _source_url
+        description: '{{ doc("col___source_url") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
