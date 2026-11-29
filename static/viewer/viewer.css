@@ -205,9 +205,12 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
   position: absolute; left: 0; right: 0; bottom: var(--st-credits-h, 22px); z-index: 3;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-1) var(--st-3);
   padding: var(--st-1) var(--st-2); padding-left: max(var(--st-2), env(safe-area-inset-left, 0px));
-  background: var(--st-overlay); border-top: 1px solid var(--st-line);
+  background: var(--st-panel); border-top: 1px solid var(--st-line);
   color: var(--st-fg); font-size: var(--st-fs-sm); line-height: 1.3;
 }
+/* The bar has its own strip (owner, 29 Nov): the globe's canvas ends above it and the credits, so no dot, hover label
+   or hover orbit can sit under the bar, and pointing at the bar never points at a satellite. */
+#globe.has-timebar .cesium-widget { height: calc(100% - var(--st-credits-h, 22px) - var(--st-timebar-h, 38px)); }
 .sattrack-timebar-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-1) var(--st-2); min-width: 0; }
 .sattrack-timebar-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--st-2); border: 1px solid var(--st-accent);

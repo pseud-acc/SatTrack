@@ -398,3 +398,42 @@ def test_screenshots_for_the_report(browser, viewer_url):
         shots(pg, "phone-390x844", True)
     finally:
         context.close()
+
+
+def test_the_bar_has_its_own_strip_and_ends_any_satellite_hover(page, viewer_url):
+    """Owner, 29 Nov 2026: hover text for satellites must never get in the way of the time bar or take priority over
+    it. The globe's canvas ends above the bar (nothing is drawn or hoverable beneath it), and moving the pointer from a
+    satellite onto the bar removes the hover label and the hover orbit."""
+    open_bar(page, viewer_url, "full")
+    settled(page)
+    boxes = page.evaluate("""() => {
+        const r = (s) => document.querySelector(s).getBoundingClientRect();
+        return {canvas: r('#globe canvas'), bar: r('.sattrack-timebar')};
+    }""")
+    assert boxes["canvas"]["bottom"] <= boxes["bar"]["top"] + 1, boxes
+    ids = page.evaluate("window.sattrackViewer.shownIds()")
+    canvas = page.locator("#globe canvas").first.bounding_box()
+    hovered = None
+    for satcat_id in ids[:400]:
+        pos = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})")
+        if not pos or not (20 < pos["x"] < canvas["width"] - 240 and 20 < pos["y"] < canvas["height"] - 20):
+            continue
+        page.mouse.move(canvas["x"] + pos["x"], canvas["y"] + pos["y"])
+        page.mouse.move(canvas["x"] + pos["x"] + 1, canvas["y"] + pos["y"])
+        try:
+            page.wait_for_function("() => !!window.sattrackViewer.label", timeout=1500)
+        except Exception:
+            continue
+        hovered = satcat_id
+        break
+    assert hovered is not None, "no satellite could be hovered"
+    label = page.locator(".sattrack-viewer-label")
+    expect(label).to_be_visible()
+    assert label.bounding_box()["y"] + label.bounding_box()["height"] <= boxes["bar"]["top"] + 1
+    bar = page.locator(".sattrack-timebar").bounding_box()
+    page.mouse.move(bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2)
+    wait_until(page, "() => window.sattrackViewer.label === null && window.sattrackViewer.hoverOrbit === null")
+    expect(label).to_be_hidden()
+    page.wait_for_timeout(400)   # nothing comes back while the pointer rests on the bar
+    assert page.evaluate("window.sattrackViewer.label") is None
+    assert page.errors == []

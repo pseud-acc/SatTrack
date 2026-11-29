@@ -535,16 +535,19 @@ class Viewer {
                                     r.operational_status].filter(Boolean).join(" · ")),
                    el("div", null, [r.orbit_class, r.launch_year ? `launched ${r.launch_year}` : null,
                                     r.owner_country].filter(Boolean).join(" · ")));
-      place(pos);
       label.hidden = false;
+      place(pos);
       S.label = { satcat_id: r.satcat_id, object_name: r.object_name };
       this.hoverOrbit(i, r.satcat_id);
     };
+    // The label stays inside the globe's own canvas: never over the time bar or the credits beneath it
     const place = (pos) => {
-      const w = this.container.clientWidth;
+      const w = this.container.clientWidth, h = scene.canvas.clientHeight;
       label.style.left = `${Math.min(pos.x + 12, w - 220)}px`;
-      label.style.top = `${Math.max(pos.y - 12, 4)}px`;
+      label.style.top = `${Math.max(Math.min(pos.y - 12, h - (label.offsetHeight || 64) - 4), 4)}px`;
     };
+    // Leaving the globe (for the time bar, the card, or off the page) ends the hover: no label or hover orbit lingers
+    scene.canvas.addEventListener("pointerleave", () => { pending = null; hide(); });
     handler.setInputAction(() => { dragging = true; hide(); }, Cesium.ScreenSpaceEventType.LEFT_DOWN);
     handler.setInputAction(() => { dragging = false; }, Cesium.ScreenSpaceEventType.LEFT_UP);
     handler.setInputAction((m) => {
