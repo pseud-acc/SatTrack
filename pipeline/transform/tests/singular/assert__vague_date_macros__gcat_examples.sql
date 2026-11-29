@@ -36,6 +36,8 @@ with cte_gcat_examples as (
         -- not in the example table: three-digit years as GCAT orgs write them (TStart of ENG and DK)
         , ('927 Jul 12', timestamp '0927-07-12 00:00:00', timestamp '0927-07-12 00:00:00', timestamp '0927-07-13 00:00:00', 'day')
         , ('700?', timestamp '0700-01-01 00:00:00', timestamp '0699-01-01 00:00:00', timestamp '0702-01-01 00:00:00', 'year?')
+        -- a month in lower case, as GCAT's Current Catalog wrote the DDate of Starlink 1465 (S45731) on 29 Nov 2026
+        , ('2026 nov 21 1802', timestamp '2026-11-21 18:02:00', timestamp '2026-11-21 18:02:00', timestamp '2026-11-21 18:03:00', 'minute')
     ) as t(vague_date, expected_base, expected_start, expected_end, expected_precision)
 )
 

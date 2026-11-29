@@ -176,6 +176,35 @@ def test_a_data_folder_without_datasets_still_loads(tmp_path):
     assert len(satcat) > 0 and datasets == {}
 
 
+def test_a_dataset_the_app_does_not_use_yet_is_loaded_and_served(tmp_path, monkeypatch):
+    """The pipeline publishes the re-entry datasets (D-064) before any page reads them. A dataset the app has no
+    code for is loaded like the others and served at /data/<name>.json, whatever its key (here an aggregate's list
+    of fields) or caution (null: GCAT data only); the datasets the app does use are untouched."""
+    from app.core import data_files
+    from app.core.state import read_app_csvs_from_dir
+    for f in APP_DATA_DIR.iterdir():
+        if f.name != "README.md":
+            (tmp_path / f.name).write_bytes(f.read_bytes())
+    doc = {"dataset": "reentry_summary", "schema": 1, "count": 1, "generated_at": "2026-11-29T19:06:16+00:00",
+           "run_id": "run_2026-11-29T031752Z", "key": ["descent_year", "sat_type_class", "reentry_status_code"],
+           "attribution": ["Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0"], "caution": None,
+           "records": [{"descent_year": 2026, "sat_type_class": "P", "reentry_status_code": "R",
+                        "reentry_status_name": "Reentered", "flag_landed": 0, "object_count": 857,
+                        "median_days_from_launch_to_descent": 1890}]}
+    body = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    (tmp_path / "reentry_summary.json.br").write_bytes(brotli.compress(body))
+    (tmp_path / "reentry_summary.json.gz").write_bytes(gzip.compress(body, mtime=0))
+
+    satcat, metadata, datasets = read_app_csvs_from_dir(str(tmp_path))
+    assert len(satcat) > 0 and set(datasets) == {"objects", "object_detail", "reentry_summary"}
+    assert datasets["objects"]["br"]["body"] == (APP_DATA_DIR / "objects.json.br").read_bytes()
+
+    monkeypatch.setattr(data_files, "get_app_data", lambda: {"data": {"datasets": datasets}})
+    r = data_files.dataset_response("reentry_summary", "gzip", None)
+    assert r.status_code == 200 and r.headers["Content-Encoding"] == "gzip"
+    assert json.loads(gzip.decompress(r.get_data())) == doc
+
+
 def test_procfile_runs_threaded_workers():
     """D-012: the objects file is larger than Heroku's 1 MB router buffer, so workers must be threaded or a slow
     download blocks a whole worker. CI's Heroku build check exercises this with real slow clients."""

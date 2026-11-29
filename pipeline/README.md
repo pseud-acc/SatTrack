@@ -77,7 +77,7 @@ The pipeline is separate from the app: its packages never reach Heroku (`.slugig
 | # | Stage | What happens | On failure |
 |---|---|---|---|
 | 1 | Working copy | Copies `sattrack.duckdb` to `sattrack_build.duckdb` | — |
-| 2 | Ingest | Space-Track (GP + boxscore), GCAT (9 TSV files + code labels), pycountry, geonames and CelesTrak's constellation groups are landed unchanged into `raw_*` schemas, each with load metadata; every call is logged to `audit.ingestion_call`. A copy of each raw table goes to `raw_history/` (Parquet, 90 days) | The dbt unit that needs the source is **held**; CelesTrak never holds a unit (it keeps its last copy) |
+| 2 | Ingest | Space-Track (GP + boxscore), GCAT (9 TSV files, its code labels and its phase status codes), pycountry, geonames and CelesTrak's constellation groups are landed unchanged into `raw_*` schemas, each with load metadata; every call is logged to `audit.ingestion_call`. A copy of each raw table goes to `raw_history/` (Parquet, 90 days) | The dbt unit that needs the source is **held**; CelesTrak never holds a unit (it keeps its last copy) |
 | 2b | Source freshness | `dbt source freshness`, recorded in `audit.source_freshness` | Warn only |
 | 3 | dbt build | Two **swap units** in order: `tracking` (GP elements → `marts_tracking`), then `enrichment` (GCAT + reference data → `marts`). Each is `dbt build --selector <unit>`, so its models and tests run together | A failing unit is held; enrichment is held whenever tracking fails |
 | 4 | Publish | A held unit's marts are restored from the live file, so it keeps its last good build | — |
@@ -122,6 +122,8 @@ Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipel
 │   ├── satcat_tle.csv           one row per tracked satellite with its element set (OMM + TLE; what the app plots)
 │   ├── last_data_update.csv     freshness rows: SpaceTrack_GP, GCAT
 │   ├── objects.json.br / .gz    the browser's objects dataset, pre-compressed (docs/app-data-contract.md)
+│   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts (.json.br / .gz)
+│   │                            the other datasets; the three re-entry ones are optional (D-064)
 │   └── manifest.json            rows, SHA-256 and as-of dates of every file above
 ├── health/health.html, health.json      pipeline health page
 ├── reports/data_summary.html            data summary dashboard (dbt Charts)

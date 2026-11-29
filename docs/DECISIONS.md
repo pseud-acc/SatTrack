@@ -1107,6 +1107,44 @@ public format; a contract field must be added to the column list (a test fails u
 **Evidence.** Full 28 Nov 2026 snapshot (32,631 objects): 20.7 MB plain, 3.22 MB gzip, 0.45 to 1.2 s CPU compressed,
 under 2 MB of allocations per request; row counts equal plain pandas counts. Not measured on the dyno; Excel not run.
 
+## D-064 Re-entry data: history from GCAT's Current Catalog, a status dimension, datasets keyed by `jcat`
+**Status:** Accepted, 2026-11-29 (owner). Amends D-010 for the re-entry datasets. **Component:** pipeline (GCAT
+phases-page ingestion; `fct__satellite_reentry`, `dim__reentry_status`, `fct__satellite_launch_cohort`; the export);
+the datasets `reentries_recent`, `reentry_summary`, `reentry_launch_cohorts`; later Space-Track `decay` / `tip`.
+Record: [D-064](decisions/D-064-reentry-data-model.md).
+
+**Context.** Roadmap 7.5b and 7.5; the owner asked for re-entry data as new fact and dimension tables. GCAT's main
+catalogue file lists one phase per object, so its `Status` misses 779 of the 35,871 standard-catalogue objects that
+came down (capsules and cargo ships that docked first); the Current Catalog has every fate, as text. 296 of those
+objects have no SATCAT number in GCAT, 64 of them among the last year's re-entries.
+
+**Decision.**
+- `fct__satellite_reentry`: one row per GCAT object that came down to Earth, from the Current Catalog, with a status
+  code derived from GCAT's wording by a fixed rule and checked on every build against the main catalogue's own code.
+  `dim__reentry_status`: the codes with GCAT's description and interpretation, parsed from phases.html at ingestion.
+- Headline figures count standard-catalogue objects that came down on their own; landings are their own kind.
+- Three small datasets for the app, GCAT only: `reentries_recent` keyed by `jcat` (`satcat_id` is a field),
+  `reentry_summary` and `reentry_launch_cohorts` keyed by the list of fields that identify a record. D-010's
+  `satcat_id` key does not apply to them; their `caution` is null and their attribution is GCAT's alone.
+- Re-entered objects are summarised only (a later Explore tab); not searchable in the tracker.
+- For predictions (7.5, not built): TIP is treated as covered by Space-Track's "Satellite Decay and Reentry Data"
+  redistribution approval, cited to USSPACECOM; fetched daily with the existing run for now.
+- Lead's defaults, owner to confirm: a failed phases-page fetch keeps the last landed copy; the re-entry datasets are
+  optional in the export; "reentry" for tables, "descent" for date and location columns; prediction messages will be
+  appended in the warehouse.
+
+**Why.** Complete fates from data already downloaded; the publisher's own wording; deterministic and tested. A key
+that every record has. A re-entry fault can never stop positions from updating.
+
+**Rejected.** `satcat.tsv` status alone (incomplete); GCAT's full phase history (several times the work); Space-Track
+`decay` for history (needs the login; no "how"); columns on `fct__satellite_master` (wrong grain); `satcat_id` as the
+key (drops objects Space-Track has not numbered).
+
+**Consequences.** The pipeline fetches one more GCAT page. The export's manifest lists `skipped_datasets`. The app
+serves the three files at `/data/<name>.json` before any page reads them. Built on 29 Nov 2026 GCAT data: 44,948
+objects in the fact, 35,871 in the standard catalogue; the rule agrees with GCAT's code on all 35,076 comparable
+objects; `reentries_recent` 1,366 records (33 kB Brotli).
+
 ## D-066 A release version and a build stamp, shown on every page
 **Status:** Accepted, 2026-11-29 (owner). **Component:** `app/core/version.py`, `app/build_info.txt`, the page footer.
 Record: [D-066](decisions/D-066-app-version-and-build-stamp.md).

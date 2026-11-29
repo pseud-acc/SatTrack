@@ -1,7 +1,8 @@
 # App data contract
 
 The data files the pipeline publishes for the app and the browser: what each dataset holds, the envelope they share,
-and the rules for changing them. The reasons are in [DECISIONS.md](DECISIONS.md) (D-009 to D-012).
+and the rules for changing them. The reasons are in [DECISIONS.md](DECISIONS.md) (D-009 to D-012, and D-064 for the
+re-entry datasets).
 
 The Dash app's CSVs (`satcat_tle.csv`, `last_data_update.csv`) are covered in [app/README.md](../app/README.md);
 they stay until the Cesium viewer replaces the Plotly views (Phase 3).
@@ -15,7 +16,10 @@ to the same envelope.
 |---|---|---|---|---|
 | `objects` | Core | Every tracked object: identity, type, full OMM element set, filter fields | Whole file, every page load | **Published** (plan 2.1) |
 | `object_detail` | Core | What the selection panel shows (shape below) | Whole file, fetched by the worker on the first selection (D-054) | **Published** (plan 3.4) |
-| `reentries` | Feature | Objects predicted to re-enter soon | Whole file | With plan 7 |
+| `reentries_recent` | Feature | Objects that came down to Earth on their own in the last 12 months (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
+| `reentry_summary` | Feature | Re-entries per year by kind of object and how they came down, with the median time in orbit (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
+| `reentry_launch_cohorts` | Feature | Objects by decade of launch: still in orbit, came down, ended another way (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
+| `reentry_predictions` | Feature | Objects predicted to re-enter soon (Space-Track TIP / decay; D-064 records the terms) | Whole file | With plan 7.5 |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Radio frequencies (SatNOGS DB, CC BY-SA, so its own file) | One object or whole file | With plan 7 |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
@@ -56,9 +60,9 @@ Every dataset is one JSON document:
 | `count` | Number of records; a reader checks it equals `len(records)` |
 | `generated_at` | When the export wrote the file (UTC) |
 | `run_id` | The pipeline run that built the data (the tracking mart's run, for `objects`) |
-| `key` | The field that identifies a record and joins datasets: `satcat_id` |
-| `attribution`, `caution` | The citation and the Space-Track caution every public output carries; each dataset has its own, so licences never mix |
-| `records` | One record per object, sorted by the key, which is unique |
+| `key` | The field that identifies a record and joins datasets: `satcat_id`. The re-entry datasets differ (D-064, amending D-010): `jcat` for `reentries_recent`, because an object can come down before Space-Track numbers it; and for an aggregate, the list of fields that identify a record together, e.g. `["launch_decade", "sat_type_class"]` |
+| `attribution`, `caution` | The citation and the Space-Track caution every public output carries; each dataset has its own, so licences never mix. A dataset with no Space-Track field (the re-entry datasets: GCAT only) cites GCAT alone and has `caution` `null` |
+| `records` | One record per object (per group, in an aggregate dataset), sorted by the key, which is unique and never null |
 
 **Rules**
 - Field names are the dbt mart column names. Their definitions are in the [column docs](https://pseud-acc.github.io/SatTrack/).
@@ -68,6 +72,10 @@ Every dataset is one JSON document:
   it, checks the count and that the key is unique and sorted, and refuses to publish otherwise. The last good files
   stay live.
 - All of a run's files (CSVs and datasets) are listed with their SHA-256 in `app/current.json` and go live together.
+- **Optional datasets** (D-064: the three re-entry datasets). A feature dataset marked optional never holds back the
+  files the tracker needs: when its marts are not in the warehouse yet (a first run, or the enrichment unit held
+  before it built them) or its records fail their checks, it alone is left out of that run's files and named, with
+  the reason, in the export manifest's `skipped_datasets`. A reader of an optional dataset must cope with a 404.
 
 ## `objects` (schema 2)
 
@@ -167,6 +175,53 @@ Also, so every panel section can name its source and date: `apoapsis`, `periapsi
 for the objects a filter spec selects. Its columns are these contracts' field names, unchanged: every `objects`
 field, then every `object_detail` field but the key. Its notes repeat the envelope's `attribution` and `caution` in
 the Sources page's wording. Details: [app/README.md](../app/README.md).
+
+## The re-entry datasets (published, plan 7.5b, D-064)
+
+What has come down to Earth, from GCAT's Current Catalog (`fct__satellite_reentry`, `dim__reentry_status`,
+`fct__satellite_launch_cohort`). GCAT data only: the attribution is "Re-entry history: GCAT (J. McDowell,
+planet4589.org), CC BY 4.0" and `caution` is `null`. `run_id` is the enrichment unit's run. All three are optional
+datasets (rules above), schema 1, and count **objects of GCAT's standard catalogue** (JCAT prefix `S`, the
+Space-Track catalogue) **that came down on their own**, not attached to or inside another object; landings are
+included and marked (`flag_landed` 1). No page reads them yet: the Explore tab is a later task.
+
+Dates keep GCAT's precision: show only as much of a date as its `_precision` field allows (`second`, `minute`, `day`,
+`month`, `year` ...; a trailing `?` marks a date GCAT is unsure of).
+
+**`reentries_recent`** — key `jcat`. Query: `analyses/app_export/app__reentries_recent.sql`; contract:
+`app/contracts/reentries_recent.schema.json`. One record per object that came down in the 12 months before GCAT's own
+update time (so the same data always gives the same file). 1,366 records, 33 kB Brotli on 29 Nov 2026.
+
+| Field | Type | Null? | Meaning |
+|---|---|---|---|
+| `jcat` | string | no | GCAT's catalogue identifier, e.g. `S45731`; the key |
+| `satcat_id` | integer | yes | Space-Track catalogue number; null until GCAT has one for the object (63 records on 29 Nov 2026) |
+| `cospar_id`, `gcat_name` | string | yes | International designator and GCAT's name |
+| `sat_type_class` | string | yes | `P` payload, `R` rocket stage, `C` component, `D` debris |
+| `gcat_launch_date`, `gcat_launch_date_precision` | string | yes | Launch date `%Y-%m-%d` and its GCAT precision |
+| `reentry_status_code`, `reentry_status_name` | string | no | GCAT's status code and its own description: `R` Reentered, `D` Deorbited, `L` Landed, `LF` Failed landing |
+| `flag_landed` | integer 1/0 | no | 1 when the object reached the surface |
+| `flag_reentry_status_uncertain` | integer 1/0 | no | 1 when GCAT marks the fate as uncertain |
+| `descent_date`, `descent_date_precision` | string | no | When it came down, `%Y-%m-%dT%H:%M:%S` UTC, and the GCAT precision |
+| `days_from_launch_to_descent` | integer | yes | Whole days from launch to descent (for debris, from the parent's launch) |
+| `descent_location` | string | yes | GCAT's location as written (`104W 18S?`, `POR`); null for most objects |
+| `descent_longitude`, `descent_latitude` | number | yes | Degrees, east and north positive, when GCAT gives coordinates |
+| `flag_descent_location_uncertain` | integer 1/0 | yes | 1 when GCAT marks the location as uncertain; null without a location |
+| `current_owner_state_code` | string | yes | GCAT's code for the owner's country or body at re-entry (GCAT codes, not ISO) |
+
+**`reentry_summary`** — key `["descent_year", "sat_type_class", "reentry_status_code"]`. Query:
+`app__reentry_summary.sql`; contract: `reentry_summary.schema.json`. One record per year of descent, kind of object
+and status code, with `reentry_status_name`, `flag_landed`, `object_count` and
+`median_days_from_launch_to_descent` (null when no object of the group has both dates). Behind re-entries per year by
+kind, how they came down and time in orbit. 424 records, 2.7 kB Brotli. Objects without a readable descent date or
+a broad type are left out.
+
+**`reentry_launch_cohorts`** — key `["launch_decade", "sat_type_class"]`. Query: `app__reentry_launch_cohorts.sql`;
+contract: `reentry_launch_cohorts.schema.json`. One record per decade of launch (its first year, e.g. `2020`) and
+kind of object: `object_count`, `in_orbit_count` (GCAT gives no descent date; includes objects orbiting other bodies
+and objects lost without a date), `descended_to_earth_count` (attached ones included) and `other_end_count` (another
+world, exploded, lost with a date). The three add up to `object_count`. Behind share still in orbit by decade of
+launch. 31 records, 0.6 kB Brotli.
 
 ## Delivery
 

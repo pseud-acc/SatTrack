@@ -6,7 +6,7 @@
     when 'minute' then interval 1 minute
     when 'hour' then interval 1 hour
     when 'centiday' then (case
-        when regexp_full_match({{ sattrack.helper__normalise_vague_date(col) }}, '\d{4} [A-Z][a-z]{2} \d{1,2}\.\d') then interval 8640 second
+        when regexp_full_match({{ sattrack.helper__normalise_vague_date(col) }}, '\d{4} [A-Za-z][a-z]{2} \d{1,2}\.\d') then interval 8640 second
         else interval 864 second end)
     when 'day' then interval 1 day
     when 'month' then interval 1 month

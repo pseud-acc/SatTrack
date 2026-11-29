@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/reentry_launch_cohorts.schema.json",
+  "title": "SatTrack reentry_launch_cohorts dataset",
+  "description": "Objects of GCAT's standard catalogue (the Space-Track catalogue) by decade of launch and broad object type: how many were launched, how many GCAT says are still in orbit, how many have come down to Earth and how many ended another way; the three counts add up to object_count (docs/app-data-contract.md, decisions D-010 and D-064). One record per (launch_decade, sat_type_class), sorted by them. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Source: GCAT (J. McDowell, planet4589.org), CC BY 4.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "reentry_launch_cohorts"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the re-entry marts (the enrichment unit's run)."
+    },
+    "key": {
+      "const": [
+        "launch_decade",
+        "sat_type_class"
+      ],
+      "description": "The field that identifies a record: these fields taken together (an aggregate has no single key field, D-064)."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation. The dataset holds GCAT data only (CC BY 4.0)."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field is carried, so there is no Space-Track caution."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "launch_decade",
+        "sat_type_class",
+        "object_count",
+        "in_orbit_count",
+        "descended_to_earth_count",
+        "other_end_count"
+      ],
+      "properties": {
+        "launch_decade": {
+          "type": "integer",
+          "minimum": 1950,
+          "multipleOf": 10,
+          "description": "Decade of launch as its first year, e.g. 2020."
+        },
+        "sat_type_class": {
+          "type": "string",
+          "enum": [
+            "P",
+            "R",
+            "C",
+            "D"
+          ],
+          "description": "Broad object type, the first letter of GCAT's Type: P payload, R rocket stage, C component, D debris."
+        },
+        "object_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Objects launched in the decade."
+        },
+        "in_orbit_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of those, objects GCAT says are still in orbit (no descent date): includes objects orbiting other bodies and objects lost without a date."
+        },
+        "descended_to_earth_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of those, objects that have come down to Earth, attached ones included."
+        },
+        "other_end_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of those, objects whose record ended another way: another world, exploded, lost with a date."
+        }
+      }
+    }
+  }
+}

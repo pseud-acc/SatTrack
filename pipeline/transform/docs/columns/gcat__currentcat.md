@@ -91,7 +91,7 @@ Source: https://planet4589.org/space/gcat/web/cat/curcols.html (Batch 3).
 {% enddocs %}
 
 {% docs col__first_separation_date %}
-GCAT: "the time when the object first separated from its parent", useful "for determining when debris objects appeared in orbit." From GCAT currentcat `SDate`. Not carried into SatTrack's models.
+GCAT: "the time when the object first separated from its parent", useful "for determining when debris objects appeared in orbit." From GCAT currentcat `SDate`. E.g. 2026-03-29 for a Starlink-34343 fragment (NORAD 69730).
 
 Source: https://planet4589.org/space/gcat/web/cat/curcols.html (Batch 3).
 {% enddocs %}
