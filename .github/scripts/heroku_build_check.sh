@@ -25,8 +25,8 @@
 set -euo pipefail
 
 BUILDPACK_REPO=https://github.com/heroku/heroku-buildpack-python
-BUILDPACK_TAG=v362
-BUILDPACK_SHA=e5d67bcb895f7a128cd91a3747e31146b5e2bc52
+BUILDPACK_TAG=v363
+BUILDPACK_SHA=c66eb3dad3e8ac4a464b3527fc02032dc68e7979
 BUILD_IMAGE=heroku/heroku:24-build@sha256:4944dc047119cfd7056a31a12d23171e2cb9f12147850e212128b6bd9f20517d
 RUN_IMAGE=heroku/heroku:24@sha256:59837688d73d8f5240b72d5b9a801190674fcaeec831501dc709bf7999c7399f
 SLUG_LIMIT_MB=500        # Heroku's hard limit on the compressed slug
