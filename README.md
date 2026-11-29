@@ -1,240 +1,231 @@
 # SatTrack
 
-**Version:** 2.1.0
+A free satellite tracker: every tracked object in Earth orbit on one live globe, with the catalogue summarised by
+owner, mission, orbit and launch.
 
-## Description
+**Live app: [www.sattrackapp.com](https://www.sattrackapp.com)** · Latest release 2.1.0; the live app also carries
+the unreleased changes in the [changelog](CHANGELOG.md) ·
+[Roadmap](docs/ROADMAP.md) · [Column documentation](https://pseud-acc.github.io/SatTrack/)
 
-This repository contains python scripts to run the SatTrack App - an open-source real-time satellite tracking app - for visualising active and inactive satellites orbiting the Earth. The live app is at [https://www.sattrackapp.com](https://www.sattrackapp.com).
+![The tracker: every working satellite on the globe, with the filter panel](docs/images/tracker-globe.webp)
 
-The project consists of two parts - (1) a data pipeline; (2) an interactive app. The interactive app is a Dash app (hosted on Heroku) in which each satellite's orbital elements (Space-Track OMM data, propagated with SGP4) are converted into a real-time satellite position and satellite catalogue data is used to filter 2d and 3d visualisations. The app also allows satellite position data to be exported in tabular form (to a csv).
+## Contents
 
-The data pipeline (`pipeline/`) ingests Space-Track GP orbital data (USSPACECOM via Space-Track.org) and Jonathan McDowell's GCAT catalogue, and models them with dbt on DuckDB. It runs daily on GitHub Actions with its state in a private S3 bucket (`infra/`), and publishes the app's CSVs there; the app reads them from S3 when it starts. Column definitions and lineage: https://pseud-acc.github.io/SatTrack/
+- [What it does](#what-it-does)
+- [Screenshots](#screenshots)
+- [Data sources and credits](#data-sources-and-credits)
+- [How it works](#how-it-works)
+- [Repository layout](#repository-layout)
+- [Run it locally](#run-it-locally)
+- [Tests](#tests)
+- [Deployment](#deployment)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Contributors](#contributors)
+- [Licence](#licence)
 
-The earlier pipeline (CelesTrak, UCS and space.skyrocket scrapers in `src/`, CSVs committed to `dat/`) was removed in 2.2.0; it is in the git history up to 2.1.0.
+## What it does
 
-## Pipeline/App Features
+SatTrack shows about 32,000 tracked objects: working satellites, satellites that have stopped working, used rocket
+bodies and debris. Positions are worked out in the browser from the latest public orbit data, so the globe is live.
 
-- 3D visualisation of (current) active/inactive satellite positions
-- 3D visualisation of satellite orbital path
-- 2D real-time satellite tracker (shows latitude, longitude and altitude)
-- Tabular export (to csv) of satellite details and position
-- Filters by owner, launch vehicle, purpose, orbit and launch year
-- New pipeline: unattended daily ingestion from Space-Track and GCAT, dbt models with tests and documented columns, a health report and data summary per run
+- **Tracker.** A 3D globe, a 2D map and a list of the same objects. Filter by object type, status, orbit,
+  constellation, satellite system, owner, launch vehicle, purpose and launch year. "Space junk mode" adds inactive
+  satellites, rocket bodies and debris.
+- **Select an object** to see what it is, who owns and operates it, when and where it launched, and its height and
+  speed now. Draw its orbit and ground track, follow it, copy a link that reopens it, or copy a citation.
+- **Search** by name or catalogue number, or browse the list.
+- **Explore.** Pages that summarise the catalogue: ownership by country on a world map, launch sites and rockets,
+  orbits to scale, missions, constellations, satellite systems, operators and space junk. Selecting a constellation,
+  owner or rocket opens the tracker already filtered to it.
+- **FAQ.** 29 questions in seven topics, each answered with SatTrack's own figure and links to published sources
+  (ESA, NASA, GPS.gov, the UN).
+- **Works on a phone**, with a compact details card and a filter drawer.
 
-## Repository Layout
+Behind it, a data pipeline runs once a day, unattended, and publishes the files the app reads.
 
-| Path | What |
+## Screenshots
+
+| | |
 |---|---|
-| `app/`, `assets/`, `static/`, `run_app.py`, `Procfile`, `pyproject.toml`, `uv.lock` | The Dash app, deployed to Heroku (uv project). See [app/README.md](app/README.md) |
-| `pipeline/` | The data pipeline: `ingestion/`, `transform/` (dbt), `scripts/`, `run_pipeline.py`; its own uv project. See [pipeline/README.md](pipeline/README.md) and [pipeline/transform/README.md](pipeline/transform/README.md) |
-| `infra/` | AWS CloudFormation stacks and the S3 state helper for the scheduled pipeline; setup in [infra/aws/README.md](infra/aws/README.md) |
-| `.github/` | Workflows: `pr.yml` (PR checks), `merge.yml` (checks + Heroku deploy), `pipeline.yml` (daily run), `docs.yml` (docs site), and the shared jobs they call; Dependabot, CODEOWNERS |
-| `tests/app_data/` | A small sample of the pipeline's app CSVs, for running the app without AWS (CI, local) |
-| `docs/ROADMAP.md` | The feature roadmap (phases 0–7) |
-| `CLAUDE.md` | Architecture, commands and working rules for Claude Code and other contributors |
+| ![An object selected, with its orbit and ground track drawn](docs/images/tracker-selection.webp) **Select an object:** details, live height and speed, orbit and ground track | ![The globe filtered to one constellation](docs/images/tracker-constellation.webp) **Filter:** one constellation, here OneWeb |
+| ![Space junk mode: every object type on the globe](docs/images/tracker-space-junk.webp) **Space junk mode:** inactive satellites, rocket bodies and debris alongside working satellites | ![The Explore summary page](docs/images/explore-summary.webp) **Explore:** eight views of the catalogue |
+| ![Working satellites by owner country on a world map](docs/images/explore-countries.webp) **Ownership by country** | ![Rockets sized by the objects they left in orbit](docs/images/explore-launches.webp) **Launch vehicles and sites** |
+| ![Constellations drawn as rings of dots](docs/images/explore-constellations.webp) **Constellations:** one dot is ten satellites | ![Satellite systems, each satellite on the ring of its orbit](docs/images/explore-systems.webp) **Satellite systems,** such as GPS and Galileo |
+| ![Space junk broken down by kind, orbit and source](docs/images/explore-junk.webp) **Space junk:** what it is, where it is, where it came from | ![The FAQ, topics opening to sourced answers](docs/images/faq.webp) **FAQ** with sources |
 
-`.slugignore` keeps `pipeline/`, `infra/` and `tests/` out of the Heroku build.
+On a phone:
 
-## Requirements
+<p>
+  <img src="docs/images/phone-tracker.webp" alt="The tracker on a phone, with the compact details card" width="260">
+  <img src="docs/images/phone-explore.webp" alt="The Explore summary on a phone" width="260">
+</p>
 
-### Python Version
-- Python 3.12 or higher
+Screenshots were taken from the live app on 29 November 2026.
 
-### Dependencies
-The app installs only what it imports, plus gunicorn (see [pyproject.toml](pyproject.toml); exact versions in `uv.lock`):
-- Dash 4.5
-- Dash Bootstrap Components 1.7
-- Plotly 5.24
-- NumPy 1.26
-- Pandas 2.3
-- Pillow 10.4
-- SGP4 2.25
-- gunicorn 20.1 (web server on Heroku)
+## Data sources and credits
 
-## Installation
+SatTrack takes data only from its original publishers.
 
-This project uses [uv](https://docs.astral.sh/uv/) for dependency management. The app (repo root) and the
-data pipeline (`pipeline/`) are separate uv projects, each with its own `pyproject.toml` and `uv.lock`, so the
-Heroku app only ever installs the app's own dependencies.
+| Data | Publisher | Terms |
+|---|---|---|
+| Orbits (GP element sets) and the list of tracked objects | USSPACECOM via [Space-Track.org](https://www.space-track.org/) | Space-Track's user agreement; cited wherever shown |
+| Owners, operators, launch details, status | [GCAT](https://planet4589.org/space/gcat/), the General Catalog of Artificial Space Objects (J. McDowell, planet4589.org) | CC BY 4.0 |
+| Constellation and satellite system groups | [CelesTrak](https://celestrak.org/) (Dr T.S. Kelso) | Credited wherever shown |
+| Country outlines and globe imagery | [Natural Earth](https://www.naturalearthdata.com/) | Public domain |
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/pseud-acc/SatTrack.git
-   cd SatTrack
-   ```
+**Public element sets must not be used for conjunction (collision) assessment.** The app carries this caution
+wherever it shows Space-Track data, and so must anything built from it.
 
-2. Install uv if you haven't already (see https://docs.astral.sh/uv/getting-started/installation/), e.g.:
-   ```bash
-   winget install --id=astral-sh.uv -e   # Windows
-   ```
+Software the app relies on: [Dash](https://dash.plotly.com/) and Dash Bootstrap Components,
+[CesiumJS](https://cesium.com/platform/cesiumjs/) (Apache-2.0) for the globe,
+[satellite.js](https://github.com/shashwatak/satellite-js) (MIT) and [sgp4](https://pypi.org/project/sgp4/) for
+positions, [dbt](https://www.getdbt.com/) on [DuckDB](https://duckdb.org/) for the pipeline.
 
-3. Create the virtual environment (`.venv/`) with the locked app dependencies and the dev tools:
-   ```bash
-   uv sync
-   ```
+## How it works
 
-## Dependency Management
+```mermaid
+flowchart LR
+  subgraph PUB["Data publishers"]
+    ST["Space-Track.org<br/>orbits"]
+    GC["GCAT<br/>owners, launches, status"]
+    CT["CelesTrak<br/>constellation groups"]
+  end
+  subgraph GH["GitHub Actions"]
+    PIPE["Daily pipeline<br/>ingest → dbt on DuckDB → tests<br/>→ export and validate"]
+    CI["PR checks<br/>merge → deploy"]
+  end
+  S3[("Private S3 bucket<br/>app files, warehouse, reports")]
+  subgraph HK["Heroku"]
+    APP["Dash app<br/>pages, filters, Explore views"]
+  end
+  BR["Visitor's browser<br/>Cesium globe<br/>positions with SGP4"]
 
-`pyproject.toml` lists what the app imports, plus gunicorn (the Procfile's web server). `uv.lock` pins
-every package, with hashes. Heroku detects `uv.lock` and installs from it with
-`uv sync --locked --no-default-groups`, i.e. the app dependencies only, never the `dev` group.
-
-### Updating Dependencies
-
-```bash
-uv add <package>            # add an app dependency (updates pyproject.toml and uv.lock)
-uv add --dev <package>      # add a dev-only tool (pytest, black, ...)
-uv remove <package>
-uv lock --upgrade-package <package>   # upgrade one package within its range
+  ST --> PIPE
+  GC --> PIPE
+  CT --> PIPE
+  PIPE -- "publishes if every check passes" --> S3
+  S3 -- "read at start-up" --> APP
+  APP -- "pages and data files" --> BR
+  CI -- "on merge to main" --> APP
 ```
 
-Commit `pyproject.toml` and `uv.lock` together. `uv lock --check` fails if they're out of step.
-Don't add a `requirements.txt` or `poetry.lock` at the repo root: Heroku's Python buildpack stops the
-build when it finds more than one package manager file.
+1. **Pipeline** (`pipeline/`). Once a day a scheduled GitHub Actions run downloads the publishers' files, models
+   them with dbt on DuckDB, runs its tests, and exports the app's files. Each record is validated against a JSON
+   Schema contract. If any check fails nothing is published and the last good files stay live.
+2. **App** (`app/`, `run_app.py`). A Dash app on Heroku reads those files once at start-up, builds the filter
+   options, and draws the Explore views and FAQ once as HTML.
+3. **Browser.** The globe is CesiumJS, served from the app itself (no third-party scripts for the globe). Positions
+   are computed in the browser with SGP4 from each object's element set, so they stay current between page loads.
 
-## Run Pipeline
+No data is committed to this repository. The fuller diagram, with the AWS pieces and alerts, is in
+[docs/architecture.md](docs/architecture.md); the reasons behind each choice are in
+[docs/DECISIONS.md](docs/DECISIONS.md).
 
-**New pipeline (`pipeline/`):** a separate uv project with one dependency group per environment
-(`pipeline`, `charts`, `docs`, `bouncer`). In normal operation it runs on GitHub Actions
-(`.github/workflows/pipeline.yml`); for a local run:
+## Repository layout
+
+| Path | What | More |
+|---|---|---|
+| `app/`, `assets/`, `static/`, `run_app.py`, `Procfile` | The web app | [app/README.md](app/README.md) |
+| `vendor/` | Pins and fetches the self-hosted globe libraries at build time | [app/README.md](app/README.md) |
+| `pipeline/` | Ingestion, dbt models and tests, export. Its own uv project | [pipeline/README.md](pipeline/README.md), [pipeline/transform/README.md](pipeline/transform/README.md) |
+| `infra/` | AWS CloudFormation stacks for the scheduled pipeline | [infra/aws/README.md](infra/aws/README.md) |
+| `.github/` | PR checks, deploy on merge, the daily pipeline run, the docs site | Comments at the top of each workflow |
+| `tests/` | App tests, browser tests and a small data sample | [tests/app_data/README.md](tests/app_data/README.md) |
+| `docs/` | Roadmap, decisions, architecture, the data contract, README images | See [Documentation](#documentation) |
+
+`.slugignore` keeps `pipeline/`, `infra/`, `tests/` and `docs/` out of the Heroku build.
+
+## Run it locally
+
+You need Python 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/). The repository includes a
+small data sample (`tests/app_data`, 384 objects), so no account or credentials are needed.
+
 ```bash
-cd pipeline
-uv sync                      # the `pipeline` group (dbt, DuckDB, ingestion)
-uv run python run_pipeline.py --help
-```
-It needs Space-Track credentials and a private data folder outside the repo (`SATTRACK_DATA_DIR`).
-
-## Run App
-
-The app reads the pipeline's app CSVs (`satcat_tle.csv`, `last_data_update.csv`) from one of two places,
-and stops with an error if neither is set:
-
-| Variable | Where the data comes from |
-|---|---|
-| `SATTRACK_S3_BUCKET` | The private S3 bucket's `app/` folder (Heroku; locally with an AWS login that can read it, e.g. `AWS_PROFILE`) |
-| `SATTRACK_APP_DATA_DIR` | A local folder with the two CSVs, e.g. the committed sample `tests/app_data` |
-
-**Using uv:**
-```bash
+git clone https://github.com/pseud-acc/SatTrack.git
+cd SatTrack
+uv sync                                   # the app and its dev tools, into .venv/
+uv run python vendor/fetch.py             # once: download and verify the globe libraries (from the npm registry)
 SATTRACK_APP_DATA_DIR=tests/app_data uv run python run_app.py
 ```
 
-**With the virtual environment activated:**
-```bash
-python run_app.py
-```
+Open http://127.0.0.1:8050/. On Windows PowerShell, set the variable first:
+`$env:SATTRACK_APP_DATA_DIR = "tests/app_data"; uv run python run_app.py`.
 
-The app will be available at http://127.0.0.1:8050/
+| Variable | Purpose |
+|---|---|
+| `SATTRACK_APP_DATA_DIR` | A local folder holding the app's data files, such as `tests/app_data` |
+| `SATTRACK_S3_BUCKET` | Read the live data from the private bucket instead (needs AWS access); takes precedence |
+| `SATTRACK_CESIUM_VIEWER` | `0` switches the globe off |
 
-## Testing Heroku Deployment
+With neither data variable set the app stops with an error naming both. More settings are in
+[app/README.md](app/README.md).
 
-Every pull request runs `pr.yml`, and `main` only accepts PRs whose checks pass; `merge.yml` reruns them after a
-merge and deploys to Heroku when app files changed. The `app / Heroku build` job
-builds the commit with Heroku's own Python buildpack and heroku-24 images, runs it like an Eco dyno (512 MB,
-2 workers) on the `tests/app_data` sample, and checks it serves (`.github/scripts/heroku_build_check.sh`).
-The options below are for trying the app by hand.
+**The pipeline** is a separate uv project and needs a Space-Track account and a private data folder outside the
+repository; see [pipeline/README.md](pipeline/README.md). In normal operation it runs only on GitHub Actions.
 
-### Local Testing on Windows
-
-**Note:** Gunicorn (Heroku's production server) doesn't work on Windows because it requires Unix-specific modules. Use one of these alternatives:
-
-#### Option 1: Test with Development Server (Current Method)
-```bash
-SATTRACK_APP_DATA_DIR=tests/app_data uv run python run_app.py
-```
-Visit http://127.0.0.1:8050/ - If this works, your app should work on Heroku.
-
-#### Option 2: Use Waitress (Windows-Compatible Production Server)
-```bash
-# waitress is not an app dependency; uv adds it for this one command
-SATTRACK_APP_DATA_DIR=tests/app_data uv run --with waitress waitress-serve --listen=*:8000 run_app:server
-```
-Visit http://localhost:8000 to test.
-
-`bash test_heroku_deployment.sh` checks the files Heroku needs, the lockfile and that the app imports.
-
-### Local Testing on Linux/Mac
-
-If you're on Linux or Mac, you can test with gunicorn directly:
+## Tests
 
 ```bash
-# Install dependencies (app only, as on Heroku)
-uv sync --locked --no-default-groups
-
-# Test with gunicorn (same as Heroku)
-SATTRACK_APP_DATA_DIR=tests/app_data uv run gunicorn run_app:server
+uv run pytest tests/app -q                             # unit and integration tests, on the sample data
+uv run --group e2e playwright install chromium         # once
+uv run --group e2e pytest tests/e2e -q                 # browser journeys, headless and offline
 ```
-Visit http://localhost:8000 to verify.
 
-### Deploying
+Expected results in the tests come from independent code (plain pandas, the sgp4 library), not from the app's own
+helpers. The pipeline's checks (ingestion tests, dbt parse, the dbt style rules) are listed in
+[pipeline/README.md](pipeline/README.md) and run in CI.
 
-Merging a PR into `main` deploys automatically when it changes files that reach the app: `merge.yml` reruns
-the checks, uploads the commit through Heroku's Build API, waits for the release and checks the live site
-(`.github/workflows/heroku-deploy.yml`). Pipeline-, CI- and docs-only merges don't deploy. To redeploy the
-current `main`: Actions → *merge* → *Run workflow* with `force_deploy`.
+## Deployment
 
-## Version History
+- `main` is protected. Every pull request runs the required checks: a build identical to Heroku's (the same
+  buildpack and images, run like the production dyno), the app tests, the browser tests, and the pipeline checks
+  when pipeline files change.
+- Merging to `main` deploys the app to Heroku automatically when files that reach the app changed. Pipeline-, test-,
+  CI- and documentation-only merges do not deploy.
+- The pipeline runs daily from a schedule; a failed run keeps the last good data and sends an alert.
 
-See [CHANGELOG.md](CHANGELOG.md) for detailed version history and release notes.
+## Documentation
 
-### Current Version: 2.1.0
+| Document | What it covers |
+|---|---|
+| [docs/ROADMAP.md](docs/ROADMAP.md) | What is planned, in order |
+| [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/decisions/](docs/decisions/) | Each decision: context, options, evidence, when to revisit |
+| [docs/architecture.md](docs/architecture.md) | How the pipeline, AWS, GitHub, Heroku and the publishers connect |
+| [docs/app-data-contract.md](docs/app-data-contract.md) | The files the pipeline publishes and the app reads |
+| [Column documentation](https://pseud-acc.github.io/SatTrack/) | Every column's definition and source, with the data model |
+| [CHANGELOG.md](CHANGELOG.md) | Released versions and what is merged but not yet released |
+| [CLAUDE.md](CLAUDE.md) | Commands and working rules, for people and coding assistants |
 
-#### Latest Updates (2.1.0)
-- Dependency management moved from Poetry + `requirements.txt` to uv; the app installs only what it uses (Heroku slug 275 MB → 111 MB)
-- The new data pipeline (`pipeline/`) and its AWS infrastructure (`infra/`) now live in this repository
-- Fixed the launch-year filter slider stopping at 2025; it now runs to the current year
-- Column documentation site: https://pseud-acc.github.io/SatTrack/
+## Contributing
 
-#### Key Features (2.0.0)
-- Upgraded to Python 3.12
-- Poetry dependency management with automated requirements.txt sync (replaced by uv in 2.1.0)
-- Real-time satellite position tracking using TLE data
-- 3D visualisation of active and inactive satellites
-- 2D visualisation of satellite path
-- Interactive filters and mobile-optimized interface
-- CSV export functionality
+Issues and pull requests are welcome.
 
-#### Planned Improvements (Future Versions)
-- See [CHANGELOG.md](CHANGELOG.md) `[Unreleased]` for what is merged but not yet released
-- Satellite pass predictor visualisation
-- Satellite pass predictor export
-- Satellite informational page
+- **Branch names** start with the kind of change: `feature/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`,
+  or `major/` for a breaking change. One focused change per pull request.
+- **Tests** come with every change, and the required checks must pass before a merge.
+- **User-visible changes** get an entry in [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]`.
+- **Decisions** about architecture or data are recorded in [docs/DECISIONS.md](docs/DECISIONS.md), in the pull
+  request that makes them.
+- **Data rules:** take data only from its original publisher, keep the credits and the conjunction caution, and
+  never commit data or credentials.
+- **Dependencies** are managed with uv; commit `pyproject.toml` and `uv.lock` together.
 
-## Versioning
-
-This project follows [Semantic Versioning](https://semver.org/):
-- **MAJOR** version (`major/` prefix) for incompatible API changes (breaking changes)
-- **MINOR** version (`feature/` prefix) for new functionality in a backward-compatible manner
-- **PATCH** version (`fix/` prefix) for backward-compatible bug fixes
-
-### PR Naming Convention
-
-Pull requests should be prefixed with the change type:
-- `major/` - Breaking changes (e.g., `major/python-version-update`)
-- `feature/` - New features (e.g., `feature/satellite-pass-predictor`)
-- `fix/` - Bug fixes (e.g., `fix/csv-export-encoding`)
-- `docs/` - Documentation updates
-- `refactor/` - Code refactoring
-- `test/` - Test additions/updates
-- `chore/` - Maintenance tasks
-
-See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
+Versions follow [Semantic Versioning](https://semver.org/). The full working rules are in [CLAUDE.md](CLAUDE.md).
 
 ## Contributors
 
-**Developer:** Francis Nwobu
+Created and maintained by Francis Nwobu.
 
+Thanks to the publishers whose open data makes the app possible: USSPACECOM and Space-Track.org, Jonathan McDowell
+(GCAT), and Dr T.S. Kelso (CelesTrak).
 
-## Visualisations
+## Licence
 
-- Screenshots taken from app:
+There is no licence file yet, so the code is currently "all rights reserved". Choosing an open-source licence and
+adding third-party notices is a planned task (roadmap 3.7). `pyproject.toml` still names MIT from an earlier
+version; treat that as a placeholder, not a grant. Until the licence lands, please open an issue before reusing the
+code.
 
-<img src="./static/3d_active_LEO_GEO.png" alt="3d visualisation: Active LEO and GEO satellites" width="400"/>
-
-<img src="./static/3d_active_inactive.png" alt="3d visualisation: Active & Inactive satellites" width="400"/>
-
-<img src="./static/3d_active_inactive_owner_filter.png" alt="3d visualisation: Active & Inactive USA satellites" width="400"/>
-
-<img src="./static/3d_orbit_beidou.png" alt="3d visualisation: BEIDOU orbit" width="400"/>
-
-<img src="./static/2d_iss_zarya.png" alt="2d visualisation: ISS orbit path" width="400"/>
+The data is not covered by the code's licence: see [Data sources and credits](#data-sources-and-credits) for each
+publisher's terms.
