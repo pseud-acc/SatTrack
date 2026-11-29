@@ -103,8 +103,14 @@ export function statusLine(rec, det) {
 
 // The one-line description (owner's C2, 28 Nov 2026): status and kind, GCAT's first mission category as written,
 // and who runs it; for rocket bodies and debris, the launch year. Built only from the data, no hand-made phrases.
+// The operator as one name per organisation (D-061): the pipeline's operator_group_name ("SpaceX" for GCAT's
+// "SpaceX/Seattle"), or operator_name in data published before that field. The Owner lines keep GCAT's own names.
+export function operatorOf(det) {
+  return (det && (det.operator_group_name || det.operator_name)) || null;
+}
+
 export function describe(rec, det) {
-  const who = (det && (det.operator_name || (det.owner_org_names || [])[0])) || rec.owner_country || null;
+  const who = operatorOf(det) || (det && (det.owner_org_names || [])[0]) || rec.owner_country || null;
   if (rec.object_type === "PAYLOAD") {
     const noun = rec.flag_space_station === 1 ? "space station" : "satellite";
     const status = rec.operational_status || "";
@@ -545,7 +551,7 @@ export class Selection {
     if (r.orbit_class === "GEO") this.liveEls.lon = this.fact(f, "Over", "…");
     if (d) {
       this.fact(f, "Owner", list(d.owner_org_names) || r.owner_country);
-      this.fact(f, "Operator", d.operator_name);
+      this.fact(f, "Operator", operatorOf(d));
       this.fact(f, "Built by", list(d.manufacturer_org_names));
     } else this.fact(f, "Owner", r.owner_country);
     const launched = d ? vagueDate(d.launch_datetime, d.launch_datetime_precision) : (r.launch_year ? String(r.launch_year) : null);
@@ -633,7 +639,7 @@ export class Selection {
       this.section("Organisations", [
         ["Owners", list(d.owner_org_names, 10)],
         ["Owner country", (d.owner_country_codes || []).join(", ") || r.owner_country],
-        ["Operator", d.operator_name],
+        ["Operator", operatorOf(d)],
         ["Manufacturers", list(d.manufacturer_org_names, 10)],
         ["Launch agency", list(d.launch_agency_org_names, 10)],
       ], gcat);

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from collections import Counter
 
+from app.core.explore_data import operator_of
+
 # The Explore views, in the order the menu lists them: key -> (title, the one-line description under it, what one
 # entry is called). The descriptions for constellation and system are D-047's.
 VIEWS = {
@@ -67,7 +69,7 @@ def build_summary(objects: list[dict], details: list[dict] | None = None) -> dic
             counters["missions"][mission] += 1
         if r.get("orbit_class"):
             counters["orbits"][r["orbit_class"]] += 1
-        operator = (detail_by_id.get(r["satcat_id"]) or {}).get("operator_name")
+        operator = operator_of(detail_by_id.get(r["satcat_id"]) or {})
         if operator:
             counters["operators"][operator] += 1
     views = {}
@@ -103,5 +105,5 @@ def _members(working: list[dict], detail_by_id: dict, key: str) -> int:
             return bool(r.get("mission_category_labels"))
         if key == "orbits":
             return bool(r.get("orbit_class"))
-        return bool((detail_by_id.get(r["satcat_id"]) or {}).get("operator_name"))
+        return bool(operator_of(detail_by_id.get(r["satcat_id"]) or {}))
     return sum(1 for r in working if has(r))
