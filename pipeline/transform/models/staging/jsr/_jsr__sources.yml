@@ -125,3 +125,14 @@ sources:
               config: {severity: error}   # schema drift guard: always error (plan section 15.2)
               arguments:
                 column_list: [domain, gcat_code, gcat_meaning, short_label]
+      - name: gcat_phase_status
+        description: "GCAT's phase status codes with its own description, interpretation and externality for each (verbatim), parsed at ingestion from the status table of GCAT's 'Phases and Status Values' page."
+        config:
+          meta: {natural_key: status_code, doc_url: "https://planet4589.org/space/gcat/web/intro/phases.html"}
+          loaded_at_field: "cast(_loaded_at as timestamp)"   # a documentation page has no '# Updated' row
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__jsr__gcat_phase_status
+              config: {severity: error}   # schema drift guard: always error (plan section 15.2)
+              arguments:
+                column_list: [status_code, status_description, status_interpretation, status_externality, status_group]

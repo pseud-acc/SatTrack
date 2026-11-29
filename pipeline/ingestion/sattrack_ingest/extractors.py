@@ -3,7 +3,8 @@
 Space-Track: one session, GP + boxscore, login backoff so unattended hourly runs can't lock the
 account (stop after N consecutive failed logins; the last good tracking data is kept).
 GCAT: public TSVs; the '# Updated' row becomes _source_updated_at. GCAT's code tables (mission category,
-ownership class) are parsed from its documentation page into raw_jsr.gcat_code_labels on the same schedule.
+ownership class) are parsed from its documentation page into raw_jsr.gcat_code_labels on the same schedule, and
+its phase status codes (phases.html) into raw_jsr.gcat_phase_status (spike, roadmap 7.5b).
 pycountry: ISO 3166-1 + historic 3166-3, pinned in requirements.
 geonames: GeoNames cities15000 and the country list via the pinned geonamescache package.
 """
@@ -19,7 +20,7 @@ from . import audit
 from .config import (GCAT_BASE, GCAT_FILES, SPACETRACK_BASE, SPACETRACK_MAX_CONSECUTIVE_LOGIN_FAILURES,
                      RunContext)
 from .credentials import resolve_spacetrack_credentials
-from .gcat_docs import CODE_LABELS_URL, parse_code_labels
+from .gcat_docs import CODE_LABELS_URL, PHASE_STATUS_URL, parse_code_labels, parse_phase_statuses
 from .raw_writer import land_delimited, land_records
 
 UA = {"User-Agent": "SatTrack-pipeline/0.1 (+https://github.com/pseud-acc/SatTrack)"}
@@ -162,35 +163,39 @@ def ingest_gcat(con, ops, ctx: RunContext) -> dict:
                               flag_skipped_fresh=0, error=err)
             if err:
                 raise RuntimeError(f"GCAT {f.table}: {err}")
-        out["gcat_code_labels"] = _ingest_gcat_code_labels(con, ops, ctx, s)
+        out["gcat_code_labels"] = _ingest_gcat_doc_table(con, ops, ctx, s, "gcat_code_labels", CODE_LABELS_URL,
+                                                         parse_code_labels)
+        out["gcat_phase_status"] = _ingest_gcat_doc_table(con, ops, ctx, s, "gcat_phase_status", PHASE_STATUS_URL,
+                                                          parse_phase_statuses)
     return out
 
 
-def _ingest_gcat_code_labels(con, ops, ctx: RunContext, session):
-    """GCAT's code meanings, parsed from its documentation page (gcat_docs.py). A layout change raises,
-    so the enrichment unit keeps its last good build instead of losing labels."""
-    table = "raw_jsr.gcat_code_labels"
+def _ingest_gcat_doc_table(con, ops, ctx: RunContext, session, name: str, url: str, parser):
+    """A GCAT code table parsed from one of its documentation pages (gcat_docs.py): the code labels of pcols.html
+    or the phase status codes of phases.html. A layout change raises, so the enrichment unit keeps its last good
+    build instead of losing the codes' meanings."""
+    table = f"raw_jsr.{name}"
     if _fresh(con, table, "raw_jsr"):
-        _log_skip(ops, ctx, "jsr", table, CODE_LABELS_URL)
+        _log_skip(ops, ctx, "jsr", table, url)
         return "skipped_fresh"
     t0 = time.time()
-    r, retries = _get(session, CODE_LABELS_URL)
+    r, retries = _get(session, url)
     err, rows = None, 0
     if r.status_code == 200:
         try:
-            records = parse_code_labels(r.content.decode("latin-1"))
-            rows = land_records(con, ctx, "raw_jsr", "gcat_code_labels", records, source_url=CODE_LABELS_URL,
-                                source_updated_at=None, source_file="pcols.html")
+            records = parser(r.content.decode("latin-1"))
+            rows = land_records(con, ctx, "raw_jsr", name, records, source_url=url,
+                                source_updated_at=None, source_file=url.rsplit("/", 1)[-1])
         except Exception as exc:  # noqa: BLE001 - recorded, then raised so the unit is held
             err = f"parse: {exc}"
     else:
         err = f"HTTP {r.status_code}"
-    audit.record_call(ops, ctx.run_id, source="jsr", target_table=table, url=CODE_LABELS_URL,
+    audit.record_call(ops, ctx.run_id, source="jsr", target_table=table, url=url,
                       started_at=datetime.fromtimestamp(t0, timezone.utc), duration_s=time.time() - t0,
                       http_status=r.status_code, bytes=len(r.content), rows=rows, retries=retries,
                       flag_skipped_fresh=0, error=err)
     if err:
-        raise RuntimeError(f"GCAT code labels: {err}")
+        raise RuntimeError(f"GCAT {name}: {err}")
     return rows
 
 

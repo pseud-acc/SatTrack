@@ -13,6 +13,7 @@ with cte_stg__jsr__satcat as (
         , parent_ref
         , phase_end_date_raw
         , phase_status
+        , phase_destination
         , owner_code
         , owner_state_code
         , manufacturer_code
@@ -44,6 +45,7 @@ with cte_stg__jsr__satcat as (
         , parent_ref
         , phase_end_date_raw
         , phase_status
+        , phase_destination
         , owner_code
         , owner_state_code
         , manufacturer_code
@@ -75,6 +77,7 @@ with cte_stg__jsr__satcat as (
         , parent_ref
         , phase_end_date_raw
         , phase_status
+        , phase_destination
         , owner_code
         , owner_state_code
         , manufacturer_code
@@ -104,6 +107,7 @@ with cte_stg__jsr__satcat as (
         , parent_ref
         , phase_end_date_raw
         , phase_status
+        , phase_destination
         , owner_code
         , owner_state_code
         , manufacturer_code
@@ -140,6 +144,7 @@ with cte_stg__jsr__satcat as (
                                    'DSA', 'DSA IN', 'LO', 'LOA', 'DK', 'GRP', 'ATT', 'TFR', 'TFR E', 'TFR IN', 'C',
                                    'EVA DP', 'EVA RP', 'REFLT', 'EO', 'EAO', 'EN', 'OI', 'OE', 'ERR')
              then phase_status end as phase_status
+        , phase_destination
         , owner_code
         , owner_state_code
         , manufacturer_code

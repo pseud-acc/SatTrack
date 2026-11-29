@@ -114,6 +114,30 @@ Retired: no current model produces this column. It was the human-readable reason
 Source: retired SatTrack seed files with no publisher (dropped or replaced 2026-10-25, plan §15.1); no current model produces their columns (Batch 7).
 {% enddocs %}
 
+{% docs col__phase_status_description %}
+GCAT's short description of a phase status code, verbatim from the "Description" column of its status table. E.g. `Reentered` for `R`; `Deorbited` for `D`; `Landed` for `L`.
+
+Source: https://planet4589.org/space/gcat/web/intro/phases.html (Batch 14a).
+{% enddocs %}
+
+{% docs col__phase_status_externality %}
+GCAT's "externality" of a phase status: whether the object "is free, attached to a parent object externally, or is it inside its parent object". E.g. `Free` for `R`; `External` for `AR`; `Internal` for `AR IN`.
+
+Source: https://planet4589.org/space/gcat/web/intro/phases.html (Batch 14a).
+{% enddocs %}
+
+{% docs col__phase_status_group %}
+The heading GCAT lists a phase status code under, which says what the `Dest` field holds for it. E.g. "Dest is a location on C, or C itself, or blank" for `R`, `D` and `L`.
+
+Source: https://planet4589.org/space/gcat/web/intro/phases.html (Batch 14a).
+{% enddocs %}
+
+{% docs col__phase_status_interpretation %}
+GCAT's full interpretation of a phase status code, verbatim from its status table. E.g. for `R`: "Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay"; for `D`: "... via active deorbit maneuver".
+
+Source: https://planet4589.org/space/gcat/web/intro/phases.html (Batch 14a).
+{% enddocs %}
+
 {% docs col__raw_country_code %}
 Retired: no current model produces this column. It was a country-like code found in a source (Space-Track `COUNTRY_CODE`, GCAT State) that isn't an ISO 3166 code (former alias file).
 

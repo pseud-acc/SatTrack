@@ -6,6 +6,12 @@ The master table's key: the object's NORAD catalog number as text, taken by SatT
 Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 8).
 {% enddocs %}
 
+{% docs col__catalogued_object_count %}
+Number of objects in `fct__satellite_reentry` with this status: all GCAT objects, and those with a Space-Track catalogue number (`satcat_id`). E.g. R: 35,155 and 33,468 on 29 Nov 2026.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation (Batch 14).
+{% enddocs %}
+
 {% docs col__celestrak_group_kind %}
 How SatTrack's config uses a CelesTrak group: `constellation`, `system`, `system_hosted` (guest payloads), a space `station` group, or `excluded`. E.g. `constellation` for `starlink`; `system` for `gps-ops`; `system_hosted` for `sarsat`; `excluded` for `gnss` (the umbrella term for all navigation systems).
 
@@ -52,6 +58,18 @@ Source: SatTrack-derived: see `int__pycountry__geo_countries`, `dim__country`. I
 The country table's key, built by SatTrack from the ISO 3166-1 alpha-3 code, with `-H` added for a former country. E.g. `GBR` (United Kingdom), `SUN-H` (USSR).
 
 Source: SatTrack-derived: see `int__pycountry__geo_countries`, `dim__country`. Inputs: pycountry https://pypi.org/project/pycountry/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__days_from_launch_to_descent %}
+Whole days from GCAT's launch date (currentcat `LDate`) to its descent date (`DDate`), both as written. NULL when either is missing or the descent is dated before the launch. E.g. 84 for LINK (NORAD 69792): launched 2026-07-03, re-entered 2026-09-25.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__days_from_separation_to_descent %}
+Whole days from the date GCAT says the object "first separated from its parent" (currentcat `SDate`) to its descent date (`DDate`). NULL when either is missing or out of order. E.g. 160 for a Starlink-34343 fragment (NORAD 69730): separated 2026-03-29, re-entered 2026-09-05.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
 {% docs col__definition_description %}
@@ -126,6 +144,24 @@ Start, end and precision of the GCAT date range of `descent_date` (GCAT currentc
 Source: SatTrack-derived: see `int__jsr__satellite_current`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__descent_latitude %}
+Longitude (east positive) and latitude (north positive) in degrees of `descent_location`, when GCAT gives it as "longitude/latitude coordinates (e.g. 74W 22S)". NULL for free-text locations. E.g. -104 and -18 for `104W 18S?`.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__descent_location %}
+Where the object came down, as GCAT writes it: GCAT satcat `Dest`, "the reentry or landing location", free text or longitude and latitude. NULL when GCAT gives none. E.g. `104W 18S?` for LINK (NORAD 69792); `KSC RW33`; `POR`.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__descent_longitude %}
+Longitude (east positive) and latitude (north positive) in degrees of `descent_location`, when GCAT gives it as "longitude/latitude coordinates (e.g. 74W 22S)". NULL for free-text locations. E.g. -104 and -18 for `104W 18S?`.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
 {% docs col__end_operation_date_end %}
 Start, end and precision of the GCAT date range of `end_operation_date` (GCAT psatcat `TOp`), by the Vague Date rule of batch 8 #24. `*` ("believed still operating") gives precision `current`. NULL when blank or when the object has no payload-catalog record. E.g. `1960?`: 1959-01-01 to 1962-01-01, `year?`.
 
@@ -168,10 +204,46 @@ The text a CelesTrak group member's name must contain to fit the group: the grou
 Source: SatTrack-derived: see `int__celestrak__satellite_group_membership`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
 {% enddocs %}
 
+{% docs col__first_separation_date_end %}
+Start, end and precision of the GCAT date range of `first_separation_date` (GCAT currentcat `SDate`), by the Vague Date rule of batch 8 #24. NULL when blank. E.g. `2018 Jan?`: 2017-12-01 to 2018-03-01, `month?`.
+
+Source: SatTrack-derived: see `int__jsr__satellite_current`, `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__first_separation_date_precision %}
+Start, end and precision of the GCAT date range of `first_separation_date` (GCAT currentcat `SDate`), by the Vague Date rule of batch 8 #24. NULL when blank. E.g. `2018 Jan?`: 2017-12-01 to 2018-03-01, `month?`.
+
+Source: SatTrack-derived: see `int__jsr__satellite_current`, `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__first_separation_date_start %}
+Start, end and precision of the GCAT date range of `first_separation_date` (GCAT currentcat `SDate`), by the Vague Date rule of batch 8 #24. NULL when blank. E.g. `2018 Jan?`: 2017-12-01 to 2018-03-01, `month?`.
+
+Source: SatTrack-derived: see `int__jsr__satellite_current`, `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__flag_attached %}
+1 when the object came down attached to or inside another object (GCAT externality `External` or `Internal`), 0 when it came down on its own (`Free`). E.g. 1 for AR and AL IN; 0 for R.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
 {% docs col__flag_country_like %}
 1 when the GCAT organisation is a country or similar (orgs `Type` includes CY, IGO or AP); derived by SatTrack. E.g. 1 for `US`; 0 for SpaceX/Seattle.
 
 Source: SatTrack-derived: see `int__jsr__org_organisations`, `dim__org`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__flag_descent_location_uncertain %}
+1 when GCAT marks the descent location as uncertain (satcat `Dest` ends in `?`), 0 when not; NULL when there is no location. E.g. 1 for `104W 18S?`.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__flag_destructive_reentry %}
+1 for GCAT statuses R and D, 0 for S, L and LF, by GCAT's rule: "for Earth reentries S, L and LF indicate no significant ablation, while D and R imply destructive reentry ablation and breakup". NULL for the attached codes, which GCAT does not class.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
 {% docs col__flag_gcat_active %}
@@ -220,6 +292,12 @@ Source: SatTrack-derived: see `manual_satellite_grouping`, `stg__sattrack__manua
 1 when the object is in orbit. Always 1 here: SatTrack keeps only objects in Space-Track's current GP feed, which excludes decayed objects. E.g. 1 for the ISS.
 
 Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 8).
+{% enddocs %}
+
+{% docs col__flag_landed %}
+1 when the status means the object reached Earth's surface: GCAT's Landed (L), Failed landing (LF), Landed attached (AL) or Landed inside (AL IN); 0 for the re-entry codes. E.g. 1 for a Dragon capsule; 0 for R.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
 {% docs col__flag_mass_estimated %}
@@ -286,6 +364,12 @@ Source: SatTrack-derived: see `int__xsrc__geo_owner_country`, `int__xsrc__satell
 1 when the system is the one the satellite was built for; 0 when the satellite only hosts the system's payload as a guest. E.g. 1 for GPS on NAVSTAR 48 (NORAD 26407); 0 for Search & Rescue (SARSAT) on GOES 14 (NORAD 35491).
 
 Source: SatTrack-derived: see `int__xsrc__satellite_system_membership`, `fct__satellite_system` (Batch 12).
+{% enddocs %}
+
+{% docs col__flag_reentry_status_uncertain %}
+1 when GCAT marks the object's fate as uncertain: its currentcat `ExpandedStatus` ends in `?` or begins "Possibly". E.g. 1 for "Landed on Earth?"; 0 for "Reentered Earth atmosphere".
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
 {% docs col__flag_site_active %}
@@ -552,6 +636,12 @@ Distance in km from the GCAT launch site to `nearest_city`, computed by SatTrack
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__object_count %}
+Number of objects in `fct__satellite_reentry` with this status: all GCAT objects, and those with a Space-Track catalogue number (`satcat_id`). E.g. R: 35,155 and 33,468 on 29 Nov 2026.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation (Batch 14).
+{% enddocs %}
+
 {% docs col__object_type__resolved %}
 Object type from Space-Track GP `OBJECT_TYPE`; when that's `UNKNOWN`, SatTrack fills it from GCAT's type letter. E.g. `PAYLOAD` for the ISS; `DEBRIS`, `ROCKET BODY`.
 
@@ -808,6 +898,30 @@ Source: SatTrack-derived: see `int__xsrc__satellite_system_definition`, `dim__sa
 The satellite system an object was built for, from CelesTrak's system groups completed with GCAT programme families; NULL when it has none (e.g. a weather satellite that only hosts a search-and-rescue repeater). E.g. "GPS" for NAVSTAR 48 (NORAD 26407).
 
 Source: SatTrack-derived: see `int__xsrc__satellite_group_names`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
+{% enddocs %}
+
+{% docs col__reentry_status_code %}
+How the object came down to Earth, as GCAT's phase status code, derived by SatTrack from the wording of GCAT currentcat `ExpandedStatus`. E.g. `R` for "Reentered Earth atmosphere" (Starlink 1465, NORAD 45731); `L` for "Landed on Earth".
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`, `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__reentry_status_externality %}
+GCAT's externality for the status code: `Free`, `External` (attached to a parent object) or `Internal` (inside it). E.g. `Free` for R; `Internal` for AL IN.
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__reentry_status_interpretation %}
+GCAT's full interpretation of the status code, verbatim. E.g. for `D`: "Sep from P at t1, destroyed in C's atmosphere at t2 via active deorbit maneuver" (P the parent object, C the central body).
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__reentry_status_name %}
+GCAT's short description of the status code, verbatim from its status table. E.g. `Reentered` (R), `Deorbited` (D), `Landed` (L), `Reentered attached` (AR).
+
+Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
 {% docs col__resolution_confidence %}

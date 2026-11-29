@@ -1049,3 +1049,26 @@ pattern).
 
 **Rejected.** A seed of every join (hand-kept); UCode alone (SpaceX split, OneWeb as "Eut. One Web"); rolling up to
 parent organisations (a different question: OneWeb's parent is Eutelsat).
+
+## D-064 Re-entry data model: history from GCAT's Current Catalog, a status dimension, append-only predictions
+**Status:** Proposed, 2026-11-29 (spike `spike/reentry-data-model`; not accepted, nothing merged). **Component:**
+pipeline (`fct__satellite_reentry`, `dim__reentry_status`, GCAT phase status ingestion; later Space-Track `decay` /
+`tip`). Record: [D-064](decisions/D-064-reentry-data-model.md).
+
+**Context.** Roadmap 7.5 and 7.5b; the owner asked for re-entry data as new fact and dimension tables. GCAT's main
+catalogue file lists one phase per object, so its `Status` misses 779 of 35,871 catalogued objects that came down
+(capsules and cargo ships that docked first); the Current Catalog has every fate, as text.
+
+**Proposal.** `fct__satellite_reentry`: one row per GCAT object that came down to Earth, from the Current Catalog,
+with a status code derived from GCAT's wording by a fixed rule and checked on every build against the main
+catalogue's own code. `dim__reentry_status`: the codes with GCAT's description and interpretation, parsed from
+phases.html at ingestion. Predictions later: Space-Track `tip` and `decay` in append-only raw tables and a
+one-row-per-message fact, in the tracking unit.
+
+**Why.** Complete fates from data already downloaded; the publisher's own wording; deterministic and tested.
+
+**Rejected (proposed).** `satcat.tsv` status alone (incomplete); GCAT's full phase history (several times the work);
+Space-Track `decay` for history (needs the login; no "how"); columns on `fct__satellite_master` (wrong grain).
+
+**Evidence.** 29 Nov 2026 GCAT files: 44,948 objects in the fact, 35,575 with a Space-Track number; the rule agrees
+with GCAT's code on all 35,076 comparable objects.

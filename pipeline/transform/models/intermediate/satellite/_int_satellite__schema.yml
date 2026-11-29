@@ -51,6 +51,8 @@ models:
         description: '{{ doc("col__phase_end_date_precision") }}'
       - name: phase_status
         description: '{{ doc("col__phase_status") }}'
+      - name: phase_destination
+        description: '{{ doc("col__phase_destination") }}'
       - name: owner_code
         description: '{{ doc("col__owner_code") }}'
       - name: owner_state_code
@@ -106,14 +108,40 @@ models:
     columns:
       - name: jcat
         description: '{{ doc("col__jcat") }}'
+      - name: satcat_ref
+        description: '{{ doc("col__satcat_ref") }}'
+      - name: cospar_id
+        description: '{{ doc("col__cospar_id") }}'
       - name: activity_type
         description: '{{ doc("col__activity_type") }}'
-      - name: current_status
-        description: '{{ doc("col__current_status") }}'
+      - name: sat_type
+        description: '{{ doc("col__sat_type") }}'
+      - name: gcat_name
+        description: '{{ doc("col__gcat_name") }}'
+      - name: gcat_launch_date
+        description: '{{ doc("col__gcat_launch_date") }}'
+      - name: gcat_launch_date_start
+        description: '{{ doc("col__gcat_launch_date_start") }}'
+      - name: gcat_launch_date_end
+        description: '{{ doc("col__gcat_launch_date_end") }}'
+      - name: gcat_launch_date_precision
+        description: '{{ doc("col__gcat_launch_date_precision") }}'
+      - name: parent_ref
+        description: '{{ doc("col__parent_ref") }}'
       - name: current_owner_code
         description: '{{ doc("col__current_owner_code") }}'
       - name: current_owner_state_code
         description: '{{ doc("col__current_owner_state_code") }}'
+      - name: first_separation_date
+        description: '{{ doc("col__first_separation_date") }}'
+      - name: first_separation_date_start
+        description: '{{ doc("col__first_separation_date_start") }}'
+      - name: first_separation_date_end
+        description: '{{ doc("col__first_separation_date_end") }}'
+      - name: first_separation_date_precision
+        description: '{{ doc("col__first_separation_date_precision") }}'
+      - name: current_status
+        description: '{{ doc("col__current_status") }}'
       - name: descent_date
         description: '{{ doc("col__descent_date") }}'
       - name: descent_date_start
@@ -646,6 +674,112 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
 
+  - name: int__jsr__satellite_reentry
+    description: "One row per GCAT object that has come down to Earth (re-entered, deorbited, landed, or did so attached to or inside another object), from GCAT's Current Catalog. The status code is derived from the Current Catalog's wording by a fixed rule and checked against GCAT's own code where the main catalogue lists the same phase. Left out: descents on other worlds, and objects attached to a carrier with a deep space catalogue number, whose world the Current Catalog does not give. Spike, roadmap 7.5b; proposal D-064."
+    data_tests:
+      - model_health:
+          name: mh__int__jsr__satellite_reentry__pk_unique
+          arguments: {check: pk_unique, columns: [jcat]}
+      - model_health:
+          name: mh__int__jsr__satellite_reentry__pk_not_null
+          arguments: {check: pk_not_null, columns: [jcat]}
+      - model_health:
+          name: mh__int__jsr__satellite_reentry__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__jsr__satellite_current')"
+            relationship: lte          # only the objects that came down to Earth
+    columns:
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+      - name: satcat_ref
+        description: '{{ doc("col__satcat_ref") }}'
+      - name: cospar_id
+        description: '{{ doc("col__cospar_id") }}'
+      - name: gcat_name
+        description: '{{ doc("col__gcat_name") }}'
+      - name: sat_type
+        description: '{{ doc("col__sat_type") }}'
+      - name: sat_type_class
+        description: '{{ doc("col__sat_type_class") }}'
+      - name: gcat_launch_date
+        description: '{{ doc("col__gcat_launch_date") }}'
+      - name: gcat_launch_date_precision
+        description: '{{ doc("col__gcat_launch_date_precision") }}'
+      - name: first_separation_date
+        description: '{{ doc("col__first_separation_date") }}'
+      - name: first_separation_date_precision
+        description: '{{ doc("col__first_separation_date_precision") }}'
+      - name: reentry_status_code
+        description: '{{ doc("col__reentry_status_code") }}'
+      - name: current_status
+        description: '{{ doc("col__current_status") }}'
+      - name: flag_reentry_status_uncertain
+        description: '{{ doc("col__flag_reentry_status_uncertain") }}'
+      - name: descent_date
+        description: '{{ doc("col__descent_date") }}'
+      - name: descent_date_start
+        description: '{{ doc("col__descent_date_start") }}'
+      - name: descent_date_end
+        description: '{{ doc("col__descent_date_end") }}'
+      - name: descent_date_precision
+        description: '{{ doc("col__descent_date_precision") }}'
+      - name: days_from_launch_to_descent
+        description: '{{ doc("col__days_from_launch_to_descent") }}'
+      - name: days_from_separation_to_descent
+        description: '{{ doc("col__days_from_separation_to_descent") }}'
+      - name: descent_location
+        description: '{{ doc("col__descent_location") }}'
+      - name: descent_longitude
+        description: '{{ doc("col__descent_longitude") }}'
+      - name: descent_latitude
+        description: '{{ doc("col__descent_latitude") }}'
+      - name: flag_descent_location_uncertain
+        description: '{{ doc("col__flag_descent_location_uncertain") }}'
+      - name: current_owner_code
+        description: '{{ doc("col__current_owner_code") }}'
+      - name: current_owner_state_code
+        description: '{{ doc("col__current_owner_state_code") }}'
+      - name: gcat_updated_at
+        description: '{{ doc("col__gcat_updated_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+  - name: int__jsr__satellite_reentry_status
+    description: "One row per GCAT phase status code used by int__jsr__satellite_reentry, with GCAT's own description, interpretation and externality (phases.html), the yes/no facts that follow from them and the number of objects. Spike, roadmap 7.5b; proposal D-064."
+    data_tests:
+      - model_health:
+          name: mh__int__jsr__satellite_reentry_status__pk_unique
+          arguments: {check: pk_unique, columns: [reentry_status_code]}
+      - model_health:
+          name: mh__int__jsr__satellite_reentry_status__pk_not_null
+          arguments: {check: pk_not_null, columns: [reentry_status_code]}
+    columns:
+      - name: reentry_status_code
+        description: '{{ doc("col__reentry_status_code") }}'
+      - name: reentry_status_name
+        description: '{{ doc("col__reentry_status_name") }}'
+      - name: reentry_status_interpretation
+        description: '{{ doc("col__reentry_status_interpretation") }}'
+      - name: reentry_status_externality
+        description: '{{ doc("col__reentry_status_externality") }}'
+      - name: flag_attached
+        description: '{{ doc("col__flag_attached") }}'
+      - name: flag_landed
+        description: '{{ doc("col__flag_landed") }}'
+      - name: flag_destructive_reentry
+        description: '{{ doc("col__flag_destructive_reentry") }}'
+      - name: object_count
+        description: '{{ doc("col__object_count") }}'
+      - name: catalogued_object_count
+        description: '{{ doc("col__catalogued_object_count") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
 unit_tests:
   - name: ut__int__jsr__satellite_current__first_row_of_a_repeated_jcat
     description: >-

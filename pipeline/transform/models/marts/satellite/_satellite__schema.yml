@@ -633,3 +633,218 @@ models:
       - name: inserted_by
         data_type: varchar
         description: '{{ doc("col__inserted_by") }}'
+  - name: fct__satellite_reentry
+    description: "One row per GCAT object that has come down to Earth: re-entered, deorbited, landed, or did so attached to or inside another object. From GCAT's Current Catalog: when (descent date with its precision), how (dim__reentry_status), where if GCAT says, and the time since launch and since first separation. Objects with a Space-Track catalogue number carry satcat_id; GCAT's auxiliary objects do not. Descents on other worlds are left out. Spike, roadmap 7.5b; proposal D-064."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__fct__satellite_reentry__pk_unique
+          arguments: {check: pk_unique, columns: [jcat]}
+      - model_health:
+          name: mh__fct__satellite_reentry__pk_not_null
+          arguments: {check: pk_not_null, columns: [jcat]}
+    columns:
+      - name: jcat
+        data_type: varchar
+        description: '{{ doc("col__jcat") }}'
+        constraints:
+          - type: not_null
+      - name: satcat_id
+        data_type: integer
+        description: '{{ doc("col__satcat_id") }}'
+        data_tests:
+          - unique:
+              name: unique__fct__satellite_reentry__satcat_id
+              config: {where: "satcat_id is not null"}
+      - name: satcat_ref
+        data_type: varchar
+        description: '{{ doc("col__satcat_ref") }}'
+      - name: cospar_id
+        data_type: varchar
+        description: '{{ doc("col__cospar_id") }}'
+      - name: gcat_name
+        data_type: varchar
+        description: '{{ doc("col__gcat_name") }}'
+      - name: sat_type
+        data_type: varchar
+        description: '{{ doc("col__sat_type") }}'
+      - name: sat_type_class
+        data_type: varchar
+        description: '{{ doc("col__sat_type_class") }}'
+      - name: gcat_launch_date
+        data_type: timestamp
+        description: '{{ doc("col__gcat_launch_date") }}'
+      - name: gcat_launch_date_precision
+        data_type: varchar
+        description: '{{ doc("col__gcat_launch_date_precision") }}'
+      - name: first_separation_date
+        data_type: timestamp
+        description: '{{ doc("col__first_separation_date") }}'
+      - name: first_separation_date_precision
+        data_type: varchar
+        description: '{{ doc("col__first_separation_date_precision") }}'
+      - name: reentry_status_code
+        data_type: varchar
+        description: '{{ doc("col__reentry_status_code") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              name: fk__fct__satellite_reentry__reentry_status_code
+              arguments:
+                to: "ref('dim__reentry_status')"
+                field: reentry_status_code
+      - name: current_status
+        data_type: varchar
+        description: '{{ doc("col__current_status") }}'
+        constraints:
+          - type: not_null
+      - name: flag_reentry_status_uncertain
+        data_type: integer
+        description: '{{ doc("col__flag_reentry_status_uncertain") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_reentry__flag_reentry_status_uncertain
+              arguments: {values: [0, 1], quote: false}
+      - name: descent_date
+        data_type: timestamp
+        description: '{{ doc("col__descent_date") }}'
+      - name: descent_date_start
+        data_type: timestamp
+        description: '{{ doc("col__descent_date_start") }}'
+      - name: descent_date_end
+        data_type: timestamp
+        description: '{{ doc("col__descent_date_end") }}'
+      - name: descent_date_precision
+        data_type: varchar
+        description: '{{ doc("col__descent_date_precision") }}'
+        constraints:
+          - type: not_null
+      - name: days_from_launch_to_descent
+        data_type: integer
+        description: '{{ doc("col__days_from_launch_to_descent") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              name: accepted_range__fct__satellite_reentry__days_from_launch_to_descent
+              arguments: {min_value: 0}
+      - name: days_from_separation_to_descent
+        data_type: integer
+        description: '{{ doc("col__days_from_separation_to_descent") }}'
+      - name: descent_location
+        data_type: varchar
+        description: '{{ doc("col__descent_location") }}'
+      - name: descent_longitude
+        data_type: double
+        description: '{{ doc("col__descent_longitude") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              name: accepted_range__fct__satellite_reentry__descent_longitude
+              arguments: {min_value: -180, max_value: 180}
+      - name: descent_latitude
+        data_type: double
+        description: '{{ doc("col__descent_latitude") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              name: accepted_range__fct__satellite_reentry__descent_latitude
+              arguments: {min_value: -90, max_value: 90}
+      - name: flag_descent_location_uncertain
+        data_type: integer
+        description: '{{ doc("col__flag_descent_location_uncertain") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_reentry__flag_descent_location_uncertain
+              arguments: {values: [0, 1], quote: false}
+      - name: current_owner_code
+        data_type: varchar
+        description: '{{ doc("col__current_owner_code") }}'
+      - name: current_owner_state_code
+        data_type: varchar
+        description: '{{ doc("col__current_owner_state_code") }}'
+      - name: gcat_updated_at
+        data_type: timestamp
+        description: '{{ doc("col__gcat_updated_at") }}'
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'
+  - name: dim__reentry_status
+    description: "One row per way an object comes down to Earth in fct__satellite_reentry: GCAT's phase status code with GCAT's own description, interpretation and externality (phases.html), whether it means attached, landed or destroyed on the way down, and the number of objects. Spike, roadmap 7.5b; proposal D-064."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__dim__reentry_status__pk_unique
+          arguments: {check: pk_unique, columns: [reentry_status_code]}
+      - model_health:
+          name: mh__dim__reentry_status__pk_not_null
+          arguments: {check: pk_not_null, columns: [reentry_status_code]}
+    columns:
+      - name: reentry_status_code
+        data_type: varchar
+        description: '{{ doc("col__reentry_status_code") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__reentry_status__reentry_status_code
+              arguments:
+                values: ["S", "R", "D", "L", "LF", "AR", "AR IN", "AL", "AL IN"]
+      - name: reentry_status_name
+        data_type: varchar
+        description: '{{ doc("col__reentry_status_name") }}'
+        constraints:
+          - type: not_null
+      - name: reentry_status_interpretation
+        data_type: varchar
+        description: '{{ doc("col__reentry_status_interpretation") }}'
+        constraints:
+          - type: not_null
+      - name: reentry_status_externality
+        data_type: varchar
+        description: '{{ doc("col__reentry_status_externality") }}'
+      - name: flag_attached
+        data_type: integer
+        description: '{{ doc("col__flag_attached") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__reentry_status__flag_attached
+              arguments: {values: [0, 1], quote: false}
+      - name: flag_landed
+        data_type: integer
+        description: '{{ doc("col__flag_landed") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__reentry_status__flag_landed
+              arguments: {values: [0, 1], quote: false}
+      - name: flag_destructive_reentry
+        data_type: integer
+        description: '{{ doc("col__flag_destructive_reentry") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__reentry_status__flag_destructive_reentry
+              arguments: {values: [0, 1], quote: false}
+      - name: object_count
+        data_type: integer
+        description: '{{ doc("col__object_count") }}'
+        constraints:
+          - type: not_null
+      - name: catalogued_object_count
+        data_type: integer
+        description: '{{ doc("col__catalogued_object_count") }}'
+        constraints:
+          - type: not_null
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'

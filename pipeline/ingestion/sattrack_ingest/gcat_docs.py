@@ -63,3 +63,40 @@ def parse_code_labels(page: str) -> list[dict]:
         records += [{"domain": domain, "gcat_code": code, "gcat_meaning": meaning, "short_label": label}
                     for (code, meaning), label in zip(rows, labels)]
     return records
+
+
+# --- Phase status codes (spike, roadmap 7.5b; proposal D-064) -------------------------------------------------------
+PHASE_STATUS_URL = "https://planet4589.org/space/gcat/web/intro/phases.html"
+PHASE_STATUS_HEADER = ["Status value", "Description", "Interpretation", "Externality"]
+
+
+def parse_phase_statuses(page: str) -> list[dict]:
+    """GCAT's table of phase status codes (phases.html), verbatim: one record per code with GCAT's description,
+    interpretation and externality, and the heading of the group it is listed under (what the Dest field holds).
+    A code written "TOA (was ALO)" keeps the current code and drops the bracketed note.
+    Raises GcatDocsError when the table's header is missing, no row parses or a code repeats."""
+    marker = "<TH>".join(PHASE_STATUS_HEADER[:2])
+    i = page.find("<TR><TH>" + marker)
+    if i < 0:
+        raise GcatDocsError(f"status table header not found on {PHASE_STATUS_URL} (page layout changed?)")
+    k = page.upper().find("</TABLE", i)
+    records, group = [], None
+    for row in re.findall(r"<TR>(.*?)</TR>", page[i:k], flags=re.I | re.S):
+        cells = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", c))).strip()
+                 for c in re.split(r"<T[DH][^>]*>", row, flags=re.I)[1:]]
+        if cells == PHASE_STATUS_HEADER:
+            continue
+        if len(cells) == 1:                     # a group heading spanning the table
+            group = cells[0]
+            continue
+        if len(cells) not in (3, 4) or not cells[0] or not cells[1]:   # GCAT leaves the last cell off one row (EN)
+            raise GcatDocsError(f"unexpected status row on {PHASE_STATUS_URL}: {cells!r}")
+        cells = (cells + [""])[:4]
+        records.append({"status_code": re.sub(r"\s*\(.*\)$", "", cells[0]), "status_description": cells[1],
+                        "status_interpretation": cells[2], "status_externality": cells[3],
+                        "status_group": group})
+    codes = [r["status_code"] for r in records]
+    dupes = sorted({c for c in codes if codes.count(c) > 1})
+    if not records or dupes:
+        raise GcatDocsError(f"status table on {PHASE_STATUS_URL}: no rows parsed or repeated codes {dupes}")
+    return records
