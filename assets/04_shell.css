@@ -87,6 +87,10 @@
 .st-credits a { color: var(--st-accent-hi); text-decoration: none; }
 .st-credits a:hover { text-decoration: underline; }
 
+/* ---- List View: the download control above the table (viz_table.py; roadmap 5.5) ------------------------------- */
+.st-list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-2) var(--st-3); margin: 0 0 var(--st-2); }
+.st-list-note { color: var(--st-muted); font-size: var(--st-fs-xs); }
+
 /* ---- View tabs (app/layouts/components/visualization_area.py) ------------------------------------------------- */
 /* Underlined text tabs on the panel colour: the selected view in the accent, the others muted (D-044). */
 .st-viz-tabs.nav-tabs {

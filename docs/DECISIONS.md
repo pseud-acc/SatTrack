@@ -1049,3 +1049,32 @@ pattern).
 
 **Rejected.** A seed of every join (hand-kept); UCode alone (SpaceX split, OneWeb as "Eut. One Web"); rolling up to
 parent organisations (a different question: OneWeb's parent is Eutelsat).
+
+## D-063 The list download: a CSV of the filtered objects that carries its own sources
+**Status:** Proposed, 2026-11-29 (built in roadmap 5.5; the owner's choices are listed in the record). **Component:**
+the List View, `app/core/list_download.py` (`POST /download/objects.csv`), `app/core/sources.py`. Builds on D-010,
+D-012, D-048, D-054, D-057. Record: [D-063](decisions/D-063-list-download-csv.md).
+
+**Context.** Roadmap 5.5: analysts and journalists need the filtered objects as a file they can cite. The list's only
+export was Dash's own button: 11 columns under display labels, no sources, dates or caution, no formula guard.
+
+**Decision.** A "Download CSV" button above the list posts the list's filter spec to a server route, which streams
+the objects the spec selects (the panel's count, SATCAT order) with every field of `objects` and `object_detail`
+under the contract's names (76 columns). Lines beginning `#` above the header carry the download time, the as-of
+dates, the filters in words, the three credits with the licence, and the conjunction caution; `pandas.read_csv(path,
+comment="#")` skips them. Text is always quoted; a cell starting with `=`, `+`, `-` or `@` gets a single quote in
+front (OWASP), also after a semicolon and in the notes; UTF-8 with a byte-order mark so Excel reads accented names.
+Rows are rendered once at start-up and kept as compressed blocks. Dash's export button is removed.
+
+**Why.** One code path on the server, tested over HTTP; flat memory per request; the citation cannot be separated
+from the data; the contract's names mean no mapping layer.
+
+**Rejected.** Keeping Dash's export; `dcc.Download` (the whole file as one JSON string in memory); building it in the
+browser (a second implementation; `object_detail` is not loaded there until a selection); parsing `object_detail`
+per request; notes after the data, in a second file, or as columns.
+
+**Consequences.** ~3.5 MB kept per worker and 1.5 to 2.7 s more start-up on the laptop; the file layout is now a
+public format; a contract field must be added to the column list (a test fails until it is).
+
+**Evidence.** Full 28 Nov 2026 snapshot (32,631 objects): 20.7 MB plain, 3.22 MB gzip, 0.45 to 1.2 s CPU compressed,
+under 2 MB of allocations per request; row counts equal plain pandas counts. Not measured on the dyno; Excel not run.

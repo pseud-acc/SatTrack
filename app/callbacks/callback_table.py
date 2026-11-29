@@ -39,6 +39,7 @@ from app.helper.helper__app_data import list_objects
 # app helper functions
 from app.helper.helper__table_display import (format_table_data)
 from app.layouts.components.visualizations.viz_table import create_table_body
+from app.core.list_download import select as select_for_download
 
 
 # Callback wrapper function
@@ -54,6 +55,7 @@ def register(app):
     objects_df = app_data['data']['objects_df']   # every object type (owner, 27 Nov 2026)
     filter_table = app_data['filter']['table']
     tbl_col_map = app_data['data']['tbl_col_map']
+    download_table = app_data['data']['download']
 
     # >>> Define Callbacks <<<
     '''
@@ -64,7 +66,7 @@ def register(app):
     filters change while it's open or have changed since it was last shown (`list-shown-spec`). Opening the tab with
     unchanged filters sends nothing, so switching tabs doesn't resend ~4 MB of rows.
     Inputs: the open tab, the filter-spec store (roadmap 3.3a)
-    Outputs: the list tab's contents and the spec they were built for
+    Outputs: the list tab's contents (the download control and the table) and the spec they were built for
     '''
 
     @app.callback(
@@ -78,4 +80,7 @@ def register(app):
         if tab != "tbl-viz" or shown == {"spec": spec}:
             raise PreventUpdate
         dff, time_now = list_objects(objects_df, filter_table, spec)
-        return create_table_body(tbl_col_map, format_table_data(dff, time_now)), {"spec": spec}
+        # The download control carries the same spec (roadmap 5.5, D-063); its count is the filter's own, which
+        # includes the few objects SGP4 can't place (the list leaves those out, the file doesn't)
+        count = len(select_for_download(download_table, filter_table, spec))
+        return create_table_body(tbl_col_map, format_table_data(dff, time_now), spec, count), {"spec": spec}

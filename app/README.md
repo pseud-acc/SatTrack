@@ -166,6 +166,25 @@ stops with an error naming both.
 | `SATTRACK_VENDOR_DIR` | Local runs and tests only: where `vendor/fetch.py` put the vendor files (default `static/vendor`) |
 | `PORT`, `WEB_CONCURRENCY` | Set by Heroku: gunicorn's port and worker count (each worker runs 4 threads: `--threads 4` in the Procfile, so a slow download of a data file holds one thread, not the worker; D-012) |
 
+## List download
+
+The List View's "Download CSV" button posts the page's filter spec to `POST /download/objects.csv`
+(`app/core/list_download.py`, D-063). The response is a CSV of the objects the spec selects, in SATCAT order:
+
+- **Notes** first, in lines beginning with `#`: download time (UTC), rows of total, the filters in words, the as-of
+  dates of the element sets and of the GCAT details, the credits and licence (the Sources page's wording, from
+  `app/core/sources.py`) and the conjunction caution. `pandas.read_csv(path, comment="#")` skips them; Excel shows
+  them above the header row.
+- **Columns**: every field of `objects`, then every field of `object_detail` but its key, under the contract's names
+  ([docs/app-data-contract.md](../docs/app-data-contract.md)). A field added to a contract must be added to
+  `OBJECT_FIELDS` or `DETAIL_FIELDS`; `tests/app/test_list_download.py` fails until it is.
+- **Cells**: numbers as in the dataset; text always quoted; lists joined with `"; "`; gaps empty. Text beginning with
+  `=`, `+`, `-` or `@` gets a single quote in front (OWASP's CSV injection guidance). UTF-8 with a byte-order mark, so
+  Excel reads accented names.
+- **Cost**: the rows are rendered once at start-up and kept as compressed blocks (about 3.5 MB per worker for the
+  full catalogue); a request streams them, gzip-compressed when the browser accepts it, and holds under 2 MB. The
+  full catalogue is 20.7 MB plain, 3.2 MB compressed (28 Nov 2026).
+
 ## Testing and deployment
 
 - **Every PR** runs `app tests / unit + integration`: `tests/app`, on the `tests/app_data` sample with the app's

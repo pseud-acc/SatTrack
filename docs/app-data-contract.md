@@ -161,6 +161,13 @@ Also, so every panel section can name its source and date: `apoapsis`, `periapsi
 (the as-of date of the GCAT fields). Dates are ISO text with their GCAT precision (`second` ... `millennium`,
 `current`, `unknown`, a trailing `?` for an uncertain date). 5.1's physical fields will be additive.
 
+## The list download (roadmap 5.5, D-063)
+
+`POST /download/objects.csv` is not a dataset: it is the two core datasets joined on `satcat_id` and written as CSV
+for the objects a filter spec selects. Its columns are these contracts' field names, unchanged: every `objects`
+field, then every `object_detail` field but the key. Its notes repeat the envelope's `attribution` and `caution` in
+the Sources page's wording. Details: [app/README.md](../app/README.md).
+
 ## Delivery
 
 - **Publishing:** the pipeline writes `<dataset>.json.br` and `<dataset>.json.gz` next to the CSVs in the private
