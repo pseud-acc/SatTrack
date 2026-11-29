@@ -985,3 +985,19 @@ muted line until the pointer leaves or the camera moves. Phones keep tap-to-sele
 **Why.** See an orbit without selecting; the rest keeps a pointer sweep from flickering lines.
 
 **Rejected.** Drawing on every hover at once; drawing on tap.
+
+## D-060 Keep the first row of a repeated JCAT in GCAT's Current Catalog
+**Status:** Accepted, 2026-11-29 (owner). **Component:** dbt `int__jsr__satellite_current`. Builds on D-002.
+Record: [D-060](decisions/D-060-first-row-of-repeated-jcat-in-current-catalog.md).
+
+**Context.** GCAT's Current Catalog of 29 Nov gave the temporary keys S100518 and S100519 to two objects each (two
+Starlinks of 26 Aug, then the two stages of the Electron launch of 27 Nov). The key test failed and enrichment was
+held; the second GCAT key fault to do so.
+
+**Decision.** Keep the first row per JCAT in GCAT's file order, as D-002 does for the launch log. The staging key test
+warns on any repeat and fails above 10. The row-count test becomes `lte` with `min_ratio: 0.999`.
+
+**Why.** The owner has seen GCAT take a while to correct such faults. A fixed rule from source order keeps details
+flowing without a hand-kept list, and three GCAT models already follow it.
+
+**Rejected.** Waiting for GCAT; dropping every row of a repeated key; a manual exclusion list.

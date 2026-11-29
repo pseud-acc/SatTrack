@@ -65,6 +65,8 @@ models:
       - model_health:
           name: mh__stg__jsr__currentcat__pk_unique
           arguments: {check: pk_unique, columns: [jcat]}
+          # GCAT reused keys: int__jsr__satellite_current keeps the first row (D-060); warn, but fail above 10
+          config: {severity: error, warn_if: ">0", error_if: ">10"}
       - model_health:
           name: mh__stg__jsr__currentcat__pk_not_null
           arguments: {check: pk_not_null, columns: [jcat]}

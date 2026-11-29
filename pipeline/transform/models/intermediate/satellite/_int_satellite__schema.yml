@@ -88,7 +88,7 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
   - name: int__jsr__satellite_current
-    description: "One row per GCAT object from the Current Catalog (all object types)."
+    description: "One row per GCAT object from the Current Catalog (all object types). A JCAT that GCAT repeats on several rows keeps its first row in the source file; the rest are dropped (D-060; reported by mh__stg__jsr__currentcat__pk_unique)."
     data_tests:
       - model_health:
           name: mh__int__jsr__satellite_current__pk_unique
@@ -101,7 +101,8 @@ models:
           arguments:
             check: row_count_match
             compare_to: "ref('stg__jsr__currentcat')"
-            relationship: equal
+            relationship: lte          # later rows of a repeated JCAT are dropped (D-060)
+            min_ratio: 0.999
     columns:
       - name: jcat
         description: '{{ doc("col__jcat") }}'
@@ -646,6 +647,29 @@ models:
         description: '{{ doc("col__inserted_by") }}'
 
 unit_tests:
+  - name: ut__int__jsr__satellite_current__first_row_of_a_repeated_jcat
+    description: >-
+      D-060: a JCAT GCAT gives to two rows keeps the first in file order. Rows shaped like currentcat.tsv of 29 Nov
+      2026: S100518 was Starlink 38323 (row 70497, active payload), then reused for the Electron 101 kick stage (row
+      71496, rocket stage); S100519 likewise. The Starlink rows are kept; an object with one row is untouched, and its
+      descent date still sets flag_gcat_in_orbit.
+    model: int__jsr__satellite_current
+    given:
+      - input: ref('stg__jsr__currentcat')
+        rows:
+          - {jcat: S100518, activity_type: A, current_status: "In Earth orbit", current_owner_code: SPXS, current_owner_state_code: US, descent_date_raw: null, _source_row_number: 70497}
+          - {jcat: S100519, activity_type: A, current_status: "In Earth orbit", current_owner_code: SPXS, current_owner_state_code: US, descent_date_raw: null, _source_row_number: 70498}
+          - {jcat: S100518, activity_type: R, current_status: "In Earth orbit", current_owner_code: RLABN, current_owner_state_code: NZ, descent_date_raw: null, _source_row_number: 71496}
+          - {jcat: S100519, activity_type: R, current_status: "In Earth orbit", current_owner_code: RLABN, current_owner_state_code: NZ, descent_date_raw: null, _source_row_number: 71497}
+          - {jcat: S00005, activity_type: P, current_status: "In Earth orbit", current_owner_code: NRL, current_owner_state_code: US, descent_date_raw: null, _source_row_number: 5}
+          - {jcat: S00002, activity_type: P, current_status: "Reentered", current_owner_code: OKB1, current_owner_state_code: SU, descent_date_raw: "1958 Jan  4", _source_row_number: 2}
+    expect:
+      rows:
+        - {jcat: S100518, activity_type: A, current_owner_code: SPXS, flag_gcat_in_orbit: 1}
+        - {jcat: S100519, activity_type: A, current_owner_code: SPXS, flag_gcat_in_orbit: 1}
+        - {jcat: S00005, activity_type: P, current_owner_code: NRL, flag_gcat_in_orbit: 1}
+        - {jcat: S00002, activity_type: P, current_owner_code: OKB1, flag_gcat_in_orbit: 0}
+
   - name: ut__int__celestrak__space_station__station_groups_only
     description: >-
       D-043: an object is a station when it is in a group the config marks `station` (rows shaped like CelesTrak's
