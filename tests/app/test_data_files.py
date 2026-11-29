@@ -6,6 +6,7 @@ The slow-client behaviour of the threaded workers is checked against the real Pr
 """
 import gzip
 import json
+import re
 from pathlib import Path
 
 import brotli
@@ -210,3 +211,17 @@ def test_procfile_runs_threaded_workers():
     download blocks a whole worker. CI's Heroku build check exercises this with real slow clients."""
     web = (REPO_ROOT / "Procfile").read_text(encoding="utf-8").strip()
     assert web.startswith("web: gunicorn run_app:server") and "--threads" in web.split()
+
+
+def test_one_worker_has_more_threads_than_the_build_checks_slow_clients():
+    """D-068: the kernel hands connections to workers at random, so all of the build check's slow downloads can land
+    on one worker (PR #105's first CI run). That worker must still have a thread free for a page request, or the
+    check fails about one run in sixteen and a visitor's request queues behind slow downloads in production."""
+    args = (REPO_ROOT / "Procfile").read_text(encoding="utf-8").split()
+    threads = int(args[args.index("--threads") + 1])
+    check = (REPO_ROOT / ".github" / "scripts" / "heroku_build_check.sh").read_text(encoding="utf-8")
+    loop = re.search(r"^\s*for _ in ([\d ]+); do\s*\n\s*curl [^\n]*--limit-rate", check, re.M)
+    assert loop, "slow-client loop not found in heroku_build_check.sh"
+    slow_clients = len(loop.group(1).split())
+    assert slow_clients == 4
+    assert threads > slow_clients
