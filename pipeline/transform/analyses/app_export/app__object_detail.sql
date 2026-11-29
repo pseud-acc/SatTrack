@@ -47,6 +47,7 @@ with cte_fct__gp_elements as (
         , owner_org_codes
         , owner_org_names
         , operator_name
+        , operator_group_name
         , manufacturer_org_codes
         , manufacturer_org_names
         , launch_agency_org_codes
@@ -119,6 +120,7 @@ with cte_fct__gp_elements as (
         , sat.owner_org_codes
         , sat.owner_org_names
         , sat.operator_name
+        , sat.operator_group_name
         , sat.manufacturer_org_codes
         , sat.manufacturer_org_names
         , sat.launch_agency_org_codes
@@ -171,6 +173,7 @@ with cte_fct__gp_elements as (
         , cast(coalesce(owner_org_codes, []) as varchar[]) as owner_org_codes
         , cast(coalesce(owner_org_names, []) as varchar[]) as owner_org_names
         , cast(operator_name as varchar) as operator_name
+        , cast(operator_group_name as varchar) as operator_group_name
         , cast(coalesce(manufacturer_org_codes, []) as varchar[]) as manufacturer_org_codes
         , cast(coalesce(manufacturer_org_names, []) as varchar[]) as manufacturer_org_names
         , cast(coalesce(launch_agency_org_codes, []) as varchar[]) as launch_agency_org_codes

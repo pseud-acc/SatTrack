@@ -1001,3 +1001,22 @@ warns on any repeat and fails above 10. The row-count test becomes `lte` with `m
 flowing without a hand-kept list, and three GCAT models already follow it.
 
 **Rejected.** Waiting for GCAT; dropping every row of a repeated key; a manual exclusion list.
+
+## D-061 A grouped operator name, from GCAT's own organisation codes plus a small seed
+**Status:** Accepted, 2026-11-29 (owner). **Component:** seed `manual_operator_group`, dbt
+`int__xsrc__org_operator_group`, `fct__satellite_master.operator_group_name`, `object_detail` (schema 2).
+Record: [D-061](decisions/D-061-operator-group-name.md).
+
+**Context.** GCAT names an organisation once per phase and site ("SpaceX/Seattle"; three names for OneWeb). D-059's
+Operators view joined them with a hand-written rule in the app; the owner asked for the grouping to live in the
+pipeline.
+
+**Decision.** Group an operator by GCAT's `UCode` (the "unified Org Code for all phases for this organization"); name
+the group after its current phase; a three-row seed joins SpaceX's sites and names OneWeb. New field
+`operator_group_name`; `operator_name` is unchanged; `object_detail` moves to schema 2.
+
+**Why.** The source does the grouping, so new phases join on their own; the seed only fills what GCAT lacks (D-047's
+pattern).
+
+**Rejected.** A seed of every join (hand-kept); UCode alone (SpaceX split, OneWeb as "Eut. One Web"); rolling up to
+parent organisations (a different question: OneWeb's parent is Eutelsat).

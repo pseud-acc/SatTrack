@@ -132,7 +132,7 @@ def test_the_detail_sample_follows_the_contract_and_is_served(client, sample_obj
     satcat_ids (objects that left the GP feed since have no record), every record with the contract's fields in
     order, and the app serves it like any dataset."""
     d = json.loads(gzip.decompress((APP_DATA_DIR / "object_detail.json.gz").read_bytes()))
-    assert d["dataset"] == "object_detail" and d["schema"] == 1 and d["key"] == "satcat_id"
+    assert d["dataset"] == "object_detail" and d["schema"] == 2 and d["key"] == "satcat_id"
     assert d["count"] == len(d["records"]) > 0
     ids = [r["satcat_id"] for r in d["records"]]
     assert ids == sorted(set(ids)) and set(ids) <= {r["satcat_id"] for r in sample_objects["records"]}
