@@ -143,7 +143,8 @@ query: `pipeline/transform/analyses/app_export/app__object_detail.sql`. Field gr
 
 - **Identity:** `satcat_id`, `jcat`, `object_name`, `object_id`, `satellite_program`, `satellite_program_family`,
   `constellation_plane`.
-- **Organisations:** `owner_org_codes` / `owner_org_names`, `operator_name`, `manufacturer_org_codes` /
+- **Organisations:** `owner_org_codes` / `owner_org_names`, `operator_name`, `operator_group_name` (schema 2, D-061:
+  one name for every GCAT phase or site of the operator, e.g. "SpaceX" for "SpaceX/Seattle"), `manufacturer_org_codes` /
   `manufacturer_org_names`, `launch_agency_org_codes` / `launch_agency_org_names` (ordered lists), and
   `owner_country_codes`.
 - **Launch:** `launch_date` with `launch_datetime_precision`, `site_code`, `site_name`, `site_latitude`,

@@ -60,6 +60,12 @@ About 30 plain-English words on a manual constellation or system, written from i
 Source: SatTrack-derived: see `manual_satellite_grouping`, `dim__satellite_constellation`, `dim__satellite_system`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
 {% enddocs %}
 
+{% docs col__definition_note %}
+Why a seed row exists, in plain words: what GCAT's orgs table lists and what SatTrack does instead. E.g. for `SPXS`: GCAT lists SpaceX's Seattle organisation as its own Org Code with no parent; SatTrack groups it with SpaceX.
+
+Source: SatTrack-derived: see `manual_operator_group`, `stg__sattrack__manual_operator_group`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 13).
+{% enddocs %}
+
 {% docs col__definition_operator %}
 Who runs a manual constellation or system, as its publisher names it. E.g. "NOAA" for GOES; "Planet Labs" for PlanetScope. NULL for CelesTrak ones (CelesTrak publishes the group title only).
 
@@ -238,6 +244,12 @@ Source: SatTrack-derived: see `helper__explode_org_codes`. Inputs: GCAT https://
 1 when a CelesTrak group member's name contains the group's expected name string, else 0. E.g. 1 for TDRS 3 (NORAD 19548) in `tdrss`; 0 for HST (NORAD 20580), which CelesTrak lists there as a TDRSS user.
 
 Source: SatTrack-derived: see `int__celestrak__satellite_group_membership`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
+{% enddocs %}
+
+{% docs col__flag_operator_group_name_from_seed %}
+1 when the group's name comes from SatTrack's seed, 0 when it is GCAT's name for the group's current phase. E.g. 1 for "OneWeb" and "SpaceX"; 0 for "Planet".
+
+Source: SatTrack-derived: see `int__xsrc__org_operator_group`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 13).
 {% enddocs %}
 
 {% docs col__flag_orbit_conflict %}
@@ -553,15 +565,27 @@ Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satelli
 {% enddocs %}
 
 {% docs col__operational_status %}
-Whether the object is working: `Active` when GCAT says it's still operating (and not a zombie), else `Inactive`. Rocket bodies and debris (Space-Track's object type) are always `Inactive` (D-053). Derived by SatTrack. E.g. `Active` for the ISS.
+Whether the object is working, from GCAT only: `Active` when GCAT says it's still operating (and not a zombie), else `Inactive`. Derived by SatTrack. E.g. `Active` for the ISS.
 
 Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 8).
 {% enddocs %}
 
 {% docs col__operational_status_source %}
-What set `operational_status`: `gcat_psatcat` (payload catalog), `gcat_currentcat` (current catalog only), `default_inactive` (no GCAT record) or `space_track_object_type` (a rocket body or debris GCAT calls active, made Inactive, D-053). Set by SatTrack. E.g. `gcat_psatcat` for the ISS.
+Which GCAT record set `operational_status`: `gcat_psatcat` (payload catalog), `gcat_currentcat` (current catalog only) or `default_inactive` (no GCAT record). Set by SatTrack. E.g. `gcat_psatcat` for the ISS.
 
 Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__operator_group_code %}
+The operator group a GCAT organisation belongs to: its GCAT `UCode` ("unified Org Code for all phases for this organization"), or the group SatTrack's seed moves that UCode into. E.g. `ONEWEB` for One Web (NAA); `SPX` for SpaceX/Seattle.
+
+Source: SatTrack-derived: see `int__xsrc__org_operator_group`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 13).
+{% enddocs %}
+
+{% docs col__operator_group_name %}
+The grouped name of an object's operator: one name for every GCAT phase or site of the same organisation. The seed's name, else GCAT's name for the group's current phase. E.g. "SpaceX" for STARLINK-1008 (NORAD 44714); "OneWeb"; "Planet".
+
+Source: SatTrack-derived: see `int__xsrc__org_operator_group`, `int__jsr__org_satellite_org_lists`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 13).
 {% enddocs %}
 
 {% docs col__operator_name %}

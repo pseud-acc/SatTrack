@@ -33,3 +33,25 @@ models:
         description: '{{ doc("col__definition_source_quote") }}'
       - name: flag_hosted_system
         description: '{{ doc("col__flag_hosted_system") }}'
+  - name: stg__sattrack__manual_operator_group
+    description: '{{ doc("tbl__sattrack__manual_operator_group") }}'
+    data_tests:
+      - model_health:
+          name: mh__stg__sattrack__manual_operator_group__pk_unique
+          arguments: {check: pk_unique, columns: [org_ucode]}
+      - model_health:
+          name: mh__stg__sattrack__manual_operator_group__pk_not_null
+          arguments: {check: pk_not_null, columns: [org_ucode]}
+    columns:
+      - name: org_ucode
+        description: '{{ doc("col__org_ucode") }}'
+      - name: operator_group_code
+        description: '{{ doc("col__operator_group_code") }}'
+        data_tests:
+          - relationships:
+              name: fk__stg__sattrack__manual_operator_group__operator_group_code
+              arguments: {to: "ref('int__jsr__org_organisations')", field: org_code}
+      - name: operator_group_name
+        description: '{{ doc("col__operator_group_name") }}'
+      - name: definition_note
+        description: '{{ doc("col__definition_note") }}'

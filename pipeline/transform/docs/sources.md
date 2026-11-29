@@ -38,3 +38,7 @@ The pipeline's CelesTrak group list (`sattrack_ingest/config.py`, D-026, D-047):
 {% docs tbl__sattrack__manual_satellite_grouping %}
 SatTrack's ad-hoc seed (`pipeline/transform/seeds/manual_satellite_grouping.csv`, D-047): the few constellations and satellite systems CelesTrak has no group for (PlanetScope, Sentinel-1/2/3, NavIC, QZSS, JPSS, GOES, Copernicus Sentinels, and the hosted MSAS and BDSBAS), each with its rule and a clear quote from its publisher's page. CelesTrak stays the golden source for every other grouping.
 {% enddocs %}
+
+{% docs tbl__sattrack__manual_operator_group %}
+SatTrack's ad-hoc operator seed (`pipeline/transform/seeds/manual_operator_group.csv`, D-061): one row per GCAT `UCode` that SatTrack regroups or names. GCAT's `UCode` (the "unified Org Code for all phases for this organization") stays the golden source for operator groups; the seed only joins one organisation's sites that GCAT lists apart (SpaceX/Seattle and SpaceX/McGregor into SpaceX) and gives a group its name where GCAT's current phase name is not the operator's own (OneWeb).
+{% enddocs %}
