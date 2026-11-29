@@ -229,13 +229,53 @@ def test_link_and_cite_copy_text(page, viewer_url):
     page.locator("#sattrack-select-link").click()
     wait_until(page, "() => window.sattrackViewer.copied && window.sattrackViewer.copied.key === 'link'")
     copied = page.evaluate("window.sattrackViewer.copied")
-    assert copied["ok"] and copied["text"] == f"https://www.sattrackapp.com/#v=1&sat={satcat_id}"
+    assert copied["ok"] and copied["text"] == f"https://www.sattrackapp.com/sat_visualisation#v=1&sat={satcat_id}"
     page.locator("#sattrack-select-cite").click()
     wait_until(page, "() => window.sattrackViewer.copied.key === 'cite'")
     cite = page.evaluate("window.sattrackViewer.copied")
     assert cite["ok"] and f"SATCAT {satcat_id}" in cite["text"] and "USSPACECOM via Space-Track.org" in cite["text"]
-    assert f"#v=1&sat={satcat_id}" in cite["text"]
+    assert cite["text"].endswith(f": https://www.sattrackapp.com/sat_visualisation#v=1&sat={satcat_id}")
     assert page.errors == []
+
+
+def test_a_copied_link_opens_the_tracker_with_that_object_selected(page, viewer_url):
+    """The link the card copies must work when followed: its path and hash, opened on this server, show the tracker
+    with the same object selected. (Until 29 Nov 2026 the link was the site root, which shows the home page.)"""
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    open_viewer(page, viewer_url)
+    satcat_id = click_a_shown_object(page)
+    wait_detail(page)
+    page.locator("#sattrack-select-link").click()
+    wait_until(page, "() => window.sattrackViewer.copied && window.sattrackViewer.copied.key === 'link'")
+    link = page.evaluate("window.sattrackViewer.copied.text")
+    assert link.startswith("https://www.sattrackapp.com/")
+    # followed in a second tab, so the first is not navigated away from while the globe is still loading its imagery
+    other = page.context.new_page()
+    other.goto(viewer_url + link[len("https://www.sattrackapp.com"):], wait_until="domcontentloaded")
+    wait_until(other, "() => window.sattrackViewer && window.sattrackViewer.ready")
+    wait_until(other, f"() => window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === {satcat_id}")
+    expect(other.locator("#sattrack-select")).to_be_visible()
+    other.close()
+    assert page.errors == []
+
+
+def test_an_old_link_to_the_home_page_is_forwarded_to_the_tracker(page, viewer_url):
+    """Links copied before the fix point at the home page; they are forwarded so they still open the object. A hash
+    that is not a share link leaves the home page alone."""
+    records = sample_records()["records"]
+    satcat_id = next(r for r in records if r["object_type"] == "PAYLOAD")["satcat_id"]
+    # not a share link: the home page stays (checked first, so nothing is navigated away from mid-load)
+    page.goto(viewer_url + "/#v=1&sat=abc", wait_until="domcontentloaded")
+    expect(page.locator("#home-title")).to_be_visible(timeout=60000)
+    assert page.url.endswith("/#v=1&sat=abc")
+    page.goto("about:blank")
+    page.goto(viewer_url + f"/#v=1&sat={satcat_id}", wait_until="domcontentloaded")
+    page.wait_for_url(f"**/sat_visualisation#v=1&sat={satcat_id}", timeout=60000)
+    wait_until(page, "() => window.sattrackViewer && window.sattrackViewer.ready")
+    wait_until(page, f"() => window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === {satcat_id}")
+    # Being forwarded cuts the home page's own loading short, so its unfinished requests are reported as failed;
+    # anything else (a script error, a blocked request) still fails the test
+    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
 
 
 def test_a_search_pick_selects_and_flies_to_the_object_without_changing_the_filters(page, viewer_url):

@@ -35,7 +35,7 @@ agreed shape, plus `apoapsis`, `periapsis`, `rcs_size`, `owner_country_source`, 
 - "More details": identity, organisations, launch, orbit, physical, status, group sections, each ending with its
   source and as-of date; uncertainty shown in place (estimated mass, approximate date, uncertain catalogue match) in
   the warning colour, a value's source in muted text.
-- "Link" copies `https://www.sattrackapp.com/#v=1&sat=<satcat>`; "Cite" copies a one-line citation.
+- "Link" copies `https://www.sattrackapp.com/sat_visualisation#v=1&sat=<satcat>` (corrected 29 Nov 2026: it was the site root, which opens the home page; old links are forwarded); "Cite" copies a one-line citation.
 - Orbit, Ground track and Follow toggles (D-019); labels on the ~20 nearest objects when zoomed in (D-023), kept as
   they are on phones (owner).
 - Controls: "–" minimises the panel to a pill with the satellite's name and keeps it selected; "×" clears it (the
