@@ -2,8 +2,9 @@
 
 **Status:** Accepted in two steps (owner). 28 Nov 2026: the top bar, the hero wording and the page structure. 29 Nov
 2026: the redesign of the home page, the Explore pages and the FAQ, chosen over four rounds of mockups and a local
-preview build. **Not yet signed off:** the wording of the FAQ answers and of the Explore pages' headings and notes
-(see "Open for the owner"). · **Date:** 2026-11-29 · **PRs:** this PR (`feature/home-page`)
+preview build; the same day, after the PR was up, the wording of the FAQ answers and the Explore pages ("wording is
+fine") and blue for working satellites on these pages. **Open:** operator names are to come from the pipeline (see
+"Open for the owner"). · **Date:** 2026-11-29 · **PRs:** this PR (`feature/home-page`)
 **Component:** the top bar (`layout_navbar`), the router and the view route (`run_app.py`), the home page
 (`layout_home`), the Explore, Sources and FAQ pages (`layout_pages`), the start-up figures
 (`app/core/catalogue_summary.py`, `app/core/explore_data.py`), the drawn views (`app/core/explore_render.py`,
@@ -92,8 +93,8 @@ CelesTrak). A test allows links to those hosts only.
 ## Deviations and things to know
 | Item | What was built | Why / what it means |
 |---|---|---|
-| Operator names | A short hand-written rule joins GCAT's separate names (suffixes after "/" and in brackets, a first-word list such as USAF, NASA, Intelsat, SES) | GCAT has no parent links for these. It is display-only, in the app, but it is a maintained list; the unattended rule is a pipeline rule. Owner to confirm or replace with a pipeline field |
-| Working satellites' colour | Blue on these pages; the globe uses red for active | The four kinds needed four colours that read together; flagged to the owner, not yet decided |
+| Operator names | A short hand-written rule in the app joins GCAT's separate names (suffixes after "/" and in brackets, a first-word list such as USAF, NASA, Intelsat, SES) | Interim. Owner, 29 Nov: the grouping must be present in the pipeline (a manual seed or similar), not kept in the app. A pipeline field replaces this rule in a follow-up PR |
+| Working satellites' colour | Blue on these pages; the globe uses red for active | Accepted (owner, 29 Nov): "fit UX to use case - and blue works well here". The four kinds needed four colours that read together |
 | New colours | Chart colours are literal values in `assets/08_explore*.css`, mapped from the tokens where one exists | D-044's "tokens only" test covers the panel, home and viewer styles, not these files yet; follow-up |
 | Drawing code | `explore_render.py` is ported from the mockup generator, with unused parts removed (output verified identical before and after) | Its figures and links are tested; restyling it to the repo's conventions is follow-up work, not a behaviour change |
 | Space junk | Counts inactive satellites with rocket bodies and debris | NASA's definition ("no longer serves a useful purpose"); the first build's tile counted rocket bodies and debris only |
@@ -103,13 +104,12 @@ CelesTrak). A test allows links to those hosts only.
 | Search box in the hero; second font; "open source" | Still left out | As on 28 Nov: roadmap 3.9; D-044; roadmap 3.7 |
 
 ## Open for the owner
-- **Wording.** The FAQ answers and the Explore pages' headings, ledes, hints and source lines were read in the local
-  preview but not signed off line by line. Only the hero is agreed word for word.
-- **Three answers rest partly on SatTrack's own reading:** the USSR answer (the owner on record is the owner at
-  launch; matches the data, not checked against GCAT's documentation); apogee and perigee (standard definitions;
-  the cited NASA page does not use the terms); "Sputnik 1 is no longer in orbit" (from its absence from the
-  catalogue; GCAT gives 4 January 1958, usable once roadmap 7.5b lands).
-- The operator-joining rule, and blue against red for working satellites (above).
+- **Operator names from the pipeline.** The app-side joining rule is interim; the grouped operator name is to be a
+  pipeline field (design to be agreed: GCAT's own organisation codes, a small seed, or both).
+- **Three answers rest partly on SatTrack's own reading** (the wording itself is accepted): the USSR answer (the owner
+  on record is the owner at launch; matches the data, not checked against GCAT's documentation); apogee and perigee
+  (standard definitions; the cited NASA page does not use the terms); "Sputnik 1 is no longer in orbit" (from its
+  absence from the catalogue; GCAT gives 4 January 1958, usable once roadmap 7.5b lands).
 
 ## Evidence
 `tests/app/test_explore.py`: the figures against plain pandas over the sample; every view served; every link leads

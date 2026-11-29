@@ -988,8 +988,8 @@ muted line until the pointer leaves or the camera moves. Phones keep tap-to-sele
 
 ## D-059 The home page, the Explore pages, Sources and FAQ
 **Status:** Accepted in two steps (owner): the top bar, hero wording and structure on 2026-11-28; the redesign of the
-home page, Explore pages and FAQ on 2026-11-29, over four rounds of mockups and a local preview. The wording of the
-FAQ answers and the Explore pages' notes is not yet signed off. Builds on D-044, D-047, D-053, D-054, D-056.
+home page, Explore pages and FAQ on 2026-11-29, over four rounds of mockups and a local preview, then their wording
+and the blue used for working satellites. Builds on D-044, D-047, D-053, D-054, D-056.
 Record: [D-059](decisions/D-059-home-page-and-explore.md).
 
 **Decision.** The top bar is Overview, Tracker, an Explore menu, Sources and FAQ. The home page is minimal: "<N>
@@ -1008,8 +1008,9 @@ bare minimum for data communication"; the old page made claims the app couldn't 
 build); bar previews on the summary cards; operator and kind of operator in one chart; a wrapped, scrolling or
 drop-down topic picker for the FAQ; a typed-in headline number; "open source" before the licence task; a second font.
 
-**Deviations and open points.** A hand-written rule joins operator names GCAT lists separately (display only; owner
-to confirm); working satellites are blue here and red on the globe; chart colours are not yet design tokens; the
+**Deviations and open points.** A hand-written rule in the app joins operator names GCAT lists separately: interim,
+to be replaced by a pipeline field (owner, 29 Nov); working satellites are blue here and red on the globe
+(accepted); chart colours are not yet design tokens; the
 drawing code is ported from the mockup generator (figures and links tested; restyle is follow-up); "space junk" now
 includes inactive satellites; ESA's and NASA's totals in the FAQ are dated quotes that will age. Re-entry history
 is roadmap 7.5b.
