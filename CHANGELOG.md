@@ -19,6 +19,9 @@ When creating pull requests, use the following prefixes to indicate the type of 
 
 ## [Unreleased]
 
+### Fixed
+- Share links: the details card's Link and Cite copied the home page's address, so a shared link opened the home page with nothing selected. They now copy the tracker's address, which opens the globe with the object selected. Links copied before the fix are forwarded to the tracker, so they work too
+
 ## [2.2.0] - 2026-11-29
 
 The Cesium globe, the redesigned filter panel, the new home page, Explore pages and FAQ, and the unattended daily pipeline: everything merged since 2.1.0.
