@@ -230,6 +230,10 @@ def initialise_app_data():
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
     # the catalogue is too thin to draw (a cut-down data set): the pages then fall back to their plain tables.
     explore_html = draw_explore(objects_doc["records"], detail_records)
+    # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
+    from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
+    satellite_pages = PageStore(objects_doc, detail_records)
+    print(f" - Satellite pages: {len(satellite_pages):,} objects, {satellite_pages.size():,} bytes compressed")
     # The list download's rows (roadmap 5.5, D-063): every object's CSV row rendered once, from the same two parses
     download = build_download_table(objects_doc, detail_records, tle_metadata)
     print(f" - List download: {len(download['ids']):,} rows of {len(DOWNLOAD_COLUMNS)} columns, "
@@ -261,6 +265,7 @@ def initialise_app_data():
     app_data['data']['datasets'] = datasets   # served by app/core/data_files.py
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
+    app_data['data']['satellite_pages'] = satellite_pages   # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
 

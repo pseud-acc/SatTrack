@@ -7,6 +7,7 @@ and object_detail datasets in headless Chromium.
 - Orbit and ground track toggles draw lines, Follow moves the camera with the object, x clears the selection.
 - A shared link (#v=1&sat=...) opens with the object selected, even one the filters hide; Link and Cite copy text.
 - A search pick selects and flies to the object (local experiment B).
+- "Page" opens the object's own page (/satellite/<SATCAT number>, D-062).
 - Every visible control in the panel does something (no dead controls).
 """
 import gzip
@@ -419,6 +420,24 @@ def test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view(bro
         context.close()
 
 
+def test_the_page_link_opens_the_selected_objects_page(page, viewer_url):
+    """Roadmap 5.4, D-062: "Page" is a plain link to /satellite/<SATCAT number>, the object's own page."""
+    open_viewer(page, viewer_url)
+    sid = page.evaluate("window.sattrackViewer.shownIds()[0]")
+    rec = next(r for r in sample_records()["records"] if r["satcat_id"] == sid)
+    page.evaluate(f"window.sattrackViewer.selectSatcat({sid})")
+    link = page.locator("#sattrack-select-page")
+    expect(link).to_be_visible()
+    expect(link).to_have_attribute("href", f"/satellite/{sid}")
+    assert page.errors == []
+    link.click()
+    page.wait_for_url(f"**/satellite/{sid}")
+    expect(page.locator("h1#sat-name")).to_have_text(rec["object_name"])
+    expect(page.locator("#sat-sec-identity")).to_contain_text(str(sid))
+    # leaving the tracker cancels whatever the globe was still fetching (imagery tiles): not a failure of the app
+    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+
+
 # Every control in the selection panel and the test that checks its effect (no dead controls in production). The
 # pill shows only while minimised and More (sattrack-select-expand) only on phones, so they're listed separately.
 PANEL_CONTROLS = {
@@ -429,6 +448,7 @@ PANEL_CONTROLS = {
     "sattrack-select-follow": "test_toggles_draw_the_orbit_and_ground_track_and_follow_moves_the_camera",
     "sattrack-select-link": "test_link_and_cite_copy_text",
     "sattrack-select-cite": "test_link_and_cite_copy_text",
+    "sattrack-select-page": "test_the_page_link_opens_the_selected_objects_page",
     "sattrack-select-sections": "test_click_selects_and_the_panel_shows_the_headline_and_sources",   # each section
 }
 OTHER_CONTROLS = {
@@ -444,7 +464,7 @@ def test_every_panel_control_has_an_effect_check(page, base_url):
     sid = page.evaluate("window.sattrackViewer.shownIds()[0]")
     page.evaluate(f"window.sattrackViewer.selectSatcat({sid})")
     expect(page.locator("#sattrack-select")).to_be_visible()
-    seen = set(page.evaluate("""() => [...document.querySelectorAll('#sattrack-select button, #sattrack-select details')]
+    seen = set(page.evaluate("""() => [...document.querySelectorAll('#sattrack-select button, #sattrack-select details, #sattrack-select a')]
         .filter(e => e.getBoundingClientRect().width > 0)
         .map(e => e.id.startsWith('sattrack-select-sec-') ? 'sattrack-select-sections' : e.id)"""))
     assert seen == set(PANEL_CONTROLS)

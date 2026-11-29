@@ -88,6 +88,8 @@
 }
 .sattrack-select-toggle[aria-pressed="true"] { background: var(--st-accent-soft); border-color: var(--st-accent); }
 .sattrack-select-toggle:hover, .sattrack-select-copy:hover { background: var(--st-hover); }
+a.sattrack-select-page { display: inline-flex; align-items: center; text-decoration: none; }   /* a link among the buttons (D-062) */
+a.sattrack-select-page:hover { color: var(--st-fg); }
 /* Sections that open on their own (owner's C2) */
 .sattrack-select-section { border-top: 1px solid var(--st-line); }
 .sattrack-select-section summary { cursor: pointer; padding: var(--st-2) 0; list-style: none; display: flex;

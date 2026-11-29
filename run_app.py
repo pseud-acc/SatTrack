@@ -129,6 +129,11 @@ register_download_route(server, get_app_data)
 from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
 
+# A page per object (roadmap 5.4, D-062): GET /satellite/<SATCAT number>, written in full by the server so search
+# engines and link previews can read it; plus /sitemap.xml and /robots.txt
+from app.core.satellite_page import register_satellite_routes  # noqa: E402
+register_satellite_routes(app)
+
 ## >>>>>>>> Define Page Routing + Layouts <<<<<<<<<<<<
 
 @server.route("/explore/fragment/<view>")
