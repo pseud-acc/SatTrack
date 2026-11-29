@@ -662,13 +662,14 @@ def render(A, topo):
     def ccard(c, lead=False):
         info = CI[c["name"]]
         m = info["mission"] or "Communications"
-        facts = (f'<div class="cfacts"><span>{icon(m)}{MSHORT.get(m, m)}</span><span>{esc(ONAME.get(info.get("orbit"), "") + ", " if info.get("orbit") else "")}{n(int(round(info["alt"], -1)))} km</span><span>{esc(info["operator"] or "")}</span></div>')
+        facts = (f'<div class="cfacts"><span>{icon(m)}{MSHORT.get(m, m)}</span><span>{esc(ONAME.get(info.get("orbit"), "") + ", " if info.get("orbit") else "")}{n(int(round(info["alt"], -1)))}\u00a0km</span><span>{esc(info["operator"] or "")}</span></div>')
         yrs = info["years"]
         first = min(int(y) for y in yrs) if yrs else ""
         inact = f' · {n(c["i"])} inactive' if c["i"] else ""
         return (f'<a class="ccard {"lead" if lead else ""}" href="{flt(constellation=c["name"])}"><div class="cc-art">{swarm(c["w"], c["i"])}</div><div class="cc-body">'
                 f'<div class="cc-name">{esc(c["name"])}</div><div class="cc-num">{n(c["w"])}<small> working{inact}</small></div>{facts}'
-                f'<div class="cc-spark">{spark(yrs)}<div class="cc-axis"><span>1997</span><span>launched per year, since {first}</span><span>2026</span></div></div></div></a>')
+                f'<div class="cc-spark">{spark(yrs)}<div class="cc-axis"><span>1997</span><span>2026</span></div>'
+                f'<div class="cc-cap">Launched per year, since {first}</div></div></div></a>')
 
 
     constellations = frame("constellations", "explore",

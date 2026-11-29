@@ -74,3 +74,17 @@
   .x-frame .x-junkicons.x-pics span > svg { height: 36px; } .x-frame .x-junkicons .x-miniorbit { width: 32px; height: 32px; }
 }
 .x-frame .x-junkicons small { overflow-wrap: normal; hyphens: manual; }
+/* home page quick links on a phone (owner, 29 Nov): the two links of a card always share one line, each taking half
+   the card, so no card wraps its links while its neighbour does not; each title on one line; one card per row on narrow phones */
+@container (max-width: 700px) {
+  .x-frame .x-qcard { display: flex; flex-direction: column; }
+  .x-frame .x-qcard { padding: 10px 8px; }
+  .x-frame .x-qc-head { font-size: 15px; font-weight: 700; gap: 6px; white-space: nowrap; margin-bottom: 9px; }   /* the title on one line too, a step above the links */
+  .x-frame .x-qc-head .x-ico { width: 18px; height: 18px; flex: none; }
+  .x-frame .x-qchips { flex-wrap: nowrap; gap: 6px; margin-top: auto; }   /* links line up across a row even when a heading wraps */
+  .x-frame .x-qchips .x-chip { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 6px; font-size: 13px; white-space: nowrap; }
+}
+@container (max-width: 335px) { .x-frame .x-qcards { grid-template-columns: 1fr; } }
+/* constellation cards: the sparkline's caption sits on its own line under the year ticks, so the three never run
+   together on a narrow card (owner, 29 Nov) */
+.x-frame .x-cc-cap { font-size: 11px; color: var(--muted); margin-top: 1px; }
