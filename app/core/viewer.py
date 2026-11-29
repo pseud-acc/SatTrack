@@ -101,6 +101,8 @@ def viewer_config(manifest):
 
     return {"module": own("viewer.js"), "worker": own("worker.js"), "css": own("viewer.css"),
             "filterSpec": own("filter_spec.js"), "selection": own("selection.js"),
+            # the time bar prototype (spike for roadmap 3.15 / 3.5): loaded only when the page has ?timebar=...
+            "timebar": own("timebar.js"),
             "cesium": f"{VENDOR_URL}{dest['cesium']}/", "satellite": f"{VENDOR_URL}{dest['satellite.js']}/",
             "data": "/data/objects.json",
             # the selection panel's details (roadmap 3.4, D-054): fetched by the worker on the first selection

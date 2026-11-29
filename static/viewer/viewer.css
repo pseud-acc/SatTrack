@@ -196,3 +196,65 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 .sattrack-viewer-zoom-btn + .sattrack-viewer-zoom-btn { border-top: 1px solid var(--st-line); }
 .sattrack-viewer-zoom-btn:hover { background: var(--st-hover); }
 .sattrack-viewer-zoom-btn:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
+
+/* Time bar: PROTOTYPE for a design spike (roadmap 3.15 and 3.5's time controls; static/viewer/timebar.js). Shown only
+   when the page is opened with ?timebar=...; every rule below needs the bar or the has-timebar / st-has-timebar
+   classes it sets. A slim strip above the credits; the card, the pill and the filter drawer keep clear of it by the
+   heights the bar measures (--st-credits-h, --st-timebar-h). */
+.sattrack-timebar {
+  position: absolute; left: 0; right: 0; bottom: var(--st-credits-h, 22px); z-index: 3;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-1) var(--st-3);
+  padding: var(--st-1) var(--st-2); padding-left: max(var(--st-2), env(safe-area-inset-left, 0px));
+  background: var(--st-overlay); border-top: 1px solid var(--st-line);
+  color: var(--st-fg); font-size: var(--st-fs-sm); line-height: 1.3;
+}
+.sattrack-timebar-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-1) var(--st-2); min-width: 0; }
+.sattrack-timebar-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--st-2); border: 1px solid var(--st-accent);
+  border-radius: var(--st-r-pill); font-size: var(--st-fs-xs); font-weight: 700; letter-spacing: 0.06em; white-space: nowrap;
+}
+/* Live: a filled mark. Not live: a hollow one, and the words change (never colour alone) */
+.sattrack-timebar-mark { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--st-accent-hi); background: var(--st-accent-hi); }
+.sattrack-timebar:not([data-state="live"]) .sattrack-timebar-badge { border-color: var(--st-warn); color: var(--st-warn); }
+.sattrack-timebar:not([data-state="live"]) .sattrack-timebar-mark { border-color: var(--st-warn); background: transparent; }
+.sattrack-timebar[data-state="paused"] .sattrack-timebar-mark { border-radius: 0; border-width: 0 3px; width: 9px; height: 9px; }
+.sattrack-timebar-clock { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+span.sattrack-timebar-zone { color: var(--st-muted); font-size: var(--st-fs-xs); }
+.sattrack-timebar-offset { color: var(--st-warn); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sattrack-timebar-offset[hidden], .sattrack-timebar-now[hidden] { display: none; }
+.sattrack-timebar-controls { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--st-1) var(--st-2); min-width: 0; }
+.sattrack-timebar-btn {
+  min-height: 28px; padding: 2px var(--st-2); border: 1px solid var(--st-line); border-radius: 6px;
+  background: var(--st-control); color: var(--st-fg); font-size: var(--st-fs-xs); white-space: nowrap;
+}
+.sattrack-timebar-btn:hover { background: var(--st-hover); }
+.sattrack-timebar-btn:focus-visible, .sattrack-timebar-slider:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
+.sattrack-timebar-btn[aria-pressed="true"], .sattrack-timebar-btn[aria-expanded="true"] {
+  background: var(--st-accent-soft); border-color: var(--st-accent); font-weight: 700;
+}
+.sattrack-timebar-play { min-width: 4.2em; }
+.sattrack-timebar-rates { display: inline-flex; gap: 2px; }
+.sattrack-timebar-rate { min-width: 2.6em; }
+.sattrack-timebar-now { border-color: var(--st-accent); }
+.sattrack-timebar-scrub { display: flex; flex: 1 1 200px; align-items: center; gap: var(--st-2); min-width: 0; }
+.sattrack-timebar-slider { flex: 1; min-width: 80px; height: 24px; margin: 0; accent-color: var(--st-accent); }
+.sattrack-timebar-end { color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; }
+.sattrack-timebar-more { display: none; margin-left: auto; }
+@media (pointer: coarse) { .sattrack-timebar-btn { min-height: 36px; padding: 2px var(--st-3); } .sattrack-timebar-slider { height: 36px; } }
+/* What sits at the bottom of the globe moves up by the bar's height */
+#globe.has-timebar .sattrack-select, #globe.has-timebar .sattrack-select-pill {
+  bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px);
+}
+body.st-has-timebar.st-fullwindow .st-panel-col {
+  max-height: calc(100dvh - var(--st-drawer-top, 120px) - var(--st-credits-h, 22px) - var(--st-timebar-h, 38px) - 8px);
+}
+@media (max-width: 576px) {
+  .sattrack-timebar { font-size: var(--st-fs-xs); gap: var(--st-1) var(--st-2); }
+  .sattrack-timebar-main { flex: 1 1 100%; }
+  .sattrack-timebar-more { display: inline-block; }
+  .sattrack-timebar-controls { display: none; flex: 1 1 100%; }
+  .sattrack-timebar.is-open .sattrack-timebar-controls { display: flex; }
+  .sattrack-timebar-scrub { flex-basis: 100%; }
+  #globe.has-timebar .sattrack-select.is-card { bottom: calc(var(--st-credits-h, 26px) + var(--st-timebar-h, 38px)); }
+  #globe.has-timebar .sattrack-select-pill { bottom: calc(var(--st-credits-h, 26px) + var(--st-timebar-h, 38px) + 4px); }
+}

@@ -287,6 +287,15 @@ export class Selection {
     if (shown) { this.ring.position = h.position; this.nameLabel.position = h.position; }
   }
 
+  // Time bar prototype (spike, roadmap 3.15 / 3.5): above 1x the live values and the lines are refreshed more often
+  // than once a wall second, so the orbit line (drawn in the Earth-fixed frame of one moment) keeps up with the dot.
+  setTickMs(ms) {
+    if (ms === (this.tickMs || 1000)) return;
+    this.tickMs = ms;
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.tick(), ms);
+  }
+
   // ---- every second: live values, the orbit and ground track, nearby labels -----------------------------------------
   async tick() {
     this.nearbyLabels();

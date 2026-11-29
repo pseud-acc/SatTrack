@@ -41,6 +41,16 @@ const STEPS = [0.25, 0.5, 1, 2, 5, 10];     // seconds of simulation time betwee
 //   colour so the globe isn't blank before its imagery arrives.
 // - Dots 3 px, a little larger when zoomed in and smaller when zoomed out (scaleByDistance).
 const RENDER_STEP_S = 0.25;
+// Time bar prototype (spike for roadmap 3.15 and 3.5's time controls; proposed D-065). Nothing below runs unless the
+// page is opened with ?timebar=clock, ?timebar=rates or ?timebar=full: without it the clock stays on the wall clock
+// at 1x and no control is added.
+const FAST_STEPS = [20, 30, 60, 120];        // extra sample spacings, used only at play speeds above 1x
+const TIME_RATES = [1, 10, 100, 1000];
+const TIME_RANGE_MS = 86400000;       // the scrubber's reach either side of now (D-020)
+const TIMEBAR_MODES = { clock: "clock", rates: "rates", full: "full", 1: "full" };
+function timebarMode() {
+  try { return TIMEBAR_MODES[new URLSearchParams(location.search).get("timebar")] || null; } catch (e) { return null; }
+}
 const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
 const GLOBE_BASE = ["--st-globe-base", "#0b1324"];
 const DOT_PX = 3;
@@ -131,6 +141,8 @@ class Viewer {
     this.destroyed = false;
     this.gen = 0;
     this.loadStep = 0;
+    this.timeRates = TIME_RATES; this.timeRangeMs = TIME_RANGE_MS;   // for static/viewer/timebar.js
+    this.live = true;   // the clock is on the wall clock at 1x (always, unless the time bar's controls move it)
   }
 
   // The loading bar (D-052): the page renders it inside div#globe (viz_globe.py) so it shows before any script runs;
@@ -271,6 +283,13 @@ class Viewer {
       if (mod && !this.destroyed) this.selection = new mod.Selection(this, S);
     } catch (e) { console.warn("SatTrack viewer: selection not available:", String(e)); }
     this.labels();
+    const barMode = timebarMode();
+    if (barMode && this.config.timebar) {
+      try {
+        const mod = await import(this.config.timebar);
+        if (!this.destroyed) this.timebar = new mod.TimeBar(this, S, barMode);
+      } catch (e) { console.warn("SatTrack viewer: time bar not available:", String(e)); }
+    }
     S.firstPositionsMs = S.marks.firstPositions - S.marks.start;
     this.lastFrame = performance.now();
     this.widget.scene.preRender.addEventListener(() => this.frame());
@@ -300,10 +319,18 @@ class Viewer {
     push(S.frameMs, now - this.lastFrame);
     if (now - this.lastFrame < BUSY_FRAME_MS) push(S.busyFrameMs, now - this.lastFrame);
     this.lastFrame = now;
-    const t = this.simTime();
+    let t = this.simTime();
+    // Playing forward stops at the end of the time bar's range (never reached at 1x on the wall clock)
+    if (!this.live && t - this.wallNow() > TIME_RANGE_MS) {
+      this.widget.clock.shouldAnimate = false;
+      this.setClock(t = this.wallNow() + TIME_RANGE_MS);
+      this.atEnd = true;
+      this.timeChanged("end");
+    }
     while (t >= this.b.t && this.c) { this.a = this.b; this.b = this.c; this.c = null; this.requestNext(); }
     // A time jump outside the samples (e.g. the tab was hidden): resample around the new time.
     if (!this.resyncing && (t < this.a.t || t > this.b.t + 2 * this.step * 1000)) this.resync(t);
+    if (t > this.b.t) S.starvedFrames = (S.starvedFrames || 0) + 1;   // drawn past the newest sample (held there)
     const t1 = performance.now();
     this.apply(t);
     if (this.selection) this.selection.frame();
@@ -313,12 +340,87 @@ class Viewer {
   async resync(t) {
     this.resyncing = true;
     const gen = ++this.gen;   // samples requested before this belong to the old window
+    S.resyncs = (S.resyncs || 0) + 1;
     try {
       const t0 = Math.floor(t / 1000) * 1000;
       const [a, b] = await Promise.all([this.sample(t0), this.sample(t0 + this.step * 1000)]);
       if (gen !== this.gen) return;
       this.a = a; this.b = b; this.c = null; this.requestNext();
-    } catch (e) { this.fail(e); } finally { this.resyncing = false; }
+    } catch (e) { this.fail(e); } finally { if (gen === this.gen) this.resyncing = false; }
+  }
+
+  // ---- simulated time (time bar prototype) -----------------------------------------------------------------------
+  // Cesium's clock stays the one clock everything reads (simTime()). "Live" means it is on the wall clock (this
+  // device's, corrected by the server's Date header) at 1x; pausing, a play speed or a jump leaves live, and only
+  // goLive() returns to it.
+  wallNow() { return Date.now() + S.clockOffsetMs; }
+
+  setClock(ms) { this.widget.clock.currentTime = this.Cesium.JulianDate.fromDate(new Date(ms)); }
+
+  timeState() {
+    const clock = this.widget.clock, ms = this.simTime();
+    return { ms, offsetMs: ms - this.wallNow(), rate: clock.multiplier, playing: clock.shouldAnimate, live: this.live,
+             settled: !this.jumping && !this.resyncing };
+  }
+
+  timeChanged(why) {
+    this.adapt();
+    this.clearHoverOrbit();   // drawn for the old time
+    const fast = this.widget.clock.shouldAnimate && this.widget.clock.multiplier > 1;
+    if (this.selection && this.selection.setTickMs) { this.selection.setTickMs(fast ? 250 : 1000); this.selection.tick(); }
+    this.widget.scene.requestRender();
+    window.dispatchEvent(new CustomEvent("sattrack-time", { detail: why }));
+  }
+
+  goLive() {
+    const clock = this.widget.clock;
+    clock.multiplier = 1; clock.shouldAnimate = true;
+    this.timeRates = TIME_RATES; this.timeRangeMs = TIME_RANGE_MS;   // for static/viewer/timebar.js
+    this.live = true; this.atEnd = false;
+    this.jump(this.wallNow());
+    this.timeChanged("live");
+  }
+
+  setPlaying(on) {
+    // Play at the end of the range has nowhere to go: start again from now
+    if (on && this.atEnd) { this.goLive(); return; }
+    this.widget.clock.shouldAnimate = !!on;
+    this.live = false;
+    this.timeChanged(on ? "play" : "pause");
+  }
+
+  setRate(rate) {
+    if (!TIME_RATES.includes(rate)) return;
+    this.widget.clock.multiplier = rate;
+    if (rate !== 1) this.live = false;
+    this.timeChanged("rate");
+  }
+
+  // Show another time, kept inside the range around now. Leaves live.
+  seek(ms) {
+    const now = this.wallNow();
+    this.live = false; this.atEnd = false;
+    this.jump(Math.min(now + TIME_RANGE_MS, Math.max(now - TIME_RANGE_MS, ms)));
+    this.timeChanged("seek");
+  }
+
+  // Move the clock and fetch samples around the new time. Jumps that arrive while one is being fetched (dragging the
+  // scrubber) collapse into one more fetch at the latest time, and the globe is drawn even while paused.
+  async jump(ms) {
+    this.setClock(ms);
+    this.jumpWanted = true;
+    if (this.jumping || !this.a) return;
+    this.jumping = true;
+    try {
+      while (this.jumpWanted && !this.destroyed) {
+        this.jumpWanted = false;
+        await this.resync(this.simTime());
+        if (this.destroyed) return;
+        this.apply(this.simTime());
+        if (this.selection) this.selection.frame();
+        this.widget.scene.requestRender();
+      }
+    } finally { this.jumping = false; }
   }
 
   // A pinned object the filters hide has no positions in the current samples: fetch a fresh pair so it shows at once.
@@ -358,10 +460,14 @@ class Viewer {
     // Frame times only from continuous drawing (a gesture or fast play): between draws the globe idles (D-052)
     const w = avg(S.workerMs.slice(-5)), frame = avg(S.busyFrameMs.slice(-60));
     const speed = Math.abs(this.widget.clock.multiplier) || 1;
-    let wallS = Math.max(1, (4 * w) / 1000);
+    // Above 1x (time bar prototype): up to four passes a wall second, and longer steps. A straight line between
+    // samples 120 s apart is at most ~17 km from the true path (docs/time-bar-spike), about a pixel at whole-globe zoom.
+    const fast = speed > 1;
+    let wallS = Math.max(fast ? 0.25 : 1, (4 * w) / 1000);
     if (frame > 50) wallS *= 2;
     const want = speed * wallS;
-    const step = STEPS.find((s) => s >= want) || STEPS[STEPS.length - 1];
+    const steps = fast ? STEPS.concat(FAST_STEPS) : STEPS;
+    const step = steps.find((s) => s >= want) || steps[steps.length - 1];
     if (step !== this.step) { this.step = S.step = step; }
     // D-027: suggest switching debris off when junk mode runs below 20 fps for 5 s; never do it automatically.
     const slow = (S.matchCounts.DEBRIS || 0) > 0 && S.busyFrameMs.length > 60 && avg(S.busyFrameMs.slice(-150)) > 50;
@@ -616,6 +722,10 @@ class Viewer {
 
   updateStatus() {
     if (!this.statusEl) return;
+    if (this.timebar) {   // the time bar carries the time (prototype)
+      this.statusEl.textContent = `${S.shownCount.toLocaleString()} objects shown`;
+      return;
+    }
     const when = new Date(this.simTime()).toISOString().replace("T", " ").slice(0, 19);
     this.statusEl.textContent = `${S.shownCount.toLocaleString()} objects shown · ${when} UTC`;
   }
@@ -630,6 +740,7 @@ class Viewer {
     this.destroyed = true;
     clearInterval(this.controller); clearInterval(this.statusTimer); clearTimeout(this.hoverTimer);
     if (this.selection) this.selection.destroy();
+    if (this.timebar) this.timebar.destroy();
     document.removeEventListener("keydown", this.onKey);
     document.removeEventListener("fullscreenchange", this.onFullscreen);
     document.body.classList.remove("st-fullwindow", "st-filters-open");
@@ -675,10 +786,21 @@ S.stateAt = async (satcatId, iso) => {
   const r = await current.call({ type: "state", index: i, ms: Date.parse(iso) });
   return { lat: r.lat, lon: r.lon, heightKm: r.heightKm, speedKms: r.speedKms };
 };
+// Time bar prototype: the clock's state, for the browser tests
+S.timeState = () => (current && current.widget ? current.timeState() : null);
+// The positions the dots are drawn at (km, Earth-fixed, after interpolation): [[satcat_id, x, y, z], ...] for the
+// shown objects, for the parity test of a time the visitor moved to.
+S.drawnPositions = () => {
+  if (!current || !current.handles) return [];
+  const out = [];
+  current.handles.forEach((h, i) => { if (h.show) out.push([current.ids[i], h.position.x / 1000, h.position.y / 1000, h.position.z / 1000]); });
+  return out;
+};
 S.metrics = () => ({
   ready: S.ready, engine: S.engine, step: S.step, count: S.count, shown: S.shownCount, hiddenFailed: S.hiddenFailed,
   firstPositionsMs: S.firstPositionsMs, mainMsPerFrame: avg(S.applyMs), frameMs: avg(S.frameMs),
   workerMsPerPass: avg(S.workerMs), frames: S.frameMs.length, clockOffsetMs: S.clockOffsetMs,
+  starvedFrames: S.starvedFrames || 0, resyncs: S.resyncs || 0,
 });
 
 // Called by the Dash bridge whenever the tracker page (re)renders its stores. A page re-render replaces div#globe,
