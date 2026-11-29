@@ -36,7 +36,9 @@ const NEAR_LABELS = 20;                  // D-023
 const SECTIONS_KEY = "sattrack-open-sections";
 const NEAR_LABEL_HEIGHT_M = 6.0e6;       // camera height below which nearby objects get labels
 const HASH_MAX = 64;
-const SHARE_HOST = "https://www.sattrackapp.com/";
+// The tracker's own address: a shared link must open the page that reads the hash. (Until 29 Nov 2026 this was the
+// site root, so copied links opened the home page with nothing selected; assets/06_share_link.js forwards those.)
+const SHARE_HOST = "https://www.sattrackapp.com/sat_visualisation";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
   if (text !== undefined && text !== null) e.textContent = text; return e; };
