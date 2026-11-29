@@ -1078,3 +1078,21 @@ public format; a contract field must be added to the column list (a test fails u
 
 **Evidence.** Full 28 Nov 2026 snapshot (32,631 objects): 20.7 MB plain, 3.22 MB gzip, 0.45 to 1.2 s CPU compressed,
 under 2 MB of allocations per request; row counts equal plain pandas counts. Not measured on the dyno; Excel not run.
+
+## D-066 A release version and a build stamp, shown on every page
+**Status:** Accepted, 2026-11-29 (owner). **Component:** `app/core/version.py`, `app/build_info.txt`, the page footer.
+Record: [D-066](decisions/D-066-app-version-and-build-stamp.md).
+
+**Context.** Five deploys in a day, and a last release two weeks behind what was live; nothing on the site said which
+build a visitor was seeing.
+
+**Decision.** Two identifiers, shown together in a footer on every page and linked to the changelog: the release
+version (`pyproject.toml`, cut when a batch of work is complete) and a build stamp (the deploy's commit and date).
+The stamp is filled in by `git archive` through `export-subst`, since every deploy already sends `git archive HEAD`.
+2.2.0 is cut from everything merged since 2.1.0.
+
+**Why.** The version maps to a changelog section; the build says exactly what is live between releases. `export-subst`
+needs no build step, no Heroku setting and no change to the deploy script.
+
+**Rejected.** Bumping the version on every deploying PR (the number would move several times a day); showing it on
+the Sources page only; Heroku dyno metadata; a file written by the deploy script.

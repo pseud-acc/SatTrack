@@ -5,3 +5,7 @@
 # Vendored files pinned by SHA-256 (tests/app/test_design_tokens.py, D-044): byte-for-byte as published, never converted
 assets/01_bootstrap-*.min.css -text
 *.woff2 binary
+
+# The build stamp (D-066): `git archive` writes the commit and its date into this file, so every deploy and CI's
+# Heroku-identical build carry them. In a working copy it keeps its placeholders.
+app/build_info.txt export-subst

@@ -3,8 +3,8 @@
 A free satellite tracker: every tracked object in Earth orbit on one live globe, with the catalogue summarised by
 owner, mission, orbit and launch.
 
-**Live app: [www.sattrackapp.com](https://www.sattrackapp.com)** · Latest release 2.1.0; the live app also carries
-the unreleased changes in the [changelog](CHANGELOG.md) ·
+**Live app: [www.sattrackapp.com](https://www.sattrackapp.com)** · Version 2.2.0 ([changelog](CHANGELOG.md)); the footer of every
+page shows the version and build that is live ·
 [Roadmap](docs/ROADMAP.md) · [Column documentation](https://pseud-acc.github.io/SatTrack/)
 
 ![The tracker: every working satellite on the globe, with the filter panel](docs/images/tracker-globe.webp)
