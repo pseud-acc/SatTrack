@@ -7,6 +7,8 @@ included) and the time of the positions; it is built only while its tab is open,
 unchanged filters sends nothing (D-052). Expected rows come from plain pandas over the sample's objects dataset and
 the sgp4 library, never from the app's helpers.
 """
+import json
+
 import pytest
 
 from _support import expected_object_ids, objects_sample
@@ -26,10 +28,37 @@ def objects():
 
 
 def table_rows(out):
-    """The DataTable's rows from the tab's contents (its first child, id satellite-list)."""
-    table = out[BODY][0]
-    assert table["props"]["id"] == "satellite-list"
+    """The DataTable's rows from the tab's contents (the download form, then the table, id satellite-list)."""
+    form, table = out[BODY]
+    assert form["props"]["id"] == "list-download-form" and table["props"]["id"] == "satellite-list"
     return table["props"]["data"]
+
+
+def test_download_control_posts_the_lists_own_spec(callbacks, objects):
+    """Roadmap 5.5 (D-063): above the table, a form that posts the spec the list was built for to the download
+    route, saying how many objects the file will hold (plain pandas: every type, any status, no SGP4). The table's
+    own Export button, which wrote display labels and no sources, is gone."""
+    values = {TYPES: ["PAYLOAD", "ROCKET BODY", "DEBRIS"], STATUS: "All"}
+    status, out = callbacks.call(OUT, TYPES, **{**TAB, **values})
+    assert status == 200
+    form, table = out[BODY]
+    assert form["type"] == "Form" and form["props"]["method"] == "post"
+    assert form["props"]["action"] == "/download/objects.csv"
+    hidden, button, note = form["props"]["children"]
+    assert hidden["props"]["type"] == "hidden" and hidden["props"]["name"] == "spec"
+    assert json.loads(hidden["props"]["value"]) == out[SHOWN]["spec"] == callbacks.spec_for(values)
+    assert button["props"]["children"] == "Download CSV" and button["props"]["type"] == "submit"
+    want = int(objects["object_type"].isin(["PAYLOAD", "ROCKET BODY", "DEBRIS"]).sum())
+    assert note["props"]["children"].startswith(f"{want:,} objects matching the filters")
+    assert "export_format" not in table["props"]
+
+
+def test_no_download_control_when_the_filters_select_nothing(callbacks):
+    """No type switched on: the spec is null, the list is empty and there is nothing to download, so no control."""
+    status, out = callbacks.call(OUT, TYPES, **{**TAB, TYPES: []})
+    assert status == 200 and out[SHOWN] == {"spec": None}
+    (table,) = out[BODY]
+    assert table["props"]["id"] == "satellite-list" and table["props"]["data"] == []
 
 
 @pytest.mark.parametrize("values, expect", [

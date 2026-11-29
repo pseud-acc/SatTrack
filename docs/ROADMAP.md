@@ -253,7 +253,7 @@ Each phase's hours are the sum of its task estimates, done tasks included; the p
 
 5.4 `feature/satellite-page` — A shareable page per satellite (`/satellite/<id>`) built from the detail panel, linkable from search results and the globe, and indexable by search engines (README planned item "Satellite informational page"). Do it before 5.3. First on the analyst track, straight after 3.4. (~2 h)
 
-5.5 `feature/list-download` — Download the objects matching the current filters as CSV, with the field names of the data contract, the as-of dates and the citation (USSPACECOM via Space-Track.org with the conjunction caution; GCAT CC-BY; CelesTrak for groupings) in the file. Added 28 Nov 2026 for analysts and journalists. (~2 h)
+5.5 `feature/list-download` — **Built** 29 Nov 2026 (D-063; PR open, the owner's choices listed there): a "Download CSV" button above the List View; 76 contract-named columns from `objects` and `object_detail`; notes in `#` lines; OWASP formula guard. Download the objects matching the current filters as CSV, with the field names of the data contract, the as-of dates and the citation (USSPACECOM via Space-Track.org with the conjunction caution; GCAT CC-BY; CelesTrak for groupings) in the file. Added 28 Nov 2026 for analysts and journalists. (~2 h)
 
 **Done when:** detail panel covers the fields above with sources/uncertainty shown; each satellite has its own page.
 

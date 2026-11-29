@@ -22,6 +22,9 @@ When creating pull requests, use the following prefixes to indicate the type of 
 ### Fixed
 - Share links: the details card's Link and Cite copied the home page's address, so a shared link opened the home page with nothing selected. They now copy the tracker's address, which opens the globe with the object selected. Links copied before the fix are forwarded to the tracker, so they work too
 
+### Added
+- Download the list as CSV (roadmap 5.5, D-063): a "Download CSV" button above the List View saves the objects your filters select, of every object type you have switched on, as `sattrack-objects-<date>.csv`. The file has every field of the data (76 columns, named as in the [data documentation](https://pseud-acc.github.io/SatTrack/): element sets, status, owners, operators, manufacturers, launch date, site and vehicle, mass, and where each fact came from), and it starts with notes saying when it was downloaded, how fresh the data is, which filters were applied, and how to credit USSPACECOM via Space-Track.org, GCAT (CC BY 4.0) and CelesTrak, with the caution that public element sets must not be used for conjunction (collision) assessment. The notes are lines beginning with `#`: Excel shows them above the table, and `pandas.read_csv(path, comment="#")` skips them. Text that a spreadsheet could run as a formula is made safe. It replaces the table's old "Export" button, which saved 11 columns with no sources
+
 ## [2.2.0] - 2026-11-29
 
 The Cesium globe, the redesigned filter panel, the new home page, Explore pages and FAQ, and the unattended daily pipeline: everything merged since 2.1.0.

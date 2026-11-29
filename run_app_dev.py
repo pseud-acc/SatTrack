@@ -100,6 +100,10 @@ register_all_callbacks(app)
 from app.core.data_files import register_data_routes  # noqa: E402
 register_data_routes(server)
 
+# The list download (roadmap 5.5, D-063), as in run_app.py
+from app.core.list_download import register_download_route  # noqa: E402
+register_download_route(server, get_app_data)
+
 # Cesium viewer (roadmap 3.2), as in run_app.py
 from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
