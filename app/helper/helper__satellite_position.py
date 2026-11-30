@@ -49,6 +49,7 @@ OMM_FIELDS_OBJECTS = {k: ("satcat_id" if k == "NORAD_CAT_ID" else k.lower()) for
 # cleared if it outgrows several catalogues' worth.
 _satrec_cache = {}
 _SATREC_CACHE_MAX = 100_000
+_MISSING = object()
 
 # sgp4 (2.27) refuses catalogue numbers above 339,999 (the largest Alpha-5 can write). The number is only a label in
 # the Satrec and never enters the orbit calculation, so a larger one is built with 0; the app keeps the real
@@ -96,27 +97,47 @@ def satrecs_for(df, fields=OMM_FIELDS):
     @return: list of Satrec or None, one per row
     """
     sources = _sources(df, fields)
-    n = len(df)
+    keys = _keys(df, fields, sources)
+    # Each key is read once into `found`: another thread may clear or prune the cache meanwhile (a data reload,
+    # D-069), and what this call returns must not depend on that.
+    found = {k: _satrec_cache.get(k, _MISSING) for k in keys}
+    missing = [n for n, k in enumerate(keys) if found[k] is _MISSING]
+    if missing:
+        if len(_satrec_cache) + len(missing) > _SATREC_CACHE_MAX:
+            _satrec_cache.clear()
+        cols = [c for c in dict.fromkeys(list(fields.values()) + ["TLE1", "TLE2"]) if c in df.columns]
+        rows = df.iloc[missing][cols].to_dict("records")
+        for n, row in zip(missing, rows):
+            found[keys[n]] = _satrec_cache[keys[n]] = _build_satrec(row, sources[n], fields)
+    return [found[k] for k in keys]
+
+
+def keep_satrecs(frames):
+    """Drop every cached Satrec none of `frames` uses: after a data reload swaps in new element sets (D-069), the old
+    ones would otherwise stay until the cache outgrows _SATREC_CACHE_MAX (~1.7 kB each).
+
+    @param frames: list of (DataFrame, fields) as passed to satrecs_for
+    """
+    keep = set()
+    for df, fields in frames:
+        keep.update(_keys(df, fields))
+    for k in [k for k in list(_satrec_cache) if k not in keep]:
+        _satrec_cache.pop(k, None)
+
+
+def _keys(df, fields, sources=None):
+    """satrecs_for's cache keys for df's rows: the catalogue number, the source and every value the Satrec is built
+    from."""
+    sources = _sources(df, fields) if sources is None else sources
 
     def values(cols):   # one tuple per row of the given columns (all None if a column is absent)
         if all(c in df.columns for c in cols):
             return list(zip(*(df[c].to_numpy() for c in cols)))
-        return [None] * n
+        return [None] * len(df)
 
-    omm_values = values(list(fields.values()))
-    tle_values = values(["TLE1", "TLE2"])
-    keys = [(i, src, o if src == "omm" else t if src == "tle" else None)
-            for i, src, o, t in zip(df[fields["NORAD_CAT_ID"]].to_numpy(), sources, omm_values, tle_values)]
-    missing = [n for n, k in enumerate(keys) if k not in _satrec_cache]
-    if missing:
-        if len(_satrec_cache) + len(missing) > _SATREC_CACHE_MAX:
-            _satrec_cache.clear()
-            missing = list(range(len(keys)))
-        cols = [c for c in dict.fromkeys(list(fields.values()) + ["TLE1", "TLE2"]) if c in df.columns]
-        rows = df.iloc[missing][cols].to_dict("records")
-        for n, row in zip(missing, rows):
-            _satrec_cache[keys[n]] = _build_satrec(row, sources[n], fields)
-    return [_satrec_cache[k] for k in keys]
+    return [(i, src, o if src == "omm" else t if src == "tle" else None)
+            for i, src, o, t in zip(df[fields["NORAD_CAT_ID"]].to_numpy(), sources, values(list(fields.values())),
+                                    values(["TLE1", "TLE2"]))]
 
 
 def satrec_sources(df, fields=OMM_FIELDS):

@@ -171,6 +171,9 @@ stops with an error naming both.
 | `AWS_REGION` | Bucket region, default `eu-west-1` |
 | `SATTRACK_CESIUM_VIEWER` | `0` (or `false`, `no`, `off`) switches off the Cesium globe and its security headers; on by default since D-052 |
 | `SATTRACK_VENDOR_DIR` | Local runs and tests only: where `vendor/fetch.py` put the vendor files (default `static/vendor`) |
+| `SATTRACK_DATA_CHECK_SECONDS` | How often each worker checks for a newly published run, in seconds (default 300; `0` turns checks off). The check is one small GET of `app/current.json` at request time, in the background (D-069) |
+| `SATTRACK_DATA_RELOAD` | How a new run is loaded: `auto` (default: `restart` under gunicorn with S3, `swap` otherwise), `restart` (the worker restarts gracefully, one worker at a time), `swap` (built in the worker and swapped in; needs memory for two copies), `off` (D-069) |
+| `SATTRACK_RELOAD_STATE_DIR` | Where the workers of one dyno share their reload state (slot, refused runs, last good pointer); default the system temp folder |
 | `PORT`, `WEB_CONCURRENCY` | Set by Heroku: gunicorn's port and worker count (each worker runs 8 threads: `--threads 8` in the Procfile, so a slow download of a data file holds one thread, not the worker; D-012, D-068) |
 
 ## List download

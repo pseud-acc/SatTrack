@@ -18,6 +18,9 @@ os.environ.pop("SATTRACK_S3_BUCKET", None)
 os.environ["SATTRACK_CESIUM_VIEWER"] = "0"   # server-side tests run without the globe; flag_on_app() covers it (D-052)
 os.environ.pop("SATTRACK_VENDOR_DIR", None)
 os.environ["SATTRACK_APP_DATA_DIR"] = str(APP_DATA_DIR)
+# No background data checks in the shared app (D-069); tests/app/test_data_reload.py drives its own reloaders
+os.environ["SATTRACK_DATA_CHECK_SECONDS"] = "0"
+os.environ.pop("SATTRACK_DATA_RELOAD", None)
 os.chdir(REPO_ROOT)
 sys.path.insert(0, str(REPO_ROOT))
 

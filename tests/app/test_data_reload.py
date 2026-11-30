@@ -1,0 +1,545 @@
+"""Newly published data while the app runs (roadmap 4.1, D-069): change detection, fail closed, the swap, the restart
+hand-over, request pinning, and the whole path on the committed sample (tests/app_data copied to a temp folder).
+
+The fakes stand in for S3 and the build; the contract checks are the real ones (app/contracts), so every dataset a
+test publishes is built with its contract's envelope."""
+import gzip
+import hashlib
+import io
+import json
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import brotli
+import pandas as pd
+import pytest
+
+from _support import APP_DATA_DIR, REPO_ROOT
+from app.core import data_reload, state
+from app.core.data_reload import DirSource, Origin, Reloader, S3Source, SharedState
+
+CONTRACTS = REPO_ROOT / "app" / "contracts"
+SECRET_BUCKET = "bucket-name-that-must-never-be-logged"
+
+
+def envelope(name, records, **override):
+    """A dataset document with its contract's envelope (consts from app/contracts/<name>.schema.json)."""
+    props = json.loads((CONTRACTS / f"{name}.schema.json").read_text(encoding="utf-8"))["properties"]
+    doc = {"dataset": name, "schema": props["schema"]["const"], "count": len(records),
+           "generated_at": "2026-11-30T01:00:00+00:00", "run_id": "run_test", "key": props["key"]["const"],
+           "attribution": ["Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0"],
+           "caution": None if props["caution"].get("type") == "null" else "Public element sets must not be used for "
+                                                                          "conjunction (collision) assessment.",
+           "records": records}
+    doc.update(override)
+    return doc
+
+
+def encoded(doc):
+    raw = json.dumps(doc).encode()
+    return {"gzip": gzip.compress(raw, mtime=0), "br": brotli.compress(raw)}
+
+
+def held(doc):
+    """A dataset as the app holds it."""
+    return state._dataset_entry(doc["dataset"], encoded(doc))
+
+
+REENTRY_RECORD = {"descent_year": 1957, "sat_type_class": "R", "reentry_status_code": "R",
+                  "reentry_status_name": "Reentered", "flag_landed": 0, "object_count": 1,
+                  "median_days_from_launch_to_descent": 58}
+OBJECTS_OK = envelope("objects", [])
+
+
+# ---- a fake source and build ------------------------------------------------------------------------------------
+
+class FakeSource:
+    kind = "local"
+
+    def __init__(self, runs):
+        self.runs = runs            # {fingerprint: datasets}
+        self.now = None             # the fingerprint published now
+        self.reads = 0
+        self.fail_current = False
+        self.problems = []
+
+    def identity(self):
+        return "fake"
+
+    def current(self):
+        if self.fail_current:
+            raise ConnectionError("S3 unreachable")
+        return Origin(self.now, run_id=self.now)
+
+    def read(self, origin):
+        self.reads += 1
+        datasets = self.runs[origin.run_id]
+        if isinstance(datasets, Exception):
+            raise datasets
+        return None, None, datasets
+
+    def precheck(self, origin):
+        return list(self.problems)
+
+
+def fake_build(raw, source, origin):
+    return {"origin": origin, "data": {"datasets": raw[2], "run": origin.run_id}}
+
+
+class Holder:
+    def __init__(self):
+        self.snapshot = None
+        self.installs = 0
+
+    def install(self, snapshot):
+        self.snapshot = snapshot
+        self.installs += 1
+
+
+@pytest.fixture
+def shared(tmp_path):
+    return SharedState("fake", root=tmp_path)
+
+
+def started(source, shared, mode="swap", kill=None):
+    holder = Holder()
+    holder.snapshot = data_reload.load_initial(fake_build, source, shared)
+    reloader = Reloader(source, fake_build, current=lambda: holder.snapshot, install=holder.install, mode=mode,
+                        interval=60, shared=shared, kill=kill or (lambda pid, sig: None))
+    return holder, reloader
+
+
+GOOD = {"objects": held(OBJECTS_OK)}
+WITH_REENTRY = {"objects": held(OBJECTS_OK), "reentry_summary": held(envelope("reentry_summary", [REENTRY_RECORD]))}
+
+
+# ---- change detection, swap, fail closed --------------------------------------------------------------------------
+
+def test_unchanged_pointer_reads_nothing(shared):
+    source = FakeSource({"a": GOOD})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    reads = source.reads
+    assert reloader.check_now() == "unchanged"
+    assert source.reads == reads and holder.installs == 0
+
+
+def test_a_new_run_is_swapped_in_with_its_new_datasets(shared):
+    source = FakeSource({"a": GOOD, "b": WITH_REENTRY})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    old = holder.snapshot
+    source.now = "b"
+    assert reloader.check_now() == "reloaded"
+    assert holder.snapshot["data"]["run"] == "b"
+    assert "reentry_summary" in holder.snapshot["data"]["datasets"]
+    assert old["data"]["run"] == "a"   # the old copy is untouched: requests that pinned it finish on it
+    assert reloader.check_now() == "unchanged"
+
+
+@pytest.mark.parametrize("bad, why", [
+    ({"objects": held(OBJECTS_OK), "reentry_summary": held(envelope("reentry_summary", [], schema=99))},
+     "reentry_summary: envelope breaks its contract at schema"),
+    ({"objects": held(OBJECTS_OK), "reentry_summary": held(envelope("reentry_summary", [REENTRY_RECORD], count=5))},
+     "reentry_summary: count 5 but 1 records"),
+    ({"objects": held(OBJECTS_OK), "reentry_summary": {"gzip": {"body": b"not gzip", "sha256": "x"}}},
+     "reentry_summary: unreadable (BadGzipFile)"),
+    ({"objects": held(OBJECTS_OK), "mystery": held({**OBJECTS_OK, "dataset": "mystery"})},
+     "mystery: no contract in app/contracts"),
+    ({"reentry_summary": held(envelope("reentry_summary", [REENTRY_RECORD]))},
+     "objects: served now but missing from the new data"),
+    (RuntimeError("Could not read app data from S3 (ClientError)"), "RuntimeError"),
+])
+def test_bad_data_is_refused_and_the_last_good_stays_in_service(shared, capsys, bad, why):
+    source = FakeSource({"a": GOOD, "b": bad})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    source.now = "b"
+    assert reloader.check_now() == "refused"
+    assert holder.installs == 0 and holder.snapshot["data"]["run"] == "a"
+    out = capsys.readouterr().out
+    assert "WARNING run b refused" in out and why in out and "keeping run a" in out
+    reads = source.reads
+    assert reloader.check_now() == "refused before"   # not downloaded again
+    assert source.reads == reads
+
+
+def test_precheck_problems_refuse_without_reading(shared, capsys):
+    source = FakeSource({"a": GOOD, "b": WITH_REENTRY})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    source.now, source.problems = "b", ["objects.json.gz not listed"]
+    reads = source.reads
+    assert reloader.check_now() == "refused"
+    assert source.reads == reads and "objects.json.gz not listed" in capsys.readouterr().out
+
+
+def test_an_unreachable_pointer_keeps_the_data_and_is_retried(shared, capsys):
+    source = FakeSource({"a": GOOD, "b": WITH_REENTRY})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    source.now, source.fail_current = "b", True
+    assert reloader.check_now() == "unreachable"
+    assert "could not read the data pointer (ConnectionError)" in capsys.readouterr().out
+    source.fail_current = False
+    assert reloader.check_now() == "reloaded"   # not remembered as refused
+
+
+def test_a_folder_changing_while_read_is_retried_not_refused(shared):
+    source = FakeSource({"a": GOOD, "b": data_reload.SourceChanged("changed")})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    source.now = "b"
+    assert reloader.check_now() == "source changing"
+    assert not shared.refused("b")
+
+
+def test_one_worker_reloads_at_a_time(shared, tmp_path):
+    source = FakeSource({"a": GOOD, "b": WITH_REENTRY})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    other = SharedState("fake", root=tmp_path)   # the dyno's other worker: the same folder
+    assert other.take_slot("swap")
+    source.now = "b"
+    assert reloader.check_now() == "waiting for another worker"
+    other.release_slot(pid=os.getpid())
+    assert reloader.check_now() == "reloaded"
+    assert not shared.slot.exists()   # released after the swap
+
+
+def test_a_stale_slot_is_taken_over(shared):
+    assert shared.take_slot("restart", now=lambda: 1000.0)
+    assert not shared.take_slot("swap", now=lambda: 1000.0 + data_reload.SLOT_SECONDS - 1)
+    assert shared.take_slot("swap", now=lambda: 1000.0 + data_reload.SLOT_SECONDS + 1)
+
+
+# ---- restart mode and start-up ------------------------------------------------------------------------------------
+
+def test_restart_mode_restarts_the_worker_and_its_replacement_frees_the_slot(shared):
+    kills = []
+    source = FakeSource({"a": GOOD, "b": WITH_REENTRY})
+    source.now = "a"
+    holder, reloader = started(source, shared, mode="restart", kill=lambda pid, sig: kills.append((pid, sig)))
+    source.now = "b"
+    assert reloader.check_now() == "restarting"
+    assert kills == [(os.getpid(), signal.SIGTERM)] and holder.installs == 0
+    _, second = started(source, SharedState("fake", root=shared.dir.parent), mode="restart",
+                        kill=lambda pid, sig: kills.append(sig))
+    # the replacement started (load_initial above) and released the slot; it serves b, so nothing more to do
+    assert not shared.slot.exists()
+    assert second.check_now() == "unchanged" and len(kills) == 1
+
+
+def test_start_up_falls_back_to_the_last_good_pointer(shared, capsys):
+    good = Origin("a", "a", b'{"run_id": "a"}')
+    shared.save_last_good(good)
+    source = FakeSource({"a": GOOD, "b": {"reentry_summary": held(envelope("reentry_summary", [], schema=9))}})
+    source.current = lambda: Origin("b", "b", b'{"run_id": "b"}')
+    data = data_reload.load_initial(fake_build, source, shared)
+    assert data["data"]["run"] == "a"
+    assert shared.refused("b")
+    assert "starting on the last good run a" in capsys.readouterr().out
+
+
+def test_start_up_without_a_fallback_loads_with_a_warning_or_fails_loudly(shared, capsys):
+    source = FakeSource({"b": {"objects": held(OBJECTS_OK),
+                               "reentry_summary": held(envelope("reentry_summary", [], schema=9))}})
+    source.now = "b"
+    assert data_reload.load_initial(fake_build, source, shared)["data"]["run"] == "b"   # as before 4.1
+    assert "loaded with problems, no older run to fall back to" in capsys.readouterr().out
+    source.runs["b"] = RuntimeError("unreadable")
+    with pytest.raises(RuntimeError):
+        data_reload.load_initial(fake_build, source, shared)
+
+
+@pytest.mark.parametrize("env, kind, mode", [
+    ({}, "s3", "swap"),                                                         # not gunicorn: swap
+    ({"SERVER_SOFTWARE": "gunicorn/23.0.0"}, "s3", "restart"),                  # production
+    ({"SERVER_SOFTWARE": "gunicorn/23.0.0"}, "local", "swap"),                  # CI's Heroku build check
+    ({"SERVER_SOFTWARE": "gunicorn/23.0.0", "SATTRACK_DATA_RELOAD": "swap"}, "s3", "swap"),
+    ({"SATTRACK_DATA_RELOAD": "restart"}, "local", "swap"),                     # restart needs gunicorn
+    ({"SATTRACK_DATA_RELOAD": "off"}, "s3", "off"),
+    ({"SATTRACK_DATA_RELOAD": "sometimes"}, "local", "swap"),
+])
+def test_mode(env, kind, mode):
+    assert data_reload.choose_mode(type("S", (), {"kind": kind})(), env) == mode
+
+
+def test_poke_starts_one_background_check_when_due(shared):
+    now = [0.0]
+    source = FakeSource({"a": GOOD})
+    source.now = "a"
+    holder = Holder()
+    holder.snapshot = data_reload.load_initial(fake_build, source, shared)
+    started_checks = threading.Event()
+    reloader = Reloader(source, fake_build, lambda: holder.snapshot, holder.install, interval=60, shared=shared,
+                        clock=lambda: now[0])
+    reloader.check_now = lambda: started_checks.set()
+    assert not reloader.poke()            # not due yet
+    now[0] = 61
+    assert reloader.poke() and started_checks.wait(5)
+    assert not reloader.poke()            # the next one is due 60 s later
+    assert not Reloader(source, fake_build, lambda: None, None, mode="off", shared=shared).poke()
+
+
+# ---- S3: one GET per check, exact versions, nothing secret in the log ---------------------------------------------
+
+class FakeS3:
+    def __init__(self):
+        self.objects = {}     # (key, version) -> bytes; version None = current
+        self.gets = []
+
+    def put(self, key, body, version):
+        self.objects[(key, version)] = body
+        self.objects[(key, None)] = body
+
+    def get_object(self, Bucket, Key, VersionId=None):
+        assert Bucket == SECRET_BUCKET
+        self.gets.append(Key)
+        return {"Body": io.BytesIO(self.objects[(Key, VersionId)])}
+
+
+def publish(s3, run, datasets):
+    files = {}
+    for name in ("satcat_tle.csv", "last_data_update.csv"):
+        body = (APP_DATA_DIR / name).read_bytes()
+        s3.put("app/" + name, body, run)
+        files[name] = {"key": "app/" + name, "version_id": run, "sha256": hashlib.sha256(body).hexdigest()}
+    for doc in datasets:
+        for enc, body in encoded(doc).items():
+            fname = doc["dataset"] + (".json.gz" if enc == "gzip" else ".json.br")
+            s3.put("app/" + fname, body, run)
+            files[fname] = {"key": "app/" + fname, "version_id": run, "sha256": hashlib.sha256(body).hexdigest(),
+                            "dataset": doc["dataset"]}
+    s3.put("app/current.json", json.dumps({"schema": 1, "run_id": run, "files": files}).encode(), run)
+
+
+def test_s3_check_is_one_small_get_and_loads_the_pinned_versions(tmp_path, capsys):
+    s3 = FakeS3()
+    publish(s3, "run_a", [OBJECTS_OK])
+    source = S3Source(SECRET_BUCKET, client=s3)
+    shared = SharedState(source.identity(), root=tmp_path)
+    holder = Holder()
+    holder.snapshot = data_reload.load_initial(fake_build, source, shared)
+    reloader = Reloader(source, fake_build, lambda: holder.snapshot, holder.install, shared=shared)
+    s3.gets.clear()
+    assert reloader.check_now() == "unchanged" and s3.gets == ["app/current.json"]
+    publish(s3, "run_b", [OBJECTS_OK, envelope("reentry_summary", [REENTRY_RECORD])])
+    s3.gets.clear()
+    assert reloader.check_now() == "reloaded"
+    assert s3.gets.count("app/current.json") == 1   # the pointer checked is the pointer loaded
+    assert set(holder.snapshot["data"]["datasets"]) == {"objects", "reentry_summary"}
+    assert shared.last_good().run_id == "run_b"
+    out = capsys.readouterr().out
+    assert SECRET_BUCKET not in out and SECRET_BUCKET not in str(shared.dir)
+
+
+def test_s3_precheck_needs_every_app_file_pinned():
+    source = S3Source(SECRET_BUCKET, client=FakeS3())
+    pointer = {"files": {"satcat_tle.csv": {"key": "k", "version_id": "v", "sha256": "s"},
+                         "objects.json.gz": {"key": "k", "version_id": None, "sha256": "s"}}}
+    problems = source.precheck(data_reload.origin_from_pointer(json.dumps(pointer).encode()))
+    assert problems == ["last_data_update.csv not listed", "objects.json.gz not pinned"]
+    assert source.precheck(data_reload.origin_from_pointer(b"{nope")) == ["pointer unreadable (JSONDecodeError)"]
+
+
+# ---- request pinning: no request sees two runs --------------------------------------------------------------------
+
+@pytest.fixture
+def restore_app_data():
+    saved = state._app_data_cache
+    yield
+    state.set_app_data(saved)
+
+
+def test_threaded_requests_never_see_two_runs(restore_app_data):
+    """8 threads (as gunicorn runs, D-068) read the data several times per request while another thread swaps runs
+    as fast as it can: every request sees one run throughout."""
+    from flask import Flask
+    runs = [{"origin": Origin(f"run{i}", f"run{i}"),
+             "data": {"datasets": {n: {"run": f"run{i}"} for n in ("objects", "object_detail", "search")},
+                      "satcat_df": f"run{i}", "objects_df": f"run{i}", "summary": f"run{i}", "tle_metadata": f"run{i}"},
+             "filter": {"table": f"run{i}", "options": f"run{i}"}} for i in range(2)]
+    state.set_app_data(runs[0])
+    server = Flask(__name__)
+
+    @server.route("/probe")
+    def probe():
+        seen = set()
+        for _ in range(20):
+            d = state.get_app_data()
+            seen.update([d["data"]["satcat_df"], d["filter"]["table"], d["data"]["datasets"]["objects"]["run"],
+                         d["data"]["datasets"]["search"]["run"], d["data"]["summary"]])
+            time.sleep(0.0005)
+        return ",".join(sorted(seen))
+
+    stop = threading.Event()
+
+    def swapper():
+        i = 0
+        while not stop.is_set():
+            i += 1
+            state.set_app_data(runs[i % 2])
+            time.sleep(0.0002)
+
+    results, errors = [], []
+
+    def worker():
+        client = server.test_client()
+        try:
+            for _ in range(25):
+                results.append(client.get("/probe").get_data(as_text=True))
+        except Exception as exc:   # noqa: BLE001
+            errors.append(exc)
+
+    swap = threading.Thread(target=swapper)
+    swap.start()
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    stop.set()
+    swap.join()
+    assert not errors and len(results) == 200
+    assert set(results) <= {"run0", "run1"}, "a request saw two runs"
+    assert {"run0", "run1"} <= set(results), "the swapper never ran during a request"
+
+
+# ---- the whole path on the sample ---------------------------------------------------------------------------------
+
+def layout_text(client):
+    """The page shell's JSON (/_dash-layout) decoded, so its strings read as shown."""
+    return json.dumps(client.get("/_dash-layout").get_json(), ensure_ascii=False)
+
+
+def test_a_new_dataset_and_new_data_appear_without_a_restart(tmp_path, client, app_module, restore_app_data):
+    """The sample in a temp folder: the app serves it; the pipeline then adds a re-entry dataset, a new objects file
+    and a new download time. One check later the app serves all three: new dataset, new ETag, new 'Data updated'."""
+    from app.helper import helper__satellite_position as sp
+    folder = tmp_path / "app"
+    shutil.copytree(APP_DATA_DIR, folder)
+    source = DirSource(folder)
+    shared = SharedState(source.identity(), root=tmp_path / "state")
+    state.set_app_data(data_reload.load_initial(state.initialise_app_data, source, shared))
+    reloader = Reloader(source, state.initialise_app_data, current=lambda: state._app_data_cache,
+                        install=state.set_app_data, shared=shared, after_swap=state._keep_current_satrecs)
+
+    assert client.get("/data/reentry_summary.json").status_code == 404
+    old_etag = client.get("/data/objects.json", headers={"Accept-Encoding": "br"}).headers["ETag"]
+    old_time = state.get_app_data()["data"]["tle_metadata"]
+    assert f"Data updated {old_time}" in layout_text(client)
+
+    # the pipeline publishes: a new dataset, a re-exported objects file, a new Space-Track download time
+    for enc, body in encoded(envelope("reentry_summary", [REENTRY_RECORD])).items():
+        (folder / ("reentry_summary.json.gz" if enc == "gzip" else "reentry_summary.json.br")).write_bytes(body)
+    objects = json.loads(gzip.decompress((folder / "objects.json.gz").read_bytes()))
+    objects["generated_at"] = "2026-11-30T02:00:00+00:00"
+    for enc, body in encoded(objects).items():
+        (folder / ("objects.json.gz" if enc == "gzip" else "objects.json.br")).write_bytes(body)
+    new_time = "30/11/2026, 01:23:45"
+    meta = pd.read_csv(folder / "last_data_update.csv")
+    meta.loc[meta["Source"] == "SpaceTrack_GP", ["Last Download", "Last Update"]] = new_time
+    meta.to_csv(folder / "last_data_update.csv", index=False)
+
+    assert reloader.check_now() == "reloaded"
+    r = client.get("/data/reentry_summary.json", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200
+    assert json.loads(gzip.decompress(r.data))["records"] == [REENTRY_RECORD]
+    assert client.get("/data/objects.json", headers={"Accept-Encoding": "br"}).headers["ETag"] != old_etag
+    assert state.get_app_data()["data"]["tle_metadata"] == new_time
+    assert f"Data updated {new_time}" in layout_text(client)   # the top bar
+    page = client.get(f"/satellite/{objects['records'][0]['satcat_id']}").get_data(as_text=True)
+    assert new_time in page                                                         # the server-written page's bar
+    # the propagator cache holds the current copy's element sets only
+    data = state.get_app_data()["data"]
+    keep = set(sp._keys(data["satcat_df"], sp.OMM_FIELDS)) | set(sp._keys(data["objects_df"], sp.OMM_FIELDS_OBJECTS))
+    assert set(sp._satrec_cache) <= keep
+
+    # a broken publish after that: refused, the good data stays
+    (folder / "reentry_summary.json.gz").write_bytes(b"truncated")
+    assert reloader.check_now() == "refused"
+    assert client.get("/data/reentry_summary.json").status_code == 200
+    assert reloader.check_now() == "refused before"
+
+
+def test_every_request_pokes_the_reloader(client, monkeypatch):
+    pokes = []
+    monkeypatch.setattr(state, "_reloader", type("R", (), {"poke": lambda self: pokes.append(1)})())
+    client.get("/robots.txt")
+    client.get("/data/objects.json")
+    assert len(pokes) == 2
+
+
+# ---- production: gunicorn workers restart one at a time (Linux only: gunicorn needs fork) -------------------------
+
+def _free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="gunicorn runs on Linux and macOS only")
+def test_gunicorn_workers_restart_onto_new_data(tmp_path):
+    """The Procfile's server (2 workers, threads) in restart mode, on the sample: a dataset the pipeline adds is
+    served by every worker within a few check intervals, by new worker processes, with no failed request."""
+    import urllib.error
+    import urllib.request
+    folder = tmp_path / "app"
+    shutil.copytree(APP_DATA_DIR, folder)
+    port = _free_port()
+    env = {**os.environ, "SATTRACK_APP_DATA_DIR": str(folder), "SATTRACK_DATA_RELOAD": "restart",
+           "SATTRACK_DATA_CHECK_SECONDS": "1", "SATTRACK_RELOAD_STATE_DIR": str(tmp_path / "state"),
+           "SATTRACK_CESIUM_VIEWER": "0", "PYTHONPATH": str(REPO_ROOT)}
+    env.pop("SATTRACK_S3_BUCKET", None)
+    log_path = tmp_path / "gunicorn.log"
+    log_file = open(log_path, "wb")   # a file, not a pipe: a full pipe would stall the server
+    proc = subprocess.Popen([sys.executable, "-m", "gunicorn", "run_app:server", "--workers", "2", "--threads", "4",
+                             "--bind", f"127.0.0.1:{port}", "--graceful-timeout", "5"],
+                            cwd=REPO_ROOT, env=env, stdout=log_file, stderr=subprocess.STDOUT)
+
+    def get(path):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=30) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    try:
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            try:
+                if get("/data/objects.json") == 200:
+                    break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            pytest.fail("gunicorn did not start")
+        assert get("/data/reentry_summary.json") == 404
+        for enc, body in encoded(envelope("reentry_summary", [REENTRY_RECORD])).items():
+            (folder / ("reentry_summary.json.gz" if enc == "gzip" else "reentry_summary.json.br")).write_bytes(body)
+        deadline = time.time() + 180
+        streak = 0
+
+        def restarts():
+            return log_path.read_text(encoding="utf-8", errors="replace").count("restarting this worker to load it")
+
+        while time.time() < deadline and not (streak >= 20 and restarts() >= 2):
+            status = get("/data/reentry_summary.json")
+            assert status in (200, 404), f"a request failed during the restart: {status}"
+            streak = streak + 1 if status == 200 else 0
+            time.sleep(0.2)
+        assert streak >= 20, "not every worker serves the new dataset"
+    finally:
+        proc.send_signal(signal.SIGTERM)
+        proc.wait(timeout=60)
+        log_file.close()
+    out = log_path.read_text(encoding="utf-8", errors="replace")
+    assert out.count("restarting this worker to load it") >= 2, out[-3000:]
