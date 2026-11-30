@@ -63,7 +63,7 @@ def test_no_download_control_when_the_filters_select_nothing(callbacks):
 
 @pytest.mark.parametrize("values, expect", [
     ({}, dict()),
-    ({"orbit-filter-checkbox.value": ["Geosynchronous orbit"]}, dict(orbit=["Geosynchronous orbit"])),
+    ({"orbit-filter-checkbox.value": ["GSO"]}, dict(orbit=["GSO"])),
     ({TYPES: ["PAYLOAD", "ROCKET BODY", "DEBRIS"], STATUS: "All"},
      dict(status="All", types=["PAYLOAD", "ROCKET BODY", "DEBRIS"])),
     ({TYPES: ["DEBRIS"], STATUS: "Inactive"}, dict(status="Inactive", types=["DEBRIS"])),
@@ -126,5 +126,5 @@ def test_reopening_with_the_same_filters_sends_nothing(callbacks):
                                **{**TAB, SHOWN: out[SHOWN], "filter-spec.data": out[SHOWN]["spec"]})
     assert status == 204
     status, again = callbacks.call(OUT, "orbit-filter-checkbox.value",
-                                   **{**TAB, SHOWN: out[SHOWN], "orbit-filter-checkbox.value": ["Geosynchronous orbit"]})
+                                   **{**TAB, SHOWN: out[SHOWN], "orbit-filter-checkbox.value": ["GSO"]})
     assert status == 200 and again[SHOWN] != out[SHOWN]

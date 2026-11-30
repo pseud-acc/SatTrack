@@ -46,7 +46,7 @@ def preset_from(search, options):
         values = [v for v in query.get(key, []) if v in offered]
         if values:
             preset[key] = values
-    asked = [OLD_ORBIT_CODES.get(v, v) for v in query.get("orbit", [])]   # links from before D-067 carry codes
+    asked = [OLD_ORBIT_CODES.get(v, v) for v in query.get("orbit", [])]   # links from before D-067 may say HEO
     orbits = [v for v in DEFAULT_ORBITS if v in asked]
     if orbits:
         preset["orbit"] = orbits

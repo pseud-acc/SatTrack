@@ -55,17 +55,17 @@ JUNK_TYPES = ["ROCKET BODY", "DEBRIS"]
 STATUS_CHOICES = {"Active": ["Active"], "Inactive": ["Inactive"], "All": ["Active", "Inactive"]}
 
 # The five orbit classes, in display order (D-067): the values of the data's orbit_class, which the pipeline sets from
-# each object's period, inclination and eccentricity (GCAT's orbit classes; NASA Earth Observatory's names).
-ORBIT_CLASSES = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
-                 "Very high Earth orbit"]
-# What the orbit buttons and chips show for each class (owner, 30 Nov 2026: option a). Never a bare "HEO": GCAT's
-# VHEO, with the owner's lowercase v so it can't be read as GCAT's HEO (a highly elliptical shape)
-ORBIT_ABBREVIATIONS = {"Low Earth orbit": "LEO", "Medium Earth orbit": "MEO", "Geosynchronous orbit": "GSO",
-                       "Geostationary orbit": "GEO", "Very high Earth orbit": "vHEO"}
-# Tracker links made before D-067 carry the old codes (?orbit=GEO). They are read as the class that replaced each one
-# (HEO was every orbit slower than 24.65 h, now "Very high Earth orbit"); links are the only place a code is accepted.
-OLD_ORBIT_CODES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
-                   "GEO": "Geostationary orbit", "HEO": "Very high Earth orbit"}
+# each object's period, inclination and eccentricity (GCAT's orbit classes). The values are the codes the filter's
+# buttons show (owner, 30 Nov 2026: "revert to short names with small lookup", as the five are very unlikely to
+# change); VHEO is GCAT's own code. Never a bare "HEO": GCAT's HEO is a shape (highly elliptical), not a class here.
+ORBIT_CLASSES = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
+# Code -> full name (NASA Earth Observatory's names), for the hover cards, the details card and the satellite page.
+# static/viewer/selection.js has the same table; a test holds the two together.
+ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+               "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
+# The one code from before D-067 that changed: HEO (every orbit slower than 24.65 h) is now VHEO. Read in old tracker
+# links (?orbit=HEO) and in old data (upgrade_pre_d067).
+OLD_ORBIT_CODES = {"HEO": "VHEO"}
 
 # GCAT's boundary between its MEO (eccentricity 0 to 0.50) and HEO (0.50 to 0.92) classes (D-067)
 HIGHLY_ELLIPTICAL_FROM = 0.50
@@ -76,9 +76,10 @@ def upgrade_pre_d067(doc):
 
     Transitional (remove once the pipeline has published schema 3 and nothing older can be served): the app deploys
     when the PR merges, but S3 keeps the last good data until the next pipeline run, and a failing run keeps it for
-    longer. Without this, that data's codes ("LEO") match none of the filter's names and the orbit filter would show
-    nothing. Its codes become the classes that replaced them (OLD_ORBIT_CODES: close but not exact, as 141 objects
-    move class under the new edges) and the flag is set from the record's own eccentricity, the pipeline's rule."""
+    longer. Without this, that data's "HEO" matches none of the filter's values, so those objects could not be shown.
+    "HEO" becomes "VHEO" (OLD_ORBIT_CODES; the other codes are unchanged, though 141 objects move class under the new
+    edges until the pipeline reclassifies them) and the flag is set from the record's own eccentricity, the
+    pipeline's rule."""
     if doc.get("schema", 3) >= 3:
         return False
     for rec in doc["records"]:

@@ -32,11 +32,11 @@ style:
           Not resolved: "#d1d5db"
       orbit_class:
         values:
-          Low Earth orbit: "#0284c7"
-          Medium Earth orbit: "#7c3aed"
-          Geosynchronous orbit: "#db2777"
-          Geostationary orbit: "#ea580c"
-          Very high Earth orbit: "#65a30d"
+          LEO: "#0284c7"
+          MEO: "#7c3aed"
+          GSO: "#db2777"
+          GEO: "#ea580c"
+          VHEO: "#65a30d"
           Not classified: "#d1d5db"
 
 charts:

@@ -250,8 +250,8 @@ def notes(table: dict, spec: dict, rows: int, now: datetime) -> list[str]:
         *[f"  {title}: {who} ({href}). {text}" for title, who, href, text in DATA_SOURCES],
         f"Caution: {CAUTION}",
         f"Columns: the field names of SatTrack's data contract (objects then object_detail). Definitions: {DOCS}",
-        "orbit_class: one of five classes by orbital period, edges from GCAT (J. McDowell), names from NASA Earth "
-        "Observatory. flag_highly_elliptical: 1 when the eccentricity is 0.50 or more (GCAT), in any class.",
+        "orbit_class: LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit), by orbital period with GCAT's (J. McDowell) "
+        "edges. flag_highly_elliptical: 1 when the eccentricity is 0.50 or more (GCAT), in any class.",
         "A list in one cell is joined with a semicolon and a space. A gap is an empty cell.",
         "Text beginning with = + - or @ has a ' put in front so that a spreadsheet does not run it as a formula.",
         "Lines beginning with # are notes. In pandas: read_csv(path, comment='#')",

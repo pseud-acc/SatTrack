@@ -88,11 +88,11 @@ def most_common_owner(objects):
 
 @pytest.mark.parametrize("values, expect", [
     ({}, dict()),
-    ({ORBIT: ["Geosynchronous orbit"]}, dict(orbit=["Geosynchronous orbit"])),
+    ({ORBIT: ["GSO"]}, dict(orbit=["GSO"])),
     ({TYPES: EVERY_TYPE, STATUS: "All"}, dict(status="All", types=EVERY_TYPE)),
     ({TYPES: ["DEBRIS"], STATUS: "Inactive"}, dict(status="Inactive", types=["DEBRIS"])),
-    ({TYPES: ["ROCKET BODY", "DEBRIS"], STATUS: "All", ORBIT: ["Low Earth orbit"]},
-     dict(status="All", types=["ROCKET BODY", "DEBRIS"], orbit=["Low Earth orbit"])),
+    ({TYPES: ["ROCKET BODY", "DEBRIS"], STATUS: "All", ORBIT: ["LEO"]},
+     dict(status="All", types=["ROCKET BODY", "DEBRIS"], orbit=["LEO"])),
 ], ids=["start", "GSO", "every type", "debris only", "junk in LEO"])
 def test_rows_are_exactly_the_objects_the_filters_select(client, callbacks, objects, values, expect):
     response = post(client, callbacks.spec_for(values))
@@ -225,8 +225,9 @@ def test_notes_carry_the_time_the_dates_the_sources_and_the_caution(client, call
     assert "Caution: Public element sets must not be used for conjunction (collision) assessment." in notes
     assert "https://pseud-acc.github.io/SatTrack/" in text and "https://www.sattrackapp.com" in text
     # what the orbit fields hold (D-067): the five classes by period, and the 1/0 shape flag
-    assert ("orbit_class: one of five classes by orbital period, edges from GCAT (J. McDowell), names from NASA Earth "
-            "Observatory. flag_highly_elliptical: 1 when the eccentricity is 0.50 or more (GCAT), in any class.") in notes
+    assert ("orbit_class: LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit), by "
+            "orbital period with GCAT's (J. McDowell) edges. flag_highly_elliptical: 1 when the eccentricity is 0.50 or "
+            "more (GCAT), in any class.") in notes
 
 
 def test_the_credits_are_the_sources_pages_own_wording(callbacks):
@@ -240,7 +241,7 @@ def test_the_credits_are_the_sources_pages_own_wording(callbacks):
 
 def test_notes_say_the_filters_in_words(client, callbacks, objects):
     owner = most_common_owner(objects)
-    spec = callbacks.spec_for({TYPES: ["PAYLOAD", "DEBRIS"], STATUS: "Inactive", ORBIT: ["Low Earth orbit", "Geostationary orbit"],
+    spec = callbacks.spec_for({TYPES: ["PAYLOAD", "DEBRIS"], STATUS: "Inactive", ORBIT: ["LEO", "GEO"],
                                "owner-filter-multi-dropdown.value": [owner, "Unknown"],
                                "purpose-filter-multi-dropdown.value": ["Navigation"],
                                "launchyear-filter-slider.value": [1990, 2020]})
@@ -250,7 +251,7 @@ def test_notes_say_the_filters_in_words(client, callbacks, objects):
     assert sorted(said) == sorted([
         "Object type (object_type) is one of: PAYLOAD; DEBRIS",
         "Status (operational_status) is one of: Inactive; Unknown (no value)",
-        "Orbit (orbit_class) is one of: Low Earth orbit; Geostationary orbit",
+        "Orbit (orbit_class) is one of: LEO; GEO",
         "Launch year (launch_year) from 1990 to 2020",
         f"Owner (owner_country) is one of: {owner}; Unknown (no value)",
         "Purpose (mission_category_labels) includes any of: Navigation",
@@ -262,14 +263,14 @@ def test_every_operator_has_words():
         {"field": "satcat_id", "op": "eq", "value": 25544},
         {"field": "object_name", "op": "is_missing", "value": True},
         {"field": "owner_country", "op": "is_missing", "value": False},
-        {"field": "orbit_class", "op": "not_in", "value": ["Geostationary orbit", None]},
+        {"field": "orbit_class", "op": "not_in", "value": ["GEO", None]},
         {"field": "launch_year", "op": "between", "value": {"min": 2000, "max": 2010, "include_missing": True}},
         {"field": "satellite_system_names", "op": "contains_any", "value": ["GPS", None]}]}
     assert list_download.describe_filters(spec) == [
         "SATCAT number (satcat_id) is 25544",
         "Satellite name (object_name) is Unknown (no value)",
         "Owner (owner_country) has a value",
-        "Orbit (orbit_class) is none of: Geostationary orbit; Unknown (no value)",
+        "Orbit (orbit_class) is none of: GEO; Unknown (no value)",
         "Launch year (launch_year) from 2000 to 2010 or Unknown (no value)",
         "Satellite systems (satellite_system_names) includes any of: GPS; Unknown (no value)"]
     assert list_download.describe_filters({"version": 1, "clauses": []}) == ["none: every tracked object"]

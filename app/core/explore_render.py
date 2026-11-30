@@ -11,9 +11,9 @@ import html, math, re
 from collections import Counter as C_
 from urllib.parse import quote as _q
 
-from app.helper.helper__app_data import ORBIT_CLASSES
+from app.helper.helper__app_data import ORBIT_CLASSES, ORBIT_NAMES
 
-LOW, MED, GSYN, GSTAT, VHIGH = ORBIT_CLASSES   # the data's orbit_class names (D-067)
+LOW, MED, GSYN, GSTAT, VHIGH = ORBIT_CLASSES   # the data's orbit_class codes (D-067)
 
 TR = "/sat_visualisation"
 CARD = {"Countries": "/explore/countries", "Launches": "/explore/launches", "Orbits": "/explore/orbits",
@@ -373,7 +373,7 @@ def render(A, topo):
     st = A["sites"]
 
     # ---------------------------------------------------------------- 5 orbits
-    orows = [dict(oc[k], name=k, href=flt(orbit=k, status="All", types="all")) for k in ORBIT_CLASSES]
+    orows = [dict(oc[k], name=ORBIT_NAMES[k], href=flt(orbit=k, status="All", types="all")) for k in ORBIT_CLASSES]
     he = A.get("highly_elliptical", {})
     he_t = sum(he.get(k, 0) for k in "wird")
     orbits = frame("orbits", "explore",
@@ -671,7 +671,7 @@ def render(A, topo):
     def ccard(c, lead=False):
         info = CI[c["name"]]
         m = info["mission"] or "Communications"
-        facts = (f'<div class="cfacts"><span>{icon(m)}{MSHORT.get(m, m)}</span><span>{esc(info["orbit"] + ", " if info.get("orbit") else "")}{n(int(round(info["alt"], -1)))}\u00a0km</span><span>{esc(info["operator"] or "")}</span></div>')
+        facts = (f'<div class="cfacts"><span>{icon(m)}{MSHORT.get(m, m)}</span><span>{esc(ORBIT_NAMES.get(info["orbit"], info["orbit"]) + ", " if info.get("orbit") else "")}{n(int(round(info["alt"], -1)))}\u00a0km</span><span>{esc(info["operator"] or "")}</span></div>')
         yrs = info["years"]
         first = min(int(y) for y in yrs) if yrs else ""
         inact = f' · {n(c["i"])} inactive' if c["i"] else ""
@@ -787,7 +787,7 @@ def render(A, topo):
             out.append(f'<div class="urow" data-tip="{tip}"><span class="bname">{esc(r["name"])}</span><span class="usq">{sq}</span><span class="bval">{n(tot)}</span></div>')
         return "".join(out) + "</div>"
 
-    jorb = [dict(oc[k], name=k) for k in ORBIT_CLASSES if k in oc]
+    jorb = [dict(oc[k], name=ORBIT_NAMES[k]) for k in ORBIT_CLASSES if k in oc]
     jall = sorted(A["countries"], key=lambda r: -(r["i"] + r["r"] + r["d"]))
     jown = jall[:10]
     if len(jall) > 10:

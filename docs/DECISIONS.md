@@ -1212,26 +1212,29 @@ at risk.
 **Rejected.** Retrying the check (hides a real stall); more workers (each holds its own copy of the data); gevent
 workers (new dependency and patching under Dash, larger than the problem).
 
-## D-067 Five orbit classes by period, with GCAT's edges and NASA's names; "highly elliptical" as a shape line
-**Status:** Accepted, 2026-11-30 (owner); 127-min edge, full-name values and shape-not-a-filter provisional.
+## D-067 Five orbit classes by period, with GCAT's edges and codes and NASA's names; "highly elliptical" as a shape line
+**Status:** Accepted, 2026-11-30 (owner); 127-min edge and shape-not-a-filter provisional.
 **Component:** `helper__classify_orbit_class`, `fct__satellite_master`, the `objects` dataset (schema 3), the orbit
 filter, details card, satellite page, List View, CSV. Record: [D-067](decisions/D-067-five-orbit-classes.md).
 
 **Context.** The old rule (LEO < 128 min and e < 0.25 ... else HEO) had no published source, and its "HEO" mixed very
 high orbits with some highly elliptical ones while most elliptical orbits sat in MEO.
 
-**Decision.** `orbit_class` is one of `Low Earth orbit` (< 127 min, GCAT "Up to 2:07"), `Medium Earth orbit` (127 to
-< 1380 min), `Geosynchronous orbit` (1380 to 1500 min), `Geostationary orbit` (GCAT GEO/S: 1435.5 to 1436.5 min,
-i ≤ 3°, e ≤ 0.01; checked first) or `Very high Earth orbit` (> 1500 min, GCAT VHEO); null when the period is null.
+**Decision.** `orbit_class` is one of `LEO` (< 127 min, GCAT "Up to 2:07"), `MEO` (127 to < 1380 min), `GSO` (1380
+to 1500 min), `GEO` (GCAT GEO/S: 1435.5 to 1436.5 min, i ≤ 3°, e ≤ 0.01; checked first) or `VHEO` (> 1500 min, GCAT's
+code); null when the period is null. The app shows NASA Earth Observatory's full names from one small lookup (owner:
+"revert to short names with small lookup", as they are very unlikely to change).
 New `flag_highly_elliptical` = eccentricity ≥ 0.50 (GCAT's MEO/HEO boundary), shown only when it applies, not a
-filter. The filter's buttons read LEO · MEO · GSO · GEO · vHEO (owner's option a), the hover cards name each class in
-full; never a bare "HEO". Objects schema 3; old `?orbit=` codes and schema 2 data are read as the new classes.
+filter. The filter's buttons show the codes (owner's option a), the hover cards name each class in full; never a
+bare "HEO". Objects schema 3; `?orbit=HEO` links and schema 2 data read `HEO` as `VHEO`.
 
-**Why.** Every edge is published (GCAT), the names are NASA Earth Observatory's, one selector (owner: "this would
-simplify things significantly"), and the values explain themselves.
+**Why.** Every edge and code is published (GCAT), the names are NASA Earth Observatory's, one selector (owner: "this
+would simplify things significantly"), and the data matches what people see.
 
 **Rejected.** Keeping the old rule with a new label; two selectors for height and type (owner: "not too keen on the
-multiple selectors"); two rows or shortened words in the filter.
+multiple selectors"); two rows or shortened words in the filter; full names as values (the data would not match the
+buttons); `vHEO` (not GCAT's spelling; mixed case).
 
 **Evidence.** 28 Nov 2026 warehouse, 32,631 in orbit: Low 28,436, Medium 2,406, Geosynchronous 1,274, Geostationary
-430, Very high 85; highly elliptical 1,353 (32 active); 141 objects (60 active) change class.
+430, Very high 85; highly elliptical 1,353 (32 active); 141 objects (60 active) change class. Rebuilt with codes:
+the same counts.

@@ -64,7 +64,7 @@ def master_row(satcat_id, **kw):
                operational_status="Active", launch_year=1998, owner_country="United States",
                site_location_country="Kazakhstan", ownership_class_labels=["Government", "Civil"],
                mission_category_labels=["Space Science", "Technology"], launch_vehicle_brand="Proton",
-               orbit_class="Low Earth orbit", flag_highly_elliptical=0, orbital_period=92.9, inclination=51.64, mass_kg=420000.0,
+               orbit_class="LEO", flag_highly_elliptical=0, orbital_period=92.9, inclination=51.64, mass_kg=420000.0,
                tle_line_1=STALE[0], tle_line_2=STALE[1], positions_as_of=datetime(2026, 11, 16, 23, 46, 48),
                gcat_updated_at=GCAT_UPDATED, satellite_constellation_name=None,
                primary_satellite_system_name=None, satellite_system_names=[], flag_space_station=0, inserted_by=ENRICH_RUN,
@@ -194,7 +194,7 @@ def test_positions_from_tracking_details_from_enrichment(run_export):
     # what it is: the enrichment build
     assert row["ObjectName"] == "ISS (ZARYA)" and row["Owner"] == "Multinational" and row["Status"] == "Active"
     assert row["Purpose"] == "Space Science/Technology" and row["UseType"] == "Civil/Government"
-    assert row["LaunchVehicleClass"] == "Proton" and row["OrbitClass"] == "Low Earth orbit" and row["LaunchYear"] == "1998"
+    assert row["LaunchVehicleClass"] == "Proton" and row["OrbitClass"] == "LEO" and row["LaunchYear"] == "1998"
 
 
 def test_last_updated_is_the_gp_download_not_the_enrichment_build(run_export):
@@ -328,7 +328,7 @@ def test_objects_record_uses_warehouse_names_and_exact_elements(run_export):
         "inclination": 51.6416, "ra_of_asc_node": 247.4627, "arg_of_pericenter": 130.536, "mean_anomaly": 325.0288,
         "bstar": -0.00011606, "mean_motion_dot": 0.00016717, "mean_motion_ddot": 0.0, "rev_at_epoch": 1000,
         "element_set_no": 999, "ephemeris_type": 0, "classification_type": "U", "orbital_period": 92.88,
-        "operational_status": "Active", "orbit_class": "Low Earth orbit", "flag_highly_elliptical": 0,
+        "operational_status": "Active", "orbit_class": "LEO", "flag_highly_elliptical": 0,
         "owner_country": "United States", "launch_year": 1998,
         "mission_category_labels": ["Space Science", "Technology"], "ownership_class_labels": ["Government", "Civil"],
         "launch_vehicle_brand": "Proton", "site_location_country": "Kazakhstan", "satellite_constellation_name": None,
@@ -365,18 +365,18 @@ def test_objects_flag_space_stations(run_export):
 def test_objects_carry_the_orbit_class_and_highly_elliptical_flag(run_export):
     """D-067 (schema 3): the five orbit class names and the highly elliptical flag, 1/0, as the satellite mart has
     them; an object without a satellite-mart row has no class and is not flagged. The contract rejects an old code."""
-    master = [master_row(25544), master_row(25867, orbit_class="Very high Earth orbit", flag_highly_elliptical=1),
-              master_row(40296, orbit_class="Geostationary orbit")]
+    master = [master_row(25544), master_row(25867, orbit_class="VHEO", flag_highly_elliptical=1),
+              master_row(40296, orbit_class="GEO")]
     files = run_export(master, [gp_row(25544), gp_row(25867), gp_row(40296), gp_row(99999)])
     got = {r["satcat_id"]: (r["orbit_class"], r["flag_highly_elliptical"]) for r in read_dataset(files)["records"]}
-    assert got == {25544: ("Low Earth orbit", 0), 25867: ("Very high Earth orbit", 1),
-                   40296: ("Geostationary orbit", 0), 99999: (None, 0)}
+    assert got == {25544: ("LEO", 0), 25867: ("VHEO", 1),
+                   40296: ("GEO", 0), 99999: (None, 0)}
 
 
 def test_an_old_orbit_code_fails_the_objects_contract(run_export):
-    """D-067: orbit_class must be one of the five names; a pre-D-067 code such as "LEO" stops the export."""
+    """D-067: orbit_class must be one of the five codes; the pre-D-067 code "HEO" (now VHEO) stops the export."""
     with pytest.raises(export_app_csvs.ExportError, match=r"objects: 1 contract violations[\s\S]*orbit_class"):
-        run_export([master_row(25544, orbit_class="LEO")], [gp_row(25544)])
+        run_export([master_row(25544, orbit_class="HEO")], [gp_row(25544)])
 
 
 def test_objects_cover_every_type_and_unenriched_objects(run_export):

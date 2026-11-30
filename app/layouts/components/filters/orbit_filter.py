@@ -2,41 +2,40 @@
 Orbit filter (D-067): five classes, any combination on, each button with its own info card on hover (owner,
 26 Nov 2026); the (i) card is a short explainer that points to them (owner, 27 Nov 2026).
 
-The values are the data's orbit_class (full names, so a record explains itself); the buttons show the abbreviation
-(owner, 30 Nov 2026: option a, "LEO · MEO · GSO · GEO · vHEO") and each card names it in full. The cards describe the
+The values are the data's orbit_class codes, which the buttons show (owner, 30 Nov 2026: option a,
+"LEO · MEO · GSO · GEO · VHEO"), and each card names the class in full (ORBIT_NAMES). The cards describe the
 rule the pipeline uses (helper__classify_orbit_class: by period, inclination and eccentricity from Space-Track GP),
 with GCAT's orbit classes for the edges and NASA Earth Observatory's names (owner, 29 Nov 2026: "NASA is the right
 source - can be trusted. GCAT - fine to use"). Never a bare "HEO": GCAT's HEO is a shape (highly elliptical), so very
-high orbits are "vHEO" (GCAT writes VHEO; the lowercase v is the owner's choice).
+high orbits are GCAT's "VHEO" (owner, 30 Nov 2026).
 """
 
 from dash import dcc, html
 import dash_bootstrap_components as dbc
 
-from app.helper.helper__app_data import DEFAULT_ORBITS, ORBIT_ABBREVIATIONS
+from app.helper.helper__app_data import DEFAULT_ORBITS, ORBIT_NAMES
 
 # Orbit class -> (indicative height, how SatTrack decides it). Heights are above the equator for a circular orbit with
 # that period (Kepler's third law, WGS 84): 127 min -> 1,992 km; 23 h / 1 sidereal day / 25 h -> 34,683 / 35,786 /
 # 37,030 km. Indicative only: the class is decided by the period, not the height.
 _DETAILS = {
-    "Low Earth orbit": ("up to about 2,000 km", "Goes round the Earth in under 2 hours 7 minutes. E.g. the ISS."),
-    "Medium Earth orbit": ("about 2,000 to 34,700 km on average",
+    "LEO": ("up to about 2,000 km", "Goes round the Earth in under 2 hours 7 minutes. E.g. the ISS."),
+    "MEO": ("about 2,000 to 34,700 km on average",
                            "Takes from 2 hours 7 minutes to 23 hours per orbit. E.g. GPS, and Molniya orbits, "
                            "which swing far out and back."),
-    "Geosynchronous orbit": ("about 34,700 to 37,000 km on average",
+    "GSO": ("about 34,700 to 37,000 km on average",
                              "Goes round about once a day (23 to 25 hours), but tilted or drifting, so it moves over "
                              "the ground. Geostationary satellites are their own option: pick both to see the whole "
                              "geosynchronous ring."),
-    "Geostationary orbit": ("about 35,786 km, over the equator",
+    "GEO": ("about 35,786 km, over the equator",
                             "Goes round once a day on a circular path over the equator, so it stays above one spot "
                             "on the ground."),
-    "Very high Earth orbit": ("further out than the geosynchronous ring",
+    "VHEO": ("further out than the geosynchronous ring",
                               "Takes longer than 25 hours per orbit (GCAT's VHEO). E.g. the Chandra X-ray "
                               "telescope."),
 }
-# Orbit class -> (button, card title, height, rule): the title names the abbreviation, e.g. "Very high Earth orbit (vHEO)"
-ORBIT_HELP = {orbit: (ORBIT_ABBREVIATIONS[orbit], f"{orbit} ({ORBIT_ABBREVIATIONS[orbit]})", *details)
-              for orbit, details in _DETAILS.items()}
+# Orbit class -> (button, card title, height, rule): the title names the class in full, e.g. "Very high Earth orbit (VHEO)"
+ORBIT_HELP = {orbit: (orbit, f"{ORBIT_NAMES[orbit]} ({orbit})", *details) for orbit, details in _DETAILS.items()}
 SOURCE_NOTE = "Classes after GCAT (J. McDowell); names after NASA Earth Observatory."
 
 

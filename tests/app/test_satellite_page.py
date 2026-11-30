@@ -22,9 +22,9 @@ from _support import APP_DATA_DIR, REPO_ROOT
 from app.callbacks.callback_navbar import page_for
 
 SITE = "https://www.sattrackapp.com"
-# The five orbit classes (D-067) and the abbreviation the filter's buttons show (owner, 30 Nov 2026), written out
-ORBIT_ABBREVIATIONS = {"Low Earth orbit": "LEO", "Medium Earth orbit": "MEO", "Geosynchronous orbit": "GSO",
-                       "Geostationary orbit": "GEO", "Very high Earth orbit": "vHEO"}
+# The five orbit classes' codes (D-067; owner, 30 Nov 2026) and their full names (NASA Earth Observatory), written out
+ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+               "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
 TYPES = {"PAYLOAD": "Payload", "ROCKET BODY": "Rocket body", "DEBRIS": "Debris", "UNKNOWN": "Unknown type"}
 CREDITS = ("USSPACECOM via Space-Track.org", "GCAT (J. McDowell, planet4589.org), CC BY 4.0",
            "Constellation groups: CelesTrak (Dr T.S. Kelso)",
@@ -237,7 +237,7 @@ def test_orbit_and_physical_values_with_their_sources(client, objects, details):
     for sid, row in objects.iterrows():
         page = get(client, sid)
         orbit = page.terms["sat-sec-orbit"]
-        assert orbit["Orbit class"].startswith(f"{row['orbit_class']} ({ORBIT_ABBREVIATIONS[row['orbit_class']]})"), sid
+        assert orbit["Orbit class"].startswith(f"{ORBIT_NAMES[row['orbit_class']]} ({row['orbit_class']})"), sid
         # the shape line only when it applies (D-067): eccentricity 0.50 or more, GCAT's MEO/HEO boundary
         elliptical = row["eccentricity"] >= 0.50
         assert orbit.get("Shape", "").startswith("Highly elliptical") == elliptical, sid

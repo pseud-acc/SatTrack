@@ -595,11 +595,11 @@
             },
             "value": {
               "enum": [
-                "Low Earth orbit",
-                "Medium Earth orbit",
-                "Geosynchronous orbit",
-                "Geostationary orbit",
-                "Very high Earth orbit"
+                "LEO",
+                "MEO",
+                "GSO",
+                "GEO",
+                "VHEO"
               ]
             }
           }
@@ -628,11 +628,11 @@
                 "anyOf": [
                   {
                     "enum": [
-                      "Low Earth orbit",
-                      "Medium Earth orbit",
-                      "Geosynchronous orbit",
-                      "Geostationary orbit",
-                      "Very high Earth orbit"
+                      "LEO",
+                      "MEO",
+                      "GSO",
+                      "GEO",
+                      "VHEO"
                     ]
                   },
                   {
@@ -667,11 +667,11 @@
                 "anyOf": [
                   {
                     "enum": [
-                      "Low Earth orbit",
-                      "Medium Earth orbit",
-                      "Geosynchronous orbit",
-                      "Geostationary orbit",
-                      "Very high Earth orbit"
+                      "LEO",
+                      "MEO",
+                      "GSO",
+                      "GEO",
+                      "VHEO"
                     ]
                   },
                   {
@@ -704,11 +704,11 @@
         }
       ],
       "x-values": [
-        "Low Earth orbit",
-        "Medium Earth orbit",
-        "Geosynchronous orbit",
-        "Geostationary orbit",
-        "Very high Earth orbit"
+        "LEO",
+        "MEO",
+        "GSO",
+        "GEO",
+        "VHEO"
       ]
     },
     "owner_country": {

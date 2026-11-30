@@ -86,7 +86,7 @@ def test_list_objects_leaves_out_what_sgp4_cannot_place(objects, t_ref, frozen_c
 
 def frame(**overrides):
     row = {"object_name": "ALPHA", "object_id": "2020-001A", "object_type": "PAYLOAD", "satcat_id": 45001,
-           "operational_status": "Active", "orbit_class": "Low Earth orbit", "flag_highly_elliptical": 0, "launch_year": 2020, "owner_country": "France",
+           "operational_status": "Active", "orbit_class": "LEO", "flag_highly_elliptical": 0, "launch_year": 2020, "owner_country": "France",
            "lat": 12.3456, "lon": -45.6789, "alt": 549.6}
     return {**row, **overrides}
 
@@ -99,7 +99,7 @@ def test_format_table_data_columns_labels_and_rounding():
               owner_country=None),
         frame(object_name="TBA - TO BE ASSIGNED", object_id="2026-090C", object_type="ROCKET BODY", satcat_id=45002),
         frame(object_name="TBA - TO BE ASSIGNED", object_id=None, object_type="UNKNOWN", satcat_id=45004,
-              orbit_class="Medium Earth orbit", flag_highly_elliptical=1),
+              orbit_class="MEO", flag_highly_elliptical=1),
     ]), when)
     assert [list(r) for r in rows] == [list(create_table_mapping().values())] * 4
     assert list(create_table_mapping().values()) == [
@@ -109,7 +109,7 @@ def test_format_table_data_columns_labels_and_rounding():
     assert [r["Type"] for r in rows] == ["Payload", "Rocket body", "UNKNOWN", "Debris"]
     # the shape only when it applies (D-067; owner, 30 Nov 2026: "Show only when it applies")
     assert [r["Shape"] for r in rows] == [None, None, "Highly elliptical", None]
-    assert [r["Orbit"] for r in rows] == ["Low Earth orbit", "Low Earth orbit", "Medium Earth orbit", "Low Earth orbit"]
+    assert [r["Orbit"] for r in rows] == ["LEO", "LEO", "MEO", "LEO"]
     first, debris = rows[0], rows[3]
     assert (first["Latitude"], first["Longitude"], first["Altitude (km)"]) == (12.35, -45.68, 550)
     assert first["Year of Launch"] == 2020 and first["Datetime (UTC)"] == "03:04:05, 28/11/2026"

@@ -107,7 +107,7 @@ enrichment next succeeds.
 | `classification_type` | string | no | `fct__gp_elements.classification_type` |
 | `orbital_period` | number | no | `fct__gp_elements.orbital_period` (min) |
 | `operational_status` | string | yes | `fct__satellite_master.operational_status` |
-| `orbit_class` | string | yes | `fct__satellite_master.orbit_class`: one of `Low Earth orbit`, `Medium Earth orbit`, `Geosynchronous orbit`, `Geostationary orbit`, `Very high Earth orbit`, by orbital period with GCAT's edges and NASA Earth Observatory's names (D-067); null without a satellite-mart row |
+| `orbit_class` | string | yes | `fct__satellite_master.orbit_class`: one of `LEO`, `MEO`, `GSO` (geosynchronous), `GEO` (geostationary), `VHEO` (very high Earth orbit), by orbital period with GCAT's edges (D-067; the app shows NASA Earth Observatory's full names); null without a satellite-mart row |
 | `flag_highly_elliptical` | integer | no | `fct__satellite_master.flag_highly_elliptical`: 1 when the eccentricity is 0.50 or more (GCAT's boundary for its Highly Elliptical class), at any period, else 0; 0 without a satellite-mart row (D-067) |
 | `owner_country` | string | yes | `fct__satellite_master.owner_country` |
 | `launch_year` | integer | yes | `fct__satellite_master.launch_year` |
@@ -122,12 +122,11 @@ enrichment next succeeds.
 Schema 2 (D-047, 25 Nov 2026) replaced schema 1's `constellation` (CelesTrak's constellation or operator group, D-026)
 with the three fields above; a reader that knows only schema 1 rejects the file, as the contract requires.
 
-Schema 3 (D-067, 30 Nov 2026) changed the meaning of `orbit_class`: the five full names above replace the codes `LEO`,
-`MEO`, `GEO`, `GSO` and `HEO`, with new edges (Low below 127 min, not 128; Geosynchronous 23 to 25 h; Geostationary by
-GCAT's GEO/S rule; Very high above 25 h), and `flag_highly_elliptical` was added. The app reads schema 2 files too
-while the pipeline catches up: it maps each old code to the class that replaced it and sets the flag from the record's
+Schema 3 (D-067, 30 Nov 2026) changed the meaning of `orbit_class`: new edges (LEO below 127 min, not 128; GSO 23 to
+25 h; GEO by GCAT's GEO/S rule; VHEO above 25 h), `HEO` became `VHEO`, and `flag_highly_elliptical` was added. The app
+reads schema 2 files too while the pipeline catches up: it reads `HEO` as `VHEO` and sets the flag from the record's
 eccentricity (`upgrade_pre_d067` in `app/helper/helper__app_data.py`, transitional). The app CSV `satcat_tle.csv`
-column `OrbitClass` carries the same five names.
+column `OrbitClass` carries the same five codes.
 
 **Using it in the browser.** satellite.js's `json2satrec` takes the OMM keywords in capitals. The element fields'
 names are those keywords in lower case, so the browser builds the OMM record by uppercasing them (`mean_motion` →

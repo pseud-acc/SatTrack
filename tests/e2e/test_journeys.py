@@ -23,9 +23,9 @@ from _support import expected_ids, expected_object_ids, objects_sample
 
 # As it opens (3.3a: every orbit): the five classes (D-067) and the abbreviations their buttons show (owner, 30 Nov 2026)
 START_STATUS = "Active"
-START_ORBITS = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
-                "Very high Earth orbit"]
-ORBIT_BUTTONS = ["LEO", "MEO", "GSO", "GEO", "vHEO"]
+START_ORBITS = ["LEO", "MEO", "GSO", "GEO",
+                "VHEO"]
+ORBIT_BUTTONS = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
 TIMEOUT = 60_000  # ms: figures render in software WebGL on CI runners
 PLOT_2D = "2d-earth-satellite-plot"
 
@@ -254,7 +254,7 @@ def test_tracker_opens_on_the_globe_showing_what_the_panel_counts(page, base_url
 
 def test_one_satellite_shows_its_ground_track(page, base_url, sample_df):
     open_tracker(page, base_url)
-    sat = sample_df[(sample_df.Status == START_STATUS) & (sample_df.OrbitClass == "Low Earth orbit")].iloc[0]
+    sat = sample_df[(sample_df.Status == START_STATUS) & (sample_df.OrbitClass == "LEO")].iloc[0]
     page.get_by_role("tab", name="2D View").click()
     pick_satellite(page, sat.SatCatId)
     wait_for_traces(page, PLOT_2D, "lengths.includes(3600)")

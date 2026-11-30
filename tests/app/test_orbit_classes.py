@@ -13,10 +13,12 @@ import pytest
 
 from _support import APP_DATA_DIR, REPO_ROOT
 
-CLASSES = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
-           "Very high Earth orbit"]
-OLD = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
-       "GEO": "Geostationary orbit", "HEO": "Very high Earth orbit"}
+# The five classes' codes (owner, 30 Nov 2026: the buttons' codes are the values; VHEO is GCAT's) and full names
+# (NASA Earth Observatory), written out
+CLASSES = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
+NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+         "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
+OLD = {"HEO": "VHEO"}   # the only code from before D-067 that changed
 
 
 def classify(period, inclination, eccentricity):
@@ -25,14 +27,14 @@ def classify(period, inclination, eccentricity):
         return None
     if (1435.5 <= period <= 1436.5 and inclination is not None and inclination <= 3
             and eccentricity is not None and eccentricity <= 0.01):
-        return "Geostationary orbit"
+        return "GEO"
     if period < 127:
-        return "Low Earth orbit"
+        return "LEO"
     if period < 1380:
-        return "Medium Earth orbit"
+        return "MEO"
     if period <= 1500:
-        return "Geosynchronous orbit"
-    return "Very high Earth orbit"
+        return "GSO"
+    return "VHEO"
 
 
 def records():
@@ -67,21 +69,20 @@ def test_sample_csv_orbit_class_follows_the_rule():
 # ---- the controls -------------------------------------------------------------------------------------------------
 
 def test_buttons_show_the_abbreviations_and_cards_name_them():
-    """Owner, 30 Nov 2026 (option a): LEO · MEO · GSO · GEO · vHEO on the buttons; each card names the class in full
-    with its abbreviation; the values are the full names; no bare "HEO" anywhere."""
+    """Owner, 30 Nov 2026 (option a): LEO · MEO · GSO · GEO · VHEO on the buttons, which are also the values; each
+    card names the class in full with its code; no bare "HEO" anywhere."""
     from app.layouts.components.filters.orbit_filter import ORBIT_HELP, create_orbit_filter
     from app.helper.helper__app_data import create_data_filters, DEFAULT_ORBITS
     assert list(ORBIT_HELP) == CLASSES == DEFAULT_ORBITS
-    assert [v[0] for v in ORBIT_HELP.values()] == ["LEO", "MEO", "GSO", "GEO", "vHEO"]
-    assert [v[1] for v in ORBIT_HELP.values()] == [f"{c} ({a})" for c, a in
-                                                   zip(CLASSES, ["LEO", "MEO", "GSO", "GEO", "vHEO"])]
-    assert "VHEO" in ORBIT_HELP["Very high Earth orbit"][3]        # GCAT's own code, cited
+    assert [v[0] for v in ORBIT_HELP.values()] == ["LEO", "MEO", "GSO", "GEO", "VHEO"]
+    assert [v[1] for v in ORBIT_HELP.values()] == [f"{NAMES[c]} ({c})" for c in CLASSES]
+    assert "VHEO" in ORBIT_HELP["VHEO"][3]        # GCAT's own code, cited
     for button, title, height, rule in ORBIT_HELP.values():
         assert not re.search(r"\bHEO\b", " ".join((button, title, height, rule)))
     control = create_orbit_filter(create_data_filters(pd.read_csv(APP_DATA_DIR / "satcat_tle.csv")))
     checklist = next(c for c in control.children if getattr(c, "id", None) == "orbit-filter-checkbox")
     assert [o["value"] for o in checklist.options] == CLASSES
-    assert [o["label"].children for o in checklist.options] == ["LEO", "MEO", "GSO", "GEO", "vHEO"]
+    assert [o["label"].children for o in checklist.options] == ["LEO", "MEO", "GSO", "GEO", "VHEO"]
     assert "st-seg-fit" in checklist.className.split()
 
 
@@ -93,8 +94,11 @@ def test_no_trial_mock_ups_are_left():
 
 
 def test_old_orbit_codes_in_links_open_the_classes_that_replaced_them():
-    from app.helper.helper__app_data import OLD_ORBIT_CODES
+    from app.helper.helper__app_data import OLD_ORBIT_CODES, ORBIT_NAMES
+    from app.layouts.layout_sat_visualisations import preset_from
     assert OLD_ORBIT_CODES == OLD
+    assert ORBIT_NAMES == NAMES
+    assert preset_from("?orbit=HEO&orbit=GEO", {}) == {"orbit": ["GEO", "VHEO"]}   # an old link still opens
 
 
 # ---- data from before D-067 still works (transitional) --------------------------------------------------------------
@@ -108,7 +112,7 @@ def test_a_pre_d067_document_is_brought_up_to_it():
         {"satcat_id": 4, "orbit_class": None, "eccentricity": None}]}
     assert upgrade_pre_d067(doc) is True
     assert [(r["orbit_class"], r["flag_highly_elliptical"]) for r in doc["records"]] == [
-        ("Low Earth orbit", 0), ("Medium Earth orbit", 1), ("Very high Earth orbit", 1), (None, 0)]
+        ("LEO", 0), ("MEO", 1), ("VHEO", 1), (None, 0)]
     new = {"schema": 3, "records": [{"orbit_class": "LEO"}]}
     assert upgrade_pre_d067(new) is False and new["records"] == [{"orbit_class": "LEO"}]   # schema 3: untouched
 
@@ -132,7 +136,7 @@ def old_data_dir(tmp_path):
 
 def test_the_app_upgrades_pre_d067_data_at_start_up(old_data_dir, monkeypatch):
     """After the merge the app deploys at once, while S3 keeps the old data until the next pipeline run (or longer if
-    a run fails). The orbit filter must still work: the served dataset and the filter table carry the new names."""
+    a run fails). The orbit filter must still work: the served dataset and the filter table carry the new codes."""
     import brotli
     from app.core import filter_spec, state
     path, old = old_data_dir
@@ -143,8 +147,10 @@ def test_the_app_upgrades_pre_d067_data_at_start_up(old_data_dir, monkeypatch):
     assert set(served) == {"br", "gzip"}
     gz = json.loads(gzip.decompress(served["gzip"]["body"]))
     assert json.loads(brotli.decompress(served["br"]["body"])) == gz
-    want = {r["satcat_id"]: (OLD[r["orbit_class"]], int(r["eccentricity"] >= 0.50)) for r in old["records"]}
+    want = {r["satcat_id"]: (OLD.get(r["orbit_class"], r["orbit_class"]), int(r["eccentricity"] >= 0.50))
+            for r in old["records"]}
+    assert any(r["orbit_class"] == "HEO" for r in old["records"])        # the old data really has the old code
     assert {r["satcat_id"]: (r["orbit_class"], r["flag_highly_elliptical"]) for r in gz["records"]} == want
     table = data["filter"]["table"]
-    spec = {"version": 1, "clauses": [{"field": "orbit_class", "op": "in", "value": ["Low Earth orbit"]}]}
-    assert int(filter_spec.apply(spec, table).sum()) == sum(1 for v in want.values() if v[0] == "Low Earth orbit") > 0
+    spec = {"version": 1, "clauses": [{"field": "orbit_class", "op": "in", "value": ["LEO"]}]}
+    assert int(filter_spec.apply(spec, table).sum()) == sum(1 for v in want.values() if v[0] == "LEO") > 0

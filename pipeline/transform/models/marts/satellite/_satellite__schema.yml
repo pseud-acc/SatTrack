@@ -352,11 +352,11 @@ models:
               name: accepted_values__fct__satellite_master__orbit_class
               arguments:
                 values:
-                  - Low Earth orbit
-                  - Medium Earth orbit
-                  - Geosynchronous orbit
-                  - Geostationary orbit
-                  - Very high Earth orbit
+                  - LEO
+                  - MEO
+                  - GSO
+                  - GEO
+                  - VHEO
       - name: flag_highly_elliptical
         data_type: integer
         description: '{{ doc("col__flag_highly_elliptical") }}'

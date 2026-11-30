@@ -59,9 +59,9 @@ def objects():
     return pd.DataFrame.from_records(doc["records"])
 
 
-# The five orbit classes (D-067), the data's orbit_class values; the buttons show "LEO" ... "vHEO"
-ALL_ORBITS = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
-              "Very high Earth orbit"]
+# The five orbit classes (D-067), the data's orbit_class values; the buttons show "LEO" ... "VHEO"
+ALL_ORBITS = ["LEO", "MEO", "GSO", "GEO",
+              "VHEO"]
 
 
 def start_state():
@@ -140,7 +140,7 @@ def _slider_years(page):
 def effects():
     df = objects()
     active_payloads = df[(df.object_type == "PAYLOAD") & (df.operational_status == "Active")]
-    sat = active_payloads[active_payloads.orbit_class == "Low Earth orbit"].iloc[0]
+    sat = active_payloads[active_payloads.orbit_class == "LEO"].iloc[0]
     owner = most_common("owner_country", active_payloads)
     vehicle = most_common("launch_vehicle_brand", active_payloads)
     constellation = most_common("satellite_constellation_name", active_payloads)
@@ -159,7 +159,7 @@ def effects():
         "status-filter-checkbox": (_segment("status-filter-checkbox", "All"),
                                    lambda s: {**s, "status": ["Active", "Inactive"]}),
         "orbit-filter-checkbox": (_segment("orbit-filter-checkbox", "LEO"),
-                                  lambda s: {**s, "orbit": [o for o in s["orbit"] if o != "Low Earth orbit"]}),
+                                  lambda s: {**s, "orbit": [o for o in s["orbit"] if o != "LEO"]}),
         "owner-filter-multi-dropdown": (_pick("owner-filter-multi-dropdown", owner),
                                         lambda s: {**s, "owner": [owner]}),
         "launchvehicle-filter-multi-dropdown": (_pick("launchvehicle-filter-multi-dropdown", vehicle),
@@ -296,7 +296,7 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     page.get_by_label("Space junk mode").check()
     _segment("orbit-filter-checkbox", "LEO")(page)
     state = {**start_state(), "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"], "status": ["Active", "Inactive"],
-             "orbit": [o for o in ALL_ORBITS if o != "Low Earth orbit"]}
+             "orbit": [o for o in ALL_ORBITS if o != "LEO"]}
     wanted = asked_ids(df, state)
     assert 0 < len(wanted) < len(df) and len(wanted) == asked_for(df, state)
     page.get_by_role("tab", name="List View").click()

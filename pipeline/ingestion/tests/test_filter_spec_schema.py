@@ -79,7 +79,7 @@ def test_conformance_cases_agree_with_the_schema():
     def expand(spec):
         spec = json.loads(json.dumps(spec))
         if isinstance(spec, dict) and isinstance(spec.get("clauses"), str):
-            spec["clauses"] = [{"field": "orbit_class", "op": "eq", "value": "Low Earth orbit"}] * int(spec["clauses"][7:])
+            spec["clauses"] = [{"field": "orbit_class", "op": "eq", "value": "LEO"}] * int(spec["clauses"][7:])
         for c in spec.get("clauses", []) if isinstance(spec, dict) else []:
             if isinstance(c.get("value"), str) and c["value"].startswith("LONG_"):
                 c["value"] = "A" * int(c["value"][5:])

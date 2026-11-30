@@ -78,11 +78,11 @@ models:
               name: accepted_values__int__spacetrack__satellite_catalogue__orbit_class
               arguments:
                 values:
-                  - Low Earth orbit
-                  - Medium Earth orbit
-                  - Geosynchronous orbit
-                  - Geostationary orbit
-                  - Very high Earth orbit
+                  - LEO
+                  - MEO
+                  - GSO
+                  - GEO
+                  - VHEO
       - name: flag_highly_elliptical
         description: '{{ doc("col__flag_highly_elliptical") }}'
         data_tests:
@@ -134,24 +134,24 @@ unit_tests:
           - {satcat_id: 21, orbital_period: null, eccentricity: null, inclination: null}
     expect:
       rows:
-        - {satcat_id: 1, orbit_class: Low Earth orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 2, orbit_class: Low Earth orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 3, orbit_class: Medium Earth orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 4, orbit_class: Medium Earth orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 5, orbit_class: Medium Earth orbit, flag_highly_elliptical: 1}
-        - {satcat_id: 6, orbit_class: Medium Earth orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 7, orbit_class: Geosynchronous orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 8, orbit_class: Geostationary orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 9, orbit_class: Geostationary orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 10, orbit_class: Geosynchronous orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 11, orbit_class: Geosynchronous orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 12, orbit_class: Geostationary orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 13, orbit_class: Geosynchronous orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 14, orbit_class: Geostationary orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 15, orbit_class: Geosynchronous orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 16, orbit_class: Geosynchronous orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 17, orbit_class: Very high Earth orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 18, orbit_class: Very high Earth orbit, flag_highly_elliptical: 1}
-        - {satcat_id: 19, orbit_class: Medium Earth orbit, flag_highly_elliptical: 0}
-        - {satcat_id: 20, orbit_class: Geosynchronous orbit, flag_highly_elliptical: 0}
+        - {satcat_id: 1, orbit_class: LEO, flag_highly_elliptical: 0}
+        - {satcat_id: 2, orbit_class: LEO, flag_highly_elliptical: 0}
+        - {satcat_id: 3, orbit_class: MEO, flag_highly_elliptical: 0}
+        - {satcat_id: 4, orbit_class: MEO, flag_highly_elliptical: 0}
+        - {satcat_id: 5, orbit_class: MEO, flag_highly_elliptical: 1}
+        - {satcat_id: 6, orbit_class: MEO, flag_highly_elliptical: 0}
+        - {satcat_id: 7, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 8, orbit_class: GEO, flag_highly_elliptical: 0}
+        - {satcat_id: 9, orbit_class: GEO, flag_highly_elliptical: 0}
+        - {satcat_id: 10, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 11, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 12, orbit_class: GEO, flag_highly_elliptical: 0}
+        - {satcat_id: 13, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 14, orbit_class: GEO, flag_highly_elliptical: 0}
+        - {satcat_id: 15, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 16, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 17, orbit_class: VHEO, flag_highly_elliptical: 0}
+        - {satcat_id: 18, orbit_class: VHEO, flag_highly_elliptical: 1}
+        - {satcat_id: 19, orbit_class: MEO, flag_highly_elliptical: 0}
+        - {satcat_id: 20, orbit_class: GSO, flag_highly_elliptical: 0}
         - {satcat_id: 21, orbit_class: null, flag_highly_elliptical: 0}

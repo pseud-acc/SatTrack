@@ -117,8 +117,8 @@ synced folder), then `SATTRACK_CESIUM_VIEWER=1 SATTRACK_APP_DATA_DIR=tests/app_d
 | `callback_navbar` | URL, menu toggler | active link, collapsed menu |
 
 Filters: object type (payloads, rocket bodies, debris; Space junk mode), status (Active / Inactive / All), orbit
-class (D-067: Low, Medium, Geosynchronous, Geostationary and Very high Earth orbit, any combination; the buttons show
-LEO · MEO · GSO · GEO · vHEO and each one's hover card gives the full name, height and rule), satellite name, catalogue ID, owner, launch vehicle class, purpose,
+class (D-067: LEO, MEO, GSO, GEO and VHEO, any combination; each button's hover card gives the full name, height and
+rule), satellite name, catalogue ID, owner, launch vehicle class, purpose,
 launch year range. Defaults (D-049): payloads, Active, every orbit class, the whole year range. Changes apply at once.
 A highly elliptical orbit (eccentricity 0.50 or more, GCAT) is not a filter: the details card, the satellite page and
 the List View's Shape column say "Highly elliptical" when it applies, and the CSV has `flag_highly_elliptical`.

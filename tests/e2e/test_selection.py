@@ -163,7 +163,7 @@ def test_live_height_speed_and_longitude_match_python_sgp4(page, viewer_url):
     when = doc["generated_at"].replace("+00:00", "Z")
     when = datetime.fromisoformat(when.replace("Z", "+00:00")).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     picks = [next(r for r in doc["records"] if r["orbit_class"] == k and r["object_type"] == "PAYLOAD")
-             for k in ("Low Earth orbit", "Geostationary orbit")]
+             for k in ("LEO", "GEO")]
     for rec in picks:
         got = page.evaluate("([id, iso]) => window.sattrackViewer.stateAt(id, iso)", [rec["satcat_id"], when])
         want = python_state(rec, when)
@@ -171,7 +171,7 @@ def test_live_height_speed_and_longitude_match_python_sgp4(page, viewer_url):
         assert abs(got["speedKms"] - want["speedKms"]) < 1e-4
         assert abs(((got["lon"] - want["lon"] + 180) % 360) - 180) < 0.01
         assert abs(got["lat"] - want["lat"]) < 0.01
-    if picks[1]["orbit_class"] == "Geostationary orbit":   # the geostationary object's panel says where it sits
+    if picks[1]["orbit_class"] == "GEO":   # the geostationary object's panel says where it sits
         page.evaluate(f"window.sattrackViewer.selectSatcat({picks[1]['satcat_id']})")
         wait_until(page, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
         expect(page.locator("#sattrack-select .sattrack-select-facts")).to_contain_text("Over")
@@ -355,18 +355,18 @@ def test_minimise_keeps_the_selection_and_the_pill_brings_it_back(page, viewer_u
 
 
 def test_orbit_names_match_the_filter_panel_and_the_contract():
-    """The panel's abbreviations are the filter buttons' (helper__app_data.ORBIT_ABBREVIATIONS), keyed by the five
-    classes the objects contract allows (D-067); its geostationary name is one of them."""
+    """The panel's full names are the app's (helper__app_data.ORBIT_NAMES), keyed by the five codes the objects
+    contract allows (D-067); its geostationary code is one of them."""
     import re
-    from app.helper.helper__app_data import ORBIT_ABBREVIATIONS
+    from app.helper.helper__app_data import ORBIT_NAMES
     js = (REPO_ROOT / "static" / "viewer" / "selection.js").read_text(encoding="utf-8")
-    block = js[js.index("export const ORBIT_ABBREVIATIONS"):].split("};", 1)[0]
-    assert dict(re.findall(r'"([^"]+)": "([^"]+)"', block)) == ORBIT_ABBREVIATIONS
+    block = js[js.index("export const ORBIT_NAMES"):].split("};", 1)[0]
+    assert dict(re.findall(r'(\w+): "([^"]+)"', block)) == ORBIT_NAMES
     contract = json.loads((REPO_ROOT / "app" / "contracts" / "objects.schema.json").read_text(encoding="utf-8"))
     classes = contract["$defs"]["record"]["properties"]["orbit_class"]["anyOf"][0]["enum"]
-    assert list(ORBIT_ABBREVIATIONS) == classes
-    assert re.search(r'export const GEOSTATIONARY = "([^"]+)"', js).group(1) in classes
-    assert "HEO" not in ORBIT_ABBREVIATIONS.values()   # never the bare acronym (owner, 30 Nov 2026)
+    assert list(ORBIT_NAMES) == classes
+    assert re.search(r'export const GEOSTATIONARY = "([^"]+)"', js).group(1) == "GEO"
+    assert "HEO" not in ORBIT_NAMES   # never the bare acronym (owner, 30 Nov 2026)
 
 
 def test_the_orbit_section_names_the_shape_only_when_it_applies(page, viewer_url):
@@ -416,7 +416,7 @@ def test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view(bro
     try:
         open_viewer(pg, viewer_url)
         shown = set(pg.evaluate("window.sattrackViewer.shownIds()"))
-        rec = next(r for r in sample_records()["records"] if r["satcat_id"] in shown and r["orbit_class"] == "Low Earth orbit")
+        rec = next(r for r in sample_records()["records"] if r["satcat_id"] in shown and r["orbit_class"] == "LEO")
         pg.evaluate(f"window.sattrackViewer.selectSatcat({rec['satcat_id']})")
         wait_until(pg, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
         panel = pg.locator("#sattrack-select")
@@ -561,7 +561,7 @@ def test_reset_view_returns_to_the_whole_earth_and_stops_follow(page, viewer_url
     start = page.evaluate("window.sattrackViewer.cameraHeight()")
     shown = set(page.evaluate("window.sattrackViewer.shownIds()"))
     satcat_id = next(r["satcat_id"] for r in sample_records()["records"]
-                     if r["satcat_id"] in shown and r["orbit_class"] == "Low Earth orbit")     # following it brings the camera in
+                     if r["satcat_id"] in shown and r["orbit_class"] == "LEO")     # following it brings the camera in
     page.evaluate(f"window.sattrackViewer.selectSatcat({satcat_id})")
     wait_until(page, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
     page.locator("#sattrack-select-follow").click()

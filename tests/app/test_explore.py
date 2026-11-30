@@ -20,9 +20,10 @@ from _support import APP_DATA_DIR, objects_sample
 from app.callbacks.callback_navbar import page_for
 
 VIEWS = ["summary", "countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]
-# The five orbit classes (D-067), written out: the data's orbit_class values
-ORBIT_CLASSES = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
-                 "Very high Earth orbit"]
+# The five orbit classes (D-067), written out: the data's orbit_class codes and the full names the pages show
+ORBIT_CLASSES = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
+ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+               "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
 # the publishers the answers may cite: space agencies, the UN, and the app's own data sources
 SOURCE_HOSTS = {"www.esa.int", "sdup.esoc.esa.int", "orbitaldebris.jsc.nasa.gov", "science.nasa.gov", "spaceplace.nasa.gov",
                 "www.nasa.gov", "www.gps.gov", "www.unoosa.org", "www.space-track.org", "planet4589.org", "celestrak.org"}
@@ -133,8 +134,8 @@ def test_highly_elliptical_orbits_are_counted_across_the_classes(agg, objects, k
 def test_orbits_view_explains_the_shared_ring_and_the_highly_elliptical_line(client, objects, kinds):
     page = visible(fragment(client, "orbits"))
     oc = objects["orbit_class"]
-    assert (f"{int((oc == 'Geostationary orbit').sum()):,} geostationary and "
-            f"{int((oc == 'Geosynchronous orbit').sum()):,} geosynchronous objects") in page
+    assert (f"{int((oc == 'GEO').sum()):,} geostationary and "
+            f"{int((oc == 'GSO').sum()):,} geosynchronous objects") in page
     he = objects["eccentricity"] >= 0.50
     assert (f"{int(he.sum()):,} objects, {int((he & (kinds == 'w')).sum()):,} of them working satellites, fly highly "
             "elliptical orbits") in page
@@ -238,7 +239,7 @@ def test_summary_has_a_card_for_every_view(client):
 
 def test_summary_and_junk_state_the_samples_numbers(client, objects, kinds):
     junk = int((kinds != "w").sum())
-    leo = int(((kinds == "w") & (objects["orbit_class"] == "Low Earth orbit")).sum())
+    leo = int(((kinds == "w") & (objects["orbit_class"] == "LEO")).sum())
     summary = visible(fragment(client, "summary"))
     assert f"{leo:,} working satellites are in low Earth orbit" in summary
     assert f"{junk:,} inactive satellites, rocket bodies and pieces of debris" in summary
@@ -264,7 +265,7 @@ def test_constellation_cards_name_the_orbit_type(client, objects, kinds):
     working = objects[kinds == "w"]
     for name, rows in working.groupby("satellite_constellation_name"):
         top = rows["orbit_class"].value_counts()
-        assert any(f"{code}, " in page for code in top[top == top.max()].index), name
+        assert any(f"{ORBIT_NAMES[code]}, " in page for code in top[top == top.max()].index), name
         assert f"{name} {len(rows):,} working" in page, name
 
 
@@ -358,12 +359,12 @@ def test_a_tracker_link_sets_only_what_the_panel_offers(app_module):
     name = name["value"] if isinstance(name, dict) else name
     assert preset_from(f"?constellation={name}", offered) == {"constellation": [name]}
     assert preset_from("?constellation=No+Such+Thing&owner=Nobody", offered) == {}
-    assert preset_from("?orbit=Geostationary+orbit&orbit=XYZ&status=All&types=all", offered) == {
-        "orbit": ["Geostationary orbit"], "status": "All", "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"]}
-    # links made before D-067 carry the old codes: each opens the class that replaced it, in the panel's order
+    assert preset_from("?orbit=GEO&orbit=XYZ&status=All&types=all", offered) == {
+        "orbit": ["GEO"], "status": "All", "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"]}
+    # links made before D-067 may say HEO: it opens VHEO, which replaced it; the panel's order either way
     assert preset_from("?orbit=HEO&orbit=GEO&orbit=LEO", offered) == {
-        "orbit": ["Low Earth orbit", "Geostationary orbit", "Very high Earth orbit"]}
-    assert preset_from("?orbit=GSO&orbit=MEO", offered) == {"orbit": ["Medium Earth orbit", "Geosynchronous orbit"]}
+        "orbit": ["LEO", "GEO", "VHEO"]}
+    assert preset_from("?orbit=GSO&orbit=MEO", offered) == {"orbit": ["MEO", "GSO"]}
     assert preset_from("?status=Deleted&types=some&unknown=1", offered) == {}
     assert preset_from(None, offered) == preset_from("", offered) == {}
 
