@@ -1240,7 +1240,7 @@ buttons); `vHEO` (not GCAT's spelling; mixed case).
 the same counts.
 
 ## D-069 The app picks up newly published data while it runs
-**Status:** Accepted, 2026-11-30 (owner review in the PR). **Component:** `app/core/data_reload.py`, `app/core/state.py`.
+**Status:** Parked, 2026-11-30 (owner): not merged until app traffic increases; see the record. **Component:** `app/core/data_reload.py`, `app/core/state.py`.
 Record: [D-069](decisions/D-069-live-data-reload.md).
 
 **Context.** The app loaded `app/current.json` and its files once per worker, so data published after start-up (the

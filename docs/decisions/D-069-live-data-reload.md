@@ -1,6 +1,8 @@
 # D-069 The app picks up newly published data while it runs
 
-**Status:** Accepted (owner review in the PR) · **Date:** 2026-11-30 · **PRs:** this PR
+**Status:** Parked, not merged (owner, 30 Nov 2026) · **Date:** 2026-11-30 · **PRs:** #108
+
+**Parked (owner, 30 Nov 2026):** not merged. The app already gets new data when its Eco dyno wakes from sleep, and at Heroku's daily restart (e.g. the 30 Nov 14:10 run was live by the 17:07 wake), so reloading in place only pays off once traffic keeps the dyno awake. Revisit when app traffic increases (the dyno rarely sleeps), runs become more frequent than daily, or stale data is seen on the live site.
 **Component:** `app/core/data_reload.py`, `app/core/state.py`, `run_app.py` · **Tier:** full (shared by every page,
 the data contract and the dyno's memory)
 
