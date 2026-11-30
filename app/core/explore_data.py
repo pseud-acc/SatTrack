@@ -10,8 +10,9 @@ import math
 import statistics
 from collections import Counter, defaultdict
 
+from app.helper.helper__app_data import ORBIT_CLASSES   # the filter's classes, in its order (D-067)
+
 KINDS = "wird"   # working, inactive, rocket body, debris
-ORBIT_CLASSES = ("LEO", "MEO", "GSO", "GEO", "HEO")
 
 
 def kind(record: dict) -> str:
@@ -58,6 +59,9 @@ def build_explore(objects: list[dict], details: list[dict] | None) -> dict | Non
     for code in ORBIT_CLASSES:   # every class is always present, so a view never has to ask whether one exists
         if not any(r["name"] == code for r in agg["orbits"]):
             agg["orbits"].append({"name": code, "w": 0, "i": 0, "r": 0, "d": 0, "t": 0})
+    # Highly elliptical orbits cross the bands (D-067: a shape line, not a class): how many, of what kind
+    agg["highly_elliptical"] = {k: sum(1 for r in objects if r.get("flag_highly_elliptical") == 1 and kind(r) == k)
+                                for k in KINDS}
     agg["years"] = sorted(_group(objects, lambda r: r["launch_year"]), key=lambda x: x["name"])
     agg["ownership"] = sorted(_group(objects, lambda r: r["ownership_class_labels"], multi=True), key=by_working)
 

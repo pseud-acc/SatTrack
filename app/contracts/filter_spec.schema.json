@@ -574,7 +574,7 @@
       ]
     },
     "orbit_class": {
-      "title": "Orbit type",
+      "title": "Orbit",
       "x-kind": "string",
       "x-source": "fct__satellite_master.orbit_class",
       "oneOf": [
@@ -594,9 +594,13 @@
               "const": "eq"
             },
             "value": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
+              "enum": [
+                "LEO",
+                "MEO",
+                "GSO",
+                "GEO",
+                "VHEO"
+              ]
             }
           }
         },
@@ -623,9 +627,13 @@
               "items": {
                 "anyOf": [
                   {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
+                    "enum": [
+                      "LEO",
+                      "MEO",
+                      "GSO",
+                      "GEO",
+                      "VHEO"
+                    ]
                   },
                   {
                     "type": "null"
@@ -658,9 +666,13 @@
               "items": {
                 "anyOf": [
                   {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
+                    "enum": [
+                      "LEO",
+                      "MEO",
+                      "GSO",
+                      "GEO",
+                      "VHEO"
+                    ]
                   },
                   {
                     "type": "null"
@@ -690,6 +702,13 @@
             }
           }
         }
+      ],
+      "x-values": [
+        "LEO",
+        "MEO",
+        "GSO",
+        "GEO",
+        "VHEO"
       ]
     },
     "owner_country": {

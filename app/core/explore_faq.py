@@ -9,7 +9,7 @@ definition the answer says so. The question set is the owner's (29 Nov 2026); th
 """
 import html
 
-from app.core.explore_render import TR, _prefix, flt
+from app.core.explore_render import GSTAT, GSYN, LOW, MED, TR, VHIGH, _prefix, flt
 
 ESA_ORBITS = ("ESA, Types of orbits", "https://www.esa.int/Enabling_Support/Space_Transportation/Types_of_orbits")
 ESA_STATS = ("ESA Space Debris Office, Space Environment Statistics (17 November 2026)",
@@ -29,6 +29,7 @@ UN_REG = ("United Nations, Convention on Registration of Objects Launched into O
           "https://www.unoosa.org/oosa/en/ourwork/spacelaw/treaties/registration-convention.html")
 SPACETRACK = ("USSPACECOM via Space-Track.org", "https://www.space-track.org")
 GCAT = ("Jonathan McDowell, General Catalog of Artificial Space Objects (GCAT)", "https://planet4589.org/space/gcat/")
+GCAT_ORBITS = ("GCAT, Orbit classes", "https://planet4589.org/space/gcat/web/intro/orbits.html")
 CELESTRAK = ("CelesTrak", "https://celestrak.org")
 
 # Explore view -> the topic whose questions sit under it, and how many
@@ -98,30 +99,35 @@ def topics(A):
     ]
 
     orbits = [
-        q("What are low, medium and geostationary orbits?",
-          ["Low Earth orbit is the region below 2,000 km. Geostationary orbit is a single ring 35,786 km above the "
-           "equator, where a satellite keeps pace with the Earth's rotation. Medium Earth orbit is everything "
-           "between the two.",
-           "SatTrack sorts orbits by how long one lap takes, not by height: under 128 minutes is low Earth orbit, "
-           "about one day is geostationary or geosynchronous, and in between is medium Earth orbit. For a circular "
-           "orbit the two rules agree."],
-          (f"{n(ow('LEO'))} working satellites in low Earth orbit, {n(ow('MEO'))} in medium Earth orbit, "
-           f"{n(ow('GEO') + ow('GSO'))} geostationary or geosynchronous.", "See the Orbits view", "/explore/orbits"),
-          [ESA_ORBITS]),
+        q("What are the orbit classes?",
+          ["SatTrack puts every object in one of five classes by how long one lap of the Earth takes, using the "
+           "orbit classes of GCAT and NASA's names for the bands. Low Earth orbit takes under 2 hours 7 minutes "
+           "(up to about 2,000 km). Medium Earth orbit takes from 2 hours 7 minutes to 23 hours: the GPS satellites "
+           "fly there, taking 12 hours a lap.",
+           "The geosynchronous ring takes 23 to 25 hours, about one day. Within it, a geostationary orbit is circular "
+           "and directly over the equator, so the satellite does not move relative to the ground; GCAT's rule allows a "
+           "tilt of up to 3 degrees. The other geosynchronous orbits are tilted or drifting. Very high Earth orbit "
+           "takes longer than 25 hours.",
+           "Highly elliptical orbits are not a class of their own. They swing far out and back, so they cross the "
+           "bands, and SatTrack counts them by their period; their details say they are highly elliptical."],
+          (f"{n(ow(LOW))} working satellites in low Earth orbit, {n(ow(MED))} in medium Earth orbit, "
+           f"{n(ow(GSTAT))} geostationary, {n(ow(GSYN))} geosynchronous and {n(ow(VHIGH))} in very high Earth orbit.",
+           "See the Orbits view", "/explore/orbits"),
+          [NASA_ORBITS, GCAT_ORBITS]),
         q("Why are most satellites in low Earth orbit?",
           ["Being close to the ground has practical advantages. Cameras see more detail, crews can reach a space "
            "station more easily, and communications satellites can work as a constellation, a net of many "
            "satellites that between them cover the whole Earth.",
            "Most of today's total comes from those constellations."],
-          (f"{round(100 * ow('LEO') / working)}% of working satellites are in low Earth orbit"
+          (f"{round(100 * ow(LOW) / working)}% of working satellites are in low Earth orbit"
            + (f"; {n(cons['w'])} of them belong to {cons['name']}." if cons else "."),
            "See the Constellations view", "/explore/constellations"), [ESA_ORBITS]),
         q("Why do some satellites appear to stand still?",
           ["A geostationary satellite flies above the equator from west to east and takes 23 hours, 56 minutes and "
            "4 seconds to go round, the same time the Earth takes to turn once. From the ground it stays over one "
            "fixed spot, which is why a satellite dish can point at it without moving."],
-          (f"{n(ow('GEO'))} working satellites are geostationary.", "Show them on the globe",
-           html.unescape(flt(orbit="GEO"))), [ESA_ORBITS]),
+          (f"{n(ow(GSTAT))} working satellites are geostationary.", "Show them on the globe",
+           html.unescape(flt(orbit=GSTAT))), [ESA_ORBITS, NASA_ORBITS]),
         q("How fast does a satellite travel?",
           ["It depends on height: the higher the orbit, the slower the satellite moves. In low Earth orbit a "
            "satellite travels at about 7.8 km per second and goes round in about 90 minutes; the International "

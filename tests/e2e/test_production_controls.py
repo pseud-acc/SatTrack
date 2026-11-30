@@ -59,9 +59,14 @@ def objects():
     return pd.DataFrame.from_records(doc["records"])
 
 
+# The five orbit classes (D-067), the data's orbit_class values; the buttons show "LEO" ... "VHEO"
+ALL_ORBITS = ["LEO", "MEO", "GSO", "GEO",
+              "VHEO"]
+
+
 def start_state():
     """The panel as production opens it: active payloads, every orbit class, the whole launch-year range."""
-    return {"types": ["PAYLOAD"], "status": ["Active"], "orbit": ["LEO", "MEO", "GEO", "GSO", "HEO"],
+    return {"types": ["PAYLOAD"], "status": ["Active"], "orbit": ALL_ORBITS,
             "name": None, "satcat": None, "owner": [], "vehicle": [], "purpose": [],
             "constellation": [], "system": [], "primary": False,
             "year": [1958, datetime.now(timezone.utc).year]}
@@ -291,7 +296,7 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     page.get_by_label("Space junk mode").check()
     _segment("orbit-filter-checkbox", "LEO")(page)
     state = {**start_state(), "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"], "status": ["Active", "Inactive"],
-             "orbit": ["MEO", "GEO", "GSO", "HEO"]}
+             "orbit": [o for o in ALL_ORBITS if o != "LEO"]}
     wanted = asked_ids(df, state)
     assert 0 < len(wanted) < len(df) and len(wanted) == asked_for(df, state)
     page.get_by_role("tab", name="List View").click()

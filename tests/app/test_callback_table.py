@@ -17,8 +17,8 @@ OUT = "tab-list-body"
 BODY, SHOWN = f"{OUT}.children", "list-shown-spec.data"
 TAB = {"sat-viz-tabs.active_tab": "tbl-viz"}
 TYPES, STATUS = "type-filter-checkbox.value", "status-filter-checkbox.value"
-COLUMNS = ["Name", "Type", "SATCAT Number", "Status", "Orbit", "Year of Launch", "Owner", "Latitude", "Longitude",
-           "Altitude (km)", "Datetime (UTC)"]
+COLUMNS = ["Name", "Type", "SATCAT Number", "Status", "Orbit", "Shape", "Year of Launch", "Owner", "Latitude",
+           "Longitude", "Altitude (km)", "Datetime (UTC)"]
 TYPE_NAMES = {"PAYLOAD": "Payload", "ROCKET BODY": "Rocket body", "DEBRIS": "Debris"}
 
 
@@ -78,6 +78,10 @@ def test_table_rows_and_columns(callbacks, objects, t_ref, values, expect):
     assert {r["SATCAT Number"] for r in rows} == expected
     by_id = objects.set_index("satcat_id")
     assert all(r["Type"] == TYPE_NAMES[by_id.loc[r["SATCAT Number"], "object_type"]] for r in rows)
+    assert all(r["Orbit"] == by_id.loc[r["SATCAT Number"], "orbit_class"] for r in rows)
+    # Shape only when it applies (D-067): eccentricity 0.50 or more, GCAT's MEO/HEO boundary
+    assert all(r["Shape"] == ("Highly elliptical" if by_id.loc[r["SATCAT Number"], "eccentricity"] >= 0.50 else None)
+               for r in rows)
     names = [r["Name"] for r in rows]
     assert names == sorted(names)
     assert {r["Datetime (UTC)"] for r in rows} == {t_ref.strftime("%H:%M:%S, %d/%m/%Y")}

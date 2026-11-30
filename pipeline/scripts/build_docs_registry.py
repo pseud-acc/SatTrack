@@ -56,6 +56,8 @@ PUBLISHERS = [  # (pattern in a derived definition, citation) for the inputs of 
     (r"pycountry|\bISO\b", "pycountry https://pypi.org/project/pycountry/"),
     (r"GeoNames", "GeoNames https://download.geonames.org/export/dump/readme.txt"),
     (r"CelesTrak", "CelesTrak https://celestrak.org/NORAD/elements/"),
+    (r"NASA Earth Observatory", "NASA Earth Observatory "
+     "https://science.nasa.gov/earth/earth-observatory/catalog-of-earth-satellite-orbits/"),   # orbit class names, D-067
 ]
 
 

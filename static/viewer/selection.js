@@ -34,10 +34,11 @@ const STATUS_SOURCE = {
   default_inactive: "no GCAT status record, so Inactive",
   space_track_object_type: "rocket bodies and debris are always Inactive (Space-Track type)",
 };
-// The orbit names of the filter panel's orbit hover cards (app/layouts/components/filters/orbit_filter.py ORBIT_HELP;
-// a browser test holds the two to the same names)
-export const ORBIT_NAMES = { LEO: "Low Earth orbit", MEO: "Medium Earth orbit", GEO: "Geostationary orbit",
-                             GSO: "Geosynchronous orbit", HEO: "Highly elliptical orbit" };
+// orbit_class holds the filter buttons' code (D-067); the panel names it in full (app/helper/helper__app_data.py
+// ORBIT_NAMES; a test holds the two to the same values). "Over" is for geostationary objects.
+export const ORBIT_NAMES = { LEO: "Low Earth orbit", MEO: "Medium Earth orbit", GSO: "Geosynchronous orbit",
+                             GEO: "Geostationary orbit", VHEO: "Very high Earth orbit" };
+export const GEOSTATIONARY = "GEO";
 const NEAR_LABELS = 20;                  // D-023
 const SECTIONS_KEY = "sattrack-open-sections";
 const NEAR_LABEL_HEIGHT_M = 6.0e6;       // camera height below which nearby objects get labels
@@ -662,7 +663,7 @@ export class Selection {
       height: this.fact(f, "Height", "…"),
       speed: this.fact(f, "Speed", "…"),
     };
-    if (r.orbit_class === "GEO") this.liveEls.lon = this.fact(f, "Over", "…");
+    if (r.orbit_class === GEOSTATIONARY) this.liveEls.lon = this.fact(f, "Over", "…");
     if (d) {
       this.fact(f, "Owner", list(d.owner_org_names) || r.owner_country);
       this.fact(f, "Operator", operatorOf(d));
@@ -707,15 +708,16 @@ export class Selection {
       if (this.peekLiveEl) this.peekLiveEl.textContent = "";
       return;
     }
-    // Orbit type with the height (owner, 28 Nov 2026: basic satellite info, on phones too): the class code on the
-    // phone's small card, the full name in the panel
+    // Orbit class with the height (owner, 28 Nov 2026: basic satellite info, on phones too): the code on the phone's
+    // small card, the full name (D-067) in the panel
     const oc = this.record && this.record.orbit_class;
+    const name = oc && ORBIT_NAMES[oc];
     if (this.peekLiveEl) {
       this.peekLiveEl.textContent = `${num(L.heightKm)} km${oc ? ` · ${oc}` : ""} · ${num(L.speedKms, 2)} km/s` +
-        (oc === "GEO" ? ` · over ${num(Math.abs(L.lon), 1)}°${L.lon >= 0 ? "E" : "W"}` : "");
-      this.peekLiveEl.title = oc && ORBIT_NAMES[oc] ? ORBIT_NAMES[oc] : "";
+        (oc === GEOSTATIONARY ? ` · over ${num(Math.abs(L.lon), 1)}°${L.lon >= 0 ? "E" : "W"}` : "");
+      this.peekLiveEl.title = name || "";
     }
-    set(E.height, `${num(L.heightKm)} km` + (oc ? ` · ${ORBIT_NAMES[oc] ? `${ORBIT_NAMES[oc]} (${oc})` : oc}` : ""));
+    set(E.height, `${num(L.heightKm)} km` + (oc ? ` · ${name ? `${name} (${oc})` : oc}` : ""));
     set(E.speed, `${num(L.speedKms, 2)} km/s (${num(L.speedKms * 3600)} km/h)`);
     set(E.lon, `${num(Math.abs(L.lon), 1)}°${L.lon >= 0 ? "E" : "W"}`);
   }
@@ -780,7 +782,9 @@ export class Selection {
       ], gcat && (d.launch_details_source === "inherited_launch" ? `${gcat}; from its launch's record` : gcat));
     }
     this.section("Orbit", [
-      ["Orbit class", r.orbit_class],
+      ["Orbit class", r.orbit_class && ORBIT_NAMES[r.orbit_class] ? `${ORBIT_NAMES[r.orbit_class]} (${r.orbit_class})` : r.orbit_class],
+      // Shown only when it applies (owner, 30 Nov 2026): eccentricity 0.50 or more, GCAT's MEO/HEO boundary (D-067)
+      ["Shape", r.flag_highly_elliptical === 1 ? "Highly elliptical" : null],
       ["Period", r.orbital_period ? `${num(r.orbital_period, 1)} min (${num(1440 / r.orbital_period, 1)} orbits a day)` : null],
       ["Inclination", r.inclination !== null && r.inclination !== undefined ? `${num(r.inclination, 2)}°` : null],
       ["Eccentricity", r.eccentricity !== null && r.eccentricity !== undefined ? num(r.eccentricity, 5) : null],

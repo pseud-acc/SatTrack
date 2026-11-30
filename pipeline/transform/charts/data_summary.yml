@@ -36,7 +36,7 @@ style:
           MEO: "#7c3aed"
           GSO: "#db2777"
           GEO: "#ea580c"
-          HEO: "#65a30d"
+          VHEO: "#65a30d"
           Not classified: "#d1d5db"
 
 charts:
@@ -218,7 +218,7 @@ charts:
     query: ds__orbits__orbit_class
     type: bar
     title: "Orbit class"
-    subtitle: "From each object's TLE (Space-Track element set) with the app's 5-class rule, by object type"
+    subtitle: "By orbital period from each object's Space-Track element set, with GCAT's edges (D-067), by object type"
     x: orbit_class
     y: objects
     color: object_type

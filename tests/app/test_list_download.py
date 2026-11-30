@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
-from _support import APP_DATA_DIR, REPO_ROOT, STATUS_KEEPS, objects_sample
+from _support import ALL_ORBITS, APP_DATA_DIR, REPO_ROOT, STATUS_KEEPS, objects_sample
 
 from app.core import list_download
 
@@ -67,7 +67,7 @@ def parse(body):
     return notes, header, [dict(zip(header, row, strict=True)) for row in reader]
 
 
-def expected_ids(objects, status="Active", orbit=("LEO", "MEO", "GEO", "GSO", "HEO"), types=("PAYLOAD",), owner=()):
+def expected_ids(objects, status="Active", orbit=tuple(ALL_ORBITS), types=("PAYLOAD",), owner=()):
     """satcat_ids the filters select, with plain pandas: the panel's rules (Inactive also covers a missing status).
     No SGP4: the download holds every selected object, placeable or not."""
     st = objects["operational_status"]
@@ -224,6 +224,10 @@ def test_notes_carry_the_time_the_dates_the_sources_and_the_caution(client, call
     assert "CelesTrak (Dr T.S. Kelso) (https://celestrak.org/)" in text
     assert "Caution: Public element sets must not be used for conjunction (collision) assessment." in notes
     assert "https://pseud-acc.github.io/SatTrack/" in text and "https://www.sattrackapp.com" in text
+    # what the orbit fields hold (D-067): the five classes by period, and the 1/0 shape flag
+    assert ("orbit_class: LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit), by "
+            "orbital period with GCAT's (J. McDowell) edges. flag_highly_elliptical: 1 when the eccentricity is 0.50 or "
+            "more (GCAT), in any class.") in notes
 
 
 def test_the_credits_are_the_sources_pages_own_wording(callbacks):
@@ -247,7 +251,7 @@ def test_notes_say_the_filters_in_words(client, callbacks, objects):
     assert sorted(said) == sorted([
         "Object type (object_type) is one of: PAYLOAD; DEBRIS",
         "Status (operational_status) is one of: Inactive; Unknown (no value)",
-        "Orbit type (orbit_class) is one of: LEO; GEO",
+        "Orbit (orbit_class) is one of: LEO; GEO",
         "Launch year (launch_year) from 1990 to 2020",
         f"Owner (owner_country) is one of: {owner}; Unknown (no value)",
         "Purpose (mission_category_labels) includes any of: Navigation",
@@ -266,7 +270,7 @@ def test_every_operator_has_words():
         "SATCAT number (satcat_id) is 25544",
         "Satellite name (object_name) is Unknown (no value)",
         "Owner (owner_country) has a value",
-        "Orbit type (orbit_class) is none of: GEO; Unknown (no value)",
+        "Orbit (orbit_class) is none of: GEO; Unknown (no value)",
         "Launch year (launch_year) from 2000 to 2010 or Unknown (no value)",
         "Satellite systems (satellite_system_names) includes any of: GPS; Unknown (no value)"]
     assert list_download.describe_filters({"version": 1, "clauses": []}) == ["none: every tracked object"]

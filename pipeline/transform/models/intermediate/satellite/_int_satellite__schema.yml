@@ -402,6 +402,8 @@ models:
         description: '{{ doc("col__gcat_launch_date") }}'
       - name: orbit_class
         description: '{{ doc("col__orbit_class") }}'
+      - name: flag_highly_elliptical
+        description: '{{ doc("col__flag_highly_elliptical") }}'
       - name: orbital_period
         description: '{{ doc("col__orbital_period") }}'
       - name: inclination

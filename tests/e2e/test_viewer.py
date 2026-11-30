@@ -115,7 +115,8 @@ def check_security(page):
 
 # ---- journeys ---------------------------------------------------------------------------------------------------
 
-ALL_ORBITS = {"LEO", "MEO", "GEO", "GSO", "HEO"}
+ALL_ORBITS = {"LEO", "MEO", "GSO", "GEO",
+              "VHEO"}   # the five classes (D-067)
 
 
 def expected_shown(records, page, types, statuses):
@@ -239,7 +240,7 @@ def test_panel_count_chips_and_clear_all_drive_the_globe(page, viewer_url):
 
     page.locator("#orbit-filter-checkbox").get_by_text("LEO", exact=True).click()
     changes = wait_for_filter(page, changes)
-    expect(page.locator("#chip-orbit")).to_contain_text("Orbit type: MEO, GEO, GSO, HEO")
+    expect(page.locator("#chip-orbit")).to_contain_text("Orbit: MEO, GSO, GEO, VHEO")
     leo = {r["satcat_id"] for r in records if r["orbit_class"] == "LEO"}
     assert shown_ids(page) == want - leo
     expect(page.locator("#filter-count .st-count-n")).to_have_text(f"{browser_count(page):,}")

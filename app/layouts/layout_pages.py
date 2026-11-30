@@ -130,10 +130,14 @@ def create_sources_layout():
 
 def faq_items():
     """(question, answer children). Kept as data so tests can check each answer against its source."""
-    orbit = [html.Li([html.Strong(f"{name} ({code}): "), rule]) for code, (name, _, rule) in ORBIT_HELP.items()]
+    orbit = [html.Li([html.Strong(f"{title}: "), rule]) for _, title, _, rule in ORBIT_HELP.values()]
     return [
-        ("What do the orbit types mean?",
-         [html.P("SatTrack classes each orbit by how long one lap takes, not by height:"), html.Ul(orbit)]),
+        ("What do the orbit classes mean?",
+         [html.P("SatTrack classes each orbit by how long one lap takes, not by height. The edges are GCAT's (J. "
+                 "McDowell), the names NASA Earth Observatory's:"), html.Ul(orbit),
+          html.P("Orbits that come close to the Earth at one end and swing far out at the other (eccentricity 0.50 or "
+                 "more, GCAT's boundary for its highly elliptical class) are also marked \"highly elliptical\" on "
+                 "the object's card and page, in any class.")]),
         ("What is the difference between a constellation and a satellite system?",
          [html.P("A constellation is near-identical satellites working together, such as Starlink. A satellite system "
                  "is different satellites working together on one service, such as GPS; a satellite can belong to "

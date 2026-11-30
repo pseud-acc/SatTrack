@@ -5,7 +5,7 @@ Explore pages is read from the data and never typed in:
 
 - the totals: tracked objects, working satellites (active payloads), inactive satellites, rocket bodies, debris;
 - the working satellites grouped six ways (the Explore pages): constellation, satellite system, operator, owner
-  country, mission and orbit type, each ranked by its number of working satellites;
+  country, mission and orbit class, each ranked by its number of working satellites;
 - "From SatTrack's records": figures only this catalogue's status, ownership and data-quality fields can give;
 - well-known objects present in the data (links that open the tracker with the object selected, D-024).
 
@@ -26,7 +26,7 @@ VIEWS = {
     "operators": ("Operators", "The organisations that run the satellites.", "operator"),
     "countries": ("Countries", "Where the satellites' owners are based.", "country"),
     "missions": ("Missions", "What the satellites are for, as GCAT classes them.", "mission"),
-    "orbits": ("Orbits", "The kind of path each satellite follows.", "orbit type"),
+    "orbits": ("Orbits", "How long each satellite takes to go round the Earth.", "orbit class"),
 }
 
 # Well-known objects for the home page's quick links: SATCAT number -> the name to show. Only those present in the

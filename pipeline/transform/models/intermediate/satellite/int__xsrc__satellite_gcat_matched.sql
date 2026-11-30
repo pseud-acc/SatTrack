@@ -15,6 +15,7 @@ with cte_int__spacetrack__satellite_catalogue as (
         , country_code
         , launch_date
         , orbit_class
+        , flag_highly_elliptical
         , orbital_period
         , inclination
         , eccentricity
@@ -165,6 +166,7 @@ with cte_int__spacetrack__satellite_catalogue as (
         , gp.launch_date as spacetrack_launch_date
         , cat.gcat_launch_date
         , gp.orbit_class
+        , gp.flag_highly_elliptical
         , gp.orbital_period
         , gp.inclination
         , gp.eccentricity

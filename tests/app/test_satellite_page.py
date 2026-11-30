@@ -22,8 +22,9 @@ from _support import APP_DATA_DIR, REPO_ROOT
 from app.callbacks.callback_navbar import page_for
 
 SITE = "https://www.sattrackapp.com"
-ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GEO": "Geostationary orbit",
-               "GSO": "Geosynchronous orbit", "HEO": "Highly elliptical orbit"}
+# The five orbit classes' codes (D-067; owner, 30 Nov 2026) and their full names (NASA Earth Observatory), written out
+ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+               "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
 TYPES = {"PAYLOAD": "Payload", "ROCKET BODY": "Rocket body", "DEBRIS": "Debris", "UNKNOWN": "Unknown type"}
 CREDITS = ("USSPACECOM via Space-Track.org", "GCAT (J. McDowell, planet4589.org), CC BY 4.0",
            "Constellation groups: CelesTrak (Dr T.S. Kelso)",
@@ -237,6 +238,10 @@ def test_orbit_and_physical_values_with_their_sources(client, objects, details):
         page = get(client, sid)
         orbit = page.terms["sat-sec-orbit"]
         assert orbit["Orbit class"].startswith(f"{ORBIT_NAMES[row['orbit_class']]} ({row['orbit_class']})"), sid
+        # the shape line only when it applies (D-067): eccentricity 0.50 or more, GCAT's MEO/HEO boundary
+        elliptical = row["eccentricity"] >= 0.50
+        assert orbit.get("Shape", "").startswith("Highly elliptical") == elliptical, sid
+        assert page.terms["sat-headline"]["Orbit"].endswith(", highly elliptical") == elliptical, sid
         assert orbit["Period"] == f"{row['orbital_period']:,.1f} min ({1440 / row['orbital_period']:,.1f} orbits a day)", sid
         assert orbit["Inclination"] == f"{row['inclination']:,.2f}°", sid
         epoch = datetime.fromisoformat(row["epoch"])

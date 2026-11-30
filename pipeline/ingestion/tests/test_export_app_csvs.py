@@ -52,7 +52,7 @@ GCAT_UPDATED = datetime(2026, 11, 15, 10, 18, 40)
 
 MASTER_COLS = ("satcat_id, object_name, object_type, flag_in_orbit, operational_status, launch_year, owner_country, "
                "site_location_country, ownership_class_labels, mission_category_labels, launch_vehicle_brand, "
-               "orbit_class, orbital_period, inclination, mass_kg, tle_line_1, tle_line_2, positions_as_of, "
+               "orbit_class, flag_highly_elliptical, orbital_period, inclination, mass_kg, tle_line_1, tle_line_2, positions_as_of, "
                "gcat_updated_at, satellite_constellation_name, primary_satellite_system_name, satellite_system_names, "
                "flag_space_station, inserted_by, inserted_date_time, "
                # the object_detail dataset's columns (D-054), ISS-like by default
@@ -64,7 +64,7 @@ def master_row(satcat_id, **kw):
                operational_status="Active", launch_year=1998, owner_country="United States",
                site_location_country="Kazakhstan", ownership_class_labels=["Government", "Civil"],
                mission_category_labels=["Space Science", "Technology"], launch_vehicle_brand="Proton",
-               orbit_class="LEO", orbital_period=92.9, inclination=51.64, mass_kg=420000.0,
+               orbit_class="LEO", flag_highly_elliptical=0, orbital_period=92.9, inclination=51.64, mass_kg=420000.0,
                tle_line_1=STALE[0], tle_line_2=STALE[1], positions_as_of=datetime(2026, 11, 16, 23, 46, 48),
                gcat_updated_at=GCAT_UPDATED, satellite_constellation_name=None,
                primary_satellite_system_name=None, satellite_system_names=[], flag_space_station=0, inserted_by=ENRICH_RUN,
@@ -142,7 +142,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
         flag_in_orbit integer, operational_status varchar, launch_year integer, owner_country varchar,
         site_location_country varchar, ownership_class_labels varchar[], mission_category_labels varchar[],
-        launch_vehicle_brand varchar, orbit_class varchar, orbital_period double, inclination double, mass_kg double,
+        launch_vehicle_brand varchar, orbit_class varchar, flag_highly_elliptical integer, orbital_period double, inclination double, mass_kg double,
         tle_line_1 varchar, tle_line_2 varchar, positions_as_of timestamp, gcat_updated_at timestamp,
         satellite_constellation_name varchar, primary_satellite_system_name varchar, satellite_system_names varchar[],
         flag_space_station integer, inserted_by varchar, inserted_date_time timestamp, jcat varchar, jcat_link_method varchar, object_type_source varchar, operational_status_source varchar, flag_still_operating integer, flag_still_transmitting integer, end_operation_date timestamp, end_operation_date_precision varchar, end_transmission_date timestamp, end_transmission_date_precision varchar, end_of_life_code varchar, flag_orbit_conflict integer, owner_country_codes varchar[], owner_country_source varchar, owner_org_codes varchar[], owner_org_names varchar[], operator_name varchar, operator_group_name varchar, manufacturer_org_codes varchar[], manufacturer_org_names varchar[], launch_agency_org_codes varchar[], launch_agency_org_names varchar[], launch_datetime timestamp, launch_datetime_precision varchar, launch_details_source varchar, flag_catalog_match_uncertain integer, site_code varchar, site_name varchar, site_latitude double, site_longitude double, launch_vehicle_type varchar, launch_vehicle_family varchar, flight_id varchar, satellite_program varchar, satellite_program_family varchar, constellation_plane varchar, mission_details_source varchar, apoapsis double, periapsis double, rcs_size varchar, flag_mass_estimated integer, dry_mass_kg double, span_m double)""")
@@ -310,7 +310,7 @@ def test_objects_dataset_envelope(run_export):
     files = run_export([master_row(25544)], [gp_row(25544)])
     data = read_dataset(files)
     assert {k: data[k] for k in ("dataset", "schema", "count", "run_id", "key")} == {
-        "dataset": "objects", "schema": 2, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
+        "dataset": "objects", "schema": 3, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
     assert any("Space-Track" in a for a in data["attribution"]) and any("GCAT" in a for a in data["attribution"])
     assert "conjunction" in data["caution"]
     assert datetime.fromisoformat(data["generated_at"]).tzinfo is not None
@@ -328,7 +328,8 @@ def test_objects_record_uses_warehouse_names_and_exact_elements(run_export):
         "inclination": 51.6416, "ra_of_asc_node": 247.4627, "arg_of_pericenter": 130.536, "mean_anomaly": 325.0288,
         "bstar": -0.00011606, "mean_motion_dot": 0.00016717, "mean_motion_ddot": 0.0, "rev_at_epoch": 1000,
         "element_set_no": 999, "ephemeris_type": 0, "classification_type": "U", "orbital_period": 92.88,
-        "operational_status": "Active", "orbit_class": "LEO", "owner_country": "United States", "launch_year": 1998,
+        "operational_status": "Active", "orbit_class": "LEO", "flag_highly_elliptical": 0,
+        "owner_country": "United States", "launch_year": 1998,
         "mission_category_labels": ["Space Science", "Technology"], "ownership_class_labels": ["Government", "Civil"],
         "launch_vehicle_brand": "Proton", "site_location_country": "Kazakhstan", "satellite_constellation_name": None,
         "primary_satellite_system_name": None, "satellite_system_names": [],
@@ -361,6 +362,23 @@ def test_objects_flag_space_stations(run_export):
     assert {r["satcat_id"]: r["flag_space_station"] for r in data["records"]} == {25544: 1, 44714: 0, 99999: 0}
 
 
+def test_objects_carry_the_orbit_class_and_highly_elliptical_flag(run_export):
+    """D-067 (schema 3): the five orbit class names and the highly elliptical flag, 1/0, as the satellite mart has
+    them; an object without a satellite-mart row has no class and is not flagged. The contract rejects an old code."""
+    master = [master_row(25544), master_row(25867, orbit_class="VHEO", flag_highly_elliptical=1),
+              master_row(40296, orbit_class="GEO")]
+    files = run_export(master, [gp_row(25544), gp_row(25867), gp_row(40296), gp_row(99999)])
+    got = {r["satcat_id"]: (r["orbit_class"], r["flag_highly_elliptical"]) for r in read_dataset(files)["records"]}
+    assert got == {25544: ("LEO", 0), 25867: ("VHEO", 1),
+                   40296: ("GEO", 0), 99999: (None, 0)}
+
+
+def test_an_old_orbit_code_fails_the_objects_contract(run_export):
+    """D-067: orbit_class must be one of the five codes; the pre-D-067 code "HEO" (now VHEO) stops the export."""
+    with pytest.raises(export_app_csvs.ExportError, match=r"objects: 1 contract violations[\s\S]*orbit_class"):
+        run_export([master_row(25544, orbit_class="HEO")], [gp_row(25544)])
+
+
 def test_objects_cover_every_type_and_unenriched_objects(run_export):
     """Every object in the GP feed with a full element set (D-011): rocket bodies, debris and UNKNOWN too, unlike the
     payload-only CSV. An object without an enrichment row keeps Space-Track's name, null details and empty lists."""
@@ -386,7 +404,7 @@ def test_objects_manifest_lists_both_encodings(run_export):
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     listed = {f["file"]: f for f in manifest["files"]}
     for name in ("objects.json.br", "objects.json.gz"):
-        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 2 and listed[name]["rows"] == 1
+        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 3 and listed[name]["rows"] == 1
         assert listed[name]["sha256"] == export_app_csvs.sha256(files[name])
 
 

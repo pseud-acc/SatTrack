@@ -230,7 +230,7 @@ def test_chips_show_what_narrows_and_rows_show_their_values(callbacks):
         "owner-filter-multi-dropdown.value": ["France", "Japan", "Unknown"], "purpose-filter-multi-dropdown.value":
         ["Navigation"], "launchyear-filter-slider.value": [1990, 2005], f"{SEARCH_ID}.value": "25544"})
     assert shown_chips(out) == {
-        "types": "Payloads, Debris", "orbit": "Orbit type: LEO, GEO", "satcatid": "SATCAT number: 25544",
+        "types": "Payloads, Debris", "orbit": "Orbit: LEO, GEO", "satcatid": "SATCAT number: 25544",
         "owner": "Owner: France +2", "purpose": "Purpose: Navigation", "year": "Launch year: 1990–2005"}
     assert out["filter-clear-all.hidden"] is False
     assert [out[f"more-{r}-summary.children"] for r in ("owner", "launchvehicle", "purpose", "year")] == [

@@ -20,6 +20,12 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   On 25 Nov 2026 (D-047) the file moved to schema 2: `constellation` was replaced by `satellite_constellation_name`,
   `primary_satellite_system_name` and `satellite_system_names`, filled from a dev build of the 21 Nov warehouse with
   CelesTrak fetch run 45061938995 (32 records with a constellation, 56 with a system); nothing else changed.
+  On 30 Nov 2026 (D-067) the file moved to schema 3: `orbit_class` was set to one of the five codes (LEO, MEO, GSO,
+  GEO, VHEO) by the rule
+  in `helper__classify_orbit_class` (written out again in `tests/app/test_orbit_classes.py`) from each record's own
+  period, inclination and eccentricity, and `flag_highly_elliptical` (eccentricity 0.50 or more) was added after it
+  (32 records); nothing else changed. `satcat_tle.csv`'s `OrbitClass` was set to the same codes: the objects record's
+  class for the 339 satellites in it, else the class of the row's own elements (2 rows).
 
 - `object_detail.json.br`, `object_detail.json.gz`: the selection panel's dataset (roadmap 3.4, D-054), cut from the
   28 Nov 2026 export (`run_2026-11-27T203808Z`) for the objects sample's satcat_ids: 380 records, as 4 sample

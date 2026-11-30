@@ -288,6 +288,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_status`. Inputs: GCAT https:/
 Source: SatTrack-derived: see `int__jsr__satellite_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__flag_highly_elliptical %}
+1 when the orbit's eccentricity is 0.50 or more, GCAT's boundary for its Highly Elliptical class, at any period; else 0. From Space-Track GP `ECCENTRICITY`. E.g. 1 for Chandra (CXO, NORAD 25867); 0 for the ISS.
+
+Source: SatTrack-derived: see `int__spacetrack__satellite_catalogue`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation (Batch 15).
+{% enddocs %}
+
 {% docs col__flag_hosted_system %}
 1 when a manual system's satellites only host its payload as a guest, so the membership is never their primary system; else 0. E.g. 1 for MSAS on QZS-3 (NORAD 42917); 0 for GOES.
 
@@ -709,9 +715,9 @@ Source: SatTrack-derived: see `int__jsr__org_satellite_org_lists`, `fct__satelli
 {% enddocs %}
 
 {% docs col__orbit_class %}
-Orbit class (LEO, MEO, GEO, GSO or HEO) that SatTrack computes from Space-Track GP period, eccentricity, mean motion and inclination. E.g. `LEO` for the ISS; `GSO` for geosynchronous satellites.
+One of five orbit classes SatTrack sets from Space-Track GP period, inclination and eccentricity, with GCAT's boundaries, as a code: LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit); the app shows NASA Earth Observatory's full names. E.g. `LEO` for the ISS (NORAD 25544); `GEO` for GOES 16 (NORAD 41866).
 
-Source: SatTrack-derived: see `helper__classify_orbit_class`, `int__spacetrack__satellite_catalogue`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 8).
+Source: SatTrack-derived: see `helper__classify_orbit_class`, `int__spacetrack__satellite_catalogue`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; NASA Earth Observatory https://science.nasa.gov/earth/earth-observatory/catalog-of-earth-satellite-orbits/ (Batch 8).
 {% enddocs %}
 
 {% docs col__orbit_regime %}

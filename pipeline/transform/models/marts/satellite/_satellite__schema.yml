@@ -346,7 +346,33 @@ models:
         description: '{{ doc("col__orbit_class") }}'
         config:
           meta:
-            label: "Orbit type"
+            label: "Orbit"
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_master__orbit_class
+              arguments:
+                values:
+                  - LEO
+                  - MEO
+                  - GSO
+                  - GEO
+                  - VHEO
+      - name: flag_highly_elliptical
+        data_type: integer
+        description: '{{ doc("col__flag_highly_elliptical") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_master__flag_highly_elliptical
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+        config:
+          meta:
+            label: "Highly elliptical"
       - name: orbit_regime
         data_type: varchar
         description: '{{ doc("col__orbit_regime") }}'

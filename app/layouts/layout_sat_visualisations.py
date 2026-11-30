@@ -38,7 +38,7 @@ def preset_from(search, options):
     """Filter values from a tracker link's query string (?constellation=Starlink&status=All&types=all): only known
     controls, only values the panel offers. Anything else is ignored, so a mistyped link opens the usual view."""
     from urllib.parse import parse_qs
-    from app.helper.helper__app_data import DEFAULT_ORBITS
+    from app.helper.helper__app_data import DEFAULT_ORBITS, OLD_ORBIT_CODES
     query = parse_qs((search or "").lstrip("?")[:2000])
     preset = {}
     for key in ("constellation", "system", "owner", "launchvehicle", "purpose"):
@@ -46,7 +46,8 @@ def preset_from(search, options):
         values = [v for v in query.get(key, []) if v in offered]
         if values:
             preset[key] = values
-    orbits = [v for v in query.get("orbit", []) if v in DEFAULT_ORBITS]
+    asked = [OLD_ORBIT_CODES.get(v, v) for v in query.get("orbit", [])]   # links from before D-067 may say HEO
+    orbits = [v for v in DEFAULT_ORBITS if v in asked]
     if orbits:
         preset["orbit"] = orbits
     if query.get("status", [""])[0] in ("All", "Active", "Inactive"):

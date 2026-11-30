@@ -2,7 +2,7 @@ version: 2
 
 macros:
   - name: helper__classify_orbit_class
-    description: "The live app's 5-class orbit rule (export_app_data.py), ported 2026-10-25. LEO: period < 128 min and e < 0.25; GEO: mean motion 0.99-1.01 rev/day, e < 0.01, i < 1 deg; GSO: period within 0.97-1.03 x 1436 min; MEO: 128 min <= period < 0.97 x 1436 min; otherwise HEO. NULL when the period is NULL."
+    description: "SatTrack's five orbit classes (D-067), by period with GCAT's edges (https://planet4589.org/space/gcat/web/intro/orbits.html) as codes (full names from NASA Earth Observatory, looked up in the app). First match wins: GEO, Geostationary orbit (GCAT GEO/S: period 1435.5-1436.5 min, inclination <= 3 deg, eccentricity <= 0.01); LEO, Low Earth orbit (period < 127 min, GCAT 'Up to 2:07'); MEO, Medium Earth orbit (127 to < 1380 min); GSO, Geosynchronous orbit (1380 to 1500 min, GCAT GEO/D and GEO/NS 23:00-25:00); otherwise VHEO, Very high Earth orbit (> 1500 min, GCAT VHEO). NULL when the period is NULL; a NULL inclination or eccentricity is classed by period alone."
     arguments:
       - name: period
         type: string
@@ -10,9 +10,6 @@ macros:
       - name: ecc
         type: string
         description: "Eccentricity."
-      - name: mean_motion
-        type: string
-        description: "Mean motion in revolutions per day."
       - name: inc
         type: string
         description: "Inclination in degrees."

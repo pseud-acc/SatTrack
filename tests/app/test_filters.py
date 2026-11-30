@@ -55,7 +55,7 @@ def test_uses_the_app_clock(sample_df, filters, t_ref):
     {"status": "Active"},
     {"status": "Inactive"},
     {"orbit": ["GEO"]},
-    {"orbit": ["LEO", "HEO"]},
+    {"orbit": ["LEO", "VHEO"]},
     {"satcatid": "first"},
     {"satname": "first"},
     {"owner": "most_common"},

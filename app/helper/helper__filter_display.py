@@ -15,7 +15,8 @@ Functions:
 
 from app.core import filter_spec
 from app.helper.helper__app_data import (sidebar_filter_spec, type_matches, OBJECT_TYPES, DEFAULT_STATUS,
-                                         DEFAULT_ORBITS, DEFAULT_TYPES, launch_year_bounds)
+                                         DEFAULT_ORBITS, DEFAULT_TYPES,
+                                         launch_year_bounds)
 
 TYPE_LABELS = {"PAYLOAD": "Payloads", "ROCKET BODY": "Rocket bodies", "DEBRIS": "Debris"}
 

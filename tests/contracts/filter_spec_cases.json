@@ -36,6 +36,7 @@
     {"name": "primary system: a hosted system is not the primary one", "spec": {"version": 1, "clauses": [{"field": "primary_satellite_system_name", "op": "in", "value": ["Search & Rescue (SARSAT)"]}]}, "expected": []}
   ],
   "invalid": [
+    {"name": "the orbit code HEO from before D-067 (now VHEO)", "spec": {"version": 1, "clauses": [{"field": "orbit_class", "op": "in", "value": ["HEO"]}]}},
     {"name": "unknown field", "spec": {"version": 1, "clauses": [{"field": "tle_line_1", "op": "eq", "value": "1"}]}},
     {"name": "unknown op", "spec": {"version": 1, "clauses": [{"field": "orbit_class", "op": "like", "value": "LE%"}]}},
     {"name": "op not allowed for the field's type", "spec": {"version": 1, "clauses": [{"field": "owner_country", "op": "between", "value": {"min": "A", "max": "M"}}]}},

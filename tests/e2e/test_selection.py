@@ -171,7 +171,7 @@ def test_live_height_speed_and_longitude_match_python_sgp4(page, viewer_url):
         assert abs(got["speedKms"] - want["speedKms"]) < 1e-4
         assert abs(((got["lon"] - want["lon"] + 180) % 360) - 180) < 0.01
         assert abs(got["lat"] - want["lat"]) < 0.01
-    if picks[1]["orbit_class"] == "GEO":   # the GEO object's panel says where it sits
+    if picks[1]["orbit_class"] == "GEO":   # the geostationary object's panel says where it sits
         page.evaluate(f"window.sattrackViewer.selectSatcat({picks[1]['satcat_id']})")
         wait_until(page, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
         expect(page.locator("#sattrack-select .sattrack-select-facts")).to_contain_text("Over")
@@ -354,13 +354,38 @@ def test_minimise_keeps_the_selection_and_the_pill_brings_it_back(page, viewer_u
     assert page.errors == []
 
 
-def test_orbit_names_match_the_filter_panel():
-    """The panel's orbit names are the filter panel's hover-card names (orbit_filter.ORBIT_HELP)."""
+def test_orbit_names_match_the_filter_panel_and_the_contract():
+    """The panel's full names are the app's (helper__app_data.ORBIT_NAMES), keyed by the five codes the objects
+    contract allows (D-067); its geostationary code is one of them."""
     import re
-    from app.layouts.components.filters.orbit_filter import ORBIT_HELP
+    from app.helper.helper__app_data import ORBIT_NAMES
     js = (REPO_ROOT / "static" / "viewer" / "selection.js").read_text(encoding="utf-8")
     block = js[js.index("export const ORBIT_NAMES"):].split("};", 1)[0]
-    assert dict(re.findall(r'(\w+): "([^"]+)"', block)) == {k: v[0] for k, v in ORBIT_HELP.items()}
+    assert dict(re.findall(r'(\w+): "([^"]+)"', block)) == ORBIT_NAMES
+    contract = json.loads((REPO_ROOT / "app" / "contracts" / "objects.schema.json").read_text(encoding="utf-8"))
+    classes = contract["$defs"]["record"]["properties"]["orbit_class"]["anyOf"][0]["enum"]
+    assert list(ORBIT_NAMES) == classes
+    assert re.search(r'export const GEOSTATIONARY = "([^"]+)"', js).group(1) == "GEO"
+    assert "HEO" not in ORBIT_NAMES   # never the bare acronym (owner, 30 Nov 2026)
+
+
+def test_the_orbit_section_names_the_shape_only_when_it_applies(page, viewer_url):
+    """D-067 (owner, 30 Nov 2026: "Show only when it applies"): a highly elliptical object's Orbit section has a Shape
+    line; a near-circular one has none. Highly elliptical: eccentricity 0.50 or more (GCAT), worked out here."""
+    open_viewer(page, viewer_url)
+    shown = set(page.evaluate("window.sattrackViewer.shownIds()"))
+    records = [r for r in sample_records()["records"] if r["satcat_id"] in shown]
+    for rec, shape in ((next(r for r in records if r["eccentricity"] >= 0.50), True),
+                       (next(r for r in records if r["eccentricity"] < 0.01), False)):
+        page.evaluate(f"window.sattrackViewer.selectSatcat({rec['satcat_id']})")
+        wait_until(page, f"() => window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === {rec['satcat_id']}")
+        orbit = page.locator("#sattrack-select-sec-orbit")
+        expect(orbit).to_contain_text(rec["orbit_class"])
+        if shape:
+            expect(orbit).to_contain_text("Highly elliptical")
+        else:
+            expect(orbit).not_to_contain_text("Highly elliptical")
+    assert page.errors == []
 
 
 def phone(browser):

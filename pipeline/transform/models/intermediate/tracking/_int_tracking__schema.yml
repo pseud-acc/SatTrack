@@ -1,6 +1,6 @@
 models:
   - name: int__spacetrack__satellite_catalogue
-    description: "Tracking unit: one row per on-orbit object in the Space-Track GP feed, with the derived orbit class. orbit_class uses the live app's 5-class rule (decided 2026-10-25); GCAT OpOrbit stays a separate detail."
+    description: "Tracking unit: one row per on-orbit object in the Space-Track GP feed, with the derived orbit class. orbit_class: SatTrack's five classes by period with GCAT's edges (D-067); flag_highly_elliptical: eccentricity 0.50 or more (GCAT's MEO/HEO boundary). GCAT OpOrbit stays a separate detail."
     data_tests:
       - model_health:
           name: mh__int__spacetrack__satellite_catalogue__pk_unique
@@ -76,7 +76,25 @@ models:
         data_tests:
           - accepted_values:
               name: accepted_values__int__spacetrack__satellite_catalogue__orbit_class
-              arguments: {values: ["LEO", "MEO", "GEO", "GSO", "HEO"]}
+              arguments:
+                values:
+                  - LEO
+                  - MEO
+                  - GSO
+                  - GEO
+                  - VHEO
+      - name: flag_highly_elliptical
+        description: '{{ doc("col__flag_highly_elliptical") }}'
+        data_tests:
+          - not_null:
+              name: not_null__int__spacetrack__satellite_catalogue__flag_highly_elliptical
+          - accepted_values:
+              name: accepted_values__int__spacetrack__satellite_catalogue__flag_highly_elliptical
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
       - name: tle_age_days
         description: '{{ doc("col__tle_age_days") }}'
       - name: _loaded_at
@@ -88,24 +106,52 @@ models:
 
 unit_tests:
   - name: ut__int__spacetrack__satellite_catalogue__orbit_class
-    description: "Boundaries of the live app's 5-class orbit rule."
+    description: "Every edge of the five orbit classes and the highly elliptical flag (D-067; GCAT orbits.html): each boundary value and its neighbour, and NULL inputs."
     model: int__spacetrack__satellite_catalogue
     given:
       - input: ref('stg__spacetrack__gp')
         rows:
-          - {satcat_id: 1, orbital_period: 95.0, eccentricity: 0.001, mean_motion: 15.1, inclination: 51.6}
-          - {satcat_id: 2, orbital_period: 120.0, eccentricity: 0.30, mean_motion: 12.0, inclination: 63.4}
-          - {satcat_id: 3, orbital_period: 1436.0, eccentricity: 0.0002, mean_motion: 1.0027, inclination: 0.05}
-          - {satcat_id: 4, orbital_period: 1436.0, eccentricity: 0.0002, mean_motion: 1.0027, inclination: 5.0}
-          - {satcat_id: 5, orbital_period: 718.0, eccentricity: 0.01, mean_motion: 2.0, inclination: 55.0}
-          - {satcat_id: 6, orbital_period: 2000.0, eccentricity: 0.6, mean_motion: 0.72, inclination: 63.4}
-          - {satcat_id: 7, orbital_period: 128.0, eccentricity: 0.001, mean_motion: 11.25, inclination: 98.0}
+          - {satcat_id: 1, orbital_period: 92.9, eccentricity: 0.0004, inclination: 51.6}
+          - {satcat_id: 2, orbital_period: 126.99, eccentricity: 0.30, inclination: 63.4}
+          - {satcat_id: 3, orbital_period: 127.0, eccentricity: 0.001, inclination: 98.0}
+          - {satcat_id: 4, orbital_period: 718.0, eccentricity: 0.01, inclination: 55.0}
+          - {satcat_id: 5, orbital_period: 718.0, eccentricity: 0.72, inclination: 63.4}
+          - {satcat_id: 6, orbital_period: 1379.99, eccentricity: 0.001, inclination: 10.0}
+          - {satcat_id: 7, orbital_period: 1380.0, eccentricity: 0.001, inclination: 10.0}
+          - {satcat_id: 8, orbital_period: 1436.1, eccentricity: 0.0002, inclination: 0.05}
+          - {satcat_id: 9, orbital_period: 1436.1, eccentricity: 0.01, inclination: 3.0}
+          - {satcat_id: 10, orbital_period: 1436.1, eccentricity: 0.0002, inclination: 3.01}
+          - {satcat_id: 11, orbital_period: 1436.1, eccentricity: 0.011, inclination: 0.05}
+          - {satcat_id: 12, orbital_period: 1435.5, eccentricity: 0.0, inclination: 0.0}
+          - {satcat_id: 13, orbital_period: 1435.49, eccentricity: 0.0, inclination: 0.0}
+          - {satcat_id: 14, orbital_period: 1436.5, eccentricity: 0.0, inclination: 0.0}
+          - {satcat_id: 15, orbital_period: 1436.51, eccentricity: 0.0, inclination: 0.0}
+          - {satcat_id: 16, orbital_period: 1500.0, eccentricity: 0.2, inclination: 40.0}
+          - {satcat_id: 17, orbital_period: 1500.01, eccentricity: 0.2, inclination: 40.0}
+          - {satcat_id: 18, orbital_period: 3800.0, eccentricity: 0.50, inclination: 28.0}
+          - {satcat_id: 19, orbital_period: 650.0, eccentricity: 0.4999, inclination: 27.0}
+          - {satcat_id: 20, orbital_period: 1436.1, eccentricity: 0.0, inclination: null}
+          - {satcat_id: 21, orbital_period: null, eccentricity: null, inclination: null}
     expect:
       rows:
-        - {satcat_id: 1, orbit_class: LEO}
-        - {satcat_id: 2, orbit_class: HEO}
-        - {satcat_id: 3, orbit_class: GEO}
-        - {satcat_id: 4, orbit_class: GSO}
-        - {satcat_id: 5, orbit_class: MEO}
-        - {satcat_id: 6, orbit_class: HEO}
-        - {satcat_id: 7, orbit_class: MEO}
+        - {satcat_id: 1, orbit_class: LEO, flag_highly_elliptical: 0}
+        - {satcat_id: 2, orbit_class: LEO, flag_highly_elliptical: 0}
+        - {satcat_id: 3, orbit_class: MEO, flag_highly_elliptical: 0}
+        - {satcat_id: 4, orbit_class: MEO, flag_highly_elliptical: 0}
+        - {satcat_id: 5, orbit_class: MEO, flag_highly_elliptical: 1}
+        - {satcat_id: 6, orbit_class: MEO, flag_highly_elliptical: 0}
+        - {satcat_id: 7, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 8, orbit_class: GEO, flag_highly_elliptical: 0}
+        - {satcat_id: 9, orbit_class: GEO, flag_highly_elliptical: 0}
+        - {satcat_id: 10, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 11, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 12, orbit_class: GEO, flag_highly_elliptical: 0}
+        - {satcat_id: 13, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 14, orbit_class: GEO, flag_highly_elliptical: 0}
+        - {satcat_id: 15, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 16, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 17, orbit_class: VHEO, flag_highly_elliptical: 0}
+        - {satcat_id: 18, orbit_class: VHEO, flag_highly_elliptical: 1}
+        - {satcat_id: 19, orbit_class: MEO, flag_highly_elliptical: 0}
+        - {satcat_id: 20, orbit_class: GSO, flag_highly_elliptical: 0}
+        - {satcat_id: 21, orbit_class: null, flag_highly_elliptical: 0}

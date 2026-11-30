@@ -21,7 +21,14 @@ from playwright.sync_api import expect
 
 from _support import expected_ids, expected_object_ids, objects_sample
 
-START_STATUS, START_ORBITS = "Active", ["LEO", "MEO", "GEO", "GSO", "HEO"]   # as it opens (3.3a: every orbit)
+# As it opens (3.3a: every orbit): the five classes (D-067) and the abbreviations their buttons show (owner, 30 Nov 2026)
+START_STATUS = "Active"
+START_ORBITS = ["LEO", "MEO", "GSO", "GEO",
+                "VHEO"]
+ORBIT_BUTTONS = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
+# The full class names the info cards show next to each code (D-067), written out here, not imported from the app
+ORBIT_NAMES = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
+               "Very high Earth orbit"]
 TIMEOUT = 60_000  # ms: figures render in software WebGL on CI runners
 PLOT_2D = "2d-earth-satellite-plot"
 
@@ -237,7 +244,7 @@ def test_tracker_opens_on_the_globe_showing_what_the_panel_counts(page, base_url
     expect(page.locator("#globe .sattrack-loading")).to_be_attached(timeout=TIMEOUT)
     wait_for_globe(page)
     expect(page.locator("#globe .sattrack-loading")).to_have_class(re.compile(r"\bis-done\b"), timeout=TIMEOUT)
-    for box, labels in (("#status-filter-checkbox", [START_STATUS]), ("#orbit-filter-checkbox", START_ORBITS)):
+    for box, labels in (("#status-filter-checkbox", [START_STATUS]), ("#orbit-filter-checkbox", ORBIT_BUTTONS)):
         for label in labels:
             expect(page.locator(box).get_by_label(label, exact=True)).to_be_checked()
     counted = int(page.locator("#filter-count .st-count-n").inner_text().replace(",", ""))
@@ -317,17 +324,58 @@ def test_pages_use_only_the_self_hosted_design(page, base_url, path, ready):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("orbit, name", [("LEO", "Low Earth orbit"), ("GEO", "Geostationary orbit"),
-                                         ("HEO", "Highly elliptical orbit")])
+@pytest.mark.parametrize("orbit, name", list(zip(ORBIT_BUTTONS, ORBIT_NAMES)))
 def test_each_orbit_button_has_an_info_card_on_hover(page, base_url, orbit, name):
-    """Owner, 26 Nov 2026: hovering an orbit button shows what that orbit class means."""
+    """Owner, 26 Nov 2026: hovering an orbit button shows what that orbit class means; the button shows the
+    abbreviation and the card names the class in full with it (D-067, owner's option a, 30 Nov 2026)."""
     open_tracker(page, base_url)
     page.locator("#orbit-filter-checkbox").get_by_text(orbit, exact=True).hover()
     card = page.get_by_role("tooltip")
     expect(card).to_be_visible(timeout=TIMEOUT)
-    expect(card).to_contain_text(f"{orbit}: {name}")
+    expect(card).to_contain_text(f"{name} ({orbit})")
     expect(card).to_contain_text("Height: ")                    # indicative height (owner, 26 Nov 2026)
     assert page.errors == []
+
+
+SEGMENT_PROBE = """() => [...document.querySelectorAll('#status-filter-checkbox, #orbit-filter-checkbox')].map(box => {
+    const opts = [...box.querySelectorAll('.dash-options-list-option')];
+    const tops = opts.map(o => Math.round(o.getBoundingClientRect().top));
+    return {id: box.id, height: box.getBoundingClientRect().height, rows: new Set(tops).size,
+            clipped: opts.filter(o => {
+                const text = o.querySelector('.dash-options-list-option-text');
+                return o.scrollWidth > o.clientWidth + 1 || text.scrollWidth > text.clientWidth + 1;
+            }).map(o => o.textContent),
+            widths: opts.map(o => o.getBoundingClientRect().width)};
+})"""
+
+
+@pytest.mark.parametrize("phone", [False, True], ids=["desktop sidebar", "phone 390 px"])
+def test_orbit_control_is_one_row_as_tall_as_status_with_no_label_cut(browser, base_url, phone):
+    """Owner, 30 Nov 2026: the orbit control's labels were cut off and the pill grew to 53 px, as its buttons could not
+    shrink and "Very high" wrapped. Now: one row, the same height as the Status control above it, no label clipped,
+    at the desktop sidebar's width and on a 390 px phone; Status keeps three equal buttons."""
+    context = browser.new_context(**({"viewport": {"width": 390, "height": 844}, "has_touch": True, "is_mobile": True}
+                                     if phone else {"viewport": {"width": 1366, "height": 900}}))
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
+        wait_for_globe(pg)
+        if phone:
+            pg.locator("#toggle-filters").click()
+            expect(pg.locator("#filter-collapse")).to_have_class(re.compile(r"(^|\s)show(\s|$)"), timeout=TIMEOUT)
+        expect(pg.locator("#orbit-filter-checkbox")).to_be_visible(timeout=TIMEOUT)
+        status, orbit = pg.evaluate(SEGMENT_PROBE)
+        assert status["id"] == "status-filter-checkbox" and orbit["id"] == "orbit-filter-checkbox"
+        assert orbit["rows"] == 1 and status["rows"] == 1, (status, orbit)
+        assert abs(orbit["height"] - status["height"]) <= 1, (status, orbit)
+        assert status["height"] <= 35, status      # as before the fix: 32 px of button and the 1 px border (34.3 px)
+        assert orbit["clipped"] == [] and status["clipped"] == [], (status, orbit)
+        assert max(status["widths"]) - min(status["widths"]) <= 1, status   # Status: three equal buttons
+        assert [t.strip() for t in pg.locator("#orbit-filter-checkbox .dash-options-list-option").all_inner_texts()]             == ORBIT_BUTTONS
+        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+    finally:
+        context.close()
 
 
 def test_open_owner_list_stays_inside_the_panel(page, base_url, sample_df):
