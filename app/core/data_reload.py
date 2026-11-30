@@ -450,7 +450,7 @@ class Reloader:
             return "waiting for another worker"
         if self.mode == "restart":
             log(f"new run {origin.run_id} published; restarting this worker to load it (pid {os.getpid()})")
-            self.drain()
+            log("stopped taking new connections" if self.drain() else "not a gthread worker: restarting without draining")
             self.kill(os.getpid(), signal.SIGTERM)   # gunicorn: finish this worker's requests, then replace it
             return "restarting"
         try:

@@ -531,7 +531,8 @@ def test_gunicorn_workers_restart_onto_new_data(tmp_path):
     log_path = tmp_path / "gunicorn.log"
     log_file = open(log_path, "wb")   # a file, not a pipe: a full pipe would stall the server
     proc = subprocess.Popen([sys.executable, "-m", "gunicorn", "run_app:server", "--workers", "2", "--threads", "4",
-                             "--bind", f"127.0.0.1:{port}", "--graceful-timeout", "5"],
+                             "--bind", f"127.0.0.1:{port}", "--graceful-timeout", "5",
+                             "--access-logfile", "-", "--access-logformat", "%(t)s pid %(p)s %(r)s %(s)s"],
                             cwd=REPO_ROOT, env=env, stdout=log_file, stderr=subprocess.STDOUT)
 
     def get(path):
@@ -561,7 +562,14 @@ def test_gunicorn_workers_restart_onto_new_data(tmp_path):
             return log_path.read_text(encoding="utf-8", errors="replace").count("restarting this worker to load it")
 
         while time.time() < deadline and not (streak >= 20 and restarts() >= 2):
-            status = get("/data/reentry_summary.json")
+            try:
+                status = get("/data/reentry_summary.json")
+            except OSError as exc:
+                log = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                pytest.fail(f"a request failed during the restart at {time.time():.3f} ({exc!r}); gunicorn log:
+"
+                            + "
+".join(log[-60:]))
             assert status in (200, 404), f"a request failed during the restart: {status}"
             streak = streak + 1 if status == 200 else 0
             time.sleep(0.2)
