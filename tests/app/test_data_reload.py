@@ -237,6 +237,35 @@ def test_restart_mode_restarts_the_worker_and_its_replacement_frees_the_slot(sha
     assert second.check_now() == "unchanged" and len(kills) == 1
 
 
+def test_a_restarting_worker_stops_accepting_before_it_exits():
+    """gthread closes connections it accepted but hasn't read when it stops: the listener leaves the worker's poller
+    first (stop_accepting), so new connections go to the other worker. Outside gunicorn it does nothing."""
+    import selectors
+    assert data_reload.stop_accepting(wait=0) is False   # pytest's own SIGTERM handler: not a gunicorn worker
+
+    class FakeGthreadWorker:
+        def __init__(self):
+            self.poller, self._lock = selectors.DefaultSelector(), threading.Lock()
+            self.sockets = [socket.socket()]
+            self.sockets[0].bind(("127.0.0.1", 0))
+            self.sockets[0].listen()
+            self.poller.register(self.sockets[0], selectors.EVENT_READ)
+
+        def handle_exit(self, sig, frame):
+            pass
+
+    worker = FakeGthreadWorker()
+    previous = signal.signal(signal.SIGTERM, worker.handle_exit)
+    try:
+        assert data_reload.stop_accepting(wait=0) is True
+        assert not worker.poller.get_map()
+        assert data_reload.stop_accepting(wait=0) is True   # twice: nothing left to remove, no error
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+        worker.sockets[0].close()
+        worker.poller.close()
+
+
 def test_start_up_falls_back_to_the_last_good_pointer(shared, capsys):
     good = Origin("a", "a", b'{"run_id": "a"}')
     shared.save_last_good(good)

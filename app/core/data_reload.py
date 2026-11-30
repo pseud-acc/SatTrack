@@ -329,6 +329,32 @@ def release_memory():
             pass
 
 
+DRAIN_SECONDS = 2.0
+
+
+def stop_accepting(wait=DRAIN_SECONDS):
+    """Before a gunicorn worker restarts itself: stop taking new connections, then give the ones it has accepted a
+    moment to be read. gunicorn's threaded worker (gthread) closes connections it has accepted but not yet read when
+    it stops, which resets that visitor's request (found by tests/app/test_data_reload.py in CI). With the listener
+    taken out of the worker's poller (under the worker's own lock, as gunicorn does when it re-registers keep-alive
+    connections), new connections go to the other worker; requests already read finish within the graceful timeout.
+
+    The worker object is the owner of the SIGTERM handler gunicorn installed in this process. Returns False (and
+    waits for nothing) when that isn't a gthread worker: outside gunicorn, or another worker class.
+    """
+    worker = getattr(signal.getsignal(signal.SIGTERM), "__self__", None)
+    if worker is None or not all(hasattr(worker, a) for a in ("poller", "_lock", "sockets")):
+        return False
+    with worker._lock:
+        for sock in worker.sockets:
+            try:
+                worker.poller.unregister(sock)
+            except (KeyError, ValueError, OSError):   # already gone
+                pass
+    time.sleep(wait)
+    return True
+
+
 def under_gunicorn(environ=os.environ):
     return environ.get("SERVER_SOFTWARE", "").startswith("gunicorn/")
 
@@ -365,9 +391,10 @@ class Reloader:
     """
 
     def __init__(self, source, build, current, install, mode="swap", interval=DEFAULT_CHECK_SECONDS, shared=None,
-                 kill=os.kill, clock=time.monotonic, after_swap=None):
+                 kill=os.kill, clock=time.monotonic, after_swap=None, drain=stop_accepting):
         self.source, self.build, self.current, self.install = source, build, current, install
         self.mode, self.interval, self.kill, self.clock = mode, interval, kill, clock
+        self.drain = drain
         self.after_swap = after_swap
         self.shared = shared or SharedState(source.identity())
         self._lock = threading.Lock()
@@ -423,6 +450,7 @@ class Reloader:
             return "waiting for another worker"
         if self.mode == "restart":
             log(f"new run {origin.run_id} published; restarting this worker to load it (pid {os.getpid()})")
+            self.drain()
             self.kill(os.getpid(), signal.SIGTERM)   # gunicorn: finish this worker's requests, then replace it
             return "restarting"
         try:

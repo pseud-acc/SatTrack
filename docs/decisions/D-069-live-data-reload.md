@@ -80,6 +80,10 @@ retried at the next check (a copy in progress), not refused.
 3. **Restart:** on a changed pointer that lists every app file pinned, the worker takes the dyno's reload slot and
    sends itself SIGTERM; gunicorn finishes its requests and starts a replacement, which loads the new run. The
    replacement frees the slot; the other worker then does the same at its next check. One worker always serves.
+   Before the SIGTERM the worker stops accepting (its listener leaves gunicorn's poller, under the worker's lock) and
+   waits 2 s: gunicorn's gthread worker closes connections it has accepted but not yet read when it stops, which
+   reset a request in the first CI run of the gunicorn test. This uses gthread's attributes (`poller`, `_lock`,
+   `sockets`; gunicorn is pinned `<24`); with another worker class it is skipped and the plain SIGTERM remains.
 4. **Swap:** the worker takes the slot, builds and checks the new copy, puts it in service with one assignment, prunes
    the propagator cache to the new element sets (`keep_satrecs`), collects and `malloc_trim`s, frees the slot.
 5. **Request pinning:** `get_app_data()` returns the same copy for the whole request (`flask.g`), so a page or callback
@@ -144,6 +148,8 @@ viewer's existing HEAD request on the data file (clock offset, `viewer.js server
 - Runs become frequent enough (hourly) that restarts cost visible capacity, or open pages mixing runs is reported:
   the browser options above.
 - The app moves off gunicorn or off Heroku: restart mode depends on gunicorn's graceful worker exit.
+- gunicorn is upgraded (24+) or the worker class changes: re-check `stop_accepting` against the gthread worker; the
+  Linux gunicorn test in `tests/app/test_data_reload.py` fails if requests are reset again.
 
 ## Related
 D-005 (propagator cache), D-010 (dataset contracts and envelope), D-012 and D-068 (gunicorn workers and threads),
