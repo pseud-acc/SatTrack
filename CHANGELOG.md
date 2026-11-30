@@ -20,6 +20,7 @@ When creating pull requests, use the following prefixes to indicate the type of 
 ## [Unreleased]
 
 ### Fixed
+- Globe time bar on phones: the folded bar (live badge, clock, UTC and "Time controls") stays on one line. On a phone with a larger text size, or one narrower than 390 px, "Time controls" wrapped onto a second line. The row now has tighter gaps and side padding; the buttons are still finger-sized
 - The web server runs 8 threads per worker instead of 4 (D-068), so a few slow downloads of the data files can no longer hold up other visitors whose requests reach the same worker
 - Share links: the details card's Link and Cite copied the home page's address, so a shared link opened the home page with nothing selected. They now copy the tracker's address, which opens the globe with the object selected. Links copied before the fix are forwarded to the tracker, so they work too
 

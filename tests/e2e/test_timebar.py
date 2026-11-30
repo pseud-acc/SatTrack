@@ -454,6 +454,43 @@ def canvas_ends_above_the_bar(pg):
     return abs(boxes["canvas"] - boxes["bar"]) <= 1.5
 
 
+FOLDED_ROW = """() => {
+    const main = document.querySelector('.sattrack-timebar-main');
+    const shown = [...main.children].filter(e => e.getClientRects().length);
+    const rows = shown.map(e => e.getBoundingClientRect());
+    const tallest = Math.max(...rows.map(r => r.height));
+    return {names: shown.map(e => e.className), main: main.getBoundingClientRect().height, tallest,
+            top: Math.min(...rows.map(r => r.top)), bottom: Math.max(...rows.map(r => r.bottom))};
+}"""
+
+
+@pytest.mark.parametrize("width,text_scale", [(360, 1.0), (390, 1.0), (412, 1.15)])
+def test_on_a_phone_the_folded_bar_is_one_line(browser, viewer_url, width, text_scale):
+    """Owner, 30 Nov: on a 412 px phone with its text size raised, "Time controls" wrapped onto a second line under
+    the live badge, clock and zone. Folded, the four sit on one line at the touch size: 360 and 390 px at normal
+    text, 412 px with text at 115% (the owner's phone; CSS zoom stands in for Android's font-size setting)."""
+    context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    pg = context.new_page()
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    try:
+        open_viewer(pg, viewer_url)
+        expect(pg.locator("#sattrack-time-more")).to_be_visible()
+        if text_scale != 1.0:
+            pg.add_style_tag(content=f".sattrack-timebar {{ zoom: {text_scale}; }}")
+            pg.wait_for_timeout(200)
+        row = pg.evaluate(FOLDED_ROW)
+        assert any("sattrack-timebar-more" in n for n in row["names"]) and len(row["names"]) == 4, row["names"]
+        assert row["bottom"] - row["top"] <= row["tallest"] + 1, row          # one line, not two
+        assert row["main"] <= row["tallest"] + 1, row
+        assert pg.locator("#sattrack-time-more").bounding_box()["height"] >= 32 * text_scale   # still a finger target
+        assert no_sideways_scroll(pg)
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
 def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
     context, pg = phone(browser)
     try:

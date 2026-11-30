@@ -257,7 +257,11 @@ body.st-has-timebar.st-fullwindow .st-panel-col {
 }
 @media (max-width: 576px) {
   .sattrack-timebar { font-size: var(--st-fs-xs); gap: var(--st-1) var(--st-2); }
-  .sattrack-timebar-main { flex: 1 1 100%; }
+  .sattrack-timebar-main { flex: 1 1 100%; column-gap: var(--st-1); }
+  /* The folded row (badge, clock, zone, "Time controls") stays one line on a phone with its text size raised
+     (owner, 30 Nov: it wrapped at 412 px with ~115% text): tighter gaps and side padding, buttons still 36 px tall */
+  .sattrack-timebar-main .sattrack-timebar-btn { padding-left: var(--st-2); padding-right: var(--st-2); }
+  .sattrack-timebar-badge { gap: var(--st-1); padding: 1px 6px; }
   .sattrack-timebar-more { display: inline-block; }
   .sattrack-timebar-controls { display: none; flex: 1 1 100%; }
   .sattrack-timebar.is-open .sattrack-timebar-controls { display: flex; }
