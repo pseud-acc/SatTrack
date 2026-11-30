@@ -94,6 +94,10 @@ NON_TEXT = 3.0   # WCAG 1.4.11, control borders and icons
     ("--st-payload", "--st-panel", TEXT), ("--st-rocket", "--st-panel", TEXT), ("--st-debris", "--st-panel", TEXT),
     ("--st-active", "--st-panel", TEXT), ("--st-inactive", "--st-panel", TEXT),
     ("--st-control", "--st-panel", NON_TEXT), ("--st-control", "--st-raised", NON_TEXT),
+    # the time bar (D-065) sits on the panel colour: its marks, and its buttons (--st-raised with a --st-control
+    # border; text on --st-control itself is 4.499:1, just under, so the bar doesn't use it as a background)
+    ("--st-accent-hi", "--st-panel", NON_TEXT), ("--st-warn", "--st-panel", NON_TEXT),
+    ("--st-fg", "--st-hover", TEXT),
 ])
 def test_token_contrast(fg, bg, minimum):
     t = tokens()

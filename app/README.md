@@ -74,7 +74,9 @@ decisions D-013 to D-029, D-038, D-041, D-052). It is on by default since D-052 
   and returns Earth-fixed positions on a grid of simulation time (1 s, widened up to 10 s when the worker or the frames
   are slow); `viewer.js` interpolates between samples each frame and moves one `PointPrimitiveCollection`. Objects that
   fail SGP4 are NaN and hidden. Payloads show by default; rocket bodies and debris have toggles and "space junk mode";
-  `UNKNOWN` is never shown. The clock is corrected from the server's `Date` header. Every data string is written with
+  `UNKNOWN` is never shown. The clock is corrected from the server's `Date` header; the time bar under the globe
+  (`static/viewer/timebar.js`, D-065) shows it and can pause it, play it faster or move it a day either way, and
+  everything in the viewer reads that one clock. Every data string is written with
   `textContent`. `window.sattrackViewer` exposes counts, timings and `snapshot(iso)` for the tests.
 - **Headers (flag on):** `Content-Security-Policy-Report-Only` (with `'wasm-unsafe-eval'`, never `'unsafe-eval'`) and
   `Strict-Transport-Security: max-age=86400` (D-041). Cesium's one `eval` is patched to `globalThis` at vendoring

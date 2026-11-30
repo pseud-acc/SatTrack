@@ -1145,6 +1145,37 @@ serves the three files at `/data/<name>.json` before any page reads them. Built 
 objects in the fact, 35,871 in the standard catalogue; the rule agrees with GCAT's code on all 35,076 comparable
 objects; `reentries_recent` 1,366 records (33 kB Brotli).
 
+## D-065 A time bar under the globe: live clock, play speeds and a slider of ±1 day
+**Status:** Accepted, 2026-11-29 (owner, after trying the prototype: "ship all features"). **Component:** the viewer (`static/viewer/`).
+Record: [D-065](decisions/D-065-globe-time-bar.md).
+
+**Context.** The globe always showed "now" in a small status line. Roadmap 3.15 asked for an always-visible clock bar
+and 3.5 for time controls (D-020). The owner had both spiked, tried the prototype and asked for all of it, with one
+requirement: satellite hover text must never get in the way of the bar.
+
+**Decision.** A strip of its own under the globe (the canvas ends above it): LIVE / NOT LIVE / PAUSED, the date and
+time (UTC, one press for local), Pause/Play, 1×–1000×, a slider of ±1 day and "Back to live". Cesium's clock stays the
+one clock; every change of time or speed fetches fresh samples at the spacing the new speed needs. Above 1× samples
+are up to 300 s apart with each dot kept at its interpolated distance from the Earth's centre. A keep-up guard lowers
+a play speed to what the worker can keep and says so. Orbit lines turn with the Earth each frame; the element set's
+age is its age at the time shown; Follow is released above 100×. Away from now the bar says how far and "estimated".
+
+**Why.** One clock already drove everything, so simulated time needed no new one; nearly all the cost was making
+every reader of the time correct away from "now at 1×", which the slider shares with the speeds. A speed that holds
+and jumps is worse than a slower smooth one.
+
+**Rejected.** The clock bar alone, or speeds without the slider (most of the cost for part of the use); the bar
+floating over the globe (hover text fought it); straight-line interpolation at long spacings (87 km inside a typical
+orbit at 300 s); hiding 1000× on slow devices (the guard is one rule for every device); "replay" wording (nothing is
+a recording); a time in share links, for now.
+
+**Consequences.** The canvas is shorter by the bar; above 1× the globe draws every frame; fast-play positions are a
+few km off between samples and exact when paused. Share links carry no time and the 2D and List tabs show "now"
+(lead's defaults, owner to confirm).
+
+**Evidence.** Drawn dots against the Python sgp4 library at a moved time: about 8 m. Drift, interpolation and
+play-speed measurements in the record.
+
 ## D-066 A release version and a build stamp, shown on every page
 **Status:** Accepted, 2026-11-29 (owner). **Component:** `app/core/version.py`, `app/build_info.txt`, the page footer.
 Record: [D-066](decisions/D-066-app-version-and-build-stamp.md).

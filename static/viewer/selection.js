@@ -18,6 +18,11 @@
 // no comparisons (owner, 28 Nov 2026). The details come from the object_detail dataset, which the worker fetches on
 // the first selection (D-054); until then, or if it can't be had, the panel shows the objects dataset's fields.
 // When zoomed in, the ~20 objects nearest the camera get name labels too (D-023).
+// Time (D-065): everything here reads the viewer's clock, which the time bar can pause, speed up or move. The orbit
+// line is drawn in the Earth-fixed frame of one moment and turned with the Earth on every frame, and both lines are
+// redrawn whenever the object has moved a few degrees along its orbit, so they stay right at any play speed; the
+// live values refresh four times a second while playing fast; the element set's age is its age at the time shown;
+// Follow is released above 100x, where the camera would circle the Earth in seconds.
 // Every data string goes in with textContent.
 
 const TYPE_LABEL = { "PAYLOAD": "Payload", "ROCKET BODY": "Rocket body", "DEBRIS": "Debris", "UNKNOWN": "Unknown type" };
@@ -37,6 +42,8 @@ const NEAR_LABELS = 20;                  // D-023
 const SECTIONS_KEY = "sattrack-open-sections";
 const NEAR_LABEL_HEIGHT_M = 6.0e6;       // camera height below which nearby objects get labels
 const HASH_MAX = 64;
+export const FOLLOW_MAX_RATE = 100;      // Follow works up to this play speed (D-065)
+const REDRAW_PER_ORBIT = 90;             // the lines are redrawn when the object has moved 1/90 of its orbit (4 degrees)
 // The tracker's own address: a shared link must open the page that reads the hash. (Until 29 Nov 2026 this was the
 // site root, so copied links opened the home page with nothing selected; assets/06_share_link.js forwards those.)
 const SHARE_HOST = "https://www.sattrackapp.com/sat_visualisation";
@@ -179,7 +186,11 @@ export class Selection {
       pixelOffset: new C.Cartesian2(10, -10), disableDepthTestDistance: Number.POSITIVE_INFINITY });
     this.near = [];
     this.nearIdx = [];
-    this.lines = scene.primitives.add(new C.PolylineCollection());
+    // The orbit (turned with the Earth, frame()) and the ground track (fixed to the Earth) are drawn separately
+    this.orbitLines = scene.primitives.add(new C.PolylineCollection());
+    this.groundLines = scene.primitives.add(new C.PolylineCollection());
+    this.linesT0 = null;                 // the time the lines were drawn for
+    this.followNote = null;
     this.buildPanel();
     this.timer = setInterval(() => this.tick(), 1000);
     window.addEventListener("hashchange", () => this.fromHash());
@@ -239,7 +250,7 @@ export class Selection {
     this.v.call({ type: "pin", index: null }).catch(() => {});
     if (this.toggles.follow) this.setFollow(false);
     this.toggles = { orbit: false, ground: false, follow: false };
-    this.lines.removeAll();
+    this.clearLines();
     this.ring.show = false; this.nameLabel.show = false;
     if (updateHash) this.setHash("");
     this.open(false);
@@ -270,12 +281,16 @@ export class Selection {
                                        duration: 1.5 });
   }
 
-  // ---- every frame: the ring, the label and the follow camera sit on the selected dot -------------------------------
-  frame() {
+  // ---- every frame: the ring, the label and the follow camera sit on the selected dot; the lines keep up with time ---
+  frame(t) {
     // nearby labels follow their dots (Cesium copies positions, so they're set again each frame)
     for (let k = 0; k < this.near.length; k++) this.near[k].position = this.v.handles[this.nearIdx[k]].position;
     if (this.index === null) return;
     this.place();
+    if (this.linesT0 !== null) {
+      if (this.orbitLines.length) this.v.earthTurn(t - this.linesT0, this.orbitLines.modelMatrix);
+      if (!this.drawing && !this.S.holdLineRedraw && Math.abs(t - this.linesT0) > this.redrawMs()) this.drawLines(t);   // (held by a test)
+    }
     if (this.toggles.follow) {
       const C = this.C, cam = this.v.widget.scene.camera, h = this.v.handles[this.index];
       if (h && h.show) {
@@ -285,11 +300,80 @@ export class Selection {
     }
   }
 
+  // How far the time shown may move before the lines are drawn again: the fade from past to future sits on the dot,
+  // and the ground track's window slides with it
+  redrawMs() {
+    const period = this.record && this.record.orbital_period ? this.record.orbital_period * 60000 : 0;
+    return period > 0 ? Math.max(1000, period / REDRAW_PER_ORBIT) : 60000;
+  }
+
+  clearLines() {
+    this.orbitLines.removeAll(); this.groundLines.removeAll();
+    this.linesT0 = null;
+    this.S.selectionLines = [];
+  }
+
+  // For the browser tests: the distance (km) from the selected dot to its orbit line as drawn now (turned with the
+  // Earth); null when no orbit is drawn
+  orbitGap() {
+    if (this.index === null || !this.orbitLines.length) return null;
+    const C = this.C, dot = this.v.handles[this.index].position, m = this.orbitLines.modelMatrix;
+    let best = Infinity;
+    const a = new C.Cartesian3(), b = new C.Cartesian3(), ab = new C.Cartesian3(), ap = new C.Cartesian3();
+    for (let n = 0; n < this.orbitLines.length; n++) {
+      const pts = this.orbitLines.get(n).positions;
+      for (let k = 0; k + 1 < pts.length; k++) {
+        C.Matrix4.multiplyByPoint(m, pts[k], a); C.Matrix4.multiplyByPoint(m, pts[k + 1], b);
+        C.Cartesian3.subtract(b, a, ab); C.Cartesian3.subtract(dot, a, ap);
+        const f = Math.min(1, Math.max(0, C.Cartesian3.dot(ap, ab) / (C.Cartesian3.dot(ab, ab) || 1)));
+        C.Cartesian3.add(a, C.Cartesian3.multiplyByScalar(ab, f, ab), a);
+        best = Math.min(best, C.Cartesian3.distance(a, dot));
+      }
+    }
+    return best / 1000;
+  }
+
+  // For the browser tests: the ground track's points as drawn (km, Earth-fixed), [x, y, z, x, y, z, ...]
+  groundPoints() {
+    const out = [];
+    for (let n = 0; n < this.groundLines.length; n++) {
+      for (const p of this.groundLines.get(n).positions) out.push(p.x / 1000, p.y / 1000, p.z / 1000);
+    }
+    return out;
+  }
+
   place() {
-    const h = this.index === null ? null : this.v.handles[this.index];
+    const h =this.index === null ? null : this.v.handles[this.index];
     const shown = !!(h && h.show);
     this.ring.show = shown; this.nameLabel.show = shown;
     if (shown) { this.ring.position = h.position; this.nameLabel.position = h.position; }
+  }
+
+  // While time plays faster than 1x the live values are refreshed more often than once a wall second (D-065)
+  setTickMs(ms) {
+    if (ms === (this.tickMs || 1000)) return;
+    this.tickMs = ms;
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.tick(), ms);
+  }
+
+  // Follow at high play speeds (D-065): above FOLLOW_MAX_RATE the camera would circle the Earth every few seconds,
+  // so Follow is switched off and its button disabled until the speed comes down; the status box says why.
+  speedChanged(rate) {
+    const tooFast = rate > FOLLOW_MAX_RATE, b = this.buttons && this.buttons.follow;
+    if (tooFast && this.toggles.follow) {
+      this.setFollow(false);
+      if (b) b.setAttribute("aria-pressed", "false");
+      this.followNote = `Follow is off above ${FOLLOW_MAX_RATE}×.`;
+      this.S.followReleased = (this.S.followReleased || 0) + 1;
+      this.publish();
+    }
+    if (!tooFast) this.followNote = null;
+    if (b) {
+      b.disabled = tooFast;
+      b.title = tooFast ? `Follow works up to ${FOLLOW_MAX_RATE}× speed` : "";
+    }
+    this.v.showHints();
   }
 
   // ---- every second: live values, the orbit and ground track, nearby labels -----------------------------------------
@@ -301,32 +385,51 @@ export class Selection {
     if (gen !== this.gen) return;
     this.live = live;
     this.renderLive();
-    if (this.toggles.orbit || this.toggles.ground) await this.drawLines(t);
+    // the lines are kept up to date by frame(); here only if they are wanted and not there yet
+    if ((this.toggles.orbit || this.toggles.ground) && this.linesT0 === null && !this.drawing) await this.drawLines(t);
     this.publish();
   }
 
+  // One drawing at a time: a request that arrives meanwhile (a second toggle, a jump in time) is drawn straight after,
+  // for the time shown then
   async drawLines(t) {
     const C = this.C, gen = this.gen, i = this.index;
-    const want = [];
-    if (this.toggles.orbit) want.push(this.v.call({ type: "track", index: i, ms: t, kind: "orbit" }).then((r) => ["orbit", r.positions]));
-    if (this.toggles.ground) want.push(this.v.call({ type: "track", index: i, ms: t, kind: "ground" }).then((r) => ["ground", r.positions]));
-    const got = await Promise.all(want);
-    if (gen !== this.gen) return;
-    this.lines.removeAll();
-    const accent = C.Color.fromCssColorString(this.token("--st-accent-hi", "#5fd3c4"));
-    for (const [kind, pos] of got) {
-      const pts = [];
-      if (kind === "orbit") for (let k = 0; k + 2 < pos.length; k += 3) pts.push(new C.Cartesian3(pos[k] * 1000, pos[k + 1] * 1000, pos[k + 2] * 1000));
-      else for (let k = 0; k + 1 < pos.length; k += 2) pts.push(C.Cartesian3.fromDegrees(pos[k], pos[k + 1], 10000));
-      if (pts.length < 2) continue;
-      // the past faded: orbit points span one period centred on now, ground points half a period back, one ahead
-      const split = kind === "orbit" ? Math.floor(pts.length / 2) : Math.floor(pts.length / 3);
-      const width = kind === "orbit" ? 1.5 : 2;
-      this.lines.add({ positions: pts.slice(0, split + 1), width, material: C.Material.fromType("Color", { color: accent.withAlpha(0.3) }) });
-      this.lines.add({ positions: pts.slice(split), width, material: C.Material.fromType("Color", { color: accent.withAlpha(0.9) }) });
+    if (this.drawing) { this.drawAgain = true; return; }
+    this.drawing = true;
+    try {
+      const want = [];
+      if (this.toggles.orbit) want.push(this.v.call({ type: "track", index: i, ms: t, kind: "orbit" }).then((r) => ["orbit", r.positions]));
+      if (this.toggles.ground) want.push(this.v.call({ type: "track", index: i, ms: t, kind: "ground" }).then((r) => ["ground", r.positions]));
+      const got = await Promise.all(want);
+      if (gen !== this.gen) return;
+      this.orbitLines.removeAll(); this.groundLines.removeAll();
+      const accent = C.Color.fromCssColorString(this.token("--st-accent-hi", "#5fd3c4"));
+      for (const [kind, pos] of got) {
+        if ((kind === "orbit" && !this.toggles.orbit) || (kind === "ground" && !this.toggles.ground)) continue;   // switched off meanwhile
+        const pts = [];
+        if (kind === "orbit") for (let k = 0; k + 2 < pos.length; k += 3) pts.push(new C.Cartesian3(pos[k] * 1000, pos[k + 1] * 1000, pos[k + 2] * 1000));
+        else for (let k = 0; k + 1 < pos.length; k += 2) pts.push(C.Cartesian3.fromDegrees(pos[k], pos[k + 1], 10000));
+        if (pts.length < 2) continue;
+        // the past faded: orbit points span one period centred on now, ground points half a period back, one ahead
+        const split = kind === "orbit" ? Math.floor(pts.length / 2) : Math.floor(pts.length / 3);
+        const width = kind === "orbit" ? 1.5 : 2;
+        const lines = kind === "orbit" ? this.orbitLines : this.groundLines;
+        lines.add({ positions: pts.slice(0, split + 1), width, material: C.Material.fromType("Color", { color: accent.withAlpha(0.3) }) });
+        lines.add({ positions: pts.slice(split), width, material: C.Material.fromType("Color", { color: accent.withAlpha(0.9) }) });
+      }
+      // The orbit is in the Earth-fixed frame of t: turn it by what the Earth has turned since (frame() keeps on)
+      this.linesT0 = t;
+      this.v.earthTurn(this.v.simTime() - t, this.orbitLines.modelMatrix);
+      this.S.selectionLines = got.map(([kind, pos]) => ({ kind, points: pos.length / (kind === "orbit" ? 3 : 2) }));
+      this.S.lineDraws = (this.S.lineDraws || 0) + 1;
+      this.v.widget.scene.requestRender();
+    } finally {
+      this.drawing = false;
+      if (this.drawAgain) {
+        this.drawAgain = false;
+        if (this.index !== null && (this.toggles.orbit || this.toggles.ground)) this.drawLines(this.v.simTime());
+      }
     }
-    this.S.selectionLines = got.map(([kind, pos]) => ({ kind, points: pos.length / (kind === "orbit" ? 3 : 2) }));
-    this.v.widget.scene.requestRender();
   }
 
   // D-023: when zoomed in, name labels on the ~20 shown objects nearest the camera.
@@ -519,7 +622,7 @@ export class Selection {
     if (key === "follow") this.setFollow(on);
     else {
       this.toggles[key] = on;
-      if (!this.toggles.orbit && !this.toggles.ground) { this.lines.removeAll(); this.S.selectionLines = []; this.v.widget.scene.requestRender(); }
+      if (!this.toggles.orbit && !this.toggles.ground) { this.clearLines(); this.v.widget.scene.requestRender(); }
       else this.drawLines(this.v.simTime());
     }
     this.buttons[key].setAttribute("aria-pressed", String(on));
@@ -580,9 +683,25 @@ export class Selection {
     this.noteEl.textContent = this.detailAvailable === false ? "More details aren't available right now." : "";
   }
 
+  // Where the element set comes from and how old it is at the time shown (D-020, D-065): the further the time shown
+  // is from the set's epoch, the less exact the position
+  elementsText() {
+    const r = this.record;
+    const age = r && r.epoch ? (this.v.simTime() - Date.parse(`${r.epoch.slice(0, 19)}Z`)) / 86400000 : null;
+    let aged = "";
+    if (age !== null && age >= 0) aged = ` (${num(age, 1)} days old${this.v.live ? "" : " at the time shown"})`;
+    else if (age !== null) aged = ` (measured ${num(-age, 1)} days after the time shown)`;
+    return `Source: USSPACECOM via Space-Track.org, elements of ${dayText(r && r.epoch) || "unknown date"}${aged}` +
+           ". Public element sets must not be used for conjunction assessment.";
+  }
+
   renderLive() {
     const L = this.live, E = this.liveEls || {};
     const set = (node, text) => { if (node) node.textContent = text; };
+    if (this.elementsEl && this.record) {
+      const text = this.elementsText();
+      if (this.elementsEl.textContent !== text) this.elementsEl.textContent = text;
+    }
     if (!L || L.heightKm === null) {
       set(E.height, "not available"); set(E.speed, "not available"); set(E.lon, "not available");
       if (this.peekLiveEl) this.peekLiveEl.textContent = "";
@@ -633,10 +752,7 @@ export class Selection {
     const r = this.record, d = this.detail, S = this.S;
     this.sectionsEl.textContent = "";
     const gcat = d && d.gcat_updated_at ? `Source: GCAT (J. McDowell, planet4589.org), catalogue of ${dayText(d.gcat_updated_at)}` : null;
-    const epochAge = r.epoch ? (this.v.simTime() - Date.parse(`${r.epoch.slice(0, 19)}Z`)) / 86400000 : null;
-    const elements = `Source: USSPACECOM via Space-Track.org, elements of ${dayText(r.epoch) || "unknown date"}` +
-                     (epochAge !== null ? ` (${num(Math.max(0, epochAge), 1)} days old)` : "") +
-                     ". Public element sets must not be used for conjunction assessment.";
+    this.elementsEl = null;
     this.section("Identity", [
       ["SATCAT number", String(r.satcat_id)],
       ["International designator", r.object_id && r.object_id !== "UNKNOWN" ? r.object_id : null],
@@ -670,7 +786,8 @@ export class Selection {
       ["Eccentricity", r.eccentricity !== null && r.eccentricity !== undefined ? num(r.eccentricity, 5) : null],
       ["Apogee / perigee", d && d.apoapsis !== null && d.periapsis !== null ? `${num(d.apoapsis)} / ${num(d.periapsis)} km` : null],
       ["Orbit conflict", d && d.flag_orbit_conflict === 1 ? "Space-Track still tracks it, but GCAT says it came down" : null],
-    ], elements);
+    ], this.elementsText());
+    this.elementsEl = this.sectionsEl.querySelector("#sattrack-select-sec-orbit .sattrack-select-source");
     if (d) {
       this.section("Physical", [
         ["Launch mass", d.mass_kg !== null ? `${num(d.mass_kg)} kg` : null, d.flag_mass_estimated === 1 ? "(estimate, good to about 20%)" : null],

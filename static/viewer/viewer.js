@@ -21,6 +21,12 @@
 //   the browser allows it), with the filter panel as a drawer opened from a "Filters" button; the button or Esc
 //   leaves it. The page's layout is changed only by a class on <body>; nothing is moved in the DOM.
 // - Orbit on hover (roadmap 3.16): resting the pointer on a dot draws its orbit as a thin line (hoverOrbit below).
+// - Time (roadmap 3.15 and 3.5's time controls; D-065): Cesium's clock is the one clock everything reads
+//   (simTime()). It starts "live" (on the wall clock, at 1x) and stays there unless the visitor uses the time bar
+//   (static/viewer/timebar.js, loaded alongside Cesium): pause and play, play speeds up to 1000x, a jump to any time
+//   within a day either side of now, and back to live (setPlaying, setRate, seek, goLive below). A play speed the
+//   worker cannot keep up with is lowered to one it can (the keep-up guard in adapt()), so dots never hold and jump.
+//   The bar has its own strip under the globe: the canvas ends above it (owner, 29 Nov 2026).
 // - window.sattrackViewer exposes state and timings for the browser tests (parity and the D-027 budget).
 
 const TYPES = ["PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"];
@@ -41,6 +47,21 @@ const STEPS = [0.25, 0.5, 1, 2, 5, 10];     // seconds of simulation time betwee
 //   colour so the globe isn't blank before its imagery arrives.
 // - Dots 3 px, a little larger when zoomed in and smaller when zoomed out (scaleByDistance).
 const RENDER_STEP_S = 0.25;
+// Time (D-065). Above 1x the worker samples further apart, up to 300 s. Between samples more than CURVED_MS apart
+// the dots don't ride the straight line (which cuts inside a round orbit: 14 km at 120 s, 87 km at 300 s for a
+// typical object): the point on the line is moved out to the distance from the Earth's centre interpolated between
+// the two samples, which leaves 7 km at 300 s for a typical object and 12 km for 99 in 100 (measured on the full
+// catalogue, D-065), under a pixel at whole-globe zoom. Paused, the samples are a second apart again: exact.
+const FAST_STEPS = [20, 30, 60, 120, 240, 300];   // extra sample spacings (s), used only at play speeds above 1x
+const MAX_STEP_S = 300;
+const CURVED_MS = 10000;
+const TIME_RATES = [1, 10, 100, 1000];       // the play speeds offered
+const SPEED_LADDER = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];   // what a speed is lowered to when it can't be kept
+const KEEP_UP = 2;                           // a worker pass may take at most 1/KEEP_UP of the wall time a spacing lasts
+const RAISE_MARGIN = 1.25;                   // a lowered speed goes back up only with this much room to spare
+const STARVED_SHARE = 0.25;                  // share of frames drawn past the newest sample that lowers the speed again
+const TIME_RANGE_MS = 86400000;              // the slider's reach either side of now (D-020)
+const EARTH_RAD_PER_S = 7.292115855e-5;      // the Earth's rotation (sidereal), for lines drawn in the frame of one moment
 const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
 const GLOBE_BASE = ["--st-globe-base", "#0b1324"];
 const DOT_PX = 3;
@@ -120,6 +141,15 @@ async function serverClock(url) {
   } catch (e) { return 0; }
 }
 
+// Each object's distance from the Earth's centre (km) in a sample, worked out once per sample
+function radii(sample) {
+  if (!sample.r) {
+    const p = sample.pos, r = sample.r = new Float64Array(p.length / 3);
+    for (let i = 0, j = 0; i < r.length; i++, j += 3) r[i] = Math.sqrt(p[j] * p[j] + p[j + 1] * p[j + 1] + p[j + 2] * p[j + 2]);
+  }
+  return sample.r;
+}
+
 class Viewer {
   constructor(container, config) {
     this.container = container;
@@ -131,6 +161,13 @@ class Viewer {
     this.destroyed = false;
     this.gen = 0;
     this.loadStep = 0;
+    this.timeRates = TIME_RATES; this.timeRangeMs = TIME_RANGE_MS;   // for static/viewer/timebar.js
+    this.live = true;        // the clock is on the wall clock at 1x, until the time bar's controls move it
+    this.playing = true;     // whether time runs (the clock follows: see retime())
+    this.rateWanted = 1;     // the play speed asked for
+    this.speed = 1;          // the play speed kept: rateWanted, or what the keep-up guard lowered it to
+    this.capSteps = 0;       // extra steps down the speed ladder, from frames seen drawn past the newest sample
+    this.frames = 0; this.starved = 0;
   }
 
   // The loading bar (D-052): the page renders it inside div#globe (viz_globe.py) so it shows before any script runs;
@@ -189,6 +226,11 @@ class Viewer {
     // The selection module loads with Cesium, so selecting adds no wait once the globe is up
     this.selectionModule = this.config.selection ? import(this.config.selection) : Promise.resolve(null);
     this.selectionModule.catch(() => {});
+    // The time bar (D-065) loads with them too; its strip is kept free under the canvas from the start, so the globe
+    // doesn't change size when the bar arrives
+    this.timebarModule = this.config.timebar ? import(this.config.timebar) : Promise.resolve(null);
+    this.timebarModule.catch(() => {});
+    if (this.config.timebar) this.container.classList.add("has-timebar");
     this.worker.postMessage({ type: "init", data: this.config.data, detail: this.config.detail,
                               satellite: this.config.satellite,
                               filterSpec: this.config.filterSpec, rules: this.config.specRules, spec: this.spec,
@@ -245,6 +287,12 @@ class Viewer {
     }));
     this.mask = new Uint8Array(this.typeCodes.length);
     this.buildPanel();
+    try {
+      const mod = await this.timebarModule;
+      if (mod && !this.destroyed) this.timebar = new mod.TimeBar(this, S);
+    } catch (e) { console.warn("SatTrack viewer: time bar not available:", String(e)); }
+    if (!this.timebar) this.container.classList.remove("has-timebar");   // the status line keeps the time instead
+    if (this.destroyed) return;
 
     // First positions: the two samples computed with "ready", then one sample ahead always in flight.
     const init = await ready;
@@ -271,10 +319,11 @@ class Viewer {
       if (mod && !this.destroyed) this.selection = new mod.Selection(this, S);
     } catch (e) { console.warn("SatTrack viewer: selection not available:", String(e)); }
     this.labels();
+    if (this.live && this.playing) this.syncSpeed(); else this.retime("start");   // the time bar was used while the globe was loading
     S.firstPositionsMs = S.marks.firstPositions - S.marks.start;
     this.lastFrame = performance.now();
     this.widget.scene.preRender.addEventListener(() => this.frame());
-    this.controller = setInterval(() => this.adapt(), 2000);
+    this.controller = setInterval(() => { if (this.adapt(true)) this.retime("guard", undefined, false); }, 2000);
     this.statusTimer = setInterval(() => this.updateStatus(), 1000);
     S.ready = true;
     this.updateStatus();
@@ -300,25 +349,148 @@ class Viewer {
     push(S.frameMs, now - this.lastFrame);
     if (now - this.lastFrame < BUSY_FRAME_MS) push(S.busyFrameMs, now - this.lastFrame);
     this.lastFrame = now;
-    const t = this.simTime();
+    let t = this.simTime();
+    this.frames++;
+    // Playing forward stops at the end of the time bar's range (never reached at 1x on the wall clock)
+    if (!this.live && this.playing && t - this.wallNow() > TIME_RANGE_MS) {
+      this.playing = false; this.atEnd = true;
+      this.retime("end", t = this.wallNow() + TIME_RANGE_MS);
+    }
     while (t >= this.b.t && this.c) { this.a = this.b; this.b = this.c; this.c = null; this.requestNext(); }
     // A time jump outside the samples (e.g. the tab was hidden): resample around the new time.
     if (!this.resyncing && (t < this.a.t || t > this.b.t + 2 * this.step * 1000)) this.resync(t);
+    // Drawn past the newest sample: the dots are held there until the worker catches up (the keep-up guard's signal)
+    if (t > this.b.t) { this.starved++; S.starvedFrames = (S.starvedFrames || 0) + 1; }
     const t1 = performance.now();
     this.apply(t);
-    if (this.selection) this.selection.frame();
+    if (this.selection) this.selection.frame(t);
+    if (this.hoverLines && this.hoverLines.length) this.earthTurn(t - this.hoverT0, this.hoverLines.modelMatrix);
     push(S.applyMs, performance.now() - t1);
   }
 
   async resync(t) {
     this.resyncing = true;
     const gen = ++this.gen;   // samples requested before this belong to the old window
+    S.resyncs = (S.resyncs || 0) + 1;
     try {
       const t0 = Math.floor(t / 1000) * 1000;
       const [a, b] = await Promise.all([this.sample(t0), this.sample(t0 + this.step * 1000)]);
       if (gen !== this.gen) return;
       this.a = a; this.b = b; this.c = null; this.requestNext();
-    } catch (e) { this.fail(e); } finally { this.resyncing = false; }
+    } catch (e) { this.fail(e); } finally { if (gen === this.gen) this.resyncing = false; }
+  }
+
+  // ---- time (D-065) ----------------------------------------------------------------------------------------------
+  // Cesium's clock stays the one clock everything reads (simTime()). "Live" means it is on the wall clock (this
+  // device's, corrected by the server's Date header) at 1x; pausing, a play speed or a jump leaves live, and only
+  // goLive() returns to it.
+  wallNow() { return Date.now() + S.clockOffsetMs; }
+
+  setClock(ms) { this.widget.clock.currentTime = this.Cesium.JulianDate.fromDate(new Date(ms)); }
+
+  // rate: the play speed kept; wanted: the speed asked for (higher when the keep-up guard has lowered it)
+  timeState() {
+    const ms = this.simTime();
+    return { ms, offsetMs: ms - this.wallNow(), rate: this.speed, wanted: this.rateWanted, playing: this.playing,
+             live: this.live, settled: !this.fetching && !this.resyncing && !this.retiming };
+  }
+
+  // A line drawn in the Earth-fixed frame of one moment (an orbit: an ellipse fixed among the stars) is turned by the
+  // Earth's rotation since then, so it stays under its satellite between redraws at any play speed. Writes the
+  // rotation for dtMs into a Matrix4 (a PolylineCollection's modelMatrix).
+  earthTurn(dtMs, result) {
+    const C = this.Cesium, m3 = this.turnScratch || (this.turnScratch = new C.Matrix3());
+    C.Matrix3.fromRotationZ(-EARTH_RAD_PER_S * dtMs / 1000, m3);
+    return C.Matrix4.fromRotationTranslation(m3, C.Cartesian3.ZERO, result);
+  }
+
+  // What follows the clock's speed: how often the card's live values refresh, and Follow (selection.js)
+  syncSpeed() {
+    if (!this.selection) return;
+    this.selection.setTickMs(this.playing && this.speed > 1 ? 250 : 1000);
+    this.selection.speedChanged(this.speed);
+  }
+
+  // Every change of time, play state or speed ends here. The sample spacing follows the speed (adapt()), so the
+  // samples are fetched again around the time shown, at the new spacing:
+  // - slower, paused or moved: the clock changes at once and the dots are exact again as soon as the samples arrive
+  //   (paused or at 1x they are a second apart, not the two minutes of 1000x);
+  // - faster, or starting to play fast: the clock takes the new speed only once the wider-spaced samples are in, so
+  //   the dots never run past the last sample and hold there.
+  // ms: a new time to show. readapt: false when adapt() has just run (the guard's own change).
+  retime(why, ms, readapt = true) {
+    if (!this.widget) return;
+    if (readapt) this.adapt(false);
+    const clock = this.widget.clock, token = this.retimeToken = {};
+    const run = this.playing, speed = this.speed;
+    const faster = run && speed > 1 && (speed > clock.multiplier || !clock.shouldAnimate);
+    if (!faster) { clock.shouldAnimate = run; clock.multiplier = speed; }
+    if (ms !== undefined) this.setClock(ms);
+    this.skipFeedback = true;   // frames drawn while fresh samples arrive are not the guard's signal
+    this.syncSpeed();
+    if (this.selection) this.selection.tick();
+    this.widget.scene.requestRender();
+    window.dispatchEvent(new CustomEvent("sattrack-time", { detail: why }));
+    this.retiming = true;
+    this.refetch().then(() => {
+      if (this.retimeToken !== token || this.destroyed) return;
+      this.retiming = false;
+      if (faster) { clock.shouldAnimate = run; clock.multiplier = speed; }
+      this.widget.scene.requestRender();
+    });
+  }
+
+  goLive() {
+    this.clearHoverOrbit();
+    this.rateWanted = 1; this.capSteps = 0;
+    this.playing = true; this.live = true; this.atEnd = false;
+    this.retime("live", this.wallNow());
+  }
+
+  setPlaying(on) {
+    // Play at the end of the range has nowhere to go: start again from now
+    if (on && this.atEnd) { this.goLive(); return; }
+    this.playing = !!on;
+    this.live = false;
+    this.retime(on ? "play" : "pause");
+  }
+
+  setRate(rate) {
+    if (!TIME_RATES.includes(rate)) return;
+    this.rateWanted = rate; this.capSteps = 0;   // adapt() makes it the speed kept, or lowers it to what can be kept
+    if (rate !== 1) this.live = false;
+    this.retime("rate");
+  }
+
+  // Show another time, kept inside the range around now. Leaves live.
+  seek(ms) {
+    const now = this.wallNow();
+    this.live = false; this.atEnd = false;
+    this.clearHoverOrbit();
+    this.retime("seek", Math.min(now + TIME_RANGE_MS, Math.max(now - TIME_RANGE_MS, ms)));
+  }
+
+  // Fetch samples around the time shown, at the current spacing, and draw. Requests that arrive while one is being
+  // fetched (dragging the slider) collapse into one more fetch at the latest time; the globe is drawn even while
+  // paused. Resolves when the samples for the latest request are in.
+  refetch() {
+    this.fetchWanted = true;
+    if (!this.a) return Promise.resolve();   // before the first positions: start() fetches around the clock's time
+    if (!this.fetching) {
+      this.fetching = (async () => {
+        try {
+          while (this.fetchWanted && !this.destroyed) {
+            this.fetchWanted = false;
+            await this.resync(this.simTime());
+            if (this.destroyed) return;
+            this.apply(this.simTime());
+            if (this.selection) this.selection.frame(this.simTime());
+            this.widget.scene.requestRender();
+          }
+        } finally { this.fetching = null; }
+      })();
+    }
+    return this.fetching;
   }
 
   // A pinned object the filters hide has no positions in the current samples: fetch a fresh pair so it shows at once.
@@ -335,14 +507,20 @@ class Viewer {
     const { a, b, handles, mask } = this, pinned = this.pinned;
     const f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
     const scratch = this.scratch || (this.scratch = new this.Cesium.Cartesian3());
+    // Samples far apart (fast play, D-065): keep each dot at its interpolated distance from the Earth's centre
+    const curved = b.t - a.t > CURVED_MS, ra = curved ? radii(a) : null, rb = curved ? radii(b) : null;
     let shown = 0, bad = 0;
     for (let i = 0; i < handles.length; i++) {
       const h = handles[i];
       if (!mask[i] && i !== pinned) { if (h.show) h.show = false; continue; }
       const j = 3 * i;
-      const x = a.pos[j] + (b.pos[j] - a.pos[j]) * f, y = a.pos[j + 1] + (b.pos[j + 1] - a.pos[j + 1]) * f,
-            z = a.pos[j + 2] + (b.pos[j + 2] - a.pos[j + 2]) * f;
+      let x = a.pos[j] + (b.pos[j] - a.pos[j]) * f, y = a.pos[j + 1] + (b.pos[j + 1] - a.pos[j + 1]) * f,
+          z = a.pos[j + 2] + (b.pos[j + 2] - a.pos[j + 2]) * f;
       if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z))) { if (h.show) h.show = false; bad++; continue; }
+      if (curved) {
+        const n = Math.sqrt(x * x + y * y + z * z), k = n > 0 ? (ra[i] + (rb[i] - ra[i]) * f) / n : 1;
+        x *= k; y *= k; z *= k;
+      }
       scratch.x = x * 1000; scratch.y = y * 1000; scratch.z = z * 1000;
       h.position = scratch;   // the setter copies
       if (!h.show) h.show = true;
@@ -354,18 +532,53 @@ class Viewer {
 
   // Step controller (D-015): one worker pass may use at most a quarter of the wall time between samples, never more
   // often than once a wall second at 1x; slow frames (below 20 fps) double the interval. Snapped up to STEPS.
-  adapt() {
+  // Runs every 2 s (fromTimer) and at every change of time or speed.
+  adapt(fromTimer) {
     // Frame times only from continuous drawing (a gesture or fast play): between draws the globe idles (D-052)
     const w = avg(S.workerMs.slice(-5)), frame = avg(S.busyFrameMs.slice(-60));
-    const speed = Math.abs(this.widget.clock.multiplier) || 1;
-    let wallS = Math.max(1, (4 * w) / 1000);
+    // Keep-up guard (D-065): the dots move smoothly only while a worker pass takes less wall time than one sample
+    // spacing lasts. The longest spacing is MAX_STEP_S, so the fastest speed this device can keep is
+    // MAX_STEP_S / (KEEP_UP x the pass time); a speed asked for above that is lowered to the next one down the
+    // ladder, and lowered again if frames are still being drawn past the newest sample. It goes back up when there
+    // is room to spare, and at once when a speed is chosen again. Returns true when the speed kept changed.
+    const before = this.speed;
+    if (fromTimer) {
+      const frames = this.frames, starved = this.starved;
+      this.frames = this.starved = 0;
+      if (this.skipFeedback) this.skipFeedback = false;
+      else if (this.playing && before > 1 && frames >= 10 && starved / frames > STARVED_SHARE
+               && this.capSteps < SPEED_LADDER.length) this.capSteps++;
+    }
+    const sustainable = w > 0 ? (MAX_STEP_S * 1000) / (KEEP_UP * w) : Infinity;
+    const rung = (limit) => Math.max(0, SPEED_LADDER.filter((r) => r <= limit).length - 1 - this.capSteps);
+    let speed = SPEED_LADDER[rung(Math.min(this.rateWanted, sustainable))];
+    if (fromTimer && speed > before && before < this.rateWanted) {   // going back up on its own: only with room
+      speed = Math.max(before, SPEED_LADDER[rung(Math.min(this.rateWanted, sustainable / RAISE_MARGIN))]);
+    }
+    this.speed = speed;
+    S.speedLimited = speed < this.rateWanted ? { wanted: this.rateWanted, actual: speed } : null;
+    // Above 1x: up to four passes a wall second, and the longer spacings. Paused, the spacing is 1x's: exact dots.
+    const running = this.playing ? speed : 1, fast = running > 1;
+    let wallS = Math.max(fast ? 0.25 : 1, (4 * w) / 1000);
     if (frame > 50) wallS *= 2;
-    const want = speed * wallS;
-    const step = STEPS.find((s) => s >= want) || STEPS[STEPS.length - 1];
+    const want = running * wallS;
+    const steps = fast ? STEPS.concat(FAST_STEPS) : STEPS;
+    const step = steps.find((s) => s >= want) || steps[steps.length - 1];
     if (step !== this.step) { this.step = S.step = step; }
     // D-027: suggest switching debris off when junk mode runs below 20 fps for 5 s; never do it automatically.
     const slow = (S.matchCounts.DEBRIS || 0) > 0 && S.busyFrameMs.length > 60 && avg(S.busyFrameMs.slice(-150)) > 50;
-    S.hint = slow ? "Running slowly: switching debris off makes the globe smoother." : null;
+    this.showHints(slow);
+    return speed !== before;
+  }
+
+  // The status box's notes: a slow device, a play speed lowered by the keep-up guard, Follow released at high speed
+  showHints(slow) {
+    if (slow !== undefined) this.slowHint = slow;
+    const L = S.speedLimited, notes = [];
+    if (this.slowHint) notes.push("Running slowly: switching debris off makes the globe smoother.");
+    if (L) notes.push(`Playing at ${L.actual}×, not ${L.wanted}×: the fastest this device can keep smooth.`);
+    if (this.selection && this.selection.followNote) notes.push(this.selection.followNote);
+    S.hint = notes.length ? notes.join(" ") : null;
     if (this.hintEl) this.hintEl.textContent = S.hint || "";
   }
 
@@ -374,6 +587,7 @@ class Viewer {
   async setFilters(spec) {
     S.filters = spec;
     if (!this.workerReady) return;   // the spec is picked up when the worker is ready
+    this.capSteps = 0;   // a different number of objects: the keep-up guard starts again from the pass time
     const gen = this.filterGen = (this.filterGen || 0) + 1;
     const t0 = S.filterReceivedAt = performance.now();
     try {
@@ -429,16 +643,19 @@ class Viewer {
                                     r.operational_status].filter(Boolean).join(" · ")),
                    el("div", null, [r.orbit_class, r.launch_year ? `launched ${r.launch_year}` : null,
                                     r.owner_country].filter(Boolean).join(" · ")));
-      place(pos);
       label.hidden = false;
+      place(pos);
       S.label = { satcat_id: r.satcat_id, object_name: r.object_name };
       this.hoverOrbit(i, r.satcat_id);
     };
+    // The label stays inside the globe's own canvas: never over the time bar or the credits beneath it
     const place = (pos) => {
-      const w = this.container.clientWidth;
+      const w = this.container.clientWidth, h = scene.canvas.clientHeight;
       label.style.left = `${Math.min(pos.x + 12, w - 220)}px`;
-      label.style.top = `${Math.max(pos.y - 12, 4)}px`;
+      label.style.top = `${Math.max(Math.min(pos.y - 12, h - (label.offsetHeight || 64) - 4), 4)}px`;
     };
+    // Leaving the globe (for the time bar, the card, or off the page) ends the hover: no label or hover orbit lingers
+    scene.canvas.addEventListener("pointerleave", () => { pending = null; hide(); });
     handler.setInputAction(() => { dragging = true; hide(); }, Cesium.ScreenSpaceEventType.LEFT_DOWN);
     handler.setInputAction(() => { dragging = false; }, Cesium.ScreenSpaceEventType.LEFT_UP);
     handler.setInputAction((m) => {
@@ -477,7 +694,8 @@ class Viewer {
     const token = this.hoverToken = {};
     this.hoverTimer = setTimeout(async () => {
       try {
-        const r = await this.call({ type: "track", index, ms: this.simTime(), kind: "orbit" });
+        const t0 = this.simTime();
+        const r = await this.call({ type: "track", index, ms: t0, kind: "orbit" });
         if (this.hoverToken !== token || this.destroyed) return;   // the pointer moved on meanwhile
         const C = this.Cesium, pos = r.positions, pts = [];
         for (let k = 0; k + 2 < pos.length; k += 3) pts.push(new C.Cartesian3(pos[k] * 1000, pos[k + 1] * 1000, pos[k + 2] * 1000));
@@ -485,6 +703,9 @@ class Viewer {
         if (!this.hoverLines) this.hoverLines = this.widget.scene.primitives.add(new C.PolylineCollection());
         const colour = C.Color.fromCssColorString(token2("--st-fg", "#dfe7f2")).withAlpha(0.55);
         this.hoverLines.add({ positions: pts, width: 1, material: C.Material.fromType("Color", { color: colour }) });
+        // drawn in the Earth-fixed frame of t0; frame() turns it with the Earth while time runs (D-065)
+        this.hoverT0 = t0;
+        this.earthTurn(this.simTime() - t0, this.hoverLines.modelMatrix);
         S.hoverOrbit = { satcat_id: satcatId, points: pts.length };
         this.widget.scene.requestRender();
       } catch (e) { /* no orbit for this object */ }
@@ -616,6 +837,10 @@ class Viewer {
 
   updateStatus() {
     if (!this.statusEl) return;
+    if (this.timebar) {   // the time bar carries the time (D-065)
+      this.statusEl.textContent = `${S.shownCount.toLocaleString()} objects shown`;
+      return;
+    }
     const when = new Date(this.simTime()).toISOString().replace("T", " ").slice(0, 19);
     this.statusEl.textContent = `${S.shownCount.toLocaleString()} objects shown · ${when} UTC`;
   }
@@ -630,6 +855,7 @@ class Viewer {
     this.destroyed = true;
     clearInterval(this.controller); clearInterval(this.statusTimer); clearTimeout(this.hoverTimer);
     if (this.selection) this.selection.destroy();
+    if (this.timebar) this.timebar.destroy();
     document.removeEventListener("keydown", this.onKey);
     document.removeEventListener("fullscreenchange", this.onFullscreen);
     document.body.classList.remove("st-fullwindow", "st-filters-open");
@@ -675,10 +901,25 @@ S.stateAt = async (satcatId, iso) => {
   const r = await current.call({ type: "state", index: i, ms: Date.parse(iso) });
   return { lat: r.lat, lon: r.lon, heightKm: r.heightKm, speedKms: r.speedKms };
 };
+// The clock's state (D-065), for the browser tests; slowWorker makes every worker pass take ms longer, to try the
+// keep-up guard; orbitGap is how far (km) the selected object's dot is from its orbit line as both are drawn now
+S.timeState = () => (current && current.widget ? current.timeState() : null);
+S.slowWorker = (ms) => current.call({ type: "slow", ms });
+S.orbitGap = () => (current && current.selection ? current.selection.orbitGap() : null);
+S.groundPoints = () => (current && current.selection ? current.selection.groundPoints() : []);
+// The positions the dots are drawn at (km, Earth-fixed, after interpolation): [[satcat_id, x, y, z], ...] for the
+// shown objects, for the parity test of a time the visitor moved to.
+S.drawnPositions = () => {
+  if (!current || !current.handles) return [];
+  const out = [];
+  current.handles.forEach((h, i) => { if (h.show) out.push([current.ids[i], h.position.x / 1000, h.position.y / 1000, h.position.z / 1000]); });
+  return out;
+};
 S.metrics = () => ({
   ready: S.ready, engine: S.engine, step: S.step, count: S.count, shown: S.shownCount, hiddenFailed: S.hiddenFailed,
   firstPositionsMs: S.firstPositionsMs, mainMsPerFrame: avg(S.applyMs), frameMs: avg(S.frameMs),
   workerMsPerPass: avg(S.workerMs), frames: S.frameMs.length, clockOffsetMs: S.clockOffsetMs,
+  starvedFrames: S.starvedFrames || 0, resyncs: S.resyncs || 0,
 });
 
 // Called by the Dash bridge whenever the tracker page (re)renders its stores. A page re-render replaces div#globe,
