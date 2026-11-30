@@ -566,10 +566,8 @@ def test_gunicorn_workers_restart_onto_new_data(tmp_path):
                 status = get("/data/reentry_summary.json")
             except OSError as exc:
                 log = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
-                pytest.fail(f"a request failed during the restart at {time.time():.3f} ({exc!r}); gunicorn log:
-"
-                            + "
-".join(log[-60:]))
+                pytest.fail(f"a request failed during the restart at {time.time():.3f} ({exc!r}); gunicorn log:\n"
+                            + "\n".join(log[-60:]))
             assert status in (200, 404), f"a request failed during the restart: {status}"
             streak = streak + 1 if status == 200 else 0
             time.sleep(0.2)
