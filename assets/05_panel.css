@@ -313,3 +313,9 @@
 @keyframes sattrack-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .sattrack-loading-bar { animation: none !important; } }
 
+
+/* TRIAL ONLY (orbit layout mock-ups, 30 Nov 2026) */
+.st-seg-fit .dash-options-list-option, .st-seg-rows .dash-options-list-option { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.st-seg-rows { flex-wrap: wrap; }
+.st-seg-rows .dash-options-list-option:nth-child(4) { border-left: 0; }
+.st-seg-rows .dash-options-list-option:nth-child(n+4) { border-top: 1px solid var(--st-control); }

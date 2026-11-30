@@ -54,7 +54,8 @@ DATASET_ENCODINGS = {"br": ".json.br", "gzip": ".json.gz"}
 
 # The list view's columns from the objects dataset: what it shows, plus the element set it places objects with
 LIST_COLUMNS = list(dict.fromkeys(["satcat_id", "object_name", "object_id", "object_type", "operational_status",
-                                   "orbit_class", "launch_year", "owner_country", *OMM_FIELDS_OBJECTS.values()]))
+                                   "orbit_class", "flag_highly_elliptical", "launch_year", "owner_country",
+                                   *OMM_FIELDS_OBJECTS.values()]))
 
 
 def _detail_records(dataset):

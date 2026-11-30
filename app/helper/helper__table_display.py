@@ -24,7 +24,7 @@ def create_table_mapping():
     # Every object type, from the objects dataset (owner, 27 Nov 2026: debris and rocket bodies in the list, with
     # their type); the keys are the dataset's field names
     tbl_mapping = {"object_name": "Name", "object_type": "Type", "satcat_id": "SATCAT Number",
-                   "operational_status": "Status", "orbit_class": "Orbit", "launch_year": "Year of Launch",
+                   "operational_status": "Status", "orbit_class": "Orbit", "shape": "Shape", "launch_year": "Year of Launch",
                    "owner_country": "Owner", "lat": "Latitude", "lon": "Longitude", "alt": "Altitude (km)",
                    "Datetime": "Datetime (UTC)"}
     return tbl_mapping
@@ -45,6 +45,8 @@ def format_table_data(dff, time_now):
     dff.loc[unnamed, "object_name"] = "Not yet named (" + dff.loc[unnamed, "object_id"].fillna("?") + ")"
     dff["object_type"] = dff["object_type"].map(TYPE_LABELS).fillna(dff["object_type"])
     dff["launch_year"] = dff["launch_year"].astype("Int64")
+    # Shape: named only when it applies (D-067; owner, 30 Nov 2026), so sorting the column groups them
+    dff["shape"] = dff["flag_highly_elliptical"].eq(1).map({True: "Highly elliptical", False: None})
     dff["lat"] = round(dff["lat"], 2)
     dff["lon"] = round(dff["lon"], 2)
     dff["alt"] = round(dff["alt"]).astype(int)

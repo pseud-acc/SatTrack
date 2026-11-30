@@ -35,7 +35,7 @@ def create_data_filters(df):
     @return options: dict of filter options for the dropdowns, checkboxes and the launch-year slider
     '''
     options = {}
-    options["orbit"] = ["LEO","MEO","GEO","GSO","HEO"]
+    options["orbit"] = list(ORBIT_CLASSES)
     options["owner"] = list(np.sort(df.Owner.unique()))
     options["launchvehicle"] = list(np.sort(df.LaunchVehicleClass.unique()))
     options["purpose"] = sorted(list(set(sum([a.split("/") for a in df.Purpose.unique()], []))))
@@ -54,9 +54,18 @@ JUNK_TYPES = ["ROCKET BODY", "DEBRIS"]
 # The status control's choices (roadmap 3.3b: Active / Inactive / All, one at a time) and the statuses each one keeps.
 STATUS_CHOICES = {"Active": ["Active"], "Inactive": ["Inactive"], "All": ["Active", "Inactive"]}
 
+# The five orbit classes, in display order (D-067): the values of the data's orbit_class, which the pipeline sets from
+# each object's period, inclination and eccentricity (GCAT's orbit classes; NASA Earth Observatory's names).
+ORBIT_CLASSES = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
+                 "Very high Earth orbit"]
+# Tracker links made before D-067 carry the old codes (?orbit=GEO). They are read as the class that replaced each one
+# (HEO was every orbit slower than 24.65 h, now "Very high Earth orbit"); links are the only place a code is accepted.
+OLD_ORBIT_CODES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+                   "GEO": "Geostationary orbit", "HEO": "Very high Earth orbit"}
+
 # What the tracker opens with (owner, 26 Nov 2026; roadmap 3.3a): every active payload in any orbit class.
 DEFAULT_STATUS = "Active"
-DEFAULT_ORBITS = ["LEO", "MEO", "GEO", "GSO", "HEO"]
+DEFAULT_ORBITS = list(ORBIT_CLASSES)
 DEFAULT_TYPES = ["PAYLOAD"]
 
 # The launch-year slider's fixed bounds: 1958 (the first launches still catalogued) to the current year (UTC). The

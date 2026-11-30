@@ -574,7 +574,7 @@
       ]
     },
     "orbit_class": {
-      "title": "Orbit type",
+      "title": "Orbit",
       "x-kind": "string",
       "x-source": "fct__satellite_master.orbit_class",
       "oneOf": [

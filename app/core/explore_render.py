@@ -11,6 +11,10 @@ import html, math, re
 from collections import Counter as C_
 from urllib.parse import quote as _q
 
+from app.helper.helper__app_data import ORBIT_CLASSES
+
+LOW, MED, GSYN, GSTAT, VHIGH = ORBIT_CLASSES   # the data's orbit_class names (D-067)
+
 TR = "/sat_visualisation"
 CARD = {"Countries": "/explore/countries", "Launches": "/explore/launches", "Orbits": "/explore/orbits",
         "Constellations": "/explore/constellations", "Satellite systems": "/explore/systems", "Operators": "/explore/operators",
@@ -258,13 +262,13 @@ def render(A, topo):
                        f'<text class="onum" x="{x:.0f}" y="{h - 40}" text-anchor="{anchor}">{n(count)}</text>'
                        f'<text class="osub" x="{x:.0f}" y="{h - 20}" text-anchor="{anchor}">{"working" if narrow else "working satellites"}</text>')
         if narrow:
-            lab(6, "Low", "to 2,000 km", oc["LEO"]["w"])
-            lab(R(16000), "Medium", "to 35,786 km", oc["MEO"]["w"], "middle")
-            lab(R(35786) - 8, "Geostationary", "35,786 km", oc["GEO"]["w"] + oc["GSO"]["w"], "end")
+            lab(6, "Low", "to 2,000 km", oc[LOW]["w"])
+            lab(R(16000), "Medium", "to 34,700 km", oc[MED]["w"], "middle")
+            lab(R(35786) - 8, "Geosynchronous ring", "35,786 km", oc[GSTAT]["w"] + oc[GSYN]["w"], "end")
         else:
-            lab(R(0) + 6, "Low Earth orbit", "up to 2,000 km", oc["LEO"]["w"])
-            lab(R(12000), "Medium Earth orbit", "2,000 to 35,786 km", oc["MEO"]["w"])
-            lab(R(35786) - 12, "Geostationary and geosynchronous", "35,786 km", oc["GEO"]["w"] + oc["GSO"]["w"], "end")
+            lab(R(0) + 6, "Low Earth orbit", "up to 2,000 km", oc[LOW]["w"])
+            lab(R(12000), "Medium Earth orbit", "2,000 to 34,700 km", oc[MED]["w"])
+            lab(R(35786) - 12, "Geostationary and geosynchronous", "35,786 km", oc[GSTAT]["w"] + oc[GSYN]["w"], "end")
         for alt, name in ((420, "ISS"), (20200, "GPS")) if narrow else ((420, "ISS, 420 km"), (20200, "GPS, 20,200 km")):
             x = R(alt)
             out.append(f'<circle class="pin" cx="{x:.1f}" cy="{cy}" r="4"/><text class="note" x="{x + 8:.1f}" y="{cy + 22}">{name}</text>')
@@ -336,7 +340,7 @@ def render(A, topo):
     cards = [
         ("Countries", f'{sum(1 for c in A["countries"] if c["w"])}', "countries and organisations own a working satellite", choropleth(tips=False)),
         ("Launches", f'{len(A["sites"])}', "launch sites put today's objects in orbit", site_map(labels=False)),
-        ("Orbits", n(oc["LEO"]["w"]), "working satellites are in low Earth orbit", "@@ORBITS@@"),
+        ("Orbits", n(oc[LOW]["w"]), "working satellites are in low Earth orbit", "@@ORBITS@@"),
         ("Constellations", f'{len(A["constellations"])}', "constellations, from Starlink to Orbcomm", "@@CONS@@"),
         ("Satellite systems", f'{len(A["systems"])}', "systems, including GPS, Galileo and Beidou", "@@SYS@@"),
         ("Operators", n(A["operator_count"]), "operators run a working satellite", "@@OPS@@"),
@@ -369,13 +373,18 @@ def render(A, topo):
     st = A["sites"]
 
     # ---------------------------------------------------------------- 5 orbits
-    ONAME = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous", "GEO": "Geostationary", "HEO": "Highly elliptical"}
-    orows = [dict(oc[k], name=ONAME[k], href=flt(orbit=k, status="All", types="all")) for k in ("LEO", "MEO", "GSO", "GEO", "HEO")]
+    orows = [dict(oc[k], name=k, href=flt(orbit=k, status="All", types="all")) for k in ORBIT_CLASSES]
+    he = A.get("highly_elliptical", {})
+    he_t = sum(he.get(k, 0) for k in "wird")
     orbits = frame("orbits", "explore",
                    crumbs("Orbits") + '<h1 class="ptitle">Where satellites fly</h1>'
                    '<p class="plede">Almost every working satellite stays close to the Earth. The drawing below is to scale.</p>'
                    + f'<div class="panel"><div class="phead"><h2>The orbit bands, to scale</h2></div>{orbit_svg}'
-                   f'<p class="hint">{n(oc["HEO"]["w"])} more working satellites are on highly elliptical orbits that cross these bands.</p></div>'
+                   f'<p class="hint">Geostationary and geosynchronous satellites share one ring: they fly at the same height. '
+                   f'Geostationary ones stay over one spot on the equator; the others drift or swing north and south. '
+                   f'{n(oc[GSTAT]["t"])} geostationary and {n(oc[GSYN]["t"])} geosynchronous objects; the bars below count them separately.</p>'
+                   f'<p class="hint">{n(he_t)} objects, {n(he.get("w", 0))} of them working satellites, fly highly elliptical orbits: '
+                   f'they come close at one end and swing far out at the other, so they cross these bands. They are counted by their period.</p></div>'
                    + f'<div class="panel"><div class="phead"><h2>Working satellites by altitude</h2></div>{alt_chart()}{alt_chart(True)}'
                    '<p class="hint">Altitude is the average of each orbit\'s highest and lowest points. The altitude axis is stretched so the low orbits can be read.</p></div>'
                    + f'<div class="panel"><div class="phead"><h2>Everything in each band</h2>{legend("wird")}</div><div class="bars">{bar_rows(orows, "wird", orows[0]["t"])}</div>'
@@ -662,7 +671,7 @@ def render(A, topo):
     def ccard(c, lead=False):
         info = CI[c["name"]]
         m = info["mission"] or "Communications"
-        facts = (f'<div class="cfacts"><span>{icon(m)}{MSHORT.get(m, m)}</span><span>{esc(ONAME.get(info.get("orbit"), "") + ", " if info.get("orbit") else "")}{n(int(round(info["alt"], -1)))}\u00a0km</span><span>{esc(info["operator"] or "")}</span></div>')
+        facts = (f'<div class="cfacts"><span>{icon(m)}{MSHORT.get(m, m)}</span><span>{esc(info["orbit"] + ", " if info.get("orbit") else "")}{n(int(round(info["alt"], -1)))}\u00a0km</span><span>{esc(info["operator"] or "")}</span></div>')
         yrs = info["years"]
         first = min(int(y) for y in yrs) if yrs else ""
         inact = f' · {n(c["i"])} inactive' if c["i"] else ""
@@ -684,9 +693,10 @@ def render(A, topo):
 
     # ---------------------------------------------------------------- satellite systems (29 Nov: like the constellations)
     SI = A.get("system_info", {})
-    OCOL = {"LEO": "leo", "MEO": "meo", "GSO": "geo", "GEO": "geo", "HEO": "heo"}
-    ORAD = {"LEO": 20.0, "MEO": 36.0, "GSO": 52.0, "GEO": 52.0, "HEO": 64.0}
-    OSHORT = {"LEO": "low Earth", "MEO": "medium Earth", "GSO": "geosynchronous", "GEO": "geostationary", "HEO": "highly elliptical"}
+    # Geosynchronous and geostationary share one ring and colour: the same height (owner, 30 Nov 2026)
+    OCOL = {LOW: "leo", MED: "meo", GSYN: "geo", GSTAT: "geo", VHIGH: "heo"}
+    ORAD = {LOW: 20.0, MED: 36.0, GSYN: 52.0, GSTAT: 52.0, VHIGH: 64.0}
+    OSHORT = {LOW: "low Earth", MED: "medium Earth", GSYN: "geosynchronous", GSTAT: "geostationary", VHIGH: "very high Earth"}
 
     def system_rings(orbs):
         """One dot per working satellite, on the ring of its orbit band (not to scale)."""
@@ -777,7 +787,7 @@ def render(A, topo):
             out.append(f'<div class="urow" data-tip="{tip}"><span class="bname">{esc(r["name"])}</span><span class="usq">{sq}</span><span class="bval">{n(tot)}</span></div>')
         return "".join(out) + "</div>"
 
-    jorb = [dict(oc[k], name=ONAME[k]) for k in ("LEO", "MEO", "GSO", "GEO", "HEO") if k in oc]
+    jorb = [dict(oc[k], name=k) for k in ORBIT_CLASSES if k in oc]
     jall = sorted(A["countries"], key=lambda r: -(r["i"] + r["r"] + r["d"]))
     jown = jall[:10]
     if len(jall) > 10:
@@ -812,8 +822,8 @@ def render(A, topo):
 
     short = lambda nm: nm.split(" (")[0] if len(nm) > 16 else nm
     summary = (summary
-               .replace("@@ORBITS@@", trio([(band("leo"), n(oc["LEO"]["w"]), "Low Earth"), (band("meo"), n(oc["MEO"]["w"]), "Medium Earth"),
-                                            (band("geo"), n(oc["GEO"]["w"] + oc["GSO"]["w"]), "Geo­stationary")]))
+               .replace("@@ORBITS@@", trio([(band("leo"), n(oc[LOW]["w"]), "Low Earth"), (band("meo"), n(oc[MED]["w"]), "Medium Earth"),
+                                            (band("geo"), n(oc[GSTAT]["w"] + oc[GSYN]["w"]), "Geo­synchronous ring")]))
                .replace("@@CONS@@", trio([(swarm(c["w"], c["i"], per=100), n(c["w"]), c["name"]) for c in cn[:3]], "pics"))
                .replace("@@SYS@@", trio([(system_rings(SI.get(x["name"], {}).get("orbits") or {}), n(x["w"]), short(x["name"])) for x in sy[:3]], "pics"))
                .replace("@@OPS@@", trio([(ticon(k), n(own_by.get(k, 0)), TNAME[k].split(" and ")[0]) for k in ("com", "civ", "def", "aca")], "four")))

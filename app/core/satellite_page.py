@@ -39,7 +39,7 @@ SCRIPT = REPO_ROOT / "static" / "pages" / "satellite.js"
 
 # The fields the page reads, written out (docs/app-data-contract.md names them all)
 OBJECT_FIELDS = ("satcat_id", "object_id", "object_name", "object_type", "epoch", "orbital_period", "inclination",
-                 "eccentricity", "operational_status", "orbit_class", "owner_country", "launch_year",
+                 "eccentricity", "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year",
                  "mission_category_labels", "satellite_constellation_name", "primary_satellite_system_name",
                  "flag_space_station")
 DETAIL_FIELDS = ("jcat", "flag_catalog_match_uncertain", "object_type_source", "satellite_program",
@@ -222,6 +222,21 @@ def _orbit_help():
     return ORBIT_HELP
 
 
+# The Shape line (D-067; owner, 30 Nov 2026: shown "only when it applies"): GCAT's eccentricity boundary between its
+# MEO (0 to 0.50) and HEO (0.50 to 0.92) classes, applied at any period.
+SHAPE_HIGHLY_ELLIPTICAL = ("Highly elliptical", "comes close to the Earth at one end and swings far out at the other "
+                           "(eccentricity 0.50 or more; GCAT)")
+
+
+def orbit_words(rec):
+    """The orbit class's full name, with "highly elliptical" when the shape applies (headline and description)."""
+    help_ = _orbit_help().get(rec.get("orbit_class"))
+    name = help_[1] if help_ else rec.get("orbit_class")
+    if name and rec.get("flag_highly_elliptical") == 1:
+        name += ", highly elliptical"
+    return name
+
+
 def _rows(rows):
     """<dt>/<dd> pairs for (term, value, note, kind) rows that have a value. A note after the value is where it came
     from (kind "info", muted) or an uncertainty (anything else, the warning colour), as on the card."""
@@ -289,7 +304,9 @@ def sections(rec, det, group):
     period, oc = rec.get("orbital_period"), rec.get("orbit_class")
     help_ = _orbit_help().get(oc)
     out.append(_section("Orbit", [
-        ("Orbit class", f"{help_[0]} ({oc})" if help_ else oc, help_[2] if help_ else None, "info"),
+        ("Orbit class", help_[1] if help_ else oc, help_[3] if help_ else None, "info"),
+        ("Shape", SHAPE_HIGHLY_ELLIPTICAL[0] if rec.get("flag_highly_elliptical") == 1 else None,
+         SHAPE_HIGHLY_ELLIPTICAL[1], "info"),
         ("Period", f"{num(period, 1)} min ({num(1440 / period, 1)} orbits a day)" if period else None),
         ("Inclination", f"{num(rec['inclination'], 2)}°" if rec.get("inclination") is not None else None),
         ("Eccentricity", num(rec["eccentricity"], 5) if rec.get("eccentricity") is not None else None),
@@ -333,13 +350,11 @@ def headline(rec, det, group):
                 else (str(rec["launch_year"]) if rec.get("launch_year") else None))
     how = " ".join(x for x in (f"on {d['launch_vehicle_type']}" if d.get("launch_vehicle_type") else None,
                                f"from {d['site_name']}" if d.get("site_name") else None) if x)
-    oc = rec.get("orbit_class")
-    help_ = _orbit_help().get(oc)
     rows = [("Owner", (name_list(d.get("owner_org_names")) if det else None) or rec.get("owner_country")),
             ("Operator", operator_of(d)),
             ("Built by", name_list(d.get("manufacturer_org_names"))),
             ("Launched", f"{launched}{f' {how}' if how else ''}" if launched else None),
-            ("Orbit", f"{help_[0]} ({oc})" if help_ else oc)]
+            ("Orbit", orbit_words(rec))]
     if group:
         field, name, total, active = group
         rows.append(("Constellation" if field == "satellite_constellation_name" else "System",
@@ -357,9 +372,8 @@ def description(rec, det):
         how = " ".join(x for x in (f"on {d['launch_vehicle_type']}" if d.get("launch_vehicle_type") else None,
                                    f"from {d['site_name']}" if d.get("site_name") else None) if x)
         parts.append(f"Launched {launched}{f' {how}' if how else ''}")
-    help_ = _orbit_help().get(rec.get("orbit_class"))
-    if help_:
-        parts.append(f"{help_[0]} ({rec['orbit_class']})")
+    if orbit_words(rec):
+        parts.append(orbit_words(rec))
     parts.append(f"Sources: {SPACE_TRACK}; GCAT (J. McDowell)")
     return ". ".join(parts) + "."
 

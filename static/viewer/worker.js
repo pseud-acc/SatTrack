@@ -41,7 +41,7 @@
 //               {type: "error", id, error}
 
 const TYPES = ["PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"];
-const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operational_status", "orbit_class", "owner_country",
+const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country",
                 "launch_vehicle_brand", "mission_category_labels", "launch_year",
                 // the selection panel's headline (roadmap 3.4)
                 "epoch", "orbital_period", "inclination", "eccentricity", "satellite_constellation_name",
