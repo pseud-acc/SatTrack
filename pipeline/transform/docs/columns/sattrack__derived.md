@@ -715,7 +715,7 @@ Source: SatTrack-derived: see `int__jsr__org_satellite_org_lists`, `fct__satelli
 {% enddocs %}
 
 {% docs col__orbit_class %}
-One of five orbit classes SatTrack sets from Space-Track GP period, inclination and eccentricity, with GCAT's boundaries, as a code: LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit). E.g. `LEO` for the ISS (NORAD 25544); `GEO` for GOES 16 (NORAD 41866).
+One of five orbit classes SatTrack sets from Space-Track GP period, inclination and eccentricity, with GCAT's boundaries, as a code: LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit); the app shows NASA Earth Observatory's full names. E.g. `LEO` for the ISS (NORAD 25544); `GEO` for GOES 16 (NORAD 41866).
 
 Source: SatTrack-derived: see `helper__classify_orbit_class`, `int__spacetrack__satellite_catalogue`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; NASA Earth Observatory https://science.nasa.gov/earth/earth-observatory/catalog-of-earth-satellite-orbits/ (Batch 8).
 {% enddocs %}
