@@ -26,6 +26,9 @@ START_STATUS = "Active"
 START_ORBITS = ["LEO", "MEO", "GSO", "GEO",
                 "VHEO"]
 ORBIT_BUTTONS = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
+# The full class names the info cards show next to each code (D-067), written out here, not imported from the app
+ORBIT_NAMES = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
+               "Very high Earth orbit"]
 TIMEOUT = 60_000  # ms: figures render in software WebGL on CI runners
 PLOT_2D = "2d-earth-satellite-plot"
 
@@ -321,7 +324,7 @@ def test_pages_use_only_the_self_hosted_design(page, base_url, path, ready):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("orbit, name", list(zip(ORBIT_BUTTONS, START_ORBITS)))
+@pytest.mark.parametrize("orbit, name", list(zip(ORBIT_BUTTONS, ORBIT_NAMES)))
 def test_each_orbit_button_has_an_info_card_on_hover(page, base_url, orbit, name):
     """Owner, 26 Nov 2026: hovering an orbit button shows what that orbit class means; the button shows the
     abbreviation and the card names the class in full with it (D-067, owner's option a, 30 Nov 2026)."""
