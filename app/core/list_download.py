@@ -44,7 +44,7 @@ OBJECT_FIELDS = (
     "satcat_id", "object_id", "object_name", "object_type", "epoch", "mean_motion", "eccentricity", "inclination",
     "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar", "mean_motion_dot", "mean_motion_ddot",
     "rev_at_epoch", "element_set_no", "ephemeris_type", "classification_type", "orbital_period",
-    "operational_status", "orbit_class", "owner_country", "launch_year", "mission_category_labels",
+    "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year", "mission_category_labels",
     "ownership_class_labels", "launch_vehicle_brand", "site_location_country", "satellite_constellation_name",
     "primary_satellite_system_name", "satellite_system_names", "flag_space_station",
 )
@@ -250,6 +250,8 @@ def notes(table: dict, spec: dict, rows: int, now: datetime) -> list[str]:
         *[f"  {title}: {who} ({href}). {text}" for title, who, href, text in DATA_SOURCES],
         f"Caution: {CAUTION}",
         f"Columns: the field names of SatTrack's data contract (objects then object_detail). Definitions: {DOCS}",
+        "orbit_class: one of five classes by orbital period, edges from GCAT (J. McDowell), names from NASA Earth "
+        "Observatory. flag_highly_elliptical: 1 when the eccentricity is 0.50 or more (GCAT), in any class.",
         "A list in one cell is joined with a semicolon and a space. A gap is an empty cell.",
         "Text beginning with = + - or @ has a ' put in front so that a spreadsheet does not run it as a formula.",
         "Lines beginning with # are notes. In pandas: read_csv(path, comment='#')",

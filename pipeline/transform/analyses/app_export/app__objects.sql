@@ -37,6 +37,7 @@ with cte_fct__gp_elements as (
         , object_name
         , operational_status
         , orbit_class
+        , flag_highly_elliptical
         , owner_country
         , launch_year
         , mission_category_labels
@@ -74,6 +75,7 @@ with cte_fct__gp_elements as (
         , gp.orbital_period
         , sat.operational_status
         , sat.orbit_class
+        , coalesce(sat.flag_highly_elliptical, 0) as flag_highly_elliptical   -- no satellite-mart row: not flagged
         , sat.owner_country
         , sat.launch_year
         , sat.mission_category_labels
@@ -128,6 +130,7 @@ with cte_fct__gp_elements as (
         , cast(orbital_period as double) as orbital_period
         , cast(operational_status as varchar) as operational_status
         , cast(orbit_class as varchar) as orbit_class
+        , cast(flag_highly_elliptical as integer) as flag_highly_elliptical
         , cast(owner_country as varchar) as owner_country
         , cast(launch_year as bigint) as launch_year
         , cast(coalesce(mission_category_labels, []) as varchar[]) as mission_category_labels

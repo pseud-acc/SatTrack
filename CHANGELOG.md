@@ -19,6 +19,13 @@ When creating pull requests, use the following prefixes to indicate the type of 
 
 ## [Unreleased]
 
+### Changed
+- Orbit classes (D-067): objects are now sorted into five classes by how long one lap of the Earth takes, with the edges of GCAT (J. McDowell) and the names of NASA Earth Observatory: Low Earth orbit (under 2 h 7 min), Medium Earth orbit (to 23 h), Geosynchronous orbit (23 to 25 h, tilted or drifting), Geostationary orbit (GCAT's rule: a day's period, tilt up to 3°, near-circular) and Very high Earth orbit (over 25 h). "Highly elliptical" is no longer a class: those orbits swing far out and back, so they now count in the class their period puts them in, and the details card, the satellite page and the List View's new Shape column say "Highly elliptical" when it applies (eccentricity 0.50 or more). It is not a filter. Compared with before, 141 of the 32,631 objects in orbit (60 working) change class (28 Nov 2026 data), 27 of them (2 working) because Low Earth orbit now ends at 2 h 7 min instead of 2 h 8 min
+- The orbit filter's buttons read LEO · MEO · GSO · GEO · vHEO, each with a hover card giving the full name, height and rule; its label is "Orbit". The buttons no longer get cut off or make the control taller than the Status control
+- Downloads: the CSV's `orbit_class` column (and the app data file's `OrbitClass`) now holds the full class names, e.g. `Low Earth orbit` instead of `LEO`, and the CSV has a new `flag_highly_elliptical` column (1 or 0); a note at the top of the file explains both
+- Tracker links made before the change that name an orbit code (`?orbit=GEO`) still work: each code opens the class that replaced it (`HEO` opens Very high Earth orbit)
+- Explore: the Orbits view shows geostationary and geosynchronous satellites as one ring with a caption explaining the difference, and says how many objects fly highly elliptical orbits; the FAQ's orbit question explains the five classes and their sources
+
 ### Fixed
 - Globe time bar on phones: the folded bar (live badge, clock, UTC and "Time controls") stays on one line. On a phone with a larger text size, or one narrower than 390 px, "Time controls" wrapped onto a second line. The row now has tighter gaps and side padding; the buttons are still finger-sized
 - The web server runs 8 threads per worker instead of 4 (D-068), so a few slow downloads of the data files can no longer hold up other visitors whose requests reach the same worker

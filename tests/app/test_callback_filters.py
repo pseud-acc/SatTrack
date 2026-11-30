@@ -79,14 +79,14 @@ def test_filter_spec_starts_with_every_active_payload(callbacks):
 
 def test_filter_spec_follows_the_controls(callbacks):
     status, out = callbacks.call(SPEC, TYPES, **{TYPES: ["DEBRIS", "PAYLOAD"], STATUS: "All",
-                                                 "orbit-filter-checkbox.value": ["LEO"],
+                                                 "orbit-filter-checkbox.value": ["Low Earth orbit"],
                                                  "owner-filter-multi-dropdown.value": ["France", "Unknown"]})
     assert status == 200
     lo, hi = year_range(callbacks)
     assert out[f"{SPEC}.data"] == {"version": 1, "clauses": [
         {"field": "object_type", "op": "in", "value": ["PAYLOAD", "DEBRIS"]},          # display order
         {"field": "operational_status", "op": "in", "value": ["Active", "Inactive", None]},
-        {"field": "orbit_class", "op": "in", "value": ["LEO"]},
+        {"field": "orbit_class", "op": "in", "value": ["Low Earth orbit"]},
         {"field": "launch_year", "op": "between", "value": {"min": lo, "max": hi}},
         {"field": "owner_country", "op": "in", "value": ["France", None]},             # "Unknown" is null (D-032)
     ]}
@@ -182,8 +182,8 @@ def test_page_opens_with_the_count_of_active_payloads(callbacks, objects):
 @pytest.mark.parametrize("values, expect", [
     ({STATUS: "All"}, dict(status="All")),
     ({STATUS: "Inactive", TYPES: ["DEBRIS", "ROCKET BODY"]}, dict(status="Inactive", types=["DEBRIS", "ROCKET BODY"])),
-    ({"orbit-filter-checkbox.value": ["LEO"], STATUS: "All", TYPES: ["PAYLOAD", "DEBRIS"]},
-     dict(status="All", orbit=["LEO"], types=["PAYLOAD", "DEBRIS"])),
+    ({"orbit-filter-checkbox.value": ["Low Earth orbit"], STATUS: "All", TYPES: ["PAYLOAD", "DEBRIS"]},
+     dict(status="All", orbit=["Low Earth orbit"], types=["PAYLOAD", "DEBRIS"])),
     ({"launchyear-filter-slider.value": [2000, 2015]}, dict(year=[2000, 2015])),
     ({"orbit-filter-checkbox.value": []}, dict(orbit=[])),
     ({TYPES: []}, dict(types=[])),
@@ -203,7 +203,7 @@ def test_count_equals_the_store_spec_on_the_server(callbacks, app_module):
     """Q4: the count is the filter-spec store's spec, applied to the filter table."""
     from app.core import filter_spec
     from app.core.state import get_app_data
-    values = {STATUS: "All", TYPES: ["PAYLOAD", "ROCKET BODY"], "orbit-filter-checkbox.value": ["LEO", "MEO"]}
+    values = {STATUS: "All", TYPES: ["PAYLOAD", "ROCKET BODY"], "orbit-filter-checkbox.value": ["Low Earth orbit", "Medium Earth orbit"]}
     spec = callbacks.spec_for(values)
     table = get_app_data()["filter"]["table"]
     out = summary(callbacks, **values)
@@ -226,11 +226,11 @@ def test_chips_show_what_narrows_and_rows_show_their_values(callbacks):
         "types": "Payloads", "status": "Active"}
     assert start("filter-clear-all", "hidden") is True          # nothing differs from the opening values
     out = summary(callbacks, **{
-        STATUS: "All", TYPES: ["PAYLOAD", "DEBRIS"], "orbit-filter-checkbox.value": ["GEO", "LEO"],
+        STATUS: "All", TYPES: ["PAYLOAD", "DEBRIS"], "orbit-filter-checkbox.value": ["Geostationary orbit", "Low Earth orbit"],
         "owner-filter-multi-dropdown.value": ["France", "Japan", "Unknown"], "purpose-filter-multi-dropdown.value":
         ["Navigation"], "launchyear-filter-slider.value": [1990, 2005], f"{SEARCH_ID}.value": "25544"})
     assert shown_chips(out) == {
-        "types": "Payloads, Debris", "orbit": "Orbit type: LEO, GEO", "satcatid": "SATCAT number: 25544",
+        "types": "Payloads, Debris", "orbit": "Orbit: LEO, GEO", "satcatid": "SATCAT number: 25544",
         "owner": "Owner: France +2", "purpose": "Purpose: Navigation", "year": "Launch year: 1990–2005"}
     assert out["filter-clear-all.hidden"] is False
     assert [out[f"more-{r}-summary.children"] for r in ("owner", "launchvehicle", "purpose", "year")] == [

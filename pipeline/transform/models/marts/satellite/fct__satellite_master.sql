@@ -23,6 +23,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , launch_date_source
         , launch_year
         , orbit_class
+        , flag_highly_elliptical
         , orbit_regime
         , orbital_period
         , inclination
@@ -217,6 +218,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , coalesce(st.mission_details_source, 'none') as mission_details_source
         , st.mission_details_parent_jcat
         , sat.orbit_class
+        , sat.flag_highly_elliptical
         , sat.orbit_regime
         , sat.orbital_period
         , sat.inclination
@@ -316,6 +318,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , cast(mission_details_source as varchar) as mission_details_source
         , cast(mission_details_parent_jcat as varchar) as mission_details_parent_jcat
         , cast(orbit_class as varchar) as orbit_class
+        , cast(flag_highly_elliptical as integer) as flag_highly_elliptical
         , cast(orbit_regime as varchar) as orbit_regime
         , cast(orbital_period as double) as orbital_period
         , cast(inclination as double) as inclination

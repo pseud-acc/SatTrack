@@ -115,7 +115,8 @@ def check_security(page):
 
 # ---- journeys ---------------------------------------------------------------------------------------------------
 
-ALL_ORBITS = {"LEO", "MEO", "GEO", "GSO", "HEO"}
+ALL_ORBITS = {"Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
+              "Very high Earth orbit"}   # the five classes (D-067)
 
 
 def expected_shown(records, page, types, statuses):
@@ -189,7 +190,7 @@ def test_panel_type_switches_and_space_junk_mode_filter_the_globe_without_reload
     assert shown_ids(page) == want
 
     page.locator("#orbit-filter-checkbox").get_by_text("LEO", exact=True).click()   # a segment: click it
-    no_leo = {r["satcat_id"] for r in records if r["orbit_class"] == "LEO"}
+    no_leo = {r["satcat_id"] for r in records if r["orbit_class"] == "Low Earth orbit"}
     want = expected_shown(records, page, {"PAYLOAD"}, {"Active"}) - no_leo
     wait_until(page, f"() => window.sattrackViewer.shownIds().length === {len(want)}")
     assert shown_ids(page) == want
@@ -239,8 +240,8 @@ def test_panel_count_chips_and_clear_all_drive_the_globe(page, viewer_url):
 
     page.locator("#orbit-filter-checkbox").get_by_text("LEO", exact=True).click()
     changes = wait_for_filter(page, changes)
-    expect(page.locator("#chip-orbit")).to_contain_text("Orbit type: MEO, GEO, GSO, HEO")
-    leo = {r["satcat_id"] for r in records if r["orbit_class"] == "LEO"}
+    expect(page.locator("#chip-orbit")).to_contain_text("Orbit: MEO, GSO, GEO, vHEO")
+    leo = {r["satcat_id"] for r in records if r["orbit_class"] == "Low Earth orbit"}
     assert shown_ids(page) == want - leo
     expect(page.locator("#filter-count .st-count-n")).to_have_text(f"{browser_count(page):,}")
 

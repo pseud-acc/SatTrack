@@ -21,7 +21,9 @@ APP_DATA_DIR = REPO_ROOT / "tests" / "app_data"
 # here rather than taken from the app.
 STATUS_KEEPS = {"Active": ["Active"], "Inactive": ["Inactive"], "All": ["Active", "Inactive"]}
 ALL_STATUS = "All"
-ALL_ORBITS = ["LEO", "MEO", "GEO", "GSO", "HEO"]
+# The five orbit classes (D-067), in the panel's order
+ALL_ORBITS = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
+              "Very high Earth orbit"]
 EARTH_RADIUS_KM = 6378.137  # WGS 84 equatorial radius, the value the app uses
 MU_EARTH = 398600.4418      # km^3/s^2 (WGS 84)
 

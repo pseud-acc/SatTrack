@@ -22,7 +22,7 @@ def expand(spec):
     spec = copy.deepcopy(spec)
     if isinstance(spec, dict) and isinstance(spec.get("clauses"), str):
         n = int(re.fullmatch(r"REPEAT_(\d+)", spec["clauses"]).group(1))
-        spec["clauses"] = [{"field": "orbit_class", "op": "eq", "value": "LEO"} for _ in range(n)]
+        spec["clauses"] = [{"field": "orbit_class", "op": "eq", "value": "Low Earth orbit"} for _ in range(n)]
     for clause in spec.get("clauses", []) if isinstance(spec, dict) else []:
         if isinstance(clause.get("value"), str) and (m := re.fullmatch(r"LONG_(\d+)", clause["value"])):
             clause["value"] = "A" * int(m.group(1))

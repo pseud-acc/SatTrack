@@ -8,7 +8,7 @@
   "required": ["dataset", "schema", "count", "generated_at", "run_id", "key", "attribution", "caution", "records"],
   "properties": {
     "dataset": {"const": "objects"},
-    "schema": {"const": 2},
+    "schema": {"const": 3, "description": "3 since D-067: orbit_class holds the five full names; flag_highly_elliptical added."},
     "count": {"type": "integer", "minimum": 0, "description": "Number of records; equals the length of records."},
     "generated_at": {"type": "string", "format": "date-time", "description": "When the export wrote the file (UTC)."},
     "run_id": {"type": ["string", "null"], "description": "Pipeline run that built the tracking mart."},
@@ -29,7 +29,7 @@
         "epoch", "mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly",
         "bstar", "mean_motion_dot", "mean_motion_ddot", "rev_at_epoch", "element_set_no", "ephemeris_type",
         "classification_type", "orbital_period",
-        "operational_status", "orbit_class", "owner_country", "launch_year", "mission_category_labels",
+        "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year", "mission_category_labels",
         "ownership_class_labels", "launch_vehicle_brand", "site_location_country", "satellite_constellation_name",
         "primary_satellite_system_name", "satellite_system_names", "flag_space_station"
       ],
@@ -54,7 +54,8 @@
         "classification_type": {"type": "string", "minLength": 1, "maxLength": 1},
         "orbital_period": {"type": "number", "exclusiveMinimum": 0, "description": "Minutes."},
         "operational_status": {"$ref": "#/$defs/nullable_text"},
-        "orbit_class": {"$ref": "#/$defs/nullable_text"},
+        "orbit_class": {"anyOf": [{"enum": ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit", "Very high Earth orbit"]}, {"type": "null"}], "description": "One of five classes by orbital period, with GCAT's edges and NASA Earth Observatory's names (D-067); null when the object has no satellite-mart row yet."},
+        "flag_highly_elliptical": {"type": "integer", "enum": [0, 1], "description": "1 when the eccentricity is 0.50 or more (GCAT's boundary between its MEO and HEO classes), at any period, else 0 (D-067)."},
         "owner_country": {"$ref": "#/$defs/nullable_text"},
         "launch_year": {"type": ["integer", "null"]},
         "mission_category_labels": {"$ref": "#/$defs/labels"},

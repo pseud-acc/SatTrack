@@ -1,13 +1,18 @@
-{#- The live app's 5-class orbit rule (SatTrack app export_app_data.py), ported 2026-10-25.
-    LEO: period < 128 min and e < 0.25; GEO: mean motion 0.99-1.01 rev/day, e < 0.01, i < 1 deg;
-    GSO: period within 0.97-1.03 x 1436 min; MEO: 128 min <= period < 0.97 x 1436; else HEO. -#}
-{% macro helper__classify_orbit_class(period, ecc, mean_motion, inc) -%}
+{#- SatTrack's five orbit classes (D-067), by period, with GCAT's edges (https://planet4589.org/space/gcat/web/intro/orbits.html)
+    and NASA Earth Observatory's names ("Catalog of Earth Satellite Orbits"). First match wins:
+    Geostationary orbit: GCAT GEO/S, period 23:55.5-23:56.5 (1435.5-1436.5 min), inclination 0-3 deg, eccentricity 0-0.01 (ends included);
+    Low Earth orbit: period below 127 min (GCAT LEO "Up to 2:07");
+    Medium Earth orbit: 127 min up to 1380 min (GCAT MEO/HEO "2:07 - 23:00");
+    Geosynchronous orbit: 1380 to 1500 min (GCAT GEO/D, GEO/NS "23:00 - 25:00", both ends);
+    Very high Earth orbit: above 1500 min (GCAT VHEO "Above 25:00").
+    NULL when the period is NULL. A NULL inclination or eccentricity can't be geostationary, so it goes by period alone. -#}
+{% macro helper__classify_orbit_class(period, ecc, inc) -%}
 (case
     when {{ period }} is null then null
-    when {{ period }} < 128 and {{ ecc }} < 0.25 then 'LEO'
-    when {{ mean_motion }} between 0.99 and 1.01 and {{ ecc }} < 0.01 and {{ inc }} < 1 then 'GEO'
-    when {{ period }} between 1436 * 0.97 and 1436 * 1.03 then 'GSO'
-    when {{ period }} >= 128 and {{ period }} < 1436 * 0.97 then 'MEO'
-    else 'HEO'
+    when {{ period }} between 1435.5 and 1436.5 and {{ inc }} <= 3 and {{ ecc }} <= 0.01 then 'Geostationary orbit'
+    when {{ period }} < 127 then 'Low Earth orbit'
+    when {{ period }} < 1380 then 'Medium Earth orbit'
+    when {{ period }} <= 1500 then 'Geosynchronous orbit'
+    else 'Very high Earth orbit'
 end)
 {%- endmacro %}

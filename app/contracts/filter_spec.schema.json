@@ -594,9 +594,13 @@
               "const": "eq"
             },
             "value": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
+              "enum": [
+                "Low Earth orbit",
+                "Medium Earth orbit",
+                "Geosynchronous orbit",
+                "Geostationary orbit",
+                "Very high Earth orbit"
+              ]
             }
           }
         },
@@ -623,9 +627,13 @@
               "items": {
                 "anyOf": [
                   {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
+                    "enum": [
+                      "Low Earth orbit",
+                      "Medium Earth orbit",
+                      "Geosynchronous orbit",
+                      "Geostationary orbit",
+                      "Very high Earth orbit"
+                    ]
                   },
                   {
                     "type": "null"
@@ -658,9 +666,13 @@
               "items": {
                 "anyOf": [
                   {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
+                    "enum": [
+                      "Low Earth orbit",
+                      "Medium Earth orbit",
+                      "Geosynchronous orbit",
+                      "Geostationary orbit",
+                      "Very high Earth orbit"
+                    ]
                   },
                   {
                     "type": "null"
@@ -690,6 +702,13 @@
             }
           }
         }
+      ],
+      "x-values": [
+        "Low Earth orbit",
+        "Medium Earth orbit",
+        "Geosynchronous orbit",
+        "Geostationary orbit",
+        "Very high Earth orbit"
       ]
     },
     "owner_country": {

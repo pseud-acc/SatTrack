@@ -54,15 +54,15 @@ def test_uses_the_app_clock(sample_df, filters, t_ref):
     {},                                                  # starting state: everything
     {"status": "Active"},
     {"status": "Inactive"},
-    {"orbit": ["GEO"]},
-    {"orbit": ["LEO", "HEO"]},
+    {"orbit": ["Geostationary orbit"]},
+    {"orbit": ["Low Earth orbit", "Very high Earth orbit"]},
     {"satcatid": "first"},
     {"satname": "first"},
     {"owner": "most_common"},
     {"launchvehicle": "most_common"},
     {"purpose": ["Communications"]},
     {"year": [2000, 2010]},
-    {"status": "Active", "orbit": ["GEO"], "owner": "most_common", "year": [2000, 2026]},
+    {"status": "Active", "orbit": ["Geostationary orbit"], "owner": "most_common", "year": [2000, 2026]},
     # More baseline for the filter spec (2.2/2.3): multi-value selections, a single year, contradictions
     {"owner": "top_two"},
     {"launchvehicle": "top_two"},
@@ -116,7 +116,7 @@ def test_orbital_path_skips_points_after_decay(sample_df, filters, t_ref):
     points; the failed ones are dropped (with their times) instead of reaching the 2D hover labels as NaN, which
     raised in .astype(int). Elements: 16.3 rev/day with B* 0.05 decay ~28 min after epoch (sgp4 error 6)."""
     from app.helper.helper__plot_display import create_2d_scatter_hover_label
-    one = sample_df[(sample_df.OrbitClass == "LEO") & (sample_df.Eccentricity < 0.01)].iloc[[0]].copy()
+    one = sample_df[(sample_df.OrbitClass == "Low Earth orbit") & (sample_df.Eccentricity < 0.01)].iloc[[0]].copy()
     one["MeanMotion"], one["Bstar"], one["Epoch"] = 16.3, 0.05, t_ref.strftime("%Y-%m-%dT%H:%M:%S.%f")
     path = generate_orbital_path(one, 360, t_ref, False)
     assert 0 < len(path) < 360
@@ -129,7 +129,7 @@ def test_orbital_path_skips_points_after_decay(sample_df, filters, t_ref):
 def test_orbital_path(sample_df, filters, t_ref, eci):
     """One orbital period, `res` points from now; each point is the satellite's position at its own time
     (2D ground track) or, for the 3D orbit drawing, the inertial path whose first point is the satellite now."""
-    sat = sample_df[(sample_df.OrbitClass == "LEO") & (sample_df.Eccentricity < 0.01)].iloc[0]
+    sat = sample_df[(sample_df.OrbitClass == "Low Earth orbit") & (sample_df.Eccentricity < 0.01)].iloc[0]
     one, _, _, _ = run(sample_df, filters, satcatid=str(sat.SatCatId))
     res = 60
     path = generate_orbital_path(one, res, t_ref, eci)

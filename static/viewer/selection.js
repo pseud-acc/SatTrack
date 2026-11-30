@@ -34,9 +34,11 @@ const STATUS_SOURCE = {
   default_inactive: "no GCAT status record, so Inactive",
   space_track_object_type: "rocket bodies and debris are always Inactive (Space-Track type)",
 };
-// The orbit names of the filter panel's orbit hover cards (app/layouts/components/filters/orbit_filter.py ORBIT_HELP;
-// a browser test holds the two to the same names)
-// orbit_class holds the class's full name (D-067), so the card shows it as it is; "Over" is for geostationary objects
+// orbit_class holds the class's full name (D-067); the phone's small card shows the abbreviation of the filter's
+// buttons (app/helper/helper__app_data.py ORBIT_ABBREVIATIONS; a test holds the two to the same values). "Over" is
+// for geostationary objects.
+export const ORBIT_ABBREVIATIONS = { "Low Earth orbit": "LEO", "Medium Earth orbit": "MEO", "Geosynchronous orbit": "GSO",
+                                     "Geostationary orbit": "GEO", "Very high Earth orbit": "vHEO" };
 export const GEOSTATIONARY = "Geostationary orbit";
 const NEAR_LABELS = 20;                  // D-023
 const SECTIONS_KEY = "sattrack-open-sections";
@@ -707,14 +709,16 @@ export class Selection {
       if (this.peekLiveEl) this.peekLiveEl.textContent = "";
       return;
     }
-    // Orbit class with the height (owner, 28 Nov 2026: basic satellite info, on phones too), by its full name (D-067)
+    // Orbit class with the height (owner, 28 Nov 2026: basic satellite info, on phones too): the abbreviation on the
+    // phone's small card, the full name (D-067) in the panel
     const oc = this.record && this.record.orbit_class;
+    const abbr = oc && ORBIT_ABBREVIATIONS[oc];
     if (this.peekLiveEl) {
-      this.peekLiveEl.textContent = `${num(L.heightKm)} km${oc ? ` · ${oc}` : ""} · ${num(L.speedKms, 2)} km/s` +
+      this.peekLiveEl.textContent = `${num(L.heightKm)} km${oc ? ` · ${abbr || oc}` : ""} · ${num(L.speedKms, 2)} km/s` +
         (oc === GEOSTATIONARY ? ` · over ${num(Math.abs(L.lon), 1)}°${L.lon >= 0 ? "E" : "W"}` : "");
       this.peekLiveEl.title = oc || "";
     }
-    set(E.height, `${num(L.heightKm)} km` + (oc ? ` · ${oc}` : ""));
+    set(E.height, `${num(L.heightKm)} km` + (oc ? ` · ${abbr ? `${oc} (${abbr})` : oc}` : ""));
     set(E.speed, `${num(L.speedKms, 2)} km/s (${num(L.speedKms * 3600)} km/h)`);
     set(E.lon, `${num(Math.abs(L.lon), 1)}°${L.lon >= 0 ? "E" : "W"}`);
   }

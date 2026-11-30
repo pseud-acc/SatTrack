@@ -219,7 +219,7 @@ def test_geostationary_satellites_hold_longitude(sample_df, t_ref):
     """Active, near-circular, near-equatorial GEO satellites stay over one longitude: over 24 h each moves
     less than 0.3 deg. A wrong Earth-rotation rate (e.g. a solar instead of a sidereal day, ~1 deg/day)
     fails this."""
-    geo = sample_df[(sample_df["OrbitClass"] == "GEO") & (sample_df["Status"] == "Active")
+    geo = sample_df[(sample_df["OrbitClass"] == "Geostationary orbit") & (sample_df["Status"] == "Active")
                     & (sample_df["Inclination"] < 0.5) & (sample_df["Eccentricity"] < 0.001)]
     assert len(geo) >= 5, "the sample needs station-kept GEO satellites for this check"
     lon0 = positions(geo, t_ref)[:, 4]

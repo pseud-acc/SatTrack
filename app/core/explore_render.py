@@ -688,7 +688,7 @@ def render(A, topo):
                                     (f'{100 * cn[0]["w"] / T["w"]:.0f}%', "of all working satellites are Starlink")])
                            + '<div class="legend cleg"><span><i class="sw w dotsw"></i>One dot is 10 working satellites</span><span><i class="sw i dotsw"></i>10 inactive, still in orbit</span><span><i class="sw dotsw hollow"></i>Fewer than 10</span></div>'
                            + ccard(cn[0], True) + '<div class="ccards">' + "".join(ccard(c) for c in cn[1:]) + "</div>" + table(cn, "wi", "Constellation")
-                           + '<p class="srcline">Constellation membership from CelesTrak; mission, operator and launch dates from GCAT. Orbit type and altitude are those of the working satellites: the most common type, and the middle altitude.</p>')
+                           + '<p class="srcline">Constellation membership from CelesTrak; mission, operator and launch dates from GCAT. Orbit class and altitude are those of the working satellites: the most common class, and the middle altitude.</p>')
 
 
     # ---------------------------------------------------------------- satellite systems (29 Nov: like the constellations)
@@ -757,7 +757,7 @@ def render(A, topo):
                       '<span><i class="sw dotsw geo"></i>Geostationary or geosynchronous</span></div>'
                     + sys_sections + table(sy, "wi", "Satellite system", limit=40)
                     + '<p class="hint">Select a system to see its satellites on the globe.</p>'
-                    + '<p class="srcline">System membership from CelesTrak; purpose, owner and launch years from GCAT; orbit type from the latest orbit data (USSPACECOM via Space-Track.org). Rings are not to scale.</p>')
+                    + '<p class="srcline">System membership from CelesTrak; purpose, owner and launch years from GCAT; orbit class from the latest orbit data (USSPACECOM via Space-Track.org). Rings are not to scale.</p>')
 
     # ---------------------------------------------------------------- space junk
     KICON = {

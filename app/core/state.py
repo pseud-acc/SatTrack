@@ -33,7 +33,7 @@ sys.path.append("../../")
 # helper scripts
 from app.helper.helper__plot_display import (create_2d_layout, create_2d_figure)
 from app.helper.helper__table_display import create_table_mapping
-from app.helper.helper__app_data import create_data_filters, group_options
+from app.helper.helper__app_data import create_data_filters, group_options, upgrade_pre_d067
 from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
 from app.core.search_index import search_dataset
@@ -67,6 +67,15 @@ def _detail_records(dataset):
         return doc["records"] if doc.get("dataset") == "object_detail" else None
     except Exception:   # absent or unreadable: optional
         return None
+
+
+def _encode_dataset(doc):
+    """{encoding: bytes} for a dataset document the app changed (upgrade_pre_d067): Brotli and gzip, at
+    levels quick enough for start-up (the pipeline's files use the slowest, smallest settings)."""
+    import brotli
+    import gzip
+    body = json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return {"br": brotli.compress(body, quality=5), "gzip": gzip.compress(body, compresslevel=6, mtime=0)}
 
 
 def _dataset_entry(name, encoded):
@@ -213,6 +222,9 @@ def initialise_app_data():
     except filter_spec.MissingObjectsDataset as exc:
         print(f" - FATAL: {exc}", flush=True)
         raise
+    if upgrade_pre_d067(objects_doc):   # data from before D-067 (transitional, see the helper)
+        datasets["objects"] = _dataset_entry("objects", _encode_dataset(objects_doc))
+        print(" - Objects dataset predates D-067: orbit codes read as the new classes, highly elliptical flag added")
     filter_table = filter_spec.table_from_records(objects_doc["records"])
     options.update(group_options(filter_table))   # constellations and satellite systems (roadmap 3.14)
     # The list view's rows: every object type, with its element set (owner, 27 Nov 2026: debris and rocket bodies in

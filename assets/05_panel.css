@@ -135,7 +135,11 @@
    with the class "selected" when on; the input stays in the label (keyboard and screen readers) but is hidden. ---- */
 .st-seg { display: flex; border: 1px solid var(--st-control); border-radius: var(--st-r); overflow: hidden; }
 .st-seg .dash-options-list-option {
+  /* min-width 0 + nowrap: a label never wraps and never makes the control taller (D-067: "Very high" wrapped and the
+     pill grew to 53 px); equal widths from flex-basis 0 */
   flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
   justify-content: center;
   margin: 0 !important;
   padding: 6px var(--st-1) !important;
@@ -145,6 +149,8 @@
   text-align: center;
 }
 .st-seg .dash-options-list-option:first-child { border-left: 0; }
+/* Labels of different lengths (the orbit control, D-067): each button as wide as its label needs, the rest shared */
+.st-seg-fit .dash-options-list-option { flex: 1 1 auto; }
 .st-seg .dash-options-list-option-wrapper {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
@@ -312,10 +318,3 @@
 }
 @keyframes sattrack-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .sattrack-loading-bar { animation: none !important; } }
-
-
-/* TRIAL ONLY (orbit layout mock-ups, 30 Nov 2026) */
-.st-seg-fit .dash-options-list-option, .st-seg-rows .dash-options-list-option { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
-.st-seg-rows { flex-wrap: wrap; }
-.st-seg-rows .dash-options-list-option:nth-child(4) { border-left: 0; }
-.st-seg-rows .dash-options-list-option:nth-child(n+4) { border-top: 1px solid var(--st-control); }

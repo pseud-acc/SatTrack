@@ -20,8 +20,9 @@ from _support import APP_DATA_DIR, objects_sample
 from app.callbacks.callback_navbar import page_for
 
 VIEWS = ["summary", "countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]
-ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous", "GEO": "Geostationary",
-               "HEO": "Highly elliptical"}
+# The five orbit classes (D-067), written out: the data's orbit_class values
+ORBIT_CLASSES = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
+                 "Very high Earth orbit"]
 # the publishers the answers may cite: space agencies, the UN, and the app's own data sources
 SOURCE_HOSTS = {"www.esa.int", "sdup.esoc.esa.int", "orbitaldebris.jsc.nasa.gov", "science.nasa.gov", "spaceplace.nasa.gov",
                 "www.nasa.gov", "www.gps.gov", "www.unoosa.org", "www.space-track.org", "planet4589.org", "celestrak.org"}
@@ -92,8 +93,8 @@ def test_groups_match_plain_counts(agg, objects, kinds):
 
 def test_every_orbit_class_is_always_present(agg, objects, kinds):
     got = {r["name"]: r for r in agg["orbits"]}
-    assert set(got) >= set(ORBIT_NAMES)
-    for code in ORBIT_NAMES:
+    assert set(got) >= set(ORBIT_CLASSES)
+    for code in ORBIT_CLASSES:
         rows = objects[objects["orbit_class"] == code]
         assert got[code]["w"] == int((kinds[rows.index] == "w").sum()), code
         assert got[code]["t"] == len(rows), code
@@ -119,6 +120,25 @@ def test_system_details_come_from_its_working_satellites(agg, objects, kinds):
         assert info["orbits"] == rows["orbit_class"].value_counts().to_dict(), name
         members = objects[objects["satellite_system_names"].map(lambda v: name in (v or []))]
         assert (info["first"], info["latest"]) == (int(members["launch_year"].min()), int(members["launch_year"].max())), name
+
+
+def test_highly_elliptical_orbits_are_counted_across_the_classes(agg, objects, kinds):
+    """D-067: highly elliptical is a shape line, not a class; eccentricity 0.50 or more (GCAT), counted here from the
+    sample's own eccentricity."""
+    he = objects["eccentricity"] >= 0.50
+    assert he.sum() > 0 and objects.loc[he, "orbit_class"].nunique() > 1      # the sample's cross more than one class
+    assert agg["highly_elliptical"] == {k: int((he & (kinds == k)).sum()) for k in "wird"}
+
+
+def test_orbits_view_explains_the_shared_ring_and_the_highly_elliptical_line(client, objects, kinds):
+    page = visible(fragment(client, "orbits"))
+    oc = objects["orbit_class"]
+    assert (f"{int((oc == 'Geostationary orbit').sum()):,} geostationary and "
+            f"{int((oc == 'Geosynchronous orbit').sum()):,} geosynchronous objects") in page
+    he = objects["eccentricity"] >= 0.50
+    assert (f"{int(he.sum()):,} objects, {int((he & (kinds == 'w')).sum()):,} of them working satellites, fly highly "
+            "elliptical orbits") in page
+    assert not re.search(r"HEO", page)   # never the bare acronym (owner, 30 Nov 2026)
 
 
 def test_constellation_orbit_is_its_working_satellites_most_common(agg, objects, kinds):
@@ -203,7 +223,7 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
             if key in offered:
                 assert set(values) <= offered[key], href
             elif key == "orbit":
-                assert set(values) <= set(ORBIT_NAMES), href
+                assert set(values) <= set(ORBIT_CLASSES), href
             else:
                 assert (key, values) in (("status", ["All"]), ("status", ["Active"]), ("types", ["all"])), href
 
@@ -218,7 +238,7 @@ def test_summary_has_a_card_for_every_view(client):
 
 def test_summary_and_junk_state_the_samples_numbers(client, objects, kinds):
     junk = int((kinds != "w").sum())
-    leo = int(((kinds == "w") & (objects["orbit_class"] == "LEO")).sum())
+    leo = int(((kinds == "w") & (objects["orbit_class"] == "Low Earth orbit")).sum())
     summary = visible(fragment(client, "summary"))
     assert f"{leo:,} working satellites are in low Earth orbit" in summary
     assert f"{junk:,} inactive satellites, rocket bodies and pieces of debris" in summary
@@ -244,7 +264,7 @@ def test_constellation_cards_name_the_orbit_type(client, objects, kinds):
     working = objects[kinds == "w"]
     for name, rows in working.groupby("satellite_constellation_name"):
         top = rows["orbit_class"].value_counts()
-        assert any(f"{ORBIT_NAMES[code]}, " in page for code in top[top == top.max()].index), name
+        assert any(f"{code}, " in page for code in top[top == top.max()].index), name
         assert f"{name} {len(rows):,} working" in page, name
 
 
@@ -290,10 +310,9 @@ def test_faq_lists_seven_topics_each_opening_its_questions(client):
 def test_answers_quote_the_samples_numbers_and_the_agreed_words(client, objects, kinds):
     page = visible(fragment(client, "faq"))
     by_orbit = objects[kinds == "w"]["orbit_class"].value_counts()
-    leo, meo, geo = (int(by_orbit.get(k, 0)) for k in ("LEO", "MEO", "GEO"))
-    gso = int(by_orbit.get("GSO", 0))
-    assert (f"{leo:,} working satellites in low Earth orbit, {meo:,} in medium Earth orbit, "
-            f"{geo + gso:,} geostationary or geosynchronous.") in page
+    leo, meo, gso, geo, vheo = (int(by_orbit.get(k, 0)) for k in ORBIT_CLASSES)
+    assert (f"{leo:,} working satellites in low Earth orbit, {meo:,} in medium Earth orbit, {geo:,} geostationary, "
+            f"{gso:,} geosynchronous and {vheo:,} in very high Earth orbit.") in page
     counts = {k: int((kinds == k).sum()) for k in "wird"}
     assert (f"{counts['w']:,} working satellites, {counts['i']:,} inactive satellites, {counts['r']:,} rocket bodies and "
             f"{counts['d']:,} pieces of debris.") in page
@@ -339,8 +358,12 @@ def test_a_tracker_link_sets_only_what_the_panel_offers(app_module):
     name = name["value"] if isinstance(name, dict) else name
     assert preset_from(f"?constellation={name}", offered) == {"constellation": [name]}
     assert preset_from("?constellation=No+Such+Thing&owner=Nobody", offered) == {}
-    assert preset_from("?orbit=GEO&orbit=XYZ&status=All&types=all", offered) == {
-        "orbit": ["GEO"], "status": "All", "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"]}
+    assert preset_from("?orbit=Geostationary+orbit&orbit=XYZ&status=All&types=all", offered) == {
+        "orbit": ["Geostationary orbit"], "status": "All", "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"]}
+    # links made before D-067 carry the old codes: each opens the class that replaced it, in the panel's order
+    assert preset_from("?orbit=HEO&orbit=GEO&orbit=LEO", offered) == {
+        "orbit": ["Low Earth orbit", "Geostationary orbit", "Very high Earth orbit"]}
+    assert preset_from("?orbit=GSO&orbit=MEO", offered) == {"orbit": ["Medium Earth orbit", "Geosynchronous orbit"]}
     assert preset_from("?status=Deleted&types=some&unknown=1", offered) == {}
     assert preset_from(None, offered) == preset_from("", offered) == {}
 

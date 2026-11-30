@@ -12,7 +12,7 @@ from app.core.catalogue_summary import VIEWS, WELL_KNOWN, build_summary
 def obj(satcat_id, kind="PAYLOAD", status="Active", **kw):
     r = {"satcat_id": satcat_id, "object_type": kind, "operational_status": status,
          "satellite_constellation_name": None, "satellite_system_names": [], "owner_country": None,
-         "mission_category_labels": [], "orbit_class": "LEO"}
+         "mission_category_labels": [], "orbit_class": "Low Earth orbit"}
     r.update(kw)
     return r
 
@@ -32,15 +32,15 @@ OBJECTS = [
     obj(3, satellite_constellation_name="OneWeb", owner_country="United Kingdom",
         mission_category_labels=["Communications"]),
     obj(4, satellite_system_names=["GOES", "Search & Rescue (SARSAT)"], owner_country="United States",
-        mission_category_labels=["Meteorology (imaging)", "Communications"], orbit_class="GEO"),
-    obj(5, satellite_system_names=["GPS"], owner_country=None, orbit_class="MEO"),
+        mission_category_labels=["Meteorology (imaging)", "Communications"], orbit_class="Geostationary orbit"),
+    obj(5, satellite_system_names=["GPS"], owner_country=None, orbit_class="Medium Earth orbit"),
     obj(6, status="Inactive", satellite_constellation_name="Starlink", owner_country="United States"),   # not working
     obj(7, status=None, owner_country="France"),                                                         # no status
     obj(8, kind="ROCKET BODY", status="Inactive", owner_country="China"),
     obj(9, kind="DEBRIS", status="Inactive"),
     obj(10, kind="DEBRIS", status="Inactive"),
     obj(11, kind="UNKNOWN", status=None, orbit_class=None),
-    obj(25544, owner_country="United States", orbit_class="LEO"),
+    obj(25544, owner_country="United States", orbit_class="Low Earth orbit"),
 ]
 DETAILS = [
     det(1, operator_name="SpaceX", owner_org_names=["SpaceX"]),
@@ -71,7 +71,7 @@ def test_views_count_working_satellites_only_ranked_by_count_then_name():
     assert names(v["systems"]) == [("GOES", 1), ("GPS", 1), ("Search & Rescue (SARSAT)", 1)]   # ties by name
     assert names(v["countries"]) == [("United States", 4), ("United Kingdom", 1)]
     assert names(v["missions"]) == [("Communications", 4), ("Meteorology (imaging)", 1)]
-    assert names(v["orbits"]) == [("LEO", 4), ("GEO", 1), ("MEO", 1)]
+    assert names(v["orbits"]) == [("Low Earth orbit", 4), ("Geostationary orbit", 1), ("Medium Earth orbit", 1)]
     assert names(v["operators"]) == [("SpaceX", 2), ("NASA", 1), ("NOAA", 1), ("OneWeb", 1)]
 
 

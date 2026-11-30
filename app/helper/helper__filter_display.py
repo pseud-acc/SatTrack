@@ -15,7 +15,8 @@ Functions:
 
 from app.core import filter_spec
 from app.helper.helper__app_data import (sidebar_filter_spec, type_matches, OBJECT_TYPES, DEFAULT_STATUS,
-                                         DEFAULT_ORBITS, DEFAULT_TYPES, launch_year_bounds)
+                                         DEFAULT_ORBITS, DEFAULT_TYPES, ORBIT_ABBREVIATIONS,
+                                         launch_year_bounds)
 
 TYPE_LABELS = {"PAYLOAD": "Payloads", "ROCKET BODY": "Rocket bodies", "DEBRIS": "Debris"}
 
@@ -87,7 +88,7 @@ def _chips(c, name_of=lambda satcat_id: None):
     return {
         "types": ", ".join(types) if types else "No object type",
         "status": None if c["status"] == "All" else (c["status"] or "No status"),
-        "orbit": None if orbit == list(DEFAULT_ORBITS) else f"{lbl('orbit_class')}: {', '.join(orbit) or 'none'}",
+        "orbit": None if orbit == list(DEFAULT_ORBITS) else f"{lbl('orbit_class')}: {', '.join(ORBIT_ABBREVIATIONS[o] for o in orbit) or 'none'}",
         "satname": None if c["satname"] is None else f"{lbl('object_name')}: {c['satname']}",
         "satcatid": None if c["satcatid"] is None else (
             f"{name_of(c['satcatid'])} ({lbl('satcat_id')} {c['satcatid']})" if name_of(c["satcatid"])

@@ -116,7 +116,7 @@ def test_the_sample_follows_the_contract(sample_objects):
     """The committed sample has the envelope and keeps every object type (D-011). The pipeline validates the full
     JSON Schema; here the parts the app relies on are checked without the pipeline's validator."""
     d = sample_objects
-    assert d["dataset"] == "objects" and d["schema"] == 2 and d["key"] == "satcat_id"   # 2: D-047
+    assert d["dataset"] == "objects" and d["schema"] == 3 and d["key"] == "satcat_id"   # 2: D-047; 3: D-067
     assert d["count"] == len(d["records"])
     ids = [r["satcat_id"] for r in d["records"]]
     assert ids == sorted(set(ids))
