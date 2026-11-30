@@ -363,7 +363,7 @@ def test_orbit_names_match_the_filter_panel_and_the_contract():
     block = js[js.index("export const ORBIT_ABBREVIATIONS"):].split("};", 1)[0]
     assert dict(re.findall(r'"([^"]+)": "([^"]+)"', block)) == ORBIT_ABBREVIATIONS
     contract = json.loads((REPO_ROOT / "app" / "contracts" / "objects.schema.json").read_text(encoding="utf-8"))
-    classes = contract["properties"]["records"]["items"]["properties"]["orbit_class"]["anyOf"][0]["enum"]
+    classes = contract["$defs"]["record"]["properties"]["orbit_class"]["anyOf"][0]["enum"]
     assert list(ORBIT_ABBREVIATIONS) == classes
     assert re.search(r'export const GEOSTATIONARY = "([^"]+)"', js).group(1) in classes
     assert "HEO" not in ORBIT_ABBREVIATIONS.values()   # never the bare acronym (owner, 30 Nov 2026)

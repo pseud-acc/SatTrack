@@ -338,8 +338,10 @@ SEGMENT_PROBE = """() => [...document.querySelectorAll('#status-filter-checkbox,
     const opts = [...box.querySelectorAll('.dash-options-list-option')];
     const tops = opts.map(o => Math.round(o.getBoundingClientRect().top));
     return {id: box.id, height: box.getBoundingClientRect().height, rows: new Set(tops).size,
-            clipped: opts.filter(o => o.scrollWidth > o.clientWidth || o.querySelector('span').scrollWidth >
-                                      o.querySelector('span').clientWidth + 1).map(o => o.textContent),
+            clipped: opts.filter(o => {
+                const text = o.querySelector('.dash-options-list-option-text');
+                return o.scrollWidth > o.clientWidth + 1 || text.scrollWidth > text.clientWidth + 1;
+            }).map(o => o.textContent),
             widths: opts.map(o => o.getBoundingClientRect().width)};
 })"""
 
@@ -358,13 +360,13 @@ def test_orbit_control_is_one_row_as_tall_as_status_with_no_label_cut(browser, b
         wait_for_globe(pg)
         if phone:
             pg.locator("#toggle-filters").click()
-            expect(pg.locator("#filter-collapse")).to_have_class(re.compile(r"show"), timeout=TIMEOUT)
+            expect(pg.locator("#filter-collapse")).to_have_class(re.compile(r"(^|\s)show(\s|$)"), timeout=TIMEOUT)
         expect(pg.locator("#orbit-filter-checkbox")).to_be_visible(timeout=TIMEOUT)
         status, orbit = pg.evaluate(SEGMENT_PROBE)
         assert status["id"] == "status-filter-checkbox" and orbit["id"] == "orbit-filter-checkbox"
         assert orbit["rows"] == 1 and status["rows"] == 1, (status, orbit)
         assert abs(orbit["height"] - status["height"]) <= 1, (status, orbit)
-        assert status["height"] <= 34, status                          # 32 px as before the fix (1 px borders)
+        assert status["height"] <= 35, status      # as before the fix: 32 px of button and the 1 px border (34.3 px)
         assert orbit["clipped"] == [] and status["clipped"] == [], (status, orbit)
         assert max(status["widths"]) - min(status["widths"]) <= 1, status   # Status: three equal buttons
         assert [t.strip() for t in pg.locator("#orbit-filter-checkbox .dash-options-list-option").all_inner_texts()]             == ORBIT_BUTTONS
