@@ -73,7 +73,10 @@ retried at the next check (a copy in progress), not refused.
 
 ## Decision
 1. `app/core/data_reload.py`: each worker checks the source at most once per `SATTRACK_DATA_CHECK_SECONDS` (default
-   300; 0 turns checks off), at request time, in a background thread.
+   300; 0 turns checks off), at request time, in a background thread. Owner, 30 Nov 2026: keep 5 minutes ("if the
+   cost is only $0.007 a month for 5 mins and it has no noticeable impact on users then happy to use it"). 30 minutes
+   was considered: it would save under a cent a month, but the two workers check independently, so they could serve
+   different runs for up to one or two intervals.
 2. `SATTRACK_DATA_RELOAD`: `auto` (default) = `restart` under gunicorn with S3 (production), `swap` otherwise (local
    folders: CI's Heroku build check, development); `restart`, `swap`, `off` override. `restart` without gunicorn
    falls back to `swap`.
