@@ -310,8 +310,8 @@ def test_clock_follows_the_server_date_header(page, viewer_url):
         window.Date.now = Date.now; window.Date.parse = RealDate.parse; window.Date.UTC = RealDate.UTC; })();""")
     m = open_viewer(page, viewer_url)
     assert abs(m["clockOffsetMs"] + 3600e3) < 3000
-    shown = page.evaluate("Date.parse(document.querySelector('.sattrack-viewer-status').textContent"
-                          ".split('· ')[1].replace(' UTC', 'Z').replace(' ', 'T'))")
+    # the time bar shows the corrected time (D-065: the bar carries the time, the status line the count)
+    shown = page.evaluate("Date.parse(document.querySelector('.sattrack-timebar-clock').dateTime)")
     assert abs(shown - time.time() * 1000) < 10_000
 
 

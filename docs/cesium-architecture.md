@@ -147,6 +147,15 @@ flowchart LR
   simulation time; the main thread interpolates linearly between the two samples around the current time. Linear
   interpolation over 1 s is off by ~1 m in low orbit (midpoint error s²/8R), 110 m over 10 s. A small controller
   widens the step (0.25–10 s of simulation time) when the device is slow or play speed is high.
+- **Time** (D-065): Cesium's clock is the one clock everything reads. It starts live (the wall clock, corrected from
+  the server's `Date` header, at 1×); the time bar (`static/viewer/timebar.js`) can pause it, play it at up to 1000×
+  and move it up to a day either side of now. Above 1× the samples are up to 300 s apart, and between
+  samples that far apart each dot keeps its interpolated distance from the Earth's centre (7 km off for a typical
+  object at 300 s, against 87 km on the straight line); every change of time, play state or speed fetches fresh samples at
+  the spacing the new speed needs, so paused dots are exact and a faster clock starts only when its samples are in.
+  A keep-up guard lowers a play speed to what the worker can keep (a pass must fit in half the wall time one spacing
+  lasts) and says so. Orbit lines are drawn in the Earth-fixed frame of one moment and turned with the Earth each
+  frame. The bar has its own strip: the canvas ends above it.
 - **Engine** (D-029): the worker hides satellite.js behind `compute(dates) → positions`. 3.2 ships the JavaScript
   `propagate()` (correct NaN on failure, no `'wasm-unsafe-eval'`); the WASM `BulkPropagator` replaces it when
   day/night shadow dimming is built, adding the zero-vector guard, a parity-test row and the CSP entry.
@@ -160,7 +169,7 @@ flowchart LR
 | D-017 | Colour | By type by default; "Colour by" orbit class, status, owner or major constellation, with a legend |
 | D-018 | Information tiers | Hover label → click panel → full record in the list view |
 | D-019 | Selection | Single selection; panel toggles for orbit path (one period, past faded), follow camera, ground track (2D) |
-| D-020 | Time | Own scrubber ±1 day, Now, play speeds 1×–1000×; element age at the displayed time |
+| D-020 | Time | Own scrubber ±1 day, Now, play speeds 1×–1000×; element age at the displayed time (built: D-065) |
 | D-021 | 2D | One viewer for 3D, 2D and Columbus; the Plotly 2D tab is retired |
 | D-022 | Earth | Natural colour, self-hosted Natural Earth II (provisional: revisit with point styling) |
 | D-023 | Labels | Selected satellite, plus the ~20 nearest when zoomed in |

@@ -22,6 +22,8 @@
 //                                              sub-satellite points from half a period before ms to one after
 //               {type: "detail", id, satcatId} the object's object_detail record (D-054): the file is fetched once,
 //                                              on the first request, and kept; null when it has no record
+//               {type: "slow", id, ms}         for the browser tests of the keep-up guard (D-065): every compute pass
+//                                              from now on takes ms longer
 //               {type: "group", id, field, value}  how many objects (and how many Active) share a constellation or
 //                                              primary system
 // Messages out: {type: "meta", count, ids, types, active, generatedAt}  as soon as the data is parsed
@@ -48,7 +50,7 @@ const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operati
                 "satellite_system_names"];
 const TRACK_POINTS = 180;
 let engine = null, spec = null, rows = null, types = null, mask = null, pinned = null, sat = null, satrecs = null;
-let detailUrl = null, details = null;
+let detailUrl = null, details = null, slowMs = 0;
 
 // The record's field names are the warehouse's (D-009, D-010); satellite.js takes the CCSDS OMM keywords, which are
 // the same names upper-cased.
@@ -279,9 +281,15 @@ self.onmessage = async ({ data: msg }) => {
       self.postMessage({ type: "names", id: msg.id, names });
       return;
     }
+    if (msg.type === "slow") {
+      slowMs = Math.max(0, Number(msg.ms) || 0);
+      self.postMessage({ type: "slowed", id: msg.id, ms: slowMs });
+      return;
+    }
     if (msg.type === "compute") {
       const t0 = performance.now();
       const positions = engine.compute(msg.dates, !!msg.all);
+      if (slowMs) { const until = performance.now() + slowMs * msg.dates.length; while (performance.now() < until); }
       self.postMessage({ type: "positions", id: msg.id, dates: msg.dates, positions, ms: performance.now() - t0 },
                        positions.map((p) => p.buffer));
     }

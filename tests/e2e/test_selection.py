@@ -396,7 +396,10 @@ def test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view(bro
         wait_until(pg, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
         panel = pg.locator("#sattrack-select")
         globe, box = pg.locator("#globe").bounding_box(), panel.bounding_box()
-        assert box["width"] >= globe["width"] - 2 and box["y"] + box["height"] > globe["y"] + globe["height"] - 40
+        # at the bottom of the globe's canvas: since D-065 the time bar has its own strip under the canvas (inside
+        # #globe), and the card sits on top of the bar, never over it
+        bar = pg.locator("#sattrack-timebar").bounding_box()
+        assert box["width"] >= globe["width"] - 2 and bar["y"] - 40 < box["y"] + box["height"] <= bar["y"] + 1
         assert box["height"] < globe["height"] * 0.3                    # small: the globe stays visible
         expect(pg.locator(".sattrack-select-peek-live")).to_contain_text(" km · LEO · ")
         expect(pg.locator(".sattrack-select-facts")).to_be_hidden()
@@ -569,11 +572,13 @@ GLOBE_CONTROLS = {
 
 
 def test_every_globe_control_has_an_effect_check(page, base_url):
-    """Run as production does: every button on the globe outside the selection panel is listed above with its test
-    (the Filters drawer button shows only in full screen and is checked by the full-screen test)."""
+    """Run as production does: every button on the globe outside the selection panel and the time bar is listed above
+    with its test (the Filters drawer button shows only in full screen and is checked by the full-screen test; the time
+    bar's controls have the same check in tests/e2e/test_timebar.py)."""
     open_viewer(page, base_url)
     seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button')]
-        .filter(e => !e.closest('#sattrack-select') && e.id !== 'sattrack-select-pill' && e.getBoundingClientRect().width > 0)
+        .filter(e => !e.closest('#sattrack-select') && !e.closest('#sattrack-timebar') && e.id !== 'sattrack-select-pill'
+                     && e.getBoundingClientRect().width > 0)
         .map(e => e.id)"""))
     assert seen == set(GLOBE_CONTROLS)
     assert all(name in globals() for name in GLOBE_CONTROLS.values())
