@@ -239,9 +239,12 @@ def test_restart_mode_restarts_the_worker_and_its_replacement_frees_the_slot(sha
 
 def test_a_restarting_worker_stops_accepting_before_it_exits():
     """gthread closes connections it accepted but hasn't read when it stops: the listener leaves the worker's poller
-    first (stop_accepting), so new connections go to the other worker. Outside gunicorn it does nothing."""
+    first (stop_accepting), so new connections go to the other worker. Outside gunicorn it does nothing. The worker
+    reaches the app through gunicorn.conf.py's post_worker_init hook (Dash wraps the SIGTERM handler, so the handler
+    can't be used to find it)."""
+    import importlib.util
     import selectors
-    assert data_reload.stop_accepting(wait=0) is False   # pytest's own SIGTERM handler: not a gunicorn worker
+    assert data_reload.stop_accepting(wait=0) is False   # no gunicorn worker in this process
 
     class FakeGthreadWorker:
         def __init__(self):
@@ -251,17 +254,17 @@ def test_a_restarting_worker_stops_accepting_before_it_exits():
             self.sockets[0].listen()
             self.poller.register(self.sockets[0], selectors.EVENT_READ)
 
-        def handle_exit(self, sig, frame):
-            pass
-
     worker = FakeGthreadWorker()
-    previous = signal.signal(signal.SIGTERM, worker.handle_exit)
+    spec = importlib.util.spec_from_file_location("gunicorn_conf", REPO_ROOT / "gunicorn.conf.py")
+    conf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(conf)
     try:
+        conf.post_worker_init(worker)
         assert data_reload.stop_accepting(wait=0) is True
         assert not worker.poller.get_map()
         assert data_reload.stop_accepting(wait=0) is True   # twice: nothing left to remove, no error
     finally:
-        signal.signal(signal.SIGTERM, previous)
+        data_reload.set_gunicorn_worker(None)
         worker.sockets[0].close()
         worker.poller.close()
 

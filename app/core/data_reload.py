@@ -330,20 +330,26 @@ def release_memory():
 
 
 DRAIN_SECONDS = 2.0
+_gunicorn_worker = None   # set by gunicorn.conf.py's post_worker_init hook
 
 
-def stop_accepting(wait=DRAIN_SECONDS):
+def set_gunicorn_worker(worker):
+    global _gunicorn_worker
+    _gunicorn_worker = worker
+
+
+def stop_accepting(wait=DRAIN_SECONDS, worker=None):
     """Before a gunicorn worker restarts itself: stop taking new connections, then give the ones it has accepted a
     moment to be read. gunicorn's threaded worker (gthread) closes connections it has accepted but not yet read when
     it stops, which resets that visitor's request (found by tests/app/test_data_reload.py in CI). With the listener
     taken out of the worker's poller (under the worker's own lock, as gunicorn does when it re-registers keep-alive
     connections), new connections go to the other worker; requests already read finish within the graceful timeout.
 
-    The worker object is the owner of the SIGTERM handler gunicorn installed in this process. Returns False (and
-    waits for nothing) when that isn't a gthread worker: outside gunicorn, or another worker class.
+    The worker comes from gunicorn.conf.py (post_worker_init). Returns False (and waits for nothing) without one, or
+    when it isn't a gthread worker.
     """
-    worker = getattr(signal.getsignal(signal.SIGTERM), "__self__", None)
-    if worker is None or not all(hasattr(worker, a) for a in ("poller", "_lock", "sockets")):
+    worker = worker or _gunicorn_worker
+    if worker is None or not all(getattr(worker, a, None) is not None for a in ("poller", "_lock", "sockets")):
         return False
     with worker._lock:
         for sock in worker.sockets:

@@ -82,8 +82,11 @@ retried at the next check (a copy in progress), not refused.
    replacement frees the slot; the other worker then does the same at its next check. One worker always serves.
    Before the SIGTERM the worker stops accepting (its listener leaves gunicorn's poller, under the worker's lock) and
    waits 2 s: gunicorn's gthread worker closes connections it has accepted but not yet read when it stops, which
-   reset a request in the first CI run of the gunicorn test. This uses gthread's attributes (`poller`, `_lock`,
-   `sockets`; gunicorn is pinned `<24`); with another worker class it is skipped and the plain SIGTERM remains.
+   reset a request in the first CI run of the gunicorn test. The app gets its worker from gunicorn's
+   `post_worker_init` hook in a new `gunicorn.conf.py` (gunicorn reads it from the working directory, so the Procfile
+   is unchanged; Dash wraps the SIGTERM handler, so the handler can't be used to find the worker). This uses
+   gthread's attributes (`poller`, `_lock`, `sockets`; gunicorn is pinned `<24`); with another worker class it is
+   skipped and the plain SIGTERM remains.
 4. **Swap:** the worker takes the slot, builds and checks the new copy, puts it in service with one assignment, prunes
    the propagator cache to the new element sets (`keep_satrecs`), collects and `malloc_trim`s, frees the slot.
 5. **Request pinning:** `get_app_data()` returns the same copy for the whole request (`flask.g`), so a page or callback
