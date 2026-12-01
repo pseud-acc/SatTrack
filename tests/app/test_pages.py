@@ -77,7 +77,7 @@ def test_hero_states_the_samples_own_numbers_in_the_agreed_words(callbacks, obje
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
 
 
-@pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq"] + [f"/explore/{k}" for k in VIEWS])
+@pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq", "/about"] + [f"/explore/{k}" for k in VIEWS])
 def test_every_link_leads_somewhere(callbacks, path):
     """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
     or without a selection hash), or a publisher's site."""
@@ -146,7 +146,23 @@ def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
         "Public element sets must not be used for conjunction (collision) assessment.")
 
 
-@pytest.mark.parametrize("path", ["/", "/sources"])
+def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_sources(callbacks):
+    """D-071 (owner, 1 Dec 2026): the creator's name and role only (no picture, no LinkedIn or email); the repo and
+    its issues; one line pointing to Sources instead of repeating the credits and the caution."""
+    tree = page(callbacks, "/about")
+    assert text(by_id(tree, "about-creator")) == "Francis Nwobu Creator and maintainer"
+    assert by_id(tree, "about-repo")["props"]["href"] == "https://github.com/pseud-acc/SatTrack"
+    assert by_id(tree, "about-issues")["props"]["href"] == "https://github.com/pseud-acc/SatTrack/issues"
+    assert by_id(tree, "about-sources")["props"]["href"] == "/sources"
+    assert sorted(links(tree)) == sorted(["https://github.com/pseud-acc/SatTrack",
+                                          "https://github.com/pseud-acc/SatTrack/issues", "/sources"])
+    whole = text(tree)
+    for repeated in ("USSPACECOM", "CC BY", "conjunction", "linkedin", "@"):
+        assert repeated.lower() not in whole.lower(), repeated
+    assert not [n for n in walk(tree) if n.get("type") == "Img"]
+
+
+@pytest.mark.parametrize("path", ["/", "/sources", "/about"])
 def test_no_claim_the_app_cannot_back(callbacks, path):
     whole = text(page(callbacks, path)).lower()
     for claim in ("open source", "open-source", "pass overhead", "15,000+"):
