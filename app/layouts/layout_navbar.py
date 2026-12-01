@@ -8,9 +8,9 @@ Function:
     create_navbar: the top bar component.
 
 The links (owner's N2 choice, 28 Nov 2026, D-059): Overview, Tracker, an Explore menu (the summary and one page per
-view, each with a line saying what it is), Sources and FAQ.
+view, each with a line saying what it is), Sources and FAQ; About added after FAQ (owner, 1 Dec 2026, D-071).
 
-The ids navbar-toggler, navbar-collapse, nav-home, nav-viz, nav-explore, nav-sources and nav-faq are used by app/callbacks/callback_navbar.py and the
+The ids navbar-toggler, navbar-collapse, nav-home, nav-viz, nav-explore, nav-sources, nav-faq and nav-about are used by app/callbacks/callback_navbar.py and the
 tests; keep them.
 """
 
@@ -75,6 +75,7 @@ def create_navbar():
                                 className="st-nav-menu"),
                             dbc.NavItem(dbc.NavLink("Sources", href="/sources", id="nav-sources")),
                             dbc.NavItem(dbc.NavLink("FAQ", href="/faq", id="nav-faq")),
+                            dbc.NavItem(dbc.NavLink("About", href="/about", id="nav-about")),
                         ],
                         className="st-nav",
                         navbar=True,

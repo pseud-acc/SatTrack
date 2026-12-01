@@ -1264,3 +1264,19 @@ clock; T6b over T6a.
 **Evidence.** Player row on one line at 360/390/412 px with 100% and 115% text, live and not live, except 360 px at
 115% not live (needs ~300 px of ~275; strict xfail). Dots at +6 h and âˆ’24 h set through the tape and the skips match
 Python sgp4 within 7.3 m.
+
+## D-071 An About page: who made SatTrack, the code, how to get in touch (amends D-059)
+**Status:** Accepted, 2026-12-01 (owner). **Component:** the pages and top bar (`app/layouts/layout_pages.py`,
+`layout_navbar.py`). Record: [D-071](decisions/D-071-about-page.md).
+
+**Context.** The owner asked for a basic About page linking the GitHub repo and naming them as creator; the first
+mock-up repeated the Sources page's credits ("sources page and about page have duplicated info").
+
+**Decision.** Keep both pages with one job each ("A is preference"). About, after FAQ in the top bar: a one-line
+intro; Francis Nwobu, "Creator and maintainer", with no picture and no LinkedIn or email; the GitHub repo; one line
+pointing to Sources for the data; GitHub Issues for contact. Sources is unchanged.
+
+**Rejected.** Merging Sources into About (moves the N2 Sources tab, changes every `/sources` link).
+
+**Evidence.** Page, router, active-link and link tests include `/about`; the e2e journey and the phone-fit check
+cover it.

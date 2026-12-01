@@ -111,6 +111,11 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     expect(page.locator(".x-qa:visible")).to_have_count(0)
     page.locator("#nav-sources").click()
     expect(page.locator("#sources-caution")).to_be_visible()
+    page.locator("#nav-about").click()
+    expect(page.locator("#about-creator")).to_contain_text("Francis Nwobu", timeout=TIMEOUT)
+    expect(page.locator("#nav-about")).to_have_class(re.compile(r"\bactive\b"))
+    page.locator("#about-sources").click()
+    expect(page.locator("#sources-caution")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
 
@@ -141,7 +146,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         for path, ready in (("/", ".x-qcard"), ("/explore", ".x-card"), ("/explore/operators", ".x-ttile"),
                             ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-ktile"),
                             ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
-                            ("/faq", ".x-thead"), ("/sources", "#sources-caution")):
+                            ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
             pg.goto(base_url + path, wait_until="domcontentloaded")
             expect(pg.locator(ready).first).to_be_visible(timeout=TIMEOUT)
             assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1, path
