@@ -1238,3 +1238,29 @@ buttons); `vHEO` (not GCAT's spelling; mixed case).
 **Evidence.** 28 Nov 2026 warehouse, 32,631 in orbit: Low 28,436, Medium 2,406, Geosynchronous 1,274, Geostationary
 430, Very high 85; highly elliptical 1,353 (32 active); 141 objects (60 active) change class. Rebuilt with codes:
 the same counts.
+
+## D-070 The time bar as a player: skip a day either side of play, and a tape you slide (amends D-065)
+**Status:** Accepted, 2026-12-01 (owner). **Component:** the time bar (`static/viewer/timebar.js`, `viewer.css`).
+Record: [D-070](decisions/D-070-time-bar-skip-and-tape.md). (D-069 is used by the parked PR #108.)
+
+**Context.** The owner asked for a rework of D-065's controls for laptop and phone, tried three rounds of mock-ups and
+found the Â±1 day slider "isn't great": ~12 minutes a pixel on a phone, and silent about where you are.
+
+**Decision.** One player row on every device: skip back a day Â· play/pause Â· skip forward a day, the badge, the clock,
+Speed (fast-forward icon; "I'm fine with the fast forward"). Under it, rows that fold: away from live (with Back to
+live), the speeds, and a tape marked in clock times that slides under a pointer (1 h = 120 px; drag, or keys). The
+clock is the tape's button (T6b) and a skip opens it too; skips move exactly a day from the time shown, kept within a
+day of now. Back to live keeps the tape open ("Back to live - keep tape open. Agree"); every row starts folded on every
+device ("Bands start folded - agree"). Narrow bars are laid out by the bar's own width, so raised text behaves like a
+narrower screen.
+
+**Why.** Owner, 1 Dec 2026: "Mixture of T3 (1 day ahead buttons on left hand side) + time slider in T4. Preference is
+to be able to slide but can click ahead"; the tape "should be foldable"; skips should open the same view as the
+clock; T6b over T6a.
+
+**Rejected.** T1 the slider made usable, T2 step buttons, T5 an exact-time field, T6a the tape behind a third button
+(it overflowed the owner's 412 px phone at 115% text whenever not live).
+
+**Evidence.** Player row on one line at 360/390/412 px with 100% and 115% text, live and not live, except 360 px at
+115% not live (needs ~300 px of ~275; strict xfail). Dots at +6 h and âˆ’24 h set through the tape and the skips match
+Python sgp4 within 7.3 m.
