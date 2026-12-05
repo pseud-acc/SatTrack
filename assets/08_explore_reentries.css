@@ -42,9 +42,10 @@
 .x-frame .x-rx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: 12px; margin-top: 14px; }
 .x-frame .x-rx-tile { display: flex; gap: 10px; align-items: flex-start; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; min-width: 0; }
 .x-frame .x-rx-tile .x-sw { margin-top: 9px; flex: none; }
-.x-frame .x-rx-count { font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.x-frame .x-rx-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .x-frame .x-rx-name { font-weight: 600; }
-.x-frame .x-rx-pct { margin-left: 10px; font-size: 18px; font-weight: 700; color: var(--fg); }   /* the share, clearly visible (owner) */
+.x-frame .x-rx-pct { font-size: 26px; font-weight: 700; color: var(--fg); }   /* the share leads (owner) */
+.x-frame .x-rx-n { font-size: 14px; font-weight: 400; color: var(--muted); }   /* the count, quieter, with its unit */
 .x-frame .x-rx-def { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
 .x-frame .x-rx-gcat { margin: 4px 0 0; font-size: 12.5px; font-weight: 400; font-style: italic; color: var(--muted); opacity: .85; }   /* GCAT's exact wording, quieter */
 .x-frame [data-rx-how="all"] .x-rx-how-recent, .x-frame [data-rx-how="recent"] .x-rx-how-all { display: none; }

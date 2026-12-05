@@ -191,4 +191,6 @@ def test_gcats_wording_needs_no_hover_and_each_share_is_shown(client, built):
     for k, count in built["how_all"].items():
         if k in ("R", "L", "D"):
             p = 100 * count / built["total"]
-            assert f'{count:,}<span class="x-rx-pct">{"&lt;0.1%" if p < 0.05 else f"{p:.1f}%"}</span>' in text, k
+            pct = "&lt;0.1%" if p < 0.05 else f"{p:.1f}%"
+            assert (f'<span class="x-rx-pct">{pct}</span><span class="x-rx-n">{count:,} object{"" if count == 1 else "s"}</span>'
+                    in text), k

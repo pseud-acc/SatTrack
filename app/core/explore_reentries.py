@@ -244,8 +244,9 @@ def _how_block(counts, total, interp, cls):
     def share(v):
         p = 100 * v / max(total, 1)
         return "<0.1%" if 0 < p < 0.05 else f"{p:.1f}%"
-    tiles = "".join(f'<div class="rx-tile"><i class="sw rx-{c}"></i><div><div class="rx-count">{n(counts[k])}'
-                    f'<span class="rx-pct">{esc(share(counts[k]))}</span></div>'
+    # The share leads, large and white; the count follows, smaller and grey, with its unit (owner, 5 Dec 2026)
+    tiles = "".join(f'<div class="rx-tile"><i class="sw rx-{c}"></i><div><div class="rx-count"><span class="rx-pct">{esc(share(counts[k]))}</span>'
+                    f'<span class="rx-n">{n(counts[k])} object{"" if counts[k] == 1 else "s"}</span></div>'
                     f'<div class="rx-name">{esc(interp.get(k, (k, ""))[0])}</div>'
                     f'<p class="rx-def">{esc(plain(interp.get(k, ("", ""))[1]))}</p>{gcat(k)}</div></div>'
                     for k, c in HOW if counts.get(k))
