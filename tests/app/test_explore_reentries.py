@@ -103,7 +103,7 @@ def test_each_way_of_coming_down_shows_gcats_wording(client, frames):
     text = fragment(client)
     for interp in summary["reentry_status_interpretation"].unique():
         if summary.loc[summary["reentry_status_interpretation"] == interp, "object_count"].sum():
-            assert f"GCAT's wording|{html_escape(interp)}" in text
+            assert f'<p class="x-rx-gcat">GCAT: “{html_escape(interp)}”</p>' in text   # printed, not hover-only
 
 
 def test_switches_start_on_their_first_choice(client):
@@ -118,10 +118,11 @@ def test_the_recent_table_is_newest_first_and_unlinked(client, frames):
     recent, _, _ = frames
     text = fragment(client)
     table = text[text.index('<table class="x-rx-table">'):text.index("</table>")]
-    rows = re.findall(r'<tr class="x-rx-row', table)
-    assert len(rows) == min(40, len(recent))
+    rows = re.findall(r'<tr class="x-rx-row[^>]*>', table)
+    assert len(rows) == len(recent)                                               # every one is in the page (owner, 5 Dec)
+    assert sum("hidden" not in r for r in rows) == min(40, len(recent))           # the first page shows without JavaScript
     names = re.findall(r"<td data-l=\"Name\"><b>([^<]+)</b>", table)
-    newest = recent.sort_values(["descent_date", "jcat"], ascending=False)["gcat_name"].head(40).tolist()
+    newest = recent.sort_values(["descent_date", "jcat"], ascending=False)["gcat_name"].tolist()
     assert [html_unescape(n) for n in names] == newest
     assert "<a " not in table                                                     # owner, 5 Dec: unlinked
 
@@ -181,3 +182,32 @@ def test_the_explore_card_previews_with_pictures_not_bars(client, frames):
     for code, name in (("R", "Reentered"), ("L", "Landed"), ("D", "Deorbited")):
         count = int(summary.loc[summary["reentry_status_code"] == code, "object_count"].sum())
         assert f"<b>{count:,}</b><small>{name}</small>" in card
+
+
+def test_gcats_wording_needs_no_hover_and_each_share_is_shown(client, built):
+    """Owner, 5 Dec 2026: hover/tap does not work on phones, so GCAT's wording is printed under each description; the
+    shares stay clearly visible beside the counts."""
+    text = fragment(client)
+    assert not re.search(r'<p class="x-rx-def"[^>]*data-tip', text)
+    for k, count in built["how_all"].items():
+        if k in ("R", "L", "D"):
+            p = 100 * count / built["total"]
+            pct = "&lt;0.1%" if p < 0.05 else f"{p:.1f}%"
+            assert (f'<span class="x-rx-pct">{pct}</span><span class="x-rx-n">{count:,} object{"" if count == 1 else "s"}</span>'
+                    in text), k
+
+
+def test_the_list_filters_by_how_they_came_down_with_counts(client, frames):
+    """Owner, 5 Dec 2026: the full list, with a filter on "How". Each way of coming down has a button with its count
+    over the last 12 months; each row carries its type and way so the browser can filter (tests/e2e)."""
+    recent, summary, _ = frames
+    text = fragment(client)
+    names = dict(zip(summary["reentry_status_code"], summary["reentry_status_name"]))
+    cls = {"R": "re", "L": "la", "D": "de", "LF": "fl"}
+    for code, count in recent["reentry_status_code"].value_counts().items():
+        assert f'data-rx-key="status" data-rx-val="{cls[code]}" aria-pressed="false">{names[code]} <b>{count:,}</b>' in text
+    how_buttons = re.findall(r'<button type="button" data-rx-key="status"[^>]*>(.*?)</button>', text)
+    assert how_buttons and not any("x-sw" in b for b in how_buttons)            # colour in the list means type only
+    assert f"Showing {min(40, len(recent))} of {len(recent):,}, newest first" in text
+    assert re.search(r'<tr class="x-rx-row x-rx-k-p" data-k="p" data-h="(re|la|de|fl)"', text)
+

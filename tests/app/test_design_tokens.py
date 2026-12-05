@@ -101,10 +101,22 @@ NON_TEXT = 3.0   # WCAG 1.4.11, control borders and icons
     # "Colour by" (D-072): the key's swatches on the panel and the dots on the globe's dark backdrop
     *[(f"--st-cat-{k}", bg, NON_TEXT) for k in ("1", "2", "3", "4", "5", "6", "other")
       for bg in ("--st-panel", "--st-globe")],
+    # how objects came down (D-075): swatches on the panel, map pins on the page background
+    *[(f"--st-how-{k}", bg, NON_TEXT) for k in ("re", "la", "de", "fl") for bg in ("--st-panel", "--st-bg")],
 ])
+
 def test_token_contrast(fg, bg, minimum):
     t = tokens()
     assert contrast(t[fg], t[bg]) >= minimum, f"{fg} on {bg}: {contrast(t[fg], t[bg]):.2f} < {minimum}"
+
+
+def test_how_colours_are_not_type_colours():
+    """Re-entries (owner, 5 Dec 2026): the ways of coming down have their own palette, so a reader never takes one for
+    an object type (Reentered was Payload's blue)."""
+    t = tokens()
+    types = {t["--st-payload"], t["--st-rocket"], t["--st-debris"]}
+    hows = [t[f"--st-how-{k}"] for k in ("re", "la", "de", "fl")]
+    assert len(set(hows)) == 4 and not types & set(hows)
 
 
 def test_data_colours_are_d017s():

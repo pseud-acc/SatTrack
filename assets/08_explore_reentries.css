@@ -2,7 +2,7 @@
    x- prefix every Explore view gets. Colours are the design tokens: object types as on the globe (D-017), the ways
    of coming down from the "Colour by" palette (--st-cat-*, D-072). The switches set a data-rx-* attribute on their
    panel (assets/09_explore.js); these rules show what each value selects. */
-.x-frame { --rx-re: var(--st-cat-1); --rx-la: var(--st-cat-5); --rx-de: var(--st-cat-2); --rx-fl: var(--st-cat-4); }
+.x-frame { --rx-re: var(--st-how-re); --rx-la: var(--st-how-la); --rx-de: var(--st-how-de); --rx-fl: var(--st-how-fl); }
 .x-frame .x-sw.x-rx-p { background: var(--w); }
 .x-frame .x-sw.x-rx-r { background: var(--r); }
 .x-frame .x-sw.x-rx-d { background: var(--d); }
@@ -42,10 +42,12 @@
 .x-frame .x-rx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: 12px; margin-top: 14px; }
 .x-frame .x-rx-tile { display: flex; gap: 10px; align-items: flex-start; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; min-width: 0; }
 .x-frame .x-rx-tile .x-sw { margin-top: 9px; flex: none; }
-.x-frame .x-rx-num { font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.x-frame .x-rx-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .x-frame .x-rx-name { font-weight: 600; }
-.x-frame .x-rx-pct { font-size: 13px; color: var(--muted); }
-.x-frame .x-rx-def { margin: 6px 0 0; font-size: 14px; color: var(--muted); cursor: help; }
+.x-frame .x-rx-pct { font-size: 26px; font-weight: 700; color: var(--fg); }   /* the share leads (owner) */
+.x-frame .x-rx-n { font-size: 14px; font-weight: 400; color: var(--muted); }   /* the count, quieter, with its unit */
+.x-frame .x-rx-def { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.x-frame .x-rx-gcat { margin: 4px 0 0; font-size: 12.5px; font-weight: 400; font-style: italic; color: var(--muted); opacity: .85; }   /* GCAT's exact wording, quieter */
 .x-frame [data-rx-how="all"] .x-rx-how-recent, .x-frame [data-rx-how="recent"] .x-rx-how-all { display: none; }
 
 /* how long they stayed up */
@@ -57,6 +59,9 @@
 .x-frame .x-rx-median { stroke: var(--fg); stroke-width: 2.5; }
 .x-frame .x-rx-mlabel { fill: var(--fg); font-size: 13px; font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
 .x-frame .x-rx-rowlab { font-weight: 600; }
+.x-frame .x-rx-lab-p { fill: var(--w); }
+.x-frame .x-rx-lab-r { fill: var(--r); }
+.x-frame .x-rx-lab-d { fill: var(--d); }
 .x-frame .x-rx-keyline { display: inline-block; width: 3px; height: 14px; background: var(--fg); }
 
 /* still in orbit, by decade of launch */
@@ -97,8 +102,13 @@
 .x-frame .x-rx-nw { white-space: nowrap; }
 .x-frame .x-rx-muted { color: var(--muted); }
 .x-frame .x-rx-unsure { color: var(--st-cat-2); font-weight: 700; cursor: help; }
-.x-frame [data-rx-type="p"] .x-rx-row:not(.x-rx-k-p), .x-frame [data-rx-type="r"] .x-rx-row:not(.x-rx-k-r),
-.x-frame [data-rx-type="d"] .x-rx-row:not(.x-rx-k-d) { display: none; }
+/* the list's filters and paging are set by assets/09_explore.js (rows get the hidden attribute) */
+.x-frame .x-rx-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.x-frame .x-rx-switch button b { font-weight: 600; color: var(--muted); }
+.x-frame .x-rx-listinfo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.x-frame .x-rx-more { font: inherit; font-size: 14px; padding: 6px 16px; min-height: 36px; border: 1px solid var(--control); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
+.x-frame .x-rx-more:hover { border-color: var(--accent); }
+.x-frame .x-rx-more[hidden], .x-frame .x-rx-table tr[hidden] { display: none; }   /* beats the phone rows' display */
 
 @container (max-width: 700px) {
   .x-frame .x-rx-crow { grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 8px; }
@@ -111,5 +121,4 @@
   .x-frame .x-rx-table td.x-rx-num { font-weight: 400; }
   .x-frame .x-rx-table td:first-child { display: block; }
   .x-frame .x-rx-table td:first-child::before { content: none; }
-  .x-frame [data-rx-type="all"] .x-rx-row:nth-child(n+11) { display: none; }
 }
