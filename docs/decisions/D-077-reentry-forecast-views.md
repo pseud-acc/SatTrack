@@ -47,8 +47,8 @@ Measured on 5 Dec 2026 from the live `reentry_predictions` and `objects` dataset
 With `reentry_predictions` published, Explore › Re-entries has four addresses, each drawn per request because what
 they say depends on the time:
 
-- `/explore/reentries`: the overview. "Coming down soon" (how many, the next, the soonest four, how many just came
-  down) beside "History" (the last 12 months' count, by type, GCAT's largest programme).
+- `/explore/reentries`: the overview. "Coming down soon" (how many, the next, the soonest one or two, how many just
+  came down; only as many as keep the panel level with History, owner 5 Dec 2026) beside "History" (the last 12 months' count, by type, GCAT's largest programme).
 - `/explore/reentries/soon`: figures; "Just came down" (final messages of the last 2 days, each with a small map);
   one map of every forecast's 10 km point, where a dot or a timeline row selects an object and shows its latitude
   band, its path and a line about it; the timeline (4 to 10 days); the table of every forecast.
@@ -82,7 +82,7 @@ sectoion, timeline stretching out is fine".
   export: states, figures and wording against plain pandas; the path against `sgp4` run directly on the element
   sets, passing within 1.5° of Space-Track's point read as east and more than 3° from it read as west; no forecasts;
   no dataset; the satellite page, the home row and the card.
-- `tests/e2e/test_explore_forecasts.py` (8 tests): the tabs, every timeline row and map dot (click and keyboard),
+- `tests/e2e/test_explore_forecasts.py` (9 tests): the tabs, the overview's two panels the same height, every timeline row and map dot (click and keyboard),
   nothing else is a button, the object page, the ways in from Explore and home, a 390 px phone with no sideways scroll.
 - Response times on the full 5 Dec data (laptop, Flask test client): Coming down soon 85 ms (18 objects with a forecast and 3 that
   just came down, each with its SGP4 path), an object's page 2 to 13 ms, the overview under 10 ms. No cache was needed.

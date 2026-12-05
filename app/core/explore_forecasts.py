@@ -40,7 +40,8 @@ TYPE_NAME = {"p": "Payload", "r": "Rocket body", "d": "Debris", "u": "Type not g
 NARROW_MINUTES = 45        # under this the window is about half an orbit: the path is drawn at full strength
 PATH_ORBITS = 3            # the path covers the window, at most this many orbits either side of the forecast time
 DOWN_DAYS = 2              # "Just came down": final messages of the last 2 days (the data is collected once a day)
-OVERVIEW_ROWS = 4
+OVERVIEW_ROWS = 2          # the overview's list, one fewer when the "came down" line is shown: the Coming down soon panel
+                           # then stands as tall as History beside it (owner, 5 Dec 2026)
 NORTH = 84
 
 
@@ -386,7 +387,7 @@ def render_overview(F, history, at):
         if nxt:
             lead += f'; the next {f_rel(nxt["last"]["due"], at)}, {f_window(nxt["last"]["window"])}'
         left.append(f'<p class="fx-lead">{lead}.</p><ul class="fx-short">')
-        for o in soon[:OVERVIEW_ROWS]:
+        for o in soon[:OVERVIEW_ROWS - (1 if downs else 0)]:
             st = F.state(o, at)
             left.append(f'<li><a href="{_link(o)}">{_chip(o)}<span>{esc(o["name"])}</span>{_hi(o)}</a>'
                         f'<span class="fx-when{" fx-due" if st == "due" else ""}">{when_text(o, st, at)}'

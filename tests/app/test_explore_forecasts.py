@@ -165,7 +165,8 @@ def test_overview_states_both_halves(client, soon, downs):
     hours = round((nxt["predicted_decay_epoch"] - at).total_seconds() / 3600)
     assert f"the next in {hours} h, {window(nxt['decay_window_minutes'])}" in words
     listed = re.findall(r'<li><a href="/explore/reentries/soon/(\d+)"', html)
-    assert listed == [str(i) for i in soon.index[:4]]                    # the soonest four, overdue ones first
+    # the soonest only (two without the "came down" line), so the panel stands as tall as History beside it
+    assert len(downs) > 0 and listed == [str(i) for i in soon.index[:1]]
     assert f"{len(downs)} came down in the last 2 days" in words
     recent = records("reentries_recent")
     assert f"{len(recent):,} objects came down in the last 12 months, about {len(recent) / 365:.0f} a day" in words

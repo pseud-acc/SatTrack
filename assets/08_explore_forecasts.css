@@ -30,6 +30,10 @@
 /* overview */
 .x-frame .x-fx-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .x-frame .x-fx-two > .x-panel { margin-top: 0; }
+/* the overview's two panels stand the same height, each with its button at the bottom (owner, 5 Dec 2026) */
+.x-frame #fx-overview .x-fx-two { align-items: stretch; }
+.x-frame #fx-overview .x-fx-two > .x-panel { display: flex; flex-direction: column; }
+.x-frame #fx-overview .x-fx-two > .x-panel > .x-cta { margin-top: auto; align-self: flex-start; }
 .x-frame .x-fx-lead { margin: 0 0 10px; font-size: 16px; }
 .x-frame .x-fx-short { list-style: none; margin: 0 0 12px; padding: 0; }
 .x-frame .x-fx-short li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }

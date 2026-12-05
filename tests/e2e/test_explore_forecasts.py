@@ -152,3 +152,19 @@ def test_every_part_fits_a_phone(browser, base_url):
     expect(pg.locator(".x-fx-funnel.x-narrow")).to_be_visible()
     expect(pg.locator(".x-fx-funnel.x-wide")).to_be_hidden()
     pg.close()
+
+
+def test_the_overviews_two_panels_stand_the_same_height(page, base_url):
+    """Owner, 5 Dec 2026: Coming down soon lists only as many forecasts as keep it level with History; side by side
+    the two panels are the same height with their buttons on one line."""
+    open_part(page, base_url)
+    box = lambda sel: page.locator(sel).bounding_box()
+    soon, history = box("#fx-ov-soon"), box("#fx-ov-history")
+    assert soon["y"] == history["y"] and abs(soon["height"] - history["height"]) < 1
+    go_soon, go_history = box("#fx-go-soon"), box("#fx-go-history")
+    assert abs((go_soon["y"] + go_soon["height"]) - (go_history["y"] + go_history["height"])) < 1
+    # and neither is stretched far beyond what it holds: the gap under the shorter one's text is under a row
+    gap = page.evaluate("""() => Math.max(...['fx-ov-soon', 'fx-ov-history'].map(id => {
+        const p = document.getElementById(id), b = p.querySelector('.x-cta'), prev = b.previousElementSibling;
+        return b.getBoundingClientRect().top - prev.getBoundingClientRect().bottom; }))""")
+    assert gap < 40
