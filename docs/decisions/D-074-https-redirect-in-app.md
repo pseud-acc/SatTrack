@@ -1,6 +1,6 @@
 # D-074 Plain HTTP is redirected to HTTPS inside the app (HSTS unchanged)
 
-**Status:** Proposed (awaiting owner) · **Date:** 2026-12-05 · **PRs:** this PR (`fix/https-redirect`)
+**Status:** Accepted (owner, 5 Dec 2026: "Happy to merge PRs 117 to 120") · **Date:** 2026-12-05 · **PRs:** this PR (`fix/https-redirect`)
 **Component:** every request (`app/core/viewer.py`, registered by `register_viewer`) · **Tier:** light (one hook,
 reversed by one PR; the hard-to-undo HSTS step is left to the owner)
 

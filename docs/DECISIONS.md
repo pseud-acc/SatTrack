@@ -1320,7 +1320,7 @@ Owner with Operator (the six largest owners cover ~91% of objects, the six large
 **Evidence.** Owner vs operator comparison on the 30 Nov 2026 warehouse (in the record); export, viewer and e2e tests.
 
 ## D-074 Plain HTTP is redirected to HTTPS inside the app (HSTS unchanged)
-**Status:** Proposed (awaiting owner), 2026-12-05. **Component:** every request (`app/core/viewer.py`).
+**Status:** Accepted, 2026-12-05 (owner). **Component:** every request (`app/core/viewer.py`).
 Record: [D-074](decisions/D-074-https-redirect-in-app.md).
 
 **Context.** `http://www.sattrackapp.com/` is served over plain HTTP (200, 5 Dec 2026); Heroku's router ends TLS
