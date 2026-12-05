@@ -178,13 +178,14 @@ def test_a_data_folder_without_datasets_still_loads(tmp_path):
 
 
 def test_a_dataset_the_app_does_not_use_yet_is_loaded_and_served(tmp_path, monkeypatch):
-    """The pipeline publishes the re-entry datasets (D-064) before any page reads them. A dataset the app has no
-    code for is loaded like the others and served at /data/<name>.json, whatever its key (here an aggregate's list
-    of fields) or caution (null: GCAT data only); the datasets the app does use are untouched."""
+    """The pipeline published the re-entry datasets (D-064) before any page read them (the Re-entries view, D-075,
+    came later). Any dataset is loaded like the others and served at /data/<name>.json, whatever its key (here an
+    aggregate's list of fields) or caution (null: GCAT data only); the other datasets are untouched. The sample's
+    own re-entry files are left out here so the folder holds only the one written below."""
     from app.core import data_files
     from app.core.state import read_app_csvs_from_dir
     for f in APP_DATA_DIR.iterdir():
-        if f.name != "README.md":
+        if f.name != "README.md" and not f.name.startswith(("reentr", "reentries")):
             (tmp_path / f.name).write_bytes(f.read_bytes())
     doc = {"dataset": "reentry_summary", "schema": 1, "count": 1, "generated_at": "2026-11-29T19:06:16+00:00",
            "run_id": "run_2026-11-29T031752Z", "key": ["descent_year", "sat_type_class", "reentry_status_code"],

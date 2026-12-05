@@ -53,3 +53,8 @@ that doesn't matter for the checks.
 [Space-Track.org](https://www.space-track.org/); launch, owner and mission details from
 [GCAT](https://planet4589.org/space/gcat/) (J. McDowell). Public element sets must not be used for
 conjunction (collision) assessment.
+
+The re-entry datasets (D-064, D-075): `reentry_summary` and `reentry_launch_cohorts` in full, and 120 of the
+`reentries_recent` records (every record that did not simply re-enter, and an even spread of the rest), exported from a
+local build of the 29 Nov 2026 GCAT warehouse with the D-075 fields (GCAT's programme and status wording). GCAT data
+only (CC BY 4.0).

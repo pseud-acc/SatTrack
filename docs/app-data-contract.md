@@ -211,6 +211,7 @@ update time (so the same data always gives the same file). 1,366 records, 33 kB 
 | `sat_type_class` | string | yes | `P` payload, `R` rocket stage, `C` component, `D` debris |
 | `gcat_launch_date`, `gcat_launch_date_precision` | string | yes | Launch date `%Y-%m-%d` and its GCAT precision |
 | `reentry_status_code`, `reentry_status_name` | string | no | GCAT's status code and its own description: `R` Reentered, `D` Deorbited, `L` Landed, `LF` Failed landing |
+| `reentry_status_interpretation` | string | no | GCAT's interpretation of the status code, verbatim from phases.html, in GCAT's shorthand (P the object it separated from, C the world it came down on, t1 and t2 the times), e.g. "Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay" (D-075) |
 | `flag_landed` | integer 1/0 | no | 1 when the object reached the surface |
 | `flag_reentry_status_uncertain` | integer 1/0 | no | 1 when GCAT marks the fate as uncertain |
 | `descent_date`, `descent_date_precision` | string | no | When it came down, `%Y-%m-%dT%H:%M:%S` UTC, and the GCAT precision |
@@ -219,10 +220,11 @@ update time (so the same data always gives the same file). 1,366 records, 33 kB 
 | `descent_longitude`, `descent_latitude` | number | yes | Degrees, east and north positive, when GCAT gives coordinates |
 | `flag_descent_location_uncertain` | integer 1/0 | yes | 1 when GCAT marks the location as uncertain; null without a location |
 | `current_owner_state_code` | string | yes | GCAT's code for the owner's country or body at re-entry (GCAT codes, not ISO) |
+| `satellite_program`, `satellite_program_family` | string | yes | GCAT's programme (psatcat `Program`, e.g. `Starlink 2MO S1`) and its family (the leading letters, e.g. `Starlink`); for a stage, part or debris, those of the payload its GCAT Parent chain leads to; null when GCAT gives none (D-075) |
 
 **`reentry_summary`** — key `["descent_year", "sat_type_class", "reentry_status_code"]`. Query:
 `app__reentry_summary.sql`; contract: `reentry_summary.schema.json`. One record per year of descent, kind of object
-and status code, with `reentry_status_name`, `flag_landed`, `object_count` and
+and status code, with `reentry_status_name`, `reentry_status_interpretation` (D-075), `flag_landed`, `object_count` and
 `median_days_from_launch_to_descent` (null when no object of the group has both dates). Behind re-entries per year by
 kind, how they came down and time in orbit. 424 records, 2.7 kB Brotli. Objects without a readable descent date or
 a broad type are left out.
