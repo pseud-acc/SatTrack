@@ -224,3 +224,12 @@ Source: SatTrack-derived. Each row names the model that computes it; the publish
 | # | Column | Model / macro | Definition (SatTrack-derived) | Primitives & decision |
 |---|---|---|---|---|
 | 1 | `flag_highly_elliptical` | `int__spacetrack__satellite_catalogue` → `fct__satellite_master` | 1 when the orbit's eccentricity is 0.50 or more, GCAT's boundary for its Highly Elliptical class, at any period; else 0. From Space-Track GP `ECCENTRICITY`. E.g. 1 for Chandra (CXO, NORAD 25867); 0 for the ISS. | **Detail:** GCAT orbit classes (https://planet4589.org/space/gcat/web/intro/orbits.html): MEO "Medium Earth Orbit" eccentricity 0.00–0.50, HEO "Highly Elliptical orbit" 0.50–0.92; SatTrack puts 0.50 itself on the highly elliptical side and applies it at every period, since its classes are by period only (owner, 29 Nov 2026: shape shown on cards "only when it applies", not a filter). A NULL eccentricity gives 0. Live DB 28 Nov 2026: 1,353 of 32,631 in-orbit objects, 32 of them active; e.g. Meridian 7 (NORAD 40296), a Molniya orbit, is `Medium Earth orbit` and 1. |
+
+## Batch 17: Re-entry forecasts (roadmap 7.5, D-076, added 2026-12-05)
+
+Source: SatTrack-derived. Each row names the model that computes it; the publishers of its inputs are cited in the definition.
+
+| # | Column | Model / macro | Definition (SatTrack-derived) | Primitives & decision |
+|---|---|---|---|---|
+| 1 | `flag_high_interest` | `int__spacetrack__reentry_prediction` → `fct__reentry_prediction` | 1 when Space-Track marks the re-entry high interest (TIP `HIGH_INTEREST` = `Y`: "payloads, objects ≥ 1m2 or objects that historically survive reentry"), 0 for `N`, null for any other value. E.g. 1 for object 40589 in Space-Track's example. | **Detail:** `tip_high_interest` as a flag (yes/no columns are 1/0 integers). |
+| 2 | `flag_latest_message` | `int__spacetrack__reentry_prediction` → `fct__reentry_prediction` | 1 for an object's most recent Space-Track TIP message (latest `MSG_EPOCH`, then highest `ID`), 0 for its earlier ones: the forecast in force for the object. E.g. 1 for message 5144 of object 40589, 0 for messages 5137 to 5143. | **Detail:** exactly one message per `satcat_id` holds 1. |

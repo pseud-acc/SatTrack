@@ -6,6 +6,10 @@ Space-Track.org, the USSPACECOM outlet for unclassified space domain awareness d
 Newest GP element set per on-orbit object (query `decay_date/null-val/epoch/>now-10`), in CCSDS OMM keywords ([CCSDS 502.0-B-3](https://public.ccsds.org/Pubs/502x0b3e1.pdf)). One row per `NORAD_CAT_ID`.
 {% enddocs %}
 
+{% docs tbl__spacetrack__tip %}
+Space-Track's TIP (Tracking and Impact Prediction) messages: its forecasts of when and where an object will re-enter, several per object as the re-entry nears ([example](https://www.space-track.org/documents/TIP%20message%20example.pdf)). Appended: one row per message `ID`, landed once and never changed (D-064, D-076). The location is where the object is "predicted to arrive at 10km altitude during its descent, not the predicted Earth impact location".
+{% enddocs %}
+
 {% docs src__jsr %}
 GCAT, the General Catalog of Artificial Space Objects by Jonathan C. McDowell ([planet4589.org/space/gcat](https://planet4589.org/space/gcat/)). Public TSV files; each carries its data update time in a `# Updated` row.
 {% enddocs %}

@@ -132,3 +132,124 @@ models:
       - name: inserted_by
         data_type: varchar
         description: '{{ doc("col__inserted_by") }}'
+  - name: fct__reentry_prediction
+    description: "One row per Space-Track TIP (Tracking and Impact Prediction) message: a forecast of when one object will re-enter, with Space-Track's uncertainty window, and the location above which it is predicted to arrive at 10 km altitude (not the predicted Earth impact location). Messages are kept as issued; flag_latest_message marks each object's forecast in force. Source: USSPACECOM via Space-Track.org. Roadmap 7.5, D-064, D-076."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__fct__reentry_prediction__pk_unique
+          arguments: {check: pk_unique, columns: [tip_message_id]}
+      - model_health:
+          name: mh__fct__reentry_prediction__pk_not_null
+          arguments: {check: pk_not_null, columns: [tip_message_id]}
+      - model_health:
+          name: mh__fct__reentry_prediction__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__spacetrack__reentry_prediction')"
+            relationship: equal
+      # one forecast in force per object. Value checks below warn: a surprising value in a message must never hold
+      # the tracker's positions, which are built in the same unit (D-076)
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_latest_message__fct__reentry_prediction
+          arguments:
+            combination_of_columns: [satcat_id]
+          config:
+            where: "flag_latest_message = 1"
+    columns:
+      - name: tip_message_id
+        data_type: integer
+        description: '{{ doc("col__tip_message_id") }}'
+        constraints:
+          - type: not_null
+      - name: satcat_id
+        data_type: integer
+        description: '{{ doc("col__satcat_id") }}'
+        constraints:
+          - type: not_null
+      - name: message_epoch
+        data_type: timestamp
+        description: '{{ doc("col__message_epoch") }}'
+      - name: message_insert_epoch
+        data_type: timestamp
+        description: '{{ doc("col__message_insert_epoch") }}'
+      - name: predicted_decay_epoch
+        data_type: timestamp
+        description: '{{ doc("col__predicted_decay_epoch") }}'
+        data_tests:
+          - not_null:
+              name: not_null__fct__reentry_prediction__predicted_decay_epoch
+              config: {severity: warn}
+      - name: decay_window_minutes
+        data_type: integer
+        description: '{{ doc("col__decay_window_minutes") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              name: accepted_range__fct__reentry_prediction__decay_window_minutes
+              config: {severity: warn}
+              arguments: {min_value: 0}
+      - name: decay_rev_number
+        data_type: integer
+        description: '{{ doc("col__decay_rev_number") }}'
+      - name: decay_direction
+        data_type: varchar
+        description: '{{ doc("col__decay_direction") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__reentry_prediction__decay_direction
+              config: {severity: warn}
+              arguments: {values: ["ascending", "descending"]}
+      - name: predicted_latitude
+        data_type: double
+        description: '{{ doc("col__predicted_latitude") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              name: accepted_range__fct__reentry_prediction__predicted_latitude
+              config: {severity: warn}
+              arguments: {min_value: -90, max_value: 90}
+      - name: predicted_longitude
+        data_type: double
+        description: '{{ doc("col__predicted_longitude") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              name: accepted_range__fct__reentry_prediction__predicted_longitude
+              config: {severity: warn}
+              arguments: {min_value: -180, max_value: 360}
+      - name: tip_inclination
+        data_type: double
+        description: '{{ doc("col__tip_inclination") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              name: accepted_range__fct__reentry_prediction__tip_inclination
+              config: {severity: warn}
+              arguments: {min_value: 0, max_value: 180}
+      - name: next_report_hours
+        data_type: integer
+        description: '{{ doc("col__next_report_hours") }}'
+      - name: flag_high_interest
+        data_type: integer
+        description: '{{ doc("col__flag_high_interest") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__reentry_prediction__flag_high_interest
+              config: {severity: warn}
+              arguments: {values: [0, 1]}
+      - name: flag_latest_message
+        data_type: integer
+        description: '{{ doc("col__flag_latest_message") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__reentry_prediction__flag_latest_message
+              arguments: {values: [0, 1]}
+        constraints:
+          - type: not_null
+      - name: _loaded_at
+        data_type: timestamp
+        description: '{{ doc("col___loaded_at") }}'
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'

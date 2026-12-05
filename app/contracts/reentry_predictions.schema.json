@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/reentry_predictions.schema.json",
+  "title": "SatTrack reentry_predictions dataset",
+  "description": "Space-Track's TIP (Tracking and Impact Prediction) messages, its forecasts of when and above where an object will re-enter, for every object whose most recent message was generated in the 10 days before the newest element-set download: all of that object's messages, as issued (docs/app-data-contract.md, decisions D-010, D-064 and D-076). One record per message, sorted by tip_message_id; there may be none. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Source: USSPACECOM via Space-Track.org.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "reentry_predictions"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the forecast mart (the tracking unit's run)."
+    },
+    "key": {
+      "const": "tip_message_id",
+      "description": "The field that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "Space-Track's citation. The dataset holds Space-Track data only."
+    },
+    "caution": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Space-Track's own sentence on the location fields, verbatim: where the object is predicted to arrive at 10 km altitude, not the predicted Earth impact location. Shown wherever the forecasts are shown (D-064)."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tip_message_id",
+        "satcat_id",
+        "object_name",
+        "object_type",
+        "message_epoch",
+        "message_insert_epoch",
+        "predicted_decay_epoch",
+        "decay_window_minutes",
+        "decay_rev_number",
+        "decay_direction",
+        "predicted_latitude",
+        "predicted_longitude",
+        "tip_inclination",
+        "next_report_hours",
+        "flag_high_interest",
+        "flag_latest_message"
+      ],
+      "properties": {
+        "tip_message_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Space-Track's unique ID of the TIP message (TIP `ID`), e.g. 5144."
+        },
+        "satcat_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The object's US catalogue number (TIP `NORAD_CAT_ID`), e.g. 40589. Joins to the objects dataset while the object is in orbit."
+        },
+        "object_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Space-Track's name for the object, from its element set; null once the object has left the element sets."
+        },
+        "object_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "PAYLOAD",
+            "ROCKET BODY",
+            "DEBRIS",
+            "UNKNOWN",
+            null
+          ],
+          "description": "Space-Track's object type, from its element set; null once the object has left the element sets."
+        },
+        "message_epoch": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "Space-Track: \"Time of message generation by the JSpOC\" (TIP `MSG_EPOCH`)."
+        },
+        "message_insert_epoch": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "Space-Track: \"Time the message was uploaded to Space-Track\" (TIP `INSERT_EPOCH`)."
+        },
+        "predicted_decay_epoch": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "Space-Track: \"Predicted reentry date and time in UTC\" (TIP `DECAY_EPOCH`)."
+        },
+        "decay_window_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Space-Track: \"Uncertainty in predicted reentry time in minutes\" (TIP `WINDOW`), read as plus or minus; e.g. 2880 three days ahead, 1 in the last message of Space-Track's example."
+        },
+        "decay_rev_number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Space-Track: \"Orbit number\" given with the predicted re-entry (TIP `REV`)."
+        },
+        "decay_direction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Space-Track: \"Direction of travel at predicted reentry time\" (TIP `DIRECTION`): ascending or descending."
+        },
+        "predicted_latitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Space-Track: \"Latitude of predicted reentry\" in degrees (TIP `LAT`): where the object is predicted to arrive at 10 km altitude, not where it lands (see caution)."
+        },
+        "predicted_longitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Space-Track: \"Longitude of predicted reentry\" in degrees (TIP `LON`), as given; Space-Track's example holds values above 180. See caution."
+        },
+        "tip_inclination": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Space-Track: \"Orbital inclination\" given in the message, in degrees (TIP `INCL`)."
+        },
+        "next_report_hours": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Space-Track: \"Time of next report in hours\" (TIP `NEXT_REPORT`)."
+        },
+        "flag_high_interest": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when Space-Track marks the re-entry high interest (TIP `HIGH_INTEREST` = Y: \"payloads, objects ≥ 1m2 or objects that historically survive reentry\"), 0 for N."
+        },
+        "flag_latest_message": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 for the object's most recent message (latest message_epoch, then highest ID), the forecast in force; 0 for its earlier ones."
+        }
+      }
+    }
+  }
+}

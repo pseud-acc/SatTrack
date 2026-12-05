@@ -1361,3 +1361,26 @@ matching "Starlink" by name; writing our own status definitions.
 
 **Evidence.** The owner's two mock-up rounds; local export validated against the contracts (548 Starlink re-entries by
 GCAT programme); app, browser and pipeline tests.
+
+## D-076 Re-entry forecasts: Space-Track TIP messages appended by ID, one fact row per message
+**Status:** Accepted, 2026-12-05 (owner: the source and the views; the data model follows D-064). **Component:** the
+Space-Track ingest, `raw_spacetrack.tip`, `fct__reentry_prediction`, the `reentry_predictions` dataset.
+Record: [D-076](decisions/D-076-reentry-prediction-data.md).
+
+**Context.** D-064 set the terms for Space-Track's re-entry forecasts and left the build to roadmap 7.5. The owner
+chose TIP messages only and agreed the app's views on a prototype. Nothing can be fetched from a laptop.
+
+**Decision.** One `tip` query a run in the existing Space-Track session (messages uploaded in the last 10 days, no
+retry, at most one in 55 minutes), appended to `raw_spacetrack.tip` by Space-Track's message `ID`; landed rows never
+change. A TIP failure is a warning and keeps GP. `fct__reentry_prediction`, one row per message, in the tracking
+unit, with `flag_latest_message`; its value checks warn so a message can never hold the tracker's positions. The
+dataset `reentry_predictions` holds every message of each object forecast in the last 10 days, keyed by
+`tip_message_id`, cites USSPACECOM and carries Space-Track's 10 km sentence as its caution; with no forecasts it is
+published empty.
+
+**Rejected.** The 60-day decay forecast as well; asking "since the last run"; updating landed messages; failing the
+Space-Track stage on a TIP problem; a unit of its own; one record per object; converting the longitude.
+
+**Evidence.** Space-Track's published example (the fixture), 18 ingest tests with a fake session, a local build of
+the models on a warehouse copy, export tests. No real response yet: the first scheduled run is the proof.
+

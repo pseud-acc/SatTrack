@@ -1,7 +1,9 @@
 """Extractors: fetch each source and land it raw. Every call is logged to audit.ingestion_call.
 
 Space-Track: one session, GP + boxscore, login backoff so unattended hourly runs can't lock the
-account (stop after N consecutive failed logins; the last good tracking data is kept).
+account (stop after N consecutive failed logins; the last good tracking data is kept). The same session also asks
+for the TIP re-entry forecasts of the last TIP_LOOKBACK_DAYS days (roadmap 7.5, D-064, D-076) and appends the
+messages not landed yet to raw_spacetrack.tip; a problem there is reported and never holds the tracking data.
 GCAT: public TSVs; the '# Updated' row becomes _source_updated_at. GCAT's code tables (mission category,
 ownership class) are parsed from its documentation page into raw_jsr.gcat_code_labels on the same schedule, and
 its phase status codes (phases.html) into raw_jsr.gcat_phase_status (roadmap 7.5b, D-064); a failure there keeps
@@ -23,11 +25,22 @@ from .config import (GCAT_BASE, GCAT_FILES, SPACETRACK_BASE, SPACETRACK_MAX_CONS
 from .credentials import resolve_spacetrack_credentials
 from .gcat_docs import (CODE_LABELS_URL, PHASE_STATUS_URL, ingest_doc_table, parse_code_labels,
                         parse_phase_statuses)
-from .raw_writer import land_delimited, land_records
+from .raw_writer import append_records, ensure_table, land_delimited, land_records
 
 UA = {"User-Agent": "SatTrack-pipeline/0.1 (+https://github.com/pseud-acc/SatTrack)"}
 GP_QUERY = "/basicspacedata/query/class/gp/decay_date/null-val/epoch/%3Enow-10/format/json"
 BOXSCORE_QUERY = "/basicspacedata/query/class/boxscore/format/json"
+# TIP (Tracking and Impact Prediction) messages: Space-Track's re-entry forecasts (roadmap 7.5, D-064, D-076). One
+# query a run for the messages Space-Track uploaded in the last TIP_LOOKBACK_DAYS days; the ones already landed are
+# skipped by their ID, so a missed run loses nothing and no message is downloaded for more than those days.
+# Space-Track's limit for the class is one query an hour (documentation, "API Use Guidelines").
+TIP_LOOKBACK_DAYS = 10
+TIP_QUERY = f"/basicspacedata/query/class/tip/INSERT_EPOCH/%3Enow-{TIP_LOOKBACK_DAYS}/format/json"
+TIP_TABLE = "raw_spacetrack.tip"
+# The class's fields (https://www.space-track.org/basicspacedata/modeldef/class/tip/format/html, read 5 Dec 2026)
+TIP_COLUMNS = ["NORAD_CAT_ID", "MSG_EPOCH", "INSERT_EPOCH", "DECAY_EPOCH", "WINDOW", "REV", "DIRECTION", "LAT", "LON",
+               "INCL", "NEXT_REPORT", "ID", "HIGH_INTEREST", "OBJECT_NUMBER"]
+TIP_MIN_MINUTES = 55
 
 
 class LoginBlocked(RuntimeError):
@@ -77,15 +90,59 @@ def _get(session, url, *, retries=2, timeout=120):
     raise RuntimeError(f"GET failed after {retries + 1} attempts: {last}")
 
 
+def _tip_asked_recently(ops) -> bool:
+    """True when a TIP query was sent in the last TIP_MIN_MINUTES minutes, whatever came back. The raw table can't
+    say (it only grows when a new message arrives), so the call log does: started_at is a plain TIMESTAMP that DuckDB
+    fills in the session's time zone, so it is compared with now() cast the same way. If the log can't be read,
+    treat it as asked: a broken check must never cause an extra Space-Track query."""
+    try:
+        return ops.execute(
+            "select count(*) from audit.ingestion_call where target_table = ? and flag_skipped_fresh = 0 "
+            "and epoch(cast(now() as timestamp)) - epoch(started_at) < ?", [TIP_TABLE, TIP_MIN_MINUTES * 60]
+        ).fetchone()[0] > 0
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _ingest_tip(con, ops, ctx: RunContext, session) -> int:
+    """Ask for the recent TIP messages and append the new ones. Returns the rows added; raises on any problem
+    (the caller reports it and carries on)."""
+    url = SPACETRACK_BASE + TIP_QUERY
+    t0 = time.time()
+    status, size, rows, err = None, 0, 0, None
+    try:
+        r = session.get(url, timeout=120, headers=UA)   # no retry: one TIP query a run
+        status, size = r.status_code, len(r.content)
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        records = r.json()
+        if not isinstance(records, list) or any(not isinstance(x, dict) for x in records):
+            raise RuntimeError("the answer is not a list of messages")
+        rows = append_records(con, ctx, "raw_spacetrack", "tip", records, key="ID", columns=TIP_COLUMNS,
+                              source_url=url, source_file="tip")
+        return rows
+    except Exception as exc:  # noqa: BLE001 - logged below, then raised
+        err = f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        audit.record_call(ops, ctx.run_id, source="spacetrack", target_table=TIP_TABLE, url=url,
+                          started_at=datetime.fromtimestamp(t0, timezone.utc), duration_s=time.time() - t0,
+                          http_status=status, bytes=size, rows=rows, retries=0, flag_skipped_fresh=0, error=err)
+
+
 def ingest_spacetrack(con, ops, ctx: RunContext) -> dict:
     """Return per-table row counts. Raises LoginBlocked when the backoff limit is reached."""
+    ensure_table(con, "raw_spacetrack", "tip", TIP_COLUMNS)   # the tracking unit's models read it from the first run
     todo = [(t, q) for t, q in [("gp", GP_QUERY), ("boxscore", BOXSCORE_QUERY)]
             if not _fresh(con, f"raw_spacetrack.{t}", f"raw_spacetrack.{t}", fail_safe_skip=True)]
     for t, q in [("gp", GP_QUERY), ("boxscore", BOXSCORE_QUERY)]:
         if (t, q) not in todo:
             _log_skip(ops, ctx, "spacetrack", f"raw_spacetrack.{t}", SPACETRACK_BASE + q)
-    if not todo:
-        return {"skipped_fresh": ["gp", "boxscore"]}
+    tip_due = not _tip_asked_recently(ops)
+    if not tip_due:
+        _log_skip(ops, ctx, "spacetrack", TIP_TABLE, SPACETRACK_BASE + TIP_QUERY)
+    if not todo and not tip_due:
+        return {"skipped_fresh": ["gp", "boxscore", "tip"]}
     failures = audit.login_failures(ops, "spacetrack")
     if failures >= SPACETRACK_MAX_CONSECUTIVE_LOGIN_FAILURES:
         raise LoginBlocked(f"{failures} consecutive failed logins; not retrying until reset")
@@ -120,6 +177,13 @@ def ingest_spacetrack(con, ops, ctx: RunContext) -> dict:
                                   retries=retries, flag_skipped_fresh=0, error=err)
                 if err:
                     raise RuntimeError(f"Space-Track {table}: {err}")
+            if tip_due:
+                # after the tracking tables, so a TIP problem can't cost them; reported as a warning, last copy kept
+                try:
+                    out["tip_new"] = _ingest_tip(con, ops, ctx, s)
+                except Exception as exc:  # noqa: BLE001
+                    out["stage_status"] = "warn"
+                    out["reason"] = audit.scrub(f"TIP forecasts not updated ({type(exc).__name__}: {exc}); kept the messages already landed")
         finally:
             s.get(SPACETRACK_BASE + "/ajaxauth/logout", headers=UA, timeout=30)
     return out
