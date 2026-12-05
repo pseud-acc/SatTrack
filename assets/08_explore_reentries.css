@@ -15,6 +15,11 @@
 .x-frame .x-sw.x-rx-oth { background: var(--rx-fl); }
 .x-frame .x-lt { font-size: 13px; color: var(--muted); }
 
+/* the Explore card's pictures (owner, 5 Dec 2026: icons, never bars) */
+.x-frame .x-junkicons .x-ico.x-rx-R { stroke: var(--rx-re); }
+.x-frame .x-junkicons .x-ico.x-rx-L { stroke: var(--rx-la); }
+.x-frame .x-junkicons .x-ico.x-rx-D { stroke: var(--rx-de); }
+
 /* switches (page controls) */
 .x-frame .x-rx-switch { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; }
 .x-frame .x-rx-switch button { font: inherit; font-size: 14px; padding: 5px 12px; min-height: 32px; border: 0; background: transparent; color: var(--fg); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }

@@ -349,15 +349,9 @@ def render(A, topo):
         ("Space junk", n(junk), "inactive satellites, rocket bodies and pieces of debris", junkvis),
     ]
     RX = A.get("reentries")
-    if RX:   # the Re-entries view (D-075), when the re-entry datasets are published: a strip of the last 30 years
-        yrs = list(range(RX["last_year"] - 29, RX["last_year"] + 1))
-        tops = [sum(RX["by_year"].get(y, {}).values()) for y in yrs]
-        mx = max(max(tops), 1)
-        spark = ('<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">'
-                 + "".join(f'<rect x="{i * 100 / len(yrs) + .3:.2f}" y="{24 - 24 * v / mx:.2f}" width="{100 / len(yrs) - .6:.2f}" height="{24 * v / mx:.2f}"/>'
-                           for i, v in enumerate(tops)) + "</svg>")
+    if RX:   # the Re-entries view (D-075), when the re-entry datasets are published: how they came down, as pictures
         cards.append(("Re-entries", n(RX["recent_count"]) if "recent_count" in RX else n(RX["total"]),
-                      "objects came down in the last 12 months" if "recent_count" in RX else "objects have come down", spark))
+                      "objects came down in the last 12 months" if "recent_count" in RX else "objects have come down", "@@RX@@"))
     NUM = {8: "Eight", 9: "Nine"}
     lede = (f"{NUM.get(len(cards), len(cards))} views of what is in orbit today and of what has come down. Every figure is "
             "counted from the data SatTrack publishes." if RX else
@@ -827,6 +821,12 @@ def render(A, topo):
                      + '<p class="srcline">Object type from USSPACECOM via Space-Track.org; whether a satellite still works, and owners, from GCAT. Only tracked objects with published orbits are counted.</p>')
 
     # the summary cards preview their own view (drawn here, once the views' helpers exist): picture, count, label
+    # the Re-entries card's pictures (owner, 5 Dec 2026: an icon preview, never a bar chart): a streak burning up,
+    # a capsule under its parachute, a path steered down to the Earth's limb
+    RXICON = {"R": '<circle cx="16.500" cy="16.500" r="3"/><path d="M14.300 14.300L4 4M13 16.500L6.500 10M16.500 13L10 6.500"/>',
+              "L": '<path d="M4 10.500a8 8 0 0 1 16 0z"/><path d="M4 10.500l6 7.500M20 10.500l-6 7.500M12 10.500v7.500"/><rect x="9.500" y="18" width="5" height="3.500" rx="1"/>',
+              "D": '<path d="M2.500 21a13 13 0 0 1 19 0"/><path d="M5 3.500c6.500.5 11 5 11.500 12M14 13.500l2.500 2.500 2.500-2.500"/>'}
+
     def trio(items, cls=""):
         return f'<div class="junkicons {cls}">' + "".join(f"<span>{pic}<b>{num}</b><small>{esc(lab)}</small></span>" for pic, num, lab in items) + "</div>"
 
@@ -840,6 +840,8 @@ def render(A, topo):
                                             (band("geo"), n(oc[GSTAT]["w"] + oc[GSYN]["w"]), "Geo­synchronous ring")]))
                .replace("@@CONS@@", trio([(swarm(c["w"], c["i"], per=100), n(c["w"]), c["name"]) for c in cn[:3]], "pics"))
                .replace("@@SYS@@", trio([(system_rings(SI.get(x["name"], {}).get("orbits") or {}), n(x["w"]), short(x["name"])) for x in sy[:3]], "pics"))
+               .replace("@@RX@@", trio([(f'<svg class="ico rx-{k}" viewBox="0 0 24 24" aria-hidden="true">{RXICON[k]}</svg>',
+                                         n(RX["how_all"].get(k, 0)), RX["interp"].get(k, (k, ""))[0]) for k in ("R", "L", "D")]) if RX else "")
                .replace("@@OPS@@", trio([(ticon(k), n(own_by.get(k, 0)), TNAME[k].split(" and ")[0]) for k in ("com", "civ", "def", "aca")], "four")))
 
     QL = []

@@ -168,3 +168,16 @@ def test_the_debris_question_quotes_the_last_12_months(client, frames):
     text = client.get("/explore/fragment/faq").get_data(as_text=True)
     assert f"{num(len(recent))} tracked objects came down in the last 12 months" in text
     assert 'href="/explore/reentries"' in text
+
+
+def test_the_explore_card_previews_with_pictures_not_bars(client, frames):
+    """Owner, 5 Dec 2026: "needs an icon/preview figure. Never use basic bar charts". The card shows how they came
+    down as three pictures with GCAT's names and all-time counts."""
+    _, summary, _ = frames
+    text = client.get("/explore/fragment/summary").get_data(as_text=True)
+    card = text[text.index('<a class="x-card" href="/explore/reentries">'):]
+    card = card[:card.index("</a>")]
+    assert "<rect" not in card.replace('<rect x="9.500" y="18"', "") and "x-spark" not in card
+    for code, name in (("R", "Reentered"), ("L", "Landed"), ("D", "Deorbited")):
+        count = int(summary.loc[summary["reentry_status_code"] == code, "object_count"].sum())
+        assert f"<b>{count:,}</b><small>{name}</small>" in card
