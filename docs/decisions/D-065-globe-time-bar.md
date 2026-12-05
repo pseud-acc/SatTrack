@@ -1,6 +1,6 @@
 # D-065 A time bar under the globe: live clock, play speeds and a slider of ±1 day
 
-**Status:** Accepted (owner, 29 Nov 2026, after trying the prototype: "ship all features") · **Date:** 2026-11-29 · **PRs:** `feature/globe-time-bar` (spike: draft #102)
+**Status:** Accepted (owner, 29 Nov 2026, after trying the prototype: "ship all features"); controls and phone fold amended by D-070 (1 Dec 2026) · **Date:** 2026-11-29 · **PRs:** `feature/globe-time-bar` (spike: draft #102)
 **Component:** the viewer (`static/viewer/timebar.js`, `viewer.js`, `selection.js`, `worker.js`, `viewer.css`) · **Tier:** full for the time model; light for the bar's look
 **Builds on:** D-015 (worker samples, interpolation), D-020 (range of ±1 day), D-024 (share links), D-025 (phone
 sheet), D-027 (budget), D-052 (the globe draws only when something changes), D-055 (full screen), D-058 (hover orbit).

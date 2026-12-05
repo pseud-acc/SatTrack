@@ -171,7 +171,8 @@ def test_operators_are_counted_by_the_pipelines_grouped_name():
 def test_the_operators_view_shows_the_datas_names_unchanged(client, details, objects, kinds):
     """The app applies no joining rule of its own: every operator named on the view is a name in the data."""
     column = "operator_group_name" if "operator_group_name" in details else "operator_name"
-    working = objects[kinds == "w"].merge(details[["satcat_id", column]], on="satcat_id", how="left")
+    working = (objects[kinds == "w"].drop(columns=[column], errors="ignore")   # objects carries it too since D-073
+               .merge(details[["satcat_id", column]], on="satcat_id", how="left"))
     in_data = set(working[column].dropna())
     shown = re.findall(r'class="x-ol-name">([^<]*)<', fragment(client, "operators"))
     assert shown and {html.unescape(name) for name in shown} <= in_data
@@ -196,7 +197,7 @@ def test_every_view_is_served(client, view):
 
 def test_unknown_view_is_not_found(client):
     assert client.get("/explore/fragment/nothing").status_code == 404
-    assert client.get("/explore/fragment/reentries").status_code == 404   # the mockup is not shipped (roadmap 7.5b)
+    assert client.get("/explore/fragment/junk-mockup").status_code == 404
 
 
 @pytest.mark.parametrize("view", VIEWS + ["faq", "quick"])
@@ -233,7 +234,7 @@ def test_summary_has_a_card_for_every_view(client):
     text = fragment(client, "summary")
     cards = re.findall(r'<a class="x-card" href="([^"]+)"', text)
     assert cards == ["/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
-                     "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk"]
+                     "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk", "/explore/reentries"]
     assert "x-mrow" not in text   # no bar previews (owner, 29 Nov): each card previews its view with pictures
 
 

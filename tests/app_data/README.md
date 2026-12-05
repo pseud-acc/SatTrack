@@ -26,6 +26,9 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   period, inclination and eccentricity, and `flag_highly_elliptical` (eccentricity 0.50 or more) was added after it
   (32 records); nothing else changed. `satcat_tle.csv`'s `OrbitClass` was set to the same codes: the objects record's
   class for the 339 satellites in it, else the class of the row's own elements (2 rows).
+  On 5 Dec 2026 (D-073) the file moved to schema 4: `operator_group_name` was added after `owner_country`, copied from
+  `object_detail`'s field of the same name for the same satcat_id (375 records named; null for the 4 objects with no
+  detail record and the 5 whose detail has none); nothing else changed.
 
 - `object_detail.json.br`, `object_detail.json.gz`: the selection panel's dataset (roadmap 3.4, D-054), cut from the
   28 Nov 2026 export (`run_2026-11-27T203808Z`) for the objects sample's satcat_ids: 380 records, as 4 sample
@@ -50,3 +53,8 @@ that doesn't matter for the checks.
 [Space-Track.org](https://www.space-track.org/); launch, owner and mission details from
 [GCAT](https://planet4589.org/space/gcat/) (J. McDowell). Public element sets must not be used for
 conjunction (collision) assessment.
+
+The re-entry datasets (D-064, D-075): `reentry_summary` and `reentry_launch_cohorts` in full, and 120 of the
+`reentries_recent` records (every record that did not simply re-enter, and an even spread of the rest), exported from a
+local build of the 29 Nov 2026 GCAT warehouse with the D-075 fields (GCAT's programme and status wording). GCAT data
+only (CC BY 4.0).

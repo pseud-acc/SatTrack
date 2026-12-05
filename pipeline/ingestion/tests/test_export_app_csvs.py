@@ -97,8 +97,14 @@ def gp_row(satcat_id, tle=FRESH, period=92.88, **kw):
 REENTRY_COLS = ("jcat, satcat_id, flag_standard_catalogue, cospar_id, gcat_name, sat_type_class, gcat_launch_date, "
                 "gcat_launch_date_precision, reentry_status_code, flag_reentry_status_uncertain, descent_date, "
                 "descent_date_precision, days_from_launch_to_descent, descent_location, descent_longitude, "
-                "descent_latitude, flag_descent_location_uncertain, current_owner_state_code, gcat_updated_at")
-STATUSES = [("R", "Reentered", 0, 0), ("D", "Deorbited", 0, 0), ("L", "Landed", 0, 1), ("AR", "Reentered attached", 1, 0)]
+                "descent_latitude, flag_descent_location_uncertain, current_owner_state_code, satellite_program, "
+                "satellite_program_family, gcat_updated_at")
+# GCAT's interpretations, verbatim from phases.html (as dim__reentry_status carries them)
+R_INTERP = "Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay"
+L_INTERP = "Sep from P at t1, landed or splashed down on C's surface at t2"
+STATUSES = [("R", "Reentered", R_INTERP, 0, 0),
+            ("D", "Deorbited", "Sep from P at t1, destroyed in C's atmosphere at t2 via active deorbit maneuver", 0, 0),
+            ("L", "Landed", L_INTERP, 0, 1), ("AR", "Reentered attached", "Attached to P from t1 to t2 when P reentered", 1, 0)]
 COHORTS = [(2010, "P", 10, 6, 3, 1), (2020, "D", 4, 1, 3, 0), (2020, "P", 50, 45, 5, 0)]
 
 
@@ -109,7 +115,8 @@ def reentry_row(jcat, **kw):
                gcat_launch_date_precision="day", reentry_status_code="R", flag_reentry_status_uncertain=0,
                descent_date=datetime(2026, 9, 1), descent_date_precision="day", days_from_launch_to_descent=100,
                descent_location=None, descent_longitude=None, descent_latitude=None,
-               flag_descent_location_uncertain=None, current_owner_state_code="US", gcat_updated_at=GCAT_UPDATED)
+               flag_descent_location_uncertain=None, current_owner_state_code="US", satellite_program="Starlink 2MO S1",
+               satellite_program_family="Starlink", gcat_updated_at=GCAT_UPDATED)
     row.update(kw)
     return row
 
@@ -121,14 +128,14 @@ def add_reentry_marts(con, reentries: list[dict]) -> None:
         flag_reentry_status_uncertain integer, descent_date timestamp, descent_date_precision varchar,
         days_from_launch_to_descent integer, descent_location varchar, descent_longitude double,
         descent_latitude double, flag_descent_location_uncertain integer, current_owner_state_code varchar,
-        gcat_updated_at timestamp)""")
+        satellite_program varchar, satellite_program_family varchar, gcat_updated_at timestamp)""")
     cols = [c.strip() for c in REENTRY_COLS.split(",")]
     for r in reentries:
         con.execute(f"insert into marts.fct__satellite_reentry ({REENTRY_COLS}) values ({', '.join('?' * len(cols))})",
                     [r[c] for c in cols])
     con.execute("""create table marts.dim__reentry_status (reentry_status_code varchar, reentry_status_name varchar,
-        flag_attached integer, flag_landed integer)""")
-    con.executemany("insert into marts.dim__reentry_status values (?, ?, ?, ?)", STATUSES)
+        reentry_status_interpretation varchar, flag_attached integer, flag_landed integer)""")
+    con.executemany("insert into marts.dim__reentry_status values (?, ?, ?, ?, ?)", STATUSES)
     con.execute("""create table marts.fct__satellite_launch_cohort (launch_decade integer, sat_type_class varchar,
         object_count integer, in_orbit_count integer, descended_to_earth_count integer, other_end_count integer)""")
     con.executemany("insert into marts.fct__satellite_launch_cohort values (?, ?, ?, ?, ?, ?)", COHORTS)
@@ -310,7 +317,7 @@ def test_objects_dataset_envelope(run_export):
     files = run_export([master_row(25544)], [gp_row(25544)])
     data = read_dataset(files)
     assert {k: data[k] for k in ("dataset", "schema", "count", "run_id", "key")} == {
-        "dataset": "objects", "schema": 3, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
+        "dataset": "objects", "schema": 4, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
     assert any("Space-Track" in a for a in data["attribution"]) and any("GCAT" in a for a in data["attribution"])
     assert "conjunction" in data["caution"]
     assert datetime.fromisoformat(data["generated_at"]).tzinfo is not None
@@ -329,7 +336,7 @@ def test_objects_record_uses_warehouse_names_and_exact_elements(run_export):
         "bstar": -0.00011606, "mean_motion_dot": 0.00016717, "mean_motion_ddot": 0.0, "rev_at_epoch": 1000,
         "element_set_no": 999, "ephemeris_type": 0, "classification_type": "U", "orbital_period": 92.88,
         "operational_status": "Active", "orbit_class": "LEO", "flag_highly_elliptical": 0,
-        "owner_country": "United States", "launch_year": 1998,
+        "owner_country": "United States", "operator_group_name": "NASA", "launch_year": 1998,
         "mission_category_labels": ["Space Science", "Technology"], "ownership_class_labels": ["Government", "Civil"],
         "launch_vehicle_brand": "Proton", "site_location_country": "Kazakhstan", "satellite_constellation_name": None,
         "primary_satellite_system_name": None, "satellite_system_names": [],
@@ -351,6 +358,18 @@ def test_objects_carry_constellation_and_systems_and_credit_celestrak(run_export
                    44714: ("Starlink", None, [])}
     assert "constellation" not in data["records"][0]                  # schema 1's field is gone
     assert "Constellation groups: CelesTrak (Dr T.S. Kelso)" in data["attribution"]
+
+
+def test_objects_carry_the_grouped_operator(run_export):
+    """D-073 (schema 4): the grouped operator from the satellite mart (D-061), null when there is none and for an
+    object with no satellite-mart row."""
+    files = run_export([master_row(44714, operator_name="SpaceX/Seattle", operator_group_name="SpaceX"),
+                        master_row(25544, operator_group_name=None)],
+                       [gp_row(44714), gp_row(25544), gp_row(99999)])
+    data = read_dataset(files)
+    assert data["schema"] == 4
+    got = {r["satcat_id"]: r["operator_group_name"] for r in data["records"]}
+    assert got == {25544: None, 44714: "SpaceX", 99999: None}
 
 
 def test_objects_flag_space_stations(run_export):
@@ -404,7 +423,7 @@ def test_objects_manifest_lists_both_encodings(run_export):
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     listed = {f["file"]: f for f in manifest["files"]}
     for name in ("objects.json.br", "objects.json.gz"):
-        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 3 and listed[name]["rows"] == 1
+        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 4 and listed[name]["rows"] == 1
         assert listed[name]["sha256"] == export_app_csvs.sha256(files[name])
 
 
@@ -537,13 +556,28 @@ def test_recent_reentries_record_and_scope(run_export):
     assert by_jcat["S70001"] == {
         "jcat": "S70001", "satcat_id": 70001, "cospar_id": "2026-100A", "gcat_name": "Sat S70001",
         "sat_type_class": "P", "gcat_launch_date": "2026-05-24", "gcat_launch_date_precision": "day",
-        "reentry_status_code": "R", "reentry_status_name": "Reentered", "flag_landed": 0,
-        "flag_reentry_status_uncertain": 0, "descent_date": "2026-09-25T06:38:12", "descent_date_precision": "second",
+        "reentry_status_code": "R", "reentry_status_name": "Reentered", "reentry_status_interpretation": R_INTERP,
+        "flag_landed": 0, "flag_reentry_status_uncertain": 0, "descent_date": "2026-09-25T06:38:12",
+        "descent_date_precision": "second",
         "days_from_launch_to_descent": 100, "descent_location": "104W 18S?", "descent_longitude": -104.0,
-        "descent_latitude": -18.0, "flag_descent_location_uncertain": 1, "current_owner_state_code": "US"}
+        "descent_latitude": -18.0, "flag_descent_location_uncertain": 1, "current_owner_state_code": "US",
+        "satellite_program": "Starlink 2MO S1", "satellite_program_family": "Starlink"}
     assert by_jcat["S100971"]["satcat_id"] is None
     assert (by_jcat["S70002"]["reentry_status_name"], by_jcat["S70002"]["flag_landed"]) == ("Landed", 1)
     assert by_jcat["S60000"]["descent_location"] is None and by_jcat["S60000"]["flag_descent_location_uncertain"] is None
+
+
+def test_recent_reentries_carry_gcats_programme_or_null(run_export):
+    """GCAT's programme and its family come through as the fact has them (a stage's or debris's from its parent
+    payload, done in the mart); null when GCAT gives none."""
+    files = run_export(*ISS, reentries=[
+        reentry_row("S70001"),
+        reentry_row("S70002", sat_type_class="R", satellite_program="CZ-6A", satellite_program_family="CZ"),
+        reentry_row("S70003", sat_type_class="D", satellite_program=None, satellite_program_family=None),
+    ])
+    got = {r["jcat"]: (r["satellite_program"], r["satellite_program_family"])
+           for r in read_dataset(files, "reentries_recent")["records"]}
+    assert got == {"S70001": ("Starlink 2MO S1", "Starlink"), "S70002": ("CZ-6A", "CZ"), "S70003": (None, None)}
 
 
 def test_reentry_summary_counts_by_year_type_and_status(run_export):
@@ -560,11 +594,11 @@ def test_reentry_summary_counts_by_year_type_and_status(run_export):
     ])
     assert read_dataset(files, "reentry_summary")["records"] == [
         {"descent_year": 1999, "sat_type_class": "D", "reentry_status_code": "R", "reentry_status_name": "Reentered",
-         "flag_landed": 0, "object_count": 1, "median_days_from_launch_to_descent": 2001},
+         "reentry_status_interpretation": R_INTERP, "flag_landed": 0, "object_count": 1, "median_days_from_launch_to_descent": 2001},
         {"descent_year": 2026, "sat_type_class": "P", "reentry_status_code": "L", "reentry_status_name": "Landed",
-         "flag_landed": 1, "object_count": 1, "median_days_from_launch_to_descent": 7},
+         "reentry_status_interpretation": L_INTERP, "flag_landed": 1, "object_count": 1, "median_days_from_launch_to_descent": 7},
         {"descent_year": 2026, "sat_type_class": "P", "reentry_status_code": "R", "reentry_status_name": "Reentered",
-         "flag_landed": 0, "object_count": 3, "median_days_from_launch_to_descent": 20},
+         "reentry_status_interpretation": R_INTERP, "flag_landed": 0, "object_count": 3, "median_days_from_launch_to_descent": 20},
     ]
 
 

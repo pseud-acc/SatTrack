@@ -75,7 +75,7 @@ decisions D-013 to D-029, D-038, D-041, D-052). It is on by default since D-052 
   are slow); `viewer.js` interpolates between samples each frame and moves one `PointPrimitiveCollection`. Objects that
   fail SGP4 are NaN and hidden. Payloads show by default; rocket bodies and debris have toggles and "space junk mode";
   `UNKNOWN` is never shown. The clock is corrected from the server's `Date` header; the time bar under the globe
-  (`static/viewer/timebar.js`, D-065) shows it and can pause it, play it faster or move it a day either way, and
+  (`static/viewer/timebar.js`, D-065, D-070) shows it and can pause it, play it faster, skip a day either way or slide it on a tape, and
   everything in the viewer reads that one clock. Every data string is written with
   `textContent`. `window.sattrackViewer` exposes counts, timings and `snapshot(iso)` for the tests.
 - **Headers (flag on):** `Content-Security-Policy-Report-Only` (with `'wasm-unsafe-eval'`, never `'unsafe-eval'`) and

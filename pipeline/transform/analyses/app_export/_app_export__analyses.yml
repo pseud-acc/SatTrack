@@ -20,7 +20,8 @@ analyses:
       (tracking), descriptive fields from fct__satellite_master (enrichment, left join). Gaps stay null; label lists
       are always lists. `satellite_constellation_name`, `primary_satellite_system_name` and `satellite_system_names`
       (D-047, schema 2) come from CelesTrak's groups completed with GCAT, and `flag_space_station` (1/0) from CelesTrak's
-      space station group (D-043), credited in the envelope's attribution.
+      space station group (D-043), credited in the envelope's attribution. `operator_group_name` (D-061's grouped
+      operator; schema 4, D-073) feeds the globe's "Colour by".
       scripts/export_app_csvs.py wraps it in the dataset envelope and validates every record against
       app/contracts/objects.schema.json.
   - name: app__object_detail
@@ -40,9 +41,10 @@ analyses:
       D-010 and D-064, roadmap 7.5b): one record per object of GCAT's standard catalogue (the Space-Track catalogue)
       that came down to Earth on its own in the 12 months before GCAT's last update, keyed by jcat (satcat_id is a
       field, null until Space-Track numbers the object), with the marts' own column names: name, designation, broad
-      type, launch date, GCAT's status code with its name and whether it was a landing, the descent date with its
-      GCAT precision, days from launch to descent, GCAT's location where it gives one, and the owner's state code at
-      re-entry. From fct__satellite_reentry and dim__reentry_status. GCAT data only (CC BY 4.0); the envelope
+      type, launch date, GCAT's status code with its name, GCAT's interpretation of it and whether it was a landing,
+      the descent date with its GCAT precision, days from launch to descent, GCAT's location where it gives one, the
+      owner's state code at re-entry, and GCAT's programme and its family (a stage's or debris's from its parent
+      payload). From fct__satellite_reentry and dim__reentry_status. GCAT data only (CC BY 4.0); the envelope
       carries GCAT's citation and no Space-Track caution. scripts/export_app_csvs.py validates every record against
       app/contracts/reentries_recent.schema.json; the dataset is optional (left out, not fatal, if its marts are
       missing or a check fails).
@@ -51,7 +53,7 @@ analyses:
       The reentry_summary dataset for the app (reentry_summary.json.br / .gz; D-010, D-064, roadmap 7.5b): one
       record per year of descent, broad object type and GCAT status code, keyed by those three fields together, with
       the number of standard-catalogue objects that came down to Earth on their own and the median days from launch
-      to descent. Behind re-entries per year by kind, how they came down and time in orbit. From
+      to descent, with GCAT's name and interpretation of the status. Behind re-entries per year by kind, how they came down and time in orbit. From
       fct__satellite_reentry and dim__reentry_status. GCAT data only. Validated against
       app/contracts/reentry_summary.schema.json; optional.
   - name: app__reentry_launch_cohorts

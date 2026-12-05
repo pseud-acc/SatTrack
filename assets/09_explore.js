@@ -39,6 +39,19 @@
     btn.textContent = open ? "Close all" : "Open all";
   });
 
+  // Re-entries view (D-075): a switch button sets its panel's data-rx-<key> to its value; the CSS shows what that
+  // value selects (assets/08_explore_reentries.css). Only the pressed state and one attribute change.
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest("button[data-rx-key]") : null;
+    if (!btn) return;
+    var group = btn.closest(".x-rx-group");
+    if (!group) return;
+    group.setAttribute("data-rx-" + btn.getAttribute("data-rx-key"), btn.getAttribute("data-rx-val"));
+    btn.parentNode.querySelectorAll("button[data-rx-key]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+  });
+
   var tip = null;
   function show(e) {
     var el = e.target.closest ? e.target.closest("[data-tip]") : null;

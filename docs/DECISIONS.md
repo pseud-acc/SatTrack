@@ -1238,3 +1238,126 @@ buttons); `vHEO` (not GCAT's spelling; mixed case).
 **Evidence.** 28 Nov 2026 warehouse, 32,631 in orbit: Low 28,436, Medium 2,406, Geosynchronous 1,274, Geostationary
 430, Very high 85; highly elliptical 1,353 (32 active); 141 objects (60 active) change class. Rebuilt with codes:
 the same counts.
+
+## D-070 The time bar as a player: skip a day either side of play, and a tape you slide (amends D-065)
+**Status:** Accepted, 2026-12-01 (owner). **Component:** the time bar (`static/viewer/timebar.js`, `viewer.css`).
+Record: [D-070](decisions/D-070-time-bar-skip-and-tape.md). (D-069 is used by the parked PR #108.)
+
+**Context.** The owner asked for a rework of D-065's controls for laptop and phone, tried three rounds of mock-ups and
+found the Â±1 day slider "isn't great": ~12 minutes a pixel on a phone, and silent about where you are.
+
+**Decision.** One player row on every device: skip back a day Â· play/pause Â· skip forward a day, the badge, the clock,
+Speed (fast-forward icon; "I'm fine with the fast forward"). Under it, rows that fold: away from live (with Back to
+live), the speeds, and a tape marked in clock times that slides under a pointer (1 h = 120 px; drag, or keys). The
+clock is the tape's button (T6b) and a skip opens it too; skips move exactly a day from the time shown, kept within a
+day of now. Back to live keeps the tape open ("Back to live - keep tape open. Agree"); every row starts folded on every
+device ("Bands start folded - agree"). Narrow bars are laid out by the bar's own width, so raised text behaves like a
+narrower screen.
+
+**Why.** Owner, 1 Dec 2026: "Mixture of T3 (1 day ahead buttons on left hand side) + time slider in T4. Preference is
+to be able to slide but can click ahead"; the tape "should be foldable"; skips should open the same view as the
+clock; T6b over T6a.
+
+**Rejected.** T1 the slider made usable, T2 step buttons, T5 an exact-time field, T6a the tape behind a third button
+(it overflowed the owner's 412 px phone at 115% text whenever not live).
+
+**Evidence.** Player row on one line at 360/390/412 px with 100% and 115% text, live and not live, except 360 px at
+115% not live (needs ~300 px of ~275; strict xfail). Dots at +6 h and âˆ’24 h set through the tape and the skips match
+Python sgp4 within 7.3 m.
+
+## D-071 An About page: who made SatTrack, the code, how to get in touch (amends D-059)
+**Status:** Accepted, 2026-12-01 (owner). **Component:** the pages and top bar (`app/layouts/layout_pages.py`,
+`layout_navbar.py`). Record: [D-071](decisions/D-071-about-page.md).
+
+**Context.** The owner asked for a basic About page linking the GitHub repo and naming them as creator; the first
+mock-up repeated the Sources page's credits ("sources page and about page have duplicated info").
+
+**Decision.** Keep both pages with one job each ("A is preference"). About, after FAQ in the top bar: a one-line
+intro; Francis Nwobu, "Creator and maintainer", with no picture and no LinkedIn or email; the GitHub repo; one line
+pointing to Sources for the data; GitHub Issues for contact. Sources is unchanged.
+
+**Rejected.** Merging Sources into About (moves the N2 Sources tab, changes every `/sources` link).
+
+**Evidence.** Page, router, active-link and link tests include `/about`; the e2e journey and the phone-fit check
+cover it.
+
+## D-072 The filter panel as tabs, a sheet on phones, and "Colour by" with a key (amends D-044, D-050)
+**Status:** Accepted, 2026-12-04 (owner). **Component:** the filter panel, `callback_filters.py`, the viewer's point
+colours and key. Record: [D-072](decisions/D-072-panel-tabs-and-colour-by.md).
+
+**Context.** Roadmap 3.17 (panel redesign) and 3.13 (Colour by and legend) were mocked up together; the owner tried
+three layouts (sections, tabs, toolbar) on a laptop and a phone.
+
+**Decision.** Option B on every device: the count and chips above Filter / Colour / Find tabs; on phones a bar (count,
+colour button, Filters) and the panel as a sheet over the bottom 58% of the screen. Colour by status (default),
+type, orbit, owner country or constellation; owner and constellation colour the six largest among the objects shown
+and grey the rest. A key with counts on the globe and in the Colour tab, crediting CelesTrak for constellations.
+`?colour=` opens a colouring. The mock-up's colours as `--st-cat-*` tokens.
+
+**Rejected.** Folding sections (still one long scroll); a pill toolbar (filters hidden from casual visitors);
+colouring by operator company (needs the operator name in the globe's data first).
+
+**Evidence.** `tests/e2e/test_panel_tabs.py` (dot colours and key counts against the sample with pandas, phone
+sheet); callback wiring tests; token contrast tests.
+
+## D-073 The operator in the globe's data file, and "Colour by" operator and system (amends D-072)
+**Status:** Accepted, 2026-12-05 (owner). **Component:** the objects dataset (schema 4), the Colour tab, the viewer.
+Record: [D-073](decisions/D-073-operator-in-objects-and-colour-by.md).
+
+**Context.** The owner asked for colouring by the organisation running each object; `operator_group_name` (D-061) was
+only in `object_detail`, which the globe does not load.
+
+**Decision.** Add `operator_group_name` to `objects` (schema 4) and a sixth Colour by choice, Operator: the six
+operators with the most objects shown, the rest grey, credited to GCAT. Keep Owner (country) as well (owner: "keep
+both"). The choice is offered only when the served file has the field, so it stays hidden until the pipeline publishes
+schema 4. The List View CSV gives the field once, in `object_detail`'s place. A seventh choice, System
+(`primary_satellite_system_name`, already in `objects`), colours by the system an object was built for, credited to
+CelesTrak groups as constellations are (owner asked, 5 Dec 2026).
+
+**Rejected.** Fetching `object_detail` when Operator is chosen (about 0.7 MB more and a wait on first use); replacing
+Owner with Operator (the six largest owners cover ~91% of objects, the six largest operators ~63%).
+
+**Evidence.** Owner vs operator comparison on the 30 Nov 2026 warehouse (in the record); export, viewer and e2e tests.
+
+## D-074 Plain HTTP is redirected to HTTPS inside the app (HSTS unchanged)
+**Status:** Accepted, 2026-12-05 (owner). **Component:** every request (`app/core/viewer.py`).
+Record: [D-074](decisions/D-074-https-redirect-in-app.md).
+
+**Context.** `http://www.sattrackapp.com/` is served over plain HTTP (200, 5 Dec 2026); Heroku's router ends TLS
+and does not redirect. The HSTS header D-041 sends is ignored by browsers on an HTTP response, so it only protects
+someone who has already been on the HTTPS site. D-041 raises HSTS to a year "once every host name is confirmed
+HTTPS-only", which needs this redirect first.
+
+**Decision.** A Flask `before_request` hook on every request, flag or not: when `X-Forwarded-Proto` is `http`, redirect
+to the same host, path and query string (as sent) over HTTPS; 301 for GET and HEAD, 308 for any other method (keeps a
+POST a POST). No header (local runs, tests) or `https`: served as before. HSTS stays `max-age=86400`; raising it is a
+separate step for the owner.
+
+**Why.** No new dependency or Heroku setting; tested with the Flask test client; Heroku documents the header as the
+way to detect the scheme.
+
+**Rejected.** Flask-Talisman (a dependency that also sets headers D-041 already owns); trusting the header via
+`ProxyFix` and redirecting on `request.scheme` (more moving parts for the same result); doing nothing (visitors who
+type the address without `https` stay on HTTP).
+
+**Evidence.** `tests/app/test_app.py` (http to 301/308 with path and query kept; https and no header served).
+
+## D-075 The Re-entries Explore view, with GCAT's programme and status wording in the re-entry datasets
+**Status:** Accepted, 2026-12-05 (owner, on the mock-up). **Component:** `app/core/explore_reentries.py`, the Explore
+summary and menu, `fct__satellite_reentry`, the `reentries_recent` and `reentry_summary` datasets.
+Record: [D-075](decisions/D-075-reentries-explore-view.md).
+
+**Context.** D-064 published the re-entry datasets for a later Explore tab; the owner reviewed a mock-up drawn from the
+live files. GCAT's status wording was unpublished, and a "Starlink" figure needed a name match.
+
+**Decision.** A view at `/explore/reentries`: headline figures, re-entries per year by type, how they came down (all
+time / last 12 months), every object's time in orbit with a labelled median ("median: …"), share still in orbit by
+launch decade, a map (type / how), the newest 40, unlinked. GCAT's parts count as debris. `fct__satellite_reentry`
+gains GCAT's programme; the datasets gain it and GCAT's status interpretation (additive). The page shows GCAT's wording
+with only its shorthand read (P, C, t1, t2). No view, card or menu entry without `reentry_summary`.
+
+**Rejected.** A section of Space junk; parts in their own colour; since 2000 only; median bars; linking rows to GCAT;
+matching "Starlink" by name; writing our own status definitions.
+
+**Evidence.** The owner's two mock-up rounds; local export validated against the contracts (548 Starlink re-entries by
+GCAT programme); app, browser and pipeline tests.

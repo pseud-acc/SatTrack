@@ -83,13 +83,13 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     for key, heading in (("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("operators", "Satellite operators"), ("countries", "Ownership by country"),
                          ("missions", "Satellites by mission"), ("orbits", "Orbits and altitudes"),
-                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"),
+                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries"),
                          ("summary", "Explore the catalogue")):
         page.locator("#nav-explore").click()
         page.locator(f"#nav-explore-{key}").click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
         expect(page.locator("#nav-explore .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
-    expect(page.locator(".x-card")).to_have_count(8)
+    expect(page.locator(".x-card")).to_have_count(9)                      # with Re-entries (D-075)
     page.locator("#nav-home").click()
     page.locator("#home-explore").click()
     expect(page).to_have_url(re.compile(r"/explore$"))
@@ -111,6 +111,11 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     expect(page.locator(".x-qa:visible")).to_have_count(0)
     page.locator("#nav-sources").click()
     expect(page.locator("#sources-caution")).to_be_visible()
+    page.locator("#nav-about").click()
+    expect(page.locator("#about-creator")).to_contain_text("Francis Nwobu", timeout=TIMEOUT)
+    expect(page.locator("#nav-about")).to_have_class(re.compile(r"\bactive\b"))
+    page.locator("#about-sources").click()
+    expect(page.locator("#sources-caution")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
 
@@ -141,7 +146,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         for path, ready in (("/", ".x-qcard"), ("/explore", ".x-card"), ("/explore/operators", ".x-ttile"),
                             ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-ktile"),
                             ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
-                            ("/faq", ".x-thead"), ("/sources", "#sources-caution")):
+                            ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
             pg.goto(base_url + path, wait_until="domcontentloaded")
             expect(pg.locator(ready).first).to_be_visible(timeout=TIMEOUT)
             assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1, path
@@ -212,9 +217,16 @@ def test_constellation_card_axis_labels_do_not_run_together_on_a_phone(browser, 
         context.close()
 
 
+def open_panel_tab(page, key):
+    """Show one of the panel's tabs (D-072): "filter", "colour" or "find" (the search)."""
+    page.locator(f"#panel-tab-{key}").click()
+    expect(page.locator(f"#panel-pane-{key}")).to_be_visible(timeout=TIMEOUT)
+
+
 def pick_satellite(page, satcat_id):
     """Pick one satellite in the search list (D-052) while the 2D map or list tab is open, where a pick filters to it
     (on the globe a pick selects it instead, roadmap 3.4): type its SATCAT number, click its row, wait for its chip."""
+    open_panel_tab(page, "find")
     page.locator("#sat-search-input").fill(str(satcat_id))
     row = page.locator(f'.st-search-row[data-id="{satcat_id}"]')
     expect(row).to_be_visible(timeout=TIMEOUT)
@@ -414,6 +426,7 @@ def test_search_list_browses_narrows_and_picks(page, base_url):
     its chip's x clears the pick and the list starts over. (On the globe a pick selects instead: test_selection.py.)"""
     open_tracker(page, base_url)
     page.get_by_role("tab", name="2D View").click()
+    open_panel_tab(page, "find")   # the search is the panel's Find tab (D-072)
     rows = page.locator(".st-search-row")
     # Collapsed until used (owner, 27 Nov 2026); the toggle opens it for browsing
     expect(page.locator("#sat-search-list")).to_be_hidden()

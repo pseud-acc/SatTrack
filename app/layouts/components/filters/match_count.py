@@ -14,6 +14,12 @@ def count_children(summary, globe=True):
             html.Span(f"of {total:,} {noun}", className="st-count-of")]
 
 
+def bar_count_children(summary, globe=True):
+    """The phones' bar (D-072): "16,576 of 32,652", short enough to sit beside the two buttons."""
+    total = summary["total"] if globe else summary["totals"]["PAYLOAD"]
+    return [html.Span(f"{summary['count']:,}", className="st-bar-n"), html.Span(f" of {total:,}", className="st-bar-of")]
+
+
 def create_match_count(summary, globe=True):
     """@param summary: (dict) panel_summary() for the starting values
     @param globe: (bool) the globe is on (app.core.viewer.viewer_state)"""

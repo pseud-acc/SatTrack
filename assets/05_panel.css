@@ -117,9 +117,6 @@
 .st-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
 .st-swatch-active { background: var(--st-active); }
 .st-swatch-inactive { background: var(--st-inactive); }
-/* The globe's colour key under the status buttons (owner, 27 Nov 2026) */
-.st-status-key { display: flex; gap: var(--st-3); margin-top: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); }
-.st-key-item { display: inline-flex; align-items: center; gap: var(--st-1); }
 .st-junk-switch { margin: var(--st-2) 0 var(--st-1); font-weight: 600; }
 .st-junk-switch .form-check-input:checked { background-color: var(--st-accent); border-color: var(--st-accent); }
 .st-type-note { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.4; }
@@ -318,3 +315,96 @@
 }
 @keyframes sattrack-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .sattrack-loading-bar { animation: none !important; } }
+
+/* ---- Tabs (D-072, roadmap 3.17): count and chips on top, then Filter / Colour / Find, one shown at a time --------- */
+.st-panel-top { display: grid; gap: var(--st-2); }
+.st-tabs { display: flex; border-bottom: 1px solid var(--st-line); margin: 0 calc(-1 * var(--st-4)); padding: 0 var(--st-2); }
+.st-tab {
+  flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
+  padding: var(--st-2) var(--st-1); border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  background: none; color: var(--st-muted); font-weight: 600; font-size: var(--st-fs-md);
+}
+.st-tab:hover { color: var(--st-fg); }
+.st-tab[aria-selected="true"] { color: var(--st-fg); border-bottom-color: var(--st-accent); }
+.st-tab:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; border-radius: var(--st-r); }
+.st-tab-badge {
+  min-width: 18px; padding: 0 5px; border-radius: var(--st-r-pill); background: var(--st-accent); color: var(--st-on-accent);
+  font-size: var(--st-fs-xs); line-height: 18px; font-variant-numeric: tabular-nums;
+}
+.st-pane { display: grid; gap: var(--st-4); min-width: 0; }
+.st-pane > * { min-width: 0; }
+.st-chips .st-clear-all { padding: 2px 4px; }
+
+/* Colour tab: one card per choice, the name over what it shows; the key under them */
+.st-colour-list { display: grid; gap: 6px; }
+.st-colour-choice {
+  display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left;
+  padding: var(--st-2) var(--st-3) var(--st-2) 34px; border: 1px solid var(--st-line); border-radius: var(--st-r);
+  background: transparent; position: relative;
+}
+/* the radio mark: a ring, filled when chosen */
+.st-colour-choice::before {
+  content: ""; position: absolute; left: var(--st-3); top: 12px; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--st-control);
+}
+.st-colour-choice[aria-checked="true"] { border-color: var(--st-accent); background: var(--st-accent-soft); }
+.st-colour-choice[aria-checked="true"]::before { border-color: var(--st-accent); background: radial-gradient(circle, var(--st-accent) 0 3px, transparent 3.5px); }
+.st-colour-choice:hover { background: var(--st-hover); }
+.st-colour-choice:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
+.st-colour-name { color: var(--st-fg); font-weight: 600; }
+.st-colour-note { color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.4; }
+.st-colour-key { margin-top: var(--st-2); }
+
+/* The colour key, here and on the globe (the viewer fills both: static/viewer/viewer.js drawKey) */
+.st-key { display: grid; gap: 3px; font-size: var(--st-fs-sm); }
+.st-key-title { color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 600; margin-bottom: 2px; }
+.st-key-row { display: flex; align-items: center; gap: var(--st-2); min-width: 0; }
+.st-key-swatch { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+.st-key-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-fg); }
+.st-key-count { color: var(--st-muted); font-variant-numeric: tabular-nums; }
+.st-key-source { margin-top: 2px; color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.3; white-space: normal; }
+
+/* ---- Phones (D-072): the panel head is a bar over the globe and the panel a sheet from the bottom -------------- */
+.st-bar-count, .st-bar-btn, .st-sheet-head { display: none; }
+@media (max-width: 767.98px) {
+  .st-panel-title { display: none; }
+  .st-panel-head { padding: var(--st-2); }
+  .st-bar-count { display: block; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-bar-n { font-size: var(--st-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .st-bar-of { color: var(--st-muted); font-size: var(--st-fs-sm); font-variant-numeric: tabular-nums; }
+  .st-bar-btn {
+    display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-height: 40px; padding: 6px 14px;
+    border-radius: var(--st-r); font-weight: 600; font-size: var(--st-fs-md);
+  }
+  .st-bar-btn[hidden] { display: none; }
+  .st-bar-colour { border: 1px solid var(--st-control); background: var(--st-raised); color: var(--st-fg); }
+  .st-bar-dot { width: 10px; height: 10px; border-radius: 50%;
+    background: conic-gradient(var(--st-cat-1) 0 25%, var(--st-cat-2) 0 50%, var(--st-cat-4) 0 75%, var(--st-cat-6) 0); }
+  .st-bar-filters { border: 0; background: var(--st-accent); color: var(--st-on-accent); }
+  .st-bar-btn:focus-visible, .st-sheet-done:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
+  /* The sheet: the bottom 58% of the screen at most, so the top of the globe stays in view while filters change */
+  .st-sheet.show, .st-sheet.collapsing {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1045; height: auto !important; max-height: 58dvh;
+    overflow-y: auto; overscroll-behavior: contain; background: var(--st-panel); transition: none !important;
+    border-top: 1px solid var(--st-control); border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px var(--st-shadow);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .st-sheet-head {
+    display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2;
+    padding: 14px var(--st-4) var(--st-2); background: var(--st-panel); border-bottom: 1px solid var(--st-line);
+  }
+  .st-sheet-grip { position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: var(--st-control); }
+  .st-sheet-title { font-size: var(--st-fs-lg); }
+  .st-sheet-done { border: 0; background: none; color: var(--st-accent-hi); font-weight: 600; font-size: var(--st-fs-md);
+    min-height: 36px; padding: 0 var(--st-1); }
+  .st-sheet .st-count { display: none; }   /* the bar above shows it */
+  /* Full screen keeps its drawer (viewer.css): the panel is not a sheet there */
+  /* ...and the drawer is the one scroll box: the sheet must not hold the swipe (overscroll contain) or a phone can't
+     scroll the drawer (owner, 5 Dec 2026) */
+  body.st-fullwindow .st-sheet.show, body.st-fullwindow .st-sheet.collapsing {
+    position: static; max-height: none; overflow: visible; overscroll-behavior: auto;
+    border: 0; border-radius: 0; box-shadow: none; padding-bottom: 0;
+  }
+  body.st-fullwindow .st-sheet-head { display: none; }
+}

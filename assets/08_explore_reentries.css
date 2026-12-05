@@ -1,0 +1,120 @@
+/* The Re-entries Explore view (roadmap 7.5b, D-075): app/core/explore_reentries.py draws it; class names carry the
+   x- prefix every Explore view gets. Colours are the design tokens: object types as on the globe (D-017), the ways
+   of coming down from the "Colour by" palette (--st-cat-*, D-072). The switches set a data-rx-* attribute on their
+   panel (assets/09_explore.js); these rules show what each value selects. */
+.x-frame { --rx-re: var(--st-how-re); --rx-la: var(--st-how-la); --rx-de: var(--st-how-de); --rx-fl: var(--st-how-fl); }
+.x-frame .x-sw.x-rx-p { background: var(--w); }
+.x-frame .x-sw.x-rx-r { background: var(--r); }
+.x-frame .x-sw.x-rx-d { background: var(--d); }
+.x-frame .x-sw.x-rx-re { background: var(--rx-re); }
+.x-frame .x-sw.x-rx-la { background: var(--rx-la); }
+.x-frame .x-sw.x-rx-de { background: var(--rx-de); }
+.x-frame .x-sw.x-rx-fl { background: var(--rx-fl); }
+.x-frame .x-sw.x-rx-up { background: var(--accent); }
+.x-frame .x-sw.x-rx-down { background: var(--control); }
+.x-frame .x-sw.x-rx-oth { background: var(--rx-fl); }
+.x-frame .x-lt { font-size: 13px; color: var(--muted); }
+
+/* the Explore card's pictures (owner, 5 Dec 2026: icons, never bars) */
+.x-frame .x-junkicons .x-ico.x-rx-R { stroke: var(--rx-re); }
+.x-frame .x-junkicons .x-ico.x-rx-L { stroke: var(--rx-la); }
+.x-frame .x-junkicons .x-ico.x-rx-D { stroke: var(--rx-de); }
+
+/* switches (page controls) */
+.x-frame .x-rx-switch { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; }
+.x-frame .x-rx-switch button { font: inherit; font-size: 14px; padding: 5px 12px; min-height: 32px; border: 0; background: transparent; color: var(--fg); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.x-frame .x-rx-switch button[aria-pressed="true"] { background: var(--hover); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
+.x-frame .x-rx-switch button:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+
+/* per year */
+.x-frame .x-rx-bar.x-rx-p { fill: var(--w); }
+.x-frame .x-rx-bar.x-rx-r { fill: var(--r); }
+.x-frame .x-rx-bar.x-rx-d { fill: var(--d); }
+.x-frame .x-rx-bar.x-rx-sofar { opacity: .55; }
+
+/* how they came down */
+.x-frame .x-rx-sbar { display: flex; gap: 2px; height: 22px; border-radius: 4px; overflow: hidden; }
+.x-frame .x-rx-seg { min-width: 3px; }
+.x-frame .x-rx-seg.x-rx-re { background: var(--rx-re); }
+.x-frame .x-rx-seg.x-rx-la { background: var(--rx-la); }
+.x-frame .x-rx-seg.x-rx-de { background: var(--rx-de); }
+.x-frame .x-rx-seg.x-rx-fl { background: var(--rx-fl); }
+.x-frame .x-rx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: 12px; margin-top: 14px; }
+.x-frame .x-rx-tile { display: flex; gap: 10px; align-items: flex-start; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; min-width: 0; }
+.x-frame .x-rx-tile .x-sw { margin-top: 9px; flex: none; }
+.x-frame .x-rx-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.x-frame .x-rx-name { font-weight: 600; }
+.x-frame .x-rx-pct { font-size: 26px; font-weight: 700; color: var(--fg); }   /* the share leads (owner) */
+.x-frame .x-rx-n { font-size: 14px; font-weight: 400; color: var(--muted); }   /* the count, quieter, with its unit */
+.x-frame .x-rx-def { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.x-frame .x-rx-gcat { margin: 4px 0 0; font-size: 12.5px; font-weight: 400; font-style: italic; color: var(--muted); opacity: .85; }   /* GCAT's exact wording, quieter */
+.x-frame [data-rx-how="all"] .x-rx-how-recent, .x-frame [data-rx-how="recent"] .x-rx-how-all { display: none; }
+
+/* how long they stayed up */
+.x-frame .x-rx-dot { fill-opacity: .55; }
+.x-frame .x-rx-dot.x-rx-p { fill: var(--w); }
+.x-frame .x-rx-dot.x-rx-r { fill: var(--r); }
+.x-frame .x-rx-dot.x-rx-d { fill: var(--d); }
+.x-frame .x-rx-dot:hover { fill-opacity: 1; }
+.x-frame .x-rx-median { stroke: var(--fg); stroke-width: 2.5; }
+.x-frame .x-rx-mlabel { fill: var(--fg); font-size: 13px; font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+.x-frame .x-rx-rowlab { font-weight: 600; }
+.x-frame .x-rx-lab-p { fill: var(--w); }
+.x-frame .x-rx-lab-r { fill: var(--r); }
+.x-frame .x-rx-lab-d { fill: var(--d); }
+.x-frame .x-rx-keyline { display: inline-block; width: 3px; height: 14px; background: var(--fg); }
+
+/* still in orbit, by decade of launch */
+.x-frame .x-rx-crows { display: flex; flex-direction: column; gap: 4px; }
+.x-frame .x-rx-crow { display: grid; grid-template-columns: 70px minmax(0, 1fr) 52px; gap: 14px; align-items: center; padding: 3px 4px; font-size: 15px; }
+.x-frame .x-rx-ctrack { display: flex; gap: 2px; height: 18px; }
+.x-frame .x-rx-cs { min-width: 1px; border-radius: 2px; }
+.x-frame .x-rx-cs.x-rx-up { background: var(--accent); }
+.x-frame .x-rx-cs.x-rx-down { background: var(--control); }
+.x-frame .x-rx-cs.x-rx-oth { background: var(--rx-fl); }
+.x-frame .x-rx-cval { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* map */
+.x-frame .x-rx-map { display: block; width: 100%; height: auto; margin-top: 10px; }
+.x-frame .x-rx-ocean { fill: var(--bg); stroke: var(--line); }
+.x-frame .x-rx-land { fill: var(--b1); stroke: var(--bg); stroke-width: .5; }
+.x-frame .x-rx-pin { fill-opacity: .85; stroke: var(--bg); stroke-width: 1; }
+.x-frame .x-rx-pin:hover { fill-opacity: 1; stroke: var(--fg); }
+.x-frame [data-rx-map="type"] .x-rx-t-p { fill: var(--w); color: var(--w); }
+.x-frame [data-rx-map="type"] .x-rx-t-r { fill: var(--r); color: var(--r); }
+.x-frame [data-rx-map="type"] .x-rx-t-d { fill: var(--d); color: var(--d); }
+.x-frame [data-rx-map="how"] .x-rx-h-re { fill: var(--rx-re); color: var(--rx-re); }
+.x-frame [data-rx-map="how"] .x-rx-h-la { fill: var(--rx-la); color: var(--rx-la); }
+.x-frame [data-rx-map="how"] .x-rx-h-de { fill: var(--rx-de); color: var(--rx-de); }
+.x-frame [data-rx-map="how"] .x-rx-h-fl { fill: var(--rx-fl); color: var(--rx-fl); }
+.x-frame .x-rx-pin.x-rx-unsure { fill-opacity: 0; stroke: currentColor; stroke-width: 1.8; }
+.x-frame [data-rx-map="type"] .x-rx-khow, .x-frame [data-rx-map="how"] .x-rx-ktype { display: none; }
+.x-frame .x-rx-kdot, .x-frame .x-rx-kring { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.x-frame .x-rx-kdot { background: var(--muted); }
+.x-frame .x-rx-kring { border: 1.8px solid var(--muted); }
+
+/* most recent */
+.x-frame .x-rx-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.x-frame .x-rx-table th, .x-frame .x-rx-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.x-frame .x-rx-table th { color: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.x-frame .x-rx-table td small { display: block; color: var(--muted); font-size: 12px; }
+.x-frame .x-rx-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.x-frame .x-rx-nw { white-space: nowrap; }
+.x-frame .x-rx-muted { color: var(--muted); }
+.x-frame .x-rx-unsure { color: var(--st-cat-2); font-weight: 700; cursor: help; }
+.x-frame [data-rx-type="p"] .x-rx-row:not(.x-rx-k-p), .x-frame [data-rx-type="r"] .x-rx-row:not(.x-rx-k-r),
+.x-frame [data-rx-type="d"] .x-rx-row:not(.x-rx-k-d) { display: none; }
+
+@container (max-width: 700px) {
+  .x-frame .x-rx-crow { grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 8px; }
+  /* one card per row, labels beside values; no minimum width, so nothing sits off the screen (owner, 5 Dec 2026) */
+  .x-frame .x-rx-table { min-width: 0; }
+  .x-frame .x-rx-table thead { display: none; }
+  .x-frame .x-rx-table tr { display: block; padding-block: 10px; border-bottom: 1px solid var(--line); }
+  .x-frame .x-rx-table td { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px; border: 0; padding: 2px 0; font-size: 14px; text-align: left; white-space: normal; }
+  .x-frame .x-rx-table td::before { content: attr(data-l); color: var(--muted); font-weight: 400; }
+  .x-frame .x-rx-table td.x-rx-num { font-weight: 400; }
+  .x-frame .x-rx-table td:first-child { display: block; }
+  .x-frame .x-rx-table td:first-child::before { content: none; }
+  .x-frame [data-rx-type="all"] .x-rx-row:nth-child(n+11) { display: none; }
+}

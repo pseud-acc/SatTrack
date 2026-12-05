@@ -26,7 +26,8 @@
 //                                              from now on takes ms longer
 //               {type: "group", id, field, value}  how many objects (and how many Active) share a constellation or
 //                                              primary system
-// Messages out: {type: "meta", count, ids, types, active, generatedAt}  as soon as the data is parsed
+// Messages out: {type: "meta", count, ids, types, active, cats, generatedAt}  as soon as the data is parsed; cats:
+//                 the "Colour by" fields (roadmap 3.13) as {field: {codes: Uint16Array, names}}, 65535 = missing
 //               {type: "ready", failed, engine, built, mask, counts, first: {dates, positions, ms}}
 //                 records of the masked-in types built (built: how many, for the start-up check, D-042)
 //               {type: "records", failed}                         every record built (all failures)
@@ -42,6 +43,7 @@
 
 const TYPES = ["PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"];
 const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country",
+                "operator_group_name",   // "Colour by" operator (D-073); missing in files before schema 4: null
                 "launch_vehicle_brand", "mission_category_labels", "launch_year",
                 // the selection panel's headline (roadmap 3.4)
                 "epoch", "orbital_period", "inclination", "eccentricity", "satellite_constellation_name",
@@ -49,6 +51,23 @@ const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operati
                 // the constellation and system filters (roadmap 3.14)
                 "satellite_system_names"];
 const TRACK_POINTS = 180;
+// "Colour by" (roadmap 3.13): the fields the main thread colours points by, besides type and status
+const CAT_FIELDS = ["orbit_class", "owner_country", "operator_group_name", "satellite_constellation_name",
+                    "primary_satellite_system_name"];
+const MISSING = 0xffff;
+
+// One field as a code per object and the list of names the codes index (first seen first); missing is MISSING.
+function encode(field) {
+  const names = [], index = new Map(), codes = new Uint16Array(rows.length);
+  rows.forEach((r, i) => {
+    const v = r[field];
+    if (v === null || v === undefined || v === "") { codes[i] = MISSING; return; }
+    let k = index.get(v);
+    if (k === undefined) { k = names.length; names.push(String(v)); index.set(v, k); }
+    codes[i] = k;
+  });
+  return { codes, names };
+}
 let engine = null, spec = null, rows = null, types = null, mask = null, pinned = null, sat = null, satrecs = null;
 let detailUrl = null, details = null, slowMs = 0;
 
@@ -128,12 +147,13 @@ async function init({ data, detail, satellite, filterSpec, rules, spec: startSpe
     for (const f of FIELDS) row[f] = r[f] === undefined ? null : r[f];
     rows[i] = row;
   });
+  const cats = Object.fromEntries(CAT_FIELDS.map((f) => [f, encode(f)]));
   let filtered = { mask: new Uint8Array(records.length), counts: {} };
   let specError = null;
   try { filtered = buildMask(startSpec); } catch (e) { specError = String(e); }
   mask = filtered.mask;
   // The main thread creates its points from this while the records are built.
-  self.postMessage({ type: "meta", count: records.length, ids: ids.slice(), types: types.slice(), active,
+  self.postMessage({ type: "meta", count: records.length, ids: ids.slice(), types: types.slice(), active, cats,
                      generatedAt: typeof dataset.generated_at === "string" ? dataset.generated_at : null });
   const failed = [];
   let built = 0;

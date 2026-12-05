@@ -77,7 +77,7 @@ def test_hero_states_the_samples_own_numbers_in_the_agreed_words(callbacks, obje
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
 
 
-@pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq"] + [f"/explore/{k}" for k in VIEWS])
+@pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq", "/about"] + [f"/explore/{k}" for k in VIEWS])
 def test_every_link_leads_somewhere(callbacks, path):
     """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
     or without a selection hash), or a publisher's site."""
@@ -87,20 +87,25 @@ def test_every_link_leads_somewhere(callbacks, path):
         target = href.split("#")[0]
         assert target == "/" or page_for(target) != "home", href
         if target.startswith("/explore/"):
-            assert target.split("/explore/")[1] in VIEWS, href
+            from app.core.state import get_app_data
+            drawn = get_app_data()["data"].get("explore_html", {})
+            assert target.split("/explore/")[1] in set(VIEWS) | set(drawn) - {"quick", "faq"}, href
         if "#" in href:
             assert re.fullmatch(r"/sat_visualisation#v=1&sat=[1-9][0-9]*", href), href
 
 
 def test_home_is_the_hero_the_quick_links_and_one_way_into_explore(callbacks):
     """Owner, 29 Nov: a minimal home page. No tiles, records strip or second button; the quick links are drawn by
-    the server (tests/app/test_explore.py) and fetched into #home-quick."""
+    the server (tests/app/test_explore.py) and fetched into #home-quick. While the Re-entries view is new it is
+    flagged on its own row above the way into Explore (owner, 5 Dec 2026; D-075), with the last 12 months' count."""
     home = page(callbacks, "/")
     assert by_id(home, "home-quick")["props"]["data-st-fragment"] == "/explore/fragment/quick"
     assert by_id(home, "home-explore")["props"]["href"] == "/explore"
     ids = {n.get("props", {}).get("id") for n in walk(home)}
     assert not {i for i in ids if isinstance(i, str) and (i.startswith("tile-") or i == "home-records")}
-    assert [h for h in links(home) if h.startswith("/")] == ["/sat_visualisation", "/explore", "/sources"]
+    assert [h for h in links(home) if h.startswith("/")] == ["/sat_visualisation", "/explore/reentries", "/explore", "/sources"]
+    from tests.app.test_explore_reentries import records
+    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months" in text(by_id(home, "home-reentries"))
 
 
 def test_quick_links_offer_only_what_the_data_holds(client, objects):
@@ -133,7 +138,7 @@ def test_explore_menu_lists_every_view():
     from app.layouts.layout_pages import explore_links
     assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/explore")] + [
         (k, f"/explore/{k}") for k in ("constellations", "systems", "operators", "countries", "missions", "orbits",
-                                       "launches", "junk")]
+                                       "launches", "junk", "reentries")]
 
 
 def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
@@ -146,7 +151,23 @@ def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
         "Public element sets must not be used for conjunction (collision) assessment.")
 
 
-@pytest.mark.parametrize("path", ["/", "/sources"])
+def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_sources(callbacks):
+    """D-071 (owner, 1 Dec 2026): the creator's name and role only (no picture, no LinkedIn or email); the repo and
+    its issues; one line pointing to Sources instead of repeating the credits and the caution."""
+    tree = page(callbacks, "/about")
+    assert text(by_id(tree, "about-creator")) == "Francis Nwobu Creator and maintainer"
+    assert by_id(tree, "about-repo")["props"]["href"] == "https://github.com/pseud-acc/SatTrack"
+    assert by_id(tree, "about-issues")["props"]["href"] == "https://github.com/pseud-acc/SatTrack/issues"
+    assert by_id(tree, "about-sources")["props"]["href"] == "/sources"
+    assert sorted(links(tree)) == sorted(["https://github.com/pseud-acc/SatTrack",
+                                          "https://github.com/pseud-acc/SatTrack/issues", "/sources"])
+    whole = text(tree)
+    for repeated in ("USSPACECOM", "CC BY", "conjunction", "linkedin", "@"):
+        assert repeated.lower() not in whole.lower(), repeated
+    assert not [n for n in walk(tree) if n.get("type") == "Img"]
+
+
+@pytest.mark.parametrize("path", ["/", "/sources", "/about"])
 def test_no_claim_the_app_cannot_back(callbacks, path):
     whole = text(page(callbacks, path)).lower()
     for claim in ("open source", "open-source", "pass overhead", "15,000+"):
