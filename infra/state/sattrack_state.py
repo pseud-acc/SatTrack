@@ -19,9 +19,10 @@ Rules (fail closed, keep last good data):
   * pull: no manifest -> exit 1 (state must be seeded once with `seed`); a download whose SHA-256 does
     not match the manifest -> exit 1. Nothing then runs, so Space-Track is never called without the
     persisted login-backoff counter.
-  * pull: the 12-hour gate counts from last_promoted_at, the last run whose build went live (ok or warn),
-    so back-to-back manual runs during a stretch of warn runs can't call Space-Track GP again within hours.
-    A manifest written before that key existed falls back to last_ok_at. --force skips the gate.
+  * pull: the run gate (MIN_HOURS_BETWEEN_RUNS, 3 hours: D-078) counts from last_promoted_at, the last run
+    whose build went live (ok or warn), so back-to-back manual runs during a stretch of warn runs can't call
+    Space-Track GP again within hours. A manifest written before that key existed falls back to last_ok_at.
+    --force skips the gate.
   * push: the live DB is promoted only when the pipeline finished (a new audit.pipeline_run row),
     its status is ok/warn and the required marts open with rows. The ops DB is promoted whenever it
     opens cleanly, so failed logins are remembered. The manifest is written with If-Match on the ETag
@@ -57,6 +58,12 @@ APP_CSVS = ["satcat_tle.csv", "last_data_update.csv"]   # written by scripts/exp
 REQUIRED_MARTS = [("marts", "fct__satellite_master"), ("marts_tracking", "fct__gp_elements")]
 PROMOTABLE_STATUSES = {"ok", "warn"}
 DUCKDB_STORAGE_VERSION = "v1.4.0"   # keep in step with ingestion/sattrack_ingest/config.py
+# The run gate (D-001, D-078): no run within this many hours of the last one whose data went live. Half the 6 hours
+# between scheduled dispatches (it was 12 of 24), so a dispatch that EventBridge delivers up to an hour late, or a
+# slow run, never makes the next scheduled run skip, while a second dispatch soon after a run (manual, or a retry
+# after a lost response) still does nothing. .github/scripts/pipeline_report.py words its skip message from the
+# same number (GATE_HOURS); pipeline/ingestion/tests/test_run_cadence.py keeps the two and the schedule in step.
+MIN_HOURS_BETWEEN_RUNS = 3.0
 
 
 def log(msg: str) -> None:
@@ -271,7 +278,7 @@ def cmd_push(args) -> int:
     if promote_live:
         new["live"] = put_file(client, LIVE_KEY, wh / "sattrack.duckdb")
         new["live"]["run_id"] = run_id
-        new["last_promoted_at"] = now.isoformat()   # the 12-hour gate counts from here (ok or warn)
+        new["last_promoted_at"] = now.isoformat()   # the run gate counts from here (ok or warn)
         if status == "ok":
             new["last_ok_at"] = now.isoformat()
     new["last_run"] = {"run_id": run_id if finished else None, "status": status if finished else "crashed",
@@ -327,7 +334,7 @@ def main() -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     pl = sub.add_parser("pull")
     pl.add_argument("--force", action="store_true", default=os.environ.get("SATTRACK_FORCE") == "true")
-    pl.add_argument("--min-hours", type=float, default=12.0)
+    pl.add_argument("--min-hours", type=float, default=MIN_HOURS_BETWEEN_RUNS)
     ps = sub.add_parser("push")
     ps.add_argument("--pipeline-exit", type=int, required=True)
     ps.add_argument("--log-file")

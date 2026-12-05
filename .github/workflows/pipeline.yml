@@ -1,5 +1,5 @@
-# SatTrack daily pipeline. Runs by workflow_dispatch: manually, and daily from AWS EventBridge once the
-# scheduler stack (infra/aws/sattrack-scheduler.yaml) is deployed. Setup: infra/aws/README.md.
+# SatTrack pipeline. Runs by workflow_dispatch: manually, and every 6 hours from AWS EventBridge (the scheduler
+# stack, infra/aws/sattrack-scheduler.yaml; D-078). Setup: infra/aws/README.md.
 #
 # Public-repo rules this file follows:
 #   * No pull_request / pull_request_target / workflow_run triggers: code from forks never runs here.
@@ -26,7 +26,8 @@ run-name: "sattrack-pipeline (${{ inputs.trigger || 'manual' }})${{ inputs.dry_r
 
 on:
   # The ONLY trigger is an AWS EventBridge rule (infra/aws/sattrack-scheduler.yaml) that calls the
-  # workflow_dispatch API once a day at 03:17 UTC (off :00/:30; Space-Track GP at most once an hour).
+  # workflow_dispatch API every 6 hours, at 03:17, 09:17, 15:17 and 21:17 UTC (off :00/:30; Space-Track GP and
+  # TIP at most once an hour each; D-078).
   # There is deliberately no `schedule:` cron: GitHub disables it after 60 days without repository
   # activity in a public repo, and workflow_dispatch is not subject to that rule.
   workflow_dispatch:
@@ -39,7 +40,7 @@ on:
           - manual
           - eventbridge
       force:
-        description: Run even if a run's data went live in the last 12 hours
+        description: Run even if a run's data went live in the last 3 hours
         type: boolean
         default: false
       dry_run:
@@ -62,7 +63,7 @@ defaults:
 
 jobs:
   pipeline:
-    name: daily pipeline
+    name: pipeline
     # Forks never run this job (a fork's token could not assume the role anyway).
     if: github.repository == 'pseud-acc/SatTrack'
     runs-on: ubuntu-24.04

@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  SatTrack scheduler (DRAFT, not applied; region eu-west-1). The ONLY trigger of the daily pipeline: an
-  EventBridge rule calls GitHub's workflow_dispatch API once a day at an off-minute through an API destination,
-  plus CloudWatch alarms that email you through SNS when the dispatch fails or has not succeeded for 26 hours.
+  SatTrack scheduler (region eu-west-1). The ONLY trigger of the pipeline: an EventBridge rule calls GitHub's
+  workflow_dispatch API every 6 hours at an off-minute through an API destination (D-078), plus CloudWatch
+  alarms that email you through SNS when the dispatch fails or has not succeeded for 8 hours.
 
 # Why a rule + API destination and not EventBridge Scheduler: Scheduler cannot target an API destination.
 # Why not a GitHub cron: GitHub's schedule trigger can be delayed or dropped, and is disabled after 60 days
@@ -29,8 +29,12 @@ Parameters:
     Default: main
   ScheduleExpression:
     Type: String
-    # 03:17 UTC: off :00 and :30 (Space-Track asks for off-peak, off-minute use; GP data at most once an hour).
-    Default: cron(17 3 * * ? *)
+    # 03:17, 09:17, 15:17 and 21:17 UTC (D-078): off :00 and :30 (Space-Track asks for off-peak, off-minute use;
+    # GP and TIP at most once an hour each). 03:17 is the time the daily run had; the other three are 6 hours apart
+    # from it. Boxscore, GCAT and CelesTrak are still fetched once a day (the pipeline's own guards).
+    # An existing stack keeps its own value of this parameter: `aws cloudformation deploy` only changes it when
+    # ScheduleExpression is passed in --parameter-overrides (infra/aws/README.md, step 8).
+    Default: cron(17 3,9,15,21 * * ? *)
   AlarmEmail:
     Type: String
     Description: Email that receives the SNS alarm notifications (you must confirm the subscription email).
@@ -72,10 +76,12 @@ Resources:
                 Resource: !GetAtt DispatchDestination.Arn
 
   DailyDispatchRule:
+    # The logical ID and the rule's name still say "daily" on purpose (D-078): renaming either makes CloudFormation
+    # replace the rule, which starts new CloudWatch metrics under the new RuleName with no history.
     Type: AWS::Events::Rule
     Properties:
       Name: sattrack-daily-dispatch
-      Description: The only trigger of the SatTrack pipeline (GitHub workflow_dispatch, once a day).
+      Description: The only trigger of the SatTrack pipeline (GitHub workflow_dispatch, every 6 hours).
       ScheduleExpression: !Ref ScheduleExpression
       State: ENABLED
       Targets:
@@ -141,10 +147,13 @@ Resources:
   DispatchMissingAlarm:
     # Dead-man's switch: also fires if the rule was disabled or deleted, or a failure was not counted as FailedInvocations.
     # Expect one email right after the first deploy, until the first dispatch succeeds.
+    # 8 one-hour periods: dispatches are 6 hours apart, so one missed dispatch raises it about 2 hours after it was
+    # due (the daily schedule had the same 2 hours: 26 periods for 24 hours). Fewer than 6 periods would alarm
+    # between two good dispatches.
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: sattrack-no-successful-dispatch-26h
-      AlarmDescription: No successful GitHub dispatch in the last 26 hours.
+      AlarmName: sattrack-no-successful-dispatch-8h
+      AlarmDescription: No successful GitHub dispatch in the last 8 hours (the pipeline is dispatched every 6).
       Namespace: AWS/Events
       MetricName: SuccessfulInvocationAttempts
       Dimensions:
@@ -152,8 +161,8 @@ Resources:
           Value: !Ref DailyDispatchRule
       Statistic: Sum
       Period: 3600
-      EvaluationPeriods: 26
-      DatapointsToAlarm: 26
+      EvaluationPeriods: 8
+      DatapointsToAlarm: 8
       Threshold: 1
       ComparisonOperator: LessThanThreshold
       TreatMissingData: breaching
@@ -165,5 +174,5 @@ Outputs:
     Description: SNS topic for scheduler alarms. Confirm the subscription email you receive after deploying.
     Value: !Ref AlarmTopic
   RuleName:
-    Description: The daily dispatch rule.
+    Description: The dispatch rule (every 6 hours; the name predates D-078).
     Value: !Ref DailyDispatchRule

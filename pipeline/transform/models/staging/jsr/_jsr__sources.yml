@@ -12,7 +12,7 @@ sources:
         base_url: "https://planet4589.org/space/gcat/tsv/"
         auth: "None (public)"
         format: tsv
-        update_frequency: "Irregular (days to weeks); data update time published in each file's '# Updated' row"
+        update_frequency: "Irregular (days to weeks); data update time published in each file's '# Updated' row. SatTrack downloads at most once per 20 hours (D-078)"
         licence_terms: "CC-BY (cite GCAT)"
         ingestion_module: sattrack_ingest.extractors.ingest_gcat
         known_quirks:

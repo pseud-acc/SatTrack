@@ -12,7 +12,7 @@ sources:
         endpoint: "https://www.space-track.org/basicspacedata/query/class/gp/decay_date/null-val/epoch/%3Enow-10/format/json"
         auth: "Space-Track account session (SPACETRACK_USER/PASS or AWS Secrets Manager)"
         format: json
-        update_frequency: "Continuous; pulled at most hourly, off the hour"
+        update_frequency: "Continuous; pulled every 6 hours at 17 minutes past (03:17, 09:17, 15:17, 21:17 UTC; D-078)"
         licence_terms: "Space-Track User Agreement (redistribution restricted)"
         rate_limits: "GP at most once per hour; boxscore once per day; avoid :00 and :30"
         ingestion_module: sattrack_ingest.extractors.ingest_spacetrack
@@ -20,8 +20,10 @@ sources:
           - "Catalog numbers >= 100,000 use Alpha-5 in TLE lines (A0001 = 100001)"
           - "Analyst objects (70k-99k, 270k) have little metadata"
       loaded_at_field: "cast(_loaded_at as timestamp)"
+      # Each table's limit follows how often it can be fetched (D-078). This one is gp's: downloaded by every
+      # run, 6 hours apart, so a copy older than 8 hours means a run did not get new element sets.
       freshness:
-        warn_after: {count: 12, period: hour}
+        warn_after: {count: 8, period: hour}
     tables:
       - name: gp
         description: '{{ doc("tbl__spacetrack__gp") }}'
@@ -40,7 +42,14 @@ sources:
       - name: boxscore
         description: "Space-Track boxscore class: accounting of man-made objects grouped by country/organization."
         config:
-          meta: {natural_key: SPADOC_CD}
+          meta:
+            natural_key: SPADOC_CD
+            update_frequency: "Downloaded once a day: skipped while the landed copy is under 23 hours old"
+          # Fetched at most once in 23 hours (Space-Track: boxscore once a day), so a healthy copy is up to 23 hours
+          # old when a run checks it; 30 leaves room for the run after that. Under gp's limit (12 hours before
+          # D-078) good runs warned: "spacetrack.boxscore 13.2 h old", 1 Dec 2026.
+          freshness:
+            warn_after: {count: 30, period: hour}
         data_tests:
           - dbt_expectations.expect_table_columns_to_contain_set:
               name: schema_columns__src__spacetrack__boxscore

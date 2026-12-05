@@ -73,7 +73,7 @@ def outputs(tmp_path):
     return {m[0]: m[1] for m in re.findall(r"(\w+)<<SATTRACK_EOF\n(.*?)\nSATTRACK_EOF\n", text, re.S)}
 
 
-def run(tmp_path, summary=CLEAN, positions_age_h=19.0, details_age_d=1.9, manifest=True, **env):
+def run(tmp_path, summary=CLEAN, positions_age_h=0.1, details_age_d=1.9, manifest=True, **env):
     data = tmp_path / "data"
     if summary is not None:
         log = data / "logs" / "2026" / "11" / "18" / "run_2026-11-18T031752Z.log"
@@ -101,7 +101,7 @@ def run(tmp_path, summary=CLEAN, positions_age_h=19.0, details_age_d=1.9, manife
 def test_spotless_run_is_ok(tmp_path):
     code, out, page = run(tmp_path, summary=SPOTLESS)
     assert code == 0 and "::error" not in out and "::warning" not in out
-    assert "Positions (Space-Track GP) as of:" in out and "(19.0 h ago)" in out
+    assert "Positions (Space-Track GP) as of:" in out and "(0.1 h ago)" in out
     assert "Details (GCAT) built:" in out and "GCAT catalogue updated 2026-11-15" in out
     assert "**OK**" in page
     assert outputs(tmp_path)["status"] == "ok"
@@ -152,7 +152,7 @@ def test_held_unit_alerts_and_names_the_failing_check(tmp_path):
     ({"PUSH_OUTCOME": "failure"}, "committing state to S3: failure"),
     ({"summary": None}, "pipeline result missing"),
     ({"manifest": False}, "no app export"),
-    ({"positions_age_h": 31.0}, "positions older than 30 h"),
+    ({"positions_age_h": 8.5}, "positions older than 8 h"),
     ({"details_age_d": 15.0}, "details older than 14 days"),
 ], ids=["exit-1", "no-exit-code", "push-failed", "no-summary", "no-export", "stale-positions", "stale-details"])
 def test_each_problem_alerts(tmp_path, kwargs, problem):
@@ -161,9 +161,18 @@ def test_each_problem_alerts(tmp_path, kwargs, problem):
     assert problem in out.splitlines()[-1]
 
 
+def test_positions_from_the_run_before_are_not_a_problem(tmp_path):
+    """Runs are 6 hours apart (D-078): element sets 7.5 h old (one run back, plus a late start) pass; 8.5 h alert
+    (above). The details limit stays the owner's 14 days: 13.9 days pass."""
+    code, out, _ = run(tmp_path, summary=SPOTLESS, positions_age_h=7.5, details_age_d=13.9)
+    assert code == 0 and "::error" not in out and "(7.5 h ago)" in out
+    assert outputs(tmp_path)["status"] == "ok"
+
+
 def test_gate_skip_does_not_alert(tmp_path):
     code, out, page = run(tmp_path, summary=None, manifest=False, GATE="false")
-    assert code == 0 and "skipped by the 12-hour gate" in out and "**Skipped.**" in page
+    assert code == 0 and "**Skipped.**" in page
+    assert "skipped by the 3-hour gate: a run's data went live less than 3 hours ago" in out
     assert outputs(tmp_path)["status"] == "skipped"
 
 
