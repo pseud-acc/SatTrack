@@ -4,7 +4,8 @@ Builds the satellite data behind [SatTrack](https://www.sattrackapp.com): it dow
 Space-Track, launch/owner details from GCAT and constellation groups from CelesTrak, models them with dbt on DuckDB, and publishes the two CSV files
 the Dash app reads, plus a health page and a data summary report.
 
-- **Runs:** once a day on GitHub Actions ([`pipeline.yml`](../.github/workflows/pipeline.yml)); state lives in a
+- **Runs:** every 6 hours on GitHub Actions ([`pipeline.yml`](../.github/workflows/pipeline.yml); 03:17, 09:17,
+  15:17 and 21:17 UTC, D-078); state lives in a
   private S3 bucket ([`infra/`](../infra/aws/README.md)).
 - **Unattended and fail-closed:** a stage that fails keeps the last good data; the app never sees a half-built
   database.
@@ -89,7 +90,10 @@ The run's result is `ok` (both units published), `warn` (one unit held, or a sta
 published). Exit codes: `0` for ok/warn, `1` for error, `3` when a local run is refused (see the guard below).
 
 Source limits are built in: a landed copy younger than its limit is reused instead of downloaded again
-(Space-Track GP 55 minutes, boxscore 23 hours, GCAT 6 hours, CelesTrak groups 20 hours). Space-Track's TIP
+(Space-Track GP 55 minutes, boxscore 23 hours, GCAT 20 hours, CelesTrak groups 20 hours). With a run every 6 hours
+(D-078) that means GP and TIP on every run, and boxscore, GCAT and CelesTrak on one run a day each (the first run to find
+the copy old enough, then the same run every day); the other three runs reuse the landed copies and rebuild from
+them. Space-Track's TIP
 forecasts are asked for at most once in 55 minutes, judged from the call log, because their table only changes when
 a new message arrives; a TIP problem is a warning on the stage and keeps the messages already landed.
 
@@ -139,7 +143,7 @@ emails the owner: see `.github/scripts/pipeline_report.py`.
 
 ## Running it
 
-In production nothing needs running by hand: the workflow is dispatched daily (or from Actions →
+In production nothing needs running by hand: the workflow is dispatched every 6 hours (or from Actions →
 *sattrack-pipeline* → *Run workflow*, with `dry_run` to run without committing anything).
 
 ### Setup

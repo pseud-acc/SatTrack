@@ -1,6 +1,6 @@
 """Tests: infra/state/sattrack_state.py, the script that decides what goes live (pull before a run, push after it).
 
-Scope: the 12-hour gate and pull verification; which builds are promoted (ok / warn / error / crash / failed
+Scope: the run gate (3 hours, D-078) and pull verification; which builds are promoted (ok / warn / error / crash / failed
 integrity check); the manifest compare-and-swap that stops a concurrent run overwriting a newer commit; the dry
 run; private logs; raw history; publishing the app data (both CSVs from one run, pointer written last, a bad
 export leaves the app data untouched); the one-time seed.
@@ -172,8 +172,10 @@ def outputs(env):
     return dict(l.split("=", 1) for l in env.out.read_text().split()) if env.out.exists() else {}
 
 
-def pull(force=False, min_hours=12.0):
-    return state.cmd_pull(argparse.Namespace(force=force, min_hours=min_hours))
+def pull(force=False, min_hours=None):
+    """min_hours: the script's own default, as the workflow runs it (`sattrack_state.py pull`, no --min-hours)."""
+    return state.cmd_pull(argparse.Namespace(
+        force=force, min_hours=state.MIN_HOURS_BETWEEN_RUNS if min_hours is None else min_hours))
 
 
 def push(exit_code=0, log_file=None, dry_run=False):
@@ -222,12 +224,20 @@ def test_pull_without_committed_state_refuses_to_run(env):
     assert not (env.data / "warehouse").exists()
 
 
+def test_the_gate_is_three_hours():
+    """D-078: half the 6 hours between scheduled runs. The limits it has to sit between are in
+    pipeline/ingestion/tests/test_run_cadence.py; this pins the number the cases below are written for."""
+    assert state.MIN_HOURS_BETWEEN_RUNS == 3.0
+
+
 @pytest.mark.parametrize("hours_ago, force, runs", [
-    (3, False, False),      # 18 Nov 23:19 manual run -> 03:17 EventBridge run skipped (as on 17 Nov)
-    (11.9, False, False),
-    (12.1, False, True),
-    (3, True, True),        # force overrides the gate
-], ids=["3h", "11.9h", "12.1h", "3h-forced"])
+    (1, False, False),      # a manual run an hour before a scheduled one -> the scheduled run is skipped
+    (2.9, False, False),
+    (3.1, False, True),
+    (4.9, False, True),     # the run before was dispatched an hour late (EventBridge retries for up to an hour)
+    (5.9, False, True),     # the usual case: data went live 5 minutes into the run 6 hours ago
+    (1, True, True),        # force overrides the gate
+], ids=["1h", "2.9h", "3.1h", "4.9h-after-a-late-run", "5.9h-scheduled", "1h-forced"])
 def test_pull_gate(env, hours_ago, force, runs):
     manifest = dict(env.manifest, last_promoted_at=(NOW - timedelta(hours=hours_ago)).isoformat())
     env.s3.put_object(Bucket=BUCKET, Key=state.MANIFEST_KEY, Body=json.dumps(manifest).encode())
@@ -236,14 +246,21 @@ def test_pull_gate(env, hours_ago, force, runs):
     assert (env.data / "warehouse" / "sattrack.duckdb").exists() == runs
 
 
+def test_pull_gate_length_can_be_set_for_one_run(env):
+    """--min-hours still overrides the default (e.g. 12, the gate of the daily schedule before D-078)."""
+    manifest = dict(env.manifest, last_promoted_at=(NOW - timedelta(hours=5.9)).isoformat())
+    env.s3.put_object(Bucket=BUCKET, Key=state.MANIFEST_KEY, Body=json.dumps(manifest).encode())
+    assert pull(min_hours=12.0) == 0 and outputs(env) == {"run": "false"}
+
+
 def test_pull_gate_counts_from_the_last_promoted_run_not_the_last_ok_run(env):
-    """A warn run 3 h ago (enrichment held) blocks the next run, though the last ok run was 27 h ago."""
-    manifest = dict(env.manifest, last_promoted_at=(NOW - timedelta(hours=3)).isoformat())
+    """A warn run 2 h ago (enrichment held) blocks the next run, though the last ok run was 27 h ago."""
+    manifest = dict(env.manifest, last_promoted_at=(NOW - timedelta(hours=2)).isoformat())
     env.s3.put_object(Bucket=BUCKET, Key=state.MANIFEST_KEY, Body=json.dumps(manifest).encode())
     assert pull() == 0 and outputs(env) == {"run": "false"}
 
 
-@pytest.mark.parametrize("hours_ago, runs", [(3, False), (12.1, True)], ids=["3h", "12.1h"])
+@pytest.mark.parametrize("hours_ago, runs", [(2, False), (3.1, True)], ids=["2h", "3.1h"])
 def test_pull_gate_falls_back_to_last_ok_at_for_an_older_manifest(env, hours_ago, runs):
     """The manifest in S3 today has no last_promoted_at until the first push after this change."""
     manifest = dict(env.manifest, last_ok_at=(NOW - timedelta(hours=hours_ago)).isoformat())
