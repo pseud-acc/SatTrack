@@ -11,7 +11,8 @@ Example:
 Functions:
     import_data: Import satellite data and earth map
     initialise_app_data: Run functions to initialise app
-    get_app_data: Get cached app data
+    get_app_data: the app data in service (the same copy for a whole request)
+    set_app_data: put a new copy in service (a data reload, app/core/data_reload.py)
     clear_app_data_cache: Clear cached app data
 Todo:
     *
@@ -34,7 +35,7 @@ sys.path.append("../../")
 from app.helper.helper__plot_display import (create_2d_layout, create_2d_figure)
 from app.helper.helper__table_display import create_table_mapping
 from app.helper.helper__app_data import create_data_filters, group_options
-from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
+from app.helper.helper__satellite_position import OMM_FIELDS, OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
 from app.core.search_index import search_dataset
 from app.core.catalogue_summary import build_summary
@@ -44,9 +45,11 @@ from app.core.explore_faq import with_questions
 from app.core.list_download import COLUMNS as DOWNLOAD_COLUMNS, build_table as build_download_table
 
 # Global cache for app data (lazy initialization). gunicorn runs threaded workers (Procfile), so the first requests
-# can arrive together: the lock makes sure the data is loaded once per worker.
+# can arrive together: the lock makes sure the data is loaded once per worker. A data reload (roadmap 4.1, D-069)
+# replaces the whole dict with one assignment (set_app_data); get_app_data pins one copy per request.
 _app_data_cache = None
 _app_data_lock = threading.Lock()
+_reloader = None   # app/core/data_reload.Reloader, set up with the first load
 
 # Browser datasets (docs/app-data-contract.md, D-010): each is published pre-compressed twice. The app keeps the
 # compressed bytes as they are and serves them (app/core/data_files.py).
@@ -77,7 +80,7 @@ def _dataset_entry(name, encoded):
 S3_APP_PREFIX = "app/"   # fixed: the pipeline's state script (infra/state/sattrack_state.py) publishes here
 
 
-def read_app_csvs_from_s3(bucket):
+def read_app_csvs_from_s3(bucket, pointer_body=None, client=None):
     '''
     Read satellite and metadata csvs from the private S3 bucket (boto3, credentials from the environment:
     AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY, or AWS_PROFILE locally; region AWS_REGION, default eu-west-1).
@@ -86,16 +89,23 @@ def read_app_csvs_from_s3(bucket):
     The browser datasets the pointer lists (entries with a "dataset" name) are read the same way, checksum
     verified, and kept as compressed bytes. A pointer from before the datasets existed simply has none.
 
+    The log names keys and versions, never the bucket.
+
     @param bucket: (str) bucket name (SATTRACK_S3_BUCKET, the same variable the pipeline uses)
+    @param pointer_body: (bytes) a pointer already fetched (a data reload checks it first, D-069); None reads it now
+    @param client: a boto3 S3 client; None makes one
     @return satcat, metadata: dataframes; datasets: {name: {encoding: {"body", "sha256"}}}
     '''
-    import boto3
     region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "eu-west-1"
-    client = boto3.client("s3", region_name=region)
     pointer_key = S3_APP_PREFIX + "current.json"
     try:
-        pointer = json.loads(client.get_object(Bucket=bucket, Key=pointer_key)["Body"].read())
-        print(f" - Data source: s3://{bucket}/{pointer_key} (region {region}), run {pointer.get('run_id')}, "
+        if client is None:
+            import boto3
+            client = boto3.client("s3", region_name=region)
+        if pointer_body is None:
+            pointer_body = client.get_object(Bucket=bucket, Key=pointer_key)["Body"].read()
+        pointer = json.loads(pointer_body)
+        print(f" - Data source: S3 {pointer_key} (region {region}), run {pointer.get('run_id')}, "
               f"published {pointer.get('published_at')}")
         frames = {}
         for name in ("satcat_tle.csv", "last_data_update.csv"):
@@ -104,7 +114,7 @@ def read_app_csvs_from_s3(bucket):
             if hashlib.sha256(body).hexdigest() != entry["sha256"]:
                 raise ValueError("checksum mismatch for " + name)
             frames[name] = pd.read_csv(io.BytesIO(body))
-            print(f"   - s3://{bucket}/{entry['key']} version {entry['version_id']}: {len(body):,} bytes, "
+            print(f"   - {entry['key']} version {entry['version_id']}: {len(body):,} bytes, "
                   f"{len(frames[name]):,} rows, sha256 ok")
         datasets = {}
         for file_name, entry in pointer["files"].items():
@@ -117,7 +127,7 @@ def read_app_csvs_from_s3(bucket):
             if hashlib.sha256(body).hexdigest() != entry["sha256"]:
                 raise ValueError("checksum mismatch for " + file_name)
             datasets.setdefault(entry["dataset"], {})[encoding] = body
-            print(f"   - s3://{bucket}/{entry['key']} version {entry['version_id']}: {len(body):,} bytes, sha256 ok")
+            print(f"   - {entry['key']} version {entry['version_id']}: {len(body):,} bytes, sha256 ok")
     except Exception as exc:
         raise RuntimeError("Could not read app data from S3 (" + type(exc).__name__ + ")") from None
     return (frames["satcat_tle.csv"], frames["last_data_update.csv"],
@@ -153,12 +163,14 @@ def read_app_csvs_from_dir(data_dir):
             datasets[name] = _dataset_entry(name, encoded)
     return frames["satcat_tle.csv"], frames["last_data_update.csv"], datasets
 
-def import_app_data():
+def import_app_data(raw=None, kind=None):
     '''
     Import satellite data.
 
     Satellite data comes from the pipeline's app files (Space-Track + GCAT): the private S3 bucket when
     SATTRACK_S3_BUCKET is set (Heroku), otherwise the folder in SATTRACK_APP_DATA_DIR (local runs, CI).
+    `raw` is what a data source has already read (satcat, metadata, datasets; app/core/data_reload.py) and `kind`
+    that source's kind ('s3' or 'local'); without them the files are read here.
 
     @return satcat:  dataframe of satellite data
     @return tle_metadata: last update time of the element sets
@@ -169,7 +181,11 @@ def import_app_data():
     ## Satellite catalogue data - contains TLEs
     s3_bucket = os.environ.get("SATTRACK_S3_BUCKET")
     data_dir = os.environ.get("SATTRACK_APP_DATA_DIR")
-    if s3_bucket:
+    if raw is not None:
+        satcat, metadata, datasets = raw
+        datasets = dict(datasets)   # "search" is added below: never into the caller's dict
+        data_source = kind
+    elif s3_bucket:
         satcat, metadata, datasets = read_app_csvs_from_s3(s3_bucket)
         data_source = "s3"
     elif data_dir:
@@ -187,14 +203,17 @@ def import_app_data():
 
     return satcat, tle_metadata, data_source, datasets
 
-def initialise_app_data():
+def initialise_app_data(raw=None, source=None, origin=None):
     '''
         Run functions to initialise app
+
+    @param raw: (satcat, metadata, datasets) already read by `source` (app/core/data_reload.py); None reads them now
+    @param source, origin: where they came from (kept as app_data["origin"]: what a data reload compares against)
     '''
 
     print("Initialising app data...")
     # Import data for visualisations
-    df, tle_metadata, data_source, datasets = import_app_data()
+    df, tle_metadata, data_source, datasets = import_app_data(raw, source.kind if source is not None else None)
 
     # Logging - to replace print w/ logging module later
     print(f" - Satellite catalogue size: {df.shape}")
@@ -263,6 +282,7 @@ def initialise_app_data():
 
     # Store app data in dictionary
     app_data = dict()
+    app_data['origin'] = origin   # data_reload.Origin: the published run this copy holds (None: read directly)
 
     # Satellite Visualisation Data
     app_data['data'] = dict()
@@ -315,14 +335,65 @@ def draw_explore(objects, details, reentry=None):
         return {}
 
 
+def _load():
+    """The worker's first copy (data_reload.load_initial: the current run, or the last good one), and its reloader."""
+    global _reloader
+    from app.core import data_reload
+    source = data_reload.source_from_env()
+    shared = data_reload.SharedState(source.identity())
+    data = data_reload.load_initial(initialise_app_data, source, shared)
+    _reloader = data_reload.Reloader(source, initialise_app_data, current=lambda: _app_data_cache, install=set_app_data,
+                                     mode=data_reload.choose_mode(source), interval=data_reload.check_seconds(),
+                                     shared=shared, after_swap=_keep_current_satrecs)
+    print(f" - Data reload: {_reloader.mode}, checking every {_reloader.interval:g} s"
+          if _reloader.enabled else " - Data reload: off")
+    return data
+
+
 def get_app_data():
-    """Lazy initialization singleton"""
+    """The app data in service, loaded on first use. Within a request every call returns the same copy, even if a
+    data reload swaps in a new one meanwhile (D-069): a page or callback never mixes two runs."""
     global _app_data_cache
     if _app_data_cache is None:
         with _app_data_lock:
             if _app_data_cache is None:
-                _app_data_cache = initialise_app_data()
+                _app_data_cache = _load()
+    from flask import g, has_request_context
+    if has_request_context():
+        pinned = g.get("_sattrack_app_data")
+        if pinned is None:
+            pinned = g._sattrack_app_data = _app_data_cache
+        return pinned
     return _app_data_cache
+
+
+def set_app_data(app_data):
+    """Put a new copy in service (one assignment: requests already running keep theirs)."""
+    global _app_data_cache
+    _app_data_cache = app_data
+
+
+def _keep_current_satrecs():
+    """After a swap, drop the cached propagators only the old copy used (D-005's cache, D-069)."""
+    from app.helper.helper__satellite_position import keep_satrecs
+    data = _app_data_cache["data"]
+    keep_satrecs([(data["satcat_df"], OMM_FIELDS), (data["objects_df"], OMM_FIELDS_OBJECTS)])
+
+
+def data_reloader():
+    """The worker's data_reload.Reloader (None until the data is first loaded)."""
+    return _reloader
+
+
+def check_for_new_data():
+    """Called before every request (register_data_reload): starts a background check when one is due. Never waits."""
+    if _reloader is not None:
+        _reloader.poke()
+
+
+def register_data_reload(server):
+    """Check for newly published data at request time (roadmap 4.1, D-069)."""
+    server.before_request(check_for_new_data)
 
 def clear_app_data_cache():
     """Force reinitialization (useful for testing or data reload)"""

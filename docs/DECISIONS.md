@@ -1239,6 +1239,32 @@ buttons); `vHEO` (not GCAT's spelling; mixed case).
 430, Very high 85; highly elliptical 1,353 (32 active); 141 objects (60 active) change class. Rebuilt with codes:
 the same counts.
 
+## D-069 The app picks up newly published data while it runs
+**Status:** Accepted, 2026-12-05 (owner: "Fix conflicts and then merge 108"). Parked from 30 Nov until then; un-parked
+because pipeline runs are about to become more frequent than daily (PR #128), one of the record's revisit triggers.
+**Component:** `app/core/data_reload.py`, `app/core/state.py`.
+Record: [D-069](decisions/D-069-live-data-reload.md).
+
+**Context.** The app loaded `app/current.json` and its files once per worker, so data published after start-up (the
+re-entry datasets on 30 Nov 2026) stayed unseen until a redeploy. Roadmap 4.1, app part. The dyno uses 449 MB of
+512 MB at rest; building a second copy of the data in a worker peaks at +244 MB (tracemalloc, full data).
+
+**Decision.** Each worker checks the pointer at request time, at most every 5 minutes (`SATTRACK_DATA_CHECK_SECONDS`),
+in a background thread, and reloads only when the pointer's bytes (S3) or the folder's files change. In production
+(gunicorn + S3) the worker restarts itself gracefully and its replacement loads the new run, one worker at a time;
+with a local folder the new copy is built in the worker and swapped in with one assignment
+(`SATTRACK_DATA_RELOAD` overrides). Each request keeps one copy throughout. A run whose files are missing, unpinned or
+corrupt, whose datasets break their contract's envelope, or which drops a dataset the app serves, is refused and
+remembered; the last good data stays, and a restarted worker falls back to the dyno's last good pointer. New datasets
+are served once their run is accepted. The top bar's "Data updated" renders per page load.
+
+**Why.** A swap in the worker would take the dyno to ~690 MB even one worker at a time (and freed memory was not
+returned in measurements); a restart frees the old process first, so its peak is an ordinary worker boot. Request-time
+checks cost nothing while the dyno is idle. About $0.007 a month in S3 requests.
+
+**Rejected.** Swap in production (memory, above); redeploying by hand; reading datasets from S3 per request; gunicorn
+`--max-requests` (restarts regardless of data, no fail closed); a larger dyno (owner decision, kept as a revisit).
+
 ## D-070 The time bar as a player: skip a day either side of play, and a tape you slide (amends D-065)
 **Status:** Accepted, 2026-12-01 (owner). **Component:** the time bar (`static/viewer/timebar.js`, `viewer.css`).
 Record: [D-070](decisions/D-070-time-bar-skip-and-tape.md). (D-069 is used by the parked PR #108.)

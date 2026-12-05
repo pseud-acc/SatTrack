@@ -426,10 +426,10 @@ def _versioned(url, path):
 
 class Shell:
     """Everything around the content: the head (the same analytics snippet and stylesheets as the app's other pages)
-    and the top bar, written as plain links. Built once."""
+    and the top bar, written as plain links. Built once; the bar's "Data updated" time is filled in per page, so it
+    follows a data reload (D-069)."""
 
     def __init__(self, app):
-        from app.layouts.layout_navbar import data_freshness
         # the snippet exactly as run_app.py's index_string has it, so the page's Content-Security-Policy hash covers it
         found = re.search(r"<head>(.*?)\{%metas%\}", app.index_string, flags=re.S)
         self.analytics = found.group(1).strip() if found else ""
@@ -438,7 +438,6 @@ class Shell:
         self.css = "".join(f'<link rel="stylesheet" href="{html.escape(_versioned(base + p.name, p))}">'
                            for p in sorted(assets.glob("*.css")))
         self.script = f'<script src="{html.escape(_versioned("/static/pages/satellite.js", SCRIPT))}" defer></script>'
-        fresh = data_freshness()
         links = (("Overview", "/"), ("Tracker", TRACKER), ("Explore", "/explore"), ("Sources", "/sources"), ("FAQ", "/faq"),
                  ("About", "/about"))
         self.bar = (
@@ -449,10 +448,15 @@ class Shell:
             'aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>'
             '<div class="collapse navbar-collapse" id="navbar-collapse"><ul class="st-nav navbar-nav">'
             + "".join(f'<li class="nav-item"><a class="nav-link" href="{href}">{label}</a></li>' for label, href in links)
-            + "</ul></div>"
-            + (f'<span class="st-fresh d-none d-md-inline-flex" id="nav-freshness"><span class="st-dot" '
-               f'aria-hidden="true"></span>{html.escape(fresh)}</span>' if fresh else "")
-            + "</div></nav>")
+            + "</ul></div>")
+
+    def topbar(self):
+        from app.layouts.layout_navbar import data_freshness
+        fresh = data_freshness()
+        return (self.bar
+                + (f'<span class="st-fresh d-none d-md-inline-flex" id="nav-freshness"><span class="st-dot" '
+                   f'aria-hidden="true"></span>{html.escape(fresh)}</span>' if fresh else "")
+                + "</div></nav>")
 
     def document(self, title, body, description=None, canonical=None, index=True):
         esc = html.escape
@@ -471,7 +475,7 @@ class Shell:
                 f'{self.analytics}<meta charset="UTF-8">'
                 '<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">'
                 f'{"".join(meta)}<link rel="icon" type="image/x-icon" href="/_favicon.ico">{self.css}</head>'
-                f'<body>{self.bar}{body}{self.script}</body></html>')
+                f'<body>{self.topbar()}{body}{self.script}</body></html>')
 
 
 def satellite_response(store, shell, ident, if_none_match=None):
