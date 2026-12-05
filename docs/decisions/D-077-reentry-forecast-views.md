@@ -76,6 +76,11 @@ and nothing else changes. With the dataset but no forecasts, the pages say "No f
 **Confirmed by the owner (5 Dec 2026):** "App views - covers 2 days - ok, yes for came down, yes for forecast own
 sectoion, timeline stretching out is fine".
 
+**Phone timeline (owner, 5 Dec 2026, on a mock-up of two layouts):** on a phone each object in "The next N days" is
+its own bordered block, the name above its bar, 8 px apart, the selected one outlined ("Preference is A - it's fine if
+the UI for phone vs. laptop is slightly different"). Rejected: taller rows with a hairline between (B). The laptop
+timeline is unchanged.
+
 ## Evidence
 - The longitude and `DIRECTION` measurements above (5 Dec 2026, the live datasets, SGP4 with the `sgp4` library).
 - `tests/app/test_explore_forecasts.py` (26 tests) on 53 real messages of 14 objects with the clock frozen at their

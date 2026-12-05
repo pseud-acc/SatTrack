@@ -124,11 +124,18 @@
   .x-frame .x-fx-two { grid-template-columns: minmax(0, 1fr); }
   .x-frame .x-fx-axis, .x-frame .x-fx-row { grid-template-columns: minmax(0, 1fr) 118px; }
   .x-frame .x-fx-axis > span:first-child { display: none; }
-  .x-frame .x-fx-row { grid-template-areas: "nm when" "trk trk"; row-gap: 4px; padding-block: 8px; }
+  /* on a phone every object is its own block, name above its bar (owner, 5 Dec 2026: option A of the mock-up;
+     "it's fine if the UI for phone vs. laptop is slightly different"). The axis is inset by the block's padding and
+     border so its ticks stay over the bars. */
+  .x-frame .x-fx-strip { gap: 8px; }
+  .x-frame .x-fx-row { grid-template-areas: "nm when" "trk trk"; row-gap: 10px; padding: 10px 12px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+  .x-frame .x-fx-row:hover { background: var(--hover); }
+  .x-frame .x-fx-row[aria-pressed="true"] { background: var(--hover); border-color: var(--accent); box-shadow: none; }
+  .x-frame .x-fx-now { top: -3px; bottom: -3px; }
   .x-frame .x-fx-nm { grid-area: nm; }
   .x-frame .x-fx-trk { grid-area: trk; }
   .x-frame .x-fx-when { grid-area: when; }
-  .x-frame .x-fx-axis { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .x-fx-axis { grid-template-columns: minmax(0, 1fr); padding: 0 13px 4px; }
   .x-frame .x-fx-axis > span:last-child { display: none; }
   .x-frame .x-fx-big { font-size: 21px; }
   .x-frame .x-fx-badge { margin-left: 0; }

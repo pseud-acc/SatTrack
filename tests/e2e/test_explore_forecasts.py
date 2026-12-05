@@ -144,6 +144,14 @@ def test_every_part_fits_a_phone(browser, base_url):
     row = pg.locator("#fx-timeline button.x-fx-row").nth(1)
     expect(row).to_be_visible(timeout=TIMEOUT)
     assert row.bounding_box()["height"] >= 40                 # finger-sized
+    # each object is its own block on a phone (owner, 5 Dec 2026): a border, a gap to the next, the name clear of the bar
+    first, second = pg.locator("#fx-timeline button.x-fx-row").nth(0), row
+    assert second.bounding_box()["y"] - (first.bounding_box()["y"] + first.bounding_box()["height"]) >= 8
+    assert row.evaluate("e => getComputedStyle(e).borderTopWidth") == "1px"
+    name, bar = row.locator(".x-fx-nm").bounding_box(), row.locator(".x-fx-trk").bounding_box()
+    assert bar["y"] - (name["y"] + name["height"]) >= 8
+    tick, track = pg.locator("#fx-timeline .x-fx-ticks").bounding_box(), bar
+    assert abs(tick["x"] - track["x"]) < 1 and abs(tick["width"] - track["width"]) < 1   # the axis lines up with the bars
     row.tap()
     expect(row).to_have_attribute("aria-pressed", "true")
     pg.locator("#fx-every a").first.tap()
