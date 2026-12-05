@@ -1,0 +1,635 @@
+"""Re-entry forecasts in Explore › Re-entries (roadmap 7.5, D-077; the owner's choices of 5 Dec 2026 on the prototype).
+
+The data is the `reentry_predictions` dataset (D-076): Space-Track's TIP messages, one record per message, for every
+object forecast in the last 10 days. Forecasts(doc, objects) groups them by object at start-up; the pages are drawn
+per request, because what they say depends on the time ("in 6 h", "due", "came down"):
+
+    /explore/reentries               overview: Coming down soon | History
+    /explore/reentries/soon          every forecast: the map, the timeline, the table, the objects that just came down
+    /explore/reentries/soon/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
+    /explore/reentries/history       the D-075 view (app/core/explore_reentries.py), unchanged
+
+Rules, each from the first real messages (5 Dec 2026, 157 messages of 42 objects; D-077):
+- Came down: the object's latest message was generated after its own predicted time (Space-Track's example and every
+  real final message are written this way; their windows run from 1 to 120 minutes, so the window is not the test).
+- Due: the latest forecast's window has passed and there is no such message. Kept, marked "awaiting confirmation",
+  while the object is still in Space-Track's element sets (owner: "Keep them"); left out once it is not.
+- Longitude: degrees east from 0 to 360, as Space-Track gives it. Settled from the data: 30 of the 33 messages whose
+  object had an element set within 24 hours lie within 1° of the object's own ground track read that way, none read
+  as degrees west. Shown as E/W of Greenwich.
+- DIRECTION is shown as Space-Track gives it and is not used to draw anything: it matched the direction of travel at
+  the forecast point for only 10 of those 30.
+- The latitude band is ± the message's inclination (geometry, not a Space-Track field). The path is SatTrack's own
+  SGP4 calculation from the object's latest element set, drawn only while the object has one, and labelled as such.
+
+Class names are unprefixed here and prefixed "x-" on the way out, as every Explore view's.
+"""
+import html
+import json
+import math
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from app.core.explore_reentries import MH, MW, SOUTH, _land, proj
+
+esc = html.escape
+MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+BASE = "/explore/reentries"
+TYPE = {"PAYLOAD": "p", "ROCKET BODY": "r", "DEBRIS": "d"}          # Space-Track's object type -> colour class
+TYPE_NAME = {"p": "Payload", "r": "Rocket body", "d": "Debris", "u": "Type not given"}
+NARROW_MINUTES = 45        # under this the window is about half an orbit: the path is drawn at full strength
+PATH_ORBITS = 3            # the path covers the window, at most this many orbits either side of the forecast time
+DOWN_DAYS = 2              # "Just came down": final messages of the last 2 days (the data is collected once a day)
+OVERVIEW_ROWS = 4
+NORTH = 84
+
+
+def now():
+    """The time the pages are drawn for (UTC). Tests replace this module's `datetime`."""
+    return datetime.utcnow()
+
+
+def _time(value):
+    return datetime.fromisoformat(value[:19]) if value else None
+
+
+def f_time(t):
+    return f"{t.day} {MON[t.month - 1]}, {t:%H:%M}"
+
+
+def f_window(w):
+    if w is None:
+        return "window not given"
+    return f"±{round(w / 60)} h" if w >= 120 else f"±{w} min"
+
+
+def f_window_words(w):
+    if w is None:
+        return "window not given"
+    if w >= 120:
+        return f"give or take {round(w / 60)} hours"
+    return f"give or take {w} minute{'' if w == 1 else 's'}"
+
+
+def f_rel(t, at):
+    h = (t - at).total_seconds() / 3600
+    if abs(h) < 1:
+        m = round(abs(h) * 60)
+        return f"in {m} min" if h >= 0 else f"{m} min ago"
+    if abs(h) < 48:
+        return f"in {round(h)} h" if h >= 0 else f"{round(-h)} h ago"
+    return f"in {round(h / 24)} days" if h >= 0 else f"{round(-h / 24)} days ago"
+
+
+def east_west(lon):
+    """Space-Track's longitude (degrees east, 0 to 360) as degrees east or west of Greenwich."""
+    return (lon + 180) % 360 - 180
+
+
+def f_place(lat, lon):
+    if lat is None or lon is None:
+        return "not given"
+    lon = east_west(lon)
+    return f"{abs(lat):.1f}° {'S' if lat < 0 else 'N'}, {abs(lon):.1f}° {'W' if lon < 0 else 'E'}"
+
+
+class Forecasts:
+    """The dataset grouped by object: {satcat_id: object}, each with its messages oldest first and its latest."""
+
+    def __init__(self, doc, objects=None):
+        self.generated_at = _time(doc.get("generated_at"))
+        self.caution = doc.get("caution") or ""
+        self.attribution = list(doc.get("attribution") or [])
+        by = {}
+        for r in doc.get("records") or []:
+            issued, due = _time(r.get("message_epoch")), _time(r.get("predicted_decay_epoch"))
+            if issued is None or due is None:   # a message that cannot be placed in time says nothing the pages can show
+                continue
+            by.setdefault(r["satcat_id"], []).append({
+                "id": r["tip_message_id"], "issued": issued, "due": due, "window": r.get("decay_window_minutes"),
+                "lat": r.get("predicted_latitude"), "lon": r.get("predicted_longitude"), "dir": r.get("decay_direction"),
+                "next": r.get("next_report_hours"), "inc": r.get("tip_inclination"), "hi": r.get("flag_high_interest") == 1,
+                "latest": r.get("flag_latest_message") == 1, "name": r.get("object_name"), "type": r.get("object_type")})
+        elements = {r["satcat_id"]: r for r in (objects or []) if r["satcat_id"] in by}
+        self.objects = {}
+        for sid, msgs in by.items():
+            msgs.sort(key=lambda m: (m["issued"], m["id"]))
+            last = next((m for m in reversed(msgs) if m["latest"]), msgs[-1])
+            inc = last["inc"]
+            self.objects[sid] = {
+                "id": sid, "msgs": msgs, "last": last, "hi": last["hi"],
+                # Space-Track's name and type are in the dataset while the object is in the element sets (D-076)
+                "tracked": last["name"] is not None, "name": last["name"] or f"Object {sid}",
+                "type": TYPE.get(last["type"], "u"), "inc": inc,
+                "band": None if inc is None else min(inc, 180 - inc), "elements": elements.get(sid), "satrec": None}
+
+    def __len__(self):
+        return len(self.objects)
+
+    def get(self, satcat_id):
+        return self.objects.get(satcat_id)
+
+    # ---- states
+    @staticmethod
+    def state(o, at):
+        """down (came down), due, gone (due and no longer in the element sets), narrow or wide."""
+        m = o["last"]
+        if m["issued"] > m["due"]:
+            return "down"
+        if at > m["due"] + timedelta(minutes=m["window"] or 0):
+            return "due" if o["tracked"] else "gone"
+        return "narrow" if m["window"] is not None and m["window"] <= NARROW_MINUTES else "wide"
+
+    def soon(self, at):
+        """Objects with a forecast still open, or due: soonest first."""
+        return sorted((o for o in self.objects.values() if self.state(o, at) in ("wide", "narrow", "due")),
+                      key=lambda o: (o["last"]["due"], o["id"]))
+
+    def downs(self, at):
+        """Objects whose final message says they came down in the last DOWN_DAYS days: newest first."""
+        since = at - timedelta(days=DOWN_DAYS)
+        return sorted((o for o in self.objects.values() if self.state(o, at) == "down" and o["last"]["due"] >= since),
+                      key=lambda o: (o["last"]["due"], o["id"]), reverse=True)
+
+    # ---- the path (SatTrack's calculation)
+    def path(self, o, at):
+        """[(minutes from the forecast time, lon, lat)] every 30 s, or [] without an element set. Covers the window, at
+        most PATH_ORBITS orbits either side; 10 minutes either side once the object has come down."""
+        if not o["elements"]:
+            return []
+        from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, _build_satrec, teme2geodetic
+        import numpy as np
+        from sgp4.api import jday
+        if o["satrec"] is None:
+            try:
+                o["satrec"] = _build_satrec(o["elements"], "omm", OMM_FIELDS_OBJECTS)
+            except (KeyError, TypeError, ValueError):
+                o["elements"] = None
+                return []
+        m = o["last"]
+        period = o["elements"].get("orbital_period") or 90.0
+        span = 10.0 if self.state(o, at) == "down" else max(5.0, min(m["window"] or 0, PATH_ORBITS * period))
+        steps = int(span * 2)
+        times = [m["due"] + timedelta(seconds=30 * k) for k in range(-steps, steps + 1)]
+        parts = np.array([(t.year, t.month, t.day, t.hour, t.minute, t.second) for t in times])
+        jd, fr = jday(parts[:, 0], parts[:, 1], parts[:, 2], parts[:, 3], parts[:, 4], parts[:, 5])
+        err, r, _ = o["satrec"].sgp4_array(jd, fr)
+        lat, lon, _ = teme2geodetic(r[:, 0], r[:, 1], r[:, 2], times)
+        return [(k / 2, float(lon[i]), float(lat[i])) for i, k in enumerate(range(-steps, steps + 1))
+                if err[i] == 0 and math.isfinite(lat[i]) and math.isfinite(lon[i])]
+
+
+# ---------------------------------------------------------------- words
+def badge(state):
+    return {"due": '<span class="fx-badge fx-b-due">Due · awaiting confirmation</span>',
+            "gone": '<span class="fx-badge fx-b-due">No longer tracked</span>',
+            "down": '<span class="fx-badge fx-b-down">Came down</span>',
+            "narrow": f'<span class="fx-badge fx-b-narrow">Under ±{NARROW_MINUTES} min</span>'}.get(state, "")
+
+
+def when_text(o, state, at):
+    m = o["last"]
+    if state == "down":
+        return f"Came down {f_time(m['due'])} UTC"
+    return "Due" if state in ("due", "gone") else f_rel(m["due"], at)
+
+
+def where_text(o, state, has_path):
+    m = o["last"]
+    if state == "down":
+        return (f"Space-Track's final message: it reached 10 km above {f_place(m['lat'], m['lon'])} at "
+                f"{f_time(m['due'])} UTC, {f_window(m['window'])}.")
+    if state == "due":
+        return ("Past its forecast window with no confirmation yet. Space-Track confirms with a final message, or the "
+                "object drops out of its orbit data.")
+    if state == "gone":
+        return ("Past its forecast window, and no longer in Space-Track's orbit data. Space-Track has not published a "
+                "final message for it.")
+    band = o["band"]
+    if state == "narrow":
+        lead = "The window is under half an orbit, so the place narrows"
+        return lead + (": the line is the stretch of path it flies in that time." if has_path else ".")
+    tail = ""
+    if has_path:
+        orbits = round((m["window"] or 0) / ((o["elements"] or {}).get("orbital_period") or 90.0))
+        tail = (f" The window spans about {orbits} orbits; the line shows the {PATH_ORBITS} either side of the forecast "
+                "time, brightest closest to it." if orbits > PATH_ORBITS else
+                " The line is the path it flies during the window, brightest closest to the forecast time.")
+    if band is None:
+        return "Space-Track gives no inclination for it, so no band is drawn." + tail
+    if band >= 80:
+        return "Could come down almost anywhere: its orbit passes over nearly every latitude." + tail
+    return f"Could come down anywhere between {band:.1f}° S and {band:.1f}° N (shaded), the latitudes its orbit passes over." + tail
+
+
+def sat_line(o, state):
+    """The one line for the satellite page: "Around 7 Dec, 03:00 UTC, give or take 9 hours"."""
+    m = o["last"]
+    if state == "down":
+        return f"Came down {f_time(m['due'])} UTC (Space-Track's final message)"
+    if state in ("due", "gone"):
+        return "Due: its forecast window has passed; awaiting confirmation"
+    return f"Around {f_time(m['due'])} UTC, {f_window_words(m['window'])}"
+
+
+def _hi(o):
+    return '<span class="fx-hi" title="Space-Track marks this object as high interest">●</span>' if o["hi"] else ""
+
+
+def _chip(o):
+    return f'<i class="sw fx-{o["type"]}"></i>'
+
+
+def _link(o):
+    return f'{BASE}/soon/{o["id"]}'
+
+
+# ---------------------------------------------------------------- map (Equal Earth, as the History view's)
+_LAND = None
+
+
+def _land_path():
+    global _LAND
+    if _LAND is None:
+        topo = json.loads((Path(__file__).parent / "data" / "world_110m.json").read_text(encoding="utf-8"))
+        _LAND = _land(topo)
+    return _LAND
+
+
+def _pts(points):
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+
+
+OUTLINE = "M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in [proj(-180, a) for a in range(NORTH, SOUTH - 1, -3)]
+                         + [proj(180, a) for a in range(SOUTH, NORTH + 1, 3)]) + "Z"
+
+
+def band_svg(o):
+    """The latitudes the orbit passes over: a faint tint with dashed edges, following the map's curved sides."""
+    if o["band"] is None:
+        return ""
+    north, south = min(o["band"], NORTH), max(-o["band"], SOUTH)
+    top = [proj(lon, north) for lon in range(-180, 181, 4)]
+    bottom = [proj(lon, south) for lon in range(180, -181, -4)]
+    right = [proj(180, north - (north - south) * k / 20) for k in range(1, 20)]
+    left = [proj(-180, south + (north - south) * k / 20) for k in range(1, 20)]
+    return (f'<polygon class="fx-band" points="{_pts(top + right + bottom + left)}"/>'
+            f'<polyline class="fx-edge" points="{_pts(top)}"/><polyline class="fx-edge" points="{_pts(bottom)}"/>')
+
+
+def path_svg(points, bold):
+    """The path as short runs, each fainter the further it is from the forecast time (one strength when bold)."""
+    if len(points) < 2:
+        return ""
+    span = max(abs(points[0][0]), abs(points[-1][0]), 1e-9)
+    out, run, run_t = [], [], []
+
+    def flush():
+        if len(run) > 1:
+            mid = sum(run_t) / len(run_t)
+            op = 0.9 if bold else max(0.12, 0.6 * (1 - min(1, abs(mid) / span)) ** 1.5)
+            out.append(f'<polyline class="fx-path{" fx-bold" if bold else ""}" opacity="{op:.2f}" points="{_pts(run)}"/>')
+
+    prev_x = prev_t = None
+    for t, lon, lat in points:
+        x, y = proj(lon, lat)
+        wrapped = prev_x is not None and abs(x - prev_x) > MW / 2
+        gap = prev_t is not None and t - prev_t > 1.01     # a failed propagation step
+        if wrapped or gap or len(run) >= 17:
+            flush()
+            last = None if (wrapped or gap) else (run[-1], run_t[-1])
+            run, run_t = ([last[0]], [last[1]]) if last else ([], [])
+        run.append((x, y))
+        run_t.append(t)
+        prev_x, prev_t = x, t
+    flush()
+    return "".join(out)
+
+
+def _dot_xy(o):
+    m = o["last"]
+    return None if m["lat"] is None or m["lon"] is None else proj(east_west(m["lon"]), m["lat"])
+
+
+def layer_svg(F, o, state, at, on=False, own=False):
+    """One object's band, path and ringed 10 km point. own: the object's own map (the dot in the forecast colour)."""
+    points = F.path(o, at)
+    xy = _dot_xy(o)
+    ring = (f'<circle class="fx-ring" cx="{xy[0]:.1f}" cy="{xy[1]:.1f}" r="15"/>'
+            f'<circle class="fx-dot {"fx-own" if own else "fx-" + o["type"]}" cx="{xy[0]:.1f}" cy="{xy[1]:.1f}" r="7"/>' if xy else "")
+    bold = state in ("narrow", "down")
+    return (f'<g class="fx-layer{" fx-on" if on else ""}" data-fx-obj="{o["id"]}">' + ("" if state == "down" else band_svg(o))
+            + path_svg(points, bold) + ring + "</g>"), bool(points)
+
+
+def map_svg(inner, label):
+    """One map. The land outline is about 100 kB, so a page holds it once (land_defs) and every map refers to it."""
+    return (f'<svg class="fx-map" viewBox="0 0 {MW:.0f} {MH:.0f}" role="img" aria-label="{esc(label)}">'
+            f'<path class="rx-ocean" d="{OUTLINE}"/><use class="rx-land" href="#fx-land"/>{inner}</svg>')
+
+
+def land_defs():
+    return f'<svg class="fx-defs" width="0" height="0" aria-hidden="true"><defs><path id="fx-land" d="{_land_path()}"/></defs></svg>'
+
+
+# ---------------------------------------------------------------- page parts
+def tabs(active):
+    items = (("overview", "Overview", BASE), ("soon", "Coming down soon", BASE + "/soon"), ("history", "History", BASE + "/history"))
+    return ('<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div><nav class="fx-tabs" aria-label="Re-entries">'
+            + "".join(f'<a href="{href}"{" class=\"fx-on\" aria-current=\"page\"" if key == active else ""}>{label}</a>'
+                      for key, label, href in items) + "</nav>")
+
+
+def cite(F):
+    stamp = f", data of {f_time(F.generated_at)} UTC" if F.generated_at else ""
+    return (f'<p class="srcline" id="fx-cite">{esc(". ".join(F.attribution) or "Re-entry forecasts: USSPACECOM via Space-Track.org (TIP messages)")}'
+            f'{stamp}. SatTrack collects the forecasts once a day, so the newest may be up to a day old. '
+            "The band and the path are SatTrack's own drawing from the orbit, not part of Space-Track's forecast.</p>")
+
+
+def caveat(F):
+    return f'<p class="fx-caveat" id="fx-caution">Space-Track: “{esc(F.caution)}”</p>' if F.caution else ""
+
+
+def empty(F):
+    stamp = f" ({f_time(F.generated_at)} UTC)" if F.generated_at else ""
+    return (f'<div class="fx-empty" id="fx-none"><b>No forecasts right now.</b> Space-Track had no open re-entry forecasts in '
+            f'SatTrack\'s latest data{stamp}. <a href="{BASE}/history">See past re-entries</a></div>')
+
+
+def history_figures(recent):
+    """What the overview says about the History half, counted from reentries_recent: the count, a day, by type, and
+    GCAT's largest programme family. None without the dataset."""
+    if not recent:
+        return None
+    from collections import Counter
+    kinds = Counter("D" if r["sat_type_class"] == "C" else r["sat_type_class"] for r in recent)
+    fam = Counter(r.get("satellite_program_family") for r in recent if r.get("satellite_program_family"))
+    return {"count": len(recent), "kinds": dict(kinds), "top": fam.most_common(1)[0] if fam else None}
+
+
+def soon_count(F, at=None):
+    return len(F.soon(at or now())) if F else 0
+
+
+# ---------------------------------------------------------------- overview
+def render_overview(F, history, at):
+    soon, downs = F.soon(at), F.downs(at)
+    out = ['<div class="frame"><div class="page fx-page" id="fx-overview">', tabs("overview"),
+           '<h1 class="ptitle">Re-entries</h1><p class="plede">What has come back down from orbit, and what Space-Track '
+           "forecasts will come down next.</p><div class=\"fx-two\">"]
+    left = ['<div class="panel" id="fx-ov-soon"><div class="phead"><h2>Coming down soon</h2></div>']
+    if soon:
+        nxt = next((o for o in soon if F.state(o, at) != "due"), None)
+        days = max(1, math.ceil(max((o["last"]["due"] - at).total_seconds() for o in soon) / 86400))
+        lead = f'<b>{len(soon)} object{"" if len(soon) == 1 else "s"}</b> forecast to come down in the next {days} day{"" if days == 1 else "s"}'
+        if nxt:
+            lead += f'; the next {f_rel(nxt["last"]["due"], at)}, {f_window(nxt["last"]["window"])}'
+        left.append(f'<p class="fx-lead">{lead}.</p><ul class="fx-short">')
+        for o in soon[:OVERVIEW_ROWS]:
+            st = F.state(o, at)
+            left.append(f'<li><a href="{_link(o)}">{_chip(o)}<span>{esc(o["name"])}</span>{_hi(o)}</a>'
+                        f'<span class="fx-when{" fx-due" if st == "due" else ""}">{when_text(o, st, at)}'
+                        f'{"" if st == "due" else " <small>" + f_window(o["last"]["window"]) + "</small>"}</span></li>')
+        left.append("</ul>")
+    else:
+        left.append(empty(F))
+    if downs:
+        left.append(f'<p class="fx-downline"><span class="fx-badge fx-b-down">{len(downs)}</span> came down in the last {DOWN_DAYS} days, '
+                    "with Space-Track's final position</p>")
+    if soon or downs:
+        left.append(f'<a class="cta" id="fx-go-soon" href="{BASE}/soon">Coming down soon</a>')
+    left.append("</div>")
+    right = ['<div class="panel" id="fx-ov-history"><div class="phead"><h2>History</h2></div>']
+    if history:
+        c = history["count"]
+        lead = f'<b>{c:,} objects</b> came down in the last 12 months, about {c / 365:.0f} a day.'
+        if history["top"]:
+            name, k = history["top"]
+            lead += f" GCAT's {esc(name)} programme accounts for {k:,} of them ({100 * k / c:.0f}%)."
+        right.append(f'<p class="fx-lead">{lead}</p><div class="legend">'
+                     + "".join(f'<span><i class="sw rx-{k.lower()}"></i>{lab} <b>{history["kinds"].get(k, 0):,}</b></span>'
+                               for k, lab in (("P", "Payloads"), ("R", "Rocket bodies"), ("D", "Debris"))) + "</div>")
+    right.append('<p class="hint">Re-entries each year since 1957, how they came down, how long they stayed up, where, '
+                 f'and the full list, from GCAT.</p><a class="cta" id="fx-go-history" href="{BASE}/history">History</a></div>')
+    out += left + right + ["</div>", cite(F) if soon or downs else "", "</div></div>"]
+    return "".join(out)
+
+
+# ---------------------------------------------------------------- coming down soon
+def _timeline(F, soon, at, first=0):
+    hours = max((o["last"]["due"] - at).total_seconds() / 3600 for o in soon)
+    days = min(max(4, math.ceil(hours / 24)), 10)
+    span, lead = days * 24.0, 8.0
+    pos = lambda h: max(0.0, min(100.0, (h + lead) / (span + lead) * 100))
+    ticks = "".join(f'<i style="left:{pos(d * 24):.2f}%">{"now" if d == 0 else f"+{d} d"}</i>' for d in range(0, days + 1, 1 if days <= 5 else 2))
+    rows = []
+    for i, o in enumerate(soon):
+        m, st = o["last"], F.state(o, at)
+        h = (m["due"] - at).total_seconds() / 3600
+        w = (m["window"] or 0) / 60
+        a, b = pos(h - w), pos(h + w)
+        rows.append(
+            f'<button type="button" class="fx-row" data-fx-pick="{o["id"]}" aria-pressed="{"true" if i == first else "false"}">'
+            f'<span class="fx-nm">{_chip(o)}<span>{esc(o["name"])}</span>{_hi(o)}</span>'
+            f'<span class="fx-trk"><i class="fx-now" style="left:{pos(0):.2f}%"></i>'
+            f'<i class="fx-win fx-{o["type"]}" style="left:{a:.2f}%;width:{max(0.8, b - a):.2f}%"></i>'
+            f'<i class="fx-pt fx-{o["type"]}" style="left:{pos(h):.2f}%"></i></span>'
+            f'<span class="fx-when{" fx-due" if st == "due" else ""}">{when_text(o, st, at)} <small>{f_window(m["window"])}</small></span></button>')
+    return (f'<div class="fx-strip"><div class="fx-axis"><span></span><span class="fx-ticks">{ticks}</span><span></span></div>'
+            + "".join(rows) + "</div>"), days
+
+
+def render_soon(F, at):
+    soon, downs = F.soon(at), F.downs(at)
+    out = ['<div class="frame"><div class="page fx-page" id="fx-soon">', land_defs(), tabs("soon")]
+    if not soon and not downs:
+        return "".join(out + ['<h1 class="ptitle">Coming down soon</h1>', empty(F), "</div></div>"])
+    nxt = next((o for o in soon if F.state(o, at) != "due"), None)
+    n = len(soon)
+    title = (f'{n} forecast{"" if n == 1 else "s"}' + (f'; the next {f_rel(nxt["last"]["due"], at)}' if nxt else "")) if soon else "Coming down soon"
+    out.append(f'<h1 class="ptitle">{title}</h1><p class="plede">Objects Space-Track forecasts will re-enter the atmosphere, '
+               "from its TIP (Tracking and Impact Prediction) messages.</p>")
+    if soon:
+        out.append('<div class="stats">'
+                   f'<div class="stat"><div class="sv">{n}</div><div class="sl">object{"" if n == 1 else "s"} with a forecast</div></div>'
+                   f'<div class="stat"><div class="sv">{sum(1 for o in soon if o["hi"])}</div><div class="sl">marked high interest by Space-Track <span class="fx-hi">●</span></div></div>'
+                   + (f'<div class="stat"><div class="sv">{f_rel(nxt["last"]["due"], at).replace("in ", "")}</div><div class="sl">to the next, {f_window(nxt["last"]["window"])}</div></div>' if nxt else "")
+                   + "</div>")
+    if downs:
+        cards = []
+        for o in downs:
+            m = o["last"]
+            layer, _ = layer_svg(F, o, "down", at, on=True, own=True)
+            cards.append(f'<a class="fx-down" href="{_link(o)}"><span class="fx-dname">{_chip(o)}<b>{esc(o["name"])}</b></span>'
+                         f'<span class="fx-dwhen">{f_time(m["due"])} UTC {f_window(m["window"])} · final message</span>'
+                         + map_svg(layer, f"Where {o['name']} reached 10 km, from Space-Track's final message") + "</a>")
+        out.append(f'<div class="panel" id="fx-downs"><div class="phead"><h2>Just came down</h2><span class="lt">Final messages of the last {DOWN_DAYS} days</span></div>'
+                   f'<div class="fx-downs">{"".join(cards)}</div></div>')
+    if soon:
+        layers, infos, dots = [], [], []
+        first = soon.index(nxt) if nxt else 0   # the map opens on the next forecast, not on one that is overdue
+        for i, o in enumerate(soon):
+            st = F.state(o, at)
+            layer, has_path = layer_svg(F, o, st, at, on=i == first)
+            layers.append(layer)
+            m = o["last"]
+            infos.append(f'<div class="fx-info{" fx-on" if i == first else ""}" data-fx-obj="{o["id"]}">{_chip(o)}<b>{esc(o["name"])}</b>{_hi(o)} · '
+                         + ("due, awaiting confirmation" if st == "due" else f'{f_time(m["due"])} UTC, {f_window(m["window"])}')
+                         + f' <a href="{_link(o)}">Open its forecast</a><p class="hint">{where_text(o, st, has_path)}</p></div>')
+            xy = _dot_xy(o)
+            if xy:
+                dots.append(f'<circle class="fx-dot fx-pick fx-{o["type"]}{" fx-sel" if i == first else ""}" cx="{xy[0]:.1f}" cy="{xy[1]:.1f}" r="7" '
+                            f'data-fx-pick="{o["id"]}" tabindex="0" role="button" aria-label="{esc(o["name"])}" '
+                            f'data-tip="{esc(o["name"])}|{TYPE_NAME[o["type"]]}|{f_time(m["due"])} UTC, {f_window(m["window"])}"/>')
+        strip, days = _timeline(F, soon, at, first)
+        key = "".join(f'<span><i class="sw fx-{k}"></i>{TYPE_NAME[k]}</span>' for k in ("p", "r", "d", "u") if any(o["type"] == k for o in soon))
+        out.append('<div class="fx-group">'
+                   f'<div class="panel" id="fx-where"><div class="phead"><h2>Where they could come down</h2><div class="legend">{key}</div></div>'
+                   + map_svg("".join(dots) + "".join(layers), "World map of Space-Track's 10 km point for every forecast object")
+                   + "".join(infos)
+                   + '<p class="hint">Dots: Space-Track\'s 10 km point for each object, coloured by type. Select a dot, or a row below, '
+                     "to see that object's band and path. The path is worked out by SatTrack from the orbit.</p></div>"
+                   f'<div class="panel" id="fx-timeline"><div class="phead"><h2>The next {days} days</h2></div>{strip}'
+                   '<p class="hint">Bars are Space-Track\'s ± window; colour is object type; <span class="fx-hi">●</span> high interest. '
+                   "Select a row to show it on the map.</p></div></div>")
+        rows = []
+        for o in soon:
+            m, st = o["last"], F.state(o, at)
+            due = " fx-due" if st == "due" else ""
+            rows.append(f'<tr><td data-l="Object"><a href="{_link(o)}">{esc(o["name"])}</a>{_hi(o)}</td>'
+                        f'<td data-l="Type"><span>{_chip(o)} {TYPE_NAME[o["type"]]}</span></td>'
+                        f'<td data-l="Forecast (UTC)" class="rx-nw{due}"><span>{f_time(m["due"])}{" · due" if st == "due" else ""}</span></td>'
+                        f'<td data-l="Window"><span>{f_window(m["window"])}</span></td><td data-l="Message (UTC)" class="rx-nw"><span>{f_time(m["issued"])}</span></td>'
+                        f'<td data-l="Next report"><span>{str(m["next"]) + " h" if m["next"] else "—"}</span></td>'
+                        f'<td data-l="At 10 km over" class="rx-nw"><span>{f_place(m["lat"], m["lon"])}</span></td></tr>')
+        out.append('<div class="panel" id="fx-every"><div class="phead"><h2>Every forecast</h2></div><div class="tscroll"><table class="rx-table fx-table"><thead><tr>'
+                   "<th>Object</th><th>Type</th><th>Forecast (UTC)</th><th>Window</th><th>Message (UTC)</th><th>Next report</th><th>At 10 km over</th>"
+                   "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></div>")
+    out += [caveat(F), cite(F), "</div></div>"]
+    return "".join(out)
+
+
+# ---------------------------------------------------------------- one object
+def funnel_svg(o, state, at, narrow):
+    msgs = o["msgs"]
+    w, left, right, top, bottom = (360, 86, 54, 8, 26) if narrow else (560, 104, 60, 8, 26)
+    rh = 30
+    h = top + bottom + rh * len(msgs)
+    cap = lambda m: timedelta(minutes=min(m["window"] or 0, 720))
+    t0 = min(m["issued"] for m in msgs)
+    t1 = max(max(m["due"] + cap(m) for m in msgs), at + timedelta(hours=2) if state != "down" else msgs[-1]["issued"])
+    t0 -= (t1 - t0) * 0.03
+    total = (t1 - t0).total_seconds() or 1.0
+    x = lambda t: left + max(0.0, min(1.0, (t - t0).total_seconds() / total)) * (w - left - right)
+    out = [f'<svg class="chart fx-funnel {"narrow" if narrow else "wide"}" viewBox="0 0 {w} {h}" role="img" '
+           f'aria-label="How Space-Track\'s forecast for {esc(o["name"])} narrowed, message by message">']
+    day = datetime(t0.year, t0.month, t0.day) + timedelta(days=1)
+    days = []
+    while day <= t1:
+        days.append(day)
+        day += timedelta(days=1)
+    every = max(1, math.ceil(len(days) / (4 if narrow else 7)))
+    for i, d in enumerate(days):
+        out.append(f'<line class="grid" x1="{x(d):.1f}" x2="{x(d):.1f}" y1="{top}" y2="{h - bottom}"/>')
+        if i % every == 0:
+            out.append(f'<text class="tick" x="{x(d):.1f}" y="{h - 8}" text-anchor="middle">{d.day} {MON[d.month - 1]}</text>')
+    if state != "down":
+        out.append(f'<line class="fx-nowline" x1="{x(at):.1f}" x2="{x(at):.1f}" y1="{top}" y2="{h - bottom}"/>')
+    for i, m in enumerate(msgs):
+        y = top + i * rh + rh / 2
+        win = timedelta(minutes=m["window"] or 0)
+        a, b = x(m["due"] - win), x(m["due"] + win)
+        out.append(f'<text class="tick" x="{left - 8}" y="{y + 4:.1f}" text-anchor="end">{f_time(m["issued"])}</text>'
+                   f'<line class="fx-issued" x1="{x(m["issued"]):.1f}" x2="{x(m["issued"]):.1f}" y1="{y - 6:.1f}" y2="{y + 6:.1f}"/>'
+                   f'<rect class="fx-fwin" x="{a:.1f}" y="{y - 5:.1f}" width="{max(2.0, b - a):.1f}" height="10" rx="5"/>'
+                   f'<circle class="fx-fdot" cx="{x(m["due"]):.1f}" cy="{y:.1f}" r="4.5"/>'
+                   f'<text class="fx-flabel" x="{min(b + 6, w - right + 4):.1f}" y="{y + 4:.1f}">{f_window(m["window"])}</text>')
+    return "".join(out) + "</svg>"
+
+
+def render_object(F, o, at):
+    m, st = o["last"], F.state(o, at)
+    layer, has_path = layer_svg(F, o, st, at, on=True, own=True)
+    if st == "down":
+        big = f"Came down {f_time(m['due'])} UTC"
+    elif st in ("due", "gone"):
+        big = "Due: window passed"
+    else:
+        big = f"{f_time(m['due'])} UTC, {f_window(m['window'])}"
+    sub = ("" if st in ("down", "due", "gone") else f_rel(m["due"], at) + " · ") + f"latest message {f_time(m['issued'])} UTC"
+    if m["next"] and st not in ("down", "gone"):
+        sub += f" · next report due {m['next']} h after it"
+    inc = f" · inclination {o['inc']:.1f}°" if o["inc"] is not None else ""
+    key = ["Ringed dot: Space-Track's 10 km point."]
+    if st != "down" and o["band"] is not None:
+        key.append("Shaded: the latitudes its orbit passes over.")
+    if has_path:
+        key.append("Line: its path, worked out by SatTrack from the orbit.")
+    actions = (f'<a class="chip" id="fx-open-globe" href="/sat_visualisation#v=1&amp;sat={o["id"]}">Show it on the globe</a>'
+               f'<a class="chip" id="fx-open-page" href="/satellite/{o["id"]}">Satellite page</a>' if o["tracked"] else "")
+    rows = "".join(
+        f'<tr><td data-l="Issued (UTC)" class="rx-nw"><span>{f_time(x["issued"])}</span></td><td data-l="Forecast (UTC)" class="rx-nw"><span>{f_time(x["due"])}</span></td>'
+        f'<td data-l="Window"><span>{f_window(x["window"])}</span></td><td data-l="At 10 km over" class="rx-nw"><span>{f_place(x["lat"], x["lon"])}</span></td>'
+        f'<td data-l="Direction"><span>{esc(x["dir"] or "—")}</span></td><td data-l="Next report"><span>{str(x["next"]) + " h" if x["next"] else "—"}</span></td></tr>'
+        for x in reversed(o["msgs"]))
+    n = len(o["msgs"])
+    return "".join([
+        '<div class="frame"><div class="page fx-page" id="fx-object">', land_defs(), tabs("soon"),
+        f'<a class="fx-back" href="{BASE}/soon">‹ All forecasts</a>',
+        f'<h1 class="ptitle" id="fx-name">{_chip(o)}{esc(o["name"])}{" <span class=\"fx-hi\">● High interest</span>" if o["hi"] else ""}{badge(st)}</h1>',
+        f'<p class="plede">{TYPE_NAME[o["type"]]} · SATCAT {o["id"]}{inc} · {n} message{"" if n == 1 else "s"} from Space-Track</p>',
+        '<div class="fx-two"><div class="panel">',
+        f'<div class="fx-big" id="fx-big">{big}</div><p class="fx-sub">{sub}</p><p class="fx-where">{where_text(o, st, has_path)}</p>',
+        map_svg(layer, f"Where {o['name']} could come down"), f'<p class="hint">{" ".join(key)}</p>',
+        f'<div class="fx-actions">{actions}</div></div>',
+        '<div class="panel"><div class="phead"><h2>How the forecast narrowed</h2></div>',
+        funnel_svg(o, st, at, False), funnel_svg(o, st, at, True),
+        f'<p class="hint">Tick: when the message was issued · dot: forecast · bar: ± window{"" if st == "down" else " · green line: now"}</p></div></div>',
+        '<div class="panel" id="fx-messages"><div class="phead"><h2>Every message</h2></div><div class="tscroll"><table class="rx-table fx-table"><thead><tr>'
+        "<th>Issued (UTC)</th><th>Forecast (UTC)</th><th>Window</th><th>At 10 km over</th><th>Direction</th><th>Next report</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table></div>"
+        '<p class="hint">Each row is a Space-Track message, as issued. Direction is Space-Track\'s field; the map does not use it.</p></div>',
+        caveat(F), cite(F), "</div></div>"])
+
+
+def render_unknown(F):
+    return "".join(['<div class="frame"><div class="page fx-page" id="fx-object">', tabs("soon"),
+                    f'<h1 class="ptitle">No forecast for this object</h1><p class="plede">Space-Track has no re-entry forecast for it in '
+                    f'SatTrack\'s latest data. <a href="{BASE}/soon">All forecasts</a></p></div></div>'])
+
+
+# ---------------------------------------------------------------- the fragments and the satellite page's line
+def fragment(F, sub, history_html, history, at=None):
+    """The view for /explore/reentries/<sub>, prefixed; None for an address that is not one. history_html: the D-075
+    view as drawn at start-up (already prefixed); history: history_figures()."""
+    from app.core.explore_reentries import CRUMBS
+    from app.core.explore_render import _prefix
+    at = at or now()
+    sub = (sub or "").strip("/")
+    if sub in ("", "overview"):
+        return _prefix(render_overview(F, history, at))
+    if sub == "soon":
+        return _prefix(render_soon(F, at))
+    if sub == "history":
+        return history_html.replace(_prefix(CRUMBS), _prefix(tabs("history")), 1)
+    if sub.startswith("soon/") and sub[5:].isdigit():
+        o = F.get(int(sub[5:]))
+        return _prefix(render_object(F, o, at) if o else render_unknown(F))
+    return None
+
+
+def satellite_section(F, satcat_id, at=None):
+    """The satellite page's "Re-entry forecast" section for an object with a forecast open, due or just confirmed
+    (already prefixed, as that page writes its classes); "" otherwise."""
+    o = F.get(satcat_id) if F else None
+    if not o:
+        return ""
+    at = at or now()
+    st = F.state(o, at)
+    if st == "gone" or (st == "down" and o["last"]["due"] < at - timedelta(days=DOWN_DAYS)):
+        return ""
+    return ('<section class="x-panel x-sat-sec x-fx-sat" id="sat-sec-forecast"><div class="x-phead"><h2>Re-entry forecast</h2></div>'
+            f'<dl class="x-sat-dl"><dt>Coming down</dt><dd id="sat-forecast">{esc(sat_line(o, st))}</dd></dl>'
+            f'<p class="x-srcline">Space-Track forecast of {f_time(o["last"]["issued"])} UTC (USSPACECOM via Space-Track.org, TIP message). '
+            f'<a href="{_link(o)}" id="sat-forecast-link">The full forecast</a></p></section>')

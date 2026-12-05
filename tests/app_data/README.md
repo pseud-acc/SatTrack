@@ -58,3 +58,17 @@ The re-entry datasets (D-064, D-075): `reentry_summary` and `reentry_launch_coho
 `reentries_recent` records (every record that did not simply re-enter, and an even spread of the rest), exported from a
 local build of the 29 Nov 2026 GCAT warehouse with the D-075 fields (GCAT's programme and status wording). GCAT data
 only (CC BY 4.0).
+
+The re-entry forecasts (D-076, D-077): `reentry_predictions.json.br/.gz` holds 53 of the 157 TIP messages the live
+site published on 5 Dec 2026 (`run_2026-12-05T170405Z`): every message of 14 of the 42 objects, no value changed,
+with the export's own envelope, contract validation and compression. The 14 cover every case the pages draw: six
+forecasts still open (payloads and rocket bodies, two marked high interest, one six days ahead), two past their
+window and still tracked (55786, 48593), three confirmed down within two days of the export (59586, 48555, and 48596
+which had already left the element sets), two confirmed down earlier (53639, 69095) and one past its window and no
+longer tracked (32730). The forecast pages' clock is frozen at the file's `generated_at` in the tests
+(`forecast_time()` in `tests/app/_support.py`).
+
+`reentry_forecast_elements.json` is not a dataset the app reads: it holds the `objects` records of the same run for
+the 10 of those objects still in the element sets, unchanged, so the tests can check the drawn path against the sgp4
+library. The sample's own `objects` dataset (21 Nov) holds none of them, so the sample app draws the forecast maps
+without a path. Space-Track data: cite USSPACECOM via Space-Track.org; not for conjunction assessment.

@@ -1,0 +1,134 @@
+/* Re-entry forecasts in Explore › Re-entries (roadmap 7.5, D-077): app/core/explore_forecasts.py draws them; class
+   names carry the x- prefix every Explore view gets. Colours are the design tokens: object types as on the globe
+   (D-017), the forecast colour is the warning amber, "came down" the History view's re-entered violet. The band is a
+   faint neutral tint with dashed edges, not amber, so it never meets the dot colours (owner, 5 Dec 2026). */
+.x-frame { --fx: var(--st-warn); --fx-down: var(--st-how-re); }
+.x-frame .x-sw.x-fx-p { background: var(--w); }
+.x-frame .x-sw.x-fx-r { background: var(--r); }
+.x-frame .x-sw.x-fx-d { background: var(--d); }
+.x-frame .x-sw.x-fx-u { background: var(--i); }
+.x-frame .x-sw[class*="x-fx-"] { border-radius: 50%; flex: none; }
+.x-frame .x-fx-hi { color: var(--fx); font-weight: 700; font-size: 13px; margin-left: 5px; }
+
+/* the section's tabs */
+.x-frame .x-fx-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; }
+.x-frame .x-fx-tabs a { font-size: 14px; padding: 5px 14px; min-height: 34px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--control); color: var(--muted); text-decoration: none; }
+.x-frame .x-fx-tabs a:hover { border-color: var(--accent-hi); color: var(--fg); }
+.x-frame .x-fx-tabs a.x-fx-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.x-frame .x-fx-tabs a:focus-visible, .x-frame .x-fx-row:focus-visible, .x-frame .x-fx-pick:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .x-fx-back { font-size: 14px; }
+
+/* badges */
+.x-frame .x-fx-badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; vertical-align: 3px; margin-left: 8px; white-space: nowrap; }
+.x-frame .x-fx-b-due { background: color-mix(in srgb, var(--fx) 18%, transparent); color: var(--fx); }
+.x-frame .x-fx-b-down { background: color-mix(in srgb, var(--fx-down) 22%, transparent); color: var(--fx-down); margin-left: 0; margin-right: 6px; }
+.x-frame .x-ptitle .x-fx-b-down { margin-left: 8px; margin-right: 0; }
+.x-frame .x-fx-b-narrow { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-hi); }
+.x-frame .x-ptitle .x-sw { width: 12px; height: 12px; margin-right: 8px; vertical-align: 2px; }
+.x-frame .x-ptitle .x-fx-hi { font-size: 14px; margin-left: 10px; }
+
+/* overview */
+.x-frame .x-fx-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.x-frame .x-fx-two > .x-panel { margin-top: 0; }
+.x-frame .x-fx-lead { margin: 0 0 10px; font-size: 16px; }
+.x-frame .x-fx-short { list-style: none; margin: 0 0 12px; padding: 0; }
+.x-frame .x-fx-short li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.x-frame .x-fx-short a { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; color: var(--fg); min-width: 0; }
+.x-frame .x-fx-short a span:not(.x-fx-hi) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-frame .x-fx-short a:hover span { color: var(--accent-hi); }
+.x-frame .x-fx-when { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.x-frame .x-fx-when small { color: var(--muted); font-weight: 400; font-size: 13px; }
+.x-frame .x-fx-due { color: var(--fx); }
+.x-frame .x-fx-downline { font-size: 14px; margin: 0 0 12px; }
+.x-frame .x-fx-page .x-cta { font-size: 15px; padding: 8px 18px; margin-top: 6px; }
+.x-frame .x-fx-empty { font-size: 15px; color: var(--muted); padding: 4px 0 8px; }
+.x-frame .x-fx-empty b { color: var(--fg); display: block; }
+.x-frame .x-fx-soon { display: block; color: var(--fx); font-weight: 600; }
+
+/* maps */
+.x-frame .x-fx-map { display: block; width: 100%; height: auto; }
+.x-frame .x-fx-band { fill: var(--fg); fill-opacity: .07; }
+.x-frame .x-fx-edge { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 6; opacity: .7; }
+.x-frame .x-fx-path { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linecap: round; }
+.x-frame .x-fx-path.x-fx-bold { stroke-width: 3.5; }
+.x-frame .x-fx-dot { stroke: var(--bg); stroke-width: 1.5; }
+.x-frame .x-fx-dot.x-fx-p { fill: var(--w); }
+.x-frame .x-fx-dot.x-fx-r { fill: var(--r); }
+.x-frame .x-fx-dot.x-fx-d { fill: var(--d); }
+.x-frame .x-fx-dot.x-fx-u { fill: var(--i); }
+.x-frame .x-fx-dot.x-fx-own { fill: var(--fx); }
+.x-frame .x-fx-dot.x-fx-pick { opacity: .45; cursor: pointer; }   /* unselected dots stay quiet (owner: 45%) */
+.x-frame .x-fx-dot.x-fx-pick:hover, .x-frame .x-fx-dot.x-fx-pick.x-fx-sel { opacity: 1; }
+.x-frame .x-fx-ring { fill: none; stroke: var(--fg); stroke-width: 2.5; }
+.x-frame .x-fx-layer { display: none; pointer-events: none; }
+.x-frame .x-fx-layer.x-fx-on { display: inline; }
+.x-frame .x-fx-info { display: none; margin-top: 10px; padding: 10px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font-size: 15px; }
+.x-frame .x-fx-info.x-fx-on { display: block; }
+.x-frame .x-fx-info .x-sw { margin-right: 7px; }
+.x-frame .x-fx-info a { margin-left: 8px; white-space: nowrap; }
+.x-frame .x-fx-info .x-hint { margin-top: 4px; }
+
+/* just came down */
+.x-frame .x-fx-downs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.x-frame .x-fx-down { display: block; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 10px; text-decoration: none; color: var(--fg); }
+.x-frame .x-fx-down:hover { border-color: var(--accent); }
+.x-frame .x-fx-dname { display: flex; align-items: center; gap: 7px; font-size: 15px; }
+.x-frame .x-fx-dwhen { display: block; font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
+
+/* timeline */
+.x-frame .x-fx-strip { display: flex; flex-direction: column; }
+.x-frame .x-fx-axis, .x-frame .x-fx-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) 132px; align-items: center; gap: 0 10px; }
+.x-frame .x-fx-axis { font-size: 12px; color: var(--muted); }
+.x-frame .x-fx-ticks { position: relative; height: 18px; }
+.x-frame .x-fx-ticks i { position: absolute; font-style: normal; transform: translateX(-50%); white-space: nowrap; }
+.x-frame .x-fx-row { font: inherit; font-size: 14px; color: var(--fg); background: none; border: 0; border-radius: 4px; padding: 5px 4px; min-height: 34px; cursor: pointer; text-align: left; }
+.x-frame .x-fx-row:hover, .x-frame .x-fx-row[aria-pressed="true"] { background: var(--hover); }
+.x-frame .x-fx-row[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--accent); }
+.x-frame .x-fx-nm { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.x-frame .x-fx-nm span:not(.x-fx-hi) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-frame .x-fx-trk { position: relative; height: 18px; }
+.x-frame .x-fx-trk::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--line); }
+.x-frame .x-fx-win { position: absolute; top: 4px; height: 10px; border-radius: 5px; opacity: .4; }
+.x-frame .x-fx-pt { position: absolute; top: 2px; width: 3px; height: 14px; border-radius: 2px; transform: translateX(-50%); }
+.x-frame .x-fx-win.x-fx-p, .x-frame .x-fx-pt.x-fx-p { background: var(--w); }
+.x-frame .x-fx-win.x-fx-r, .x-frame .x-fx-pt.x-fx-r { background: var(--r); }
+.x-frame .x-fx-win.x-fx-d, .x-frame .x-fx-pt.x-fx-d { background: var(--d); }
+.x-frame .x-fx-win.x-fx-u, .x-frame .x-fx-pt.x-fx-u { background: var(--i); }
+.x-frame .x-fx-now { position: absolute; top: -5px; bottom: -5px; border-left: 1px solid var(--accent-hi); }
+
+/* tables */
+.x-frame .x-fx-table td a { font-weight: 600; text-decoration: none; }
+.x-frame .x-fx-table td a:hover { text-decoration: underline; }
+.x-frame .x-fx-table .x-sw { vertical-align: 0; }
+
+/* one object */
+.x-frame .x-fx-big { font-size: 24px; font-weight: 700; color: var(--fx); line-height: 1.2; }
+.x-frame .x-fx-sub { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.x-frame .x-fx-where { margin: 12px 0; font-size: 16px; }
+.x-frame .x-fx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.x-frame .x-fx-actions:empty { display: none; }
+.x-frame .x-fx-nowline { stroke: var(--accent-hi); stroke-width: 1.5; }
+.x-frame .x-fx-issued { stroke: var(--muted); stroke-width: 2; }
+.x-frame .x-fx-fwin { fill: var(--fx); fill-opacity: .35; }
+.x-frame .x-fx-fdot { fill: var(--fx); }
+.x-frame .x-fx-flabel { fill: var(--fg); font-size: 12px; }
+
+/* Space-Track's caution, always shown with the forecasts (D-064) */
+.x-frame .x-fx-caveat { border-left: 3px solid var(--fx); background: color-mix(in srgb, var(--fx) 7%, transparent); padding: 9px 14px; border-radius: 0 6px 6px 0; font-size: 14px; margin: 16px 0 0; }
+
+@container (max-width: 700px) {
+  .x-frame .x-fx-two { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .x-fx-axis, .x-frame .x-fx-row { grid-template-columns: minmax(0, 1fr) 118px; }
+  .x-frame .x-fx-axis > span:first-child { display: none; }
+  .x-frame .x-fx-row { grid-template-areas: "nm when" "trk trk"; row-gap: 4px; padding-block: 8px; }
+  .x-frame .x-fx-nm { grid-area: nm; }
+  .x-frame .x-fx-trk { grid-area: trk; }
+  .x-frame .x-fx-when { grid-area: when; }
+  .x-frame .x-fx-axis { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .x-fx-axis > span:last-child { display: none; }
+  .x-frame .x-fx-big { font-size: 21px; }
+  .x-frame .x-fx-badge { margin-left: 0; }
+}
+
+.x-frame .x-fx-defs { position: absolute; }
+.x-frame .x-fx-funnel.x-wide .x-tick, .x-frame .x-fx-funnel.x-wide .x-fx-flabel { font-size: 14px; }

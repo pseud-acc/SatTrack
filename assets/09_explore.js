@@ -77,6 +77,31 @@
     rxList(group);
   });
 
+  // Re-entry forecasts (D-077): a dot on the map or a row of the timeline selects an object. Everything of that object
+  // inside the group (its band and path on the map, its line under the map) gets x-fx-on; the rest lose it.
+  function fxPick(el) {
+    var group = el.closest(".x-fx-group");
+    if (!group) return;
+    var id = el.getAttribute("data-fx-pick");
+    group.querySelectorAll("[data-fx-obj]").forEach(function (n) {
+      n.classList.toggle("x-fx-on", n.getAttribute("data-fx-obj") === id);
+    });
+    group.querySelectorAll("[data-fx-pick]").forEach(function (n) {
+      var on = n.getAttribute("data-fx-pick") === id;
+      if (n.tagName.toLowerCase() === "button") n.setAttribute("aria-pressed", on ? "true" : "false");
+      else n.classList.toggle("x-fx-sel", on);
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target.closest("[data-fx-pick]") : null;
+    if (el) fxPick(el);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var el = e.target.closest ? e.target.closest("circle[data-fx-pick]") : null;
+    if (el) { e.preventDefault(); fxPick(el); }
+  });
+
   var tip = null;
   function show(e) {
     var el = e.target.closest ? e.target.closest("[data-tip]") : null;

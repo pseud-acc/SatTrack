@@ -70,6 +70,17 @@ def _detail_records(dataset, name="object_detail"):
         return None
 
 
+def _dataset_doc(dataset, name):
+    '''A dataset's whole document (its records and its envelope: generated_at, attribution, caution), or None when
+    it isn't published or can't be read.'''
+    import gzip
+    try:
+        doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
+        return doc if doc.get("dataset") == name and isinstance(doc.get("records"), list) else None
+    except Exception:   # absent or unreadable: optional
+        return None
+
+
 def _dataset_entry(name, encoded):
     '''{encoding: {"body": bytes, "sha256": hex}} for one dataset, given {encoding: bytes}.'''
     return {enc: {"body": body, "sha256": hashlib.sha256(body).hexdigest()} for enc, body in encoded.items()}
@@ -235,6 +246,21 @@ def initialise_app_data():
     reentry = {name: _detail_records(datasets.get(name), name)
                for name in ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")}
     explore_html = draw_explore(objects_doc["records"], detail_records, reentry)
+    # Re-entry forecasts (D-076, D-077): Space-Track's TIP messages by object, with the element set of each object
+    # still tracked. Optional, and only with the Re-entries view they sit beside; drawn per request (they depend on
+    # the time). A dataset that cannot be read leaves the Re-entries view as it was.
+    forecasts = history_figures = None
+    if "reentries" in explore_html:
+        from app.core import explore_forecasts
+        try:
+            forecast_doc = _dataset_doc(datasets.get("reentry_predictions"), "reentry_predictions")
+            if forecast_doc is not None:
+                forecasts = explore_forecasts.Forecasts(forecast_doc, objects_doc["records"])
+                history_figures = explore_forecasts.history_figures(reentry.get("reentries_recent"))
+                print(f" - Re-entry forecasts: {len(forecast_doc.get('records') or []):,} messages of {len(forecasts):,} objects")
+        except (KeyError, TypeError, ValueError) as error:
+            print(f" - Re-entry forecasts not shown ({type(error).__name__}: {error})")
+            forecasts = None
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -276,7 +302,9 @@ def initialise_app_data():
     # The home page's "New: Re-entries" row (D-075): the last 12 months' count, only when the view was drawn
     app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
-    app_data['data']['satellite_pages'] = satellite_pages   # app/core/satellite_page.py, served at /satellite/<id>
+    app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
+    app_data['data']['reentry_history_figures'] = history_figures
+    app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
 

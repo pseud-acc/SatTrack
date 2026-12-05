@@ -351,7 +351,8 @@ def render(A, topo):
     RX = A.get("reentries")
     if RX:   # the Re-entries view (D-075), when the re-entry datasets are published: how they came down, as pictures
         cards.append(("Re-entries", n(RX["recent_count"]) if "recent_count" in RX else n(RX["total"]),
-                      "objects came down in the last 12 months" if "recent_count" in RX else "objects have come down", "@@RX@@"))
+                      # <!--fx-soon-->: the fragment route puts "N coming down soon" here when there are forecasts (D-077)
+                      ("objects came down in the last 12 months" if "recent_count" in RX else "objects have come down") + "<!--fx-soon-->", "@@RX@@"))
     NUM = {8: "Eight", 9: "Nine"}
     lede = (f"{NUM.get(len(cards), len(cards))} views of what is in orbit today and of what has come down. Every figure is "
             "counted from the data SatTrack publishes." if RX else

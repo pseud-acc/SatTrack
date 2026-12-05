@@ -154,8 +154,13 @@ def _land(topo):
 
 
 # ---------------------------------------------------------------- the view
+# The line above the title. With re-entry forecasts published this view is the History part of Explore › Re-entries,
+# and app/core/explore_forecasts.py puts that section's tabs in this line's place (D-077).
+CRUMBS = '<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div>'
+
+
 def render(R, topo):
-    out = ['<div class="frame"><div class="page"><div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div>'
+    out = ['<div class="frame"><div class="page">' + CRUMBS +
            '<h1 class="ptitle">Re-entries</h1><p class="plede">Objects that have come back down from orbit to Earth, '
            "from GCAT's records: when, how and after how long.</p>"]
     stats = []

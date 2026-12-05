@@ -69,6 +69,15 @@ def reference_time():
     return datetime.strptime(value, "%d/%m/%Y, %H:%M:%S")
 
 
+def forecast_time():
+    """When the sample's re-entry forecasts were exported (reentry_predictions' generated_at, UTC). The forecast pages
+    say "in 4 h", "due", "came down" from their own clock (app.core.explore_forecasts), frozen here: the sample's
+    forecasts are of 5 Dec 2026, weeks after the element sets' reference time."""
+    import gzip
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "reentry_predictions.json.gz").read_bytes()))
+    return datetime.fromisoformat(doc["generated_at"][:19])
+
+
 def frozen_datetime(moment):
     """A datetime class whose utcnow() is `moment`, to replace the app's clock."""
     class Frozen(datetime):

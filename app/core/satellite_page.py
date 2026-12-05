@@ -385,6 +385,9 @@ def render_body(store, rec, det):
     status = status_line(det)
     cite = citation(rec, det, store.generated_at)
     credits = " ".join(f"{html.escape(line)}." for line in store.attribution)
+    # Space-Track's re-entry forecast for this object, when it has one (D-077): depends on the time, so read per page
+    from app.core.explore_forecasts import satellite_section
+    forecast = satellite_section(get_app_data()["data"].get("forecasts"), sid)
     note = ("" if det or not store.has_details else
             '<p class="x-hint" id="sat-no-detail">More details aren\'t available for this object.</p>')
     return (
@@ -398,7 +401,7 @@ def render_body(store, rec, det):
         f'<button type="button" class="x-chip" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
         'Copy link</button></div>'
         f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
-        + note + sections(rec, det, group)
+        + note + forecast + sections(rec, det, group)
         + '<section class="x-panel x-sat-sec" id="sat-sec-cite"><div class="x-phead"><h2>Cite this page</h2></div>'
         f'<p class="x-sat-cite" id="sat-citation">{html.escape(cite)}</p>'
         '<button type="button" class="x-chip" id="sat-copy-cite" data-copy-from="sat-citation" hidden>Copy citation'
