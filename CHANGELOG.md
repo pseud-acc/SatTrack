@@ -30,6 +30,7 @@ When creating pull requests, use the following prefixes to indicate the type of 
 
 ### Fixed
 - Tracker: the globe's zoom buttons (+ and −) sat halfway down the left edge, where a long colour key (Colour by System, Constellation, Owner or Operator) covered them. They now sit under the status box, top left, on laptops, phones and in full screen, and the key keeps to the bottom of the same column, so the two can't overlap
+- Re-entries page (D-075): the list now holds every re-entry of the last 12 months, not just the newest 40 (10 on a phone): filter by type and by how they came down (with counts), and "Show more" adds the next 40 (10 on a phone), with a line saying how many are shown of how many match
 - Re-entries page (D-075): GCAT's exact wording for each way of coming down is now printed under its description instead of in a hover card, which phones could not open; each count and its percentage sit together in large text; in the time-in-orbit chart the row names (payloads, rocket bodies, debris) take their colour from the key
 - Plain `http://` addresses now redirect to `https://` (D-074), keeping the page and any link settings, so nobody browses the site over an unencrypted connection; before, `http://www.sattrackapp.com/` was served as is
 - The web server runs 8 threads per worker instead of 4 (D-068), so a few slow downloads of the data files can no longer hold up other visitors whose requests reach the same worker

@@ -95,7 +95,7 @@ def build(recent, summary, cohorts):
                  days={k: v for k, v in days.items()}, medians={k: median(v) for k, v in days.items()},
                  top_family=fam.most_common(1)[0] if fam else None,
                  located=[r for r in recs if r["descent_longitude"] is not None and r["descent_latitude"] is not None],
-                 newest=sorted(recs, key=lambda r: (r["descent_date"], r["jcat"]), reverse=True)[:RECENT_ROWS])
+                 newest=sorted(recs, key=lambda r: (r["descent_date"], r["jcat"]), reverse=True))
     if cohorts:
         dec = defaultdict(Counter)
         for r in cohorts:
@@ -368,8 +368,9 @@ def _map(R, topo):
 
 def _table(R):
     rows = []
-    for r in R["newest"]:
+    for i, r in enumerate(R["newest"]):
         k = r["sat_type_class"]
+        h = dict(HOW).get(r["reentry_status_code"], "re")
         date, unsure = when(r)
         where = '<span class="rx-muted">Not known</span>'
         if r["descent_longitude"] is not None and r["descent_latitude"] is not None:
@@ -377,18 +378,29 @@ def _table(R):
             where = f'{abs(lat):.0f}°{"N" if lat >= 0 else "S"} {abs(lon):.0f}°{"E" if lon >= 0 else "W"}'
             if r.get("flag_descent_location_uncertain") == 1:
                 where += ' <span class="rx-unsure" title="GCAT marks this place as uncertain">?</span>'
-        rows.append(f'<tr class="rx-row rx-k-{k.lower()}"><td data-l="Name"><b>{esc(r["gcat_name"])}</b><small>{esc(r["cospar_id"] or "")}</small></td>'
+        # every row is in the page; beyond the first RECENT_ROWS they start hidden, and assets/09_explore.js shows
+        # the rows the filters select, a page at a time ("Show more")
+        rows.append(f'<tr class="rx-row rx-k-{k.lower()}" data-k="{k.lower()}" data-h="{h}"{" hidden" if i >= RECENT_ROWS else ""}><td data-l="Name"><b>{esc(r["gcat_name"])}</b><small>{esc(r["cospar_id"] or "")}</small></td>'
                     # each value in one span, so the phone layout (label beside value) keeps it on one line
                     f'<td data-l="Type"><span><i class="sw rx-{k.lower()}"></i> {ONE[k]}</span></td><td data-l="How"><span>{esc(r["reentry_status_name"])}</span></td>'
                     f'<td data-l="When" class="rx-nw"><span>{date}{" <span class=\"rx-unsure\" title=\"GCAT marks this date as uncertain\">?</span>" if unsure else ""}</span></td>'
                     f'<td data-l="Time in orbit" class="rx-num"><span>{span(r["days_from_launch_to_descent"])}</span></td><td data-l="Where" class="rx-nw"><span>{where}</span></td></tr>')
-    counts = Counter(r["sat_type_class"] for r in R["recent"])
-    chips = ('<span class="rx-switch rx-chips" role="group" aria-label="Show"><button type="button" data-rx-key="type" data-rx-val="all" aria-pressed="true">All</button>'
-             + "".join(f'<button type="button" data-rx-key="type" data-rx-val="{k.lower()}" aria-pressed="false"><i class="sw rx-{k.lower()}"></i> {lab}</button>'
-                       for k, lab in TYPES if counts.get(k)) + "</span>")
-    return ('<div class="panel rx-group" data-rx-type="all"><div class="phead"><h2>The most recent</h2>' + chips + "</div>"
+    types = Counter(r["sat_type_class"] for r in R["recent"])
+    hows = Counter(dict(HOW).get(r["reentry_status_code"], "re") for r in R["recent"])
+    names = {c: R["interp"].get(k, (k, ""))[0] for k, c in HOW}
+    type_chips = ('<span class="rx-switch rx-chips" role="group" aria-label="Type"><button type="button" data-rx-key="type" data-rx-val="all" aria-pressed="true">All types</button>'
+                  + "".join(f'<button type="button" data-rx-key="type" data-rx-val="{k.lower()}" aria-pressed="false"><i class="sw rx-{k.lower()}"></i> {lab}</button>'
+                            for k, lab in TYPES if types.get(k)) + "</span>")
+    how_chips = ('<span class="rx-switch rx-chips" role="group" aria-label="How they came down"><button type="button" data-rx-key="status" data-rx-val="all" aria-pressed="true">Any way</button>'
+                 # plain text: in the list colour means object type only, as in its rows (owner, 5 Dec 2026)
+                 + "".join(f'<button type="button" data-rx-key="status" data-rx-val="{c}" aria-pressed="false">{esc(names[c])} <b>{n(hows[c])}</b></button>'
+                           for _, c in HOW if hows.get(c)) + "</span>")
+    shown = min(RECENT_ROWS, len(rows))
+    return ('<div class="panel rx-group rx-list" data-rx-type="all" data-rx-status="all"><div class="phead"><h2>Every re-entry of the last 12 months</h2></div>'
+            f'<div class="rx-filters">{type_chips}{how_chips}</div>'
             '<div class="tscroll"><table class="rx-table"><thead><tr><th>Name</th><th>Type</th><th>How</th><th>When</th><th class="rx-num">Time in orbit</th>'
             '<th>Where</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>"
-            f'<p class="hint">The newest {len(R["newest"])} of the {n(R["recent_count"])} objects that came down in the last 12 months '
-            '(the newest 10 on a phone). <span class="rx-unsure">?</span> GCAT marks the date or place as uncertain. Objects that have '
-            'come down are not in the tracker.</p></div>')
+            f'<p class="rx-listinfo"><span class="rx-shown" aria-live="polite">Showing {n(shown)} of {n(len(rows))}, newest first</span>'
+            f'<button type="button" class="rx-more"{" hidden" if shown >= len(rows) else ""}>Show more</button></p>'
+            '<p class="hint"><span class="rx-unsure">?</span> GCAT marks the date or place as uncertain. Objects that have come down are '
+            'not in the tracker.</p></div>')
