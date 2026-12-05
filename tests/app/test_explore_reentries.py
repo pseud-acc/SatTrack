@@ -103,7 +103,7 @@ def test_each_way_of_coming_down_shows_gcats_wording(client, frames):
     text = fragment(client)
     for interp in summary["reentry_status_interpretation"].unique():
         if summary.loc[summary["reentry_status_interpretation"] == interp, "object_count"].sum():
-            assert f"GCAT's wording|{html_escape(interp)}" in text
+            assert f'<p class="x-rx-gcat">GCAT: “{html_escape(interp)}”</p>' in text   # printed, not hover-only
 
 
 def test_switches_start_on_their_first_choice(client):
@@ -181,3 +181,16 @@ def test_the_explore_card_previews_with_pictures_not_bars(client, frames):
     for code, name in (("R", "Reentered"), ("L", "Landed"), ("D", "Deorbited")):
         count = int(summary.loc[summary["reentry_status_code"] == code, "object_count"].sum())
         assert f"<b>{count:,}</b><small>{name}</small>" in card
+
+
+def test_gcats_wording_needs_no_hover_and_each_share_is_shown(client, built):
+    """Owner, 5 Dec 2026: hover/tap does not work on phones, so GCAT's wording is printed under each description; the
+    shares stay clearly visible beside the counts."""
+    text = fragment(client)
+    assert not re.search(r'<p class="x-rx-def"[^>]*data-tip', text)
+    for k, count in built["how_all"].items():
+        if k in ("R", "L", "D"):
+            p = 100 * count / built["total"]
+            pct = "&lt;0.1%" if p < 0.05 else f"{p:.1f}%"
+            assert (f'<span class="x-rx-pct">{pct}</span><span class="x-rx-n">{count:,} object{"" if count == 1 else "s"}</span>'
+                    in text), k
