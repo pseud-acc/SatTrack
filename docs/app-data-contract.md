@@ -125,8 +125,8 @@ with the three fields above; a reader that knows only schema 1 rejects the file,
 
 Schema 3 (D-067, 30 Nov 2026) changed the meaning of `orbit_class`: new edges (LEO below 127 min, not 128; GSO 23 to
 25 h; GEO by GCAT's GEO/S rule; VHEO above 25 h), `HEO` became `VHEO`, and `flag_highly_elliptical` was added. The app
-reads schema 2 files too while the pipeline catches up: it reads `HEO` as `VHEO` and sets the flag from the record's
-eccentricity (`upgrade_pre_d067` in `app/helper/helper__app_data.py`, transitional). The app CSV `satcat_tle.csv`
+read schema 2 files too while the pipeline caught up (`upgrade_pre_d067`, removed after 14 days of schema 3 data);
+old tracker links with `?orbit=HEO` still open `VHEO` (`OLD_ORBIT_CODES`). The app CSV `satcat_tle.csv`
 column `OrbitClass` carries the same five codes.
 
 Schema 4 (D-073, 5 Dec 2026) added `operator_group_name`, which the globe's "Colour by" reads. Nothing else changed;

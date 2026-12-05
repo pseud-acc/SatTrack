@@ -155,3 +155,8 @@ with codes, only the flag is added.
 D-033 (filter spec schema from dbt: the orbit enum now flows into it), D-047 (constellation vs system), D-049
 (defaults: every orbit class), D-051 (orbit hover cards), D-062 (satellite page uses the cards' wording), D-063 (CSV
 download). Review artifact with the before/after mock-ups and decision log: https://claude.ai/artifact/HGUs9steiQa5TK5fdLx8YK
+
+## Follow-ups
+- 2026-12-05: decision 9's transitional read removed (`upgrade_pre_d067`, its start-up re-encoding and its tests) in
+  PR #NN, to merge on or after 14 Dec 2026 (14 days after the first schema 3 publish, the 30 Nov 14:06 UTC run).
+  `OLD_ORBIT_CODES` and the `?orbit=HEO` link handling stay (decision 8).
