@@ -235,9 +235,19 @@ def _years(R):
 def _how_block(counts, total, interp, cls):
     segs = "".join(f'<span class="rx-seg rx-{c}" style="flex:{counts[k]}" data-tip="{esc(interp.get(k, (k, ""))[0])}|{n(counts[k])} objects|'
                    f'{100 * counts[k] / total:.1f}%"></span>' for k, c in HOW if counts.get(k))
-    tiles = "".join(f'<div class="rx-tile"><i class="sw rx-{c}"></i><div><div class="rx-num">{n(counts[k])}</div>'
-                    f'<div class="rx-name">{esc(interp.get(k, (k, ""))[0])}</div><div class="rx-pct">{100 * counts[k] / total:.1f}%</div>'
-                    f'<p class="rx-def" data-tip="GCAT\'s wording|{esc(interp.get(k, ("", ""))[1] or "")}">{esc(plain(interp.get(k, ("", ""))[1]))}</p></div></div>'
+    # The share sits beside the count, in full-strength text; GCAT's exact wording is printed under the plain reading
+    # in smaller, quieter text, not in a hover card (phones have no hover; owner, 5 Dec 2026). The wording is left out
+    # when the published file predates it.
+    def gcat(k):
+        w = interp.get(k, ("", ""))[1]
+        return f'<p class="rx-gcat">GCAT: “{esc(w)}”</p>' if w else ""
+    def share(v):
+        p = 100 * v / max(total, 1)
+        return "<0.1%" if 0 < p < 0.05 else f"{p:.1f}%"
+    tiles = "".join(f'<div class="rx-tile"><i class="sw rx-{c}"></i><div><div class="rx-count">{n(counts[k])}'
+                    f'<span class="rx-pct">{esc(share(counts[k]))}</span></div>'
+                    f'<div class="rx-name">{esc(interp.get(k, (k, ""))[0])}</div>'
+                    f'<p class="rx-def">{esc(plain(interp.get(k, ("", ""))[1]))}</p>{gcat(k)}</div></div>'
                     for k, c in HOW if counts.get(k))
     return f'<div class="rx-{cls}"><div class="rx-sbar">{segs}</div><div class="rx-tiles">{tiles}</div></div>'
 
@@ -252,7 +262,8 @@ def _how(R):
         body += _how_block(R["how_recent"], R["recent_count"], R["interp"], "how-recent")
     share = 100 * R["how_all"].get("R", 0) / max(R["total"], 1)
     return (f'<div class="panel rx-group" data-rx-how="all"><div class="phead"><h2>{share:.0f}% re-entered the atmosphere</h2>{switch}</div>'
-            + body + '<p class="hint">How each object came down, in GCAT\'s words. Hover or tap a description for GCAT\'s own wording.</p></div>')
+            + body + '<p class="hint">How each object came down, in GCAT\'s words. Under each, GCAT\'s exact wording: P is the object it separated '
+              'from, C the world it came down on, t1 and t2 the times.</p></div>')
 
 
 def _log_x(days, L, W):
@@ -279,7 +290,8 @@ def _strip_svg(R, narrow):
     for i, k in enumerate(rows):
         y0 = T + i * rh
         if not narrow:
-            out.append(f'<text class="tick" x="{L - 12}" y="{y0 + rh / 2 + 4:.1f}" text-anchor="end">{dict(TYPES)[k]}</text>')
+            # row names in their type's colour, so each matches its dots and the key (owner, 5 Dec 2026)
+            out.append(f'<text class="tick rx-rowlab rx-lab-{k.lower()}" x="{L - 12}" y="{y0 + rh / 2 + 4:.1f}" text-anchor="end">{dict(TYPES)[k]}</text>')
         for r in R["recent"]:
             if r["sat_type_class"] != k or r["days_from_launch_to_descent"] is None:
                 continue
@@ -297,7 +309,7 @@ def _strip_svg(R, narrow):
                    f'data-tip="{dict(TYPES)[k]}: {label}|Half came down sooner, half later|{n(len(R["days"][k]))} objects"/>'
                    f'<text class="rx-mlabel" x="{lx:.1f}" y="{y0 + 15:.1f}" text-anchor="{anchor}">{label}</text>')
         if narrow:
-            out.append(f'<text class="tick rx-rowlab" x="{L}" y="{y0 + 15:.1f}">{dict(TYPES)[k]}</text>')
+            out.append(f'<text class="tick rx-rowlab rx-lab-{k.lower()}" x="{L}" y="{y0 + 15:.1f}">{dict(TYPES)[k]}</text>')
     return "".join(out) + "</svg>"
 
 

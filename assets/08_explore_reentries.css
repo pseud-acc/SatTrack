@@ -42,10 +42,11 @@
 .x-frame .x-rx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: 12px; margin-top: 14px; }
 .x-frame .x-rx-tile { display: flex; gap: 10px; align-items: flex-start; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; min-width: 0; }
 .x-frame .x-rx-tile .x-sw { margin-top: 9px; flex: none; }
-.x-frame .x-rx-num { font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.x-frame .x-rx-count { font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .x-frame .x-rx-name { font-weight: 600; }
-.x-frame .x-rx-pct { font-size: 13px; color: var(--muted); }
-.x-frame .x-rx-def { margin: 6px 0 0; font-size: 14px; color: var(--muted); cursor: help; }
+.x-frame .x-rx-pct { margin-left: 10px; font-size: 18px; font-weight: 700; color: var(--fg); }   /* the share, clearly visible (owner) */
+.x-frame .x-rx-def { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.x-frame .x-rx-gcat { margin: 4px 0 0; font-size: 12.5px; font-weight: 400; font-style: italic; color: var(--muted); opacity: .85; }   /* GCAT's exact wording, quieter */
 .x-frame [data-rx-how="all"] .x-rx-how-recent, .x-frame [data-rx-how="recent"] .x-rx-how-all { display: none; }
 
 /* how long they stayed up */
@@ -57,6 +58,9 @@
 .x-frame .x-rx-median { stroke: var(--fg); stroke-width: 2.5; }
 .x-frame .x-rx-mlabel { fill: var(--fg); font-size: 13px; font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
 .x-frame .x-rx-rowlab { font-weight: 600; }
+.x-frame .x-rx-lab-p { fill: var(--w); }
+.x-frame .x-rx-lab-r { fill: var(--r); }
+.x-frame .x-rx-lab-d { fill: var(--d); }
 .x-frame .x-rx-keyline { display: inline-block; width: 3px; height: 14px; background: var(--fg); }
 
 /* still in orbit, by decade of launch */
