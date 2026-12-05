@@ -1,7 +1,8 @@
 -- App export: the reentries_recent dataset (docs/app-data-contract.md; decisions D-010 and D-064, roadmap 7.5b).
 -- One record per object of GCAT's standard catalogue (the Space-Track catalogue) that came down to Earth on its own
 -- (not attached to or inside another object) in the 12 months before GCAT's last update: when, how (GCAT's status
--- code and its name; landings are flag_landed = 1), where if GCAT says, and how long after launch.
+-- code, its name and GCAT's own interpretation of it; landings are flag_landed = 1), where if GCAT says, how long
+-- after launch, and GCAT's programme (e.g. Starlink; for a stage or debris, its parent payload's).
 -- Keyed by jcat, because an object can come down before Space-Track numbers it (satcat_id is then null).
 -- "The last 12 months" is counted back from GCAT's own update time, so the same data always gives the same file.
 -- An object whose descent date GCAT gives too vaguely to place (or that the pipeline cannot read) is left out.
@@ -27,6 +28,8 @@ with cte_fct__satellite_reentry as (
         , descent_latitude
         , flag_descent_location_uncertain
         , current_owner_state_code
+        , satellite_program
+        , satellite_program_family
         , gcat_updated_at
     from {{ ref('fct__satellite_reentry') }}
 )
@@ -35,6 +38,7 @@ with cte_fct__satellite_reentry as (
     select
         reentry_status_code
         , reentry_status_name
+        , reentry_status_interpretation
         , flag_attached
         , flag_landed
     from {{ ref('dim__reentry_status') }}
@@ -57,6 +61,7 @@ with cte_fct__satellite_reentry as (
         , f.gcat_launch_date_precision
         , f.reentry_status_code
         , d.reentry_status_name
+        , d.reentry_status_interpretation
         , d.flag_landed
         , f.flag_reentry_status_uncertain
         , f.descent_date
@@ -67,6 +72,8 @@ with cte_fct__satellite_reentry as (
         , f.descent_latitude
         , f.flag_descent_location_uncertain
         , f.current_owner_state_code
+        , f.satellite_program
+        , f.satellite_program_family
     from cte_fct__satellite_reentry as f
     inner join cte_dim__reentry_status as d
         on f.reentry_status_code = d.reentry_status_code
@@ -87,6 +94,7 @@ with cte_fct__satellite_reentry as (
         , cast(gcat_launch_date_precision as varchar) as gcat_launch_date_precision
         , cast(reentry_status_code as varchar) as reentry_status_code
         , cast(reentry_status_name as varchar) as reentry_status_name
+        , cast(reentry_status_interpretation as varchar) as reentry_status_interpretation
         , cast(flag_landed as integer) as flag_landed
         , cast(flag_reentry_status_uncertain as integer) as flag_reentry_status_uncertain
         , strftime(descent_date, '%Y-%m-%dT%H:%M:%S') as descent_date
@@ -97,6 +105,8 @@ with cte_fct__satellite_reentry as (
         , cast(descent_latitude as double) as descent_latitude
         , cast(flag_descent_location_uncertain as integer) as flag_descent_location_uncertain
         , cast(current_owner_state_code as varchar) as current_owner_state_code
+        , cast(satellite_program as varchar) as satellite_program
+        , cast(satellite_program_family as varchar) as satellite_program_family
     from cte_recent
 )
 

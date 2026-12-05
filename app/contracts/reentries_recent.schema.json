@@ -77,6 +77,7 @@
         "gcat_launch_date_precision",
         "reentry_status_code",
         "reentry_status_name",
+        "reentry_status_interpretation",
         "flag_landed",
         "flag_reentry_status_uncertain",
         "descent_date",
@@ -86,7 +87,9 @@
         "descent_longitude",
         "descent_latitude",
         "flag_descent_location_uncertain",
-        "current_owner_state_code"
+        "current_owner_state_code",
+        "satellite_program",
+        "satellite_program_family"
       ],
       "properties": {
         "jcat": {
@@ -154,6 +157,11 @@
           "type": "string",
           "minLength": 1,
           "description": "GCAT's short description of the status code, verbatim, e.g. Reentered, Deorbited, Landed."
+        },
+        "reentry_status_interpretation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT's interpretation of the status code, verbatim from its phases page (phases.html), in GCAT's shorthand: P is the object it separated from or was attached to, C the world it came down on, t1 and t2 the times; e.g. for R: Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay."
         },
         "flag_landed": {
           "type": "integer",
@@ -232,6 +240,20 @@
             "null"
           ],
           "description": "GCAT's code for the country or body of the owner at re-entry (GCAT codes, not ISO), e.g. US."
+        },
+        "satellite_program": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's programme name for the object, verbatim (psatcat Program), e.g. Starlink; for a rocket stage, part or debris, the programme of the payload its GCAT Parent chain leads to; null when GCAT gives none."
+        },
+        "satellite_program_family": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The leading letters of satellite_program (the same rule as in the objects dataset), grouping a programme's versions, e.g. Starlink; null when there is no programme."
         }
       }
     }

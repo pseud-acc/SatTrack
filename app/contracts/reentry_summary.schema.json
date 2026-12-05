@@ -76,6 +76,7 @@
         "sat_type_class",
         "reentry_status_code",
         "reentry_status_name",
+        "reentry_status_interpretation",
         "flag_landed",
         "object_count",
         "median_days_from_launch_to_descent"
@@ -105,6 +106,11 @@
           "type": "string",
           "minLength": 1,
           "description": "GCAT's short description of the status code, verbatim, e.g. Reentered, Deorbited, Landed."
+        },
+        "reentry_status_interpretation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT's interpretation of the status code, verbatim from its phases page (phases.html), in GCAT's shorthand: P is the object it separated from or was attached to, C the world it came down on, t1 and t2 the times; e.g. for R: Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay."
         },
         "flag_landed": {
           "type": "integer",

@@ -31,6 +31,8 @@ def explore_links():
     out += [(key, title, f"/explore/{key}", text) for key, (title, text, _) in VIEWS.items()]
     out.append(("launches", "Launches", "/explore/launches", "Launch sites and vehicles."))
     out.append(("junk", "Space junk", "/explore/junk", "Inactive satellites, rocket bodies and debris."))
+    if "reentries" in get_app_data()["data"].get("explore_html", {}):   # only when the re-entry data was published (D-075)
+        out.append(("reentries", "Re-entries", "/explore/reentries", "Objects that have come back down to Earth."))
     return out
 
 

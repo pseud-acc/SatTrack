@@ -83,13 +83,13 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     for key, heading in (("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("operators", "Satellite operators"), ("countries", "Ownership by country"),
                          ("missions", "Satellites by mission"), ("orbits", "Orbits and altitudes"),
-                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"),
+                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries"),
                          ("summary", "Explore the catalogue")):
         page.locator("#nav-explore").click()
         page.locator(f"#nav-explore-{key}").click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
         expect(page.locator("#nav-explore .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
-    expect(page.locator(".x-card")).to_have_count(8)
+    expect(page.locator(".x-card")).to_have_count(9)                      # with Re-entries (D-075)
     page.locator("#nav-home").click()
     page.locator("#home-explore").click()
     expect(page).to_have_url(re.compile(r"/explore$"))

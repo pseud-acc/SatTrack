@@ -197,7 +197,7 @@ def test_every_view_is_served(client, view):
 
 def test_unknown_view_is_not_found(client):
     assert client.get("/explore/fragment/nothing").status_code == 404
-    assert client.get("/explore/fragment/reentries").status_code == 404   # the mockup is not shipped (roadmap 7.5b)
+    assert client.get("/explore/fragment/junk-mockup").status_code == 404
 
 
 @pytest.mark.parametrize("view", VIEWS + ["faq", "quick"])
@@ -234,7 +234,7 @@ def test_summary_has_a_card_for_every_view(client):
     text = fragment(client, "summary")
     cards = re.findall(r'<a class="x-card" href="([^"]+)"', text)
     assert cards == ["/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
-                     "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk"]
+                     "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk", "/explore/reentries"]
     assert "x-mrow" not in text   # no bar previews (owner, 29 Nov): each card previews its view with pictures
 
 

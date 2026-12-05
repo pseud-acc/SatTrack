@@ -3,6 +3,9 @@
 -- after launch. The re-entry history fact (roadmap 7.5b, D-064). Objects of GCAT's standard catalogue (the Space-Track
 -- catalogue) have flag_standard_catalogue = 1 and, once numbered, satcat_id; GCAT's auxiliary objects (spent stages
 -- that never got a number, cargo, parts that came down attached) have neither.
+-- GCAT's programme (satellite_program, and its family) comes from int__jsr__satellite_status by jcat: a payload's own,
+-- or for a stage, part or debris the programme of the payload its GCAT Parent chain leads to (as in
+-- fct__satellite_master); null when GCAT gives none.
 with cte_int__jsr__satellite_reentry as (
     select
         jcat
@@ -36,6 +39,51 @@ with cte_int__jsr__satellite_reentry as (
     from {{ ref('int__jsr__satellite_reentry') }}
 )
 
+, cte_int__jsr__satellite_status as (
+    select
+        jcat
+        , satellite_program
+        , satellite_program_family
+    from {{ ref('int__jsr__satellite_status') }}
+)
+
+, cte_reentry_with_program as (
+    select
+        r.jcat
+        , r.satcat_id
+        , r.satcat_ref
+        , r.flag_standard_catalogue
+        , r.cospar_id
+        , r.gcat_name
+        , r.sat_type
+        , r.sat_type_class
+        , r.gcat_launch_date
+        , r.gcat_launch_date_precision
+        , r.first_separation_date
+        , r.first_separation_date_precision
+        , r.reentry_status_code
+        , r.current_status
+        , r.flag_reentry_status_uncertain
+        , r.descent_date
+        , r.descent_date_start
+        , r.descent_date_end
+        , r.descent_date_precision
+        , r.days_from_launch_to_descent
+        , r.days_from_separation_to_descent
+        , r.descent_location
+        , r.descent_longitude
+        , r.descent_latitude
+        , r.flag_descent_location_uncertain
+        , r.current_owner_code
+        , r.current_owner_state_code
+        , r.gcat_updated_at
+        , s.satellite_program
+        , s.satellite_program_family
+    from cte_int__jsr__satellite_reentry as r
+    left join cte_int__jsr__satellite_status as s
+        on r.jcat = s.jcat
+)
+
 , cte_final as (
     select
         cast(jcat as varchar) as jcat
@@ -65,9 +113,11 @@ with cte_int__jsr__satellite_reentry as (
         , cast(flag_descent_location_uncertain as integer) as flag_descent_location_uncertain
         , cast(current_owner_code as varchar) as current_owner_code
         , cast(current_owner_state_code as varchar) as current_owner_state_code
+        , cast(satellite_program as varchar) as satellite_program
+        , cast(satellite_program_family as varchar) as satellite_program_family
         , cast(gcat_updated_at as timestamp) as gcat_updated_at
         , {{ helper__audit_fields() }}
-    from cte_int__jsr__satellite_reentry
+    from cte_reentry_with_program
 )
 
 select * from cte_final

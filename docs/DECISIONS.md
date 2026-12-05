@@ -1318,3 +1318,46 @@ CelesTrak groups as constellations are (owner asked, 5 Dec 2026).
 Owner with Operator (the six largest owners cover ~91% of objects, the six largest operators ~63%).
 
 **Evidence.** Owner vs operator comparison on the 30 Nov 2026 warehouse (in the record); export, viewer and e2e tests.
+
+## D-074 Plain HTTP is redirected to HTTPS inside the app (HSTS unchanged)
+**Status:** Accepted, 2026-12-05 (owner). **Component:** every request (`app/core/viewer.py`).
+Record: [D-074](decisions/D-074-https-redirect-in-app.md).
+
+**Context.** `http://www.sattrackapp.com/` is served over plain HTTP (200, 5 Dec 2026); Heroku's router ends TLS
+and does not redirect. The HSTS header D-041 sends is ignored by browsers on an HTTP response, so it only protects
+someone who has already been on the HTTPS site. D-041 raises HSTS to a year "once every host name is confirmed
+HTTPS-only", which needs this redirect first.
+
+**Decision.** A Flask `before_request` hook on every request, flag or not: when `X-Forwarded-Proto` is `http`, redirect
+to the same host, path and query string (as sent) over HTTPS; 301 for GET and HEAD, 308 for any other method (keeps a
+POST a POST). No header (local runs, tests) or `https`: served as before. HSTS stays `max-age=86400`; raising it is a
+separate step for the owner.
+
+**Why.** No new dependency or Heroku setting; tested with the Flask test client; Heroku documents the header as the
+way to detect the scheme.
+
+**Rejected.** Flask-Talisman (a dependency that also sets headers D-041 already owns); trusting the header via
+`ProxyFix` and redirecting on `request.scheme` (more moving parts for the same result); doing nothing (visitors who
+type the address without `https` stay on HTTP).
+
+**Evidence.** `tests/app/test_app.py` (http to 301/308 with path and query kept; https and no header served).
+
+## D-075 The Re-entries Explore view, with GCAT's programme and status wording in the re-entry datasets
+**Status:** Accepted, 2026-12-05 (owner, on the mock-up). **Component:** `app/core/explore_reentries.py`, the Explore
+summary and menu, `fct__satellite_reentry`, the `reentries_recent` and `reentry_summary` datasets.
+Record: [D-075](decisions/D-075-reentries-explore-view.md).
+
+**Context.** D-064 published the re-entry datasets for a later Explore tab; the owner reviewed a mock-up drawn from the
+live files. GCAT's status wording was unpublished, and a "Starlink" figure needed a name match.
+
+**Decision.** A view at `/explore/reentries`: headline figures, re-entries per year by type, how they came down (all
+time / last 12 months), every object's time in orbit with a labelled median ("median: …"), share still in orbit by
+launch decade, a map (type / how), the newest 40, unlinked. GCAT's parts count as debris. `fct__satellite_reentry`
+gains GCAT's programme; the datasets gain it and GCAT's status interpretation (additive). The page shows GCAT's wording
+with only its shorthand read (P, C, t1, t2). No view, card or menu entry without `reentry_summary`.
+
+**Rejected.** A section of Space junk; parts in their own colour; since 2000 only; median bars; linking rows to GCAT;
+matching "Starlink" by name; writing our own status definitions.
+
+**Evidence.** The owner's two mock-up rounds; local export validated against the contracts (548 Starlink re-entries by
+GCAT programme); app, browser and pipeline tests.
