@@ -29,6 +29,7 @@ When creating pull requests, use the following prefixes to indicate the type of 
 - Explore: the Orbits view shows geostationary and geosynchronous satellites as one ring with a caption explaining the difference, and says how many objects fly highly elliptical orbits; the FAQ's orbit question explains the five classes and their sources
 
 ### Fixed
+- Tracker: the globe's zoom buttons (+ and −) sat halfway down the left edge, where a long colour key (Colour by System, Constellation, Owner or Operator) covered them. They now sit under the status box, top left, on laptops, phones and in full screen, and the key keeps to the bottom of the same column, so the two can't overlap
 - Plain `http://` addresses now redirect to `https://` (D-074), keeping the page and any link settings, so nobody browses the site over an unencrypted connection; before, `http://www.sattrackapp.com/` was served as is
 - The web server runs 8 threads per worker instead of 4 (D-068), so a few slow downloads of the data files can no longer hold up other visitors whose requests reach the same worker
 - Share links: the details card's Link and Cite copied the home page's address, so a shared link opened the home page with nothing selected. They now copy the tracker's address, which opens the globe with the object selected. Links copied before the fix are forwarded to the tracker, so they work too

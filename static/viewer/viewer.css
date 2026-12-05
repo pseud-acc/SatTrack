@@ -9,8 +9,19 @@
   overflow: hidden;
 }
 #globe .cesium-widget, #globe .cesium-widget canvas { width: 100%; height: 100%; }
+/* The globe's left column (owner, 5 Dec 2026: the key covered the zoom buttons): the status box, the zoom buttons
+   under it, and the colour key at the bottom, above the time bar. One flex column, so they stack and never overlap
+   whatever the key's length; on a globe too short for all three the key's top is cut off (the Colour tab lists it in
+   full). The column lets taps and drags through to the globe between its boxes. */
+.sattrack-viewer-corner {
+  position: absolute; top: 8px; left: max(8px, env(safe-area-inset-left, 0px)); right: 8px;
+  bottom: calc(var(--st-credits-h, 22px) + 8px); z-index: 3;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
+}
+#globe.has-timebar .sattrack-viewer-corner { bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px); }
+.sattrack-viewer-panel, .sattrack-viewer-zoom { pointer-events: auto; flex: none; }
 .sattrack-viewer-panel {
-  position: absolute; top: 8px; left: 8px; z-index: 2; max-width: 60%;
+  max-width: 60%;
   padding: 6px 10px; border-radius: var(--st-r);
   background: var(--st-overlay); color: var(--st-fg); font-size: var(--st-fs-sm);
 }
@@ -28,13 +39,13 @@
   .sattrack-viewer-credits { font-size: 0.6rem; }
 }
 
-/* The colour key (roadmap 3.13, D-072): bottom left, above the time bar and credits; rows styled by 05_panel.css */
+/* The colour key (roadmap 3.13, D-072): bottom left, above the time bar and credits (the column's foot); rows styled
+   by 05_panel.css */
 .sattrack-viewer-key {
-  position: absolute; left: 8px; bottom: calc(var(--st-credits-h, 22px) + 8px); z-index: 2; min-width: 150px;
-  max-width: min(240px, 60%); padding: 6px 10px; border-radius: var(--st-r); background: var(--st-overlay);
+  margin-top: auto; min-height: 0; overflow: hidden; align-content: end;   /* cut from the top if short */
+  min-width: 150px; max-width: min(240px, 60%); padding: 6px 10px; border-radius: var(--st-r); background: var(--st-overlay);
   font-size: var(--st-fs-xs); pointer-events: none;
 }
-#globe.has-timebar .sattrack-viewer-key { bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px); }
 .sattrack-viewer-key:empty { display: none; }
 .sattrack-viewer-key .st-key { font-size: var(--st-fs-xs); }
 .sattrack-viewer-key .st-key-source-short { display: none; }
@@ -212,10 +223,9 @@ body.st-fullwindow .st-panel-col > .st-panel { margin-bottom: 0 !important; }
 body.st-fullwindow .st-panel-head { top: 0; }   /* the drawer scrolls on its own: no top bar above it */
 body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 
-/* Zoom in and out (owner, 28 Nov 2026): a small stack on the globe's left edge */
+/* Zoom in and out (owner, 28 Nov 2026): a small stack on the globe's left edge, under the status box (5 Dec 2026) */
 .sattrack-viewer-zoom {
-  position: absolute; z-index: 3; left: max(8px, env(safe-area-inset-left, 0px)); top: 50%;
-  transform: translateY(-50%); display: flex; flex-direction: column;
+  display: flex; flex-direction: column;
   border: 1px solid var(--st-line); border-radius: 6px; overflow: hidden; background: var(--st-overlay);
 }
 .sattrack-viewer-zoom-btn {

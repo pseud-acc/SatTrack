@@ -873,7 +873,8 @@ class Viewer {
     reset.addEventListener("click", () => this.resetView());
     tools.append(reset, full, filters);
     panel.append(this.statusEl, this.hintEl, tools);
-    // Zoom in and out (owner, 28 Nov 2026): on the left edge, clear of the side panel, the phone card and the pill
+    // Zoom in and out (owner, 28 Nov 2026): on the left edge, clear of the side panel, the phone card and the pill;
+    // under the status box since 5 Dec 2026, so the colour key can't cover them
     const zoom = el("div", "sattrack-viewer-zoom");
     zoom.setAttribute("role", "group"); zoom.setAttribute("aria-label", "Zoom");
     for (const [id, text, label, dir] of [["sattrack-zoom-in", "+", "Zoom in", 1], ["sattrack-zoom-out", "−", "Zoom out", -1]]) {
@@ -886,7 +887,10 @@ class Viewer {
     this.keyEl = el("div", "sattrack-viewer-key st-key");
     this.keyEl.id = "sattrack-key";
     this.keyEl.setAttribute("aria-label", "Colour key");
-    this.container.append(panel, zoom, this.keyEl, credits);
+    // One column down the left edge (status box, zoom, key at the foot): they stack, never overlap (viewer.css)
+    const corner = el("div", "sattrack-viewer-corner");
+    corner.append(panel, zoom, this.keyEl);
+    this.container.append(corner, credits);
     this.onKey = (e) => {
       if (e.key !== "Escape" || !document.body.classList.contains("st-fullwindow")) return;
       if (document.body.classList.contains("st-filters-open")) this.setFilterDrawer(false);
