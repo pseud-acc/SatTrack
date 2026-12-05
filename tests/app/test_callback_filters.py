@@ -75,6 +75,8 @@ def test_panel_opens_on_the_filter_tab(callbacks):
     assert callbacks.initial("panel-tab-badge", "hidden") is True   # nothing changed yet
     for cid in ("status-filter-checkbox", "orbit-filter-checkbox", "sat-search", "colour-by", "colour-by-orbit", "colour-key"):
         assert cid in callbacks.components
+    # the sample is schema 4 (D-073): Operator is offered
+    assert callbacks.initial("colour-by-operator", "hidden") is False
 
 
 def test_filter_tab_badge_and_phone_bar_follow_the_controls(callbacks, objects):

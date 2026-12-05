@@ -131,9 +131,11 @@ def test_a_filter_matching_nothing_gives_the_notes_and_the_header_only(client):
 # ---- columns and cells ----------------------------------------------------------------------------------------------
 
 def test_columns_are_the_contracts_field_names(client, callbacks):
-    """Every field of `objects`, then every field of `object_detail` but its key, in the contracts' order."""
+    """Every field of `objects`, then every field of `object_detail` but its key, in the contracts' order; a field both
+    carry (operator_group_name, D-073) once, in object_detail's place."""
     _, header, _ = parse(post(client, callbacks.spec_for({})).data)
-    assert header == contract_fields("objects") + [f for f in contract_fields("object_detail") if f != "satcat_id"]
+    detail = [f for f in contract_fields("object_detail") if f != "satcat_id"]
+    assert header == [f for f in contract_fields("objects") if f not in detail] + detail
     assert len(header) == len(set(header))
     for field in ("operator_group_name", "operator_name", "owner_org_names", "launch_datetime", "site_name",
                   "gcat_updated_at", "epoch", "mean_motion"):

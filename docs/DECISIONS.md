@@ -1300,3 +1300,21 @@ colouring by operator company (needs the operator name in the globe's data first
 **Evidence.** `tests/e2e/test_panel_tabs.py` (dot colours and key counts against the sample with pandas, phone
 sheet); callback wiring tests; token contrast tests.
 
+## D-073 The operator in the globe's data file, and "Colour by" operator and system (amends D-072)
+**Status:** Accepted, 2026-12-05 (owner). **Component:** the objects dataset (schema 4), the Colour tab, the viewer.
+Record: [D-073](decisions/D-073-operator-in-objects-and-colour-by.md).
+
+**Context.** The owner asked for colouring by the organisation running each object; `operator_group_name` (D-061) was
+only in `object_detail`, which the globe does not load.
+
+**Decision.** Add `operator_group_name` to `objects` (schema 4) and a sixth Colour by choice, Operator: the six
+operators with the most objects shown, the rest grey, credited to GCAT. Keep Owner (country) as well (owner: "keep
+both"). The choice is offered only when the served file has the field, so it stays hidden until the pipeline publishes
+schema 4. The List View CSV gives the field once, in `object_detail`'s place. A seventh choice, System
+(`primary_satellite_system_name`, already in `objects`), colours by the system an object was built for, credited to
+CelesTrak groups as constellations are (owner asked, 5 Dec 2026).
+
+**Rejected.** Fetching `object_detail` when Operator is chosen (about 0.7 MB more and a wait on first use); replacing
+Owner with Operator (the six largest owners cover ~91% of objects, the six largest operators ~63%).
+
+**Evidence.** Owner vs operator comparison on the 30 Nov 2026 warehouse (in the record); export, viewer and e2e tests.

@@ -78,7 +78,7 @@ GCAT_ATTRIBUTION = ["Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY
 #   optional: a feature dataset that is left out, not fatal, when its marts are missing or its checks fail.
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
-    "objects": {"schema": 3, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067
+    "objects": {"schema": 4, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073
     "object_detail": {"schema": 2, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 3.4, D-054; 2: D-061
     # Re-entry history (7.5b, D-064): GCAT only, keyed by GCAT's JCAT or by the fields of an aggregate
     "reentries_recent": {**REENTRY, "key": "jcat", "min_records": 1},

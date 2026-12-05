@@ -45,7 +45,7 @@ def records():
 
 def test_sample_objects_follow_the_five_class_rule_and_the_shape_flag():
     doc = records()
-    assert doc["schema"] == 3
+    assert doc["schema"] >= 3   # 4 (D-073) added operator_group_name only
     df = pd.DataFrame.from_records(doc["records"])
     want = [classify(p, i, e) for p, i, e in zip(df.orbital_period, df.inclination, df.eccentricity)]
     assert df["orbit_class"].tolist() == want

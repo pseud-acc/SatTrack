@@ -37,7 +37,7 @@ def _pane(key, children, selected):
                     **{"aria-labelledby": f"panel-tab-{key}"})
 
 
-def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR):
+def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, choices=None):
     """
     Create the filter panel.
 
@@ -46,6 +46,7 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR):
         summary (dict): helper__filter_display.panel_summary() for the starting values (count, type counts, chips, rows)
         controls (dict): the starting control values (helper__filter_display.default_controls())
         colour (str): the "Colour by" choice the page opens with (colour_by.colour_from)
+        choices (list): the "Colour by" choices the data offers (colour_by.offered)
 
     Returns:
         dbc.Col: Filter sidebar column component
@@ -103,7 +104,7 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR):
                         create_orbit_filter(options),
                         create_advanced_filters(options, summary),
                     ], True),
-                    _pane("colour", create_colour_by(colour), False),
+                    _pane("colour", create_colour_by(colour, choices), False),
                     _pane("find", create_search_filter(), False),
                 ])
             ], id="filter-collapse", is_open=False, className="st-sheet")

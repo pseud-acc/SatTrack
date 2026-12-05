@@ -254,6 +254,9 @@ def initialise_app_data():
     del detail_records
     print(f" - Catalogue summary: {summary['totals']['tracked']:,} tracked, {summary['totals']['working']:,} working; "
           f"details {'read' if summary['records'] else 'not published'}")
+    # "Colour by" choices the data can colour by (D-073: Operator needs schema 4's operator_group_name)
+    from app.layouts.components.filters.colour_by import offered
+    colour_choices = offered(set(objects_doc["records"][0]) if objects_doc["records"] else set())
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
@@ -286,6 +289,7 @@ def initialise_app_data():
     app_data['filter'] = dict()
     app_data['filter']['options'] = options
     app_data['filter']['table'] = filter_table   # objects dataset's filterable fields (app.core.filter_spec)
+    app_data['filter']['colour_by'] = colour_choices
     # 2D Visualisation
     app_data['viz_2d'] = dict()
     app_data['viz_2d']['layout'] = layout_2d

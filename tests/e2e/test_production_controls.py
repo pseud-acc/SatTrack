@@ -216,7 +216,7 @@ def all_effects():
 # are checked in tests/e2e/test_panel_tabs.py (D-072).
 OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-search",
               "panel-tab-filter", "panel-tab-colour", "panel-tab-find",
-              *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "constellation"))}
+              *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "operator", "constellation", "system"))}
 
 
 def test_every_visible_control_has_an_effect_check(page, base_url):
@@ -315,8 +315,11 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     body = Path(download.path()).read_bytes()
     got = pd.read_csv(io.BytesIO(body), comment="#")
     assert got["satcat_id"].tolist() == wanted
-    schema = json.loads((APP_DATA_DIR.parents[1] / "app" / "contracts" / "objects.schema.json").read_text("utf-8"))
-    fields = list(schema["$defs"]["record"]["properties"])
+    contracts = APP_DATA_DIR.parents[1] / "app" / "contracts"
+    schema = json.loads((contracts / "objects.schema.json").read_text("utf-8"))
+    detail = json.loads((contracts / "object_detail.schema.json").read_text("utf-8"))["$defs"]["record"]["properties"]
+    # a field both files carry (operator_group_name, D-073) comes once, in object_detail's place
+    fields = [f for f in schema["$defs"]["record"]["properties"] if f not in detail or f == "satcat_id"]
     assert list(got.columns[:len(fields)]) == fields
     notes = body.decode("utf-8-sig")
     assert "USSPACECOM via Space-Track.org" in notes and "GCAT (J. McDowell, planet4589.org)" in notes
