@@ -118,10 +118,11 @@ def test_the_recent_table_is_newest_first_and_unlinked(client, frames):
     recent, _, _ = frames
     text = fragment(client)
     table = text[text.index('<table class="x-rx-table">'):text.index("</table>")]
-    rows = re.findall(r'<tr class="x-rx-row', table)
-    assert len(rows) == min(40, len(recent))
+    rows = re.findall(r'<tr class="x-rx-row[^>]*>', table)
+    assert len(rows) == len(recent)                                               # every one is in the page (owner, 5 Dec)
+    assert sum("hidden" not in r for r in rows) == min(40, len(recent))           # the first page shows without JavaScript
     names = re.findall(r"<td data-l=\"Name\"><b>([^<]+)</b>", table)
-    newest = recent.sort_values(["descent_date", "jcat"], ascending=False)["gcat_name"].head(40).tolist()
+    newest = recent.sort_values(["descent_date", "jcat"], ascending=False)["gcat_name"].tolist()
     assert [html_unescape(n) for n in names] == newest
     assert "<a " not in table                                                     # owner, 5 Dec: unlinked
 
@@ -194,3 +195,17 @@ def test_gcats_wording_needs_no_hover_and_each_share_is_shown(client, built):
             pct = "&lt;0.1%" if p < 0.05 else f"{p:.1f}%"
             assert (f'<span class="x-rx-pct">{pct}</span><span class="x-rx-n">{count:,} object{"" if count == 1 else "s"}</span>'
                     in text), k
+
+
+def test_the_list_filters_by_how_they_came_down_with_counts(client, frames):
+    """Owner, 5 Dec 2026: the full list, with a filter on "How". Each way of coming down has a button with its count
+    over the last 12 months; each row carries its type and way so the browser can filter (tests/e2e)."""
+    recent, summary, _ = frames
+    text = fragment(client)
+    names = dict(zip(summary["reentry_status_code"], summary["reentry_status_name"]))
+    cls = {"R": "re", "L": "la", "D": "de", "LF": "fl"}
+    for code, count in recent["reentry_status_code"].value_counts().items():
+        assert f'data-rx-key="status" data-rx-val="{cls[code]}" aria-pressed="false"><i class="x-sw x-rx-{cls[code]}"></i> {names[code]} <b>{count:,}</b>' in text
+    assert f"Showing {min(40, len(recent))} of {len(recent):,}, newest first" in text
+    assert re.search(r'<tr class="x-rx-row x-rx-k-p" data-k="p" data-h="(re|la|de|fl)"', text)
+
