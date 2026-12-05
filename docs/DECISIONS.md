@@ -1280,3 +1280,23 @@ pointing to Sources for the data; GitHub Issues for contact. Sources is unchange
 
 **Evidence.** Page, router, active-link and link tests include `/about`; the e2e journey and the phone-fit check
 cover it.
+
+## D-072 The filter panel as tabs, a sheet on phones, and "Colour by" with a key (amends D-044, D-050)
+**Status:** Accepted, 2026-12-04 (owner). **Component:** the filter panel, `callback_filters.py`, the viewer's point
+colours and key. Record: [D-072](decisions/D-072-panel-tabs-and-colour-by.md).
+
+**Context.** Roadmap 3.17 (panel redesign) and 3.13 (Colour by and legend) were mocked up together; the owner tried
+three layouts (sections, tabs, toolbar) on a laptop and a phone.
+
+**Decision.** Option B on every device: the count and chips above Filter / Colour / Find tabs; on phones a bar (count,
+colour button, Filters) and the panel as a sheet over the bottom 58% of the screen. Colour by status (default),
+type, orbit, owner country or constellation; owner and constellation colour the six largest among the objects shown
+and grey the rest. A key with counts on the globe and in the Colour tab, crediting CelesTrak for constellations.
+`?colour=` opens a colouring. The mock-up's colours as `--st-cat-*` tokens.
+
+**Rejected.** Folding sections (still one long scroll); a pill toolbar (filters hidden from casual visitors);
+colouring by operator company (needs the operator name in the globe's data first).
+
+**Evidence.** `tests/e2e/test_panel_tabs.py` (dot colours and key counts against the sample with pandas, phone
+sheet); callback wiring tests; token contrast tests.
+

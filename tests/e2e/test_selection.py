@@ -284,6 +284,7 @@ def test_a_search_pick_selects_and_flies_to_the_object_without_changing_the_filt
     open_viewer(page, viewer_url)
     changes = page.evaluate("window.sattrackViewer.filterChanges")
     shown = page.evaluate("window.sattrackViewer.shownCount")
+    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     first = page.locator(".st-search-row").first
     first.wait_for()
@@ -304,6 +305,7 @@ def test_the_search_list_follows_the_filters_and_typing_finds_the_rest(page, vie
     open_viewer(page, viewer_url)
     records = sample_records()["records"]
     matched = set(page.evaluate("[...window.sattrackViewer.matchedIds()]"))
+    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     page.locator(".st-search-row").first.wait_for()
     expect(page.locator(".st-search-status")).to_contain_text(f"{len(matched):,} on the globe")
@@ -327,6 +329,7 @@ def test_browsing_shows_groups_and_jumps_to_debris(page, viewer_url):
     matched = set(page.evaluate("[...window.sattrackViewer.matchedIds()]"))
     records = {r["satcat_id"]: r for r in sample_records()["records"]}
     n_debris = sum(1 for i in matched if records[i]["object_type"] == "DEBRIS" and records[i]["flag_space_station"] != 1)
+    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     jump = page.locator(".st-search-jump-link", has_text="Debris")
     expect(jump).to_have_text(f"Debris {n_debris:,}")

@@ -217,9 +217,16 @@ def test_constellation_card_axis_labels_do_not_run_together_on_a_phone(browser, 
         context.close()
 
 
+def open_panel_tab(page, key):
+    """Show one of the panel's tabs (D-072): "filter", "colour" or "find" (the search)."""
+    page.locator(f"#panel-tab-{key}").click()
+    expect(page.locator(f"#panel-pane-{key}")).to_be_visible(timeout=TIMEOUT)
+
+
 def pick_satellite(page, satcat_id):
     """Pick one satellite in the search list (D-052) while the 2D map or list tab is open, where a pick filters to it
     (on the globe a pick selects it instead, roadmap 3.4): type its SATCAT number, click its row, wait for its chip."""
+    open_panel_tab(page, "find")
     page.locator("#sat-search-input").fill(str(satcat_id))
     row = page.locator(f'.st-search-row[data-id="{satcat_id}"]')
     expect(row).to_be_visible(timeout=TIMEOUT)
@@ -419,6 +426,7 @@ def test_search_list_browses_narrows_and_picks(page, base_url):
     its chip's x clears the pick and the list starts over. (On the globe a pick selects instead: test_selection.py.)"""
     open_tracker(page, base_url)
     page.get_by_role("tab", name="2D View").click()
+    open_panel_tab(page, "find")   # the search is the panel's Find tab (D-072)
     rows = page.locator(".st-search-row")
     # Collapsed until used (owner, 27 Nov 2026); the toggle opens it for browsing
     expect(page.locator("#sat-search-list")).to_be_hidden()

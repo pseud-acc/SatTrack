@@ -28,6 +28,29 @@
   .sattrack-viewer-credits { font-size: 0.6rem; }
 }
 
+/* The colour key (roadmap 3.13, D-072): bottom left, above the time bar and credits; rows styled by 05_panel.css */
+.sattrack-viewer-key {
+  position: absolute; left: 8px; bottom: calc(var(--st-credits-h, 22px) + 8px); z-index: 2; min-width: 150px;
+  max-width: min(240px, 60%); padding: 6px 10px; border-radius: var(--st-r); background: var(--st-overlay);
+  font-size: var(--st-fs-xs); pointer-events: none;
+}
+#globe.has-timebar .sattrack-viewer-key { bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px); }
+.sattrack-viewer-key:empty { display: none; }
+.sattrack-viewer-key .st-key { font-size: var(--st-fs-xs); }
+.sattrack-viewer-key .st-key-source-short { display: none; }
+/* Phones (owner, 5 Dec 2026, option A of the key mock-ups: the full key covered a third of the globe): the same list,
+   smaller, with no title; the full source line and the counts' context stay in the Colour tab */
+@media (max-width: 576px) {
+  .sattrack-viewer-key { min-width: 0; max-width: 48%; padding: 3px 7px; }
+  .sattrack-viewer-key.st-key { gap: 0; font-size: 11px; line-height: 1.25; }
+  .sattrack-viewer-key .st-key-title, .sattrack-viewer-key .st-key-source { display: none; }
+  .sattrack-viewer-key .st-key-source-short { display: block; margin-top: 1px; font-size: 10px; color: var(--st-muted); }
+  .sattrack-viewer-key .st-key-row { gap: 5px; }
+  .sattrack-viewer-key .st-key-swatch { width: 7px; height: 7px; }
+  /* the selection card covers the bottom of the globe on phones: the key gives way */
+  #globe:has(.sattrack-select.is-card:not([hidden])) .sattrack-viewer-key { display: none; }
+}
+
 /* Hover / tap label (D-052) */
 .sattrack-viewer-label {
   position: absolute; z-index: 4; max-width: 220px; padding: 6px 9px; border-radius: var(--st-r);

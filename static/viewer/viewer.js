@@ -8,7 +8,8 @@
 //   this thread only interpolates linearly between the two samples around the current time (D-015). The grid step
 //   adapts between 0.25 and 10 s of simulation time to the worker's speed, the frame rate and the play speed.
 // - One PointPrimitiveCollection for every object, coloured by status (Active soft red, Inactive grey, from the design
-//   tokens; no outline: owner, 24 Nov 2026). What is shown follows the page's filter spec (roadmap 3.3a): the panel's
+//   tokens; no outline: owner, 24 Nov 2026) unless the panel's "Colour by" picks type, orbit, owner or constellation
+//   (roadmap 3.13, D-072; setColourBy below), with a colour key on the globe and in the panel. What is shown follows the page's filter spec (roadmap 3.3a): the panel's
 //   controls, type switches included, write it to the filter-spec store, the Dash bridge hands it to mount(), and the
 //   worker re-masks its records. Nothing is reloaded. UNKNOWN is never shown (D-011, D-016).
 // - Natural Earth II from the self-hosted Cesium, no Cesium ion (D-014, D-022). SatTrack's credits replace
@@ -34,6 +35,27 @@ const TYPE_LABEL = { "PAYLOAD": "Payload", "ROCKET BODY": "Rocket body", "DEBRIS
 // Status colours come from the design tokens (assets/03_tokens.css), read when the points are made; the fallbacks are
 // the same values, for a page without the app's stylesheet. "Colour by" (roadmap 3.13) adds the other palettes.
 const STATUS_TOKENS = { active: ["--st-active", "#e8564a"], inactive: ["--st-inactive", "#7d8aa0"] };
+// "Colour by" (roadmap 3.13, D-072): what the dots' colours mean. Status stays the default (D-050). Type and orbit have
+// a colour per value; owner and constellation colour the six largest among the objects shown now (recounted at every
+// filter change) and grey the rest. Colours from the design tokens (Okabe-Ito based, kept clear of the teal accent).
+const CAT = [["--st-cat-1", "#56b4e9"], ["--st-cat-2", "#f0e442"], ["--st-cat-3", "#e69f00"], ["--st-cat-4", "#e8564a"],
+             ["--st-cat-5", "#b8f2a0"], ["--st-cat-6", "#cc79a7"]];
+const CAT_OTHER = ["--st-cat-other", "#5b6b85"];
+const RANKED = 6;
+const COLOUR_BY = {
+  status: { title: "status" },
+  type: { title: "type", values: [["PAYLOAD", "Payloads", ["--st-payload", "#56b4e9"]],
+                                  ["ROCKET BODY", "Rocket bodies", ["--st-rocket", "#e69f00"]],
+                                  ["DEBRIS", "Debris", ["--st-debris", "#cc79a7"]]] },
+  orbit: { title: "orbit", field: "orbit_class", values: [["LEO", "LEO", CAT[0]], ["MEO", "MEO", CAT[1]],
+           ["GSO", "GSO", CAT[5]], ["GEO", "GEO", CAT[2]], ["VHEO", "VHEO", CAT[4]]], missing: "No orbit class" },
+  owner: { title: "owner", field: "owner_country", ranked: true, other: "Other owners",
+           source: "Source: GCAT (J. McDowell)", short: "Source: GCAT" },
+  // CelesTrak's groups are credited wherever shown (D-026, D-047), as on the details card
+  constellation: { title: "constellation", field: "satellite_constellation_name", ranked: true,
+                   other: "Other or none", source: "Source: CelesTrak groups (Dr T.S. Kelso), completed from GCAT",
+                   short: "Source: CelesTrak" },
+};
 const token2 = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || fallback;
 const token = ([name, fallback]) =>
   (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || fallback;
@@ -273,6 +295,8 @@ class Viewer {
     S.clockOffsetMs = await clock;
     this.ids = m.ids;
     this.typeCodes = m.types;
+    this.activeCodes = m.active;
+    this.cats = m.cats || {};
     S.typeCounts = Object.fromEntries(TYPES.map((t) => [t, 0]));
     for (const c of this.typeCodes) S.typeCounts[TYPES[c]]++;
     this.widget.clock.currentTime = Cesium.JulianDate.fromDate(new Date(Date.now() + S.clockOffsetMs));
@@ -286,6 +310,7 @@ class Viewer {
       scaleByDistance: bySize, id: i,   // id: the record index, for hover labels
     }));
     this.mask = new Uint8Array(this.typeCodes.length);
+    this.colourIdx = new Uint8Array(this.typeCodes.length);   // the palette slot each point is drawn with
     this.buildPanel();
     try {
       const mod = await this.timebarModule;
@@ -310,6 +335,7 @@ class Viewer {
     [this.a, this.b] = init.first.dates.map((t, i) => ({ t, pos: init.first.positions[i] }));
     this.c = null;
     this.requestNext();
+    this.recolour();
     this.apply(this.simTime());
     scene.requestRender();
     S.marks.firstPositions = performance.now();
@@ -332,6 +358,97 @@ class Viewer {
   }
 
   simTime() { return this.Cesium.JulianDate.toDate(this.widget.clock.currentTime).getTime(); }
+
+  // "Colour by" (roadmap 3.13, D-072): a new choice from the panel recolours every point and redraws the key.
+  setColourBy(mode) {
+    S.colourBy = COLOUR_BY[mode] ? mode : "status";
+    if (!this.handles || !this.workerReady) return;   // applied when the first positions arrive
+    this.recolour();
+    this.widget.scene.requestRender();
+  }
+
+  // The palette for the current choice: [{label, colour}] plus each object's slot in it (slot 255: never shown).
+  // Counts are of the objects the filters show now; the pinned selection is drawn in its slot but not counted.
+  palette() {
+    const mode = COLOUR_BY[S.colourBy] ? S.colourBy : "status", def = COLOUR_BY[mode], n = this.typeCodes.length;
+    const slotOf = new Uint8Array(n), mask = this.mask;
+    let entries;
+    if (mode === "status") {
+      entries = [{ label: "Active", colour: token(STATUS_TOKENS.active) },
+                 { label: "Inactive", colour: token(STATUS_TOKENS.inactive) }];
+      for (let i = 0; i < n; i++) slotOf[i] = this.activeCodes[i] ? 0 : 1;
+    } else if (mode === "type") {
+      entries = def.values.map(([, label, t]) => ({ label, colour: token(t) }));
+      const at = def.values.map(([v]) => TYPES.indexOf(v));
+      for (let i = 0; i < n; i++) { const k = at.indexOf(this.typeCodes[i]); slotOf[i] = k < 0 ? 255 : k; }
+    } else {
+      const cat = this.cats[def.field] || { codes: new Uint16Array(n).fill(0xffff), names: [] };
+      const byCode = new Map();   // name code -> slot
+      if (def.ranked) {
+        const counts = new Map();
+        for (let i = 0; i < n; i++) {
+          const c = cat.codes[i];
+          if (mask[i] && c !== 0xffff) counts.set(c, (counts.get(c) || 0) + 1);
+        }
+        const top = [...counts.entries()].sort((x, y) => y[1] - x[1] || cat.names[x[0]].localeCompare(cat.names[y[0]]))
+          .slice(0, RANKED);
+        entries = top.map(([c], k) => { byCode.set(c, k); return { label: cat.names[c], colour: token(CAT[k]) }; });
+        entries.push({ label: def.other, colour: token(CAT_OTHER) });
+      } else {
+        entries = def.values.map(([v, label, t], k) => {
+          const c = cat.names.indexOf(v);
+          if (c >= 0) byCode.set(c, k);
+          return { label, colour: token(t) };
+        });
+        entries.push({ label: def.missing, colour: token(CAT_OTHER) });
+      }
+      const rest = entries.length - 1;
+      for (let i = 0; i < n; i++) { const k = byCode.get(cat.codes[i]); slotOf[i] = k === undefined ? rest : k; }
+    }
+    const counts = new Array(entries.length).fill(0);
+    for (let i = 0; i < n; i++) if (mask[i] && slotOf[i] !== 255) counts[slotOf[i]]++;
+    entries.forEach((e, k) => { e.count = counts[k]; });
+    return { mode, entries, slotOf };
+  }
+
+  recolour() {
+    const C = this.Cesium, { mode, entries, slotOf } = this.palette();
+    const colours = entries.map((e) => C.Color.fromCssColorString(e.colour));
+    const fresh = this.colourMode !== mode || JSON.stringify(this.colourList) !== JSON.stringify(entries.map((e) => e.colour + e.label));
+    for (let i = 0; i < this.handles.length; i++) {
+      const k = slotOf[i];
+      if (k === 255) continue;
+      if (fresh || this.colourIdx[i] !== k) { this.handles[i].color = colours[k]; this.colourIdx[i] = k; }
+    }
+    this.colourMode = mode;
+    this.colourList = entries.map((e) => e.colour + e.label);
+    S.legend = { mode, entries: entries.map(({ label, colour, count }) => ({ label, colour, count })) };
+    this.drawKey(mode, entries);
+  }
+
+  // The colour key (owner, 4 Dec 2026: on the globe and in the panel's Colour tab). Rows with no objects shown are
+  // left out, except the first so the key is never empty. Text by textContent only.
+  drawKey(mode, entries) {
+    const rows = entries.filter((e, k) => e.count > 0 || k === 0);
+    const fill = (box, heading) => {
+      if (!box) return;
+      box.replaceChildren();
+      if (heading) box.append(el("div", "st-key-title", `Coloured by ${COLOUR_BY[mode].title}`));
+      for (const e of rows) {
+        const row = el("div", "st-key-row"), sw = el("span", "st-key-swatch");
+        sw.style.background = e.colour;
+        row.append(sw, el("span", "st-key-label", e.label), el("span", "st-key-count", e.count.toLocaleString("en-GB")));
+        box.append(row);
+      }
+    };
+    const { source, short } = COLOUR_BY[mode];
+    for (const [box, heading] of [[this.keyEl, true], [document.getElementById("colour-key"), false]]) {
+      fill(box, heading);
+      if (box && source) box.append(el("div", "st-key-source", source));
+      // phones show the globe's key compact (owner, 5 Dec 2026: option A), with the source in a few words
+      if (box && short && heading) box.append(el("div", "st-key-source-short", short));
+    }
+  }
 
   async sample(ms) {
     const r = await this.call({ type: "compute", dates: [ms] });
@@ -597,6 +714,7 @@ class Viewer {
       this.spec = spec;
       this.mask = r.mask;
       S.matchCounts = r.counts;
+      this.recolour();   // the key's counts, and the six largest owners or constellations, follow the filters
       this.apply(this.simTime());
       const main = performance.now() - t1;
       // Newly shown objects get positions from a fresh pair of samples; the change counts as applied once they have them.
@@ -757,7 +875,11 @@ class Viewer {
       b.addEventListener("click", () => this.zoom(dir));
       zoom.append(b);
     }
-    this.container.append(panel, zoom, credits);
+    // The colour key (roadmap 3.13): bottom left, above the time bar
+    this.keyEl = el("div", "sattrack-viewer-key st-key");
+    this.keyEl.id = "sattrack-key";
+    this.keyEl.setAttribute("aria-label", "Colour key");
+    this.container.append(panel, zoom, this.keyEl, credits);
     this.onKey = (e) => {
       if (e.key !== "Escape" || !document.body.classList.contains("st-fullwindow")) return;
       if (document.body.classList.contains("st-filters-open")) this.setFilterDrawer(false);
@@ -924,6 +1046,18 @@ S.metrics = () => ({
 
 // Called by the Dash bridge whenever the tracker page (re)renders its stores. A page re-render replaces div#globe,
 // so a viewer whose container has left the document is destroyed and a new one mounted.
+// "Colour by" from the panel (app/callbacks/callback_filters.py, roadmap 3.13): remembered until the globe is ready
+S.setColourBy = (mode) => {
+  S.colourBy = COLOUR_BY[mode] ? mode : "status";
+  if (current) current.setColourBy(S.colourBy);
+  return S.colourBy;
+};
+// A point's drawn colour as #rrggbb, for the browser tests of "Colour by" (null: no such object)
+S.pointColour = (satcatId) => {
+  if (!current || !current.handles) return null;
+  const i = Array.prototype.indexOf.call(current.ids, Number(satcatId));
+  return i < 0 ? null : current.handles[i].color.toCssHexString().slice(0, 7);
+};
 S.mount = (config, filters) => {
   const container = document.getElementById("globe");
   if (!container || !config) { S.filters = filters; return "no-container"; }
@@ -939,4 +1073,5 @@ S.mount = (config, filters) => {
 };
 
 const bridge = window.sattrackViewerBridge;
+if (bridge && bridge.colourBy) S.colourBy = bridge.colourBy;
 if (bridge && bridge.config) S.mount(bridge.config, bridge.filters);

@@ -45,7 +45,8 @@ from app.core import filter_spec as spec_rules
 from app.helper.helper__filter_display import (CONTROLS, CHIPS, REMOVABLE_CHIPS, ROWS, default_controls,
                                                widened_controls, panel_summary)
 from app.layouts.components.filters.type_filter import type_options, type_hints
-from app.layouts.components.filters.match_count import count_children
+from app.layouts.components.filters.match_count import count_children, bar_count_children
+from app.layouts.components.filters.colour_by import COLOUR_BY
 from app.core.viewer import viewer_state
 
 
@@ -101,7 +102,10 @@ def register(app):
         [Output('filter-count', 'children'),
          Output('type-filter-checkbox', 'options'),
          Output('type-hint', 'children'),
-         Output('filter-clear-all', 'hidden')]
+         Output('filter-clear-all', 'hidden'),
+         Output('filter-count-bar', 'children'),
+         Output('panel-tab-badge', 'children'),
+         Output('panel-tab-badge', 'hidden')]
         + [Output(f'chip-{name}', 'hidden') for name in CHIPS]
         + [Output(f'chip-{name}-text', 'children') for name in CHIPS]
         + [Output(f'more-{name}-summary', 'children') for name in ROWS],
@@ -111,7 +115,8 @@ def register(app):
     def update_panel_summary(*values):
         summary = panel_summary(filter_table, dict(zip(CONTROLS, values)))
         chips = summary["chips"]
-        return ([count_children(summary, globe), type_options(summary), type_hints(summary), not summary["changed"]]
+        return ([count_children(summary, globe), type_options(summary), type_hints(summary), not summary["changed"],
+                 bar_count_children(summary, globe), str(summary["changes"]), not summary["changes"]]
                 + [chips[name] is None for name in CHIPS]
                 + [chips[name] or "" for name in CHIPS]
                 + [summary["rows"][name] for name in ROWS])
@@ -169,11 +174,13 @@ def register(app):
         return [both, no_update, no_update, no_update if both else None] + keep
 
     '''------------------------
-    Mobile responsiveness
+    The panel's tabs and the phones' sheet (D-072, roadmap 3.17)
     -------------------------
-    Interactive Inputs: Toggle filter button
-    Outputs: Filter collapse state and icon rotation
-    Runs in the browser (D-052; owner, 27 Nov 2026: opening Filters on a phone waited for a server round trip).
+    Interactive Inputs: Filters and Done (open and close the sheet on phones), the colour button (opens it on the
+    Colour tab), the three tabs
+    Outputs: the sheet's state, Filters' aria-expanded, the tab shown; then each pane's hidden and each tab's
+    aria-selected. Runs in the browser (D-052; owner, 27 Nov 2026: opening Filters on a phone waited for a server
+    round trip). On wider screens the panel is always open (assets/05_panel.css), so only the tabs matter there.
     '''
 
     # The search list (assets/07_search.js) shows the picked satellite; when a chip's x or Clear all changes it,
@@ -188,15 +195,72 @@ def register(app):
     )
 
     app.clientside_callback(
-        """function (n, isOpen) {
-            const open = n ? !isOpen : isOpen;
-            return [open, open ? "st-icon st-icon-chevron-up" : "st-icon st-icon-chevron-down"];
+        """function (nFilters, nDone, nColour, nTabF, nTabC, nTabD, isOpen, tab) {
+            const t = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+            const no = window.dash_clientside.no_update;
+            if (t.startsWith("toggle-filters.")) { const o = !isOpen; return [o, String(o), no]; }
+            if (t.startsWith("sheet-done.")) { return [false, "false", no]; }
+            if (t.startsWith("bar-colour-btn.")) { return [true, "true", "colour"]; }
+            const pick = {"panel-tab-filter": "filter", "panel-tab-colour": "colour", "panel-tab-find": "find"}[t.split(".")[0]];
+            return [no, no, pick || no];
         }""",
         Output("filter-collapse", "is_open"),
-        Output("toggle-icon", "className"),
+        Output("toggle-filters", "aria-expanded"),
+        Output("panel-tab", "data"),
         Input("toggle-filters", "n_clicks"),
+        Input("sheet-done", "n_clicks"),
+        Input("bar-colour-btn", "n_clicks"),
+        Input("panel-tab-filter", "n_clicks"),
+        Input("panel-tab-colour", "n_clicks"),
+        Input("panel-tab-find", "n_clicks"),
         State("filter-collapse", "is_open"),
+        State("panel-tab", "data"),
+        prevent_initial_call=True,
     )
+
+    app.clientside_callback(
+        """function (tab) {
+            const keys = ["filter", "colour", "find"];
+            return keys.map((k) => k !== tab).concat(keys.map((k) => String(k === tab)));
+        }""",
+        [Output(f"panel-pane-{k}", "hidden") for k in ("filter", "colour", "find")]
+        + [Output(f"panel-tab-{k}", "aria-selected") for k in ("filter", "colour", "find")],
+        Input("panel-tab", "data"),
+        prevent_initial_call=True,
+    )
+
+    '''------------------------
+    Colour by (roadmap 3.13, D-072)
+    -------------------------
+    Interactive Inputs: the Colour tab's choice
+    Outputs: the phones' colour button label. The choice goes to the globe in the browser
+    (window.sattrackViewer.setColourBy, static/viewer/viewer.js), kept on the bridge for a globe still loading.
+    '''
+
+    if globe:   # without the globe the Colour tab and the colour button are hidden, and no viewer code is in the page
+        app.clientside_callback(
+            """function () {
+                const t = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+                const v = t.split(".")[0].replace("colour-by-", "");
+                return v || window.dash_clientside.no_update;
+            }""",
+            Output("colour-by", "data"),
+            [Input(f"colour-by-{v}", "n_clicks") for v in COLOUR_BY],
+            prevent_initial_call=True,
+        )
+
+        app.clientside_callback(
+            """function (value) {
+                const names = {status: "Status", type: "Type", orbit: "Orbit", owner: "Owner", constellation: "Constellation"};
+                const v = names[value] ? value : "status";
+                const bridge = window.sattrackViewerBridge = window.sattrackViewerBridge || {};
+                bridge.colourBy = v;
+                if (window.sattrackViewer && window.sattrackViewer.setColourBy) window.sattrackViewer.setColourBy(v);
+                return [names[v]].concat(Object.keys(names).map((k) => String(k === v)));
+            }""",
+            [Output("bar-colour-label", "children")] + [Output(f"colour-by-{v}", "aria-checked") for v in COLOUR_BY],
+            Input("colour-by", "data"),
+        )
 
     '''------------------------
     Desktop panel strip (3.12 step 3)

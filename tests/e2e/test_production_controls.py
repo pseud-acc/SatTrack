@@ -49,6 +49,8 @@ def open_sections(page):
     for button in page.locator("#filter-collapse .accordion-button.collapsed").all():
         button.click()
     page.evaluate("document.querySelectorAll('#filter-collapse details').forEach(d => d.open = true)")
+    # the panel's tabs (D-072) are sections too: every pane shown, so every control in them counts
+    page.evaluate("document.querySelectorAll('#filter-collapse .st-pane').forEach(p => p.hidden = false)")
     page.wait_for_timeout(500)
 
 
@@ -210,7 +212,11 @@ def all_effects():
 # its toggle opens and closes it (tests/e2e/test_journeys.py test_search_list_browses_narrows_and_picks); on the globe a
 # pick from the list selects the object and flies to it without changing the filters, and its group links jump
 # through the list (roadmap 3.4; tests/e2e/test_selection.py). Off the globe a pick filters, checked by the journeys.
-OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-search"}
+# The panel's tabs show one pane or another and "Colour by" recolours the dots without changing which are shown: both
+# are checked in tests/e2e/test_panel_tabs.py (D-072).
+OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-search",
+              "panel-tab-filter", "panel-tab-colour", "panel-tab-find",
+              *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "constellation"))}
 
 
 def test_every_visible_control_has_an_effect_check(page, base_url):
