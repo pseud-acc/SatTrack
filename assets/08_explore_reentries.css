@@ -2,7 +2,7 @@
    x- prefix every Explore view gets. Colours are the design tokens: object types as on the globe (D-017), the ways
    of coming down from the "Colour by" palette (--st-cat-*, D-072). The switches set a data-rx-* attribute on their
    panel (assets/09_explore.js); these rules show what each value selects. */
-.x-frame { --rx-re: var(--st-cat-1); --rx-la: var(--st-cat-5); --rx-de: var(--st-cat-2); --rx-fl: var(--st-cat-4); }
+.x-frame { --rx-re: var(--st-how-re); --rx-la: var(--st-how-la); --rx-de: var(--st-how-de); --rx-fl: var(--st-how-fl); }
 .x-frame .x-sw.x-rx-p { background: var(--w); }
 .x-frame .x-sw.x-rx-r { background: var(--r); }
 .x-frame .x-sw.x-rx-d { background: var(--d); }
