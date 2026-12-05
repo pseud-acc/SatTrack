@@ -48,8 +48,8 @@ hand-written rule the pipeline rules forbid.
   `reentries_recent` or no cohorts: their sections are left out. A fault while building it leaves the other views.
 - **Explore.** A ninth summary card previewing how they came down as three pictures (re-entered, landed, deorbited)
   with GCAT's names and all-time counts (owner: "needs an icon/preview figure. Never use basic bar charts"); the
-  cards now sit three to a row on laptops, 3 x 3 (owner: option 1 of three), with an odd last card spanning the row
-  on phones. The menu lists "Re-entries" only when drawn; the FAQ's "Does debris ever come down?" quotes the last
+  cards now sit three to a row on laptops, 3 x 3 (owner: option 1 of three), two to a row on phones, the last
+  card half width like the others (owner: option 2). The menu lists "Re-entries" only when drawn; the FAQ's "Does debris ever come down?" quotes the last
   12 months' count with a link to the view.
 - **Home page.** While the view is new, a "New · Re-entries" row above the way into Explore, with the last 12 months'
   count (owner: "need to flag somewhere on overview page or prominent that reentry data is available").

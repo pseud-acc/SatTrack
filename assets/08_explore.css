@@ -315,7 +315,6 @@
 .x-frame .x-hero { padding: 24px 0 26px; }
 .x-frame .x-qgrid { grid-template-columns: 1fr 1fr; gap: 14px 16px; }
 .x-frame .x-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .x-frame .x-cards > .x-card:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* an odd last card spans the row */
 .x-frame .x-card { padding: 10px; }
 .x-frame .x-cvis { height: auto; min-height: 64px; }
 .x-frame .x-cvis .x-map { height: auto; }
