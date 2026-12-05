@@ -16,7 +16,7 @@ each object (SpaceX, OneWeb, China SatNet) was left out because `operator_group_
 ## Options
 | Option | For | Against |
 |---|---|---|
-| **A. Add `operator_group_name` to `objects` (schema 4) (chosen)** | Recolouring stays in the browser with no server round trip, like the other choices; one short text per object | The globe's file grows a little (sample: +4% gzip) |
+| **A. Add `operator_group_name` to `objects` (schema 4) (chosen)** | Recolouring stays in the browser with no server round trip, like the other choices; one short text per object | The globe's file grows a little (full 28 Nov data: +19 KB brotli, +1.1%) |
 | B. Fetch `object_detail` when Operator is chosen | `objects` unchanged | About 0.7 MB more (brotli, 28 Nov data) and a wait on first use, slower on phones; a second load path for one choice |
 | C. Replace Owner (country) with Operator | Five choices, as now | Loses the country view, which covers ~91% of objects in six colours |
 
@@ -53,7 +53,7 @@ Debris carries the operator of the object it came from.
 ## Consequences
 - Six choices in the Colour tab; on a phone sheet the list is one row longer.
 - With 974 operators, about a third of objects are grey under Operator, more than under Owner.
-- The `objects` file is a little larger for every visitor, whether or not they use Operator.
+- The `objects` file is about 19 KB (brotli) larger for every visitor, whether or not they use Operator.
 
 ## Revisit when
 - Visitors ask for a fixed colour per operator, or the grey share confuses people.
