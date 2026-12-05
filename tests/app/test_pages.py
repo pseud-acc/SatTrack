@@ -87,20 +87,25 @@ def test_every_link_leads_somewhere(callbacks, path):
         target = href.split("#")[0]
         assert target == "/" or page_for(target) != "home", href
         if target.startswith("/explore/"):
-            assert target.split("/explore/")[1] in VIEWS, href
+            from app.core.state import get_app_data
+            drawn = get_app_data()["data"].get("explore_html", {})
+            assert target.split("/explore/")[1] in set(VIEWS) | set(drawn) - {"quick", "faq"}, href
         if "#" in href:
             assert re.fullmatch(r"/sat_visualisation#v=1&sat=[1-9][0-9]*", href), href
 
 
 def test_home_is_the_hero_the_quick_links_and_one_way_into_explore(callbacks):
     """Owner, 29 Nov: a minimal home page. No tiles, records strip or second button; the quick links are drawn by
-    the server (tests/app/test_explore.py) and fetched into #home-quick."""
+    the server (tests/app/test_explore.py) and fetched into #home-quick. While the Re-entries view is new it is
+    flagged on its own row above the way into Explore (owner, 5 Dec 2026; D-075), with the last 12 months' count."""
     home = page(callbacks, "/")
     assert by_id(home, "home-quick")["props"]["data-st-fragment"] == "/explore/fragment/quick"
     assert by_id(home, "home-explore")["props"]["href"] == "/explore"
     ids = {n.get("props", {}).get("id") for n in walk(home)}
     assert not {i for i in ids if isinstance(i, str) and (i.startswith("tile-") or i == "home-records")}
-    assert [h for h in links(home) if h.startswith("/")] == ["/sat_visualisation", "/explore", "/sources"]
+    assert [h for h in links(home) if h.startswith("/")] == ["/sat_visualisation", "/explore/reentries", "/explore", "/sources"]
+    from tests.app.test_explore_reentries import records
+    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months" in text(by_id(home, "home-reentries"))
 
 
 def test_quick_links_offer_only_what_the_data_holds(client, objects):

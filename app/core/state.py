@@ -273,6 +273,9 @@ def initialise_app_data():
     app_data['data']['datasets'] = datasets   # served by app/core/data_files.py
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
+    # The home page's "New: Re-entries" row (D-075): the last 12 months' count, only when the view was drawn
+    app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])
+                                               if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['satellite_pages'] = satellite_pages   # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)

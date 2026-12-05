@@ -102,10 +102,13 @@
 
 @container (max-width: 700px) {
   .x-frame .x-rx-crow { grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 8px; }
+  /* one card per row, labels beside values; no minimum width, so nothing sits off the screen (owner, 5 Dec 2026) */
+  .x-frame .x-rx-table { min-width: 0; }
   .x-frame .x-rx-table thead { display: none; }
-  .x-frame .x-rx-table tr { display: grid; padding-block: 8px; border-bottom: 1px solid var(--line); }
-  .x-frame .x-rx-table td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 2px 0; font-size: 13px; }
-  .x-frame .x-rx-table td::before { content: attr(data-l); color: var(--muted); }
+  .x-frame .x-rx-table tr { display: block; padding-block: 10px; border-bottom: 1px solid var(--line); }
+  .x-frame .x-rx-table td { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px; border: 0; padding: 2px 0; font-size: 14px; text-align: left; white-space: normal; }
+  .x-frame .x-rx-table td::before { content: attr(data-l); color: var(--muted); font-weight: 400; }
+  .x-frame .x-rx-table td.x-rx-num { font-weight: 400; }
   .x-frame .x-rx-table td:first-child { display: block; }
   .x-frame .x-rx-table td:first-child::before { content: none; }
   .x-frame [data-rx-type="all"] .x-rx-row:nth-child(n+11) { display: none; }

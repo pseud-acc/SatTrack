@@ -19,6 +19,7 @@
 .st-home2 .st-explore-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 0; text-decoration: none; color: var(--st-fg); border-top: 1px solid var(--st-line); }
 .st-home2 .st-explore-row strong { font-size: 20px; display: block; } .st-home2 .st-explore-row span span { color: var(--st-muted); }
 .st-home2 .st-explore-row:hover strong, .st-home2 .st-arrow { color: var(--st-accent-hi); } .st-home2 .st-arrow { font-size: 20px; }
+.st-home2 .st-explore-row .st-new, .st-home2 .st-new { display: inline-block; margin-right: 10px; padding: 1px 9px; border-radius: 999px; background: var(--st-accent); color: var(--st-on-accent); font-size: 13px; font-weight: 700; vertical-align: 3px; letter-spacing: .02em; }
 .st-home2 .st-srcline { margin: 18px 0 0; font-size: 13px; color: var(--st-muted); }
 .st-home2 .x-frame .x-qcards { margin-top: 10px; }
 @media (max-width: 700px) { .st-home2 { padding: 20px 16px 28px; } .st-home2 h1 { font-size: 32px; } .st-home2 .st-lede2 { font-size: 17px; } .st-home2 .st-hero2 { padding: 24px 0 26px; } }
@@ -61,7 +62,7 @@
 .x-frame .x-explore-row .x-sub { color: var(--muted); }
 .x-frame .x-arrow { color: var(--accent-hi); font-size: 20px; }
 .x-frame .x-explore-row:hover strong { color: var(--accent-hi); }
-.x-frame .x-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.x-frame .x-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }   /* 3 x 3 with Re-entries (owner, 5 Dec 2026) */
 .x-frame .x-card { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px; text-decoration: none; color: var(--fg); min-width: 0; }
 .x-frame .x-card:hover { border-color: var(--accent); background: var(--raised); }
 .x-frame .x-cvis { height: 96px; display: flex; align-items: center; overflow: hidden; }
@@ -314,6 +315,7 @@
 .x-frame .x-hero { padding: 24px 0 26px; }
 .x-frame .x-qgrid { grid-template-columns: 1fr 1fr; gap: 14px 16px; }
 .x-frame .x-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .x-frame .x-cards > .x-card:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* an odd last card spans the row */
 .x-frame .x-card { padding: 10px; }
 .x-frame .x-cvis { height: auto; min-height: 64px; }
 .x-frame .x-cvis .x-map { height: auto; }

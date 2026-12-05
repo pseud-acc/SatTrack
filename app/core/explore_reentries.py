@@ -365,9 +365,10 @@ def _table(R):
             if r.get("flag_descent_location_uncertain") == 1:
                 where += ' <span class="rx-unsure" title="GCAT marks this place as uncertain">?</span>'
         rows.append(f'<tr class="rx-row rx-k-{k.lower()}"><td data-l="Name"><b>{esc(r["gcat_name"])}</b><small>{esc(r["cospar_id"] or "")}</small></td>'
-                    f'<td data-l="Type"><i class="sw rx-{k.lower()}"></i> {ONE[k]}</td><td data-l="How">{esc(r["reentry_status_name"])}</td>'
-                    f'<td data-l="When" class="rx-nw">{date}{" <span class=\"rx-unsure\" title=\"GCAT marks this date as uncertain\">?</span>" if unsure else ""}</td>'
-                    f'<td data-l="Time in orbit" class="rx-num">{span(r["days_from_launch_to_descent"])}</td><td data-l="Where" class="rx-nw">{where}</td></tr>')
+                    # each value in one span, so the phone layout (label beside value) keeps it on one line
+                    f'<td data-l="Type"><span><i class="sw rx-{k.lower()}"></i> {ONE[k]}</span></td><td data-l="How"><span>{esc(r["reentry_status_name"])}</span></td>'
+                    f'<td data-l="When" class="rx-nw"><span>{date}{" <span class=\"rx-unsure\" title=\"GCAT marks this date as uncertain\">?</span>" if unsure else ""}</span></td>'
+                    f'<td data-l="Time in orbit" class="rx-num"><span>{span(r["days_from_launch_to_descent"])}</span></td><td data-l="Where" class="rx-nw"><span>{where}</span></td></tr>')
     counts = Counter(r["sat_type_class"] for r in R["recent"])
     chips = ('<span class="rx-switch rx-chips" role="group" aria-label="Show"><button type="button" data-rx-key="type" data-rx-val="all" aria-pressed="true">All</button>'
              + "".join(f'<button type="button" data-rx-key="type" data-rx-val="{k.lower()}" aria-pressed="false"><i class="sw rx-{k.lower()}"></i> {lab}</button>'
