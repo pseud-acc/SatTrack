@@ -8,6 +8,8 @@
   (Brotli or gzip, as for the data files), with year-long immutable caching (the folders are versioned). If the files
   are missing or don't verify, the viewer stays off and the log says why: the page falls back to the Plotly views.
 - Security headers (flag on only, proposed D-038): a report-only Content-Security-Policy and HSTS.
+- HTTPS redirect (every request, flag or not; proposed D-074): plain HTTP, as Heroku's router reports it in
+  X-Forwarded-Proto, is redirected to the same URL over HTTPS.
 """
 import base64
 import hashlib
@@ -15,8 +17,9 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
-from flask import Response, abort, request, send_file
+from flask import Response, abort, redirect, request, send_file
 from werkzeug.http import parse_etags
 
 from app.core import filter_spec
@@ -221,8 +224,27 @@ def register_security_headers(app):
     return policy
 
 
+def https_redirect_response():
+    """Plain HTTP goes to HTTPS (proposed D-074). Heroku's router ends TLS and says how the visitor connected in
+    X-Forwarded-Proto; only "http" is redirected. With no header (local runs, tests) or "https", the request goes on.
+    GET and HEAD get 301 (permanent; browsers and search engines remember it). Any other method gets 308, which is
+    also permanent but keeps the method and body, so a POST (a Dash callback) is not turned into a GET."""
+    if request.headers.get("X-Forwarded-Proto", "").strip().lower() != "http":
+        return None
+    # The query string goes through as sent (request.url would re-quote it, e.g. %28 to "(")
+    parts = urlsplit(request.base_url)
+    url = urlunsplit(("https", parts.netloc, parts.path, request.query_string.decode("latin-1"), ""))
+    return redirect(url, code=301 if request.method in ("GET", "HEAD") else 308)
+
+
+def register_https_redirect(server):
+    """On every request, flag or not: HTTPS is not part of the viewer (proposed D-074)."""
+    server.before_request(https_redirect_response)
+
+
 def register_viewer(app):
     """Call after every callback is registered (the CSP hashes include clientside callbacks)."""
     register_vendor_routes(app.server)
+    register_https_redirect(app.server)
     if viewer_enabled():
         register_security_headers(app)
