@@ -24,3 +24,24 @@ def test_bridge_source_loads_the_module_and_writes_no_html():
     from app.callbacks.callback_viewer import BRIDGE
     assert 'type = "module"' in BRIDGE and "config.module" in BRIDGE
     assert "innerHTML" not in BRIDGE and "eval(" not in BRIDGE
+
+def test_colour_by_goes_to_the_globe_in_the_browser(deps):
+    """Roadmap 3.13 (D-072): with the globe on, the Colour tab's choice is handed to the viewer by a clientside
+    callback (no server round trip), which also labels the phones' colour button ('bar-colour-label') and marks the
+    chosen button; the buttons write the choice to the 'colour-by' store, in the browser too."""
+    colour = [d for d in deps if d["output"].startswith("..bar-colour-label.children")]
+    assert len(colour) == 1 and colour[0]["clientside_function"] is not None
+    assert [(x["id"], x["property"]) for x in colour[0]["inputs"]] == [("colour-by", "data")]
+    store = [d for d in deps if d["output"] == "colour-by.data"]
+    assert len(store) == 1 and store[0]["clientside_function"] is not None
+    assert [x["id"] for x in store[0]["inputs"]] == [f"colour-by-{v}" for v in
+                                                     ("status", "type", "orbit", "owner", "constellation")]
+
+
+@pytest.mark.parametrize("search,expected", [
+    ("", "status"), ("?colour=orbit", "orbit"), ("?constellation=Starlink&colour=constellation", "constellation"),
+    ("?colour=sparkly", "status"), ("?colour=", "status")])
+def test_a_tracker_link_can_open_with_a_colour(search, expected):
+    """?colour=<choice> opens the Colour tab's choice; anything else falls back to status (D-050's default)."""
+    from app.layouts.components.filters.colour_by import colour_from
+    assert colour_from(search) == expected

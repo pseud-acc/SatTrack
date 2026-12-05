@@ -141,7 +141,9 @@ def panel_summary(filter_table, controls):
     @param filter_table: (DataFrame) the objects dataset's filterable fields (every object, UNKNOWN included)
     @param controls: (dict) control name (CONTROLS) -> value
     @return: (dict) count, total, matches (type -> count), totals (type -> count), hints (list of str),
-             chips (chip -> text or None), rows (row -> summary text), changed (bool: differs from the defaults)
+             chips (chip -> text or None), rows (row -> summary text), changed (bool: differs from the defaults),
+             changes (int: how many controls differ from the defaults, the Filter tab's badge, D-072; the system
+             switch counts only with a system picked, as it changes nothing without one)
     """
     c = {**default_controls(), **controls}
     base = sidebar_filter_spec(**{k: c[k] for k in CONTROLS if k != "types"})
@@ -159,7 +161,13 @@ def panel_summary(filter_table, controls):
                  "purpose": _picked(c["purpose"]), "constellation": _picked(c["constellation"]),
                  "system": _picked(c["system"]), "year": _years(c["year"]) or "Any"},
         "changed": _normalised(c) != _normalised(default_controls()),
+        "changes": _changes(c),
     }
+
+
+def _changes(c):
+    now, start = _normalised(c), _normalised(default_controls())
+    return sum(1 for k in start if now.get(k) != start[k] and (k != "systemprimary" or c.get("system")))
 
 
 def _normalised(c):

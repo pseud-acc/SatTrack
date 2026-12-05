@@ -31,6 +31,7 @@ from app.layouts.components.visualization_area import create_visualization_area
 from app.helper.helper__app_data import sidebar_filter_spec
 from app.helper.helper__filter_display import default_controls, panel_summary
 from app.core import filter_spec
+from app.layouts.components.filters.colour_by import colour_from
 
 
 ## --- Define Dash layout ----
@@ -96,7 +97,7 @@ def create_dash_layout(app, search=None):
         # Main Content Area: the filter panel and the views fill the window under the top bar (D-044)
         dbc.Row([
             # Filters Sidebar - Collapsible on mobile
-            create_filter_sidebar(options, summary, start),
+            create_filter_sidebar(options, summary, start, colour=colour_from(search)),
 
             # Visualization Area
             create_visualization_area()

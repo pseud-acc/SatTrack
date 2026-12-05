@@ -98,6 +98,9 @@ NON_TEXT = 3.0   # WCAG 1.4.11, control borders and icons
     # border; text on --st-control itself is 4.499:1, just under, so the bar doesn't use it as a background)
     ("--st-accent-hi", "--st-panel", NON_TEXT), ("--st-warn", "--st-panel", NON_TEXT),
     ("--st-fg", "--st-hover", TEXT),
+    # "Colour by" (D-072): the key's swatches on the panel and the dots on the globe's dark backdrop
+    *[(f"--st-cat-{k}", bg, NON_TEXT) for k in ("1", "2", "3", "4", "5", "6", "other")
+      for bg in ("--st-panel", "--st-globe")],
 ])
 def test_token_contrast(fg, bg, minimum):
     t = tokens()

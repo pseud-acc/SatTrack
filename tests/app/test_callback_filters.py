@@ -47,10 +47,49 @@ def test_panel_strip_button(callbacks):
 
 
 def test_collapse_button_runs_in_the_browser(dependencies):
-    """Owner, 27 Nov 2026: opening Filters on a phone waited for a server round trip. The toggle is a clientside
-    callback (no request); the browser journeys open and close it (tests/e2e/test_journeys.py)."""
+    """Owner, 27 Nov 2026: opening Filters on a phone waited for a server round trip. The sheet (D-072) opens and
+    closes in the browser: Filters, Done and the colour button (which also picks the Colour tab), and the tabs. The
+    browser journeys use them (tests/e2e/test_panel_tabs.py)."""
     toggle = [d for d in dependencies if split_outputs(d["output"])[0][0] == "filter-collapse"]
     assert len(toggle) == 1 and toggle[0].get("clientside_function")
+    assert {o[0] for o in split_outputs(toggle[0]["output"])} == {"filter-collapse", "toggle-filters", "panel-tab"}
+    assert [x["id"] for x in toggle[0]["inputs"]] == ["toggle-filters", "sheet-done", "bar-colour-btn",
+                                                       "panel-tab-filter", "panel-tab-colour", "panel-tab-find"]
+    panes = [d for d in dependencies if split_outputs(d["output"])[0][0] == "panel-pane-filter"]
+    assert len(panes) == 1 and panes[0].get("clientside_function")
+    assert [x["id"] for x in panes[0]["inputs"]] == ["panel-tab"]
+    assert {o[0] for o in split_outputs(panes[0]["output"])} == {
+        "panel-pane-filter", "panel-pane-colour", "panel-pane-find",
+        "panel-tab-filter", "panel-tab-colour", "panel-tab-find"}
+
+
+def test_panel_opens_on_the_filter_tab(callbacks):
+    """D-072: the Filter tab shows first, every control is in the page whichever tab shows, and with the globe off
+    (this session) the Colour tab and the phones' colour button are hidden: they would colour nothing."""
+    assert callbacks.initial("panel-tab", "data") == "filter"
+    assert callbacks.initial("panel-pane-filter", "hidden") is False
+    assert callbacks.initial("panel-pane-colour", "hidden") is True and callbacks.initial("panel-pane-find", "hidden") is True
+    assert callbacks.initial("panel-tab-filter", "aria-selected") == "true"
+    assert callbacks.initial("panel-tab-colour", "hidden") is True
+    assert callbacks.initial("bar-colour-btn", "hidden") is True
+    assert callbacks.initial("panel-tab-badge", "hidden") is True   # nothing changed yet
+    for cid in ("status-filter-checkbox", "orbit-filter-checkbox", "sat-search", "colour-by", "colour-by-orbit", "colour-key"):
+        assert cid in callbacks.components
+
+
+def test_filter_tab_badge_and_phone_bar_follow_the_controls(callbacks, objects):
+    """The Filter tab's badge counts the controls changed from the opening values (here status and orbit: 2), and
+    the phones' bar shows the count, from plain pandas like the panel's own count."""
+    values = {"status-filter-checkbox.value": "Inactive", "orbit-filter-checkbox.value": ["LEO"]}
+    status, out = callbacks.call("filter-count", "status-filter-checkbox.value", **values)
+    assert status == 200
+    assert out["panel-tab-badge.children"] == "2" and out["panel-tab-badge.hidden"] is False
+    shown = objects[(objects.object_type == "PAYLOAD") & (objects.operational_status == "Inactive")
+                    & (objects.orbit_class == "LEO")]
+    texts = [c["props"]["children"] for c in out["filter-count-bar.children"]]
+    assert texts[0] == f"{len(shown):,}"
+    status, out = callbacks.call("filter-count", "status-filter-checkbox.value")
+    assert out["panel-tab-badge.hidden"] is True
 
 
 # ---- The filter-spec store and Space junk mode (roadmap 3.3a) ----------------------------------------------------

@@ -30,9 +30,5 @@ def create_status_filter():
             className="st-seg",
             inline=True,
         ),
-        # The globe's colours (owner, 27 Nov 2026: the panel showed type colours the globe doesn't use)
-        html.Div([
-            html.Span([html.Span(className="st-swatch st-swatch-active"), "Active"], className="st-key-item"),
-            html.Span([html.Span(className="st-swatch st-swatch-inactive"), "Inactive"], className="st-key-item"),
-        ], id="status-key", className="st-status-key mb-3", title="Colours on the globe"),
+        # The globe's colour key moved to the Colour tab and the globe (D-072), where it follows "Colour by"
     ])

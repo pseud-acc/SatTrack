@@ -26,11 +26,10 @@ def create_active_filters(summary):
     @return: html.Div with the chips and the "Clear all" button (filter-clear-all, hidden while nothing differs from
              the defaults)
     """
+    # Under the count, above the tabs (D-072): the chips, then Clear all on the same line
     return html.Div([
-        html.Div([
-            html.Label("Active filters", className="st-lbl"),
-            html.Button("Clear all", id="filter-clear-all", n_clicks=0, className="st-clear-all",
-                        hidden=not summary["changed"]),
-        ], className="st-chips-head"),
-        html.Div([_chip(name, summary["chips"][name]) for name in CHIPS], className="st-chips"),
+        html.Div([_chip(name, summary["chips"][name]) for name in CHIPS]
+                 + [html.Button("Clear all", id="filter-clear-all", n_clicks=0, className="st-clear-all",
+                                hidden=not summary["changed"])],
+                 className="st-chips", role="group", **{"aria-label": "Active filters"}),
     ], className="st-active-filters")
