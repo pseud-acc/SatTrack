@@ -13,7 +13,7 @@ Read the records a feature touches before scoping it.
 
 | ID | Decision | Status | Date | Record |
 |---|---|---|---|---|
-| [D-001](#d-001-count-the-12-hour-gate-from-the-last-promoted-run) | Count the 12-hour gate from the last promoted run | Accepted | 2026-11-20 | [record](decisions/D-001-gate-from-last-promoted-run.md) |
+| [D-001](#d-001-count-the-12-hour-gate-from-the-last-promoted-run) | Count the 12-hour gate from the last promoted run | Accepted; the gate's length amended by D-078 (3 hours) | 2026-11-20 | [record](decisions/D-001-gate-from-last-promoted-run.md) |
 | [D-002](#d-002-keep-the-first-row-of-a-repeated-gcat-jcat) | Keep the first row of a repeated GCAT JCAT | Accepted | 2026-11-21 | [record](decisions/D-002-first-row-of-repeated-gcat-jcat.md) |
 | [D-003](#d-003-carry-omm-elements-in-the-tracking-mart-only) | Carry OMM elements in the tracking mart only | Accepted | 2026-11-21 | [record](decisions/D-003-omm-elements-in-tracking-mart.md) |
 | [D-004](#d-004-propagate-from-omm-keep-tle-lines-as-a-one-release-fallback) | Propagate from OMM; keep TLE lines as a one-release fallback | Accepted | 2026-11-21 | [record](decisions/D-004-propagate-from-omm.md) |
@@ -1239,6 +1239,32 @@ buttons); `vHEO` (not GCAT's spelling; mixed case).
 430, Very high 85; highly elliptical 1,353 (32 active); 141 objects (60 active) change class. Rebuilt with codes:
 the same counts.
 
+## D-069 The app picks up newly published data while it runs
+**Status:** Accepted, 2026-12-05 (owner: "Fix conflicts and then merge 108"). Parked from 30 Nov until then; un-parked
+because pipeline runs are about to become more frequent than daily (PR #128), one of the record's revisit triggers.
+**Component:** `app/core/data_reload.py`, `app/core/state.py`.
+Record: [D-069](decisions/D-069-live-data-reload.md).
+
+**Context.** The app loaded `app/current.json` and its files once per worker, so data published after start-up (the
+re-entry datasets on 30 Nov 2026) stayed unseen until a redeploy. Roadmap 4.1, app part. The dyno uses 449 MB of
+512 MB at rest; building a second copy of the data in a worker peaks at +244 MB (tracemalloc, full data).
+
+**Decision.** Each worker checks the pointer at request time, at most every 5 minutes (`SATTRACK_DATA_CHECK_SECONDS`),
+in a background thread, and reloads only when the pointer's bytes (S3) or the folder's files change. In production
+(gunicorn + S3) the worker restarts itself gracefully and its replacement loads the new run, one worker at a time;
+with a local folder the new copy is built in the worker and swapped in with one assignment
+(`SATTRACK_DATA_RELOAD` overrides). Each request keeps one copy throughout. A run whose files are missing, unpinned or
+corrupt, whose datasets break their contract's envelope, or which drops a dataset the app serves, is refused and
+remembered; the last good data stays, and a restarted worker falls back to the dyno's last good pointer. New datasets
+are served once their run is accepted. The top bar's "Data updated" renders per page load.
+
+**Why.** A swap in the worker would take the dyno to ~690 MB even one worker at a time (and freed memory was not
+returned in measurements); a restart frees the old process first, so its peak is an ordinary worker boot. Request-time
+checks cost nothing while the dyno is idle. About $0.007 a month in S3 requests.
+
+**Rejected.** Swap in production (memory, above); redeploying by hand; reading datasets from S3 per request; gunicorn
+`--max-requests` (restarts regardless of data, no fail closed); a larger dyno (owner decision, kept as a revisit).
+
 ## D-070 The time bar as a player: skip a day either side of play, and a tape you slide (amends D-065)
 **Status:** Accepted, 2026-12-01 (owner). **Component:** the time bar (`static/viewer/timebar.js`, `viewer.css`).
 Record: [D-070](decisions/D-070-time-bar-skip-and-tape.md). (D-069 is used by the parked PR #108.)
@@ -1383,4 +1409,71 @@ Space-Track stage on a TIP problem; a unit of its own; one record per object; co
 
 **Evidence.** Space-Track's published example (the fixture), 18 ingest tests with a fake session, a local build of
 the models on a warehouse copy, export tests. No real response yet: the first scheduled run is the proof.
+
+## D-077 Re-entry forecast views: Explore › Re-entries as an overview, "Coming down soon" and History
+**Status:** Accepted, 2026-12-05 (owner: the views on the prototype, and four build choices). **Component:**
+`app/core/explore_forecasts.py`, the Explore pages, the home page's Re-entries row, the satellite page.
+Record: [D-077](decisions/D-077-reentry-forecast-views.md).
+
+**Context.** D-076 published Space-Track's TIP messages and recorded the views the owner chose on the prototype. It
+left open which way `LON` is measured. The first real run (5 Dec 2026: 157 messages of 42 objects) settled that and
+showed where the prototype's rules did not fit real messages.
+
+**Decision.** With `reentry_predictions` published, `/explore/reentries` is an overview; `/soon` holds every forecast
+(a map of the 10 km points where a dot or timeline row shows that object's latitude band and path, a timeline of 4 to
+10 days, a table, and the final messages of the last 2 days); `/soon/<SATCAT number>` one object (its forecast, map,
+how it narrowed, every message); `/history` the D-075 view. Came down = the latest message was issued after its own
+forecast time. Past its window with no such message = "Due: awaiting confirmation", kept while the object is in the
+element sets. Longitude is degrees east from 0 to 360. The path is SatTrack's SGP4 calculation from the object's
+element set, labelled as such; `DIRECTION` is shown as given and never drawn from. Space-Track's caution and credit
+on every forecast page. The Explore card, the home row and the satellite page (its own section) mention forecasts.
+Without the dataset everything is as D-075 left it. Owner, 5 Dec 2026: "covers 2 days - ok, yes for came down, yes for
+forecast own sectoion, timeline stretching out is fine".
+
+**Rejected.** "Came down" by a window of a minute or less (real final messages run to 120 minutes); a fixed 4-day
+timeline (one forecast lay 6 days ahead); a row inside the satellite page's Status section (absent without a detail
+record); drawing from `DIRECTION`; shipping buttons for the tracker mode and the CSV download before they exist
+(they follow in their own PR).
+
+**Evidence.** Of 33 messages whose object had an element set within 24 hours, 30 lie within 1° of the object's own
+ground track with the longitude read as east, none within 3° read as west; `DIRECTION` matched the direction of
+travel for 10 of those 30. 26 app tests on 53 real messages (pandas, sgp4) and 8 browser tests; the slowest page
+draws in 85 ms on the full data.
+
+## D-078 The pipeline runs every 6 hours
+**Status:** Accepted for the schedule, 2026-12-05 (owner: "Yes - go for it"); the numbers that follow from it are
+proposed in the PR. **Component:** the EventBridge rule and its alarm (`infra/aws/sattrack-scheduler.yaml`), the run
+gate (`infra/state/sattrack_state.py`), the run report's limits, GCAT's fetch guard, the Space-Track freshness limits.
+Record: [D-078](decisions/D-078-pipeline-every-6-hours.md). Amends D-001 (the gate's length). (D-077 is reserved
+for another PR.)
+
+**Context.** One run a day at 03:17 UTC. The owner wants fresher element sets for low orbits and fresher re-entry
+forecasts (D-076). Seven numbers were set for a daily run: left alone, the 12-hour gate would skip three runs in
+four and the boxscore freshness limit would email a false warning on two.
+
+**Decision.** Dispatch at 03:17, 09:17, 15:17 and 21:17 UTC (`cron(17 3,9,15,21 * * ? *)`), applied by the owner
+as a stack update that passes the schedule as a parameter; nothing changes in production until then. The gate is 3
+hours (half the interval, as before). The "no successful dispatch" alarm looks at 8 hours and is renamed `...-8h`;
+the rule keeps the name `sattrack-daily-dispatch`, because renaming it would replace it and restart its metrics.
+Positions older than 8 hours are a problem. Freshness: `gp` 8 hours, `boxscore` its own 30 hours, the rest
+unchanged. GCAT is fetched once a day (guard 20 hours, was 6, which sat exactly on the new interval); boxscore and
+CelesTrak already were. Space-Track is asked for GP and TIP four times a day against a limit of once an hour each.
+
+**Open.** A running app does not load what a run publishes: it reads its data when a dyno starts, and nothing
+restarts it after a run. Visitors who wake a sleeping dyno get the latest run; visitors on an awake dyno keep what
+it started with until Heroku's daily restart or a deploy. Options in the record: un-park PR #108 (D-069,
+recommended), restart the dynos from the workflow, or leave it. Visitor-facing "updated daily" wording is left
+until that is decided.
+
+**Rejected.** A 5-hour or 1-hour gate, or none; GCAT on every run; renaming the rule; `rate(6 hours)`; other times
+of day.
+
+**Consequences.** Up to four failure emails a day in an outage; a standing warning would email four times a day
+(D-037's trigger, nothing warns today); about 24 GB in S3 where there were about 7 (estimated from one run's
+measured upload sizes), still well under a dollar a month at list price. Merge before applying the stack.
+
+**Evidence.** `pipeline/ingestion/tests/test_run_cadence.py` (the cron, the alarm, the gate and every source's
+guard and freshness limit against the 6-hour interval, with two simulated weeks of runs), the state script's and
+the report's tests; run sizes and durations from the public logs of the 1 to 5 Dec runs. Not shown: the stack
+update and a real 6-hourly day.
 

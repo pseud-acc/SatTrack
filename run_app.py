@@ -87,23 +87,26 @@ app.index_string = """<!DOCTYPE html>
 # Initialize app data (satellite catalog, filters, visualization configs)
 app_data = get_app_data()
 
-# Create persistent navigation bar
-navbar = create_navbar()
+def serve_layout():
+    """The page shell, built for every page load (Dash calls it), so the top bar's "Data updated" time follows a
+    data reload (roadmap 4.1, D-069)."""
+    return html.Div([
+        dcc.Location(id='url', refresh=False),  # URL router component
+        create_navbar(),  # Persistent navigation bar
+        html.Div(id='navbar-content'),  # Container for navbar state updates
+        html.Div(id='page-content'),  # Main content area (dynamically updated)
+        create_footer(),  # Version and build, on every page (D-066)
+    ])
+
 
 # Define app layout with URL routing
-app.layout = html.Div([
-    dcc.Location(id='url', refresh=False),  # URL router component
-    navbar,  # Persistent navigation bar
-    html.Div(id='navbar-content'),  # Container for navbar state updates
-    html.Div(id='page-content'),  # Main content area (dynamically updated)
-    create_footer(),  # Version and build, on every page (D-066)
-])
+app.layout = serve_layout
 
 # Pages are rendered into page-content by the router below, so their components are not in app.layout at start-up.
 # Dash checks every callback against this layout instead: the shell plus every page. Without it the browser logs
 # "ID not found in layout" for each tracker callback on every page load, which hides real wiring errors.
 app.validation_layout = html.Div([
-    app.layout,
+    serve_layout(),
     create_dash_layout_home(app),
     create_explore_layout(), create_sources_layout(), create_faq_layout(), create_about_layout(),
     create_dash_layout_sat_visualisations(app),
@@ -119,6 +122,11 @@ register_all_callbacks(app)
 # Browser data files (docs/app-data-contract.md): GET /data/<dataset>.json, pre-compressed, with an ETag
 from app.core.data_files import register_data_routes  # noqa: E402
 register_data_routes(server)
+
+# Newly published data without a restart (roadmap 4.1, D-069): a cheap check of the pointer before requests, at most
+# once per SATTRACK_DATA_CHECK_SECONDS per worker, in the background
+from app.core.state import register_data_reload  # noqa: E402
+register_data_reload(server)
 
 # The list download (roadmap 5.5, D-063): POST /download/objects.csv, the objects a filter spec selects as a CSV
 from app.core.list_download import register_download_route  # noqa: E402

@@ -48,7 +48,12 @@ class LoginBlocked(RuntimeError):
 
 
 # Skip a fetch when the landed copy is younger than this (Space-Track: GP at most hourly, boxscore daily).
-MAX_AGE_MINUTES = {"raw_spacetrack.gp": 55, "raw_spacetrack.boxscore": 23 * 60, "raw_jsr": 6 * 60}
+# GCAT: once a day, as before the run moved to every 6 hours (D-078). The extra runs are for element sets and
+# re-entry forecasts; the details GCAT feeds may be up to 14 days old by the owner's rule, so there is no reason to
+# download its nine files and two pages four times a day. The 6 hours this was before sat exactly on the interval
+# between runs, where a few seconds would decide whether a run downloaded them. 20 hours, like CelesTrak's
+# (D-039): one run a day fetches, the three runs after it skip.
+MAX_AGE_MINUTES = {"raw_spacetrack.gp": 55, "raw_spacetrack.boxscore": 23 * 60, "raw_jsr": 20 * 60}
 
 
 def _age_minutes(con, table: str):
@@ -239,7 +244,7 @@ def ingest_gcat(con, ops, ctx: RunContext) -> dict:
 def _ingest_gcat_doc_table(con, ops, ctx: RunContext, session, name: str, url: str, parser, *,
                            keep_last: bool = False):
     """A GCAT code table parsed from one of its documentation pages (gcat_docs.ingest_doc_table), on GCAT's
-    6-hour limit and with this module's retrying download."""
+    20-hour limit and with this module's retrying download."""
     return ingest_doc_table(con, ops, ctx, name, url, parser, get=lambda u: _get(session, u),
                             is_fresh=lambda table: _fresh(con, table, "raw_jsr"), keep_last=keep_last)
 

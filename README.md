@@ -42,7 +42,7 @@ bodies and debris. Positions are worked out in the browser from the latest publi
   (ESA, NASA, GPS.gov, the UN).
 - **Works on a phone**, with a compact details card and a filter drawer.
 
-Behind it, a data pipeline runs once a day, unattended, and publishes the files the app reads.
+Behind it, a data pipeline runs every 6 hours, unattended, and publishes the files the app reads.
 
 ## Screenshots
 
@@ -92,7 +92,7 @@ flowchart LR
     CT["CelesTrak<br/>constellation groups"]
   end
   subgraph GH["GitHub Actions"]
-    PIPE["Daily pipeline<br/>ingest → dbt on DuckDB → tests<br/>→ export and validate"]
+    PIPE["Pipeline, every 6 hours<br/>ingest → dbt on DuckDB → tests<br/>→ export and validate"]
     CI["PR checks<br/>merge → deploy"]
   end
   S3[("Private S3 bucket<br/>app files, warehouse, reports")]
@@ -110,7 +110,8 @@ flowchart LR
   CI -- "on merge to main" --> APP
 ```
 
-1. **Pipeline** (`pipeline/`). Once a day a scheduled GitHub Actions run downloads the publishers' files, models
+1. **Pipeline** (`pipeline/`). Every 6 hours a scheduled GitHub Actions run downloads the publishers' files (the
+   element sets every run, the catalogues once a day), models
    them with dbt on DuckDB, runs its tests, and exports the app's files. Each record is validated against a JSON
    Schema contract. If any check fails nothing is published and the last good files stay live.
 2. **App** (`app/`, `run_app.py`). A Dash app on Heroku reads those files once at start-up, builds the filter
@@ -130,7 +131,7 @@ No data is committed to this repository. The fuller diagram, with the AWS pieces
 | `vendor/` | Pins and fetches the self-hosted globe libraries at build time | [app/README.md](app/README.md) |
 | `pipeline/` | Ingestion, dbt models and tests, export. Its own uv project | [pipeline/README.md](pipeline/README.md), [pipeline/transform/README.md](pipeline/transform/README.md) |
 | `infra/` | AWS CloudFormation stacks for the scheduled pipeline | [infra/aws/README.md](infra/aws/README.md) |
-| `.github/` | PR checks, deploy on merge, the daily pipeline run, the docs site | Comments at the top of each workflow |
+| `.github/` | PR checks, deploy on merge, the scheduled pipeline run, the docs site | Comments at the top of each workflow |
 | `tests/` | App tests, browser tests and a small data sample | [tests/app_data/README.md](tests/app_data/README.md) |
 | `docs/` | Roadmap, decisions, architecture, the data contract, README images | See [Documentation](#documentation) |
 
@@ -183,7 +184,7 @@ helpers. The pipeline's checks (ingestion tests, dbt parse, the dbt style rules)
   when pipeline files change.
 - Merging to `main` deploys the app to Heroku automatically when files that reach the app changed. Pipeline-, test-,
   CI- and documentation-only merges do not deploy.
-- The pipeline runs daily from a schedule; a failed run keeps the last good data and sends an alert.
+- The pipeline runs every 6 hours from a schedule; a failed run keeps the last good data and sends an alert.
 
 ## Documentation
 

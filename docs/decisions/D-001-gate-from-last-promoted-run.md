@@ -31,6 +31,7 @@ run".
 
 ## Revisit when
 - Plan 4.1 moves to several runs a day: lower the gate (`--min-hours`) as a deliberate, owner-approved change.
+  (Fired 5 Dec 2026: [D-078](D-078-pipeline-every-6-hours.md) sets it to 3 hours for a run every 6.)
 - A run status is added between warn and error.
 
 ## Related
