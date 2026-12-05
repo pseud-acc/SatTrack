@@ -6,10 +6,8 @@ https://planet4589.org/space/gcat/web/intro/orbits.html), never from the pipelin
 import gzip
 import json
 import re
-import shutil
 
 import pandas as pd
-import pytest
 
 from _support import APP_DATA_DIR, REPO_ROOT
 
@@ -99,58 +97,3 @@ def test_old_orbit_codes_in_links_open_the_classes_that_replaced_them():
     assert OLD_ORBIT_CODES == OLD
     assert ORBIT_NAMES == NAMES
     assert preset_from("?orbit=HEO&orbit=GEO", {}) == {"orbit": ["GEO", "VHEO"]}   # an old link still opens
-
-
-# ---- data from before D-067 still works (transitional) --------------------------------------------------------------
-
-def test_a_pre_d067_document_is_brought_up_to_it():
-    from app.helper.helper__app_data import upgrade_pre_d067
-    doc = {"schema": 2, "records": [
-        {"satcat_id": 1, "orbit_class": "LEO", "eccentricity": 0.001},
-        {"satcat_id": 2, "orbit_class": "MEO", "eccentricity": 0.72},
-        {"satcat_id": 3, "orbit_class": "HEO", "eccentricity": 0.50},
-        {"satcat_id": 4, "orbit_class": None, "eccentricity": None}]}
-    assert upgrade_pre_d067(doc) is True
-    assert [(r["orbit_class"], r["flag_highly_elliptical"]) for r in doc["records"]] == [
-        ("LEO", 0), ("MEO", 1), ("VHEO", 1), (None, 0)]
-    new = {"schema": 3, "records": [{"orbit_class": "LEO"}]}
-    assert upgrade_pre_d067(new) is False and new["records"] == [{"orbit_class": "LEO"}]   # schema 3: untouched
-
-
-@pytest.fixture
-def old_data_dir(tmp_path):
-    """The sample as the pipeline wrote it before D-067: schema 2, codes, no flag (gzip copy only: the app reads the
-    records from gzip, and an upgrade replaces both encodings)."""
-    out = tmp_path / "app"
-    shutil.copytree(APP_DATA_DIR, out)
-    doc = records()
-    doc["schema"] = 2
-    back = {v: k for k, v in OLD.items()}
-    for rec in doc["records"]:
-        rec["orbit_class"] = back.get(rec["orbit_class"], rec["orbit_class"])
-        del rec["flag_highly_elliptical"]
-    (out / "objects.json.br").unlink()
-    (out / "objects.json.gz").write_bytes(gzip.compress(json.dumps(doc).encode("utf-8")))
-    return out, doc
-
-
-def test_the_app_upgrades_pre_d067_data_at_start_up(old_data_dir, monkeypatch):
-    """After the merge the app deploys at once, while S3 keeps the old data until the next pipeline run (or longer if
-    a run fails). The orbit filter must still work: the served dataset and the filter table carry the new codes."""
-    import brotli
-    from app.core import filter_spec, state
-    path, old = old_data_dir
-    monkeypatch.setenv("SATTRACK_APP_DATA_DIR", str(path))
-    monkeypatch.delenv("SATTRACK_S3_BUCKET", raising=False)
-    data = state.initialise_app_data()
-    served = data["data"]["datasets"]["objects"]
-    assert set(served) == {"br", "gzip"}
-    gz = json.loads(gzip.decompress(served["gzip"]["body"]))
-    assert json.loads(brotli.decompress(served["br"]["body"])) == gz
-    want = {r["satcat_id"]: (OLD.get(r["orbit_class"], r["orbit_class"]), int(r["eccentricity"] >= 0.50))
-            for r in old["records"]}
-    assert any(r["orbit_class"] == "HEO" for r in old["records"])        # the old data really has the old code
-    assert {r["satcat_id"]: (r["orbit_class"], r["flag_highly_elliptical"]) for r in gz["records"]} == want
-    table = data["filter"]["table"]
-    spec = {"version": 1, "clauses": [{"field": "orbit_class", "op": "in", "value": ["LEO"]}]}
-    assert int(filter_spec.apply(spec, table).sum()) == sum(1 for v in want.values() if v[0] == "LEO") > 0
