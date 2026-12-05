@@ -62,6 +62,7 @@ Debris carries the operator of the object it came from.
   the compact key fits).
 - Under System most dots are grey in the opening view: 174 of 16,616 active payloads have a system (28 Nov data),
   mostly navigation satellites in MEO, so the colours show best zoomed out.
+  Accepted by the owner (5 Dec 2026): "Yes - as a user can use the filters to select only systems".
 - With 974 operators, about a third of objects are grey under Operator, more than under Owner.
 - The `objects` file is about 19 KB (brotli) larger for every visitor, whether or not they use Operator.
 
