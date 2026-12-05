@@ -9,8 +9,19 @@
   overflow: hidden;
 }
 #globe .cesium-widget, #globe .cesium-widget canvas { width: 100%; height: 100%; }
+/* The globe's left column (owner, 5 Dec 2026: the key covered the zoom buttons): the status box, the zoom buttons
+   under it, and the colour key at the bottom, above the time bar. One flex column, so they stack and never overlap
+   whatever the key's length; on a globe too short for all three the key's top is cut off (the Colour tab lists it in
+   full). The column lets taps and drags through to the globe between its boxes. */
+.sattrack-viewer-corner {
+  position: absolute; top: 8px; left: max(8px, env(safe-area-inset-left, 0px)); right: 8px;
+  bottom: calc(var(--st-credits-h, 22px) + 8px); z-index: 3;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
+}
+#globe.has-timebar .sattrack-viewer-corner { bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px); }
+.sattrack-viewer-panel, .sattrack-viewer-zoom { pointer-events: auto; flex: none; }
 .sattrack-viewer-panel {
-  position: absolute; top: 8px; left: 8px; z-index: 2; max-width: 60%;
+  max-width: 60%;
   padding: 6px 10px; border-radius: var(--st-r);
   background: var(--st-overlay); color: var(--st-fg); font-size: var(--st-fs-sm);
 }
@@ -26,6 +37,29 @@
 @media (max-width: 576px) {
   .sattrack-viewer-panel { max-width: 75%; font-size: var(--st-fs-xs); }
   .sattrack-viewer-credits { font-size: 0.6rem; }
+}
+
+/* The colour key (roadmap 3.13, D-072): bottom left, above the time bar and credits (the column's foot); rows styled
+   by 05_panel.css */
+.sattrack-viewer-key {
+  margin-top: auto; min-height: 0; overflow: hidden; align-content: end;   /* cut from the top if short */
+  min-width: 150px; max-width: min(240px, 60%); padding: 6px 10px; border-radius: var(--st-r); background: var(--st-overlay);
+  font-size: var(--st-fs-xs); pointer-events: none;
+}
+.sattrack-viewer-key:empty { display: none; }
+.sattrack-viewer-key .st-key { font-size: var(--st-fs-xs); }
+.sattrack-viewer-key .st-key-source-short { display: none; }
+/* Phones (owner, 5 Dec 2026, option A of the key mock-ups: the full key covered a third of the globe): the same list,
+   smaller, with no title; the full source line and the counts' context stay in the Colour tab */
+@media (max-width: 576px) {
+  .sattrack-viewer-key { min-width: 0; max-width: 48%; padding: 3px 7px; }
+  .sattrack-viewer-key.st-key { gap: 0; font-size: 11px; line-height: 1.25; }
+  .sattrack-viewer-key .st-key-title, .sattrack-viewer-key .st-key-source { display: none; }
+  .sattrack-viewer-key .st-key-source-short { display: block; margin-top: 1px; font-size: 10px; color: var(--st-muted); }
+  .sattrack-viewer-key .st-key-row { gap: 5px; }
+  .sattrack-viewer-key .st-key-swatch { width: 7px; height: 7px; }
+  /* the selection card covers the bottom of the globe on phones: the key gives way */
+  #globe:has(.sattrack-select.is-card:not([hidden])) .sattrack-viewer-key { display: none; }
 }
 
 /* Hover / tap label (D-052) */
@@ -189,10 +223,9 @@ body.st-fullwindow .st-panel-col > .st-panel { margin-bottom: 0 !important; }
 body.st-fullwindow .st-panel-head { top: 0; }   /* the drawer scrolls on its own: no top bar above it */
 body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 
-/* Zoom in and out (owner, 28 Nov 2026): a small stack on the globe's left edge */
+/* Zoom in and out (owner, 28 Nov 2026): a small stack on the globe's left edge, under the status box (5 Dec 2026) */
 .sattrack-viewer-zoom {
-  position: absolute; z-index: 3; left: max(8px, env(safe-area-inset-left, 0px)); top: 50%;
-  transform: translateY(-50%); display: flex; flex-direction: column;
+  display: flex; flex-direction: column;
   border: 1px solid var(--st-line); border-radius: 6px; overflow: hidden; background: var(--st-overlay);
 }
 .sattrack-viewer-zoom-btn {
@@ -202,20 +235,28 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 .sattrack-viewer-zoom-btn:hover { background: var(--st-hover); }
 .sattrack-viewer-zoom-btn:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
 
-/* The time bar (roadmap 3.15 and 3.5's time controls, D-065; static/viewer/timebar.js): a slim strip of its own
-   under the globe, above the credits. The canvas, the card, the pill and the filter drawer keep clear of it by the
-   heights the bar measures (--st-credits-h, --st-timebar-h, set on <body>). */
+/* The time bar (roadmap 3.15 and 3.5's time controls, D-065 and D-070; static/viewer/timebar.js): a slim strip of
+   its own under the globe, above the credits. The canvas, the card, the pill and the filter drawer keep clear of it by
+   the heights the bar measures (--st-credits-h, --st-timebar-h, set on <body>). One player row; the rows under it
+   (away from live, Speed, the tape) open and fold and push the globe up. Narrow bars (phones) are laid out by the
+   bar's own width (a container query), so raised text sizes behave like narrower screens. */
 .sattrack-timebar {
   position: absolute; left: 0; right: 0; bottom: var(--st-credits-h, 22px); z-index: 3;
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-1) var(--st-3);
-  padding: var(--st-1) var(--st-2); padding-left: max(var(--st-2), env(safe-area-inset-left, 0px));
   background: var(--st-panel); border-top: 1px solid var(--st-line);
   color: var(--st-fg); font-size: var(--st-fs-sm); line-height: 1.3;
+  container-type: inline-size; container-name: timebar;
 }
 /* The bar has its own strip (owner, 29 Nov): the globe's canvas ends above it and the credits, so no dot, hover label
    or hover orbit can sit under the bar, and pointing at the bar never points at a satellite. */
 #globe.has-timebar .cesium-widget { height: calc(100% - var(--st-credits-h, 22px) - var(--st-timebar-h, 38px)); }
-.sattrack-timebar-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-1) var(--st-2); min-width: 0; }
+.sattrack-timebar-main, .sattrack-timebar-row {
+  display: flex; align-items: center; gap: var(--st-2); min-width: 0;
+  padding: var(--st-1) var(--st-2); padding-left: max(var(--st-2), env(safe-area-inset-left, 0px));
+}
+.sattrack-timebar-row { border-top: 1px solid var(--st-line); }
+.sattrack-timebar-row[hidden], .sattrack-timebar-away[hidden] { display: none; }
+.sattrack-timebar-main { flex-wrap: wrap; row-gap: var(--st-1); }
+.sattrack-timebar-toggle { margin-left: auto; }   /* Speed sits at the right end (no spacer: one gap less on a phone) */
 .sattrack-timebar-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--st-2); border: 1px solid var(--st-accent);
   border-radius: var(--st-r-pill); font-size: var(--st-fs-xs); font-weight: 700; letter-spacing: 0.06em; white-space: nowrap;
@@ -225,29 +266,72 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 .sattrack-timebar:not([data-state="live"]) .sattrack-timebar-badge { border-color: var(--st-warn); color: var(--st-warn); }
 .sattrack-timebar:not([data-state="live"]) .sattrack-timebar-mark { border-color: var(--st-warn); background: transparent; }
 .sattrack-timebar[data-state="paused"] .sattrack-timebar-mark { border-radius: 0; border-width: 0 3px; width: 9px; height: 9px; }
-.sattrack-timebar-clock { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-span.sattrack-timebar-zone { color: var(--st-muted); font-size: var(--st-fs-xs); }
-.sattrack-timebar-offset { color: var(--st-warn); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sattrack-timebar-offset[hidden], .sattrack-timebar-now[hidden] { display: none; }
-.sattrack-timebar-controls { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--st-1) var(--st-2); min-width: 0; }
 .sattrack-timebar-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   min-height: 28px; padding: 2px var(--st-2); border: 1px solid var(--st-control); border-radius: 6px;
   background: var(--st-raised); color: var(--st-fg); font-size: var(--st-fs-xs); white-space: nowrap;
 }
-.sattrack-timebar-btn:hover { background: var(--st-hover); }
-.sattrack-timebar-btn:focus-visible, .sattrack-timebar-slider:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
+.sattrack-timebar-btn:hover:not(:disabled) { background: var(--st-hover); }
+.sattrack-timebar-btn:disabled { opacity: 0.4; cursor: default; }
+.sattrack-timebar-btn:focus-visible, .sattrack-timebar-tape:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
 .sattrack-timebar-btn[aria-pressed="true"], .sattrack-timebar-btn[aria-expanded="true"] {
   background: var(--st-accent-soft); border-color: var(--st-accent); font-weight: 700;
 }
-.sattrack-timebar-play { min-width: 4.2em; }
-.sattrack-timebar-rates { display: inline-flex; gap: 2px; }
-.sattrack-timebar-rate { min-width: 2.6em; }
-.sattrack-timebar-now { border-color: var(--st-accent); }
-.sattrack-timebar-scrub { display: flex; flex: 1 1 200px; align-items: center; gap: var(--st-2); min-width: 0; }
-.sattrack-timebar-slider { flex: 1; min-width: 80px; height: 24px; margin: 0; accent-color: var(--st-accent); }
-.sattrack-timebar-end { color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; }
-.sattrack-timebar-more { display: none; margin-left: auto; }
-@media (pointer: coarse) { .sattrack-timebar-btn { min-height: 36px; padding: 2px var(--st-3); } .sattrack-timebar-slider { height: 36px; } }
+.sattrack-timebar-icon { width: 16px; height: 16px; flex: 0 0 16px; }
+.sattrack-timebar-play, .sattrack-timebar-skip { width: 32px; padding: 0; flex: 0 0 auto; }
+.sattrack-timebar-skip .sattrack-timebar-icon { width: 22px; height: 22px; flex-basis: 22px; }
+.sattrack-timebar-skip text { font-family: inherit; }
+.sattrack-timebar-caret { width: 10px; height: 10px; flex-basis: 10px; opacity: 0.8; transition: transform 0.15s; }
+[aria-expanded="true"] > .sattrack-timebar-caret { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .sattrack-timebar-caret { transition: none; } }
+/* The clock: the tape's button. Wide bars: "01:14:02 1 Dec 2026 · UTC" on one line; narrow: the date over the time */
+.sattrack-timebar-btn.sattrack-timebar-clockbtn {
+  border-color: transparent; background: none; padding: 1px var(--st-1); gap: var(--st-1); font-size: inherit;
+}
+.sattrack-timebar-btn.sattrack-timebar-clockbtn:hover { background: var(--st-hover); }
+.sattrack-timebar-btn.sattrack-timebar-clockbtn[aria-expanded="true"] { font-weight: inherit; }
+.sattrack-timebar-clockwords { display: inline-flex; flex-direction: row-reverse; align-items: baseline; gap: var(--st-2); }
+.sattrack-timebar-clock { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.sattrack-timebar-date { color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; }
+.sattrack-timebar-away { display: inline-flex; align-items: center; gap: var(--st-2); min-width: 0; }
+.sattrack-timebar-offset { color: var(--st-warn); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sattrack-timebar-now { border-color: var(--st-accent); color: var(--st-accent-hi); }
+.sattrack-timebar-toggle { flex: 0 0 auto; }
+.sattrack-timebar-val { font-weight: 700; }
+.sattrack-timebar-label { color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; min-width: 5em; }
+.sattrack-timebar-rates { display: flex; flex: 0 1 420px; min-width: 0; border: 1px solid var(--st-control); border-radius: 6px; overflow: hidden; }
+.sattrack-timebar-rates .sattrack-timebar-btn { flex: 1 1 0; min-width: 0; border: 0; border-radius: 0; }
+.sattrack-timebar-rates .sattrack-timebar-btn + .sattrack-timebar-btn { border-left: 1px solid var(--st-control); }
+/* The tape: a strip marked in clock times slides under a fixed pointer */
+.sattrack-timebar-tape {
+  position: relative; flex: 1; min-width: 0; height: 40px; overflow: hidden; border: 1px solid var(--st-control);
+  border-radius: 6px; background: var(--st-raised); touch-action: none; cursor: grab; user-select: none;
+}
+.sattrack-timebar-tape.is-dragging { cursor: grabbing; }
+.sattrack-timebar-strip { position: absolute; top: 0; bottom: 0; left: 50%; }
+.sattrack-timebar-strip i { position: absolute; bottom: 0; width: 1px; background: var(--st-muted); }
+.sattrack-timebar-strip i.sattrack-timebar-hour { height: 13px; background: var(--st-fg); }
+.sattrack-timebar-strip i.sattrack-timebar-quarter { height: 6px; opacity: 0.6; }
+.sattrack-timebar-strip i.sattrack-timebar-nowline { height: 100%; width: 2px; background: var(--st-accent); opacity: 0.7; }
+.sattrack-timebar-strip b { position: absolute; top: 3px; transform: translateX(-50%); font-size: 11px; font-weight: 400;
+  color: var(--st-muted); white-space: nowrap; }
+.sattrack-timebar-strip b.sattrack-timebar-midnight { color: var(--st-fg); font-weight: 700; }
+.sattrack-timebar-beyond { position: absolute; top: 0; bottom: 0; width: 4000px;
+  background: repeating-linear-gradient(45deg, transparent 0 7px, var(--st-line) 7px 9px); }
+.sattrack-timebar-needle { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+  background: var(--st-warn); pointer-events: none; }
+.sattrack-timebar-needle::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--st-warn); }
+.sattrack-timebar-fade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, var(--st-raised) 0, transparent 12%, transparent 88%, var(--st-raised) 100%); }
+.sattrack-timebar-zones { display: inline-flex; align-items: center; gap: var(--st-2); color: var(--st-muted); flex: 0 0 auto; }
+.sattrack-timebar-zones .sattrack-timebar-btn { min-width: 3.5em; }
+.sattrack-timebar-muted { color: var(--st-muted); font-weight: 400; }
+@media (pointer: coarse) {
+  .sattrack-timebar-btn { min-height: 36px; }
+  .sattrack-timebar-play, .sattrack-timebar-skip { width: 36px; }
+  .sattrack-timebar-tape { height: 44px; }
+}
 /* What sits at the bottom of the globe moves up by the bar's height */
 #globe.has-timebar .sattrack-select, #globe.has-timebar .sattrack-select-pill {
   bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px);
@@ -255,17 +339,27 @@ span.sattrack-timebar-zone { color: var(--st-muted); font-size: var(--st-fs-xs);
 body.st-has-timebar.st-fullwindow .st-panel-col {
   max-height: calc(100dvh - var(--st-drawer-top, 120px) - var(--st-credits-h, 22px) - var(--st-timebar-h, 38px) - 8px);
 }
+/* Narrow bars (phones, or raised text): the player row stays one line (owner's phone: 412 px with ~115% text) */
+@container timebar (max-width: 560px) {
+  /* every pixel counts here: NOT LIVE at 390 px with 115% text needs all of these to stay one line */
+  .sattrack-timebar-main, .sattrack-timebar-row { gap: 3px; padding-left: 4px; padding-right: 4px; }
+  .sattrack-timebar-badge { gap: 3px; padding: 1px 4px; letter-spacing: 0; }
+  .sattrack-timebar-clockwords { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.15; }
+  .sattrack-timebar-year, .sattrack-timebar-word, .sattrack-timebar-val { display: none; }
+  .sattrack-timebar-toggle { padding: 2px 4px; gap: 3px; }
+  .sattrack-timebar-btn.sattrack-timebar-clockbtn { padding: 1px 2px; }
+  .sattrack-timebar-away { order: 10; flex: 1 1 100%; justify-content: space-between; }
+  .sattrack-timebar-label { display: none; }
+  .sattrack-timebar-rates { flex: 1 1 auto; }
+  .sattrack-timebar-taperow { flex-wrap: wrap; row-gap: var(--st-1); }
+  .sattrack-timebar-taperow .sattrack-timebar-tape { flex: 1 1 100%; }
+  .sattrack-timebar-zones { flex: 1 1 100%; }
+  .sattrack-timebar-zones .sattrack-timebar-btn { flex: 1 1 0; }
+}
+@container timebar (max-width: 400px) {
+  .sattrack-timebar-play, .sattrack-timebar-skip { width: 31px; }
+}
 @media (max-width: 576px) {
-  .sattrack-timebar { font-size: var(--st-fs-xs); gap: var(--st-1) var(--st-2); }
-  .sattrack-timebar-main { flex: 1 1 100%; column-gap: var(--st-1); }
-  /* The folded row (badge, clock, zone, "Time controls") stays one line on a phone with its text size raised
-     (owner, 30 Nov: it wrapped at 412 px with ~115% text): tighter gaps and side padding, buttons still 36 px tall */
-  .sattrack-timebar-main .sattrack-timebar-btn { padding-left: var(--st-2); padding-right: var(--st-2); }
-  .sattrack-timebar-badge { gap: var(--st-1); padding: 1px 6px; }
-  .sattrack-timebar-more { display: inline-block; }
-  .sattrack-timebar-controls { display: none; flex: 1 1 100%; }
-  .sattrack-timebar.is-open .sattrack-timebar-controls { display: flex; }
-  .sattrack-timebar-scrub { flex-basis: 100%; }
   #globe.has-timebar .sattrack-select.is-card { bottom: calc(var(--st-credits-h, 26px) + var(--st-timebar-h, 38px)); }
   #globe.has-timebar .sattrack-select-pill { bottom: calc(var(--st-credits-h, 26px) + var(--st-timebar-h, 38px) + 4px); }
 }

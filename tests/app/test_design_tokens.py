@@ -51,10 +51,10 @@ def test_assets_load_in_order():
     names = sorted(p.name for p in ASSETS.glob("*.css"))
     assert names == ["01_bootstrap-5.3.8.min.css", "02_source-sans-3.css", "03_tokens.css", "04_shell.css",
                      "05_panel.css", "06_home.css", "08_explore.css", "08_explore_faq.css", "08_explore_more.css",
-                     "08_satellite.css"]
+                     "08_explore_reentries.css", "08_satellite.css"]
 
 
-@pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/06_home.css", "assets/08_satellite.css",
+@pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/06_home.css", "assets/08_satellite.css", "assets/08_explore_reentries.css",
                                  "static/viewer/viewer.css"])
 def test_component_styles_use_only_tokens(rel):
     """The filter panel's (3.12 step 3) and the Cesium viewer's (step 4) styles take every colour from the tokens:
@@ -98,10 +98,25 @@ NON_TEXT = 3.0   # WCAG 1.4.11, control borders and icons
     # border; text on --st-control itself is 4.499:1, just under, so the bar doesn't use it as a background)
     ("--st-accent-hi", "--st-panel", NON_TEXT), ("--st-warn", "--st-panel", NON_TEXT),
     ("--st-fg", "--st-hover", TEXT),
+    # "Colour by" (D-072): the key's swatches on the panel and the dots on the globe's dark backdrop
+    *[(f"--st-cat-{k}", bg, NON_TEXT) for k in ("1", "2", "3", "4", "5", "6", "other")
+      for bg in ("--st-panel", "--st-globe")],
+    # how objects came down (D-075): swatches on the panel, map pins on the page background
+    *[(f"--st-how-{k}", bg, NON_TEXT) for k in ("re", "la", "de", "fl") for bg in ("--st-panel", "--st-bg")],
 ])
+
 def test_token_contrast(fg, bg, minimum):
     t = tokens()
     assert contrast(t[fg], t[bg]) >= minimum, f"{fg} on {bg}: {contrast(t[fg], t[bg]):.2f} < {minimum}"
+
+
+def test_how_colours_are_not_type_colours():
+    """Re-entries (owner, 5 Dec 2026): the ways of coming down have their own palette, so a reader never takes one for
+    an object type (Reentered was Payload's blue)."""
+    t = tokens()
+    types = {t["--st-payload"], t["--st-rocket"], t["--st-debris"]}
+    hows = [t[f"--st-how-{k}"] for k in ("re", "la", "de", "fl")]
+    assert len(set(hows)) == 4 and not types & set(hows)
 
 
 def test_data_colours_are_d017s():

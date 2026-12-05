@@ -8,6 +8,7 @@ Explore menu, Sources and FAQ).
 - Sources: where each kind of data comes from, the required credits and the conjunction caution.
 - FAQ: the questions and answers of app/core/explore_faq.py, fetched the same way; the six short answers built here
   are the fall-back.
+- About (D-071): who made SatTrack, the GitHub repo and how to get in touch; one line points to Sources for the data.
 """
 from dash import html, dcc
 
@@ -30,6 +31,8 @@ def explore_links():
     out += [(key, title, f"/explore/{key}", text) for key, (title, text, _) in VIEWS.items()]
     out.append(("launches", "Launches", "/explore/launches", "Launch sites and vehicles."))
     out.append(("junk", "Space junk", "/explore/junk", "Inactive satellites, rocket bodies and debris."))
+    if "reentries" in get_app_data()["data"].get("explore_html", {}):   # only when the re-entry data was published (D-075)
+        out.append(("reentries", "Re-entries", "/explore/reentries", "Objects that have come back down to Earth."))
     return out
 
 
@@ -126,6 +129,46 @@ def create_sources_layout():
                            className="st-home-link"), "."]),
         ], className="st-home-section"),
         page_id="page-sources")
+
+
+REPO = "https://github.com/pseud-acc/SatTrack"
+
+
+def create_about_layout():
+    """Who made SatTrack, the code and how to get in touch (D-071). The data's credits stay on the Sources page, which
+    this page points to in one line, so the two never repeat each other."""
+    return _page(
+        "About SatTrack",
+        "SatTrack shows every tracked object in Earth orbit on one live globe: working satellites, inactive ones, "
+        "rocket bodies and debris. Explore them by owner, mission, constellation and orbit.",
+        html.Section([
+            html.H2("Who made it", className="st-home-h2"),
+            html.Article([html.H3("Francis Nwobu", className="st-home-card-title"),
+                          html.P("Creator and maintainer", className="st-home-card-text")],
+                         className="st-home-card", id="about-creator"),
+            html.P("SatTrack is an independent project and isn't affiliated with any space agency or operator."),
+        ], className="st-home-section"),
+        html.Section([
+            html.H2("The code", className="st-home-h2"),
+            html.P(["The app and its data pipeline are on ",
+                    html.A("GitHub (pseud-acc/SatTrack)", href=REPO, target="_blank", rel="noopener noreferrer",
+                           className="st-home-link", id="about-repo"),
+                    ". You can read the code, see what changed in each release, and report a problem or suggest an "
+                    "idea there."]),
+        ], className="st-home-section"),
+        html.Section([
+            html.H2("The data", className="st-home-h2"),
+            html.P(["Data comes from Space-Track.org, GCAT and CelesTrak. See ",
+                    dcc.Link("Sources", href="/sources", className="st-home-link", id="about-sources"),
+                    " for credits and how to cite."]),
+        ], className="st-home-section"),
+        html.Section([
+            html.H2("Get in touch", className="st-home-h2"),
+            html.P(["Found a mistake in the data, or have an idea? ",
+                    html.A("Open an issue on GitHub", href=f"{REPO}/issues", target="_blank",
+                           rel="noopener noreferrer", className="st-home-link", id="about-issues"), "."]),
+        ], className="st-home-section"),
+        page_id="page-about")
 
 
 def faq_items():

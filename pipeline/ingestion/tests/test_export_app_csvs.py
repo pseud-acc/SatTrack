@@ -97,8 +97,14 @@ def gp_row(satcat_id, tle=FRESH, period=92.88, **kw):
 REENTRY_COLS = ("jcat, satcat_id, flag_standard_catalogue, cospar_id, gcat_name, sat_type_class, gcat_launch_date, "
                 "gcat_launch_date_precision, reentry_status_code, flag_reentry_status_uncertain, descent_date, "
                 "descent_date_precision, days_from_launch_to_descent, descent_location, descent_longitude, "
-                "descent_latitude, flag_descent_location_uncertain, current_owner_state_code, gcat_updated_at")
-STATUSES = [("R", "Reentered", 0, 0), ("D", "Deorbited", 0, 0), ("L", "Landed", 0, 1), ("AR", "Reentered attached", 1, 0)]
+                "descent_latitude, flag_descent_location_uncertain, current_owner_state_code, satellite_program, "
+                "satellite_program_family, gcat_updated_at")
+# GCAT's interpretations, verbatim from phases.html (as dim__reentry_status carries them)
+R_INTERP = "Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay"
+L_INTERP = "Sep from P at t1, landed or splashed down on C's surface at t2"
+STATUSES = [("R", "Reentered", R_INTERP, 0, 0),
+            ("D", "Deorbited", "Sep from P at t1, destroyed in C's atmosphere at t2 via active deorbit maneuver", 0, 0),
+            ("L", "Landed", L_INTERP, 0, 1), ("AR", "Reentered attached", "Attached to P from t1 to t2 when P reentered", 1, 0)]
 COHORTS = [(2010, "P", 10, 6, 3, 1), (2020, "D", 4, 1, 3, 0), (2020, "P", 50, 45, 5, 0)]
 
 
@@ -109,7 +115,8 @@ def reentry_row(jcat, **kw):
                gcat_launch_date_precision="day", reentry_status_code="R", flag_reentry_status_uncertain=0,
                descent_date=datetime(2026, 9, 1), descent_date_precision="day", days_from_launch_to_descent=100,
                descent_location=None, descent_longitude=None, descent_latitude=None,
-               flag_descent_location_uncertain=None, current_owner_state_code="US", gcat_updated_at=GCAT_UPDATED)
+               flag_descent_location_uncertain=None, current_owner_state_code="US", satellite_program="Starlink 2MO S1",
+               satellite_program_family="Starlink", gcat_updated_at=GCAT_UPDATED)
     row.update(kw)
     return row
 
@@ -121,22 +128,54 @@ def add_reentry_marts(con, reentries: list[dict]) -> None:
         flag_reentry_status_uncertain integer, descent_date timestamp, descent_date_precision varchar,
         days_from_launch_to_descent integer, descent_location varchar, descent_longitude double,
         descent_latitude double, flag_descent_location_uncertain integer, current_owner_state_code varchar,
-        gcat_updated_at timestamp)""")
+        satellite_program varchar, satellite_program_family varchar, gcat_updated_at timestamp)""")
     cols = [c.strip() for c in REENTRY_COLS.split(",")]
     for r in reentries:
         con.execute(f"insert into marts.fct__satellite_reentry ({REENTRY_COLS}) values ({', '.join('?' * len(cols))})",
                     [r[c] for c in cols])
     con.execute("""create table marts.dim__reentry_status (reentry_status_code varchar, reentry_status_name varchar,
-        flag_attached integer, flag_landed integer)""")
-    con.executemany("insert into marts.dim__reentry_status values (?, ?, ?, ?)", STATUSES)
+        reentry_status_interpretation varchar, flag_attached integer, flag_landed integer)""")
+    con.executemany("insert into marts.dim__reentry_status values (?, ?, ?, ?, ?)", STATUSES)
     con.execute("""create table marts.fct__satellite_launch_cohort (launch_decade integer, sat_type_class varchar,
         object_count integer, in_orbit_count integer, descended_to_earth_count integer, other_end_count integer)""")
     con.executemany("insert into marts.fct__satellite_launch_cohort values (?, ?, ?, ?, ?, ?)", COHORTS)
 
 
-def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None) -> Path:
+# The forecast mart (D-076), as the reentry_predictions analysis reads it. GP_LOADED (18 Nov 2026 03:17) is the "now"
+# the dataset counts 10 days back from.
+PREDICTION_COLS = ("tip_message_id, satcat_id, message_epoch, message_insert_epoch, predicted_decay_epoch, "
+                   "decay_window_minutes, decay_rev_number, decay_direction, predicted_latitude, predicted_longitude, "
+                   "tip_inclination, next_report_hours, flag_high_interest, flag_latest_message")
+
+
+def prediction_row(tip_message_id, satcat_id=40589, **kw):
+    """Space-Track's example message 5143 for object 40589, moved to the day before GP_LOADED."""
+    row = dict(tip_message_id=tip_message_id, satcat_id=satcat_id, message_epoch=datetime(2026, 11, 17, 16, 52),
+               message_insert_epoch=datetime(2026, 11, 17, 16, 58, 3), predicted_decay_epoch=datetime(2026, 11, 17, 19, 2),
+               decay_window_minutes=120, decay_rev_number=129, decay_direction="descending", predicted_latitude=34.3,
+               predicted_longitude=10.3, tip_inclination=51.6, next_report_hours=0, flag_high_interest=1,
+               flag_latest_message=1)
+    row.update(kw)
+    return row
+
+
+def add_prediction_mart(con, predictions: list[dict]) -> None:
+    con.execute("""create table marts_tracking.fct__reentry_prediction (tip_message_id integer, satcat_id integer,
+        message_epoch timestamp, message_insert_epoch timestamp, predicted_decay_epoch timestamp,
+        decay_window_minutes integer, decay_rev_number integer, decay_direction varchar, predicted_latitude double,
+        predicted_longitude double, tip_inclination double, next_report_hours integer, flag_high_interest integer,
+        flag_latest_message integer)""")
+    cols = [c.strip() for c in PREDICTION_COLS.split(",")]
+    for r in predictions:
+        con.execute(f"insert into marts_tracking.fct__reentry_prediction ({PREDICTION_COLS}) "
+                    f"values ({', '.join('?' * len(cols))})", [r[c] for c in cols])
+
+
+def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None,
+             predictions: list[dict] | None = ()) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
-    enrichment unit has not built them yet."""
+    enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
+    there and empty, as on a day without forecasts); None leaves the mart out."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -161,6 +200,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
                     [r[c.strip()] for c in GP_COLS.split(",")])
     if reentries is not None:
         add_reentry_marts(con, reentries)
+    if predictions is not None:
+        add_prediction_mart(con, list(predictions))
     con.close()
     return path
 
@@ -174,10 +215,11 @@ def read_csv(path: Path) -> list[dict]:
 def run_export(tmp_path, monkeypatch):
     monkeypatch.setattr(export_app_csvs, "MIN_SATELLITE_ROWS", 1)   # the real floor (1,000) is for full catalogues
     for name in export_app_csvs.DATASETS:
-        monkeypatch.setitem(export_app_csvs.DATASETS, name, {**export_app_csvs.DATASETS[name], "min_records": 1})
+        spec = export_app_csvs.DATASETS[name]
+        monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
 
-    def go(master, gp, out=None, reentries=None):
-        db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries)
+    def go(master, gp, out=None, reentries=None, predictions=()):
+        db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions)
         out = out or tmp_path / "app"
         export_app_csvs.export(out, db)
         return {f.name: f for f in out.iterdir()}
@@ -206,7 +248,7 @@ def test_last_updated_is_the_gp_download_not_the_enrichment_build(run_export):
 
 
 def test_manifest_reports_tracking_and_details_runs(run_export):
-    files = run_export([master_row(25544)], [gp_row(25544)])
+    files = run_export([master_row(25544)], [gp_row(25544)], predictions=None)
     m = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert m["run_id"] == TRACK_RUN and m["mart_built_at"] == TRACK_BUILT.isoformat()
     assert m["positions_as_of"] == GP_LOADED.isoformat()
@@ -294,7 +336,7 @@ def test_analyses_follow_the_export_rules():
     """Each analysis is documented, uses only ref() and maps to a file the app reads."""
     assert set(export_app_csvs.load_analyses()) == {"satcat_tle.csv", "last_data_update.csv", "objects",
                                                     "object_detail", "reentries_recent", "reentry_summary",
-                                                    "reentry_launch_cohorts"}
+                                                    "reentry_launch_cohorts", "reentry_predictions"}
 
 
 def read_dataset(files, name="objects"):
@@ -310,7 +352,7 @@ def test_objects_dataset_envelope(run_export):
     files = run_export([master_row(25544)], [gp_row(25544)])
     data = read_dataset(files)
     assert {k: data[k] for k in ("dataset", "schema", "count", "run_id", "key")} == {
-        "dataset": "objects", "schema": 3, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
+        "dataset": "objects", "schema": 4, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
     assert any("Space-Track" in a for a in data["attribution"]) and any("GCAT" in a for a in data["attribution"])
     assert "conjunction" in data["caution"]
     assert datetime.fromisoformat(data["generated_at"]).tzinfo is not None
@@ -329,7 +371,7 @@ def test_objects_record_uses_warehouse_names_and_exact_elements(run_export):
         "bstar": -0.00011606, "mean_motion_dot": 0.00016717, "mean_motion_ddot": 0.0, "rev_at_epoch": 1000,
         "element_set_no": 999, "ephemeris_type": 0, "classification_type": "U", "orbital_period": 92.88,
         "operational_status": "Active", "orbit_class": "LEO", "flag_highly_elliptical": 0,
-        "owner_country": "United States", "launch_year": 1998,
+        "owner_country": "United States", "operator_group_name": "NASA", "launch_year": 1998,
         "mission_category_labels": ["Space Science", "Technology"], "ownership_class_labels": ["Government", "Civil"],
         "launch_vehicle_brand": "Proton", "site_location_country": "Kazakhstan", "satellite_constellation_name": None,
         "primary_satellite_system_name": None, "satellite_system_names": [],
@@ -351,6 +393,18 @@ def test_objects_carry_constellation_and_systems_and_credit_celestrak(run_export
                    44714: ("Starlink", None, [])}
     assert "constellation" not in data["records"][0]                  # schema 1's field is gone
     assert "Constellation groups: CelesTrak (Dr T.S. Kelso)" in data["attribution"]
+
+
+def test_objects_carry_the_grouped_operator(run_export):
+    """D-073 (schema 4): the grouped operator from the satellite mart (D-061), null when there is none and for an
+    object with no satellite-mart row."""
+    files = run_export([master_row(44714, operator_name="SpaceX/Seattle", operator_group_name="SpaceX"),
+                        master_row(25544, operator_group_name=None)],
+                       [gp_row(44714), gp_row(25544), gp_row(99999)])
+    data = read_dataset(files)
+    assert data["schema"] == 4
+    got = {r["satcat_id"]: r["operator_group_name"] for r in data["records"]}
+    assert got == {25544: None, 44714: "SpaceX", 99999: None}
 
 
 def test_objects_flag_space_stations(run_export):
@@ -404,7 +458,7 @@ def test_objects_manifest_lists_both_encodings(run_export):
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     listed = {f["file"]: f for f in manifest["files"]}
     for name in ("objects.json.br", "objects.json.gz"):
-        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 3 and listed[name]["rows"] == 1
+        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 4 and listed[name]["rows"] == 1
         assert listed[name]["sha256"] == export_app_csvs.sha256(files[name])
 
 
@@ -420,7 +474,7 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 
 
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
-                                  "reentry_launch_cohorts"])
+                                  "reentry_launch_cohorts", "reentry_predictions"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
     same names (the marts' own)."""
@@ -537,13 +591,28 @@ def test_recent_reentries_record_and_scope(run_export):
     assert by_jcat["S70001"] == {
         "jcat": "S70001", "satcat_id": 70001, "cospar_id": "2026-100A", "gcat_name": "Sat S70001",
         "sat_type_class": "P", "gcat_launch_date": "2026-05-24", "gcat_launch_date_precision": "day",
-        "reentry_status_code": "R", "reentry_status_name": "Reentered", "flag_landed": 0,
-        "flag_reentry_status_uncertain": 0, "descent_date": "2026-09-25T06:38:12", "descent_date_precision": "second",
+        "reentry_status_code": "R", "reentry_status_name": "Reentered", "reentry_status_interpretation": R_INTERP,
+        "flag_landed": 0, "flag_reentry_status_uncertain": 0, "descent_date": "2026-09-25T06:38:12",
+        "descent_date_precision": "second",
         "days_from_launch_to_descent": 100, "descent_location": "104W 18S?", "descent_longitude": -104.0,
-        "descent_latitude": -18.0, "flag_descent_location_uncertain": 1, "current_owner_state_code": "US"}
+        "descent_latitude": -18.0, "flag_descent_location_uncertain": 1, "current_owner_state_code": "US",
+        "satellite_program": "Starlink 2MO S1", "satellite_program_family": "Starlink"}
     assert by_jcat["S100971"]["satcat_id"] is None
     assert (by_jcat["S70002"]["reentry_status_name"], by_jcat["S70002"]["flag_landed"]) == ("Landed", 1)
     assert by_jcat["S60000"]["descent_location"] is None and by_jcat["S60000"]["flag_descent_location_uncertain"] is None
+
+
+def test_recent_reentries_carry_gcats_programme_or_null(run_export):
+    """GCAT's programme and its family come through as the fact has them (a stage's or debris's from its parent
+    payload, done in the mart); null when GCAT gives none."""
+    files = run_export(*ISS, reentries=[
+        reentry_row("S70001"),
+        reentry_row("S70002", sat_type_class="R", satellite_program="CZ-6A", satellite_program_family="CZ"),
+        reentry_row("S70003", sat_type_class="D", satellite_program=None, satellite_program_family=None),
+    ])
+    got = {r["jcat"]: (r["satellite_program"], r["satellite_program_family"])
+           for r in read_dataset(files, "reentries_recent")["records"]}
+    assert got == {"S70001": ("Starlink 2MO S1", "Starlink"), "S70002": ("CZ-6A", "CZ"), "S70003": (None, None)}
 
 
 def test_reentry_summary_counts_by_year_type_and_status(run_export):
@@ -560,11 +629,11 @@ def test_reentry_summary_counts_by_year_type_and_status(run_export):
     ])
     assert read_dataset(files, "reentry_summary")["records"] == [
         {"descent_year": 1999, "sat_type_class": "D", "reentry_status_code": "R", "reentry_status_name": "Reentered",
-         "flag_landed": 0, "object_count": 1, "median_days_from_launch_to_descent": 2001},
+         "reentry_status_interpretation": R_INTERP, "flag_landed": 0, "object_count": 1, "median_days_from_launch_to_descent": 2001},
         {"descent_year": 2026, "sat_type_class": "P", "reentry_status_code": "L", "reentry_status_name": "Landed",
-         "flag_landed": 1, "object_count": 1, "median_days_from_launch_to_descent": 7},
+         "reentry_status_interpretation": L_INTERP, "flag_landed": 1, "object_count": 1, "median_days_from_launch_to_descent": 7},
         {"descent_year": 2026, "sat_type_class": "P", "reentry_status_code": "R", "reentry_status_name": "Reentered",
-         "flag_landed": 0, "object_count": 3, "median_days_from_launch_to_descent": 20},
+         "reentry_status_interpretation": R_INTERP, "flag_landed": 0, "object_count": 3, "median_days_from_launch_to_descent": 20},
     ]
 
 
@@ -585,7 +654,8 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
     marts: the three re-entry datasets are left out and named in the manifest; everything else is published."""
     files = run_export(*ISS)                                                    # no re-entry marts in the warehouse
     assert set(files) == {"satcat_tle.csv", "last_data_update.csv", "manifest.json", "objects.json.br",
-                          "objects.json.gz", "object_detail.json.br", "object_detail.json.gz"}
+                          "objects.json.gz", "object_detail.json.br", "object_detail.json.gz",
+                          "reentry_predictions.json.br", "reentry_predictions.json.gz"}   # the tracking unit's
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
         (name, "marts not built yet") for name in sorted(REENTRY_DATASETS)]
@@ -607,8 +677,10 @@ def test_a_reentry_dataset_that_fails_its_checks_is_left_out_alone(run_export):
 
 
 def test_a_core_dataset_is_never_optional():
-    """Only the re-entry datasets may be left out; objects and object_detail still stop the export (tests above)."""
-    assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == set(REENTRY_DATASETS)
+    """Only the re-entry datasets (history and forecasts) may be left out; objects and object_detail still stop the
+    export (tests above)."""
+    assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
+        *REENTRY_DATASETS, "reentry_predictions"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -624,3 +696,97 @@ def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypat
                 ok.replace("(2010, 'P'", "(2030, 'P'")):            # not sorted
         with pytest.raises(export_app_csvs.ExportError, match="not unique and sorted"):
             export_app_csvs.build_dataset(con, bad, "reentry_launch_cohorts", "run", "2026-11-29T00:00:00+00:00")
+
+
+# ---- reentry_predictions: Space-Track's TIP messages (roadmap 7.5, D-076)
+
+TIP_CAUTION = ("In the TIP class, LAT / LON values show the location above which an object is predicted to arrive at "
+               "10km altitude during its descent, not the predicted Earth impact location.")
+
+
+def test_predictions_cite_space_track_carry_its_10km_sentence_and_the_tracking_run(run_export):
+    files = run_export(*ISS, predictions=[prediction_row(5143)])
+    doc = read_dataset(files, "reentry_predictions")
+    assert (doc["dataset"], doc["schema"], doc["count"], doc["key"]) == ("reentry_predictions", 1, 1, "tip_message_id")
+    assert doc["attribution"] == ["Re-entry forecasts: USSPACECOM via Space-Track.org (TIP messages)"]
+    assert doc["caution"] == TIP_CAUTION            # Space-Track's own sentence, verbatim (D-064)
+    assert doc["run_id"] == TRACK_RUN               # built by the tracking unit
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    listed = {f["file"]: f for f in manifest["files"]}
+    for ext in (".json.br", ".json.gz"):
+        assert listed["reentry_predictions" + ext]["rows"] == 1
+
+
+def test_a_prediction_record_uses_the_marts_names_and_space_tracks_values(run_export):
+    files = run_export(*ISS, predictions=[prediction_row(5143)])
+    assert read_dataset(files, "reentry_predictions")["records"] == [{
+        "tip_message_id": 5143, "satcat_id": 40589, "object_name": None, "object_type": None,
+        "message_epoch": "2026-11-17T16:52:00", "message_insert_epoch": "2026-11-17T16:58:03",
+        "predicted_decay_epoch": "2026-11-17T19:02:00", "decay_window_minutes": 120, "decay_rev_number": 129,
+        "decay_direction": "descending", "predicted_latitude": 34.3, "predicted_longitude": 10.3,
+        "tip_inclination": 51.6, "next_report_hours": 0, "flag_high_interest": 1, "flag_latest_message": 1}]
+
+
+def test_predictions_scope_every_message_of_an_object_with_a_recent_one(run_export):
+    """GP_LOADED is 18 Nov 2026 03:17:52; an object counts when its latest message is from the 10 days before."""
+    files = run_export([master_row(25544), master_row(50001)],
+                       [gp_row(25544), gp_row(50001, object_name="STARLINK-1234", object_type="PAYLOAD")],
+                       predictions=[
+        # still in the element sets: name and type from Space-Track's element set; both its messages, old one too
+        prediction_row(9001, 50001, message_epoch=datetime(2026, 11, 1), flag_latest_message=0),
+        prediction_row(9005, 50001, message_epoch=datetime(2026, 11, 17, 3, 0)),
+        # gone from the element sets (it came down): kept, without a name
+        prediction_row(9002, 40589, message_epoch=datetime(2026, 11, 8, 3, 18), flag_latest_message=0),
+        prediction_row(9004, 40589, message_epoch=datetime(2026, 11, 8, 3, 18)),          # just inside the 10 days
+        # latest message just outside the 10 days: the object and all its messages are left out
+        prediction_row(9000, 60001, message_epoch=datetime(2026, 11, 1), flag_latest_message=0),
+        prediction_row(9003, 60001, message_epoch=datetime(2026, 11, 8, 3, 17)),
+        # a message whose time could not be read is never "recent"
+        prediction_row(9006, 60002, message_epoch=None),
+    ])
+    records = read_dataset(files, "reentry_predictions")["records"]
+    assert [(r["tip_message_id"], r["satcat_id"], r["object_name"], r["object_type"], r["flag_latest_message"])
+            for r in records] == [
+        (9001, 50001, "STARLINK-1234", "PAYLOAD", 0), (9002, 40589, None, None, 0), (9004, 40589, None, None, 1),
+        (9005, 50001, "STARLINK-1234", "PAYLOAD", 1)]
+
+
+def test_a_day_without_forecasts_publishes_an_empty_dataset(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")])           # the forecast mart is there, with no rows
+    doc = read_dataset(files, "reentry_predictions")
+    assert doc["count"] == 0 and doc["records"] == [] and doc["caution"] == TIP_CAUTION
+    assert json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"] == []
+
+
+def test_values_space_track_left_empty_stay_null(run_export):
+    files = run_export(*ISS, predictions=[prediction_row(
+        5143, predicted_decay_epoch=None, decay_window_minutes=None, decay_rev_number=None, decay_direction=None,
+        predicted_latitude=None, predicted_longitude=None, tip_inclination=None, next_report_hours=None,
+        flag_high_interest=None, message_insert_epoch=None)])
+    (record,) = read_dataset(files, "reentry_predictions")["records"]
+    assert record["tip_message_id"] == 5143 and record["predicted_decay_epoch"] is None
+    assert record["predicted_longitude"] is None and record["flag_high_interest"] is None
+
+
+def test_a_longitude_above_180_is_published_as_space_track_gives_it(run_export):
+    files = run_export(*ISS, predictions=[prediction_row(5140, predicted_longitude=215.5)])
+    assert read_dataset(files, "reentry_predictions")["records"][0]["predicted_longitude"] == 215.5
+
+
+def test_without_the_forecast_mart_only_that_dataset_is_left_out(run_export, capsys):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], predictions=None)
+    assert "reentry_predictions.json.br" not in files and "objects.json.br" in files
+    assert "reentries_recent.json.br" in files
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("reentry_predictions", "marts not built yet")]
+    assert "reentry_predictions left out (marts not built yet)" in capsys.readouterr().err
+
+
+def test_a_prediction_that_breaks_the_contract_leaves_only_that_dataset_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")],
+                       predictions=[prediction_row(5143, decay_window_minutes=-5)])   # a window can't be negative
+    assert "reentry_predictions.json.br" not in files and "objects.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("reentry_predictions", "failed its checks")]
+

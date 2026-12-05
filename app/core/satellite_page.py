@@ -438,7 +438,8 @@ class Shell:
         self.css = "".join(f'<link rel="stylesheet" href="{html.escape(_versioned(base + p.name, p))}">'
                            for p in sorted(assets.glob("*.css")))
         self.script = f'<script src="{html.escape(_versioned("/static/pages/satellite.js", SCRIPT))}" defer></script>'
-        links = (("Overview", "/"), ("Tracker", TRACKER), ("Explore", "/explore"), ("Sources", "/sources"), ("FAQ", "/faq"))
+        links = (("Overview", "/"), ("Tracker", TRACKER), ("Explore", "/explore"), ("Sources", "/sources"), ("FAQ", "/faq"),
+                 ("About", "/about"))
         self.bar = (
             '<nav class="st-topbar navbar navbar-expand-md navbar-dark sticky-top">'
             '<div class="st-topbar-inner container-fluid">'
@@ -511,7 +512,7 @@ def register_satellite_routes(app):
     from app.layouts.layout_pages import explore_links
     server = app.server
     shell = Shell(app)
-    site_paths = ["/", TRACKER] + [href for _, _, href, _ in explore_links()] + ["/sources", "/faq"]
+    site_paths = ["/", TRACKER] + [href for _, _, href, _ in explore_links()] + ["/sources", "/faq", "/about"]
 
     def store():
         return get_app_data()["data"]["satellite_pages"]

@@ -19,7 +19,7 @@ to the same envelope.
 | `reentries_recent` | Feature | Objects that came down to Earth on their own in the last 12 months (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_summary` | Feature | Re-entries per year by kind of object and how they came down, with the median time in orbit (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_launch_cohorts` | Feature | Objects by decade of launch: still in orbit, came down, ended another way (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
-| `reentry_predictions` | Feature | Objects predicted to re-enter soon (Space-Track TIP / decay; D-064 records the terms) | Whole file | With plan 7.5 |
+| `reentry_predictions` | Feature | Space-Track's re-entry forecasts (TIP messages) for objects forecast in the last 10 days | Whole file | **Published** (plan 7.5, D-076); no page reads it yet |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Radio frequencies (SatNOGS DB, CC BY-SA, so its own file) | One object or whole file | With plan 7 |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
@@ -110,6 +110,7 @@ enrichment next succeeds.
 | `orbit_class` | string | yes | `fct__satellite_master.orbit_class`: one of `LEO`, `MEO`, `GSO` (geosynchronous), `GEO` (geostationary), `VHEO` (very high Earth orbit), by orbital period with GCAT's edges (D-067; the app shows NASA Earth Observatory's full names); null without a satellite-mart row |
 | `flag_highly_elliptical` | integer | no | `fct__satellite_master.flag_highly_elliptical`: 1 when the eccentricity is 0.50 or more (GCAT's boundary for its Highly Elliptical class), at any period, else 0; 0 without a satellite-mart row (D-067) |
 | `owner_country` | string | yes | `fct__satellite_master.owner_country` |
+| `operator_group_name` | string | yes | `fct__satellite_master.operator_group_name`: the operating organisation, one name per organisation across its phases and sites (D-061), e.g. `SpaceX` for every Starlink; null when GCAT lists no owner (D-073) |
 | `launch_year` | integer | yes | `fct__satellite_master.launch_year` |
 | `mission_category_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.mission_category_labels` |
 | `ownership_class_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.ownership_class_labels` |
@@ -124,9 +125,12 @@ with the three fields above; a reader that knows only schema 1 rejects the file,
 
 Schema 3 (D-067, 30 Nov 2026) changed the meaning of `orbit_class`: new edges (LEO below 127 min, not 128; GSO 23 to
 25 h; GEO by GCAT's GEO/S rule; VHEO above 25 h), `HEO` became `VHEO`, and `flag_highly_elliptical` was added. The app
-reads schema 2 files too while the pipeline catches up: it reads `HEO` as `VHEO` and sets the flag from the record's
-eccentricity (`upgrade_pre_d067` in `app/helper/helper__app_data.py`, transitional). The app CSV `satcat_tle.csv`
+read schema 2 files too while the pipeline caught up (`upgrade_pre_d067`, removed after 14 days of schema 3 data);
+old tracker links with `?orbit=HEO` still open `VHEO` (`OLD_ORBIT_CODES`). The app CSV `satcat_tle.csv`
 column `OrbitClass` carries the same five codes.
+
+Schema 4 (D-073, 5 Dec 2026) added `operator_group_name`, which the globe's "Colour by" reads. Nothing else changed;
+the app hides the Operator choice while it is served an older file.
 
 **Using it in the browser.** satellite.js's `json2satrec` takes the OMM keywords in capitals. The element fields'
 names are those keywords in lower case, so the browser builds the OMM record by uppercasing them (`mean_motion` →
@@ -207,6 +211,7 @@ update time (so the same data always gives the same file). 1,366 records, 33 kB 
 | `sat_type_class` | string | yes | `P` payload, `R` rocket stage, `C` component, `D` debris |
 | `gcat_launch_date`, `gcat_launch_date_precision` | string | yes | Launch date `%Y-%m-%d` and its GCAT precision |
 | `reentry_status_code`, `reentry_status_name` | string | no | GCAT's status code and its own description: `R` Reentered, `D` Deorbited, `L` Landed, `LF` Failed landing |
+| `reentry_status_interpretation` | string | no | GCAT's interpretation of the status code, verbatim from phases.html, in GCAT's shorthand (P the object it separated from, C the world it came down on, t1 and t2 the times), e.g. "Sep from P at t1, destroyed in C's atmosphere at t2 after natural decay" (D-075) |
 | `flag_landed` | integer 1/0 | no | 1 when the object reached the surface |
 | `flag_reentry_status_uncertain` | integer 1/0 | no | 1 when GCAT marks the fate as uncertain |
 | `descent_date`, `descent_date_precision` | string | no | When it came down, `%Y-%m-%dT%H:%M:%S` UTC, and the GCAT precision |
@@ -215,10 +220,11 @@ update time (so the same data always gives the same file). 1,366 records, 33 kB 
 | `descent_longitude`, `descent_latitude` | number | yes | Degrees, east and north positive, when GCAT gives coordinates |
 | `flag_descent_location_uncertain` | integer 1/0 | yes | 1 when GCAT marks the location as uncertain; null without a location |
 | `current_owner_state_code` | string | yes | GCAT's code for the owner's country or body at re-entry (GCAT codes, not ISO) |
+| `satellite_program`, `satellite_program_family` | string | yes | GCAT's programme (psatcat `Program`, e.g. `Starlink 2MO S1`) and its family (the leading letters, e.g. `Starlink`); for a stage, part or debris, those of the payload its GCAT Parent chain leads to; null when GCAT gives none (D-075) |
 
 **`reentry_summary`** — key `["descent_year", "sat_type_class", "reentry_status_code"]`. Query:
 `app__reentry_summary.sql`; contract: `reentry_summary.schema.json`. One record per year of descent, kind of object
-and status code, with `reentry_status_name`, `flag_landed`, `object_count` and
+and status code, with `reentry_status_name`, `reentry_status_interpretation` (D-075), `flag_landed`, `object_count` and
 `median_days_from_launch_to_descent` (null when no object of the group has both dates). Behind re-entries per year by
 kind, how they came down and time in orbit. 424 records, 2.7 kB Brotli. Objects without a readable descent date or
 a broad type are left out.
@@ -229,6 +235,35 @@ kind of object: `object_count`, `in_orbit_count` (GCAT gives no descent date; in
 and objects lost without a date), `descended_to_earth_count` (attached ones included) and `other_end_count` (another
 world, exploded, lost with a date). The three add up to `object_count`. Behind share still in orbit by decade of
 launch. 31 records, 0.6 kB Brotli.
+
+## `reentry_predictions` (published, plan 7.5, D-076)
+
+Space-Track's TIP (Tracking and Impact Prediction) messages: its forecasts of when and above where an object will
+re-enter, several per object as the re-entry nears (`fct__reentry_prediction`). Key `tip_message_id`, schema 1,
+optional (rules above); it may hold no records. Query: `analyses/app_export/app__reentry_predictions.sql`; contract:
+`app/contracts/reentry_predictions.schema.json`. `run_id` is the tracking unit's run. The attribution is "Re-entry
+forecasts: USSPACECOM via Space-Track.org (TIP messages)" and `caution` is Space-Track's own sentence, to be shown
+wherever a forecast is shown: "In the TIP class, LAT / LON values show the location above which an object is
+predicted to arrive at 10km altitude during its descent, not the predicted Earth impact location."
+
+One record per message, for every object whose most recent message was generated in the 10 days before the newest
+element-set download: all of that object's messages, so a page can show how its forecast narrowed. The record with
+`flag_latest_message` 1 is the object's forecast in force. Times are UTC, `YYYY-MM-DDTHH:MM:SS`.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `tip_message_id` | integer | no | Space-Track's message ID |
+| `satcat_id` | integer | no | The object; joins to `objects` while it is in orbit |
+| `object_name`, `object_type` | string | yes | Space-Track's name and type from the element sets; null once the object has left them |
+| `message_epoch`, `message_insert_epoch` | string | yes | When the message was generated, and when it was uploaded to Space-Track |
+| `predicted_decay_epoch` | string | yes | Predicted re-entry time |
+| `decay_window_minutes` | integer | yes | Space-Track's "uncertainty in predicted reentry time in minutes", read as plus or minus |
+| `decay_rev_number`, `decay_direction` | integer, string | yes | Orbit number, and `ascending` or `descending` at the predicted time |
+| `predicted_latitude`, `predicted_longitude` | number | yes | Where the object is predicted to arrive at 10 km altitude (see `caution`). The longitude is as Space-Track gives it and can exceed 180; which way it is measured is an open point of D-076 |
+| `tip_inclination` | number | yes | Orbital inclination given in the message, degrees |
+| `next_report_hours` | integer | yes | Hours to Space-Track's next report |
+| `flag_high_interest` | integer | yes | 1 when Space-Track marks the re-entry high interest |
+| `flag_latest_message` | integer | no | 1 for the object's latest message |
 
 ## Delivery
 

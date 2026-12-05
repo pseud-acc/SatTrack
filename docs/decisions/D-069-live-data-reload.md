@@ -1,6 +1,8 @@
 # D-069 The app picks up newly published data while it runs
 
-**Status:** Parked, not merged (owner, 30 Nov 2026) · **Date:** 2026-11-30 · **PRs:** #108
+**Status:** Accepted (owner, 5 Dec 2026); parked 30 Nov to 5 Dec 2026 · **Date:** 2026-11-30 · **PRs:** #108
+
+**Un-parked and merged (owner, 5 Dec 2026: "Fix conflicts and then merge 108").** The trigger "runs become more frequent than daily" fired: the 6-hourly schedule (PR #128) would not reach visitors on a running dyno without this. Merged with the defaults as built (restart mode on the Eco dyno, the 2-second drain, `gunicorn.conf.py`, a run that drops a served dataset is refused); the owner gave the merge go without changing them. Brought up to date with main first: main's About link in the satellite page's top bar kept, the transitional `upgrade_pre_d067` import dropped (main removed the helper). The earlier note follows.
 
 **Parked (owner, 30 Nov 2026):** not merged. The app already gets new data when its Eco dyno wakes from sleep, and at Heroku's daily restart (e.g. the 30 Nov 14:10 run was live by the 17:07 wake), so reloading in place only pays off once traffic keeps the dyno awake. Revisit when app traffic increases (the dyno rarely sleeps), runs become more frequent than daily, or stale data is seen on the live site.
 **Component:** `app/core/data_reload.py`, `app/core/state.py`, `run_app.py` · **Tier:** full (shared by every page,

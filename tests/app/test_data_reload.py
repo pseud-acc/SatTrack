@@ -452,12 +452,18 @@ def layout_text(client):
     return json.dumps(client.get("/_dash-layout").get_json(), ensure_ascii=False)
 
 
+def copy_sample_before_reentries(folder):
+    """The sample as an export from before the re-entry datasets (D-064): the tests below publish reentry_summary as
+    the new dataset. (The sample itself has held the re-entry datasets since D-075.)"""
+    shutil.copytree(APP_DATA_DIR, folder, ignore=shutil.ignore_patterns("reentr*"))
+
+
 def test_a_new_dataset_and_new_data_appear_without_a_restart(tmp_path, client, app_module, restore_app_data):
     """The sample in a temp folder: the app serves it; the pipeline then adds a re-entry dataset, a new objects file
     and a new download time. One check later the app serves all three: new dataset, new ETag, new 'Data updated'."""
     from app.helper import helper__satellite_position as sp
     folder = tmp_path / "app"
-    shutil.copytree(APP_DATA_DIR, folder)
+    copy_sample_before_reentries(folder)
     source = DirSource(folder)
     shared = SharedState(source.identity(), root=tmp_path / "state")
     state.set_app_data(data_reload.load_initial(state.initialise_app_data, source, shared))
@@ -525,7 +531,7 @@ def test_gunicorn_workers_restart_onto_new_data(tmp_path):
     import urllib.error
     import urllib.request
     folder = tmp_path / "app"
-    shutil.copytree(APP_DATA_DIR, folder)
+    copy_sample_before_reentries(folder)
     port = _free_port()
     env = {**os.environ, "SATTRACK_APP_DATA_DIR": str(folder), "SATTRACK_DATA_RELOAD": "restart",
            "SATTRACK_DATA_CHECK_SECONDS": "1", "SATTRACK_RELOAD_STATE_DIR": str(tmp_path / "state"),

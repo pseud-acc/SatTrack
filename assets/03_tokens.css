@@ -34,6 +34,7 @@
   /* Overlays on the globe (the viewer's panel and credits): the panel and bar colours, translucent */
   --st-overlay: rgba(13, 23, 41, 0.88);      /* --st-panel at 88 % */
   --st-overlay-bar: rgba(12, 21, 38, 0.8);   /* --st-bar at 80 % */
+  --st-shadow: rgba(0, 0, 0, 0.45);          /* under the phones' filter sheet (D-072) */
 
   /* States */
   --st-ok: #4cc38a;
@@ -49,6 +50,21 @@
      points drawn without a dark outline */
   --st-active: #e8564a;      /* 5.0:1 on the panel, 3.2:1 on the darkened globe (owner, 27 Nov 2026: #f07a6e read as pink) */
   --st-inactive: #7d8aa0;    /* 5.1:1 on the panel */
+
+  /* "Colour by" (roadmap 3.13, D-072; owner, 4 Dec 2026: the mock-up's colours). Orbit classes and the six largest
+     owners or constellations in view take these in order; everything else the grey. Okabe-Ito based, no teal. */
+  --st-cat-1: #56B4E9;       /* sky blue */
+  --st-cat-2: #F0E442;       /* yellow */
+  --st-cat-3: #E69F00;       /* orange */
+  --st-cat-4: #E8564A;       /* red */
+  --st-cat-5: #B8F2A0;       /* pale green */
+  --st-cat-6: #CC79A7;       /* pink */
+  --st-cat-other: #5B6B85;   /* the rest */
+  /* How objects came down (Re-entries, D-075): a palette of its own, clear of the type colours (owner, 5 Dec 2026) */
+  --st-how-re: #A78BFA;      /* violet: re-entered */
+  --st-how-la: #4CC38A;      /* green: landed */
+  --st-how-de: #E6D55C;      /* yellow: deorbited */
+  --st-how-fl: #E8564A;      /* red: failed landing */
 
   /* Type: Source Sans 3; 15 px in the app, 16 px for reading text (owner, 24 Nov 2026) */
   --st-font: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;

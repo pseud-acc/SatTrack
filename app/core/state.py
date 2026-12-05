@@ -34,7 +34,7 @@ sys.path.append("../../")
 # helper scripts
 from app.helper.helper__plot_display import (create_2d_layout, create_2d_figure)
 from app.helper.helper__table_display import create_table_mapping
-from app.helper.helper__app_data import create_data_filters, group_options, upgrade_pre_d067
+from app.helper.helper__app_data import create_data_filters, group_options
 from app.helper.helper__satellite_position import OMM_FIELDS, OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
 from app.core.search_index import search_dataset
@@ -61,24 +61,16 @@ LIST_COLUMNS = list(dict.fromkeys(["satcat_id", "object_name", "object_id", "obj
                                    *OMM_FIELDS_OBJECTS.values()]))
 
 
-def _detail_records(dataset):
-    '''object_detail's records from the app's copy ({encoding: {"body", "sha256"}}), or None when the dataset isn't
-    published or can't be read: the home page then leaves out what needs it (D-059).'''
+def _detail_records(dataset, name="object_detail"):
+    '''A dataset's records from the app's copy ({encoding: {"body", "sha256"}}), or None when the dataset isn't
+    published or can't be read: the pages then leave out what needs it (object_detail: D-059; the re-entry
+    datasets: D-064, D-075).'''
     import gzip
     try:
         doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
-        return doc["records"] if doc.get("dataset") == "object_detail" else None
+        return doc["records"] if doc.get("dataset") == name else None
     except Exception:   # absent or unreadable: optional
         return None
-
-
-def _encode_dataset(doc):
-    """{encoding: bytes} for a dataset document the app changed (upgrade_pre_d067): Brotli and gzip, at
-    levels quick enough for start-up (the pipeline's files use the slowest, smallest settings)."""
-    import brotli
-    import gzip
-    body = json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return {"br": brotli.compress(body, quality=5), "gzip": gzip.compress(body, compresslevel=6, mtime=0)}
 
 
 def _dataset_entry(name, encoded):
@@ -241,9 +233,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     except filter_spec.MissingObjectsDataset as exc:
         print(f" - FATAL: {exc}", flush=True)
         raise
-    if upgrade_pre_d067(objects_doc):   # data from before D-067 (transitional, see the helper)
-        datasets["objects"] = _dataset_entry("objects", _encode_dataset(objects_doc))
-        print(" - Objects dataset predates D-067: orbit codes read as the new classes, highly elliptical flag added")
     filter_table = filter_spec.table_from_records(objects_doc["records"])
     options.update(group_options(filter_table))   # constellations and satellite systems (roadmap 3.14)
     # The list view's rows: every object type, with its element set (owner, 27 Nov 2026: debris and rocket bodies in
@@ -261,7 +250,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
     summary = build_summary(objects_doc["records"], detail_records)
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
     # the catalogue is too thin to draw (a cut-down data set): the pages then fall back to their plain tables.
-    explore_html = draw_explore(objects_doc["records"], detail_records)
+    # The Re-entries view (D-075) reads the three re-entry datasets, each optional (D-064)
+    reentry = {name: _detail_records(datasets.get(name), name)
+               for name in ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")}
+    explore_html = draw_explore(objects_doc["records"], detail_records, reentry)
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -273,6 +265,9 @@ def initialise_app_data(raw=None, source=None, origin=None):
     del detail_records
     print(f" - Catalogue summary: {summary['totals']['tracked']:,} tracked, {summary['totals']['working']:,} working; "
           f"details {'read' if summary['records'] else 'not published'}")
+    # "Colour by" choices the data can colour by (D-073: Operator needs schema 4's operator_group_name)
+    from app.layouts.components.filters.colour_by import offered
+    colour_choices = offered(set(objects_doc["records"][0]) if objects_doc["records"] else set())
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
@@ -298,6 +293,9 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['datasets'] = datasets   # served by app/core/data_files.py
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
+    # The home page's "New: Re-entries" row (D-075): the last 12 months' count, only when the view was drawn
+    app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])
+                                               if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['satellite_pages'] = satellite_pages   # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
@@ -306,6 +304,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['filter'] = dict()
     app_data['filter']['options'] = options
     app_data['filter']['table'] = filter_table   # objects dataset's filterable fields (app.core.filter_spec)
+    app_data['filter']['colour_by'] = colour_choices
     # 2D Visualisation
     app_data['viz_2d'] = dict()
     app_data['viz_2d']['layout'] = layout_2d
@@ -313,11 +312,21 @@ def initialise_app_data(raw=None, source=None, origin=None):
 
     return app_data
 
-def draw_explore(objects, details):
-    """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn."""
+def draw_explore(objects, details, reentry=None):
+    """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn.
+    reentry: {dataset name: records or None} for the Re-entries view (D-075); without reentry_summary there is no
+    such view, and a fault in it leaves the other views drawn."""
     agg = build_explore(objects, details)
     if not agg:
         return {}
+    from app.core import explore_reentries
+    try:
+        r = reentry or {}
+        agg["reentries"] = explore_reentries.build(r.get("reentries_recent"), r.get("reentry_summary"),
+                                                   r.get("reentry_launch_cohorts"))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
+        print(f" - Re-entries view not drawn ({type(error).__name__}: {error})")
+        agg["reentries"] = None
     world = json.loads((Path(__file__).parent / "data" / "world_110m.json").read_text(encoding="utf-8"))
     try:
         return with_questions(agg, render_explore(agg, world))

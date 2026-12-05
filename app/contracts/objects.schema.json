@@ -8,7 +8,7 @@
   "required": ["dataset", "schema", "count", "generated_at", "run_id", "key", "attribution", "caution", "records"],
   "properties": {
     "dataset": {"const": "objects"},
-    "schema": {"const": 3, "description": "3 since D-067: orbit_class has new edges and HEO became VHEO; flag_highly_elliptical added."},
+    "schema": {"const": 4, "description": "3 since D-067: orbit_class has new edges and HEO became VHEO; flag_highly_elliptical added. 4 since D-073: operator_group_name added."},
     "count": {"type": "integer", "minimum": 0, "description": "Number of records; equals the length of records."},
     "generated_at": {"type": "string", "format": "date-time", "description": "When the export wrote the file (UTC)."},
     "run_id": {"type": ["string", "null"], "description": "Pipeline run that built the tracking mart."},
@@ -29,7 +29,7 @@
         "epoch", "mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly",
         "bstar", "mean_motion_dot", "mean_motion_ddot", "rev_at_epoch", "element_set_no", "ephemeris_type",
         "classification_type", "orbital_period",
-        "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year", "mission_category_labels",
+        "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "operator_group_name", "launch_year", "mission_category_labels",
         "ownership_class_labels", "launch_vehicle_brand", "site_location_country", "satellite_constellation_name",
         "primary_satellite_system_name", "satellite_system_names", "flag_space_station"
       ],
@@ -57,6 +57,7 @@
         "orbit_class": {"anyOf": [{"enum": ["LEO", "MEO", "GSO", "GEO", "VHEO"]}, {"type": "null"}], "description": "One of five classes by orbital period, with GCAT's edges (D-067): LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit); null when the object has no satellite-mart row yet."},
         "flag_highly_elliptical": {"type": "integer", "enum": [0, 1], "description": "1 when the eccentricity is 0.50 or more (GCAT's boundary between its MEO and HEO classes), at any period, else 0 (D-067)."},
         "owner_country": {"$ref": "#/$defs/nullable_text"},
+        "operator_group_name": {"$ref": "#/$defs/nullable_text", "description": "The organisation operating the object, one name per organisation across its phases and sites (D-061: GCAT's unified org code, a small seed for the gaps), e.g. SpaceX for every Starlink; null when GCAT lists no owner (D-073). Credit: GCAT (J. McDowell)."},
         "launch_year": {"type": ["integer", "null"]},
         "mission_category_labels": {"$ref": "#/$defs/labels"},
         "ownership_class_labels": {"$ref": "#/$defs/labels"},

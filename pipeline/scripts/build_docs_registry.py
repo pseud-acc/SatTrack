@@ -41,6 +41,7 @@ ORIGINS = [  # read order = precedence for names defined in several origins
     "gcat__orgs_sites_lv",
     "spacetrack__gp",
     "spacetrack__code_tables",
+    "spacetrack__tip",
     "celestrak__groups",
     "reference__labels_countries_cities",
     "sattrack__derived",

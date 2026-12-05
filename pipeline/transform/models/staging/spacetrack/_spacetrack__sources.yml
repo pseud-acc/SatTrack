@@ -47,3 +47,21 @@ sources:
               config: {severity: error}   # schema drift guard: always error (plan section 15.2)
               arguments:
                 column_list: [SPADOC_CD, COUNTRY]
+      - name: tip
+        description: '{{ doc("tbl__spacetrack__tip") }}'
+        config:
+          meta:
+            natural_key: ID
+            endpoint: "https://www.space-track.org/basicspacedata/query/class/tip/INSERT_EPOCH/%3Enow-10/format/json"
+            update_frequency: "Appended: one query a run for the messages of the last 10 days; new IDs only (D-064, D-076)"
+            rate_limits: "tip at most once per hour"
+          # appended, so _loaded_at moves only when a message not landed before arrives: a longer limit than gp's
+          freshness:
+            warn_after: {count: 3, period: day}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__spacetrack__tip
+              config: {severity: error}   # schema drift guard: always error (plan section 15.2); the ingest creates these columns
+              arguments:
+                column_list: [NORAD_CAT_ID, MSG_EPOCH, INSERT_EPOCH, DECAY_EPOCH, WINDOW, REV, DIRECTION, LAT, LON, INCL,
+                              NEXT_REPORT, ID, HIGH_INTEREST, OBJECT_NUMBER]

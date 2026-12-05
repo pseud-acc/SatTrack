@@ -65,6 +65,54 @@ def land_records(con, ctx: RunContext, schema: str, table: str, records: list[di
                           source_updated_at=source_updated_at, source_file=source_file)
 
 
+METADATA_COLUMNS = ["_loaded_at", "_run_id", "_source_url", "_source_updated_at", "_source_row_number", "_source_file"]
+
+
+def ensure_table(con, schema: str, table: str, columns: list[str]) -> None:
+    """Create <schema>.<table> with these source columns (all VARCHAR) plus the metadata columns, unless it is
+    there already. An appended table must exist before its first successful download: the dbt source reads it."""
+    con.execute(f"create schema if not exists {schema}")
+    cols = ", ".join(f"{_quote(c)} varchar" for c in list(columns) + METADATA_COLUMNS)
+    con.execute(f"create table if not exists {schema}.{_quote(table)} ({cols})")
+
+
+def append_records(con, ctx: RunContext, schema: str, table: str, records: list[dict], *, key: str,
+                   columns: list[str], source_url: str, source_file: str) -> int:
+    """Add the records whose `key` is not in <schema>.<table> yet; rows already landed are never changed or removed
+    (D-064: prediction messages are appended, insert by key). Values are stringified as in land_records; a key the
+    source did not list in `columns` gets its own VARCHAR column. A record without the key, or repeating one of
+    the same download, is left out. Returns the number of rows added."""
+    ensure_table(con, schema, table, columns)
+    target = f"{schema}.{_quote(table)}"
+    have = {r[0] for r in con.execute(
+        "select column_name from information_schema.columns where table_schema = ? and table_name = ?",
+        [schema, table]).fetchall()}
+    keys: list[str] = []
+    for r in records:
+        for k in r:
+            if k not in keys:
+                keys.append(k)
+    for k in keys:
+        if k not in have:
+            con.execute(f"alter table {target} add column {_quote(k)} varchar")
+    known = {r[0] for r in con.execute(f"select {_quote(key)} from {target}").fetchall()}
+    added = 0
+    for n, r in enumerate(records, start=1):
+        value = None if r.get(key) is None else str(r.get(key))
+        if not value or value in known:
+            continue
+        known.add(value)
+        names = keys + METADATA_COLUMNS
+        values = [None if r.get(k) is None else str(r.get(k)).replace("\t", " ").replace("\n", " ") for k in keys]
+        values += [ctx.loaded_at, ctx.run_id, source_url, None, str(n), source_file]
+        con.execute(f"insert into {target} ({', '.join(_quote(c) for c in names)}) "
+                    f"values ({', '.join('?' * len(names))})", values)
+        added += 1
+    if added:
+        _write_history(con, ctx, schema, table)
+    return added
+
+
 def _write_history(con, ctx: RunContext, schema: str, table: str) -> None:
     target = RAW_HISTORY_DIR / schema / table
     target.mkdir(parents=True, exist_ok=True)
