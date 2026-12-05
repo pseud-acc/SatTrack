@@ -58,6 +58,10 @@ const COLOUR_BY = {
   constellation: { title: "constellation", field: "satellite_constellation_name", ranked: true,
                    other: "Other or none", source: "Source: CelesTrak groups (Dr T.S. Kelso), completed from GCAT",
                    short: "Source: CelesTrak" },
+  // D-073: the system the object was built for (D-047), e.g. GPS; the same groups and credit as constellations
+  system: { title: "system", field: "primary_satellite_system_name", ranked: true,
+            other: "Other or none", source: "Source: CelesTrak groups (Dr T.S. Kelso), completed from GCAT",
+            short: "Source: CelesTrak" },
 };
 const token2 = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || fallback;
 const token = ([name, fallback]) =>

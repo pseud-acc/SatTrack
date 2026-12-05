@@ -116,7 +116,8 @@ def test_type_and_orbit_colour_every_dot_by_its_value(page, viewer_url, mode):
 
 @pytest.mark.parametrize("mode,field,other", [("owner", "owner_country", "Other owners"),
                                               ("operator", "operator_group_name", "Other operators"),   # D-073
-                                              ("constellation", "satellite_constellation_name", "Other or none")])
+                                              ("constellation", "satellite_constellation_name", "Other or none"),
+                                              ("system", "primary_satellite_system_name", "Other or none")])
 def test_owner_and_constellation_colour_the_six_largest_shown(page, viewer_url, mode, field, other):
     open_viewer(page, viewer_url)
     choose_colour(page, mode)
@@ -133,7 +134,7 @@ def test_owner_and_constellation_colour_the_six_largest_shown(page, viewer_url, 
     want = [colour_of.get(v, TOKEN["--st-cat-other"]) for v in df[field]]
     assert colours_of(page, df.satcat_id) == want
     # the key names its source; CelesTrak's groups are credited wherever shown (D-047)
-    expect(page.locator("#sattrack-key")).to_contain_text("CelesTrak" if mode == "constellation" else "GCAT")
+    expect(page.locator("#sattrack-key")).to_contain_text("CelesTrak" if mode in ("constellation", "system") else "GCAT")
     # The six are recounted when the filters change: with LEO only, the key's counts are LEO's
     changes = page.evaluate("window.sattrackViewer.filterChanges")
     for orbit in ("MEO", "GSO", "GEO", "VHEO"):

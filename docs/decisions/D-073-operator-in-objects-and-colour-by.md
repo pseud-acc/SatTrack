@@ -1,4 +1,4 @@
-# D-073 The operator in the globe's data file, and "Colour by" operator
+# D-073 The operator in the globe's data file, and "Colour by" operator and system
 
 **Status:** Accepted (owner, 5 Dec 2026) · **Date:** 2026-12-05 · **PRs:** this PR (`feature/colour-by-operator`)
 **Component:** the objects dataset (`pipeline/transform/analyses/app_export/app__objects.sql`,
@@ -11,7 +11,8 @@ download (`app/core/list_download.py`) · **Tier:** contained (one field added t
 D-072 shipped Colour by status, type, orbit, owner country and constellation. Colouring by the organisation that runs
 each object (SpaceX, OneWeb, China SatNet) was left out because `operator_group_name` (D-061) was only in
 `object_detail`, the large file the globe never loads. The owner, 5 Dec 2026: "Start work on the next PR now
-(operator name) - so this can feed into colour selection".
+(operator name) - so this can feed into colour selection", and later the same day: "in this PR, should be a small
+change, can you add colour by system as well?".
 
 ## Options
 | Option | For | Against |
@@ -38,6 +39,11 @@ Debris carries the operator of the object it came from.
   columns are as before for users.
 - **Colour by.** A sixth choice, **Operator**, between Owner and Constellation: the six operators with the most objects
   shown, the rest grey ("Other operators"), credited to GCAT (J. McDowell), as Owner is.
+- **System.** A seventh choice, after Constellation: `primary_satellite_system_name` (D-047), the system the object
+  was built for (e.g. GPS, Galileo), not every system it serves (the System filter's `satellite_system_names`), so each
+  dot has one colour. The field has been in `objects` since schema 2, so this needs no data change and shows at once.
+  Six largest shown, the rest grey ("Other or none"), credited as constellations are: "CelesTrak groups (Dr T.S. Kelso),
+  completed from GCAT" (D-026, D-047).
 - **Keep both** Owner and Operator (owner, 5 Dec 2026: "keep both"), after the comparison above.
 - **No dead control.** The app offers Operator only when the served objects file has the field (`offered()`), so it
   stays hidden on schema 3 data until the first pipeline run after merge publishes schema 4. A `?colour=operator` link
@@ -48,17 +54,22 @@ Debris carries the operator of the object it came from.
 - `pipeline/ingestion/tests/test_export_app_csvs.py`: `test_objects_carry_the_grouped_operator`, schema 4.
 - `tests/app/test_callback_viewer.py`: Operator offered only with the field; the button hidden on schema 3 data.
 - `tests/e2e/test_panel_tabs.py` (dot colours and key counts for Operator against the sample with pandas);
-  `test_production_controls.py` (colour-by-operator works; the CSV's columns).
+  `test_production_controls.py` (colour-by-operator and colour-by-system work; the CSV's columns). System is in the
+  same parametrized test as Owner, Operator and Constellation.
 
 ## Consequences
-- Six choices in the Colour tab; on a phone sheet the list is one row longer.
+- Seven choices in the Colour tab; on a phone sheet the list scrolls further (checked at 390 px: no sideways scroll,
+  the compact key fits).
+- Under System most dots are grey in the opening view: 174 of 16,616 active payloads have a system (28 Nov data),
+  mostly navigation satellites in MEO, so the colours show best zoomed out.
 - With 974 operators, about a third of objects are grey under Operator, more than under Owner.
 - The `objects` file is about 19 KB (brotli) larger for every visitor, whether or not they use Operator.
 
 ## Revisit when
 - Visitors ask for a fixed colour per operator, or the grey share confuses people.
 - The `objects` file's size becomes a load-time problem on phones (then consider option B for this field).
-- A seventh choice is added (check the phone sheet, D-072).
+- An eighth choice is added (check the phone sheet, D-072).
+- The mostly grey globe under System (or Constellation) confuses people; e.g. dim the objects with none.
 - GCAT changes how it codes owners or operators (D-061's grouping).
 
 ## Related

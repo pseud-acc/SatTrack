@@ -216,7 +216,7 @@ def all_effects():
 # are checked in tests/e2e/test_panel_tabs.py (D-072).
 OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-search",
               "panel-tab-filter", "panel-tab-colour", "panel-tab-find",
-              *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "operator", "constellation"))}
+              *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "operator", "constellation", "system"))}
 
 
 def test_every_visible_control_has_an_effect_check(page, base_url):

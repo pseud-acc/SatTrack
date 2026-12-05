@@ -35,7 +35,7 @@ def test_colour_by_goes_to_the_globe_in_the_browser(deps):
     store = [d for d in deps if d["output"] == "colour-by.data"]
     assert len(store) == 1 and store[0]["clientside_function"] is not None
     assert [x["id"] for x in store[0]["inputs"]] == [f"colour-by-{v}" for v in
-                                                     ("status", "type", "orbit", "owner", "operator", "constellation")]
+                                                     ("status", "type", "orbit", "owner", "operator", "constellation", "system")]
 
 
 @pytest.mark.parametrize("search,expected", [
@@ -53,7 +53,7 @@ def test_operator_is_offered_only_when_the_data_has_it():
     from app.layouts.components.filters.colour_by import offered, colour_from
     assert "operator" in offered({"satcat_id", "operator_group_name"})
     old = offered({"satcat_id", "owner_country"})
-    assert "operator" not in old and old == ["status", "type", "orbit", "owner", "constellation"]
+    assert "operator" not in old and old == ["status", "type", "orbit", "owner", "constellation", "system"]
     assert colour_from("?colour=operator", old) == "status"
     assert colour_from("?colour=operator", offered({"operator_group_name"})) == "operator"
 

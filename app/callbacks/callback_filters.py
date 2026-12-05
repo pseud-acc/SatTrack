@@ -252,7 +252,7 @@ def register(app):
         app.clientside_callback(
             """function (value) {
                 const names = {status: "Status", type: "Type", orbit: "Orbit", owner: "Owner", operator: "Operator",
-                               constellation: "Constellation"};
+                               constellation: "Constellation", system: "System"};
                 const v = names[value] ? value : "status";
                 const bridge = window.sattrackViewerBridge = window.sattrackViewerBridge || {};
                 bridge.colourBy = v;

@@ -8,7 +8,8 @@ key so something shows before the globe has loaded.
 from dash import dcc, html
 
 # value -> (name, what it shows). Owner is the owner country (owner_country, as the Owner filter); Operator the
-# organisation running it (operator_group_name, D-061; D-073).
+# organisation running it (operator_group_name, D-061; D-073). System is the one the object was built for
+# (primary_satellite_system_name, D-047), not every system it serves (the System filter's satellite_system_names).
 COLOUR_BY = {
     "status": ("Status", "Working or not. The usual view."),
     "type": ("Type", "Payload, rocket body or debris."),
@@ -16,6 +17,7 @@ COLOUR_BY = {
     "owner": ("Owner", "The six countries or organisations owning the most objects shown; the rest grey."),
     "operator": ("Operator", "The six companies or agencies running the most objects shown, e.g. SpaceX; the rest grey."),
     "constellation": ("Constellation", "The six largest constellations shown; the rest grey."),
+    "system": ("System", "The six largest satellite systems shown, e.g. GPS; the rest grey."),
 }
 DEFAULT_COLOUR = "status"
 
