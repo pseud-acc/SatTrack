@@ -1,0 +1,28 @@
+# Column definitions: Space-Track TIP messages
+
+Part of the SatTrack column definitions; see `00_overview.md` for the rules and decisions.
+
+## Batch 16: Space-Track TIP (`raw_spacetrack.tip` → `stg__spacetrack__tip`; roadmap 7.5, D-064, D-076; added 2026-12-05)
+
+Source: Space-Track's TIP message example, https://www.space-track.org/documents/TIP%20message%20example.pdf (read 5 Dec 2026), which lists the class's 14 fields with one line on each and eight messages for object 40589; the field list and types of the `tip` class, https://www.space-track.org/basicspacedata/modeldef/class/tip/format/html; and Space-Track's documentation, https://www.space-track.org/documentation, for the 10 km wording and "+/- XX Hours".
+
+A TIP (Tracking and Impact Prediction) message is one forecast of when and where one object will re-enter. Space-Track issues several for an object as its re-entry nears. The examples below are from Space-Track's own example: object 40589, messages 5137 (the first, three days ahead) to 5144 (the last).
+
+The raw table is appended (D-064): a message is landed once, by its `ID`, and never changed. Space-Track field names are upper-case in raw and snake_case in staging.
+
+| # | TIP key | Proposed name | Proposed definition (from source) | SatTrack note |
+|---|---|---|---|---|
+| 1 | ID | `tip_message_id` | Space-Track: "Unique ID assigned by JSpOC mission system" to a TIP (Tracking and Impact Prediction) message, one re-entry forecast for one object. From Space-Track TIP `ID`. E.g. 5144, the last message for object 40589 in Space-Track's example. | **Detail:** PK. The modeldef marks no key; the ingest appends by this field. |
+| 2 | NORAD_CAT_ID | `satcat_id` *(existing)* | (shared block: defined in Batch 6.) Space-Track: "U.S. space catalog number" of the object the forecast is for. | **Detail:** not unique here: one row per message. |
+| 3 | MSG_EPOCH | `message_epoch` | Space-Track: "Time of message generation by the JSpOC": when the forecast was made. From Space-Track TIP `MSG_EPOCH`. E.g. 2015-04-22 20:20:00 for message 5144; 2015-04-19 02:12:00 for 5137, the first for the same object. | **Detail:** the example gives no time zone for this field; `DECAY_EPOCH` is stated as UTC. |
+| 4 | INSERT_EPOCH | `message_insert_epoch` | Space-Track: "Time the message was uploaded to Space-Track". From Space-Track TIP `INSERT_EPOCH`. E.g. 2015-04-22 20:26:44 for message 5144, generated at 20:20:00. | **Detail:** the field the ingest's query filters on (`INSERT_EPOCH/>now-10`). |
+| 5 | DECAY_EPOCH | `predicted_decay_epoch` | Space-Track: "Predicted reentry date and time in UTC". From Space-Track TIP `DECAY_EPOCH`. E.g. 2015-04-22 19:00:00 in message 5144; 23:57:00 that day in 5137, issued three days earlier. | **Detail:** the last message of the example was generated after its own predicted time (20:20 against 19:00) with a window of 1 minute. |
+| 6 | WINDOW | `decay_window_minutes` | Space-Track: "Uncertainty in predicted reentry time in minutes"; its documentation writes the predicted time as "+/- XX Hours", so SatTrack reads it as plus or minus. From Space-Track TIP `WINDOW`. E.g. 2880 in message 5137, 1 in 5144. | **Detail:** the modeldef gives the type (mediumint) and no unit; the unit is from the example. |
+| 7 | REV | `decay_rev_number` | Space-Track: "Orbit number" given with the predicted re-entry. From Space-Track TIP `REV`. E.g. 132 in message 5137, 129 in 5144. | |
+| 8 | DIRECTION | `decay_direction` | Space-Track: "Direction of travel at predicted reentry time": `ascending` or `descending`. From Space-Track TIP `DIRECTION`. E.g. `descending` in message 5144, `ascending` in 5140. | **Detail:** the modeldef lists exactly these two values. |
+| 9 | LAT | `predicted_latitude` | Space-Track: "Latitude of predicted reentry", in degrees: with the longitude, "the location above which an object is predicted to arrive at 10km altitude during its descent, not the predicted Earth impact location". From Space-Track TIP `LAT`. E.g. 26 in message 5144; -50.9 in 5137. | **Detail:** always shown with Space-Track's 10 km wording (D-064). |
+| 10 | LON | `predicted_longitude` | Space-Track: "Longitude of predicted reentry", in degrees: with the latitude, where the object is "predicted to arrive at 10km altitude during its descent, not the predicted Earth impact location". From Space-Track TIP `LON`. E.g. 19 in message 5144; 215.5 in 5140. | **Detail:** kept as given. The example holds values above 180 (215.5, 209.6), so the field is not limited to ±180; Space-Track's public pages do not say which way it is measured (D-076, open point). |
+| 11 | INCL | `tip_inclination` | Space-Track: "Orbital inclination" given in the TIP message, in degrees. From Space-Track TIP `INCL`. E.g. 51.6 for object 40589 (51.7 in two of its eight messages). | **Detail:** named apart from `inclination`, the GP element. |
+| 12 | NEXT_REPORT | `next_report_hours` | Space-Track: "Time of next report in hours". From Space-Track TIP `NEXT_REPORT`. E.g. 72 in message 5137; 0 in 5143 and 5144, the last two. | |
+| 13 | HIGH_INTEREST | `tip_high_interest` | Space-Track: "High-interest reentries are payloads, objects ≥ 1m2 or objects that historically survive reentry": `Y` or `N`. From Space-Track TIP `HIGH_INTEREST`. E.g. `Y` for object 40589. | **Detail:** staging keeps the letter; `flag_high_interest` (Batch 17) is the 1/0 form. |
+| 14 | OBJECT_NUMBER | `tip_object_number` | Space-Track: "U.S. space catalog number", given a second time in the TIP message. From Space-Track TIP `OBJECT_NUMBER`. E.g. 40589, the same as `NORAD_CAT_ID` in every message of the example. | **Detail:** staging only. |

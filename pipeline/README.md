@@ -77,9 +77,9 @@ The pipeline is separate from the app: its packages never reach Heroku (`.slugig
 | # | Stage | What happens | On failure |
 |---|---|---|---|
 | 1 | Working copy | Copies `sattrack.duckdb` to `sattrack_build.duckdb` | — |
-| 2 | Ingest | Space-Track (GP + boxscore), GCAT (9 TSV files, its code labels and its phase status codes), pycountry, geonames and CelesTrak's constellation groups are landed unchanged into `raw_*` schemas, each with load metadata; every call is logged to `audit.ingestion_call`. A copy of each raw table goes to `raw_history/` (Parquet, 90 days) | The dbt unit that needs the source is **held**; CelesTrak never holds a unit (it keeps its last copy) |
+| 2 | Ingest | Space-Track (GP + boxscore, and its TIP re-entry forecasts, appended by message ID: D-076), GCAT (9 TSV files, its code labels and its phase status codes), pycountry, geonames and CelesTrak's constellation groups are landed unchanged into `raw_*` schemas, each with load metadata; every call is logged to `audit.ingestion_call`. A copy of each raw table goes to `raw_history/` (Parquet, 90 days) | The dbt unit that needs the source is **held**; CelesTrak never holds a unit (it keeps its last copy) |
 | 2b | Source freshness | `dbt source freshness`, recorded in `audit.source_freshness` | Warn only |
-| 3 | dbt build | Two **swap units** in order: `tracking` (GP elements → `marts_tracking`), then `enrichment` (GCAT + reference data → `marts`). Each is `dbt build --selector <unit>`, so its models and tests run together | A failing unit is held; enrichment is held whenever tracking fails |
+| 3 | dbt build | Two **swap units** in order: `tracking` (GP elements and re-entry forecasts → `marts_tracking`), then `enrichment` (GCAT + reference data → `marts`). Each is `dbt build --selector <unit>`, so its models and tests run together | A failing unit is held; enrichment is held whenever tracking fails |
 | 4 | Publish | A held unit's marts are restored from the live file, so it keeps its last good build | — |
 | 4b | Orphan cleanup | Drops tables of models that were renamed or removed | — |
 | 5 | Swap | Renames the build file over `sattrack.duckdb`; records row counts and the run in `audit.*` | — |
@@ -89,7 +89,9 @@ The run's result is `ok` (both units published), `warn` (one unit held, or a sta
 published). Exit codes: `0` for ok/warn, `1` for error, `3` when a local run is refused (see the guard below).
 
 Source limits are built in: a landed copy younger than its limit is reused instead of downloaded again
-(Space-Track GP 55 minutes, boxscore 23 hours, GCAT 6 hours, CelesTrak groups 20 hours).
+(Space-Track GP 55 minutes, boxscore 23 hours, GCAT 6 hours, CelesTrak groups 20 hours). Space-Track's TIP
+forecasts are asked for at most once in 55 minutes, judged from the call log, because their table only changes when
+a new message arrives; a TIP problem is a warning on the stage and keeps the messages already landed.
 
 **CelesTrak constellation and system groups** (D-026, D-047, D-008, D-039, D-040). `sattrack_ingest/celestrak_groups.py`
 downloads CelesTrak's GP index page and the 17 groups listed in `sattrack_ingest/config.py` (constellations, satellite
@@ -122,7 +124,7 @@ Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipel
 │   ├── satcat_tle.csv           one row per tracked satellite with its element set (OMM + TLE; what the app plots)
 │   ├── last_data_update.csv     freshness rows: SpaceTrack_GP, GCAT
 │   ├── objects.json.br / .gz    the browser's objects dataset, pre-compressed (docs/app-data-contract.md)
-│   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts (.json.br / .gz)
+│   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts, reentry_predictions (.json.br / .gz)
 │   │                            the other datasets; the three re-entry ones are optional (D-064)
 │   └── manifest.json            rows, SHA-256 and as-of dates of every file above
 ├── health/health.html, health.json      pipeline health page

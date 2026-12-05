@@ -103,6 +103,56 @@ models:
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+  - name: int__spacetrack__reentry_prediction
+    description: "Tracking unit: one row per Space-Track TIP message, a forecast of when and where one object will re-enter (roadmap 7.5, D-064, D-076). A message without an ID or an object is left out. flag_high_interest is Space-Track's Y/N as 1/0; flag_latest_message is 1 for each object's most recent message, the forecast in force."
+    data_tests:
+      - model_health:
+          name: mh__int__spacetrack__reentry_prediction__pk_unique
+          arguments: {check: pk_unique, columns: [tip_message_id]}
+      - model_health:
+          name: mh__int__spacetrack__reentry_prediction__pk_not_null
+          arguments: {check: pk_not_null, columns: [tip_message_id]}
+      - model_health:
+          name: mh__int__spacetrack__reentry_prediction__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('stg__spacetrack__tip')"
+            relationship: lte
+    columns:
+      - name: tip_message_id
+        description: '{{ doc("col__tip_message_id") }}'
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+      - name: message_epoch
+        description: '{{ doc("col__message_epoch") }}'
+      - name: message_insert_epoch
+        description: '{{ doc("col__message_insert_epoch") }}'
+      - name: predicted_decay_epoch
+        description: '{{ doc("col__predicted_decay_epoch") }}'
+      - name: decay_window_minutes
+        description: '{{ doc("col__decay_window_minutes") }}'
+      - name: decay_rev_number
+        description: '{{ doc("col__decay_rev_number") }}'
+      - name: decay_direction
+        description: '{{ doc("col__decay_direction") }}'
+      - name: predicted_latitude
+        description: '{{ doc("col__predicted_latitude") }}'
+      - name: predicted_longitude
+        description: '{{ doc("col__predicted_longitude") }}'
+      - name: tip_inclination
+        description: '{{ doc("col__tip_inclination") }}'
+      - name: next_report_hours
+        description: '{{ doc("col__next_report_hours") }}'
+      - name: flag_high_interest
+        description: '{{ doc("col__flag_high_interest") }}'
+      - name: flag_latest_message
+        description: '{{ doc("col__flag_latest_message") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
 
 unit_tests:
   - name: ut__int__spacetrack__satellite_catalogue__orbit_class
@@ -155,3 +205,27 @@ unit_tests:
         - {satcat_id: 19, orbit_class: MEO, flag_highly_elliptical: 0}
         - {satcat_id: 20, orbit_class: GSO, flag_highly_elliptical: 0}
         - {satcat_id: 21, orbit_class: null, flag_highly_elliptical: 0}
+  - name: ut__int__spacetrack__reentry_prediction__flags
+    description: "Space-Track's own example messages for object 40589 plus edge cases: the latest message per object (latest message_epoch, then highest ID), Y/N as 1/0 and any other value as null, and messages without an ID or an object left out (D-076)."
+    model: int__spacetrack__reentry_prediction
+    given:
+      - input: ref('stg__spacetrack__tip')
+        rows:
+          - {tip_message_id: 5137, satcat_id: 40589, message_epoch: "2015-04-19 02:12:00", tip_high_interest: Y}
+          - {tip_message_id: 5143, satcat_id: 40589, message_epoch: "2015-04-22 16:52:00", tip_high_interest: Y}
+          - {tip_message_id: 5144, satcat_id: 40589, message_epoch: "2015-04-22 20:20:00", tip_high_interest: Y}
+          - {tip_message_id: 7001, satcat_id: 50001, message_epoch: "2026-12-05 03:00:00", tip_high_interest: N}
+          - {tip_message_id: 7002, satcat_id: 50001, message_epoch: "2026-12-05 03:00:00", tip_high_interest: N}
+          - {tip_message_id: 7003, satcat_id: 50002, message_epoch: null, tip_high_interest: null}
+          - {tip_message_id: 7004, satcat_id: 50002, message_epoch: "2026-12-01 00:00:00", tip_high_interest: X}
+          - {tip_message_id: null, satcat_id: 50003, message_epoch: "2026-12-05 03:00:00", tip_high_interest: Y}
+          - {tip_message_id: 7005, satcat_id: null, message_epoch: "2026-12-05 03:00:00", tip_high_interest: Y}
+    expect:
+      rows:
+        - {tip_message_id: 5137, satcat_id: 40589, flag_high_interest: 1, flag_latest_message: 0}
+        - {tip_message_id: 5143, satcat_id: 40589, flag_high_interest: 1, flag_latest_message: 0}
+        - {tip_message_id: 5144, satcat_id: 40589, flag_high_interest: 1, flag_latest_message: 1}
+        - {tip_message_id: 7001, satcat_id: 50001, flag_high_interest: 0, flag_latest_message: 0}
+        - {tip_message_id: 7002, satcat_id: 50001, flag_high_interest: 0, flag_latest_message: 1}
+        - {tip_message_id: 7003, satcat_id: 50002, flag_high_interest: null, flag_latest_message: 0}
+        - {tip_message_id: 7004, satcat_id: 50002, flag_high_interest: null, flag_latest_message: 1}

@@ -288,6 +288,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_status`. Inputs: GCAT https:/
 Source: SatTrack-derived: see `int__jsr__satellite_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__flag_high_interest %}
+1 when Space-Track marks the re-entry high interest (TIP `HIGH_INTEREST` = `Y`: "payloads, objects ≥ 1m2 or objects that historically survive reentry"), 0 for `N`, null for any other value. E.g. 1 for object 40589 in Space-Track's example.
+
+Source: SatTrack-derived: see `int__spacetrack__reentry_prediction`, `fct__reentry_prediction`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 17).
+{% enddocs %}
+
 {% docs col__flag_highly_elliptical %}
 1 when the orbit's eccentricity is 0.50 or more, GCAT's boundary for its Highly Elliptical class, at any period; else 0. From Space-Track GP `ECCENTRICITY`. E.g. 1 for Chandra (CXO, NORAD 25867); 0 for the ISS.
 
@@ -310,6 +316,12 @@ Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satelli
 1 when the status means the object reached Earth's surface: GCAT's Landed (L), Failed landing (LF), Landed attached (AL) or Landed inside (AL IN); 0 for the re-entry codes. E.g. 1 for a Dragon capsule; 0 for R.
 
 Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__flag_latest_message %}
+1 for an object's most recent Space-Track TIP message (latest `MSG_EPOCH`, then highest `ID`), 0 for its earlier ones: the forecast in force for the object. E.g. 1 for message 5144 of object 40589, 0 for messages 5137 to 5143.
+
+Source: SatTrack-derived: see `int__spacetrack__reentry_prediction`, `fct__reentry_prediction`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 17).
 {% enddocs %}
 
 {% docs col__flag_mass_estimated %}

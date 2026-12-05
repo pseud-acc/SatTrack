@@ -36,3 +36,68 @@ models:
       - model_health:
           name: mh__stg__spacetrack__boxscore__row_count_match
           arguments: {check: row_count_match, compare_to: "source('spacetrack', 'boxscore')", relationship: equal}
+  - name: stg__spacetrack__tip
+    description: '{{ doc("tbl__spacetrack__tip") }}'
+    data_tests:
+      - model_health:
+          name: mh__stg__spacetrack__tip__pk_unique
+          arguments: {check: pk_unique, columns: [tip_message_id]}
+      - model_health:
+          name: mh__stg__spacetrack__tip__pk_not_null
+          arguments: {check: pk_not_null, columns: [tip_message_id]}
+      - model_health:
+          name: mh__stg__spacetrack__tip__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('spacetrack', 'tip')", relationship: equal}
+    columns:
+      - name: tip_message_id
+        description: '{{ doc("col__tip_message_id") }}'
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+        data_tests:
+          - not_null:
+              name: not_null__stg__spacetrack__tip__satcat_id
+      - name: message_epoch
+        description: '{{ doc("col__message_epoch") }}'
+        data_tests:
+          - not_null:
+              name: not_null__stg__spacetrack__tip__message_epoch
+      - name: message_insert_epoch
+        description: '{{ doc("col__message_insert_epoch") }}'
+      - name: predicted_decay_epoch
+        description: '{{ doc("col__predicted_decay_epoch") }}'
+        data_tests:
+          - not_null:
+              name: not_null__stg__spacetrack__tip__predicted_decay_epoch
+      - name: decay_window_minutes
+        description: '{{ doc("col__decay_window_minutes") }}'
+        data_tests:
+          - not_null:
+              name: not_null__stg__spacetrack__tip__decay_window_minutes
+      - name: decay_rev_number
+        description: '{{ doc("col__decay_rev_number") }}'
+      - name: decay_direction
+        description: '{{ doc("col__decay_direction") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__stg__spacetrack__tip__decay_direction
+              arguments: {values: ["ascending", "descending"]}
+      - name: predicted_latitude
+        description: '{{ doc("col__predicted_latitude") }}'
+      - name: predicted_longitude
+        description: '{{ doc("col__predicted_longitude") }}'
+      - name: tip_inclination
+        description: '{{ doc("col__tip_inclination") }}'
+      - name: next_report_hours
+        description: '{{ doc("col__next_report_hours") }}'
+      - name: tip_high_interest
+        description: '{{ doc("col__tip_high_interest") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__stg__spacetrack__tip__tip_high_interest
+              arguments: {values: ["Y", "N"]}
+      - name: tip_object_number
+        description: '{{ doc("col__tip_object_number") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'

@@ -64,6 +64,21 @@ analyses:
       and how many ended another way. Behind share still in orbit by decade of launch. From
       fct__satellite_launch_cohort. GCAT data only. Validated against
       app/contracts/reentry_launch_cohorts.schema.json; optional.
+  - name: app__reentry_predictions
+    description: >-
+      The reentry_predictions dataset for the app (reentry_predictions.json.br / .gz; docs/app-data-contract.md,
+      decisions D-010, D-064 and D-076, roadmap 7.5): one record per Space-Track TIP message, a forecast of when and
+      above where one object will re-enter, for every object whose most recent message was generated in the 10 days
+      before the newest element-set download, keyed by tip_message_id (Space-Track's message ID), with the marts'
+      own column names: the object's catalogue number, its Space-Track name and type while it is still in the
+      element sets (null afterwards), when the message was generated and uploaded, the predicted re-entry time with
+      its uncertainty window in minutes, the orbit number and direction of travel, the latitude and longitude above
+      which it is predicted to arrive at 10 km altitude, the inclination, the hours to the next report, whether
+      Space-Track marks it high interest, and whether the message is the object's latest. From
+      fct__reentry_prediction and fct__gp_elements. The envelope cites USSPACECOM via Space-Track.org and carries
+      Space-Track's 10 km sentence as its caution. scripts/export_app_csvs.py validates every record against
+      app/contracts/reentry_predictions.schema.json; the dataset is optional (left out, not fatal, if its mart is
+      missing or a check fails) and may hold no records.
   - name: app__last_data_update
     description: >-
       last_data_update.csv for the app: Source, Last Download, Last Update (dd/mm/YYYY, HH:MM:SS); rows SpaceTrack_GP

@@ -16,12 +16,13 @@ checked, and the file is written pre-compressed twice: <dataset>.json.br (Brotli
 Only when every file passes are the temp files renamed over the published ones (os.replace), followed by
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
-A feature dataset marked `optional` (the re-entry datasets, D-064) never stops the files the tracker needs: when its
+A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
 
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
-reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz}, manifest.json.
+reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
+reentry_predictions.json.{br,gz}, manifest.json.
 
 Why read the analyses directly rather than `dbt compile`: the only Jinja allowed is ref(), which resolves to a
 table in the live DB, so no dbt run (and no project-wide parse) is needed at export time. `dbt parse` still sees
@@ -76,6 +77,12 @@ GCAT_ATTRIBUTION = ["Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY
 #   attribution, caution: the header's citation and caution (default: ATTRIBUTION and CAUTION);
 #   run: whose run id the header carries, "tracking" (default) or "details" (the enrichment unit's);
 #   optional: a feature dataset that is left out, not fatal, when its marts are missing or its checks fail.
+# Re-entry forecasts (D-064, D-076): Space-Track's TIP messages. Its own caution about the location fields, verbatim
+# (https://www.space-track.org/documentation).
+TIP_ATTRIBUTION = ["Re-entry forecasts: USSPACECOM via Space-Track.org (TIP messages)"]
+TIP_CAUTION = ("In the TIP class, LAT / LON values show the location above which an object is predicted to arrive at "
+               "10km altitude during its descent, not the predicted Earth impact location.")
+
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
     "objects": {"schema": 4, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073
@@ -85,6 +92,10 @@ DATASETS = {
     "reentry_summary": {**REENTRY, "key": ["descent_year", "sat_type_class", "reentry_status_code"],
                         "min_records": 100},
     "reentry_launch_cohorts": {**REENTRY, "key": ["launch_decade", "sat_type_class"], "min_records": 10},
+    # Re-entry forecasts (7.5, D-076): Space-Track only, keyed by its message ID, built by the tracking unit.
+    # No floor: on a day without forecasts the file is published with no records, so the app shows none.
+    "reentry_predictions": {"schema": 1, "key": "tip_message_id", "min_records": 0, "attribution": TIP_ATTRIBUTION,
+                            "caution": TIP_CAUTION, "optional": True},
 }
 
 
