@@ -28,3 +28,7 @@ poetry.lock
 static/vendor/
 static/vendor.tmp/
 static/vendor.old/
+
+# Screenshots saved while checking a page must not be committed from the repo root (pr_full_phone.png, #115)
+/*.png
+/*.jpg
