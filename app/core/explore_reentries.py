@@ -392,7 +392,8 @@ def _table(R):
                   + "".join(f'<button type="button" data-rx-key="type" data-rx-val="{k.lower()}" aria-pressed="false"><i class="sw rx-{k.lower()}"></i> {lab}</button>'
                             for k, lab in TYPES if types.get(k)) + "</span>")
     how_chips = ('<span class="rx-switch rx-chips" role="group" aria-label="How they came down"><button type="button" data-rx-key="status" data-rx-val="all" aria-pressed="true">Any way</button>'
-                 + "".join(f'<button type="button" data-rx-key="status" data-rx-val="{c}" aria-pressed="false"><i class="sw rx-{c}"></i> {esc(names[c])} <b>{n(hows[c])}</b></button>'
+                 # plain text: in the list colour means object type only, as in its rows (owner, 5 Dec 2026)
+                 + "".join(f'<button type="button" data-rx-key="status" data-rx-val="{c}" aria-pressed="false">{esc(names[c])} <b>{n(hows[c])}</b></button>'
                            for _, c in HOW if hows.get(c)) + "</span>")
     shown = min(RECENT_ROWS, len(rows))
     return ('<div class="panel rx-group rx-list" data-rx-type="all" data-rx-status="all"><div class="phead"><h2>Every re-entry of the last 12 months</h2></div>'

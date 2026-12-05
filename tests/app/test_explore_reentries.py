@@ -205,7 +205,9 @@ def test_the_list_filters_by_how_they_came_down_with_counts(client, frames):
     names = dict(zip(summary["reentry_status_code"], summary["reentry_status_name"]))
     cls = {"R": "re", "L": "la", "D": "de", "LF": "fl"}
     for code, count in recent["reentry_status_code"].value_counts().items():
-        assert f'data-rx-key="status" data-rx-val="{cls[code]}" aria-pressed="false"><i class="x-sw x-rx-{cls[code]}"></i> {names[code]} <b>{count:,}</b>' in text
+        assert f'data-rx-key="status" data-rx-val="{cls[code]}" aria-pressed="false">{names[code]} <b>{count:,}</b>' in text
+    how_buttons = re.findall(r'<button type="button" data-rx-key="status"[^>]*>(.*?)</button>', text)
+    assert how_buttons and not any("x-sw" in b for b in how_buttons)            # colour in the list means type only
     assert f"Showing {min(40, len(recent))} of {len(recent):,}, newest first" in text
     assert re.search(r'<tr class="x-rx-row x-rx-k-p" data-k="p" data-h="(re|la|de|fl)"', text)
 
