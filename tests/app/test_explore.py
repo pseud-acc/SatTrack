@@ -171,7 +171,8 @@ def test_operators_are_counted_by_the_pipelines_grouped_name():
 def test_the_operators_view_shows_the_datas_names_unchanged(client, details, objects, kinds):
     """The app applies no joining rule of its own: every operator named on the view is a name in the data."""
     column = "operator_group_name" if "operator_group_name" in details else "operator_name"
-    working = objects[kinds == "w"].merge(details[["satcat_id", column]], on="satcat_id", how="left")
+    working = (objects[kinds == "w"].drop(columns=[column], errors="ignore")   # objects carries it too since D-073
+               .merge(details[["satcat_id", column]], on="satcat_id", how="left"))
     in_data = set(working[column].dropna())
     shown = re.findall(r'class="x-ol-name">([^<]*)<', fragment(client, "operators"))
     assert shown and {html.unescape(name) for name in shown} <= in_data

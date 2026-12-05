@@ -310,7 +310,7 @@ def test_objects_dataset_envelope(run_export):
     files = run_export([master_row(25544)], [gp_row(25544)])
     data = read_dataset(files)
     assert {k: data[k] for k in ("dataset", "schema", "count", "run_id", "key")} == {
-        "dataset": "objects", "schema": 3, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
+        "dataset": "objects", "schema": 4, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
     assert any("Space-Track" in a for a in data["attribution"]) and any("GCAT" in a for a in data["attribution"])
     assert "conjunction" in data["caution"]
     assert datetime.fromisoformat(data["generated_at"]).tzinfo is not None
@@ -329,7 +329,7 @@ def test_objects_record_uses_warehouse_names_and_exact_elements(run_export):
         "bstar": -0.00011606, "mean_motion_dot": 0.00016717, "mean_motion_ddot": 0.0, "rev_at_epoch": 1000,
         "element_set_no": 999, "ephemeris_type": 0, "classification_type": "U", "orbital_period": 92.88,
         "operational_status": "Active", "orbit_class": "LEO", "flag_highly_elliptical": 0,
-        "owner_country": "United States", "launch_year": 1998,
+        "owner_country": "United States", "operator_group_name": "NASA", "launch_year": 1998,
         "mission_category_labels": ["Space Science", "Technology"], "ownership_class_labels": ["Government", "Civil"],
         "launch_vehicle_brand": "Proton", "site_location_country": "Kazakhstan", "satellite_constellation_name": None,
         "primary_satellite_system_name": None, "satellite_system_names": [],
@@ -351,6 +351,18 @@ def test_objects_carry_constellation_and_systems_and_credit_celestrak(run_export
                    44714: ("Starlink", None, [])}
     assert "constellation" not in data["records"][0]                  # schema 1's field is gone
     assert "Constellation groups: CelesTrak (Dr T.S. Kelso)" in data["attribution"]
+
+
+def test_objects_carry_the_grouped_operator(run_export):
+    """D-073 (schema 4): the grouped operator from the satellite mart (D-061), null when there is none and for an
+    object with no satellite-mart row."""
+    files = run_export([master_row(44714, operator_name="SpaceX/Seattle", operator_group_name="SpaceX"),
+                        master_row(25544, operator_group_name=None)],
+                       [gp_row(44714), gp_row(25544), gp_row(99999)])
+    data = read_dataset(files)
+    assert data["schema"] == 4
+    got = {r["satcat_id"]: r["operator_group_name"] for r in data["records"]}
+    assert got == {25544: None, 44714: "SpaceX", 99999: None}
 
 
 def test_objects_flag_space_stations(run_export):
@@ -404,7 +416,7 @@ def test_objects_manifest_lists_both_encodings(run_export):
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     listed = {f["file"]: f for f in manifest["files"]}
     for name in ("objects.json.br", "objects.json.gz"):
-        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 3 and listed[name]["rows"] == 1
+        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 4 and listed[name]["rows"] == 1
         assert listed[name]["sha256"] == export_app_csvs.sha256(files[name])
 
 

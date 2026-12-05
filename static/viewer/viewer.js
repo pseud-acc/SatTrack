@@ -51,6 +51,9 @@ const COLOUR_BY = {
            ["GSO", "GSO", CAT[5]], ["GEO", "GEO", CAT[2]], ["VHEO", "VHEO", CAT[4]]], missing: "No orbit class" },
   owner: { title: "owner", field: "owner_country", ranked: true, other: "Other owners",
            source: "Source: GCAT (J. McDowell)", short: "Source: GCAT" },
+  // D-073: the grouped operator (D-061), e.g. SpaceX for every Starlink; hidden by the panel until the data has it
+  operator: { title: "operator", field: "operator_group_name", ranked: true, other: "Other operators",
+              source: "Source: GCAT (J. McDowell)", short: "Source: GCAT" },
   // CelesTrak's groups are credited wherever shown (D-026, D-047), as on the details card
   constellation: { title: "constellation", field: "satellite_constellation_name", ranked: true,
                    other: "Other or none", source: "Source: CelesTrak groups (Dr T.S. Kelso), completed from GCAT",

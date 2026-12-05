@@ -43,6 +43,7 @@
 
 const TYPES = ["PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"];
 const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country",
+                "operator_group_name",   // "Colour by" operator (D-073); missing in files before schema 4: null
                 "launch_vehicle_brand", "mission_category_labels", "launch_year",
                 // the selection panel's headline (roadmap 3.4)
                 "epoch", "orbital_period", "inclination", "eccentricity", "satellite_constellation_name",
@@ -51,7 +52,7 @@ const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operati
                 "satellite_system_names"];
 const TRACK_POINTS = 180;
 // "Colour by" (roadmap 3.13): the fields the main thread colours points by, besides type and status
-const CAT_FIELDS = ["orbit_class", "owner_country", "satellite_constellation_name"];
+const CAT_FIELDS = ["orbit_class", "owner_country", "operator_group_name", "satellite_constellation_name"];
 const MISSING = 0xffff;
 
 // One field as a code per object and the list of names the codes index (first seen first); missing is MISSING.

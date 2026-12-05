@@ -35,7 +35,7 @@ def test_colour_by_goes_to_the_globe_in_the_browser(deps):
     store = [d for d in deps if d["output"] == "colour-by.data"]
     assert len(store) == 1 and store[0]["clientside_function"] is not None
     assert [x["id"] for x in store[0]["inputs"]] == [f"colour-by-{v}" for v in
-                                                     ("status", "type", "orbit", "owner", "constellation")]
+                                                     ("status", "type", "orbit", "owner", "operator", "constellation")]
 
 
 @pytest.mark.parametrize("search,expected", [
@@ -45,3 +45,27 @@ def test_a_tracker_link_can_open_with_a_colour(search, expected):
     """?colour=<choice> opens the Colour tab's choice; anything else falls back to status (D-050's default)."""
     from app.layouts.components.filters.colour_by import colour_from
     assert colour_from(search) == expected
+
+
+def test_operator_is_offered_only_when_the_data_has_it():
+    """D-073: Operator needs schema 4's operator_group_name; served an older file, the choice is hidden (no dead
+    control) and a ?colour=operator link falls back to status."""
+    from app.layouts.components.filters.colour_by import offered, colour_from
+    assert "operator" in offered({"satcat_id", "operator_group_name"})
+    old = offered({"satcat_id", "owner_country"})
+    assert "operator" not in old and old == ["status", "type", "orbit", "owner", "constellation"]
+    assert colour_from("?colour=operator", old) == "status"
+    assert colour_from("?colour=operator", offered({"operator_group_name"})) == "operator"
+
+
+
+def test_the_operator_button_is_hidden_when_the_data_lacks_it():
+    """D-073: rendered for a schema 3 file, the Operator button stays in the page (the callback's input) but hidden."""
+    from app.layouts.components.filters.colour_by import create_colour_by, offered
+
+    def buttons(panel):
+        return {b.id: b for b in panel.children[2].children}
+    old = buttons(create_colour_by(choices=offered({"satcat_id", "owner_country"})))
+    assert old["colour-by-operator"].hidden is True
+    assert not any(b.hidden for i, b in old.items() if i != "colour-by-operator")
+    assert buttons(create_colour_by(choices=offered({"operator_group_name"})))["colour-by-operator"].hidden is False

@@ -115,6 +115,7 @@ def test_type_and_orbit_colour_every_dot_by_its_value(page, viewer_url, mode):
 
 
 @pytest.mark.parametrize("mode,field,other", [("owner", "owner_country", "Other owners"),
+                                              ("operator", "operator_group_name", "Other operators"),   # D-073
                                               ("constellation", "satellite_constellation_name", "Other or none")])
 def test_owner_and_constellation_colour_the_six_largest_shown(page, viewer_url, mode, field, other):
     open_viewer(page, viewer_url)

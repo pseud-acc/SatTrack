@@ -110,6 +110,7 @@ enrichment next succeeds.
 | `orbit_class` | string | yes | `fct__satellite_master.orbit_class`: one of `LEO`, `MEO`, `GSO` (geosynchronous), `GEO` (geostationary), `VHEO` (very high Earth orbit), by orbital period with GCAT's edges (D-067; the app shows NASA Earth Observatory's full names); null without a satellite-mart row |
 | `flag_highly_elliptical` | integer | no | `fct__satellite_master.flag_highly_elliptical`: 1 when the eccentricity is 0.50 or more (GCAT's boundary for its Highly Elliptical class), at any period, else 0; 0 without a satellite-mart row (D-067) |
 | `owner_country` | string | yes | `fct__satellite_master.owner_country` |
+| `operator_group_name` | string | yes | `fct__satellite_master.operator_group_name`: the operating organisation, one name per organisation across its phases and sites (D-061), e.g. `SpaceX` for every Starlink; null when GCAT lists no owner (D-073) |
 | `launch_year` | integer | yes | `fct__satellite_master.launch_year` |
 | `mission_category_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.mission_category_labels` |
 | `ownership_class_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.ownership_class_labels` |
@@ -127,6 +128,9 @@ Schema 3 (D-067, 30 Nov 2026) changed the meaning of `orbit_class`: new edges (L
 reads schema 2 files too while the pipeline catches up: it reads `HEO` as `VHEO` and sets the flag from the record's
 eccentricity (`upgrade_pre_d067` in `app/helper/helper__app_data.py`, transitional). The app CSV `satcat_tle.csv`
 column `OrbitClass` carries the same five codes.
+
+Schema 4 (D-073, 5 Dec 2026) added `operator_group_name`, which the globe's "Colour by" reads. Nothing else changed;
+the app hides the Operator choice while it is served an older file.
 
 **Using it in the browser.** satellite.js's `json2satrec` takes the OMM keywords in capitals. The element fields'
 names are those keywords in lower case, so the browser builds the OMM record by uppercasing them (`mean_motion` →

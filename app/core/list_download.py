@@ -39,7 +39,9 @@ from app.core.sources import CAUTION, DATA_SOURCES, DOCS, SITE
 
 ROUTE = "/download/objects.csv"
 
-# Every field of the objects dataset, in the contract's order (app/contracts/objects.schema.json)
+# Every field of the objects dataset, in the contract's order (app/contracts/objects.schema.json), but
+# operator_group_name: object_detail carries the same value (D-061), and the file gives it once, in object_detail's
+# place, as before objects had it (schema 4, D-073)
 OBJECT_FIELDS = (
     "satcat_id", "object_id", "object_name", "object_type", "epoch", "mean_motion", "eccentricity", "inclination",
     "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar", "mean_motion_dot", "mean_motion_ddot",

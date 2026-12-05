@@ -97,7 +97,8 @@ def create_dash_layout(app, search=None):
         # Main Content Area: the filter panel and the views fill the window under the top bar (D-044)
         dbc.Row([
             # Filters Sidebar - Collapsible on mobile
-            create_filter_sidebar(options, summary, start, colour=colour_from(search)),
+            create_filter_sidebar(options, summary, start, colour=colour_from(search, app_data['filter']['colour_by']),
+                                  choices=app_data['filter']['colour_by']),
 
             # Visualization Area
             create_visualization_area()

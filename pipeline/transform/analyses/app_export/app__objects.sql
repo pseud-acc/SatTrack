@@ -39,6 +39,7 @@ with cte_fct__gp_elements as (
         , orbit_class
         , flag_highly_elliptical
         , owner_country
+        , operator_group_name
         , launch_year
         , mission_category_labels
         , ownership_class_labels
@@ -77,6 +78,7 @@ with cte_fct__gp_elements as (
         , sat.orbit_class
         , coalesce(sat.flag_highly_elliptical, 0) as flag_highly_elliptical   -- no satellite-mart row: not flagged
         , sat.owner_country
+        , sat.operator_group_name   -- D-061's grouped operator, for the globe's "Colour by" (D-073)
         , sat.launch_year
         , sat.mission_category_labels
         , sat.ownership_class_labels
@@ -132,6 +134,7 @@ with cte_fct__gp_elements as (
         , cast(orbit_class as varchar) as orbit_class
         , cast(flag_highly_elliptical as integer) as flag_highly_elliptical
         , cast(owner_country as varchar) as owner_country
+        , cast(operator_group_name as varchar) as operator_group_name
         , cast(launch_year as bigint) as launch_year
         , cast(coalesce(mission_category_labels, []) as varchar[]) as mission_category_labels
         , cast(coalesce(ownership_class_labels, []) as varchar[]) as ownership_class_labels
