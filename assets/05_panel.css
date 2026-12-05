@@ -400,6 +400,11 @@
     min-height: 36px; padding: 0 var(--st-1); }
   .st-sheet .st-count { display: none; }   /* the bar above shows it */
   /* Full screen keeps its drawer (viewer.css): the panel is not a sheet there */
-  body.st-fullwindow .st-sheet.show { position: static; max-height: none; border: 0; border-radius: 0; box-shadow: none; }
+  /* ...and the drawer is the one scroll box: the sheet must not hold the swipe (overscroll contain) or a phone can't
+     scroll the drawer (owner, 5 Dec 2026) */
+  body.st-fullwindow .st-sheet.show, body.st-fullwindow .st-sheet.collapsing {
+    position: static; max-height: none; overflow: visible; overscroll-behavior: auto;
+    border: 0; border-radius: 0; box-shadow: none; padding-bottom: 0;
+  }
   body.st-fullwindow .st-sheet-head { display: none; }
 }

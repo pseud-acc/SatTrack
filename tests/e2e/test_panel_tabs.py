@@ -198,3 +198,41 @@ def test_phone_bar_and_sheet(browser, viewer_url):
         assert pg.errors == []
     finally:
         context.close()
+
+
+def drag(pg, x, y, dy, steps=12):
+    """A finger dragged up the screen (raw touch events, which Chromium turns into scrolling)."""
+    cdp = pg.context.new_cdp_session(pg)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for i in range(1, steps + 1):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + dy * i / steps}]})
+        pg.wait_for_timeout(16)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    pg.wait_for_timeout(700)
+
+
+def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url):
+    """Owner, 5 Dec 2026: the full-screen drawer didn't scroll on a phone (the sheet inside it held the swipe)."""
+    context, pg = phone(browser)
+    try:
+        open_viewer(pg, viewer_url)
+        pg.locator("#toggle-filters").tap()
+        sheet = pg.locator("#filter-collapse")
+        expect(sheet).to_have_class(re.compile(r"\bshow\b"), timeout=TIMEOUT)
+        box = sheet.bounding_box()
+        drag(pg, 200, box["y"] + box["height"] * 0.8, -250)
+        assert pg.evaluate("document.getElementById('filter-collapse').scrollTop") > 0
+        pg.locator("#sheet-done").tap()
+        pg.locator("#sattrack-fullscreen").tap()
+        wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
+        pg.locator("#sattrack-filters-drawer").tap()
+        drawer = pg.locator(".st-panel-col")
+        expect(drawer).to_be_visible(timeout=TIMEOUT)
+        expect(pg.locator("#panel-pane-filter")).to_be_visible()
+        r = drawer.bounding_box()
+        drag(pg, r["x"] + 100, min(r["y"] + r["height"] * 0.6, 800), -250)
+        assert pg.evaluate("document.querySelector('.st-panel-col').scrollTop") > 0
+        assert pg.errors == []
+    finally:
+        context.close()
+
