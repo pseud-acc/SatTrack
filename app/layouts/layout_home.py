@@ -119,6 +119,12 @@ def create_dash_layout(app):
             html.Div("Go straight to", className="st-qhead") if quick else None,
             html.Div(id="home-quick", **{"data-st-fragment": "/explore/fragment/quick"}) if quick else None,
         ], className="st-hero2"),
+        # New (D-075): the Re-entries view, flagged on the home page while it is new (owner, 5 Dec 2026)
+        dcc.Link([html.Span([html.Strong([html.Span("New", className="st-new"), "Re-entries"]),
+                             html.Span(f"{n(data['reentry_recent_count'])} objects came down in the last 12 months. "
+                                       "See how, when and where they came down.")]),
+                  html.Span("→", className="st-arrow")], href="/explore/reentries", className="st-explore-row",
+                 id="home-reentries") if data.get("reentry_recent_count") else None,
         dcc.Link([html.Span([html.Strong("Explore the catalogue"),
                              html.Span("Ownership, missions, orbits and launches, summarised from the catalogue.")]),
                   html.Span("→", className="st-arrow")], href="/explore", className="st-explore-row", id="home-explore"),

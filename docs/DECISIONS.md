@@ -1341,3 +1341,23 @@ way to detect the scheme.
 type the address without `https` stay on HTTP).
 
 **Evidence.** `tests/app/test_app.py` (http to 301/308 with path and query kept; https and no header served).
+
+## D-075 The Re-entries Explore view, with GCAT's programme and status wording in the re-entry datasets
+**Status:** Accepted, 2026-12-05 (owner, on the mock-up). **Component:** `app/core/explore_reentries.py`, the Explore
+summary and menu, `fct__satellite_reentry`, the `reentries_recent` and `reentry_summary` datasets.
+Record: [D-075](decisions/D-075-reentries-explore-view.md).
+
+**Context.** D-064 published the re-entry datasets for a later Explore tab; the owner reviewed a mock-up drawn from the
+live files. GCAT's status wording was unpublished, and a "Starlink" figure needed a name match.
+
+**Decision.** A view at `/explore/reentries`: headline figures, re-entries per year by type, how they came down (all
+time / last 12 months), every object's time in orbit with a labelled median ("median: …"), share still in orbit by
+launch decade, a map (type / how), the newest 40, unlinked. GCAT's parts count as debris. `fct__satellite_reentry`
+gains GCAT's programme; the datasets gain it and GCAT's status interpretation (additive). The page shows GCAT's wording
+with only its shorthand read (P, C, t1, t2). No view, card or menu entry without `reentry_summary`.
+
+**Rejected.** A section of Space junk; parts in their own colour; since 2000 only; median bars; linking rows to GCAT;
+matching "Starlink" by name; writing our own status definitions.
+
+**Evidence.** The owner's two mock-up rounds; local export validated against the contracts (548 Starlink re-entries by
+GCAT programme); app, browser and pipeline tests.

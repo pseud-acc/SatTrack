@@ -34,7 +34,7 @@ CELESTRAK = ("CelesTrak", "https://celestrak.org")
 
 # Explore view -> the topic whose questions sit under it, and how many
 PAGE_TOPIC = {"orbits": "Orbits", "missions": "What satellites do", "constellations": "What satellites do",
-              "launches": "Launches", "countries": "Ownership", "operators": "Ownership", "junk": "Space junk",
+              "launches": "Launches", "countries": "Ownership", "operators": "Ownership", "junk": "Space junk", "reentries": "Space junk",
               "systems": "What satellites do"}
 PAGE_LIMIT = 4
 
@@ -47,6 +47,7 @@ def topics(A):
     """[(topic, [question dict])]. A question is {q, a: [paragraph], fig: (text, link label, href) | None, src: [...]}."""
     n = lambda v: f"{v:,}"
     t = A["totals"]
+    rx = A.get("reentries")   # the Re-entries view's figures (D-075), or None
     orb = {r["name"]: r for r in A["orbits"]}
     ow = lambda k: orb.get(k, {}).get("w", 0)
     junk = t["i"] + t["r"] + t["d"]
@@ -219,7 +220,10 @@ def topics(A):
            "800 km it often takes centuries, and above 1,000 km a thousand years or more.",
            "Small tracked objects re-enter almost daily and moderate-sized ones about once a week. Most debris "
            "does not survive the heat of re-entry; what does is most likely to fall into an ocean or a sparsely "
-           "populated area."], None, [NASA_ODPO, ESA_DEBRIS]),
+           "populated area."],
+          ((f"{n(rx['recent_count'])} tracked objects came down in the last 12 months, about {rx['recent_count'] / 365:.1f} a day "
+            "(GCAT).", "See the Re-entries view", "/explore/reentries") if rx and "recent_count" in rx else None),
+          [NASA_ODPO, ESA_DEBRIS] + ([GCAT] if rx and "recent_count" in rx else [])),
         q("When is a satellite \"inactive\"?",
           ["A satellite's status comes from GCAT, which records whether it is believed to be still operating. "
            "SatTrack shows a satellite as inactive when GCAT no longer lists it as operating, and treats every "
