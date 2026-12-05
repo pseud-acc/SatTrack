@@ -12,7 +12,7 @@ import sys
 
 import pytest
 
-from _support import APP_DATA_DIR, REPO_ROOT, CallbackCaller, frozen_datetime, load_sample, reference_time
+from _support import APP_DATA_DIR, REPO_ROOT, CallbackCaller, forecast_time, frozen_datetime, load_sample, reference_time
 
 os.environ.pop("SATTRACK_S3_BUCKET", None)
 os.environ["SATTRACK_CESIUM_VIEWER"] = "0"   # server-side tests run without the globe; flag_on_app() covers it (D-052)
@@ -41,6 +41,9 @@ def frozen_clock(monkeypatch, t_ref):
     """The only clock the app reads in its request path is datetime.utcnow() in helper__app_data."""
     import app.helper.helper__app_data as app_data_helper
     monkeypatch.setattr(app_data_helper, "datetime", frozen_datetime(t_ref))
+    # The re-entry forecast pages have their own clock (D-077), frozen at the forecast sample's export time
+    import app.core.explore_forecasts as explore_forecasts
+    monkeypatch.setattr(explore_forecasts, "datetime", frozen_datetime(forecast_time()))
 
 
 @pytest.fixture(scope="session")

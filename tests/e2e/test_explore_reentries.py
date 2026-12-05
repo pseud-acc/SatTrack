@@ -1,12 +1,13 @@
 """The Re-entries Explore view in the browser (roadmap 7.5b, D-075): every switch changes what the page shows (no dead
-controls), the median is labelled "median: ..." with a hover card, and the page fits a phone with no sideways scroll."""
+controls), the median is labelled "median: ..." with a hover card, and the page fits a phone with no sideways scroll.
+With re-entry forecasts published the view is the History part of the section (D-077), at /explore/reentries/history."""
 from playwright.sync_api import expect
 
 TIMEOUT = 20_000
 
 
 def open_view(page, base_url):
-    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    page.goto(base_url + "/explore/reentries/history", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries", timeout=TIMEOUT)
 
 
@@ -64,7 +65,7 @@ def test_the_median_has_a_label_and_a_hover_card(page, base_url):
 
 def test_the_view_fits_a_phone(browser, base_url):
     pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    pg.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    pg.goto(base_url + "/explore/reentries/history", wait_until="domcontentloaded")
     expect(pg.locator(".x-ptitle")).to_have_text("Re-entries", timeout=TIMEOUT)
     assert pg.evaluate("document.documentElement.scrollWidth") <= 390
     expect(pg.locator(".x-chart.x-narrow").first).to_be_visible()
@@ -100,7 +101,7 @@ def test_the_list_filters_by_how_and_shows_more(page, base_url):
 
 def test_a_phone_shows_ten_at_a_time(browser, base_url):
     pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    pg.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    pg.goto(base_url + "/explore/reentries/history", wait_until="domcontentloaded")
     expect(pg.locator(".x-rx-row:visible")).to_have_count(10, timeout=TIMEOUT)
     pg.locator(".x-rx-more").click()
     expect(pg.locator(".x-rx-row:visible")).to_have_count(20)

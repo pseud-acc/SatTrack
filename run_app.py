@@ -148,7 +148,28 @@ register_satellite_routes(app)
 def explore_fragment(view):
     """One Explore view, drawn at start-up (app/core/explore_render.py); assets/09_explore.js puts it in the page."""
     from flask import abort, Response
-    fragment = get_app_data()["data"].get("explore_html", {}).get(view)
+    data = get_app_data()["data"]
+    fragment = data.get("explore_html", {}).get(view)
+    if fragment is None:
+        abort(404)
+    if view == "summary":   # the Re-entries card's "N coming down soon" line depends on the time (D-077)
+        from app.core import explore_forecasts
+        count = explore_forecasts.soon_count(data.get("forecasts"))
+        fragment = fragment.replace(
+            "<!--fx-soon-->", f'<span class="x-fx-soon" id="explore-card-forecasts">{count} coming down soon</span>' if count else "")
+    return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
+
+
+@server.route("/explore/fragment/reentries/<path:sub>")
+def reentry_fragment(sub):
+    """The parts of Explore › Re-entries when re-entry forecasts are published (app/core/explore_forecasts.py):
+    overview, soon, soon/<SATCAT number>, history. Drawn per request: what they say depends on the time."""
+    from flask import abort, Response
+    from app.core import explore_forecasts
+    data = get_app_data()["data"]
+    forecasts, history = data.get("forecasts"), data.get("explore_html", {}).get("reentries")
+    fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"))
+                if forecasts is not None and history else None)
     if fragment is None:
         abort(404)
     return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})

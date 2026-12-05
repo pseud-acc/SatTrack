@@ -1410,6 +1410,36 @@ Space-Track stage on a TIP problem; a unit of its own; one record per object; co
 **Evidence.** Space-Track's published example (the fixture), 18 ingest tests with a fake session, a local build of
 the models on a warehouse copy, export tests. No real response yet: the first scheduled run is the proof.
 
+## D-077 Re-entry forecast views: Explore › Re-entries as an overview, "Coming down soon" and History
+**Status:** Accepted, 2026-12-05 (owner: the views on the prototype, and four build choices). **Component:**
+`app/core/explore_forecasts.py`, the Explore pages, the home page's Re-entries row, the satellite page.
+Record: [D-077](decisions/D-077-reentry-forecast-views.md).
+
+**Context.** D-076 published Space-Track's TIP messages and recorded the views the owner chose on the prototype. It
+left open which way `LON` is measured. The first real run (5 Dec 2026: 157 messages of 42 objects) settled that and
+showed where the prototype's rules did not fit real messages.
+
+**Decision.** With `reentry_predictions` published, `/explore/reentries` is an overview; `/soon` holds every forecast
+(a map of the 10 km points where a dot or timeline row shows that object's latitude band and path, a timeline of 4 to
+10 days, a table, and the final messages of the last 2 days); `/soon/<SATCAT number>` one object (its forecast, map,
+how it narrowed, every message); `/history` the D-075 view. Came down = the latest message was issued after its own
+forecast time. Past its window with no such message = "Due: awaiting confirmation", kept while the object is in the
+element sets. Longitude is degrees east from 0 to 360. The path is SatTrack's SGP4 calculation from the object's
+element set, labelled as such; `DIRECTION` is shown as given and never drawn from. Space-Track's caution and credit
+on every forecast page. The Explore card, the home row and the satellite page (its own section) mention forecasts.
+Without the dataset everything is as D-075 left it. Owner, 5 Dec 2026: "covers 2 days - ok, yes for came down, yes for
+forecast own sectoion, timeline stretching out is fine".
+
+**Rejected.** "Came down" by a window of a minute or less (real final messages run to 120 minutes); a fixed 4-day
+timeline (one forecast lay 6 days ahead); a row inside the satellite page's Status section (absent without a detail
+record); drawing from `DIRECTION`; shipping buttons for the tracker mode and the CSV download before they exist
+(they follow in their own PR).
+
+**Evidence.** Of 33 messages whose object had an element set within 24 hours, 30 lie within 1° of the object's own
+ground track with the longitude read as east, none within 3° read as west; `DIRECTION` matched the direction of
+travel for 10 of those 30. 26 app tests on 53 real messages (pandas, sgp4) and 8 browser tests; the slowest page
+draws in 85 ms on the full data.
+
 ## D-078 The pipeline runs every 6 hours
 **Status:** Accepted for the schedule, 2026-12-05 (owner: "Yes - go for it"); the numbers that follow from it are
 proposed in the PR. **Component:** the EventBridge rule and its alarm (`infra/aws/sattrack-scheduler.yaml`), the run

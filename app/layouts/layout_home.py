@@ -109,6 +109,8 @@ def create_dash_layout(app):
     data = get_app_data()["data"]
     t = data["summary"]["totals"]
     quick = "quick" in data.get("explore_html", {})
+    from app.core.explore_forecasts import soon_count
+    soon = soon_count(data.get("forecasts"))   # objects with a re-entry forecast open now (D-077)
     return html.Div([
         html.Section([
             html.H1(f"{n(t['tracked'])} tracked objects in Earth orbit.", id="home-title"),
@@ -121,8 +123,10 @@ def create_dash_layout(app):
         ], className="st-hero2"),
         # New (D-075): the Re-entries view, flagged on the home page while it is new (owner, 5 Dec 2026)
         dcc.Link([html.Span([html.Strong([html.Span("New", className="st-new"), "Re-entries"]),
-                             html.Span(f"{n(data['reentry_recent_count'])} objects came down in the last 12 months. "
-                                       "See how, when and where they came down.")]),
+                             html.Span(f"{n(data['reentry_recent_count'])} objects came down in the last 12 months"
+                                       + (f", and {soon} {'is' if soon == 1 else 'are'} forecast to come down soon. "
+                                          if soon else ". ")
+                                       + "See how, when and where they came down.")]),
                   html.Span("→", className="st-arrow")], href="/explore/reentries", className="st-explore-row",
                  id="home-reentries") if data.get("reentry_recent_count") else None,
         dcc.Link([html.Span([html.Strong("Explore the catalogue"),

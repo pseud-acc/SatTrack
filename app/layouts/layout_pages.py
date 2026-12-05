@@ -69,6 +69,16 @@ def create_explore_layout(view_key=None):
     """The Explore summary (view_key None or unknown) or one view's page. A view drawn by app/core/explore_render.py
     is fetched into the page by assets/09_explore.js; any other falls back to the ranked table."""
     drawn = get_app_data()["data"].get("explore_html", {})
+    # Explore › Re-entries (D-077): with re-entry forecasts published it is an overview and three parts, each fetched
+    # from /explore/fragment/reentries/<part>; without them every address under it shows the D-075 view, as before.
+    if view_key and "reentries" in drawn and (view_key == "reentries" or view_key.startswith("reentries/")):
+        part = view_key[len("reentries"):].strip("/")
+        if get_app_data()["data"].get("forecasts") is None:
+            view_key = "reentries"
+        elif part in ("", "soon", "history") or (part.startswith("soon/") and part[5:].isdigit()):
+            page_id = "page-explore-reentries" + {"": "", "soon": "-soon", "history": "-history"}.get(part, "-forecast")
+            return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id=page_id,
+                            **{"data-st-fragment": f"/explore/fragment/reentries/{part or 'overview'}"})
     key = view_key if view_key in drawn and view_key not in ("quick", "faq") else ("summary" if view_key not in VIEWS else None)
     if key in drawn:
         return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host",

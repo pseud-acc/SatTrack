@@ -14,11 +14,13 @@ os.environ.pop("SATTRACK_S3_BUCKET", None)
 os.environ["SATTRACK_APP_DATA_DIR"] = os.environ.get("SATTRACK_E2E_DATA_DIR") or str(REPO_ROOT / "tests" / "app_data")
 os.chdir(REPO_ROOT)
 
-from _support import frozen_datetime, reference_time  # noqa: E402
+from _support import forecast_time, frozen_datetime, reference_time  # noqa: E402
 
+import app.core.explore_forecasts as explore_forecasts  # noqa: E402
 import app.helper.helper__app_data as app_data_helper  # noqa: E402
 
 app_data_helper.datetime = frozen_datetime(reference_time())
+explore_forecasts.datetime = frozen_datetime(forecast_time())   # the forecast pages' own clock (D-077)
 
 import run_app  # noqa: E402
 
