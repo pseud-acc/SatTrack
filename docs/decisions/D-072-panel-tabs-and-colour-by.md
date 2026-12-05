@@ -38,6 +38,10 @@ Owner, 4 Dec 2026: "Preference is option B"; on phones "B as well".
 - **Key.** On the globe (bottom left, above the time bar) **and** in the Colour tab (owner: "Both (as mocked)"), with
   a count per colour for the objects shown. The constellation key credits "CelesTrak groups (Dr T.S. Kelso), completed
   from GCAT" (D-026, D-047); the owner key credits GCAT. It replaces the status key under the Status buttons.
+  **On phones** the globe's key is compact (owner, 5 Dec 2026, option A of five mocked up at
+  https://claude.ai/artifact/9uMdEnhg9kjyLH3ofPWbjx; the full key covered about a third of the globe): 11 px rows with
+  counts, no title, and the source in a few words ("Source: CelesTrak"); the full line stays in the Colour tab.
+  Rejected: two columns or a one-line strip without counts, and a folded pill (has to be tapped to read).
 - **Colours.** The mock-up's (owner: "Keep them"), as tokens `--st-cat-1`…`6` and `--st-cat-other`: sky blue, yellow,
   orange, red, pale green, pink, and a slate grey; Type keeps D-017's payload / rocket body / debris colours. All are
   at least 3:1 on the panel and on the globe's backdrop (`test_token_contrast`).

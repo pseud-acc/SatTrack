@@ -50,10 +50,11 @@ const COLOUR_BY = {
   orbit: { title: "orbit", field: "orbit_class", values: [["LEO", "LEO", CAT[0]], ["MEO", "MEO", CAT[1]],
            ["GSO", "GSO", CAT[5]], ["GEO", "GEO", CAT[2]], ["VHEO", "VHEO", CAT[4]]], missing: "No orbit class" },
   owner: { title: "owner", field: "owner_country", ranked: true, other: "Other owners",
-           source: "Source: GCAT (J. McDowell)" },
+           source: "Source: GCAT (J. McDowell)", short: "Source: GCAT" },
   // CelesTrak's groups are credited wherever shown (D-026, D-047), as on the details card
   constellation: { title: "constellation", field: "satellite_constellation_name", ranked: true,
-                   other: "Other or none", source: "Source: CelesTrak groups (Dr T.S. Kelso), completed from GCAT" },
+                   other: "Other or none", source: "Source: CelesTrak groups (Dr T.S. Kelso), completed from GCAT",
+                   short: "Source: CelesTrak" },
 };
 const token2 = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || fallback;
 const token = ([name, fallback]) =>
@@ -440,10 +441,12 @@ class Viewer {
         box.append(row);
       }
     };
-    const source = COLOUR_BY[mode].source;
+    const { source, short } = COLOUR_BY[mode];
     for (const [box, heading] of [[this.keyEl, true], [document.getElementById("colour-key"), false]]) {
       fill(box, heading);
       if (box && source) box.append(el("div", "st-key-source", source));
+      // phones show the globe's key compact (owner, 5 Dec 2026: option A), with the source in a few words
+      if (box && short && heading) box.append(el("div", "st-key-source-short", short));
     }
   }
 
