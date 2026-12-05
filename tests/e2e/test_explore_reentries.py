@@ -49,7 +49,7 @@ def test_the_table_shows_one_type_at_a_time(page, base_url):
     for i in range(shown.count()):
         assert "x-rx-k-d" in shown.nth(i).get_attribute("class")
     page.locator('button[data-rx-key="type"][data-rx-val="all"]').click()
-    expect(page.locator(".x-rx-row:visible")).to_have_count(total)
+    expect(page.locator(".x-rx-row:visible")).to_have_count(min(40, total))      # the first page (Show more for the rest)
     assert page.errors == []
 
 
@@ -70,3 +70,40 @@ def test_the_view_fits_a_phone(browser, base_url):
     expect(pg.locator(".x-chart.x-narrow").first).to_be_visible()
     assert pg.locator(".x-rx-row:visible").count() <= 10
     pg.close()
+
+
+def test_the_list_filters_by_how_and_shows_more(page, base_url):
+    """The full list (owner, 5 Dec 2026): a "how" filter over every re-entry, combined with the type filter; "Show
+    more" adds a page; the count says how many are shown of how many match."""
+    open_view(page, base_url)
+    info = page.locator(".x-rx-shown")
+    total = page.locator(".x-rx-row").count()
+    expect(info).to_contain_text(f"of {total:,}")
+    page.locator('button[data-rx-key="status"][data-rx-val="la"]').click()
+    landed = page.locator(".x-rx-row[data-h=\"la\"]").count()
+    assert landed > 0
+    expect(page.locator(".x-rx-row:visible")).to_have_count(min(40, landed))
+    for i in range(page.locator(".x-rx-row:visible").count()):
+        assert page.locator(".x-rx-row:visible").nth(i).get_attribute("data-h") == "la"
+    expect(info).to_contain_text(f"of {landed:,}")
+    page.locator('button[data-rx-key="type"][data-rx-val="p"]').click()
+    both = page.locator(".x-rx-row[data-h=\"la\"][data-k=\"p\"]").count()
+    expect(page.locator(".x-rx-row:visible")).to_have_count(min(40, both))
+    page.locator('button[data-rx-key="status"][data-rx-val="all"]').click()
+    page.locator('button[data-rx-key="type"][data-rx-val="all"]').click()
+    expect(page.locator(".x-rx-row:visible")).to_have_count(min(40, total))
+    if total > 40:
+        page.locator(".x-rx-more").click()
+        expect(page.locator(".x-rx-row:visible")).to_have_count(min(80, total))
+    assert page.errors == []
+
+
+def test_a_phone_shows_ten_at_a_time(browser, base_url):
+    pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    pg.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    expect(pg.locator(".x-rx-row:visible")).to_have_count(10, timeout=TIMEOUT)
+    pg.locator(".x-rx-more").click()
+    expect(pg.locator(".x-rx-row:visible")).to_have_count(20)
+    assert pg.evaluate("document.documentElement.scrollWidth") <= 390
+    pg.close()
+

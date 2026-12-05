@@ -102,8 +102,13 @@
 .x-frame .x-rx-nw { white-space: nowrap; }
 .x-frame .x-rx-muted { color: var(--muted); }
 .x-frame .x-rx-unsure { color: var(--st-cat-2); font-weight: 700; cursor: help; }
-.x-frame [data-rx-type="p"] .x-rx-row:not(.x-rx-k-p), .x-frame [data-rx-type="r"] .x-rx-row:not(.x-rx-k-r),
-.x-frame [data-rx-type="d"] .x-rx-row:not(.x-rx-k-d) { display: none; }
+/* the list's filters and paging are set by assets/09_explore.js (rows get the hidden attribute) */
+.x-frame .x-rx-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.x-frame .x-rx-switch button b { font-weight: 600; color: var(--muted); }
+.x-frame .x-rx-listinfo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.x-frame .x-rx-more { font: inherit; font-size: 14px; padding: 6px 16px; min-height: 36px; border: 1px solid var(--control); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
+.x-frame .x-rx-more:hover { border-color: var(--accent); }
+.x-frame .x-rx-more[hidden], .x-frame .x-rx-table tr[hidden] { display: none; }   /* beats the phone rows' display */
 
 @container (max-width: 700px) {
   .x-frame .x-rx-crow { grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 8px; }
@@ -116,5 +121,4 @@
   .x-frame .x-rx-table td.x-rx-num { font-weight: 400; }
   .x-frame .x-rx-table td:first-child { display: block; }
   .x-frame .x-rx-table td:first-child::before { content: none; }
-  .x-frame [data-rx-type="all"] .x-rx-row:nth-child(n+11) { display: none; }
 }

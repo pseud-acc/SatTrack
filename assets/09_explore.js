@@ -8,7 +8,7 @@
     el.dataset.stLoaded = "1";
     fetch(el.dataset.stFragment, { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-      .then(function (text) { el.innerHTML = text; })
+      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); })
       .catch(function () { el.textContent = "This view could not be loaded."; });
   }
 
@@ -50,6 +50,31 @@
     btn.parentNode.querySelectorAll("button[data-rx-key]").forEach(function (b) {
       b.setAttribute("aria-pressed", b === btn ? "true" : "false");
     });
+    if (group.classList.contains("x-rx-list")) { group.removeAttribute("data-rx-limit"); rxList(group); }
+  });
+
+  // The re-entries list (D-075): every row is in the page; show those the type and "how" filters select, a page at a
+  // time (40 on a laptop, 10 on a phone), with "Show more" and a count.
+  function rxStep(group) { return group.clientWidth < 700 ? 10 : 40; }
+  function rxList(group) {
+    var type = group.getAttribute("data-rx-type") || "all", status = group.getAttribute("data-rx-status") || "all";
+    var limit = parseInt(group.getAttribute("data-rx-limit"), 10) || rxStep(group);
+    var match = 0, shown = 0;
+    group.querySelectorAll("tr.x-rx-row").forEach(function (r) {
+      var ok = (type === "all" || r.getAttribute("data-k") === type) && (status === "all" || r.getAttribute("data-h") === status);
+      if (ok) { match += 1; r.hidden = match > limit; if (!r.hidden) shown += 1; } else { r.hidden = true; }
+    });
+    var info = group.querySelector(".x-rx-shown"), more = group.querySelector(".x-rx-more");
+    if (info) info.textContent = "Showing " + shown.toLocaleString("en-GB") + " of " + match.toLocaleString("en-GB") + ", newest first";
+    if (more) more.hidden = shown >= match;
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest(".x-rx-more") : null;
+    if (!btn) return;
+    var group = btn.closest(".x-rx-list");
+    var limit = parseInt(group.getAttribute("data-rx-limit"), 10) || rxStep(group);
+    group.setAttribute("data-rx-limit", String(limit + rxStep(group)));
+    rxList(group);
   });
 
   var tip = null;
