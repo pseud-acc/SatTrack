@@ -18,7 +18,7 @@ LOW, MED, GSYN, GSTAT, VHIGH = ORBIT_CLASSES   # the data's orbit_class codes (D
 TR = "/sat_visualisation"
 CARD = {"Countries": "/explore/countries", "Launches": "/explore/launches", "Orbits": "/explore/orbits",
         "Constellations": "/explore/constellations", "Satellite systems": "/explore/systems", "Operators": "/explore/operators",
-        "Missions": "/explore/missions", "Space junk": "/explore/junk"}
+        "Missions": "/explore/missions", "Space junk": "/explore/junk", "Re-entries": "/explore/reentries"}
 
 
 def flt(**kw):
@@ -348,8 +348,22 @@ def render(A, topo):
          '<div class="miniicons">' + "".join(f'<span title="{esc(m["name"])}">{icon(m["name"])}</span>' for m in [x for i, x in enumerate(miss) if not (x["name"].startswith("Meteorology") and any(y["name"].startswith("Meteorology") for y in miss[:i]))][:8]) + "</div>"),
         ("Space junk", n(junk), "inactive satellites, rocket bodies and pieces of debris", junkvis),
     ]
+    RX = A.get("reentries")
+    if RX:   # the Re-entries view (D-075), when the re-entry datasets are published: a strip of the last 30 years
+        yrs = list(range(RX["last_year"] - 29, RX["last_year"] + 1))
+        tops = [sum(RX["by_year"].get(y, {}).values()) for y in yrs]
+        mx = max(max(tops), 1)
+        spark = ('<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">'
+                 + "".join(f'<rect x="{i * 100 / len(yrs) + .3:.2f}" y="{24 - 24 * v / mx:.2f}" width="{100 / len(yrs) - .6:.2f}" height="{24 * v / mx:.2f}"/>'
+                           for i, v in enumerate(tops)) + "</svg>")
+        cards.append(("Re-entries", n(RX["recent_count"]) if "recent_count" in RX else n(RX["total"]),
+                      "objects came down in the last 12 months" if "recent_count" in RX else "objects have come down", spark))
+    NUM = {8: "Eight", 9: "Nine"}
+    lede = (f"{NUM.get(len(cards), len(cards))} views of what is in orbit today and of what has come down. Every figure is "
+            "counted from the data SatTrack publishes." if RX else
+            "Eight views of what is in orbit today. Every figure is counted from the same data as the globe.")
     summary = frame("explore", "explore",
-                    '<h1 class="ptitle">Explore the catalogue</h1><p class="plede">Eight views of what is in orbit today. Every figure is counted from the same data as the globe.</p>'
+                    '<h1 class="ptitle">Explore the catalogue</h1><p class="plede">' + lede + '</p>'
                     '<div class="cards">' + "".join(
                         f'<a class="card" href="{CARD[t]}"><div class="cvis">{vis}</div><div class="ctitle">{t}<span class="arrow">→</span></div>'
                         f'<div class="cfig"><strong>{fig}</strong> {line}</div></a>' for t, fig, line, vis in cards) + "</div>")
@@ -840,4 +854,7 @@ def render(A, topo):
     quick = '<div class="frame"><div class="qcards">' + "".join(QL) + "</div></div>" if QL else ""
     views = {"summary": summary, "countries": countries, "launches": launches, "orbits": orbits, "missions": missions,
              "constellations": constellations, "operators": operators, "quick": quick, "systems": systems, "junk": junkpage}
+    if RX:
+        from app.core.explore_reentries import render as render_reentries
+        views["reentries"] = render_reentries(RX, topo)
     return {k: _prefix(v) for k, v in views.items()}

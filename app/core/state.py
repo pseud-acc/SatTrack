@@ -58,13 +58,14 @@ LIST_COLUMNS = list(dict.fromkeys(["satcat_id", "object_name", "object_id", "obj
                                    *OMM_FIELDS_OBJECTS.values()]))
 
 
-def _detail_records(dataset):
-    '''object_detail's records from the app's copy ({encoding: {"body", "sha256"}}), or None when the dataset isn't
-    published or can't be read: the home page then leaves out what needs it (D-059).'''
+def _detail_records(dataset, name="object_detail"):
+    '''A dataset's records from the app's copy ({encoding: {"body", "sha256"}}), or None when the dataset isn't
+    published or can't be read: the pages then leave out what needs it (object_detail: D-059; the re-entry
+    datasets: D-064, D-075).'''
     import gzip
     try:
         doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
-        return doc["records"] if doc.get("dataset") == "object_detail" else None
+        return doc["records"] if doc.get("dataset") == name else None
     except Exception:   # absent or unreadable: optional
         return None
 
@@ -230,7 +231,10 @@ def initialise_app_data():
     summary = build_summary(objects_doc["records"], detail_records)
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
     # the catalogue is too thin to draw (a cut-down data set): the pages then fall back to their plain tables.
-    explore_html = draw_explore(objects_doc["records"], detail_records)
+    # The Re-entries view (D-075) reads the three re-entry datasets, each optional (D-064)
+    reentry = {name: _detail_records(datasets.get(name), name)
+               for name in ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")}
+    explore_html = draw_explore(objects_doc["records"], detail_records, reentry)
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -285,11 +289,21 @@ def initialise_app_data():
 
     return app_data
 
-def draw_explore(objects, details):
-    """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn."""
+def draw_explore(objects, details, reentry=None):
+    """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn.
+    reentry: {dataset name: records or None} for the Re-entries view (D-075); without reentry_summary there is no
+    such view, and a fault in it leaves the other views drawn."""
     agg = build_explore(objects, details)
     if not agg:
         return {}
+    from app.core import explore_reentries
+    try:
+        r = reentry or {}
+        agg["reentries"] = explore_reentries.build(r.get("reentries_recent"), r.get("reentry_summary"),
+                                                   r.get("reentry_launch_cohorts"))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
+        print(f" - Re-entries view not drawn ({type(error).__name__}: {error})")
+        agg["reentries"] = None
     world = json.loads((Path(__file__).parent / "data" / "world_110m.json").read_text(encoding="utf-8"))
     try:
         return with_questions(agg, render_explore(agg, world))

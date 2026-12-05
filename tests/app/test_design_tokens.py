@@ -51,10 +51,10 @@ def test_assets_load_in_order():
     names = sorted(p.name for p in ASSETS.glob("*.css"))
     assert names == ["01_bootstrap-5.3.8.min.css", "02_source-sans-3.css", "03_tokens.css", "04_shell.css",
                      "05_panel.css", "06_home.css", "08_explore.css", "08_explore_faq.css", "08_explore_more.css",
-                     "08_satellite.css"]
+                     "08_explore_reentries.css", "08_satellite.css"]
 
 
-@pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/06_home.css", "assets/08_satellite.css",
+@pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/06_home.css", "assets/08_satellite.css", "assets/08_explore_reentries.css",
                                  "static/viewer/viewer.css"])
 def test_component_styles_use_only_tokens(rel):
     """The filter panel's (3.12 step 3) and the Cesium viewer's (step 4) styles take every colour from the tokens:

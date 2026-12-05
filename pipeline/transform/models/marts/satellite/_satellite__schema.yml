@@ -798,6 +798,12 @@ models:
       - name: current_owner_state_code
         data_type: varchar
         description: '{{ doc("col__current_owner_state_code") }}'
+      - name: satellite_program
+        data_type: varchar
+        description: '{{ doc("col__satellite_program") }}'
+      - name: satellite_program_family
+        data_type: varchar
+        description: '{{ doc("col__satellite_program_family") }}'
       - name: gcat_updated_at
         data_type: timestamp
         description: '{{ doc("col__gcat_updated_at") }}'

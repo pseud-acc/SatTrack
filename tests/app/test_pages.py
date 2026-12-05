@@ -133,7 +133,7 @@ def test_explore_menu_lists_every_view():
     from app.layouts.layout_pages import explore_links
     assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/explore")] + [
         (k, f"/explore/{k}") for k in ("constellations", "systems", "operators", "countries", "missions", "orbits",
-                                       "launches", "junk")]
+                                       "launches", "junk", "reentries")]
 
 
 def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
