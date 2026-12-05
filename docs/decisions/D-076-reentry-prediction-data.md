@@ -100,6 +100,7 @@ on the satellite details ("worth it"). Prototype: https://claude.ai/artifact/U1L
   more messages than expected (the dataset passes a few hundred kilobytes).
 - Space-Track changes the `tip` limits, fields or its redistribution text.
 - The run moves to every 6 hours: check the 55-minute rule and the 10-day look-back still fit.
+  (Fired 5 Dec 2026: checked in [D-078](D-078-pipeline-every-6-hours.md); both fit.)
 - The 60-day decay forecast is wanted (option B): a second class with its own weekly limit.
 
 ## Related

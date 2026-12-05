@@ -18,7 +18,7 @@ SatTrack (`pseud-acc/SatTrack`, live at https://www.sattrackapp.com) is a free, 
 | `docs/DECISIONS.md` | Architecture decisions and why they were made | |
 | `docs/architecture.md` | How the pipeline, AWS, GitHub, Heroku and the data publishers connect (diagram) | |
 
-Data flow: EventBridge (daily) → GitHub Actions `pipeline.yml` (OIDC role, Space-Track login from Secrets Manager)
+Data flow: EventBridge (every 6 hours, D-078) → GitHub Actions `pipeline.yml` (OIDC role, Space-Track login from Secrets Manager)
 → `pipeline/run_pipeline.py` → private S3 bucket (`app/` CSVs, warehouse, manifest, logs) → the app reads `app/`
 at start-up with a read-only key. No data is ever committed to the repo.
 

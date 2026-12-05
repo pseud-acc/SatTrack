@@ -13,7 +13,7 @@ Read the records a feature touches before scoping it.
 
 | ID | Decision | Status | Date | Record |
 |---|---|---|---|---|
-| [D-001](#d-001-count-the-12-hour-gate-from-the-last-promoted-run) | Count the 12-hour gate from the last promoted run | Accepted | 2026-11-20 | [record](decisions/D-001-gate-from-last-promoted-run.md) |
+| [D-001](#d-001-count-the-12-hour-gate-from-the-last-promoted-run) | Count the 12-hour gate from the last promoted run | Accepted; the gate's length amended by D-078 (3 hours) | 2026-11-20 | [record](decisions/D-001-gate-from-last-promoted-run.md) |
 | [D-002](#d-002-keep-the-first-row-of-a-repeated-gcat-jcat) | Keep the first row of a repeated GCAT JCAT | Accepted | 2026-11-21 | [record](decisions/D-002-first-row-of-repeated-gcat-jcat.md) |
 | [D-003](#d-003-carry-omm-elements-in-the-tracking-mart-only) | Carry OMM elements in the tracking mart only | Accepted | 2026-11-21 | [record](decisions/D-003-omm-elements-in-tracking-mart.md) |
 | [D-004](#d-004-propagate-from-omm-keep-tle-lines-as-a-one-release-fallback) | Propagate from OMM; keep TLE lines as a one-release fallback | Accepted | 2026-11-21 | [record](decisions/D-004-propagate-from-omm.md) |
@@ -1409,4 +1409,41 @@ Space-Track stage on a TIP problem; a unit of its own; one record per object; co
 
 **Evidence.** Space-Track's published example (the fixture), 18 ingest tests with a fake session, a local build of
 the models on a warehouse copy, export tests. No real response yet: the first scheduled run is the proof.
+
+## D-078 The pipeline runs every 6 hours
+**Status:** Accepted for the schedule, 2026-12-05 (owner: "Yes - go for it"); the numbers that follow from it are
+proposed in the PR. **Component:** the EventBridge rule and its alarm (`infra/aws/sattrack-scheduler.yaml`), the run
+gate (`infra/state/sattrack_state.py`), the run report's limits, GCAT's fetch guard, the Space-Track freshness limits.
+Record: [D-078](decisions/D-078-pipeline-every-6-hours.md). Amends D-001 (the gate's length). (D-077 is reserved
+for another PR.)
+
+**Context.** One run a day at 03:17 UTC. The owner wants fresher element sets for low orbits and fresher re-entry
+forecasts (D-076). Seven numbers were set for a daily run: left alone, the 12-hour gate would skip three runs in
+four and the boxscore freshness limit would email a false warning on two.
+
+**Decision.** Dispatch at 03:17, 09:17, 15:17 and 21:17 UTC (`cron(17 3,9,15,21 * * ? *)`), applied by the owner
+as a stack update that passes the schedule as a parameter; nothing changes in production until then. The gate is 3
+hours (half the interval, as before). The "no successful dispatch" alarm looks at 8 hours and is renamed `...-8h`;
+the rule keeps the name `sattrack-daily-dispatch`, because renaming it would replace it and restart its metrics.
+Positions older than 8 hours are a problem. Freshness: `gp` 8 hours, `boxscore` its own 30 hours, the rest
+unchanged. GCAT is fetched once a day (guard 20 hours, was 6, which sat exactly on the new interval); boxscore and
+CelesTrak already were. Space-Track is asked for GP and TIP four times a day against a limit of once an hour each.
+
+**Open.** A running app does not load what a run publishes: it reads its data when a dyno starts, and nothing
+restarts it after a run. Visitors who wake a sleeping dyno get the latest run; visitors on an awake dyno keep what
+it started with until Heroku's daily restart or a deploy. Options in the record: un-park PR #108 (D-069,
+recommended), restart the dynos from the workflow, or leave it. Visitor-facing "updated daily" wording is left
+until that is decided.
+
+**Rejected.** A 5-hour or 1-hour gate, or none; GCAT on every run; renaming the rule; `rate(6 hours)`; other times
+of day.
+
+**Consequences.** Up to four failure emails a day in an outage; a standing warning would email four times a day
+(D-037's trigger, nothing warns today); about 24 GB in S3 where there were about 7 (estimated from one run's
+measured upload sizes), still well under a dollar a month at list price. Merge before applying the stack.
+
+**Evidence.** `pipeline/ingestion/tests/test_run_cadence.py` (the cron, the alarm, the gate and every source's
+guard and freshness limit against the 6-hour interval, with two simulated weeks of runs), the state script's and
+the report's tests; run sizes and durations from the public logs of the 1 to 5 Dec runs. Not shown: the stack
+update and a real 6-hourly day.
 

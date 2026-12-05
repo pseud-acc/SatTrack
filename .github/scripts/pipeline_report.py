@@ -13,7 +13,7 @@ A problem is any of:
   * committing the state to S3 failed
   * the published positions are older than MAX_POSITIONS_AGE_H, or the details older than MAX_DETAILS_AGE_D
 A warning is a dbt check at warn severity or a source past its freshness limit, in a run with no problem.
-A run skipped by the 12-hour gate is neither: a run's data went live less than 12 hours ago.
+A run skipped by the run gate is neither: a run's data went live less than GATE_HOURS hours ago.
 
 Inputs (environment): SATTRACK_DATA_DIR, GATE ('true' if the pipeline ran), PIPELINE_EXIT, PUSH_OUTCOME,
 GITHUB_STEP_SUMMARY and GITHUB_OUTPUT (set by Actions).
@@ -26,8 +26,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-MAX_POSITIONS_AGE_H = 30      # daily run at 03:17 UTC, plus slack for a late or retried run
+MAX_POSITIONS_AGE_H = 8       # a run every 6 hours (D-078), plus 2 hours of slack for a late or retried run
 MAX_DETAILS_AGE_D = 14        # owner's rule: GCAT details may be up to 14 days stale
+GATE_HOURS = 3                # infra/state/sattrack_state.py MIN_HOURS_BETWEEN_RUNS (kept equal by test_run_cadence.py)
 
 STAGE = re.compile(r"^  (\S+)\s+(ok|warn|error|held|skipped|failed|crashed|fail)\b", re.I)
 SINCE = r"(?: since (\d{4}-\d\d-\d\d \d\d:\d\d) UTC \((\d+) runs?\))?"   # runlog.since_suffix
@@ -69,7 +70,8 @@ def main() -> int:
     lines, problems, warnings = [], [], []
 
     if os.environ.get("GATE") != "true":
-        msg = "Pipeline skipped by the 12-hour gate: a run's data went live less than 12 hours ago."
+        msg = (f"Pipeline skipped by the {GATE_HOURS}-hour gate: a run's data went live less than {GATE_HOURS} "
+               "hours ago.")
         print(msg)
         _summary([f"**Skipped.** {msg}"])
         _output(status="skipped", body=msg)
