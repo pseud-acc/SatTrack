@@ -222,6 +222,7 @@ def test_viewer_writes_data_strings_with_text_content_only():
             assert sink not in src, f"{name} uses {sink}"
         code = "\n".join(line for line in src.splitlines() if not line.lstrip().startswith("//"))
         hosts = set(re.findall(r"https?://([^/\"'`\s]+)", code))
-        # the only absolute URLs are the credit links' targets (opened by the user, never fetched)
+        # the only absolute URLs are the credit links' targets (opened by the user, never fetched) and the SVG
+        # namespace the map tools' icons are drawn in (a name, never fetched; D-079)
         assert hosts <= {"www.space-track.org", "planet4589.org", "cesium.com", "github.com",
-                         "www.naturalearthdata.com"}, hosts
+                         "www.naturalearthdata.com", "www.w3.org"}, hosts

@@ -38,10 +38,29 @@ function(config, filters) {
 """
 
 
+# Globe | Flat map are view tabs (owner, 6 Dec 2026, D-079): the tab tells the viewer which map to show. Remembered on
+# the bridge for a viewer that isn't loaded yet (it reads it once ready); the List tab leaves the map as it was.
+MODE = """
+function(tab) {
+    var mode = tab === "flat" ? "2d" : (tab === "globe" ? "3d" : null);
+    if (!mode) { return window.dash_clientside.no_update; }
+    var bridge = window.sattrackViewerBridge = window.sattrackViewerBridge || {};
+    bridge.mode = mode;
+    if (window.sattrackViewer && window.sattrackViewer.setMode) { window.sattrackViewer.setMode(mode); }
+    return mode;
+}
+"""
+
+
 def register(app):
     app.clientside_callback(
         BRIDGE,
         Output("viewer-bridge", "data"),
         Input("viewer-config", "data"),
         Input("filter-spec", "data"),
+    )
+    app.clientside_callback(
+        MODE,
+        Output("viewer-mode", "data"),
+        Input("sat-viz-tabs", "active_tab"),
     )
