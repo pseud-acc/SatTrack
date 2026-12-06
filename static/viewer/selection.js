@@ -251,6 +251,8 @@ export class Selection {
     this.v.call({ type: "pin", index: null }).catch(() => {});
     if (this.toggles.follow) this.setFollow(false);
     this.toggles = { orbit: false, ground: false, follow: false };
+    if (this.v.solo) { this.v.solo = false; this.v.apply(this.v.simTime()); }   // "Only this" ends with the selection
+    for (const b of Object.values(this.buttons || {})) b.setAttribute("aria-pressed", "false");
     this.clearLines();
     this.ring.show = false; this.nameLabel.show = false;
     if (updateHash) this.setHash("");
@@ -294,7 +296,8 @@ export class Selection {
     }
     if (this.toggles.follow) {
       const C = this.C, cam = this.v.widget.scene.camera, h = this.v.handles[this.index];
-      if (h && h.show) {
+      if (h && h.show && this.S.sceneMode === "2d") this.centreFlat(h.position);   // D-079
+      else if (h && h.show) {
         const offset = C.Cartesian3.clone(cam.position);
         cam.lookAtTransform(C.Transforms.eastNorthUpToFixedFrame(h.position), offset);
       }
@@ -346,7 +349,7 @@ export class Selection {
   place() {
     const h =this.index === null ? null : this.v.handles[this.index];
     const shown = !!(h && h.show);
-    this.ring.show = shown; this.nameLabel.show = shown;
+    this.ring.show = shown; this.nameLabel.show = shown && !this.flat;   // the flat map writes the name in HTML (D-079)
     if (shown) { this.ring.position = h.position; this.nameLabel.position = h.position; }
   }
 
@@ -437,7 +440,9 @@ export class Selection {
   async nearbyLabels() {
     const C = this.C, scene = this.v.widget.scene, cam = scene.camera;
     const height = scene.globe.ellipsoid.cartesianToCartographic(cam.positionWC);
-    const close = height && height.height < NEAR_LABEL_HEIGHT_M;
+    // Not on the flat map (D-079): its camera has no height or distance to measure "near" with, and Cesium would cut
+    // these labels off at the 180-degree seam
+    const close = !this.flat && height && height.height < NEAR_LABEL_HEIGHT_M;
     if (!close) {
       if (this.near.length) { this.near.forEach((l) => this.labels.remove(l)); this.near = []; this.nearIdx = []; scene.requestRender(); }
       this.S.nearLabels = [];
@@ -466,10 +471,57 @@ export class Selection {
     scene.requestRender();
   }
 
+  // Follow on the flat map (D-079). The map slides so the object stays in the middle; the zoom is the
+  // visitor's (the 3D follow camera would lock it), so only the centre moves and the width shown is kept.
+  centreFlat(position) {
+    const C = this.C, scene = this.v.widget.scene, cam = scene.camera, f = cam.frustum;
+    const carto = C.Cartographic.fromCartesian(position, undefined, this.flatCarto || (this.flatCarto = new C.Cartographic()));
+    if (!carto) return;
+    const xy = scene.mapProjection.project(carto, this.flatXY || (this.flatXY = new C.Cartesian3()));
+    cam.position.x = xy.x; cam.position.y = xy.y;
+  }
+
+  // D-079: the flat map shows one line, the ground track (where the object passes over the map). The orbit's
+  // ellipse belongs to the globe: flattened, it is a second wave beside the ground track that follows no real path.
+  // D-079: Cesium draws the flat map as two halves that meet at 180 degrees and cuts a label off at that line
+  // (the name vanished east of Australia: owner, 6 Dec 2026). On the flat map the name is an HTML element instead,
+  // placed on the dot after every frame.
+  placeFlatName() {
+    const e = this.flatName, h = this.index === null ? null : this.v.handles[this.index];
+    const w = this.flat && h && h.show ? this.C.SceneTransforms.worldToWindowCoordinates(this.v.widget.scene, h.position) : null;
+    if (!w) { if (!e.hidden) e.hidden = true; this.S.flatName = null; return; }
+    const text = this.nameLabel.text;
+    if (e.textContent !== text) e.textContent = text;
+    e.style.transform = `translate(${Math.round(w.x + 10)}px, ${Math.round(w.y - 24)}px)`;
+    if (e.hidden) e.hidden = false;
+    this.S.flatName = { text, x: w.x, y: w.y };
+  }
+
+  modeChanged(mode) {
+    const flat = this.flat = mode === "2d";
+    if (!this.flatName) {
+      const e = this.flatName = document.createElement("div");
+      e.className = "sattrack-viewer-flatname"; e.hidden = true;
+      this.v.container.firstElementChild.after(e);
+      this.v.widget.scene.postRender.addEventListener(() => this.placeFlatName());
+    }
+    this.place();
+    if (this.buttons && this.buttons.orbit) this.buttons.orbit.hidden = flat;
+    if (flat && this.toggles.orbit) {
+      this.toggles.orbit = false; this.toggles.ground = true;
+      this.buttons.orbit.setAttribute("aria-pressed", "false"); this.buttons.ground.setAttribute("aria-pressed", "true");
+    }
+    if (this.index !== null && (this.toggles.orbit || this.toggles.ground)) { this.clearLines(); this.drawLines(this.v.simTime()); }
+  }
+
   setFollow(on) {
     const C = this.C, cam = this.v.widget.scene.camera;
     this.toggles.follow = on;
-    if (!on) cam.lookAtTransform(C.Matrix4.IDENTITY);
+    if (this.S.sceneMode === "2d") {
+      cam.lookAtTransform(C.Matrix4.IDENTITY);
+      const h = this.v.handles[this.index];
+      if (on && h && h.show) this.centreFlat(h.position);
+    } else if (!on) cam.lookAtTransform(C.Matrix4.IDENTITY);
     else {
       const h = this.v.handles[this.index];
       if (h && h.show) {
@@ -564,7 +616,7 @@ export class Selection {
     this.factsEl = el("dl", "sattrack-select-facts");
     const actions = el("div", "sattrack-select-actions");
     this.buttons = {};
-    for (const [key, text] of [["orbit", "Orbit"], ["ground", "Ground track"], ["follow", "Follow"]]) {
+    for (const [key, text] of [["orbit", "Orbit"], ["ground", "Ground track"], ["follow", "Follow"], ["solo", "Only this"]]) {
       const b = el("button", "sattrack-select-toggle", text);
       b.type = "button"; b.id = `sattrack-select-${key}`; b.setAttribute("aria-pressed", "false");
       b.addEventListener("click", () => this.toggle(key));
@@ -621,7 +673,15 @@ export class Selection {
     if (this.index === null) return;
     const on = !this.toggles[key];
     if (key === "follow") this.setFollow(on);
-    else {
+    else if (key === "solo") {   // "Only this" (D-079): hide every other object; show the ground track so there is a path to read
+      this.toggles.solo = this.v.solo = on;
+      if (on && !this.toggles.orbit && !this.toggles.ground) {
+        this.toggles.ground = true; this.buttons.ground.setAttribute("aria-pressed", "true");
+        this.drawLines(this.v.simTime());
+      }
+      this.v.apply(this.v.simTime());
+      this.v.widget.scene.requestRender();
+    } else {
       this.toggles[key] = on;
       if (!this.toggles.orbit && !this.toggles.ground) { this.clearLines(); this.v.widget.scene.requestRender(); }
       else this.drawLines(this.v.simTime());

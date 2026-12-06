@@ -477,6 +477,7 @@ PANEL_CONTROLS = {
     "sattrack-select-orbit": "test_toggles_draw_the_orbit_and_ground_track_and_follow_moves_the_camera",
     "sattrack-select-ground": "test_toggles_draw_the_orbit_and_ground_track_and_follow_moves_the_camera",
     "sattrack-select-follow": "test_toggles_draw_the_orbit_and_ground_track_and_follow_moves_the_camera",
+    "sattrack-select-solo": "test_only_this_hides_every_other_object_until_it_is_switched_off",
     "sattrack-select-link": "test_link_and_cite_copy_text",
     "sattrack-select-cite": "test_link_and_cite_copy_text",
     "sattrack-select-page": "test_the_page_link_opens_the_selected_objects_page",
@@ -596,6 +597,8 @@ GLOBE_CONTROLS = {
     "sattrack-zoom-out": "test_zoom_buttons_move_the_camera_in_and_out",
     "sattrack-reset-view": "test_reset_view_returns_to_the_whole_earth_and_stops_follow",
     "sattrack-fullscreen": "test_full_screen_fills_the_window_with_a_filter_drawer",
+    "sattrack-mode-3d": "test_the_switch_lays_the_same_objects_on_a_flat_map_and_back",
+    "sattrack-mode-2d": "test_the_switch_lays_the_same_objects_on_a_flat_map_and_back",
 }
 
 
@@ -661,3 +664,177 @@ def test_no_hover_orbit_on_touch_screens(browser, viewer_url):
         assert pg.evaluate("window.sattrackViewer.hoverOrbit") is None
     finally:
         context.close()
+
+
+# ---- the flat map (roadmap 3.5, D-079) ---------------------------------------------------------------------------------
+
+def to_view(page, mode):
+    """Press Globe ("3d") or Flat map ("2d") and wait for the view to settle."""
+    page.locator(f"#sattrack-mode-{mode}").click()
+    wait_until(page, f"() => window.sattrackViewer.sceneMode === '{mode}' && window.sattrackViewer.morphing === false")
+    page.wait_for_timeout(300)
+
+
+def a_low_object(page):
+    """A shown object in low Earth orbit: its ground track moves fast enough to see Follow work."""
+    shown = set(page.evaluate("window.sattrackViewer.shownIds()"))
+    return next(r["satcat_id"] for r in sample_records()["records"] if r["satcat_id"] in shown and r["orbit_class"] == "LEO")
+
+
+def select(page, satcat_id):
+    page.evaluate(f"window.sattrackViewer.selectSatcat({satcat_id}, {{fly: false}})")
+    wait_until(page, f"() => window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === {satcat_id}"
+                     " && window.sattrackViewer.selection.live")
+
+
+def test_the_switch_lays_the_same_objects_on_a_flat_map_and_back(page, viewer_url):
+    """Roadmap 3.5, D-079: Globe / Flat map. The flat map shows the same objects, the whole world at once, laid out by
+    longitude and latitude at one scale (checked with the worker's positions, themselves checked against sgp4 above);
+    Globe brings the globe back as it opened."""
+    open_viewer(page, viewer_url)
+    start = page.evaluate("window.sattrackViewer.cameraHeight()")
+    shown = page.evaluate("window.sattrackViewer.shownIds()")
+    expect(page.locator("#sattrack-mode-3d")).to_have_attribute("aria-pressed", "true")
+    to_view(page, "2d")
+    expect(page.locator("#sattrack-mode-2d")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#sattrack-mode-3d")).to_have_attribute("aria-pressed", "false")
+    assert page.evaluate("window.sattrackViewer.shownIds()") == shown
+    # paused, so each dot stays where its position was read
+    page.locator("#sattrack-time-play").click()
+    wait_until(page, "() => !window.sattrackViewer.timeState().playing && window.sattrackViewer.timeState().settled")
+    page.wait_for_timeout(500)
+    iso = page.evaluate("new Date(window.sattrackViewer.timeState().ms).toISOString()")
+    box = page.locator("#globe canvas").first.bounding_box()
+    spots = []
+    for satcat_id in shown[:60]:
+        pos = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})")
+        state = page.evaluate(f"window.sattrackViewer.stateAt({satcat_id}, '{iso}')")
+        assert pos and 0 <= pos["x"] <= box["width"] and 0 <= pos["y"] <= box["height"], (satcat_id, pos)   # whole world in view
+        spots.append((state["lon"], state["lat"], pos["x"], pos["y"]))
+    # one scale both ways: pixels per degree from the two objects furthest apart in longitude, then every other one
+    west, east = min(spots), max(spots)
+    scale = (east[2] - west[2]) / (east[0] - west[0])
+    assert scale > 0
+    for lon, lat, x, y in spots:
+        assert abs((x - west[2]) - (lon - west[0]) * scale) < 3, (lon, lat, x, y)
+        assert abs((y - west[3]) + (lat - west[1]) * scale) < 3, (lon, lat, x, y)      # north is up
+    to_view(page, "3d")
+    wait_until(page, f"() => Math.abs(window.sattrackViewer.cameraHeight() - {start}) < {start} * 0.05")
+    assert page.evaluate("window.sattrackViewer.shownIds()") == shown
+    assert page.errors == []
+
+
+def test_on_the_flat_map_the_line_is_the_ground_track_not_the_orbit(page, viewer_url):
+    """Owner, 6 Dec 2026: on a flat map people expect the path over the map. An orbit switched on over the globe
+    becomes the ground track, the Orbit button is not offered there, and resting the pointer draws a ground track."""
+    open_viewer(page, viewer_url)
+    select(page, a_low_object(page))
+    page.locator("#sattrack-select-orbit").click()
+    wait_until(page, "() => (window.sattrackViewer.selectionLines || []).some(l => l.kind === 'orbit')")
+    to_view(page, "2d")
+    expect(page.locator("#sattrack-select-orbit")).to_be_hidden()
+    expect(page.locator("#sattrack-select-ground")).to_have_attribute("aria-pressed", "true")
+    wait_until(page, "() => { const l = window.sattrackViewer.selectionLines || [];"
+                     " return l.length === 1 && l[0].kind === 'ground' && l[0].points > 100; }")
+    assert page.evaluate("window.sattrackViewer.selection.toggles") == {"orbit": False, "ground": True, "follow": False}
+    page.locator("#sattrack-select-close").click()
+    point_at_a_shown_object(page)
+    wait_until(page, "() => !!window.sattrackViewer.hoverOrbit")
+    assert page.evaluate("window.sattrackViewer.hoverOrbit.kind") == "ground"
+    page.evaluate("window.sattrackViewer.pointAt(2, 2)")
+    to_view(page, "3d")
+    select(page, a_low_object(page))
+    expect(page.locator("#sattrack-select-orbit")).to_be_visible()
+    expect(page.locator("#sattrack-select-ground")).to_have_attribute("aria-pressed", "false")   # closing the card reset it
+    assert page.errors == []
+
+
+def test_follow_on_the_flat_map_keeps_the_object_centred_and_the_zoom_free(page, viewer_url):
+    """Owner, 6 Dec 2026: "2d map doesnt allow me to zoom in or out when following a satellite". The map slides under
+    the object; + and the mouse wheel still zoom."""
+    open_viewer(page, viewer_url)
+    to_view(page, "2d")
+    satcat_id = a_low_object(page)
+    select(page, satcat_id)
+    page.locator("#sattrack-select-follow").click()
+    box = page.locator("#globe canvas").first.bounding_box()
+
+    def centred():
+        pos = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})")
+        return pos and abs(pos["x"] - box["width"] / 2) < 2 and abs(pos["y"] - box["height"] / 2) < 2
+
+    page.wait_for_timeout(500)
+    assert centred()
+    wide = page.evaluate("window.sattrackViewer.cameraHeight()")
+    page.locator("#sattrack-zoom-in").click()
+    wait_until(page, f"() => window.sattrackViewer.cameraHeight() < {wide} * 0.7")
+    near = page.evaluate("window.sattrackViewer.cameraHeight()")
+    page.mouse.move(box["x"] + box["width"] / 3, box["y"] + box["height"] / 2)
+    page.mouse.wheel(0, 600)                                                         # wheel out
+    wait_until(page, f"() => window.sattrackViewer.cameraHeight() > {near} * 1.1")
+    page.wait_for_timeout(1500)                                                      # the object has moved on
+    assert centred()
+    assert page.evaluate("window.sattrackViewer.selection.toggles.follow") is True
+    to_view(page, "3d")                                                              # the two Follows differ: off on a switch
+    expect(page.locator("#sattrack-select-follow")).to_have_attribute("aria-pressed", "false")
+    assert page.errors == []
+
+
+def test_only_this_hides_every_other_object_until_it_is_switched_off(page, viewer_url):
+    """Owner, 6 Dec 2026: one satellite "without all the noise". Only this hides the rest and shows the ground track;
+    picking another object shows only that one; switching it off, or closing the card, brings the others back."""
+    open_viewer(page, viewer_url)
+    shown = page.evaluate("window.sattrackViewer.shownIds()")
+    first, second = shown[0], shown[1]
+    for mode in ("3d", "2d"):
+        if mode == "2d":
+            to_view(page, "2d")
+        select(page, first)
+        page.locator("#sattrack-select-solo").click()
+        expect(page.locator("#sattrack-select-solo")).to_have_attribute("aria-pressed", "true")
+        wait_until(page, f"() => JSON.stringify(window.sattrackViewer.shownIds()) === '[{first}]'")
+        expect(page.locator("#sattrack-select-ground")).to_have_attribute("aria-pressed", "true")
+        wait_until(page, "() => (window.sattrackViewer.selectionLines || []).some(l => l.kind === 'ground')")
+        expect(page.locator(".sattrack-viewer-status")).to_have_text("1 object shown")
+        select(page, second)
+        wait_until(page, f"() => JSON.stringify(window.sattrackViewer.shownIds()) === '[{second}]'")
+        page.locator("#sattrack-select-solo").click()
+        wait_until(page, f"() => window.sattrackViewer.shownIds().length === {len(shown)}")
+        page.locator("#sattrack-select-solo").click()
+        wait_until(page, "() => window.sattrackViewer.shownIds().length === 1")
+        page.locator("#sattrack-select-close").click()
+        wait_until(page, f"() => window.sattrackViewer.shownIds().length === {len(shown)}")
+        select(page, first)
+        expect(page.locator("#sattrack-select-solo")).to_have_attribute("aria-pressed", "false")
+        expect(page.locator("#sattrack-select-ground")).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate("window.sattrackViewer.selectionLines || []") == []
+        page.locator("#sattrack-select-close").click()
+    assert page.errors == []
+
+
+def test_the_name_is_drawn_whole_beside_the_object_on_the_flat_map(page, viewer_url):
+    """Owner, 6 Dec 2026: the name vanished where the flat map's two halves meet (180 degrees). There it is page text
+    placed on the dot; checked by eye of the browser: hiding it changes the picture, so it is not behind the map."""
+    open_viewer(page, viewer_url)
+    satcat_id = a_low_object(page)
+    select(page, satcat_id)
+    name = page.locator(".sattrack-viewer-flatname")
+    assert name.count() == 0 or name.is_hidden()                                     # the globe keeps its own label
+    to_view(page, "2d")
+    page.locator("#sattrack-select-follow").click()                                  # holds the dot still on screen
+    page.locator("#sattrack-time-play").click()
+    wait_until(page, "() => !window.sattrackViewer.timeState().playing && window.sattrackViewer.timeState().settled")
+    page.wait_for_timeout(500)
+    expect(name).to_be_visible()
+    expect(name).to_have_text(page.evaluate("window.sattrackViewer.selection.name"))
+    pos, box = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})"), name.bounding_box()
+    canvas = page.locator("#globe canvas").first.bounding_box()
+    assert 0 < box["x"] - (canvas["x"] + pos["x"]) < 20 and abs(box["y"] + box["height"] / 2 - (canvas["y"] + pos["y"])) < 30
+    with_name = page.screenshot(clip=box)
+    page.evaluate("document.querySelector('.sattrack-viewer-flatname').style.visibility = 'hidden'")
+    assert page.screenshot(clip=box) != with_name
+    page.evaluate("document.querySelector('.sattrack-viewer-flatname').style.visibility = ''")
+    assert page.evaluate("window.sattrackViewer.nearLabels || []") == []            # no nearby labels on the flat map
+    to_view(page, "3d")
+    expect(name).to_be_hidden()
+    assert page.errors == []

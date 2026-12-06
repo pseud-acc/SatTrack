@@ -298,6 +298,7 @@ class Viewer {
     this.stage(3);
     if (this.destroyed) return;
     S.count = m.count;
+    S.sceneMode = "3d";   // every mount opens on the globe
     S.generatedAt = m.generatedAt;
     S.clockOffsetMs = await clock;
     this.ids = m.ids;
@@ -488,7 +489,7 @@ class Viewer {
     const t1 = performance.now();
     this.apply(t);
     if (this.selection) this.selection.frame(t);
-    if (this.hoverLines && this.hoverLines.length) this.earthTurn(t - this.hoverT0, this.hoverLines.modelMatrix);
+    if (this.hoverLines && this.hoverLines.length && !this.hoverFlat) this.earthTurn(t - this.hoverT0, this.hoverLines.modelMatrix);
     push(S.applyMs, performance.now() - t1);
   }
 
@@ -636,7 +637,7 @@ class Viewer {
     let shown = 0, bad = 0;
     for (let i = 0; i < handles.length; i++) {
       const h = handles[i];
-      if (!mask[i] && i !== pinned) { if (h.show) h.show = false; continue; }
+      if ((!mask[i] || this.solo) && i !== pinned) { if (h.show) h.show = false; continue; }   // solo: the card's "Only this" (D-079)
       const j = 3 * i;
       let x = a.pos[j] + (b.pos[j] - a.pos[j]) * f, y = a.pos[j + 1] + (b.pos[j + 1] - a.pos[j + 1]) * f,
           z = a.pos[j + 2] + (b.pos[j + 2] - a.pos[j + 2]) * f;
@@ -820,18 +821,23 @@ class Viewer {
     this.hoverTimer = setTimeout(async () => {
       try {
         const t0 = this.simTime();
-        const r = await this.call({ type: "track", index, ms: t0, kind: "orbit" });
+        // D-079: on the flat map the line is the ground track (the path over the map), not the orbit's ellipse
+        const flat = S.sceneMode === "2d";
+        const r = await this.call({ type: "track", index, ms: t0, kind: flat ? "ground" : "orbit" });
         if (this.hoverToken !== token || this.destroyed) return;   // the pointer moved on meanwhile
         const C = this.Cesium, pos = r.positions, pts = [];
-        for (let k = 0; k + 2 < pos.length; k += 3) pts.push(new C.Cartesian3(pos[k] * 1000, pos[k + 1] * 1000, pos[k + 2] * 1000));
+        if (flat) for (let k = 0; k + 1 < pos.length; k += 2) pts.push(C.Cartesian3.fromDegrees(pos[k], pos[k + 1], 10000));
+        else for (let k = 0; k + 2 < pos.length; k += 3) pts.push(new C.Cartesian3(pos[k] * 1000, pos[k + 1] * 1000, pos[k + 2] * 1000));
         if (pts.length < 2) return;
         if (!this.hoverLines) this.hoverLines = this.widget.scene.primitives.add(new C.PolylineCollection());
         const colour = C.Color.fromCssColorString(token2("--st-fg", "#dfe7f2")).withAlpha(0.55);
         this.hoverLines.add({ positions: pts, width: 1, material: C.Material.fromType("Color", { color: colour }) });
         // drawn in the Earth-fixed frame of t0; frame() turns it with the Earth while time runs (D-065)
         this.hoverT0 = t0;
-        this.earthTurn(this.simTime() - t0, this.hoverLines.modelMatrix);
-        S.hoverOrbit = { satcat_id: satcatId, points: pts.length };
+        this.hoverFlat = flat;
+        if (flat) C.Matrix4.clone(C.Matrix4.IDENTITY, this.hoverLines.modelMatrix);
+        else this.earthTurn(this.simTime() - t0, this.hoverLines.modelMatrix);
+        S.hoverOrbit = { satcat_id: satcatId, points: pts.length, kind: flat ? "ground" : "orbit" };
         this.widget.scene.requestRender();
       } catch (e) { /* no orbit for this object */ }
     }, HOVER_ORBIT_MS);
@@ -872,7 +878,17 @@ class Viewer {
     reset.type = "button"; reset.id = "sattrack-reset-view";
     reset.addEventListener("click", () => this.resetView());
     tools.append(reset, full, filters);
-    panel.append(this.statusEl, this.hintEl, tools);
+    // One viewer, two views (roadmap 3.5; D-021 as amended by D-079: no tilted "Columbus" map)
+    const modes = this.modesEl = el("div", "sattrack-viewer-modes");
+    modes.setAttribute("role", "group"); modes.setAttribute("aria-label", "Map view");
+    for (const [mode, text, label] of [["3d", "Globe", "3D globe"], ["2d", "Flat map", "Flat map (2D)"]]) {
+      const b = el("button", "sattrack-viewer-mode", text);
+      b.type = "button"; b.id = `sattrack-mode-${mode}`; b.dataset.mode = mode; b.title = label;
+      b.setAttribute("aria-pressed", String(mode === "3d"));
+      b.addEventListener("click", () => this.setMode(mode));
+      modes.append(b);
+    }
+    panel.append(this.statusEl, this.hintEl, tools, modes);
     // Zoom in and out (owner, 28 Nov 2026): on the left edge, clear of the side panel, the phone card and the pill;
     // under the status box since 5 Dec 2026, so the colour key can't cover them
     const zoom = el("div", "sattrack-viewer-zoom");
@@ -913,9 +929,41 @@ class Viewer {
   zoom(dir) {
     if (!this.widget) return;
     const camera = this.widget.scene.camera;
-    const h = Math.max(camera.positionCartographic.height, 1000);
+    const flat = S.sceneMode === "2d";   // a flat map zooms by its width, not a height
+    const h = Math.max(flat ? camera.getMagnitude() : camera.positionCartographic.height, 1000);
     if (dir > 0) camera.zoomIn(h * 0.4); else camera.zoomOut(h * 0.4 / 0.6);
     this.widget.scene.requestRender();
+  }
+
+  // Morph between the globe and the flat map (D-079). Follow differs between the two, so it goes off first; the
+  // scene draws every frame while it morphs, then on demand again.
+  setMode(mode) {
+    if (!this.widget || mode === (S.sceneMode || "3d")) return;
+    const scene = this.widget.scene;
+    if (this.selection && this.selection.toggles.follow) this.selection.toggle("follow");
+    scene.camera.lookAtTransform(this.Cesium.Matrix4.IDENTITY);
+    scene.requestRenderMode = false;
+    const done = scene.morphComplete.addEventListener(() => {
+      done();
+      this.homeView(0);
+      scene.requestRenderMode = true;
+      S.morphing = false;
+      scene.requestRender();
+    });
+    if (mode === "2d") scene.morphTo2D(1); else scene.morphTo3D(1);
+    S.sceneMode = mode;
+    S.morphing = true;
+    this.container.dataset.mode = mode;
+    this.clearHoverOrbit();
+    if (this.selection) this.selection.modeChanged(mode);
+    for (const b of this.modesEl.children) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  }
+
+  // The opening view of each mode; the flat map opens on the whole world
+  homeView(seconds) {
+    const C = this.Cesium, camera = this.widget.scene.camera;
+    if (S.sceneMode === "2d") camera.flyTo({ destination: C.Rectangle.fromDegrees(-180, -90, 180, 90), duration: seconds });
+    else camera.flyHome(seconds);
   }
 
   resetView() {
@@ -923,7 +971,7 @@ class Viewer {
     if (this.selection && this.selection.toggles.follow) this.selection.toggle("follow");
     const camera = this.widget.scene.camera;
     camera.lookAtTransform(this.Cesium.Matrix4.IDENTITY);
-    camera.flyHome(1);
+    this.homeView(1);
     S.viewResets = (S.viewResets || 0) + 1;
   }
 
@@ -971,11 +1019,11 @@ class Viewer {
   updateStatus() {
     if (!this.statusEl) return;
     if (this.timebar) {   // the time bar carries the time (D-065)
-      this.statusEl.textContent = `${S.shownCount.toLocaleString()} objects shown`;
+      this.statusEl.textContent = `${S.shownCount.toLocaleString()} ${S.shownCount === 1 ? "object" : "objects"} shown`;
       return;
     }
     const when = new Date(this.simTime()).toISOString().replace("T", " ").slice(0, 19);
-    this.statusEl.textContent = `${S.shownCount.toLocaleString()} objects shown · ${when} UTC`;
+    this.statusEl.textContent = `${S.shownCount.toLocaleString()} ${S.shownCount === 1 ? "object" : "objects"} shown · ${when} UTC`;
   }
 
   fail(e) {
