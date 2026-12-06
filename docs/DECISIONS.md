@@ -647,7 +647,7 @@ details.
 **Consequences.** The index title parser is tested on a trimmed copy of the live page (23 Nov 2026, run 45099334610).
 
 ## D-041 Security headers ship with the viewer flag; Cesium needs a decision before the CSP is enforced
-**Status:** Accepted, 2026-11-24 (owner; B chosen after a prototype). **Component:** response headers
+**Status:** Accepted, 2026-11-24 (owner; B chosen after a prototype); headers on every response since D-080. **Component:** response headers
 (`app/core/viewer.py`) and `vendor/cesium.lock`.
 
 **Context.** 3.2 asks for a report-only CSP (`'self'`, `worker-src 'self'`, no `'wasm-unsafe-eval'`) and HSTS. The
@@ -874,7 +874,8 @@ removal, Clear all and junk mode. No Update button; search lists set once (Q8 S2
 default; collapse components with a callback per row.
 
 ## D-052 The globe goes on in production now, Plotly 3D goes, and the tracker is made usable on phones
-**Status:** Accepted, 2026-11-27 (owner, after #84 went live and the tracker was close to unusable on a phone).
+**Status:** Accepted, 2026-11-27 (owner, after #84 went live and the tracker was close to unusable on a phone); the off
+switch removed by D-080.
 **Component:** the tracker page, the Cesium viewer, the filter panel, search. Record:
 [D-052](decisions/D-052-globe-on-and-usable-on-phones.md).
 
@@ -1515,3 +1516,33 @@ globe. The Plotly "2D View" tab stays until roadmap 3.6.
 
 **Evidence.** Five browser tests in `tests/e2e/test_selection.py` ("the flat map"); the preview on full data. Not
 shown: a real-time crossing of 180°, pinch-zoom on a phone, flat-map frame rates.
+
+## D-080 The Plotly 2D view and the viewer's off switch are removed; without WebGL the viewer's area says so
+**Status:** Accepted for the removal (owner, 2026-12-06: "Yes - remove the old 2d view code"); what a device without
+WebGL sees is proposed, open for the owner. **Component:** the tracker page and the Cesium viewer.
+Record: [D-080](decisions/D-080-remove-plotly-2d-and-viewer-flag.md). Amends D-052 (the off switch) and D-041 (headers
+on every response); answers D-079 open point 3 provisionally.
+
+**Context.** After D-079 the Plotly 2D tab, its callbacks, its 3 s timer and its server-side positions were reachable
+only with `SATTRACK_CESIUM_VIEWER=0` or without verified vendor files. Roadmap 3.6 removes them.
+
+**Decision.** The Plotly 2D view's layout, figure helpers, callbacks, timer, colour module and server-side positions
+are removed, with their tests. The viewer flag is removed: the tabs are always Globe | Flat map | List, every panel
+control is always shown, and the security headers go on every response (the CSP is unchanged and still
+report-only). Without WebGL, or when the map fails to load before it is ready, the viewer's area shows a message
+pointing to the List tab (checked before the data downloads; no map tools are added). Without verified vendor files
+the server renders a "map isn't available" message in the same place. `plotly` stays a dependency: Dash requires it.
+
+**Why.** The owner asked for the code to go; one layout tested in the production configuration; the fallback drew
+payloads only, so most controls did nothing on it (#83). Before this, a failure before the globe was up left the
+loading bar pulsing for ever.
+
+**Rejected.** Keeping the Plotly 2D map as the no-WebGL fallback; a server-drawn picture; refusing to start without
+the vendor files; hiding the map tabs when the viewer is unavailable.
+
+**Consequences.** A device without WebGL has the list and the filters but no map. The Heroku config var
+`SATTRACK_CESIUM_VIEWER`, if set, does nothing now. Enforcing the CSP, and dropping the unused USGS tile host, stays
+a separate decision (roadmap 3.6).
+
+**Evidence.** `tests/app` 641 passed, 1 skipped; e2e journeys (with a no-WebGL browser test), viewer, production
+controls, panel tabs and selection suites all pass; no CSP report remains on the tracker page.

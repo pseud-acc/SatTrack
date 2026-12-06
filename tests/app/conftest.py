@@ -5,18 +5,25 @@
 - Clock: the app's clock is frozen at the sample's Space-Track download time, so results don't depend on the
   day the tests run (otherwise ageing elements start failing to propagate and rows disappear).
 - Working directory: the repo root, because the app opens its Earth map by a relative path.
+- Viewer: the app runs as production does, with the Cesium viewer (always on since D-080), from a small stand-in for
+  static/vendor (_viewer_support.make_fake_vendor), so the server tests need no Cesium download.
 """
+import atexit
 import json
 import os
+import shutil
 import sys
+import tempfile
 
 import pytest
 
 from _support import APP_DATA_DIR, REPO_ROOT, CallbackCaller, forecast_time, frozen_datetime, load_sample, reference_time
+from _viewer_support import make_fake_vendor
 
 os.environ.pop("SATTRACK_S3_BUCKET", None)
-os.environ["SATTRACK_CESIUM_VIEWER"] = "0"   # server-side tests run without the globe; flag_on_app() covers it (D-052)
-os.environ.pop("SATTRACK_VENDOR_DIR", None)
+_VENDOR = tempfile.mkdtemp(prefix="sattrack-vendor-")
+atexit.register(shutil.rmtree, _VENDOR, ignore_errors=True)
+os.environ["SATTRACK_VENDOR_DIR"] = str(make_fake_vendor(_VENDOR))
 os.environ["SATTRACK_APP_DATA_DIR"] = str(APP_DATA_DIR)
 # No background data checks in the shared app (D-069); tests/app/test_data_reload.py drives its own reloaders
 os.environ["SATTRACK_DATA_CHECK_SECONDS"] = "0"

@@ -1,6 +1,7 @@
 """
-The clientside bridge between Dash and the Cesium viewer (roadmap 3.2, D-013). Registered only when the viewer flag
-is on (app/core/viewer.py), so with it off the page carries no viewer code at all.
+The clientside bridge between Dash and the Cesium viewer (roadmap 3.2, D-013). Always registered: the viewer is the
+tracker's only map since roadmap 3.6 (D-080). With no viewer-config (the vendor files missing or not verified) it
+loads nothing and the globe's pane shows the "unavailable" message (viz_globe.py).
 
 When the tracker page renders its viewer stores, the bridge records the config and the filter spec (the page's
 filter-spec store, roadmap 3.3a) on

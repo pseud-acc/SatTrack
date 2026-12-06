@@ -1,15 +1,16 @@
 """The Cesium viewer's server side (roadmap 3.2; decisions D-013, D-014; proposed D-038).
 
-- Feature flag: SATTRACK_CESIUM_VIEWER=1 turns the viewer on. Off by default, so production is unchanged: with it off
-  the tracker page has no globe tab, no viewer stores or clientside callback, and no new headers.
+- Always on (D-080, roadmap 3.6): the viewer is the tracker's only map. There is no switch to turn it off and no
+  Plotly fallback.
 - Self-hosted packages: vendor/fetch.py (run by the Heroku build's bin/post_compile hook) extracts the files pinned in
   vendor/cesium.lock into static/vendor/ with a manifest. At start-up the app checks the manifest against the lock and
   every file against its SHA-256; GET /static/vendor/<path> serves only files in the manifest, pre-compressed
   (Brotli or gzip, as for the data files), with year-long immutable caching (the folders are versioned). If the files
-  are missing or don't verify, the viewer stays off and the log says why: the page falls back to the Plotly views.
-- Security headers (flag on only, proposed D-038): a report-only Content-Security-Policy and HSTS.
-- HTTPS redirect (every request, flag or not; proposed D-074): plain HTTP, as Heroku's router reports it in
-  X-Forwarded-Proto, is redirected to the same URL over HTTPS.
+  are missing or don't verify, the log says why and the globe's pane says the map is unavailable (viz_globe.py); the
+  rest of the site, the filters and the list work as usual (D-080).
+- Security headers (proposed D-038): a report-only Content-Security-Policy and HSTS on every response.
+- HTTPS redirect (every request; proposed D-074): plain HTTP, as Heroku's router reports it in X-Forwarded-Proto, is
+  redirected to the same URL over HTTPS.
 """
 import base64
 import hashlib
@@ -26,7 +27,6 @@ from app.core import filter_spec
 from app.core.data_files import choose_encoding
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FLAG_ENV = "SATTRACK_CESIUM_VIEWER"
 VENDOR_DIR_ENV = "SATTRACK_VENDOR_DIR"   # tests and local experiments only; production uses static/vendor
 LOCK_PATH = REPO_ROOT / "vendor" / "cesium.lock"
 VIEWER_DIR = REPO_ROOT / "static" / "viewer"
@@ -40,10 +40,10 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 # includeSubDomains or preload, which are hard to undo.
 HSTS = "max-age=86400"
 
-# Third parties the page shell still loads: Google Analytics (run_app.py index_string) and the Plotly 2D map's tiles.
-# Listed so the report-only policy reports only new problems; the Plotly entries go with the Plotly views in roadmap
-# 3.6. Styles, fonts and icons are all served by the app since roadmap 3.12 (D-044): no CSS or font host is allowed.
-# The viewer itself needs none of them.
+# Third parties the page shell loads: Google Analytics (run_app.py index_string). The USGS tile host
+# (basemap.nationalmap.gov) was the Plotly 2D map's, which roadmap 3.6 removed (D-080); nothing loads from it any more,
+# and it leaves the policy when the policy is enforced (a separate decision, D-041). Styles, fonts and icons are all
+# served by the app since roadmap 3.12 (D-044): no CSS or font host is allowed. The viewer itself needs none of them.
 SHELL_THIRD_PARTIES = {
     "script-src": ["https://www.googletagmanager.com"],
     "style-src": [],
@@ -52,12 +52,6 @@ SHELL_THIRD_PARTIES = {
     "connect-src": ["https://www.googletagmanager.com", "https://*.google-analytics.com",
                     "https://*.analytics.google.com", "https://basemap.nationalmap.gov"],
 }
-
-
-def flag_on(environ=os.environ):
-    """The globe is on unless SATTRACK_CESIUM_VIEWER switches it off (D-052: on by default since the Plotly 3D view
-    was removed; the variable stays as an off switch until roadmap 3.6 removes it)."""
-    return environ.get(FLAG_ENV, "").strip().lower() not in {"0", "false", "no", "off"}
 
 
 def vendor_dir(environ=os.environ):
@@ -118,23 +112,18 @@ _STATE = {"checked": False, "manifest": None, "reason": None}
 
 
 def viewer_state():
-    """{'enabled': bool, 'manifest': ..., 'reason': ...}, worked out once per process and logged. With the flag off
-    the vendor files aren't read or hashed at all."""
+    """{'available': bool, 'manifest': ..., 'reason': ...}, worked out once per process and logged. Not available
+    means the vendor files are missing or don't verify (a broken build or a local checkout without them): the globe's
+    pane then says so instead of loading (D-080)."""
     if not _STATE["checked"]:
         _STATE["checked"] = True
-        manifest, reason = load_vendor() if flag_on() else (None, f"switched off by {FLAG_ENV}")
+        manifest, reason = load_vendor()
         _STATE["manifest"], _STATE["reason"] = manifest, reason
-        if flag_on():
-            if manifest:
-                print(f" - Cesium viewer: on ({len(manifest['files'])} vendor files verified)")
-            else:
-                print(f" - Cesium viewer: WARNING flag on but disabled: {reason}")
-    return {"enabled": flag_on() and _STATE["manifest"] is not None, "manifest": _STATE["manifest"],
-            "reason": _STATE["reason"]}
-
-
-def viewer_enabled():
-    return viewer_state()["enabled"]
+        if manifest:
+            print(f" - Cesium viewer: {len(manifest['files'])} vendor files verified")
+        else:
+            print(f" - Cesium viewer: WARNING unavailable, the tracker shows no map: {reason}")
+    return {"available": _STATE["manifest"] is not None, "manifest": _STATE["manifest"], "reason": _STATE["reason"]}
 
 
 def reset_viewer_state():
@@ -175,7 +164,7 @@ def register_vendor_routes(server):
         return response
 
 
-# ---- Security headers (flag on) ----------------------------------------------------------------------------------
+# ---- Security headers --------------------------------------------------------------------------------------------
 
 def inline_script_hashes(app):
     """CSP hashes of every inline script the page carries: Dash's own (renderer, clientside callbacks) and those in
@@ -191,8 +180,9 @@ def content_security_policy(app):
     """The report-only policy (D-041): same origin for everything the viewer uses ('self', worker-src 'self'), plus
     'wasm-unsafe-eval' for the small WebAssembly modules Cesium compiles at load (and satellite.js's WASM engine in
     roadmap 3.11), and no 'unsafe-eval' (vendor/cesium.lock patches Cesium's one eval). Plus the page shell's existing
-    third parties (SHELL_THIRD_PARTIES). Enforced at roadmap 3.6, once Plotly's blob: workers are gone. Styles allow 'unsafe-inline' because Dash components and Plotly write style
-    attributes and <style> elements."""
+    third parties (SHELL_THIRD_PARTIES). Still report-only: enforcing it is a separate decision (roadmap 3.6); the
+    Plotly 2D map and its blob: workers are gone since D-080. Styles allow 'unsafe-inline' because Dash components
+    write style attributes and <style> elements."""
     third = SHELL_THIRD_PARTIES
     directives = {
         "default-src": ["'self'"],
@@ -212,7 +202,7 @@ def content_security_policy(app):
 
 
 def register_security_headers(app):
-    """With the viewer on: Content-Security-Policy-Report-Only and HSTS on every response (proposed D-038)."""
+    """Content-Security-Policy-Report-Only and HSTS on every response (proposed D-038)."""
     policy = content_security_policy(app)
 
     @app.server.after_request
@@ -238,13 +228,13 @@ def https_redirect_response():
 
 
 def register_https_redirect(server):
-    """On every request, flag or not: HTTPS is not part of the viewer (proposed D-074)."""
+    """On every request: HTTPS is not part of the viewer (proposed D-074)."""
     server.before_request(https_redirect_response)
 
 
 def register_viewer(app):
-    """Call after every callback is registered (the CSP hashes include clientside callbacks)."""
+    """Call after every callback is registered (the CSP hashes include clientside callbacks). The headers are sent
+    whether or not the vendor files verified: they are the site's, as production has sent them since D-052."""
     register_vendor_routes(app.server)
     register_https_redirect(app.server)
-    if viewer_enabled():
-        register_security_headers(app)
+    register_security_headers(app)

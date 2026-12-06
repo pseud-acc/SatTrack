@@ -120,7 +120,8 @@ devices that can't run the globe, which now have only the List tab.
 1. Dot size on the flat map: at the globe's size, 16,000 dots nearly cover the map when the whole world is in view.
 2. Whether "Only this" is the right wording and place, against hiding the others automatically on the flat map or
    fading them.
-3. A fallback map for devices that can't run the globe (they have the List tab only).
+3. A fallback map for devices that can't run the globe (they have the List tab only). Proposed answer in D-080: no
+   fallback map; the viewer's area says the map needs WebGL and points to the List tab.
 4. Camera presets (Earth, LEO close-up, GEO belt), the rest of the share link and the phone bottom sheet: the rest
    of roadmap 3.5.
 

@@ -87,12 +87,9 @@ def create_dash_layout(app, search=None):
         # Hidden store for viewport tracking
         dcc.Store(id='viewport-width', storage_type='session'),
 
-        # Interval components
-        dcc.Interval(id='2d-viz-interval-component', interval=3000, n_intervals=0, disabled=True),  # on only while the 2D tab is open
-
-        # The filter spec (D-031) every view reads: the globe, the 2D map and the list (roadmap 3.3a, Q7)
+        # The filter spec (D-031) every view reads: the globe, the flat map and the list (roadmap 3.3a, Q7)
         dcc.Store(id='filter-spec', data=start_spec),
-        dcc.Store(id='list-shown-spec', data=None),   # the spec the list was last built for (callback_tabs)
+        dcc.Store(id='list-shown-spec', data=None),   # the spec the list was last built for (callback_table)
 
         # Main Content Area: the filter panel and the views fill the window under the top bar (D-044)
         dbc.Row([
@@ -119,11 +116,9 @@ def create_dash_layout(app, search=None):
 
 
 def lazy_tab_contents():
-    """What the 2D and list tabs hold once opened (callback_tabs builds them on demand), for app.validation_layout:
-    Dash checks callbacks against it, and these components are not in the page until their tab opens."""
+    """What the list tab holds once opened (callback_table builds it on demand), for app.validation_layout: Dash
+    checks callbacks against it, and these components are not in the page until the tab opens."""
     from dash import html
-    from app.layouts.components.visualizations.viz_2d import create_2d_body
     from app.layouts.components.visualizations.viz_table import create_table_body
     app_data = get_app_data()
-    return html.Div(create_2d_body(app_data['viz_2d']['base_figure'])
-                    + create_table_body(app_data['data']['tbl_col_map'], []))
+    return html.Div(create_table_body(app_data['data']['tbl_col_map'], []))

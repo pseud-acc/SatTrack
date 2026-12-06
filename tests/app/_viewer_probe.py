@@ -1,4 +1,4 @@
-"""Import the app as gunicorn does (with whatever SATTRACK_CESIUM_VIEWER / SATTRACK_VENDOR_DIR the caller set) and
+"""Import the app as gunicorn does (with whatever SATTRACK_VENDOR_DIR the caller set) and
 print one JSON line describing what it serves. Run by tests/app/_viewer_support.py in its own process."""
 import json
 import sys
@@ -27,6 +27,7 @@ print(json.dumps({
     "globe_children": None if globe is None else json.loads(json.dumps(getattr(globe, "children", None),
                                                                           cls=plotly.utils.PlotlyJSONEncoder)),
     "active_tab": getattr(components.get("sat-viz-tabs"), "active_tab", None),
+    "tab_ids": [t.tab_id for t in getattr(components.get("sat-viz-tabs"), "children", [])],
     "type_filter_hidden": getattr(components.get("type-filter"), "hidden", None),
     "viewer_config": getattr(components.get("viewer-config"), "data", None),
     "pages": pages,

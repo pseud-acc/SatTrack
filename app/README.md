@@ -1,12 +1,12 @@
 # SatTrack app (`app/`)
 
-The Dash web app at [www.sattrackapp.com](https://www.sattrackapp.com): live 3D and 2D positions of active and
-inactive satellites, their orbits, filters, and a table that exports to CSV. It reads the pipeline's satellite
+The Dash web app at [www.sattrackapp.com](https://www.sattrackapp.com): live positions of active and
+inactive satellites on a 3D globe or a flat map, their orbits, filters, and a list that downloads as CSV. It reads the pipeline's satellite
 file once at start-up and computes every position itself with SGP4, from each satellite's OMM element set (the
 Space-Track GP fields; TLE lines only as a fallback for an older file). Latitude and altitude are on the WGS 84
 ellipsoid, as on maps and other trackers.
 
-- **Stack:** Dash 4 + Dash Bootstrap Components 2 (CYBORG theme), Plotly 5, pandas, sgp4; served by gunicorn on a
+- **Stack:** Dash 4 + Dash Bootstrap Components 2 (CYBORG theme), CesiumJS and satellite.js (self-hosted), pandas, sgp4; served by gunicorn on a
   Heroku Eco dyno (2 workers × 8 threads, 512 MB).
 - **Data:** the pipeline's `satcat_tle.csv` and `last_data_update.csv` (Space-Track + GCAT), from S3 in
   production. See [pipeline/README.md](../pipeline/README.md) for how they're made.
@@ -26,42 +26,42 @@ ellipsoid, as on maps and other trackers.
 
 ```mermaid
 flowchart LR
-  S3[(S3 app/<br/>current.json → 2 CSVs)] -->|start-up, per worker| STATE[core/state.py<br/>load, verify SHA-256,<br/>build filters, base figures]
+  S3[(S3 app/<br/>current.json → 2 CSVs)] -->|start-up, per worker| STATE[core/state.py<br/>load, verify SHA-256,<br/>build filters, list rows]
   DIR[(SATTRACK_APP_DATA_DIR<br/>local folder)] -.->|local / CI| STATE
   STATE --> CACHE[app data cache<br/>in each worker]
   UI[Browser: filters, slider,<br/>clicks, timers] -->|callback| CB[callbacks/]
   CACHE --> CB
   CB -->|filter + SGP4 propagate<br/>to now| HELP[helper/]
-  HELP -->|Plotly figure / table rows| UI
+  HELP -->|counts, chips, list rows| UI
+  UI -->|/data/objects.json| VIEWER[static/viewer/<br/>Cesium + satellite.js]
 ```
 
 1. **Start-up** (`run_app.py`): each gunicorn worker imports the app, which calls `get_app_data()` once. That
-   loads the two CSVs, builds the filter options and the static parts of the figures (Earth surface, layouts),
-   builds one SGP4 propagator (`Satrec`) per satellite from its OMM fields, and keeps them all in memory for the
-   life of the worker.
-2. **Requests:** every interaction is a Dash callback. The 3D, 2D and table callbacks filter the satellites,
-   propagate the satellites' prebuilt `Satrec`s to the current time in one vectorised SGP4 call, convert to WGS 84
-   latitude/longitude/altitude (`helper__satellite_position.py`), and return a new figure or table rows.
-3. **Live updates:** timers re-run the 3D callback every 20 s and the 2D callback every 3 s, so positions move
-   while the page is open. A 3D timer tick sends only what moved, as a Dash `Patch`: positions, the position part
-   of the hover labels, the timestamp and any tracked orbits (about 0.3 MB compressed for ~16,000 satellites).
-   Hover labels use one shared template plus per-satellite values (`customdata`), and responses are compressed
-   (`Dash(compress=True)`, flask-compress). The `3d-sat-ids` store holds a fingerprint of the satellites drawn, so a
-   tick falls back to a full redraw if the set changed.
+   loads the data files, builds the filter options and the filter table, builds one SGP4 propagator (`Satrec`)
+   per object for the list from its OMM fields, and keeps them in memory for the life of the worker.
+2. **Maps:** the globe and the flat map are one Cesium viewer in the browser (below). It fetches
+   `/data/objects.json` and propagates every object itself, so moving positions cost the server nothing.
+3. **Requests:** the filter panel's callbacks write the page's filter spec and its counts; the list callback filters
+   the objects, propagates their prebuilt `Satrec`s to now in one vectorised SGP4 call, converts to WGS 84
+   latitude/longitude/altitude (`helper__satellite_position.py`) and returns the rows. Responses are compressed
+   (`Dash(compress=True)`, flask-compress).
 
 New data reaches the app only when a worker starts (a deploy, a restart, or the Eco dyno waking from sleep).
 
-### Cesium globe (beta, behind a flag)
+### Cesium globe and flat map
 
-Phase 3 replaces the Plotly views with a CesiumJS globe ([docs/cesium-architecture.md](../docs/cesium-architecture.md),
-decisions D-013 to D-029, D-038, D-041, D-052). It is on by default since D-052 (the Plotly 3D view was removed);
-`SATTRACK_CESIUM_VIEWER=0` switches it off, in which case nothing below loads and the tracker opens on the list.
+Phase 3 replaced the Plotly views with a CesiumJS globe ([docs/cesium-architecture.md](../docs/cesium-architecture.md),
+decisions D-013 to D-029, D-038, D-041, D-052, D-079). Since roadmap 3.6 (D-080) it is the tracker's only map: the
+Plotly 2D view and the `SATTRACK_CESIUM_VIEWER` switch are gone. When the map can't be shown, the viewer's area says
+so and points to the List tab, which works as usual: the server renders that message when the vendor files are
+missing or don't verify, and the viewer writes it when the browser has no WebGL (checked before anything loads) or
+the map fails to load.
 
 - **Self-hosted packages:** `vendor/cesium.lock` pins CesiumJS and satellite.js with their npm tarball hashes. The
   Heroku build's `bin/post_compile` hook runs `vendor/fetch.py`, which downloads each tarball from the npm registry,
   checks its sha512, extracts only the listed files into `static/vendor/<package>-<version>/` with Brotli and gzip
   copies, and writes `static/vendor/manifest.json`. These files are never committed. At start-up the app checks the
-  manifest against the lock and every file's SHA-256; if anything differs the globe stays off and the log says why.
+  manifest against the lock and every file's SHA-256; if anything differs the log says why and the globe's pane says the map is unavailable.
   `GET /static/vendor/<path>` serves only manifest files, pre-compressed, cached for a year (the paths are versioned).
 - **Page:** the tracker's first tab, "Globe" (open by default), holds `div#globe`, which no callback writes to; it
   is rendered with only a loading bar inside (D-052), filled by the viewer as it starts, and three stores: `viewer-config` (same-origin URLs and the filter spec's
@@ -82,14 +82,14 @@ decisions D-013 to D-029, D-038, D-041, D-052). It is on by default since D-052 
   pane stays shown under it (`assets/04_shell.css`) and a clientside callback (`callback_viewer.py`) morphs the scene
   between Cesium's 3D and 2D modes. On the flat map the camera is kept within the map (`keepFlatOnMap`), the lines
   are ground tracks, Follow moves only the camera's centre and the selected name is an HTML element. The map tools
-  are icon buttons the viewer adds to the end of the tabs' row; the Plotly 2D tab and its callbacks exist only with
-  the viewer off.
-- **Headers (flag on):** `Content-Security-Policy-Report-Only` (with `'wasm-unsafe-eval'`, never `'unsafe-eval'`) and
+  are icon buttons the viewer adds to the end of the tabs' row.
+- **Headers (every response):** `Content-Security-Policy-Report-Only` (with `'wasm-unsafe-eval'`, never `'unsafe-eval'`) and
   `Strict-Transport-Security: max-age=86400` (D-041). Cesium's one `eval` is patched to `globalThis` at vendoring
-  (`[[package.patch]]` in `vendor/cesium.lock`). The policy is enforced at roadmap 3.6, when Plotly's `blob:` workers go.
+  (`[[package.patch]]` in `vendor/cesium.lock`). The policy stays report-only: enforcing it is a separate decision (roadmap 3.6). Plotly's `blob:` workers, its one known report, went with the 2D map (D-080).
 
 Locally: `python vendor/fetch.py` (add `--out <dir>` and set `SATTRACK_VENDOR_DIR=<dir>` to keep the files out of a
-synced folder), then `SATTRACK_CESIUM_VIEWER=1 SATTRACK_APP_DATA_DIR=tests/app_data uv run python run_app.py`.
+synced folder), then `SATTRACK_APP_DATA_DIR=tests/app_data uv run python run_app.py`. Without the vendor files the tracker
+still runs, with the "map isn't available" message in place of the globe.
 
 ## Directory layout
 
@@ -97,12 +97,11 @@ synced folder), then `SATTRACK_CESIUM_VIEWER=1 SATTRACK_APP_DATA_DIR=tests/app_d
 |---|---|
 | `../run_app.py` | Production entry point: creates the Dash app (`server` for gunicorn), page template with analytics, URL routing (with a `validation_layout` covering both pages), registers callbacks |
 | `../run_app_dev.py` | Local development server with hot reload |
-| `core/state.py` | Loads the data (S3 or local folder), builds filters and base figures, caches them (`get_app_data`) |
+| `core/state.py` | Loads the data (S3 or local folder), builds filters and the list's rows, caches them (`get_app_data`) |
 | `layouts/` | Page layouts: `layout_home.py` (landing page, data sources), `layout_sat_visualisations.py` (tracker), `layout_navbar.py` |
-| `layouts/components/` | Tracker building blocks: `header.py` (title, credits, data age), `filter_sidebar.py` + `filters/`, `visualization_area.py` + `visualizations/` (3D, 2D, table tabs) |
-| `callbacks/` | One module per area (`callback_2d_viz.py`, `callback_table.py`, `callback_filters.py`, `callback_navbar.py`), registered by `callback_registry.py` |
-| `helper/` | `helper__app_data.py` (filter options, filtering, orbit paths), `helper__satellite_position.py` (`Satrec`s from OMM with TLE fallback, cached; SGP4; TEME → WGS 84 lat/lon/alt; xyz), `helper__plot_display.py` (3D/2D figures, hover labels, camera, orbit clicks), `helper__table_display.py`, `helper__filter_display.py`, `helper__constants.py` |
-| `styles/` | Colour palette and component styles |
+| `layouts/components/` | Tracker building blocks: `header.py` (title, credits, data age), `filter_sidebar.py` + `filters/`, `visualization_area.py` + `visualizations/` (Globe, Flat map and List tabs) |
+| `callbacks/` | One module per area (`callback_table.py`, `callback_filters.py`, `callback_navbar.py`, `callback_viewer.py`), registered by `callback_registry.py` |
+| `helper/` | `helper__app_data.py` (filter options, the filter spec, the list's objects), `helper__satellite_position.py` (`Satrec`s from OMM with TLE fallback, cached; SGP4; TEME → WGS 84 lat/lon/alt; xyz), `helper__table_display.py`, `helper__filter_display.py`, `helper__constants.py` |
 | `layouts/Archive/` | Earlier layouts, not used |
 | `../assets/` | CSS (Bootstrap 5, the font, tokens `03_tokens.css`, shell `04_shell.css`, filter panel `05_panel.css`) and the Earth map image, served by Dash |
 
@@ -111,16 +110,16 @@ synced folder), then `SATTRACK_CESIUM_VIEWER=1 SATTRACK_APP_DATA_DIR=tests/app_d
 | Route | Page |
 |---|---|
 | `/` | Home: what the app does, data sources and their required credits, link to the tracker |
-| `/sat_visualisation` | Live tracker: filter sidebar, 3D globe, 2D map and table tabs |
+| `/sat_visualisation` | Live tracker: filter panel; Globe, Flat map and List tabs |
 | `/satellite/<SATCAT number>` | One object's page (D-062): the details card's facts with sources and a citation. Not a Dash page: `core/satellite_page.py` writes the whole HTML document on the server, so search engines and link previews can read it; `static/pages/satellite.js` adds the phone menu and the copy buttons |
 | `/sitemap.xml`, `/robots.txt` | The site's pages and every object's page; robots names the sitemap (`core/satellite_page.py`) |
 
 | Callback module | Inputs | Updates |
 |---|---|---|
-| `callback_2d_viz` | the `filter-spec` store, 3 s timer | 2D map |
 | `callback_table` | the `filter-spec` store, tab | table rows (20 per page, **Export** to CSV) |
 | `callback_filters` | every panel control, chip remove buttons, Clear all, junk switch, toggles | the `filter-spec` store; the live count, type counts, hints, chips and "More filters" summaries (D-051); junk mode, chip removal and Clear all |
 | `callback_navbar` | URL, menu toggler | active link, collapsed menu |
+| `callback_viewer` | the `viewer-config` and `filter-spec` stores, the view tab | loads the viewer and hands it the spec; Globe or Flat map (clientside) |
 
 Filters: object type (payloads, rocket bodies, debris; Space junk mode), status (Active / Inactive / All), orbit
 class (D-067: LEO, MEO, GSO, GEO and VHEO, any combination; each button's hover card gives the full name, height and
@@ -175,7 +174,6 @@ stops with an error naming both.
 | `SATTRACK_APP_DATA_DIR` | Local folder with the two CSVs (local runs, CI) |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Heroku: the read-only `sattrack-app-reader` key (S3 `app/*` only). Locally, `AWS_PROFILE` instead |
 | `AWS_REGION` | Bucket region, default `eu-west-1` |
-| `SATTRACK_CESIUM_VIEWER` | `0` (or `false`, `no`, `off`) switches off the Cesium globe and its security headers; on by default since D-052 |
 | `SATTRACK_VENDOR_DIR` | Local runs and tests only: where `vendor/fetch.py` put the vendor files (default `static/vendor`) |
 | `SATTRACK_DATA_CHECK_SECONDS` | How often each worker checks for a newly published run, in seconds (default 300; `0` turns checks off). The check is one small GET of `app/current.json` at request time, in the background (D-069) |
 | `SATTRACK_DATA_RELOAD` | How a new run is loaded: `auto` (default: `restart` under gunicorn with S3, `swap` otherwise), `restart` (the worker restarts gracefully, one worker at a time), `swap` (built in the worker and swapped in; needs memory for two copies), `off` (D-069) |
@@ -209,12 +207,11 @@ The List View's "Download CSV" button posts the page's filter spec to `POST /dow
   callback over HTTP as the browser does. Every callback must have a test (`test_every_callback_has_a_test`).
   Run locally: `uv run pytest tests/app -q`.
 - **Every merge** first runs `app e2e / browser journeys`: `tests/e2e`, four user journeys in headless Chromium
-  against the app on the sample (home → tracker; the 3D view draws the selected satellites; one satellite's 2D
-  ground track; the list view), failing on any JS or console error or failed request to the app. Third-party
-  requests are blocked (map tiles get a blank image), so the tests need no internet. Checks are by counts and
-  rows, so they can carry over to the Cesium viewer. Run locally:
+  against the app on the sample (home → tracker; the globe shows what the panel counts; the list
+  view; no Plotly view; without WebGL a message and a working list), failing on any JS or console error or failed
+  request to the app. Third-party requests are blocked, so the tests need no internet. Run locally:
   `uv run --group e2e playwright install chromium` once, then `uv run --group e2e pytest tests/e2e -q`.
-  `tests/e2e/test_viewer.py` also starts the app with the Cesium flag on (fetching the vendor files first, into
+  `tests/e2e/test_viewer.py` runs against the app with the real vendor files (fetched first, into
   `SATTRACK_VENDOR_DIR` if set): globe journeys, parity of the worker's positions with the Python sgp4 library
   (50 m, same failures), the D-027 budget checks a GPU-less runner can make (main-thread ms per frame, first
   positions, heap) on a full-size synthetic catalogue, and no off-site request or unexpected CSP report. Start-up

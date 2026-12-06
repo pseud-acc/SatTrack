@@ -10,7 +10,7 @@
      typing searches everything: the globe's matches first, then the rest under "Hidden by your filters" (roadmap
      3.4, owner's option 3, 28 Nov 2026). The list follows each filter change ("sattrack-filtered" event).
    - Picking a row selects the object on the globe and flies to it, leaving the filters as they are (roadmap 3.4,
-     owner, 28 Nov 2026). On the 2D map and list tabs, or without the globe, picking sets the hidden
+     owner, 28 Nov 2026). On the list tab, or when the map can't load, picking sets the hidden
      satcatid-filter-dropdown value (dash_clientside.set_props), which the panel's callbacks read like any other
      control; picking it again clears it. A clientside callback calls setSelected when the value changes elsewhere (a chip's x, Clear all).
    - The list is collapsed until the box is tapped or its toggle pressed (owner, 27 Nov 2026: an open list made the
@@ -209,8 +209,7 @@
     // Roadmap 3.4 (owner, 28 Nov 2026, after trying it on a phone): the pick selects the object on the globe and flies
     // there, without changing the filters, so what's around it stays shown (an object the filters hide is pinned);
     // picking it again clears the selection. Off the globe tab, the pick filters to it as before.
-    // On the 2D map and list tabs, which have no selection, the pick still filters to the object (its ground track
-    // on the 2D map).
+    // On the list tab, which has no selection, the pick still filters to the object.
     var v = window.sattrackViewer, globe = document.getElementById("globe");
     var onGlobe = !!(globe && globe.offsetParent !== null);
     if (v && v.ready && v.selectSatcat && onGlobe) {

@@ -196,9 +196,6 @@
 .st-chip-x:hover, .st-chip-x:focus-visible { color: var(--st-fg); }
 .st-clear-all:focus-visible, .st-chip-x:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
 
-/* Plotly 3D tab: the tip and the Clear orbits button (moved from the panel in 3.3b) */
-.st-3d-foot { display: flex; align-items: center; justify-content: center; gap: var(--st-3); flex-wrap: wrap; }
-
 @media (prefers-reduced-motion: reduce) {
   .st-row-chevron { transition: none; }
 }
@@ -313,6 +310,10 @@
 .sattrack-loading-bar.is-done + .sattrack-loading-bar:not(.is-done), .sattrack-loading-bar:first-child:not(.is-done) {
   background: var(--st-accent-soft);
 }
+/* When the map can't be shown (D-080: no WebGL, the map's files missing or not loading), the same box carries the
+   message, so the viewer area is never blank */
+.sattrack-loading.is-error { padding: var(--st-4); background: var(--st-panel); color: var(--st-fg); }
+.sattrack-loading.is-error .sattrack-loading-text { max-width: 34em; text-align: center; line-height: 1.5; }
 @keyframes sattrack-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .sattrack-loading-bar { animation: none !important; } }
 

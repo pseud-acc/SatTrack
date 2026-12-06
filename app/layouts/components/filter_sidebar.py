@@ -4,7 +4,7 @@ Filter panel (D-044; tabs D-072, roadmap 3.17).
 The count and the active-filter chips sit at the top, then three tabs, one shown at a time:
 - Filter: object type, status, orbit and More filters (the Filter tab's badge counts the filters changed from the
   opening values),
-- Colour: "Colour by" and the colour key (roadmap 3.13; only with the globe on, the one view it colours),
+- Colour: "Colour by" and the colour key (roadmap 3.13) for the globe and the flat map,
 - Find: the satellite search.
 Every control stays in the page whichever tab shows (hidden panes are only hidden), so the callbacks, chips and links
 work as before. On phones the head is a bar over the globe (the count, a colour button and Filters) and the panel
@@ -21,14 +21,13 @@ from app.layouts.components.filters.advanced_filters import create_advanced_filt
 from app.layouts.components.filters.active_filters import create_active_filters
 from app.layouts.components.filters.match_count import create_match_count, bar_count_children
 from app.layouts.components.filters.colour_by import COLOUR_BY, DEFAULT_COLOUR, create_colour_by
-from app.core.viewer import viewer_state
 
 TABS = (("filter", "Filter"), ("colour", "Colour"), ("find", "Find"))
 
 
-def _tab(key, label, selected, shown=True, badge=None):
+def _tab(key, label, selected, badge=None):
     parts = [label] + ([badge] if badge is not None else [])
-    return html.Button(parts, id=f"panel-tab-{key}", n_clicks=0, role="tab", className="st-tab", hidden=not shown,
+    return html.Button(parts, id=f"panel-tab-{key}", n_clicks=0, role="tab", className="st-tab",
                        **{"aria-selected": "true" if selected else "false", "aria-controls": f"panel-pane-{key}"})
 
 
@@ -51,7 +50,6 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
     Returns:
         dbc.Col: Filter sidebar column component
     """
-    globe = viewer_state()["enabled"]
     changes = summary.get("changes", 0)
     return dbc.Col([
         dcc.Store(id="panel-tab", data="filter"),
@@ -59,11 +57,11 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
             dbc.CardHeader([
                 html.H2("Filters", className="st-panel-title"),
                 # Phones: the bar over the globe. The count, the colour choice (opens the Colour tab) and Filters.
-                html.Div(bar_count_children(summary, globe), id="filter-count-bar", className="st-bar-count",
+                html.Div(bar_count_children(summary), id="filter-count-bar", className="st-bar-count",
                          **{"aria-hidden": "true"}),
                 html.Button([html.Span(className="st-bar-dot"),
                              html.Span(COLOUR_BY[colour][0], id="bar-colour-label")],
-                            id="bar-colour-btn", n_clicks=0, className="st-bar-btn st-bar-colour", hidden=not globe,
+                            id="bar-colour-btn", n_clicks=0, className="st-bar-btn st-bar-colour",
                             title="Colour by", **{"aria-label": "Colour by"}),
                 html.Button("Filters", id="toggle-filters", n_clicks=0, className="st-bar-btn st-bar-filters",
                             **{"aria-expanded": "false", "aria-controls": "filter-collapse"}),
@@ -86,20 +84,19 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
                 dbc.CardBody([
                     html.Div([
                         # Live match count (roadmap 3.3b) and the chips with Clear all (3.3b), above the tabs
-                        create_match_count(summary, globe=globe),
+                        create_match_count(summary),
                         create_active_filters(summary),
                     ], className="st-panel-top"),
                     html.Div([
                         _tab("filter", "Filter", True,
                              badge=html.Span(str(changes), id="panel-tab-badge", className="st-tab-badge",
                                              hidden=not changes, title="Filters changed")),
-                        _tab("colour", "Colour", False, shown=globe),
+                        _tab("colour", "Colour", False),
                         _tab("find", "Find", False),
                     ], className="st-tabs", role="tablist", **{"aria-label": "Panel"}),
                     _pane("filter", [
-                        # Object types (3.3a; only with the globe on, the one view that draws rocket bodies and
-                        # debris, #83), status, orbit, then More filters
-                        create_type_filter(summary, controls["types"], shown=globe),
+                        # Object types (3.3a), status, orbit, then More filters
+                        create_type_filter(summary, controls["types"]),
                         create_status_filter(),
                         create_orbit_filter(options),
                         create_advanced_filters(options, summary),

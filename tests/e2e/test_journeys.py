@@ -6,11 +6,11 @@ failed or 4xx/5xx requests to the app) and shows the right thing:
   1. Home opens and "Open the tracker" leads to the tracker, with its nav link highlighted; the Explore menu,
      Sources and FAQ lead to their pages (D-059).
   2. The tracker opens on the globe (D-052) and shows as many objects as its panel counts.
-  3. Picking one satellite in the search list shows its ground track on the 2D map.
-  4. The list view shows the selected satellites, sorted by name.
-  5. The search list can be browsed without typing, narrowed by typing, and picking from it filters the globe.
-  6. Only the open tab holds a view: the 2D map exists only while its tab is open (D-052).
-  7. On a phone, opening Filters makes no server request (D-052).
+  3. The list view shows the selected satellites, sorted by name.
+  4. The search list can be browsed without typing, narrowed by typing, and picking from it filters the globe.
+  5. Only the open tab holds a view, and there is no Plotly view at all (D-052, D-080).
+  6. On a phone, opening Filters makes no server request (D-052).
+  7. Without WebGL the viewer's area says so and the list still works (D-080).
 Not in scope: visual appearance, map tiles and other third-party resources, performance, the live site.
 """
 import re
@@ -29,28 +29,7 @@ ORBIT_BUTTONS = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
 # The full class names the info cards show next to each code (D-067), written out here, not imported from the app
 ORBIT_NAMES = ["Low Earth orbit", "Medium Earth orbit", "Geosynchronous orbit", "Geostationary orbit",
                "Very high Earth orbit"]
-TIMEOUT = 60_000  # ms: figures render in software WebGL on CI runners
-PLOT_2D = "2d-earth-satellite-plot"
-
-
-def by_id(element_id):
-    """CSS for an id that starts with a digit (not allowed after '#')."""
-    return f'[id="{element_id}"]'
-
-
-def trace_lengths(page, element_id):
-    """Number of points in each trace of the Plotly graph inside a dcc.Graph."""
-    return page.evaluate(
-        """id => (document.getElementById(id)?.querySelector('.js-plotly-plot')?.data || [])
-                    .map(t => (t.x || t.lat || []).length)""", element_id)
-
-
-def wait_for_traces(page, element_id, condition):
-    page.wait_for_function(
-        """([id, cond]) => {
-               const d = document.getElementById(id)?.querySelector('.js-plotly-plot')?.data || [];
-               return new Function('lengths', 'return ' + cond)(d.map(t => (t.x || t.lat || []).length));
-           }""", arg=[element_id, condition], timeout=TIMEOUT)
+TIMEOUT = 60_000  # ms: the viewer renders in software WebGL on CI runners
 
 
 def choose_in_dropdown(page, dropdown_id, label):
@@ -224,7 +203,7 @@ def open_panel_tab(page, key):
 
 
 def pick_satellite(page, satcat_id):
-    """Pick one satellite in the search list (D-052) while the 2D map or list tab is open, where a pick filters to it
+    """Pick one satellite in the search list (D-052) while the list tab is open, where a pick filters to it
     (on the globe a pick selects it instead, roadmap 3.4): type its SATCAT number, click its row, wait for its chip."""
     open_panel_tab(page, "find")
     page.locator("#sat-search-input").fill(str(satcat_id))
@@ -447,13 +426,13 @@ def test_search_list_browses_narrows_and_picks(page, base_url):
 
 
 def test_only_the_open_tab_holds_a_view(page, base_url):
-    """D-052 (owner, 27 Nov 2026: every tab was rendered at once), D-079 (owner, 6 Dec 2026): with the viewer on there
-    is no Plotly graph in the page at all and Plotly's script never loads. The Flat map tab is the same Cesium viewer
-    laid flat (no second map, no second WebGL context), and the old Plotly 2D tab is gone."""
+    """D-052 (owner, 27 Nov 2026: every tab was rendered at once), D-079 (owner, 6 Dec 2026), D-080 (roadmap 3.6):
+    there is no Plotly graph in the page at all and Plotly's script never loads. The tabs are Globe | Flat map | List;
+    the Flat map tab is the same Cesium viewer laid flat (no second map, no second WebGL context)."""
     open_tracker(page, base_url)
     assert page.locator(".js-plotly-plot").count() == 0
     assert page.evaluate("() => !window.Plotly")
-    assert page.get_by_role("tab", name="2D View").count() == 0
+    assert page.locator("#sat-viz-tabs [role=tab]").all_inner_texts() == ["Globe", "Flat map", "List"]
     canvases = page.locator("canvas").count()
     page.get_by_role("tab", name="Flat map").click()
     page.wait_for_function("() => window.sattrackViewer.sceneMode === '2d' && window.sattrackViewer.morphing === false",
@@ -464,6 +443,43 @@ def test_only_the_open_tab_holds_a_view(page, base_url):
                            timeout=TIMEOUT)
     assert page.locator(".js-plotly-plot").count() == 0 and page.evaluate("() => !window.Plotly")
     assert page.errors == []
+
+
+# Makes the page's canvases refuse WebGL, as a device without it (or with it switched off) does
+NO_WEBGL = """(() => {
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+    return /webgl/i.test(String(type)) ? null : getContext.call(this, type, ...args);
+  };
+})();"""
+
+
+def test_without_webgl_the_viewer_area_says_so_and_the_list_works(browser, base_url):
+    """D-080 (roadmap 3.6, the Plotly 2D fallback removed): a browser without WebGL gets a plain message in the
+    viewer's area, not a blank box or a loading bar that never fills, no map tools (they would do nothing), and the
+    List tab and the filters as usual."""
+    context = browser.new_context(viewport={"width": 1366, "height": 900})
+    context.route(re.compile(r"^(?!http://127\.0\.0\.1[:/]).*"), lambda route: route.abort())
+    context.add_init_script(NO_WEBGL)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        page.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
+        box = page.locator("#globe .sattrack-loading.is-error")
+        expect(box).to_be_visible(timeout=TIMEOUT)
+        expect(box).to_have_attribute("role", "alert")
+        expect(box).to_contain_text("needs WebGL")
+        expect(box).to_contain_text("List tab")
+        assert box.bounding_box()["height"] >= 300   # the area keeps its size: not a collapsed or blank box
+        assert page.evaluate("window.sattrackViewer.failure") == "webgl"
+        assert page.evaluate("window.sattrackViewer.ready") is False
+        assert page.locator(".sattrack-tabtools").count() == 0   # no map tools that would do nothing
+        page.get_by_role("tab", name="List", exact=True).click()
+        expect(page.locator("#satellite-list tbody tr:has(td)").first).to_be_visible(timeout=TIMEOUT)
+        assert errors == []
+    finally:
+        context.close()
 
 
 def test_filters_open_on_a_phone_without_a_server_request(browser, base_url):

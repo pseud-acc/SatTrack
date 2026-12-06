@@ -2,8 +2,8 @@
 
 - make_fake_vendor(): a small stand-in for static/vendor with a manifest for the committed vendor/cesium.lock, so
   the server side can be tested without downloading Cesium (the browser tests use the real files).
-- flag_on_app(): the app built in a separate Python process with SATTRACK_CESIUM_VIEWER=1 (the flag is read when
-  run_app is imported, and this test session imports it with the flag off, as production runs).
+- viewer_app(): the app built in a separate Python process with a given vendor folder (the folder is read when
+  run_app is imported, once per process), e.g. one that is missing.
 """
 import gzip
 import hashlib
@@ -42,10 +42,9 @@ def make_fake_vendor(directory):
     return directory
 
 
-def flag_on_app(vendor_dir, flag="1"):
-    """What the app serves with the viewer flag set to `flag` and `vendor_dir` as its vendor folder: see
-    _viewer_probe.py for the keys."""
-    env = dict(os.environ, SATTRACK_CESIUM_VIEWER=flag, SATTRACK_VENDOR_DIR=str(vendor_dir),
+def viewer_app(vendor_dir):
+    """What the app serves with `vendor_dir` as its vendor folder: see _viewer_probe.py for the keys."""
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir),
                SATTRACK_APP_DATA_DIR=str(REPO_ROOT / "tests" / "app_data"), PYTHONIOENCODING="utf-8")
     env.pop("SATTRACK_S3_BUCKET", None)
     out = subprocess.run([sys.executable, str(PROBE)], cwd=REPO_ROOT, env=env, capture_output=True, text=True,

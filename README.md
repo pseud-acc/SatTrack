@@ -157,7 +157,6 @@ Open http://127.0.0.1:8050/. On Windows PowerShell, set the variable first:
 |---|---|
 | `SATTRACK_APP_DATA_DIR` | A local folder holding the app's data files, such as `tests/app_data` |
 | `SATTRACK_S3_BUCKET` | Read the live data from the private bucket instead (needs AWS access); takes precedence |
-| `SATTRACK_CESIUM_VIEWER` | `0` switches the globe off |
 
 With neither data variable set the app stops with an error naming both. More settings are in
 [app/README.md](app/README.md).

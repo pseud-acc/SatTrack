@@ -1,6 +1,6 @@
 # D-052 The globe goes on in production now, Plotly 3D goes, and the tracker is made usable on phones
 
-**Status:** Accepted · **Date:** 2026-11-27 · **PRs:** this PR (`feature/globe-usable`)
+**Status:** Accepted; the off switch (decision 1) removed by D-080 · **Date:** 2026-11-27 · **PRs:** this PR (`feature/globe-usable`)
 **Component:** the tracker page, the Cesium viewer, the filter panel, search · **Tier:** full (production's view changes)
 
 ## Context

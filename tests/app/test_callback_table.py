@@ -111,7 +111,7 @@ def test_a_row_shows_the_objects_own_fields_and_a_position_in_range(callbacks, o
         assert -90 <= r["Latitude"] <= 90 and -180 <= r["Longitude"] <= 180 and r["Altitude (km)"] > 100
 
 
-@pytest.mark.parametrize("tab", ["globe", "2d-viz"])
+@pytest.mark.parametrize("tab", ["globe", "flat"])
 def test_other_tabs_do_not_run_it(callbacks, tab):
     status, _ = callbacks.call(OUT, "orbit-filter-checkbox.value", **{"sat-viz-tabs.active_tab": tab})
     assert status == 204

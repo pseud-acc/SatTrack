@@ -110,7 +110,7 @@ app.validation_layout = html.Div([
     create_dash_layout_home(app),
     create_explore_layout(), create_sources_layout(), create_faq_layout(), create_about_layout(),
     create_dash_layout_sat_visualisations(app),
-    lazy_tab_contents(),   # the 2D and list tabs' contents, built when opened (callback_tabs)
+    lazy_tab_contents(),   # the list tab's contents, built when opened (callback_table)
 ])
 
 ## >>>>>>>> Register Callbacks <<<<<<<<<<<<
@@ -132,7 +132,7 @@ register_data_reload(server)
 from app.core.list_download import register_download_route  # noqa: E402
 register_download_route(server, get_app_data)
 
-# Cesium viewer (roadmap 3.2): self-hosted vendor files, and with SATTRACK_CESIUM_VIEWER on, the security headers.
+# Cesium viewer (roadmap 3.2): self-hosted vendor files, and the security headers (D-080: always on).
 # After every callback is registered: the CSP hashes cover the clientside callbacks' inline scripts.
 from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
