@@ -1,10 +1,15 @@
-"""E2E: the globe's zoom buttons keep clear of the colour key (owner, 5 Dec 2026: the key covered + and - when
-coloured by system), in headless Chromium on the sample.
+"""E2E: the map tools keep off the map and clear of the colour key, in headless Chromium on the sample.
+
+History: the zoom buttons sat on the globe's left edge and the key covered them when coloured by system (owner, 5 Dec
+2026). Since D-079 (owner, 6 Dec 2026: "as little as possible" on the map) the tools (+, -, Reset view, Full screen)
+sit at the end of the view tabs' row, above the map; on touch screens + and - are left out, as pinching zooms.
 
 - For every colouring (?colour=<v> links), on a laptop (1366 x 900 and x 768), on a 390 x 844 phone and in full
-  screen, the zoom stack sits directly under the status box, top left, and its box meets neither the key, the status
-  box nor the time bar; nothing is drawn over either button.
-- The buttons still zoom where they now sit, and stay finger-sized on a phone.
+  screen, the tools are in the tabs' row, wholly above the map, and nothing is drawn over them.
+- On a laptop + zooms where it now sits; on a phone there is no + or -, and Reset view and Full screen are
+  finger-sized.
+- On a phone the folded selection pill sits beside the key, not over it (owner, 6 Dec 2026, coloured by operator).
+- In full screen on a phone the time bar and credits keep clear of the screen's rounded corners (owner, 6 Dec 2026).
 """
 import pytest
 from playwright.sync_api import expect
@@ -25,39 +30,43 @@ def open_coloured(pg, url, colour):
     pg.wait_for_timeout(200)
 
 
-def assert_zoom_clear(pg):
-    zoom = pg.locator(".sattrack-viewer-zoom").bounding_box()
-    status = pg.locator(".sattrack-viewer-panel").bounding_box()
-    for sel in ("#sattrack-key", ".sattrack-viewer-panel", "#sattrack-timebar"):
-        assert not boxes_overlap(zoom, pg.locator(sel).bounding_box()), sel
-    assert 0 <= zoom["y"] - (status["y"] + status["height"]) <= 12          # directly under the status box
-    assert abs(zoom["x"] - status["x"]) <= 1                                # on its left edge
-    # nothing else is drawn over the buttons: the topmost element at each one's centre is the button itself
-    for sel in ("#sattrack-zoom-in", "#sattrack-zoom-out"):
+def assert_tools_off_the_map(pg, touch=False):
+    tools = pg.locator(".sattrack-tabtools")
+    assert pg.evaluate("document.querySelector('.sattrack-tabtools').closest('#sat-viz-tabs') !== null")   # in the tabs' row
+    box, globe = tools.bounding_box(), pg.locator("#globe").bounding_box()
+    assert box["y"] + box["height"] <= globe["y"] + 1                        # wholly above the map
+    assert not boxes_overlap(box, pg.locator("#sattrack-key").bounding_box())
+    shown = ["#sattrack-reset-view", "#sattrack-fullscreen"] + ([] if touch else ["#sattrack-zoom-in", "#sattrack-zoom-out"])
+    for sel in shown:   # nothing else is drawn over a tool: the topmost element at its centre is the tool
         b = pg.locator(sel).bounding_box()
-        top = pg.evaluate("([x, y]) => document.elementFromPoint(x, y).id",
+        top = pg.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y); return (e.closest('button') || e).id; }",
                           [b["x"] + b["width"] / 2, b["y"] + b["height"] / 2])
         assert top == sel[1:], (sel, top)
+        if touch:
+            assert b["width"] >= 36 and b["height"] >= 36, sel               # finger-sized
+    if touch:   # pinch zooms on a phone (owner, 6 Dec 2026: "intuitive to pinch on a phone")
+        expect(pg.locator("#sattrack-zoom-in")).to_be_hidden()
+        expect(pg.locator("#sattrack-zoom-out")).to_be_hidden()
 
 
-def zoom_in_works(pg, tap=False):
+def zoom_in_works(pg):
     before = pg.evaluate("window.sattrackViewer.cameraHeight()")
-    button = pg.locator("#sattrack-zoom-in")
-    button.tap() if tap else button.click()
+    pg.locator("#sattrack-zoom-in").click()
     wait_until(pg, f"() => window.sattrackViewer.cameraHeight() < {before} * 0.9")
 
 
 @pytest.mark.parametrize("colour", COLOURS)
 @pytest.mark.parametrize("height", [900, 768])      # 768: the owner's report, the key reached the middle of the globe
-def test_on_a_laptop_the_zoom_buttons_keep_clear_of_the_key(page, viewer_url, colour, height):
+def test_on_a_laptop_the_map_tools_sit_above_the_map(page, viewer_url, colour, height):
     page.set_viewport_size({"width": 1366, "height": height})
     open_coloured(page, viewer_url, colour)
-    assert_zoom_clear(page)
-    # full screen (D-055): the same, with the filter drawer closed
+    assert_tools_off_the_map(page)
+    zoom_in_works(page)
+    # full screen (D-055): the tabs' row stays, the tools with it
     page.locator("#sattrack-fullscreen").click()
     wait_until(page, "() => window.sattrackViewer.fullWindow === true")
     page.wait_for_timeout(500)
-    assert_zoom_clear(page)
+    assert_tools_off_the_map(page)
     zoom_in_works(page)
     page.keyboard.press("Escape")
     wait_until(page, "() => window.sattrackViewer.fullWindow === false")
@@ -65,19 +74,56 @@ def test_on_a_laptop_the_zoom_buttons_keep_clear_of_the_key(page, viewer_url, co
 
 
 @pytest.mark.parametrize("colour", COLOURS)
-def test_on_a_phone_the_zoom_buttons_keep_clear_of_the_key(browser, viewer_url, colour):
+def test_on_a_phone_the_map_tools_sit_above_the_map(browser, viewer_url, colour):
     context, pg = phone(browser)
     try:
         open_coloured(pg, viewer_url, colour)
-        assert_zoom_clear(pg)
-        for sel in ("#sattrack-zoom-in", "#sattrack-zoom-out"):
-            b = pg.locator(sel).bounding_box()
-            assert b["width"] >= 36 and b["height"] >= 36, sel             # as before the move
-        zoom_in_works(pg, tap=True)
+        assert_tools_off_the_map(pg, touch=True)
         pg.locator("#sattrack-fullscreen").tap()
         wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
         pg.wait_for_timeout(500)
-        assert_zoom_clear(pg)
+        assert_tools_off_the_map(pg, touch=True)
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+def test_on_a_phone_the_folded_pill_sits_beside_the_key(browser, viewer_url):
+    """Owner, 6 Dec 2026: folded to its name, the pill covered the Operator key. It now sits bottom right, beside the
+    key (bottom left, at most half the width)."""
+    context, pg = phone(browser)
+    try:
+        open_coloured(pg, viewer_url, "operator")
+        sid = pg.evaluate("window.sattrackViewer.shownIds()[0]")
+        pg.evaluate(f"window.sattrackViewer.selectSatcat({sid}, {{fly: false}})")
+        wait_until(pg, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
+        pg.locator("#sattrack-select-minimise").tap()
+        pill = pg.locator("#sattrack-select-pill")
+        expect(pill).to_be_visible()
+        expect(pg.locator("#sattrack-key")).to_be_visible()
+        assert not boxes_overlap(pill.bounding_box(), pg.locator("#sattrack-key").bounding_box())
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+def test_in_full_screen_on_a_phone_the_bottom_bars_keep_clear_of_the_corners(browser, viewer_url):
+    """Owner, 6 Dec 2026: in full screen the time bar "extends past the phone screens rounded edges". Phones don't
+    report their corners as a safe area, so on touch screens the credits end at least 16 px above the bottom and the
+    player's buttons sit at least 14 px in from each side, still on one line."""
+    context, pg = phone(browser)
+    try:
+        open_coloured(pg, viewer_url, "status")
+        pg.locator("#sattrack-fullscreen").tap()
+        wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
+        pg.wait_for_timeout(500)
+        vp = pg.viewport_size
+        credits = pg.locator(".sattrack-viewer-credits").bounding_box()
+        assert vp["height"] - (credits["y"] + credits["height"]) >= 16
+        boxes = pg.evaluate("""() => [...document.querySelectorAll('#sattrack-timebar button')].filter(b => b.offsetParent)
+            .map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right, Math.round(r.top)]; })""")
+        assert min(b[0] for b in boxes) >= 14 and vp["width"] - max(b[1] for b in boxes) >= 14
+        assert len({b[2] for b in boxes}) == 1                                 # one line
         assert pg.errors == []
     finally:
         context.close()

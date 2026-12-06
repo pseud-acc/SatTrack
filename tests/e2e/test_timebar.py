@@ -67,7 +67,7 @@ def test_the_bar_is_there_by_default_with_live_utc_time_in_its_own_strip(page, v
     assert st["live"] and st["playing"] and st["rate"] == 1 and abs(st["offsetMs"]) < 1500
     expect(page.locator("#sattrack-time-now")).to_be_hidden()        # nothing to go back to while live
     # the bar carries the time, so the status line holds the count alone
-    status = page.locator(".sattrack-viewer-status").inner_text()
+    status = page.locator(".sattrack-viewer-status").text_content()   # hidden unless it has a warning (D-079)
     assert "UTC" not in status and re.fullmatch(r"[\d,]+ objects shown", status), status
     # along the bottom of the globe, directly above the credits, and the canvas ends above it
     b, c, g = bar.bounding_box(), page.locator(".sattrack-viewer-credits").bounding_box(), page.locator("#globe").bounding_box()
@@ -684,8 +684,6 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
             pg.wait_for_timeout(300)
             box = bar.bounding_box()
             assert canvas_ends_above_the_bar(pg)
-            assert not boxes_overlap(box, pg.locator(".sattrack-viewer-zoom").bounding_box())
-            assert not boxes_overlap(box, pg.locator(".sattrack-viewer-panel").bounding_box())
             assert not boxes_overlap(box, pg.locator("#app-footer").bounding_box())
             # the details card (peek, then expanded) and the minimised pill sit on top of the bar, not over it
             select_one(pg)
@@ -701,10 +699,6 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
             expect(pill).to_be_visible()
             assert not boxes_overlap(bar.bounding_box(), pill.bounding_box())
             pg.evaluate("window.sattrackViewer.clearSelection()")
-        # the zoom buttons still work on the smaller canvas
-        before = pg.evaluate("window.sattrackViewer.cameraHeight()")
-        pg.locator("#sattrack-zoom-in").tap()
-        wait_until(pg, f"() => window.sattrackViewer.cameraHeight() < {before} * 0.9")
         # full screen: the bar stays at the bottom of the screen, the canvas above it, the filter drawer above both
         pg.locator("#sattrack-fullscreen").tap()
         pg.locator("#sattrack-filters-drawer").tap()
@@ -731,7 +725,7 @@ def test_on_a_laptop_the_bar_keeps_clear_of_the_panel_the_footer_and_full_screen
     page.wait_for_timeout(300)
     assert bar.bounding_box()["height"] <= 44                              # still one slim line, offset and all
     assert not boxes_overlap(bar.bounding_box(), panel.bounding_box())
-    assert not boxes_overlap(bar.bounding_box(), page.locator(".sattrack-viewer-zoom").bounding_box())
+    assert not boxes_overlap(bar.bounding_box(), page.locator(".sattrack-tabtools").bounding_box())
     footer = page.locator("#app-footer").bounding_box()                    # the page's version footer (D-066)
     globe = page.locator("#globe").bounding_box()
     assert footer["y"] >= globe["y"] + globe["height"]

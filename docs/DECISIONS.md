@@ -33,7 +33,7 @@ Read the records a feature touches before scoping it.
 | [D-018](#d-018-three-information-tiers-hover-click-panel-full-record) | Three information tiers: hover, click panel, full record | Accepted | 2026-11-22 | [record](decisions/D-018-three-information-tiers.md) |
 | [D-019](#d-019-single-selection-with-per-satellite-toggles) | Single selection with per-satellite toggles | Accepted | 2026-11-22 | [record](decisions/D-019-single-selection-toggles.md) |
 | [D-020](#d-020-time-scrubber-of-1-day) | Time scrubber of ±1 day | Accepted | 2026-11-22 | [record](decisions/D-020-time-scrubber-one-day.md) |
-| [D-021](#d-021-one-viewer-for-3d-2d-and-columbus-retire-the-plotly-2d-tab) | One viewer for 3D, 2D and Columbus; retire the Plotly 2D tab | Accepted | 2026-11-22 | [record](decisions/D-021-one-viewer-retire-plotly-2d.md) |
+| [D-021](#d-021-one-viewer-for-3d-2d-and-columbus-retire-the-plotly-2d-tab) | One viewer for 3D, 2D and Columbus; retire the Plotly 2D tab | Accepted; Columbus dropped by D-079 | 2026-11-22 | [record](decisions/D-021-one-viewer-retire-plotly-2d.md) |
 | [D-022](#d-022-natural-colour-earth-from-self-hosted-imagery) | Natural-colour Earth from self-hosted imagery | Provisional; point outline updated by D-050 | 2026-11-22 | [record](decisions/D-022-natural-colour-earth.md) |
 | [D-023](#d-023-label-the-selected-satellite-and-close-up-the-nearest-20) | Label the selected satellite and, close up, the nearest 20 | Accepted | 2026-11-22 | [record](decisions/D-023-labels-selected-and-nearest.md) |
 | [D-024](#d-024-shareable-links-carry-the-core-view-in-the-url-hash) | Shareable links carry the core view in the URL hash | Accepted | 2026-11-22 | [record](decisions/D-024-shareable-links-url-hash.md) |
@@ -1477,3 +1477,41 @@ guard and freshness limit against the 6-hour interval, with two simulated weeks 
 the report's tests; run sizes and durations from the public logs of the 1 to 5 Dec runs. Not shown: the stack
 update and a real 6-hourly day.
 
+## D-079 The tracker's two views: Globe and Flat map, with "Only this"
+**Status:** Accepted for what the owner decided on the local previews, 2026-12-06; four points are open (in the
+record). **Component:** the tracker's viewer (`static/viewer/`).
+Record: [D-079](decisions/D-079-globe-and-flat-map.md). Amends D-021 (no Columbus view), D-019 (Follow on the flat
+map) and D-023 (nearby names are globe-only for now).
+
+**Context.** D-021 decided one viewer with 3D, 2D and Columbus modes; roadmap 3.5 still owed the switch. The owner
+tried a local preview and raised five things.
+
+**Decision.** A **Globe / Flat map** switch in the globe's status box; no tilted Columbus view (owner: "Remove it").
+On the flat map: ground tracks only, for the card and for hover, because a flattened orbit follows no real path
+(owner: "confusing for the user if they expect the 2d view to show them what path a satellite follows on the actual
+map"); Follow slides the map and leaves the zoom free (owner: "doesnt allow me to zoom in or out when following a
+satellite"); the selected name is page text, because Cesium cuts labels off where the map's two halves meet at 180°
+(owner: "the object name disappears when you cross the map split"); no nearby names. An **Only this** button on the
+details card hides every other object in both views (owner: "a 2d view on a single satellite without all the
+noice").
+
+**Second round (same day, phone and laptop).** The switch became the view tabs **Globe | Flat map | List**, with icons
+on phones too (owner: "Tabs and tools in row looks good. Also retain the globe and flat view icons"); the old Plotly
+2D tab goes with the viewer on. The map tools (+, -, Reset view, Full screen) are plain icons at the end of the tabs'
+row, which full screen keeps, so nothing but the key sits on the map (owner: "minimise any overlap of
+functionality/feature buttons with the visual itself"); no + / - on touch screens (owner: "intuitive to pinch on a
+phone"). The flat map opens filling the viewer top to bottom, zooms out to the whole world and stops at the poles.
+Fixed on the phone: the open card scrolls from its name, the folded pill sits beside the key, and full screen keeps
+clear of rounded corners.
+
+**Rejected.** Three views; the orbit line on the flat map; the globe's Follow camera there; Cesium's label there; a
+switch in the status box, a pill over the map or a corner tile; boxed tool buttons and a "more" menu on phones.
+
+**Open.** Dot size on the flat map; a fallback map for devices without the globe; the wording and place of "Only this"; camera presets
+and the rest of roadmap 3.5.
+
+**Consequences.** The filter panel's count and the colour key do not follow Only this. Share links open on the
+globe. The Plotly "2D View" tab stays until roadmap 3.6.
+
+**Evidence.** Five browser tests in `tests/e2e/test_selection.py` ("the flat map"); the preview on full data. Not
+shown: a real-time crossing of 180°, pinch-zoom on a phone, flat-map frame rates.

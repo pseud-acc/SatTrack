@@ -305,7 +305,7 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
              "orbit": [o for o in ALL_ORBITS if o != "LEO"]}
     wanted = asked_ids(df, state)
     assert 0 < len(wanted) < len(df) and len(wanted) == asked_for(df, state)
-    page.get_by_role("tab", name="List View").click()
+    page.get_by_role("tab", name="List", exact=True).click()
     expect(page.locator("#list-download-note")).to_contain_text(f"{len(wanted):,} objects matching the filters",
                                                                timeout=CHANGE_TIMEOUT)
     with page.expect_download(timeout=CHANGE_TIMEOUT) as started:
@@ -337,7 +337,7 @@ def test_the_list_offers_one_download_and_no_other_export(page, base_url):
     """The table's own "Export" button (display labels, no sources) is gone, so the list has one way to download; a
     new form control in the list tab without a check above fails here."""
     open_tracker(page, base_url)
-    page.get_by_role("tab", name="List View").click()
+    page.get_by_role("tab", name="List", exact=True).click()
     expect(page.locator("#list-download")).to_be_visible(timeout=CHANGE_TIMEOUT)
     assert page.locator("#tab-list-body button.export").count() == 0
     assert page.evaluate(LIST_FORM_CONTROLS) == ["list-download"]

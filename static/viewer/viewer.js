@@ -97,6 +97,26 @@ const DOT_PX = 3;
 const HOVER_ORBIT_MS = 300;                  // rest the pointer this long on a dot and its orbit is drawn (3.16)
 const BUSY_FRAME_MS = 200;                   // frames closer than this are continuous drawing (a gesture or fast play)
 const LOAD_STEPS = ["Loading the globe…", "Downloading satellites…", "Placing satellites…", ""];
+// The map tools' icons (D-079: icon buttons in the view tabs' row, each with its name as a tooltip and label): path
+// data drawn with DOM calls, never parsed from a string (test_viewer_writes_data_strings_with_text_content_only)
+const ICON = {
+  plus: { d: ["M12 5v14M5 12h14"], w: 2 },
+  minus: { d: ["M5 12h14"], w: 2 },
+  home: { d: ["M4 11l8-7 8 7", "M6 10v10h12V10"] },
+  full: { d: ["M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"], cls: "sattrack-ico-full" },
+  exit: { d: ["M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"], cls: "sattrack-ico-exit" },
+  filter: { d: ["M4 5h16l-6 8v5l-4 2v-7z"] },
+};
+const SVG_NS = "http://www.w3.org/2000/svg";
+function drawIcon({ d, w = 1.8, cls }) {
+  const s = document.createElementNS(SVG_NS, "svg");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: "18", height: "18", fill: "none",
+    stroke: "currentColor", "stroke-width": String(w), "stroke-linecap": "round", "stroke-linejoin": "round",
+    "aria-hidden": "true" })) s.setAttribute(k, v);
+  if (cls) s.setAttribute("class", cls);
+  for (const path of d) { const e = document.createElementNS(SVG_NS, "path"); e.setAttribute("d", path); s.append(e); }
+  return s;
+}
 const KEEP = 600;                            // timings kept per series
 const CREDITS = [
   ["Orbital data: ", "USSPACECOM via Space-Track.org", "https://www.space-track.org/",
@@ -298,6 +318,7 @@ class Viewer {
     this.stage(3);
     if (this.destroyed) return;
     S.count = m.count;
+    S.sceneMode = "3d";   // every mount opens on the globe
     S.generatedAt = m.generatedAt;
     S.clockOffsetMs = await clock;
     this.ids = m.ids;
@@ -356,10 +377,12 @@ class Viewer {
     S.firstPositionsMs = S.marks.firstPositions - S.marks.start;
     this.lastFrame = performance.now();
     this.widget.scene.preRender.addEventListener(() => this.frame());
+    this.widget.scene.preRender.addEventListener(() => this.keepFlatOnMap());   // after frame(): Follow moves first
     this.controller = setInterval(() => { if (this.adapt(true)) this.retime("guard", undefined, false); }, 2000);
     this.statusTimer = setInterval(() => this.updateStatus(), 1000);
     S.ready = true;
     this.updateStatus();
+    if (S.wantMode === "2d") this.setMode("2d");   // the Flat map tab was opened while the globe was loading
     if (this.selection) this.selection.fromHash();   // a shared link selects its object
     window.dispatchEvent(new Event("sattrack-filtered"));
   }
@@ -488,7 +511,7 @@ class Viewer {
     const t1 = performance.now();
     this.apply(t);
     if (this.selection) this.selection.frame(t);
-    if (this.hoverLines && this.hoverLines.length) this.earthTurn(t - this.hoverT0, this.hoverLines.modelMatrix);
+    if (this.hoverLines && this.hoverLines.length && !this.hoverFlat) this.earthTurn(t - this.hoverT0, this.hoverLines.modelMatrix);
     push(S.applyMs, performance.now() - t1);
   }
 
@@ -636,7 +659,7 @@ class Viewer {
     let shown = 0, bad = 0;
     for (let i = 0; i < handles.length; i++) {
       const h = handles[i];
-      if (!mask[i] && i !== pinned) { if (h.show) h.show = false; continue; }
+      if ((!mask[i] || this.solo) && i !== pinned) { if (h.show) h.show = false; continue; }   // solo: the card's "Only this" (D-079)
       const j = 3 * i;
       let x = a.pos[j] + (b.pos[j] - a.pos[j]) * f, y = a.pos[j + 1] + (b.pos[j + 1] - a.pos[j + 1]) * f,
           z = a.pos[j + 2] + (b.pos[j + 2] - a.pos[j + 2]) * f;
@@ -820,18 +843,23 @@ class Viewer {
     this.hoverTimer = setTimeout(async () => {
       try {
         const t0 = this.simTime();
-        const r = await this.call({ type: "track", index, ms: t0, kind: "orbit" });
+        // D-079: on the flat map the line is the ground track (the path over the map), not the orbit's ellipse
+        const flat = S.sceneMode === "2d";
+        const r = await this.call({ type: "track", index, ms: t0, kind: flat ? "ground" : "orbit" });
         if (this.hoverToken !== token || this.destroyed) return;   // the pointer moved on meanwhile
         const C = this.Cesium, pos = r.positions, pts = [];
-        for (let k = 0; k + 2 < pos.length; k += 3) pts.push(new C.Cartesian3(pos[k] * 1000, pos[k + 1] * 1000, pos[k + 2] * 1000));
+        if (flat) for (let k = 0; k + 1 < pos.length; k += 2) pts.push(C.Cartesian3.fromDegrees(pos[k], pos[k + 1], 10000));
+        else for (let k = 0; k + 2 < pos.length; k += 3) pts.push(new C.Cartesian3(pos[k] * 1000, pos[k + 1] * 1000, pos[k + 2] * 1000));
         if (pts.length < 2) return;
         if (!this.hoverLines) this.hoverLines = this.widget.scene.primitives.add(new C.PolylineCollection());
         const colour = C.Color.fromCssColorString(token2("--st-fg", "#dfe7f2")).withAlpha(0.55);
         this.hoverLines.add({ positions: pts, width: 1, material: C.Material.fromType("Color", { color: colour }) });
         // drawn in the Earth-fixed frame of t0; frame() turns it with the Earth while time runs (D-065)
         this.hoverT0 = t0;
-        this.earthTurn(this.simTime() - t0, this.hoverLines.modelMatrix);
-        S.hoverOrbit = { satcat_id: satcatId, points: pts.length };
+        this.hoverFlat = flat;
+        if (flat) C.Matrix4.clone(C.Matrix4.IDENTITY, this.hoverLines.modelMatrix);
+        else this.earthTurn(this.simTime() - t0, this.hoverLines.modelMatrix);
+        S.hoverOrbit = { satcat_id: satcatId, points: pts.length, kind: flat ? "ground" : "orbit" };
         this.widget.scene.requestRender();
       } catch (e) { /* no orbit for this object */ }
     }, HOVER_ORBIT_MS);
@@ -858,38 +886,41 @@ class Viewer {
       line.append(document.createTextNode(before), link, document.createTextNode(after));
       credits.append(line);
     }
-    // Full screen and, while in it, the filter drawer
-    const tools = el("div", "sattrack-viewer-tools");
-    const full = this.fullEl = el("button", "sattrack-viewer-tool", "⛶ Full screen");
-    full.type = "button"; full.id = "sattrack-fullscreen"; full.setAttribute("aria-pressed", "false");
-    full.addEventListener("click", () => this.setFullWindow(!document.body.classList.contains("st-fullwindow")));
-    const filters = this.filtersEl = el("button", "sattrack-viewer-tool sattrack-viewer-filters", "Filters");
-    filters.type = "button"; filters.id = "sattrack-filters-drawer"; filters.setAttribute("aria-expanded", "false");
-    filters.addEventListener("click", () => this.setFilterDrawer(!document.body.classList.contains("st-filters-open")));
-    // Reset view (owner, 28 Nov 2026): back to the whole-Earth view the globe opens on; stops Follow, keeps the
-    // selection. The filters have their own "Clear all".
-    const reset = el("button", "sattrack-viewer-tool", "⌂ Reset view");
-    reset.type = "button"; reset.id = "sattrack-reset-view";
-    reset.addEventListener("click", () => this.resetView());
-    tools.append(reset, full, filters);
-    panel.append(this.statusEl, this.hintEl, tools);
-    // Zoom in and out (owner, 28 Nov 2026): on the left edge, clear of the side panel, the phone card and the pill;
-    // under the status box since 5 Dec 2026, so the colour key can't cover them
-    const zoom = el("div", "sattrack-viewer-zoom");
-    zoom.setAttribute("role", "group"); zoom.setAttribute("aria-label", "Zoom");
-    for (const [id, text, label, dir] of [["sattrack-zoom-in", "+", "Zoom in", 1], ["sattrack-zoom-out", "−", "Zoom out", -1]]) {
-      const b = el("button", "sattrack-viewer-zoom-btn", text);
-      b.type = "button"; b.id = id; b.setAttribute("aria-label", label); b.title = label;
-      b.addEventListener("click", () => this.zoom(dir));
-      zoom.append(b);
-    }
+    // The status line shows only when it has something to say (a slow device, a failed load); the count is in the
+    // page header and the colour key (owner, 6 Dec 2026, D-079)
+    panel.append(this.statusEl, this.hintEl);
+    // The map tools (owner, 6 Dec 2026, D-079: as little as possible on the map itself): zoom (owner, 28 Nov 2026),
+    // Reset view (back to the opening view; stops Follow, keeps the selection), Full screen and, while in it, the
+    // filter drawer. They sit at the end of the view tabs' row, Globe | Flat map | List, which full screen keeps.
+    const tabTools = this.tabToolsEl = el("li", "nav-item sattrack-tabtools");
+    tabTools.setAttribute("role", "group"); tabTools.setAttribute("aria-label", "Map tools");
+    const tool = (id, icons, label, onClick, extra = "") => {
+      const b = el("button", `sattrack-tabtool ${extra}`.trim());
+      b.type = "button"; b.id = id; b.title = label; b.setAttribute("aria-label", label);
+      for (const icon of icons) b.append(drawIcon(icon));
+      b.addEventListener("click", onClick);
+      tabTools.append(b);
+      return b;
+    };
+    const filters = this.filtersEl = tool("sattrack-filters-drawer", [ICON.filter], "Filters",
+      () => this.setFilterDrawer(!document.body.classList.contains("st-filters-open")), "sattrack-viewer-filters");
+    filters.append(el("span", "sattrack-tabtool-text", "Filters"));
+    filters.setAttribute("aria-expanded", "false");
+    tool("sattrack-zoom-in", [ICON.plus], "Zoom in", () => this.zoom(1));
+    tool("sattrack-zoom-out", [ICON.minus], "Zoom out", () => this.zoom(-1));
+    tabTools.append(el("span", "sattrack-tabtools-sep"));
+    tool("sattrack-reset-view", [ICON.home], "Reset view", () => this.resetView());
+    const full = this.fullEl = tool("sattrack-fullscreen", [ICON.full, ICON.exit], "Full screen",
+      () => this.setFullWindow(!document.body.classList.contains("st-fullwindow")));
+    full.setAttribute("aria-pressed", "false");
+    this.attachTabTools();
     // The colour key (roadmap 3.13): bottom left, above the time bar
     this.keyEl = el("div", "sattrack-viewer-key st-key");
     this.keyEl.id = "sattrack-key";
     this.keyEl.setAttribute("aria-label", "Colour key");
     // One column down the left edge (status box, zoom, key at the foot): they stack, never overlap (viewer.css)
     const corner = el("div", "sattrack-viewer-corner");
-    corner.append(panel, zoom, this.keyEl);
+    corner.append(panel, this.keyEl);
     this.container.append(corner, credits);
     this.onKey = (e) => {
       if (e.key !== "Escape" || !document.body.classList.contains("st-fullwindow")) return;
@@ -913,9 +944,92 @@ class Viewer {
   zoom(dir) {
     if (!this.widget) return;
     const camera = this.widget.scene.camera;
-    const h = Math.max(camera.positionCartographic.height, 1000);
+    const flat = S.sceneMode === "2d";   // a flat map zooms by its width, not a height
+    const h = Math.max(flat ? camera.getMagnitude() : camera.positionCartographic.height, 1000);
     if (dir > 0) camera.zoomIn(h * 0.4); else camera.zoomOut(h * 0.4 / 0.6);
     this.widget.scene.requestRender();
+  }
+
+  // The tools go at the end of the view tabs' row (D-079). Dash re-renders that row when a tab changes, so this is
+  // checked again every second (updateStatus); without the row (never on the tracker) they sit on the map's corner.
+  attachTabTools() {
+    const el2 = this.tabToolsEl;
+    if (!el2) return;
+    const tabs = document.getElementById("sat-viz-tabs");
+    const row = tabs && (tabs.classList.contains("nav") ? tabs : tabs.querySelector(".nav"));
+    if (row) { if (el2.parentNode !== row || el2 !== row.lastElementChild) row.append(el2); }
+    else if (!el2.isConnected) this.container.append(el2);
+  }
+
+  // Morph between the globe and the flat map (D-079). Follow differs between the two, so it goes off first; the
+  // scene draws every frame while it morphs, then on demand again.
+  setMode(mode) {
+    if (!this.widget || mode === (S.sceneMode || "3d")) return;
+    const scene = this.widget.scene;
+    if (this.selection && this.selection.toggles.follow) this.selection.toggle("follow");
+    scene.camera.lookAtTransform(this.Cesium.Matrix4.IDENTITY);
+    scene.requestRenderMode = false;
+    const done = scene.morphComplete.addEventListener(() => {
+      done();
+      this.homeView(0);
+      scene.requestRenderMode = true;
+      S.morphing = false;
+      scene.requestRender();
+    });
+    if (mode === "2d") scene.morphTo2D(1); else scene.morphTo3D(1);
+    S.sceneMode = mode;
+    S.morphing = true;
+    this.container.dataset.mode = mode;
+    this.clearHoverOrbit();
+    if (this.selection) this.selection.modeChanged(mode);
+  }
+
+  // The flat map opens filling the viewer from top to bottom (owner, 6 Dec 2026: no black band past the poles on a
+  // phone) and can be zoomed out until the whole world is in view ("you cant zoom out in 2d view", same day). While it
+  // is taller than the viewer it can't slide past the top or bottom edge; once shorter, it stays centred. Sideways it
+  // scrolls round the world without end.
+  keepFlatOnMap() {
+    if (S.sceneMode !== "2d" || S.morphing) return;
+    const C = this.Cesium, scene = this.widget.scene, cam = scene.camera, f = cam.frustum;
+    if (!(f.top > f.bottom) || !(f.right > f.left)) return;
+    const proj = scene.mapProjection;
+    const maxY = this.flatMaxY || (this.flatMaxY = proj.project(new C.Cartographic(0, Math.PI / 2)).y);
+    const maxX = this.flatMaxX || (this.flatMaxX = proj.project(new C.Cartographic(Math.PI, 0)).x);
+    let half = (f.top - f.bottom) / 2;
+    const aspect = (f.right - f.left) / (f.top - f.bottom);
+    const widest = Math.max(maxY, maxX / aspect);   // the half-height at which the whole world fits both ways
+    if (half > widest * 1.0001) {
+      const k = widest / half;
+      f.left *= k; f.right *= k; f.top *= k; f.bottom *= k;
+      half = widest;
+    }
+    if (half >= maxY) cam.position.y = 0;
+    else {
+      const lim = maxY - half;
+      if (cam.position.y > lim) cam.position.y = lim;
+      else if (cam.position.y < -lim) cam.position.y = -lim;
+    }
+    S.flatEdges = { top: cam.position.y + half, bottom: cam.position.y - half, maxY, maxX, widest };
+  }
+
+  // The flat map's opening view: the world's height filling the viewer (keepFlatOnMap keeps it within the map)
+  flatHome() {
+    const C = this.Cesium, scene = this.widget.scene, cam = scene.camera, f = cam.frustum;
+    if (!(f.top > f.bottom) || !(f.right > f.left)) return false;
+    const maxY = scene.mapProjection.project(new C.Cartographic(0, Math.PI / 2)).y;
+    const k = maxY / ((f.top - f.bottom) / 2);
+    f.left *= k; f.right *= k; f.top *= k; f.bottom *= k;
+    cam.position.x = 0; cam.position.y = 0;
+    scene.requestRender();
+    return true;
+  }
+
+  // The opening view of each mode; the flat map opens on the whole world (filling the height: keepFlatOnMap)
+  homeView(seconds) {
+    const C = this.Cesium, camera = this.widget.scene.camera;
+    if (S.sceneMode === "2d") {
+      if (!this.flatHome()) camera.flyTo({ destination: C.Rectangle.fromDegrees(-180, -90, 180, 90), duration: seconds });
+    } else camera.flyHome(seconds);
   }
 
   resetView() {
@@ -923,7 +1037,7 @@ class Viewer {
     if (this.selection && this.selection.toggles.follow) this.selection.toggle("follow");
     const camera = this.widget.scene.camera;
     camera.lookAtTransform(this.Cesium.Matrix4.IDENTITY);
-    camera.flyHome(1);
+    this.homeView(1);
     S.viewResets = (S.viewResets || 0) + 1;
   }
 
@@ -931,7 +1045,8 @@ class Viewer {
     const body = document.body;
     body.classList.toggle("st-fullwindow", on);
     if (!on) this.setFilterDrawer(false);
-    this.fullEl.textContent = on ? "⤡ Exit full screen" : "⛶ Full screen";
+    const label = on ? "Exit full screen" : "Full screen";
+    this.fullEl.title = label; this.fullEl.setAttribute("aria-label", label);
     this.fullEl.setAttribute("aria-pressed", String(on));
     S.fullWindow = on;
     // The browser's own full screen where it's allowed (not on iPhones); the full window works without it
@@ -953,8 +1068,8 @@ class Viewer {
   // own fold (#toggle-filters) and on wider screens its strip (#panel-strip-toggle) are opened for it.
   setFilterDrawer(open) {
     if (open) {
-      const box = this.container.querySelector(".sattrack-viewer-panel");
-      const top = box ? Math.round(box.getBoundingClientRect().bottom + 8) : 120;
+      const box = this.tabToolsEl && this.tabToolsEl.isConnected ? this.tabToolsEl : this.container;   // under the tools row
+      const top = Math.round(box.getBoundingClientRect().bottom + 8);
       document.body.style.setProperty("--st-drawer-top", `${top}px`);
     }
     document.body.classList.toggle("st-filters-open", open);
@@ -969,18 +1084,20 @@ class Viewer {
   }
 
   updateStatus() {
+    this.attachTabTools();
     if (!this.statusEl) return;
     if (this.timebar) {   // the time bar carries the time (D-065)
-      this.statusEl.textContent = `${S.shownCount.toLocaleString()} objects shown`;
+      this.statusEl.textContent = `${S.shownCount.toLocaleString()} ${S.shownCount === 1 ? "object" : "objects"} shown`;
       return;
     }
     const when = new Date(this.simTime()).toISOString().replace("T", " ").slice(0, 19);
-    this.statusEl.textContent = `${S.shownCount.toLocaleString()} objects shown · ${when} UTC`;
+    this.statusEl.textContent = `${S.shownCount.toLocaleString()} ${S.shownCount === 1 ? "object" : "objects"} shown · ${when} UTC`;
   }
 
   fail(e) {
     S.error = String((e && e.stack) || e);
     if (this.statusEl) this.statusEl.textContent = "The globe could not load its data.";
+    if (this.statusEl) this.statusEl.parentElement.classList.add("is-error");   // shown (viewer.css)
     console.warn("SatTrack viewer:", S.error);
   }
 
@@ -992,6 +1109,7 @@ class Viewer {
     document.removeEventListener("keydown", this.onKey);
     document.removeEventListener("fullscreenchange", this.onFullscreen);
     document.body.classList.remove("st-fullwindow", "st-filters-open");
+    if (this.tabToolsEl) this.tabToolsEl.remove();
     if (this.handler && !this.handler.isDestroyed()) this.handler.destroy();
     if (this.worker) this.worker.terminate();
     if (this.widget && !this.widget.isDestroyed()) this.widget.destroy();
@@ -1069,6 +1187,13 @@ S.pointColour = (satcatId) => {
   const i = Array.prototype.indexOf.call(current.ids, Number(satcatId));
   return i < 0 ? null : current.handles[i].color.toCssHexString().slice(0, 7);
 };
+// The view tabs (D-079): "3d" (Globe) or "2d" (Flat map), from the Dash bridge (app/callbacks/callback_viewer.py);
+// remembered until the globe is ready
+S.setMode = (mode) => {
+  S.wantMode = mode === "2d" ? "2d" : "3d";
+  if (current && S.ready) current.setMode(S.wantMode);
+  return S.wantMode;
+};
 S.mount = (config, filters) => {
   const container = document.getElementById("globe");
   if (!container || !config) { S.filters = filters; return "no-container"; }
@@ -1085,4 +1210,5 @@ S.mount = (config, filters) => {
 
 const bridge = window.sattrackViewerBridge;
 if (bridge && bridge.colourBy) S.colourBy = bridge.colourBy;
+if (bridge && bridge.mode) S.wantMode = bridge.mode;
 if (bridge && bridge.config) S.mount(bridge.config, bridge.filters);

@@ -267,19 +267,9 @@ def test_tracker_opens_on_the_globe_showing_what_the_panel_counts(page, base_url
     assert page.errors == []
 
 
-def test_one_satellite_shows_its_ground_track(page, base_url, sample_df):
-    open_tracker(page, base_url)
-    sat = sample_df[(sample_df.Status == START_STATUS) & (sample_df.OrbitClass == "LEO")].iloc[0]
-    page.get_by_role("tab", name="2D View").click()
-    pick_satellite(page, sat.SatCatId)
-    wait_for_traces(page, PLOT_2D, "lengths.includes(3600)")
-    assert sorted(trace_lengths(page, PLOT_2D)) == [1, 3600]   # current position + one period of track
-    assert page.errors == []
-
-
 def test_list_view_shows_the_selected_satellites(page, base_url, sample_df, t_ref):
     open_tracker(page, base_url)
-    page.get_by_role("tab", name="List View").click()
+    page.get_by_role("tab", name="List", exact=True).click()
     rows = page.locator("#satellite-list tbody tr:has(td)")
     expect(rows.first).to_be_visible(timeout=TIMEOUT)
     # The list is built from the objects dataset (every object type; owner, 27 Nov 2026): at the start, the active
@@ -422,10 +412,11 @@ def test_open_owner_list_stays_inside_the_panel(page, base_url, sample_df):
 
 def test_search_list_browses_narrows_and_picks(page, base_url):
     """D-052 (owner's option A; browse-first, owner 24 Nov 2026): the list shows satellites without typing, in the
-    search dataset's order; typing narrows it. On the 2D map tab, picking one filters to it and names it on its chip;
-    its chip's x clears the pick and the list starts over. (On the globe a pick selects instead: test_selection.py.)"""
+    search dataset's order; typing narrows it. On the List tab, picking one filters to it and names it on its chip;
+    its chip's x clears the pick and the list starts over. (On the globe or the flat map a pick selects instead:
+    test_selection.py.)"""
     open_tracker(page, base_url)
-    page.get_by_role("tab", name="2D View").click()
+    page.get_by_role("tab", name="List", exact=True).click()
     open_panel_tab(page, "find")   # the search is the panel's Find tab (D-072)
     rows = page.locator(".st-search-row")
     # Collapsed until used (owner, 27 Nov 2026); the toggle opens it for browsing
@@ -456,15 +447,22 @@ def test_search_list_browses_narrows_and_picks(page, base_url):
 
 
 def test_only_the_open_tab_holds_a_view(page, base_url):
-    """D-052 (owner, 27 Nov 2026: every tab was rendered at once): with the globe open there is no Plotly graph in
-    the page and Plotly's script hasn't loaded; the 2D map exists only while its tab is open."""
+    """D-052 (owner, 27 Nov 2026: every tab was rendered at once), D-079 (owner, 6 Dec 2026): with the viewer on there
+    is no Plotly graph in the page at all and Plotly's script never loads. The Flat map tab is the same Cesium viewer
+    laid flat (no second map, no second WebGL context), and the old Plotly 2D tab is gone."""
     open_tracker(page, base_url)
     assert page.locator(".js-plotly-plot").count() == 0
     assert page.evaluate("() => !window.Plotly")
-    page.get_by_role("tab", name="2D View").click()
-    expect(page.locator(f"{by_id(PLOT_2D)} .js-plotly-plot")).to_be_attached(timeout=TIMEOUT)
+    assert page.get_by_role("tab", name="2D View").count() == 0
+    canvases = page.locator("canvas").count()
+    page.get_by_role("tab", name="Flat map").click()
+    page.wait_for_function("() => window.sattrackViewer.sceneMode === '2d' && window.sattrackViewer.morphing === false",
+                           timeout=TIMEOUT)
+    assert page.locator("canvas").count() == canvases
     page.get_by_role("tab", name="Globe").click()
-    expect(page.locator(".js-plotly-plot")).to_have_count(0, timeout=TIMEOUT)
+    page.wait_for_function("() => window.sattrackViewer.sceneMode === '3d' && window.sattrackViewer.morphing === false",
+                           timeout=TIMEOUT)
+    assert page.locator(".js-plotly-plot").count() == 0 and page.evaluate("() => !window.Plotly")
     assert page.errors == []
 
 

@@ -78,6 +78,12 @@ decisions D-013 to D-029, D-038, D-041, D-052). It is on by default since D-052 
   (`static/viewer/timebar.js`, D-065, D-070) shows it and can pause it, play it faster, skip a day either way or slide it on a tape, and
   everything in the viewer reads that one clock. Every data string is written with
   `textContent`. `window.sattrackViewer` exposes counts, timings and `snapshot(iso)` for the tests.
+  The tabs Globe | Flat map | List (D-079) drive one viewer: the Flat map tab has no pane of its own, the globe's
+  pane stays shown under it (`assets/04_shell.css`) and a clientside callback (`callback_viewer.py`) morphs the scene
+  between Cesium's 3D and 2D modes. On the flat map the camera is kept within the map (`keepFlatOnMap`), the lines
+  are ground tracks, Follow moves only the camera's centre and the selected name is an HTML element. The map tools
+  are icon buttons the viewer adds to the end of the tabs' row; the Plotly 2D tab and its callbacks exist only with
+  the viewer off.
 - **Headers (flag on):** `Content-Security-Policy-Report-Only` (with `'wasm-unsafe-eval'`, never `'unsafe-eval'`) and
   `Strict-Transport-Security: max-age=86400` (D-041). Cesium's one `eval` is patched to `globalThis` at vendoring
   (`[[package.patch]]` in `vendor/cesium.lock`). The policy is enforced at roadmap 3.6, when Plotly's `blob:` workers go.

@@ -13,7 +13,8 @@ from app.core.list_download import ROUTE as DOWNLOAD_ROUTE
 def create_table_tab():
     """The list tab with an empty body: the table is built the first time the tab is opened (callback_tabs, D-052)
     and kept; it is rebuilt only when the filters changed since it was last shown."""
-    return dbc.Tab(html.Div(id="tab-list-body"), label="List View", tab_id="tbl-viz")
+    return dbc.Tab(html.Div(id="tab-list-body"), label="List", tab_id="tbl-viz",
+                   label_class_name="st-tab-ico st-tab-list", class_name="st-list-pane")
 
 
 def create_download(spec, count):

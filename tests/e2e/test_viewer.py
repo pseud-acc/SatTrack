@@ -288,7 +288,7 @@ def test_credits_replace_cesiums(page, viewer_url):
 def test_globe_survives_tab_switches_and_page_changes(page, viewer_url):
     open_viewer(page, viewer_url)
     page.evaluate("window.__firstCanvas = document.querySelector('#globe canvas')")
-    page.get_by_role("tab", name="List View").click()
+    page.get_by_role("tab", name="List", exact=True).click()
     page.get_by_role("tab", name="Globe", exact=True).click()
     assert page.evaluate("document.querySelector('#globe canvas') === window.__firstCanvas")
     frames = page.evaluate("window.sattrackViewer.frameMs.length")
