@@ -111,6 +111,21 @@
 .st-viz-tabs.nav-tabs .nav-link { border: 0; border-bottom: 2px solid transparent; border-radius: 0; white-space: nowrap; }
 .st-viz-tabs.nav-tabs .nav-link.active { border-bottom-color: var(--st-accent); font-weight: 600; }
 .st-viz-tabs.nav-tabs .nav-link:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--st-accent-soft); }
+/* Globe | Flat map | List (D-079): each tab with its icon, on phones too (owner, 6 Dec 2026) */
+.st-viz-tabs .st-tab-ico { display: inline-flex; align-items: center; gap: 6px; }
+.st-viz-tabs .st-tab-ico::before {
+  content: ""; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: var(--st-tab-icon) center / contain no-repeat; mask: var(--st-tab-icon) center / contain no-repeat;
+}
+.st-tab-globe { --st-tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cellipse cx='12' cy='12' rx='4' ry='9'/%3E%3Cpath d='M3 12h18'/%3E%3C/svg%3E"); }
+.st-tab-flat { --st-tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z'/%3E%3Cpath d='M9 4v14M15 6v14'/%3E%3C/svg%3E"); }
+.st-tab-list { --st-tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11'/%3E%3Cpath d='M4 6h.01M4 12h.01M4 18h.01' stroke-width='2.6'/%3E%3C/svg%3E"); }
+/* The Flat map tab has no pane of its own: the globe's pane (the one viewer) stays shown under it */
+.tab-content:has(> .st-flat-pane.active) > .st-viewer-pane { display: block; opacity: 1; }
+@media (max-width: 600px) {
+  .st-viz-tabs.nav-tabs { --bs-nav-link-padding-x: 5px; gap: 0; }
+  .st-viz-tabs .st-tab-ico { gap: 4px; }
+}
 
 
 /* Page footer (D-066): the version and build, small and quiet, on every page. */

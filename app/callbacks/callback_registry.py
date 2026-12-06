@@ -30,10 +30,12 @@ def register_all_callbacks(app):
 
     @return: None
     """
-    callback_2d_viz.register(app)
-    callback_tabs.register(app)
+    viewer = viewer_enabled()   # the Cesium viewer flag (app/core/viewer.py)
+    if not viewer:   # the Plotly 2D tab is only the fallback without the viewer (D-079); roadmap 3.6 removes it
+        callback_2d_viz.register(app)
+        callback_tabs.register(app)
     callback_table.register(app)
     callback_filters.register(app)
     callback_navbar.register(app)
-    if viewer_enabled():   # the Cesium viewer flag (app/core/viewer.py); off by default
+    if viewer:
         callback_viewer.register(app)

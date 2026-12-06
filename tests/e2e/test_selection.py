@@ -451,6 +451,45 @@ def test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view(bro
         context.close()
 
 
+def swipe(pg, x, y0, y1, steps=12):
+    """A real finger swipe (touch events through the DevTools protocol), so the browser's own scrolling runs."""
+    cdp = pg.context.new_cdp_session(pg)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y0}]})
+    for k in range(1, steps + 1):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y0 + (y1 - y0) * k / steps}]})
+        pg.wait_for_timeout(16)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    pg.wait_for_timeout(600)
+
+
+def test_on_phones_the_open_card_scrolls_from_its_name_too(browser, viewer_url):
+    """Owner, 6 Dec 2026: the card "wouldn't scroll up to more satellite details". Once open, a swipe up that starts on
+    the name or status lines scrolls the details like the rest of the card; the bar at the top still drags it down."""
+    context, pg = phone(browser)
+    try:
+        open_viewer(pg, viewer_url)
+        shown = set(pg.evaluate("window.sattrackViewer.shownIds()"))
+        rec = next(r for r in sample_records()["records"] if r["satcat_id"] in shown and r["orbit_class"] == "LEO")
+        pg.evaluate(f"window.sattrackViewer.selectSatcat({rec['satcat_id']}, {{fly: false}})")
+        wait_until(pg, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
+        pg.locator("#sattrack-select-expand").tap()
+        wait_until(pg, "() => window.sattrackViewer.selectionExpanded === true")
+        pg.wait_for_timeout(300)
+        room = pg.evaluate("(p => p.scrollHeight - p.clientHeight)(document.getElementById('sattrack-select'))")
+        assert room > 40                                                       # there is more to scroll to
+        head = pg.locator("#sattrack-select .sattrack-select-head").bounding_box()
+        swipe(pg, head["x"] + 60, head["y"] + head["height"] / 2, head["y"] - 200)
+        assert pg.evaluate("document.getElementById('sattrack-select').scrollTop") > 40
+        assert pg.evaluate("window.sattrackViewer.selectionExpanded") is True
+        pg.evaluate("document.getElementById('sattrack-select').scrollTop = 0")
+        bar = pg.locator("#sattrack-select .sattrack-select-handle").bounding_box()
+        swipe(pg, bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2, bar["y"] + 160)
+        assert pg.evaluate("window.sattrackViewer.selectionExpanded") is False
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
 def test_the_page_link_opens_the_selected_objects_page(page, viewer_url):
     """Roadmap 5.4, D-062: "Page" is a plain link to /satellite/<SATCAT number>, the object's own page."""
     open_viewer(page, viewer_url)
@@ -505,7 +544,8 @@ def test_every_panel_control_has_an_effect_check(page, base_url):
 
 def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     """Owner, 28 Nov 2026: Full screen makes the tracker fill the window; Filters opens the panel as a drawer below the
-    globe's status box, and its controls still drive the globe; Esc closes the drawer, then leaves full screen."""
+    map tools (in the view tabs' row since D-079), and its controls still drive the globe; Esc closes the drawer, then
+    leaves full screen."""
     open_viewer(page, viewer_url)
     vp = page.viewport_size
     expect(page.locator("#sattrack-filters-drawer")).to_be_hidden()        # only offered in full screen
@@ -518,8 +558,8 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     page.locator("#sattrack-filters-drawer").click()
     drawer = page.locator(".st-panel-col")
     expect(drawer).to_be_visible()
-    status = page.locator(".sattrack-viewer-panel").bounding_box()
-    assert drawer.bounding_box()["y"] >= status["y"] + status["height"]   # the status box's buttons stay reachable
+    tools = page.locator("#sattrack-fullscreen").bounding_box()
+    assert drawer.bounding_box()["y"] >= tools["y"] + tools["height"]     # the tools row stays reachable above it
     changes = page.evaluate("window.sattrackViewer.filterChanges")
     drawer.locator("#type-filter-checkbox").get_by_text("Debris", exact=True).click()
     wait_until(page, f"() => window.sattrackViewer.filterChanges > {changes}")
@@ -591,23 +631,22 @@ def test_zoom_buttons_move_the_camera_in_and_out(page, viewer_url):
     assert page.errors == []
 
 
-# The globe's own controls and the test that checks each (no dead controls in production)
+# The globe's own controls and the test that checks each (no dead controls in production). The map tools sit in the
+# view tabs' row (D-079); the tabs themselves (Globe | Flat map | List) are checked by the switch test.
 GLOBE_CONTROLS = {
     "sattrack-zoom-in": "test_zoom_buttons_move_the_camera_in_and_out",
     "sattrack-zoom-out": "test_zoom_buttons_move_the_camera_in_and_out",
     "sattrack-reset-view": "test_reset_view_returns_to_the_whole_earth_and_stops_follow",
     "sattrack-fullscreen": "test_full_screen_fills_the_window_with_a_filter_drawer",
-    "sattrack-mode-3d": "test_the_switch_lays_the_same_objects_on_a_flat_map_and_back",
-    "sattrack-mode-2d": "test_the_switch_lays_the_same_objects_on_a_flat_map_and_back",
 }
 
 
 def test_every_globe_control_has_an_effect_check(page, base_url):
-    """Run as production does: every button on the globe outside the selection panel and the time bar is listed above
-    with its test (the Filters drawer button shows only in full screen and is checked by the full-screen test; the time
-    bar's controls have the same check in tests/e2e/test_timebar.py)."""
+    """Run as production does: every button on the globe or in the map tools outside the selection panel and the time
+    bar is listed above with its test (the Filters drawer button shows only in full screen and is checked by the
+    full-screen test; the time bar's controls have the same check in tests/e2e/test_timebar.py)."""
     open_viewer(page, base_url)
-    seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button')]
+    seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button, .sattrack-tabtools button')]
         .filter(e => !e.closest('#sattrack-select') && !e.closest('#sattrack-timebar') && e.id !== 'sattrack-select-pill'
                      && e.getBoundingClientRect().width > 0)
         .map(e => e.id)"""))
@@ -668,9 +707,12 @@ def test_no_hover_orbit_on_touch_screens(browser, viewer_url):
 
 # ---- the flat map (roadmap 3.5, D-079) ---------------------------------------------------------------------------------
 
+TAB_OF = {"3d": "Globe", "2d": "Flat map"}
+
+
 def to_view(page, mode):
-    """Press Globe ("3d") or Flat map ("2d") and wait for the view to settle."""
-    page.locator(f"#sattrack-mode-{mode}").click()
+    """Open the Globe ("3d") or Flat map ("2d") tab (D-079) and wait for the view to settle."""
+    page.locator("#sat-viz-tabs .nav-link", has_text=TAB_OF[mode]).first.click()
     wait_until(page, f"() => window.sattrackViewer.sceneMode === '{mode}' && window.sattrackViewer.morphing === false")
     page.wait_for_timeout(300)
 
@@ -688,16 +730,23 @@ def select(page, satcat_id):
 
 
 def test_the_switch_lays_the_same_objects_on_a_flat_map_and_back(page, viewer_url):
-    """Roadmap 3.5, D-079: Globe / Flat map. The flat map shows the same objects, the whole world at once, laid out by
-    longitude and latitude at one scale (checked with the worker's positions, themselves checked against sgp4 above);
+    """Roadmap 3.5, D-079: the view tabs Globe | Flat map | List (owner, 6 Dec 2026), each with its icon; the old Plotly
+    2D tab is gone with the viewer on. The flat map is the same viewer: the same objects, laid out by longitude and
+    latitude at one scale (checked with the worker's positions, themselves checked against sgp4 above), filling the
+    viewer top to bottom (pole to pole; a viewer narrower than the map's 2:1 shows a little less than the full width);
     Globe brings the globe back as it opened."""
     open_viewer(page, viewer_url)
     start = page.evaluate("window.sattrackViewer.cameraHeight()")
     shown = page.evaluate("window.sattrackViewer.shownIds()")
-    expect(page.locator("#sattrack-mode-3d")).to_have_attribute("aria-pressed", "true")
+    tabs = page.locator("#sat-viz-tabs .nav-link")
+    assert [t.strip() for t in tabs.all_inner_texts()] == ["Globe", "Flat map", "List"]
+    for i in range(3):   # each tab carries its icon (a masked ::before, owner: "retain the ... icons")
+        assert tabs.nth(i).evaluate("e => getComputedStyle(e, '::before').maskImage || getComputedStyle(e, '::before').webkitMaskImage").startswith("url(")
+    expect(page.locator("#sat-viz-tabs .nav-link.active")).to_have_text("Globe")
     to_view(page, "2d")
-    expect(page.locator("#sattrack-mode-2d")).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#sattrack-mode-3d")).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#sat-viz-tabs .nav-link.active")).to_have_text("Flat map")
+    expect(page.locator("#globe canvas").first).to_be_visible()                # the globe's pane stays shown under it
+    assert page.evaluate("window.sattrackViewer.sceneMode") == "2d"
     assert page.evaluate("window.sattrackViewer.shownIds()") == shown
     # paused, so each dot stays where its position was read
     page.locator("#sattrack-time-play").click()
@@ -706,11 +755,14 @@ def test_the_switch_lays_the_same_objects_on_a_flat_map_and_back(page, viewer_ur
     iso = page.evaluate("new Date(window.sattrackViewer.timeState().ms).toISOString()")
     box = page.locator("#globe canvas").first.bounding_box()
     spots = []
-    for satcat_id in shown[:60]:
+    edges = page.evaluate("window.sattrackViewer.flatEdges")
+    assert abs(edges["top"] - edges["maxY"]) < 1 and abs(edges["bottom"] + edges["maxY"]) < 1          # pole to pole
+    for satcat_id in shown[:80]:
         pos = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})")
         state = page.evaluate(f"window.sattrackViewer.stateAt({satcat_id}, '{iso}')")
-        assert pos and 0 <= pos["x"] <= box["width"] and 0 <= pos["y"] <= box["height"], (satcat_id, pos)   # whole world in view
-        spots.append((state["lon"], state["lat"], pos["x"], pos["y"]))
+        if pos and 0 <= pos["x"] <= box["width"] and 0 <= pos["y"] <= box["height"]:
+            spots.append((state["lon"], state["lat"], pos["x"], pos["y"]))
+    assert len(spots) >= 40, len(spots)                                         # most of the world is in view
     # one scale both ways: pixels per degree from the two objects furthest apart in longitude, then every other one
     west, east = min(spots), max(spots)
     scale = (east[2] - west[2]) / (east[0] - west[0])
@@ -751,7 +803,9 @@ def test_on_the_flat_map_the_line_is_the_ground_track_not_the_orbit(page, viewer
 
 def test_follow_on_the_flat_map_keeps_the_object_centred_and_the_zoom_free(page, viewer_url):
     """Owner, 6 Dec 2026: "2d map doesnt allow me to zoom in or out when following a satellite". The map slides under
-    the object; + and the mouse wheel still zoom."""
+    the object; + and the mouse wheel still zoom. Up and down it slides only as far as the map's edge allows, and a
+    map zoomed out past the viewer's height stays centred (see the phone test below), so near a pole or zoomed right
+    out the object sits off the middle vertically; across, it is always in the middle."""
     open_viewer(page, viewer_url)
     to_view(page, "2d")
     satcat_id = a_low_object(page)
@@ -761,7 +815,9 @@ def test_follow_on_the_flat_map_keeps_the_object_centred_and_the_zoom_free(page,
 
     def centred():
         pos = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})")
-        return pos and abs(pos["x"] - box["width"] / 2) < 2 and abs(pos["y"] - box["height"] / 2) < 2
+        edges = page.evaluate("window.sattrackViewer.flatEdges")
+        at_edge = edges["top"] >= edges["maxY"] - 1 or edges["bottom"] <= -edges["maxY"] + 1
+        return pos and abs(pos["x"] - box["width"] / 2) < 2 and (at_edge or abs(pos["y"] - box["height"] / 2) < 2)
 
     page.wait_for_timeout(500)
     assert centred()
@@ -780,6 +836,46 @@ def test_follow_on_the_flat_map_keeps_the_object_centred_and_the_zoom_free(page,
     assert page.errors == []
 
 
+def test_on_a_phone_the_flat_map_fills_the_viewer_and_stops_at_the_poles(browser, viewer_url):
+    """Owner, 6 Dec 2026: no black band past the top of the world on a phone, and "you cant zoom out in 2d view". The flat
+    map opens filling the viewer from top to bottom (a slice of the world to slide along sideways); zooming out goes as
+    far as the whole world, which then stays centred; dragging or following stops at the poles. Phones zoom by pinching
+    (no + / - there, D-079), so the camera is zoomed here through the buttons' own handler."""
+    context, pg = phone(browser)
+    try:
+        open_viewer(pg, viewer_url)
+        to_view(pg, "2d")
+        edges = lambda: pg.evaluate("window.sattrackViewer.flatEdges")
+
+        e = edges()
+        assert abs(e["top"] - e["maxY"]) < 1 and abs(e["bottom"] + e["maxY"]) < 1     # opens pole to pole
+        for _ in range(5):
+            pg.evaluate("document.getElementById('sattrack-zoom-out').click()")
+            pg.wait_for_timeout(300)
+        e = edges()
+        assert abs((e["top"] - e["bottom"]) / 2 - e["widest"]) < 1                 # out to the whole world, no further
+        assert abs(e["top"] + e["bottom"]) < 1                                     # and centred
+        pg.locator("#sattrack-reset-view").tap()
+        pg.wait_for_timeout(500)
+        e = edges()
+        assert abs(e["top"] - e["maxY"]) < 1 and abs(e["bottom"] + e["maxY"]) < 1     # Reset view: the opening view
+        for _ in range(2):
+            pg.evaluate("document.getElementById('sattrack-zoom-in').click()")
+            pg.wait_for_timeout(300)
+        box = pg.locator("#globe canvas").first.bounding_box()
+        for y0, y1 in [(box["y"] + 40, box["y"] + box["height"] - 40), (box["y"] + box["height"] - 40, box["y"] + 40)] * 2:
+            pg.mouse.move(box["x"] + box["width"] / 2, y0)
+            pg.mouse.down()
+            pg.mouse.move(box["x"] + box["width"] / 2, y1, steps=10)
+            pg.mouse.up()
+            pg.wait_for_timeout(400)
+            e = edges()
+            assert e["top"] <= e["maxY"] * 1.0001 and e["bottom"] >= -e["maxY"] * 1.0001   # stops at the pole
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
 def test_only_this_hides_every_other_object_until_it_is_switched_off(page, viewer_url):
     """Owner, 6 Dec 2026: one satellite "without all the noise". Only this hides the rest and shows the ground track;
     picking another object shows only that one; switching it off, or closing the card, brings the others back."""
@@ -795,7 +891,7 @@ def test_only_this_hides_every_other_object_until_it_is_switched_off(page, viewe
         wait_until(page, f"() => JSON.stringify(window.sattrackViewer.shownIds()) === '[{first}]'")
         expect(page.locator("#sattrack-select-ground")).to_have_attribute("aria-pressed", "true")
         wait_until(page, "() => (window.sattrackViewer.selectionLines || []).some(l => l.kind === 'ground')")
-        expect(page.locator(".sattrack-viewer-status")).to_have_text("1 object shown")
+        assert page.evaluate("window.sattrackViewer.shownCount") == 1
         select(page, second)
         wait_until(page, f"() => JSON.stringify(window.sattrackViewer.shownIds()) === '[{second}]'")
         page.locator("#sattrack-select-solo").click()

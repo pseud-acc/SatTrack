@@ -1478,7 +1478,7 @@ the report's tests; run sizes and durations from the public logs of the 1 to 5 D
 update and a real 6-hourly day.
 
 ## D-079 The tracker's two views: Globe and Flat map, with "Only this"
-**Status:** Accepted for what the owner decided on the local preview, 2026-12-06; four points are open (in the
+**Status:** Accepted for what the owner decided on the local previews, 2026-12-06; four points are open (in the
 record). **Component:** the tracker's viewer (`static/viewer/`).
 Record: [D-079](decisions/D-079-globe-and-flat-map.md). Amends D-021 (no Columbus view), D-019 (Follow on the flat
 map) and D-023 (nearby names are globe-only for now).
@@ -1495,9 +1495,19 @@ satellite"); the selected name is page text, because Cesium cuts labels off wher
 details card hides every other object in both views (owner: "a 2d view on a single satellite without all the
 noice").
 
-**Rejected.** Three views; the orbit line on the flat map; the globe's Follow camera there; Cesium's label there.
+**Second round (same day, phone and laptop).** The switch became the view tabs **Globe | Flat map | List**, with icons
+on phones too (owner: "Tabs and tools in row looks good. Also retain the globe and flat view icons"); the old Plotly
+2D tab goes with the viewer on. The map tools (+, -, Reset view, Full screen) are plain icons at the end of the tabs'
+row, which full screen keeps, so nothing but the key sits on the map (owner: "minimise any overlap of
+functionality/feature buttons with the visual itself"); no + / - on touch screens (owner: "intuitive to pinch on a
+phone"). The flat map opens filling the viewer top to bottom, zooms out to the whole world and stops at the poles.
+Fixed on the phone: the open card scrolls from its name, the folded pill sits beside the key, and full screen keeps
+clear of rounded corners.
 
-**Open.** Dot size on the flat map; the phone's opening view; the wording and place of "Only this"; camera presets
+**Rejected.** Three views; the orbit line on the flat map; the globe's Follow camera there; Cesium's label there; a
+switch in the status box, a pill over the map or a corner tile; boxed tool buttons and a "more" menu on phones.
+
+**Open.** Dot size on the flat map; a fallback map for devices without the globe; the wording and place of "Only this"; camera presets
 and the rest of roadmap 3.5.
 
 **Consequences.** The filter panel's count and the colour key do not follow Only this. Share links open on the

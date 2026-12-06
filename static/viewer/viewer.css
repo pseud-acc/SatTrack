@@ -19,7 +19,7 @@
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
 }
 #globe.has-timebar .sattrack-viewer-corner { bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px); }
-.sattrack-viewer-panel, .sattrack-viewer-zoom { pointer-events: auto; flex: none; }
+.sattrack-viewer-panel { pointer-events: auto; flex: none; }
 .sattrack-viewer-panel {
   max-width: 60%;
   padding: 6px 10px; border-radius: var(--st-r);
@@ -159,7 +159,9 @@ a.sattrack-select-page:hover { color: var(--st-fg); }
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-sections,
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-note { display: none; }
   .sattrack-select.is-card .sattrack-select-status { margin: 0; font-size: var(--st-fs-xs); }
-  .sattrack-select-pill { left: 50%; right: auto; transform: translateX(-50%); bottom: 30px; }
+  /* bottom right, beside the colour key (bottom left, at most 48% wide) rather than over it (owner, 6 Dec 2026: the
+     pill covered the Operator key) */
+  .sattrack-select-pill { left: auto; right: 8px; transform: none; bottom: 30px; max-width: calc(52% - 16px); }
   .sattrack-select.is-card.is-expanded { max-height: 60%; }
   .sattrack-select.is-card .sattrack-select-peek { display: flex; }
 }
@@ -180,45 +182,62 @@ a.sattrack-select-page:hover { color: var(--st-fg); }
     background: linear-gradient(var(--st-faint), var(--st-faint)) center / 40px 4px no-repeat;
   }
   .sattrack-select.is-card:not(.is-expanded) { cursor: pointer; }
-  /* the drag (pull the card down or up): the page mustn't scroll under the finger on the card's top part */
-  .sattrack-select.is-card .sattrack-select-handle, .sattrack-select.is-card .sattrack-select-head,
-  .sattrack-select.is-card .sattrack-select-status, .sattrack-select.is-card .sattrack-select-peek,
+  /* the drag (pull the card down or up): the page mustn't scroll under the finger on the card's top part. Once the
+     card is open, its name and status lines scroll the details like the rest of the card (owner, 6 Dec 2026: it
+     "wouldn't scroll up to more satellite details"); the bar at the top still drags it down */
+  .sattrack-select.is-card .sattrack-select-handle,
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-head,
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-status,
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-peek,
   .sattrack-select.is-card:not(.is-expanded) { touch-action: none; }
   .sattrack-select.is-card.is-expanded .sattrack-select-peek-live { visibility: hidden; }   /* listed below */
 }
 
 /* Full screen (owner, 28 Nov 2026): the tracker fills the window; the filter panel becomes a drawer over the globe.
    Only classes on <body> (st-fullwindow, st-filters-open) change; the page keeps its DOM. */
-.sattrack-viewer-tools { display: flex; flex-wrap: wrap; gap: var(--st-1); margin-top: var(--st-1); }
-.sattrack-viewer-tool {
-  min-height: 28px; padding: 2px var(--st-2); border: 1px solid var(--st-line); border-radius: 6px;
-  background: var(--st-control); color: var(--st-fg); font-size: var(--st-fs-xs);
+/* The map tools (D-079; owner, 6 Dec 2026: as little as possible on the map): icon buttons at the end of the view
+   tabs' row (Globe | Flat map | List), which full screen keeps. Not shown on the List tab. */
+.sattrack-tabtools { margin-left: auto; display: flex; align-items: center; gap: 4px; padding: 0 2px; flex: none; }
+/* Plain icons, muted until hovered or pressed (owner, 6 Dec 2026: the boxed buttons looked cluttered) */
+.sattrack-tabtool {
+  width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--st-muted);
 }
-.sattrack-viewer-tool:hover, .sattrack-viewer-tool:focus-visible { background: var(--st-hover); }
-.sattrack-viewer-tool[aria-pressed="true"], .sattrack-viewer-tool[aria-expanded="true"] {
-  background: var(--st-accent-soft); border-color: var(--st-accent);
-}
+.sattrack-tabtool:hover, .sattrack-tabtool:focus-visible { background: var(--st-hover); color: var(--st-fg); }
+.sattrack-tabtool:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
+.sattrack-tabtool[aria-pressed="true"], .sattrack-tabtool[aria-expanded="true"] { color: var(--st-accent); }
+.sattrack-tabtool svg { flex: none; }
+.sattrack-tabtool .sattrack-ico-exit, .sattrack-tabtool[aria-pressed="true"] .sattrack-ico-full { display: none; }
+.sattrack-tabtool[aria-pressed="true"] .sattrack-ico-exit { display: block; }
+.sattrack-tabtools-sep { width: 1px; height: 22px; background: var(--st-line); margin: 0 4px; }
+.st-viz-col:has(.st-list-pane.active) .sattrack-tabtools { display: none; }
 .sattrack-viewer-filters { display: none; }
+.sattrack-tabtool.sattrack-viewer-filters { width: auto; padding: 0 10px; font-size: var(--st-fs-xs); margin-right: 4px; }
+/* Touch screens: no zoom buttons, pinch zooms (owner, 6 Dec 2026: "intuitive to pinch on a phone for zooming
+   in/out"); Reset view and Full screen stay, at a full touch size */
+@media (hover: none) and (pointer: coarse) {
+  #sattrack-zoom-in, #sattrack-zoom-out, .sattrack-tabtools-sep { display: none; }
+  .sattrack-tabtools .sattrack-tabtool { width: 40px; height: 40px; }
+}
+@media (max-width: 600px) {
+  .sattrack-tabtools { gap: 2px; padding: 0; }
+  .sattrack-tabtools-sep { display: none; }
+  .sattrack-tabtool.sattrack-viewer-filters .sattrack-tabtool-text { display: none; }
+  .sattrack-tabtool.sattrack-viewer-filters { padding: 0; margin-right: 0; }
+  body.st-fullwindow .st-viz-tabs.nav-tabs { padding: 0 4px; }
+}
+
+/* The status line shows only with something to say: the slow-device hint or a failed load (D-079) */
+.sattrack-viewer-panel { display: none; }
+.sattrack-viewer-panel:has(.sattrack-viewer-hint:not(:empty)), .sattrack-viewer-panel.is-error { display: block; }
 /* The selected object's name on the flat map (D-079) */
 .sattrack-viewer-flatname {
   position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; white-space: nowrap;
   color: var(--st-fg); font-size: var(--st-fs-xs); font-weight: 600;
   text-shadow: 0 0 3px var(--st-bg), 0 0 3px var(--st-bg), 0 0 2px var(--st-bg);
 }
-/* The Globe / Flat map switch, one joined row (D-079) */
-.sattrack-viewer-modes { display: flex; margin-top: var(--st-1); }
-.sattrack-viewer-mode {
-  flex: 1 1 0; min-height: 28px; padding: 2px var(--st-2); border: 1px solid var(--st-line); margin-left: -1px;
-  background: var(--st-control); color: var(--st-fg); font-size: var(--st-fs-xs); white-space: nowrap;
-}
-.sattrack-viewer-mode:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
-.sattrack-viewer-mode:last-child { border-radius: 0 6px 6px 0; }
-.sattrack-viewer-mode:hover, .sattrack-viewer-mode:focus-visible { background: var(--st-hover); }
-.sattrack-viewer-mode[aria-pressed="true"] {
-  background: var(--st-accent-soft); border-color: var(--st-accent); position: relative; z-index: 1;
-}
 body.st-fullwindow { overflow: hidden; }
-body.st-fullwindow .sattrack-viewer-filters { display: inline-block; }
+body.st-fullwindow .sattrack-viewer-filters { display: inline-flex; }
 body.st-fullwindow .st-viz-col {
   position: fixed; inset: 0; z-index: 1040; max-width: none; width: 100%; margin: 0;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
@@ -231,6 +250,17 @@ body.st-fullwindow .st-viz-tabs.nav-tabs { padding: 0 var(--st-2); }
 body.st-fullwindow #globe {
   height: calc(100dvh - 44px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: 0;
 }
+/* Touch screens in full screen fill the whole display, rounded corners and all, and phones don't report their
+   corners as a safe area: keep the time bar and credits clear of them (owner, 6 Dec 2026: the time bar "extends past
+   the phone screens rounded edges") */
+@media (pointer: coarse) {
+  body.st-fullwindow { --st-corner-pad: max(env(safe-area-inset-bottom, 0px), 22px); }
+  body.st-fullwindow .st-viz-col { padding-bottom: var(--st-corner-pad); }
+  body.st-fullwindow #globe { height: calc(100dvh - 44px - env(safe-area-inset-top, 0px) - var(--st-corner-pad)); }
+  body.st-fullwindow .sattrack-timebar, body.st-fullwindow .sattrack-viewer-credits {
+    padding-left: max(env(safe-area-inset-left, 0px), 14px); padding-right: max(env(safe-area-inset-right, 0px), 14px);
+  }
+}
 body.st-fullwindow .st-panel-col {
   display: none; position: fixed; z-index: 1050; top: var(--st-drawer-top, calc(52px + env(safe-area-inset-top, 0px)));
   left: max(8px, env(safe-area-inset-left, 0px)); width: min(340px, calc(100% - 16px)); max-width: none;
@@ -241,17 +271,6 @@ body.st-fullwindow .st-panel-col > .st-panel { margin-bottom: 0 !important; }
 body.st-fullwindow .st-panel-head { top: 0; }   /* the drawer scrolls on its own: no top bar above it */
 body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 
-/* Zoom in and out (owner, 28 Nov 2026): a small stack on the globe's left edge, under the status box (5 Dec 2026) */
-.sattrack-viewer-zoom {
-  display: flex; flex-direction: column;
-  border: 1px solid var(--st-line); border-radius: 6px; overflow: hidden; background: var(--st-overlay);
-}
-.sattrack-viewer-zoom-btn {
-  width: 36px; height: 36px; border: 0; background: transparent; color: var(--st-fg); font-size: 20px; line-height: 1;
-}
-.sattrack-viewer-zoom-btn + .sattrack-viewer-zoom-btn { border-top: 1px solid var(--st-line); }
-.sattrack-viewer-zoom-btn:hover { background: var(--st-hover); }
-.sattrack-viewer-zoom-btn:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
 
 /* The time bar (roadmap 3.15 and 3.5's time controls, D-065 and D-070; static/viewer/timebar.js): a slim strip of
    its own under the globe, above the credits. The canvas, the card, the pill and the filter drawer keep clear of it by
@@ -355,7 +374,8 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
   bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px);
 }
 body.st-has-timebar.st-fullwindow .st-panel-col {
-  max-height: calc(100dvh - var(--st-drawer-top, 120px) - var(--st-credits-h, 22px) - var(--st-timebar-h, 38px) - 8px);
+  max-height: calc(100dvh - var(--st-drawer-top, 120px) - var(--st-credits-h, 22px) - var(--st-timebar-h, 38px) - 8px
+                   - var(--st-corner-pad, 0px));   /* the room kept for a phone's rounded corners (above) */
 }
 /* Narrow bars (phones, or raised text): the player row stays one line (owner's phone: 412 px with ~115% text) */
 @container timebar (max-width: 560px) {
