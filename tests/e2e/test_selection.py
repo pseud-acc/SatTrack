@@ -333,12 +333,26 @@ def test_browsing_shows_groups_and_jumps_to_debris(page, viewer_url):
     page.locator("#sat-search-input").click()
     jump = page.locator(".st-search-jump-link", has_text="Debris")
     expect(jump).to_have_text(f"Debris {n_debris:,}")
+    links = page.locator(".st-search-jump-link")
+    on = lambda: [l.get_attribute("data-group") for l in links.all() if "is-on" in (l.get_attribute("class") or "")]
+    assert on() == [links.first.get_attribute("data-group")]   # the group in view: the first, to start with
     jump.click()
     expect(page.locator(".st-search-top")).to_be_visible()
     expect(page.locator(".st-search-heading").first).to_have_text(f"Debris · {n_debris:,}")
     assert records[int(page.locator(".st-search-row").first.get_attribute("data-id"))]["object_type"] == "DEBRIS"
+    # pills like the Passes chips (owner, 7 Dec 2026): the tapped group is "on", in the accent colour
+    assert on() == ["Debris"] and jump.get_attribute("aria-current") == "true"
+    style = lambda l: l.evaluate("e => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderRadius, s.fontWeight, s.whiteSpace]; }")
+    accent = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--st-accent').trim()")
+    bg, radius, weight, wrap = style(jump)
+    assert weight == "600" and wrap == "nowrap" and float(radius.rstrip("px")) >= 14
+    rgb = tuple(int(accent[i:i + 2], 16) for i in (1, 3, 5))
+    assert bg == f"rgb({rgb[0]}, {rgb[1]}, {rgb[2]})", (bg, accent)
+    off = links.first
+    assert style(off)[2] == "400" and off.get_attribute("aria-current") is None
     page.locator(".st-search-top").click()
     expect(page.locator(".st-search-top")).to_have_count(0)
+    assert on() == [links.first.get_attribute("data-group")]
     assert page.errors == []
 
 

@@ -667,6 +667,11 @@ def test_the_picker_is_the_trackers_browsable_list(visit):
     expect(rows.first).to_be_visible(timeout=TIMEOUT)
     assert rows.count() >= 50 and page.locator("#sat-search-input").input_value() == ""
     assert page.locator(".st-search-jump-link").count() >= 2   # the groups to jump to
+    # the shared pills (owner, 7 Dec 2026): the group in view is "on"; a tap moves it
+    expect(page.locator(".st-search-jump-link.is-on")).to_have_count(1)
+    page.locator(".st-search-jump-link").nth(1).click()
+    expect(page.locator(".st-search-jump-link").nth(1)).to_have_attribute("aria-current", "true")
+    page.locator(".st-search-top").click()
     name = records()[star()]["object_name"]
     page.locator("#sat-search-input").fill(name.lower())
     expect(rows.first.locator(".st-search-name")).to_have_text(name, timeout=TIMEOUT)

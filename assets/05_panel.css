@@ -266,11 +266,22 @@
 /* Browsing in groups (roadmap 3.4, option A): jump links above the list, headings in it */
 .st-search-jump { display: flex; flex-wrap: wrap; gap: var(--st-1); margin-top: var(--st-2); }
 .st-search-jump[hidden] { display: none; }
-.st-search-jump-link, .st-search-top {
+.st-search-top {
   min-height: 28px; padding: 2px var(--st-2); border: 1px solid var(--st-line); border-radius: 6px;
   background: var(--st-control); color: var(--st-fg); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums;
 }
-.st-search-jump-link:hover, .st-search-top:hover { background: var(--st-hover); }
+.st-search-top:hover { background: var(--st-hover); }
+/* The group links are pills like the Passes chips (owner, 7 Dec 2026, option B): the group in view is "on" */
+.st-search-jump-link {
+  display: inline-flex; align-items: center; gap: 0.35em; min-height: 32px; padding: 4px 14px;
+  border: 1px solid var(--st-control); border-radius: var(--st-r-pill); background: var(--st-raised);
+  color: var(--st-fg); font-size: var(--st-fs-xs); font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.st-search-jump-count { color: var(--st-muted); }
+.st-search-jump-link:hover { background: var(--st-hover); }
+.st-search-jump-link.is-on { background: var(--st-accent); border-color: var(--st-accent); color: var(--st-on-accent); font-weight: 600; }
+.st-search-jump-link.is-on .st-search-jump-count { color: var(--st-on-accent); }
+@media (pointer: coarse) { .st-search-jump-link { min-height: 44px; } }
 .st-search-top { width: 100%; margin-bottom: var(--st-1); color: var(--st-accent-hi); }
 .st-search-heading {
   position: sticky; top: 0; z-index: 1; padding: var(--st-1) var(--st-2); background: var(--st-panel);
