@@ -360,7 +360,10 @@ function askName() {
   for (const id of S.sat ? [S.sat] : S.which === "chosen" ? S.chosen : []) if (!(id in S.names)) S.worker.postMessage({ type: "sat", satcatId: id });
 }
 
+// A new choice of satellites starts on visible passes (owner, 7 Dec 2026: "should start on visible, but have an option
+// for all passes as well"); Choose and Filter offer All passes one tap away
 function setSat(id) {
+  if (Number(id) !== S.sat) S.filter = "visible";
   S.sat = id ? Number(id) : null;
   if (S.sat) { S.which = "chosen"; S.chosen = [S.sat]; }
   askName();
@@ -385,7 +388,7 @@ function address() {
 }
 // Which satellites: "best", "all" or "filter" (the chosen ones go through setSat/setChosen)
 function setWhich(which) {
-  S.sat = null; S.which = which; S.open = null; S.screen = S.place ? "main" : "place";
+  S.sat = null; S.which = which; S.open = null; S.screen = S.place ? "main" : "place"; S.filter = "visible";
   S.order = orderFor(which);
   if (which === "all" && S.meta && S.meta.count > BIG_SELECTION && !CAPPED_SPANS.includes(S.span)) S.span = "3";
   address();
@@ -397,6 +400,7 @@ function setChosen(ids) {
   if (ids.length === 1) { setSat(ids[0]); return; }
   if (!ids.length) { setWhich("best"); return; }
   S.sat = null; S.which = "chosen"; S.chosen = ids; S.order = orderFor("chosen"); S.open = null; S.screen = S.place ? "main" : "place";
+  S.filter = "visible";
   askName();
   address();
   compute();

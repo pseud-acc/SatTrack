@@ -265,6 +265,7 @@ def test_choose_satellites_takes_several_from_the_browsable_list(visit):
     expect(page.locator("#p-title")).to_have_text("Which satellite?")
     pick(a)
     expect(page.locator("#p-title")).to_have_text(f"Passes of {records()[a]['object_name']}", timeout=TIMEOUT)
+    page.locator("#p-chip-all").click()   # all passes for the one satellite...
     page.locator("#p-sat-add").click()
     expect(page.locator("#p-title")).to_have_text("Add a satellite")
     expect(page.locator("#p-picker-with")).to_have_text(f"With {records()[a]['object_name']}.")
@@ -276,7 +277,12 @@ def test_choose_satellites_takes_several_from_the_browsable_list(visit):
     assert set(v.state("S.tonight.raw.map((p) => p.satcat_id)")) == {a, b}
     names = set(t.split(" +")[0].strip() for t in page.locator(".p-pass .p-what-1").all_inner_texts())
     assert names == {records()[a]["object_name"], records()[b]["object_name"]}
-    expect(page.locator("#p-chip-all")).to_be_visible()   # two satellites: every pass, visible or not
+    # ...a new choice starts on visible passes, with every pass one tap away (owner, 7 Dec 2026)
+    expect(page.locator("#p-chip-visible")).to_have_attribute("aria-pressed", "true")
+    assert all(c.get_attribute("class").count("is-vis") for c in page.locator(".p-pass").all())
+    page.locator("#p-chip-all").click()
+    expect(page.locator("#p-chip-all")).to_have_attribute("aria-pressed", "true")
+    assert v.state("S.tonight.raw.some((p) => !p.visible)")   # every pass was worked out
     expect(page.locator(f"#p-chosen-x-{b}")).to_have_attribute("aria-label", f"Remove {records()[b]['object_name']}")
     page.locator(f"#p-chosen-x-{b}").click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {records()[a]['object_name']}", timeout=TIMEOUT)
@@ -429,6 +435,7 @@ def test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracke
     finished(v)
     assert set(v.state("S.tonight.raw.map((p) => p.satcat_id)")) <= set(stations())
     assert not v.state("S.tonight.visibleOnly")   # a filter lists every pass, visible or not (owner, 7 Dec 2026)
+    expect(page.locator("#p-chip-visible")).to_have_attribute("aria-pressed", "true")   # starts on visible passes
     expect(page.locator("#p-chip-all")).to_be_visible()
     expect(page.locator("#p-order-soon")).to_have_attribute("aria-pressed", "true")
     page.locator("#p-filter-change").click()

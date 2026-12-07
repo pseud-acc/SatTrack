@@ -142,3 +142,6 @@ D-081, D-083, D-084, D-030 to D-034 (the filter spec), D-047, D-052; roadmap 7.1
    with that group, as a tracker link to it opens. Reset goes back to the space stations.
 5. Kept as built (owner ticked): the cap at 5,000; 50 at a time; Replay plays at once at x10; Filters folded on a
    phone and open on a laptop; the FAQ is updated in the brightness data PR.
+6. **Choose and Filter start on Visible** (owner, 7 Dec 2026: "should start on visible, but have an option for all
+   passes as well"): every pass is still worked out, and "All passes" is one tap away; any new choice of satellites
+   starts on Visible again. Worth looking up and All satellites stay visible-only.
