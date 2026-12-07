@@ -24,6 +24,13 @@ from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS,
                              low_orbit_ids, records, star, stations)
 
 
+def rect(page, selector):
+    """An element's box ({x, y, width, height}, as Playwright's bounding_box) read in one step in the page, so it can't
+    be lost to a redraw between finding the element and measuring it."""
+    return page.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect();"
+                         " return {x: r.x, y: r.y, width: r.width, height: r.height}; }", selector)
+
+
 @pytest.fixture
 def visit(browser, base_url):
     made = []
@@ -323,9 +330,14 @@ def test_a_tap_on_the_map_sets_the_place(visit):
     zoom buttons sit under the map, and the arrow keys move the pin."""
     v = visit()
     page = v.open(f"/passes?sat={star()}")
+    # Let the page settle first: when the orbit data and the time zone's place arrive, it redraws once, and a box read
+    # across that redraw comes back empty (it failed this way in CI, 7 Dec 2026). Boxes are then read in one step in
+    # the page (rect()), so a redraw can't fall between finding the element and measuring it.
+    expect(page.locator("#p-tz-use")).to_be_visible(timeout=TIMEOUT)
+    v.wait("window.sattrackPasses && window.sattrackPasses.ready")
     page.locator("#p-tile-map").click()
-    expect(page.locator("#p-map")).to_be_visible()   # the panel draws after the tap: measure it only once it's there
-    box = page.locator("#p-map").bounding_box()
+    v.wait("document.querySelector('#p-map') && document.querySelector('#p-map').getBoundingClientRect().width > 0")
+    box = rect(page, "#p-map")
     assert abs(box["width"] / box["height"] - 2) < 0.02
     tiles = page.locator("#p-map img").evaluate_all("els => els.map(e => new URL(e.src).pathname)")
     assert len(tiles) == 8
@@ -340,7 +352,7 @@ def test_a_tap_on_the_map_sets_the_place(visit):
     page.locator("#p-zoom-in").click()
     page.locator("#p-zoom-in").click()
     expect(page.locator("#p-map img")).to_have_count(32)
-    pin, box = page.locator(".p-map-pin").bounding_box(), page.locator("#p-map").bounding_box()
+    pin, box = rect(page, ".p-map-pin"), rect(page, "#p-map")
     assert box["x"] <= pin["x"] + pin["width"] / 2 <= box["x"] + box["width"]
     assert box["y"] <= pin["y"] + pin["height"] <= box["y"] + box["height"] + 1
     assert page.locator("#p-map button, #p-map a").count() == 0
