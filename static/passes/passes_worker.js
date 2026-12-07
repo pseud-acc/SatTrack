@@ -95,7 +95,7 @@ function quickPicks() {
   const top = (key) => {
     const n = new Map();
     for (const r of records.values()) if (typeof r[key] === "string" && r[key]) n.set(r[key], (n.get(r[key]) || 0) + 1);
-    return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, QUICK).map((e) => e[0]);
+    return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, QUICK);   // [name, objects]
   };
   return { stations: stations().length, constellations: top("satellite_constellation_name"), systems: top("primary_satellite_system_name") };
 }

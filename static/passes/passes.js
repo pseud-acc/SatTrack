@@ -1055,10 +1055,16 @@ const stationsPick = () => withJunk({ ...JSON.parse(JSON.stringify(S.cfg.filters
 function quickPicks() {
   const Q = S.meta && S.meta.quick, out = [];
   if (!Q) return out;
-  if (Q.stations) out.push(["stations", "Space stations", stationsPick()]);
-  for (const n of Q.constellations) out.push([`c-${slug(n)}`, n, { ...trackerDefaults(), constellation: [n] }]);
-  for (const n of Q.systems) out.push([`s-${slug(n)}`, n, { ...trackerDefaults(), system: [n], systemprimary: true }]);
+  if (Q.stations) out.push(["stations", "Space stations", stationsPick(), Q.stations]);
+  for (const [n, k] of Q.constellations) out.push([`c-${slug(n)}`, n, { ...trackerDefaults(), constellation: [n] }, k]);
+  for (const [n, k] of Q.systems) out.push([`s-${slug(n)}`, n, { ...trackerDefaults(), system: [n], systemprimary: true }, k]);
   return out;
+}
+// Fixed columns, never a stretched last button (owner, 7 Dec 2026: "galileo is stretched across the bottom"): three
+// on a phone; on a wider screen a count that divides the number of buttons where one does, else three
+function quickGrid(buttons) {
+  const n = buttons.length, wide = [4, 3, 5].find((k) => n % k === 0) || 3;
+  return h("div", { class: "p-quick", role: "group", "aria-label": "Quick picks", style: `--p-quick-cols: ${wide}` }, buttons);
 }
 const sameFilter = (a, b) => JSON.stringify({ ...a, junk: 0, statusBefore: 0 }) === JSON.stringify({ ...b, junk: 0, statusBefore: 0 });
 
@@ -1200,9 +1206,10 @@ function filterScreen() {
            button("p-filter-back", "← Back", () => { S.screen = "main"; render(); }, { class: "p-linkbtn" }),
            h("h1", { class: "p-title", id: "p-title" }, "Filter satellites"),
            h("p", { class: "p-lede" }, "Start from a group, or use the tracker's filters below."),
-           h("div", { class: "p-quick", role: "group", "aria-label": "Quick picks" },
-             quickPicks().map(([id, text, pick]) => button(`p-f-quick-${id}`, text, () => { S.draft = JSON.parse(JSON.stringify(pick)); changed(); },
-               { class: "st-search-jump-link" + (sameFilter(c, pick) ? " is-on" : ""), "aria-pressed": String(sameFilter(c, pick)) }))),
+           quickGrid(quickPicks().map(([id, text, pick, objects]) => button(`p-f-quick-${id}`,
+               [h("span", { class: "p-quick-name" }, text), h("span", { class: "p-quick-n" }, `${objects.toLocaleString("en-GB")} object${objects === 1 ? "" : "s"}`)],
+               () => { S.draft = JSON.parse(JSON.stringify(pick)); changed(); },
+               { class: "p-quick-btn" + (sameFilter(c, pick) ? " is-on" : ""), "aria-pressed": String(sameFilter(c, pick)) }))),
            c.stations ? h("label", { class: "p-remember" }, h("input", { type: "checkbox", id: "p-f-stations", "data-k": "p-f-stations", checked: true,
                                                                  onchange: (e) => { c.stations = e.target.checked; changed(); } }), " Only the space stations group") : null,
            h("div", { class: "p-lbl" }, "Object type"),

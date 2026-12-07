@@ -376,10 +376,15 @@ def test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracke
     assert count(WIDE) == len(stations())
     # the quick picks, worked out here from the data
     top = lambda key: [n for n, _ in sorted(Counter(r[key] for r in records().values() if r[key]).items(), key=lambda x: (-x[1], x[0]))[:4]]
-    picks = page.locator(".p-quick button")
-    assert picks.all_inner_texts() == ["Space stations"] + top("satellite_constellation_name") + top("primary_satellite_system_name")
+    names = page.locator(".p-quick button .p-quick-name").all_inner_texts()
+    assert names == ["Space stations"] + top("satellite_constellation_name") + top("primary_satellite_system_name")
+    counts = page.locator(".p-quick button .p-quick-n").all_inner_texts()   # the objects carrying each, from the data
+    k = lambda key, n: sum(1 for r in records().values() if r[key] == n)
+    assert counts == [f"{n:,} object{'s' if n != 1 else ''}" for n in [len(stations())]
+                      + [k("satellite_constellation_name", n) for n in top("satellite_constellation_name")]
+                      + [k("primary_satellite_system_name", n) for n in top("primary_satellite_system_name")]]
     expect(page.locator("#p-f-quick-stations")).to_have_attribute("aria-pressed", "true")
-    assert "st-search-jump-link" in page.locator("#p-f-quick-stations").get_attribute("class")   # option A's style
+    assert "p-quick-btn" in page.locator("#p-f-quick-stations").get_attribute("class")
     # a constellation: the tracker's starting filters with it, as a tracker link to it opens
     star_name = top("satellite_constellation_name")[0]
     page.locator(f"#p-f-quick-c-{star_name}").click()
@@ -514,4 +519,32 @@ def test_a_link_carries_the_choice_by_mode_and_opening_it_restores_it(visit):
     expect(page.locator("#p-title")).to_have_text("Which satellite?", timeout=TIMEOUT)
     page.goto(f"{v.base}/passes?sat={','.join(map(str, ids))}", wait_until="domcontentloaded")   # too many: ignored
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight", timeout=TIMEOUT)
+    assert v.errors == []
+
+
+RECTS = """(sel) => [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect();
+  return [r.left, r.width, r.height]; })"""
+
+
+@pytest.mark.parametrize("width", [390, 1366])
+def test_quick_picks_keep_their_column_width(visit, width):
+    """Owner, 7 Dec 2026: "galileo is stretched across the bottom". The quick picks sit in fixed columns (three on a
+    phone): every button is one column wide, the last ones included, at least 64 px tall, the name in 16 px. Measured
+    in one step once the page has settled (88dffde)."""
+    v = visit(width=width, height=900, flag=stations())
+    page = v.open()
+    v.use_time_zone()
+    which(page, "filter")
+    expect(page.locator(".p-quick button")).not_to_have_count(0, timeout=TIMEOUT)
+    v.wait("window.sattrackPasses.ready && window.sattrackPasses.draftCount !== null")
+    grid = page.evaluate(RECTS, "#p-filter .p-quick")[0]
+    cols = page.evaluate("getComputedStyle(document.querySelector('#p-filter .p-quick')).gridTemplateColumns.split(' ').length")
+    if width < 600:
+        assert cols == 3
+    boxes = page.evaluate(RECTS, "#p-filter .p-quick button")
+    column = (grid[1] - 6 * (cols - 1)) / cols
+    for left, w, h in boxes:
+        assert abs(w - column) <= 1, (w, column)   # never wider than its column
+        assert h >= 64
+    assert page.evaluate("getComputedStyle(document.querySelector('.p-quick-name')).fontSize") == "16px"
     assert v.errors == []
