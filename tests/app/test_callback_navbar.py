@@ -19,22 +19,24 @@ def test_menu_button(callbacks):
 @pytest.mark.parametrize("path, active", [
     ("/", "home"), ("/sat_visualisation", "viz"), ("/no-such-page", "home"),
     ("/explore", "explore"), ("/explore/constellations", "explore"), ("/explore/", "explore"),
-    ("/sources", "sources"), ("/faq", "faq"), ("/about", "about"), ("/explorer", "home")])
+    ("/sources", "sources"), ("/faq", "faq"), ("/about", "about"), ("/explorer", "home"),
+    ("/passes", "passes"), ("/passes/", "passes"), ("/passes/x", "home")])
 def test_active_link(callbacks, path, active):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
     assert out == {"nav-home.active": active == "home", "nav-viz.active": active == "viz",
                    "nav-explore.toggleClassName": "active" if active == "explore" else "",
                    "nav-sources.active": active == "sources", "nav-faq.active": active == "faq",
-                   "nav-about.active": active == "about"}
+                   "nav-about.active": active == "about", "nav-passes.active": active == "passes"}
 
 
-def test_the_bar_has_the_six_destinations_and_the_explore_menu(callbacks):
+def test_the_bar_has_the_seven_destinations_and_the_explore_menu(callbacks):
     """Owner's N2 choice (28 Nov 2026): Overview, Tracker, Explore (a menu), Sources, FAQ, and About after FAQ (1 Dec
-    2026, D-071); the menu lists the summary and the six views, each with a line saying what it is."""
-    links = ("nav-home", "nav-viz", "nav-sources", "nav-faq", "nav-about")
-    assert [callbacks.initial(i, "children") for i in links] == ["Overview", "Tracker", "Sources", "FAQ", "About"]
-    assert [callbacks.initial(i, "href") for i in links] == ["/", "/sat_visualisation", "/sources", "/faq", "/about"]
+    2026, D-071); the menu lists the summary and the six views, each with a line saying what it is. Passes sits
+    beside Tracker (owner, 7 Dec 2026, D-081)."""
+    links = ("nav-home", "nav-viz", "nav-passes", "nav-sources", "nav-faq", "nav-about")
+    assert [callbacks.initial(i, "children") for i in links] == ["Overview", "Tracker", "Passes", "Sources", "FAQ", "About"]
+    assert [callbacks.initial(i, "href") for i in links] == ["/", "/sat_visualisation", "/passes", "/sources", "/faq", "/about"]
     assert callbacks.initial("nav-explore", "label") == "Explore"
     keys = ["summary", "constellations", "systems", "operators", "countries", "missions", "orbits"]
     hrefs = [callbacks.initial(f"nav-explore-{k}", "href") for k in keys]

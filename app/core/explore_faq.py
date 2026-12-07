@@ -31,6 +31,7 @@ SPACETRACK = ("USSPACECOM via Space-Track.org", "https://www.space-track.org")
 GCAT = ("Jonathan McDowell, General Catalog of Artificial Space Objects (GCAT)", "https://planet4589.org/space/gcat/")
 GCAT_ORBITS = ("GCAT, Orbit classes", "https://planet4589.org/space/gcat/web/intro/orbits.html")
 CELESTRAK = ("CelesTrak", "https://celestrak.org")
+IANA_TZ = ("IANA Time Zone Database (public domain)", "https://www.iana.org/time-zones")
 
 # Explore view -> the topic whose questions sit under it, and how many
 PAGE_TOPIC = {"orbits": "Orbits", "missions": "What satellites do", "constellations": "What satellites do",
@@ -285,8 +286,52 @@ def topics(A):
             (f"Of the satellites in orbit today, {n(years[full])} were launched in {full}, against {n(years[then])} "
              f"in {then}.", "See the Launches view", "/explore/launches"), [ESA_STATS]))
 
+    # The pass predictor (roadmap 7.1, D-081). The answers state SatTrack's own rules (static/passes/passes_core.js);
+    # the one outside statement, when the station can be seen, is from NASA's Spot the Station page, read 7 Dec 2026.
+    passes = [
+        q("How does SatTrack predict passes?",
+          ["Your browser works out where the satellite will be every few seconds for the coming days, from the "
+           "latest public orbit data and the standard SGP4 model. A pass is the time it spends above the angle you "
+           "choose: 10, 20 or 40 degrees above your horizon.",
+           "Nothing is worked out on SatTrack's server: the Passes page does it on your device."],
+          ("Tonight's passes of the space stations, or any satellite's passes for the next 10 days.",
+           "Open Passes", "/passes"), [SPACETRACK]),
+        q("Why can I only see some passes?",
+          ["Satellites don't make light. NASA says space station sightings come within a few hours of sunrise or "
+           "sunset, when the Sun reflects off the station and it stands out against the darker sky.",
+           "SatTrack calls a pass visible when three things hold together for at least half a minute: the satellite "
+           "is above your chosen angle, the Sun is at least 6 degrees below your horizon, and the satellite is in "
+           "sunlight, not in the Earth's shadow. A pass can fade in mid-sky: that is the satellite entering the "
+           "shadow. SatTrack does not yet know how bright each satellite is, so a small one can count as visible "
+           "and still be too faint to see without binoculars."],
+          None, [NASA_ISS]),
+        q("How accurate are the pass times?",
+          ["Usually within a few seconds for the next day or two. Orbits change: the thin air slows low satellites "
+           "and some fire their engines, so passes more than 3 days ahead may shift by a few minutes. Each list "
+           "shows the time of the orbit data it used, and SatTrack's data is refreshed several times a day.",
+           "The predictions are for looking up, and must not be used for conjunction (collision) assessment."],
+          None, [SPACETRACK]),
+        q("Does SatTrack know where I am?",
+          ["No. The place you choose stays in your browser. It is rounded to 0.01 degrees, about 1 km, before it is "
+           "used, and it is never sent to SatTrack's server or put in a link. It is saved on your device only if "
+           "you tick \"Remember on this device\"; untick it and it is removed.",
+           "\"My location\" asks your browser, which asks you first. A shared Passes link carries the satellite, "
+           "never the place."]),
+        q("What do the stars on a pass mean?",
+          ["Every visible pass gets one star. It gets one more for each of these: its highest point is at least "
+           "20 degrees above the horizon; at least 40 degrees; at least 60 degrees; it is visible for at least "
+           "3 minutes. Five stars is a long pass that goes nearly overhead.",
+           "The stars use the highest angle and the visible time only. They say nothing about brightness."]),
+        q("Where does the \"rough guess from your time zone\" come from?",
+          ["Your browser reports your device's time zone, such as Europe/London, without asking for any "
+           "permission. The public IANA Time Zone Database lists a principal place with coordinates for each zone, "
+           "and SatTrack suggests that place. It is a rough guess: one zone can cover a whole country."],
+          None, [IANA_TZ]),
+    ]
+
     return [("About SatTrack", about), ("Orbits", orbits), ("What satellites do", uses), ("Launches", launches),
-            ("Space junk", debris), ("Ownership", ownership), ("A short history", history)]
+            ("Space junk", debris), ("Ownership", ownership), ("Seeing satellites pass", passes),
+            ("A short history", history)]
 
 
 def _qa(item, first=False):

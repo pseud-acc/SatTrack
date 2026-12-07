@@ -56,7 +56,7 @@ def test_assets_load_in_order():
 
 @pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/06_home.css", "assets/08_satellite.css", "assets/08_explore_reentries.css",
                                  "assets/08_explore_forecasts.css",
-                                 "static/viewer/viewer.css"])
+                                 "static/viewer/viewer.css", "static/passes/passes.css"])
 def test_component_styles_use_only_tokens(rel):
     """The filter panel's (3.12 step 3) and the Cesium viewer's (step 4) styles take every colour from the tokens:
     no hex or rgb() colour values."""

@@ -1,0 +1,170 @@
+"""The Passes page, server side (roadmap 7.1; D-081, D-082): tests/e2e/test_passes.py covers the page itself.
+
+Scope: the router returns the host element with same-origin addresses and nothing else; no Dash callback reads or
+writes anything on the page, so the visitor's place has no way to reach the server; the page's files exist and are
+served; without verified vendor files the page says so; the FAQ states the rules the script applies (read from the
+script itself); the page's script never sends the place anywhere (no request is built from it) and never writes it
+to the address.
+"""
+import json
+import re
+
+import pytest
+
+from _support import REPO_ROOT, layout_by_id
+from test_pages import page, text, walk
+
+PASSES = REPO_ROOT / "static" / "passes"
+
+
+@pytest.fixture(scope="module")
+def host(callbacks):
+    tree = page(callbacks, "/passes")
+    assert tree["props"]["id"] == "page-passes"
+    return tree
+
+
+@pytest.fixture(scope="module")
+def config(host):
+    return json.loads(host["props"]["data-config"])
+
+
+def test_the_page_is_a_host_element_with_same_origin_addresses_only(host, config):
+    assert set(config) == {"module", "core", "worker", "css", "satellite", "data", "search", "earth", "zones", "places"}
+    for key, value in config.items():
+        assert value is None or (value.startswith("/") and not value.startswith("//")), (key, value)
+    assert config["data"] == "/data/objects.json"      # the same orbit data the tracker loads
+    assert config["search"] == "/data/search.json"     # the tracker's browsable list (D-052)
+    assert config["zones"] == "/static/vendor/tzdata-2026f/zones.json"
+    assert config["places"] is None                    # GeoNames is not pinned yet (D-082, open point)
+    assert [n for n in walk(host) if n.get("type") in ("Input", "Store", "Location", "Dropdown")] == []
+
+
+@pytest.mark.parametrize("name", ["passes.js", "passes_core.js", "passes_worker.js", "passes.css"])
+def test_the_pages_files_are_served_with_a_content_hash_in_their_address(client, config, name):
+    key = {"passes.js": "module", "passes_core.js": "core", "passes_worker.js": "worker", "passes.css": "css"}[name]
+    assert re.fullmatch(rf"/static/passes/{re.escape(name)}\?v=[0-9a-f]{{12}}", config[key])
+    resp = client.get(config[key])
+    assert resp.status_code == 200 and resp.data.replace(b"\r\n", b"\n") == (PASSES / name).read_bytes().replace(b"\r\n", b"\n")
+
+
+def test_the_time_zone_table_is_served_from_the_vendor_folder(client, config):
+    resp = client.get(config["zones"])
+    assert resp.status_code == 200 and resp.headers["Cache-Control"] == "public, max-age=31536000, immutable"
+    assert resp.get_json()["zones"]["Europe/London"]["place"] == "London"
+
+
+def test_no_callback_reads_or_writes_the_passes_page(app_module, dependencies):
+    """The place can't reach the server through Dash: nothing on the page is a callback's input, state or output."""
+    ids = set(layout_by_id(app_module.create_passes_layout()))
+    assert ids == {"page-passes"}
+    used = {x["id"] for d in dependencies for x in d["inputs"] + d["state"]}
+    used |= {o.split(".")[0] for d in dependencies for o in d["output"].strip(".").split("...")}
+    assert not ids & used
+
+
+def test_the_router_ignores_the_query_string_for_passes(app_module):
+    """/passes?sat=25544: the script reads the satellite from the address; the server renders the same element."""
+    as_json = lambda c: json.dumps(c.to_plotly_json(), default=lambda o: o.to_plotly_json(), sort_keys=True)
+    assert as_json(app_module.display_page("/passes", "?sat=25544")) == as_json(app_module.display_page("/passes"))
+
+
+def test_without_verified_vendor_files_the_page_says_so(monkeypatch):
+    import app.layouts.layout_passes as layout
+    monkeypatch.setattr(layout, "viewer_state", lambda: {"available": False, "manifest": None, "reason": "missing"})
+    tree = layout.create_passes_layout().to_plotly_json()
+    assert "data-config" not in tree["props"]
+    assert tree["props"]["children"].children == layout.UNAVAILABLE_TEXT
+
+
+def test_config_leaves_out_reference_data_the_build_did_not_fetch():
+    from app.core.viewer import passes_config
+    manifest = {"packages": [{"name": "cesium", "dest": "cesium-1"}, {"name": "satellite.js", "dest": "sat-1"}],
+                "data": [{"name": "geonames", "dest": "geonames-1"}], "files": {"geonames-1/places.json": {}}}
+    config = passes_config(manifest)
+    assert config["zones"] is None and config["places"] == "/static/vendor/geonames-1/places.json"
+
+
+# ---- the script: what it may do with the place ---------------------------------------------------------------------
+
+def source(name):
+    return re.sub(r"//[^\n]*", "", (PASSES / name).read_text(encoding="utf-8"))   # code only, comments dropped
+
+
+def test_the_scripts_only_requests_are_the_apps_own_files():
+    """Every fetch() takes an address from the page's config (or the worker's init message, which carries the same
+    addresses): none is built from the place. No XMLHttpRequest, beacon, WebSocket or form."""
+    for name in ("passes.js", "passes_worker.js", "passes_core.js"):
+        code = source(name)
+        assert not re.search(r"XMLHttpRequest|sendBeacon|WebSocket|EventSource|\.submit\(|gtag|dataLayer", code), name
+        for call in re.findall(r"fetch\(([^)]*)\)", code):
+            assert re.fullmatch(r"(url(, \{ credentials: \"same-origin\" \})?|data)", call.strip()), (name, call)
+    assert "fetch(" not in source("passes_core.js")
+    # the two fetches in passes.js go through get(url), called only with the config's addresses
+    assert re.findall(r"(?<![.\w])get\(([^)]*)\)", source("passes.js")) == ["S.cfg.zones", "S.cfg.places"]
+
+
+def test_the_address_carries_the_satellite_and_never_the_place():
+    code = source("passes.js")
+    assert re.findall(r"replaceState\(([^;]*)\);", code) == ['null, "", S.sat ? `/passes?sat=${S.sat}` : "/passes"']
+    assert "pushState" not in code and "location.href" not in code and "location.assign" not in code
+    assert "console." not in code   # never logged
+
+
+def test_the_place_is_stored_only_while_remember_is_ticked():
+    code = source("passes.js")
+    assert code.count("localStorage.setItem") == 1 and "sessionStorage" not in code and "document.cookie" not in code
+    assert "if (S.remember && S.place) window.localStorage.setItem(STORE_KEY" in code
+    assert "else window.localStorage.removeItem(STORE_KEY)" in code
+
+
+# ---- the FAQ states the rules the script applies -------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def faq(client):
+    import html
+    body = html.unescape(client.get("/explore/fragment/faq").get_data(as_text=True))
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))
+
+
+def test_faq_answers_the_six_pass_questions(faq):
+    for question in ("How does SatTrack predict passes?", "Why can I only see some passes?",
+                     "How accurate are the pass times?", "Does SatTrack know where I am?",
+                     "What do the stars on a pass mean?", "Where does the \"rough guess from your time zone\" come from?"):
+        assert question in faq, question
+    assert "USSPACECOM via Space-Track.org" in faq and "SGP4" in faq
+    assert "never sent to SatTrack's server" in faq and "about 1 km" in faq and "Remember on this device" in faq
+    assert "must not be used for conjunction (collision) assessment" in faq
+
+
+def test_faq_gives_the_scripts_own_thresholds(faq):
+    """The numbers in the answers are the ones in static/passes/passes_core.js, read from the file."""
+    core = (PASSES / "passes_core.js").read_text(encoding="utf-8")
+    assert re.search(r"export const DARK_SUN_ANGLE = -6;", core) and "at least 6 degrees below your horizon" in faq
+    assert re.search(r"export const MIN_VISIBLE_SECONDS = 30;", core) and "at least half a minute" in faq
+    assert re.search(r"export const MIN_ANGLES = \[10, 20, 40\];", core) and "10, 20 or 40 degrees" in faq
+    rule = re.search(r"return 1 \+ \(highestAngle >= (\d+)\) \+ \(highestAngle >= (\d+)\) \+ \(highestAngle >= (\d+)\) "
+                     r"\+ \(visibleSeconds >= (\d+)\);", core)
+    assert rule.groups() == ("20", "40", "60", "180")
+    assert ("its highest point is at least 20 degrees above the horizon; at least 40 degrees; at least 60 degrees; "
+            "it is visible for at least 3 minutes") in faq
+
+
+def test_the_page_never_says_height_or_altitude_for_the_angle():
+    """Owner, 7 Dec 2026: "Lowest height" read like altitude; the filter describes the angle above the horizon."""
+    code = (PASSES / "passes.js").read_text(encoding="utf-8")
+    visible = " ".join(a or b for a, b in re.findall(r'"([^"\n]*)"|`([^`]*)`', re.sub(r"//[^\n]*", "", code)))
+    assert not re.search(r"\b(height|altitude)\b", visible, flags=re.I)
+    assert "Only passes that rise higher than" in visible
+    assert "The angle above the horizon: 0° is the horizon, 90° is straight up." in visible
+    for chip in ("10° clear horizon", "20° above rooftops", "40° high only"):
+        assert chip in visible
+
+
+def test_sources_credits_the_time_zone_database(callbacks):
+    assert "IANA Time Zone Database" in text(page(callbacks, "/sources"))
+
+
+def test_satellite_pages_and_the_sitemap_link_to_passes(client):
+    assert '<a class="nav-link" href="/passes">Passes</a>' in client.get("/satellite/12").get_data(as_text=True)
+    assert "<loc>https://www.sattrackapp.com/passes</loc>" in client.get("/sitemap.xml").get_data(as_text=True)

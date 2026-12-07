@@ -40,6 +40,7 @@ from app.layouts.layout_home import create_dash_layout as create_dash_layout_hom
 from app.layouts.layout_sat_visualisations import create_dash_layout as create_dash_layout_sat_visualisations
 from app.layouts.layout_sat_visualisations import lazy_tab_contents
 from app.layouts.layout_pages import create_about_layout, create_explore_layout, create_faq_layout, create_sources_layout
+from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
 from app.callbacks.callback_navbar import page_for
 
@@ -109,6 +110,7 @@ app.validation_layout = html.Div([
     serve_layout(),
     create_dash_layout_home(app),
     create_explore_layout(), create_sources_layout(), create_faq_layout(), create_about_layout(),
+    create_passes_layout(),
     create_dash_layout_sat_visualisations(app),
     lazy_tab_contents(),   # the list tab's contents, built when opened (callback_table)
 ])
@@ -193,12 +195,15 @@ def display_page(pathname, search=None):
     Routes:
         / - Home page (landing/welcome)
         /sat_visualisation - Live satellite tracking (3D/2D/Table)
+        /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
     page = page_for(pathname)
     if page == "tracker":
         return create_dash_layout_sat_visualisations(app, search)
+    if page == "passes":
+        return create_passes_layout()
     if page == "explore":   # /explore is the summary; /explore/<view> one view (an unknown view shows the summary)
         return create_explore_layout((pathname or "").rstrip("/").split("/explore/")[-1] if "/explore/" in pathname else None)
     if page == "sources":

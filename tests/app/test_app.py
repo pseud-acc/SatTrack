@@ -45,7 +45,7 @@ def test_every_callback_id_is_in_the_validation_layout(app_module, dependencies)
     ("/", "home"), ("/sat_visualisation", "viz"), ("/no-such-page", "home"), (None, "home"),
     ("/explore", "explore"), ("/explore/", "explore"), ("/explore/no-such-view", "explore"),
     ("/explore/systems", "systems"), ("/sources", "sources"), ("/faq", "faq"), ("/about", "about"),
-    ("/about/", "about")])
+    ("/about/", "about"), ("/passes", "passes"), ("/passes/", "passes")])
 def test_router_returns_the_right_page(app_module, path, page):
     expected = {"home": lambda app: app_module.create_dash_layout_home(app),
                 "viz": lambda app: app_module.create_dash_layout_sat_visualisations(app),
@@ -53,7 +53,8 @@ def test_router_returns_the_right_page(app_module, path, page):
                 "systems": lambda app: app_module.create_explore_layout("systems"),
                 "sources": lambda app: app_module.create_sources_layout(),
                 "faq": lambda app: app_module.create_faq_layout(),
-                "about": lambda app: app_module.create_about_layout()}[page](app_module.app)
+                "about": lambda app: app_module.create_about_layout(),
+                "passes": lambda app: app_module.create_passes_layout()}[page](app_module.app)
     def as_json(component):
         return json.dumps(component, cls=plotly.utils.PlotlyJSONEncoder, sort_keys=True)
     assert as_json(app_module.display_page(path)) == as_json(expected)

@@ -129,6 +129,10 @@ def create_sources_layout():
                    "Worked out in your browser from the element sets with the SGP4 model (MIT). The globe is CesiumJS "
                    "(Apache-2.0) with Natural Earth imagery (public domain). The maps on the Explore pages use "
                    "Natural Earth country outlines (public domain)."),
+            source("Passes", "IANA Time Zone Database", "https://www.iana.org/time-zones",
+                   "The Passes page suggests a starting place from your device's time zone, using the database's "
+                   "table of zones and their principal places (public domain). Pass times are worked out in your "
+                   "browser from the element sets; the tonight list uses CelesTrak's space stations group."),
         ], className="st-points"),
         html.Section([
             html.H2("Using the data", className="st-home-h2"),

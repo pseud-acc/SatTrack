@@ -26,7 +26,8 @@ ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Ge
                "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
 # the publishers the answers may cite: space agencies, the UN, and the app's own data sources
 SOURCE_HOSTS = {"www.esa.int", "sdup.esoc.esa.int", "orbitaldebris.jsc.nasa.gov", "science.nasa.gov", "spaceplace.nasa.gov",
-                "www.nasa.gov", "www.gps.gov", "www.unoosa.org", "www.space-track.org", "planet4589.org", "celestrak.org"}
+                "www.nasa.gov", "www.gps.gov", "www.unoosa.org", "www.space-track.org", "planet4589.org", "celestrak.org",
+                "www.iana.org"}   # the time zone database behind the Passes page's rough guess (D-082)
 
 
 def read(name):
@@ -300,11 +301,11 @@ def test_a_thin_catalogue_falls_back_instead_of_failing(capsys):
 
 # ---- questions and answers ------------------------------------------------------------------------------------------
 
-def test_faq_lists_seven_topics_each_opening_its_questions(client):
+def test_faq_lists_eight_topics_each_opening_its_questions(client):
     text = fragment(client, "faq")
     topics = re.findall(r'<button type="button" class="x-thead" aria-expanded="false"><span>([^<]+)<small>(\d+) questions</small>', text)
     assert [t for t, _ in topics] == ["About SatTrack", "Orbits", "What satellites do", "Launches", "Space junk",
-                                      "Ownership", "A short history"]
+                                      "Ownership", "Seeing satellites pass", "A short history"]
     assert text.count('<details class="x-qa"') == sum(int(n) for _, n in topics) >= 25
     assert 'class="x-openall"' in text and "<details class=\"x-qa\" open" not in text   # everything starts closed
 

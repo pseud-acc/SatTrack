@@ -1,0 +1,294 @@
+"""E2E: the Passes page on phones and laptops, and its controls (roadmap 7.1, D-081).
+
+- The device checklist (D-079's design loop): 360, 390 and 430 px with real touch events sent through the browser's
+  input pipeline; every screen and state; no sideways scrolling, 40 px touch targets, nothing overlapping or cut off.
+- A laptop: three panes side by side; nothing sits on top of the sky chart or the map.
+- No dead controls (owner, 26 Nov 2026): every control the page can show is listed in CONTROLS with the test that
+  checks its effect; a tour of the page fails if it meets one that isn't listed, or never meets one that is.
+"""
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+import test_passes
+from _passes_support import TIMEOUT, Visit, records, star, stations
+from test_passes import visit  # noqa: F401 - the fixture
+
+LAYOUT = """() => {
+  const out = [], d = document.documentElement, W = window.innerWidth;
+  if (d.scrollWidth > W + 1) out.push(`sideways scroll: ${d.scrollWidth} > ${W}`);
+  const seen = [];
+  for (const e of document.querySelectorAll('#page-passes button, #page-passes a, #page-passes input, #page-passes summary')) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || !e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) continue;   // e.g. inside a closed <details>
+    const name = e.id || e.textContent.trim().slice(0, 24);
+    if (r.left < -1 || r.right > W + 1) out.push(`off the screen: ${name}`);
+    if (W < 600 && r.height < 39.5 && e.type !== 'checkbox' && !e.closest('#p-credits')) out.push(`touch target ${Math.round(r.height)} px: ${name}`);
+    for (const [other, o] of seen) {
+      if (e.contains(other) || other.contains(e)) continue;
+      const w = Math.min(r.right, o.right) - Math.max(r.left, o.left), h = Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top);
+      if (w > 1 && h > 1) out.push(`overlap: ${name} and ${other.id || other.textContent.trim().slice(0, 24)}`);
+    }
+    seen.push([e, r]);
+  }
+  for (const e of document.querySelectorAll('#page-passes .p-pass-head, #page-passes .p-count, #page-passes .p-num, #page-passes .p-table, #page-passes .p-tz, #page-passes .p-satpick, #page-passes .p-locline')) {
+    if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${e.className}`);
+  }
+  return out;
+}"""
+
+
+def swipe(page, x, y0, y1, steps=6):
+    """A real touch drag through the browser's input pipeline (CDP), not a scripted scroll. The finger rests before
+    it lifts, so the page isn't left coasting: Chromium uses the next tap to stop a coasting page, not as a tap."""
+    cdp = page.context.new_cdp_session(page)
+    point = lambda y: [{"x": round(x), "y": round(y), "id": 1}]
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point(y0)})
+    for k in range(1, steps + 1):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": point(y0 + (y1 - y0) * k / steps)})
+        page.wait_for_timeout(20)
+    page.wait_for_timeout(250)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(300)
+
+
+@pytest.mark.parametrize("width, height", [(360, 740), (390, 844), (430, 932)])
+def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
+    v = visit(width=width, height=height, flag=stations())
+    page = v.open()
+
+    def check(where):
+        page.wait_for_timeout(150)
+        found = page.evaluate(LAYOUT)
+        assert found == [], f"{width} px, {where}: {found}"
+    expect(page.locator("#p-tz-use")).to_be_visible(timeout=TIMEOUT)
+    page.wait_for_timeout(600)
+    check("place first")
+    page.locator("#p-tile-map").tap()
+    v.wait("[...document.querySelectorAll('#p-map img')].every(e => e.complete)")
+    page.locator("#p-map").scroll_into_view_if_needed()
+    box = page.locator("#p-map").bounding_box()
+    page.touchscreen.tap(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.25)
+    assert abs(v.state("S.pending.lat") - 45) < 1.5 and abs(v.state("S.pending.lon")) < 1.5
+    check("map")
+    # a swipe up over the map (not zoomed) scrolls the page, and doesn't move the pin
+    before, top = v.state("[S.pending.lat, S.pending.lon]"), page.evaluate("window.scrollY")
+    box = page.locator("#p-map").bounding_box()
+    swipe(page, box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.8, box["y"] + box["height"] * 0.8 - 160)
+    assert page.evaluate("window.scrollY") > top + 40 and v.state("[S.pending.lat, S.pending.lon]") == before
+    page.locator("#p-zoom-in").tap()
+    expect(page.locator("#p-map img")).to_have_count(8)
+    assert v.state("S.zoom") == 2
+    check("map zoomed")
+    page.locator("#p-tile-dials").tap()
+    check("dials")
+    # a swipe up on a dial turns it one step per 18 px (three steps in 60 px) and the page stays put
+    page.locator("#p-wheel-lat").scroll_into_view_if_needed()
+    wheel = page.locator("#p-wheel-lat .p-wheel-ghost").first.bounding_box()
+    lat, top = v.state("S.pending.lat"), page.evaluate("window.scrollY")
+    y = wheel["y"] + wheel["height"] / 2
+    swipe(page, wheel["x"] + wheel["width"] / 2, y, y - 60, steps=15)   # a finger's pace: 60 px in 0.3 s
+    assert v.state("S.pending.lat") == lat + 3 and page.evaluate("window.scrollY") == top
+    assert page.locator("#p-val-lat").inner_text() == f"{lat + 3:.0f}° N"
+    # the dials' own button, just under them, takes the place they show
+    page.locator("#p-dials-use").tap()
+    v.listed()
+    assert v.state("S.place.lat") == lat + 3
+    check("tonight, from the dials")
+    page.locator("#p-place-change").tap()
+    expect(page.locator("#p-tz-use")).to_be_visible()
+    check("the location screen again, with a recent place")
+    page.locator("#p-tz-use").tap()
+    v.listed()
+    expect(page.locator("#p-place-name")).to_have_text("London")
+    check("tonight")
+    page.locator(".p-pass-head").first.tap()
+    expect(page.locator(".p-pass-more")).to_be_visible()
+    check("tonight, a pass opened")
+    page.locator("#p-view-table").tap()
+    check("tonight, table")
+    page.locator("#p-pick-link").tap()
+    expect(page.locator(".st-search-row").first).to_be_visible(timeout=TIMEOUT)
+    check("picker")
+    # a swipe inside the list scrolls the list
+    lst = page.locator(".st-search-list").bounding_box()
+    swipe(page, lst["x"] + lst["width"] / 2, min(lst["y"] + lst["height"], height) - 40, lst["y"] + 30)
+    assert page.locator(".st-search-list").evaluate("e => e.scrollTop") > 100
+    page.locator("#sat-search-input").fill(records()[star()]["object_name"].lower())
+    expect(page.locator(".st-search-row").first.locator(".st-search-name")).to_have_text(records()[star()]["object_name"], timeout=TIMEOUT)
+    page.locator(".st-search-row").first.tap()
+    v.listed()
+    page.locator("#p-view-cards").tap()
+    check("a satellite's passes")
+    page.locator("#p-filters-sum").tap()
+    page.locator("#p-chip-all").tap()
+    page.locator("#p-angle-20").tap()
+    expect(page.locator(".p-angle-text")).to_have_text("20°")
+    check("filters open, all passes")
+    page.locator(".p-pass-head").first.tap()
+    expect(page.locator(".p-pass-more")).to_be_visible()
+    check("a pass opened")
+    page.locator("#p-view-table").tap()
+    expect(page.locator("#p-csv")).to_be_visible()
+    check("table")
+    # the phone's menu still opens over the page, and Passes is in it
+    page.evaluate("window.scrollTo(0, 0)")
+    page.locator("#navbar-toggler").tap()
+    expect(page.locator("#nav-passes")).to_be_visible()
+    assert v.errors == []
+
+
+def test_a_laptop_shows_three_panes_side_by_side(visit):
+    """Left: satellite, place and filters. Middle: the cards or the table. Right: the chosen pass with its sky chart.
+    Nothing sits on top of the chart."""
+    v = visit(width=1366, height=820)
+    page = v.open_star()
+    found = page.evaluate(LAYOUT)
+    assert found == [], found
+    side, mid, detail = (page.locator(s).bounding_box() for s in (".p-side", ".p-mid", "#p-detail"))
+    assert side["x"] + side["width"] <= mid["x"] and mid["x"] + mid["width"] <= detail["x"]
+    assert abs(side["width"] - 300) <= 1 and abs(detail["width"] - 340) <= 1
+    for control in ("#p-sat-change", "#p-place-change", "#p-remember", "#p-chip-visible", "#p-span-5", "#p-angle-10"):
+        b = page.locator(control).bounding_box()
+        assert side["x"] <= b["x"] and b["x"] + b["width"] <= side["x"] + side["width"], control
+    assert page.locator(".p-pass-more:visible").count() == 0   # on a laptop a card opens in the right pane
+    first = page.locator("#p-detail .p-h2").inner_text()
+    page.locator(".p-pass-head").nth(1).click()
+    expect(page.locator("#p-detail .p-h2")).not_to_have_text(first)
+    assert page.locator(".p-pass.is-picked").count() == 1
+    dome = page.locator("#p-detail svg.p-dome")
+    expect(dome).to_be_visible()
+    assert dome.locator("polyline.p-dome-path").count() == 2
+    assert dome.get_attribute("aria-label").startswith("Sky chart of the pass: Look ")
+    d = dome.bounding_box()
+    over = page.evaluate("""([x, y, w, h]) => [...document.querySelectorAll('#page-passes button, #page-passes a')].filter((e) => {
+        const r = e.getBoundingClientRect(); return r.width && r.left < x + w && r.right > x && r.top < y + h && r.bottom > y; }).map((e) => e.id)""",
+                         [d["x"], d["y"], d["width"], d["height"]])
+    assert over == []
+    expect(page.locator("#p-detail .p-num tbody tr")).to_have_count(3)
+    with page.expect_download() as got:   # the chosen pass's own button
+        page.locator("#p-detail button", has_text="Remind me").click()
+    assert got.value.suggested_filename.endswith(".ics")
+    page.locator("#p-view-table").click()
+    assert page.locator("#p-detail").count() == 0 and page.evaluate(LAYOUT) == []
+    assert v.errors == []
+
+
+def test_keyboard_focus_stays_on_a_control_after_it_is_used(visit):
+    v = visit()
+    page = v.open_star()
+    page.locator("#p-chip-all").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#p-chip-all")).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("document.activeElement.id") == "p-chip-all"
+    assert page.locator("#p-chip-visible").get_attribute("aria-pressed") == "false"
+    outline = page.locator("#p-chip-all").evaluate("e => getComputedStyle(e).outlineStyle")
+    assert outline != "none"   # the tokens' focus ring
+
+
+# ---- no dead controls ------------------------------------------------------------------------------------------------
+
+HERE = "test_passes_layout"
+# Every control the page can show, by the stem of its id, and the test that checks what it does
+CONTROLS = {
+    "p-tz-use": "test_the_time_zone_gives_a_rough_guess_in_one_tap",
+    "p-tile-geo": "test_my_location_is_asked_for_on_a_tap_and_rounded_to_about_1_km",
+    "p-tile-map": "test_a_tap_on_the_map_sets_the_place",
+    "p-map": "test_a_tap_on_the_map_sets_the_place",
+    "p-zoom-in": "test_a_tap_on_the_map_sets_the_place",
+    "p-zoom-out": "test_a_tap_on_the_map_sets_the_place",
+    "p-map-use": "test_a_tap_on_the_map_sets_the_place",
+    "p-tile-dials": "test_the_dials_set_an_exact_place_without_typing",
+    "p-step": "test_the_dials_set_an_exact_place_without_typing",
+    "p-up": "test_the_dials_set_an_exact_place_without_typing",
+    "p-down": "test_the_dials_set_an_exact_place_without_typing",
+    "p-val": "test_the_dials_set_an_exact_place_without_typing",
+    "p-type": "test_the_dials_set_an_exact_place_without_typing",
+    "p-dials-use": "test_the_dials_set_an_exact_place_without_typing",
+    "p-city": "test_place_names_and_big_city_chips_come_from_the_place_list",
+    "p-recent": "test_remember_keeps_the_place_on_this_device_only_while_ticked",
+    "p-remember": "test_remember_keeps_the_place_on_this_device_only_while_ticked",
+    "p-place-back": HERE,
+    "p-place-change": "test_remember_keeps_the_place_on_this_device_only_while_ticked",
+    "p-pick-link": "test_the_picker_is_the_trackers_browsable_list",
+    "p-picker-back": "test_the_picker_is_the_trackers_browsable_list",
+    "sat-search": "test_the_picker_is_the_trackers_browsable_list",
+    "p-sat-change": "test_the_picker_is_the_trackers_browsable_list",
+    "p-sat-clear": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
+    "p-back-tracker": "test_the_trackers_card_opens_passes_with_the_satellite",
+    "p-filters-sum": HERE,
+    "p-chip-visible": "test_visible_and_all_passes_the_span_and_the_angle_change_the_list",
+    "p-chip-all": "test_visible_and_all_passes_the_span_and_the_angle_change_the_list",
+    "p-span": "test_visible_and_all_passes_the_span_and_the_angle_change_the_list",
+    "p-angle": "test_visible_and_all_passes_the_span_and_the_angle_change_the_list",
+    "p-view-cards": "test_the_place_is_in_no_request_and_never_in_the_address",
+    "p-view-table": "test_the_table_sorts_and_downloads_a_csv_of_what_it_shows",
+    "p-sort": "test_the_table_sorts_and_downloads_a_csv_of_what_it_shows",
+    "p-csv": "test_the_table_sorts_and_downloads_a_csv_of_what_it_shows",
+    "p-pass": "test_cards_list_the_visible_passes_and_open_into_numbers",
+    "p-ics": "test_remind_me_downloads_a_calendar_file_for_the_pass",
+    "p-all": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
+    "p-faq-link": HERE,
+    "p-sources-link": HERE,
+}
+STEM = re.compile(r"^(p-(?:step|up|down|val|type|city|recent|span|angle|sort|pass|ics|all))-.*$")
+VISIBLE = """() => [...document.querySelectorAll('#page-passes button, #page-passes a, #page-passes input, #page-passes summary, #page-passes [tabindex]')]
+  .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }); })
+  .map((e) => e.closest('#sat-search') ? 'sat-search' : (e.id || e.getAttribute('data-k') || ('(no id) ' + e.textContent.trim().slice(0, 30))))"""
+
+
+def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
+    """Run as production does: a tour of every screen and state, on a phone (where the filters fold away) and a
+    laptop, collects each control a visitor can see. Each must be listed in CONTROLS with a test that exists, and
+    every listed control must have been seen, so a control can neither ship unchecked nor linger in the list. The
+    controls marked HERE are checked in this test: the way back from the location screen, the filters' fold on a
+    phone, and the two plain links."""
+    places = [{"name": "London", "country": "GB", "latitude": 51.51, "longitude": -0.13, "population": 8961989}]
+    seen = set()
+    for width, height in ((390, 844), (1366, 820)):
+        v = Visit(browser, base_url, width=width, height=height, flag=stations(), places=places)
+        try:
+            page = v.open()
+
+            def collect():
+                page.wait_for_timeout(150)
+                seen.update(STEM.sub(r"\1", c) for c in page.evaluate(VISIBLE))
+            expect(page.locator("#p-cities")).to_be_visible(timeout=TIMEOUT)
+            collect()
+            page.locator("#p-tile-map").click(); collect()
+            page.locator("#p-tile-dials").click(); collect()
+            page.locator("#p-val-lat").click(); collect()
+            page.keyboard.press("Escape")
+            page.locator("#p-remember").check()
+            v.use_time_zone(); collect()
+            page.locator(".p-pass-head").first.click(); collect()
+            page.locator("#p-view-table").click(); collect()
+            page.locator("#p-pick-link").click()
+            expect(page.locator(".st-search-row").first).to_be_visible(timeout=TIMEOUT); collect()
+            page.locator("#sat-search-input").fill(str(stations()[0]))
+            page.locator(f'.st-search-row[data-id="{stations()[0]}"]').click(timeout=TIMEOUT)
+            v.listed(); collect()
+            if v.phone:   # the filters fold away on a phone: the summary opens them
+                assert not page.locator("#p-chip-all").is_visible()
+                page.locator("#p-filters-sum").click()
+                expect(page.locator("#p-chip-all")).to_be_visible()
+                collect()
+            page.locator("#p-view-cards").click()
+            page.locator(".p-pass-head").first.click(); collect()
+            page.locator("#p-place-change").click(); collect()
+            page.locator("#p-place-back").click()   # back to the passes, the place unchanged
+            expect(page.locator("#p-title")).to_have_text(re.compile("^Passes of "))
+            assert v.state("S.place.name") == "near London"   # named from the place list this tour hands the page
+            assert page.locator("#p-sources-link").get_attribute("href") == "/sources"
+            page.locator("#p-faq-link").click()
+            expect(page.locator(".x-thead", has_text="Seeing satellites pass")).to_be_visible(timeout=TIMEOUT)
+            assert v.errors == []
+        finally:
+            v.close()
+    unlisted = sorted(seen - set(CONTROLS))
+    assert not unlisted, f"controls with no effect check: {unlisted}"
+    unseen = sorted(set(CONTROLS) - seen)
+    assert not unseen, f"listed controls the tour never saw: {unseen}"
+    for name in set(CONTROLS.values()) - {HERE}:
+        assert callable(getattr(test_passes, name, None)), name
