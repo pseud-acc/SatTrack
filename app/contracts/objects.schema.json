@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.sattrackapp.com/contracts/objects.schema.json",
   "title": "SatTrack objects dataset",
-  "description": "Every tracked object with its OMM element set and the fields the app filters on (docs/app-data-contract.md, decisions D-009 to D-011). Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Schema 2 (D-047): constellation replaced by satellite_constellation_name, primary_satellite_system_name and satellite_system_names.",
+  "description": "Every tracked object with its OMM element set and the fields the app filters on (docs/app-data-contract.md, decisions D-009 to D-011). Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Any change to the record shape raises the schema number: an added field (as D-073 and D-084 did), a renamed one or one whose meaning changes. Schema 2 (D-047): constellation replaced by satellite_constellation_name, primary_satellite_system_name and satellite_system_names.",
   "type": "object",
   "additionalProperties": false,
   "required": ["dataset", "schema", "count", "generated_at", "run_id", "key", "attribution", "caution", "records"],
