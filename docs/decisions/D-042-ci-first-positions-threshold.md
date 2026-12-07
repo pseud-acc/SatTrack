@@ -1,6 +1,6 @@
 # D-042 CI checks the viewer's start-up with fixed budgets and a same-runner comparison against the target branch
 
-**Status:** Accepted (owner, 2026-11-24); comparison rule amended 2026-12-07, proposed (issue #136, see the end) · **Date:** 2026-11-23 · **PRs:** roadmap 3.2 (`feature/cesium-viewer`)
+**Status:** Accepted (owner, 2026-11-24); comparison rule amended 2026-12-07, accepted by the owner the same day (issue #136, see the end) · **Date:** 2026-11-23 · **PRs:** roadmap 3.2 (`feature/cesium-viewer`)
 **Component:** the viewer's browser tests (`tests/e2e/test_viewer.py`, `tests/e2e/conftest.py`) and
 `.github/workflows/app-e2e.yml` · **Tier:** full (decides what gates every viewer PR)
 
@@ -65,7 +65,7 @@ D-027's 1.5 s stays the release check on the reference laptop, run before each c
 D-015, D-027, D-037; roadmap 3.2; issue #72.
 
 ## Amended 2026-12-07: the comparison's rule (issue #136)
-**Status of this amendment:** Proposed (owner asked for a more robust test on 7 Dec 2026; awaiting review in the PR).
+**Status of this amendment:** Accepted (owner, 7 Dec 2026: amend D-042 rather than supersede it, keep the ~+180 ms target, and merge on green CI).
 The limits (over 20% **and** over 150 ms slower, phase by phase), the fixed budgets, the job summary and the CI set-up
 are unchanged. Only how each side's visits are summarised changes.
 

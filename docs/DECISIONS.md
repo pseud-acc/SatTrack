@@ -691,7 +691,7 @@ failure names the phase.
 **Consequences.** ~2 minutes more CI on pull requests. #70 has no baseline (main has no viewer). Issue #72: anchored
 baseline for gradual drift, data-growth checks, #70's laptop figures as the first anchor.
 
-**Amended 2026-12-07 (proposed, issue #136).** The comparison failed 5 of 105 PR runs on unchanged start-up code: a
+**Amended 2026-12-07 (accepted by the owner, issue #136).** The comparison failed 5 of 105 PR runs on unchanged start-up code: a
 visit on a busy runner now and then gains 200-500 ms building the records, and the median of 3 moved when two of the
 three were hit. Now: 5 visits a side, each phase compared on the lower quartile (second fastest), and a flagged round
 confirmed by 5 more visits a side before failing, the verdict from all 10. Limits unchanged (20% and 150 ms). On a noise
