@@ -132,11 +132,16 @@ def test_a_filter_matching_nothing_gives_the_notes_and_the_header_only(client):
 
 def test_columns_are_the_contracts_field_names(client, callbacks):
     """Every field of `objects`, then every field of `object_detail` but its key, in the contracts' order; a field both
-    carry (operator_group_name, D-073) once, in object_detail's place."""
+    carry (operator_group_name, D-073; span_m, D-084) once, in object_detail's place. The estimated brightness is left
+    out: it ranks passes and is not shown to users for now (owner, 7 Dec 2026: "Rank only, for now", D-084)."""
     _, header, _ = parse(post(client, callbacks.spec_for({})).data)
     detail = [f for f in contract_fields("object_detail") if f != "satcat_id"]
-    assert header == [f for f in contract_fields("objects") if f not in detail] + detail
+    not_downloaded = {"estimated_standard_magnitude"}
+    assert header == [f for f in contract_fields("objects") if f not in detail and f not in not_downloaded] + detail
     assert len(header) == len(set(header))
+    assert "estimated_standard_magnitude" not in header
+    for field in ("length_m", "diameter_m", "span_m", "shape"):
+        assert field in header
     for field in ("operator_group_name", "operator_name", "owner_org_names", "launch_datetime", "site_name",
                   "gcat_updated_at", "epoch", "mean_motion"):
         assert field in header
@@ -173,6 +178,17 @@ def test_every_cell_is_the_datasets_own_value(client, callbacks, objects, detail
             checked += 1
     assert checked == len(rows) * len(header) and len(rows) > 300
     assert 0 < with_detail <= len(rows)   # 4 sample objects have no detail record: their detail cells are empty
+
+
+def test_a_size_gcat_gives_as_zero_is_blank(client, callbacks):
+    """GCAT gives 0 m when it has no size (most debris); the download shows it as unknown, a blank cell, never "0"
+    (owner, 7 Dec 2026: "Show as unknown", D-084). The sample has sized objects and debris without a size."""
+    _, header, rows = parse(post(client, callbacks.spec_for({TYPES: EVERY_TYPE, STATUS: "All"})).data)
+    sizes = ("length_m", "diameter_m", "span_m")
+    assert all(float(row[f]) > 0 for row in rows for f in sizes if row[f] != "")
+    debris = [row for row in rows if row["object_type"] == "DEBRIS"]
+    assert debris and any(all(row[f] == "" for f in sizes) for row in debris)
+    assert any(row["length_m"] != "" for row in rows)
 
 
 def test_text_is_always_quoted_and_numbers_never(client, callbacks):

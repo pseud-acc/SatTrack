@@ -41,8 +41,10 @@ ROUTE = "/download/objects.csv"
 
 # Every field of the objects dataset, in the contract's order (app/contracts/objects.schema.json), but
 # operator_group_name and span_m: object_detail carries the same values (D-061), and the file gives each once, in
-# object_detail's place, as before objects had them (schema 4, D-073; schema 5, D-084). On an older objects file the
-# newer fields' cells are empty.
+# object_detail's place, as before objects had them (schema 4, D-073; schema 5, D-084); and but
+# estimated_standard_magnitude, used only to rank passes and not shown to users for now (owner, 7 Dec 2026: "Rank
+# only, for now", D-084). On an older objects file the newer fields' cells are empty.
+NOT_DOWNLOADED = ("estimated_standard_magnitude",)
 OBJECT_FIELDS = (
     "satcat_id", "object_id", "object_name", "object_type", "epoch", "mean_motion", "eccentricity", "inclination",
     "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar", "mean_motion_dot", "mean_motion_ddot",
@@ -50,7 +52,7 @@ OBJECT_FIELDS = (
     "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year", "mission_category_labels",
     "ownership_class_labels", "launch_vehicle_brand", "site_location_country", "satellite_constellation_name",
     "primary_satellite_system_name", "satellite_system_names", "flag_space_station",
-    "length_m", "diameter_m", "shape", "estimated_standard_magnitude",
+    "length_m", "diameter_m", "shape",
 )
 # Every field of the object_detail dataset but its key, in the contract's order (app/contracts/object_detail.schema.json)
 DETAIL_FIELDS = (

@@ -23,7 +23,7 @@ analyses:
       space station group (D-043), credited in the envelope's attribution. `operator_group_name` (D-061's grouped
       operator; schema 4, D-073) feeds the globe's "Colour by". `length_m`, `diameter_m`, `span_m`, `shape` (GCAT)
       and `estimated_standard_magnitude` (how bright the object looks from 1,000 km, estimated from GCAT's size;
-      schema 5, D-084) feed the Passes page's brightness.
+      schema 5, D-084) feed the Passes page's brightness; a size GCAT gives as 0 (no size) is published as null.
       scripts/export_app_csvs.py wraps it in the dataset envelope and validates every record against
       app/contracts/objects.schema.json.
   - name: app__object_detail
@@ -33,7 +33,7 @@ analyses:
       per object in the objects dataset (same scope, same keys), keyed by satcat_id, with the marts' own column
       names: organisations with their roles (owners, operator, manufacturers, launch agencies), launch (date with
       its GCAT precision, site, vehicle), status detail (still operating / transmitting, end dates with precision),
-      physical facts (mass, dry mass, span, radar size) and where each came from (the *_source columns, uncertainty
+      physical facts (mass, dry mass, span (null where GCAT gives 0, D-084), radar size) and where each came from (the *_source columns, uncertainty
       flags, gcat_updated_at). From fct__satellite_master (enrichment, left join), scoped by fct__gp_elements.
       Gaps stay null; lists are always lists. scripts/export_app_csvs.py wraps it in the dataset envelope and
       validates every record against app/contracts/object_detail.schema.json.

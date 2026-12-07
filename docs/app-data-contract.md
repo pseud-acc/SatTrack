@@ -59,7 +59,7 @@ Every dataset is one JSON document:
 | Field | Meaning |
 |---|---|
 | `dataset` | The dataset's name; also its file name and URL (`/data/<dataset>.json`) |
-| `schema` | Version of the record shape. Additive changes keep it; renaming a field or changing its meaning raises it, and a reader rejects a version it doesn't know |
+| `schema` | Version of the record shape. Any change to it raises the number: an added field (as D-073 and D-084 did), a renamed one or one whose meaning changes; a reader rejects a version it doesn't know |
 | `count` | Number of records; a reader checks it equals `len(records)` |
 | `generated_at` | When the export wrote the file (UTC) |
 | `run_id` | The pipeline run that built the data (the tracking mart's run, for `objects`) |
@@ -123,7 +123,7 @@ enrichment next succeeds.
 | `primary_satellite_system_name` | string | yes | `fct__satellite_master.primary_satellite_system_name`: the satellite system the object was built for (D-047), e.g. `GPS`; null when none |
 | `satellite_system_names` | array of strings | no (may be `[]`) | `fct__satellite_master.satellite_system_names`: every system, primary first, then hosted ones (e.g. `Search & Rescue (SARSAT)`, `EGNOS`) |
 | `flag_space_station` | integer | no | `fct__satellite_master.flag_space_station`: 1 when the object is in CelesTrak's Space Stations group (D-043), else 0 |
-| `length_m`, `diameter_m`, `span_m` | number | yes | `fct__satellite_master`: GCAT satcat `Length` (longest dimension of the main body), `Diameter` (second longest) and `Span` (largest dimension across all appendages), in metres, e.g. 12.6, 4.2 and 23.9 for the ISS Zarya module. GCAT gives 0 for most debris; null when GCAT does not list the object (D-084) |
+| `length_m`, `diameter_m`, `span_m` | number | yes | `fct__satellite_master`: GCAT satcat `Length` (longest dimension of the main body), `Diameter` (second longest) and `Span` (largest dimension across all appendages), in metres, e.g. 12.6, 4.2 and 23.9 for the ISS Zarya module. Null when GCAT gives no size (it writes 0, e.g. for most debris; the export turns that into null so it shows as unknown, while the warehouse keeps GCAT's 0) or does not list the object (D-084) |
 | `shape` | string | yes | `fct__satellite_master.shape`: GCAT satcat `Shape`, e.g. `Cyl + 2 Pan` (D-084) |
 | `estimated_standard_magnitude` | number | yes | `fct__satellite_master.estimated_standard_magnitude`: how bright the object looks from 1,000 km when half lit by the Sun (phase angle 90°), estimated from `length_m` × `diameter_m` as a matt sphere of albedo 0.175 (NASA ODPO); lower is brighter; rounded to 0.1; null when GCAT gives no size (D-084) |
 
@@ -140,8 +140,8 @@ Schema 4 (D-073, 5 Dec 2026) added `operator_group_name`, which the globe's "Col
 the app hides the Operator choice while it is served an older file.
 
 Schema 5 (D-084, 7 Dec 2026) added GCAT's size (`length_m`, `diameter_m`, `span_m`, `shape`) and
-`estimated_standard_magnitude`, which the Passes page (roadmap 7.1) uses to rank passes by brightness. Nothing else
-changed. The apparent magnitude during a pass follows from it, the range and the phase angle (formula in D-084). A
+`estimated_standard_magnitude`, which the Passes page (roadmap 7.1) uses to rank passes by brightness; it is not shown
+to users or in the list download for now (owner: "Rank only, for now"). Nothing else changed. The apparent magnitude during a pass follows from it, the range and the phase angle (formula in D-084). A
 reader of an older file finds the fields absent and must cope (no estimate).
 
 **Using it in the browser.** satellite.js's `json2satrec` takes the OMM keywords in capitals. The element fields'
@@ -180,7 +180,8 @@ query: `pipeline/transform/analyses/app_export/app__object_detail.sql`. Field gr
   `owner_country_codes`.
 - **Launch:** `launch_date` with `launch_datetime_precision`, `site_code`, `site_name`, `site_latitude`,
   `site_longitude`, `launch_vehicle_type`, `launch_vehicle_family`, `flight_id`.
-- **Physical:** `mass_kg` (with `flag_mass_estimated`), `dry_mass_kg`, `span_m`; bus, shape, dimensions, power and
+- **Physical:** `mass_kg` (with `flag_mass_estimated`), `dry_mass_kg`, `span_m` (null where GCAT gives 0, no size:
+  D-084); bus, shape, dimensions, power and
   payload are added in plan 5.1.
 - **Status:** `operational_status` with `operational_status_source`, `flag_still_operating`,
   `flag_still_transmitting`, `end_operation_date` and `end_transmission_date` with their precision, `end_of_life_code`.

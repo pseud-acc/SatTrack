@@ -21,7 +21,7 @@
     "nullable_text": {"type": ["string", "null"]},
     "labels": {"type": "array", "items": {"type": "string"}, "description": "Always a list; empty when there are none."},
     "angle": {"type": "number", "minimum": 0, "maximum": 360},
-    "size_m": {"type": ["number", "null"], "minimum": 0, "description": "Metres, as GCAT gives it."},
+    "size_m": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "Metres, as GCAT gives it; null when GCAT gives no size (its 0, shown as unknown: owner, D-084) or does not list the object."},
     "record": {
       "type": "object",
       "additionalProperties": false,
@@ -69,9 +69,9 @@
         "primary_satellite_system_name": {"$ref": "#/$defs/nullable_text", "description": "The satellite system the object was built for, e.g. GPS; null when none (D-047)."},
         "satellite_system_names": {"$ref": "#/$defs/labels", "description": "Every satellite system the object belongs to, primary first, then systems it hosts a payload for (e.g. Search & Rescue (SARSAT), EGNOS); empty when none (D-047)."},
         "flag_space_station": {"type": "integer", "enum": [0, 1], "description": "1 when the object is in CelesTrak's Space Stations group (the ISS and Tiangong modules and visiting spacecraft), else 0 (D-043). Credit: Constellation groups: CelesTrak (Dr T.S. Kelso)."},
-        "length_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Length: the longest dimension of the main body of the object in metres, e.g. 12.6 for the ISS Zarya module (NORAD 25544); null when GCAT does not list the object. GCAT gives 0 for most debris (no size). Credit: GCAT (J. McDowell)."},
-        "diameter_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Diameter: the second longest dimension of the main body in metres, e.g. 4.2 for Zarya; null or 0 as length_m. Credit: GCAT (J. McDowell)."},
-        "span_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Span: the largest dimension of the entire object across all appendages (booms, solar arrays, antennae) in metres, e.g. 23.9 for Zarya; null or 0 as length_m. Credit: GCAT (J. McDowell)."},
+        "length_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Length: the longest dimension of the main body of the object in metres, e.g. 12.6 for the ISS Zarya module (NORAD 25544); null when GCAT gives no size (0, e.g. most debris) or does not list the object. Credit: GCAT (J. McDowell)."},
+        "diameter_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Diameter: the second longest dimension of the main body in metres, e.g. 4.2 for Zarya; null as length_m. Credit: GCAT (J. McDowell)."},
+        "span_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Span: the largest dimension of the entire object across all appendages (booms, solar arrays, antennae) in metres, e.g. 23.9 for Zarya; null as length_m. Credit: GCAT (J. McDowell)."},
         "shape": {"$ref": "#/$defs/nullable_text", "description": "GCAT satcat Shape: the approximate shape of the object, e.g. Cyl + 2 Pan (a cylinder with two panels) for Zarya; null when GCAT gives none. Credit: GCAT (J. McDowell)."},
         "estimated_standard_magnitude": {"type": ["number", "null"], "minimum": -10, "maximum": 30, "description": "An estimate of how bright the object looks from 1,000 km when half lit by the Sun (its standard magnitude; lower is brighter), from GCAT Length x Diameter as a matt sphere of albedo 0.175 (NASA ODPO), rounded to 0.1 (D-084). E.g. 3.8 for the ISS (Zarya module only), 11.1 for DUPLEX. Null when GCAT gives no size."}
       }

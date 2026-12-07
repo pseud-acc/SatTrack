@@ -33,7 +33,8 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   `estimated_standard_magnitude` were added at the end of each record, copied by satcat_id from a local export of the
   28 Nov 2026 warehouse rebuilt with D-084 (`run_2026-11-27T203808Z`; 380 of the 384 records found, null for the 4
   that had left the GP feed; 356 with an estimate, the rest debris and `UNKNOWN` objects GCAT gives no size for);
-  nothing else changed.
+  nothing else changed. GCAT's 0 m sizes were then set to null (55 values), as the export now does (owner's
+  decision, D-084: "Show as unknown").
 
 - `object_detail.json.br`, `object_detail.json.gz`: the selection panel's dataset (roadmap 3.4, D-054), cut from the
   28 Nov 2026 export (`run_2026-11-27T203808Z`) for the objects sample's satcat_ids: 380 records, as 4 sample
@@ -42,7 +43,8 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   On 29 Nov 2026 (D-061) the file moved to schema 2: `operator_group_name` was added after `operator_name`, filled
   from the pipeline's own `int__xsrc__org_operator_group` built on GCAT's orgs table of 29 Nov (looked up by each
   record's first owner org code; 175 of the 380 records get a name different from `operator_name`); nothing else
-  changed.
+  changed. On 7 Dec 2026 (D-084) `span_m` 0 (GCAT's "no size") was set to null in 18 records, as the export now
+  does; the schema stays 2.
 
 CI's Heroku build check (`.github/scripts/heroku_build_check.sh`) starts the app with
 `SATTRACK_APP_DATA_DIR` pointing here. For a local run without S3:

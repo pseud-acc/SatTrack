@@ -134,6 +134,10 @@ def test_the_sample_carries_size_and_estimated_brightness(sample_objects):
     published diffuse-sphere formula worked out here (Sun -26.74, albedo 0.175, phase function 2/(3 pi^2) at 90
     degrees, range 1e6 m); null otherwise, never guessed."""
     records = sample_objects["records"]
+    # GCAT's 0 m (no size) is published as null: shown as unknown (owner, 7 Dec 2026: "Show as unknown")
+    assert all(r[f] is None or r[f] > 0 for r in records for f in ("length_m", "diameter_m", "span_m"))
+    detail = json.loads(gzip.decompress((APP_DATA_DIR / "object_detail.json.gz").read_bytes()))["records"]
+    assert all(r["span_m"] is None or r["span_m"] > 0 for r in detail)
     checked = 0
     for r in records:
         length, diameter = r["length_m"], r["diameter_m"]

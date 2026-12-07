@@ -93,10 +93,11 @@ with cte_fct__gp_elements as (
         , sat.primary_satellite_system_name
         , sat.satellite_system_names
         , coalesce(sat.flag_space_station, 0) as flag_space_station   -- no satellite-mart row: not flagged
-        -- GCAT's size and the brightness estimated from it, for the Passes page (D-084)
-        , sat.length_m
-        , sat.diameter_m
-        , sat.span_m
+        -- GCAT's size and the brightness estimated from it, for the Passes page (D-084). GCAT gives 0 when it has
+        -- no size (most debris): shown as unknown (null); the warehouse keeps GCAT's value as published
+        , nullif(sat.length_m, 0) as length_m
+        , nullif(sat.diameter_m, 0) as diameter_m
+        , nullif(sat.span_m, 0) as span_m
         , sat.shape
         , sat.estimated_standard_magnitude
     from cte_fct__gp_elements as gp

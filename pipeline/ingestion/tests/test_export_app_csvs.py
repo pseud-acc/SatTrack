@@ -442,8 +442,12 @@ def test_objects_carry_gcat_size_and_estimated_brightness(run_export):
     assert data["schema"] == 5
     got = {r["satcat_id"]: (r["length_m"], r["diameter_m"], r["span_m"], r["shape"], r["estimated_standard_magnitude"])
            for r in data["records"]}
-    assert got == {25544: (12.6, 4.2, 109.0, "Cyl + 2 Pan", 3.8), 40001: (0.0, 0.0, 0.0, None, None),
+    # GCAT's 0 m means no size: published as null, shown as unknown (owner, 7 Dec 2026: "Show as unknown")
+    assert got == {25544: (12.6, 4.2, 109.0, "Cyl + 2 Pan", 3.8), 40001: (None, None, None, None, None),
                    66906: (0.3, 0.2, 0.3, "Box", 11.1), 99999: (None, None, None, None, None)}
+    detail = {r["satcat_id"]: r["span_m"] for r in read_dataset(files, "object_detail")["records"]}
+    assert {k: v for k, v in detail.items() if k != 99999} == {25544: 109.0, 40001: None, 66906: 0.3}
+    assert detail.get(99999) is None
 
 
 def test_a_negative_size_fails_the_objects_contract(run_export):

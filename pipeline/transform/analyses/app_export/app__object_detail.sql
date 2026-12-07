@@ -146,7 +146,8 @@ with cte_fct__gp_elements as (
         , sat.mass_kg
         , coalesce(sat.flag_mass_estimated, 0) as flag_mass_estimated
         , sat.dry_mass_kg
-        , sat.span_m
+        -- GCAT gives 0 when it has no size: shown as unknown (null), as published in the warehouse (D-084)
+        , nullif(sat.span_m, 0) as span_m
         , sat.gcat_updated_at
     from cte_tracked_objects as obj
     left join cte_fct__satellite_master as sat

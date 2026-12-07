@@ -1,7 +1,7 @@
 # D-084 Object size from GCAT, and a brightness estimated from it, in the objects file
 
 **Status:** Accepted for the data (owner, 7 Dec 2026: "GCAT size estimate - can put McCants data pull on the
-backlog"); the Passes page's "bright enough" threshold is **open** for the owner (proposal below) · **Date:** 2026-12-07
+backlog"), with the owner's follow-up decisions of the same day (Decision 5 to 8) · **Date:** 2026-12-07
 · **PRs:** this PR (`feature/object-size-brightness`)
 **Component:** `int__jsr__satellite_catalogue` → `int__xsrc__satellite_gcat_matched` → `fct__satellite_master` →
 `analyses/app_export/app__objects.sql`, the objects dataset (`app/contracts/objects.schema.json`, schema 5), the List
@@ -33,8 +33,9 @@ need a new data source.
 ## Decision
 1. **Size fields.** `fct__satellite_master` gains GCAT satcat `Length` (`length_m`), `Diameter` (`diameter_m`) and
    `Shape` (`shape`) beside `span_m`, through `int__xsrc__satellite_gcat_matched`; `objects` gains `length_m`,
-   `diameter_m`, `span_m`, `shape` and `estimated_standard_magnitude` (schema 5). Values are GCAT's as published: GCAT
-   gives 0 for most debris; null when GCAT does not list the object. `mass_kg` stays in `object_detail` only (the
+   `diameter_m`, `span_m`, `shape` and `estimated_standard_magnitude` (schema 5). The warehouse keeps GCAT's values as
+   published (GCAT gives 0 for most debris); the app export shows a 0 as unknown (null, Decision 8); null also when
+   GCAT does not list the object. `mass_kg` stays in `object_detail` only (the
    brightness doesn't use it).
 2. **Estimated standard magnitude** (`int__jsr__satellite_catalogue`, rounded to 0.1). The object is treated as a
    diffuse (Lambertian) sphere with the cross-section of its main body, the published size-from-brightness model of
@@ -65,7 +66,22 @@ need a new data source.
    not included. The observers' own convention (Mallama 2021, eq. 1) uses the illuminated fraction instead:
    m = m_std + 5·log10(range_km/1000) − 2.5·log10((1 + cos β)/2) − 0.753; it agrees at 90° and differs by under 0.5
    magnitudes from 0° to 120° (1.2 at 150°). Use the diffuse-sphere form, which is the model the estimate comes from.
-4. **The threshold for "Worth looking up" is the owner's** (a choice of what users see). Proposal under Evidence.
+4. **The threshold for "Worth looking up" is the owner's** (a choice of what users see). Proposal under Evidence;
+   decided in 5.
+
+Owner's decisions on the proposal (7 Dec 2026):
+
+5. **Threshold 4.0.** A pass goes in "Worth looking up" when its peak apparent magnitude is 4.0 or brighter (owner:
+   threshold 4.0). Built on the app side (the Passes page).
+6. **Stations first.** Objects in the space-station group are always ranked first (owner: stations always ranked
+   first). App side.
+7. **Rank only.** The estimate ranks and filters passes; it is not shown to users for now (owner: "Rank only, for
+   now"). It stays in `objects` for the Passes page, but the List View download leaves it out; `length_m`,
+   `diameter_m` and `shape` are in the download.
+8. **GCAT's 0 m is shown as unknown** (owner: "Show as unknown"). The app export turns a 0 `length_m`, `diameter_m`
+   or `span_m` into null, in `objects` and in `object_detail` (`span_m`), so the app, its object details and the
+   download show a blank. The warehouse (staging, intermediate, `fct__satellite_master`) keeps GCAT's value as
+   published. The objects contract now requires a size to be above 0 or null.
 
 ## Evidence
 (28 Nov 2026 warehouse copy, `run_2026-11-27T203808Z`, rebuilt locally with this change; trial dataset
@@ -99,7 +115,7 @@ ranking, and badly wrong only for stations (one module of a larger complex). Usi
 tried and rejected: it makes a Starlink 2.9, five magnitudes brighter than observed, because its 29 m span is a solar
 array that mostly faces away from observers.
 
-Threshold proposal (for the owner, not built here): suggest a pass in "Worth looking up" when its **peak apparent
+Threshold proposal (accepted by the owner, Decision 5; built on the app side): suggest a pass in "Worth looking up" when its **peak apparent
 magnitude, from the formula above, is 4.0 or brighter**. Best case per object (overhead at perigee, phase angle 60°)
 over the 18,964 LEO objects with an estimate:
 
@@ -127,20 +143,24 @@ on the warehouse copy (the only errors were Elementary's and the re-entry models
 - The objects file grows by five fields per record: 1.77 MB Brotli for the 28 Nov data, about 28 kB (1.6%) more than
   the same run's file without them (the D-073 operator trial).
 - The estimate is a rough guide. Ranking by it is fair between similar objects; between a bright-panelled satellite
-  and a bare cylinder it can be wrong by a magnitude or two. The Passes page should say "estimated" wherever it shows
-  a magnitude, and credit GCAT for the size.
+  and a bare cylinder it can be wrong by a magnitude or two. For now it only ranks (Decision 7); if it is ever shown,
+  say "estimated" and credit GCAT for the size.
 - **Space stations are underestimated.** GCAT lists a station's modules separately and the tracked number is the core
   module (ISS: Zarya, 12.6 × 4.2 m; Tiangong: Tianhe), so the estimate leaves out the rest of the station and is about
   five magnitudes too faint for the ISS (3.8 against the −1.3 to −1.8 commonly given). It still clears any threshold that drops the cubesats. Summing docked
   modules from GCAT's `Dest`/`Status` was checked and rejected: GCAT's satcat keeps `DK` with the station as the
   status of visiting craft long departed, so the sum would count every Soyuz since 2000.
-- The List View download gains `length_m`, `diameter_m`, `shape` and `estimated_standard_magnitude`; `span_m` stays
-  in `object_detail`'s place, given once.
+- The List View download gains `length_m`, `diameter_m` and `shape` (not the estimate, Decision 7); `span_m` stays
+  in `object_detail`'s place, given once. Sizes GCAT gives as 0 are blank there and in the object details.
+- `object_detail`'s `span_m` now has null where it had 0, without a schema change (its type already allowed null);
+  the Passes page and the object details treat both the same, as unknown.
 - Deploy order: the app's contract expects schema 5. Until the first pipeline run after merge the app is served a
   schema 4 file: it starts with a contract warning (as for D-073) and the new fields are absent; the Passes page must
   treat a missing estimate as unknown.
 
 ## Revisit when
+- The owner wants the magnitude shown to users (then add it to the download and the object details, labelled
+  "estimated", Decision 7).
 - The McCants pull (backlog) is taken up: observed magnitudes should win over the estimate where they exist.
 - Observers or users report a pass ranking that is clearly wrong (e.g. Starlink suggested, or a bright rocket body
   missed).

@@ -1675,7 +1675,8 @@ the pipeline publishes it as the `wmm` dataset (`/data/wmm.json`, a `model` bloc
 
 ## D-084 Object size from GCAT, and a brightness estimated from it, in the objects file
 **Status:** Accepted for the data, 2026-12-07 (owner: "GCAT size estimate - can put McCants data pull on the
-backlog"); the Passes page's "bright enough" threshold is open for the owner. **Component:** `fct__satellite_master`,
+backlog"), and the same day: threshold 4.0, stations ranked first, "Rank only, for now", GCAT's 0 m sizes "Show as
+unknown". **Component:** `fct__satellite_master`,
 the objects dataset (schema 5), the List View download. Record:
 [D-084](decisions/D-084-object-size-and-estimated-brightness.md).
 
@@ -1688,14 +1689,17 @@ size or brightness.
 90° phase angle of a diffuse sphere with the main body's cross-section (Length × Diameter) and albedo 0.175, the NASA
 Orbital Debris Program Office's size model run the other way (Hostetler & Cowardin 2019; Williams & McCue 1966):
 m_std = 8.08 − 2.5·log10(Length × Diameter), rounded to 0.1, null when GCAT gives no size. The app gets the apparent
-magnitude as m_std + 5·log10(range_km/1000) − 2.5·log10(sin β + (π − β)·cos β), β the phase angle. Objects schema 5.
+magnitude as m_std + 5·log10(range_km/1000) − 2.5·log10(sin β + (π − β)·cos β), β the phase angle. Objects schema 5. Owner's follow-up decisions: "Worth looking up" takes passes with a peak
+apparent magnitude of 4.0 or brighter, and space stations always rank first (both built on the app side); the
+estimate ranks only and is not shown to users or downloaded for now; a size GCAT gives as 0 is published by the app
+export as null (shown as unknown) while the warehouse keeps GCAT's value.
 
 **Rejected.** Observed standard magnitudes from McCants' lists (a new source; on the backlog); Space-Track's
 three-bin RCS size; ranking by elevation only.
 
 **Consequences.** A rough guide (±1–2 magnitudes). A space station's tracked number is one GCAT module, so its
-estimate is far too faint (ISS 3.8), though bright enough to pass a threshold that drops the cubesats. The List View
-CSV gains four columns.
+estimate is far too faint (ISS 3.8), though bright enough to pass the 4.0 threshold, which drops the cubesats. The List View
+CSV gains three columns (`length_m`, `diameter_m`, `shape`).
 
 **Evidence.** Coverage, sanity checks and the threshold proposal on the 28 Nov 2026 warehouse (in the record); export,
 contract and sample tests.
