@@ -3,13 +3,27 @@
 // with passes_core.js. The visitor's place arrives in a message from the page and goes nowhere else: this file makes
 // one request, for the dataset, and it carries nothing about the visitor.
 //
-// Messages in:  {type: "init", data, satellite, core}       dataset URL, satellite.js base URL, passes_core.js URL
+// Messages in:  {type: "init", data, satellite, core, filterSpec, rules}   the dataset, satellite.js and passes_core.js
+//                 URLs, and the tracker's filter-spec implementation and rules (a pool helper gets data: null)
 //               {type: "passes", id, satcatId, lat, lon, fromMs, days, minAngle}   days: null means "tonight"
 //               {type: "tonight", id, lat, lon, nowMs, minAngle, days}   the space stations' passes, tonight (days
 //                 null) or in the next `days` days; every pass, visible or not
 //               {type: "sat", satcatId}                             the object's name and element-set time
 //               {type: "track", id, satcatId, lat, lon, fromMs, toMs, stepMs}   one pass's path, for Look now (D-083)
-// Messages out: {type: "ready", count, generatedAt, stations: [{satcat_id, name}]}
+//               {type: "select", id, sel, lat, lon, nowMs, minAngle, countOnly}   which satellites a long search covers (D-085); sel: {which:
+//                 "best" | "all" | "chosen" | "filter", ids, spec}: spec is the tracker's filter spec (null: nothing)
+//               {type: "scan", id, chunk, items, lat, lon, fromMs, toMs, minAngle, visibleOnly, best}   passes of a
+//                 chunk of the selection; any worker of the pool, with or without the dataset
+//               {type: "pass", id, satcatId, lat, lon, rise, set}   one pass described again with its path (a long
+//                 list keeps its passes without one)
+// Messages out: {type: "ready", count, generatedAt, stations: [{satcat_id, name}], magnitudes}   magnitudes: whether
+//                 the dataset has brightness estimates (D-084)
+//               {type: "helper-ready"}                            a pool worker started without the dataset
+//               {type: "selected", id, chosen, reach, items, window}   chosen: how many satellites the selection
+//                 holds; items (reach of them): those whose orbit can bring them above the angle here, with what a scan
+//                 needs; window: tonight for the place
+//               {type: "scanned", id, chunk, passes, count}
+//               {type: "pass", id, pass}
 //               {type: "passes", id, sat, passes, always, look, window}   sat: null when the dataset has no such
 //                 object; window: tonight for the place (passes_core.js tonight())
 //               {type: "tonight", id, window, passes, stations}   passes carry {satcat_id, name, together}
@@ -18,8 +32,10 @@
 //                 angle at the start (null track when the object can't be propagated)
 //               {type: "error", id, error}
 
-let core = null, eng = null, lib = null, records = null, satrecs = new Map();
+let core = null, eng = null, lib = null, records = null, satrecs = new Map(), specLib = null, specRules = null;
 const UNNAMED = "TBA - TO BE ASSIGNED";
+// The brightness estimate (D-084, objects.json schema 5): missing or null means unknown, as in schema 4's data
+const MAG = "estimated_standard_magnitude";
 
 // The record's field names are the warehouse's; satellite.js takes the CCSDS OMM keywords (as static/viewer/worker.js)
 const toOmm = (r) => ({
@@ -47,22 +63,27 @@ const summary = (r) => ({ satcat_id: r.satcat_id, name: displayName(r), object_i
                           object_type: r.object_type, epoch: r.epoch || null, orbital_period: r.orbital_period || null,
                           flag_space_station: r.flag_space_station === 1 ? 1 : 0 });
 
-async function init({ data, satellite, core: coreUrl }) {
+async function init({ data, satellite, core: coreUrl, filterSpec, rules }) {
   const [io, prop, tf, sun, shadow, coreModule, response] = await Promise.all([
     import(`${satellite}dist/io.js`), import(`${satellite}dist/propagation.js`), import(`${satellite}dist/transforms.js`),
-    import(`${satellite}dist/sun.js`), import(`${satellite}dist/shadow.js`), import(coreUrl), fetch(data),
+    import(`${satellite}dist/sun.js`), import(`${satellite}dist/shadow.js`), import(coreUrl), data ? fetch(data) : null,
   ]);
   lib = { json2satrec: io.json2satrec };
+  // the tracker's filter spec, applied by the browser implementation the tracker's own worker uses (D-085)
+  if (data && filterSpec) { specLib = await import(filterSpec); specRules = rules; }
   core = coreModule;
-  eng = core.engine({ propagate: prop.propagate, gstime: prop.gstime, eciToEcf: tf.eciToEcf,
-                      ecfToLookAngles: tf.ecfToLookAngles, sunPos: sun.sunPos, shadowFraction: shadow.shadowFraction });
+  eng = core.engine({ sgp4: prop.sgp4, gstime: prop.gstime, eciToEcf: tf.eciToEcf,
+                      ecfToLookAngles: tf.ecfToLookAngles, geodeticToEcf: tf.geodeticToEcf, sunPos: sun.sunPos,
+                      shadowFraction: shadow.shadowFraction });
+  if (!data) { self.postMessage({ type: "helper-ready" }); return; }   // a pool helper: scans only
   if (!response.ok) throw new Error(`${data}: HTTP ${response.status}`);
   const dataset = await response.json();
   records = new Map();
   for (const r of Array.isArray(dataset.records) ? dataset.records : []) records.set(Number(r.satcat_id), r);
   self.postMessage({ type: "ready", count: records.size,
                      generatedAt: typeof dataset.generated_at === "string" ? dataset.generated_at : null,
-                     stations: stations().map(summary) });
+                     stations: stations().map(summary),
+                     magnitudes: [...records.values()].some((r) => Number.isFinite(r[MAG])) });
 }
 
 // The well-known objects for "Worth looking up for tonight": CelesTrak's space stations group, which the pipeline
@@ -103,12 +124,92 @@ function tonight(msg) {
   return { window, passes: core.mergeFlyingTogether(all), stations: group.length };
 }
 
+// ---- searches over many satellites (D-085) -------------------------------------------------------------------------
+//
+// The page keeps a pool of these workers. The first holds the dataset: "select" picks the satellites a search covers
+// and drops those whose orbit never brings them above the angle from the observer's latitude; the page hands them out
+// in small chunks ("scan") to every worker of the pool, this one included, and gathers the passes as they come back.
+// The place is in the messages and nowhere else, as for every other message.
+
+// What a scan needs of an object, and its brightness estimate when the dataset has one (D-084)
+const item = (r) => ({ ...toOmm(r), satcat_id: r.satcat_id, name: displayName(r), orbital_period: r.orbital_period || null,
+                       flag_space_station: r.flag_space_station === 1 ? 1 : 0, mag: Number.isFinite(r[MAG]) ? r[MAG] : null });
+
+function matches(sel) {
+  if (sel.which === "chosen") { const ids = new Set((sel.ids || []).map(Number)); return (r) => ids.has(r.satcat_id); }
+  if (sel.which === "filter") return sel.spec && specLib ? specLib.compile(sel.spec, specRules) : () => false;   // null: nothing
+  if (sel.which === "best") {
+    return (r) => {
+      if (r.flag_space_station === 1) return true;
+      const f = core.orbitFactsOf(r.mean_motion, r.eccentricity, r.inclination);
+      if (!f) return false;
+      const a = (f.apogee - 50) / (1 + r.eccentricity);   // the semi-major axis, km
+      return core.couldBeWorthLookingUp(r[MAG], a * (1 - r.eccentricity) - 6378.137);
+    };
+  }
+  return () => true;
+}
+
+// countOnly: just the numbers and the SATCAT numbers chosen (the Filter screen's "N satellites match"). window: tonight
+// for the place.
+function select(msg) {
+  const test = matches(msg.sel), items = [], ids = [];
+  let chosen = 0, reach = 0;
+  for (const r of records.values()) {
+    if (!test(r)) continue;
+    chosen++;
+    const f = core.orbitFactsOf(r.mean_motion, r.eccentricity, r.inclination);
+    if (!f || !core.canRise(f, msg.lat, msg.minAngle)) continue;
+    reach++;
+    if (msg.countOnly) ids.push(r.satcat_id); else items.push(item(r));
+  }
+  items.sort((a, b) => a.satcat_id - b.satcat_id);
+  const window = msg.countOnly ? null : eng.tonight(eng.observer(msg.lat, msg.lon), msg.nowMs);
+  return { chosen, reach, items, window, ids };
+}
+
+let tabKey = null, tab = null;
+function scan(msg) {
+  const obs = eng.observer(msg.lat, msg.lon), passes = [];
+  if (msg.visibleOnly) {
+    const key = `${msg.lat},${msg.lon},${msg.fromMs},${msg.toMs}`;
+    if (key !== tabKey) { tab = eng.sky(obs, msg.fromMs, msg.toMs); tabKey = key; }
+  }
+  for (const it of msg.items) {
+    let rec = null;
+    try { rec = lib.json2satrec(it); if (!rec || rec.error) rec = null; } catch (e) { rec = null; }
+    if (!rec) continue;
+    const found = msg.visibleOnly
+      ? eng.findVisiblePasses(rec, obs, msg.fromMs, msg.toMs, msg.minAngle, it.orbital_period, tab, false)
+      : eng.findPasses(rec, obs, msg.fromMs, msg.toMs, msg.minAngle, it.orbital_period).passes;
+    for (const p of found) {
+      // brightness at the highest visible point (D-084), to one decimal
+      const m = p.visible && it.mag !== null ? eng.apparentMagnitude(rec, obs, p.vis.peak.t, it.mag) : null;
+      const mag = m === null ? null : Math.round(m * 10) / 10;
+      if (msg.best && !it.flag_space_station && !(mag !== null && mag <= core.WORTH_LOOKING_UP_MAGNITUDE)) continue;
+      passes.push({ ...p, satcat_id: it.satcat_id, name: it.name, mag, station: it.flag_space_station });
+    }
+  }
+  return { passes, count: msg.items.length };
+}
+
+// One pass again, with its path (for the sky chart of a pass from a long list)
+function passAgain(msg) {
+  const r = records.get(Number(msg.satcatId)), rec = r ? satrec(r) : null;
+  if (!rec) return null;
+  const p = eng.describe(rec, eng.observer(msg.lat, msg.lon), msg.rise, msg.set, true);
+  return { ...p, satcat_id: r.satcat_id, name: displayName(r) };
+}
+
 self.onmessage = async ({ data: msg }) => {
   try {
     if (msg.type === "init") { await init(msg); return; }
     if (!eng) throw new Error(`${msg.type} before init`);
     if (msg.type === "passes") self.postMessage({ type: "passes", id: msg.id, ...passesFor(msg) });
     else if (msg.type === "tonight") self.postMessage({ type: "tonight", id: msg.id, ...tonight(msg) });
+    else if (msg.type === "scan") self.postMessage({ type: "scanned", id: msg.id, chunk: msg.chunk, ...scan(msg) });
+    else if (msg.type === "select") self.postMessage({ type: "selected", id: msg.id, ...select(msg) });
+    else if (msg.type === "pass") self.postMessage({ type: "pass", id: msg.id, pass: passAgain(msg) });
     else if (msg.type === "track") {
       const r = records.get(Number(msg.satcatId)), rec = r ? satrec(r) : null, obs = eng.observer(msg.lat, msg.lon);
       self.postMessage({ type: "track", id: msg.id, track: rec ? eng.track(rec, obs, msg.fromMs, msg.toMs, msg.stepMs) : null,

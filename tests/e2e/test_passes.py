@@ -21,7 +21,7 @@ from playwright.sync_api import expect
 
 import _passes_reference as reference
 from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, clock, expected,
-                             firm, low_orbit_ids, records, star, stations)
+                             firm, low_orbit_ids, records, star, stations, which)
 
 
 def rect(page, selector):
@@ -503,10 +503,10 @@ def test_the_place_is_in_no_request_and_never_in_the_address(visit):
     page.locator("#p-chip-all").click()
     page.locator("#p-view-table").click()
     page.locator("#p-view-cards").click()
-    page.locator("#p-which-best").click()   # back to the suggestions
+    which(page, "best")   # back to the suggestions
     v.listed()
     urls.append(page.url)
-    page.locator("#p-which-one").click()
+    which(page, "one")
     expect(page.locator(".st-search-row").first).to_be_visible(timeout=TIMEOUT)
     page.locator(".st-search-row").first.click()
     v.listed()
@@ -563,9 +563,15 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
     assert page.locator("#p-teaser").count() == 0
     # Which satellites and When say what they are (owner, 7 Dec 2026)
-    expect(page.locator("#p-which-best")).to_have_attribute("aria-pressed", "true")
-    assert page.locator("#p-which-one").get_attribute("aria-pressed") == "false"
-    assert page.locator("#p-which-note").inner_text().startswith("The space stations, led by the ISS")
+    assert page.locator("#p-which-row").get_attribute("aria-expanded") == "false"
+    assert page.locator("#p-which-row .p-row-v").inner_text().split("\n") == ["★ Worth looking up", "The space stations"]
+    page.locator("#p-which-row").click()   # the four choices open in place, each saying what it is
+    expect(page.locator("#p-which-best")).to_have_attribute("aria-checked", "true")
+    assert page.locator("#p-which-one").get_attribute("aria-checked") == "false"
+    assert page.locator("#p-which-sheet .p-sheet-opt b").all_inner_texts() == ["★ Worth looking up", "All satellites", "Choose", "Filter"]
+    assert page.locator("#p-which-best small").inner_text() == "The space stations: easy to see with just your eyes."
+    page.locator("#p-which-row").click()
+    expect(page.locator("#p-which-sheet")).to_have_count(0)
     assert page.locator("#p-span-tonight").get_attribute("aria-pressed") == "true"
     want = sorted((p["start"], records()[i]["object_name"]) for i in stations() for p in expected(i, days=1)
                   if p["visible"] and p["start"] < DAWN_MS)
@@ -583,8 +589,8 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     cards.first.locator("button", has_text="All passes of").click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {want[0][1]}", timeout=TIMEOUT)
     assert re.search(r"/passes\?sat=\d+$", page.url)
-    expect(page.locator("#p-which-one")).to_have_attribute("aria-pressed", "true")
-    page.locator("#p-which-best").click()
+    expect(page.locator("#p-which-row .p-row-v")).to_contain_text("One satellite")
+    which(page, "best")
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight", timeout=TIMEOUT)
     assert page.url == f"{v.base}/passes" and v.errors == []
 
@@ -687,7 +693,7 @@ def test_the_picker_is_the_trackers_browsable_list(visit):
     page.locator("#p-picker-back").click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {name}")
     # "One satellite" under Which satellites opens the same list
-    page.locator("#p-which-one").click()
+    which(page, "one")
     expect(page.locator("#p-title")).to_have_text("Which satellite?")
     expect(rows.first).to_be_visible(timeout=TIMEOUT)
     page.locator("#p-picker-back").click()
@@ -734,7 +740,7 @@ def test_the_phones_back_button_closes_a_screen_on_the_page(visit):
     page.locator("#p-picker-back").click()
     expect(page.locator("#p-title")).to_have_text(title)
     # a pick on the picker: the address names the new satellite once the picker's entry has gone
-    page.locator("#p-which-one").click()
+    which(page, "one")
     page.locator("#sat-search-input").fill(str(stations()[0]))
     page.locator(f'.st-search-row[data-id="{stations()[0]}"]').click(timeout=TIMEOUT)
     expect(page.locator("#p-title")).to_have_text(f"Passes of {records()[stations()[0]]['object_name']}", timeout=TIMEOUT)

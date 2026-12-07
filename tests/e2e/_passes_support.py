@@ -77,6 +77,14 @@ def stations():
     return tuple(tonight[:2])
 
 
+def which(page, name, tap=False):
+    """Choose under "Which satellites": the Satellites row opens its four options in place (layout B, owner,
+    7 Dec 2026); `name` is best, all, one (Choose) or filter."""
+    if not page.locator("#p-which-sheet").count():
+        (page.locator("#p-which-row").tap if tap else page.locator("#p-which-row").click)()
+    (page.locator(f"#p-which-{name}").tap if tap else page.locator(f"#p-which-{name}").click)()
+
+
 def clock(ms):
     """A time as the page shows it in London in November (GMT), to the minute."""
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%H:%M")
@@ -86,7 +94,7 @@ class Visit:
     """A browser context with the clock at NOW, off-site requests refused, and a record of what the page did."""
 
     def __init__(self, browser, base_url, width=1366, height=900, tz="Europe/London", geolocation=None, flag=(),
-                 places=None, now_ms=NOW_MS, scripts=()):
+                 places=None, now_ms=NOW_MS, scripts=(), edit=None):
         phone = width < 600
         self.context = browser.new_context(viewport={"width": width, "height": height}, timezone_id=tz,
                                            has_touch=phone, is_mobile=phone, geolocation=geolocation,
@@ -96,12 +104,14 @@ class Visit:
         for script in scripts:   # e.g. stand-ins for a phone's sensors
             self.context.add_init_script(script)
         self.context.add_init_script(CSP_RECORDER)
-        if flag:   # mark sample satellites as space stations on the way to the browser
+        if flag or edit:   # mark sample satellites as space stations on the way to the browser, or change the file
             def flagged(route):
                 doc = route.fetch().json()
                 for r in doc["records"]:
                     if r["satcat_id"] in flag:
                         r["flag_space_station"] = 1
+                if edit:
+                    edit(doc)
                 route.fulfill(json=doc)
             self.context.route("**/data/objects.json", flagged)
         if places is not None:   # the GeoNames file isn't pinned yet (D-082): hand the page one, as the build would

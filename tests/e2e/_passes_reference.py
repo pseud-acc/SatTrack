@@ -108,6 +108,22 @@ def at(record, lat, lon, ms):
             "dark": bool(dark[0])}
 
 
+def magnitude(record, lat, lon, ms, standard):
+    """Estimated brightness at one time from a standard magnitude (D-084: a diffuse sphere, Hostetler & Cowardin
+    2019): standard + 5 log10(range / 1000 km) - 2.5 log10(sin b + (pi - b) cos b), b the phase angle at the
+    satellite between the Sun (here infinitely far, Meeus's direction) and the observer, at most 175 degrees."""
+    sat, obs = satrec(record), Observer(lat, lon)
+    jd = julian(np.atleast_1d(float(ms)))
+    whole = np.floor(jd)
+    _, pos, _ = sat.sgp4_array(whole, jd - whole)
+    where = to_earth_fixed(pos, jd)[0]
+    to_obs = obs.position - where
+    to_sun = to_earth_fixed(sun_direction(jd), jd)[0]
+    b = min(math.acos(float(to_obs @ to_sun) / float(np.linalg.norm(to_obs)) / float(np.linalg.norm(to_sun))),
+            math.radians(175))
+    return standard + 5 * math.log10(float(np.linalg.norm(to_obs)) / 1000) - 2.5 * math.log10(math.sin(b) + (math.pi - b) * math.cos(b))
+
+
 def _edge(test, a, b, tol=50.0):
     """The time in (a, b] where `test` first holds (fails at a, holds at b), to tol ms."""
     while b - a > tol:

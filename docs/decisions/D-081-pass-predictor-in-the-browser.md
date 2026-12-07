@@ -136,3 +136,23 @@ The accepted text above stands; these changes follow the owner's first look at t
 Evidence: `tests/e2e/test_passes.py` (`test_the_suggestions_take_every_span_and_all_passes`,
 `test_the_phones_back_button_closes_a_screen_on_the_page`, the picker and tonight journeys); the no-dead-controls
 tour lists the new controls.
+
+## Amended 2026-12-07 (later): many satellites, and the left panel as settings rows
+The accepted text and the first amendment stand; these follow the owner's decisions later the same day.
+
+1. **Which satellites** gains All satellites and Filter, and Choose takes several satellites: D-085 records how
+   (a pool of workers, a fast path for visible passes, the tracker's filters). Decision 6's "Tonight" list is now
+   "Worth looking up": the space stations group, plus passes of magnitude 4.0 or brighter once the data carries
+   brightness estimates (D-084).
+2. **The left panel as settings rows.** The owner: the floating pills with small titles "look messy. Need to be a bit
+   more structured re. selectors, either make more square, visibly segmented or both", and chose layout B, "Settings
+   rows": one bordered panel, a row per choice with a muted key, the current value and a muted second line, a chevron
+   on rows that open something. **Satellites** opens its four options in place (radio rows, each with one line saying
+   what it is; picking one closes them; Choose and Filter go on to the picker and the Filter screen). **When** is a
+   square segmented control like Cards | Table (only Tonight | 3 days above 5,000 satellites, with no dead
+   segments). **From** shows the place, its coordinates and "remembered", and opens the place screen; Remember stays
+   in the panel under it. **Filters** shows "Visible only / Higher than 10°" and opens the Visible | All passes and
+   angle choices, both as segmented controls, with the angle drawing. On a laptop the panel is the left column and
+   Filters starts open.
+3. Ids kept for the controls (`p-which-*`, `p-span-*`, `p-place-change`, `p-filters-sum`, `p-chip-*`, `p-angle-*`); the
+   Satellites row is `p-which-row`.

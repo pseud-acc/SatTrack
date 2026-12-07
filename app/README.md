@@ -104,6 +104,14 @@ while "Remember on this device" is ticked, and never put in the address (a link 
   satellite.js records for the satellites asked about and answers `passes` and `tonight` messages. "Worth looking
   up" is the passes of the objects with `flag_space_station = 1` (CelesTrak's group, D-043), tonight or for 3, 5 or
   10 days.
+- Many satellites at once (D-085): `select` on the worker with the data picks the satellites (Worth looking up, all,
+  chosen, a filter on the objects file's fields) and drops those whose orbit can't bring them above the angle here;
+  the page splits them into chunks for a pool of workers (one per spare core, at most 6; helpers start without the
+  dataset). Above 100 satellites only visible passes are worked out, by `findVisiblePasses()` in `passes_core.js`
+  (it skips times when no pass can be visible: the sky not dark, or every reachable point in the Earth's shadow; and
+  jumps ahead while the satellite is far from the observer's sky), giving exactly `findPasses()`'s visible passes.
+  Above 5,000 the span is tonight or 3 days. Brightness (D-084's `estimated_standard_magnitude`) ranks passes and
+  widens Worth looking up; it isn't shown.
 - `static/passes/passes.js` and `passes.css`: the screens (location, passes as cards or a table, the picker). The
   satellite picker is the tracker's list, `assets/07_search.js`, with `data-pick="event"`. A screen opened on the
   page (Look now, Replay, the picker, the place) pushes a history entry at the same address, so the phone's Back

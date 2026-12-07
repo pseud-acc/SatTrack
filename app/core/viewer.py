@@ -109,7 +109,28 @@ def viewer_config(manifest):
             "specRules": filter_spec.browser_rules()}
 
 
-def passes_config(manifest):
+def passes_filters(options):
+    """The Passes page's Filter screen (D-085; owner, 7 Dec 2026: every filter the tracker has, with the same labels,
+    options and matching rules): the tracker panel's choices and defaults, its "More filters" rows' labels (from the
+    filter spec's schema) and the dropdowns' options (the same lists the tracker's panel shows). The page builds the
+    same filter spec as helper__app_data.sidebar_filter_spec and the worker applies it with the browser's filter-spec
+    implementation (static/viewer/filter_spec.js), which the tracker uses too."""
+    from app.helper.helper__app_data import (JUNK_TYPES, OBJECT_TYPES, ORBIT_CLASSES, ORBIT_NAMES, STATUS_CHOICES, UNKNOWN,
+                                             launch_year_bounds)
+    from app.helper.helper__filter_display import ROWS, TYPE_LABELS, default_controls
+    options = options or {}
+    pick = lambda name: [str(v) for v in options.get(name, [])]
+    defaults = {k: v for k, v in default_controls().items() if k not in ("satname", "satcatid")}
+    return {"types": [[t, TYPE_LABELS[t]] for t in OBJECT_TYPES], "junk": list(JUNK_TYPES),
+            # status as a list: the page's config is written with sorted keys, which would reorder a dict
+            "status": [[k, list(v)] for k, v in STATUS_CHOICES.items()], "orbits": [[c, ORBIT_NAMES[c]] for c in ORBIT_CLASSES],
+            "years": [int(y) for y in launch_year_bounds()], "unknown": UNKNOWN,
+            "rows": {name: filter_spec.label(field) for name, field in ROWS.items()},
+            "options": {name: pick(name) for name in ("constellation", "system", "owner", "launchvehicle", "purpose")},
+            "defaults": {k: ([int(y) for y in v] if k == "year" else v) for k, v in defaults.items()}}
+
+
+def passes_config(manifest, options=None):
     """What the Passes page's script needs (roadmap 7.1, D-081): same-origin URLs only, never anything about the
     visitor. Its own files carry a content hash; the vendor folders are versioned. The reference data files (D-082)
     are named only when the build fetched them: without one, the page leaves out what it feeds."""
@@ -134,7 +155,11 @@ def passes_config(manifest):
             # file the view still loads and treats the compass's north as true north.
             "look": own("look.js"), "wmmModule": own("wmm.js"), "wmm": reference("wmm", "wmm.json"),
             "zones": reference("tzdata", "zones.json"),      # IANA time zones: the "rough guess" (D-082)
-            "places": reference("geonames", "places.json")}  # GeoNames place names: None until a source is pinned
+            "places": reference("geonames", "places.json"),  # GeoNames place names: None until a source is pinned
+            # the Filter screen (D-085): the tracker's filters, and the filter spec's browser implementation and rules
+            "filters": passes_filters(options),
+            "filterSpec": f"/static/viewer/filter_spec.js?v={_sha256(VIEWER_DIR / 'filter_spec.js')[:12]}",
+            "specRules": filter_spec.browser_rules()}
 
 
 _STATE = {"checked": False, "manifest": None, "reason": None}

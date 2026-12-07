@@ -31,9 +31,9 @@ def config(host):
 
 def test_the_page_is_a_host_element_with_same_origin_addresses_only(host, config):
     assert set(config) == {"module", "core", "worker", "css", "satellite", "data", "search", "earth", "zones", "places",
-                           "look", "wmmModule", "wmm"}
+                           "look", "wmmModule", "wmm", "filters", "filterSpec", "specRules"}
     assert config["wmm"] == "/static/vendor/wmm-2025/wmm.json"   # NOAA's magnetic model, for Look now (D-083)
-    for key, value in config.items():
+    for key, value in ((k, v) for k, v in config.items() if k not in ("filters", "specRules")):
         assert value is None or (value.startswith("/") and not value.startswith("//")), (key, value)
     assert config["data"] == "/data/objects.json"      # the same orbit data the tracker loads
     assert config["search"] == "/data/search.json"     # the tracker's browsable list (D-052)
@@ -196,3 +196,44 @@ def test_look_now_says_fists_and_never_height_or_altitude():
 def test_satellite_pages_and_the_sitemap_link_to_passes(client):
     assert '<a class="nav-link" href="/passes">Passes</a>' in client.get("/satellite/12").get_data(as_text=True)
     assert "<loc>https://www.sattrackapp.com/passes</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
+
+
+# ---- many satellites at once (D-085) ----------------------------------------------------------------------------------
+
+def test_the_owners_thresholds_are_one_named_constant_each():
+    """Owner, 7 Dec 2026: Worth looking up = passes of magnitude 4.0 or brighter (plus the stations); all satellites
+    capped at tonight and 3 days. Each number is written once, where the code uses it."""
+    core = (PASSES / "passes_core.js").read_text(encoding="utf-8")
+    page = (PASSES / "passes.js").read_text(encoding="utf-8")
+    assert re.findall(r"export const WORTH_LOOKING_UP_MAGNITUDE = ([\d.]+);", core) == ["4.0"]
+    assert "WORTH_LOOKING_UP_MAGNITUDE" in (PASSES / "passes_worker.js").read_text(encoding="utf-8")
+    assert re.search(r'const CAPPED_SPANS = \["tonight", "3"\];', page)
+    assert re.search(r"const SMALL_SELECTION = 100, BIG_SELECTION = 5000, PAGE = 50", page)
+
+
+def test_the_brightness_estimate_is_never_shown():
+    """Owner, 7 Dec 2026: "Rank only, for now". The page's wording never offers a magnitude."""
+    code = source("passes.js")
+    shown = " ".join(a or b for a, b in re.findall(r'"([^"\n]*)"|`([^`]*)`', code))
+    assert not re.search(r"\bmagnitude|\bmag\b", shown, flags=re.I)
+    assert "p.mag" in code   # used, for the order
+
+
+def test_the_filter_screen_offers_the_trackers_own_filters(config):
+    """Owner, 7 Dec 2026: every filter the tracker has, with its labels, options and rules (D-085). The config carries
+    the tracker panel's own definitions and the filter spec's browser implementation and rules (as the tracker's)."""
+    from app.core import filter_spec
+    from app.core.state import get_app_data
+    from app.helper.helper__app_data import ORBIT_CLASSES, ORBIT_NAMES, STATUS_CHOICES, launch_year_bounds
+    from app.helper.helper__filter_display import ROWS, TYPE_LABELS, default_controls
+    f = config["filters"]
+    assert f["types"] == [[t, TYPE_LABELS[t]] for t in ("PAYLOAD", "ROCKET BODY", "DEBRIS")] and f["junk"] == ["ROCKET BODY", "DEBRIS"]
+    assert f["status"] == [[k, v] for k, v in STATUS_CHOICES.items()] and f["orbits"] == [[c, ORBIT_NAMES[c]] for c in ORBIT_CLASSES]
+    assert f["years"] == launch_year_bounds() and f["unknown"] == "Unknown"
+    assert f["rows"] == {name: filter_spec.label(field) for name, field in ROWS.items()}
+    options = get_app_data()["filter"]["options"]
+    for name in ("constellation", "system", "owner", "launchvehicle", "purpose"):
+        assert f["options"][name] == [str(v) for v in options[name]] and f["options"][name], name
+    assert f["defaults"] == {k: v for k, v in default_controls().items() if k not in ("satname", "satcatid")}
+    assert config["specRules"] == filter_spec.browser_rules()
+    assert re.fullmatch(r"/static/viewer/filter_spec\.js\?v=[0-9a-f]{12}", config["filterSpec"])

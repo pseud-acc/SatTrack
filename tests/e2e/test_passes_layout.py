@@ -13,7 +13,8 @@ from playwright.sync_api import expect
 
 import test_look_now
 import test_passes
-from _passes_support import TIMEOUT, Visit, records, star, stations
+import test_passes_many
+from _passes_support import TIMEOUT, Visit, records, star, stations, which
 from test_passes import visit  # noqa: F401 - the fixture
 
 LAYOUT = """() => {
@@ -133,6 +134,15 @@ def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     page.locator("#p-view-table").tap()
     expect(page.locator("#p-csv")).to_be_visible()
     check("table")
+    # all satellites (a long list, a page at a time) and the Filter screen
+    which(page, "all", tap=True)
+    v.wait("window.sattrackPasses.tonight && window.sattrackPasses.tonight.total !== null && !window.sattrackPasses.busy", 300)
+    page.locator("#p-view-cards").tap()
+    check("all satellites")
+    which(page, "filter", tap=True)
+    expect(page.locator("#p-filter-count")).to_contain_text("match", timeout=TIMEOUT)
+    check("the filter screen")
+    page.locator("#p-filter-back").tap()
     # the phone's menu still opens over the page, and Passes is in it
     page.evaluate("window.scrollTo(0, 0)")
     page.locator("#navbar-toggler").tap()
@@ -216,6 +226,7 @@ CONTROLS = {
     "p-picker-back": "test_the_picker_is_the_trackers_browsable_list",
     "sat-search": "test_the_picker_is_the_trackers_browsable_list",
     "p-sat-change": "test_the_picker_is_the_trackers_browsable_list",
+    "p-which-row": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
     "p-which-best": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
     "p-which-one": "test_the_picker_is_the_trackers_browsable_list",
     "p-globe": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
@@ -234,10 +245,23 @@ CONTROLS = {
     "p-all": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
     "p-look": "test_look_now_is_offered_for_every_listed_pass_and_from_tonights_list",   # tests/e2e/test_look_now.py
     "p-replay": "test_replay_plays_the_pass_on_its_own_clock",                             # tests/e2e/test_look_now.py
+    # many satellites at once (D-085): tests/e2e/test_passes_many.py
+    "p-which-all": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
+    "p-order-best": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
+    "p-order-soon": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
+    "p-more": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
+    "p-sat-add": "test_choose_satellites_takes_several_from_the_browsable_list",
+    "p-chosen": "test_choose_satellites_takes_several_from_the_browsable_list",
+    "p-which-filter": "test_filter_offers_every_tracker_filter_with_a_live_count",
+    "p-f": "test_filter_offers_every_tracker_filter_with_a_live_count",
+    "p-filter-back": "test_filter_offers_every_tracker_filter_with_a_live_count",
+    "p-filter-clear": "test_filter_offers_every_tracker_filter_with_a_live_count",
+    "p-filter-use": "test_filter_offers_every_tracker_filter_with_a_live_count",
+    "p-filter-change": "test_filter_offers_every_tracker_filter_with_a_live_count",
     "p-faq-link": HERE,
     "p-sources-link": HERE,
 }
-STEM = re.compile(r"^(p-(?:step|up|down|val|type|city|recent|span|angle|sort|pass|ics|all|look|replay|globe))-.*$")
+STEM = re.compile(r"^(p-(?:step|up|down|val|type|city|recent|span|angle|sort|pass|ics|all|look|replay|globe|f|chosen-x))-.*$")
 VISIBLE = """() => [...document.querySelectorAll('#page-passes button, #page-passes a, #page-passes input, #page-passes summary, #page-passes [tabindex]')]
   .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }); })
   .map((e) => e.closest('#sat-search') ? 'sat-search' : (e.id || e.getAttribute('data-k') || ('(no id) ' + e.textContent.trim().slice(0, 30))))"""
@@ -267,6 +291,8 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
             page.keyboard.press("Escape")
             page.locator("#p-remember").check()
             v.use_time_zone(); collect()
+            page.locator("#p-which-row").click(); collect()   # the four choices, open in place
+            page.locator("#p-which-row").click()
             page.locator(".p-pass-head").first.click(); collect()
             page.locator("#p-view-table").click(); collect()
             page.locator("#p-pick-link").click()
@@ -281,6 +307,24 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
                 collect()
             page.locator("#p-view-cards").click()
             page.locator(".p-pass-head").first.click(); collect()
+            # several satellites, all satellites, a filter
+            page.locator("#p-sat-add").click()
+            page.locator("#sat-search-input").fill(str(stations()[1]))
+            page.locator(f'.st-search-row[data-id="{stations()[1]}"]').click(timeout=TIMEOUT)
+            expect(page.locator("#p-title")).to_have_text("Your satellites tonight", timeout=TIMEOUT); collect()
+            which(page, "all")
+            v.wait("window.sattrackPasses.tonight && window.sattrackPasses.tonight.total !== null && !window.sattrackPasses.busy", 300)
+            collect()   # (on a phone the filters stay open from above)
+            which(page, "filter")
+            expect(page.locator("#p-filter-count")).to_contain_text("match", timeout=TIMEOUT); collect()
+            page.locator("#p-f-status-All").click()
+            expect(page.locator("#p-filter-use")).to_be_enabled(timeout=TIMEOUT)
+            page.locator("#p-filter-use").click()
+            expect(page.locator("#p-title")).to_have_text("Filtered satellites tonight"); collect()
+            which(page, "one")
+            page.locator("#sat-search-input").fill(str(stations()[0]))
+            page.locator(f'.st-search-row[data-id="{stations()[0]}"]').click(timeout=TIMEOUT)
+            v.listed()
             page.locator("#p-place-change").click(); collect()
             page.locator("#p-place-back").click()   # back to the passes, the place unchanged
             expect(page.locator("#p-title")).to_have_text(re.compile("^Passes of "))
@@ -291,9 +335,11 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
             assert v.errors == []
         finally:
             v.close()
+    seen = {"p-chosen" if c == "p-chosen-x" else c for c in seen}
     unlisted = sorted(seen - set(CONTROLS))
     assert not unlisted, f"controls with no effect check: {unlisted}"
     unseen = sorted(set(CONTROLS) - seen)
     assert not unseen, f"listed controls the tour never saw: {unseen}"
     for name in set(CONTROLS.values()) - {HERE}:
-        assert callable(getattr(test_passes, name, None) or getattr(test_look_now, name, None)), name
+        assert callable(getattr(test_passes, name, None) or getattr(test_look_now, name, None)
+                        or getattr(test_passes_many, name, None)), name

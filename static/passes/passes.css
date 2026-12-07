@@ -69,9 +69,6 @@ a.p-btn { text-decoration: none; color: inherit; white-space: nowrap; }   /* a l
 .p-locline b { color: var(--st-fg); }
 .p-loc-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .p-pin { width: 10px; height: 10px; border-radius: 50% 50% 50% 0; background: var(--p-gold); transform: rotate(-45deg); flex: none; }
-.p-filters { border: 1px solid var(--st-line); border-radius: 8px; background: var(--st-panel); padding: 0 var(--st-3); }
-.p-filters-sum { min-height: var(--p-touch); display: flex; align-items: center; font-size: var(--st-fs-sm); cursor: pointer; }
-.p-filters[open] > .p-filters-sum { border-bottom: 1px solid var(--st-line); margin-bottom: var(--st-3); }
 .p-angle-svg { display: block; width: 100%; max-width: 320px; margin: 2px 0 6px; }
 .p-angle-ground { stroke: var(--st-control); fill: none; }
 .p-angle-roof { fill: var(--st-hover); }
@@ -202,10 +199,6 @@ button.p-pass-head:hover { background: var(--st-hover); }
   .st-passes { --p-touch: 34px; }
   .p-wrap { padding: var(--st-4) var(--st-4) var(--st-8); }
   .p-main { grid-template-columns: 300px minmax(0, 1fr); gap: var(--st-4); align-items: start; }
-  .p-side { background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 8px; padding: var(--st-3); }
-  .p-filters { border: 0; padding: 0; background: none; }
-  .p-filters-sum { display: none; }
-  .p-filters[open] > .p-filters-sum { border: 0; margin: 0; }
   .p-table { font-size: 13px; }
   .p-table th, .p-table td { padding: 6px 8px; }
   .p-t2 { font-size: 12px; }
@@ -270,3 +263,56 @@ button.p-pass-head:hover { background: var(--st-hover); }
 
 /* Night: everything red and dim, so eyes stay used to the dark */
 body.st-night { filter: grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.6); }
+
+/* Searches over many satellites (D-085): the order, the progress, "Show more", the Filter screen */
+.p-order { justify-content: flex-start; gap: var(--st-2); }
+.p-order .p-lbl { margin: 0; }
+.p-progress { display: flex; flex-direction: column; gap: var(--st-1); margin: 0 0 var(--st-2); }
+.p-progress progress { width: 100%; height: 8px; accent-color: var(--st-accent); }
+.p-more { width: 100%; margin: var(--st-2) 0; min-height: var(--p-touch); }
+.p-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--st-2); margin: var(--st-2) 0; }
+.p-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.p-select { min-height: var(--p-touch); width: 100%; padding: 4px var(--st-2); border: 1px solid var(--st-control);
+  border-radius: var(--st-r); background: var(--st-raised); color: var(--st-fg); font: inherit; font-size: var(--st-fs-sm); }
+.p-filter-count { font-weight: 600; margin: var(--st-3) 0 var(--st-2); }
+#p-chosen .p-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The left panel as settings rows (owner, 7 Dec 2026, layout B): one bordered panel, a row per choice */
+.p-rows { border: 1px solid var(--st-line); border-radius: var(--st-r); background: var(--st-raised); overflow: hidden; margin-bottom: var(--st-3); }
+.p-row-btn, .p-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: var(--st-2);
+  width: 100%; min-height: 52px; padding: 8px 12px; border: 0; border-top: 1px solid var(--st-line); background: transparent;
+  color: var(--st-fg); font: inherit; text-align: left; }
+.p-rows > :first-child { border-top: 0; }
+.p-row { grid-template-columns: 72px minmax(0, 1fr); }
+button.p-row-btn { cursor: pointer; }
+button.p-row-btn:hover { background: var(--st-hover); }
+.p-row-k { font-size: var(--st-fs-xs); color: var(--st-muted); }
+.p-row-v { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.p-row-v small { display: block; font-weight: 400; color: var(--st-muted); font-size: var(--st-fs-xs); }
+.p-row-v b { font-weight: 600; }
+.p-row-chev { color: var(--st-faint); font-size: 18px; }
+.p-row-sub { padding: 0 12px 10px; }
+.p-row-sub .p-remember { margin: 0; }
+.p-sheet { margin: 0 8px 8px; padding: 4px; border: 1px solid var(--st-accent); border-radius: var(--st-r); background: var(--st-panel); }
+.p-sheet-opt { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--st-2); width: 100%; min-height: 48px; padding: 8px;
+  border: 0; border-radius: var(--st-r); background: transparent; color: var(--st-fg); font: inherit; text-align: left; cursor: pointer; }
+.p-sheet-opt:hover { background: var(--st-hover); }
+.p-sheet-opt.is-on { background: var(--st-accent-soft); }
+.p-sheet-opt b { font-size: var(--st-fs-sm); }
+.p-sheet-opt small { display: block; color: var(--st-muted); font-size: var(--st-fs-xs); }
+.p-dot { width: 16px; height: 16px; margin-top: 2px; border: 2px solid var(--st-control); border-radius: 50%; }
+.p-sheet-opt.is-on .p-dot { border-color: var(--st-accent); background: radial-gradient(var(--st-accent) 45%, transparent 50%); }
+.p-seg.p-seg-fill { display: grid; width: 100%; }
+.p-seg-fill .p-seg-btn { min-height: 44px; padding: 4px 2px; border-left: 1px solid var(--st-control); font-size: var(--st-fs-sm); }
+.p-seg-fill .p-seg-btn:first-child { border-left: 0; }
+.p-filters .p-lbl { margin-top: var(--st-2); }
+.p-filters .p-seg-fill { margin-bottom: var(--st-1); }
+.p-more-head { margin-top: var(--st-4, 20px); font-weight: 600; color: var(--st-fg); }
+.p-more-row { margin: var(--st-2) 0; }
+.p-more-row .p-chips { margin-bottom: var(--st-1); }
+.p-filter .p-seg-fill { margin-bottom: var(--st-2); }
+.p-row-when .p-seg-btn { white-space: nowrap; }
+/* the left column on a laptop is narrow: When's four segments go under their key */
+@media (min-width: 768px) {
+  .p-row-when { grid-template-columns: 1fr; gap: var(--st-1); }
+}
