@@ -635,7 +635,7 @@ def test_the_faq_page_opens_the_pass_questions(visit):
     expect(head).to_be_visible(timeout=TIMEOUT)
     head.tap()
     topic = page.locator(".x-topic", has=page.locator(".x-thead", has_text="Seeing satellites pass"))
-    expect(topic.locator("summary")).to_have_count(6)
+    expect(topic.locator("summary")).to_have_count(7)
     topic.locator("summary", has_text="Does SatTrack know where I am?").tap()
     expect(topic.locator("details[open] .x-ans")).to_contain_text("never sent to SatTrack's server")
     assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1

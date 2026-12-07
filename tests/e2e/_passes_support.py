@@ -25,7 +25,8 @@ DAWN_MS = NOW_MS + 15.5 * 3600000   # 07:30 the next morning: after first light 
 GA_HOSTS = ("https://www.googletagmanager.com/", "https://www.google-analytics.com/")
 LOCAL_ONLY = re.compile(r"^(?!http://127\.0\.0\.1[:/]).*")
 
-CLOCK = """(() => { const RealDate = Date, shift = %d - RealDate.now();
+# window.__advance(ms) moves the clock on (Look now's tests jump past the end of a pass)
+CLOCK = """(() => { const RealDate = Date; let shift = %d - RealDate.now(); window.__advance = (ms) => { shift += ms; };
   window.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [RealDate.now() + shift])); } };
   window.Date.now = () => RealDate.now() + shift; window.Date.parse = RealDate.parse; window.Date.UTC = RealDate.UTC; })();"""
 CSP_RECORDER = """window.__csp = []; document.addEventListener("securitypolicyviolation",
@@ -85,13 +86,15 @@ class Visit:
     """A browser context with the clock at NOW, off-site requests refused, and a record of what the page did."""
 
     def __init__(self, browser, base_url, width=1366, height=900, tz="Europe/London", geolocation=None, flag=(),
-                 places=None):
+                 places=None, now_ms=NOW_MS, scripts=()):
         phone = width < 600
         self.context = browser.new_context(viewport={"width": width, "height": height}, timezone_id=tz,
                                            has_touch=phone, is_mobile=phone, geolocation=geolocation,
                                            permissions=["geolocation"] if geolocation else [], accept_downloads=True)
         self.context.route(LOCAL_ONLY, lambda route: route.abort())
-        self.context.add_init_script(CLOCK % NOW_MS)
+        self.context.add_init_script(CLOCK % now_ms)
+        for script in scripts:   # e.g. stand-ins for a phone's sensors
+            self.context.add_init_script(script)
         self.context.add_init_script(CSP_RECORDER)
         if flag:   # mark sample satellites as space stations on the way to the browser
             def flagged(route):

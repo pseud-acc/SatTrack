@@ -44,7 +44,8 @@ ALLOWED_HOSTS = {"registry.npmjs.org"}
 COMPRESS = {".js", ".css", ".json", ".md"}   # text files served pre-compressed (images are already compressed)
 MAX_TARBALL = 100_000_000                    # bytes: refuse anything absurdly large (Cesium 1.147.0 is 23.4 MB)
 # Reference data (D-082): the publishers' own hosts, one versioned file each, pinned by SHA-256 in the lock
-DATA_HOSTS = {"data.iana.org"}               # IANA Time Zone Database releases
+DATA_HOSTS = {"data.iana.org",               # IANA Time Zone Database releases
+              "www.ncei.noaa.gov"}           # NOAA NCEI: the World Magnetic Model's coefficient file (D-083)
 MAX_DATA = 20_000_000                        # bytes (tzdata2026f.tar.gz is 0.5 MB)
 MIN_ZONES = 300                              # a time zone table with fewer names than this was not read properly
 
@@ -225,7 +226,32 @@ def geonames_cities(entry, data):
                                   "count": len(places), "places": places})}
 
 
-TRANSFORMS = {"tz_zones": tz_zones, "geonames_cities": geonames_cities}
+def wmm_cof(entry, data):
+    """NOAA's World Magnetic Model coefficient archive (public domain) -> wmm.json: the model's epoch and name from
+    WMM.COF's first line, then one row per coefficient: degree n, order m, g and h (nT) and their yearly change
+    (nT/year), as the file gives them. The rows end at the file's line of nines."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        (name,) = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == "WMM.COF"]
+        lines = z.read(name).decode("ascii").splitlines()
+    head = lines[0].split()
+    epoch, model, released = float(head[0]), head[1], head[2]
+    rows = []
+    for line in lines[1:]:
+        cols = line.split()
+        if not cols or cols[0].startswith("9999"):
+            break
+        if len(cols) != 6:
+            raise VendorError(f"{entry['name']}: a coefficient row with {len(cols)} columns")
+        rows.append([int(cols[0]), int(cols[1])] + [float(c) for c in cols[2:]])
+    degree = max(r[0] for r in rows)
+    if degree != 12 or len(rows) != degree * (degree + 3) // 2:
+        raise VendorError(f"{entry['name']}: expected the 90 coefficients of a degree-12 model, read {len(rows)}")
+    return {"wmm.json": _json({"source": "NOAA NCEI World Magnetic Model", "model": model, "version": entry["version"],
+                               "licence": entry["licence"], "epoch": epoch, "released": released,
+                               "valid_until": epoch + 5, "degree": degree, "coefficients": rows})}
+
+
+TRANSFORMS = {"tz_zones": tz_zones, "geonames_cities": geonames_cities, "wmm_cof": wmm_cof}
 
 
 def glob_regex(pattern):

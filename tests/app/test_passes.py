@@ -30,7 +30,9 @@ def config(host):
 
 
 def test_the_page_is_a_host_element_with_same_origin_addresses_only(host, config):
-    assert set(config) == {"module", "core", "worker", "css", "satellite", "data", "search", "earth", "zones", "places"}
+    assert set(config) == {"module", "core", "worker", "css", "satellite", "data", "search", "earth", "zones", "places",
+                           "look", "wmmModule", "wmm"}
+    assert config["wmm"] == "/static/vendor/wmm-2025/wmm.json"   # NOAA's magnetic model, for Look now (D-083)
     for key, value in config.items():
         assert value is None or (value.startswith("/") and not value.startswith("//")), (key, value)
     assert config["data"] == "/data/objects.json"      # the same orbit data the tracker loads
@@ -40,9 +42,10 @@ def test_the_page_is_a_host_element_with_same_origin_addresses_only(host, config
     assert [n for n in walk(host) if n.get("type") in ("Input", "Store", "Location", "Dropdown")] == []
 
 
-@pytest.mark.parametrize("name", ["passes.js", "passes_core.js", "passes_worker.js", "passes.css"])
+@pytest.mark.parametrize("name", ["passes.js", "passes_core.js", "passes_worker.js", "passes.css", "look.js", "wmm.js"])
 def test_the_pages_files_are_served_with_a_content_hash_in_their_address(client, config, name):
-    key = {"passes.js": "module", "passes_core.js": "core", "passes_worker.js": "worker", "passes.css": "css"}[name]
+    key = {"passes.js": "module", "passes_core.js": "core", "passes_worker.js": "worker", "passes.css": "css",
+           "look.js": "look", "wmm.js": "wmmModule"}[name]
     assert re.fullmatch(rf"/static/passes/{re.escape(name)}\?v=[0-9a-f]{{12}}", config[key])
     resp = client.get(config[key])
     assert resp.status_code == 200 and resp.data.replace(b"\r\n", b"\n") == (PASSES / name).read_bytes().replace(b"\r\n", b"\n")
@@ -83,6 +86,7 @@ def test_config_leaves_out_reference_data_the_build_did_not_fetch():
                 "data": [{"name": "geonames", "dest": "geonames-1"}], "files": {"geonames-1/places.json": {}}}
     config = passes_config(manifest)
     assert config["zones"] is None and config["places"] == "/static/vendor/geonames-1/places.json"
+    assert config["wmm"] is None and config["look"].startswith("/static/passes/look.js?v=")   # the view loads without it
 
 
 # ---- the script: what it may do with the place ---------------------------------------------------------------------
@@ -99,7 +103,10 @@ def test_the_scripts_only_requests_are_the_apps_own_files():
         assert not re.search(r"XMLHttpRequest|sendBeacon|WebSocket|EventSource|\.submit\(|gtag|dataLayer", code), name
         for call in re.findall(r"fetch\(([^)]*)\)", code):
             assert re.fullmatch(r"(url(, \{ credentials: \"same-origin\" \})?|data)", call.strip()), (name, call)
-    assert "fetch(" not in source("passes_core.js")
+    assert "fetch(" not in source("passes_core.js") and "fetch(" not in source("wmm.js")
+    # Look now's one request is the magnetic model's file; nothing is built from the heading or the place
+    assert re.findall(r"fetch\(([^)]*)\)", source("look.js")) == ['config.wmm, { credentials: "same-origin" }']
+    assert not re.search(r"XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|replaceState", source("look.js"))
     # the two fetches in passes.js go through get(url), called only with the config's addresses
     assert re.findall(r"(?<![.\w])get\(([^)]*)\)", source("passes.js")) == ["S.cfg.zones", "S.cfg.places"]
 
@@ -127,10 +134,11 @@ def faq(client):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))
 
 
-def test_faq_answers_the_six_pass_questions(faq):
+def test_faq_answers_the_seven_pass_questions(faq):
     for question in ("How does SatTrack predict passes?", "Why can I only see some passes?",
                      "How accurate are the pass times?", "Does SatTrack know where I am?",
-                     "What do the stars on a pass mean?", "Where does the \"rough guess from your time zone\" come from?"):
+                     "What do the stars on a pass mean?", "Where does the \"rough guess from your time zone\" come from?",
+                     "How does Look now know which way I'm facing?"):
         assert question in faq, question
     assert "USSPACECOM via Space-Track.org" in faq and "SGP4" in faq
     assert "never sent to SatTrack's server" in faq and "about 1 km" in faq and "Remember on this device" in faq
@@ -161,8 +169,21 @@ def test_the_page_never_says_height_or_altitude_for_the_angle():
         assert chip in visible
 
 
-def test_sources_credits_the_time_zone_database(callbacks):
-    assert "IANA Time Zone Database" in text(page(callbacks, "/sources"))
+def test_sources_credits_the_time_zone_database_and_the_magnetic_model(callbacks):
+    whole = text(page(callbacks, "/sources"))
+    assert "IANA Time Zone Database" in whole and "World Magnetic Model" in whole and "NOAA" in whole
+
+
+def test_look_now_says_fists_and_never_height_or_altitude():
+    code = re.sub(r"//[^\n]*", "", (PASSES / "look.js").read_text(encoding="utf-8"))
+    shown = " ".join(a or b for a, b in re.findall(r'"([^"\n]*)"|`([^`]*)`', code))
+    shown = re.sub(r"<[^>]*>", " ", shown)   # the drawing's SVG markup (width="..." height="...") is not wording
+    assert not re.search(r"\b(height|altitude)\b", shown, flags=re.I)
+    for words in ("Turn ", "Look up ", "Gone into Earth's shadow", "Pass over", "Get ready: face ",
+                  "A steady bright star, moving smoothly. Blinking lights are a plane.",
+                  "Wave your phone in a figure of 8"):
+        assert words in shown, words
+    assert "export const POOR_ACCURACY = 20;" in (PASSES / "look.js").read_text(encoding="utf-8")
 
 
 def test_satellite_pages_and_the_sitemap_link_to_passes(client):

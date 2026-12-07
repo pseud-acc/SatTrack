@@ -132,7 +132,9 @@ def create_sources_layout():
             source("Passes", "IANA Time Zone Database", "https://www.iana.org/time-zones",
                    "The Passes page suggests a starting place from your device's time zone, using the database's "
                    "table of zones and their principal places (public domain). Pass times are worked out in your "
-                   "browser from the element sets; the tonight list uses CelesTrak's space stations group."),
+                   "browser from the element sets; the tonight list uses CelesTrak's space stations group. Look "
+                   "now turns a phone compass's magnetic north into true north with NOAA's World Magnetic Model "
+                   "(public domain)."),
         ], className="st-points"),
         html.Section([
             html.H2("Using the data", className="st-home-h2"),

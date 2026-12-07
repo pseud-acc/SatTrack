@@ -1,0 +1,428 @@
+"""E2E: Look now, the compass view for the moment of a pass (roadmap 7.1, D-083), in headless Chromium.
+
+The device's sensors are mocked: orientation events are dispatched as a phone would send them (Android's
+deviceorientationabsolute; an iPhone's deviceorientation with webkitCompassHeading after a permission tap), and the
+wake lock and vibration calls are recorded. The browser's clock is set around one real pass of a sample satellite,
+found with the independent predictor (tests/e2e/_passes_reference.py); what the view says is checked against it.
+
+- Magnetic declination: static/passes/wmm.js against the test values NOAA publishes with the model's coefficients.
+- headingFrom(): the bearing and tilt of a phone held up and held flat.
+- The phases: "Rises in", "Turn left/right N°", "Look up N fists", "Gone into Earth's shadow", "Pass over".
+- The drawing: the ring turns with the heading, the gold mark sits at the satellite's bearing, the teardrop points
+  along the path, the shadowed stretch is dashed; no control sits on it.
+- No compass: north at the top, tap the way you face. Poor accuracy: "figure of 8". Night, wake lock, the buzz.
+- Nothing about the heading is sent anywhere.
+"""
+import functools
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+import _passes_reference as reference
+from _passes_support import LONDON, TIMEOUT, Visit, expected, firm, low_orbit_ids, records
+
+# NOAA NCEI, WMM2025_TestValues.txt (published in WMM2025COF.zip with the coefficients):
+# decimal year, height above the ellipsoid (km), latitude, longitude, declination (degrees)
+NOAA_TEST_VALUES = [
+    (2025.0, 28, 89, -121, -99.77), (2025.0, 48, 80, -96, -29.91), (2025.0, 54, 82, 87, 54.89),
+    (2025.0, 65, 43, 93, 0.50), (2025.0, 51, -33, 109, -5.49), (2025.0, 39, -59, -8, -15.75),
+    (2025.0, 3, -50, -103, 27.96), (2025.0, 94, -29, -110, 15.74), (2025.0, 66, 14, 143, -0.19),
+    (2025.0, 18, 0, 21, 1.29),
+]
+
+MOCKS = """(() => {
+  window.__look = { wake: [], released: 0, buzz: [] };
+  const lock = () => ({ release: () => { window.__look.released += 1; return Promise.resolve(); }, addEventListener: () => {} });
+  Object.defineProperty(Navigator.prototype, "wakeLock", { configurable: true, get: () => ({ request: (kind) => { window.__look.wake.push(kind); return Promise.resolve(lock()); } }) });
+  Navigator.prototype.vibrate = function (pattern) { window.__look.buzz.push(pattern); return true; };
+})();"""
+# An iPhone whose first permission request fails (as it does outside a tap, or when dismissed), then is granted
+IOS = """window.__asked = 0; DeviceOrientationEvent.requestPermission = () => { window.__asked += 1;
+  return window.__asked === 1 ? Promise.reject(new DOMException("needs a tap", "NotAllowedError")) : Promise.resolve("granted"); };"""
+# A phone with no permission step (older Android browsers): events simply arrive
+NO_ASK = """delete DeviceOrientationEvent.requestPermission;"""
+# An Android phone: `n` absolute orientation events (enough for the smoothed heading to settle)
+ANDROID_EVENTS = """([alpha, beta, gamma, n]) => { for (let i = 0; i < n; i++) window.dispatchEvent(
+  new DeviceOrientationEvent("deviceorientationabsolute", { alpha, beta, gamma, absolute: true })); }"""
+IOS_EVENTS = """([heading, accuracy, beta, n]) => { for (let i = 0; i < n; i++) {
+  const e = new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta, gamma: 0, absolute: false });
+  Object.defineProperty(e, "webkitCompassHeading", { value: heading }); Object.defineProperty(e, "webkitCompassAccuracy", { value: accuracy });
+  window.dispatchEvent(e); } }"""
+
+
+@functools.lru_cache(maxsize=None)
+def chosen():
+    """(SATCAT number, pass): a sample satellite's visible pass from London, in the 5 days after NOW, that fades into
+    the Earth's shadow at least a minute before it sets and is visible for at least two minutes, so every phase can
+    be shown on one pass. Found with the reference predictor."""
+    for satcat_id in low_orbit_ids():
+        if not firm(expected(satcat_id)):
+            continue
+        for p in expected(satcat_id):
+            if (p["visible"] and p["shadow_at"] and p["set"]["t"] - p["end"] > 60000 and p["end"] - p["start"] > 120000
+                    and abs(p["shadow_at"] - p["end"]) < 15000):
+                return satcat_id, p
+    raise AssertionError("no sample pass fades into the shadow in these 5 days")
+
+
+def the_pass():
+    return chosen()[1]
+
+
+def sat_id():
+    return chosen()[0]
+
+
+def look(browser, base_url, at_ms, width=390, height=844, scripts=(MOCKS, NO_ASK)):
+    """Open the Look now view of the_pass() with the clock at at_ms."""
+    v = Visit(browser, base_url, width=width, height=height, now_ms=at_ms, scripts=scripts)
+    page = v.open(f"/passes?sat={sat_id()}")
+    v.use_time_zone()
+    p = the_pass()
+    card = page.locator(".p-pass", has=page.locator(".p-time", has_text=re.compile(rf"^{clock_of(p)}$"))).first
+    card.locator(".p-pass-head").click()
+    button = page.locator("button:visible", has_text="Look now").first
+    expect(button).to_be_visible(timeout=TIMEOUT)
+    button.click()
+    expect(page.locator("#p-look-compass .k-ring")).to_be_visible(timeout=TIMEOUT)
+    return v
+
+
+def clock_of(p):
+    from _passes_support import clock
+    return clock(p["start"] if p["visible"] else p["rise"]["t"])
+
+
+def ring(page):
+    """Where the ring's N is drawn (degrees clockwise from the top) and where the gold mark is."""
+    return page.evaluate("""() => { const at = (x, y) => (Math.atan2(x - 150, 150 - y) * 180 / Math.PI + 360) % 360;
+      const n = document.querySelector('#p-look-compass .k-nesw.is-north'), m = document.getElementById('p-look-mark');
+      return { north: at(+n.getAttribute('x'), +n.getAttribute('y') - 4), mark: m ? at(+m.getAttribute('cx'), +m.getAttribute('cy')) : null }; }""")
+
+
+def near(a, b, tol):
+    return abs((a - b + 180) % 360 - 180) <= tol
+
+
+@pytest.fixture
+def opened(browser, base_url):
+    made = []
+
+    def make(at_ms, **kwargs):
+        made.append(look(browser, base_url, at_ms, **kwargs))
+        return made[-1]
+    yield make
+    for v in made:
+        v.close()
+
+
+# ---- the model and the sensor arithmetic -----------------------------------------------------------------------------
+
+def test_declination_matches_noaas_published_test_values(browser, base_url):
+    """wmm.js evaluating the pinned coefficients gives NOAA's own answers to the 0.01 degree they are printed to."""
+    v = Visit(browser, base_url)
+    try:
+        page = v.open()
+        got = page.evaluate("""async (rows) => {
+          const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
+          const wmm = await import(cfg.wmmModule), model = await (await fetch(cfg.wmm)).json();
+          return { model: [model.model, model.epoch, model.degree, model.coefficients.length],
+                   d: rows.map(([year, km, lat, lon]) => wmm.declination(model, lat, lon, km, year)),
+                   year: wmm.decimalYear(Date.UTC(2026, 6, 2, 12)) }; }""", [list(r[:4]) for r in NOAA_TEST_VALUES])
+        assert got["model"] == ["WMM-2025", 2025.0, 12, 90]
+        for row, d in zip(NOAA_TEST_VALUES, got["d"]):
+            assert abs(d - row[4]) <= 0.0051, (row, d)
+        assert abs(got["year"] - 2026.5) < 0.001
+    finally:
+        v.close()
+
+
+@pytest.mark.parametrize("alpha, beta, gamma, heading, pitch", [
+    (0, 0, 0, 0, None),          # flat on a table, top edge to the north: a compass
+    (90, 0, 0, 270, None),       # alpha counts anticlockwise: the top edge points west
+    (0, 90, 0, 0, 0),            # held upright, screen towards you, facing north: the back points at the horizon
+    (0, 135, 0, 0, 45),          # tipped back to look half-way up
+    (270, 120, 0, 90, 30),       # facing east, looking 30 degrees up
+    (180, 90, 0, 180, 0),        # facing south
+])
+def test_heading_and_tilt_from_the_device_angles(browser, base_url, alpha, beta, gamma, heading, pitch):
+    v = Visit(browser, base_url)
+    try:
+        page = v.open()
+        got = page.evaluate("""async (angles) => {
+          const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
+          await window.sattrackPasses.look;
+          return (await import(cfg.look)).headingFrom(...angles); }""", [alpha, beta, gamma])
+        assert near(got["heading"], heading, 0.01)
+        assert got["pitch"] is None if pitch is None else abs(got["pitch"] - pitch) < 0.01
+    finally:
+        v.close()
+
+
+# ---- the phases of a pass ----------------------------------------------------------------------------------------------
+
+def test_before_the_pass_it_counts_down_and_says_where_to_face(opened):
+    p = the_pass()
+    v = opened(p["start"] - 95000)
+    page = v.page
+    cue = page.locator("#p-look-cue").inner_text()
+    assert re.fullmatch(r"(Rises|Appears) in 1:[0-3]\d", cue), cue
+    first = reference.at(records()[sat_id()], *LONDON, p["start"])
+    word = page.locator("#p-look-cue2").inner_text()
+    assert re.fullmatch(r"Get ready: face (north|south|east|west)[a-z-]*, look (low|\d fists? up)", word), word
+    assert page.locator("#p-look-name").inner_text() == records()[sat_id()]["object_name"]
+    assert re.match(r"(Rises|Appears) at bearing \d+° · highest \d+° · \d+ (min|s) · No compass", page.locator("#p-look-nums").inner_text())
+    # the drawing: 36 ticks, four letters, the start of the path ringed, the gold mark at the bearing it starts from
+    assert page.locator("#p-look-compass .k-tick").count() == 36 and page.locator("#p-look-compass .k-nesw").count() == 4
+    r = ring(page)
+    assert near(r["north"], 0, 0.5) and near(r["mark"], first["bearing"], 2)   # no compass: north at the top
+    assert page.locator("#p-look-sat").count() == 0
+    assert v.errors == []
+
+
+def test_during_the_pass_it_says_turn_then_look_up(opened):
+    """An Android phone's compass. Facing away from the satellite: "Turn left/right N°", N to the nearest 5. Facing
+    it: "Look up N fists" from where the phone points, or "You're pointing at it"."""
+    p = the_pass()
+    mid = p["start"] + (p["end"] - p["start"]) * 0.4
+    v = opened(mid)
+    page = v.page
+    now = v.page.evaluate("Date.now()")
+    sat = reference.at(records()[sat_id()], *LONDON, now)
+    declination = v.page.evaluate("window.sattrackLook.declination")
+    assert 0 < declination < 3   # London in 2026: between 1 and 2 degrees east (NOAA's calculator)
+    # held upright facing 100 degrees to the left of the satellite: alpha is anticlockwise from north, magnetic
+    facing = (sat["bearing"] - 100) % 360
+    page.evaluate(ANDROID_EVENTS, [(360 - (facing - declination)) % 360, 90, 0, 60])
+    page.wait_for_timeout(300)
+    assert near(v.page.evaluate("window.sattrackLook.heading"), facing, 0.5)
+    cue = page.locator("#p-look-cue").inner_text()
+    assert re.fullmatch(r"Turn right (95|100|105)°", cue), cue
+    r = ring(page)
+    assert near(r["north"], -facing, 1.5)             # the ring has turned: north is where north is
+    assert near(r["mark"], 100, 4)                     # the gold mark: the satellite, 100 degrees to the right
+    assert "Compass on" in page.locator("#p-look-nums").inner_text()
+    assert page.locator("#p-look-nocompass").count() == 0
+    # now facing it, the phone level: look up by its angle, in fists of 10 degrees
+    now = v.page.evaluate("Date.now()")
+    sat = reference.at(records()[sat_id()], *LONDON, now)
+    page.evaluate(ANDROID_EVENTS, [(360 - (sat["bearing"] - declination)) % 360, 90, 0, 60])
+    page.wait_for_timeout(300)
+    cue = page.locator("#p-look-cue").inner_text()
+    if sat["angle"] > 12:
+        n = max(1, round(sat["angle"] / 10))
+        assert cue in (f"Look up {n} fist{'s' if n > 1 else ''}", f"Look up {n + 1} fists", f"Look up {max(1, n - 1)} fist{'s' if n > 2 else ''}"), (cue, sat)
+    # and tipped back to its angle
+    now = v.page.evaluate("Date.now()")
+    sat = reference.at(records()[sat_id()], *LONDON, now)
+    page.evaluate(ANDROID_EVENTS, [(360 - (sat["bearing"] - declination)) % 360, 90 + sat["angle"], 0, 80])
+    page.wait_for_timeout(300)
+    assert page.locator("#p-look-cue").inner_text() == "You're pointing at it"
+    assert page.locator("#p-look-compass .k-aim").count() == 1
+    # the teardrop, at the satellite's place in the window: straight ahead, its angle up from the horizon line
+    marker = page.locator("#p-look-sat")
+    assert marker.evaluate("e => e.tagName") == "path" and marker.get_attribute("d") == "M15 0 L2.6 -5.9 A6.4 6.4 0 1 0 2.6 5.9 Z"
+    where = re.match(r"translate\(([\d.]+) ([\d.]+)\) rotate\((-?[\d.]+)\) scale\(1.35\)", marker.evaluate("e => e.parentNode.getAttribute('transform')"))
+    assert abs(float(where[1]) - 150) < 6 and abs((150 - float(where[2])) / 112 * 90 - sat["angle"]) < 2.5
+    nums = page.locator("#p-look-nums").inner_text()
+    got = re.match(r"Bearing (\d+)° · Angle (\d+)° · ([\d,]+) km away · Compass on", nums)
+    now = v.page.evaluate("Date.now()")
+    sat = reference.at(records()[sat_id()], *LONDON, now)
+    assert near(int(got[1]), sat["bearing"], 2.5) and abs(int(got[2]) - sat["angle"]) <= 1.5
+    assert abs(int(got[3].replace(",", "")) - sat["range"]) <= 12
+    assert re.fullmatch(r"Moving towards the [a-z-]+ · (fades|sets) in \d+:\d\d", page.locator("#p-look-cue2").inner_text())
+    assert page.locator("#p-look-hint").inner_text() == "A steady bright star, moving smoothly. Blinking lights are a plane."
+    # the travelled part of the path is dimmed over the gold
+    assert page.locator("#p-look-compass .k-path.is-past").count() >= 1
+    assert v.errors == []
+
+
+def test_in_the_shadow_and_after_the_pass(opened):
+    p = the_pass()
+    v = opened(p["end"] + 12000)
+    page = v.page
+    assert page.locator("#p-look-cue").inner_text() == "Gone into Earth's shadow"
+    assert page.locator("#p-look-cue2").inner_text() == "It's still up there, just no longer lit by the Sun"
+    assert page.locator("#p-look").get_attribute("data-phase") == "shadow"
+    marker = page.locator("#p-look-sat")
+    if marker.count():   # inside the window when north is at the top
+        assert marker.evaluate("e => e.tagName") == "circle" and "is-dark" in marker.get_attribute("class")
+    assert "is-dark" in page.locator("#p-look-mark").get_attribute("class")
+    later = [q for q in expected(sat_id()) if q["visible"] and q["start"] > p["end"]]
+    if later:
+        assert re.match(r"Next visible pass: [a-z0-9 ]+ \d\d:\d\d, look [NESW]{1,3}\.", page.locator("#p-look-hint").inner_text())
+    # the clock moves on past the end of the pass
+    page.evaluate("window.__advance(%d)" % (p["set"]["t"] - p["end"] + 20000))
+    expect(page.locator("#p-look-cue")).to_have_text("Pass over", timeout=5000)
+    assert page.locator("#p-look-mark").count() == 0 and page.locator("#p-look-sat").count() == 0
+    if later:
+        assert page.locator("#p-look-cue2").inner_text().startswith("Next visible pass: ")
+    assert v.errors == []
+
+
+def test_the_shadowed_stretch_of_the_path_is_grey_and_dashed(opened):
+    p = the_pass()
+    v = opened(p["start"] + 20000)
+    page = v.page
+    # face the place it enters the shadow, so that stretch is in the window
+    edge = reference.at(records()[sat_id()], *LONDON, p["end"] + 15000)
+    d = v.page.evaluate("window.sattrackLook.declination")
+    page.evaluate(ANDROID_EVENTS, [(360 - (edge["bearing"] - d)) % 360, 90, 0, 60])
+    page.wait_for_timeout(300)
+    dashed = page.locator("#p-look-compass .k-path.is-shadow")
+    assert dashed.count() >= 1
+    assert dashed.first.evaluate("e => getComputedStyle(e).strokeDasharray") != "none"
+    assert page.locator("#p-look-compass .k-path:not(.is-shadow):not(.is-past)").count() >= 1
+
+
+# ---- without a compass, and an iPhone ------------------------------------------------------------------------------------
+
+def test_with_no_compass_north_is_at_the_top_and_you_tap_the_way_you_face(opened):
+    p = the_pass()
+    v = opened(p["start"] + (p["end"] - p["start"]) * 0.4, scripts=(MOCKS,))   # this browser's own answer: "denied"
+    page = v.page
+    sat = reference.at(records()[sat_id()], *LONDON, page.evaluate("Date.now()"))
+    expect(page.locator("#p-look-nocompass")).to_have_text(
+        "The compass is switched off for this site. North is at the top. Tap the way you're facing:")
+    assert page.locator("#p-look-ask").count() == 0   # asking again would change nothing: no button that does nothing
+    assert "No compass: north at the top, tap the way you face" in page.locator("#p-look-nums").inner_text()
+    assert re.fullmatch(r"Look [NESW]{1,3}, \d fists? up", page.locator("#p-look-cue").inner_text())
+    assert near(ring(page)["north"], 0, 0.5)
+    assert "is-off" in page.locator("#p-look-compass .k-ahead").get_attribute("class")
+    faces = page.locator(".p-look-face")
+    assert faces.all_inner_texts() == ["N", "E", "S", "W"]
+    page.locator("#p-look-face-W").tap()
+    expect(page.locator("#p-look-face-W")).to_have_attribute("aria-pressed", "true")
+    r = ring(page)
+    assert near(r["north"], 90, 0.5) and near(r["mark"], sat["bearing"] - 270, 3)   # west at the top now
+    turn = (sat["bearing"] - 270 + 180) % 360 - 180
+    cue = page.locator("#p-look-cue").inner_text()
+    if abs(turn) > 25:
+        assert cue.startswith("Turn right" if turn > 0 else "Turn left"), (cue, turn)
+    elif abs(turn) < 15:
+        assert cue.startswith("Look up"), (cue, turn)
+    assert "you said you face W" in page.locator("#p-look-nums").inner_text()
+    page.locator("#p-look-face-W").tap()   # tap again: back to north at the top
+    assert near(ring(page)["north"], 0, 0.5)
+    assert v.errors == []
+
+
+def test_an_iphone_asks_on_a_tap_and_warns_when_the_compass_is_unsure(opened):
+    p = the_pass()
+    v = opened(p["start"] + (p["end"] - p["start"]) * 0.4, scripts=(MOCKS, IOS))
+    page = v.page
+    # the tap on "Look now" asked once and was refused: a button offers to ask again
+    button = page.locator("#p-look-ask")
+    expect(button).to_be_visible()
+    assert button.inner_text() == "Turn on the compass" and page.evaluate("window.__asked") == 1
+    page.evaluate(IOS_EVENTS, [200, 5, 90, 20])
+    assert page.evaluate("window.sattrackLook.heading") is None   # nothing is read without permission
+    button.tap()
+    expect(button).to_be_hidden()
+    assert page.evaluate("window.__asked") == 2
+    d = page.evaluate("window.sattrackLook.declination")
+    page.evaluate(IOS_EVENTS, [200, 35, 90, 60])
+    page.wait_for_timeout(300)
+    assert near(page.evaluate("window.sattrackLook.heading"), 200 + d, 0.5)   # magnetic to true
+    expect(page.locator("#p-look-warn")).to_have_text("Wave your phone in a figure of 8 to steady the compass.")
+    assert "Compass unsure: wave your phone in a figure of 8" in page.locator("#p-look-nums").inner_text()
+    page.evaluate(IOS_EVENTS, [200, 5, 90, 10])
+    page.wait_for_timeout(300)
+    expect(page.locator("#p-look-warn")).to_have_count(0)
+    assert "Compass ±5°" in page.locator("#p-look-nums").inner_text()
+    assert v.errors == []
+
+
+# ---- built for the moment ------------------------------------------------------------------------------------------------
+
+def test_night_mode_the_wake_lock_and_the_way_back(opened):
+    p = the_pass()
+    v = opened(p["start"] - 95000)
+    page = v.page
+    assert page.evaluate("window.__look.wake") == ["screen"]   # the screen is kept awake while the view is open
+    night = page.locator("#p-look-night")
+    assert night.get_attribute("aria-pressed") == "false"
+    night.tap()
+    assert night.get_attribute("aria-pressed") == "true"
+    assert "sepia" in page.evaluate("getComputedStyle(document.body).filter")
+    requests = len(v.requests)
+    page.evaluate(ANDROID_EVENTS, [123, 95, 2, 40])
+    page.wait_for_timeout(600)
+    assert len(v.requests) == requests   # the heading goes nowhere
+    page.locator("#p-look-back").tap()
+    expect(page.locator("#p-title")).to_have_text(re.compile("^Passes of "))
+    assert page.evaluate("getComputedStyle(document.body).filter") == "none"
+    assert page.evaluate("window.__look.released") == 1
+    assert page.evaluate("window.sattrackLook.listening") is False
+    assert v.errors == []
+
+
+def test_the_phone_buzzes_once_when_the_pass_starts(opened):
+    p = the_pass()
+    v = opened(p["start"] - 15000)
+    page = v.page
+    assert page.evaluate("window.__look.buzz") == []
+    assert re.fullmatch(r"(Rises|Appears) in 0:[01]\d", page.locator("#p-look-cue").inner_text())
+    expect(page.locator("#p-look")).to_have_attribute("data-phase", "during", timeout=30_000)
+    assert page.evaluate("window.__look.buzz") == [[200, 100, 200]]
+    page.wait_for_timeout(1200)
+    assert page.evaluate("window.__look.buzz.length") == 1
+
+
+@pytest.mark.parametrize("width, height", [(360, 740), (390, 844), (1366, 820)])
+def test_look_now_fits_the_screen_and_keeps_controls_off_the_drawing(opened, width, height):
+    p = the_pass()
+    v = opened(p["start"] + (p["end"] - p["start"]) * 0.4, width=width, height=height)
+    page = v.page
+    assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1
+    d = page.locator("#p-look-compass").bounding_box()
+    assert d["width"] <= width and abs(d["width"] / d["height"] - 300 / 312) < 0.02
+    boxes = page.evaluate("""() => [...document.querySelectorAll('#p-look button')].map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.left, r.top, r.right, r.bottom]; })""")
+    assert {b[0] for b in boxes} >= {"p-look-back", "p-look-night", "p-look-face-N", "p-look-face-E", "p-look-face-S", "p-look-face-W"}
+    for name, left, top, right, bottom in boxes:
+        assert right <= width + 1 and left >= -1, name
+        if width < 600:
+            assert bottom - top >= 39.5, (name, bottom - top)
+        assert bottom <= d["y"] + 1 or top >= d["y"] + d["height"] - 1, f"{name} sits on the drawing"
+    if width < 600:   # the instruction and the drawing fit one screen without scrolling
+        assert d["y"] + d["height"] <= height
+    assert v.errors == []
+
+
+def test_look_now_is_offered_for_every_listed_pass_and_from_tonights_list(browser, base_url):
+    from _passes_support import stations
+    v = Visit(browser, base_url, width=900, height=900, flag=stations())
+    try:
+        page = v.open()
+        v.use_time_zone()
+        page.locator(".p-pass-head").first.click()
+        page.locator(".p-pass-more button", has_text="Look now").click()
+        expect(page.locator("#p-look-compass .k-ring")).to_be_visible(timeout=TIMEOUT)
+        assert page.locator("#p-look-name").inner_text() == page.evaluate("window.sattrackLook.pass.name")
+        page.locator("#p-look-back").click()
+        expect(page.locator("#p-title")).to_have_text("Worth looking up for tonight")
+        assert v.errors == []
+    finally:
+        v.close()
+
+
+# Look now's controls and the test above that checks each (no dead controls; tests/e2e/test_passes_layout.py lists
+# the rest of the page's and names this module for "p-look", the button on a pass)
+LOOK_CONTROLS = {
+    "p-look-back": "test_night_mode_the_wake_lock_and_the_way_back",
+    "p-look-night": "test_night_mode_the_wake_lock_and_the_way_back",
+    "p-look-face": "test_with_no_compass_north_is_at_the_top_and_you_tap_the_way_you_face",
+    "p-look-ask": "test_an_iphone_asks_on_a_tap_and_warns_when_the_compass_is_unsure",
+}
+
+
+def test_every_look_now_control_has_an_effect_check(opened):
+    p = the_pass()
+    seen = set()
+    for scripts in ((MOCKS, NO_ASK), (MOCKS, IOS)):
+        v = opened(p["start"] - 95000, scripts=scripts)
+        seen.update(re.sub(r"^(p-look-face)-.*$", r"\1", i) for i in v.page.evaluate(
+            "[...document.querySelectorAll('#p-look button, #p-look a, #p-look input')].filter(e => e.getBoundingClientRect().width).map(e => e.id || e.textContent)"))
+    assert seen == set(LOOK_CONTROLS), seen ^ set(LOOK_CONTROLS)
+    assert all(callable(globals().get(name)) for name in LOOK_CONTROLS.values())

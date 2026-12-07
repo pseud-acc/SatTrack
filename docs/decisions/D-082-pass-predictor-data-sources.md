@@ -75,4 +75,5 @@ or 1.3 MB (430 kB Brotli) as arrays. The records form is kept (robust contracts 
 - Slug size nears Heroku's limit (D-014): the place list is the largest of these files.
 
 ## Related
-D-008, D-014, D-038, D-041, D-081, D-083; CLAUDE.md "Security and data".
+D-008, D-014, D-038, D-041, D-081, D-083 (which adds NOAA's World Magnetic Model by this mechanism); CLAUDE.md
+"Security and data".
