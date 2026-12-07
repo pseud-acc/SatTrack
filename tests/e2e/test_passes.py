@@ -324,6 +324,7 @@ def test_a_tap_on_the_map_sets_the_place(visit):
     v = visit()
     page = v.open(f"/passes?sat={star()}")
     page.locator("#p-tile-map").click()
+    expect(page.locator("#p-map")).to_be_visible()   # the panel draws after the tap: measure it only once it's there
     box = page.locator("#p-map").bounding_box()
     assert abs(box["width"] / box["height"] - 2) < 0.02
     tiles = page.locator("#p-map img").evaluate_all("els => els.map(e => new URL(e.src).pathname)")
