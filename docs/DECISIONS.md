@@ -1690,3 +1690,8 @@ Filter screen too (a parity test catches a drifting spec).
 **Evidence.** Both paths on every sample object at three places: the same visible passes, under half the SGP4 calls; a
 helper's scan against the independent Python predictor; the Filter spec equal to the tracker's for eight settings
 and selecting exactly what the tracker's rules keep; timings in the record.
+
+**Amended 2026-12-07** (owner, details in the record): links by mode (up to 20 satellites, a filter as the tracker's
+link parameters, or the mode; never a long list, never the place); visible-only for Worth looking up and All
+satellites, every pass for Choose and Filter up to 5,000; Best order first for the first two, Soonest for the others;
+the Filter starts from the space stations, with quick picks derived from the data.

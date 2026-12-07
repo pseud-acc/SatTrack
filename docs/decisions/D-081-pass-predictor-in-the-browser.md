@@ -156,3 +156,7 @@ The accepted text and the first amendment stand; these follow the owner's decisi
    Filters starts open.
 3. Ids kept for the controls (`p-which-*`, `p-span-*`, `p-place-change`, `p-filters-sum`, `p-chip-*`, `p-angle-*`); the
    Satellites row is `p-which-row`.
+4. **The address** (amending decision 2's "`/passes` or `/passes?sat=<id>` only"): it now carries the choice by mode
+   (D-085's amendment: up to 20 satellites, a filter as the tracker's link parameters, or `?which=all`; owner: "Could
+   this lead to ridiculously long links if they selected groups"). It still never carries the place: a unit test reads
+   the only function that builds it.

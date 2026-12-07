@@ -316,3 +316,5 @@ button.p-row-btn:hover { background: var(--st-hover); }
 @media (min-width: 768px) {
   .p-row-when { grid-template-columns: 1fr; gap: var(--st-1); }
 }
+/* the Filter screen's quick picks: the satellite list's group buttons (owner, 7 Dec 2026: option A, not pills) */
+.p-quick { display: flex; flex-wrap: wrap; gap: var(--st-1); margin: 0 0 var(--st-2); }

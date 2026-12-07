@@ -29,11 +29,14 @@ const ANGLE_CHIPS = [[10, "10° clear horizon"], [20, "20° above rooftops"], [4
 const SPAN_CHIPS = [["tonight", "Tonight"], ["3", "3 days"], ["5", "5 days"], ["10", "10 days"]];
 const STEP_NOTES = { 10: "10° ≈ 1,100 km: jump between countries", 1: "1° ≈ 111 km: fine for passes",
                      0.1: "0.1° ≈ 11 km: town level", 0.01: "0.01° ≈ 1 km: as precise as SatTrack keeps it" };
-// Searches over many satellites (D-085). Up to SMALL_SELECTION satellites every pass is worked out (visible or not)
-// for any span; above it only visible passes, through the fast path; above BIG_SELECTION the span is tonight or 3
-// days at most (owner, 7 Dec 2026: "Cap at tonight and 3 days" for all satellites). Long lists show PAGE passes at a
-// time. The work is shared by a pool of workers, one per spare processor core (at most POOL_MAX).
-const SMALL_SELECTION = 100, BIG_SELECTION = 5000, PAGE = 50, CHUNK = 48, POOL_MAX = 6, HELD = 3;
+// Searches over many satellites (D-085). By audience (owner, 7 Dec 2026): Worth looking up and All satellites list
+// the passes you can see (the fast path); Choose and Filter work out every pass, visible or not, for analysts and
+// radio listeners, up to BIG_SELECTION satellites. Above BIG_SELECTION the span is tonight or 3 days at most ("Cap
+// at tonight and 3 days" for all satellites) and only visible passes are listed. Long lists show PAGE passes at a
+// time. The work is shared by a pool of workers, one per spare processor core (at most POOL_MAX). A link to the page
+// carries the choice by mode, never a long list: up to MAX_LINK_IDS chosen satellites, a filter as the tracker's own
+// link parameters, or just the mode.
+const BIG_SELECTION = 5000, PAGE = 50, CHUNK = 48, POOL_MAX = 6, HELD = 3, MAX_LINK_IDS = 20;
 const CAPPED_SPANS = ["tonight", "3"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -220,7 +223,8 @@ function startWorker() {
 }
 
 // Which satellites are asked about, as one string: a list is shown only for the selection it was worked out for
-const selection = () => ({ which: S.which, ids: S.chosen, spec: S.which === "filter" ? specFor(S.filterSpec) : null });
+const selection = () => ({ which: S.which, ids: S.chosen, spec: S.which === "filter" ? specFor(S.filterSpec) : null,
+                           stations: S.which === "filter" && !!S.filterSpec.stations });
 const selKey = () => (S.sat ? `sat:${S.sat}` : `${S.which}:${S.which === "chosen" ? S.chosen.join(",") : S.which === "filter" ? JSON.stringify(S.filterSpec) : ""}`);
 // How many satellites the selection holds, when known
 function selSize() {
@@ -255,7 +259,7 @@ function selected(msg) {
   if (!g || msg.id !== S.req) return;
   S.selCount = msg.chosen; S.selFor = g.asked.key;
   g.chosen = msg.chosen; g.window = msg.window; g.total = msg.items.length;
-  g.visibleOnly = msg.chosen > SMALL_SELECTION;
+  g.visibleOnly = visibleByMode(S.which) || msg.chosen > BIG_SELECTION;
   const a = g.asked;
   if (msg.chosen > BIG_SELECTION && !CAPPED_SPANS.includes(a.span)) { S.span = "3"; a.span = "3"; }   // the owner's cap
   g.toMs = a.span === "tonight" ? msg.window.end : a.fromMs + Number(a.span) * 86400000;
@@ -352,7 +356,8 @@ function teaser() {
 }
 
 function askName() {
-  if (S.ready && S.sat && !(S.sat in S.names)) S.worker.postMessage({ type: "sat", satcatId: S.sat });
+  if (!S.ready) return;
+  for (const id of S.sat ? [S.sat] : S.which === "chosen" ? S.chosen : []) if (!(id in S.names)) S.worker.postMessage({ type: "sat", satcatId: id });
 }
 
 function setSat(id) {
@@ -365,16 +370,23 @@ function setSat(id) {
   compute();
   render();
 }
-// The address names the satellite when there is one, and nothing else (never the place, D-081)
+// The address carries the choice by mode (owner, 7 Dec 2026: no "ridiculously long links"), never the place (D-081):
+// the chosen satellites (up to MAX_LINK_IDS), a filter as the tracker's link parameters, or the mode
+function addressFor() {
+  if (S.sat) return `/passes?sat=${S.sat}`;
+  if (S.which === "chosen") return S.chosen.length <= MAX_LINK_IDS ? `/passes?sat=${S.chosen.join(",")}` : "/passes?which=chosen";
+  if (S.which === "filter") return `/passes?which=filter${filterQuery(S.filterSpec)}`;
+  return S.which === "all" ? "/passes?which=all" : "/passes";
+}
 function address() {
-  const url = S.sat ? `/passes?sat=${S.sat}` : "/passes";
+  const url = addressFor();
   if (inSub()) S.pendingUrl = url;   // picked on the picker: the address changes once its history entry is gone
   else { try { window.history.replaceState(null, "", url); } catch (e) { /* the address stays */ } }
 }
 // Which satellites: "best", "all" or "filter" (the chosen ones go through setSat/setChosen)
 function setWhich(which) {
   S.sat = null; S.which = which; S.open = null; S.screen = S.place ? "main" : "place";
-  S.order = which === "all" || which === "filter" ? "best" : "soon";   // a long list: the best first
+  S.order = orderFor(which);
   if (which === "all" && S.meta && S.meta.count > BIG_SELECTION && !CAPPED_SPANS.includes(S.span)) S.span = "3";
   address();
   compute();
@@ -384,8 +396,8 @@ function setChosen(ids) {
   ids = [...new Set(ids.map(Number))];
   if (ids.length === 1) { setSat(ids[0]); return; }
   if (!ids.length) { setWhich("best"); return; }
-  S.sat = null; S.which = "chosen"; S.chosen = ids; S.order = "soon"; S.open = null; S.screen = S.place ? "main" : "place";
-  for (const id of ids) if (!(id in S.names)) S.worker.postMessage({ type: "sat", satcatId: id });
+  S.sat = null; S.which = "chosen"; S.chosen = ids; S.order = orderFor("chosen"); S.open = null; S.screen = S.place ? "main" : "place";
+  askName();
   address();
   compute();
   render();
@@ -407,12 +419,17 @@ function listed() {
   return { all, shown: ordered(shown), hidden: all.length - shown.length };
 }
 // A long search lists visible passes only (D-085)
-const visibleOnly = () => !S.sat && (!!(S.tonight && S.tonight.visibleOnly) || (selSize() || 0) > SMALL_SELECTION);
+const visibleByMode = (which) => which === "best" || which === "all";
+const visibleOnly = () => !S.sat && (visibleByMode(S.which) || !!(S.tonight && S.tonight.visibleOnly) || (selSize() || 0) > BIG_SELECTION);
+// The default order by mode (owner, 7 Dec 2026): the best first for Worth looking up and All satellites, the
+// soonest first for hand-picked and filtered satellites
+const orderFor = (which) => (visibleByMode(which) ? "best" : "soon");
 // "Best" order: the space stations first (their brightness estimate is far too faint, D-084), then the brightest
 // when the data has brightness estimates, then the most stars, then the soonest
 const when = (p) => core.moments(p).first.t;
 function ordered(list) {
-  if (S.sat || S.order === "soon") return list;
+  if (S.sat) return list;
+  if (S.order === "soon") return list.slice().sort((a, b) => when(a) - when(b) || a.satcat_id - b.satcat_id);   // (a merge can shift a start by seconds)
   const mag = (p) => (p.mag === null || p.mag === undefined ? 99 : p.mag);
   return list.slice().sort((a, b) => (b.station || 0) - (a.station || 0) || (S.meta && S.meta.magnitudes ? mag(a) - mag(b) : 0)
                                      || b.stars - a.stars || when(a) - when(b));
@@ -683,7 +700,9 @@ function side(now) {
                ? h("div", { class: "p-row-sub p-filters", id: "p-filters" },
                    h("div", { class: "p-lbl", id: "p-show-lbl" }, "Show"),
                    visibleOnly()
-                     ? h("p", { class: "p-small", id: "p-visible-note" }, "With this many satellites, only the passes you can see are listed.")
+                     ? h("p", { class: "p-small", id: "p-visible-note" }, S.which === "best" ? "Worth looking up lists the passes you can see."
+                     : S.which === "all" ? "With all satellites, only the passes you can see are listed."
+                       : "With this many satellites, only the passes you can see are listed.")
                      : segs("p-show", "Show", [["visible", "Visible", "p-chip-visible"], ["all", "All passes", "p-chip-all"]], S.filter,
                             (v) => { S.filter = v; S.open = null; render(); }),
                    h("div", { class: "p-lbl", id: "p-angle-lbl" }, "Only passes that rise higher than"),
@@ -1021,7 +1040,75 @@ function pickerScreen() {
 // it with the browser's filter-spec implementation the tracker's worker uses (static/viewer/filter_spec.js).
 
 const MORE = ["constellation", "system", "owner", "launchvehicle", "purpose"];
-const trackerDefaults = () => ({ ...JSON.parse(JSON.stringify(S.cfg.filters.defaults)), junk: false, statusBefore: null });
+const trackerDefaults = () => ({ ...JSON.parse(JSON.stringify(S.cfg.filters.defaults)), junk: false, statusBefore: null, stations: false });
+// The Filter screen's starting point (owner, 7 Dec 2026: "i liked the space station option; i assume defaults for
+// someone looking for satellites are slightly different to the generic tracker"): the space stations group, with
+// every tracker filter wide open
+const withJunk = (c) => ({ ...c, junk: S.cfg.filters.junk.every((j) => c.types.includes(j)) });
+const stationsPick = () => withJunk({ ...JSON.parse(JSON.stringify(S.cfg.filters.wide)), statusBefore: null, stations: true });
+// The quick picks above the full filters, from the data only: the space stations group, and the largest
+// constellations and satellite systems (the worker's quickPicks()), each as the tracker would open on it
+function quickPicks() {
+  const Q = S.meta && S.meta.quick, out = [];
+  if (!Q) return out;
+  if (Q.stations) out.push(["stations", "Space stations", stationsPick()]);
+  for (const n of Q.constellations) out.push([`c-${slug(n)}`, n, { ...trackerDefaults(), constellation: [n] }]);
+  for (const n of Q.systems) out.push([`s-${slug(n)}`, n, { ...trackerDefaults(), system: [n], systemprimary: true }]);
+  return out;
+}
+const sameFilter = (a, b) => JSON.stringify({ ...a, junk: 0, statusBefore: 0 }) === JSON.stringify({ ...b, junk: 0, statusBefore: 0 });
+
+// A filter in the address, with the tracker's own link parameters (app/layouts/layout_sat_visualisations.py
+// preset_from: constellation, system, owner, launchvehicle, purpose, orbit, status, types=all), and the Passes extras
+// the tracker ignores: stations=1, from/to (launch years), systemprimary=1 and single object types
+function filterQuery(c) {
+  const F = S.cfg.filters, q = [];
+  const add = (k, v) => q.push(`&${k}=${encodeURIComponent(v)}`);
+  if (c.stations) add("stations", "1");
+  for (const k of MORE) for (const v of c[k]) add(k, v);
+  if (c.orbit.length !== F.orbits.length) for (const v of c.orbit) add("orbit", v);
+  add("status", c.status);
+  if (c.types.length === F.types.length) add("types", "all"); else for (const v of c.types) add("types", v);
+  if (Number(c.year[0]) !== F.years[0]) add("from", c.year[0]);
+  if (Number(c.year[1]) !== F.years[1]) add("to", c.year[1]);
+  if (c.systemprimary) add("systemprimary", "1");
+  return q.join("");
+}
+// ... and read back, as the tracker reads its links: only known parameters, only values the panel offers
+function filterFromQuery(q) {
+  const F = S.cfg.filters, c = q.get("stations") === "1" ? stationsPick() : trackerDefaults();
+  for (const k of MORE) { const v = q.getAll(k).filter((x) => (F.options[k] || []).includes(x)); if (v.length) c[k] = [...new Set(v)]; }
+  const asked = q.getAll("orbit").map((v) => (v === "HEO" ? "VHEO" : v));   // links from before D-067 may say HEO
+  const orbits = F.orbits.map((o) => o[0]).filter((o) => asked.includes(o));
+  if (orbits.length) c.orbit = orbits;
+  if (F.status.some((s) => s[0] === q.get("status"))) c.status = q.get("status");
+  const types = q.getAll("types");
+  if (types.includes("all")) c.types = F.types.map((t) => t[0]);
+  else if (types.length) { const v = F.types.map((t) => t[0]).filter((t) => types.includes(t)); if (v.length) c.types = v; }
+  const year = (k) => { const y = Number(q.get(k)); return Number.isInteger(y) && y >= F.years[0] && y <= F.years[1] ? y : null; };
+  if (year("from") !== null) c.year[0] = year("from");
+  if (year("to") !== null) c.year[1] = year("to");
+  if (c.year[0] > c.year[1]) c.year.reverse();
+  if (q.get("systemprimary") === "1") c.systemprimary = true;
+  return withJunk(c);
+}
+// The choice a link carries: ?sat=<one or more SATCAT numbers>, ?which=all|filter|chosen; anything else is ignored
+function fromAddress(q) {
+  S.sat = null; S.which = "best"; S.chosen = []; S.pickOnStart = false;
+  if (!S.filterSpec) S.filterSpec = stationsPick();
+  const sat = q.get("sat");
+  const ids = sat ? sat.split(",") : [];
+  if (ids.length && ids.length <= MAX_LINK_IDS && ids.every((v) => SATCAT.test(v))) {
+    const uniq = [...new Set(ids.map(Number))];
+    if (uniq.length === 1) { S.sat = uniq[0]; S.which = "chosen"; S.chosen = uniq; }
+    else { S.which = "chosen"; S.chosen = uniq; }
+    return;
+  }
+  const which = q.get("which");
+  if (which === "all") S.which = "all";
+  else if (which === "filter") { S.which = "filter"; S.filterSpec = filterFromQuery(q); }
+  else if (which === "chosen") S.pickOnStart = true;   // more satellites than a link holds: choose them again
+}
 
 // The filter spec for the panel's values, as the tracker builds it; null when they can select nothing
 function specFor(c) {
@@ -1053,14 +1140,15 @@ function countDraft() {
   S.draftCount = null;
   const spec = specFor(S.draft);
   if (!spec) { S.draftCount = 0; return; }
-  if (S.ready && S.place) S.worker.postMessage({ type: "select", id: "count", sel: { which: "filter", spec }, lat: S.place.lat, minAngle: S.minAngle, countOnly: true });
+  if (S.ready && S.place) S.worker.postMessage({ type: "select", id: "count", sel: { which: "filter", spec, stations: !!S.draft.stations }, lat: S.place.lat, minAngle: S.minAngle, countOnly: true });
 }
 const slug = (v) => String(v).replace(/[^A-Za-z0-9]+/g, "_");
 // What a filter keeps, in words: "Payloads · Active · LEO"
 function filterSummary(c) {
   const F = S.cfg.filters;
   if (!F) return "";
-  const parts = [F.types.filter((t) => c.types.includes(t[0])).map((t) => t[1]).join(" and ") || "No object type"];
+  const types = F.types.filter((t) => c.types.includes(t[0])).map((t) => t[1]).join(" and ") || "No object type";
+  const parts = c.stations ? ["Space stations", ...(c.types.length === F.types.length ? [] : [types])] : [types];
   if (c.status !== "All") parts.push(c.status);
   if (c.orbit.length !== F.orbits.length) parts.push(c.orbit.join(" or ") || "no orbit");
   if (Number(c.year[0]) !== F.years[0] || Number(c.year[1]) !== F.years[1]) parts.push(`launched ${c.year[0]}–${c.year[1]}`);
@@ -1107,7 +1195,12 @@ function filterScreen() {
   return h("div", { class: "p-place p-filter", id: "p-filter" },
            button("p-filter-back", "← Back", () => { S.screen = "main"; render(); }, { class: "p-linkbtn" }),
            h("h1", { class: "p-title", id: "p-title" }, "Filter satellites"),
-           h("p", { class: "p-lede" }, "The tracker's filters, with the same choices."),
+           h("p", { class: "p-lede" }, "Start from a group, or use the tracker's filters below."),
+           h("div", { class: "p-quick", role: "group", "aria-label": "Quick picks" },
+             quickPicks().map(([id, text, pick]) => button(`p-f-quick-${id}`, text, () => { S.draft = JSON.parse(JSON.stringify(pick)); changed(); },
+               { class: "st-search-jump-link" + (sameFilter(c, pick) ? " is-on" : ""), "aria-pressed": String(sameFilter(c, pick)) }))),
+           c.stations ? h("label", { class: "p-remember" }, h("input", { type: "checkbox", id: "p-f-stations", "data-k": "p-f-stations", checked: true,
+                                                                 onchange: (e) => { c.stations = e.target.checked; changed(); } }), " Only the space stations group") : null,
            h("div", { class: "p-lbl" }, "Object type"),
            toggles("p-f-types", "Object type", F.types, (t) => c.types.includes(t), toggleType),
            h("label", { class: "p-remember" }, h("input", { type: "checkbox", id: "p-f-junk", "data-k": "p-f-junk", checked: !!c.junk, onchange: (e) => junk(e.target.checked) }), " Space junk mode"),
@@ -1122,9 +1215,9 @@ function filterScreen() {
            h("div", { class: "p-fields" }, year("yearFrom", `${F.rows.year}: from`), year("yearTo", "to")),
            h("p", { class: "p-filter-count", id: "p-filter-count", role: "status" },
              n === null ? "Counting…" : `${n.toLocaleString("en-GB")} satellite${n === 1 ? "" : "s"} match`
-               + (n > BIG_SELECTION ? ": only tonight or the next 3 days can be searched for this many." : n > SMALL_SELECTION ? ": only their visible passes are listed." : ".")),
+               + (n > BIG_SELECTION ? ": only their visible passes, tonight or in the next 3 days, can be searched for this many." : ".")),
            h("div", { class: "p-row" },
-             button("p-filter-clear", "Reset", () => { S.draft = trackerDefaults(); changed(); }, { class: "p-btn is-ghost", title: "Back to the tracker's starting filters" }),
+             button("p-filter-clear", "Reset", () => { S.draft = stationsPick(); changed(); }, { class: "p-btn is-ghost", title: "Back to the space stations" }),
              button("p-filter-use", "Show passes", () => { S.filterSpec = S.draft; setWhich("filter"); },
                     { class: "p-btn is-primary is-wide", disabled: n === 0 })),
            h("p", { class: "p-small" }, "Constellation and satellite system groups: CelesTrak (Dr T.S. Kelso). Other fields: USSPACECOM via Space-Track.org and GCAT (J. McDowell, planet4589.org)."));
@@ -1206,13 +1299,13 @@ export async function mount(el, cfg) {
   S.el = el; S.cfg = cfg; S.shown = null; S.pendingUrl = null;
   if (!S.popListening) { S.popListening = true; window.addEventListener("popstate", onPop); }
   core = core || await import(cfg.core);
-  const asked = new URLSearchParams(window.location.search).get("sat");
-  S.sat = asked && SATCAT.test(asked) ? Number(asked) : null;
+  fromAddress(new URLSearchParams(window.location.search));
   S.span = S.sat ? "5" : "tonight";   // a satellite from the tracker: its next 5 days; the suggestions: tonight
-  S.which = S.sat ? "chosen" : "best"; S.chosen = S.sat ? [S.sat] : []; S.order = "soon"; S.limit = PAGE;
-  if (!S.filterSpec) S.filterSpec = trackerDefaults();   // the tracker's starting filters: active payloads
+  S.order = orderFor(S.which); S.limit = PAGE;
+  try { window.history.replaceState(null, "", addressFor()); } catch (e) { /* the address stays */ }   // the link as read
   S.result = null; S.tonight = null; S.open = null; S.screen = "main"; S.mode = null; S.error = null;
   if (!S.place) loadSaved();
+  if (S.pickOnStart && S.place) { S.screen = "picker"; S.pickMode = "replace"; }   // ?which=chosen: choose again
   el.addEventListener("sattrack-pick", (e) => { if (e.detail && SATCAT.test(String(e.detail.satcat_id))) picked(e.detail.satcat_id); });
   startWorker();
   if (!S.place) { S.screen = "place"; loadReference(); }
@@ -1223,5 +1316,5 @@ export async function mount(el, cfg) {
   }
 }
 
-export const internals = { S, render, compute, setPlace, setSat, screens, closers, passActions, h, s, button, hm, hms, until, lasts, dayLabel, specFor,
+export const internals = { S, render, compute, setPlace, setSat, setChosen, screens, closers, passActions, h, s, button, hm, hms, until, lasts, dayLabel, specFor,
                            onWorker: (heard) => workerListeners.push(heard), get core() { return core; } };

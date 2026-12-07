@@ -117,3 +117,28 @@ was about 150 s on one thread; phones are 3 to 5 times slower.
 
 ## Related
 D-081, D-083, D-084, D-030 to D-034 (the filter spec), D-047, D-052; roadmap 7.1.
+
+## Amended 2026-12-07: the owner's answers to the open points
+1. **Links by mode.** The owner: "Could this lead to ridiculously long links if they selected groups - e.g. starlink
+   constellation". A link carries the choice by mode, never a long list: hand-picked satellites as
+   `?sat=<id>,<id>,...` up to 20 (`MAX_LINK_IDS`; more is `?which=chosen`, which opens the list to choose again); a
+   filter as the tracker's own link parameters (`?which=filter&constellation=Starlink&status=All&types=all`, read
+   back as `preset_from` reads tracker links: only known parameters and offered values, `HEO` read as `VHEO`), plus
+   Passes-only `stations=1`, `from`/`to` and `systemprimary=1`, which the tracker ignores; All satellites as
+   `?which=all`; Worth looking up as plain `/passes`. The page rewrites the address to the link it understood. The
+   place is never in it (D-081).
+2. **Visible or all passes, by audience** (kids and casual visitors want what they can see; radio listeners and
+   analysts want every pass): Worth looking up and All satellites list visible passes only, with a plain line saying
+   so; Choose and Filter work out every pass, visible or not, up to the 5,000-satellite cap. This replaces decision
+   4's "above 100 satellites, only visible passes".
+3. **Order:** Best (stations first, then brightest, then stars, then soonest) is the default for Worth looking up and
+   All satellites; Choose and Filter start on Soonest. The switch stays.
+4. **The Filter starts from the space stations** (owner: "i liked the space station option; i assume defaults for
+   someone looking for satellites are slightly different to the generic tracker"), with every tracker filter wide
+   open, and quick picks above the full filters in the card-button style: the space stations group
+   (`flag_space_station`), and the 4 largest constellations (`satellite_constellation_name`) and the 4 largest
+   satellite systems (`primary_satellite_system_name`, "Only satellites built for the system"), counted from the
+   data each time it loads; no hand-written list. A constellation or system pick is the tracker's starting filters
+   with that group, as a tracker link to it opens. Reset goes back to the space stations.
+5. Kept as built (owner ticked): the cap at 5,000; 50 at a time; Replay plays at once at x10; Filters folded on a
+   phone and open on a laptop; the FAQ is updated in the brightness data PR.

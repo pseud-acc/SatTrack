@@ -161,7 +161,7 @@ def test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time(vis
     expect(page.locator("#p-summary")).to_have_text(f"{n:,} visible passes tonight")
     assert page.locator("#p-which-row .p-row-v").inner_text().split("\n") ==["All satellites", "Every object, the best first"]
     # visible passes only, said once in plain words; every span is offered (341 objects: under the cap)
-    expect(page.locator("#p-visible-note")).to_have_text("With this many satellites, only the passes you can see are listed.")
+    expect(page.locator("#p-visible-note")).to_have_text("With all satellites, only the passes you can see are listed.")
     assert page.locator("#p-chip-all").count() == 0 and page.locator("#p-span-note").count() == 0
     assert page.locator("button[id^=p-span-]").count() == 4
     # every sample object's visible passes, as the plain worker message finds them one by one
@@ -270,7 +270,7 @@ def test_choose_satellites_takes_several_from_the_browsable_list(visit):
     expect(page.locator("#p-picker-with")).to_have_text(f"With {records()[a]['object_name']}.")
     pick(b)
     expect(page.locator("#p-title")).to_have_text("Your satellites tonight", timeout=TIMEOUT)
-    assert page.url == f"{v.base}/passes"
+    assert page.url == f"{v.base}/passes?sat={a},{b}"   # hand-picked satellites go in the link (up to 20)
     page.locator("#p-span-3").click()
     finished(v)
     assert set(v.state("S.tonight.raw.map((p) => p.satcat_id)")) == {a, b}
@@ -301,6 +301,8 @@ def tracker_keeps(r, c):
     if c["purpose"] and not (set(labels) & set(c["purpose"]) or (not labels and "Unknown" in c["purpose"])):
         return False
     if c["constellation"] and r["satellite_constellation_name"] not in c["constellation"]:
+        return False
+    if c.get("stations") and r["satcat_id"] not in stations():   # the stations flag, added in the browser here
         return False
     if c["system"]:
         if c["systemprimary"]:
@@ -350,15 +352,39 @@ def test_the_passes_filter_selects_what_the_trackers_filter_selects(visit):
     assert v.errors == []
 
 
-def test_filter_offers_every_tracker_filter_with_a_live_count(visit):
-    v = visit(width=1366, height=900)
+WIDE = dict(PANEL, status="All", types=["PAYLOAD", "ROCKET BODY", "DEBRIS"], stations=True)
+
+
+def test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracker_filter(visit):
+    """Owner, 7 Dec 2026: the Filter starts from "Space stations", with quick picks from the data above the full
+    tracker filters (the stations group, the four largest constellations and the four largest satellite systems, by
+    how many objects carry each); Reset goes back to the stations."""
+    v = visit(width=1366, height=900, flag=stations())
     page = v.open()
     v.use_time_zone()
     count = lambda c: sum(1 for r in records().values() if tracker_keeps(r, c))
     expect_count = lambda c: expect(page.locator("#p-filter-count")).to_have_text(re.compile(rf"^{count(c):,} satellites? match"))
     which(page, "filter")
     expect(page.locator("#p-title")).to_have_text("Filter satellites")
-    # the tracker's starting filters, labels and choices
+    expect_count(WIDE)
+    assert count(WIDE) == len(stations())
+    # the quick picks, worked out here from the data
+    top = lambda key: [n for n, _ in sorted(Counter(r[key] for r in records().values() if r[key]).items(), key=lambda x: (-x[1], x[0]))[:4]]
+    picks = page.locator(".p-quick button")
+    assert picks.all_inner_texts() == ["Space stations"] + top("satellite_constellation_name") + top("primary_satellite_system_name")
+    expect(page.locator("#p-f-quick-stations")).to_have_attribute("aria-pressed", "true")
+    assert "st-search-jump-link" in page.locator("#p-f-quick-stations").get_attribute("class")   # option A's style
+    # a constellation: the tracker's starting filters with it, as a tracker link to it opens
+    star_name = top("satellite_constellation_name")[0]
+    page.locator(f"#p-f-quick-c-{star_name}").click()
+    expect(page.locator(f"#p-f-quick-c-{star_name}")).to_have_attribute("aria-pressed", "true")
+    expect_count(dict(PANEL, constellation=[star_name]))
+    gnss = top("primary_satellite_system_name")[0]
+    page.locator(f"#p-f-quick-s-{gnss}").click()
+    expect_count(dict(PANEL, system=[gnss], systemprimary=True))
+    page.locator(f"#p-f-x-system-{gnss}").click()
+    page.locator("#p-f-systemprimary").uncheck()
+    # from there, the tracker's own filters, labels and choices
     c = dict(PANEL)
     expect_count(c)
     assert [b.inner_text() for b in page.locator("#p-f-types button").all()] == ["Payloads", "Rocket bodies", "Debris"]
@@ -393,19 +419,20 @@ def test_filter_offers_every_tracker_filter_with_a_live_count(visit):
     page.locator("#p-f-yearFrom").select_option("2010")
     c.update(year=[2010, 2026])
     expect_count(c)
-    page.locator("#p-filter-clear").click()   # back to the tracker's starting filters
-    c = dict(PANEL)
-    expect_count(c)
-    page.locator("#p-f-status-All").click()
-    c.update(status="All")
-    expect_count(c)
+    page.locator("#p-filter-clear").click()   # Reset: back to the space stations
+    expect(page.locator("#p-f-quick-stations")).to_have_attribute("aria-pressed", "true")
+    expect_count(WIDE)
     page.locator("#p-filter-use").click()
     expect(page.locator("#p-title")).to_have_text("Filtered satellites tonight")
-    expect(page.locator("#p-which-note")).to_have_text("Payloads")
+    expect(page.locator("#p-which-note")).to_have_text("Space stations")
+    expect(page).to_have_url(f"{v.base}/passes?which=filter&stations=1&status=All&types=all")
     finished(v)
-    assert set(v.state("S.tonight.raw.map((p) => p.satcat_id)")) <= {i for i, r in records().items() if tracker_keeps(r, c)}
+    assert set(v.state("S.tonight.raw.map((p) => p.satcat_id)")) <= set(stations())
+    assert not v.state("S.tonight.visibleOnly")   # a filter lists every pass, visible or not (owner, 7 Dec 2026)
+    expect(page.locator("#p-chip-all")).to_be_visible()
+    expect(page.locator("#p-order-soon")).to_have_attribute("aria-pressed", "true")
     page.locator("#p-filter-change").click()
-    expect(page.locator("#p-f-status-All")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#p-f-quick-stations")).to_have_attribute("aria-pressed", "true")
     page.locator("#p-filter-back").click()
     expect(page.locator("#p-title")).to_have_text("Filtered satellites tonight")
     assert v.errors == []
@@ -444,4 +471,40 @@ def test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first(visit
     assert all(name in station_names for name in order[:first_other]) and all(name not in station_names for name in order[first_other:])
     assert "magnitude" not in page.locator("#page-passes").inner_text().lower()
     assert not re.search(r"\bmag\b", page.locator("#page-passes").inner_text().lower())
+    assert v.errors == []
+
+
+def test_a_link_carries_the_choice_by_mode_and_opening_it_restores_it(visit):
+    """Owner, 7 Dec 2026: links by mode, never a long list ("Could this lead to ridiculously long links if they
+    selected groups - e.g. starlink constellation"): up to 20 hand-picked satellites as ?sat=, a filter as the
+    tracker's own link parameters, Worth looking up and All satellites as the mode. (The place is never in it:
+    tests/e2e/test_passes.py and tests/app/test_passes.py.)"""
+    v = visit(width=1366, height=900)
+    page = v.page
+    a, b = low_orbit_ids()[0], low_orbit_ids()[1]
+    page.goto(f"{v.base}/passes?sat={a},{b}", wait_until="domcontentloaded")
+    page.locator("#p-remember").check()   # so each link below opens straight on the passes
+    v.use_time_zone()
+    expect(page.locator("#p-title")).to_have_text("Your satellites tonight", timeout=TIMEOUT)
+    expect(page.locator(f"#p-chosen-x-{a}")).to_be_visible()
+    expect(page.locator(f"#p-chosen-x-{b}")).to_be_visible()
+    page.goto(f"{v.base}/passes?which=all", wait_until="domcontentloaded")
+    expect(page.locator("#p-title")).to_have_text("All satellites tonight", timeout=TIMEOUT)
+    # a tracker-style filter link: only offered values count, unknown ones are ignored
+    page.goto(f"{v.base}/passes?which=filter&constellation=Starlink&constellation=Nowhere&status=All&types=all&orbit=HEO&orbit=LEO",
+              wait_until="domcontentloaded")
+    expect(page.locator("#p-title")).to_have_text("Filtered satellites tonight", timeout=TIMEOUT)
+    assert v.state("[S.filterSpec.constellation, S.filterSpec.status, S.filterSpec.types.length, S.filterSpec.orbit, S.filterSpec.stations]") == [
+        ["Starlink"], "All", 3, ["LEO", "VHEO"], False]
+    expect(page.locator("#p-which-note")).to_have_text("Payloads and Rocket bodies and Debris · LEO or VHEO · Starlink")
+    expect(page).to_have_url(f"{v.base}/passes?which=filter&constellation=Starlink&orbit=LEO&orbit=VHEO&status=All&types=all")
+    # more than 20 satellites: just the mode; such a link opens the list to choose again
+    ids = list(records())[:21]
+    page.evaluate("""async (ids) => { const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
+      (await import(cfg.module)).internals.setChosen(ids); }""", ids)
+    expect(page).to_have_url(f"{v.base}/passes?which=chosen")
+    page.goto(f"{v.base}/passes?which=chosen", wait_until="domcontentloaded")
+    expect(page.locator("#p-title")).to_have_text("Which satellite?", timeout=TIMEOUT)
+    page.goto(f"{v.base}/passes?sat={','.join(map(str, ids))}", wait_until="domcontentloaded")   # too many: ignored
+    expect(page.locator("#p-title")).to_have_text("Worth looking up tonight", timeout=TIMEOUT)
     assert v.errors == []

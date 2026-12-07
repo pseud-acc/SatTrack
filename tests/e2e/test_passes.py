@@ -558,7 +558,9 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     expect(page.locator("#p-title")).to_have_text("What can you see tonight?")
     expect(page.locator(".p-teaser-lbl")).to_have_text("Set a place to see these")
     assert page.locator(".p-teaser-rows").get_attribute("aria-hidden") == "true"
-    assert float(page.locator(".p-teaser-rows").evaluate("e => getComputedStyle(e).opacity")) <= 0.35
+    # settle before measuring: the page redraws when the worker is ready and the time-zone place arrives (88dffde)
+    v.wait("window.sattrackPasses.ready && window.sattrackPasses.zones")
+    assert float(page.evaluate("getComputedStyle(document.querySelector('.p-teaser-rows')).opacity")) <= 0.35
     v.use_time_zone()
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
     assert page.locator("#p-teaser").count() == 0
@@ -576,6 +578,8 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     want = sorted((p["start"], records()[i]["object_name"]) for i in stations() for p in expected(i, days=1)
                   if p["visible"] and p["start"] < DAWN_MS)
     cards = page.locator(".p-pass")
+    expect(page.locator("#p-order-best")).to_have_attribute("aria-pressed", "true")   # the best first, by default
+    page.locator("#p-order-soon").click()
     expect(cards).to_have_count(len(want))
     assert [c.locator(".p-what-1").inner_text() for c in cards.all()] == [name for _, name in want]
     assert [c.locator(".p-time").inner_text() for c in cards.all()] == [clock(t) for t, _ in want]
@@ -595,19 +599,16 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     assert page.url == f"{v.base}/passes" and v.errors == []
 
 
-def test_the_suggestions_take_every_span_and_all_passes(visit):
-    """When (Tonight | 3 | 5 | 10 days) and Visible | All passes work for the suggestions as for one satellite; the CSV
-    says what it holds."""
+def test_the_suggestions_take_every_span_and_list_only_visible_passes(visit):
+    """When (Tonight | 3 | 5 | 10 days) works for the suggestions as for one satellite. Worth looking up lists only
+    the passes you can see, and says so (owner, 7 Dec 2026: by audience); the CSV says what it holds."""
     v = visit(width=900, height=900, flag=stations())
     page = v.open()
     v.use_time_zone()
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
-    seen_tonight = page.locator(".p-pass").count()
-    page.locator("#p-chip-all").click()
-    expect(page.locator("#p-summary")).to_have_text(re.compile(r"^\d+ pass(es)? tonight$"))
-    assert page.locator(".p-pass").count() >= seen_tonight
-    assert page.locator(".p-pass:not(.is-vis) .p-badge.is-grey").count() == page.locator(".p-pass:not(.is-vis)").count()
-    page.locator("#p-chip-visible").click()
+    expect(page.locator("#p-visible-note")).to_have_text("Worth looking up lists the passes you can see.")
+    assert page.locator("#p-chip-all").count() == 0
+    assert v.state("S.tonight.raw.every((p) => p.visible)")
     page.locator("#p-span-3").click()
     expect(page.locator("#p-title")).to_have_text("Worth looking up in the next 3 days", timeout=TIMEOUT)
     want = [p for i in stations() for p in expected(i, days=3) if p["visible"]]

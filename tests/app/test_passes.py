@@ -112,13 +112,17 @@ def test_the_scripts_only_requests_are_the_apps_own_files():
 
 
 def test_the_address_carries_the_satellite_and_never_the_place():
-    """The address is written in three ways only: /passes or /passes?sat=<id> (`url`, built from the satellite alone),
-    and the Back-button entries (D-081 amendment, 7 Dec 2026), which keep the same address and hold only the name of
-    the screen."""
+    """The address is written in three ways only: addressFor() (the choice by mode, D-085: the satellites, a filter as
+    the tracker's link parameters, or the mode), and the Back-button entries (D-081 amendment, 7 Dec 2026), which keep
+    the same address and hold only the name of the screen. Neither is built from anything about the place."""
     code = source("passes.js")
-    assert re.findall(r'const url = (S.sat[^;]*);', code) == ['S.sat ? `/passes?sat=${S.sat}` : "/passes"']
+    assert re.findall(r"const url = (addressFor[^;]*|S\.sat[^;]*);", code) == ["addressFor()"]
+    built = code[code.index("function addressFor()"):code.index("function address()")]
+    built += code[code.index("function filterQuery(c)"):code.index("function filterFromQuery(q)")]
+    assert not re.search(r"place|lat\b|lon\b|geo", built, flags=re.I), built
+    assert built.count("return") == 5   # one or more satellites, a filter, the mode; and the filter's parameters
     assert sorted(re.findall(r"(replaceState|pushState)\(([^;]*?)\);", code)) == sorted([
-        ("replaceState", 'null, "", url'), ("replaceState", 'null, "", S.pendingUrl'),
+        ("replaceState", 'null, "", url'), ("replaceState", 'null, "", S.pendingUrl'), ("replaceState", 'null, "", addressFor()'),
         ("replaceState", '{ passesScreen: shown }, ""'), ("pushState", '{ passesScreen: shown }, ""')])
     assert re.findall(r"S\.pendingUrl = ([^;]*);", code) == ["url", "null", "null"]
     assert "location.href" not in code and "location.assign" not in code
@@ -208,7 +212,7 @@ def test_the_owners_thresholds_are_one_named_constant_each():
     assert re.findall(r"export const WORTH_LOOKING_UP_MAGNITUDE = ([\d.]+);", core) == ["4.0"]
     assert "WORTH_LOOKING_UP_MAGNITUDE" in (PASSES / "passes_worker.js").read_text(encoding="utf-8")
     assert re.search(r'const CAPPED_SPANS = \["tonight", "3"\];', page)
-    assert re.search(r"const SMALL_SELECTION = 100, BIG_SELECTION = 5000, PAGE = 50", page)
+    assert re.search(r"const BIG_SELECTION = 5000, PAGE = 50, CHUNK = 48, POOL_MAX = 6, HELD = 3, MAX_LINK_IDS = 20;", page)
 
 
 def test_the_brightness_estimate_is_never_shown():
@@ -235,5 +239,8 @@ def test_the_filter_screen_offers_the_trackers_own_filters(config):
     for name in ("constellation", "system", "owner", "launchvehicle", "purpose"):
         assert f["options"][name] == [str(v) for v in options[name]] and f["options"][name], name
     assert f["defaults"] == {k: v for k, v in default_controls().items() if k not in ("satname", "satcatid")}
+    from app.helper.helper__filter_display import widened_controls
+    assert f["wide"] == {**{k: v for k, v in widened_controls().items() if k not in ("satname", "satcatid")},
+                         "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"], "systemprimary": False}
     assert config["specRules"] == filter_spec.browser_rules()
     assert re.fullmatch(r"/static/viewer/filter_spec\.js\?v=[0-9a-f]{12}", config["filterSpec"])

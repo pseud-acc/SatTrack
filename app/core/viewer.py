@@ -117,17 +117,22 @@ def passes_filters(options):
     implementation (static/viewer/filter_spec.js), which the tracker uses too."""
     from app.helper.helper__app_data import (JUNK_TYPES, OBJECT_TYPES, ORBIT_CLASSES, ORBIT_NAMES, STATUS_CHOICES, UNKNOWN,
                                              launch_year_bounds)
-    from app.helper.helper__filter_display import ROWS, TYPE_LABELS, default_controls
+    from app.helper.helper__filter_display import ROWS, TYPE_LABELS, default_controls, widened_controls
     options = options or {}
     pick = lambda name: [str(v) for v in options.get(name, [])]
     defaults = {k: v for k, v in default_controls().items() if k not in ("satname", "satcatid")}
+    # the tracker's "filters nothing out" values, every object type included: the Passes filter's Space stations
+    # quick pick starts from these (owner, 7 Dec 2026: the Filter starts from "Space stations")
+    wide = {**{k: v for k, v in widened_controls().items() if k not in ("satname", "satcatid")},
+            "types": list(OBJECT_TYPES), "systemprimary": False}
     return {"types": [[t, TYPE_LABELS[t]] for t in OBJECT_TYPES], "junk": list(JUNK_TYPES),
             # status as a list: the page's config is written with sorted keys, which would reorder a dict
             "status": [[k, list(v)] for k, v in STATUS_CHOICES.items()], "orbits": [[c, ORBIT_NAMES[c]] for c in ORBIT_CLASSES],
             "years": [int(y) for y in launch_year_bounds()], "unknown": UNKNOWN,
             "rows": {name: filter_spec.label(field) for name, field in ROWS.items()},
             "options": {name: pick(name) for name in ("constellation", "system", "owner", "launchvehicle", "purpose")},
-            "defaults": {k: ([int(y) for y in v] if k == "year" else v) for k, v in defaults.items()}}
+            "defaults": {k: ([int(y) for y in v] if k == "year" else v) for k, v in defaults.items()},
+            "wide": {k: ([int(y) for y in v] if k == "year" else v) for k, v in wide.items()}}
 
 
 def passes_config(manifest, options=None):

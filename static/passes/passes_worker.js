@@ -11,13 +11,14 @@
 //               {type: "sat", satcatId}                             the object's name and element-set time
 //               {type: "track", id, satcatId, lat, lon, fromMs, toMs, stepMs}   one pass's path, for Look now (D-083)
 //               {type: "select", id, sel, lat, lon, nowMs, minAngle, countOnly}   which satellites a long search covers (D-085); sel: {which:
-//                 "best" | "all" | "chosen" | "filter", ids, spec}: spec is the tracker's filter spec (null: nothing)
+//                 "best" | "all" | "chosen" | "filter", ids, spec, stations}: spec is the tracker's filter spec (null:
+//                 nothing); stations: the space stations group only
 //               {type: "scan", id, chunk, items, lat, lon, fromMs, toMs, minAngle, visibleOnly, best}   passes of a
 //                 chunk of the selection; any worker of the pool, with or without the dataset
 //               {type: "pass", id, satcatId, lat, lon, rise, set}   one pass described again with its path (a long
 //                 list keeps its passes without one)
-// Messages out: {type: "ready", count, generatedAt, stations: [{satcat_id, name}], magnitudes}   magnitudes: whether
-//                 the dataset has brightness estimates (D-084)
+// Messages out: {type: "ready", count, generatedAt, stations: [{satcat_id, name}], quick, magnitudes}   quick: the
+//                 Filter screen's quick picks; magnitudes: whether the dataset has brightness estimates (D-084)
 //               {type: "helper-ready"}                            a pool worker started without the dataset
 //               {type: "selected", id, chosen, reach, items, window}   chosen: how many satellites the selection
 //                 holds; items (reach of them): those whose orbit can bring them above the angle here, with what a scan
@@ -82,8 +83,21 @@ async function init({ data, satellite, core: coreUrl, filterSpec, rules }) {
   for (const r of Array.isArray(dataset.records) ? dataset.records : []) records.set(Number(r.satcat_id), r);
   self.postMessage({ type: "ready", count: records.size,
                      generatedAt: typeof dataset.generated_at === "string" ? dataset.generated_at : null,
-                     stations: stations().map(summary),
+                     stations: stations().map(summary), quick: quickPicks(),
                      magnitudes: [...records.values()].some((r) => Number.isFinite(r[MAG])) });
+}
+
+// The Filter screen's quick picks (owner, 7 Dec 2026), from the data and nothing else: the space stations group, and
+// the QUICK largest constellations (satellite_constellation_name) and satellite systems (the system each object was
+// built for, primary_satellite_system_name), by how many objects carry each. CelesTrak's groups (D-043, D-047).
+const QUICK = 4;
+function quickPicks() {
+  const top = (key) => {
+    const n = new Map();
+    for (const r of records.values()) if (typeof r[key] === "string" && r[key]) n.set(r[key], (n.get(r[key]) || 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, QUICK).map((e) => e[0]);
+  };
+  return { stations: stations().length, constellations: top("satellite_constellation_name"), systems: top("primary_satellite_system_name") };
 }
 
 // The well-known objects for "Worth looking up for tonight": CelesTrak's space stations group, which the pipeline
@@ -137,7 +151,10 @@ const item = (r) => ({ ...toOmm(r), satcat_id: r.satcat_id, name: displayName(r)
 
 function matches(sel) {
   if (sel.which === "chosen") { const ids = new Set((sel.ids || []).map(Number)); return (r) => ids.has(r.satcat_id); }
-  if (sel.which === "filter") return sel.spec && specLib ? specLib.compile(sel.spec, specRules) : () => false;   // null: nothing
+  if (sel.which === "filter") {   // the tracker's spec (null: nothing), and the space stations only when asked
+    const test = sel.spec && specLib ? specLib.compile(sel.spec, specRules) : () => false;
+    return sel.stations ? (r) => r.flag_space_station === 1 && test(r) : test;
+  }
   if (sel.which === "best") {
     return (r) => {
       if (r.flag_space_station === 1) return true;
