@@ -29,6 +29,11 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   On 5 Dec 2026 (D-073) the file moved to schema 4: `operator_group_name` was added after `owner_country`, copied from
   `object_detail`'s field of the same name for the same satcat_id (375 records named; null for the 4 objects with no
   detail record and the 5 whose detail has none); nothing else changed.
+  On 7 Dec 2026 (D-084) the file moved to schema 5: `length_m`, `diameter_m`, `span_m`, `shape` and
+  `estimated_standard_magnitude` were added at the end of each record, copied by satcat_id from a local export of the
+  28 Nov 2026 warehouse rebuilt with D-084 (`run_2026-11-27T203808Z`; 380 of the 384 records found, null for the 4
+  that had left the GP feed; 356 with an estimate, the rest debris and `UNKNOWN` objects GCAT gives no size for);
+  nothing else changed.
 
 - `object_detail.json.br`, `object_detail.json.gz`: the selection panel's dataset (roadmap 3.4, D-054), cut from the
   28 Nov 2026 export (`run_2026-11-27T203808Z`) for the objects sample's satcat_ids: 380 records, as 4 sample

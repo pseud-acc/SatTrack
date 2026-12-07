@@ -75,6 +75,8 @@ models:
         description: '{{ doc("col__span_m") }}'
       - name: shape
         description: '{{ doc("col__shape") }}'
+      - name: estimated_standard_magnitude
+        description: '{{ doc("col__estimated_standard_magnitude") }}'
       - name: orbit_type_raw
         description: '{{ doc("col__orbit_type_raw") }}'
       - name: orbit_regime
@@ -438,8 +440,16 @@ models:
         description: '{{ doc("col__flag_mass_estimated") }}'
       - name: dry_mass_kg
         description: '{{ doc("col__dry_mass_kg") }}'
+      - name: length_m
+        description: '{{ doc("col__length_m") }}'
+      - name: diameter_m
+        description: '{{ doc("col__diameter_m") }}'
       - name: span_m
         description: '{{ doc("col__span_m") }}'
+      - name: shape
+        description: '{{ doc("col__shape") }}'
+      - name: estimated_standard_magnitude
+        description: '{{ doc("col__estimated_standard_magnitude") }}'
       - name: gcat_updated_at
         description: '{{ doc("col__gcat_updated_at") }}'
       - name: inserted_date_time

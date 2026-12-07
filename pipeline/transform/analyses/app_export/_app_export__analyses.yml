@@ -21,7 +21,9 @@ analyses:
       are always lists. `satellite_constellation_name`, `primary_satellite_system_name` and `satellite_system_names`
       (D-047, schema 2) come from CelesTrak's groups completed with GCAT, and `flag_space_station` (1/0) from CelesTrak's
       space station group (D-043), credited in the envelope's attribution. `operator_group_name` (D-061's grouped
-      operator; schema 4, D-073) feeds the globe's "Colour by".
+      operator; schema 4, D-073) feeds the globe's "Colour by". `length_m`, `diameter_m`, `span_m`, `shape` (GCAT)
+      and `estimated_standard_magnitude` (how bright the object looks from 1,000 km, estimated from GCAT's size;
+      schema 5, D-084) feed the Passes page's brightness.
       scripts/export_app_csvs.py wraps it in the dataset envelope and validates every record against
       app/contracts/objects.schema.json.
   - name: app__object_detail
