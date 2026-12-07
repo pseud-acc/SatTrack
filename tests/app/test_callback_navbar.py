@@ -9,11 +9,21 @@ import pytest
 
 def test_menu_button(callbacks):
     status, out = callbacks.call("navbar-collapse", "navbar-toggler.n_clicks",
-                                 **{"navbar-toggler.n_clicks": 1, "navbar-collapse.is_open": False})
+                                 **{"navbar-toggler.n_clicks": 1, "url.pathname": "/", "navbar-collapse.is_open": False})
     assert status == 200 and out == {"navbar-collapse.is_open": True}
-    _, out = callbacks.call("navbar-collapse", None, **{"navbar-toggler.n_clicks": None,
+    _, out = callbacks.call("navbar-collapse", "navbar-toggler.n_clicks",
+                            **{"navbar-toggler.n_clicks": 2, "url.pathname": "/", "navbar-collapse.is_open": True})
+    assert out == {"navbar-collapse.is_open": False}
+    _, out = callbacks.call("navbar-collapse", None, **{"navbar-toggler.n_clicks": None, "url.pathname": "/",
                                                         "navbar-collapse.is_open": False})
     assert out == {"navbar-collapse.is_open": False}
+
+
+def test_choosing_a_page_closes_the_menu(callbacks):
+    """Owner, 7 Dec 2026: on a phone the open menu stayed open after a page was chosen in it."""
+    status, out = callbacks.call("navbar-collapse", "url.pathname",
+                                 **{"navbar-toggler.n_clicks": 1, "url.pathname": "/faq", "navbar-collapse.is_open": True})
+    assert status == 200 and out == {"navbar-collapse.is_open": False}
 
 
 @pytest.mark.parametrize("path, active", [

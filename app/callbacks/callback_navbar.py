@@ -14,6 +14,7 @@ Todo:
 """
 
 ## Packages
+from dash import ctx
 from dash.dependencies import Input, Output, State
 
 
@@ -54,18 +55,22 @@ def register(app):
 
     @app.callback(
         Output("navbar-collapse", "is_open"),
-        [Input("navbar-toggler", "n_clicks")],
+        [Input("navbar-toggler", "n_clicks"), Input("url", "pathname")],
         [State("navbar-collapse", "is_open")],
     )
-    def toggle_navbar_collapse(n_clicks, is_open):
+    def toggle_navbar_collapse(n_clicks, pathname, is_open):
         """
-        Toggle the navbar collapse state when toggler is clicked.
+        Toggle the navbar collapse state when toggler is clicked, and close it when a link in it goes to another page
+        (owner, 7 Dec 2026: on a phone the menu stayed open after choosing a page, so it took a third tap).
 
         @param n_clicks: (int) number of times toggler has been clicked
+        @param pathname: (str) the page's path; a change means a page was chosen
         @param is_open: (bool) current state of navbar collapse
 
         @return: (bool) new state of navbar collapse
         """
+        if ctx.triggered_id == "url":
+            return False
         if n_clicks:
             return not is_open
         return is_open
