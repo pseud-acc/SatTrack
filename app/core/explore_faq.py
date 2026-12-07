@@ -32,6 +32,7 @@ GCAT = ("Jonathan McDowell, General Catalog of Artificial Space Objects (GCAT)",
 GCAT_ORBITS = ("GCAT, Orbit classes", "https://planet4589.org/space/gcat/web/intro/orbits.html")
 CELESTRAK = ("CelesTrak", "https://celestrak.org")
 IANA_TZ = ("IANA Time Zone Database (public domain)", "https://www.iana.org/time-zones")
+NOAA_WMM = ("NOAA NCEI, World Magnetic Model", "https://www.ncei.noaa.gov/products/world-magnetic-model")
 
 # Explore view -> the topic whose questions sit under it, and how many
 PAGE_TOPIC = {"orbits": "Orbits", "missions": "What satellites do", "constellations": "What satellites do",
@@ -327,6 +328,15 @@ def topics(A):
            "permission. The public IANA Time Zone Database lists a principal place with coordinates for each zone, "
            "and SatTrack suggests that place. It is a rough guess: one zone can cover a whole country."],
           None, [IANA_TZ]),
+        q("How does Look now know which way I'm facing?",
+          ["It reads your phone's compass and tilt sensors, the ones a compass app uses. An iPhone asks your "
+           "permission first. A compass points to magnetic north, so SatTrack adds the difference from true north "
+           "at your place, worked out from NOAA's World Magnetic Model. If the compass is unsure it asks you to wave "
+           "the phone in a figure of 8. How far up you are pointing comes from gravity, which phones measure well.",
+           "With no compass (a laptop, or permission refused), north is at the top and you tap the way you are "
+           "facing. The readings stay in your browser, like your place. The sensors only work on a secure (https) "
+           "page."],
+          None, [NOAA_WMM]),
     ]
 
     return [("About SatTrack", about), ("Orbits", orbits), ("What satellites do", uses), ("Launches", launches),

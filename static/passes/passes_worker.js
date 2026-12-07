@@ -7,11 +7,14 @@
 //               {type: "passes", id, satcatId, lat, lon, fromMs, days, minAngle}   days: null means "tonight"
 //               {type: "tonight", id, lat, lon, nowMs, minAngle}   the space stations' visible passes tonight
 //               {type: "sat", satcatId}                             the object's name and element-set time
+//               {type: "track", id, satcatId, lat, lon, fromMs, toMs, stepMs}   one pass's path, for Look now (D-083)
 // Messages out: {type: "ready", count, generatedAt, stations: [{satcat_id, name}]}
 //               {type: "passes", id, sat, passes, always, look, window}   sat: null when the dataset has no such
 //                 object; window: tonight for the place (passes_core.js tonight())
 //               {type: "tonight", id, window, passes, stations}   passes carry {satcat_id, name, together}
 //               {type: "sat", satcatId, sat}                      sat: null when the dataset has no such object
+//               {type: "track", id, track, sun}                   track: passes_core.js track(); sun: its bearing and
+//                 angle at the start (null track when the object can't be propagated)
 //               {type: "error", id, error}
 
 let core = null, eng = null, lib = null, records = null, satrecs = new Map();
@@ -102,7 +105,11 @@ self.onmessage = async ({ data: msg }) => {
     if (!eng) throw new Error(`${msg.type} before init`);
     if (msg.type === "passes") self.postMessage({ type: "passes", id: msg.id, ...passesFor(msg) });
     else if (msg.type === "tonight") self.postMessage({ type: "tonight", id: msg.id, ...tonight(msg) });
-    else if (msg.type === "sat") {
+    else if (msg.type === "track") {
+      const r = records.get(Number(msg.satcatId)), rec = r ? satrec(r) : null, obs = eng.observer(msg.lat, msg.lon);
+      self.postMessage({ type: "track", id: msg.id, track: rec ? eng.track(rec, obs, msg.fromMs, msg.toMs, msg.stepMs) : null,
+                         sun: eng.sunLook(obs, msg.fromMs) });
+    } else if (msg.type === "sat") {
       const r = records.get(Number(msg.satcatId));
       self.postMessage({ type: "sat", satcatId: Number(msg.satcatId), sat: r ? summary(r) : null });
     }

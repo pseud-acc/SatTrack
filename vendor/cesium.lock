@@ -82,3 +82,14 @@ sha256 = "01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d"
 licence = "Public domain"
 dest = "tzdata-2026f"
 transform = "tz_zones"
+
+[[data]]
+# NOAA NCEI World Magnetic Model 2025 (valid 2025.0 to 2030.0): the coefficient file, for turning a phone compass's
+# magnetic heading into a true one in Look now (D-083). A work of the US Government: public domain.
+name = "wmm"
+version = "2025"
+url = "https://www.ncei.noaa.gov/sites/default/files/2024-12/WMM2025COF.zip"
+sha256 = "2e76569370d081f2cd7919490218bd094ca9afde347b198eff5621e0af460d03"
+licence = "Public domain"
+dest = "wmm-2025"
+transform = "wmm_cof"

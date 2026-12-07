@@ -109,8 +109,16 @@ while "Remember on this device" is ticked, and never put in the address (a link 
   `vendor/fetch.py` into `static/vendor/<name>-<version>/`. Today: the IANA time zone table (`zones.json`) for the
   "rough guess from your time zone". The GeoNames place list is not pinned yet; without it the page shows
   coordinates instead of "near <town>".
-- Sensors: "My location" uses the browser's geolocation, which needs a secure context (HTTPS, or localhost when
-  developing). On plain HTTP over a LAN address the tile says so and the other three ways still work.
+- `static/passes/look.js` and `wmm.js`: **Look now** (D-083), the compass view for the moment of a pass. It is
+  loaded after the page and adds its button to each pass. The worker's `track` message gives the pass's path each
+  second; the heading comes from the phone's orientation events (Android `deviceorientationabsolute`; iPhone
+  `webkitCompassHeading` after `requestPermission()` on a tap) and is corrected to true north with NOAA's World
+  Magnetic Model (`wmm.json`, pinned in `vendor/cesium.lock`). Without a compass the visitor taps the way they
+  face. It holds a Screen Wake Lock while open and has a red Night mode.
+- Sensors: "My location", the compass and the wake lock need a secure context (HTTPS, or localhost when
+  developing). On plain HTTP over a LAN address the page says so: the location tile points to the map and dials,
+  and Look now shows its no-compass view. Headless browsers have no sensors, so `tests/e2e/test_look_now.py`
+  dispatches the orientation events a phone would send.
 
 Locally: `python vendor/fetch.py` (add `--out <dir>` and set `SATTRACK_VENDOR_DIR=<dir>` to keep the files out of a
 synced folder), then `SATTRACK_APP_DATA_DIR=tests/app_data uv run python run_app.py`. Without the vendor files the tracker
@@ -124,7 +132,7 @@ still runs, with the "map isn't available" message in place of the globe.
 | `../run_app_dev.py` | Local development server with hot reload |
 | `core/state.py` | Loads the data (S3 or local folder), builds filters and the list's rows, caches them (`get_app_data`) |
 | `layouts/` | Page layouts: `layout_home.py` (landing page, data sources), `layout_sat_visualisations.py` (tracker), `layout_passes.py` (the Passes page's host element), `layout_navbar.py` |
-| `../static/passes/` | The pass predictor (roadmap 7.1, D-081): `passes.js` (the page), `passes_core.js` (the calculations), `passes_worker.js` (the Web Worker), `passes.css`; loaded by `../assets/10_passes.js` |
+| `../static/passes/` | The pass predictor (roadmap 7.1, D-081): `passes.js` (the page), `passes_core.js` (the calculations), `passes_worker.js` (the Web Worker), `passes.css`; `look.js` and `wmm.js` (Look now, D-083); loaded by `../assets/10_passes.js` |
 | `layouts/components/` | Tracker building blocks: `header.py` (title, credits, data age), `filter_sidebar.py` + `filters/`, `visualization_area.py` + `visualizations/` (Globe, Flat map and List tabs) |
 | `callbacks/` | One module per area (`callback_table.py`, `callback_filters.py`, `callback_navbar.py`, `callback_viewer.py`), registered by `callback_registry.py` |
 | `helper/` | `helper__app_data.py` (filter options, the filter spec, the list's objects), `helper__satellite_position.py` (`Satrec`s from OMM with TLE fallback, cached; SGP4; TEME → WGS 84 lat/lon/alt; xyz), `helper__table_display.py`, `helper__filter_display.py`, `helper__constants.py` |

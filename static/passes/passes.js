@@ -13,6 +13,9 @@
 //   group in the app's data (CelesTrak's, D-043), and a link to the tracker's browsable satellite list.
 // - Words: the angle filter never says "height" or "altitude"; directions are 16-point compass words.
 //
+// "Look now" (D-083) is static/passes/look.js: when the config names it, it is loaded after the page and adds its
+// button to each pass (passActions) and its screen (screens.look).
+//
 // Every string from the data goes in through textContent. Colours come from the design tokens (passes.css).
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -185,6 +188,7 @@ function startWorker() {
   S.ready = false; S.error = null;
   const w = S.worker = new Worker(S.cfg.worker, { type: "module" });
   w.onmessage = ({ data: msg }) => {
+    for (const heard of workerListeners) heard(msg);
     if (msg.type === "ready") { S.ready = true; S.meta = msg; askName(); compute(); teaser(); render(); }
     else if (msg.type === "sat") { S.names[msg.satcatId] = msg.sat ? msg.sat.name : null; render(); }
     else if (msg.type === "passes" && msg.id === S.req) { S.busy = false; S.result = { ...msg, nowMs: S.asked.fromMs, asked: S.asked }; render(); }
@@ -305,8 +309,9 @@ function downloadCsv() {
   download(S.sat ? `sattrack-passes-${S.sat}.csv` : "sattrack-passes-tonight.csv", "text/csv;charset=utf-8", text);
 }
 
-// extra buttons for a pass (static/passes/look.js adds "Look now" here in the next PR)
+// extra buttons for a pass: static/passes/look.js adds "Look now" here once it has loaded
 const passActions = [];
+const workerListeners = [];   // (message) => {}: look.js hears the worker's answers through this
 function actions(p, where) {
   const i = passKey(p);
   return h("div", { class: "p-actions" },
@@ -741,12 +746,15 @@ function render() {
   if (S.screen === "picker") {
     if (el.querySelector("#p-picker")) return;   // the search list holds its own state: leave it alone while open
     screen = pickerScreen();
-  } else screen = (S.screen === "place" || !S.place) ? placeScreen() : (screens[S.screen] || mainScreen)(now);
+  } else if (S.place && screens[S.screen]) {
+    if (el.querySelector(`[data-screen="${S.screen}"]`)) return;   // such a screen redraws itself (Look now, 10 times a second)
+    screen = screens[S.screen](now);
+  } else screen = (S.screen === "place" || !S.place) ? placeScreen() : mainScreen(now);
   el.replaceChildren(h("div", { class: "p-wrap" }, screen));
   if (focus) { const again = el.querySelector(`[data-k="${CSS.escape(focus)}"]`); if (again) again.focus({ preventScroll: true }); }
   window.scrollTo(0, scroll);
 }
-const screens = {};   // further screens by name (static/passes/look.js adds "look" in the next PR)
+const screens = {};   // further screens by name: static/passes/look.js adds "look"
 
 function tick() {
   if (!S.el || !S.el.isConnected) { stop(); return; }
@@ -777,6 +785,10 @@ export async function mount(el, cfg) {
   if (!S.place) { S.screen = "place"; loadReference(); }
   S.timer = setInterval(tick, 1000);
   render();
+  if (cfg.look && !S.look) {   // Look now (D-083): its button appears on the passes only once it can work
+    S.look = import(cfg.look).then((mod) => mod.install(internals, cfg)).catch(() => { S.look = null; });
+  }
 }
 
-export const internals = { S, render, compute, setPlace, setSat, screens, passActions, h, s, button, hm, hms, until, lasts, dayLabel, get core() { return core; } };
+export const internals = { S, render, compute, setPlace, setSat, screens, passActions, h, s, button, hm, hms, until, lasts, dayLabel,
+                           onWorker: (heard) => workerListeners.push(heard), get core() { return core; } };

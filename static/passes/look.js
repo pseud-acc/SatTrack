@@ -1,0 +1,353 @@
+// SatTrack Look now (roadmap 7.1, D-083): the view for the moment of a pass, outdoors, on a phone. Loaded by
+// static/passes/passes.js when the page's config names it; it adds a "Look now" button to each pass and a screen.
+//
+// The owner's "B+ compass" (7 Dec 2026): a circle whose top half is the sky ahead and bottom half the ground, the
+// horizon across the middle; the window spans 90 degrees of bearing either side of straight ahead; an outer ring
+// with ticks and N, E, S, W that turns with the heading; a fixed teal marker at the top for straight ahead; a gold
+// mark on the ring always at the satellite's bearing. The path is gold, the part already travelled dimmed, the part
+// after it enters the Earth's shadow grey and dashed. The satellite is a teardrop pointing the way it travels.
+//
+// Sensors (all need a secure context: https, or localhost when developing):
+// - Where the browser has DeviceOrientationEvent.requestPermission() (iPhones, and newer Chrome), it is called from
+//   the tap on "Look now" itself; if the call fails (no tap behind it), a "Turn on the compass" button asks again.
+//   A plain "denied" is final and the view carries on without a compass.
+//   An iPhone then gives webkitCompassHeading and its accuracy.
+// - Android: the deviceorientationabsolute event; the heading is worked out from its angles for a phone held up or
+//   held flat (headingFrom()).
+// - Both give a magnetic heading; NOAA's World Magnetic Model (wmm.js) turns it into a true one.
+// - How far up the phone points comes from the same event's tilt angles (gravity), which don't depend on the compass.
+// - No compass: north is at the top and the visitor taps the way they face.
+// The screen is kept awake while the view is open (Screen Wake Lock) and the phone buzzes at the start of the pass
+// where the browser allows it. Nothing here sends anything: the heading stays in the page like the place.
+//
+// The drawing is written as SVG text from numbers only (bearings, angles); no string from the data goes into it.
+
+const RAD = Math.PI / 180;
+const C = 150, R = 112, RO = 140;                 // the drawing: centre, window radius, ring radius
+const TEARDROP = "M15 0 L2.6 -5.9 A6.4 6.4 0 1 0 2.6 5.9 Z";
+const FACING = [["N", 0], ["E", 90], ["S", 180], ["W", 270]];
+export const POOR_ACCURACY = 20;                  // degrees: worse than this asks for a figure of 8
+
+let api = null, core = null, wmm = null;
+const L = window.sattrackLook = {
+  pass: null, track: null, next: null, sun: null,
+  heading: null, accuracy: null, pitch: null, source: null,   // source: "ios", "android" or null
+  facing: null, needsTap: false, denied: false, declination: 0, model: null,
+  night: false, lock: null, timer: null, phase: null, buzzed: false, nodes: null, listening: false, lastEvent: 0,
+};
+
+// ---- sensors -------------------------------------------------------------------------------------------------------
+
+// From the three device angles (degrees, as the DeviceOrientation spec defines them: Z, then X', then Y''): the
+// compass bearing the phone points along and how far above the horizon. Held up like a camera, "along" is out of its
+// back; held flat like a compass (the back pointing more than 45 degrees down), it is out of its top edge and there
+// is no "how far up".
+export function headingFrom(alpha, beta, gamma) {
+  const a = alpha * RAD, b = beta * RAD, g = gamma * RAD;
+  const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+  // east, north and up components of the phone's back (minus its z axis) and of its top edge (its y axis)
+  const back = [-(cG * sA * sB + cA * sG), -(sA * sG - cA * cG * sB), -cB * cG];
+  const top = [-cB * sA, cA * cB, sB];
+  if (back[2] < -Math.SQRT1_2) return { heading: core.norm360(Math.atan2(top[0], top[1]) / RAD), pitch: null };
+  return { heading: core.norm360(Math.atan2(back[0], back[1]) / RAD), pitch: Math.asin(Math.max(-1, Math.min(1, back[2]))) / RAD };
+}
+
+function smooth(previous, next) {   // a quarter of the way to each new reading, the short way round
+  return previous === null ? next : core.norm360(previous + core.wrap180(next - previous) * 0.25);
+}
+
+function onOrientation(e) {
+  let magnetic = null, pitch = null;
+  if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {   // iPhone
+    L.source = "ios";
+    magnetic = e.webkitCompassHeading;
+    L.accuracy = typeof e.webkitCompassAccuracy === "number" ? e.webkitCompassAccuracy : null;
+    if (typeof e.beta === "number" && typeof e.gamma === "number") pitch = headingFrom(0, e.beta, e.gamma).pitch;
+  } else if (e.absolute && typeof e.alpha === "number" && e.alpha !== null && typeof e.beta === "number") {   // Android
+    L.source = "android";
+    const h = headingFrom(e.alpha, e.beta, e.gamma || 0);
+    magnetic = h.heading; pitch = h.pitch; L.accuracy = null;
+  } else return;
+  L.lastEvent = Date.now();
+  L.heading = smooth(L.heading, core.norm360(magnetic + L.declination));
+  L.pitch = pitch === null ? null : (L.pitch === null ? pitch : L.pitch + (pitch - L.pitch) * 0.25);
+}
+
+function listen() {
+  if (L.listening) return;
+  L.listening = true;
+  window.addEventListener("deviceorientationabsolute", onOrientation);
+  window.addEventListener("deviceorientation", onOrientation);
+}
+function unlisten() {
+  window.removeEventListener("deviceorientationabsolute", onOrientation);
+  window.removeEventListener("deviceorientation", onOrientation);
+  L.listening = false; L.heading = null; L.pitch = null; L.accuracy = null; L.source = null;
+}
+
+function startSensors() {
+  L.needsTap = false; L.denied = false;
+  if (!window.isSecureContext || typeof window.DeviceOrientationEvent === "undefined") return;
+  if (typeof window.DeviceOrientationEvent.requestPermission === "function") { askPermission(); return; }
+  listen();
+}
+// Must run inside a tap (the tap on "Look now", or on "Turn on the compass"): browsers refuse it otherwise
+function askPermission() {
+  let asked;
+  try { asked = window.DeviceOrientationEvent.requestPermission(); } catch (e) { asked = Promise.reject(e); }
+  Promise.resolve(asked)
+    .then((answer) => {
+      // "denied" is the browser's settled answer: asking again changes nothing, so no button is offered for it
+      L.needsTap = false; L.denied = answer !== "granted";
+      if (answer === "granted") listen();
+      draw(true);
+    })
+    .catch(() => { L.needsTap = true; draw(true); });
+}
+
+function wake() {
+  if (!navigator.wakeLock || L.lock || document.visibilityState !== "visible") return;
+  navigator.wakeLock.request("screen").then((lock) => {
+    if (!L.pass) { lock.release(); return; }
+    L.lock = lock;
+    lock.addEventListener("release", () => { if (L.lock === lock) L.lock = null; });
+  }).catch(() => { /* the browser said no (battery saver): the view works without it */ });
+}
+function onVisible() { if (L.pass) wake(); }
+
+// ---- where the satellite is ----------------------------------------------------------------------------------------
+
+// The pass's path each second (from the worker): bearing, angle, distance and whether it is lit and the sky dark
+function at(ms) {
+  const t = L.track;
+  if (!t || ms < t.from || ms > t.to) return null;
+  const x = (ms - t.from) / t.step, i = Math.min(t.az.length - 2, Math.floor(x)), f = x - i;
+  const az = core.norm360(t.az[i] + core.wrap180(t.az[i + 1] - t.az[i]) * f);
+  return { az, el: t.el[i] + (t.el[i + 1] - t.el[i]) * f, range: t.range[i] + (t.range[i + 1] - t.range[i]) * f,
+           lit: !!t.lit[Math.round(x)], seen: !!t.seen[Math.round(x)] };
+}
+
+const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const fists = (deg) => { const n = Math.max(1, Math.round(deg / 10)); return `${n} fist${n > 1 ? "s" : ""}`; };
+
+// What to say and draw at `now`. One fist at arm's length covers about 10 degrees.
+export function state(now) {
+  const p = L.pass, m = core.moments(p);
+  const compass = L.heading !== null, H = compass ? L.heading : (L.facing === null ? 0 : L.facing), knows = compass || L.facing !== null;
+  const cur = at(now);
+  let phase;
+  if (now < m.first.t) phase = "before";
+  else if (now > p.set.t || !cur) phase = now > m.last.t ? "after" : "before";
+  else phase = cur.seen || (!p.visible && cur.lit) ? "during" : (cur.lit ? "bright" : "shadow");
+  if (phase === "bright" && now > m.last.t) phase = "after";
+  const target = phase === "before" ? { az: m.first.az, el: m.first.el } : cur;
+  const nextText = L.next ? `Next visible pass: ${api.dayLabel(core.moments(L.next).first.t, now).toLowerCase()} ${api.hm(core.moments(L.next).first.t)}, look ${core.dir16(core.moments(L.next).first.az)}.` : "";
+  let cue, cue2, hint;
+  if (phase === "before") {
+    const wait = m.first.t - now;
+    cue = `${m.first.why === "rise" ? "Rises" : "Appears"} in ${wait >= 3600000 ? api.until(wait).slice(3) : mmss(wait)}`;
+    cue2 = `Get ready: face ${core.word16(m.first.az)}, look ${m.first.el < 25 ? "low" : fists(m.first.el) + " up"}`;
+    hint = sunHint(m.first.az);
+  } else if (phase === "during") {
+    const turn = core.wrap180(target.az - H);
+    if (knows && Math.abs(turn) > 20) cue = `Turn ${turn < 0 ? "left" : "right"} ${Math.round(Math.abs(turn) / 5) * 5}°`;
+    else if (knows && L.pitch !== null && compass) {
+      const up = target.el - L.pitch;
+      cue = Math.abs(up) <= 10 ? "You're pointing at it" : `Look ${up > 0 ? "up" : "down"} ${fists(Math.abs(up))}`;
+    } else if (knows) cue = `Look up ${fists(target.el)}`;
+    else cue = `Look ${core.dir16(target.az)}, ${fists(target.el)} up`;
+    const left = m.last.t - now;
+    cue2 = `Moving towards the ${core.word16(m.last.az)} · ${m.last.why === "set" ? "sets" : "fades"} in ${mmss(left)}`;
+    hint = p.visible ? "A steady bright star, moving smoothly. Blinking lights are a plane."
+                     : "Not visible to the eye on this pass: the numbers below still follow it.";
+  } else if (phase === "shadow") {
+    cue = p.visible ? "Gone into Earth's shadow" : "In Earth's shadow";
+    cue2 = "It's still up there, just no longer lit by the Sun";
+    hint = nextText;
+  } else if (phase === "bright") {
+    cue = "The sky is too bright"; cue2 = "It's up there, but can't be seen against the sky"; hint = nextText;
+  } else { cue = "Pass over"; cue2 = nextText || "No other visible pass is listed"; hint = ""; }
+  let status;
+  if (compass) {
+    status = L.accuracy !== null && (L.accuracy < 0 || L.accuracy > POOR_ACCURACY) ? "Compass unsure: wave your phone in a figure of 8"
+      : `Compass${L.accuracy !== null ? ` ±${Math.round(L.accuracy)}°` : " on"}`;
+  } else status = L.facing === null ? "No compass: north at the top, tap the way you face" : `No compass: you said you face ${FACING.find((f) => f[1] === L.facing)[0]}`;
+  const nums = (cur && phase !== "after" ? `Bearing ${Math.round(cur.az)}° · Angle ${Math.round(cur.el)}° · ${Math.round(cur.range).toLocaleString("en-GB")} km away`
+    : `${m.first.why === "rise" ? "Rises" : "Appears"} at bearing ${Math.round(m.first.az)}° · highest ${Math.round(m.high.el)}° · ${api.lasts(p.seconds)}`) + ` · ${status}`;
+  return { now, H, compass, knows, phase, cur, target, cue, cue2, hint, nums, status,
+           poor: compass && L.accuracy !== null && (L.accuracy < 0 || L.accuracy > POOR_ACCURACY) };
+}
+
+// Before the pass: when it starts near where the Sun went down (or will come up), the glow is a landmark
+function sunHint(az) {
+  const sun = L.sun;
+  if (!sun || sun.el > -1 || sun.el < -18 || Math.abs(core.wrap180(az - sun.az)) > 40) {
+    return "Find a spot with a clear view that way. Give your eyes a minute to get used to the dark.";
+  }
+  const evening = new Date(L.track.from).getHours() >= 12;
+  return `The ${core.word16(az)} is near where the Sun ${evening ? "set" : "will rise"}: the brighter part of the sky.`;
+}
+
+// ---- drawing -------------------------------------------------------------------------------------------------------
+
+const n1 = (v) => v.toFixed(1);
+function compassSvg(s) {
+  const X = (az) => { const d = core.wrap180(az - s.H); return Math.abs(d) <= 90 ? C + d / 90 * R : null; };
+  const Y = (el) => C - el / 90 * R;
+  const M = (q) => { const x = X(q.az); if (x === null) return null; const y = Y(q.el); return (x - C) ** 2 + (y - C) ** 2 <= R * R ? [x, y] : null; };
+  let g = `<defs><clipPath id="p-look-win"><circle cx="${C}" cy="${C}" r="${R}"/></clipPath></defs>`
+    + `<circle cx="${C}" cy="${C}" r="${RO}" class="k-ring"/>`;
+  for (let a = 0; a < 360; a += 10) {   // the ring's ticks turn with the heading
+    const th = (a - s.H) * RAD, big = a % 90 === 0, r1 = RO - 2, r2 = RO - (big ? 12 : a % 30 === 0 ? 9 : 5);
+    g += `<line x1="${n1(C + r1 * Math.sin(th))}" y1="${n1(C - r1 * Math.cos(th))}" x2="${n1(C + r2 * Math.sin(th))}" y2="${n1(C - r2 * Math.cos(th))}" class="${big ? "k-tick is-big" : "k-tick"}"/>`;
+  }
+  for (const [l, a] of FACING) {
+    const th = (a - s.H) * RAD, r = RO - 20;
+    g += `<text x="${n1(C + r * Math.sin(th))}" y="${n1(C - r * Math.cos(th) + 4)}" text-anchor="middle" class="${l === "N" ? "k-nesw is-north" : "k-nesw"}">${l}</text>`;
+  }
+  // the window: sky above, ground below
+  g += `<g clip-path="url(#p-look-win)"><rect x="${C - R}" y="${C - R}" width="${2 * R}" height="${R}" class="k-sky"/><rect x="${C - R}" y="${C}" width="${2 * R}" height="${R}" class="k-ground"/>`;
+  for (const e of [30, 60]) g += `<line x1="${C - R}" y1="${Y(e)}" x2="${C + R}" y2="${Y(e)}" class="k-grid"/>`;
+  g += `<text x="${C - R + 30}" y="${Y(30) - 3}" class="k-note">3 fists</text><text x="${C - R + 58}" y="${Y(60) - 3}" class="k-note">6 fists</text>`;
+  g += `<line x1="${C - R}" y1="${C}" x2="${C + R}" y2="${C}" class="k-horizon"/><text x="${C}" y="${C + 16}" text-anchor="middle" class="k-note">horizon</text>`;
+  // the path: runs of points inside the window, gold while it can be seen, grey and dashed once in shadow
+  const t = L.track, step = Math.max(1, Math.round(t.az.length / 90)), now = s.now;
+  let run = [], runs = [];
+  for (let i = 0; i < t.az.length; i += step) {
+    const q = M({ az: t.az[i], el: t.el[i] });
+    if (q) run.push({ q, lit: !!t.lit[i], ms: t.from + i * t.step }); else if (run.length) { runs.push(run); run = []; }
+  }
+  if (run.length) runs.push(run);
+  const line = (pts, cls) => (pts.length > 1 ? `<polyline points="${pts.map((x) => `${n1(x.q[0])},${n1(x.q[1])}`).join(" ")}" class="${cls}"/>` : "");
+  for (const r of runs) {
+    const dark = r.findIndex((x) => !x.lit && x.ms > t.from);
+    g += line(dark < 0 ? r : r.slice(0, dark + 1), "k-path") + (dark >= 0 ? line(r.slice(Math.max(0, dark - 1)), "k-path is-shadow") : "");
+    g += line(r.filter((x) => x.ms <= now), "k-path is-past");
+  }
+  if (s.phase === "before") { const q = M(s.target); if (q) g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="5" class="k-start"/>`; }
+  if (s.cur && s.phase !== "after") {
+    const q = M(s.cur), ahead = at(Math.min(t.to, now + 4000)), q2 = ahead ? M(ahead) : null;
+    if (q) {
+      const lit = s.phase === "during";
+      g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="14.8" class="k-glow"/>`;
+      if (lit && q2 && (q2[0] !== q[0] || q2[1] !== q[1])) {
+        const ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]) / RAD;
+        g += `<g transform="translate(${n1(q[0])} ${n1(q[1])}) rotate(${n1(ang)}) scale(1.35)"><path d="${TEARDROP}" class="k-sat" id="p-look-sat"/></g>`;
+      } else g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="7.4" class="${lit ? "k-sat" : "k-sat is-dark"}" id="p-look-sat"/>`;
+    }
+  }
+  if (s.compass && L.pitch !== null && L.pitch > -5) g += `<circle cx="${C}" cy="${n1(Y(Math.min(90, L.pitch)))}" r="9" class="k-aim"/>`;   // where the phone points
+  g += `</g><circle cx="${C}" cy="${C}" r="${R}" class="k-rim"/>`;
+  if (s.target && s.phase !== "after") {   // the gold mark on the ring: the satellite's bearing, even behind you
+    const th = (s.target.az - s.H) * RAD, r = RO - 6;
+    g += `<circle cx="${n1(C + r * Math.sin(th))}" cy="${n1(C - r * Math.cos(th))}" r="6" class="${s.phase === "during" || s.phase === "before" ? "k-mark" : "k-mark is-dark"}" id="p-look-mark"/>`;
+  }
+  g += `<path d="M${C} ${C - RO - 1} l-7 -10 h14z" class="${s.knows ? "k-ahead" : "k-ahead is-off"}"/>`;
+  return g;
+}
+
+function draw(force) {
+  const N = L.nodes;
+  if (!N || !N.root.isConnected || !L.track) return;
+  const s = state(Date.now());
+  if (s.phase !== L.phase) {
+    if (L.phase === "before" && (s.phase === "during" || s.phase === "shadow") && !L.buzzed && navigator.vibrate) { L.buzzed = true; try { navigator.vibrate([200, 100, 200]); } catch (e) { /* not allowed */ } }
+    L.phase = s.phase; force = true;
+    N.root.setAttribute("data-phase", s.phase);
+  }
+  N.cue.textContent = s.cue; N.cue2.textContent = s.cue2; N.hint.textContent = s.hint; N.nums.textContent = s.nums;
+  N.svg.innerHTML = compassSvg(s);
+  N.svg.setAttribute("aria-label", `${s.cue}. ${s.cue2}.`);
+  const key = `${s.compass}|${L.facing}|${L.needsTap}|${L.denied}|${s.poor}`;
+  if (force || key !== N.key) { N.key = key; sensorRow(s); }
+}
+
+// Under the drawing, never on it: the compass's state and what the visitor can do about it
+function sensorRow(s) {
+  const { h, button } = api, N = L.nodes;
+  const kids = [];
+  if (s.poor) kids.push(h("p", { class: "p-look-warn", id: "p-look-warn", role: "status" }, "Wave your phone in a figure of 8 to steady the compass."));
+  if (L.needsTap) kids.push(button("p-look-ask", "Turn on the compass", askPermission, { class: "p-btn is-primary" }));
+  if (!s.compass) {
+    const why = !window.isSecureContext ? "The compass needs a secure (https) page. "
+      : L.denied ? "The compass is switched off for this site. " : L.needsTap ? "" : "No compass found on this device. ";
+    kids.push(h("p", { class: "p-small", id: "p-look-nocompass" }, `${why}North is at the top. Tap the way you're facing:`),
+              h("div", { class: "p-chips", role: "group", "aria-label": "The way you're facing" },
+                FACING.map(([l, a]) => button(`p-look-face-${l}`, l, () => { L.facing = L.facing === a ? null : a; draw(true); },
+                                              { class: "p-chip p-look-face" + (L.facing === a ? " is-on" : ""), "aria-pressed": String(L.facing === a),
+                                                "aria-label": { N: "north", E: "east", S: "south", W: "west" }[l] }))));
+  }
+  N.sensor.replaceChildren(...kids);
+}
+
+// ---- the screen ----------------------------------------------------------------------------------------------------
+
+function setNight(on) {
+  L.night = on;
+  document.body.classList.toggle("st-night", on);
+  const b = document.getElementById("p-look-night");
+  if (b) { b.setAttribute("aria-pressed", String(on)); b.classList.toggle("is-on", on); }
+}
+
+function close() {
+  L.pass = null; L.track = null; L.nodes = null; L.phase = null;
+  if (L.timer) { clearInterval(L.timer); L.timer = null; }
+  unlisten();
+  document.removeEventListener("visibilitychange", onVisible);
+  if (L.lock) { L.lock.release().catch(() => {}); L.lock = null; }
+  setNight(false);
+  api.S.screen = "main";
+  api.render();
+}
+
+function open(p) {
+  const S = api.S, list = (S.sat ? S.result : S.tonight).passes;
+  L.pass = p; L.track = null; L.phase = null; L.buzzed = false; L.facing = null; L.heading = null; L.pitch = null;
+  L.next = list.find((q) => q.visible && q.vis.start.t > core.moments(p).last.t && q !== p) || null;
+  L.declination = L.model ? wmm.declination(L.model, S.place.lat, S.place.lon, 0, wmm.decimalYear(Date.now())) : 0;
+  S.screen = "look";
+  S.worker.postMessage({ type: "track", id: "look", satcatId: p.satcat_id, lat: S.place.lat, lon: S.place.lon,
+                         fromMs: p.rise.t, toMs: p.set.t, stepMs: 1000 });
+  startSensors();
+  wake();
+  document.addEventListener("visibilitychange", onVisible);
+  api.render();
+  L.timer = setInterval(() => { if (!L.nodes || !L.nodes.root.isConnected) { if (L.pass) close(); return; } draw(false); }, 100);
+}
+
+function screen() {
+  const { h, s, button } = api, p = L.pass;
+  const N = L.nodes = { key: null };
+  N.cue = h("div", { class: "p-look-cue", id: "p-look-cue" }, "Working out the path…");
+  N.cue2 = h("div", { class: "p-look-cue2", id: "p-look-cue2" });
+  N.svg = s("svg", { viewBox: "0 -12 300 312", class: "p-look-compass", id: "p-look-compass", role: "img" });
+  N.hint = h("div", { class: "p-look-hint", id: "p-look-hint" });
+  N.nums = h("div", { class: "p-look-nums", id: "p-look-nums" });
+  N.sensor = h("div", { class: "p-look-sensor", id: "p-look-sensor" });
+  N.root = h("div", { class: "p-look", id: "p-look", "data-screen": "look" },
+             h("div", { class: "p-look-top" },
+               button("p-look-back", "← Passes", close, { class: "p-linkbtn" }),
+               h("b", { class: "p-look-name", id: "p-look-name" }, p.name),
+               button("p-look-night", "Night", () => setNight(!L.night), { class: "p-chip", "aria-pressed": "false", title: "Red light keeps your eyes used to the dark" })),
+             N.cue, N.cue2, N.svg, N.hint, N.nums, N.sensor,
+             h("p", { class: "p-small" }, "Hold the phone up in front of you and turn until the gold mark is at the top. Magnets, phone cases with magnets and cars upset a compass."));
+  return N.root;
+}
+
+export async function install(internals, config) {
+  api = internals; core = internals.core;
+  wmm = await import(config.wmmModule);
+  if (config.wmm) {
+    fetch(config.wmm, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((doc) => { L.model = doc; }).catch(() => { L.model = null; });
+  }
+  api.screens.look = screen;
+  api.passActions.push((p, where) => api.button(`p-look-${where}-${p.satcat_id}-${p.rise.t}`, "Look now", () => open(p), { class: "p-btn is-primary" }));
+  api.onWorker((msg) => {
+    if (msg.type !== "track" || msg.id !== "look" || !L.pass) return;
+    L.track = msg.track; L.sun = msg.sun;
+    draw(true);
+  });
+  api.render();
+}
+
+export const internals = { L, state, headingFrom, open, close, draw };

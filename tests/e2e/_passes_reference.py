@@ -96,6 +96,18 @@ def state(sat, obs, ms):
     return angle, bearing, lit, sun_angle < -6.0
 
 
+def at(record, lat, lon, ms):
+    """Where the satellite is at one time: angle above the horizon, bearing, distance in km, lit, dark."""
+    sat, obs = satrec(record), Observer(lat, lon)
+    angle, bearing, lit, dark = state(sat, obs, ms)
+    jd = julian(np.atleast_1d(float(ms)))
+    whole = np.floor(jd)
+    _, pos, _ = sat.sgp4_array(whole, jd - whole)
+    distance = float(np.linalg.norm(to_earth_fixed(pos, jd)[0] - obs.position))
+    return {"angle": float(angle[0]), "bearing": float(bearing[0]), "range": distance, "lit": bool(lit[0]),
+            "dark": bool(dark[0])}
+
+
 def _edge(test, a, b, tol=50.0):
     """The time in (a, b] where `test` first holds (fails at a, holds at b), to tol ms."""
     while b - a > tol:
