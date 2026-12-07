@@ -101,16 +101,19 @@ while "Remember on this device" is ticked, and never put in the address (a link 
   least 6° below the horizon, the satellite lit, for at least 30 s), the star rating, "tonight", and the CSV and
   calendar files. The FAQ's numbers are these constants (a test reads both).
 - `static/passes/passes_worker.js`: a Web Worker that fetches `/data/objects.json` (the tracker's file), builds
-  satellite.js records for the satellites asked about and answers `passes` and `tonight` messages. "Tonight" is the
-  visible passes of the objects with `flag_space_station = 1` (CelesTrak's group, D-043).
+  satellite.js records for the satellites asked about and answers `passes` and `tonight` messages. "Worth looking
+  up" is the passes of the objects with `flag_space_station = 1` (CelesTrak's group, D-043), tonight or for 3, 5 or
+  10 days.
 - `static/passes/passes.js` and `passes.css`: the screens (location, passes as cards or a table, the picker). The
-  satellite picker is the tracker's list, `assets/07_search.js`, with `data-pick="event"`.
+  satellite picker is the tracker's list, `assets/07_search.js`, with `data-pick="event"`. A screen opened on the
+  page (Look now, Replay, the picker, the place) pushes a history entry at the same address, so the phone's Back
+  button closes it.
 - Reference data (D-082): `[[data]]` entries in `vendor/cesium.lock` are fetched, verified and transformed by
   `vendor/fetch.py` into `static/vendor/<name>-<version>/`. Today: the IANA time zone table (`zones.json`) for the
   "rough guess from your time zone". The GeoNames place list is not pinned yet; without it the page shows
   coordinates instead of "near <town>".
 - `static/passes/look.js` and `wmm.js`: **Look now** (D-083), the compass view for the moment of a pass. It is
-  loaded after the page and adds its button to each pass. The worker's `track` message gives the pass's path each
+  loaded after the page and adds its button, and **▶ Replay** (the same view on its own clock), to each visible pass. The worker's `track` message gives the pass's path each
   second; the heading comes from the phone's orientation events (Android `deviceorientationabsolute`; iPhone
   `webkitCompassHeading` after `requestPermission()` on a tap) and is corrected to true north with NOAA's World
   Magnetic Model (`wmm.json`, pinned in `vendor/cesium.lock`). Without a compass the visitor taps the way they

@@ -8,8 +8,10 @@ found with the independent predictor (tests/e2e/_passes_reference.py); what the 
 - Magnetic declination: static/passes/wmm.js against the test values NOAA publishes with the model's coefficients.
 - headingFrom(): the bearing and tilt of a phone held up and held flat.
 - The phases: "Rises in", "Turn left/right N°", "Look up N fists", "Gone into Earth's shadow", "Pass over".
-- The drawing: the ring turns with the heading, the gold mark sits at the satellite's bearing, the teardrop points
-  along the path, the shadowed stretch is dashed; no control sits on it.
+- The drawing: the ring turns with the heading, the gold mark sits at the satellite's bearing, the teardrop's round
+  head leads along the path and its point trails, the shadowed stretch is dashed; no control sits on it.
+- Replay (owner, 7 Dec 2026): the same view on a clock of its own, facing the highest point, with Play/Pause, a
+  slider and three speeds; no sensors, no wake lock, no buzz.
 - No compass: north at the top, tap the way you face. Poor accuracy: "figure of 8". Night, wake lock, the buzz.
 - Nothing about the heading is sent anywhere.
 """
@@ -74,15 +76,15 @@ def sat_id():
     return chosen()[0]
 
 
-def look(browser, base_url, at_ms, width=390, height=844, scripts=(MOCKS, NO_ASK)):
-    """Open the Look now view of the_pass() with the clock at at_ms."""
+def look(browser, base_url, at_ms, width=390, height=844, scripts=(MOCKS, NO_ASK), label="Look now"):
+    """Open the Look now view (or with label="▶ Replay", the replay) of the_pass() with the clock at at_ms."""
     v = Visit(browser, base_url, width=width, height=height, now_ms=at_ms, scripts=scripts)
     page = v.open(f"/passes?sat={sat_id()}")
     v.use_time_zone()
     p = the_pass()
     card = page.locator(".p-pass", has=page.locator(".p-time", has_text=re.compile(rf"^{clock_of(p)}$"))).first
     card.locator(".p-pass-head").click()
-    button = page.locator("button:visible", has_text="Look now").first
+    button = page.locator("button:visible", has_text=label).first
     expect(button).to_be_visible(timeout=TIMEOUT)
     button.click()
     expect(page.locator("#p-look-compass .k-ring")).to_be_visible(timeout=TIMEOUT)
@@ -225,6 +227,15 @@ def test_during_the_pass_it_says_turn_then_look_up(opened):
     assert marker.evaluate("e => e.tagName") == "path" and marker.get_attribute("d") == "M15 0 L2.6 -5.9 A6.4 6.4 0 1 0 2.6 5.9 Z"
     where = re.match(r"translate\(([\d.]+) ([\d.]+)\) rotate\((-?[\d.]+)\) scale\(1.35\)", marker.evaluate("e => e.parentNode.getAttribute('transform')"))
     assert abs(float(where[1]) - 150) < 6 and abs((150 - float(where[2])) / 112 * 90 - sat["angle"]) < 2.5
+    # the round head leads, the point trails (owner, 7 Dec 2026): the path's point (15, 0) is turned to face away from
+    # where the satellite will be 4 s on, in the drawing's own projection
+    now, heading = page.evaluate("[Date.now(), window.sattrackLook.heading]")
+    a, b = (reference.at(records()[sat_id()], *LONDON, t) for t in (now, now + 4000))
+    xy = lambda q: (150 + ((q["bearing"] - heading + 180) % 360 - 180) / 90 * 112, 150 - q["angle"] / 90 * 112)
+    (x1, y1), (x2, y2) = xy(a), xy(b)
+    import math
+    travel = math.degrees(math.atan2(y2 - y1, x2 - x1))
+    assert near(float(where[3]), travel + 180, 10), (where[3], travel)
     nums = page.locator("#p-look-nums").inner_text()
     got = re.match(r"Bearing (\d+)° · Angle (\d+)° · ([\d,]+) km away · Compass on", nums)
     now = v.page.evaluate("Date.now()")
@@ -370,16 +381,87 @@ def test_the_phone_buzzes_once_when_the_pass_starts(opened):
     assert page.evaluate("window.__look.buzz.length") == 1
 
 
-@pytest.mark.parametrize("width, height", [(360, 740), (390, 844), (1366, 820)])
-def test_look_now_fits_the_screen_and_keeps_controls_off_the_drawing(opened, width, height):
+SLIDE = """(t) => { const s = document.getElementById('p-replay-slider'); s.value = String(t);
+  s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }"""
+
+
+def test_replay_plays_the_pass_on_its_own_clock(opened):
+    """Hours before the pass, "▶ Replay" plays it from rise to set on its own clock (x10 to start with), facing the
+    bearing of its highest point. Play/Pause, the slider and the speeds work; what it shows at a moment agrees with
+    the independent predictor; no compass is asked for, the screen isn't kept awake and the phone doesn't buzz."""
     p = the_pass()
-    v = opened(p["start"] + (p["end"] - p["start"]) * 0.4, width=width, height=height)
+    v = opened(p["start"] - 3 * 3600000, label="▶ Replay")
+    page = v.page
+    L = lambda expr: page.evaluate(f"(() => {{ const L = window.sattrackLook; return {expr}; }})()")
+    requests = len(v.requests)
+    rise = L("L.pass.rise.t")
+    assert L("L.replay.speed") == 10 and L("L.replay.playing") is True
+    assert page.locator("#p-replay-x10").get_attribute("aria-pressed") == "true"
+    page.wait_for_timeout(1500)
+    assert 8000 <= L("L.replay.t") - rise <= 30000   # about ten seconds of the pass for each real one
+    expect(page.locator("#p-replay-play")).to_have_text("❚❚ Pause")
+    # paused, the clock stops
+    page.locator("#p-replay-play").click()
+    expect(page.locator("#p-replay-play")).to_have_text("▶ Play")
+    held = L("L.replay.t")
+    page.wait_for_timeout(500)
+    assert L("L.replay.t") == held
+    assert re.fullmatch(r"\d\d:\d\d:\d\d", page.locator("#p-replay-clock").inner_text())
+    # it faces the bearing of the highest point: that is at the top of the ring
+    high = reference.at(records()[sat_id()], *LONDON, L("L.pass.vis.peak.t"))
+    assert near(L("L.replay.H"), high["bearing"], 1)
+    assert near(ring(page)["north"], -high["bearing"], 1.5)
+    assert re.search(r"Facing [a-z-]+, where it is highest$", page.locator("#p-look-nums").inner_text())
+    # the slider moves through the pass: mid-way through the visible part, the view agrees with the reference
+    page.evaluate(SLIDE, int(p["start"] + (p["end"] - p["start"]) * 0.5))
+    t = L("L.replay.t")
+    sat = reference.at(records()[sat_id()], *LONDON, t)
+    got = re.match(r"Bearing (\d+)° · Angle (\d+)° · ([\d,]+) km away", page.locator("#p-look-nums").inner_text())
+    assert near(int(got[1]), sat["bearing"], 2.5) and abs(int(got[2]) - sat["angle"]) <= 1.5
+    assert re.fullmatch(r"[A-Z][a-z-]+, (\d+ fists? up|on the horizon)", page.locator("#p-look-cue").inner_text())
+    assert page.locator("#p-look-cue2").inner_text().startswith("Moving towards the ")
+    assert page.locator("#p-look-sat").evaluate("e => e.tagName") == "path"
+    from datetime import datetime, timezone
+    assert page.locator("#p-replay-clock").inner_text() == datetime.fromtimestamp(t / 1000, tz=timezone.utc).strftime("%H:%M:%S")
+    # the speeds
+    page.locator("#p-replay-x60").click()
+    assert L("L.replay.speed") == 60
+    assert [page.locator(f"#p-replay-x{k}").get_attribute("aria-pressed") for k in (1, 10, 60)] == ["false", "false", "true"]
+    page.locator("#p-replay-x1").click()
+    assert L("L.replay.speed") == 1
+    # to the end: "Pass over", then Play again starts from the rise
+    page.evaluate(SLIDE, L("L.track.to") - 1000)
+    page.locator("#p-replay-play").click()
+    expect(page.locator("#p-replay-play")).to_have_text("↺ Play again", timeout=10_000)
+    assert page.locator("#p-look-cue").inner_text() == "Pass over"
+    assert page.locator("#p-look-cue2").inner_text() == "End of the replay: press Play to watch it again"
+    page.locator("#p-replay-play").click()
+    assert L("L.replay.playing") is True and L("L.replay.t") - L("L.track.from") < 5000
+    # nothing of the moment's own machinery
+    assert page.evaluate("window.__look.wake") == [] and page.evaluate("window.__look.buzz") == []
+    assert L("L.listening") is False and page.locator("#p-look-face-N").count() == 0
+    assert len(v.requests) == requests
+    page.locator("#p-look-back").click()
+    expect(page.locator("#p-title")).to_have_text(re.compile("^Passes of "))
+    assert L("L.replay") is None and L("L.timer") is None
+    assert v.errors == []
+
+
+@pytest.mark.parametrize("width, height, label", [(360, 740, "Look now"), (390, 844, "Look now"), (1366, 820, "Look now"),
+                                                  (360, 740, "▶ Replay"), (1366, 820, "▶ Replay")])
+def test_look_now_fits_the_screen_and_keeps_controls_off_the_drawing(opened, width, height, label):
+    p = the_pass()
+    v = opened(p["start"] + (p["end"] - p["start"]) * 0.4, width=width, height=height, label=label)
     page = v.page
     assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1
     d = page.locator("#p-look-compass").bounding_box()
     assert d["width"] <= width and abs(d["width"] / d["height"] - 300 / 312) < 0.02
-    boxes = page.evaluate("""() => [...document.querySelectorAll('#p-look button')].map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.left, r.top, r.right, r.bottom]; })""")
-    assert {b[0] for b in boxes} >= {"p-look-back", "p-look-night", "p-look-face-N", "p-look-face-E", "p-look-face-S", "p-look-face-W"}
+    boxes = page.evaluate("""() => [...document.querySelectorAll('#p-look button, #p-look input')].map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.left, r.top, r.right, r.bottom]; })""")
+    if label == "Look now":
+        assert {b[0] for b in boxes} >= {"p-look-back", "p-look-night", "p-look-face-N", "p-look-face-E", "p-look-face-S", "p-look-face-W"}
+    else:
+        assert {b[0] for b in boxes} == {"p-look-back", "p-look-night", "p-replay-play", "p-replay-slider",
+                                         "p-replay-x1", "p-replay-x10", "p-replay-x60"}
     for name, left, top, right, bottom in boxes:
         assert right <= width + 1 and left >= -1, name
         if width < 600:
@@ -401,7 +483,7 @@ def test_look_now_is_offered_for_every_listed_pass_and_from_tonights_list(browse
         expect(page.locator("#p-look-compass .k-ring")).to_be_visible(timeout=TIMEOUT)
         assert page.locator("#p-look-name").inner_text() == page.evaluate("window.sattrackLook.pass.name")
         page.locator("#p-look-back").click()
-        expect(page.locator("#p-title")).to_have_text("Worth looking up for tonight")
+        expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
         assert v.errors == []
     finally:
         v.close()
@@ -414,15 +496,18 @@ LOOK_CONTROLS = {
     "p-look-night": "test_night_mode_the_wake_lock_and_the_way_back",
     "p-look-face": "test_with_no_compass_north_is_at_the_top_and_you_tap_the_way_you_face",
     "p-look-ask": "test_an_iphone_asks_on_a_tap_and_warns_when_the_compass_is_unsure",
+    "p-replay-play": "test_replay_plays_the_pass_on_its_own_clock",
+    "p-replay-slider": "test_replay_plays_the_pass_on_its_own_clock",
+    "p-replay-x": "test_replay_plays_the_pass_on_its_own_clock",
 }
 
 
 def test_every_look_now_control_has_an_effect_check(opened):
     p = the_pass()
     seen = set()
-    for scripts in ((MOCKS, NO_ASK), (MOCKS, IOS)):
-        v = opened(p["start"] - 95000, scripts=scripts)
-        seen.update(re.sub(r"^(p-look-face)-.*$", r"\1", i) for i in v.page.evaluate(
+    for scripts, label in (((MOCKS, NO_ASK), "Look now"), ((MOCKS, IOS), "Look now"), ((MOCKS, NO_ASK), "▶ Replay")):
+        v = opened(p["start"] - 95000, scripts=scripts, label=label)
+        seen.update(re.sub(r"^(p-look-face|p-replay-x)[-\d].*$", r"\1", i) for i in v.page.evaluate(
             "[...document.querySelectorAll('#p-look button, #p-look a, #p-look input')].filter(e => e.getBoundingClientRect().width).map(e => e.id || e.textContent)"))
     assert seen == set(LOOK_CONTROLS), seen ^ set(LOOK_CONTROLS)
     assert all(callable(globals().get(name)) for name in LOOK_CONTROLS.values())

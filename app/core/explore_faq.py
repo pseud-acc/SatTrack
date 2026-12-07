@@ -295,7 +295,7 @@ def topics(A):
            "latest public orbit data and the standard SGP4 model. A pass is the time it spends above the angle you "
            "choose: 10, 20 or 40 degrees above your horizon.",
            "Nothing is worked out on SatTrack's server: the Passes page does it on your device."],
-          ("Tonight's passes of the space stations, or any satellite's passes for the next 10 days.",
+          ("What's worth looking up tonight or in the next few days, or any satellite's passes for up to 10 days.",
            "Open Passes", "/passes"), [SPACETRACK]),
         q("Why can I only see some passes?",
           ["Satellites don't make light. NASA says space station sightings come within a few hours of sunrise or "

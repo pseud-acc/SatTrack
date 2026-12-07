@@ -3,14 +3,18 @@
 //
 // The owner's decisions (6 and 7 Dec 2026) this file carries out:
 // - Location needs no typing: a rough guess from the device's time zone (IANA's zone table), "My location" (the
-//   browser's geolocation, asked for only on a tap), "On the map" (tap a world map) or "Exactly" (dials).
+//   browser's geolocation, asked for only on a tap), "On the map" (tap a world map) or "Coordinates" (latitude and longitude dials).
 // - The place is rounded to 0.01 degrees (about 1 km) before anything uses it. It stays in this page's memory, and in
 //   localStorage only while "Remember on this device" is ticked. It is never put in the address, never sent in a
 //   request (the worker gets it in a message) and never logged.
 // - With a satellite chosen (a link's ?sat=<SATCAT number>, or the picker): its passes as cards that open into a
 //   numbers table, a Cards | Table switch with a CSV download, a countdown to the next visible pass.
-// - With none: the place first, then "Worth looking up for tonight", tonight's visible passes of the space stations
-//   group in the app's data (CelesTrak's, D-043), and a link to the tracker's browsable satellite list.
+// - With none: the place first, then "Worth looking up", the passes of the space stations group in the app's data
+//   (CelesTrak's, D-043), and a link to the tracker's browsable satellite list.
+// - The side panel asks "Which satellites" (Worth looking up | One satellite) and "When" (Tonight | 3 | 5 | 10 days)
+//   in every mode (owner, 7 Dec 2026); Visible | All passes and the angle sit under Filters.
+// - The phone's Back button closes a screen opened on the page (Look now, Replay, the picker, the place) instead of
+//   leaving it: such a screen adds one history entry at the same address (stepHistory, below).
 // - Words: the angle filter never says "height" or "altitude"; directions are 16-point compass words.
 //
 // "Look now" (D-083) is static/passes/look.js: when the config names it, it is loaded after the page and adds its
@@ -22,7 +26,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const STORE_KEY = "sattrack.passes.v1";
 const SATCAT = /^[1-9][0-9]{0,8}$/;
 const ANGLE_CHIPS = [[10, "10° clear horizon"], [20, "20° above rooftops"], [40, "40° high only"]];
-const SPAN_CHIPS = [["tonight", "Tonight"], ["5", "5 days"], ["10", "10 days"]];
+const SPAN_CHIPS = [["tonight", "Tonight"], ["3", "3 days"], ["5", "5 days"], ["10", "10 days"]];
 const STEP_NOTES = { 10: "10° ≈ 1,100 km: jump between countries", 1: "1° ≈ 111 km: fine for passes",
                      0.1: "0.1° ≈ 11 km: town level", 0.01: "0.01° ≈ 1 km: as precise as SatTrack keeps it" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -193,7 +197,7 @@ function startWorker() {
     else if (msg.type === "sat") { S.names[msg.satcatId] = msg.sat ? msg.sat.name : null; render(); }
     else if (msg.type === "passes" && msg.id === S.req) { S.busy = false; S.result = { ...msg, nowMs: S.asked.fromMs, asked: S.asked }; render(); }
     else if (msg.type === "tonight" && msg.id === S.req) { S.busy = false; S.tonight = { ...msg, nowMs: S.asked.fromMs, asked: S.asked }; render(); }
-    else if (msg.type === "tonight" && msg.id === "teaser") { S.teaser = msg.passes.slice(0, 3); render(); }
+    else if (msg.type === "tonight" && msg.id === "teaser") { S.teaser = msg.passes.filter((p) => p.visible).slice(0, 3); render(); }
     else if (msg.type === "error") { S.busy = false; if (msg.id !== "teaser") { S.error = "The passes couldn't be worked out. Reload the page to try again."; render(); } }
   };
   w.onerror = () => { S.error = "The pass predictor couldn't start. Reload the page to try again."; S.busy = false; render(); };
@@ -210,7 +214,8 @@ function compute() {
     S.worker.postMessage({ type: "passes", id, satcatId: S.sat, lat: S.place.lat, lon: S.place.lon, fromMs,
                            days: S.span === "tonight" ? null : Number(S.span), minAngle: S.minAngle });
   } else {
-    S.worker.postMessage({ type: "tonight", id, lat: S.place.lat, lon: S.place.lon, nowMs: fromMs, minAngle: S.minAngle });
+    S.worker.postMessage({ type: "tonight", id, lat: S.place.lat, lon: S.place.lon, nowMs: fromMs, minAngle: S.minAngle,
+                           days: S.span === "tonight" ? null : Number(S.span) });
   }
 }
 // The faded preview behind "Set a place to see these": tonight at the time zone's place, never shown as an answer
@@ -228,7 +233,9 @@ function setSat(id) {
   S.sat = id ? Number(id) : null;
   askName();
   S.result = null; S.open = null; S.screen = S.place ? "main" : "place";
-  try { window.history.replaceState(null, "", S.sat ? `/passes?sat=${S.sat}` : "/passes"); } catch (e) { /* the address stays */ }
+  const url = S.sat ? `/passes?sat=${S.sat}` : "/passes";
+  if (inSub()) S.pendingUrl = url;   // picked on the picker: the address changes once its history entry is gone
+  else { try { window.history.replaceState(null, "", url); } catch (e) { /* the address stays */ } }
   if (S.screen === "place") loadReference();
   compute();
   render();
@@ -240,13 +247,14 @@ function listed() {
   const src = S.sat ? S.result : S.tonight;
   if (!src) return { all: [], shown: [], hidden: 0 };
   const all = src.passes;
-  const shown = S.sat && S.filter === "all" ? all : all.filter((p) => p.visible);
+  const shown = S.filter === "all" ? all : all.filter((p) => p.visible);
   return { all, shown, hidden: all.length - shown.length };
 }
 function nextVisible(now) {
   const src = S.sat ? S.result : S.tonight;
   return src ? src.passes.find((p) => p.visible && p.vis.end.t > now) || null : null;
 }
+const spanText = () => (S.span === "tonight" ? "tonight" : `in the next ${S.span} days`);
 function satName() {
   if (S.result && S.result.sat && S.result.sat.satcat_id === S.sat) return S.result.sat.name;
   return S.sat ? (S.names[S.sat] || `SATCAT ${S.sat}`) : null;
@@ -303,10 +311,11 @@ function downloadCsv() {
   const src = S.sat ? S.result : S.tonight, a = src.asked;
   const text = core.csvFor(sorted(listed().shown), {
     satName: S.sat ? satName() : null, satcatId: S.sat, lat: a.lat, lon: a.lon, placeName: S.place.name,
-    onlyVisible: !S.sat || S.filter === "visible", minAngle: a.minAngle, fromMs: a.fromMs,
-    toMs: S.sat && a.span !== "tonight" ? a.fromMs + Number(a.span) * 86400000 : src.window.end,
+    group: S.sat ? null : "the space stations",
+    onlyVisible: S.filter === "visible", minAngle: a.minAngle, fromMs: a.fromMs,
+    toMs: a.span !== "tonight" ? a.fromMs + Number(a.span) * 86400000 : src.window.end,
     epoch: S.sat && S.result.sat ? S.result.sat.epoch : null });
-  download(S.sat ? `sattrack-passes-${S.sat}.csv` : "sattrack-passes-tonight.csv", "text/csv;charset=utf-8", text);
+  download(S.sat ? `sattrack-passes-${S.sat}.csv` : `sattrack-passes-${a.span === "tonight" ? "tonight" : `${a.span}-days`}.csv`, "text/csv;charset=utf-8", text);
 }
 
 // extra buttons for a pass: static/passes/look.js adds "Look now" here once it has loaded
@@ -317,7 +326,8 @@ function actions(p, where) {
   return h("div", { class: "p-actions" },
            passActions.map((add) => add(p, where)),
            button(`p-ics-${where}-${i}`, "Remind me", () => remind(p), { class: "p-btn", title: "Download a calendar file (.ics) for this pass" }),
-           !S.sat && button(`p-all-${where}-${i}`, `All passes of ${p.name}`, () => setSat(p.satcat_id), { class: "p-btn is-ghost" }));
+           !S.sat && button(`p-all-${where}-${i}`, `All passes of ${p.name}`, () => setSat(p.satcat_id), { class: "p-btn is-ghost" }),
+           h("a", { href: `/sat_visualisation#v=1&sat=${p.satcat_id}`, id: `p-globe-${where}-${i}`, class: "p-btn is-ghost" }, "Show on globe"));
 }
 
 function detail(p, where) {
@@ -439,14 +449,25 @@ function angleDrawing() {
 function side(now) {
   const p = S.place, name = satName();
   return h("div", { class: "p-side" },
+           // Which satellites, then when (owner, 7 Dec 2026: "Space stations, tonight" with "Pick one" read as a puzzle,
+           // and the span choice must be there in every mode): two plain choices, each saying what it is
            h("section", { class: "p-block" },
-             h("div", { class: "p-lbl" }, "Satellite"),
-             h("div", { class: "p-satpick" }, h("span", { class: "p-sat-dot", "aria-hidden": "true" }),
-               h("b", { id: "p-sat-name" }, S.sat ? name : "Space stations, tonight"),
-               button("p-sat-change", S.sat ? "Change" : "Pick one", () => { S.screen = "picker"; render(); }, { class: "p-chip" })),
-             S.sat ? h("div", { class: "p-links" },
-                       h("a", { href: `/sat_visualisation#v=1&sat=${S.sat}`, id: "p-back-tracker", class: "p-link" }, "← Show it on the globe"),
-                       button("p-sat-clear", "Tonight's best", () => setSat(null), { class: "p-linkbtn" })) : null),
+             h("div", { class: "p-lbl", id: "p-which-lbl" }, "Which satellites"),
+             h("div", { class: "p-chips", role: "group", "aria-labelledby": "p-which-lbl" },
+               chip("p-which-best", "★ Worth looking up", !S.sat, () => { if (S.sat) setSat(null); }),
+               chip("p-which-one", "One satellite", !!S.sat, () => { S.screen = "picker"; render(); })),
+             S.sat
+               ? [h("div", { class: "p-satpick" }, h("span", { class: "p-sat-dot", "aria-hidden": "true" }),
+                    h("b", { id: "p-sat-name" }, name),
+                    button("p-sat-change", "Change", () => { S.screen = "picker"; render(); }, { class: "p-chip" })),
+                  h("div", { class: "p-links" },
+                    h("a", { href: `/sat_visualisation#v=1&sat=${S.sat}`, id: "p-back-tracker", class: "p-link" }, "Show it on the globe →"))]
+               : h("p", { class: "p-small", id: "p-which-note" },
+                   "The space stations, led by the ISS and China's Tiangong station: big and bright, easy to see with just your eyes.")),
+           h("section", { class: "p-block" },
+             h("div", { class: "p-lbl", id: "p-when-lbl" }, "When"),
+             h("div", { class: "p-chips", role: "group", "aria-labelledby": "p-when-lbl" },
+               SPAN_CHIPS.map(([v, text]) => chip(`p-span-${v}`, text, S.span === v, () => { S.span = v; S.open = null; compute(); render(); })))),
            h("section", { class: "p-block" },
              h("div", { class: "p-lbl" }, "Watching from"),
              h("div", { class: "p-locline" }, h("span", { class: "p-pin", "aria-hidden": "true" }),
@@ -455,14 +476,12 @@ function side(now) {
              rememberBox()),
            h("details", { class: "p-filters", id: "p-filters", open: S.filtersOpen || window.matchMedia("(min-width: 768px)").matches,
                           ontoggle: (e) => { S.filtersOpen = e.target.open; } },
-             h("summary", { class: "p-filters-sum", id: "p-filters-sum" }, `Filters: ${S.sat ? `${S.filter === "visible" ? "visible" : "all passes"} · ${SPAN_CHIPS.find((c) => c[0] === S.span)[1].toLowerCase()} · ` : ""}higher than ${S.minAngle}°`),
-             S.sat ? h("div", { class: "p-block" },
-                       h("div", { class: "p-lbl", id: "p-show-lbl" }, "Show"),
-                       h("div", { class: "p-chips", role: "group", "aria-labelledby": "p-show-lbl" },
-                         chip("p-chip-visible", "Visible", S.filter === "visible", () => { S.filter = "visible"; S.open = null; render(); }),
-                         chip("p-chip-all", "All passes", S.filter === "all", () => { S.filter = "all"; S.open = null; render(); })),
-                       h("div", { class: "p-chips", role: "group", "aria-label": "How far ahead" },
-                         SPAN_CHIPS.map(([v, text]) => chip(`p-span-${v}`, text, S.span === v, () => { S.span = v; S.open = null; compute(); render(); })))) : null,
+             h("summary", { class: "p-filters-sum", id: "p-filters-sum" }, `Filters: ${S.filter === "visible" ? "visible" : "all passes"} · higher than ${S.minAngle}°`),
+             h("div", { class: "p-block" },
+               h("div", { class: "p-lbl", id: "p-show-lbl" }, "Show"),
+               h("div", { class: "p-chips", role: "group", "aria-labelledby": "p-show-lbl" },
+                 chip("p-chip-visible", "Visible", S.filter === "visible", () => { S.filter = "visible"; S.open = null; render(); }),
+                 chip("p-chip-all", "All passes", S.filter === "all", () => { S.filter = "all"; S.open = null; render(); }))),
              h("div", { class: "p-block" },
                h("div", { class: "p-lbl", id: "p-angle-lbl" }, "Only passes that rise higher than"),
                angleDrawing(),
@@ -480,7 +499,7 @@ function rememberBox() {
 
 function summaryLine(L, src) {
   const n = L.shown.length, plural = (k, w) => `${k} ${w}${k === 1 ? "" : (w.endsWith("s") ? "es" : "s")}`;
-  if (!S.sat) return n ? `${plural(n, "visible pass")} tonight` : "";
+  if (!S.sat) return n ? `${S.filter === "visible" ? plural(n, "visible pass") : plural(n, "pass")} ${spanText()}` : "";
   const span = S.span === "tonight" ? "tonight" : `in the next ${S.span} days`;
   const what = S.filter === "visible" ? plural(n, "visible pass") : plural(n, "pass");
   const hidden = S.filter === "visible" && L.hidden ? ` (${L.hidden} not visible hidden)` : "";
@@ -498,7 +517,7 @@ function emptyText(src) {
   if (src.window && src.window.kind === "no-dark" && (!S.sat || S.filter === "visible")) {
     return "The sky doesn't get dark enough here in the next day (the Sun stays less than 6° below the horizon), so no pass is visible to the eye.";
   }
-  if (!S.sat) return "No space station makes a visible pass here tonight. Try again tomorrow, or pick a satellite.";
+  if (!S.sat) return `No space station makes a ${S.filter === "visible" ? "visible " : ""}pass here ${spanText()}. Try a longer time, or pick a satellite.`;
   const span = S.span === "tonight" ? "tonight" : `in the next ${S.span} days`;
   if (S.filter === "visible" && src.passes.length) return `${name} passes ${src.passes.length} time${src.passes.length === 1 ? "" : "s"} ${span}, but never while it is lit and your sky is dark. Choose "All passes" to see them.`;
   return `${name} doesn't rise higher than ${S.minAngle}° above your horizon ${span}.`;
@@ -509,7 +528,7 @@ function mainScreen(now) {
   // a list is shown only for what is asked for now: a change of satellite, place, span or angle shows "Working out"
   const a = src && src.asked;
   const current = !!a && a.sat === S.sat && a.lat === S.place.lat && a.lon === S.place.lon && a.minAngle === S.minAngle
-    && (!S.sat || a.span === S.span);
+    && a.span === S.span;
   const next = current ? nextVisible(now) : null;
   const picked = current ? (L.shown.find((p) => passKey(p) === S.open) || L.shown[0] || null) : null;
   let body;
@@ -522,7 +541,7 @@ function mainScreen(now) {
   return h("div", { class: "p-main" + (picked && S.view === "cards" ? " has-detail" : "") },
            side(now),
            h("div", { class: "p-mid" },
-             h("h1", { class: "p-title", id: "p-title" }, S.sat ? `Passes of ${satName()}` : "Worth looking up for tonight"),
+             h("h1", { class: "p-title", id: "p-title" }, S.sat ? `Passes of ${satName()}` : `Worth looking up ${spanText()}`),
              h("div", { class: "p-tools" },
                h("span", { class: "p-summary", id: "p-summary", role: "status" }, current ? summaryLine(L, src) : ""),
                h("span", { class: "p-seg", role: "group", "aria-label": "Show as" },
@@ -548,14 +567,16 @@ function credits() {
 
 // ---- the location screen -------------------------------------------------------------------------------------------
 
-function tile(id, title, sub, icon, onclick, on) {
+function tile(id, title, sub, icon, onclick, on, viewBox = "0 0 24 24") {
   return h("button", { type: "button", id, "data-k": id, class: "p-tile" + (on ? " is-on" : ""), "aria-pressed": String(!!on), onclick },
-           s("svg", { viewBox: "0 0 24 24", class: "p-tile-ico", "aria-hidden": "true" }, icon), h("b", null, title), h("span", null, sub));
+           s("svg", { viewBox, class: "p-tile-ico", "aria-hidden": "true" }, icon), h("b", null, title), h("span", null, sub));
 }
 const ICONS = {
   geo: () => [s("circle", { cx: 12, cy: 12, r: 3 }), s("circle", { cx: 12, cy: 12, r: 8 }), s("path", { d: "M12 1v4M12 19v4M1 12h4M19 12h4" })],
   map: () => [s("path", { d: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" }), s("path", { d: "M9 4v14M15 6v14" })],
-  dials: () => [s("path", { d: "M8 4v16M16 4v16" }), s("path", { d: "M5 9l3-3 3 3M13 15l3 3 3-3" })],
+  // a gridded globe: the equator, two parallels and one meridian (owner, 7 Dec 2026, option B); drawn on 32 units
+  globe: () => [s("circle", { cx: 16, cy: 16, r: 12 }), s("path", { d: "M4 16h24M6.5 9.5h19M6.5 22.5h19" }),
+                s("ellipse", { cx: 16, cy: 16, rx: 5.5, ry: 12 })],
 };
 
 function startPending() {
@@ -626,7 +647,7 @@ function mapPanel() {
              button("p-map-use", "Show passes", () => setPlace(S.pending.lat, S.pending.lon), { class: "p-btn is-primary is-wide" })));
 }
 
-// "Exactly": two dials. Scroll, drag or tap the arrows; the step chips set how far each move goes
+// "Coordinates" (owner, 7 Dec 2026: was "Exactly"): two dials. Scroll, drag or tap the arrows; the step chips set how far each move goes
 function dialsPanel() {
   const digits = S.step >= 1 ? 0 : S.step >= 0.1 ? 1 : 2;
   const show = (k, v) => `${Math.abs(v).toFixed(digits)}° ${k === "lat" ? (v >= 0 ? "N" : "S") : (v >= 0 ? "E" : "W")}`;
@@ -642,7 +663,7 @@ function dialsPanel() {
     readout.replaceChildren(pendingLine("p-dials-readout"));
   };
   const bump = (k, d) => { S.pending[k] = core.round2(limit(k, Math.round((S.pending[k] + d * S.step) / S.step) * S.step)); refresh(); };
-  const wheel = (k, label) => {
+  const wheel = (k, label, sub) => {
     const v = S.pending[k];
     const value = S.typing === k
       ? h("input", { class: "p-wheel-input", id: `p-type-${k}`, "data-k": `p-type-${k}`, type: "text", inputmode: "decimal", value: String(v),
@@ -665,14 +686,15 @@ function dialsPanel() {
     w.addEventListener("pointermove", (e) => { if (y0 === null) return; const dy = y0 - e.clientY; if (Math.abs(dy) >= 18) { y0 = e.clientY; bump(k, dy > 0 ? 1 : -1); } });
     w.addEventListener("pointerup", () => { y0 = null; });
     w.addEventListener("pointercancel", () => { y0 = null; });
-    return h("div", null, h("div", { class: "p-lbl" }, label), w);
+    return h("div", null, h("div", { class: "p-lbl" }, label), h("div", { class: "p-small p-wheel-sub", id: `p-wheel-sub-${k}` }, sub), w);
   };
   return h("div", { class: "p-panel", id: "p-dials-panel" },
+           h("p", { class: "p-small", id: "p-dials-what" }, "Map coordinates: how far north or south of the equator, and how far east or west of Greenwich."),
            h("div", { class: "p-lbl", id: "p-step-lbl" }, "Step size"),
            h("div", { class: "p-chips", role: "group", "aria-labelledby": "p-step-lbl" },
              [10, 1, 0.1, 0.01].map((v) => chip(`p-step-${String(v).replace(".", "_")}`, `${v}°`, S.step === v, () => { S.step = v; render(); }))),
            h("div", { class: "p-small", id: "p-step-note" }, STEP_NOTES[S.step]),
-           h("div", { class: "p-dials" }, wheel("lat", "Latitude"), wheel("lon", "Longitude")),
+           h("div", { class: "p-dials" }, wheel("lat", "Latitude", "North – south"), wheel("lon", "Longitude", "East – west")),
            readout,
            button("p-dials-use", "Show passes", () => setPlace(S.pending.lat, S.pending.lon), { class: "p-btn is-primary is-wide" }),
            h("div", { class: "p-small" }, "Scroll, drag or tap the arrows. Tap a value to type it; typing is never required."));
@@ -705,7 +727,7 @@ function placeScreen() {
            h("div", { class: "p-tiles" },
              tile("p-tile-geo", "My location", "One tap", ICONS.geo(), useMyLocation, false),
              tile("p-tile-map", "On the map", "Tap a spot", ICONS.map(), () => setMode("map"), S.mode === "map"),
-             tile("p-tile-dials", "Exactly", "Dials", ICONS.dials(), () => setMode("dials"), S.mode === "dials")),
+             tile("p-tile-dials", "Coordinates", "Scroll to set", ICONS.globe(), () => setMode("dials"), S.mode === "dials", "0 0 32 32")),
            S.geo ? h("p", { class: "p-geo", id: "p-geo", role: "status" }, S.geo) : null,
            S.mode === "map" ? mapPanel() : null,
            S.mode === "dials" ? dialsPanel() : null,
@@ -740,6 +762,7 @@ function render() {
   const focus = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute("data-k") : null;
   const shown = S.screen === "picker" ? "picker" : (S.screen === "place" || !S.place) ? "place" : S.screen;
   const scroll = shown === S.shown ? window.scrollY : 0;   // a new screen starts at its top
+  if (S.shown && shown !== S.shown) stepHistory(shown);
   S.shown = shown;
   const now = Date.now();
   let screen;
@@ -755,6 +778,32 @@ function render() {
   window.scrollTo(0, scroll);
 }
 const screens = {};   // further screens by name: static/passes/look.js adds "look"
+const closers = {};   // how to leave such a screen (look.js: stop the sensors and the clock)
+
+// The phone's Back button steps out of a screen opened on this page (Look now, Replay, the satellite picker, changing
+// the place) back to the passes, instead of leaving the page. Each such screen adds one history entry at the same
+// address, so nothing new goes into the URL (the place never does). Leaving it with the page's own button takes the
+// entry away again, so the next Back leaves the page as usual.
+const inSub = () => { try { return !!(window.history.state && window.history.state.passesScreen); } catch (e) { return false; } };
+function stepHistory(shown) {
+  const sub = shown !== "main" && !(shown === "place" && !S.place);
+  try {
+    if (sub) {
+      if (inSub()) window.history.replaceState({ passesScreen: shown }, "");
+      else window.history.pushState({ passesScreen: shown }, "");
+    } else if (inSub() && !S.popping) window.history.back();
+  } catch (e) { /* no history: the page's own buttons still work */ }
+}
+function onPop() {
+  if (!S.el || !S.el.isConnected) return;
+  if (S.pendingUrl) { try { window.history.replaceState(null, "", S.pendingUrl); } catch (e) { /* stays */ } S.pendingUrl = null; }
+  if (inSub() || S.shown === "main" || (S.shown === "place" && !S.place)) return;
+  S.popping = true;
+  try {
+    if (closers[S.screen]) closers[S.screen]();
+    else { S.screen = S.place ? "main" : "place"; S.mode = null; render(); }
+  } finally { S.popping = false; }
+}
 
 function tick() {
   if (!S.el || !S.el.isConnected) { stop(); return; }
@@ -774,10 +823,12 @@ function stop() {
 
 export async function mount(el, cfg) {
   stop();
-  S.el = el; S.cfg = cfg;
+  S.el = el; S.cfg = cfg; S.shown = null; S.pendingUrl = null;
+  if (!S.popListening) { S.popListening = true; window.addEventListener("popstate", onPop); }
   core = core || await import(cfg.core);
   const asked = new URLSearchParams(window.location.search).get("sat");
   S.sat = asked && SATCAT.test(asked) ? Number(asked) : null;
+  S.span = S.sat ? "5" : "tonight";   // a satellite from the tracker: its next 5 days; the suggestions: tonight
   S.result = null; S.tonight = null; S.open = null; S.screen = "main"; S.mode = null; S.error = null;
   if (!S.place) loadSaved();
   el.addEventListener("sattrack-pick", (e) => { if (e.detail && SATCAT.test(String(e.detail.satcat_id))) setSat(e.detail.satcat_id); });
@@ -790,5 +841,5 @@ export async function mount(el, cfg) {
   }
 }
 
-export const internals = { S, render, compute, setPlace, setSat, screens, passActions, h, s, button, hm, hms, until, lasts, dayLabel,
+export const internals = { S, render, compute, setPlace, setSat, screens, closers, passActions, h, s, button, hm, hms, until, lasts, dayLabel,
                            onWorker: (heard) => workerListeners.push(heard), get core() { return core; } };

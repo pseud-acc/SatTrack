@@ -112,9 +112,16 @@ def test_the_scripts_only_requests_are_the_apps_own_files():
 
 
 def test_the_address_carries_the_satellite_and_never_the_place():
+    """The address is written in three ways only: /passes or /passes?sat=<id> (`url`, built from the satellite alone),
+    and the Back-button entries (D-081 amendment, 7 Dec 2026), which keep the same address and hold only the name of
+    the screen."""
     code = source("passes.js")
-    assert re.findall(r"replaceState\(([^;]*)\);", code) == ['null, "", S.sat ? `/passes?sat=${S.sat}` : "/passes"']
-    assert "pushState" not in code and "location.href" not in code and "location.assign" not in code
+    assert re.findall(r'const url = (S.sat[^;]*);', code) == ['S.sat ? `/passes?sat=${S.sat}` : "/passes"']
+    assert sorted(re.findall(r"(replaceState|pushState)\(([^;]*?)\);", code)) == sorted([
+        ("replaceState", 'null, "", url'), ("replaceState", 'null, "", S.pendingUrl'),
+        ("replaceState", '{ passesScreen: shown }, ""'), ("pushState", '{ passesScreen: shown }, ""')])
+    assert re.findall(r"S\.pendingUrl = ([^;]*);", code) == ["url", "null", "null"]
+    assert "location.href" not in code and "location.assign" not in code
     assert "console." not in code   # never logged
 
 

@@ -1581,6 +1581,11 @@ until magnitudes arrive (open point 1). "Next visible from <place>" on the track
 within 0.05 degrees, the same passes visible (12 satellites, 2 days, 3 places). A recorded visit carries the place
 in no request. Device checklist at 360, 390 and 430 px with real touch events.
 
+**Amended 2026-12-07** (owner, after the first preview; details in the record): the side panel asks "Which
+satellites" (Worth looking up | One satellite) and "When" (Tonight | 3 | 5 | 10 days) in both modes, with Visible |
+All passes in both; the phone's Back button closes a screen opened on the page through history entries at the same
+address (the address still carries only the satellite); every pass links to the tracker.
+
 ## D-082 Reference data for the pass predictor: IANA time zones pinned; GeoNames not yet pinnable
 **Status:** Accepted for the IANA Time Zone Database and the mechanism; **open** for GeoNames (owner to choose).
 **Component:** `vendor/cesium.lock`, `vendor/fetch.py`, `static/vendor/`, the Passes page's location screen.
@@ -1636,3 +1641,7 @@ smoothing, are to check outdoors. Sensors need HTTPS or localhost. The model is 
 
 **Evidence.** `wmm.js` within 0.005° of NOAA's ten published test values; with mocked sensors the instruction, ring,
 gold mark and numbers agree with the independent Python predictor; 360 and 390 px layouts.
+
+**Amended 2026-12-07** (owner, after the first preview; details in the record): **Replay**, the same view on a clock
+of its own (Play/Pause, a slider, Real time/×10/×60), facing the pass's highest point, with no sensors, wake lock or
+buzz; and the teardrop turned so its round head leads and its point trails.

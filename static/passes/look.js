@@ -5,7 +5,7 @@
 // horizon across the middle; the window spans 90 degrees of bearing either side of straight ahead; an outer ring
 // with ticks and N, E, S, W that turns with the heading; a fixed teal marker at the top for straight ahead; a gold
 // mark on the ring always at the satellite's bearing. The path is gold, the part already travelled dimmed, the part
-// after it enters the Earth's shadow grey and dashed. The satellite is a teardrop pointing the way it travels.
+// after it enters the Earth's shadow grey and dashed. The satellite is a teardrop, round head first, its point trailing.
 //
 // Sensors (all need a secure context: https, or localhost when developing):
 // - Where the browser has DeviceOrientationEvent.requestPermission() (iPhones, and newer Chrome), it is called from
@@ -19,6 +19,10 @@
 // - No compass: north is at the top and the visitor taps the way they face.
 // The screen is kept awake while the view is open (Screen Wake Lock) and the phone buzzes at the start of the pass
 // where the browser allows it. Nothing here sends anything: the heading stays in the page like the place.
+//
+// Replay (owner, 7 Dec 2026) is the same view on a clock of its own: "▶ Replay" on a pass plays it from rise to set
+// (real time, x10 or x60, a slider to move through it), facing the bearing of its highest point; no sensors, no wake
+// lock, no buzz.
 //
 // The drawing is written as SVG text from numbers only (bearings, angles); no string from the data goes into it.
 
@@ -34,7 +38,12 @@ const L = window.sattrackLook = {
   heading: null, accuracy: null, pitch: null, source: null,   // source: "ios", "android" or null
   facing: null, needsTap: false, denied: false, declination: 0, model: null,
   night: false, lock: null, timer: null, phase: null, buzzed: false, nodes: null, listening: false, lastEvent: 0,
+  // Replay (owner, 7 Dec 2026; D-083 amendment): the same view on a clock of its own, facing the pass's highest point, no sensors.
+  // {t, speed, playing, H, last}: t is the replay's time (ms), speed how many seconds pass per real second.
+  replay: null,
 };
+const SPEEDS = [[1, "Real time"], [10, "×10"], [60, "×60"]];
+const hms = (ms) => { const d = new Date(ms), z = (v) => String(v).padStart(2, "0"); return `${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
 
 // ---- sensors -------------------------------------------------------------------------------------------------------
 
@@ -132,8 +141,9 @@ const fists = (deg) => { const n = Math.max(1, Math.round(deg / 10)); return `${
 
 // What to say and draw at `now`. One fist at arm's length covers about 10 degrees.
 export function state(now) {
-  const p = L.pass, m = core.moments(p);
-  const compass = L.heading !== null, H = compass ? L.heading : (L.facing === null ? 0 : L.facing), knows = compass || L.facing !== null;
+  const p = L.pass, m = core.moments(p), rp = L.replay;
+  const compass = !rp && L.heading !== null;
+  const H = rp ? rp.H : compass ? L.heading : (L.facing === null ? 0 : L.facing), knows = !!rp || compass || L.facing !== null;
   const cur = at(now);
   let phase;
   if (now < m.first.t) phase = "before";
@@ -150,7 +160,10 @@ export function state(now) {
     hint = sunHint(m.first.az);
   } else if (phase === "during") {
     const turn = core.wrap180(target.az - H);
-    if (knows && Math.abs(turn) > 20) cue = `Turn ${turn < 0 ? "left" : "right"} ${Math.round(Math.abs(turn) / 5) * 5}°`;
+    if (rp) {
+      const w = core.word16(target.az);
+      cue = `${w[0].toUpperCase()}${w.slice(1)}, ${target.el < 5 ? "on the horizon" : `${fists(target.el)} up`}`;
+    } else if (knows && Math.abs(turn) > 20) cue = `Turn ${turn < 0 ? "left" : "right"} ${Math.round(Math.abs(turn) / 5) * 5}°`;
     else if (knows && L.pitch !== null && compass) {
       const up = target.el - L.pitch;
       cue = Math.abs(up) <= 10 ? "You're pointing at it" : `Look ${up > 0 ? "up" : "down"} ${fists(Math.abs(up))}`;
@@ -167,8 +180,10 @@ export function state(now) {
   } else if (phase === "bright") {
     cue = "The sky is too bright"; cue2 = "It's up there, but can't be seen against the sky"; hint = nextText;
   } else { cue = "Pass over"; cue2 = nextText || "No other visible pass is listed"; hint = ""; }
+  if (rp && phase === "after") { cue2 = "End of the replay: press Play to watch it again"; hint = nextText; }
   let status;
-  if (compass) {
+  if (rp) status = `Facing ${core.word16(rp.H)}, where it is highest`;
+  else if (compass) {
     status = L.accuracy !== null && (L.accuracy < 0 || L.accuracy > POOR_ACCURACY) ? "Compass unsure: wave your phone in a figure of 8"
       : `Compass${L.accuracy !== null ? ` ±${Math.round(L.accuracy)}°` : " on"}`;
   } else status = L.facing === null ? "No compass: north at the top, tap the way you face" : `No compass: you said you face ${FACING.find((f) => f[1] === L.facing)[0]}`;
@@ -231,7 +246,9 @@ function compassSvg(s) {
       const lit = s.phase === "during";
       g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="14.8" class="k-glow"/>`;
       if (lit && q2 && (q2[0] !== q[0] || q2[1] !== q[1])) {
-        const ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]) / RAD;
+        // the round head leads and the point trails behind, like a comet's tail (owner, 7 Dec 2026: point-first read
+        // as going the wrong way)
+        const ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]) / RAD + 180;
         g += `<g transform="translate(${n1(q[0])} ${n1(q[1])}) rotate(${n1(ang)}) scale(1.35)"><path d="${TEARDROP}" class="k-sat" id="p-look-sat"/></g>`;
       } else g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="7.4" class="${lit ? "k-sat" : "k-sat is-dark"}" id="p-look-sat"/>`;
     }
@@ -249,9 +266,11 @@ function compassSvg(s) {
 function draw(force) {
   const N = L.nodes;
   if (!N || !N.root.isConnected || !L.track) return;
-  const s = state(Date.now());
+  const rp = L.replay;
+  const s = state(rp ? rp.t : Date.now());
+  if (rp) replayControls();
   if (s.phase !== L.phase) {
-    if (L.phase === "before" && (s.phase === "during" || s.phase === "shadow") && !L.buzzed && navigator.vibrate) { L.buzzed = true; try { navigator.vibrate([200, 100, 200]); } catch (e) { /* not allowed */ } }
+    if (!rp && L.phase === "before" && (s.phase === "during" || s.phase === "shadow") && !L.buzzed && navigator.vibrate) { L.buzzed = true; try { navigator.vibrate([200, 100, 200]); } catch (e) { /* not allowed */ } }
     L.phase = s.phase; force = true;
     N.root.setAttribute("data-phase", s.phase);
   }
@@ -259,7 +278,59 @@ function draw(force) {
   N.svg.innerHTML = compassSvg(s);
   N.svg.setAttribute("aria-label", `${s.cue}. ${s.cue2}.`);
   const key = `${s.compass}|${L.facing}|${L.needsTap}|${L.denied}|${s.poor}`;
-  if (force || key !== N.key) { N.key = key; sensorRow(s); }
+  if (!rp && (force || key !== N.key)) { N.key = key; sensorRow(s); }
+}
+
+// ---- replay --------------------------------------------------------------------------------------------------------
+
+// The replay runs from the rise to a second past the set, so its last moment shows "Pass over"
+const replayEnd = () => L.track.to + 1000;
+// The replay's own clock, moved on by the screen's 10-a-second timer
+function advance() {
+  const rp = L.replay, now = performance.now();
+  if (rp && rp.playing && L.track && !rp.dragging) {
+    rp.t = Math.min(replayEnd(), rp.t + (now - rp.last) * rp.speed);
+    if (rp.t >= replayEnd()) rp.playing = false;
+  }
+  if (rp) rp.last = now;
+}
+function play() {
+  const rp = L.replay;
+  if (!rp || !L.track) return;
+  if (!rp.playing && rp.t >= replayEnd()) rp.t = L.track.from;   // at the end: from the start again
+  rp.playing = !rp.playing; rp.last = performance.now();
+  draw(true);
+}
+function setSpeed(v) {
+  L.replay.speed = v;
+  for (const [k] of SPEEDS) {
+    const b = document.getElementById(`p-replay-x${k}`);
+    if (b) { b.classList.toggle("is-on", k === v); b.setAttribute("aria-pressed", String(k === v)); }
+  }
+}
+function replayControls() {
+  const N = L.nodes, rp = L.replay, t = L.track;
+  if (!N.clock) return;
+  N.clock.textContent = hms(rp.t);
+  N.play.textContent = rp.playing ? "❚❚ Pause" : (rp.t >= replayEnd() ? "↺ Play again" : "▶ Play");
+  N.play.setAttribute("aria-pressed", String(rp.playing));
+  N.slider.min = String(t.from); N.slider.max = String(replayEnd());
+  if (!rp.dragging) N.slider.value = String(Math.round(rp.t));
+  N.slider.setAttribute("aria-valuetext", hms(rp.t));
+}
+function replayRow() {
+  const { h, button } = api, N = L.nodes, rp = L.replay;
+  N.clock = h("div", { class: "p-replay-clock", id: "p-replay-clock", "aria-live": "off" }, "--:--:--");
+  N.play = button("p-replay-play", "▶ Play", play, { class: "p-btn is-primary p-replay-play" });
+  N.slider = h("input", { type: "range", id: "p-replay-slider", class: "p-replay-slider", step: "1000", "aria-label": "Time in the pass",
+                          oninput: (e) => { rp.t = Number(e.target.value); rp.dragging = true; draw(true); },
+                          onchange: () => { rp.dragging = false; rp.last = performance.now(); } });
+  return h("div", { class: "p-replay", id: "p-replay" },
+           h("div", { class: "p-replay-row" }, N.play, N.clock),
+           N.slider,
+           h("div", { class: "p-chips p-replay-speeds", role: "group", "aria-label": "Replay speed" },
+             SPEEDS.map(([v, text]) => button(`p-replay-x${v}`, text, () => setSpeed(v),
+                                              { class: "p-chip" + (rp.speed === v ? " is-on" : ""), "aria-pressed": String(rp.speed === v) }))));
 }
 
 // Under the drawing, never on it: the compass's state and what the visitor can do about it
@@ -290,7 +361,7 @@ function setNight(on) {
 }
 
 function close() {
-  L.pass = null; L.track = null; L.nodes = null; L.phase = null;
+  L.pass = null; L.track = null; L.nodes = null; L.phase = null; L.replay = null;
   if (L.timer) { clearInterval(L.timer); L.timer = null; }
   unlisten();
   document.removeEventListener("visibilitychange", onVisible);
@@ -300,19 +371,22 @@ function close() {
   api.render();
 }
 
-function open(p) {
+function open(p, mode) {
   const S = api.S, list = (S.sat ? S.result : S.tonight).passes;
   L.pass = p; L.track = null; L.phase = null; L.buzzed = false; L.facing = null; L.heading = null; L.pitch = null;
+  L.replay = mode === "replay" ? { t: p.rise.t, speed: 10, playing: true, H: core.moments(p).high.az, last: performance.now(), dragging: false } : null;
   L.next = list.find((q) => q.visible && q.vis.start.t > core.moments(p).last.t && q !== p) || null;
   L.declination = L.model ? wmm.declination(L.model, S.place.lat, S.place.lon, 0, wmm.decimalYear(Date.now())) : 0;
   S.screen = "look";
   S.worker.postMessage({ type: "track", id: "look", satcatId: p.satcat_id, lat: S.place.lat, lon: S.place.lon,
                          fromMs: p.rise.t, toMs: p.set.t, stepMs: 1000 });
-  startSensors();
-  wake();
-  document.addEventListener("visibilitychange", onVisible);
+  if (!L.replay) {   // a replay needs no compass and doesn't keep the screen on
+    startSensors();
+    wake();
+    document.addEventListener("visibilitychange", onVisible);
+  }
   api.render();
-  L.timer = setInterval(() => { if (!L.nodes || !L.nodes.root.isConnected) { if (L.pass) close(); return; } draw(false); }, 100);
+  L.timer = setInterval(() => { if (!L.nodes || !L.nodes.root.isConnected) { if (L.pass) close(); return; } advance(); draw(false); }, 100);
 }
 
 function screen() {
@@ -329,8 +403,10 @@ function screen() {
                button("p-look-back", "← Passes", close, { class: "p-linkbtn" }),
                h("b", { class: "p-look-name", id: "p-look-name" }, p.name),
                button("p-look-night", "Night", () => setNight(!L.night), { class: "p-chip", "aria-pressed": "false", title: "Red light keeps your eyes used to the dark" })),
-             N.cue, N.cue2, N.svg, N.hint, N.nums, N.sensor,
-             h("p", { class: "p-small" }, "Hold the phone up in front of you and turn until the gold mark is at the top. Magnets, phone cases with magnets and cars upset a compass."));
+             N.cue, N.cue2, N.svg, L.replay ? replayRow() : null, N.hint, N.nums, N.sensor,
+             h("p", { class: "p-small" }, L.replay
+               ? `A replay of the pass as you'd see it facing ${core.word16(L.replay.H)}, the way it is highest. The ring shows the compass directions; the gold mark on it is the satellite's bearing. Drag the slider to move through the pass.`
+               : "Hold the phone up in front of you and turn until the gold mark is at the top. Magnets, phone cases with magnets and cars upset a compass."));
   return N.root;
 }
 
@@ -341,7 +417,10 @@ export async function install(internals, config) {
     fetch(config.wmm, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((doc) => { L.model = doc; }).catch(() => { L.model = null; });
   }
   api.screens.look = screen;
-  api.passActions.push((p, where) => api.button(`p-look-${where}-${p.satcat_id}-${p.rise.t}`, "Look now", () => open(p), { class: "p-btn is-primary" }));
+  api.closers.look = close;   // the phone's Back button closes Look now / Replay like "← Passes"
+  // visible passes only (owner, 7 Dec 2026): there is nothing to look at on the others
+  api.passActions.push((p, where) => p.visible && api.button(`p-replay-${where}-${p.satcat_id}-${p.rise.t}`, "▶ Replay", () => open(p, "replay"), { class: "p-btn", title: "Watch the pass play out, sped up" }));
+  api.passActions.push((p, where) => p.visible && api.button(`p-look-${where}-${p.satcat_id}-${p.rise.t}`, "Look now", () => open(p), { class: "p-btn is-primary" }));
   api.onWorker((msg) => {
     if (msg.type !== "track" || msg.id !== "look" || !L.pass) return;
     L.track = msg.track; L.sun = msg.sun;

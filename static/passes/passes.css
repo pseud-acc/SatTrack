@@ -35,6 +35,7 @@
 .p-btn.is-primary { background: var(--st-accent); border-color: var(--st-accent); color: var(--st-on-accent); }
 .p-btn.is-primary:hover { background: var(--st-accent-hi); border-color: var(--st-accent-hi); }
 .p-btn.is-ghost { background: transparent; border-color: var(--st-control); }
+a.p-btn { text-decoration: none; color: inherit; white-space: nowrap; }   /* a link that looks like the buttons beside it */
 .p-btn.is-wide { flex: 2 1 0; }
 .p-btn.is-small { font-size: var(--st-fs-sm); }
 .p-btn:disabled { color: var(--st-faint); border-style: dashed; background: transparent; cursor: not-allowed; }
@@ -160,6 +161,7 @@ button.p-pass-head:hover { background: var(--st-hover); }
 .p-tile.is-on { border-color: var(--st-accent); background: var(--st-accent-soft); }
 .p-tile span { font-weight: 400; font-size: 11px; color: var(--st-muted); }
 .p-tile-ico { width: 24px; height: 24px; fill: none; stroke: var(--st-accent-hi); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.p-tile-ico[viewBox="0 0 32 32"] { stroke-width: 2.2; }   /* the gridded globe, drawn on 32 units */
 .p-geo { margin: var(--st-2) 0 0; font-size: var(--st-fs-sm); }
 .p-panel { margin-top: var(--st-3); background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 8px; padding: var(--st-3); }
 .p-panel .p-locline { margin-top: var(--st-2); }
@@ -176,6 +178,7 @@ button.p-pass-head:hover { background: var(--st-hover); }
 .p-dials { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: var(--st-2); }
 .p-wheel { background: var(--st-raised); border: 1px solid var(--st-control); border-radius: 8px; text-align: center;
   user-select: none; touch-action: none; cursor: ns-resize; overflow: hidden; }
+.p-wheel-sub { margin: -2px 0 var(--st-1); }   /* "North – south" under Latitude */
 .p-wheel-ghost { color: var(--st-faint); font-size: var(--st-fs-sm); line-height: 22px; }
 .p-wheel-val, .p-wheel-input { display: block; width: 100%; min-height: var(--p-touch); border: 0; border-block: 1px solid var(--st-line);
   background: var(--st-accent-soft); color: var(--st-fg); font: 700 22px var(--st-font); text-align: center; padding: 0; }
@@ -231,6 +234,13 @@ button.p-pass-head:hover { background: var(--st-hover); }
 .p-look-warn { margin: 0 0 var(--st-2); padding: var(--st-2) var(--st-3); border: 1px solid var(--p-gold-line); border-radius: 8px;
   background: var(--p-gold-soft); font-size: var(--st-fs-sm); }
 .p-look-top .p-chip.is-on { background: var(--st-error); border-color: var(--st-error); color: var(--st-on-accent); }
+/* Replay (prototype): play, the replay's clock, a slider through the pass and the speed, under the drawing */
+.p-replay { margin: var(--st-2) 0; }
+.p-replay-row { display: flex; align-items: center; justify-content: center; gap: var(--st-3); }
+.p-replay-play { min-width: 128px; }
+.p-replay-clock { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.p-replay-slider { display: block; width: 100%; min-height: var(--p-touch); margin: var(--st-1) 0; accent-color: var(--p-gold); }
+.p-replay-speeds { justify-content: center; }
 
 /* the drawing */
 .p-look-compass text { font-family: var(--st-font); }

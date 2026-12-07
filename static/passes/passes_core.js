@@ -323,7 +323,7 @@ export function csvFor(passes, ctx) {
   };
   const why = { rise: "rises", set: "sets", shadow: "earth_shadow", dusk: "sky_gets_dark", dawn: "sky_gets_light" };
   const notes = [
-    `SatTrack pass predictions${ctx.satName ? ` for ${ctx.satName} (SATCAT ${ctx.satcatId})` : ": tonight's passes of the space stations"}`,
+    `SatTrack pass predictions${ctx.satName ? ` for ${ctx.satName} (SATCAT ${ctx.satcatId})` : `: passes of ${ctx.group || "the space stations"}`}`,
     `Seen from ${formatPlace(ctx.lat, ctx.lon)} (rounded to 0.01 degrees, about 1 km)${ctx.placeName ? `, ${ctx.placeName}` : ""}`,
     `${ctx.onlyVisible ? "Visible passes" : "All passes"} that rise higher than ${ctx.minAngle} degrees above the horizon, `
       + `from ${isoSeconds(ctx.fromMs)} to ${isoSeconds(ctx.toMs)}. Times are UTC.`,
