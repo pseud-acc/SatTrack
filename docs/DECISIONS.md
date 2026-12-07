@@ -53,7 +53,7 @@ Read the records a feature touches before scoping it.
 | [D-039](#d-039-celestrak-groups-at-most-once-a-day-and-no-request-for-20-hours-after-a-refusal) | CelesTrak groups: at most once a day, and no request for 20 hours after a refusal | Accepted | 2026-11-23 | [record](decisions/D-039-celestrak-group-fetch-cadence.md) |
 | [D-040](#d-040-celestrak-groups-raw-tables-in-the-warehouse-replaced-all-or-nothing-never-holding-a-unit) | CelesTrak groups: raw tables in the warehouse, replaced all or nothing, never holding a unit | Accepted | 2026-11-23 | [record](decisions/D-040-celestrak-groups-storage-and-failure.md) |
 | [D-041](#d-041-security-headers-ship-with-the-viewer-flag-cesium-needs-a-decision-before-the-csp-is-enforced) | Security headers ship with the viewer flag; Cesium needs a decision before the CSP is enforced | Accepted | 2026-11-24 | [record](decisions/D-041-security-headers-report-only.md) |
-| [D-042](#d-042-ci-checks-the-viewers-start-up-with-fixed-budgets-and-a-same-runner-comparison-against-the-target-branch) | CI checks the viewer's start-up with fixed budgets and a same-runner comparison against the target branch | Accepted | 2026-11-24 | [record](decisions/D-042-ci-first-positions-threshold.md) |
+| [D-042](#d-042-ci-checks-the-viewers-start-up-with-fixed-budgets-and-a-same-runner-comparison-against-the-target-branch) | CI checks the viewer's start-up with fixed budgets and a same-runner comparison against the target branch | Accepted; comparison rule amended 2026-12-07 (proposed, #136) | 2026-11-24 | [record](decisions/D-042-ci-first-positions-threshold.md) |
 | [D-043](#d-043-flag-space-stations-from-celestraks-stations-group) | Flag space stations from CelesTrak's `stations` group | Accepted | 2026-11-24 | [record](decisions/D-043-space-station-flag-from-celestrak.md) |
 | [D-044](#d-044-app-design-direction-deep-navy-left-filter-panel-own-design-tokens-on-plain-bootstrap-5) | App design direction: deep navy, left filter panel, own design tokens on plain Bootstrap 5 | Accepted | 2026-11-24 | [record](decisions/D-044-app-design-direction.md) |
 | [D-045](#d-045-colour-by-menu-gets-its-own-task-straight-after-33) | "Colour by" menu gets its own task straight after 3.3 | Accepted | 2026-11-24 | [record](decisions/D-045-colour-by-menu-own-task.md) |
@@ -690,6 +690,15 @@ failure names the phase.
 
 **Consequences.** ~2 minutes more CI on pull requests. #70 has no baseline (main has no viewer). Issue #72: anchored
 baseline for gradual drift, data-growth checks, #70's laptop figures as the first anchor.
+
+**Amended 2026-12-07 (proposed, issue #136).** The comparison failed 5 of 105 PR runs on unchanged start-up code: a
+visit on a busy runner now and then gains 200-500 ms building the records, and the median of 3 moved when two of the
+three were hit. Now: 5 visits a side, each phase compared on the lower quartile (second fastest), and a flagged round
+confirmed by 5 more visits a side before failing, the verdict from all 10. Limits unchanged (20% and 150 ms). On a noise
+model fitted to those 105 runs: false failures from ~5% to under 0.01% (0.3% if slow patches last a
+whole round); a +300 ms slow-down still fails 99% of the time
+(+250 ms: 90%). ~10-20 s more CI, ~20 s more on a flagged run. Rule and simulation: `tests/e2e/startup_stats.py`,
+`tests/e2e/test_startup_stats.py`; evidence in the record.
 
 ## D-043 Flag space stations from CelesTrak's `stations` group
 **Status:** Accepted, 2026-11-24 (owner). Partly supersedes D-026 ("every other group is excluded"). **Component:**
