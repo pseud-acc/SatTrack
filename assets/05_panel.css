@@ -271,16 +271,17 @@
   background: var(--st-control); color: var(--st-fg); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums;
 }
 .st-search-top:hover { background: var(--st-hover); }
-/* The group links are pills like the Passes chips (owner, 7 Dec 2026, option B): the group in view is "on" */
+/* The group links look like the Passes card buttons (owner, 7 Dec 2026, option A): the name on the left, the count
+   on the right, two to a row on a phone; the group in view (or last tapped) is "on", ringed in the accent colour */
 .st-search-jump-link {
-  display: inline-flex; align-items: center; gap: 0.35em; min-height: 32px; padding: 4px 14px;
-  border: 1px solid var(--st-control); border-radius: var(--st-r-pill); background: var(--st-raised);
-  color: var(--st-fg); font-size: var(--st-fs-xs); font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums;
+  display: inline-flex; flex: 1 1 140px; align-items: center; justify-content: space-between; gap: var(--st-2);
+  min-height: 32px; padding: 4px var(--st-2); border: 1px solid var(--st-control); border-radius: var(--st-r);
+  background: var(--st-raised); color: var(--st-fg); font-size: var(--st-fs-xs); font-weight: 600; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.st-search-jump-count { color: var(--st-muted); }
+.st-search-jump-count { color: var(--st-muted); font-weight: 400; }
 .st-search-jump-link:hover { background: var(--st-hover); }
-.st-search-jump-link.is-on { background: var(--st-accent); border-color: var(--st-accent); color: var(--st-on-accent); font-weight: 600; }
-.st-search-jump-link.is-on .st-search-jump-count { color: var(--st-on-accent); }
+.st-search-jump-link.is-on { border-color: var(--st-accent); box-shadow: inset 0 0 0 1px var(--st-accent); }
 @media (pointer: coarse) { .st-search-jump-link { min-height: 44px; } }
 .st-search-top { width: 100%; margin-bottom: var(--st-1); color: var(--st-accent-hi); }
 .st-search-heading {

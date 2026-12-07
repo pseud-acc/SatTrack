@@ -340,16 +340,20 @@ def test_browsing_shows_groups_and_jumps_to_debris(page, viewer_url):
     expect(page.locator(".st-search-top")).to_be_visible()
     expect(page.locator(".st-search-heading").first).to_have_text(f"Debris · {n_debris:,}")
     assert records[int(page.locator(".st-search-row").first.get_attribute("data-id"))]["object_type"] == "DEBRIS"
-    # pills like the Passes chips (owner, 7 Dec 2026): the tapped group is "on", in the accent colour
+    # like the Passes card buttons (owner, 7 Dec 2026, option A): the tapped group is "on", ringed in the accent
+    # colour, not filled; the count sits on the right in a quieter colour
     assert on() == ["Debris"] and jump.get_attribute("aria-current") == "true"
-    style = lambda l: l.evaluate("e => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderRadius, s.fontWeight, s.whiteSpace]; }")
-    accent = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--st-accent').trim()")
-    bg, radius, weight, wrap = style(jump)
-    assert weight == "600" and wrap == "nowrap" and float(radius.rstrip("px")) >= 14
-    rgb = tuple(int(accent[i:i + 2], 16) for i in (1, 3, 5))
-    assert bg == f"rgb({rgb[0]}, {rgb[1]}, {rgb[2]})", (bg, accent)
+    style = lambda l: l.evaluate("""e => { const s = getComputedStyle(e), c = getComputedStyle(e.querySelector('.st-search-jump-count'));
+      return [s.backgroundColor, s.borderTopColor, s.boxShadow, s.borderRadius, s.fontWeight, s.justifyContent, c.fontWeight]; }""")
+    tok = lambda name: page.evaluate(f"getComputedStyle(document.documentElement).getPropertyValue('{name}').trim()")
+    rgb = lambda hexa: "rgb({}, {}, {})".format(*(int(hexa[i:i + 2], 16) for i in (1, 3, 5)))
+    bg, border, ring, radius, weight, justify, count_weight = style(jump)
+    assert border == rgb(tok("--st-accent")) and "inset" in ring   # (its background is the hover colour under the mouse)
+    assert float(radius.rstrip("px")) < 14 and weight == "600" and justify == "space-between" and count_weight == "400"
     off = links.first
-    assert style(off)[2] == "400" and off.get_attribute("aria-current") is None
+    bg, border, ring, *_ = style(off)
+    assert bg == rgb(tok("--st-raised")) and border != rgb(tok("--st-accent")) and ring == "none"
+    assert off.get_attribute("aria-current") is None
     page.locator(".st-search-top").click()
     expect(page.locator(".st-search-top")).to_have_count(0)
     assert on() == [links.first.get_attribute("data-group")]
