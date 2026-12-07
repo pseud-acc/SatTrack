@@ -1,6 +1,6 @@
 # D-041 Security headers ship with the viewer flag; Cesium needs a decision before the CSP is enforced
 
-**Status:** Accepted (owner, 2026-11-24): A now, B for Cesium (after a prototype), enforced at roadmap 3.6 · **Date:** 2026-11-23 · **PRs:** roadmap 3.2 (`feature/cesium-viewer`)
+**Status:** Accepted (owner, 2026-11-24): A now, B for Cesium (after a prototype), enforced at roadmap 3.6; sent on every response, not only with the viewer flag, since D-080 · **Date:** 2026-11-23 · **PRs:** roadmap 3.2 (`feature/cesium-viewer`)
 **Component:** every page's response headers (`app/core/viewer.py`) · **Tier:** full (HSTS is hard to undo)
 
 ## Context

@@ -89,7 +89,7 @@ app.validation_layout = html.Div([
     serve_layout(),
     create_dash_layout_home(app),
     create_dash_layout_sat_visualisations(app),
-    lazy_tab_contents(),   # the 2D and list tabs' contents, built when opened (callback_tabs)
+    lazy_tab_contents(),   # the list tab's contents, built when opened (callback_table)
 ])
 
 ## >>>>>>>> Register Callbacks <<<<<<<<<<<<

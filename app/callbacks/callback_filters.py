@@ -26,7 +26,6 @@ Todo:
 
 import sys
 import numpy as np
-import plotly.graph_objects as go
 from dash.dependencies import Input, Output, State
 from dash.exceptions import PreventUpdate
 from dash import Dash, callback_context, ctx, no_update
@@ -47,7 +46,6 @@ from app.helper.helper__filter_display import (CONTROLS, CHIPS, REMOVABLE_CHIPS,
 from app.layouts.components.filters.type_filter import type_options, type_hints
 from app.layouts.components.filters.match_count import count_children, bar_count_children
 from app.layouts.components.filters.colour_by import COLOUR_BY
-from app.core.viewer import viewer_state
 
 
 # Callback wrapper function
@@ -62,7 +60,6 @@ def register(app):
     # Get app data
     app_data = get_app_data()
     filter_table = app_data['filter']['table']
-    globe = viewer_state()["enabled"]   # without the globe the count is of payloads (#83)
 
     # >>> Define Callbacks <<<
 
@@ -77,7 +74,7 @@ def register(app):
     The filter spec (roadmap 3.3a)
     -------------------------
     Interactive Inputs: every panel control
-    Outputs: the page's filter-spec store, which the globe, the 2D map and the list read (Q7). The page renders
+    Outputs: the page's filter-spec store, which the globe, the flat map and the list read (Q7). The page renders
     the starting spec into the store, so nothing runs at load.
     '''
 
@@ -115,8 +112,8 @@ def register(app):
     def update_panel_summary(*values):
         summary = panel_summary(filter_table, dict(zip(CONTROLS, values)))
         chips = summary["chips"]
-        return ([count_children(summary, globe), type_options(summary), type_hints(summary), not summary["changed"],
-                 bar_count_children(summary, globe), str(summary["changes"]), not summary["changes"]]
+        return ([count_children(summary), type_options(summary), type_hints(summary), not summary["changed"],
+                 bar_count_children(summary), str(summary["changes"]), not summary["changes"]]
                 + [chips[name] is None for name in CHIPS]
                 + [chips[name] or "" for name in CHIPS]
                 + [summary["rows"][name] for name in ROWS])
@@ -237,31 +234,30 @@ def register(app):
     (window.sattrackViewer.setColourBy, static/viewer/viewer.js), kept on the bridge for a globe still loading.
     '''
 
-    if globe:   # without the globe the Colour tab and the colour button are hidden, and no viewer code is in the page
-        app.clientside_callback(
-            """function () {
-                const t = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
-                const v = t.split(".")[0].replace("colour-by-", "");
-                return v || window.dash_clientside.no_update;
-            }""",
-            Output("colour-by", "data"),
-            [Input(f"colour-by-{v}", "n_clicks") for v in COLOUR_BY],
-            prevent_initial_call=True,
-        )
+    app.clientside_callback(
+        """function () {
+            const t = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+            const v = t.split(".")[0].replace("colour-by-", "");
+            return v || window.dash_clientside.no_update;
+        }""",
+        Output("colour-by", "data"),
+        [Input(f"colour-by-{v}", "n_clicks") for v in COLOUR_BY],
+        prevent_initial_call=True,
+    )
 
-        app.clientside_callback(
-            """function (value) {
-                const names = {status: "Status", type: "Type", orbit: "Orbit", owner: "Owner", operator: "Operator",
-                               constellation: "Constellation", system: "System"};
-                const v = names[value] ? value : "status";
-                const bridge = window.sattrackViewerBridge = window.sattrackViewerBridge || {};
-                bridge.colourBy = v;
-                if (window.sattrackViewer && window.sattrackViewer.setColourBy) window.sattrackViewer.setColourBy(v);
-                return [names[v]].concat(Object.keys(names).map((k) => String(k === v)));
-            }""",
-            [Output("bar-colour-label", "children")] + [Output(f"colour-by-{v}", "aria-checked") for v in COLOUR_BY],
-            Input("colour-by", "data"),
-        )
+    app.clientside_callback(
+        """function (value) {
+            const names = {status: "Status", type: "Type", orbit: "Orbit", owner: "Owner", operator: "Operator",
+                           constellation: "Constellation", system: "System"};
+            const v = names[value] ? value : "status";
+            const bridge = window.sattrackViewerBridge = window.sattrackViewerBridge || {};
+            bridge.colourBy = v;
+            if (window.sattrackViewer && window.sattrackViewer.setColourBy) window.sattrackViewer.setColourBy(v);
+            return [names[v]].concat(Object.keys(names).map((k) => String(k === v)));
+        }""",
+        [Output("bar-colour-label", "children")] + [Output(f"colour-by-{v}", "aria-checked") for v in COLOUR_BY],
+        Input("colour-by", "data"),
+    )
 
     '''------------------------
     Desktop panel strip (3.12 step 3)

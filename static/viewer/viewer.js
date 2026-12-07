@@ -143,6 +143,21 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 let current = null;   // the mounted instance
 
+// Whether this browser can draw the map at all (D-080). The globe and the flat map both need WebGL; without it (an old
+// device, a blocklisted graphics driver, WebGL switched off) the viewer area says so instead of loading.
+function hasWebGL() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
+  } catch (e) { return false; }
+}
+// What the viewer area says when the map can't be shown (D-080): plain words, and where to go instead
+const FAIL_TEXT = {
+  webgl: "This browser can't draw the map: it needs WebGL, which is switched off or not supported on this device. " +
+    "The List tab shows the same objects, and the filters work as usual.",
+  other: "The map could not load. Reloading the page may help; the List tab shows the same objects.",
+};
+
 function loadOnce(id, make) {
   const found = document.getElementById(id);
   if (found) return found._loaded;
@@ -257,6 +272,8 @@ class Viewer {
 
   async start() {
     S.marks.start = performance.now();
+    // No WebGL, no map (D-080): say so at once, before the worker downloads the data or Cesium starts
+    if (!hasWebGL()) throw Object.assign(new Error("WebGL is not available"), { noWebGL: true });
     // The worker fetches and parses the data while this thread loads Cesium.
     this.worker = new Worker(this.config.worker, { type: "module" });
     const meta = new Promise((res, rej) => { this.metaResolve = res; this.metaReject = rej; });
@@ -1094,10 +1111,23 @@ class Viewer {
     this.statusEl.textContent = `${S.shownCount.toLocaleString()} ${S.shownCount === 1 ? "object" : "objects"} shown · ${when} UTC`;
   }
 
+  // A failure is always shown (D-080). Before the globe is up (no WebGL, Cesium or the data not loading, which is
+  // when a device without WebGL fails) the loading box turns into the message, so the area is never a blank box or a
+  // bar that never fills; after, the status line says it, as before.
   fail(e) {
     S.error = String((e && e.stack) || e);
-    if (this.statusEl) this.statusEl.textContent = "The globe could not load its data.";
-    if (this.statusEl) this.statusEl.parentElement.classList.add("is-error");   // shown (viewer.css)
+    S.failure = e && e.noWebGL ? "webgl" : "other";
+    const text = FAIL_TEXT[S.failure];
+    const box = this.container.querySelector(".sattrack-loading");
+    if (box && !S.ready) {
+      box.classList.remove("is-done");
+      box.classList.add("is-error");
+      box.setAttribute("role", "alert");
+      box.replaceChildren(el("div", "sattrack-loading-text", text));
+    } else if (this.statusEl) {
+      this.statusEl.textContent = "The globe could not load its data.";
+      this.statusEl.parentElement.classList.add("is-error");   // shown (viewer.css)
+    }
     console.warn("SatTrack viewer:", S.error);
   }
 

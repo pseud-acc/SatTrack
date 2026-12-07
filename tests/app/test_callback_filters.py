@@ -64,14 +64,15 @@ def test_collapse_button_runs_in_the_browser(dependencies):
 
 
 def test_panel_opens_on_the_filter_tab(callbacks):
-    """D-072: the Filter tab shows first, every control is in the page whichever tab shows, and with the globe off
-    (this session) the Colour tab and the phones' colour button are hidden: they would colour nothing."""
+    """D-072: the Filter tab shows first, every control is in the page whichever tab shows, and the Colour tab and the
+    phones' colour button are offered (the viewer is always on since D-080, so they always colour something)."""
     assert callbacks.initial("panel-tab", "data") == "filter"
     assert callbacks.initial("panel-pane-filter", "hidden") is False
     assert callbacks.initial("panel-pane-colour", "hidden") is True and callbacks.initial("panel-pane-find", "hidden") is True
     assert callbacks.initial("panel-tab-filter", "aria-selected") == "true"
-    assert callbacks.initial("panel-tab-colour", "hidden") is True
-    assert callbacks.initial("bar-colour-btn", "hidden") is True
+    assert not callbacks.initial("panel-tab-colour", "hidden")
+    assert not callbacks.initial("bar-colour-btn", "hidden")
+    assert not callbacks.initial("type-filter", "hidden")   # the type switches and junk mode, which every view shows
     assert callbacks.initial("panel-tab-badge", "hidden") is True   # nothing changed yet
     for cid in ("status-filter-checkbox", "orbit-filter-checkbox", "sat-search", "colour-by", "colour-by-orbit", "colour-key"):
         assert cid in callbacks.components
@@ -212,11 +213,10 @@ def shown_chips(out):
 
 
 def test_page_opens_with_the_count_of_active_payloads(callbacks, objects):
-    """Rendered into the page (no callback at load). These tests run the app as production does (globe off), where the
-    total is the payloads; with the globe on it is every object (tests/e2e/test_viewer.py)."""
+    """Rendered into the page (no callback at load): the active payloads, out of every object (the payloads-only total
+    went with the Plotly views, D-080)."""
     n = expected_object_count(objects)
-    payloads = int((objects["object_type"] == "PAYLOAD").sum())   # production: the globe is off, so payloads (#83)
-    assert text(callbacks.initial(SUMMARY, "children")) == f"{n:,}of {payloads:,} payloads"
+    assert text(callbacks.initial(SUMMARY, "children")) == f"{n:,}of {len(objects):,} objects"
     assert n > 0
 
 
@@ -232,8 +232,7 @@ def test_page_opens_with_the_count_of_active_payloads(callbacks, objects):
 def test_count_and_type_counts_follow_the_controls(callbacks, objects, values, expect):
     out = summary(callbacks, **values)
     n = expected_object_count(objects, **expect)
-    payloads = int((objects["object_type"] == "PAYLOAD").sum())
-    assert text(out[f"{SUMMARY}.children"]) == f"{n:,}of {payloads:,} payloads"
+    assert text(out[f"{SUMMARY}.children"]) == f"{n:,}of {len(objects):,} objects"
     others = {k: v for k, v in expect.items() if k != "types"}
     for t, (m, total) in type_cells(out).items():
         assert m == expected_object_count(objects, **{**others, "types": [t]}), t   # matching the other filters

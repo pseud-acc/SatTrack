@@ -115,8 +115,6 @@ def test_catalogue_numbers_above_339999_propagate_from_omm(sample_df, t_ref):
     big.loc[0, ["TLE1", "TLE2"]] = np.nan
     out = positions(big, t_ref)
     np.testing.assert_allclose(out[0, :3], ref, atol=1e-6)
-    from app.helper.helper__app_data import generate_orbital_path   # the 2D/3D orbit path for it as well
-    assert len(generate_orbital_path(big, 10, t_ref, False)) == 10
 
 
 def test_rows_without_elements_do_not_grow_the_cache(sample_df):

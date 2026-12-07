@@ -3,7 +3,6 @@
 Run: uv run --group e2e playwright install chromium   (once)
      uv run --group e2e pytest tests/e2e -q
 """
-import base64
 import os
 import re
 import socket
@@ -22,12 +21,11 @@ from _support import load_sample, reference_time  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LOCAL = "http://127.0.0.1"
-# Software WebGL: Plotly's 3D view and the 2D map need WebGL, and CI runners have no GPU.
+# Software WebGL: the Cesium viewer needs WebGL, and CI runners have no GPU.
 CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 # Console messages caused by the blocked third-party requests (below). Requests to the app itself are checked
 # separately (requestfailed / HTTP status), so ignoring these can't hide a failure of the app.
 BLOCKED_REQUEST_MESSAGES = ("Failed to load resource", "Failed to fetch")
-BLANK_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
 
 
 def _free_port():
@@ -38,9 +36,8 @@ def _free_port():
 
 @pytest.fixture(scope="session")
 def base_url(tmp_path_factory, vendor_dir):
-    """The app as production runs it: the globe on (the default since D-052) with the real vendor files."""
-    env = {k: v for k, v in os.environ.items() if k != "SATTRACK_CESIUM_VIEWER"}
-    env["SATTRACK_VENDOR_DIR"] = str(vendor_dir)
+    """The app as production runs it: the Cesium viewer (always on since D-080) with the real vendor files."""
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir))
     yield from _serve(tmp_path_factory, env)
 
 
@@ -59,7 +56,7 @@ def vendor_dir():
 
 @pytest.fixture(scope="session")
 def viewer_url(base_url):
-    """The globe's tests run against production's set-up (D-052: the globe is on by default), on the same server."""
+    """The globe's tests run against production's set-up (the viewer is always on, D-080), on the same server."""
     return base_url
 
 
@@ -86,8 +83,7 @@ def budget_data(tmp_path_factory):
 @pytest.fixture(scope="session")
 def budget_url(tmp_path_factory, vendor_dir, budget_data):
     """The viewer app serving the full-size catalogue, for the D-027 budget and the D-042 start-up checks."""
-    env = dict(os.environ, SATTRACK_CESIUM_VIEWER="1", SATTRACK_VENDOR_DIR=str(vendor_dir),
-               SATTRACK_E2E_DATA_DIR=str(budget_data))
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(budget_data))
     yield from _serve(tmp_path_factory, env)
 
 
@@ -109,8 +105,7 @@ def baseline_url(tmp_path_factory, budget_data):
     if os.environ.get("SATTRACK_VENDOR_CACHE"):
         cmd += ["--cache", os.environ["SATTRACK_VENDOR_CACHE"]]
     subprocess.run(cmd, check=True, cwd=root, timeout=600)
-    env = dict(os.environ, SATTRACK_CESIUM_VIEWER="1", SATTRACK_VENDOR_DIR=str(out),
-               SATTRACK_E2E_DATA_DIR=str(budget_data))
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(out), SATTRACK_E2E_DATA_DIR=str(budget_data))
     yield from _serve(tmp_path_factory, env, root=root)
 
 
@@ -153,16 +148,10 @@ window.__cspViolations = [];
 document.addEventListener("securitypolicyviolation", (e) => window.__cspViolations.push(
     {directive: e.violatedDirective, blocked: e.blockedURI, source: e.sourceFile, sample: e.sample}));
 """
-MAP_TILE = re.compile(r"/tile/\d+/\d+/\d+$")   # the 2D map's raster layer: .../MapServer/tile/{z}/{y}/{x}
-
-
 def _offline(route):
-    """Third-party requests: map tiles get a blank 1x1 PNG, because Mapbox throws an uncaught error on a failed
-    tile; everything else (analytics, CDN stylesheets, fonts) is refused."""
-    if MAP_TILE.search(route.request.url):
-        route.fulfill(status=200, content_type="image/png", body=BLANK_PNG)
-    else:
-        route.abort()
+    """Third-party requests (analytics) are refused. (The Plotly 2D map's tiles, once answered with a blank PNG, went
+    with that map in roadmap 3.6, D-080.)"""
+    route.abort()
 
 
 def _console_error(pg, msg):

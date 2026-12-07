@@ -9,8 +9,7 @@ Example:
 Function:
     create_data_filters: Sidebar options
     sidebar_filter_spec: The filter spec for the sidebar's values
-    filter_satellite_data: Filter dataframe based on user inputs, through the filter spec
-    generate_orbital_path: Calculate orbital path for satellite
+    list_objects: The list view's rows, placed now
 Todo:
     *
 
@@ -18,12 +17,11 @@ Todo:
 
 ## Imports
 # Standard libraries
-import pandas as pd
 import numpy as np
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 # Internal modules
-from app.helper.helper__satellite_position import (OMM_FIELDS_OBJECTS, compute_satloc, lla_to_xyz, satrecs_for)
+from app.helper.helper__satellite_position import (OMM_FIELDS_OBJECTS, compute_satloc, satrecs_for)
 from app.helper.helper__constants import _radius_earth__c
 from app.core import filter_spec
 
@@ -182,68 +180,3 @@ def list_objects(objects_df, filter_table, spec):
     dff[["x", "y", "z", "lat", "lon", "alt"]] = compute_satloc(satrecs_for(dff, OMM_FIELDS_OBJECTS), time_now,
                                                                _radius_earth__c, False)
     return dff.dropna(subset=["lat", "lon", "alt"]), time_now
-
-
-def filter_satellite_data(df_in, filter_table, spec):
-    '''
-    Filter the app CSV with the sidebar's values through the filter spec, then place the satellites now
-    (pure function: neither input is modified).
-
-    The spec runs on the filter table built from the objects dataset (D-035); the CSV rows with the selected
-    satcat_ids are kept, so the views see the same columns as before. The app CSV holds payloads only, so with
-    payloads switched off these views are empty until 3.6 retires them.
-
-    @param df_in: (DataFrame) the app CSV
-    @param filter_table: (DataFrame) the objects dataset's filterable fields (app.core.filter_spec)
-    @param spec: (dict or None) the filter spec (the page's filter-spec store, roadmap 3.3a); None selects nothing
-    @return: (DataFrame) filtered rows with positions, time used, status encoded 1 (Active) / 0
-    '''
-    if spec is None:
-        ids = []
-    else:
-        ids = filter_table.loc[filter_spec.apply(spec, filter_table), "satcat_id"].to_numpy()
-    df_in = df_in[df_in["SatCatId"].isin(ids)].copy()
-
-    # Compute satellite locations at current time
-    time_now = datetime.utcnow()
-
-    df_in[["x","y","z","lat","lon","alt"]] = compute_satloc(satrecs_for(df_in), time_now, _radius_earth__c, False)
-    
-    # drop only satellites SGP4 could not place; a blank descriptive field must not hide one
-    df_in = df_in.dropna(subset=["x","y","z","lat","lon","alt"])
-    
-    df_in["xp"], df_in["yp"], df_in["zp"] = lla_to_xyz(df_in.lat,df_in.lon,df_in.alt,_radius_earth__c)
-
-    # Generate encoded satelite status for plotting
-    sat_status_encoded = np.where(df_in["Status"] == "Active", 1, 0)
-    
-    return df_in, time_now, sat_status_encoded
-
-
-def generate_orbital_path(df_in, res, time_now, eci):
-    ''' 
-    Calculate orbital path for satellite (pure function).
-
-    @param df_in: (DataFrame) Dataframe with satellite data (single row expected)
-    @param res: (int) Number of time steps to calculate (resolution)
-    @param time_now: (datetime) Current timestamp
-    @param eci: (bool) Whether to calculate ECI (3D) or geodetic (2D) coordinates
-    @return: (DataFrame) Dataframe with orbital path coordinates
-    '''      
-    # Calculate delta times for orbit path
-    orbit_dt = np.linspace(0,1.*float(df_in["OrbitalPeriod"].values[0]), res)
-
-    # Generate time lapse array
-    time_lapse=[]
-    for dt in orbit_dt:
-        time_lapse = np.append(time_lapse,(time_now + timedelta(minutes=dt)).replace(microsecond=0))
-    df_path = pd.DataFrame(compute_satloc(satrecs_for(df_in.iloc[[0]])[0], time_lapse, _radius_earth__c, eci), 
-                       columns =["x","y","z","lat","lon","alt"])
-    df_path["Datetime"] = time_lapse
-    # a satellite that decays during the period: keep only the points SGP4 could compute (hover labels need numbers)
-    df_path = df_path.dropna(subset=["x","y","z","lat","lon","alt"]).reset_index(drop=True)
-    df_path["xp"], df_path["yp"], df_path["zp"] = lla_to_xyz(df_path.lat,df_path.lon,df_path.alt,_radius_earth__c)    
-    for col in np.setdiff1d(list(df_in.columns),list(df_path.columns)):
-        df_path[col] = df_in[col].values[0]
-
-    return df_path

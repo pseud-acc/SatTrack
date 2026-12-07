@@ -32,10 +32,9 @@ import threading
 sys.path.append("../../")
 # user config
 # helper scripts
-from app.helper.helper__plot_display import (create_2d_layout, create_2d_figure)
 from app.helper.helper__table_display import create_table_mapping
 from app.helper.helper__app_data import create_data_filters, group_options
-from app.helper.helper__satellite_position import OMM_FIELDS, OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
+from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
 from app.core.search_index import search_dataset
 from app.core.catalogue_summary import build_summary
@@ -232,10 +231,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     print(f" - Data source: {data_source} (Space-Track + GCAT)")
     print(f" - Browser datasets: {sorted(datasets) or 'none'}")
 
-    # Build every satellite's SGP4 propagator now, so the first callback doesn't pay for it
-    satrecs_for(df)
-    print(f" - Propagators: {satrec_sources(df)} (omm: OMM fields, tle: TLE fallback, none: no position)")
-
     # Initialise Filters. The sidebar filters through the filter spec on the objects dataset (D-035): without it
     # the app must not start, so a missing dataset fails here, loudly, in the start-up log and CI's build check.
     options = create_data_filters(df)
@@ -247,7 +242,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     filter_table = filter_spec.table_from_records(objects_doc["records"])
     options.update(group_options(filter_table))   # constellations and satellite systems (roadmap 3.14)
     # The list view's rows: every object type, with its element set (owner, 27 Nov 2026: debris and rocket bodies in
-    # the list). Propagators built now, like the CSV's; payloads share theirs (same element sets, same cache keys)
+    # the list). Propagators built now, so the first list doesn't pay for them
     objects_df = pd.DataFrame.from_records(objects_doc["records"], columns=LIST_COLUMNS)
     satrecs_for(objects_df, OMM_FIELDS_OBJECTS)
     print(f" - List rows: {len(objects_df):,} objects; propagators: {satrec_sources(objects_df, OMM_FIELDS_OBJECTS)}")
@@ -299,10 +294,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
           f"{missing} app CSV satellites not in it (these can't be shown)")
 
-    # Initilise Visualisations
-    layout_2d = create_2d_layout()
-    figure_2d = create_2d_figure(layout_2d)
-
     # Define table column mapping
     tbl_column_map = create_table_mapping()
 
@@ -312,7 +303,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
 
     # Satellite Visualisation Data
     app_data['data'] = dict()
-    app_data['data']['satcat_df'] = df
+    app_data['data']['satcat_df'] = df   # the app CSV: the panel's owner, vehicle, purpose and year options
     app_data['data']['tle_metadata'] = tle_metadata
     app_data['data']['data_source'] = data_source  # 's3' or 'local'; both are the pipeline's Space-Track + GCAT files
     app_data['data']['tbl_col_map'] = tbl_column_map
@@ -333,10 +324,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['filter']['options'] = options
     app_data['filter']['table'] = filter_table   # objects dataset's filterable fields (app.core.filter_spec)
     app_data['filter']['colour_by'] = colour_choices
-    # 2D Visualisation
-    app_data['viz_2d'] = dict()
-    app_data['viz_2d']['layout'] = layout_2d
-    app_data['viz_2d']['base_figure'] = figure_2d
 
     return app_data
 
@@ -405,7 +392,7 @@ def _keep_current_satrecs():
     """After a swap, drop the cached propagators only the old copy used (D-005's cache, D-069)."""
     from app.helper.helper__satellite_position import keep_satrecs
     data = _app_data_cache["data"]
-    keep_satrecs([(data["satcat_df"], OMM_FIELDS), (data["objects_df"], OMM_FIELDS_OBJECTS)])
+    keep_satrecs([(data["objects_df"], OMM_FIELDS_OBJECTS)])
 
 
 def data_reloader():

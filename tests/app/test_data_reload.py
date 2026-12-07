@@ -498,7 +498,7 @@ def test_a_new_dataset_and_new_data_appear_without_a_restart(tmp_path, client, a
     assert new_time in page                                                         # the server-written page's bar
     # the propagator cache holds the current copy's element sets only
     data = state.get_app_data()["data"]
-    keep = set(sp._keys(data["satcat_df"], sp.OMM_FIELDS)) | set(sp._keys(data["objects_df"], sp.OMM_FIELDS_OBJECTS))
+    keep = set(sp._keys(data["objects_df"], sp.OMM_FIELDS_OBJECTS))
     assert set(sp._satrec_cache) <= keep
 
     # a broken publish after that: refused, the good data stays
@@ -535,7 +535,7 @@ def test_gunicorn_workers_restart_onto_new_data(tmp_path):
     port = _free_port()
     env = {**os.environ, "SATTRACK_APP_DATA_DIR": str(folder), "SATTRACK_DATA_RELOAD": "restart",
            "SATTRACK_DATA_CHECK_SECONDS": "1", "SATTRACK_RELOAD_STATE_DIR": str(tmp_path / "state"),
-           "SATTRACK_CESIUM_VIEWER": "0", "PYTHONPATH": str(REPO_ROOT)}
+           "PYTHONPATH": str(REPO_ROOT)}
     env.pop("SATTRACK_S3_BUCKET", None)
     log_path = tmp_path / "gunicorn.log"
     log_file = open(log_path, "wb")   # a file, not a pipe: a full pipe would stall the server

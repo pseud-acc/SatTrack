@@ -34,13 +34,10 @@ def type_hints(summary):
     return [html.P(h, className="st-type-hint") for h in summary["hints"]]
 
 
-def create_type_filter(summary, types, shown=True):
+def create_type_filter(summary, types):
     """
     @param summary: (dict) panel_summary() for the starting values
     @param types: (list) the types switched on at the start
-    @param shown: (bool) False hides the section (still in the page, so its callbacks keep working). Only the globe can
-                  draw rocket bodies and debris: the Plotly views draw the app CSV, which holds payloads only, so with
-                  the globe off the switches would do nothing (#83)
     @return: html.Div with the type checklist (id type-filter-checkbox), the hints (type-hint), the junk switch
              (junk-mode-switch), the note, and the store that remembers the status from before junk mode
              (status-before-junk)
@@ -58,4 +55,4 @@ def create_type_filter(summary, types, shown=True):
         html.P("Rocket bodies and debris are always inactive, so they show only with status Inactive or All. "
                "Space junk mode does this for you.", className="st-type-note"),
         dcc.Store(id="status-before-junk", data=None),
-    ], id="type-filter", className="st-type-filter", hidden=not shown)
+    ], id="type-filter", className="st-type-filter")

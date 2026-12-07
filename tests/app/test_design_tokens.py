@@ -135,32 +135,18 @@ COLOUR_LITERAL = re.compile(r"#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|rgba?\(")
 
 @pytest.mark.parametrize("rel", sorted(
     str(p.relative_to(REPO_ROOT)).replace("\\", "/")
-    for p in [*(REPO_ROOT / "app" / "layouts").rglob("*.py"), REPO_ROOT / "app" / "helper" / "helper__plot_display.py"]
+    for p in (REPO_ROOT / "app" / "layouts").rglob("*.py")
     if "Archive" not in p.parts))
 def test_app_code_has_no_colour_literals(rel):
-    """Layouts and the Plotly figure helper name no colours of their own (3.12 step 4): CSS classes, var(--st-*) or
-    app/styles/tokens.py instead. The Earth's texture scale (styles_sat_visualisations.colorscale) is geography and
-    lives outside these files."""
+    """Layouts name no colours of their own (3.12 step 4): CSS classes or var(--st-*) instead. (The Plotly figure
+    helper and app/styles/, which read the tokens for Plotly, went with the Plotly views in roadmap 3.6, D-080.)"""
     text = (REPO_ROOT / rel).read_text(encoding="utf-8")
     assert not COLOUR_LITERAL.findall(text), f"{rel} has colour literals"
 
 
-def test_layouts_have_no_inline_styles_but_the_view_heights():
-    """Inline style= blocks moved to classes (3.12 step 4). What remains sets the views' heights from the shell's
-    token (--st-viz-h) and the 2D map's one-world width cap."""
-    allowed = {"viz_2d.py", "viz_3d.py"}
+def test_layouts_have_no_inline_styles():
+    """Inline style= blocks moved to classes (3.12 step 4); the Plotly views that kept theirs are gone (D-080)."""
     offenders = [p.name for p in (REPO_ROOT / "app" / "layouts").rglob("*.py")
-                 if "Archive" not in p.parts and p.name not in allowed
+                 if "Archive" not in p.parts
                  and re.search(r"(style|inputStyle)\s*=\s*\{", p.read_text(encoding="utf-8"))]
     assert offenders == []
-
-
-def test_python_tokens_are_read_from_the_css():
-    """app/styles/tokens.py reads the same values the CSS defines, and the Plotly status colours are the globe's
-    (owner, 24 Nov 2026)."""
-    from app.styles.tokens import TOKENS as PY
-    from app.styles.styles_sat_visualisations import colours
-    css = tokens()
-    assert all(PY[k[2:]] == v for k, v in css.items())
-    assert (colours["marker1"], colours["marker0"]) == (css["--st-active"], css["--st-inactive"])
-    assert (colours["markerpath1"], colours["markerpath0"]) == (css["--st-active"], css["--st-inactive"])

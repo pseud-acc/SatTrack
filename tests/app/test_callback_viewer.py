@@ -1,14 +1,12 @@
-"""The viewer's clientside bridge callback (app/callbacks/callback_viewer.py), registered only with the viewer flag
-on. It runs in the browser, so its behaviour is tested in tests/e2e/test_viewer.py; here: its wiring in the
-flag-on app ('viewer-bridge' is its output), and that it never touches div#globe (D-013)."""
+"""The viewer's clientside bridge callback (app/callbacks/callback_viewer.py), always registered since roadmap 3.6
+(D-080). It runs in the browser, so its behaviour is tested in tests/e2e/test_viewer.py; here: its wiring in this
+session's app ('viewer-bridge' is its output), and that it never touches div#globe (D-013)."""
 import pytest
-
-from _viewer_support import flag_on_app, make_fake_vendor
 
 
 @pytest.fixture(scope="module")
-def deps(tmp_path_factory):
-    return flag_on_app(make_fake_vendor(tmp_path_factory.mktemp("vendor")))["dependencies"]
+def deps(dependencies):
+    return dependencies
 
 
 def test_bridge_is_the_only_new_callback_and_is_clientside(deps):
@@ -20,13 +18,28 @@ def test_bridge_is_the_only_new_callback_and_is_clientside(deps):
     assert not [x for x in d["inputs"] + d["state"] if x["id"] == "globe"]
 
 
+def test_view_tabs_set_the_map_mode_in_the_browser(deps):
+    """D-079: Globe | Flat map tell the viewer which map to show ('viewer-mode'), clientside; the List tab leaves it."""
+    mode = [d for d in deps if d["output"] == "viewer-mode.data"]
+    assert len(mode) == 1 and mode[0]["clientside_function"] is not None
+    assert [(x["id"], x["property"]) for x in mode[0]["inputs"]] == [("sat-viz-tabs", "active_tab")]
+    from app.callbacks.callback_viewer import MODE
+    assert '"flat" ? "2d"' in MODE and '"globe" ? "3d"' in MODE and "no_update" in MODE
+
+
+def test_bridge_without_a_config_loads_nothing():
+    """D-080: with the vendor files missing the page has no viewer-config, and the bridge adds no script."""
+    from app.callbacks.callback_viewer import BRIDGE
+    assert BRIDGE.index('if (!config) { return "no-config"; }') < BRIDGE.index("createElement")
+
+
 def test_bridge_source_loads_the_module_and_writes_no_html():
     from app.callbacks.callback_viewer import BRIDGE
     assert 'type = "module"' in BRIDGE and "config.module" in BRIDGE
     assert "innerHTML" not in BRIDGE and "eval(" not in BRIDGE
 
 def test_colour_by_goes_to_the_globe_in_the_browser(deps):
-    """Roadmap 3.13 (D-072): with the globe on, the Colour tab's choice is handed to the viewer by a clientside
+    """Roadmap 3.13 (D-072): the Colour tab's choice is handed to the viewer by a clientside
     callback (no server round trip), which also labels the phones' colour button ('bar-colour-label') and marks the
     chosen button; the buttons write the choice to the 'colour-by' store, in the browser too."""
     colour = [d for d in deps if d["output"].startswith("..bar-colour-label.children")]

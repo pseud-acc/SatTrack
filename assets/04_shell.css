@@ -71,9 +71,12 @@
 }
 
 /* ---- Tracker layout (app/layouts/layout_sat_visualisations.py) ----------------------------------------------- */
-/* The views (globe, Plotly 3D, list) fill the window under the top bar: the window less the bar, the view tabs and
-   card padding, and the credits footer; never below 420 px. Read by viz_3d.py, viz_table.py and viewer.css. */
+/* The views (the globe or flat map, and the list) fill the window under the top bar: the window less the bar, the
+   view tabs and card padding, and the credits footer; never below 420 px. Read by viz_table.py and viewer.css. */
 :root { --st-viz-h: max(420px, calc(100dvh - var(--st-bar-h) - 150px)); }
+/* The viewer's area is sized here too, not only in static/viewer/viewer.css, which loads with the viewer: the loading
+   bar, and the message shown when the map can't load (no WebGL, D-080), need the area before that file arrives */
+#globe { position: relative; width: 100%; height: var(--st-viz-h); min-height: 400px; background: var(--st-globe); }
 @media (min-width: 768px) {
   .st-tracker-row > .st-panel-col { flex: 0 0 300px; max-width: 300px; }      /* the filter panel: fixed width */
   .st-tracker-row > .st-viz-col { flex: 1 1 0; max-width: none; min-width: 0; }
