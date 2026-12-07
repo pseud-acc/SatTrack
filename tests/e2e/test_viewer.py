@@ -30,6 +30,7 @@ import pytest
 from playwright.sync_api import expect
 
 from app.core.viewer import SHELL_THIRD_PARTIES
+from startup_stats import REGRESSION_FLOOR_MS, REGRESSION_LIMIT, STARTUP_VISITS, decide, failed_phases, spread
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = REPO_ROOT / "tests" / "app_data" / "objects.json.gz"
@@ -40,9 +41,8 @@ PARITY_KM = 0.050   # 50 m (roadmap 3.2); the spike measured 9.5 m at most
 # 0.84-1.22 s. So CI's timing check is relative (this branch against the baseline, same runner, interleaved), with
 # an absolute ceiling as a backstop, and the 1.5 s stays the release check on the reference laptop.
 FIRST_POSITIONS_CEILING_MS = 3000        # backstop, and the only timing limit when there's no baseline
-REGRESSION_LIMIT = 1.20                  # a phase fails if its median is over 20% slower than the baseline's ...
-REGRESSION_FLOOR_MS = 150                # ... and over 150 ms slower (smaller phases are noise on a shared runner)
-STARTUP_VISITS = 3                       # cold visits per app; the median is compared
+BUDGET_VISITS = 3                        # cold visits for the fixed budgets; the median visit is checked
+# The comparison's limits, visits and rule (lower quartile, a confirmation round): tests/e2e/startup_stats.py
 # Fixed budgets: the same on any machine. Bytes are as sent (Brotli), from the first request to the first positions.
 BYTES_BEFORE_FIRST_POSITIONS_MB = 5.0     # measured 3.95-4.03 MB on 24 Nov 2026
 HEAP_MB = 80
@@ -458,7 +458,7 @@ def test_budget_full_catalogue(page, browser, budget_url):
     default view) of a full-size catalogue served by the app (Brotli): bytes and records before the first positions,
     first positions under the ceiling (median of 3 first visits), main thread <= 5 ms a frame, heap <= 80 MB. Then
     space junk mode (main thread checked)."""
-    profiles = [startup_profile(browser, budget_url) for _ in range(STARTUP_VISITS)]
+    profiles = [startup_profile(browser, budget_url) for _ in range(BUDGET_VISITS)]
     med = median_profile(profiles)
     m = open_viewer(page, budget_url)
     assert m["count"] == 32_652
@@ -475,7 +475,7 @@ def test_budget_full_catalogue(page, browser, budget_url):
     ok = lambda good: "ok" if good else "FAIL"  # noqa: E731
     job_summary(
         f"### Viewer start-up: fixed budgets (D-042)\n\n"
-        f"Full-size catalogue (32,652 objects, payloads shown), median of {STARTUP_VISITS} first visits.\n\n"
+        f"Full-size catalogue (32,652 objects, payloads shown), median of {BUDGET_VISITS} first visits.\n\n"
         f"| Check | Value | Limit | |\n|---|---|---|---|\n"
         f"| Bytes before first positions | {mb:.2f} MB | {BYTES_BEFORE_FIRST_POSITIONS_MB} MB | "
         f"{ok(mb <= BYTES_BEFORE_FIRST_POSITIONS_MB)} |\n"
@@ -550,38 +550,53 @@ def test_filter_change_cost(page, budget_url):
 
 
 def test_startup_against_baseline(browser, budget_url, baseline_url):
-    """D-042: cold visits to this branch and the baseline (the target branch, same runner, same data), interleaved
-    and alternating which goes first, compared phase by phase on the medians. A phase fails if it is over 20% and
-    over 150 ms slower than the baseline. Skipped, with a note in the summary, when CI provides no baseline."""
+    """D-042, amended for issue #136: cold visits to this branch and the baseline (the target branch, same runner,
+    same data), interleaved and alternating which goes first, compared phase by phase on each side's lower quartile
+    (tests/e2e/startup_stats.py). A phase fails if it is over 20% and over 150 ms slower than the baseline. A round
+    that flags a phase is confirmed by a second round before the test fails, the verdict coming from all the visits.
+    Skipped, with a note in the summary, when CI provides no baseline."""
     if baseline_url is None:
         job_summary("### Viewer start-up: against the baseline (D-042)\n\nNo baseline with the viewer "
                     "(SATTRACK_BASELINE_DIR unset, or the target branch predates roadmap 3.2): fixed budgets only.")
         pytest.skip("no baseline with the viewer")
-    runs = {"branch": [], "baseline": []}
-    for i in range(STARTUP_VISITS):
-        pair = [("branch", budget_url), ("baseline", baseline_url)]
-        for who, url in (pair if i % 2 == 0 else pair[::-1]):
-            runs[who].append(startup_profile(browser, url))
-    branch, base = median_profile(runs["branch"]), median_profile(runs["baseline"])
-    rows, failed = [], []
-    for name, label in PHASES:
-        if name not in branch or name not in base:
-            continue
-        b, p = base[name], branch[name]
-        change = (p - b) / b if b else 0
-        bad = p > b * REGRESSION_LIMIT and p - b > REGRESSION_FLOOR_MS
-        if bad:
-            failed.append(label)
-        rows.append(f"| {label} | {b:,.0f} ms | {p:,.0f} ms | {change:+.0%} | {'FAIL' if bad else 'ok'} |")
-    bb = statistics.median(r["bytes"] for r in runs["baseline"]) / 1e6
-    pb = statistics.median(r["bytes"] for r in runs["branch"]) / 1e6
-    rows.append(f"| Bytes before first positions | {bb:.2f} MB | {pb:.2f} MB | {(pb - bb) / bb:+.0%} | reported |")
+    profiles = {"branch": [], "baseline": []}
+
+    def measure_round(n):
+        start = len(profiles["branch"])
+        for i in range(start, start + n):
+            pair = [("branch", budget_url), ("baseline", baseline_url)]
+            for who, url in (pair if i % 2 == 0 else pair[::-1]):
+                profiles[who].append(startup_profile(browser, url))
+        return ([p["phases"] for p in profiles["branch"][start:]],
+                [p["phases"] for p in profiles["baseline"][start:]])
+
+    rows, branch, baseline, flagged = decide(measure_round, PHASES)
+    failed = failed_phases(rows)
+    lines = []
+    for name, label, b, p, bad in rows:
+        lines.append(f"| {label} | {b:,.0f} ms ({spread([v[name] for v in baseline])}) | "
+                     f"{p:,.0f} ms ({spread([v[name] for v in branch])}) | {(p - b) / b if b else 0:+.0%} | "
+                     f"{'FAIL' if bad else 'ok'} |")
+    bb = statistics.median(r["bytes"] for r in profiles["baseline"]) / 1e6
+    pb = statistics.median(r["bytes"] for r in profiles["branch"]) / 1e6
+    lines.append(f"| Bytes before first positions (median) | {bb:.2f} MB | {pb:.2f} MB | {(pb - bb) / bb:+.0%} | "
+                 f"reported |")
+    if flagged is None:
+        confirmation = "No confirmation round needed."
+    else:
+        verdict = "Confirmed." if failed else "Not confirmed: a slow patch on the runner, not this branch."
+        confirmation = (f"Round 1 flagged {', '.join(flagged)}, so a confirmation round ran; the table pools both "
+                        f"rounds ({len(branch)} visits a side). {verdict}")
+    first_positions = lambda side: ", ".join(f"{v['firstPositions']:,.0f}" for v in side)  # noqa: E731
     job_summary(
         f"### Viewer start-up: this branch against the baseline (D-042)\n\n"
-        f"Same runner, same full-size catalogue, {STARTUP_VISITS} cold visits each, interleaved; each side's "
-        f"median visit (by first positions). A phase "
-        f"fails when over {REGRESSION_LIMIT - 1:.0%} and over {REGRESSION_FLOOR_MS} ms slower.\n\n"
-        f"| Phase | Baseline | This branch | Change | |\n|---|---|---|---|---|\n" + "\n".join(rows))
+        f"Same runner, same full-size catalogue, {STARTUP_VISITS} cold visits each, interleaved. Each phase compares "
+        f"the two sides' lower quartile (the second fastest of 5 visits, the third of 10; fastest-slowest in "
+        f"brackets). A phase fails when over {REGRESSION_LIMIT - 1:.0%} and over {REGRESSION_FLOOR_MS} ms slower. "
+        f"{confirmation}\n\n"
+        f"| Phase | Baseline | This branch | Change | |\n|---|---|---|---|---|\n" + "\n".join(lines) + "\n\n"
+        f"First positions per visit (ms): baseline {first_positions(baseline)}; this branch "
+        f"{first_positions(branch)}.")
     assert not failed, f"start-up slower than the baseline in: {', '.join(failed)}"
 
 
