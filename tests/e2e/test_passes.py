@@ -5,7 +5,7 @@
   visible.
 - Journeys: the tracker card's "Passes over me" opens the page with the satellite; each way of choosing a place;
   cards that open into numbers; the table, its sorting and the CSV; the reminder file; Remember; the tab opened
-  directly ("Worth looking up for tonight", the satellite picker).
+  directly ("Worth looking up", Which satellites and When, the satellite picker); the phone's Back button.
 - Privacy: the place is in no request and never in the address; it is stored only while Remember is ticked.
 
 Layout on phones and laptops, touch, and the "no dead controls" list are in tests/e2e/test_passes_layout.py.
@@ -21,7 +21,7 @@ from playwright.sync_api import expect
 
 import _passes_reference as reference
 from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, clock, expected,
-                             low_orbit_ids, records, star, stations)
+                             firm, low_orbit_ids, records, star, stations)
 
 
 def rect(page, selector):
@@ -185,7 +185,7 @@ def test_cards_list_the_visible_passes_and_open_into_numbers(visit):
 
 
 def test_visible_and_all_passes_the_span_and_the_angle_change_the_list(visit):
-    v = visit()
+    v = visit(width=900, height=900)   # a card opens in place
     page = v.open_star()
     sid = star()
     visible5 = sum(p["visible"] for p in expected(sid))
@@ -195,8 +195,23 @@ def test_visible_and_all_passes_the_span_and_the_angle_change_the_list(visit):
     assert page.locator(".p-pass .p-badge.is-grey").count() == len(expected(sid)) - visible5
     assert page.locator(".p-pass:not(.is-vis) .p-what-1").first.inner_text() in (
         "Daylight pass", "In Earth's shadow", "Too brief to see")
+    # Look now and Replay are offered for visible passes only (owner, 7 Dec 2026); the reminder and the globe for all
+    hidden = page.locator(".p-pass:not(.is-vis)").first
+    hidden.locator(".p-pass-head").click()
+    actions = hidden.locator(".p-actions").first
+    expect(actions).to_be_visible()
+    assert actions.locator("button", has_text="Look now").count() == 0
+    assert actions.locator("button", has_text="Replay").count() == 0
+    assert actions.locator("button", has_text="Remind me").count() == 1 and actions.locator("a", has_text="Show on globe").count() == 1
+    seen = page.locator(".p-pass.is-vis").first
+    seen.locator(".p-pass-head").click()
+    assert seen.locator(".p-actions button", has_text="Look now").count() >= 1
+    assert seen.locator(".p-actions button", has_text="Replay").count() >= 1
     page.locator("#p-span-10").click()
     expect(page.locator("#p-summary")).to_have_text(f"{len(expected(sid, days=10))} passes in the next 10 days", timeout=TIMEOUT)
+    page.locator("#p-span-3").click()
+    expect(page.locator("#p-summary")).to_have_text(f"{len(expected(sid, days=3))} passes in the next 3 days", timeout=TIMEOUT)
+    assert page.locator("#p-span-3").get_attribute("aria-pressed") == "true"
     page.locator("#p-span-5").click()
     page.locator("#p-angle-40").click()
     expect(page.locator(".p-angle-text")).to_have_text("40°")
@@ -287,7 +302,10 @@ def test_the_time_zone_gives_a_rough_guess_in_one_tap(visit):
     page = v.open(f"/passes?sat={star()}")
     expect(page.locator("#p-tz .p-lbl")).to_have_text("Rough guess from your time zone")
     expect(page.locator("#p-tz-place")).to_have_text("Sydney")
-    assert [t.locator("b").inner_text() for t in page.locator(".p-tile").all()] == ["My location", "On the map", "Exactly"]
+    assert [t.locator("b").inner_text() for t in page.locator(".p-tile").all()] == ["My location", "On the map", "Coordinates"]
+    assert [t.locator("span").inner_text() for t in page.locator(".p-tile").all()] == ["One tap", "Tap a spot", "Scroll to set"]
+    assert page.locator("#p-tile-dials svg").get_attribute("viewBox") == "0 0 32 32"   # the gridded globe
+    assert page.locator("#p-tile-dials svg ellipse").count() == 1 and page.locator("#p-tile-dials svg circle").count() == 1
     v.use_time_zone()
     expect(page.locator("#p-place-name")).to_have_text("Sydney")
     assert v.state("[S.place.lat, S.place.lon]") == [-33.87, 151.22]
@@ -378,6 +396,10 @@ def test_the_dials_set_an_exact_place_without_typing(visit):
     expect(page.locator("#p-tz-use")).to_be_visible(timeout=TIMEOUT)
     page.locator("#p-tile-dials").click()
     assert v.state("[S.pending.lat, S.pending.lon]") == [51.51, -0.13]   # they start from the time zone's place
+    assert page.locator("#p-dials-what").inner_text() == (
+        "Map coordinates: how far north or south of the equator, and how far east or west of Greenwich.")
+    assert page.locator("#p-wheel-sub-lat").inner_text() == "North – south"
+    assert page.locator("#p-wheel-sub-lon").inner_text() == "East – west"
     assert page.locator("#p-step-note").inner_text() == "1° ≈ 111 km: fine for passes"
     page.locator("#p-up-lat").click()
     assert v.state("S.pending.lat") == 53 and page.locator("#p-val-lat").inner_text() == "53° N"
@@ -481,10 +503,10 @@ def test_the_place_is_in_no_request_and_never_in_the_address(visit):
     page.locator("#p-chip-all").click()
     page.locator("#p-view-table").click()
     page.locator("#p-view-cards").click()
-    page.locator("#p-sat-clear").click()   # tonight's best
+    page.locator("#p-which-best").click()   # back to the suggestions
     v.listed()
     urls.append(page.url)
-    page.locator("#p-sat-change").click()
+    page.locator("#p-which-one").click()
     expect(page.locator(".st-search-row").first).to_be_visible(timeout=TIMEOUT)
     page.locator(".st-search-row").first.click()
     v.listed()
@@ -529,7 +551,8 @@ def test_the_page_adds_no_csp_violation_and_calls_no_other_host(visit):
 
 def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     """No satellite chosen: "What can you see tonight?", a faded preview under a clear label, then tonight's visible
-    passes of the space stations group, each naming its satellite; a pass leads to all of that satellite's passes."""
+    passes of the space stations group, each naming its satellite; a pass leads to all of that satellite's passes
+    and to the tracker."""
     v = visit(width=900, height=900, flag=stations())
     page = v.open()
     expect(page.locator("#p-title")).to_have_text("What can you see tonight?")
@@ -537,8 +560,13 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     assert page.locator(".p-teaser-rows").get_attribute("aria-hidden") == "true"
     assert float(page.locator(".p-teaser-rows").evaluate("e => getComputedStyle(e).opacity")) <= 0.35
     v.use_time_zone()
-    expect(page.locator("#p-title")).to_have_text("Worth looking up for tonight")
+    expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
     assert page.locator("#p-teaser").count() == 0
+    # Which satellites and When say what they are (owner, 7 Dec 2026)
+    expect(page.locator("#p-which-best")).to_have_attribute("aria-pressed", "true")
+    assert page.locator("#p-which-one").get_attribute("aria-pressed") == "false"
+    assert page.locator("#p-which-note").inner_text().startswith("The space stations, led by the ISS")
+    assert page.locator("#p-span-tonight").get_attribute("aria-pressed") == "true"
     want = sorted((p["start"], records()[i]["object_name"]) for i in stations() for p in expected(i, days=1)
                   if p["visible"] and p["start"] < DAWN_MS)
     cards = page.locator(".p-pass")
@@ -547,14 +575,54 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     assert [c.locator(".p-time").inner_text() for c in cards.all()] == [clock(t) for t, _ in want]
     assert page.locator("#p-summary").inner_text() == f"{len(want)} visible pass{'es' if len(want) != 1 else ''} tonight"
     assert "CelesTrak (Dr T.S. Kelso)" in page.locator("#p-credits").inner_text()
-    assert page.locator("#p-chip-all").count() == 0   # tonight's list is visible passes only
     cards.first.locator(".p-pass-head").click()
+    # every pass links to the tracker with its satellite chosen
+    globe = cards.first.locator("a", has_text="Show on globe")
+    sid = page.evaluate("window.sattrackPasses.tonight.passes.filter(p => p.visible)[0].satcat_id")
+    assert globe.get_attribute("href") == f"/sat_visualisation#v=1&sat={sid}"
     cards.first.locator("button", has_text="All passes of").click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {want[0][1]}", timeout=TIMEOUT)
     assert re.search(r"/passes\?sat=\d+$", page.url)
-    page.locator("#p-sat-clear").click()
-    expect(page.locator("#p-title")).to_have_text("Worth looking up for tonight", timeout=TIMEOUT)
+    expect(page.locator("#p-which-one")).to_have_attribute("aria-pressed", "true")
+    page.locator("#p-which-best").click()
+    expect(page.locator("#p-title")).to_have_text("Worth looking up tonight", timeout=TIMEOUT)
     assert page.url == f"{v.base}/passes" and v.errors == []
+
+
+def test_the_suggestions_take_every_span_and_all_passes(visit):
+    """When (Tonight | 3 | 5 | 10 days) and Visible | All passes work for the suggestions as for one satellite; the CSV
+    says what it holds."""
+    v = visit(width=900, height=900, flag=stations())
+    page = v.open()
+    v.use_time_zone()
+    expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
+    seen_tonight = page.locator(".p-pass").count()
+    page.locator("#p-chip-all").click()
+    expect(page.locator("#p-summary")).to_have_text(re.compile(r"^\d+ pass(es)? tonight$"))
+    assert page.locator(".p-pass").count() >= seen_tonight
+    assert page.locator(".p-pass:not(.is-vis) .p-badge.is-grey").count() == page.locator(".p-pass:not(.is-vis)").count()
+    page.locator("#p-chip-visible").click()
+    page.locator("#p-span-3").click()
+    expect(page.locator("#p-title")).to_have_text("Worth looking up in the next 3 days", timeout=TIMEOUT)
+    want = [p for i in stations() for p in expected(i, days=3) if p["visible"]]
+    sure = all(firm(expected(i, days=3)) for i in stations())
+    expect(page.locator("#p-summary")).to_have_text(re.compile(r"^\d+ visible pass(es)? in the next 3 days$"), timeout=TIMEOUT)
+    got = page.locator(".p-pass").count()
+    assert got == len(want) if sure else abs(got - len(want)) <= 1, (got, len(want))
+    page.locator("#p-view-table").click()
+    with page.expect_download() as download:
+        page.locator("#p-csv").click()
+    assert download.value.suggested_filename == "sattrack-passes-3-days.csv"
+    text = open(download.value.path(), encoding="utf-8-sig").read()
+    notes = [line[2:] for line in text.splitlines() if line.startswith("# ")]
+    assert notes[0] == "SatTrack pass predictions: passes of the space stations"
+    assert notes[2].startswith("Visible passes that rise higher than 10 degrees above the horizon, from 2026-11-21T16:00:")
+    assert "to 2026-11-24T16:00:" in notes[2]
+    page.locator("#p-span-10").click()
+    expect(page.locator("#p-title")).to_have_text("Worth looking up in the next 10 days", timeout=TIMEOUT)
+    page.locator("#p-span-tonight").click()
+    expect(page.locator("#p-title")).to_have_text("Worth looking up tonight", timeout=TIMEOUT)
+    assert v.errors == []
 
 
 def test_objects_flying_together_are_listed_once(visit):
@@ -583,7 +651,7 @@ def test_with_no_station_in_the_data_the_tab_says_so_and_offers_the_picker(visit
     page = v.open()
     v.use_time_zone()
     expect(page.locator("#p-empty")).to_have_text(
-        "No space station makes a visible pass here tonight. Try again tomorrow, or pick a satellite.")
+        "No space station makes a visible pass here tonight. Try a longer time, or pick a satellite.")
     expect(page.locator("#p-pick-link")).to_be_visible()
 
 
@@ -605,11 +673,70 @@ def test_the_picker_is_the_trackers_browsable_list(visit):
     rows.first.click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {name}", timeout=TIMEOUT)
     assert page.url == f"{v.base}/passes?sat={star()}"
+    # the span chosen for the suggestions (tonight) carries over; When changes it
+    expect(page.locator("#p-span-tonight")).to_have_attribute("aria-pressed", "true")
+    page.locator("#p-span-5").click()
     expect(page.locator(".p-pass")).to_have_count(sum(p["visible"] for p in expected(star())), timeout=TIMEOUT)
     # and back out of the picker without choosing
     page.locator("#p-sat-change").click()
     page.locator("#p-picker-back").click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {name}")
+    # "One satellite" under Which satellites opens the same list
+    page.locator("#p-which-one").click()
+    expect(page.locator("#p-title")).to_have_text("Which satellite?")
+    expect(rows.first).to_be_visible(timeout=TIMEOUT)
+    page.locator("#p-picker-back").click()
+    expect(page.locator("#p-title")).to_have_text(f"Passes of {name}")
+    assert v.errors == []
+
+
+def test_the_phones_back_button_closes_a_screen_on_the_page(visit):
+    """Owner, 7 Dec 2026: Back on Look now went to the tracker. Back now closes Look now, Replay, the picker and the
+    place screen; the address never changes and never carries the place; once on the passes, Back leaves the page."""
+    v = visit(width=390, height=844, flag=stations())
+    page = v.page
+    page.goto(f"{v.base}/faq", wait_until="domcontentloaded")
+    expect(page.locator(".x-thead").first).to_be_visible(timeout=TIMEOUT)
+    page.goto(f"{v.base}/passes?sat={star()}", wait_until="domcontentloaded")
+    v.use_time_zone()
+    start = page.url
+    title = f"Passes of {records()[star()]['object_name']}"
+    urls = []
+    # the picker
+    page.locator("#p-sat-change").click()
+    expect(page.locator("#p-title")).to_have_text("Which satellite?")
+    urls.append(page.url)
+    page.go_back()
+    expect(page.locator("#p-title")).to_have_text(title)
+    # the place screen
+    page.locator("#p-place-change").click()
+    expect(page.locator("#p-tz-use")).to_be_visible()
+    urls.append(page.url)
+    page.go_back()
+    expect(page.locator("#p-title")).to_have_text(title)
+    # Look now and Replay: Back stops them as "← Passes" does
+    for label in ("Look now", "▶ Replay"):
+        if not page.locator(".p-pass-more").count():
+            page.locator(".p-pass-head").first.click()
+        page.locator(".p-pass-more button", has_text=label).click()
+        expect(page.locator("#p-look-compass .k-ring")).to_be_visible(timeout=TIMEOUT)
+        urls.append(page.url)
+        page.go_back()
+        expect(page.locator("#p-title")).to_have_text(title)
+        assert page.evaluate("window.sattrackLook.pass === null && window.sattrackLook.timer === null")
+    # a screen left with the page's own button takes its entry with it
+    page.locator("#p-sat-change").click()
+    page.locator("#p-picker-back").click()
+    expect(page.locator("#p-title")).to_have_text(title)
+    # a pick on the picker: the address names the new satellite once the picker's entry has gone
+    page.locator("#p-which-one").click()
+    page.locator("#sat-search-input").fill(str(stations()[0]))
+    page.locator(f'.st-search-row[data-id="{stations()[0]}"]').click(timeout=TIMEOUT)
+    expect(page.locator("#p-title")).to_have_text(f"Passes of {records()[stations()[0]]['object_name']}", timeout=TIMEOUT)
+    expect(page).to_have_url(f"{v.base}/passes?sat={stations()[0]}")
+    assert all(u == start for u in urls), urls
+    page.go_back()   # off the page, to where the visitor came from
+    expect(page).to_have_url(f"{v.base}/faq", timeout=TIMEOUT)
     assert v.errors == []
 
 

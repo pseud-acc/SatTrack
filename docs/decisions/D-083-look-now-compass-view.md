@@ -95,3 +95,33 @@ work around it."
 
 ## Related
 D-081, D-082, D-014, D-041; roadmap 7.1; the "controls off the visual" rule (6 Dec 2026).
+
+## Amended 2026-12-07: Replay, and the teardrop's direction
+The accepted text above stands; these two changes follow the owner's first look at the live preview on 7 Dec 2026.
+
+1. **Replay.** The owner asked for "a play option to show the pass - e.g. it runs and you can see how the time
+   changes, and the motion of the object in the sky", offered three forms (A: this facing view on its own clock;
+   B: an overhead sky map; C: watching on the tracker's globe) and chose "All three - but priority is A, test out that
+   functionality first, then lets play around with the others". A is built: a **▶ Replay** button beside Look now on
+   every pass opens the same view with a clock of its own. It starts playing at the rise at ×10, with Play/Pause, a
+   time slider through the pass (to a second past the set, which shows "Pass over") and the speeds Real time, ×10 and
+   ×60. It faces the bearing of the pass's highest point (the visible part's, for a visible pass), so the ring shows
+   real compass directions and the drawing needs no compass. The instruction names the direction and the fists up
+   ("South-south-west, 3 fists up") instead of "Turn left". No sensors are started, no wake lock is held and the
+   phone doesn't buzz. B and C are not built.
+2. **The teardrop leads with its round head.** The owner: "Teardrop goes in the wrong direction". The shape is
+   unchanged; it is turned 180° so the round head leads along the path and the point trails behind, like a comet's
+   tail. A test checks the point faces away from where the satellite will be four seconds on.
+
+3. **Visible passes only.** Open point 2 above is settled: the owner did not keep "Look now" on every pass. Look now
+   and Replay are offered only on visible passes; a pass that can't be seen keeps its numbers, Remind me and Show on
+   globe.
+
+Also from the same session (passes.js, D-081's amendment): the phone's Back button closes Look now and Replay as
+"← Passes" does, instead of leaving the page.
+
+Evidence: `tests/e2e/test_look_now.py` (`test_replay_plays_the_pass_on_its_own_clock`: the clock, Play/Pause, the
+slider, the speeds and the end; what it shows at a moment against the independent predictor; no wake lock, buzz or
+sensor listener; no request), the fit and no-dead-controls tests run in replay too.
+
+Open for the owner: Replay's default speed (×10) and its three speeds; whether it should start playing on open.

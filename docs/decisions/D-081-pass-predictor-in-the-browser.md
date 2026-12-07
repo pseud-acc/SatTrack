@@ -106,3 +106,33 @@ rounds of mock-ups on 6 and 7 Dec 2026 and decided the screens. Their decisions,
 ## Related
 D-009, D-012, D-014, D-024, D-029, D-041, D-043, D-052, D-062, D-079, D-082; roadmap 7.1; memory of the design loop
 (D-079).
+
+## Amended 2026-12-07: Which satellites and When in every mode; Back closes a screen; a link to the tracker
+The accepted text above stands; these changes follow the owner's first look at the live preview on 7 Dec 2026.
+
+1. **Which satellites, then When.** The owner: "Space stations, tonight ... really isnt intuitive" and "where's the
+   option to extend beyond tonight (e.g. next 3 days, or week)?". The side panel now starts with "Which satellites":
+   **★ Worth looking up** (with a line saying what it is: the space stations, led by the ISS and Tiangong) | **One
+   satellite** (opens the picker); then "When": **Tonight | 3 days | 5 days | 10 days**, in both modes. The
+   suggestions open on Tonight and a satellite from the tracker on 5 days, as before. Visible | All passes, under
+   Filters, works in both modes too; the suggestions' worker search keeps every pass and takes the span (decision 6:
+   "tonight" or the next N days).
+2. **The phone's Back button** (owner: "pressing back when on Look now in passes takes you back to the tracker
+   rather than the passes list") closes a screen opened on the page (Look now, Replay, the picker, the place) instead
+   of leaving it. Each such screen pushes one history entry **at the same address** holding only the screen's name;
+   leaving it with the page's own button takes the entry away. Decision 2's promise holds: the address is still only
+   `/passes` or `/passes?sat=<id>`, and a satellite picked on the picker reaches the address once the picker's entry
+   has gone. The unit test now reads every `pushState`/`replaceState` call in the script.
+3. **Show on globe** on every pass opens the tracker with that satellite chosen (`/sat_visualisation#v=1&sat=<id>`).
+4. The CSV's notes and file name follow the span and the group ("sattrack-passes-3-days.csv").
+5. **"Exactly" is now "Coordinates".** The owner: the tile "should have some reference to latitude/longitude or map
+   coordinates", "preference is grided globe visual", "Happy with B", then for the second line "it should have been
+   'Coordinates' 'Scroll to set'" (mock-up option E). The third tile reads "Coordinates" / "Scroll to set" with a
+   gridded-globe icon; its panel opens with "Map coordinates: how far
+   north or south of the equator, and how far east or west of Greenwich.", and the dials are labelled "North – south"
+   and "East – west" under Latitude and Longitude. The dials themselves are unchanged.
+6. Look now and Replay are offered on visible passes only (D-083's amendment).
+
+Evidence: `tests/e2e/test_passes.py` (`test_the_suggestions_take_every_span_and_all_passes`,
+`test_the_phones_back_button_closes_a_screen_on_the_page`, the picker and tonight journeys); the no-dead-controls
+tour lists the new controls.
