@@ -42,7 +42,11 @@ with cte_int__spacetrack__satellite_catalogue as (
         , mass_kg
         , flag_mass_estimated
         , dry_mass_kg
+        , length_m
+        , diameter_m
         , span_m
+        , shape
+        , estimated_standard_magnitude
         , _source_updated_at
     from {{ ref('int__jsr__satellite_catalogue') }}
 )
@@ -184,7 +188,11 @@ with cte_int__spacetrack__satellite_catalogue as (
         , cat.mass_kg
         , cat.flag_mass_estimated
         , cat.dry_mass_kg
+        , cat.length_m
+        , cat.diameter_m
         , cat.span_m
+        , cat.shape
+        , cat.estimated_standard_magnitude   -- from GCAT's size (D-084)
         , cat._source_updated_at as gcat_updated_at
         , {{ helper__audit_fields() }}
     from cte_int__spacetrack__satellite_catalogue as gp

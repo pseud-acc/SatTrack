@@ -403,9 +403,25 @@ models:
       - name: dry_mass_kg
         data_type: double
         description: '{{ doc("col__dry_mass_kg") }}'
+      - name: length_m
+        data_type: double
+        description: '{{ doc("col__length_m") }}'
+      - name: diameter_m
+        data_type: double
+        description: '{{ doc("col__diameter_m") }}'
       - name: span_m
         data_type: double
         description: '{{ doc("col__span_m") }}'
+      - name: shape
+        data_type: varchar
+        description: '{{ doc("col__shape") }}'
+      - name: estimated_standard_magnitude
+        data_type: double
+        description: '{{ doc("col__estimated_standard_magnitude") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              name: accepted_range__fct__satellite_master__estimated_standard_magnitude
+              arguments: {min_value: -10, max_value: 30}
       - name: epoch
         data_type: timestamp
         description: '{{ doc("col__epoch") }}'

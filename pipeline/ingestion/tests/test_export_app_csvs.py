@@ -61,7 +61,9 @@ MASTER_COLS = ("satcat_id, object_name, object_type, flag_in_orbit, operational_
                "gcat_updated_at, satellite_constellation_name, primary_satellite_system_name, satellite_system_names, "
                "flag_space_station, inserted_by, inserted_date_time, "
                # the object_detail dataset's columns (D-054), ISS-like by default
-               "jcat, jcat_link_method, object_type_source, operational_status_source, flag_still_operating, flag_still_transmitting, end_operation_date, end_operation_date_precision, end_transmission_date, end_transmission_date_precision, end_of_life_code, flag_orbit_conflict, owner_country_codes, owner_country_source, owner_org_codes, owner_org_names, operator_name, operator_group_name, manufacturer_org_codes, manufacturer_org_names, launch_agency_org_codes, launch_agency_org_names, launch_datetime, launch_datetime_precision, launch_details_source, flag_catalog_match_uncertain, site_code, site_name, site_latitude, site_longitude, launch_vehicle_type, launch_vehicle_family, flight_id, satellite_program, satellite_program_family, constellation_plane, mission_details_source, apoapsis, periapsis, rcs_size, flag_mass_estimated, dry_mass_kg, span_m")
+               "jcat, jcat_link_method, object_type_source, operational_status_source, flag_still_operating, flag_still_transmitting, end_operation_date, end_operation_date_precision, end_transmission_date, end_transmission_date_precision, end_of_life_code, flag_orbit_conflict, owner_country_codes, owner_country_source, owner_org_codes, owner_org_names, operator_name, operator_group_name, manufacturer_org_codes, manufacturer_org_names, launch_agency_org_codes, launch_agency_org_names, launch_datetime, launch_datetime_precision, launch_details_source, flag_catalog_match_uncertain, site_code, site_name, site_latitude, site_longitude, launch_vehicle_type, launch_vehicle_family, flight_id, satellite_program, satellite_program_family, constellation_plane, mission_details_source, apoapsis, periapsis, rcs_size, flag_mass_estimated, dry_mass_kg, span_m, "
+               # GCAT's size and the brightness estimated from it (D-084), the ISS Zarya module's by default
+               "length_m, diameter_m, shape, estimated_standard_magnitude")
 
 
 def master_row(satcat_id, **kw):
@@ -73,7 +75,8 @@ def master_row(satcat_id, **kw):
                tle_line_1=STALE[0], tle_line_2=STALE[1], positions_as_of=datetime(2026, 11, 16, 23, 46, 48),
                gcat_updated_at=GCAT_UPDATED, satellite_constellation_name=None,
                primary_satellite_system_name=None, satellite_system_names=[], flag_space_station=0, inserted_by=ENRICH_RUN,
-               inserted_date_time=ENRICH_BUILT, jcat="S25544", jcat_link_method="s_norad", object_type_source="spacetrack", operational_status_source="gcat_psatcat", flag_still_operating=1, flag_still_transmitting=1, end_operation_date=None, end_operation_date_precision="current", end_transmission_date=None, end_transmission_date_precision="current", end_of_life_code=None, flag_orbit_conflict=0, owner_country_codes=["US", "RU"], owner_country_source="iso_exact", owner_org_codes=["NASA", "RKA"], owner_org_names=["NASA", "Roskosmos"], operator_name="NASA", operator_group_name="NASA", manufacturer_org_codes=["KHRU"], manufacturer_org_names=["Khrunichev"], launch_agency_org_codes=["RVSN"], launch_agency_org_names=["Strategic Rocket Forces"], launch_datetime=datetime(1998, 11, 20, 6, 40), launch_datetime_precision="minute", launch_details_source="own", flag_catalog_match_uncertain=0, site_code="NIIP-5", site_name="Baikonur", site_latitude=45.92, site_longitude=63.342, launch_vehicle_type="Proton-K", launch_vehicle_family="Proton", flight_id="1998-067", satellite_program="ISS", satellite_program_family="ISS", constellation_plane=None, mission_details_source="own", apoapsis=423.8, periapsis=416.1, rcs_size="LARGE", flag_mass_estimated=0, dry_mass_kg=None, span_m=109.0)
+               inserted_date_time=ENRICH_BUILT, jcat="S25544", jcat_link_method="s_norad", object_type_source="spacetrack", operational_status_source="gcat_psatcat", flag_still_operating=1, flag_still_transmitting=1, end_operation_date=None, end_operation_date_precision="current", end_transmission_date=None, end_transmission_date_precision="current", end_of_life_code=None, flag_orbit_conflict=0, owner_country_codes=["US", "RU"], owner_country_source="iso_exact", owner_org_codes=["NASA", "RKA"], owner_org_names=["NASA", "Roskosmos"], operator_name="NASA", operator_group_name="NASA", manufacturer_org_codes=["KHRU"], manufacturer_org_names=["Khrunichev"], launch_agency_org_codes=["RVSN"], launch_agency_org_names=["Strategic Rocket Forces"], launch_datetime=datetime(1998, 11, 20, 6, 40), launch_datetime_precision="minute", launch_details_source="own", flag_catalog_match_uncertain=0, site_code="NIIP-5", site_name="Baikonur", site_latitude=45.92, site_longitude=63.342, launch_vehicle_type="Proton-K", launch_vehicle_family="Proton", flight_id="1998-067", satellite_program="ISS", satellite_program_family="ISS", constellation_plane=None, mission_details_source="own", apoapsis=423.8, periapsis=416.1, rcs_size="LARGE", flag_mass_estimated=0, dry_mass_kg=None, span_m=109.0,
+               length_m=12.6, diameter_m=4.2, shape="Cyl + 2 Pan", estimated_standard_magnitude=3.8)
     row.update(kw)
     return row
 
@@ -189,7 +192,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         launch_vehicle_brand varchar, orbit_class varchar, flag_highly_elliptical integer, orbital_period double, inclination double, mass_kg double,
         tle_line_1 varchar, tle_line_2 varchar, positions_as_of timestamp, gcat_updated_at timestamp,
         satellite_constellation_name varchar, primary_satellite_system_name varchar, satellite_system_names varchar[],
-        flag_space_station integer, inserted_by varchar, inserted_date_time timestamp, jcat varchar, jcat_link_method varchar, object_type_source varchar, operational_status_source varchar, flag_still_operating integer, flag_still_transmitting integer, end_operation_date timestamp, end_operation_date_precision varchar, end_transmission_date timestamp, end_transmission_date_precision varchar, end_of_life_code varchar, flag_orbit_conflict integer, owner_country_codes varchar[], owner_country_source varchar, owner_org_codes varchar[], owner_org_names varchar[], operator_name varchar, operator_group_name varchar, manufacturer_org_codes varchar[], manufacturer_org_names varchar[], launch_agency_org_codes varchar[], launch_agency_org_names varchar[], launch_datetime timestamp, launch_datetime_precision varchar, launch_details_source varchar, flag_catalog_match_uncertain integer, site_code varchar, site_name varchar, site_latitude double, site_longitude double, launch_vehicle_type varchar, launch_vehicle_family varchar, flight_id varchar, satellite_program varchar, satellite_program_family varchar, constellation_plane varchar, mission_details_source varchar, apoapsis double, periapsis double, rcs_size varchar, flag_mass_estimated integer, dry_mass_kg double, span_m double)""")
+        flag_space_station integer, inserted_by varchar, inserted_date_time timestamp, jcat varchar, jcat_link_method varchar, object_type_source varchar, operational_status_source varchar, flag_still_operating integer, flag_still_transmitting integer, end_operation_date timestamp, end_operation_date_precision varchar, end_transmission_date timestamp, end_transmission_date_precision varchar, end_of_life_code varchar, flag_orbit_conflict integer, owner_country_codes varchar[], owner_country_source varchar, owner_org_codes varchar[], owner_org_names varchar[], operator_name varchar, operator_group_name varchar, manufacturer_org_codes varchar[], manufacturer_org_names varchar[], launch_agency_org_codes varchar[], launch_agency_org_names varchar[], launch_datetime timestamp, launch_datetime_precision varchar, launch_details_source varchar, flag_catalog_match_uncertain integer, site_code varchar, site_name varchar, site_latitude double, site_longitude double, launch_vehicle_type varchar, launch_vehicle_family varchar, flight_id varchar, satellite_program varchar, satellite_program_family varchar, constellation_plane varchar, mission_details_source varchar, apoapsis double, periapsis double, rcs_size varchar, flag_mass_estimated integer, dry_mass_kg double, span_m double,
+        length_m double, diameter_m double, shape varchar, estimated_standard_magnitude double)""")
     con.execute("""create table marts_tracking.fct__gp_elements (satcat_id integer, object_id varchar,
         object_name varchar, object_type varchar, epoch timestamp,
         mean_motion double, eccentricity double, inclination double, ra_of_asc_node double, arg_of_pericenter double,
@@ -369,7 +373,7 @@ def test_objects_dataset_envelope(run_export):
     files = run_export([master_row(25544)], [gp_row(25544)])
     data = read_dataset(files)
     assert {k: data[k] for k in ("dataset", "schema", "count", "run_id", "key")} == {
-        "dataset": "objects", "schema": 4, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
+        "dataset": "objects", "schema": 5, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
     assert any("Space-Track" in a for a in data["attribution"]) and any("GCAT" in a for a in data["attribution"])
     assert "conjunction" in data["caution"]
     assert datetime.fromisoformat(data["generated_at"]).tzinfo is not None
@@ -392,7 +396,8 @@ def test_objects_record_uses_warehouse_names_and_exact_elements(run_export):
         "mission_category_labels": ["Space Science", "Technology"], "ownership_class_labels": ["Government", "Civil"],
         "launch_vehicle_brand": "Proton", "site_location_country": "Kazakhstan", "satellite_constellation_name": None,
         "primary_satellite_system_name": None, "satellite_system_names": [],
-        "flag_space_station": 0}
+        "flag_space_station": 0, "length_m": 12.6, "diameter_m": 4.2, "span_m": 109.0, "shape": "Cyl + 2 Pan",
+        "estimated_standard_magnitude": 3.8}
 
 
 def test_objects_carry_constellation_and_systems_and_credit_celestrak(run_export):
@@ -419,9 +424,36 @@ def test_objects_carry_the_grouped_operator(run_export):
                         master_row(25544, operator_group_name=None)],
                        [gp_row(44714), gp_row(25544), gp_row(99999)])
     data = read_dataset(files)
-    assert data["schema"] == 4
+    assert data["schema"] == 5   # 4: D-073; 5: D-084 added the size fields
     got = {r["satcat_id"]: r["operator_group_name"] for r in data["records"]}
     assert got == {25544: None, 44714: "SpaceX", 99999: None}
+
+
+def test_objects_carry_gcat_size_and_estimated_brightness(run_export):
+    """D-084 (schema 5): GCAT's Length, Diameter, Span and Shape and the standard magnitude estimated from them, as
+    the satellite mart has them; null for an object GCAT gives no size (the estimate is null, never guessed) and for an
+    object with no satellite-mart row."""
+    master = [master_row(25544),
+              master_row(66906, length_m=0.3, diameter_m=0.2, span_m=0.3, shape="Box", estimated_standard_magnitude=11.1),
+              master_row(40001, object_type="DEBRIS", length_m=0.0, diameter_m=0.0, span_m=0.0, shape=None,
+                         estimated_standard_magnitude=None)]
+    files = run_export(master, [gp_row(25544), gp_row(66906), gp_row(40001, object_type="DEBRIS"), gp_row(99999)])
+    data = read_dataset(files)
+    assert data["schema"] == 5
+    got = {r["satcat_id"]: (r["length_m"], r["diameter_m"], r["span_m"], r["shape"], r["estimated_standard_magnitude"])
+           for r in data["records"]}
+    # GCAT's 0 m means no size: published as null, shown as unknown (owner, 7 Dec 2026: "Show as unknown")
+    assert got == {25544: (12.6, 4.2, 109.0, "Cyl + 2 Pan", 3.8), 40001: (None, None, None, None, None),
+                   66906: (0.3, 0.2, 0.3, "Box", 11.1), 99999: (None, None, None, None, None)}
+    detail = {r["satcat_id"]: r["span_m"] for r in read_dataset(files, "object_detail")["records"]}
+    assert {k: v for k, v in detail.items() if k != 99999} == {25544: 109.0, 40001: None, 66906: 0.3}
+    assert detail.get(99999) is None
+
+
+def test_a_negative_size_fails_the_objects_contract(run_export):
+    """D-084: sizes are metres, never negative; a bad value stops the export (the last good files stay)."""
+    with pytest.raises(export_app_csvs.ExportError, match=r"objects: 1 contract violations[\s\S]*length_m"):
+        run_export([master_row(25544, length_m=-1.0)], [gp_row(25544)])
 
 
 def test_objects_flag_space_stations(run_export):
@@ -475,7 +507,7 @@ def test_objects_manifest_lists_both_encodings(run_export):
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     listed = {f["file"]: f for f in manifest["files"]}
     for name in ("objects.json.br", "objects.json.gz"):
-        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 4 and listed[name]["rows"] == 1
+        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 5 and listed[name]["rows"] == 1
         assert listed[name]["sha256"] == export_app_csvs.sha256(files[name])
 
 

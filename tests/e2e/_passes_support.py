@@ -78,6 +78,19 @@ def stations():
     return tuple(tonight[:2])
 
 
+D084_FIELDS = ("length_m", "diameter_m", "span_m", "shape", "estimated_standard_magnitude")
+
+
+def without_brightness(doc):
+    """An `edit` for Visit: the objects file as schema 4 had it, before D-084's size and brightness fields. The live
+    file is schema 4 until the pipeline's first run after D-084 merges, so the page must work without them (D-085:
+    soonest first, no Best, Worth looking up = the stations); the sample itself is schema 5."""
+    doc["schema"] = 4
+    for r in doc["records"]:
+        for f in D084_FIELDS:
+            r.pop(f, None)
+
+
 def which(page, name, tap=False):
     """Choose under "Satellites" (layout A, owner, 8 Dec 2026: four square segments); `name` is best, all, one
     (Choose) or filter."""

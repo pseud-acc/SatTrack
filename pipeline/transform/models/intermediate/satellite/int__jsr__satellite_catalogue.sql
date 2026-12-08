@@ -156,6 +156,23 @@ with cte_stg__jsr__satcat as (
         , diameter_m
         , span_m
         , shape
+        -- D-084: how bright the object can look, from its size alone. Standard magnitude: the visual magnitude at
+        -- 1000 km range and 90 degrees phase angle (Mallama 2021). Estimated as a diffuse (Lambertian) sphere
+        -- (Williams & McCue 1966; NASA ODPO, Hostetler & Cowardin 2019):
+        --   m = Msun - 2.5 log10(rho * A * F(phase)) + 5 log10(range)
+        -- Msun = -26.74 (the Sun's V magnitude, ODPO); rho = 0.175 (ODPO's albedo for every object);
+        -- F(phase) = 2 / (3 pi^2) * (sin(phase) + (pi - phase) cos(phase)), so F(90 deg) = 2 / (3 pi^2);
+        -- range = 1000 km = 1e6 m; A = GCAT Length x Diameter in m2 (the main body seen side-on, no appendages).
+        -- NULL when GCAT gives no size (0 or blank), never guessed.
+        , case
+            when length_m > 0 and diameter_m > 0
+                then round(
+                    -26.74
+                    - 2.5 * log10(0.175 * length_m * diameter_m * 2.0 / (3.0 * pi() * pi()))
+                    + 5.0 * log10(1000000.0)
+                    , 1
+                )
+        end as estimated_standard_magnitude
         , orbit_type_raw
         , nullif(split_part(orbit_type_raw, '/', 1), '') as orbit_regime
         , nullif(split_part(orbit_type_raw, '/', 2), '') as orbit_subtype

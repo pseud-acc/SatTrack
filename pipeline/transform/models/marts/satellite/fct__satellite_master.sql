@@ -34,7 +34,11 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , mass_kg
         , flag_mass_estimated
         , dry_mass_kg
+        , length_m
+        , diameter_m
         , span_m
+        , shape
+        , estimated_standard_magnitude
         , epoch
         , tle_age_days
         , tle_line_1
@@ -229,7 +233,12 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , sat.mass_kg
         , sat.flag_mass_estimated
         , sat.dry_mass_kg
+        , sat.length_m
+        , sat.diameter_m
         , sat.span_m
+        , sat.shape
+        -- how bright the object can look, from GCAT's size (D-084)
+        , sat.estimated_standard_magnitude
         , sat.epoch
         , sat.tle_age_days
         , sat.tle_line_1
@@ -329,7 +338,11 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , cast(mass_kg as double) as mass_kg
         , cast(flag_mass_estimated as integer) as flag_mass_estimated
         , cast(dry_mass_kg as double) as dry_mass_kg
+        , cast(length_m as double) as length_m
+        , cast(diameter_m as double) as diameter_m
         , cast(span_m as double) as span_m
+        , cast(shape as varchar) as shape
+        , cast(estimated_standard_magnitude as double) as estimated_standard_magnitude
         , cast(epoch as timestamp) as epoch
         , cast(tle_age_days as double) as tle_age_days
         , cast(tle_line_1 as varchar) as tle_line_1
