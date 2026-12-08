@@ -176,12 +176,20 @@ def faq(client):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))
 
 
-def test_faq_answers_the_seven_pass_questions(faq):
+def test_faq_answers_the_nine_pass_questions(faq):
     for question in ("How does SatTrack predict passes?", "Why can I only see some passes?",
+                     "How does \"Worth looking up\" choose satellites?", "What does \"All satellites\" show?",
                      "How accurate are the pass times?", "Does SatTrack know where I am?",
                      "What do the stars on a pass mean?", "Where does the \"rough guess from your time zone\" come from?",
                      "How does Look now know which way I'm facing?"):
         assert question in faq, question
+    # Worth looking up (D-084, D-085): stations always, first; brightness estimated from GCAT's size, not shown
+    assert "always included and listed first" in faq and "estimated from its size in GCAT" in faq
+    assert "Hostetler and Cowardin, 2019" in faq and "doesn't show the number" in faq
+    assert "Experimentally-Derived Phase Function Approximations in Support of the Orbital Debris Program Office" in faq
+    assert "General Catalog of Artificial Space Objects (GCAT)" in faq   # the cited sources' titles
+    # All satellites (D-085): every object, visible passes only, tonight or 3 days
+    assert "Every object SatTrack tracks" in faq and "tonight or the next 3 days" in faq
     assert "USSPACECOM via Space-Track.org" in faq and "SGP4" in faq
     assert "never sent to SatTrack's server" in faq and "about 1 km" in faq and "Remember on this device" in faq
     assert "must not be used for conjunction (collision) assessment" in faq

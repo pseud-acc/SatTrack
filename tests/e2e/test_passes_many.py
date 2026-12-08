@@ -22,7 +22,8 @@ import pytest
 from playwright.sync_api import expect
 
 import _passes_reference as reference
-from _passes_support import DAY, LONDON, NOW_MS, TIMEOUT, expected, low_orbit_ids, records, star, stations, which
+from _passes_support import (DAY, LONDON, NOW_MS, TIMEOUT, expected, low_orbit_ids, records, star, stations, which,
+                             without_brightness)
 from test_passes import visit  # noqa: F401 - the fixture
 
 ENGINE = """async () => {
@@ -149,7 +150,7 @@ def finished(v):
 
 
 def test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time(visit):
-    v = visit(width=1366, height=900)
+    v = visit(width=1366, height=900, edit=without_brightness)   # schema 4, as live before D-084's first run
     page = v.open()
     v.use_time_zone()
     which(page, "all")
@@ -447,6 +448,21 @@ def test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracke
     expect(page.locator("#p-f-quick-stations")).to_have_attribute("aria-pressed", "true")
     page.locator("#p-filter-back").click()
     expect(page.locator("#p-title")).to_have_text("Filtered satellites tonight")
+    assert v.errors == []
+
+
+def test_the_published_sample_has_brightness_and_worth_looking_up_uses_it(visit):
+    """The sample as the pipeline publishes it since D-084 (schema 5, real estimates from GCAT's size): the page
+    finds brightness, and every Worth looking up pass is a station's or peaks at magnitude 4.0 or brighter."""
+    v = visit(width=1366, height=900, flag=stations())
+    page = v.open()
+    v.use_time_zone()
+    expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
+    finished(v)
+    assert v.state("S.meta.magnitudes") is True
+    got = v.state("S.tonight.raw.filter((p) => p.visible).map((p) => [p.satcat_id, p.mag, p.station])")
+    assert got and all(station or (mag is not None and mag <= 4.0) for _, mag, station in got), got
+    assert {g[0] for g in got} & set(stations())
     assert v.errors == []
 
 

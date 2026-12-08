@@ -32,6 +32,8 @@ GCAT = ("Jonathan McDowell, General Catalog of Artificial Space Objects (GCAT)",
 GCAT_ORBITS = ("GCAT, Orbit classes", "https://planet4589.org/space/gcat/web/intro/orbits.html")
 CELESTRAK = ("CelesTrak", "https://celestrak.org")
 IANA_TZ = ("IANA Time Zone Database (public domain)", "https://www.iana.org/time-zones")
+NASA_ODPO_SIZE = ("J. Hostetler and H. Cowardin, Experimentally-Derived Phase Function Approximations in Support of "
+                  "the Orbital Debris Program Office (NASA, 2019)", "https://ntrs.nasa.gov/citations/20190033905")
 NOAA_WMM = ("NOAA NCEI, World Magnetic Model", "https://www.ncei.noaa.gov/products/world-magnetic-model")
 NATURAL_EARTH = ("Natural Earth, 1:10m Populated Places (public domain)",
                  "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/")
@@ -291,6 +293,7 @@ def topics(A):
 
     # The pass predictor (roadmap 7.1, D-081). The answers state SatTrack's own rules (static/passes/passes_core.js);
     # the one outside statement, when the station can be seen, is from NASA's Spot the Station page, read 7 Dec 2026.
+    # Worth looking up's brightness is D-084's estimate (GCAT's size, NASA ODPO's method); the number is not shown.
     passes = [
         q("How does SatTrack predict passes?",
           ["Your browser works out where the satellite will be every few seconds for the coming days, from the "
@@ -305,9 +308,24 @@ def topics(A):
            "SatTrack calls a pass visible when three things hold together for at least half a minute: the satellite "
            "is above your chosen angle, the Sun is at least 6 degrees below your horizon, and the satellite is in "
            "sunlight, not in the Earth's shadow. A pass can fade in mid-sky: that is the satellite entering the "
-           "shadow. SatTrack does not yet know how bright each satellite is, so a small one can count as visible "
-           "and still be too faint to see without binoculars."],
+           "shadow. A small satellite can count as visible and still be too faint to see without binoculars: "
+           "\"Worth looking up\" leaves those out."],
           None, [NASA_ISS]),
+        q("How does \"Worth looking up\" choose satellites?",
+          ["It shows the space stations, always included and listed first, plus the satellites bright enough to "
+           "see easily on that pass.",
+           "How bright a satellite looks is estimated from its size in GCAT, Jonathan McDowell's catalogue, with "
+           "the method NASA's Orbital Debris Program Office uses to turn brightness into size (Hostetler and "
+           "Cowardin, 2019), run the other way. Big satellites and rocket stages come out bright, small ones faint. "
+           "It is approximate, so SatTrack uses it only to choose and order passes and doesn't show the number."],
+          None, [GCAT, NASA_ODPO_SIZE]),
+        q("What does \"All satellites\" show?",
+          ["Every object SatTrack tracks, not only the bright ones, with only the passes you could see: the sky "
+           "dark enough and the satellite lit by the Sun. With so many satellites, it covers tonight or the next "
+           "3 days.",
+           "Many will be too faint to see without binoculars. For the ones you can see easily, use \"Worth "
+           "looking up\"."],
+          None, [SPACETRACK]),
         q("How accurate are the pass times?",
           ["Usually within a few seconds for the next day or two. Orbits change: the thin air slows low satellites "
            "and some fire their engines, so passes more than 3 days ahead may shift by a few minutes. Each list "

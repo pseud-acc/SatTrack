@@ -154,7 +154,11 @@ on the warehouse copy (the only errors were Elementary's and the re-entry models
   in `object_detail`'s place, given once. Sizes GCAT gives as 0 are blank there and in the object details.
 - `object_detail`'s `span_m` now has null where it had 0, without a schema change (its type already allowed null);
   the Passes page and the object details treat both the same, as unknown.
-- Deploy order: the app's contract expects schema 5. Until the first pipeline run after merge the app is served a
+- The FAQ ("Seeing satellites pass") explains how "Worth looking up" chooses satellites (the stations, always first,
+  plus those estimated bright enough from their GCAT size; the number isn't shown; GCAT and Hostetler & Cowardin
+  cited) and what "All satellites" shows.
+- Deploy order (tested: `tests/app/test_data_reload.py::test_schema_4_objects_load_with_a_warning_then_schema_5_swaps_in`,
+  and the Passes e2e journeys on a schema 4 file through `without_brightness`): the app's contract expects schema 5. Until the first pipeline run after merge the app is served a
   schema 4 file: it starts with a contract warning (as for D-073) and the new fields are absent; the Passes page must
   treat a missing estimate as unknown.
 

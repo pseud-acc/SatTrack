@@ -508,6 +508,45 @@ def test_a_new_dataset_and_new_data_appear_without_a_restart(tmp_path, client, a
     assert reloader.check_now() == "refused before"
 
 
+D084_FIELDS = ("length_m", "diameter_m", "span_m", "shape", "estimated_standard_magnitude")
+
+
+def test_schema_4_objects_load_with_a_warning_then_schema_5_swaps_in(tmp_path, client, app_module, restore_app_data,
+                                                                      capsys):
+    """D-084 deploy order: the app (contract schema 5) is merged before the pipeline publishes schema 5, so it first
+    starts on a schema 4 objects file. That loads with a contract warning, no crash: the tracker, the Passes page and
+    /data/objects.json all work, without the brightness fields (the Passes page then falls back as D-085 says). The
+    first schema 5 export is then swapped in."""
+    folder = tmp_path / "app"
+    shutil.copytree(APP_DATA_DIR, folder)
+    schema5 = {name: (folder / name).read_bytes() for name in ("objects.json.gz", "objects.json.br")}
+    old = json.loads(gzip.decompress(schema5["objects.json.gz"]))
+    old["schema"] = 4
+    old["records"] = [{k: v for k, v in r.items() if k not in D084_FIELDS} for r in old["records"]]
+    for enc, body in encoded(old).items():
+        (folder / ("objects.json.gz" if enc == "gzip" else "objects.json.br")).write_bytes(body)
+
+    source = DirSource(folder)
+    shared = SharedState(source.identity(), root=tmp_path / "state")
+    state.set_app_data(data_reload.load_initial(state.initialise_app_data, source, shared))
+    out = capsys.readouterr().out
+    assert "loaded with problems" in out and "objects: envelope breaks its contract at schema" in out
+    served = json.loads(gzip.decompress(client.get("/data/objects.json", headers={"Accept-Encoding": "gzip"}).data))
+    assert served["schema"] == 4 and "estimated_standard_magnitude" not in served["records"][0]
+    for path in ("/passes", "/sat_visualisation", "/explore/faq"):
+        assert app_module.display_page(path) is not None, path   # the pages render on this data
+    assert client.post("/download/objects.csv", data={"spec": "{}"}).status_code in (200, 400)
+
+    # the pipeline's first schema 5 run
+    for name, body in schema5.items():
+        (folder / name).write_bytes(body)
+    reloader = Reloader(source, state.initialise_app_data, current=lambda: state._app_data_cache,
+                        install=state.set_app_data, shared=shared, after_swap=state._keep_current_satrecs)
+    assert reloader.check_now() == "reloaded"
+    served = json.loads(gzip.decompress(client.get("/data/objects.json", headers={"Accept-Encoding": "gzip"}).data))
+    assert served["schema"] == 5 and all(f in served["records"][0] for f in D084_FIELDS)
+
+
 def test_every_request_pokes_the_reloader(client, monkeypatch):
     pokes = []
     monkeypatch.setattr(state, "_reloader", type("R", (), {"poke": lambda self: pokes.append(1)})())
