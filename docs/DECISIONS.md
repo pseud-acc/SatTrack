@@ -1590,6 +1590,11 @@ until magnitudes arrive (open point 1). "Next visible from <place>" on the track
 within 0.05 degrees, the same passes visible (12 satellites, 2 days, 3 places). A recorded visit carries the place
 in no request. Device checklist at 360, 390 and 430 px with real touch events.
 
+**Amended 2026-12-07** (owner, after the first preview; details in the record): the side panel asks "Which
+satellites" (Worth looking up | One satellite) and "When" (Tonight | 3 | 5 | 10 days) in both modes, with Visible |
+All passes in both; the phone's Back button closes a screen opened on the page through history entries at the same
+address (the address still carries only the satellite); every pass links to the tracker.
+
 ## D-082 Reference data for the pass predictor: IANA time zones pinned; GeoNames not yet pinnable
 **Status:** Accepted for the IANA Time Zone Database and the mechanism; **open** for GeoNames (owner to choose).
 **Component:** `vendor/cesium.lock`, `vendor/fetch.py`, `static/vendor/`, the Passes page's location screen.
@@ -1617,3 +1622,35 @@ coordinates for a map or dial place. A GeoNames credit is added with the list, n
 
 **Evidence.** `python vendor/fetch.py` on 7 Dec 2026 downloaded and verified tzdata 2026f; `test_vendor_fetch.py`
 covers the mechanism and both transforms.
+
+## D-083 Look now: a compass with the sky in it, from the phone's sensors, true north from NOAA's model
+**Status:** Accepted for the design the owner chose on 7 Dec 2026; the sensor details await a check outdoors on a
+real phone. **Component:** `static/passes/look.js`, `static/passes/wmm.js`, the WMM entry in `vendor/cesium.lock`.
+Record: [D-083](decisions/D-083-look-now-compass-view.md). Builds on D-081 and D-082.
+
+**Context.** For the moment of a pass, outdoors, on a phone. The owner chose the "B+" compass after asking for the
+horizon view to have "some kind of blend to make it look a bit more engaging and compass-like", and the teardrop as
+its direction marker.
+
+**Decision.** A "Look now" button on every pass opens a view drawn as SVG: the top half of a circle is the sky
+ahead, the bottom half the ground; a ring with N, E, S, W turns with the heading; a gold mark on the ring is always
+at the satellite's bearing; the path is gold, dimmed where travelled, grey and dashed in the Earth's shadow. A big
+instruction follows the pass ("Rises in m:ss", "Turn left 40°", "Look up 3 fists", "Gone into Earth's shadow", "Pass
+over"). The heading comes from `deviceorientationabsolute` (Android) or `webkitCompassHeading` after a permission tap
+(iPhone), treated as magnetic and corrected with NOAA's World Magnetic Model 2025, whose coefficient file is pinned
+and fetched like D-082's data. Worse than ±20° asks for a figure of 8. With no compass, north is at the top and the
+visitor taps the way they face. Night mode, the Screen Wake Lock and a buzz at the start. Nothing is sent anywhere.
+
+**Why.** The owner's design; the model costs under 1 kB compressed and removes an error of up to 20° in places.
+
+**Rejected.** A camera (AR) view for now; trusting the device for true north; an npm magnetic-model library.
+
+**Consequences.** Not yet tried on a real phone: whether each platform's heading is magnetic, and the feel of the
+smoothing, are to check outdoors. Sensors need HTTPS or localhost. The model is valid to 2030.
+
+**Evidence.** `wmm.js` within 0.005° of NOAA's ten published test values; with mocked sensors the instruction, ring,
+gold mark and numbers agree with the independent Python predictor; 360 and 390 px layouts.
+
+**Amended 2026-12-07** (owner, after the first preview; details in the record): **Replay**, the same view on a clock
+of its own (Play/Pause, a slider, Real time/×10/×60), facing the pass's highest point, with no sensors, wake lock or
+buzz; and the teardrop turned so its round head leads and its point trails.

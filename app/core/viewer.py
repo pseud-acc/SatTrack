@@ -130,6 +130,9 @@ def passes_config(manifest):
             "search": "/data/search.json",     # the tracker's browsable satellite list (D-052)
             # the world map for "On the map": Cesium's Natural Earth II tiles (D-022), already self-hosted
             "earth": f"{VENDOR_URL}{dest['cesium']}/Assets/Textures/NaturalEarthII/",
+            # Look now (D-083): the compass view, and NOAA's World Magnetic Model for true north. Without the model
+            # file the view still loads and treats the compass's north as true north.
+            "look": own("look.js"), "wmmModule": own("wmm.js"), "wmm": reference("wmm", "wmm.json"),
             "zones": reference("tzdata", "zones.json"),      # IANA time zones: the "rough guess" (D-082)
             "places": reference("geonames", "places.json")}  # GeoNames place names: None until a source is pinned
 

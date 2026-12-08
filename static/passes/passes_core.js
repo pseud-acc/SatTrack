@@ -91,6 +91,12 @@ export function engine(sat) {
     const ecf = sat.eciToEcf({ x: r.x * AU_KM, y: r.y * AU_KM, z: r.z * AU_KM }, sat.gstime(new Date(ms)));
     return sat.ecfToLookAngles(obs, ecf).elevation * DEG;
   }
+  // Where the Sun is in the observer's sky (Look now's "near where the Sun set")
+  function sunLook(obs, ms) {
+    const r = sunAu(ms);
+    const a = sat.ecfToLookAngles(obs, sat.eciToEcf({ x: r.x * AU_KM, y: r.y * AU_KM, z: r.z * AU_KM }, sat.gstime(new Date(ms))));
+    return { az: norm360(a.azimuth * DEG), el: a.elevation * DEG };
+  }
   const sunlit = (eci, ms) => sat.shadowFraction(sunAu(ms), eci) < 0.5;
   const dark = (obs, ms) => sunAngle(obs, ms) < DARK_SUN_ANGLE;
 
@@ -213,7 +219,20 @@ export function engine(sat) {
     return { kind: "no-light", start: nowMs, dusk: Math.round(dusk), end: nowMs + 24 * 3600000 };
   }
 
-  return { observer, look, angle, sunAngle, sunlit, dark, findPasses, describe, tonight };
+  // The path between two times at a fixed step, for Look now: bearing, angle and distance at each step, whether the
+  // satellite is lit, and whether it can be seen (lit, with the sky dark)
+  function track(rec, obs, fromMs, toMs, stepMs) {
+    const n = Math.max(1, Math.min(20000, Math.ceil((toMs - fromMs) / stepMs)));
+    const out = { from: fromMs, to: fromMs + n * stepMs, step: stepMs, az: [], el: [], range: [], lit: [], seen: [] };
+    for (let i = 0; i <= n; i++) {
+      const ms = fromMs + i * stepMs, l = look(rec, obs, ms), lit = !!l && sunlit(l.eci, ms);
+      out.az.push(l ? Math.round(l.az * 100) / 100 : 0); out.el.push(l ? Math.round(l.el * 100) / 100 : -90);
+      out.range.push(l ? Math.round(l.range * 10) / 10 : 0); out.lit.push(lit ? 1 : 0); out.seen.push(lit && dark(obs, ms) ? 1 : 0);
+    }
+    return out;
+  }
+
+  return { observer, look, angle, sunAngle, sunLook, sunlit, dark, findPasses, describe, tonight, track };
 }
 
 // Objects flying together (a space station's modules and the craft docked to it carry the same orbit) pass at the same
@@ -304,7 +323,7 @@ export function csvFor(passes, ctx) {
   };
   const why = { rise: "rises", set: "sets", shadow: "earth_shadow", dusk: "sky_gets_dark", dawn: "sky_gets_light" };
   const notes = [
-    `SatTrack pass predictions${ctx.satName ? ` for ${ctx.satName} (SATCAT ${ctx.satcatId})` : ": tonight's passes of the space stations"}`,
+    `SatTrack pass predictions${ctx.satName ? ` for ${ctx.satName} (SATCAT ${ctx.satcatId})` : `: passes of ${ctx.group || "the space stations"}`}`,
     `Seen from ${formatPlace(ctx.lat, ctx.lon)} (rounded to 0.01 degrees, about 1 km)${ctx.placeName ? `, ${ctx.placeName}` : ""}`,
     `${ctx.onlyVisible ? "Visible passes" : "All passes"} that rise higher than ${ctx.minAngle} degrees above the horizon, `
       + `from ${isoSeconds(ctx.fromMs)} to ${isoSeconds(ctx.toMs)}. Times are UTC.`,

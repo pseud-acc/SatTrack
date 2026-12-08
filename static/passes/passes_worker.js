@@ -5,13 +5,17 @@
 //
 // Messages in:  {type: "init", data, satellite, core}       dataset URL, satellite.js base URL, passes_core.js URL
 //               {type: "passes", id, satcatId, lat, lon, fromMs, days, minAngle}   days: null means "tonight"
-//               {type: "tonight", id, lat, lon, nowMs, minAngle}   the space stations' visible passes tonight
+//               {type: "tonight", id, lat, lon, nowMs, minAngle, days}   the space stations' passes, tonight (days
+//                 null) or in the next `days` days; every pass, visible or not
 //               {type: "sat", satcatId}                             the object's name and element-set time
+//               {type: "track", id, satcatId, lat, lon, fromMs, toMs, stepMs}   one pass's path, for Look now (D-083)
 // Messages out: {type: "ready", count, generatedAt, stations: [{satcat_id, name}]}
 //               {type: "passes", id, sat, passes, always, look, window}   sat: null when the dataset has no such
 //                 object; window: tonight for the place (passes_core.js tonight())
 //               {type: "tonight", id, window, passes, stations}   passes carry {satcat_id, name, together}
 //               {type: "sat", satcatId, sat}                      sat: null when the dataset has no such object
+//               {type: "track", id, track, sun}                   track: passes_core.js track(); sun: its bearing and
+//                 angle at the start (null track when the object can't be propagated)
 //               {type: "error", id, error}
 
 let core = null, eng = null, lib = null, records = null, satrecs = new Map();
@@ -83,14 +87,17 @@ function passesFor(msg) {
 }
 
 function tonight(msg) {
+  // tonight, or the next `days` days (owner, 7 Dec 2026: the span choice in every mode); every pass is kept, and the
+  // page shows the visible ones unless "All passes" is chosen
   const obs = eng.observer(msg.lat, msg.lon), window = eng.tonight(obs, msg.nowMs);
+  const toMs = msg.days ? msg.nowMs + msg.days * 86400000 : window.end;
   const group = stations(), all = [];
   for (const r of group) {
     const rec = satrec(r);
     if (!rec) continue;
     const sat = summary(r);
-    for (const p of eng.findPasses(rec, obs, window.start, window.end, msg.minAngle, r.orbital_period).passes) {
-      if (p.visible) all.push({ ...p, satcat_id: sat.satcat_id, name: sat.name });
+    for (const p of eng.findPasses(rec, obs, msg.nowMs, toMs, msg.minAngle, r.orbital_period).passes) {
+      all.push({ ...p, satcat_id: sat.satcat_id, name: sat.name });
     }
   }
   return { window, passes: core.mergeFlyingTogether(all), stations: group.length };
@@ -102,7 +109,11 @@ self.onmessage = async ({ data: msg }) => {
     if (!eng) throw new Error(`${msg.type} before init`);
     if (msg.type === "passes") self.postMessage({ type: "passes", id: msg.id, ...passesFor(msg) });
     else if (msg.type === "tonight") self.postMessage({ type: "tonight", id: msg.id, ...tonight(msg) });
-    else if (msg.type === "sat") {
+    else if (msg.type === "track") {
+      const r = records.get(Number(msg.satcatId)), rec = r ? satrec(r) : null, obs = eng.observer(msg.lat, msg.lon);
+      self.postMessage({ type: "track", id: msg.id, track: rec ? eng.track(rec, obs, msg.fromMs, msg.toMs, msg.stepMs) : null,
+                         sun: eng.sunLook(obs, msg.fromMs) });
+    } else if (msg.type === "sat") {
       const r = records.get(Number(msg.satcatId));
       self.postMessage({ type: "sat", satcatId: Number(msg.satcatId), sat: r ? summary(r) : null });
     }

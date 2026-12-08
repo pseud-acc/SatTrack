@@ -27,7 +27,8 @@ ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Ge
 # the publishers the answers may cite: space agencies, the UN, and the app's own data sources
 SOURCE_HOSTS = {"www.esa.int", "sdup.esoc.esa.int", "orbitaldebris.jsc.nasa.gov", "science.nasa.gov", "spaceplace.nasa.gov",
                 "www.nasa.gov", "www.gps.gov", "www.unoosa.org", "www.space-track.org", "planet4589.org", "celestrak.org",
-                "www.iana.org"}   # the time zone database behind the Passes page's rough guess (D-082)
+                "www.iana.org",   # the time zone database behind the Passes page's rough guess (D-082)
+                "www.ncei.noaa.gov"}   # NOAA's World Magnetic Model, for Look now's true north (D-083)
 
 
 def read(name):

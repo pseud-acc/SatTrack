@@ -291,7 +291,7 @@ def test_a_data_entry_must_be_versioned_and_use_a_known_transform(tmp_path, chan
 
 
 def test_data_comes_only_from_the_publishers_hosts_over_https():
-    assert fetch.DATA_HOSTS == {"data.iana.org"}
+    assert fetch.DATA_HOSTS == {"data.iana.org", "www.ncei.noaa.gov"}
     for url in ("http://data.iana.org/time-zones/releases/tzdata2026f.tar.gz",
                 "https://registry.npmjs.org/tzdata/-/tzdata-1.0.0.tgz", "https://example.org/tzdata2026f.tar.gz"):
         with pytest.raises(fetch.VendorError, match="refusing"):
@@ -300,7 +300,10 @@ def test_data_comes_only_from_the_publishers_hosts_over_https():
 
 def test_committed_lock_pins_the_time_zone_database_from_iana():
     lock, _ = fetch.read_lock()
-    (tz,) = lock["data"]   # GeoNames is not here: its file can't be pinned at its publisher (D-082, open point)
+    tz, wmm = lock["data"]   # GeoNames is not here: its file can't be pinned at its publisher (D-082, open point)
+    assert wmm["name"] == "wmm" and wmm["transform"] == "wmm_cof" and wmm["licence"] == "Public domain"
+    assert wmm["url"] == "https://www.ncei.noaa.gov/sites/default/files/2024-12/WMM2025COF.zip"
+    assert len(wmm["sha256"]) == 64 and wmm["dest"] == "wmm-2025"
     assert tz["name"] == "tzdata" and tz["transform"] == "tz_zones" and tz["licence"] == "Public domain"
     assert tz["url"] == f"https://data.iana.org/time-zones/releases/tzdata{tz['version']}.tar.gz"
     assert len(tz["sha256"]) == 64 and tz["dest"] == f"tzdata-{tz['version']}"
@@ -324,3 +327,28 @@ def test_geonames_transform_keeps_five_fields_rounded_and_sorted():
     assert doc["source"] == "GeoNames" and doc["licence"] == "CC BY 4.0" and doc["count"] == 1002
     assert doc["places"][0] == {"name": "London", "country": "GB", "latitude": 51.51, "longitude": -0.13, "population": 8961989}
     assert doc["places"][1] == {"name": "Guildford", "country": "GB", "latitude": 51.24, "longitude": -0.57, "population": 77057}
+
+
+def wmm_archive(rows):
+    import zipfile
+    body = "    2025.0            WMM-2025     11/13/2024\n" + "".join(
+        f"{n:3d}{m:3d}{g:10.1f}{h:10.1f}{gd:11.1f}{hd:11.1f}\n" for n, m, g, h, gd, hd in rows)
+    body += "999999999999999999999999999999999999999999999999\n" * 2
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("WMM2025COF/WMM.COF", body)
+        z.writestr("WMM2025COF/README.txt", "notes")
+    return buf.getvalue()
+
+
+def test_wmm_transform_reads_the_coefficient_file():
+    """D-083: epoch and model name from the first line, then the 90 rows of a degree-12 model up to the nines."""
+    rows = [(n, m, -29351.8 if (n, m) == (1, 0) else float(n * 10 + m), 0.0 if m == 0 else -float(m), 0.5, -0.1)
+            for n in range(1, 13) for m in range(n + 1)]
+    out = fetch.wmm_cof({"name": "wmm", "version": "2025", "licence": "Public domain"}, wmm_archive(rows))
+    doc = json.loads(out["wmm.json"])
+    assert (doc["model"], doc["epoch"], doc["valid_until"], doc["degree"]) == ("WMM-2025", 2025.0, 2030.0, 12)
+    assert len(doc["coefficients"]) == 90 and doc["coefficients"][0] == [1, 0, -29351.8, 0.0, 0.5, -0.1]
+    assert doc["coefficients"][-1] == [12, 12, 132.0, -12.0, 0.5, -0.1]
+    with pytest.raises(fetch.VendorError, match="90 coefficients"):
+        fetch.wmm_cof({"name": "wmm", "version": "2025", "licence": "Public domain"}, wmm_archive(rows[:-1]))

@@ -11,6 +11,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+import test_look_now
 import test_passes
 from _passes_support import TIMEOUT, Visit, records, star, stations
 from test_passes import visit  # noqa: F401 - the fixture
@@ -215,7 +216,9 @@ CONTROLS = {
     "p-picker-back": "test_the_picker_is_the_trackers_browsable_list",
     "sat-search": "test_the_picker_is_the_trackers_browsable_list",
     "p-sat-change": "test_the_picker_is_the_trackers_browsable_list",
-    "p-sat-clear": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
+    "p-which-best": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
+    "p-which-one": "test_the_picker_is_the_trackers_browsable_list",
+    "p-globe": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
     "p-back-tracker": "test_the_trackers_card_opens_passes_with_the_satellite",
     "p-filters-sum": HERE,
     "p-chip-visible": "test_visible_and_all_passes_the_span_and_the_angle_change_the_list",
@@ -229,10 +232,12 @@ CONTROLS = {
     "p-pass": "test_cards_list_the_visible_passes_and_open_into_numbers",
     "p-ics": "test_remind_me_downloads_a_calendar_file_for_the_pass",
     "p-all": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
+    "p-look": "test_look_now_is_offered_for_every_listed_pass_and_from_tonights_list",   # tests/e2e/test_look_now.py
+    "p-replay": "test_replay_plays_the_pass_on_its_own_clock",                             # tests/e2e/test_look_now.py
     "p-faq-link": HERE,
     "p-sources-link": HERE,
 }
-STEM = re.compile(r"^(p-(?:step|up|down|val|type|city|recent|span|angle|sort|pass|ics|all))-.*$")
+STEM = re.compile(r"^(p-(?:step|up|down|val|type|city|recent|span|angle|sort|pass|ics|all|look|replay|globe))-.*$")
 VISIBLE = """() => [...document.querySelectorAll('#page-passes button, #page-passes a, #page-passes input, #page-passes summary, #page-passes [tabindex]')]
   .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }); })
   .map((e) => e.closest('#sat-search') ? 'sat-search' : (e.id || e.getAttribute('data-k') || ('(no id) ' + e.textContent.trim().slice(0, 30))))"""
@@ -291,4 +296,4 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
     unseen = sorted(set(CONTROLS) - seen)
     assert not unseen, f"listed controls the tour never saw: {unseen}"
     for name in set(CONTROLS.values()) - {HERE}:
-        assert callable(getattr(test_passes, name, None)), name
+        assert callable(getattr(test_passes, name, None) or getattr(test_look_now, name, None)), name
