@@ -143,3 +143,26 @@ Evidence: `tests/e2e/test_look_now.py`: the page's projection against the formul
 directions and headings (to 0.01 px, and off the window beyond 130 degrees); the highest sample pass in 5 days, faced
 from its highest point, every above-horizon point (the independent predictor, every 5 s) inside the window; the
 teardrop's place and direction in the new projection.
+
+## Amended 2026-12-08 (later): Replay follows the satellite, and can use the phone's compass
+The owner: "The replay is a bit confusing. In the look now you centre with the compass - but in the replay you're
+fixed", and chose "2. Follow it + use my compass" from the mock-ups. This replaces the first amendment's "It faces
+the bearing of the pass's highest point":
+
+1. **Follow.** Replay starts facing where the pass begins (its first visible point) and the way it faces eases
+   towards the satellite's bearing as the pass plays: about an eighth of the way each tenth of a second of real
+   time (the mock-up's 0.12 a frame at ten frames a second, as a time constant, `FOLLOW_TIME`, so it doesn't depend
+   on the frame rate). The satellite stays near the top and the ring turns, as when tracking it with the phone in
+   Look now. A jump of the clock (the slider, Play again) faces the satellite at once. Its words: "Look up N fists"
+   or "On the horizon" (or "Turn left/right N°" while it catches up), and "Facing <direction> · it's N fists up in
+   the <direction>".
+2. **Use my compass.** A toggle under the clock, shown only where a compass can work (a secure page and a browser
+   with orientation events). On, the phone's compass turns the picture exactly as in Look now: the same sensor code,
+   true north from the World Magnetic Model, the figure-of-8 note, iPhones asked from that tap ("Turn on the compass"
+   if the first ask fails), and Look now's words ("Turn left/right N°", "Look up N fists", "You're pointing at it");
+   the screen is kept awake while it is on. Off, Replay follows the satellite again. Replay never buzzes.
+
+Evidence: `tests/e2e/test_look_now.py`: the facing converges back on the satellite's bearing (independent predictor)
+after being turned away; a slider jump snaps to it; the toggle is absent without orientation events; with mocked
+Android events the cues, ring and wake lock match Look now, and switching off releases the lock and the sensors; an
+iPhone is asked from the tap.

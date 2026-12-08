@@ -401,8 +401,8 @@ SLIDE = """(t) => { const s = document.getElementById('p-replay-slider'); s.valu
 
 
 def test_replay_plays_the_pass_on_its_own_clock(opened):
-    """Hours before the pass, "▶ Replay" plays it from rise to set on its own clock (x10 to start with), facing the
-    bearing of its highest point. Play/Pause, the slider and the speeds work; what it shows at a moment agrees with
+    """Hours before the pass, "▶ Replay" plays it from rise to set on its own clock (x10 to start with), following the
+    satellite (owner, 8 Dec 2026). Play/Pause, the slider and the speeds work; what it shows at a moment agrees with
     the independent predictor; no compass is asked for, the screen isn't kept awake and the phone doesn't buzz."""
     p = the_pass()
     v = opened(p["start"] - 3 * 3600000, label="▶ Replay")
@@ -422,19 +422,18 @@ def test_replay_plays_the_pass_on_its_own_clock(opened):
     page.wait_for_timeout(500)
     assert L("L.replay.t") == held
     assert re.fullmatch(r"\d\d:\d\d:\d\d", page.locator("#p-replay-clock").inner_text())
-    # it faces the bearing of the highest point: that is at the top of the ring
-    high = reference.at(records()[sat_id()], *LONDON, L("L.pass.vis.peak.t"))
-    assert near(L("L.replay.H"), high["bearing"], 1)
-    assert near(ring(page)["north"], -high["bearing"], 1.5)
-    assert re.search(r"Facing [a-z-]+, where it is highest$", page.locator("#p-look-nums").inner_text())
+    # it faces the way you would face to follow it; the ring shows that way at the top
+    assert near(ring(page)["north"], -L("L.replay.H"), 1.5)
+    assert re.search(r"Facing [a-z-]+, following the satellite$", page.locator("#p-look-nums").inner_text())
     # the slider moves through the pass: mid-way through the visible part, the view agrees with the reference
     page.evaluate(SLIDE, int(p["start"] + (p["end"] - p["start"]) * 0.5))
     t = L("L.replay.t")
     sat = reference.at(records()[sat_id()], *LONDON, t)
     got = re.match(r"Bearing (\d+)° · Angle (\d+)° · ([\d,]+) km away", page.locator("#p-look-nums").inner_text())
     assert near(int(got[1]), sat["bearing"], 2.5) and abs(int(got[2]) - sat["angle"]) <= 1.5
-    assert re.fullmatch(r"[A-Z][a-z-]+, (\d+ fists? up|on the horizon)", page.locator("#p-look-cue").inner_text())
-    assert page.locator("#p-look-cue2").inner_text().startswith("Moving towards the ")
+    assert near(L("L.replay.H"), sat["bearing"], 1.5)   # a jump of the slider faces the satellite at once
+    assert re.fullmatch(r"Look up \d+ fists?|On the horizon", page.locator("#p-look-cue").inner_text())
+    assert re.fullmatch(r"Facing [a-z-]+ · it's \d+ fists? up in the [a-z-]+", page.locator("#p-look-cue2").inner_text())
     assert page.locator("#p-look-sat").evaluate("e => e.tagName") == "path"
     from datetime import datetime, timezone
     assert page.locator("#p-replay-clock").inner_text() == datetime.fromtimestamp(t / 1000, tz=timezone.utc).strftime("%H:%M:%S")
@@ -476,7 +475,7 @@ def test_look_now_fits_the_screen_and_keeps_controls_off_the_drawing(opened, wid
         assert {b[0] for b in boxes} >= {"p-look-back", "p-look-night", "p-look-face-N", "p-look-face-E", "p-look-face-S", "p-look-face-W"}
     else:
         assert {b[0] for b in boxes} == {"p-look-back", "p-look-night", "p-replay-play", "p-replay-slider",
-                                         "p-replay-x1", "p-replay-x10", "p-replay-x60"}
+                                         "p-replay-x1", "p-replay-x10", "p-replay-x60", "p-replay-compass"}
     for name, left, top, right, bottom in boxes:
         assert right <= width + 1 and left >= -1, name
         if width < 600:
@@ -514,6 +513,7 @@ LOOK_CONTROLS = {
     "p-replay-play": "test_replay_plays_the_pass_on_its_own_clock",
     "p-replay-slider": "test_replay_plays_the_pass_on_its_own_clock",
     "p-replay-x": "test_replay_plays_the_pass_on_its_own_clock",
+    "p-replay-compass": "test_replay_can_use_the_phones_compass_as_look_now_does",
 }
 
 
@@ -578,3 +578,90 @@ def test_a_high_pass_faced_from_its_highest_point_fits_the_window_whole(browser,
         assert v.errors == []
     finally:
         v.close()
+
+
+# ---- Replay follows the satellite (owner, 8 Dec 2026: "In the look now you centre with the compass - but in the
+# replay you're fixed"; chose "Follow it + use my compass") ----------------------------------------------------------
+
+def test_replay_turns_to_follow_the_satellite(opened):
+    """The way Replay faces eases towards the satellite's bearing as the pass plays, whatever the frame rate, so the
+    satellite stays near the top and the ring turns; it starts facing where the pass begins."""
+    p = the_pass()
+    v = opened(p["start"] - 3 * 3600000, label="▶ Replay")
+    page = v.page
+    L = lambda expr: page.evaluate(f"(() => {{ const L = window.sattrackLook; return {expr}; }})()")
+    first = reference.at(records()[sat_id()], *LONDON, p["start"])
+    assert near(L("L.replay.H"), first["bearing"], 3)   # where it first shows
+    page.locator("#p-replay-play").click()   # pause
+    page.evaluate(SLIDE, int(p["start"] + (p["end"] - p["start"]) * 0.3))
+    page.locator("#p-replay-x1").click()
+    t0 = L("L.replay.t")
+    page.evaluate("window.sattrackLook.replay.H = (window.sattrackLook.replay.H + 90) % 360")   # turned away
+    page.locator("#p-replay-play").click()   # real time
+    page.wait_for_timeout(3500)
+    t1 = L("L.replay.t")
+    sat = reference.at(records()[sat_id()], *LONDON, t1)
+    assert 2500 <= t1 - t0 <= 6000
+    assert near(L("L.replay.H"), sat["bearing"], 6), (L("L.replay.H"), sat["bearing"])   # back on the satellite
+    expect(page.locator("#p-look-cue")).not_to_have_text(re.compile("^Turn "))
+    assert near(ring(page)["north"], -L("L.replay.H"), 1.5)
+    assert v.errors == []
+
+
+NO_SENSOR = """delete window.DeviceOrientationEvent;"""
+
+
+def test_replay_offers_the_compass_only_where_one_can_work(opened):
+    p = the_pass()
+    v = opened(p["start"] - 95000, label="▶ Replay", scripts=(MOCKS, NO_SENSOR))
+    assert v.page.locator("#p-replay-compass").count() == 0   # no orientation events in this browser: no button
+    assert v.errors == []
+
+
+def test_replay_can_use_the_phones_compass_as_look_now_does(opened):
+    """With a compass (an Android phone's events, mocked), "Use my compass" turns the picture with the phone and gives
+    Look now's own words; the screen is kept awake while it is on; off again, Replay follows the satellite."""
+    p = the_pass()
+    v = opened(p["start"] - 3 * 3600000, label="▶ Replay")
+    page = v.page
+    L = lambda expr: page.evaluate(f"(() => {{ const L = window.sattrackLook; return {expr}; }})()")
+    page.locator("#p-replay-play").click()   # pause
+    page.evaluate(SLIDE, int(p["start"] + (p["end"] - p["start"]) * 0.4))
+    assert page.evaluate("window.__look.wake") == [] and L("L.listening") is False
+    button = page.locator("#p-replay-compass")
+    expect(button).to_have_attribute("aria-pressed", "false")
+    button.click()
+    expect(button).to_have_attribute("aria-pressed", "true")
+    assert L("L.listening") is True and page.evaluate("window.__look.wake") == ["screen"]
+    sat = reference.at(records()[sat_id()], *LONDON, L("L.replay.t"))
+    d = L("L.declination")
+    facing = (sat["bearing"] - 100) % 360   # facing 100 degrees to the left of it
+    page.evaluate(ANDROID_EVENTS, [(360 - (facing - d)) % 360, 90, 0, 60])
+    page.wait_for_timeout(300)
+    assert near(L("L.heading"), facing, 0.5)
+    assert re.fullmatch(r"Turn right (95|100|105)°", page.locator("#p-look-cue").inner_text())
+    assert near(ring(page)["north"], -facing, 1.5)   # the ring follows the phone, not the satellite
+    assert "Compass on" in page.locator("#p-look-nums").inner_text()
+    page.evaluate(ANDROID_EVENTS, [(360 - (sat["bearing"] - d)) % 360, 90 + sat["angle"], 0, 80])
+    page.wait_for_timeout(300)
+    assert page.locator("#p-look-cue").inner_text() == "You're pointing at it"
+    assert page.evaluate("window.__look.buzz") == []
+    button.click()   # off: following again
+    expect(button).to_have_attribute("aria-pressed", "false")
+    assert L("L.listening") is False and page.evaluate("window.__look.released") == 1
+    assert re.search(r"following the satellite$", page.locator("#p-look-nums").inner_text())
+    assert v.errors == []
+
+
+def test_replay_asks_an_iphone_for_its_compass_from_the_tap(opened):
+    p = the_pass()
+    v = opened(p["start"] - 3 * 3600000, label="▶ Replay", scripts=(MOCKS, IOS))
+    page = v.page
+    assert page.evaluate("window.__asked") == 0   # a replay asks for nothing by itself
+    page.locator("#p-replay-compass").click()
+    assert page.evaluate("window.__asked") == 1   # from the tap; refused the first time here, so a button asks again
+    expect(page.locator("#p-look-ask")).to_be_visible()
+    page.locator("#p-look-ask").click()
+    assert page.evaluate("window.__asked") == 2
+    expect(page.locator("#p-look-ask")).to_have_count(0)
+    assert v.errors == []
