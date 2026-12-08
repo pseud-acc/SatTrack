@@ -247,7 +247,11 @@ def test_more_than_5000_satellites_look_ahead_tonight_or_3_days_and_a_change_can
     odd = v.state("S.tonight.passes.filter((p) => p.together.length < 15)"
                   ".map((p) => [p.satcat_id, p.together.length, p.vis.start.t, p.vis.end.t])")
     assert odd == [], odd[:5]
-    expect(page.locator(".p-pass .p-plus").first).to_have_text(" +15")
+    # the first line names its 15 copies, or more when sample objects that fly together share it (4 of them: +63),
+    # so the count is always a whole number of 16-copy sets (it read +63 once in CI, 8 Dec 2026)
+    plus = page.locator(".p-pass .p-plus").first
+    expect(plus).to_have_text(re.compile(r"^ \+\d+$"))
+    assert (int(plus.inner_text().strip()[1:]) + 1) % 16 == 0, plus.inner_text()
     assert v.errors == []
 
 

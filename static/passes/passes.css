@@ -234,6 +234,7 @@ button.p-pass-head:hover { background: var(--st-hover); }
 .p-replay-clock { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .p-replay-slider { display: block; width: 100%; min-height: var(--p-touch); margin: var(--st-1) 0; accent-color: var(--p-gold); }
 .p-replay-speeds { justify-content: center; }
+.p-replay-compass { display: flex; margin: var(--st-2) auto 0; }   /* Replay's "Use my compass" (D-083, 8 Dec 2026) */
 
 /* the drawing */
 .p-look-compass text { font-family: var(--st-font); }
