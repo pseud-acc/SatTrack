@@ -116,15 +116,17 @@ while "Remember on this device" is ticked, and never put in the address (a link 
   satellite picker is the tracker's list, `assets/07_search.js`, with `data-pick="event"`. A screen opened on the
   page (Look now, Replay, the picker, the place) pushes a history entry at the same address, so the phone's Back
   button closes it.
-- Reference data (D-082): `[[data]]` entries in `vendor/cesium.lock` are fetched, verified and transformed by
-  `vendor/fetch.py` into `static/vendor/<name>-<version>/`. Today: the IANA time zone table (`zones.json`) for the
-  "rough guess from your time zone". The GeoNames place list is not pinned yet; without it the page shows
-  coordinates instead of "near <town>".
+- Reference data (D-082, amended 8 Dec 2026): app datasets the pipeline publishes like objects.json
+  (docs/app-data-contract.md), served at `/data/zones.json` (IANA time zones: the "rough guess from your time
+  zone"), `/data/places.json` (Natural Earth's populated places: "near <town>" and the big-city chips) and
+  `/data/wmm.json` (NOAA's World Magnetic Model, for Look now). The zones and places load only when the location screen
+  opens. `passes_config` names one only when the app has loaded it; without it the page leaves out what it feeds
+  (no guess; coordinates and no chips; magnetic north, said so). `tests/app_data` holds small samples of all three.
 - `static/passes/look.js` and `wmm.js`: **Look now** (D-083), the compass view for the moment of a pass. It is
   loaded after the page and adds its button, and **▶ Replay** (the same view on its own clock), to each visible pass. The worker's `track` message gives the pass's path each
   second; the heading comes from the phone's orientation events (Android `deviceorientationabsolute`; iPhone
   `webkitCompassHeading` after `requestPermission()` on a tap) and is corrected to true north with NOAA's World
-  Magnetic Model (`wmm.json`, pinned in `vendor/cesium.lock`). Without a compass the visitor taps the way they
+  Magnetic Model (the `wmm` dataset, read through `wmm.js`'s `modelFrom`). Without a compass the visitor taps the way they
   face. It holds a Screen Wake Lock while open and has a red Night mode.
 - Sensors: "My location", the compass and the wake lock need a secure context (HTTPS, or localhost when
   developing). On plain HTTP over a LAN address the page says so: the location tile points to the map and dials,

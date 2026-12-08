@@ -76,9 +76,12 @@ def sat_id():
     return chosen()[0]
 
 
-def look(browser, base_url, at_ms, width=390, height=844, scripts=(MOCKS, NO_ASK), label="Look now"):
-    """Open the Look now view (or with label="▶ Replay", the replay) of the_pass() with the clock at at_ms."""
+def look(browser, base_url, at_ms, width=390, height=844, scripts=(MOCKS, NO_ASK), label="Look now", missing=()):
+    """Open the Look now view (or with label="▶ Replay", the replay) of the_pass() with the clock at at_ms.
+    missing: app routes answered 404, as when the pipeline has not published that dataset."""
     v = Visit(browser, base_url, width=width, height=height, now_ms=at_ms, scripts=scripts)
+    for route in missing:
+        v.context.route(f"**{route}", lambda r: r.fulfill(status=404, body="not published"))
     page = v.open(f"/passes?sat={sat_id()}")
     v.use_time_zone()
     p = the_pass()
@@ -142,7 +145,7 @@ def test_declination_matches_noaas_published_test_values(browser, base_url):
         page = v.open()
         got = page.evaluate("""async (rows) => {
           const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
-          const wmm = await import(cfg.wmmModule), model = await (await fetch(cfg.wmm)).json();
+          const wmm = await import(cfg.wmmModule), model = wmm.modelFrom(await (await fetch(cfg.wmm)).json());
           return { model: [model.model, model.epoch, model.degree, model.coefficients.length],
                    d: rows.map(([year, km, lat, lon]) => wmm.declination(model, lat, lon, km, year)),
                    year: wmm.decimalYear(Date.UTC(2026, 6, 2, 12)) }; }""", [list(r[:4]) for r in NOAA_TEST_VALUES])
@@ -152,6 +155,36 @@ def test_declination_matches_noaas_published_test_values(browser, base_url):
         assert abs(got["year"] - 2026.5) < 0.001
     finally:
         v.close()
+
+
+def test_the_model_comes_from_the_pipelines_wmm_dataset(browser, base_url):
+    """/data/wmm.json is the pipeline's dataset (D-082, amended): NOAA's file, its version and SHA-256 named."""
+    v = Visit(browser, base_url)
+    try:
+        page = v.open()
+        doc = page.evaluate("""async () => { const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
+          return [cfg.wmm, await (await fetch(cfg.wmm)).json()]; }""")
+        assert doc[0] == "/data/wmm.json"
+        assert doc[1]["dataset"] == "wmm" and doc[1]["source"]["publisher"] == "NOAA NCEI"
+        assert doc[1]["source"]["url"].startswith("https://www.ncei.noaa.gov/") and len(doc[1]["records"]) == 90
+    finally:
+        v.close()
+
+
+def test_without_the_model_look_now_uses_magnetic_north_and_says_so(browser, base_url):
+    v = look(browser, base_url, the_pass()["start"] - 60000, missing=("/data/wmm.json",))
+    try:
+        page = v.page
+        expect(page.locator("#p-look-nomodel")).to_have_text(
+            "True north isn't available right now, so the compass uses magnetic north (a few degrees off in most places).")
+        assert v.page.evaluate("async () => (await import(JSON.parse(document.getElementById('page-passes').dataset.config).look)).internals.L.declination") == 0
+    finally:
+        v.close()
+
+
+def test_with_the_model_there_is_no_magnetic_north_note(opened):
+    v = opened(the_pass()["start"] - 60000)
+    assert v.page.locator("#p-look-nomodel").count() == 0
 
 
 @pytest.mark.parametrize("alpha, beta, gamma, heading, pitch", [

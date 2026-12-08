@@ -1624,6 +1624,19 @@ coordinates for a map or dial place. A GeoNames credit is added with the list, n
 **Evidence.** `python vendor/fetch.py` on 7 Dec 2026 downloaded and verified tzdata 2026f; `test_vendor_fetch.py`
 covers the mechanism and both transforms.
 
+**Amended 2026-12-08 (accepted by the owner).** 7 Dec 2026: place names from Natural Earth instead of GeoNames ("Yes -
+queue Natural Earth after #133 and #134"): 1:10m Populated Places (simple) v5.1.2, public domain, from Natural Earth's
+own repository at the release tag (4,932,147 bytes, sha256 `fd3fa867…a55ac42f`); 7,342 places in 225 countries;
+"near <town>" within 100 km and six big-city chips per country. 8 Dec 2026: "Can it not be stored in S3 - feels like
+this is a dataset, no data should be stored as code": all three reference files (IANA tzdata, Natural Earth's places,
+NOAA's WMM of D-083) move from `[[data]]` entries in `vendor/cesium.lock` to the pipeline. Pins (version, address,
+SHA-256) in `pipeline/ingestion/sattrack_ingest/config.py`; the ingest step downloads a pin once, verifies it and keeps
+the publisher's file in the warehouse (a failure keeps the last good copy and warns); the export publishes the datasets
+`zones`, `places` and `wmm` with a `source` block, validated against new contracts, through the existing S3 publish
+(no workflow or IAM change); the app serves them at `/data/<name>.json` like objects.json and leaves out what a missing
+one feeds. `vendor/cesium.lock` pins code only. Rejected: keeping the build-time entries (data as code), storing only
+the trimmed JSON (a transform change would need a new download). Details in the record's amendment.
+
 ## D-083 Look now: a compass with the sky in it, from the phone's sensors, true north from NOAA's model
 **Status:** Accepted for the design the owner chose on 7 Dec 2026; the sensor details await a check outdoors on a
 real phone. **Component:** `static/passes/look.js`, `static/passes/wmm.js`, the WMM entry in `vendor/cesium.lock`.
@@ -1656,6 +1669,9 @@ gold mark and numbers agree with the independent Python predictor; 360 and 390 p
 of its own (Play/Pause, a slider, Real time/×10/×60), facing the pass's highest point, with no sensors, wake lock or
 buzz; and the teardrop turned so its round head leads and its point trails.
 
+**Amended 2026-12-08** (with D-082's amendment): NOAA's coefficient file is no longer pinned in `vendor/cesium.lock`;
+the pipeline publishes it as the `wmm` dataset (`/data/wmm.json`, a `model` block and one record per coefficient), which
+`wmm.js` reads through `modelFrom()`. Without it Look now uses the compass's magnetic north and says so.
 
 ## D-085 Passes for many satellites: a pool of workers, a fast path for visible passes, the tracker's filters
 **Status:** Accepted for the owner's decisions of 7 Dec 2026; four points open for the owner (in the record).

@@ -166,12 +166,13 @@ function loadReference() {
   const get = (url) => fetch(url, { credentials: "same-origin" }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
   if (S.cfg.zones && S.zones === null) {
     S.zones = false;
-    get(S.cfg.zones).then((doc) => { S.zones = doc.zones || {}; guessFromTimeZone(); render(); teaser(); })
+    // the pipeline's zones dataset (D-082): one record per zone name -> {zone: record}
+    get(S.cfg.zones).then((doc) => { S.zones = Object.fromEntries((Array.isArray(doc.records) ? doc.records : []).map((r) => [r.zone, r])); guessFromTimeZone(); render(); teaser(); })
       .catch(() => { S.zones = null; });
   }
   if (S.cfg.places && S.places === null) {
     S.places = false;
-    get(S.cfg.places).then((doc) => { S.places = Array.isArray(doc.places) ? doc.places : []; render(); })
+    get(S.cfg.places).then((doc) => { S.places = Array.isArray(doc.records) ? doc.records : []; render(); })
       .catch(() => { S.places = null; });
   }
 }
@@ -991,7 +992,7 @@ function teaserList() {
 // column.
 const wideScreen = () => window.matchMedia("(min-width: 1024px)").matches;
 function placeScreen() {
-  const cities = S.places && S.tz ? S.places.filter((c) => c.country === S.tz.country).slice(0, 6) : [];
+  const cities = S.places && S.tz ? S.places.filter((c) => c.country === S.tz.country).sort((a, b) => b.population - a.population).slice(0, 6) : [];
   const wide = wideScreen();
   const setMode = (mode) => { S.mode = S.mode === mode && !wide ? null : mode; S.geo = null; if (S.mode) startPending(); S.zoom = 1; S.pan = [0, 0]; S.typing = null; render(); };
   if (wide && !S.mode) { S.mode = "map"; S.pendingAuto = !S.pending && !S.place && !S.tz; startPending(); }   // the map by default

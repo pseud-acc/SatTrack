@@ -484,7 +484,10 @@ function screen() {
              N.cue, N.cue2, N.svg, L.replay ? replayRow() : null, N.hint, N.nums, N.sensor,
              h("p", { class: "p-small" }, L.replay
                ? "A replay of the pass, turning to keep the satellite ahead as you would with your phone. The ring shows the compass directions; the gold mark on it is the satellite's bearing. Drag the slider to move through the pass, or use your compass to turn it yourself."
-               : "Hold the phone up in front of you and turn until the gold mark is at the top. Magnets, phone cases with magnets and cars upset a compass."));
+               : "Hold the phone up in front of you and turn until the gold mark is at the top. Magnets, phone cases with magnets and cars upset a compass."),
+             // without NOAA's model (not published yet, D-082) the compass's own north is used: say so
+             !L.replay && !L.model ? h("p", { class: "p-small", id: "p-look-nomodel" }, "True north isn't available right now, so the compass uses magnetic north (a few degrees off in most places).") : null);
+
   return N.root;
 }
 
@@ -492,7 +495,7 @@ export async function install(internals, config) {
   api = internals; core = internals.core;
   wmm = await import(config.wmmModule);
   if (config.wmm) {
-    fetch(config.wmm, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((doc) => { L.model = doc; }).catch(() => { L.model = null; });
+    fetch(config.wmm, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((doc) => { L.model = doc ? wmm.modelFrom(doc) : null; }).catch(() => { L.model = null; });
   }
   api.screens.look = screen;
   api.closers.look = close;   // the phone's Back button closes Look now / Replay like "← Passes"

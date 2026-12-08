@@ -94,6 +94,49 @@ CELESTRAK_REFUSAL_COOLDOWN_HOURS = 20
 CELESTRAK_PAUSE_S = 5.0          # between requests, as in the analysis fetch (#62)
 
 
+@dataclass(frozen=True)
+class ReferenceFile:
+    """One reference data file for the Passes page (D-082, amended 8 Dec 2026): a fixed version from its publisher's
+    own host, pinned by SHA-256, that reference_data.py turns into the app dataset `dataset`."""
+    dataset: str        # the app dataset it becomes: <dataset>.json.br/.gz, contract app/contracts/<dataset>.schema.json
+    publisher: str      # who to credit
+    title: str
+    version: str        # must appear in url, so the address never serves different bytes
+    url: str
+    sha256: str
+    licence: str
+    homepage: str       # the publisher's page for the data (the credit's link)
+
+
+# Reference data (D-082, amended 8 Dec 2026: "no data should be stored as code"). Each pin is downloaded once, checked
+# against its SHA-256, kept in the warehouse (schema reference_data) and published as an app dataset by the export.
+# Upgrading: change version, url and sha256 together, from the publisher's own file (never a mirror).
+REFERENCE_FILES = [
+    # IANA Time Zone Database: zone.tab, zone1970.tab and 'backward' give each zone's principal place, for the Passes
+    # page's "Rough guess from your time zone". Public domain (the database's LICENSE file).
+    ReferenceFile("zones", "IANA", "Time Zone Database", "2026f",
+                  "https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz",
+                  "01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d", "Public domain",
+                  "https://www.iana.org/time-zones"),
+    # Natural Earth 1:10m Populated Places, simple: 7,342 places, for "near <town>" and the big-city chips. Public
+    # domain (naturalearthdata.com terms of use). Natural Earth's own repository at the release tag.
+    ReferenceFile("places", "Natural Earth", "1:10m Populated Places (simple)", "5.1.2",
+                  "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/"
+                  "ne_10m_populated_places_simple.geojson",
+                  "fd3fa867a320cbd5c5b6bb5bc550afeec2939fb2cef688e508007282a55ac42f", "Public domain",
+                  "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/"),
+    # NOAA NCEI World Magnetic Model 2025 (valid 2025.0 to 2030.0): the coefficient file, for turning a phone
+    # compass's magnetic heading into a true one in Look now (D-083). A work of the US Government: public domain.
+    ReferenceFile("wmm", "NOAA NCEI", "World Magnetic Model", "2025",
+                  "https://www.ncei.noaa.gov/sites/default/files/2024-12/WMM2025COF.zip",
+                  "2e76569370d081f2cd7919490218bd094ca9afde347b198eff5621e0af460d03", "Public domain",
+                  "https://www.ncei.noaa.gov/products/world-magnetic-model"),
+]
+# The only hosts the reference step contacts (HTTPS only): the publishers' own
+REFERENCE_HOSTS = {"data.iana.org", "raw.githubusercontent.com", "www.ncei.noaa.gov"}
+REFERENCE_MAX_BYTES = 20_000_000   # refuse anything absurdly large (Natural Earth's places are 4.9 MB)
+
+
 @dataclass
 class RunContext:
     run_id: str

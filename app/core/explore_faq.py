@@ -33,6 +33,8 @@ GCAT_ORBITS = ("GCAT, Orbit classes", "https://planet4589.org/space/gcat/web/int
 CELESTRAK = ("CelesTrak", "https://celestrak.org")
 IANA_TZ = ("IANA Time Zone Database (public domain)", "https://www.iana.org/time-zones")
 NOAA_WMM = ("NOAA NCEI, World Magnetic Model", "https://www.ncei.noaa.gov/products/world-magnetic-model")
+NATURAL_EARTH = ("Natural Earth, 1:10m Populated Places (public domain)",
+                 "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/")
 
 # Explore view -> the topic whose questions sit under it, and how many
 PAGE_TOPIC = {"orbits": "Orbits", "missions": "What satellites do", "constellations": "What satellites do",
@@ -326,8 +328,10 @@ def topics(A):
         q("Where does the \"rough guess from your time zone\" come from?",
           ["Your browser reports your device's time zone, such as Europe/London, without asking for any "
            "permission. The public IANA Time Zone Database lists a principal place with coordinates for each zone, "
-           "and SatTrack suggests that place. It is a rough guess: one zone can cover a whole country."],
-          None, [IANA_TZ]),
+           "and SatTrack suggests that place. It is a rough guess: one zone can cover a whole country.",
+           "Place names such as \"near Leeds\" and the big-city buttons come from Natural Earth's public list of "
+           "about 7,300 cities and towns. SatTrack names the nearest one within 100 km, in your browser."],
+          None, [IANA_TZ, NATURAL_EARTH]),
         q("How does Look now know which way I'm facing?",
           ["It reads your phone's compass and tilt sensors, the ones a compass app uses. An iPhone asks your "
            "permission first. A compass points to magnetic north, so SatTrack adds the difference from true north "

@@ -103,7 +103,7 @@ def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     check("the location screen again, with a recent place")
     page.locator("#p-tz-use").tap()
     v.listed()
-    expect(page.locator("#p-place-name")).to_have_text("London")
+    expect(page.locator("#p-place-name")).to_have_text("near London")
     check("tonight")
     page.locator(".p-pass-head").first.tap()
     expect(page.locator(".p-pass-more")).to_be_visible()
@@ -272,14 +272,13 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
     every listed control must have been seen, so a control can neither ship unchecked nor linger in the list. The
     controls marked HERE are checked in this test: the way back from the location screen, the filters' fold on a
     phone, and the two plain links."""
-    places = [{"name": "London", "country": "GB", "latitude": 51.51, "longitude": -0.13, "population": 8961989}]
     seen = set()
     for width, height in ((390, 844), (1366, 820)):
         # the laptop's tour has brightness estimates in its data (schema 5's field, added here), so the order is offered
         def mags(doc):
             for r in doc["records"]:
                 r["estimated_standard_magnitude"] = 9.0 if r["satcat_id"] in stations() else None
-        v = Visit(browser, base_url, width=width, height=height, flag=stations(), places=places, edit=mags if width > 600 else None)
+        v = Visit(browser, base_url, width=width, height=height, flag=stations(), edit=mags if width > 600 else None)
         try:
             page = v.open()
 
@@ -329,7 +328,7 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
             page.locator("#p-place-change").click(); collect()
             page.locator("#p-place-back").click()   # back to the passes, the place unchanged
             expect(page.locator("#p-title")).to_have_text(re.compile("^Passes of "))
-            assert v.state("S.place.name") == "near London"   # named from the place list this tour hands the page
+            assert v.state("S.place.name") == "near London"   # named from Natural Earth's place list
             assert page.locator("#p-sources-link").get_attribute("href") == "/sources"
             page.locator("#p-faq-link").click()
             expect(page.locator(".x-thead", has_text="Seeing satellites pass")).to_be_visible(timeout=TIMEOUT)
@@ -395,6 +394,6 @@ def test_the_laptops_left_panel_wraps_no_line(visit, width):
       return [count(document.querySelector('#p-which-best span')), count(document.querySelector('.p-panelA .p-loc-text')),
               document.querySelector('.p-panelA .p-loc-text').textContent]; }""")
     assert lines[0] == 1 and lines[1] == 1, lines
-    assert lines[2] == "London · 51.51° N, 0.13° W"
+    assert lines[2] == "near London · 51.51° N, 0.13° W"   # named from Natural Earth's places (D-082, amended)
     assert page.evaluate(LAYOUT) == []
     assert v.errors == []

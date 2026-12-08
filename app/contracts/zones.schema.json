@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/zones.schema.json",
+  "title": "SatTrack zones dataset",
+  "description": "Each time zone name a browser can report, with the zone's principal place and its coordinates, from the IANA Time Zone Database's zone1970.tab and zone.tab (zone.tab's one-country rows win); older names from its 'backward' file take the entry of the zone they link to. For the Passes page's \"Rough guess from your time zone\" (docs/app-data-contract.md, decision D-082). Public domain. One record per zone name, sorted by zone. Written by pipeline/scripts/export_app_csvs.py from the file pipeline/ingestion/sattrack_ingest/reference_data.py keeps; every record is validated against this schema before publishing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "source",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "zones"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that downloaded and verified the publisher's file."
+    },
+    "key": {
+      "const": "zone",
+      "description": "The field (or fields, taken together) that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "The publisher's credit, shown wherever the data is used."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No caution: the dataset holds no Space-Track data."
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The publisher's file the records come from, as pinned in pipeline/ingestion/sattrack_ingest/config.py (REFERENCE_FILES) and verified by its SHA-256.",
+      "required": [
+        "publisher",
+        "title",
+        "version",
+        "url",
+        "sha256",
+        "licence",
+        "homepage"
+      ],
+      "properties": {
+        "publisher": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The publisher's version, also named in url."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "Where the file was downloaded from."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the downloaded file."
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "homepage": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The publisher's page for the data (the credit's link)."
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "zone",
+        "place",
+        "country",
+        "latitude",
+        "longitude"
+      ],
+      "properties": {
+        "zone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The time zone's name as the database and browsers write it, e.g. Europe/London or the older Asia/Calcutta (zone.tab column 3, or a 'backward' link's name)."
+        },
+        "place": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The zone's principal place: the last part of the name with underscores as spaces, e.g. London, Buenos Aires (the database's theory file)."
+        },
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO 3166 code of the zone's country; the first one where zone1970.tab lists several, e.g. GB (zone.tab column 1)."
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90,
+          "description": "Latitude of the principal place, degrees north, rounded to 0.01 (zone.tab column 2, ISO 6709)."
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Longitude of the principal place, degrees east, rounded to 0.01 (zone.tab column 2, ISO 6709)."
+        }
+      }
+    }
+  }
+}

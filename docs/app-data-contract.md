@@ -20,6 +20,9 @@ to the same envelope.
 | `reentry_summary` | Feature | Re-entries per year by kind of object and how they came down, with the median time in orbit (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_launch_cohorts` | Feature | Objects by decade of launch: still in orbit, came down, ended another way (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_predictions` | Feature | Space-Track's re-entry forecasts (TIP messages) for objects forecast in the last 10 days | Whole file | **Published** (plan 7.5, D-076); no page reads it yet |
+| `zones` | Feature | Each time zone name with its principal place and coordinates (IANA Time Zone Database) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
+| `places` | Feature | Cities and towns with country and population (Natural Earth's populated places) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
+| `wmm` | Feature | The World Magnetic Model's coefficients (NOAA NCEI) | Whole file, with the Passes page | **Published** (plan 7.1, D-082 amended, D-083) |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Radio frequencies (SatNOGS DB, CC BY-SA, so its own file) | One object or whole file | With plan 7 |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
@@ -264,6 +267,31 @@ element-set download: all of that object's messages, so a page can show how its 
 | `next_report_hours` | integer | yes | Hours to Space-Track's next report |
 | `flag_high_interest` | integer | yes | 1 when Space-Track marks the re-entry high interest |
 | `flag_latest_message` | integer | no | 1 for the object's latest message |
+
+## The reference datasets: `zones`, `places`, `wmm` (published, plan 7.1, D-082 amended 8 Dec 2026)
+
+Fixed versions of three public-domain files, for the Passes page. They are not built by dbt: each publisher's file is
+pinned (version, HTTPS address naming the version, SHA-256) in `pipeline/ingestion/sattrack_ingest/config.py`
+(`REFERENCE_FILES`), downloaded once by the ingest step and kept in the warehouse (`reference_data.source_file`); a
+failed download or a wrong hash keeps the last good copy. The export turns each into records with the transforms in
+`sattrack_ingest/reference_data.py`. All three are optional (rules above), schema 1, `caution` `null`, `run_id` the run
+that downloaded the file, `attribution` the publisher's credit, e.g. "Place names: Natural Earth, 1:10m Populated
+Places (simple) 5.1.2 (Public domain)". The envelope has one more field, `source`: the file the records come from.
+
+| `source` field | Meaning |
+|---|---|
+| `publisher`, `title`, `version` | e.g. Natural Earth, 1:10m Populated Places (simple), 5.1.2 |
+| `url`, `sha256` | Where the file was downloaded from and its SHA-256 (the export manifest lists both too) |
+| `licence`, `homepage` | Public domain, and the publisher's page for the data (the credit's link) |
+
+Field definitions are in the contracts (`app/contracts/zones.schema.json`, `places.schema.json`, `wmm.schema.json`),
+from each publisher's documentation.
+
+| Dataset | Key | Record fields | Source |
+|---|---|---|---|
+| `zones` | `zone` | `zone`, `place`, `country` (ISO 3166), `latitude`, `longitude` (0.01°) | IANA tzdata `zone1970.tab`, `zone.tab`, `backward` |
+| `places` | `ne_id` | `ne_id`, `name`, `country` (ISO 3166 or null), `latitude`, `longitude` (0.01°, the feature's point), `population` (`pop_max`, 0 when none) | Natural Earth `ne_10m_populated_places_simple` |
+| `wmm` | `["n", "m"]` | `n`, `m`, `g`, `h` (nT), `g_change`, `h_change` (nT/year); plus an envelope `model` block: `name`, `epoch`, `released`, `valid_until`, `degree` | NOAA `WMM.COF` |
 
 ## Delivery
 

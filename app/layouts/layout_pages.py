@@ -135,6 +135,9 @@ def create_sources_layout():
                    "browser from the element sets; the tonight list uses CelesTrak's space stations group. Look "
                    "now turns a phone compass's magnetic north into true north with NOAA's World Magnetic Model "
                    "(public domain)."),
+            source("Place names", "Natural Earth", "https://www.naturalearthdata.com",
+                   "The Passes page's place names, such as \"near Leeds\", and its big-city buttons come from "
+                   "Natural Earth's 1:10m populated places (public domain), looked up in your browser."),
         ], className="st-points"),
         html.Section([
             html.H2("Using the data", className="st-home-h2"),

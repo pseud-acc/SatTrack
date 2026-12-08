@@ -185,7 +185,7 @@ def test_a_dataset_the_app_does_not_use_yet_is_loaded_and_served(tmp_path, monke
     from app.core import data_files
     from app.core.state import read_app_csvs_from_dir
     for f in APP_DATA_DIR.iterdir():
-        if f.name != "README.md" and not f.name.startswith(("reentr", "reentries")):
+        if f.name.endswith((".csv", ".json.br", ".json.gz")) and f.name.startswith(("objects", "object_detail", "satcat", "last_")):
             (tmp_path / f.name).write_bytes(f.read_bytes())
     doc = {"dataset": "reentry_summary", "schema": 1, "count": 1, "generated_at": "2026-11-29T19:06:16+00:00",
            "run_id": "run_2026-11-29T031752Z", "key": ["descent_year", "sat_type_class", "reentry_status_code"],

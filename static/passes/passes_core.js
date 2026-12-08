@@ -50,7 +50,7 @@ export function distanceKm(lat1, lon1, lat2, lon2) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-// The nearest listed place within `withinKm`, or null. `places` are GeoNames records ({name, latitude, longitude}).
+// The nearest listed place within `withinKm`, or null. `places` are Natural Earth records ({name, latitude, longitude}).
 export function nearestPlace(places, lat, lon, withinKm = 100) {
   let best = null, bestKm = withinKm;
   const span = withinKm / 111;   // degrees of latitude: a cheap first cut
@@ -516,7 +516,8 @@ export function icsFor(pass, sat, placeName, nowMs) {
     "BEGIN:VEVENT",
     `UID:sattrack-pass-${sat.satcat_id}-${utcStamp(m.first.t)}@sattrackapp.com`,
     `DTSTAMP:${utcStamp(nowMs)}`, `DTSTART:${utcStamp(m.first.t)}`, `DTEND:${utcStamp(Math.max(m.last.t, m.first.t + 60000))}`,
-    `SUMMARY:${esc(`${sat.name} passes over${placeName ? ` ${placeName}` : ""}`)}`,
+    // "passes over Leeds" for a city's own place, "passes near Leeds" for a place named after the nearest town
+    `SUMMARY:${esc(`${sat.name} passes ${!placeName ? "over" : placeName.startsWith("near ") ? placeName : `over ${placeName}`}`)}`,
     `DESCRIPTION:${esc(`${what}\nTimes can shift by a few minutes as the orbit changes: check SatTrack on the day. `
                        + `${SOURCE_LINE}`)}`,
     "URL:https://www.sattrackapp.com/passes?sat=" + sat.satcat_id,

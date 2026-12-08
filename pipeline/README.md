@@ -78,7 +78,7 @@ The pipeline is separate from the app: its packages never reach Heroku (`.slugig
 | # | Stage | What happens | On failure |
 |---|---|---|---|
 | 1 | Working copy | Copies `sattrack.duckdb` to `sattrack_build.duckdb` | — |
-| 2 | Ingest | Space-Track (GP + boxscore, and its TIP re-entry forecasts, appended by message ID: D-076), GCAT (9 TSV files, its code labels and its phase status codes), pycountry, geonames and CelesTrak's constellation groups are landed unchanged into `raw_*` schemas, each with load metadata; every call is logged to `audit.ingestion_call`. A copy of each raw table goes to `raw_history/` (Parquet, 90 days) | The dbt unit that needs the source is **held**; CelesTrak never holds a unit (it keeps its last copy) |
+| 2 | Ingest | Space-Track (GP + boxscore, and its TIP re-entry forecasts, appended by message ID: D-076), GCAT (9 TSV files, its code labels and its phase status codes), pycountry, geonames and CelesTrak's constellation groups are landed unchanged into `raw_*` schemas, each with load metadata; every call is logged to `audit.ingestion_call`. A copy of each raw table goes to `raw_history/` (Parquet, 90 days) | The dbt unit that needs the source is **held**; CelesTrak and the reference files never hold a unit (they keep their last copy) |
 | 2b | Source freshness | `dbt source freshness`, recorded in `audit.source_freshness` | Warn only |
 | 3 | dbt build | Two **swap units** in order: `tracking` (GP elements and re-entry forecasts → `marts_tracking`), then `enrichment` (GCAT + reference data → `marts`). Each is `dbt build --selector <unit>`, so its models and tests run together | A failing unit is held; enrichment is held whenever tracking fails |
 | 4 | Publish | A held unit's marts are restored from the live file, so it keeps its last good build | — |
@@ -113,6 +113,15 @@ warn-severity dbt check (`assert__stg__celestrak__gp_group_index__groups_in_conf
 runs stop trying to log in, so an unattended job can't get the account locked, and keep the last good tracking
 data until the counter in `audit.login_state` (ops database) is reset by hand.
 
+**Reference files for the Passes page** (D-082, amended 8 Dec 2026). `sattrack_ingest/reference_data.py` (stage
+`ingest:reference`) brings three public-domain files, each a fixed version pinned in `config.py` (`REFERENCE_FILES`:
+version, an HTTPS address that names it, SHA-256), into the warehouse table `reference_data.source_file`: IANA's
+tzdata (`data.iana.org`), Natural Earth's populated places (its repository's release tag on `raw.githubusercontent.com`)
+and NOAA's World Magnetic Model (`www.ncei.noaa.gov`). A pin already stored with the same version, address and hash
+makes no request, so each file is downloaded once; a network error, a wrong hash or a file its transform can't read
+keeps the stored copy and makes the stage `warn`. The export (step 8) turns them into the datasets `zones`, `places`
+and `wmm` (docs/app-data-contract.md). Upgrading one is a pin change in `config.py`.
+
 ## Outputs
 
 Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipeline/data/`, git-ignored):
@@ -120,7 +129,7 @@ Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipel
 ```text
 <data dir>/
 ├── warehouse/
-│   ├── sattrack.duckdb          live database: raw_*, staging, intermediate, marts, marts_tracking
+│   ├── sattrack.duckdb          live database: raw_*, staging, intermediate, marts, marts_tracking, reference_data
 │   ├── sattrack_build.duckdb    the run's working copy (renamed over the live file at the end)
 │   └── sattrack_ops.duckdb      permanent: Elementary results + audit.* run history
 ├── raw_history/<schema>/<table>/<run_id>.parquet    raw copies, kept 90 days
@@ -130,6 +139,7 @@ Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipel
 │   ├── objects.json.br / .gz    the browser's objects dataset, pre-compressed (docs/app-data-contract.md)
 │   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts, reentry_predictions (.json.br / .gz)
 │   │                            the other datasets; the three re-entry ones are optional (D-064)
+│   ├── zones, places, wmm (.json.br / .gz)   the Passes page's reference datasets (optional, D-082)
 │   └── manifest.json            rows, SHA-256 and as-of dates of every file above
 ├── health/health.html, health.json      pipeline health page
 ├── reports/data_summary.html            data summary dashboard (dbt Charts)
@@ -224,4 +234,7 @@ dbt data tests and Elementary checks inside `dbt build`; their results are on th
 | [GCAT](https://planet4589.org/space/gcat/) (J. McDowell) | satellite, launch, organisation, site and launch-vehicle catalogues | Credit GCAT (J. McDowell) |
 | [pycountry](https://pypi.org/project/pycountry/) | ISO 3166 countries | LGPL-2.1 |
 | [GeoNames](https://www.geonames.org/) via geonamescache | cities, countries | CC BY 4.0 |
+| [IANA Time Zone Database](https://www.iana.org/time-zones) | time zones' principal places (`zones`) | Public domain |
+| [Natural Earth](https://www.naturalearthdata.com/) | populated places (`places`) | Public domain; credited on the Sources page |
+| [NOAA NCEI World Magnetic Model](https://www.ncei.noaa.gov/products/world-magnetic-model) | magnetic field coefficients (`wmm`) | Public domain (US Government work) |
 | [CelesTrak](https://celestrak.org/) (Dr T.S. Kelso) | constellation, satellite system and space station group lists (GP groups) | [Usage policy](https://celestrak.org/usage-policy.php); credit "Constellation groups: CelesTrak (Dr T.S. Kelso)" wherever shown (D-026) |

@@ -14,6 +14,7 @@ import json
 
 from dash import html
 
+from app.core.state import get_app_data
 from app.core.viewer import passes_config, viewer_state
 
 PAGE_ID = "page-passes"
@@ -29,7 +30,8 @@ def create_passes_layout():
                         id=PAGE_ID, className="st-passes")
     return html.Div(html.P("Loading the pass predictor…", className="st-passes-wait", role="status"),
                     id=PAGE_ID, className="st-passes",
-                    **{"data-config": json.dumps(passes_config(state["manifest"], _filter_options()), sort_keys=True)})
+                    **{"data-config": json.dumps(passes_config(state["manifest"], _filter_options(), loaded_datasets()),
+                                                    sort_keys=True)})
 
 
 def _filter_options():
@@ -40,3 +42,11 @@ def _filter_options():
         return get_app_data()["filter"]["options"]
     except Exception:   # noqa: BLE001 - the page must still load
         return None
+
+
+def loaded_datasets():
+    """The browser datasets the app holds now (the reference data among them, D-082), or none if it can't say."""
+    try:
+        return set(get_app_data()["data"].get("datasets", {}))
+    except Exception:   # noqa: BLE001 - the page still renders; it leaves out what the reference data feeds
+        return set()

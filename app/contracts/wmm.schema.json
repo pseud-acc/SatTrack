@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/wmm.schema.json",
+  "title": "SatTrack wmm dataset",
+  "description": "NOAA NCEI's World Magnetic Model: the spherical-harmonic coefficients of the Earth's main magnetic field from its WMM.COF file, for turning a phone compass's magnetic heading into a true one in the Passes page's Look now (docs/app-data-contract.md, decisions D-082 and D-083). Public domain (a work of the US Government). One record per coefficient, sorted by n then m; the model block gives the epoch the values hold at. Written by pipeline/scripts/export_app_csvs.py from the file pipeline/ingestion/sattrack_ingest/reference_data.py keeps; every record is validated against this schema before publishing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "source",
+    "model",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "wmm"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that downloaded and verified the publisher's file."
+    },
+    "key": {
+      "const": [
+        "n",
+        "m"
+      ],
+      "description": "The field (or fields, taken together) that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "The publisher's credit, shown wherever the data is used."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No caution: the dataset holds no Space-Track data."
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "epoch",
+        "released",
+        "valid_until",
+        "degree"
+      ],
+      "description": "The model's header (WMM.COF's first line).",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "e.g. WMM-2025."
+        },
+        "epoch": {
+          "type": "number",
+          "description": "Decimal year the coefficients hold at, e.g. 2025.0."
+        },
+        "released": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Release date as the file writes it (MM/DD/YYYY)."
+        },
+        "valid_until": {
+          "type": "number",
+          "description": "Epoch plus 5 years: the model's stated life."
+        },
+        "degree": {
+          "const": 12
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The publisher's file the records come from, as pinned in pipeline/ingestion/sattrack_ingest/config.py (REFERENCE_FILES) and verified by its SHA-256.",
+      "required": [
+        "publisher",
+        "title",
+        "version",
+        "url",
+        "sha256",
+        "licence",
+        "homepage"
+      ],
+      "properties": {
+        "publisher": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The publisher's version, also named in url."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "Where the file was downloaded from."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the downloaded file."
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "homepage": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The publisher's page for the data (the credit's link)."
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "n",
+        "m",
+        "g",
+        "h",
+        "g_change",
+        "h_change"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Degree of the coefficient (WMM.COF column 1)."
+        },
+        "m": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12,
+          "description": "Order of the coefficient, 0 to n (WMM.COF column 2)."
+        },
+        "g": {
+          "type": "number",
+          "description": "Gauss coefficient g(n, m) at the model's epoch, in nanotesla, e.g. -29351.8 for g(1, 0) in WMM2025 (WMM.COF column 3)."
+        },
+        "h": {
+          "type": "number",
+          "description": "Gauss coefficient h(n, m) at the epoch, in nanotesla; 0 when m is 0 (WMM.COF column 4)."
+        },
+        "g_change": {
+          "type": "number",
+          "description": "Yearly change of g(n, m), nanotesla per year (WMM.COF column 5, the secular variation)."
+        },
+        "h_change": {
+          "type": "number",
+          "description": "Yearly change of h(n, m), nanotesla per year (WMM.COF column 6)."
+        }
+      }
+    }
+  }
+}

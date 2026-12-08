@@ -8,6 +8,7 @@ low-orbit satellites in the dataset on its way to the browser.
 import functools
 import gzip
 import json
+import math
 import re
 from datetime import datetime, timezone
 
@@ -83,6 +84,34 @@ def which(page, name, tap=False):
     (page.locator(f"#p-which-{name}").tap if tap else page.locator(f"#p-which-{name}").click)()
 
 
+@functools.lru_cache(maxsize=None)
+def place_list():
+    """Natural Earth's places as the app serves them: the sample's places dataset (tests/app_data, published by the
+    pipeline in production, D-082 amended), read with plain Python, so the expected names below are worked out from
+    the same list the page loads, never by the page's code."""
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "places.json.gz").read_bytes()))
+    assert doc["dataset"] == "places"
+    return tuple(doc["records"])
+
+
+def nearest_place_name(lat, lon, within_km=100):
+    """The nearest listed place within `within_km` (haversine on a 6,371 km sphere, written out here), or None."""
+    best, best_km = None, within_km
+    for p in place_list():
+        a = (math.sin(math.radians(p["latitude"] - lat) / 2) ** 2 + math.cos(math.radians(lat))
+             * math.cos(math.radians(p["latitude"])) * math.sin(math.radians(p["longitude"] - lon) / 2) ** 2)
+        km = 2 * 6371 * math.asin(min(1, math.sqrt(a)))
+        if km <= best_km:
+            best, best_km = p["name"], km
+    return best
+
+
+def big_cities(country, n=6):
+    """The `n` most populous listed places of a country (ISO code), most populous first."""
+    ranked = sorted((p for p in place_list() if p["country"] == country), key=lambda p: -p["population"])
+    return [p["name"] for p in ranked[:n]]
+
+
 def clock(ms):
     """A time as the page shows it in London in November (GMT), to the minute."""
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%H:%M")
@@ -92,7 +121,7 @@ class Visit:
     """A browser context with the clock at NOW, off-site requests refused, and a record of what the page did."""
 
     def __init__(self, browser, base_url, width=1366, height=900, tz="Europe/London", geolocation=None, flag=(),
-                 places=None, now_ms=NOW_MS, scripts=(), edit=None):
+                 now_ms=NOW_MS, scripts=(), edit=None):
         phone = width < 600
         self.context = browser.new_context(viewport={"width": width, "height": height}, timezone_id=tz,
                                            has_touch=phone, is_mobile=phone, geolocation=geolocation,
@@ -112,14 +141,6 @@ class Visit:
                     edit(doc)
                 route.fulfill(json=doc)
             self.context.route("**/data/objects.json", flagged)
-        if places is not None:   # the GeoNames file isn't pinned yet (D-082): hand the page one, as the build would
-            self.context.route("**/test-places.json", lambda route: route.fulfill(json={"places": places}))
-
-            def configured(route):
-                response = route.fetch()
-                body = response.text().replace('\\"places\\": null', '\\"places\\": \\"/test-places.json\\"')
-                route.fulfill(response=response, body=body)
-            self.context.route("**/_dash-update-component**", configured)
         self.base, self.phone = base_url, phone
         self.page = self.context.new_page()
         self.requests, self.errors = [], []
