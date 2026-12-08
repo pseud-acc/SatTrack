@@ -96,7 +96,7 @@
   function row(r) {
     if (r._heading) {
       var h = document.createElement("div");
-      h.className = "st-search-heading"; h.setAttribute("role", "presentation");
+      h.className = "st-search-heading"; h.setAttribute("role", "presentation"); h.setAttribute("data-group", r._heading);
       h.textContent = r._heading + " · " + r.count.toLocaleString();
       return h;
     }
@@ -159,11 +159,31 @@
     bar.hidden = jumps.length < 2;
     jumps.forEach(function (j) {
       var b = document.createElement("button");
-      b.type = "button"; b.className = "st-search-jump-link";
-      b.textContent = j.name + " " + j.head.count.toLocaleString();
-      b.addEventListener("click", function (e) { e.stopPropagation(); startAt(j.index); });
+      b.type = "button"; b.className = "st-search-jump-link"; b.setAttribute("data-group", j.name);
+      b.appendChild(document.createTextNode(j.name + " "));
+      var n = document.createElement("span"); n.className = "st-search-jump-count"; n.textContent = j.head.count.toLocaleString();
+      b.appendChild(n);
+      b.addEventListener("click", function (e) { e.stopPropagation(); startAt(j.index); markJump(j.name); });
       bar.appendChild(b);
     });
+    markJump(jumps.length ? jumps[0].name : null);
+  }
+
+  // The group whose heading is in view (or was last tapped) is shown "on" in the bar (owner, 7 Dec 2026)
+  function markJump(name) {
+    var links = state.el.querySelectorAll(".st-search-jump-link");
+    for (var i = 0; i < links.length; i++) {
+      var on = links[i].getAttribute("data-group") === name;
+      links[i].classList.toggle("is-on", on);
+      if (on) links[i].setAttribute("aria-current", "true"); else links[i].removeAttribute("aria-current");
+    }
+  }
+  function groupInView(list) {
+    var heads = list.querySelectorAll(".st-search-heading"), top = list.getBoundingClientRect().top, name = null;
+    for (var i = 0; i < heads.length; i++) {
+      if (heads[i].getBoundingClientRect().top <= top + 2 || i === 0) name = heads[i].getAttribute("data-group");
+    }
+    return name;
   }
 
   // Show the list from one position (a group's heading): rows before it aren't drawn, so a "back to the top" row
@@ -175,7 +195,7 @@
     if (index > 0) {
       var top = document.createElement("button");
       top.type = "button"; top.className = "st-search-top"; top.textContent = "↑ Back to the top";
-      top.addEventListener("click", function (e) { e.stopPropagation(); startAt(0); });
+      top.addEventListener("click", function (e) { e.stopPropagation(); startAt(0); markJump(state.jumps[0] ? state.jumps[0].name : null); });
       list.appendChild(top);
     }
     state.shown = index;
@@ -285,6 +305,7 @@
       if (b) pick(b.dataset.id);
     });
     list.addEventListener("scroll", function () {
+      if (state.jumps && state.jumps.length > 1) { var g = groupInView(list); if (g) markJump(g); }
       if (list.scrollTop + list.clientHeight > list.scrollHeight - 80 && state.shown < state.matches.length) more();
     });
     if (stays()) { setOpen(true); return; }   // open from the start: loads the list at once

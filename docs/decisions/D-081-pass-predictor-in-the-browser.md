@@ -136,3 +136,40 @@ The accepted text above stands; these changes follow the owner's first look at t
 Evidence: `tests/e2e/test_passes.py` (`test_the_suggestions_take_every_span_and_all_passes`,
 `test_the_phones_back_button_closes_a_screen_on_the_page`, the picker and tonight journeys); the no-dead-controls
 tour lists the new controls.
+
+## Amended 2026-12-07 (later): many satellites, and the left panel as settings rows
+The accepted text and the first amendment stand; these follow the owner's decisions later the same day.
+
+1. **Which satellites** gains All satellites and Filter, and Choose takes several satellites: D-085 records how
+   (a pool of workers, a fast path for visible passes, the tracker's filters). Decision 6's "Tonight" list is now
+   "Worth looking up": the space stations group, plus passes of magnitude 4.0 or brighter once the data carries
+   brightness estimates (D-084).
+2. **The left panel as settings rows.** The owner: the floating pills with small titles "look messy. Need to be a bit
+   more structured re. selectors, either make more square, visibly segmented or both", and chose layout B, "Settings
+   rows": one bordered panel, a row per choice with a muted key, the current value and a muted second line, a chevron
+   on rows that open something. **Satellites** opens its four options in place (radio rows, each with one line saying
+   what it is; picking one closes them; Choose and Filter go on to the picker and the Filter screen). **When** is a
+   square segmented control like Cards | Table (only Tonight | 3 days above 5,000 satellites, with no dead
+   segments). **From** shows the place, its coordinates and "remembered", and opens the place screen; Remember stays
+   in the panel under it. **Filters** shows "Visible only / Higher than 10°" and opens the Visible | All passes and
+   angle choices, both as segmented controls, with the angle drawing. On a laptop the panel is the left column and
+   Filters starts open.
+3. Ids kept for the controls (`p-which-*`, `p-span-*`, `p-place-change`, `p-filters-sum`, `p-chip-*`, `p-angle-*`); the
+   Satellites row is `p-which-row`.
+4. **The address** (amending decision 2's "`/passes` or `/passes?sat=<id>` only"): it now carries the choice by mode
+   (D-085's amendment: up to 20 satellites, a filter as the tracker's link parameters, or `?which=all`; owner: "Could
+   this lead to ridiculously long links if they selected groups"). It still never carries the place: a unit test reads
+   the only function that builds it.
+5. **The location screen on a laptop** (owner, 8 Dec 2026: "On laptop, the select location is very narrow" -> "A for
+   location screen layout"): from 1024 px it has two columns: the time-zone guess, the three ways (as full-width rows:
+   icon, name, second line), the city and recent chips, Remember and the privacy line in a 400 px left column; the
+   chosen way's panel on the right (the map by default, about 1.6x the old width at 1366 px and 1.8x at 1440 px; the
+   dials; or a My location panel saying what the browser will ask), and the faded preview under it. Phones are
+   unchanged.
+6. **The left panel is layout A, not B** (owner, 8 Dec 2026, after trying both side by side: "I'm tempted to switch to
+   the recommended option A ... Issue with B is that there's a lot of empty space", then "Preference is A for top
+   panel" and "Yup - looks good. Layout A"). Item 2 above is replaced: one bordered panel with dividers; Satellites is
+   a 2x2 block of square segments, each with a second line (Bright & easy, Every object, "One or more satellites",
+   By type, owner…) and a one-line explanation under it; When a square segmented bar; Watching from the place with
+   Change and Remember; Filters a row with the summary that opens the Visible | All passes and angle choices. On a
+   laptop the left column is 340 px wide (was 300) so "★ Worth looking up" and "London · 51.51° N, 0.13° W" don't wrap.

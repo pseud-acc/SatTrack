@@ -29,4 +29,14 @@ def create_passes_layout():
                         id=PAGE_ID, className="st-passes")
     return html.Div(html.P("Loading the pass predictor…", className="st-passes-wait", role="status"),
                     id=PAGE_ID, className="st-passes",
-                    **{"data-config": json.dumps(passes_config(state["manifest"]), sort_keys=True)})
+                    **{"data-config": json.dumps(passes_config(state["manifest"], _filter_options()), sort_keys=True)})
+
+
+def _filter_options():
+    """The tracker panel's dropdown options (owner, launch vehicle, purpose, constellations, systems), or none when
+    the app data can't be read: the Filter screen then offers the other filters only."""
+    try:
+        from app.core.state import get_app_data
+        return get_app_data()["filter"]["options"]
+    except Exception:   # noqa: BLE001 - the page must still load
+        return None

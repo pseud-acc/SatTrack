@@ -1593,7 +1593,8 @@ in no request. Device checklist at 360, 390 and 430 px with real touch events.
 **Amended 2026-12-07** (owner, after the first preview; details in the record): the side panel asks "Which
 satellites" (Worth looking up | One satellite) and "When" (Tonight | 3 | 5 | 10 days) in both modes, with Visible |
 All passes in both; the phone's Back button closes a screen opened on the page through history entries at the same
-address (the address still carries only the satellite); every pass links to the tracker.
+address (the address still carries only the satellite); every pass links to the tracker. **Later the same day**
+(D-085): All satellites, Choose (several) and Filter; the left panel as settings rows (layout B).
 
 ## D-082 Reference data for the pass predictor: IANA time zones pinned; GeoNames not yet pinnable
 **Status:** Accepted for the IANA Time Zone Database and the mechanism; **open** for GeoNames (owner to choose).
@@ -1654,3 +1655,43 @@ gold mark and numbers agree with the independent Python predictor; 360 and 390 p
 **Amended 2026-12-07** (owner, after the first preview; details in the record): **Replay**, the same view on a clock
 of its own (Play/Pause, a slider, Real time/×10/×60), facing the pass's highest point, with no sensors, wake lock or
 buzz; and the teardrop turned so its round head leads and its point trails.
+
+
+## D-085 Passes for many satellites: a pool of workers, a fast path for visible passes, the tracker's filters
+**Status:** Accepted for the owner's decisions of 7 Dec 2026; four points open for the owner (in the record).
+**Component:** `static/passes/` (selection, the pool, `findVisiblePasses`, the Filter screen), `app/core/viewer.py`.
+Record: [D-085](decisions/D-085-passes-for-many-satellites.md). Builds on D-081, D-083, D-084; uses D-030 to D-034.
+
+**Context.** The owner: "Default: all passes tonight - any satellite ... it should be easy to select: Date range,
+Specific satellites, Selection of satellites based on a filter"; after the cost was measured (about 150 s on one
+laptop thread for the whole catalogue tonight): "Cap at tonight and 3 days" for all satellites, "Yes - implement" the
+speed work; the Filter "must offer EVERY filter the tracker has"; Worth looking up = magnitude 4.0 or brighter plus
+the stations, "Rank only, for now".
+
+**Decision.** Which satellites: Worth looking up, All satellites, Choose (several) and Filter. The worker with the data
+selects the objects (the tracker's filter spec, built as the tracker builds it and applied by its browser
+implementation) and drops those that can never rise above the angle here; a pool of workers (one per spare core, at
+most 6) scans them in chunks and the list grows as passes arrive. Above 100 satellites only visible passes, through a
+fast path that gives exactly the plain path's visible passes: it scans only while a visible pass is possible (the sky
+dark, and not every reachable point in the Earth's shadow: geometric bounds with margins) and jumps ahead while the
+satellite is far from the observer's sky. Above 5,000 the span is tonight or 3 days. Long lists: 50 at a time, Soonest
+| Best, a CSV of everything. Brightness ranks and chooses; it isn't shown.
+
+**Why.** It keeps D-081's privacy promise (nothing leaves the browser) and uses the device's cores; the bounds come
+from geometry, so no real visible pass is lost.
+
+**Rejected.** A server endpoint or precomputed passes per city (the place in a request); one worker without the fast
+path (minutes on a phone); a coarse screening that could miss passes.
+
+**Consequences.** A long search keeps the cores busy for seconds to minutes and stops on any change. 3 days of all
+satellites is over 100,000 passes (about 150 MB of page memory). A new tracker filter must be added to the Passes
+Filter screen too (a parity test catches a drifting spec).
+
+**Evidence.** Both paths on every sample object at three places: the same visible passes, under half the SGP4 calls; a
+helper's scan against the independent Python predictor; the Filter spec equal to the tracker's for eight settings
+and selecting exactly what the tracker's rules keep; timings in the record.
+
+**Amended 2026-12-07** (owner, details in the record): links by mode (up to 20 satellites, a filter as the tracker's
+link parameters, or the mode; never a long list, never the place); visible-only for Worth looking up and All
+satellites, every pass for Choose and Filter up to 5,000; Best order first for the first two, Soonest for the others;
+the Filter starts from the space stations, with quick picks derived from the data.

@@ -266,11 +266,23 @@
 /* Browsing in groups (roadmap 3.4, option A): jump links above the list, headings in it */
 .st-search-jump { display: flex; flex-wrap: wrap; gap: var(--st-1); margin-top: var(--st-2); }
 .st-search-jump[hidden] { display: none; }
-.st-search-jump-link, .st-search-top {
+.st-search-top {
   min-height: 28px; padding: 2px var(--st-2); border: 1px solid var(--st-line); border-radius: 6px;
   background: var(--st-control); color: var(--st-fg); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums;
 }
-.st-search-jump-link:hover, .st-search-top:hover { background: var(--st-hover); }
+.st-search-top:hover { background: var(--st-hover); }
+/* The group links look like the Passes card buttons (owner, 7 Dec 2026, option A): the name on the left, the count
+   on the right, two to a row on a phone; the group in view (or last tapped) is "on", ringed in the accent colour */
+.st-search-jump-link {
+  display: inline-flex; flex: 1 1 140px; align-items: center; justify-content: space-between; gap: var(--st-2);
+  min-height: 32px; padding: 4px var(--st-2); border: 1px solid var(--st-control); border-radius: var(--st-r);
+  background: var(--st-raised); color: var(--st-fg); font-size: var(--st-fs-xs); font-weight: 600; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.st-search-jump-count { color: var(--st-muted); font-weight: 400; }
+.st-search-jump-link:hover { background: var(--st-hover); }
+.st-search-jump-link.is-on { border-color: var(--st-accent); box-shadow: inset 0 0 0 1px var(--st-accent); }
+@media (pointer: coarse) { .st-search-jump-link { min-height: 44px; } }
 .st-search-top { width: 100%; margin-bottom: var(--st-1); color: var(--st-accent-hi); }
 .st-search-heading {
   position: sticky; top: 0; z-index: 1; padding: var(--st-1) var(--st-2); background: var(--st-panel);

@@ -68,34 +68,88 @@ export function stars(highestAngle, visibleSeconds) {
   return 1 + (highestAngle >= 20) + (highestAngle >= 40) + (highestAngle >= 60) + (visibleSeconds >= 180);
 }
 
-// `sat`: satellite.js's functions {propagate, gstime, eciToEcf, ecfToLookAngles, sunPos, shadowFraction}.
+// ---- what an orbit allows (the fast path, D-085; also the worker's first cut of a long list) --------------------
+
+const R_POLAR = 6356.752, MU = 398600.4418, EARTH_RATE = 7.2921159e-5 * DEG / 1000;   // km, km^3/s^2, deg/ms
+// Geocentric angle (degrees) from the observer out to which a point at radius r is seen above elevation el: the
+// widest it can be (the smallest Earth radius under the observer)
+export const reach = (r, el) => Math.acos(Math.min(1, R_POLAR * Math.cos(el * RAD) / r)) * DEG - el;
+
+// From the mean elements (revolutions a day, eccentricity, inclination in degrees): the farthest the satellite gets
+// from the Earth's centre (km, with 50 km to spare for SGP4's short-period terms), its fastest angular rate round the
+// Earth plus the Earth's turning (deg/ms, at perigee, with 10% to spare) and the highest latitude under it. null when
+// the elements make no orbit.
+export function orbitFactsOf(revsPerDay, e, inclination) {
+  if (!(revsPerDay > 0) || !(e >= 0 && e < 1) || !Number.isFinite(inclination)) return null;
+  const n = revsPerDay * 2 * Math.PI / 86400000;              // rad/ms
+  const a = Math.cbrt(MU / (n * 1000) ** 2);                  // km
+  return { apogee: a * (1 + e) + 50, rate: n * DEG * (1 + e) ** 2 / (1 - e * e) ** 1.5 * 1.1 + EARTH_RATE,
+           latitude: inclination > 90 ? 180 - inclination : inclination };
+}
+
+// false when the orbit never brings the satellite above minAngle from this latitude (a degree to spare)
+export function canRise(facts, latDeg, minAngle) {
+  return Math.abs(latDeg) <= facts.latitude + reach(facts.apogee, minAngle) + 1;
+}
+
+// The Sun's angle below which every point within reach of the observer's sky (above minAngle, at most `apogee` km
+// from the Earth's centre) is in the Earth's shadow. The shadow is taken as a cylinder narrower than the Earth (the
+// smallest radius, less 30 km and 0.5% of the distance for the penumbra), so this errs towards "maybe lit"; and a
+// degree to spare for the observer's vertical and the Sun's position.
+export function shadowLimit(apogee, minAngle) {
+  const shadow = R_POLAR - 30 - 0.005 * apogee;
+  return Math.asin(shadow / apogee) * DEG - reach(apogee, minAngle) - 90 - 1;
+}
+
+// `sat`: satellite.js's functions {sgp4, gstime, eciToEcf, geodeticToEcf, sunPos, shadowFraction}.
 export function engine(sat) {
   const julian = (ms) => ms / 86400000 + 2440587.5;
   const observer = (lat, lon) => ({ latitude: lat * RAD, longitude: lon * RAD, height: 0 });
-  const sunAu = (ms) => sat.sunPos(julian(ms)).rsun;
+  // the Sun's position, remembered for the last instant asked: the shadow test and the sky's darkness ask for the same
+  // instant one after the other
+  let sunMs = NaN, sunAt = null;
+  const sunAu = (ms) => { if (ms !== sunMs) { sunMs = ms; sunAt = sat.sunPos(julian(ms)).rsun; } return sunAt; };
 
-  // Where the satellite is in the observer's sky, or null when the element set can't be propagated to that time
+  // The observer's place (ECF, km) and the sines and cosines that turn a vector into the local frame, worked out once
+  // per observer
+  function frame(obs) {
+    if (!obs.frame) {
+      const e = sat.geodeticToEcf(obs), la = obs.latitude, lo = obs.longitude;
+      obs.frame = { x: e.x, y: e.y, z: e.z, sLa: Math.sin(la), cLa: Math.cos(la), sLo: Math.sin(lo), cLo: Math.cos(lo) };
+    }
+    return obs.frame;
+  }
+  // satellite.js's ecfToLookAngles (T.S. Kelso's topocentric method), the same sums with the observer's frame kept:
+  // {az, el} in degrees, range in km
+  function lookAngles(obs, ecf) {
+    const f = frame(obs), rx = ecf.x - f.x, ry = ecf.y - f.y, rz = ecf.z - f.z;
+    const topS = f.sLa * f.cLo * rx + f.sLa * f.sLo * ry - f.cLa * rz;
+    const topE = -f.sLo * rx + f.cLo * ry;
+    const topZ = f.cLa * f.cLo * rx + f.cLa * f.sLo * ry + f.sLa * rz;
+    const range = Math.sqrt(topS * topS + topE * topE + topZ * topZ);
+    return { az: norm360((Math.atan2(-topE, topS) + Math.PI) * DEG), el: Math.asin(topZ / range) * DEG, range };
+  }
+
+  // Where the satellite is in the observer's sky, or null when the element set can't be propagated to that time.
+  // SGP4 is called with the minutes since the element set's epoch, as satellite.js propagate() does, from the Julian
+  // date worked out once (propagate() would take it apart from a Date first).
   function look(rec, obs, ms) {
+    const jd = julian(ms);
     let pv = null;
-    const date = new Date(ms);
-    try { pv = sat.propagate(rec, date); } catch (e) { pv = null; }
+    try { pv = sat.sgp4(rec, (jd - rec.jdsatepoch) * 1440); } catch (e) { pv = null; }
     const p = pv && pv.position;
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return null;
-    const a = sat.ecfToLookAngles(obs, sat.eciToEcf(p, sat.gstime(date)));
-    return { az: norm360(a.azimuth * DEG), el: a.elevation * DEG, range: a.rangeSat, eci: p };
+    const ecf = sat.eciToEcf(p, sat.gstime(jd)), a = lookAngles(obs, ecf);
+    return { az: a.az, el: a.el, range: a.range, eci: p, ecf };
   }
   const angle = (rec, obs, ms) => { const l = look(rec, obs, ms); return l ? l.el : -90; };
 
-  function sunAngle(obs, ms) {
-    const r = sunAu(ms);
-    const ecf = sat.eciToEcf({ x: r.x * AU_KM, y: r.y * AU_KM, z: r.z * AU_KM }, sat.gstime(new Date(ms)));
-    return sat.ecfToLookAngles(obs, ecf).elevation * DEG;
-  }
+  const sunEcf = (ms) => { const r = sunAu(ms); return sat.eciToEcf({ x: r.x * AU_KM, y: r.y * AU_KM, z: r.z * AU_KM }, sat.gstime(julian(ms))); };
+  const sunAngle = (obs, ms) => lookAngles(obs, sunEcf(ms)).el;
   // Where the Sun is in the observer's sky (Look now's "near where the Sun set")
   function sunLook(obs, ms) {
-    const r = sunAu(ms);
-    const a = sat.ecfToLookAngles(obs, sat.eciToEcf({ x: r.x * AU_KM, y: r.y * AU_KM, z: r.z * AU_KM }, sat.gstime(new Date(ms))));
-    return { az: norm360(a.azimuth * DEG), el: a.elevation * DEG };
+    const a = lookAngles(obs, sunEcf(ms));
+    return { az: a.az, el: a.el };
   }
   const sunlit = (eci, ms) => sat.shadowFraction(sunAu(ms), eci) < 0.5;
   const dark = (obs, ms) => sunAngle(obs, ms) < DARK_SUN_ANGLE;
@@ -120,11 +174,15 @@ export function engine(sat) {
   // One pass, from the times it climbs above and drops below the minimum angle: its highest point, the part that is
   // visible (if any) and why that part starts and ends, when it enters the Earth's shadow, its stars and a sampled
   // path for drawing.
-  function describe(rec, obs, rise, set) {
+  // `withTrack` false leaves the path out (the long lists keep thousands of passes; a pass's path is worked out again
+  // when it is opened).
+  function describe(rec, obs, rise, set, withTrack = true) {
     const visibleAt = (ms) => { const l = look(rec, obs, ms); return !!l && sunlit(l.eci, ms) && dark(obs, ms); };
     const litAt = (ms) => { const l = look(rec, obs, ms); return !!l && sunlit(l.eci, ms); };
     const tPeak = peakTime(rec, obs, rise, set);
-    const n = Math.max(8, Math.min(900, Math.ceil((set - rise) / 1000)));
+    // samples every 10 s (at most 120): a visible stretch is at least 30 s; where it and the shadow begin and end is
+    // then refined to under half a second
+    const n = Math.max(8, Math.min(120, Math.ceil((set - rise) / 10000)));
     const at = (i) => rise + (set - rise) * i / n;
     const lit = [], drk = [];
     for (let i = 0; i <= n; i++) { lit.push(litAt(at(i))); drk.push(dark(obs, at(i))); }
@@ -160,11 +218,12 @@ export function engine(sat) {
       pass.visible = false;
       pass.reason = run ? "brief" : (drk.some(Boolean) ? "shadow" : "daylight");
     }
-    const m = Math.max(12, Math.min(120, Math.ceil((set - rise) / 10000)));
+    const m = withTrack ? Math.max(12, Math.min(120, Math.ceil((set - rise) / 10000))) : -1;
     for (let k = 0; k <= m; k++) {
       const ms = rise + (set - rise) * k / m, l = look(rec, obs, ms);
-      if (l) pass.track.push([Math.round(ms), Math.round(l.az * 10) / 10, Math.round(l.el * 10) / 10,
-                              sunlit(l.eci, ms) ? 1 : 0, visibleAt(ms) ? 1 : 0]);
+      if (!l) continue;
+      const lit = sunlit(l.eci, ms);
+      pass.track.push([Math.round(ms), Math.round(l.az * 10) / 10, Math.round(l.el * 10) / 10, lit ? 1 : 0, lit && dark(obs, ms) ? 1 : 0]);
     }
     return pass;
   }
@@ -232,7 +291,159 @@ export function engine(sat) {
     return out;
   }
 
-  return { observer, look, angle, sunAngle, sunLook, sunlit, dark, findPasses, describe, tonight, track };
+  // ---- the fast path: only visible passes, for searches over many satellites (D-085) ----------------------------------
+  //
+  // Same answers as findPasses() followed by a filter on `visible`, for less work. Nothing is approximated away:
+  // - Times when no pass can be visible are skipped. A pass is visible only while the Sun is at least 6 degrees below
+  //   the observer's horizon, and only while the satellite is lit. Deep in the night every point a satellite of this
+  //   orbit could reach above the minimum angle is inside the Earth's shadow; a geometric bound (shadowLimit()) says
+  //   when, from the Sun's angle alone. sky() tabulates the Sun's angle each minute; windows() keeps the minutes
+  //   where both could fail to rule a pass out, with margins.
+  // - While the satellite is far from the observer's sky it can't come back faster than its fastest angular rate
+  //   (at perigee) plus the Earth's turning: the scan jumps ahead by that much (whole scan steps, so it samples the
+  //   same instants findPasses() samples, and every rise and set it refines comes out the same).
+  // - A pass with no lit-and-dark moment on a 10-second grid can't hold the 30 visible seconds a visible pass needs:
+  //   it isn't described.
+
+  // The Sun's angle for the observer each minute from an hour before fromMs to two hours after toMs
+  function sky(obs, fromMs, toMs) {
+    const step = 60000, from = fromMs - 3600000, n = Math.ceil((toMs + 7200000 - from) / step);
+    const el = new Float32Array(n + 1);
+    for (let i = 0; i <= n; i++) el[i] = sunAngle(obs, from + i * step);
+    return { from, step, el };
+  }
+
+  // The stretches [a, b] (ms) when a visible pass is possible: the sky dark and the Sun above the shadow limit, each
+  // widened by a minute and the Sun's angle given half a degree either way (it moves at most a quarter of a degree
+  // a minute)
+  function windows(tab, limit) {
+    const out = [], ok = (v) => v < DARK_SUN_ANGLE + 0.5 && v > limit - 0.5;
+    let a = null;
+    for (let i = 0; i < tab.el.length; i++) {
+      if (ok(tab.el[i]) && a === null) a = i;
+      if ((!ok(tab.el[i]) || i === tab.el.length - 1) && a !== null) {
+        out.push([tab.from + (a - 1) * tab.step, tab.from + (i + 1) * tab.step]);
+        a = null;
+      }
+    }
+    return out;
+  }
+
+  // Lit and dark at some instant of [rise, set] on a 10-second grid (a visible stretch of 30 s holds at least two)
+  function mayBeVisible(rec, obs, rise, set) {
+    for (let t = rise; t <= set; t += 10000) {
+      if (!dark(obs, t)) continue;
+      const l = look(rec, obs, t);
+      if (l && sunlit(l.eci, t)) return true;
+    }
+    return false;
+  }
+
+  // findPasses(...).passes.filter(p => p.visible), with the skips above. `tab`: sky() for the observer and span.
+  function findVisiblePasses(rec, obs, fromMs, toMs, minAngle, periodMinutes, tab, withTrack = true) {
+    const facts = orbitFactsOf(rec.no * 1440 / (2 * Math.PI), rec.ecco, rec.inclo * DEG);
+    if (!facts) return [];
+    if (!canRise(facts, obs.latitude * DEG, minAngle)) return [];
+    const wins = windows(tab, shadowLimit(facts.apogee, minAngle));
+    if (!wins.length) return [];
+    const period = periodMinutes > 0 ? periodMinutes : 95;
+    const step = Math.round(Math.min(120, Math.max(20, period * 60 / 270))) * 1000;
+    const above = (ms) => angle(rec, obs, ms) > minAngle, below = (ms) => !above(ms);
+    const begin = fromMs - Math.min(30, period / 4) * 60000;
+    const end = toMs + step;                                      // findPasses' last regular sample
+    const grid = (ms) => begin + Math.floor((ms - begin) / step) * step;
+    const cap = reach(facts.apogee, minAngle - 10) + 0.5;         // nearer than this, scan every step
+    const obsEcf = frame(obs);
+    const gamma = (l) => {   // geocentric angle between the satellite and the observer, degrees
+      const p = l.ecf;
+      const dot = p.x * obsEcf.x + p.y * obsEcf.y + p.z * obsEcf.z;
+      return Math.acos(Math.max(-1, Math.min(1, dot / Math.hypot(p.x, p.y, p.z) / Math.hypot(obsEcf.x, obsEcf.y, obsEcf.z)))) * DEG;
+    };
+    const raw = [];
+    let start = null, e1, e2, t, w = 0, everBelow = false;
+    // pick the scan up at grid time g as findPasses would have it there: the two samples before, and a pass already
+    // under way traced back to its rise
+    const resync = (g) => {
+      t = g;
+      e2 = g - 2 * step >= begin ? angle(rec, obs, g - 2 * step) : null;
+      e1 = angle(rec, obs, g - step >= begin ? g - step : begin);
+      start = null;
+      if (e1 > minAngle) {
+        let b = Math.max(begin, g - step);
+        while (b > begin && angle(rec, obs, b - step) > minAngle) b -= step;
+        start = b === begin && angle(rec, obs, begin) > minAngle ? begin : edge(above, b - step, b);
+      }
+      if (start !== begin) everBelow = true;   // a sample below the angle came before g
+    };
+    // the first window that ends after the scan's start
+    while (w < wins.length && wins[w][1] < begin) w++;
+    if (w === wins.length) return [];
+    resync(Math.max(begin + step, grid(wins[w][0]) + step));
+    for (; t <= end || (start !== null && everBelow && t <= toMs + period * 60000); t += step) {
+      const l = look(rec, obs, t), e = l ? l.el : -90;
+      if (start === null) {
+        if (e > minAngle) start = edge(above, t - step, t);
+        else if (e2 !== null && e1 >= e2 && e1 >= e && e1 > minAngle - 8) {
+          const tp = peakTime(rec, obs, t - 2 * step, t);
+          if (above(tp)) raw.push([edge(above, t - 2 * step, tp), edge(below, tp, t)]);
+        }
+      } else if (!(e > minAngle)) {
+        raw.push([start, edge(below, t - step, t)]);
+        start = null;
+      }
+      if (!(e > minAngle)) everBelow = true;
+      e2 = e1; e1 = e;
+      if (start !== null) continue;
+      // past this window: on to the next one, or done
+      while (w < wins.length && wins[w][1] < t) w++;
+      if (w === wins.length) break;
+      let to = t;
+      if (wins[w][0] > t + 3 * step) to = grid(wins[w][0]);
+      // far from the observer's sky: it can't be back within reach before (angle - cap) / rate
+      if (l && e < minAngle - 10) {
+        const g = gamma(l);
+        if (g > cap) to = Math.max(to, grid(t + (g - cap) / facts.rate));
+      }
+      if (to - t >= 4 * step) { resync(to); t -= step; }   // the loop's t += step lands on `to`
+    }
+    if (start !== null && !everBelow) return [];
+    return raw.filter(([rise, set]) => set > fromMs && rise < toMs && set - rise > 1000)
+      .filter(([rise, set]) => mayBeVisible(rec, obs, rise, set))
+      .map(([rise, set]) => describe(rec, obs, rise, set, withTrack)).filter((p) => p.visible);
+  }
+
+  // How bright the satellite looks at `ms` (D-084): its estimated standard magnitude (at 1,000 km, half lit) moved to
+  // the real distance and the real phase, for a diffuse sphere (Hostetler & Cowardin 2019):
+  //   m = m_std + 5 log10(range / 1000 km) - 2.5 log10(sin b + (pi - b) cos b)
+  // where b is the phase angle, at the satellite, between the directions to the Sun and to the observer (at most
+  // 175 degrees, where the sum stops meaning much). No atmospheric dimming. Meaningful only while it is lit and the
+  // sky is dark, which is when a visible pass's moments are. null when it can't be worked out.
+  function apparentMagnitude(rec, obs, ms, stdMag) {
+    if (!Number.isFinite(stdMag)) return null;
+    const l = look(rec, obs, ms);
+    if (!l || !(l.range > 0)) return null;
+    const f = frame(obs), sun = sunEcf(ms), s = l.ecf;
+    const toSun = [sun.x - s.x, sun.y - s.y, sun.z - s.z], toObs = [f.x - s.x, f.y - s.y, f.z - s.z];
+    const cosB = (toSun[0] * toObs[0] + toSun[1] * toObs[1] + toSun[2] * toObs[2]) / Math.hypot(...toSun) / Math.hypot(...toObs);
+    const b = Math.min(Math.acos(Math.max(-1, Math.min(1, cosB))), 175 * RAD);
+    return stdMag + 5 * Math.log10(l.range / 1000) - 2.5 * Math.log10(Math.sin(b) + (Math.PI - b) * Math.cos(b));
+  }
+
+  return { observer, look, angle, sunAngle, sunLook, sunlit, dark, findPasses, describe, tonight, track,
+           sky, windows, findVisiblePasses, apparentMagnitude };
+}
+
+// ---- which satellites a long search covers (D-085) -----------------------------------------------------------------
+
+// "Worth looking up": the space stations group always (GCAT's size for a station is one module, so its estimate is
+// far too faint: D-084), and any pass whose estimated brightness at its highest visible point is this bright or
+// brighter (smaller is brighter). Owner, 7 Dec 2026: 4.0. The estimate is used to choose and to rank, never shown.
+export const WORTH_LOOKING_UP_MAGNITUDE = 4.0;
+// The brightest an object with this standard magnitude can look from the ground: no nearer than its perigee height
+// (at least 150 km) and the best possible phase. Objects that can't reach the threshold aren't searched.
+export function couldBeWorthLookingUp(stdMag, perigeeKm) {
+  if (!Number.isFinite(stdMag)) return false;
+  return stdMag + 5 * Math.log10(Math.max(150, perigeeKm) / 1000) - 2.5 * Math.log10(Math.PI) <= WORTH_LOOKING_UP_MAGNITUDE;
 }
 
 // Objects flying together (a space station's modules and the craft docked to it carry the same orbit) pass at the same
@@ -240,11 +451,18 @@ export function engine(sat) {
 // with the others' names in `together`. `passes` each carry {satcat_id, name}; result is in time order.
 export function mergeFlyingTogether(passes) {
   const when = (p) => (p.vis ? p.vis.start.t : p.rise.t), high = (p) => (p.vis ? p.vis.peak : p.peak);
+  const ends = (p) => (p.vis ? p.vis.end.t : p.set.t);   // and end together: thousands of passes start "now" in a long list
   const sorted = passes.slice().sort((a, b) => when(a) - when(b) || a.satcat_id - b.satcat_id);
   const out = [];
+  let lo = 0;   // the passes kept that are long enough before this one to rule out (tens of thousands in a long list)
   for (const p of sorted) {
-    const same = out.find((q) => Math.abs(when(q) - when(p)) < 45000 && Math.abs(high(q).el - high(p).el) < 1.5
-                                  && Math.abs(wrap180(high(q).az - high(p).az)) < 6);
+    while (lo < out.length && when(out[lo]) < when(p) - 90000) lo++;
+    let same = null;
+    for (let k = lo; k < out.length && !same; k++) {
+      const q = out[k];
+      if (Math.abs(when(q) - when(p)) < 45000 && Math.abs(ends(q) - ends(p)) < 45000 && Math.abs(high(q).el - high(p).el) < 1.5
+          && Math.abs(wrap180(high(q).az - high(p).az)) < 6) same = q;
+    }
     if (!same) { out.push({ ...p, together: [] }); continue; }
     if (p.satcat_id < same.satcat_id) {
       const together = [same.name, ...same.together];

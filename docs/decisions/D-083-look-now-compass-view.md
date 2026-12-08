@@ -125,3 +125,21 @@ slider, the speeds and the end; what it shows at a moment against the independen
 sensor listener; no request), the fit and no-dead-controls tests run in replay too.
 
 Open for the owner: Replay's default speed (×10) and its three speeds; whether it should start playing on open.
+
+## Amended 2026-12-08: the fisheye window
+The owner, on a screenshot of a high pass: "most of the path is cut out because the view is circular ... it feels
+misleading to call this visible". Of four ways of flattening the sky, the owner chose the fisheye hybrid: "C is best -
+works well from a visual perspective". The window (Look now and Replay) now uses an azimuthal equidistant projection
+centred on the point on the horizon straight ahead: a direction th degrees from that point, lying in direction psi
+(from "to the right" towards "up"), is drawn th / 130 of the radius from the centre (`fisheye()` in look.js,
+`THETA_MAX = 130`). The half of the sky ahead fills the inner circle and the outer band, beyond a dashed circle at 90
+degrees, is the 40 degrees behind you, faded and labelled "behind you". The horizon stays a straight line across the
+middle; the 30 and 60 degree guides become curves, with "3 fists" and "6 fists" on them straight ahead; a dot marks
+"overhead". Everything else is unchanged: the ring, N/E/S/W, the teal marker, the gold mark, the teardrop, the dimmed
+travelled path, the grey dashed shadow, the words. A path is split where it would jump across the back of the
+window.
+
+Evidence: `tests/e2e/test_look_now.py`: the page's projection against the formula written out in the test for 400
+directions and headings (to 0.01 px, and off the window beyond 130 degrees); the highest sample pass in 5 days, faced
+from its highest point, every above-horizon point (the independent predictor, every 5 s) inside the window; the
+teardrop's place and direction in the new projection.

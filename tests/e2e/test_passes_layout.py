@@ -13,7 +13,8 @@ from playwright.sync_api import expect
 
 import test_look_now
 import test_passes
-from _passes_support import TIMEOUT, Visit, records, star, stations
+import test_passes_many
+from _passes_support import TIMEOUT, Visit, records, star, stations, which
 from test_passes import visit  # noqa: F401 - the fixture
 
 LAYOUT = """() => {
@@ -133,6 +134,15 @@ def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     page.locator("#p-view-table").tap()
     expect(page.locator("#p-csv")).to_be_visible()
     check("table")
+    # all satellites (a long list, a page at a time) and the Filter screen
+    which(page, "all", tap=True)
+    v.wait("window.sattrackPasses.tonight && window.sattrackPasses.tonight.total !== null && !window.sattrackPasses.busy", 300)
+    page.locator("#p-view-cards").tap()
+    check("all satellites")
+    which(page, "filter", tap=True)
+    expect(page.locator("#p-filter-count")).to_contain_text("match", timeout=TIMEOUT)
+    check("the filter screen")
+    page.locator("#p-filter-back").tap()
     # the phone's menu still opens over the page, and Passes is in it
     page.evaluate("window.scrollTo(0, 0)")
     page.locator("#navbar-toggler").tap()
@@ -149,7 +159,7 @@ def test_a_laptop_shows_three_panes_side_by_side(visit):
     assert found == [], found
     side, mid, detail = (page.locator(s).bounding_box() for s in (".p-side", ".p-mid", "#p-detail"))
     assert side["x"] + side["width"] <= mid["x"] and mid["x"] + mid["width"] <= detail["x"]
-    assert abs(side["width"] - 300) <= 1 and abs(detail["width"] - 340) <= 1
+    assert abs(side["width"] - 340) <= 1 and abs(detail["width"] - 340) <= 1
     for control in ("#p-sat-change", "#p-place-change", "#p-remember", "#p-chip-visible", "#p-span-5", "#p-angle-10"):
         b = page.locator(control).bounding_box()
         assert side["x"] <= b["x"] and b["x"] + b["width"] <= side["x"] + side["width"], control
@@ -234,10 +244,23 @@ CONTROLS = {
     "p-all": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
     "p-look": "test_look_now_is_offered_for_every_listed_pass_and_from_tonights_list",   # tests/e2e/test_look_now.py
     "p-replay": "test_replay_plays_the_pass_on_its_own_clock",                             # tests/e2e/test_look_now.py
+    # many satellites at once (D-085): tests/e2e/test_passes_many.py
+    "p-which-all": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
+    "p-order-best": "test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first",
+    "p-order-soon": "test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first",
+    "p-more": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
+    "p-sat-add": "test_choose_satellites_takes_several_from_the_browsable_list",
+    "p-chosen": "test_choose_satellites_takes_several_from_the_browsable_list",
+    "p-which-filter": "test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracker_filter",
+    "p-f": "test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracker_filter",
+    "p-filter-back": "test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracker_filter",
+    "p-filter-clear": "test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracker_filter",
+    "p-filter-use": "test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracker_filter",
+    "p-filter-change": "test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracker_filter",
     "p-faq-link": HERE,
     "p-sources-link": HERE,
 }
-STEM = re.compile(r"^(p-(?:step|up|down|val|type|city|recent|span|angle|sort|pass|ics|all|look|replay|globe))-.*$")
+STEM = re.compile(r"^(p-(?:step|up|down|val|type|city|recent|span|angle|sort|pass|ics|all|look|replay|globe|f|chosen-x))-.*$")
 VISIBLE = """() => [...document.querySelectorAll('#page-passes button, #page-passes a, #page-passes input, #page-passes summary, #page-passes [tabindex]')]
   .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }); })
   .map((e) => e.closest('#sat-search') ? 'sat-search' : (e.id || e.getAttribute('data-k') || ('(no id) ' + e.textContent.trim().slice(0, 30))))"""
@@ -252,7 +275,11 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
     places = [{"name": "London", "country": "GB", "latitude": 51.51, "longitude": -0.13, "population": 8961989}]
     seen = set()
     for width, height in ((390, 844), (1366, 820)):
-        v = Visit(browser, base_url, width=width, height=height, flag=stations(), places=places)
+        # the laptop's tour has brightness estimates in its data (schema 5's field, added here), so the order is offered
+        def mags(doc):
+            for r in doc["records"]:
+                r["estimated_standard_magnitude"] = 9.0 if r["satcat_id"] in stations() else None
+        v = Visit(browser, base_url, width=width, height=height, flag=stations(), places=places, edit=mags if width > 600 else None)
         try:
             page = v.open()
 
@@ -281,6 +308,24 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
                 collect()
             page.locator("#p-view-cards").click()
             page.locator(".p-pass-head").first.click(); collect()
+            # several satellites, all satellites, a filter
+            page.locator("#p-sat-add").click()
+            page.locator("#sat-search-input").fill(str(stations()[1]))
+            page.locator(f'.st-search-row[data-id="{stations()[1]}"]').click(timeout=TIMEOUT)
+            expect(page.locator("#p-title")).to_have_text("Your satellites tonight", timeout=TIMEOUT); collect()
+            which(page, "all")
+            v.wait("window.sattrackPasses.tonight && window.sattrackPasses.tonight.total !== null && !window.sattrackPasses.busy", 300)
+            collect()   # (on a phone the filters stay open from above)
+            which(page, "filter")
+            expect(page.locator("#p-filter-count")).to_contain_text("match", timeout=TIMEOUT); collect()
+            page.locator("#p-f-status-All").click()
+            expect(page.locator("#p-filter-use")).to_be_enabled(timeout=TIMEOUT)
+            page.locator("#p-filter-use").click()
+            expect(page.locator("#p-title")).to_have_text("Filtered satellites tonight"); collect()
+            which(page, "one")
+            page.locator("#sat-search-input").fill(str(stations()[0]))
+            page.locator(f'.st-search-row[data-id="{stations()[0]}"]').click(timeout=TIMEOUT)
+            v.listed()
             page.locator("#p-place-change").click(); collect()
             page.locator("#p-place-back").click()   # back to the passes, the place unchanged
             expect(page.locator("#p-title")).to_have_text(re.compile("^Passes of "))
@@ -291,9 +336,65 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
             assert v.errors == []
         finally:
             v.close()
+    seen = {"p-chosen" if c == "p-chosen-x" else c for c in seen}
     unlisted = sorted(seen - set(CONTROLS))
     assert not unlisted, f"controls with no effect check: {unlisted}"
     unseen = sorted(set(CONTROLS) - seen)
     assert not unseen, f"listed controls the tour never saw: {unseen}"
     for name in set(CONTROLS.values()) - {HERE}:
-        assert callable(getattr(test_passes, name, None) or getattr(test_look_now, name, None)), name
+        assert callable(getattr(test_passes, name, None) or getattr(test_look_now, name, None)
+                        or getattr(test_passes_many, name, None)), name
+
+
+@pytest.mark.parametrize("width", [1366, 1440])
+def test_a_laptops_location_screen_has_two_columns_and_a_big_map(visit, width):
+    """Owner, 8 Dec 2026 ("On laptop, the select location is very narrow" -> option A): the guess, the three ways (as
+    rows), Remember and the privacy line in a 400 px left column; the chosen way's panel on the right, the map by
+    default, far bigger than in the old 560 px column, with the faded preview under it. Measured in one step once the
+    page has settled (88dffde)."""
+    v = visit(width=width, height=900)
+    page = v.open()
+    expect(page.locator("#p-tz-use")).to_be_visible(timeout=TIMEOUT)
+    v.wait("window.sattrackPasses.ready && window.sattrackPasses.zones")
+    page.wait_for_timeout(300)
+    box = page.evaluate("""() => Object.fromEntries(['.p-place-left', '.p-place-right', '#p-map', '#p-tile-geo', '#p-tile-map',
+      '#p-tile-dials', '#p-remember', '#p-privacy', '#p-teaser'].map((s) => { const e = document.querySelector(s);
+      if (!e) return [s, null]; const r = e.getBoundingClientRect(); return [s, [r.left, r.top, r.width, r.height]]; }))""")
+    left, right = box[".p-place-left"], box[".p-place-right"]
+    assert abs(left[2] - 400) <= 1 and right[0] >= left[0] + left[2] + 20
+    for part in ("#p-tile-geo", "#p-tile-map", "#p-tile-dials", "#p-privacy"):   # the ways and the promise: left
+        assert left[0] - 1 <= box[part][0] and box[part][0] + box[part][2] <= left[0] + left[2] + 1, part
+    tiles = [box[t] for t in ("#p-tile-geo", "#p-tile-map", "#p-tile-dials")]
+    assert tiles[0][1] < tiles[1][1] < tiles[2][1] and all(abs(t[2] - 400) <= 1 for t in tiles)   # rows, full width
+    assert box["#p-map"] and right[0] - 1 <= box["#p-map"][0]   # the map by default, on the right
+    old = 560 - 2 * 13   # the old column's map: 560 px less the panel's border and padding
+    assert box["#p-map"][2] >= (1.75 if width >= 1440 else 1.6) * old, box["#p-map"][2]
+    assert box["#p-teaser"][1] > box["#p-map"][1] + box["#p-map"][3] and right[0] - 1 <= box["#p-teaser"][0]
+    assert page.evaluate(LAYOUT) == []
+    # the other ways open on the right too; a tap on the open one keeps it open
+    page.locator("#p-tile-dials").click()
+    expect(page.locator(".p-place-right #p-dials-panel")).to_be_visible()
+    page.locator("#p-tile-dials").click()
+    expect(page.locator(".p-place-right #p-dials-panel")).to_be_visible()
+    page.locator("#p-tile-map").click()
+    page.locator("#p-map-use").click()
+    v.listed()
+    assert v.errors == []
+
+
+@pytest.mark.parametrize("width", [1366, 1440])
+def test_the_laptops_left_panel_wraps_no_line(visit, width):
+    """Owner, 8 Dec 2026: the left column is 340 px so "★ Worth looking up" and "London · 51.51° N, 0.13° W" each stay
+    on one line. Counted as the lines the browser lays the text out on, once the page has settled (88dffde)."""
+    v = visit(width=width, height=900)
+    page = v.open()
+    v.use_time_zone()
+    v.wait("window.sattrackPasses.ready && !window.sattrackPasses.busy")
+    lines = page.evaluate("""() => { const count = (e) => { const r = document.createRange(); r.selectNodeContents(e);
+        return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; };
+      return [count(document.querySelector('#p-which-best span')), count(document.querySelector('.p-panelA .p-loc-text')),
+              document.querySelector('.p-panelA .p-loc-text').textContent]; }""")
+    assert lines[0] == 1 and lines[1] == 1, lines
+    assert lines[2] == "London · 51.51° N, 0.13° W"
+    assert page.evaluate(LAYOUT) == []
+    assert v.errors == []

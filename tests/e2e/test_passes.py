@@ -21,7 +21,7 @@ from playwright.sync_api import expect
 
 import _passes_reference as reference
 from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, clock, expected,
-                             firm, low_orbit_ids, records, star, stations)
+                             firm, low_orbit_ids, records, star, stations, which)
 
 
 def rect(page, selector):
@@ -317,7 +317,7 @@ def test_a_device_with_no_listed_time_zone_gets_no_guess(visit):
     expect(page.locator(".p-tile")).to_have_count(3)
     page.wait_for_timeout(800)
     assert page.locator("#p-tz").count() == 0
-    assert page.locator(".p-place > .p-lbl").first.inner_text() == "Choose how to set it"
+    assert page.locator(".p-place .p-lbl").first.inner_text() == "Choose how to set it"
 
 
 def test_my_location_is_asked_for_on_a_tap_and_rounded_to_about_1_km(visit):
@@ -503,10 +503,10 @@ def test_the_place_is_in_no_request_and_never_in_the_address(visit):
     page.locator("#p-chip-all").click()
     page.locator("#p-view-table").click()
     page.locator("#p-view-cards").click()
-    page.locator("#p-which-best").click()   # back to the suggestions
+    which(page, "best")   # back to the suggestions
     v.listed()
     urls.append(page.url)
-    page.locator("#p-which-one").click()
+    which(page, "one")
     expect(page.locator(".st-search-row").first).to_be_visible(timeout=TIMEOUT)
     page.locator(".st-search-row").first.click()
     v.listed()
@@ -558,18 +558,25 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     expect(page.locator("#p-title")).to_have_text("What can you see tonight?")
     expect(page.locator(".p-teaser-lbl")).to_have_text("Set a place to see these")
     assert page.locator(".p-teaser-rows").get_attribute("aria-hidden") == "true"
-    assert float(page.locator(".p-teaser-rows").evaluate("e => getComputedStyle(e).opacity")) <= 0.35
+    # settle before measuring: the page redraws when the worker is ready and the time-zone place arrives (88dffde)
+    v.wait("window.sattrackPasses.ready && window.sattrackPasses.zones")
+    assert float(page.evaluate("getComputedStyle(document.querySelector('.p-teaser-rows')).opacity")) <= 0.35
     v.use_time_zone()
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
     assert page.locator("#p-teaser").count() == 0
     # Which satellites and When say what they are (owner, 7 Dec 2026)
+    # layout A (owner, 8 Dec 2026): four square segments, each with a second line, and what the choice means under them
     expect(page.locator("#p-which-best")).to_have_attribute("aria-pressed", "true")
     assert page.locator("#p-which-one").get_attribute("aria-pressed") == "false"
-    assert page.locator("#p-which-note").inner_text().startswith("The space stations, led by the ISS")
+    assert [b.inner_text().split("\n") for b in page.locator("#p-rows .p-seg-2x2 button").all()] == [
+        ["★ Worth looking up", "Bright & easy"], ["All satellites", "Every object"], ["Choose", "One or more satellites"],
+        ["Filter", "By type, owner…"]]
+    assert page.locator("#p-which-line").inner_text() == "The space stations: easy to see with just your eyes."
     assert page.locator("#p-span-tonight").get_attribute("aria-pressed") == "true"
     want = sorted((p["start"], records()[i]["object_name"]) for i in stations() for p in expected(i, days=1)
                   if p["visible"] and p["start"] < DAWN_MS)
     cards = page.locator(".p-pass")
+    assert page.locator("#p-order-best").count() == 0   # no brightness in the data: soonest first, no Best to offer
     expect(cards).to_have_count(len(want))
     assert [c.locator(".p-what-1").inner_text() for c in cards.all()] == [name for _, name in want]
     assert [c.locator(".p-time").inner_text() for c in cards.all()] == [clock(t) for t, _ in want]
@@ -584,24 +591,21 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     expect(page.locator("#p-title")).to_have_text(f"Passes of {want[0][1]}", timeout=TIMEOUT)
     assert re.search(r"/passes\?sat=\d+$", page.url)
     expect(page.locator("#p-which-one")).to_have_attribute("aria-pressed", "true")
-    page.locator("#p-which-best").click()
+    which(page, "best")
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight", timeout=TIMEOUT)
     assert page.url == f"{v.base}/passes" and v.errors == []
 
 
-def test_the_suggestions_take_every_span_and_all_passes(visit):
-    """When (Tonight | 3 | 5 | 10 days) and Visible | All passes work for the suggestions as for one satellite; the CSV
-    says what it holds."""
+def test_the_suggestions_take_every_span_and_list_only_visible_passes(visit):
+    """When (Tonight | 3 | 5 | 10 days) works for the suggestions as for one satellite. Worth looking up lists only
+    the passes you can see, and says so (owner, 7 Dec 2026: by audience); the CSV says what it holds."""
     v = visit(width=900, height=900, flag=stations())
     page = v.open()
     v.use_time_zone()
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
-    seen_tonight = page.locator(".p-pass").count()
-    page.locator("#p-chip-all").click()
-    expect(page.locator("#p-summary")).to_have_text(re.compile(r"^\d+ pass(es)? tonight$"))
-    assert page.locator(".p-pass").count() >= seen_tonight
-    assert page.locator(".p-pass:not(.is-vis) .p-badge.is-grey").count() == page.locator(".p-pass:not(.is-vis)").count()
-    page.locator("#p-chip-visible").click()
+    expect(page.locator("#p-visible-note")).to_have_text("Worth looking up lists the passes you can see.")
+    assert page.locator("#p-chip-all").count() == 0
+    assert v.state("S.tonight.raw.every((p) => p.visible)")
     page.locator("#p-span-3").click()
     expect(page.locator("#p-title")).to_have_text("Worth looking up in the next 3 days", timeout=TIMEOUT)
     want = [p for i in stations() for p in expected(i, days=3) if p["visible"]]
@@ -667,6 +671,11 @@ def test_the_picker_is_the_trackers_browsable_list(visit):
     expect(rows.first).to_be_visible(timeout=TIMEOUT)
     assert rows.count() >= 50 and page.locator("#sat-search-input").input_value() == ""
     assert page.locator(".st-search-jump-link").count() >= 2   # the groups to jump to
+    # the shared pills (owner, 7 Dec 2026): the group in view is "on"; a tap moves it
+    expect(page.locator(".st-search-jump-link.is-on")).to_have_count(1)
+    page.locator(".st-search-jump-link").nth(1).click()
+    expect(page.locator(".st-search-jump-link").nth(1)).to_have_attribute("aria-current", "true")
+    page.locator(".st-search-top").click()
     name = records()[star()]["object_name"]
     page.locator("#sat-search-input").fill(name.lower())
     expect(rows.first.locator(".st-search-name")).to_have_text(name, timeout=TIMEOUT)
@@ -682,7 +691,7 @@ def test_the_picker_is_the_trackers_browsable_list(visit):
     page.locator("#p-picker-back").click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {name}")
     # "One satellite" under Which satellites opens the same list
-    page.locator("#p-which-one").click()
+    which(page, "one")
     expect(page.locator("#p-title")).to_have_text("Which satellite?")
     expect(rows.first).to_be_visible(timeout=TIMEOUT)
     page.locator("#p-picker-back").click()
@@ -729,7 +738,7 @@ def test_the_phones_back_button_closes_a_screen_on_the_page(visit):
     page.locator("#p-picker-back").click()
     expect(page.locator("#p-title")).to_have_text(title)
     # a pick on the picker: the address names the new satellite once the picker's entry has gone
-    page.locator("#p-which-one").click()
+    which(page, "one")
     page.locator("#sat-search-input").fill(str(stations()[0]))
     page.locator(f'.st-search-row[data-id="{stations()[0]}"]').click(timeout=TIMEOUT)
     expect(page.locator("#p-title")).to_have_text(f"Passes of {records()[stations()[0]]['object_name']}", timeout=TIMEOUT)
