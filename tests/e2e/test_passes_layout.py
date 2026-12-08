@@ -247,8 +247,8 @@ CONTROLS = {
     "p-replay": "test_replay_plays_the_pass_on_its_own_clock",                             # tests/e2e/test_look_now.py
     # many satellites at once (D-085): tests/e2e/test_passes_many.py
     "p-which-all": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
-    "p-order-best": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
-    "p-order-soon": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
+    "p-order-best": "test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first",
+    "p-order-soon": "test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first",
     "p-more": "test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time",
     "p-sat-add": "test_choose_satellites_takes_several_from_the_browsable_list",
     "p-chosen": "test_choose_satellites_takes_several_from_the_browsable_list",
@@ -276,7 +276,11 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
     places = [{"name": "London", "country": "GB", "latitude": 51.51, "longitude": -0.13, "population": 8961989}]
     seen = set()
     for width, height in ((390, 844), (1366, 820)):
-        v = Visit(browser, base_url, width=width, height=height, flag=stations(), places=places)
+        # the laptop's tour has brightness estimates in its data (schema 5's field, added here), so the order is offered
+        def mags(doc):
+            for r in doc["records"]:
+                r["estimated_standard_magnitude"] = 9.0 if r["satcat_id"] in stations() else None
+        v = Visit(browser, base_url, width=width, height=height, flag=stations(), places=places, edit=mags if width > 600 else None)
         try:
             page = v.open()
 
@@ -343,3 +347,39 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
     for name in set(CONTROLS.values()) - {HERE}:
         assert callable(getattr(test_passes, name, None) or getattr(test_look_now, name, None)
                         or getattr(test_passes_many, name, None)), name
+
+
+@pytest.mark.parametrize("width", [1366, 1440])
+def test_a_laptops_location_screen_has_two_columns_and_a_big_map(visit, width):
+    """Owner, 8 Dec 2026 ("On laptop, the select location is very narrow" -> option A): the guess, the three ways (as
+    rows), Remember and the privacy line in a 400 px left column; the chosen way's panel on the right, the map by
+    default, far bigger than in the old 560 px column, with the faded preview under it. Measured in one step once the
+    page has settled (88dffde)."""
+    v = visit(width=width, height=900)
+    page = v.open()
+    expect(page.locator("#p-tz-use")).to_be_visible(timeout=TIMEOUT)
+    v.wait("window.sattrackPasses.ready && window.sattrackPasses.zones")
+    page.wait_for_timeout(300)
+    box = page.evaluate("""() => Object.fromEntries(['.p-place-left', '.p-place-right', '#p-map', '#p-tile-geo', '#p-tile-map',
+      '#p-tile-dials', '#p-remember', '#p-privacy', '#p-teaser'].map((s) => { const e = document.querySelector(s);
+      if (!e) return [s, null]; const r = e.getBoundingClientRect(); return [s, [r.left, r.top, r.width, r.height]]; }))""")
+    left, right = box[".p-place-left"], box[".p-place-right"]
+    assert abs(left[2] - 400) <= 1 and right[0] >= left[0] + left[2] + 20
+    for part in ("#p-tile-geo", "#p-tile-map", "#p-tile-dials", "#p-privacy"):   # the ways and the promise: left
+        assert left[0] - 1 <= box[part][0] and box[part][0] + box[part][2] <= left[0] + left[2] + 1, part
+    tiles = [box[t] for t in ("#p-tile-geo", "#p-tile-map", "#p-tile-dials")]
+    assert tiles[0][1] < tiles[1][1] < tiles[2][1] and all(abs(t[2] - 400) <= 1 for t in tiles)   # rows, full width
+    assert box["#p-map"] and right[0] - 1 <= box["#p-map"][0]   # the map by default, on the right
+    old = 560 - 2 * 13   # the old column's map: 560 px less the panel's border and padding
+    assert box["#p-map"][2] >= (1.75 if width >= 1440 else 1.6) * old, box["#p-map"][2]
+    assert box["#p-teaser"][1] > box["#p-map"][1] + box["#p-map"][3] and right[0] - 1 <= box["#p-teaser"][0]
+    assert page.evaluate(LAYOUT) == []
+    # the other ways open on the right too; a tap on the open one keeps it open
+    page.locator("#p-tile-dials").click()
+    expect(page.locator(".p-place-right #p-dials-panel")).to_be_visible()
+    page.locator("#p-tile-dials").click()
+    expect(page.locator(".p-place-right #p-dials-panel")).to_be_visible()
+    page.locator("#p-tile-map").click()
+    page.locator("#p-map-use").click()
+    v.listed()
+    assert v.errors == []

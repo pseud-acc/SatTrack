@@ -160,3 +160,9 @@ The accepted text and the first amendment stand; these follow the owner's decisi
    (D-085's amendment: up to 20 satellites, a filter as the tracker's link parameters, or `?which=all`; owner: "Could
    this lead to ridiculously long links if they selected groups"). It still never carries the place: a unit test reads
    the only function that builds it.
+5. **The location screen on a laptop** (owner, 8 Dec 2026: "On laptop, the select location is very narrow" -> "A for
+   location screen layout"): from 1024 px it has two columns: the time-zone guess, the three ways (as full-width rows:
+   icon, name, second line), the city and recent chips, Remember and the privacy line in a 400 px left column; the
+   chosen way's panel on the right (the map by default, about 1.6x the old width at 1366 px and 1.8x at 1440 px; the
+   dials; or a My location panel saying what the browser will ask), and the faded preview under it. Phones are
+   unchanged.

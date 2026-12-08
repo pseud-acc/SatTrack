@@ -103,6 +103,20 @@ def ring(page):
       return { north: at(+n.getAttribute('x'), +n.getAttribute('y') - 4), mark: m ? at(+m.getAttribute('cx'), +m.getAttribute('cy')) : null }; }""")
 
 
+def fisheye(az, el, heading):
+    """The window's projection written out independently (owner, 8 Dec 2026, option C): azimuthal equidistant about
+    the point on the horizon straight ahead, out to 130 degrees, in the drawing's units (centre 150, radius 112)."""
+    import math
+    r = math.radians
+    v = (math.cos(r(el)) * math.sin(r(az)), math.cos(r(el)) * math.cos(r(az)), math.sin(r(el)))
+    ahead, right = (math.sin(r(heading)), math.cos(r(heading)), 0.0), (math.cos(r(heading)), -math.sin(r(heading)), 0.0)
+    theta = math.degrees(math.acos(max(-1.0, min(1.0, sum(a * b for a, b in zip(v, ahead))))))
+    if theta > 130:
+        return None
+    psi = math.atan2(v[2], sum(a * b for a, b in zip(v, right)))
+    return (150 + theta / 130 * 112 * math.cos(psi), 150 - theta / 130 * 112 * math.sin(psi))
+
+
 def near(a, b, tol):
     return abs((a - b + 180) % 360 - 180) <= tol
 
@@ -226,12 +240,13 @@ def test_during_the_pass_it_says_turn_then_look_up(opened):
     marker = page.locator("#p-look-sat")
     assert marker.evaluate("e => e.tagName") == "path" and marker.get_attribute("d") == "M15 0 L2.6 -5.9 A6.4 6.4 0 1 0 2.6 5.9 Z"
     where = re.match(r"translate\(([\d.]+) ([\d.]+)\) rotate\((-?[\d.]+)\) scale\(1.35\)", marker.evaluate("e => e.parentNode.getAttribute('transform')"))
-    assert abs(float(where[1]) - 150) < 6 and abs((150 - float(where[2])) / 112 * 90 - sat["angle"]) < 2.5
+    # (the fisheye window, D-083's amendment: straight ahead, an angle e is e / 130 of the radius up from the centre)
+    assert abs(float(where[1]) - 150) < 6 and abs((150 - float(where[2])) / 112 * 130 - sat["angle"]) < 2.5
     # the round head leads, the point trails (owner, 7 Dec 2026): the path's point (15, 0) is turned to face away from
     # where the satellite will be 4 s on, in the drawing's own projection
     now, heading = page.evaluate("[Date.now(), window.sattrackLook.heading]")
     a, b = (reference.at(records()[sat_id()], *LONDON, t) for t in (now, now + 4000))
-    xy = lambda q: (150 + ((q["bearing"] - heading + 180) % 360 - 180) / 90 * 112, 150 - q["angle"] / 90 * 112)
+    xy = lambda q: fisheye(q["bearing"], q["angle"], heading)
     (x1, y1), (x2, y2) = xy(a), xy(b)
     import math
     travel = math.degrees(math.atan2(y2 - y1, x2 - x1))
@@ -511,3 +526,55 @@ def test_every_look_now_control_has_an_effect_check(opened):
             "[...document.querySelectorAll('#p-look button, #p-look a, #p-look input')].filter(e => e.getBoundingClientRect().width).map(e => e.id || e.textContent)"))
     assert seen == set(LOOK_CONTROLS), seen ^ set(LOOK_CONTROLS)
     assert all(callable(globals().get(name)) for name in LOOK_CONTROLS.values())
+
+
+# ---- the fisheye window (owner, 8 Dec 2026: "most of the path is cut out because the view is circular"; "C is best") --
+
+PROJECT = """async (points) => { const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
+  await window.sattrackPasses.look; const look = await import(cfg.look);
+  return points.map(([az, el, h]) => look.fisheye(az, el, h)); }"""
+
+
+def test_the_window_puts_known_directions_where_the_projection_says(browser, base_url):
+    """Straight ahead on the horizon is the centre; straight up is 90/130 of the radius above it; the horizon is the
+    line across the middle; 90 degrees to the side is 90/130 out; more than 130 degrees from ahead is off the window.
+    The page's figures against the formula written out here, for a spread of directions and headings."""
+    import itertools
+    v = Visit(browser, base_url)
+    try:
+        page = v.open()
+        pts = [[az, el, h] for h, az, el in itertools.product((0, 77, 200, 333), range(0, 360, 25), (0, 10, 35, 60, 89))]
+        got = page.evaluate(PROJECT, pts)
+        for (az, el, h), q in zip(pts, got):
+            want = fisheye(az, el, h)
+            if want is None:
+                assert q is None, (az, el, h, q)
+            else:
+                assert q is not None and abs(q[0] - want[0]) < 0.01 and abs(q[1] - want[1]) < 0.01, (az, el, h, q, want)
+        assert page.evaluate(PROJECT, [[90, 0, 90], [90, 90, 90], [180, 0, 90], [0, 0, 90]]) == [
+            [150, 150], pytest.approx([150, 150 - 90 / 130 * 112]), pytest.approx([150 + 90 / 130 * 112, 150]), pytest.approx([150 - 90 / 130 * 112, 150])]
+        assert v.errors == []
+    finally:
+        v.close()
+
+
+def test_a_high_pass_faced_from_its_highest_point_fits_the_window_whole(browser, base_url):
+    """The highest sample pass from London in 5 days, faced the way Replay faces it (the bearing of its highest
+    point): every point above the horizon, worked out with the independent predictor every 5 s, is inside the
+    window, both by the formula here and by the page's own projection."""
+    best = max(((i, p) for i in low_orbit_ids() for p in expected(i)), key=lambda x: x[1]["peak"]["angle"])
+    satcat_id, p = best
+    assert p["peak"]["angle"] > 60, p["peak"]["angle"]
+    facing = p["peak"]["bearing"]
+    path = [reference.at(records()[satcat_id], *LONDON, t) for t in range(int(p["rise"]["t"]), int(p["set"]["t"]), 5000)]
+    above = [[q["bearing"], q["angle"], facing] for q in path if q["angle"] >= 0]
+    assert len(above) > 50
+    assert all(fisheye(*q) is not None for q in above)   # 100% inside, by the formula
+    v = Visit(browser, base_url)
+    try:
+        page = v.open()
+        got = page.evaluate(PROJECT, above)
+        assert all(q is not None and (q[0] - 150) ** 2 + (q[1] - 150) ** 2 <= 112 ** 2 + 0.01 for q in got)
+        assert v.errors == []
+    finally:
+        v.close()

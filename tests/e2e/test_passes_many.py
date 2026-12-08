@@ -176,20 +176,17 @@ def test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time(vis
       w.terminate(); return out; }""", [list(records()), *LONDON, v.state("S.tonight.asked.fromMs"), 0])
     have = v.state("S.tonight.raw.map((p) => `${p.satcat_id}|${p.vis.start.t}`)")
     assert sorted(have) == sorted(plain)
-    # the best first: stars, then the soonest; a page of 50, then 50 more
+    # no brightness estimates in this data (owner, 8 Dec 2026: "fall back to soonest until the brightness data is
+    # in"): the soonest first, and no Best to offer; a page of 50, then 50 more
     cards = page.locator(".p-pass")
     expect(cards).to_have_count(50)
-    expect(page.locator("#p-order-best")).to_have_attribute("aria-pressed", "true")
-    stars = [int(c.locator(".p-stars").get_attribute("aria-label")[0]) for c in cards.all()]
-    assert stars == sorted(stars, reverse=True)
+    assert page.locator("#p-order-best, #p-order-soon").count() == 0
     expect(page.locator("#p-more")).to_have_text(f"Show 50 more ({n - 50:,} not shown yet)" if n >= 100 else f"Show {n - 50} more ({n - 50:,} not shown yet)")
     page.locator("#p-more").click()
     expect(cards).to_have_count(min(100, n))
-    page.locator("#p-order-soon").click()
-    expect(cards).to_have_count(50)
     start = v.state("Object.fromEntries(S.tonight.passes.map((p) => [`${p.satcat_id}-${p.rise.t}`, p.vis.start.t]))")
     shown = [start[c.get_attribute("data-pass")] for c in cards.all()]
-    assert shown == sorted(start.values())[:50]   # the 50 soonest, soonest first
+    assert shown == sorted(start.values())[:len(shown)]   # the soonest, soonest first
     # the chosen pass's sky chart: its path is worked out again when shown
     dome = page.locator("#p-detail svg.p-dome")
     expect(dome).to_be_visible(timeout=TIMEOUT)
@@ -197,7 +194,7 @@ def test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time(vis
     assert page.locator("#p-detail a", has_text="Show on globe").get_attribute("href").startswith("/sat_visualisation#v=1&sat=")
     # the table a page at a time, the CSV with everything
     page.locator("#p-view-table").click()
-    expect(page.locator("#p-table tbody tr")).to_have_count(50)
+    expect(page.locator("#p-table tbody tr")).to_have_count(min(100, n))   # the same pages as the cards
     with page.expect_download() as got:
         page.locator("#p-csv").click()
     assert got.value.suggested_filename == "sattrack-passes-all-tonight.csv"
@@ -442,7 +439,6 @@ def test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracke
     assert not v.state("S.tonight.visibleOnly")   # a filter lists every pass, visible or not (owner, 7 Dec 2026)
     expect(page.locator("#p-chip-visible")).to_have_attribute("aria-pressed", "true")   # starts on visible passes
     expect(page.locator("#p-chip-all")).to_be_visible()
-    expect(page.locator("#p-order-soon")).to_have_attribute("aria-pressed", "true")
     page.locator("#p-filter-change").click()
     expect(page.locator("#p-f-quick-stations")).to_have_attribute("aria-pressed", "true")
     page.locator("#p-filter-back").click()
@@ -475,8 +471,12 @@ def test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first(visit
         if sid == bright:
             assert visible and abs(mag - reference.magnitude(records()[bright], *LONDON, peak, -3.0)) <= 0.1
             assert mag <= 4.0
-    page.locator("#p-order-best").click()
+    # with brightness estimates, Best is offered and is where Worth looking up starts (owner, 7 and 8 Dec 2026)
+    expect(page.locator("#p-order-best")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#p-order-best")).to_have_text("Brightest")
+    page.locator("#p-order-soon").click()
+    expect(page.locator("#p-order-soon")).to_have_attribute("aria-pressed", "true")
+    page.locator("#p-order-best").click()
     order = [c.locator(".p-what-1").inner_text().split(" +")[0] for c in page.locator(".p-pass").all()]
     station_names = {records()[i]["object_name"] for i in stations()}
     first_other = next((k for k, name in enumerate(order) if name not in station_names), len(order))

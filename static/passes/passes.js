@@ -180,14 +180,17 @@ function guessFromTimeZone() {
   try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { zone = null; }
   const hit = zone && S.zones ? S.zones[zone] : null;
   S.tz = hit ? { zone, place: hit.place, country: hit.country, lat: hit.latitude, lon: hit.longitude } : null;
+  // the laptop's map opened before the time zone's place was known: start it there instead
+  if (S.pendingAuto && S.tz) S.pending = { lat: S.tz.lat, lon: S.tz.lon };
+  S.pendingAuto = false;
 }
 
 function useMyLocation() {
   if (!window.isSecureContext || !navigator.geolocation) {
     S.geo = "Your browser only shares a location with secure (https) pages. Use the map or the dials instead.";
-    S.mode = null; render(); return;
+    S.mode = wideScreen() ? "geo" : null; render(); return;
   }
-  S.geo = "Asking your browser for your location…"; S.mode = null; render();
+  S.geo = "Asking your browser for your location…"; S.mode = wideScreen() ? "geo" : null; render();
   navigator.geolocation.getCurrentPosition(
     (pos) => { if (S.screen === "place") setPlace(pos.coords.latitude, pos.coords.longitude); },
     (err) => {
@@ -206,7 +209,7 @@ function startWorker() {
   const w = S.worker = new Worker(S.cfg.worker, { type: "module" });
   w.onmessage = ({ data: msg }) => {
     for (const heard of workerListeners) heard(msg);
-    if (msg.type === "ready") { S.ready = true; S.meta = msg; askName(); compute(); teaser(); render(); }
+    if (msg.type === "ready") { S.ready = true; S.meta = msg; S.order = orderFor(S.which); askName(); compute(); teaser(); render(); }
     else if (msg.type === "sat") { S.names[msg.satcatId] = msg.sat ? msg.sat.name : null; render(); }
     else if (msg.type === "passes" && msg.id === S.req) { S.busy = false; S.result = { ...msg, nowMs: S.asked.fromMs, asked: S.asked }; render(); }
     else if (msg.type === "selected") selected(msg);
@@ -427,13 +430,16 @@ const visibleByMode = (which) => which === "best" || which === "all";
 const visibleOnly = () => !S.sat && (visibleByMode(S.which) || !!(S.tonight && S.tonight.visibleOnly) || (selSize() || 0) > BIG_SELECTION);
 // The default order by mode (owner, 7 Dec 2026): the best first for Worth looking up and All satellites, the
 // soonest first for hand-picked and filtered satellites
-const orderFor = (which) => (visibleByMode(which) ? "best" : "soon");
+// ... but only once the data has brightness estimates (owner, 8 Dec 2026: "fall back to soonest until the brightness
+// data is in, so the hours-long high-orbit passes don't top the list"); until then there is no Best to choose
+const hasBrightness = () => !!(S.meta && S.meta.magnitudes);
+const orderFor = (which) => (visibleByMode(which) && hasBrightness() ? "best" : "soon");
 // "Best" order: the space stations first (their brightness estimate is far too faint, D-084), then the brightest
 // when the data has brightness estimates, then the most stars, then the soonest
 const when = (p) => core.moments(p).first.t;
 function ordered(list) {
   if (S.sat) return list;
-  if (S.order === "soon") return list.slice().sort((a, b) => when(a) - when(b) || a.satcat_id - b.satcat_id);   // (a merge can shift a start by seconds)
+  if (S.order === "soon" || !hasBrightness()) return list.slice().sort((a, b) => when(a) - when(b) || a.satcat_id - b.satcat_id);   // (a merge can shift a start by seconds)
   const mag = (p) => (p.mag === null || p.mag === undefined ? 99 : p.mag);
   return list.slice().sort((a, b) => (b.station || 0) - (a.station || 0) || (S.meta && S.meta.magnitudes ? mag(a) - mag(b) : 0)
                                      || b.stars - a.stars || when(a) - when(b));
@@ -806,7 +812,7 @@ function mainScreen(now) {
                  button("p-view-cards", "Cards", () => { S.view = "cards"; render(); }, { class: "p-seg-btn" + (S.view === "cards" ? " is-on" : ""), "aria-pressed": String(S.view === "cards") }),
                  button("p-view-table", "Table", () => { S.view = "table"; render(); }, { class: "p-seg-btn" + (S.view === "table" ? " is-on" : ""), "aria-pressed": String(S.view === "table") })),
                S.view === "table" && current && L.shown.length && !S.busy ? button("p-csv", "Download .csv", downloadCsv, { class: "p-btn is-small" }) : null),
-             !S.sat && current ? orderChips() : null,
+             !S.sat && current && hasBrightness() ? orderChips() : null,
              !S.sat && current && S.busy && src.total ? progressBar(src) : null,
              next ? countdown(next, now) : null,
              body,
@@ -989,27 +995,37 @@ function teaserList() {
            h("span", { class: "p-teaser-lbl" }, "Set a place to see these"));
 }
 
+// On a laptop the location screen has two columns (owner, 8 Dec 2026: "On laptop, the select location is very
+// narrow" -> "A for location screen layout"): the guess, the three ways, Remember and the privacy line on the left;
+// the chosen way's panel (the map by default, about twice as big) and the faded preview on the right. Phones keep one
+// column.
+const wideScreen = () => window.matchMedia("(min-width: 1024px)").matches;
 function placeScreen() {
   const cities = S.places && S.tz ? S.places.filter((c) => c.country === S.tz.country).slice(0, 6) : [];
-  const setMode = (mode) => { S.mode = S.mode === mode ? null : mode; S.geo = null; if (S.mode) startPending(); S.zoom = 1; S.pan = [0, 0]; S.typing = null; render(); };
-  return h("div", { class: "p-place", id: "p-place" },
+  const wide = wideScreen();
+  const setMode = (mode) => { S.mode = S.mode === mode && !wide ? null : mode; S.geo = null; if (S.mode) startPending(); S.zoom = 1; S.pan = [0, 0]; S.typing = null; render(); };
+  if (wide && !S.mode) { S.mode = "map"; S.pendingAuto = !S.pending && !S.place && !S.tz; startPending(); }   // the map by default
+  const geoPanel = () => h("div", { class: "p-panel", id: "p-geo-panel" },
+    h("div", { class: "p-lbl" }, "My location"),
+    h("p", { class: "p-small" }, "Your browser asks once before it shares your location. SatTrack rounds it to about 1 km and keeps it in this browser."),
+    S.geo ? h("p", { class: "p-geo", id: "p-geo", role: "status" }, S.geo) : null);
+  const panel = S.mode === "map" ? mapPanel() : S.mode === "dials" ? dialsPanel() : S.mode === "geo" && wide ? geoPanel() : null;
+  const head = [
            S.place ? button("p-place-back", "← Back to the passes", () => { S.screen = "main"; S.mode = null; render(); }, { class: "p-linkbtn" }) : null,
            S.sat ? h("div", { class: "p-satpick" }, h("span", { class: "p-sat-dot", "aria-hidden": "true" }), h("b", null, satName()),
                      button("p-sat-change", "Change", () => { S.screen = "picker"; render(); }, { class: "p-chip" })) : null,
            h("h1", { class: "p-title", id: "p-title" }, S.sat ? "Where will you be watching from?" : "What can you see tonight?"),
-           !S.sat ? h("p", { class: "p-lede" }, "Set where you'll be watching from, and we'll list what's worth looking up for.") : null,
-           S.tz ? h("section", { class: "p-tz", id: "p-tz" },
+           !S.sat ? h("p", { class: "p-lede" }, "Set where you'll be watching from, and we'll list what's worth looking up for.") : null];
+  const tz = S.tz ? h("section", { class: "p-tz", id: "p-tz" },
                     h("div", { class: "p-lbl" }, "Rough guess from your time zone"),
                     h("div", { class: "p-tz-row" }, h("b", { id: "p-tz-place" }, S.tz.place),
-                      button("p-tz-use", "Use", () => setPlace(S.tz.lat, S.tz.lon, placeName(S.tz.lat, S.tz.lon, S.tz.place)), { class: "p-btn is-primary", "aria-label": `Use ${S.tz.place}` }))) : null,
-           h("div", { class: "p-lbl" }, S.tz ? "Or choose how to set it" : "Choose how to set it"),
+                      button("p-tz-use", "Use", () => setPlace(S.tz.lat, S.tz.lon, placeName(S.tz.lat, S.tz.lon, S.tz.place)), { class: "p-btn is-primary", "aria-label": `Use ${S.tz.place}` }))) : null;
+  const ways = [h("div", { class: "p-lbl" }, S.tz ? "Or choose how to set it" : "Choose how to set it"),
            h("div", { class: "p-tiles" },
-             tile("p-tile-geo", "My location", "One tap", ICONS.geo(), useMyLocation, false),
+             tile("p-tile-geo", "My location", "One tap", ICONS.geo(), () => { if (wide) { S.mode = "geo"; } useMyLocation(); }, wide && S.mode === "geo"),
              tile("p-tile-map", "On the map", "Tap a spot", ICONS.map(), () => setMode("map"), S.mode === "map"),
-             tile("p-tile-dials", "Coordinates", "Scroll to set", ICONS.globe(), () => setMode("dials"), S.mode === "dials", "0 0 32 32")),
-           S.geo ? h("p", { class: "p-geo", id: "p-geo", role: "status" }, S.geo) : null,
-           S.mode === "map" ? mapPanel() : null,
-           S.mode === "dials" ? dialsPanel() : null,
+             tile("p-tile-dials", "Coordinates", "Scroll to set", ICONS.globe(), () => setMode("dials"), S.mode === "dials", "0 0 32 32"))];
+  const lists = [
            cities.length ? [h("div", { class: "p-lbl", id: "p-city-lbl" }, "Big cities"),
                             h("div", { class: "p-chips", id: "p-cities", role: "group", "aria-labelledby": "p-city-lbl" },
                               cities.map((c, i) => chip(`p-city-${i}`, c.name, false, () => setPlace(c.latitude, c.longitude, c.name))))] : null,
@@ -1017,11 +1033,19 @@ function placeScreen() {
                               h("div", { class: "p-chips", id: "p-recent", role: "group", "aria-labelledby": "p-recent-lbl" },
                                 S.recent.map((r, i) => chip(`p-recent-${i}`, placeLabel(r), false, () => setPlace(r.lat, r.lon, r.name))))] : null,
            rememberBox(),
-           h("p", { class: "p-small", id: "p-privacy" }, "Your place stays in this browser, rounded to about 1 km. It is never sent to SatTrack, and it is saved on this device only if you tick Remember."),
-           !S.sat && !S.place ? teaserList() : null,
-           !S.sat ? button("p-pick-link", "Or pick a specific satellite →", () => { S.screen = "picker"; render(); }, { class: "p-linkbtn is-big" }) : null);
+           h("p", { class: "p-small", id: "p-privacy" }, "Your place stays in this browser, rounded to about 1 km. It is never sent to SatTrack, and it is saved on this device only if you tick Remember.")];
+  const pick = !S.sat ? button("p-pick-link", "Or pick a specific satellite →", () => { S.screen = "picker"; render(); }, { class: "p-linkbtn is-big" }) : null;
+  const teaser = !S.sat && !S.place ? teaserList() : null;
+  if (wide) {
+    return h("div", { class: "p-place p-place-two", id: "p-place" }, head,
+             h("div", { class: "p-place-cols" },
+               h("div", { class: "p-place-left" }, tz, ways, lists, pick),
+               h("div", { class: "p-place-right" }, panel, teaser)));
+  }
+  return h("div", { class: "p-place", id: "p-place" }, head, tz, ways,
+           S.geo ? h("p", { class: "p-geo", id: "p-geo", role: "status" }, S.geo) : null,
+           panel, lists, teaser, pick);
 }
-
 // The tracker's browsable satellite list (assets/07_search.js, D-052): space stations first, then the newest launches;
 // scroll it or type to narrow it. It tells this page which satellite was picked with a "sattrack-pick" event.
 function pickerScreen() {
@@ -1308,7 +1332,11 @@ function stop() {
 export async function mount(el, cfg) {
   stop();
   S.el = el; S.cfg = cfg; S.shown = null; S.pendingUrl = null;
-  if (!S.popListening) { S.popListening = true; window.addEventListener("popstate", onPop); }
+  if (!S.popListening) {
+    S.popListening = true; window.addEventListener("popstate", onPop);
+    // the location screen changes between one and two columns as the window crosses a laptop's width
+    try { window.matchMedia("(min-width: 1024px)").addEventListener("change", () => { if (S.screen === "place" || !S.place) { S.mode = null; render(); } }); } catch (e) { /* old browsers: on the next redraw */ }
+  }
   core = core || await import(cfg.core);
   fromAddress(new URLSearchParams(window.location.search));
   S.span = S.sat ? "5" : "tonight";   // a satellite from the tracker: its next 5 days; the suggestions: tonight

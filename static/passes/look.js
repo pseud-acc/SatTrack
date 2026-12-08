@@ -206,10 +206,24 @@ function sunHint(az) {
 // ---- drawing -------------------------------------------------------------------------------------------------------
 
 const n1 = (v) => v.toFixed(1);
+// The window's projection (owner, 8 Dec 2026: "C is best - works well from a visual perspective", after "most of the
+// path is cut out because the view is circular"): azimuthal equidistant about the point on the horizon straight
+// ahead. For a direction in the sky, th is its angle from that point and psi the direction it lies in, measured
+// from "to the right" towards "up"; it is drawn th / THETA_MAX * R from the centre. Out to THETA_MAX = 130 degrees:
+// the half of the sky ahead, plus 40 degrees behind you in a faded band. The horizon is the straight line across the
+// middle, straight up is a point THETA 90 above the centre, and a pass faced from its highest point fits whole.
+export const THETA_MAX = 130;
+export function fisheye(az, el, H) {
+  const v = [Math.cos(el * RAD) * Math.sin(az * RAD), Math.cos(el * RAD) * Math.cos(az * RAD), Math.sin(el * RAD)];
+  const f = [Math.sin(H * RAD), Math.cos(H * RAD), 0], rt = [Math.cos(H * RAD), -Math.sin(H * RAD), 0];
+  const th = Math.acos(Math.max(-1, Math.min(1, v[0] * f[0] + v[1] * f[1]))) / RAD;
+  if (th > THETA_MAX) return null;
+  const psi = Math.atan2(v[2], v[0] * rt[0] + v[1] * rt[1]), r = th / THETA_MAX * R;
+  return [C + r * Math.cos(psi), C - r * Math.sin(psi)];
+}
 function compassSvg(s) {
-  const X = (az) => { const d = core.wrap180(az - s.H); return Math.abs(d) <= 90 ? C + d / 90 * R : null; };
-  const Y = (el) => C - el / 90 * R;
-  const M = (q) => { const x = X(q.az); if (x === null) return null; const y = Y(q.el); return (x - C) ** 2 + (y - C) ** 2 <= R * R ? [x, y] : null; };
+  const M = (q) => fisheye(q.az, q.el, s.H);
+  const rTh = (th) => th / THETA_MAX * R;
   let g = `<defs><clipPath id="p-look-win"><circle cx="${C}" cy="${C}" r="${R}"/></clipPath></defs>`
     + `<circle cx="${C}" cy="${C}" r="${RO}" class="k-ring"/>`;
   for (let a = 0; a < 360; a += 10) {   // the ring's ticks turn with the heading
@@ -222,14 +236,26 @@ function compassSvg(s) {
   }
   // the window: sky above, ground below
   g += `<g clip-path="url(#p-look-win)"><rect x="${C - R}" y="${C - R}" width="${2 * R}" height="${R}" class="k-sky"/><rect x="${C - R}" y="${C}" width="${2 * R}" height="${R}" class="k-ground"/>`;
-  for (const e of [30, 60]) g += `<line x1="${C - R}" y1="${Y(e)}" x2="${C + R}" y2="${Y(e)}" class="k-grid"/>`;
-  g += `<text x="${C - R + 30}" y="${Y(30) - 3}" class="k-note">3 fists</text><text x="${C - R + 58}" y="${Y(60) - 3}" class="k-note">6 fists</text>`;
+  // behind you: the band beyond 90 degrees from straight ahead, faded, its edge dashed
+  g += `<path d="M${C - R} ${C} a${R} ${R} 0 1 0 ${2 * R} 0 a${R} ${R} 0 1 0 ${-2 * R} 0 M${C - rTh(90)} ${C} a${rTh(90)} ${rTh(90)} 0 1 1 ${2 * rTh(90)} 0 a${rTh(90)} ${rTh(90)} 0 1 1 ${-2 * rTh(90)} 0" class="k-behind" fill-rule="evenodd"/>`;
+  g += `<circle cx="${C}" cy="${C}" r="${n1(rTh(90))}" class="k-grid k-edge"/><text x="${C}" y="${n1(C + R - 8)}" text-anchor="middle" class="k-note">behind you</text>`;
+  // the 30 and 60 degree guides, as the projection draws them (curves), with "fists" on them straight ahead
+  for (const e of [30, 60]) {
+    const pts = [];
+    for (let d = -180; d <= 180; d += 3) { const q = fisheye(s.H + d, e, s.H); if (q) pts.push(`${n1(q[0])},${n1(q[1])}`); }
+    g += `<polyline points="${pts.join(" ")}" class="k-grid"/>`;
+    const q = fisheye(s.H, e, s.H);
+    g += `<text x="${n1(q[0] + 4)}" y="${n1(q[1] - 3)}" class="k-note">${e / 10} fists</text>`;
+  }
+  const z = fisheye(s.H, 90, s.H);
+  g += `<circle cx="${n1(z[0])}" cy="${n1(z[1])}" r="2.5" class="k-zenith"/><text x="${n1(z[0])}" y="${n1(z[1] - 6)}" text-anchor="middle" class="k-note">overhead</text>`;
   g += `<line x1="${C - R}" y1="${C}" x2="${C + R}" y2="${C}" class="k-horizon"/><text x="${C}" y="${C + 16}" text-anchor="middle" class="k-note">horizon</text>`;
   // the path: runs of points inside the window, gold while it can be seen, grey and dashed once in shadow
   const t = L.track, step = Math.max(1, Math.round(t.az.length / 90)), now = s.now;
   let run = [], runs = [];
   for (let i = 0; i < t.az.length; i += step) {
-    const q = M({ az: t.az[i], el: t.el[i] });
+    const q = M({ az: t.az[i], el: t.el[i] }), prev = run.length ? run[run.length - 1].q : null;
+    if (q && prev && Math.hypot(q[0] - prev[0], q[1] - prev[1]) > 60) { runs.push(run); run = []; }   // across the back
     if (q) run.push({ q, lit: !!t.lit[i], ms: t.from + i * t.step }); else if (run.length) { runs.push(run); run = []; }
   }
   if (run.length) runs.push(run);
@@ -253,7 +279,7 @@ function compassSvg(s) {
       } else g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="7.4" class="${lit ? "k-sat" : "k-sat is-dark"}" id="p-look-sat"/>`;
     }
   }
-  if (s.compass && L.pitch !== null && L.pitch > -5) g += `<circle cx="${C}" cy="${n1(Y(Math.min(90, L.pitch)))}" r="9" class="k-aim"/>`;   // where the phone points
+  if (s.compass && L.pitch !== null && L.pitch > -5) { const q = fisheye(s.H, Math.min(90, L.pitch), s.H); g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="9" class="k-aim"/>`; }   // where the phone points
   g += `</g><circle cx="${C}" cy="${C}" r="${R}" class="k-rim"/>`;
   if (s.target && s.phase !== "after") {   // the gold mark on the ring: the satellite's bearing, even behind you
     const th = (s.target.az - s.H) * RAD, r = RO - 6;
@@ -429,4 +455,4 @@ export async function install(internals, config) {
   api.render();
 }
 
-export const internals = { L, state, headingFrom, open, close, draw };
+export const internals = { L, state, headingFrom, open, close, draw, fisheye };

@@ -145,3 +145,8 @@ D-081, D-083, D-084, D-030 to D-034 (the filter spec), D-047, D-052; roadmap 7.1
 6. **Choose and Filter start on Visible** (owner, 7 Dec 2026: "should start on visible, but have an option for all
    passes as well"): every pass is still worked out, and "All passes" is one tap away; any new choice of satellites
    starts on Visible again. Worth looking up and All satellites stay visible-only.
+7. **No Best order without brightness** (owner, 8 Dec 2026: "Yes" to "fall back to soonest until the brightness data
+   is in, so the hours-long high-orbit passes don't top the list"): while the data has no
+   `estimated_standard_magnitude`, every list is soonest first and the Soonest | Best switch isn't shown (no dead
+   control). Once it has, Best (stations first, then brightest) is offered and is the default for Worth looking up and
+   All satellites, as decided.

@@ -317,7 +317,7 @@ def test_a_device_with_no_listed_time_zone_gets_no_guess(visit):
     expect(page.locator(".p-tile")).to_have_count(3)
     page.wait_for_timeout(800)
     assert page.locator("#p-tz").count() == 0
-    assert page.locator(".p-place > .p-lbl").first.inner_text() == "Choose how to set it"
+    assert page.locator(".p-place .p-lbl").first.inner_text() == "Choose how to set it"
 
 
 def test_my_location_is_asked_for_on_a_tap_and_rounded_to_about_1_km(visit):
@@ -578,8 +578,7 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     want = sorted((p["start"], records()[i]["object_name"]) for i in stations() for p in expected(i, days=1)
                   if p["visible"] and p["start"] < DAWN_MS)
     cards = page.locator(".p-pass")
-    expect(page.locator("#p-order-best")).to_have_attribute("aria-pressed", "true")   # the best first, by default
-    page.locator("#p-order-soon").click()
+    assert page.locator("#p-order-best").count() == 0   # no brightness in the data: soonest first, no Best to offer
     expect(cards).to_have_count(len(want))
     assert [c.locator(".p-what-1").inner_text() for c in cards.all()] == [name for _, name in want]
     assert [c.locator(".p-time").inner_text() for c in cards.all()] == [clock(t) for t, _ in want]
