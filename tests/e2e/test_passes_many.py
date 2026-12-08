@@ -159,7 +159,7 @@ def test_all_satellites_lists_the_visible_passes_best_first_a_page_at_a_time(vis
     assert n > 60, n   # enough for two pages
     assert v.state("S.tonight.passes.every((p) => p.visible)")
     expect(page.locator("#p-summary")).to_have_text(f"{n:,} visible passes tonight")
-    assert page.locator("#p-which-row .p-row-v").inner_text().split("\n") ==["All satellites", "Every object, the best first"]
+    assert page.locator("#p-which-line").inner_text() == f"Every object SatTrack tracks ({len(records()):,}). Only passes you can see, the best first."
     # visible passes only, said once in plain words; every span is offered (341 objects: under the cap)
     expect(page.locator("#p-visible-note")).to_have_text("With all satellites, only the passes you can see are listed.")
     assert page.locator("#p-chip-all").count() == 0 and page.locator("#p-span-note").count() == 0
@@ -462,7 +462,7 @@ def test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first(visit
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
     finished(v)
     assert v.state("S.meta.magnitudes") is True
-    assert "Space stations and bright objects" in page.locator("#p-which-row").inner_text()
+    assert page.locator("#p-which-line").inner_text().startswith("The space stations and the brightest objects")
     assert "GCAT (J. McDowell, planet4589.org)" in page.locator("#p-credits").inner_text()
     got = v.state("S.tonight.raw.map((p) => [p.satcat_id, p.visible, p.mag, p.vis ? p.vis.peak.t : null])")
     by = Counter(g[0] for g in got)

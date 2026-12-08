@@ -565,15 +565,13 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
     assert page.locator("#p-teaser").count() == 0
     # Which satellites and When say what they are (owner, 7 Dec 2026)
-    assert page.locator("#p-which-row").get_attribute("aria-expanded") == "false"
-    assert page.locator("#p-which-row .p-row-v").inner_text().split("\n") == ["★ Worth looking up", "The space stations"]
-    page.locator("#p-which-row").click()   # the four choices open in place, each saying what it is
-    expect(page.locator("#p-which-best")).to_have_attribute("aria-checked", "true")
-    assert page.locator("#p-which-one").get_attribute("aria-checked") == "false"
-    assert page.locator("#p-which-sheet .p-sheet-opt b").all_inner_texts() == ["★ Worth looking up", "All satellites", "Choose", "Filter"]
-    assert page.locator("#p-which-best small").inner_text() == "The space stations: easy to see with just your eyes."
-    page.locator("#p-which-row").click()
-    expect(page.locator("#p-which-sheet")).to_have_count(0)
+    # layout A (owner, 8 Dec 2026): four square segments, each with a second line, and what the choice means under them
+    expect(page.locator("#p-which-best")).to_have_attribute("aria-pressed", "true")
+    assert page.locator("#p-which-one").get_attribute("aria-pressed") == "false"
+    assert [b.inner_text().split("\n") for b in page.locator("#p-rows .p-seg-2x2 button").all()] == [
+        ["★ Worth looking up", "Bright & easy"], ["All satellites", "Every object"], ["Choose", "One or more satellites"],
+        ["Filter", "By type, owner…"]]
+    assert page.locator("#p-which-line").inner_text() == "The space stations: easy to see with just your eyes."
     assert page.locator("#p-span-tonight").get_attribute("aria-pressed") == "true"
     want = sorted((p["start"], records()[i]["object_name"]) for i in stations() for p in expected(i, days=1)
                   if p["visible"] and p["start"] < DAWN_MS)
@@ -592,7 +590,7 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     cards.first.locator("button", has_text="All passes of").click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {want[0][1]}", timeout=TIMEOUT)
     assert re.search(r"/passes\?sat=\d+$", page.url)
-    expect(page.locator("#p-which-row .p-row-v")).to_contain_text("One satellite")
+    expect(page.locator("#p-which-one")).to_have_attribute("aria-pressed", "true")
     which(page, "best")
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight", timeout=TIMEOUT)
     assert page.url == f"{v.base}/passes" and v.errors == []

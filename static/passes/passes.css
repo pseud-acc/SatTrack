@@ -198,13 +198,13 @@ button.p-pass-head:hover { background: var(--st-hover); }
 @media (min-width: 768px) {
   .st-passes { --p-touch: 34px; }
   .p-wrap { padding: var(--st-4) var(--st-4) var(--st-8); }
-  .p-main { grid-template-columns: 300px minmax(0, 1fr); gap: var(--st-4); align-items: start; }
+  .p-main { grid-template-columns: 340px minmax(0, 1fr); gap: var(--st-4); align-items: start; }   /* 340: no wrapped lines in the panel */
   .p-table { font-size: 13px; }
   .p-table th, .p-table td { padding: 6px 8px; }
   .p-t2 { font-size: 12px; }
 }
 @media (min-width: 1100px) {
-  .p-main.has-detail { grid-template-columns: 300px minmax(0, 1fr) 340px; }
+  .p-main.has-detail { grid-template-columns: 340px minmax(0, 1fr) 340px; }
   .p-detail { display: block; position: sticky; top: calc(var(--st-bar-h) + var(--st-3)); }
   .p-pass-more { display: none; }
   .p-pass.is-picked { border-color: var(--st-accent); }
@@ -281,31 +281,6 @@ body.st-night { filter: grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) bri
 .p-filter-count { font-weight: 600; margin: var(--st-3) 0 var(--st-2); }
 #p-chosen .p-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The left panel as settings rows (owner, 7 Dec 2026, layout B): one bordered panel, a row per choice */
-.p-rows { border: 1px solid var(--st-line); border-radius: var(--st-r); background: var(--st-raised); overflow: hidden; margin-bottom: var(--st-3); }
-.p-row-btn, .p-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: var(--st-2);
-  width: 100%; min-height: 52px; padding: 8px 12px; border: 0; border-top: 1px solid var(--st-line); background: transparent;
-  color: var(--st-fg); font: inherit; text-align: left; }
-.p-rows > :first-child { border-top: 0; }
-.p-row { grid-template-columns: 72px minmax(0, 1fr); }
-button.p-row-btn { cursor: pointer; }
-button.p-row-btn:hover { background: var(--st-hover); }
-.p-row-k { font-size: var(--st-fs-xs); color: var(--st-muted); }
-.p-row-v { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-.p-row-v small { display: block; font-weight: 400; color: var(--st-muted); font-size: var(--st-fs-xs); }
-.p-row-v b { font-weight: 600; }
-.p-row-chev { color: var(--st-faint); font-size: 18px; }
-.p-row-sub { padding: 0 12px 10px; }
-.p-row-sub .p-remember { margin: 0; }
-.p-sheet { margin: 0 8px 8px; padding: 4px; border: 1px solid var(--st-accent); border-radius: var(--st-r); background: var(--st-panel); }
-.p-sheet-opt { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--st-2); width: 100%; min-height: 48px; padding: 8px;
-  border: 0; border-radius: var(--st-r); background: transparent; color: var(--st-fg); font: inherit; text-align: left; cursor: pointer; }
-.p-sheet-opt:hover { background: var(--st-hover); }
-.p-sheet-opt.is-on { background: var(--st-accent-soft); }
-.p-sheet-opt b { font-size: var(--st-fs-sm); }
-.p-sheet-opt small { display: block; color: var(--st-muted); font-size: var(--st-fs-xs); }
-.p-dot { width: 16px; height: 16px; margin-top: 2px; border: 2px solid var(--st-control); border-radius: 50%; }
-.p-sheet-opt.is-on .p-dot { border-color: var(--st-accent); background: radial-gradient(var(--st-accent) 45%, transparent 50%); }
 .p-seg.p-seg-fill { display: grid; width: 100%; }
 .p-seg-fill .p-seg-btn { min-height: 44px; padding: 4px 2px; border-left: 1px solid var(--st-control); font-size: var(--st-fs-sm); }
 .p-seg-fill .p-seg-btn:first-child { border-left: 0; }
@@ -315,11 +290,6 @@ button.p-row-btn:hover { background: var(--st-hover); }
 .p-more-row { margin: var(--st-2) 0; }
 .p-more-row .p-chips { margin-bottom: var(--st-1); }
 .p-filter .p-seg-fill { margin-bottom: var(--st-2); }
-.p-row-when .p-seg-btn { white-space: nowrap; }
-/* the left column on a laptop is narrow: When's four segments go under their key */
-@media (min-width: 768px) {
-  .p-row-when { grid-template-columns: 1fr; gap: var(--st-1); }
-}
 /* the Filter screen's quick picks: card buttons (owner, 7 Dec 2026: option A, not pills) in fixed columns, so no
    button stretches across a row; a bigger name and the number of objects under it */
 .p-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 var(--st-2); }
@@ -351,3 +321,26 @@ button.p-row-btn:hover { background: var(--st-hover); }
 .p-place-two .p-tile span { align-self: start; font-size: 13px; }
 .p-place-right > .p-panel { margin-top: 0; }
 .p-place-right .p-teaser { margin-top: var(--st-3); }
+/* The left panel, layout A (owner, 8 Dec 2026): one panel with segmented groups */
+.p-panelA { border: 1px solid var(--st-line); border-radius: var(--st-r); background: var(--st-raised); padding: 12px; margin-bottom: var(--st-3); }
+.p-arow + .p-arow { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--st-line); }
+.p-arow > .p-lbl { margin-bottom: 6px; }
+.p-anote { margin: 6px 0 0; }
+.p-seg.p-seg-2x2 { grid-template-columns: 1fr 1fr; }
+.p-seg-2x2 .p-seg-btn { border-left: 0; border-top: 1px solid var(--st-control); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; min-height: 52px; padding: 6px 4px; color: var(--st-fg); }
+.p-seg-2x2 .p-seg-btn:nth-child(-n+2) { border-top: 0; }
+.p-seg-2x2 .p-seg-btn:nth-child(even) { border-left: 1px solid var(--st-control); }
+.p-seg-sub { display: block; font-size: var(--st-fs-xs); font-weight: 400; color: var(--st-muted); }
+.p-seg-btn.is-on .p-seg-sub { color: var(--st-fg); }
+.p-sq { border-radius: var(--st-r); min-height: 40px; }
+.p-panelA .p-locline { display: flex; align-items: center; gap: var(--st-2); }
+.p-panelA .p-loc-text { flex: 1; min-width: 0; }
+.p-panelA .p-remember { margin-top: var(--st-2); }
+.p-afl { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0;
+  background: transparent; color: var(--st-fg); font: inherit; cursor: pointer; text-align: left; }
+.p-afl-v { color: var(--st-muted); font-size: var(--st-fs-sm); }
+.p-panelA .p-filters { margin-top: var(--st-2); }
+.p-panelA .p-row-sub { padding: 0; margin-top: var(--st-2); }
+.p-panelA .p-row-sub { padding: 0; margin-top: var(--st-2); }
+.p-panelA .p-remember { margin-top: var(--st-2); }

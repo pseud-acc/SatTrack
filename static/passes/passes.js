@@ -645,9 +645,7 @@ function angleDrawing() {
            s("text", { x: x0, y: 71, "text-anchor": "middle", class: "p-angle-you" }, "you"));
 }
 
-// The left panel as settings rows (owner, 7 Dec 2026: the floating pills "look messy. Need to be a bit more
-// structured"; layout B): one bordered panel, a row per choice with its current value; Satellites opens its four
-// options in place, When is a segmented bar, From opens the place screen, Filters opens the visible and angle choices.
+// The four choices of satellites (layout A below)
 const WHICH = [["best", "★ Worth looking up", "p-which-best"], ["all", "All satellites", "p-which-all"],
                ["chosen", "Choose", "p-which-one"], ["filter", "Filter", "p-which-filter"]];
 function whichLine(mode) {
@@ -656,71 +654,63 @@ function whichLine(mode) {
   if (mode === "chosen") return "One or more satellites, picked from the list.";
   return "Satellites matching your filters, e.g. payloads launched this year.";
 }
-function whichShort(mode) {
-  if (mode === "best") return S.meta && S.meta.magnitudes ? "Space stations and bright objects" : "The space stations";
-  if (mode === "all") return "Every object, the best first";
-  if (mode === "chosen") return S.sat ? "One satellite" : "Picked from the list";
-  return filterSummary(S.filterSpec);
-}
 function segs(id, label, items, on, pick) {
   return h("div", { class: "p-seg p-seg-fill", role: "group", "aria-label": label, id, style: `grid-template-columns: repeat(${items.length}, 1fr)` },
            items.map(([v, text, bid]) => button(bid, text, () => pick(v), { class: "p-seg-btn" + (v === on ? " is-on" : ""), "aria-pressed": String(v === on) })));
 }
-function row(id, key, value, sub, onclick, extra = {}) {
-  return button(id, [h("span", { class: "p-row-k" }, key), h("span", { class: "p-row-v" }, value, sub ? h("small", null, sub) : null),
-                     h("span", { class: "p-row-chev", "aria-hidden": "true" }, extra.open ? "⌃" : "›")],
-                onclick, { class: "p-row-btn", ...(extra.attrs || {}) });
-}
+// The left panel, layout A (owner, 8 Dec 2026: "Preference is A for top panel" ... "Yup - looks good. Layout A";
+// "Issue with B is that there's a lot of empty space"): one bordered panel with dividers; Satellites is a 2x2 block of
+// square segments, each with a small second line, and a one-line explanation under it; When is a segmented bar;
+// Watching from is the place with Change and Remember; Filters is a row that opens the visible and angle choices.
+const WHICH_SUB = { best: "Bright & easy", all: "Every object", chosen: "One or more satellites", filter: "By type, owner…" };
 function side(now) {
   const p = S.place, mode = S.sat ? "chosen" : S.which;
   const spans = capped() ? SPAN_CHIPS.filter(([v]) => CAPPED_SPANS.includes(v)) : SPAN_CHIPS;
   const shown = visibleOnly() || S.filter === "visible";
-  const value = mode === "chosen" ? (S.sat ? satName() : `${S.chosen.length} satellites`) : WHICH.find((w) => w[0] === mode)[1];
   const pickWhich = (w) => {
-    S.whichOpen = false;
-    if (w === "chosen") openPicker("replace");   // the satellite list, to choose again
+    if (w === "chosen") openPicker("replace");
     else if (w === "filter") openFilter();
-    else if (w !== mode) setWhich(w); else render();
+    else if (w !== mode) setWhich(w);
   };
   return h("div", { class: "p-side" },
-           h("div", { class: "p-rows", id: "p-rows" },
-             row("p-which-row", "Satellites", value, whichShort(mode),
-                 () => { S.whichOpen = !S.whichOpen; render(); },
-                 { open: S.whichOpen, attrs: { "aria-expanded": String(!!S.whichOpen), "aria-controls": "p-which-sheet" } }),
-             S.whichOpen
-               ? h("div", { class: "p-sheet", id: "p-which-sheet", role: "radiogroup", "aria-label": "Which satellites" },
-                   WHICH.map(([w, text, id]) => button(id, [h("span", { class: "p-dot", "aria-hidden": "true" }),
-                                                             h("span", null, h("b", null, text), h("small", null, whichLine(w)))],
-                                                        () => pickWhich(w), { class: "p-sheet-opt" + (w === mode ? " is-on" : ""), role: "radio", "aria-checked": String(w === mode) })))
-               : null,
-             whichDetail(mode),
-             h("div", { class: "p-row p-row-when" + (spans.length < SPAN_CHIPS.length ? " has-note" : "") },
-               h("span", { class: "p-row-k", id: "p-when-lbl" }, "When"),
-               h("div", { class: "p-row-v" },
-                 segs("p-when", "When", spans.map(([v, text]) => [v, text, `p-span-${v}`]), S.span, (v) => { S.span = v; S.open = null; compute(); render(); }),
-                 spans.length < SPAN_CHIPS.length
-                   ? h("small", { id: "p-span-note" }, `With ${(selSize() || 0).toLocaleString("en-GB")} satellites, SatTrack looks ahead tonight or 3 days at most.`) : null)),
-             row("p-place-change", "From", h("b", { id: "p-place-name" }, placeLabel(p)),
-                 [p.name ? core.formatPlace(p.lat, p.lon) : null, S.remember ? "remembered" : null].filter(Boolean).join(" · ") || null, openPlace),
-             h("div", { class: "p-row-sub" }, rememberBox()),
-             row("p-filters-sum", "Filters", shown ? "Visible only" : "All passes", `Higher than ${S.minAngle}°`,
-                 () => { S.filtersOpen = !filtersOpen(); render(); },
-                 { open: filtersOpen(), attrs: { "aria-expanded": String(filtersOpen()), "aria-controls": "p-filters" } }),
-             filtersOpen()
-               ? h("div", { class: "p-row-sub p-filters", id: "p-filters" },
-                   h("div", { class: "p-lbl", id: "p-show-lbl" }, "Show"),
-                   visibleOnly()
-                     ? h("p", { class: "p-small", id: "p-visible-note" }, S.which === "best" ? "Worth looking up lists the passes you can see."
-                     : S.which === "all" ? "With all satellites, only the passes you can see are listed."
-                       : "With this many satellites, only the passes you can see are listed.")
-                     : segs("p-show", "Show", [["visible", "Visible", "p-chip-visible"], ["all", "All passes", "p-chip-all"]], S.filter,
-                            (v) => { S.filter = v; S.open = null; render(); }),
-                   h("div", { class: "p-lbl", id: "p-angle-lbl" }, "Only passes that rise higher than"),
-                   angleDrawing(),
-                   segs("p-angles", "Only passes that rise higher than", ANGLE_CHIPS.map(([v, text]) => [v, text, `p-angle-${v}`]), S.minAngle,
-                        (v) => { S.minAngle = v; S.open = null; compute(); render(); }),
-                   h("p", { class: "p-small" }, "The angle above the horizon: 0° is the horizon, 90° is straight up."))
-               : null));
+           h("div", { class: "p-panelA", id: "p-rows" },
+             h("section", { class: "p-arow" },
+               h("div", { class: "p-lbl", id: "p-which-lbl" }, "Satellites"),
+               h("div", { class: "p-seg p-seg-fill p-seg-2x2", role: "group", "aria-labelledby": "p-which-lbl" },
+                 WHICH.map(([w, text, id]) => button(id, [h("span", null, text), h("small", { class: "p-seg-sub" }, WHICH_SUB[w])],
+                                                     () => pickWhich(w), { class: "p-seg-btn" + (w === mode ? " is-on" : ""), "aria-pressed": String(w === mode) }))),
+               h("p", { class: "p-small p-anote", id: "p-which-line" }, whichLine(mode)),
+               whichDetail(mode)),
+             h("section", { class: "p-arow" },
+               h("div", { class: "p-lbl", id: "p-when-lbl" }, "When"),
+               segs("p-when", "When", spans.map(([v, text]) => [v, text, `p-span-${v}`]), S.span, (v) => { S.span = v; S.open = null; compute(); render(); }),
+               spans.length < SPAN_CHIPS.length
+                 ? h("p", { class: "p-small p-anote", id: "p-span-note" }, `With ${(selSize() || 0).toLocaleString("en-GB")} satellites, SatTrack looks ahead tonight or 3 days at most.`) : null),
+             h("section", { class: "p-arow" },
+               h("div", { class: "p-lbl" }, "Watching from"),
+               h("div", { class: "p-locline" }, h("span", { class: "p-pin", "aria-hidden": "true" }),
+                 h("span", { class: "p-loc-text" }, h("b", { id: "p-place-name" }, placeLabel(p)), p.name ? h("span", { class: "p-loc-co" }, ` · ${core.formatPlace(p.lat, p.lon)}`) : null),
+                 button("p-place-change", "Change", openPlace, { class: "p-btn p-sq" })),
+               rememberBox()),
+             h("section", { class: "p-arow" },
+               button("p-filters-sum", [h("b", null, "Filters"), h("span", { class: "p-afl-v" }, `${shown ? "Visible" : "All passes"} · higher than ${S.minAngle}° ${filtersOpen() ? "⌃" : "›"}`)],
+                      () => { S.filtersOpen = !filtersOpen(); render(); },
+                      { class: "p-afl", "aria-expanded": String(filtersOpen()), "aria-controls": "p-filters" }),
+               filtersOpen()
+                 ? h("div", { class: "p-filters", id: "p-filters" },
+                     h("div", { class: "p-lbl", id: "p-show-lbl" }, "Show"),
+                     visibleOnly()
+                       ? h("p", { class: "p-small", id: "p-visible-note" }, S.which === "best" ? "Worth looking up lists the passes you can see."
+                           : S.which === "all" ? "With all satellites, only the passes you can see are listed."
+                             : "With this many satellites, only the passes you can see are listed.")
+                       : segs("p-show", "Show", [["visible", "Visible", "p-chip-visible"], ["all", "All passes", "p-chip-all"]], S.filter,
+                              (v) => { S.filter = v; S.open = null; render(); }),
+                     h("div", { class: "p-lbl", id: "p-angle-lbl" }, "Only passes that rise higher than"),
+                     angleDrawing(),
+                     segs("p-angles", "Only passes that rise higher than", ANGLE_CHIPS.map(([v, text]) => [v, text, `p-angle-${v}`]), S.minAngle,
+                          (v) => { S.minAngle = v; S.open = null; compute(); render(); }),
+                     h("p", { class: "p-small" }, "The angle above the horizon: 0° is the horizon, 90° is straight up."))
+                 : null)));
 }
 // The filters start open on a laptop, folded on a phone, until the visitor says otherwise
 const filtersOpen = () => (S.filtersOpen === undefined || S.filtersOpen === null ? window.matchMedia("(min-width: 768px)").matches : !!S.filtersOpen);

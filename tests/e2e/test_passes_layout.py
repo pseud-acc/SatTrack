@@ -159,7 +159,7 @@ def test_a_laptop_shows_three_panes_side_by_side(visit):
     assert found == [], found
     side, mid, detail = (page.locator(s).bounding_box() for s in (".p-side", ".p-mid", "#p-detail"))
     assert side["x"] + side["width"] <= mid["x"] and mid["x"] + mid["width"] <= detail["x"]
-    assert abs(side["width"] - 300) <= 1 and abs(detail["width"] - 340) <= 1
+    assert abs(side["width"] - 340) <= 1 and abs(detail["width"] - 340) <= 1
     for control in ("#p-sat-change", "#p-place-change", "#p-remember", "#p-chip-visible", "#p-span-5", "#p-angle-10"):
         b = page.locator(control).bounding_box()
         assert side["x"] <= b["x"] and b["x"] + b["width"] <= side["x"] + side["width"], control
@@ -226,7 +226,6 @@ CONTROLS = {
     "p-picker-back": "test_the_picker_is_the_trackers_browsable_list",
     "sat-search": "test_the_picker_is_the_trackers_browsable_list",
     "p-sat-change": "test_the_picker_is_the_trackers_browsable_list",
-    "p-which-row": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
     "p-which-best": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
     "p-which-one": "test_the_picker_is_the_trackers_browsable_list",
     "p-globe": "test_the_tab_asks_for_the_place_first_then_lists_tonight",
@@ -295,8 +294,6 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
             page.keyboard.press("Escape")
             page.locator("#p-remember").check()
             v.use_time_zone(); collect()
-            page.locator("#p-which-row").click(); collect()   # the four choices, open in place
-            page.locator("#p-which-row").click()
             page.locator(".p-pass-head").first.click(); collect()
             page.locator("#p-view-table").click(); collect()
             page.locator("#p-pick-link").click()
@@ -382,4 +379,22 @@ def test_a_laptops_location_screen_has_two_columns_and_a_big_map(visit, width):
     page.locator("#p-tile-map").click()
     page.locator("#p-map-use").click()
     v.listed()
+    assert v.errors == []
+
+
+@pytest.mark.parametrize("width", [1366, 1440])
+def test_the_laptops_left_panel_wraps_no_line(visit, width):
+    """Owner, 8 Dec 2026: the left column is 340 px so "★ Worth looking up" and "London · 51.51° N, 0.13° W" each stay
+    on one line. Counted as the lines the browser lays the text out on, once the page has settled (88dffde)."""
+    v = visit(width=width, height=900)
+    page = v.open()
+    v.use_time_zone()
+    v.wait("window.sattrackPasses.ready && !window.sattrackPasses.busy")
+    lines = page.evaluate("""() => { const count = (e) => { const r = document.createRange(); r.selectNodeContents(e);
+        return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; };
+      return [count(document.querySelector('#p-which-best span')), count(document.querySelector('.p-panelA .p-loc-text')),
+              document.querySelector('.p-panelA .p-loc-text').textContent]; }""")
+    assert lines[0] == 1 and lines[1] == 1, lines
+    assert lines[2] == "London · 51.51° N, 0.13° W"
+    assert page.evaluate(LAYOUT) == []
     assert v.errors == []

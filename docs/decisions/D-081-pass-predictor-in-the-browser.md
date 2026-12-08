@@ -166,3 +166,10 @@ The accepted text and the first amendment stand; these follow the owner's decisi
    chosen way's panel on the right (the map by default, about 1.6x the old width at 1366 px and 1.8x at 1440 px; the
    dials; or a My location panel saying what the browser will ask), and the faded preview under it. Phones are
    unchanged.
+6. **The left panel is layout A, not B** (owner, 8 Dec 2026, after trying both side by side: "I'm tempted to switch to
+   the recommended option A ... Issue with B is that there's a lot of empty space", then "Preference is A for top
+   panel" and "Yup - looks good. Layout A"). Item 2 above is replaced: one bordered panel with dividers; Satellites is
+   a 2x2 block of square segments, each with a second line (Bright & easy, Every object, "One or more satellites",
+   By type, owner…) and a one-line explanation under it; When a square segmented bar; Watching from the place with
+   Change and Remember; Filters a row with the summary that opens the Visible | All passes and angle choices. On a
+   laptop the left column is 340 px wide (was 300) so "★ Worth looking up" and "London · 51.51° N, 0.13° W" don't wrap.

@@ -78,10 +78,8 @@ def stations():
 
 
 def which(page, name, tap=False):
-    """Choose under "Which satellites": the Satellites row opens its four options in place (layout B, owner,
-    7 Dec 2026); `name` is best, all, one (Choose) or filter."""
-    if not page.locator("#p-which-sheet").count():
-        (page.locator("#p-which-row").tap if tap else page.locator("#p-which-row").click)()
+    """Choose under "Satellites" (layout A, owner, 8 Dec 2026: four square segments); `name` is best, all, one
+    (Choose) or filter."""
     (page.locator(f"#p-which-{name}").tap if tap else page.locator(f"#p-which-{name}").click)()
 
 
