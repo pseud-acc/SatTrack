@@ -6,6 +6,7 @@
 #
 # Fetches the self-hosted viewer packages pinned in vendor/cesium.lock from the npm registry, verifies their
 # hashes and extracts the files the viewer uses into static/vendor/ (decision D-014). Tarballs are kept in the build
-# cache, re-verified on every use.
+# cache, re-verified on every use. The same lock pins the pass predictor's reference data, each file from its
+# publisher's own host with its SHA-256 (decision D-082).
 set -euo pipefail
 python vendor/fetch.py --cache "${CACHE_DIR:-/tmp}/sattrack-vendor"

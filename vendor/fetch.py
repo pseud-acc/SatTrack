@@ -12,7 +12,13 @@ SHA-256 in <out>/manifest.json. Any mismatch or error exits non-zero, which fail
 The output is rebuilt in a temporary folder and swapped in at the end, so a failed run never leaves half a vendor
 folder. When the manifest already matches the lock and every file verifies, nothing is downloaded.
 
-Standard library plus `brotli` (an app dependency). No credentials; the only host contacted is the npm registry.
+Reference data (decision D-082, the pass predictor): a `[[data]]` entry in the lock is one file from its publisher at
+a versioned address, pinned by its SHA-256. The download itself is never served: a named transform in this file
+(TRANSFORMS) turns it into the small JSON file the browser reads, written to <out>/<dest>/ and listed in the manifest
+like any other file. The publishers' hosts are in DATA_HOSTS.
+
+Standard library plus `brotli` (an app dependency). No credentials; the only hosts contacted are the npm registry and
+the data publishers in DATA_HOSTS.
 """
 import argparse
 import base64
@@ -25,6 +31,7 @@ import shutil
 import sys
 import tarfile
 import tomllib
+import zipfile
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -36,6 +43,10 @@ MANIFEST = "manifest.json"
 ALLOWED_HOSTS = {"registry.npmjs.org"}
 COMPRESS = {".js", ".css", ".json", ".md"}   # text files served pre-compressed (images are already compressed)
 MAX_TARBALL = 100_000_000                    # bytes: refuse anything absurdly large (Cesium 1.147.0 is 23.4 MB)
+# Reference data (D-082): the publishers' own hosts, one versioned file each, pinned by SHA-256 in the lock
+DATA_HOSTS = {"data.iana.org"}               # IANA Time Zone Database releases
+MAX_DATA = 20_000_000                        # bytes (tzdata2026f.tar.gz is 0.5 MB)
+MIN_ZONES = 300                              # a time zone table with fewer names than this was not read properly
 
 
 class VendorError(Exception):
@@ -60,6 +71,19 @@ def read_lock(path=LOCK):
         for patch in pkg.get("patch", []):
             if set(patch) != {"file", "find", "replace"} or not patch["file"] or not patch["find"]:
                 raise VendorError(f"{path}: package {pkg['name']!r}: a patch needs exactly file, find and replace")
+    for entry in lock.get("data", []):
+        for key in ("name", "version", "url", "sha256", "licence", "dest", "transform"):
+            if not entry.get(key):
+                raise VendorError(f"{path}: data {entry.get('name')!r} has no {key}")
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", entry["dest"]) or entry["version"] not in entry["dest"]:
+            raise VendorError(f"{path}: dest {entry['dest']!r} must be one folder name that includes the version")
+        if entry["version"] not in entry["url"]:
+            raise VendorError(f"{path}: data {entry['name']!r}: the address must name the version, so it never "
+                              f"serves different bytes")
+        if not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]):
+            raise VendorError(f"{path}: data {entry['name']!r}: sha256 must be 64 hex digits")
+        if entry["transform"] not in TRANSFORMS:
+            raise VendorError(f"{path}: data {entry['name']!r}: unknown transform {entry['transform']!r}")
     return lock, sha256(raw)
 
 
@@ -73,16 +97,21 @@ def check_integrity(data, integrity):
         raise VendorError(f"integrity mismatch: expected sha512-{expected}, got sha512-{got}")
 
 
-def download(url):
+def download(url, hosts=ALLOWED_HOSTS, limit=MAX_TARBALL):
     host = urllib.parse.urlparse(url).hostname
-    if urllib.parse.urlparse(url).scheme != "https" or host not in ALLOWED_HOSTS:
-        raise VendorError(f"refusing to download from {url}: only https://{'|'.join(sorted(ALLOWED_HOSTS))}")
+    if urllib.parse.urlparse(url).scheme != "https" or host not in hosts:
+        raise VendorError(f"refusing to download from {url}: only https://{'|'.join(sorted(hosts))}")
     req = urllib.request.Request(url, headers={"User-Agent": "sattrack-vendor-fetch"})
     with urllib.request.urlopen(req, timeout=120) as resp:
-        data = resp.read(MAX_TARBALL + 1)
-    if len(data) > MAX_TARBALL:
-        raise VendorError(f"{url} is larger than {MAX_TARBALL} bytes")
+        data = resp.read(limit + 1)
+    if len(data) > limit:
+        raise VendorError(f"{url} is larger than {limit} bytes")
     return data
+
+
+def download_data(url):
+    """A reference data file from its publisher (D-082): only the hosts in DATA_HOSTS, over HTTPS."""
+    return download(url, DATA_HOSTS, MAX_DATA)
 
 
 def get_tarball(pkg, cache_dir, fetch=download):
@@ -104,6 +133,99 @@ def get_tarball(pkg, cache_dir, fetch=download):
         cached.parent.mkdir(parents=True, exist_ok=True)
         cached.write_bytes(data)
     return data
+
+
+def get_data(entry, cache_dir, fetch=download_data):
+    """One reference data file's bytes, verified against the lock's SHA-256. A cached copy is used only if it still
+    matches."""
+    cached = Path(cache_dir) / f"{entry['name']}-{entry['version']}.data" if cache_dir else None
+    if cached and cached.is_file():
+        data = cached.read_bytes()
+        if sha256(data) == entry["sha256"]:
+            print(f"  {entry['name']} {entry['version']}: cached file verified")
+            return data
+        print(f"  {entry['name']} {entry['version']}: cached file does not match the lock; downloading again")
+        cached.unlink()
+    data = fetch(entry["url"])
+    if sha256(data) != entry["sha256"]:
+        raise VendorError(f"{entry['name']} {entry['version']}: SHA-256 mismatch: expected {entry['sha256']}, "
+                          f"got {sha256(data)}")
+    print(f"  {entry['name']} {entry['version']}: downloaded {len(data):,} bytes, sha256 verified")
+    if cached:
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        cached.write_bytes(data)
+    return data
+
+
+# ---- reference data transforms (D-082): the publisher's file in, the browser's small JSON file out ---------------
+
+def _json(doc):
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8") + b"\n"
+
+
+def _tar_text(data, name):
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        member = tar.getmember(name)
+        if not member.isfile():
+            raise VendorError(f"{name} is not a regular file")
+        return tar.extractfile(member).read().decode("utf-8")
+
+
+def _iso6709(text):
+    """'+513030-0000731' or '+4230+00131' (zone.tab's latitude and longitude) as degrees, rounded to 0.01."""
+    m = re.fullmatch(r"([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?", text)
+    if not m:
+        raise VendorError(f"unreadable coordinates {text!r}")
+    lat = (int(m[2]) + int(m[3]) / 60 + int(m[4] or 0) / 3600) * (-1 if m[1] == "-" else 1)
+    lon = (int(m[6]) + int(m[7]) / 60 + int(m[8] or 0) / 3600) * (-1 if m[5] == "-" else 1)
+    return round(lat, 2), round(lon, 2)
+
+
+def tz_zones(entry, data):
+    """IANA Time Zone Database (public domain) -> zones.json: for each time zone name a browser can report, the
+    zone's principal place and its coordinates, from zone.tab and zone1970.tab (the tables the database publishes for
+    choosing a zone). Older names ('backward' links, e.g. Asia/Calcutta) get the entry of the zone they point to.
+    The place's name is the last part of the zone's name, as the database's theory file defines it."""
+    zones = {}
+    for table in ("zone1970.tab", "zone.tab"):   # zone.tab last: its one-country rows win where both list a zone
+        for line in _tar_text(data, table).splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            cols = line.split("\t")
+            lat, lon = _iso6709(cols[1])
+            zones[cols[2]] = {"place": cols[2].split("/")[-1].replace("_", " "), "country": cols[0].split(",")[0],
+                              "latitude": lat, "longitude": lon}
+    for line in _tar_text(data, "backward").splitlines():
+        cols = line.split()
+        if len(cols) >= 3 and cols[0] == "Link" and cols[2] not in zones and cols[1] in zones:
+            zones[cols[2]] = zones[cols[1]]
+    if len(zones) < MIN_ZONES:
+        raise VendorError(f"{entry['name']}: only {len(zones)} zones read")
+    return {"zones.json": _json({"source": "IANA Time Zone Database", "version": entry["version"],
+                                 "licence": entry["licence"], "count": len(zones), "zones": zones})}
+
+
+def geonames_cities(entry, data):
+    """GeoNames cities15000.zip (CC BY 4.0) -> places.json: each place's name, country code, coordinates (rounded to
+    0.01 degrees) and population, the most populous first. Columns are GeoNames' own (its readme.txt): 1 name,
+    4 latitude, 5 longitude, 8 country code, 14 population. No lock entry uses this yet (D-082, open point)."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        text = z.read("cities15000.txt").decode("utf-8")
+    places = []
+    for line in text.splitlines():
+        cols = line.split("\t")
+        if len(cols) < 15:
+            raise VendorError(f"{entry['name']}: a row with {len(cols)} columns")
+        places.append({"name": cols[1], "country": cols[8], "latitude": round(float(cols[4]), 2),
+                       "longitude": round(float(cols[5]), 2), "population": int(cols[14])})
+    if len(places) < 1000:
+        raise VendorError(f"{entry['name']}: only {len(places)} places read")
+    places.sort(key=lambda p: (-p["population"], p["name"], p["country"]))
+    return {"places.json": _json({"source": "GeoNames", "version": entry["version"], "licence": entry["licence"],
+                                  "count": len(places), "places": places})}
+
+
+TRANSFORMS = {"tz_zones": tz_zones, "geonames_cities": geonames_cities}
 
 
 def glob_regex(pattern):
@@ -217,7 +339,7 @@ def _rename(src, dst, attempts=20):
             time.sleep(0.5)
 
 
-def build(lock_path=LOCK, out_dir=OUT, cache_dir=None, fetch=download):
+def build(lock_path=LOCK, out_dir=OUT, cache_dir=None, fetch=download, fetch_data=download_data):
     lock, lock_sha = read_lock(lock_path)
     out_dir = Path(out_dir)
     if verify(out_dir, lock_sha) is None:
@@ -227,25 +349,38 @@ def build(lock_path=LOCK, out_dir=OUT, cache_dir=None, fetch=download):
     tmp = out_dir.with_name(out_dir.name + ".tmp")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
-    manifest = {"schema": 1, "lock_sha256": lock_sha, "packages": [], "files": {}}
+    manifest = {"schema": 1, "lock_sha256": lock_sha, "packages": [], "data": [], "files": {}}
+
+    def write(rel, body):
+        path = tmp / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+        item = {"sha256": sha256(body), "bytes": len(body), "encodings": {}}
+        for enc, comp in variants(rel, body).items():
+            (tmp / (rel + SUFFIX[enc])).write_bytes(comp)
+            item["encodings"][enc] = {"sha256": sha256(comp), "bytes": len(comp)}
+        manifest["files"][rel] = item
+
     try:
-        for pkg in lock["package"]:
+        for pkg in lock.get("package", []):
             files = extract(pkg, get_tarball(pkg, cache_dir, fetch))
             patches = apply_patches(pkg, files)
             manifest["packages"].append({**{k: pkg[k] for k in ("name", "version", "integrity", "licence", "dest")
                                             if k in pkg}, **({"patches": patches} if patches else {})})
             for rel, body in sorted(files.items()):
-                path = tmp / rel
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(body)
-                entry = {"sha256": sha256(body), "bytes": len(body), "encodings": {}}
-                for enc, comp in variants(rel, body).items():
-                    (tmp / (rel + SUFFIX[enc])).write_bytes(comp)
-                    entry["encodings"][enc] = {"sha256": sha256(comp), "bytes": len(comp)}
-                manifest["files"][rel] = entry
+                write(rel, body)
             print(f"  {pkg['name']} {pkg['version']}: {len(files)} files, "
                   f"{sum(len(b) for b in files.values()) / 1e6:.2f} MB -> {pkg['dest']}/"
                   + (f", {len(patches)} patch(es) applied" if patches else ""))
+        for entry in lock.get("data", []):
+            made = TRANSFORMS[entry["transform"]](entry, get_data(entry, cache_dir, fetch_data))
+            manifest["data"].append({**{k: entry[k] for k in ("name", "version", "url", "sha256", "licence", "dest",
+                                                             "transform")},
+                                     "files": sorted(f"{entry['dest']}/{safe_relative(name)}" for name in made)})
+            for name, body in sorted(made.items()):
+                write(f"{entry['dest']}/{name}", body)
+            print(f"  {entry['name']} {entry['version']}: {len(made)} file(s), "
+                  f"{sum(len(b) for b in made.values()) / 1e3:.1f} kB -> {entry['dest']}/")
         manifest["total_bytes"] = sum(e["bytes"] + sum(v["bytes"] for v in e["encodings"].values())
                                       for e in manifest["files"].values())
         (tmp / MANIFEST).write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -286,7 +421,7 @@ def main(argv=None):
             print(f"vendor: {args.out} verified")
         else:
             build(args.lock, args.out, args.cache)
-    except (VendorError, OSError, tarfile.TarError, ValueError) as e:
+    except (VendorError, OSError, tarfile.TarError, zipfile.BadZipFile, KeyError, ValueError) as e:
         print(f"vendor: FAILED: {e}", file=sys.stderr)
         return 1
     return 0

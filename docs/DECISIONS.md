@@ -1555,3 +1555,65 @@ a separate decision (roadmap 3.6).
 
 **Evidence.** `tests/app` 641 passed, 1 skipped; e2e journeys (with a no-WebGL browser test), viewer, production
 controls, panel tabs and selection suites all pass; no CSP report remains on the tracker page.
+
+## D-081 Pass predictor: worked out in the browser, the visitor's place never leaves it
+**Status:** Accepted for the owner's decisions of 6 and 7 Dec 2026; five points open for the owner (in the record).
+**Component:** the Passes page (`/passes`, `static/passes/`), the tracker card's "Passes over me" link, the top bar.
+Record: [D-081](decisions/D-081-pass-predictor-in-the-browser.md). Related: D-043, D-052, D-062, D-082.
+
+**Context.** Roadmap 7.1. The owner decided the screens over four rounds of mock-ups: a Passes tab and a card button
+whose link carries the satellite and "never the location"; "all three options, with a sleek entry point" for the
+place, under a rough guess from the time zone; the location "never goes to the server, never appears in the URL, and
+is never logged"; cards that open into numbers plus a table with a CSV; "Only passes that rise higher than" for the
+angle, never "height"; the tab opened directly lists what is "worth looking up for tonight" from the space stations
+group, not a hand-written list.
+
+**Decision.** `/passes` is a Dash-routed host element that no callback reads or writes; `static/passes/passes.js`
+builds the page and a Web Worker predicts passes with satellite.js from the tracker's `/data/objects.json`. The place
+is rounded to 0.01 degrees before use, held in the page, and written to localStorage only while "Remember on this
+device" is ticked. A pass is the time above 10, 20 or 40 degrees; it is visible while it is above that angle, the
+Sun is at least 6 degrees below the horizon and the satellite is lit, for at least 30 seconds; stars come from the
+highest angle and the visible time. "Tonight" lists the visible passes of every `flag_space_station` object, objects
+flying together listed once. The picker is the tracker's browsable list.
+
+**Why.** Predicting in the browser makes the privacy promise true by construction and costs the server nothing; the
+data file and the library are already there.
+
+**Rejected.** A server endpoint taking a latitude and longitude (the place in a request and in logs); a Dash page
+with stores and callbacks (every input is posted to the server); a server-written page like `/satellite/<id>`.
+
+**Consequences.** No predictions without JavaScript module workers. The page downloads the full objects file. Times
+are in the device's time zone. The CelesTrak stations group includes three cubesats that are listed like the stations
+until magnitudes arrive (open point 1). "Next visible from <place>" on the tracker card is not built (open point 4).
+
+**Evidence.** The worker against Python's sgp4 with independent geometry: rise and set within 2 s, highest angle
+within 0.05 degrees, the same passes visible (12 satellites, 2 days, 3 places). A recorded visit carries the place
+in no request. Device checklist at 360, 390 and 430 px with real touch events.
+
+## D-082 Reference data for the pass predictor: IANA time zones pinned; GeoNames not yet pinnable
+**Status:** Accepted for the IANA Time Zone Database and the mechanism; **open** for GeoNames (owner to choose).
+**Component:** `vendor/cesium.lock`, `vendor/fetch.py`, `static/vendor/`, the Passes page's location screen.
+Record: [D-082](decisions/D-082-pass-predictor-data-sources.md). Extends D-014. Related: D-081.
+
+**Context.** The owner chose "IANA for the time-zone suggestion, plus GeoNames cities15000 for names and chips,
+credited", pinned and fetched at build like Cesium, and: "If GeoNames can't be fetched reproducibly with a hash, stop
+and report the options."
+
+**Decision.** `vendor/cesium.lock` gains `[[data]]` entries: one versioned file from its publisher's host, pinned by
+SHA-256, turned by a named transform in `vendor/fetch.py` into the small JSON file the browser reads, in
+`static/vendor/<name>-<version>/`. The IANA database (tzdata 2026f, public domain, `data.iana.org`) is pinned:
+549 zone names with their principal place and coordinates, 7.9 kB compressed. GeoNames is **not** pinned: it
+publishes one address that is rewritten daily, so no hash holds. Its transform, the "near <town>" naming and the
+big-city chips are built and tested with a stand-in file and stay switched off until a source is chosen.
+
+**Why.** One mechanism for every third-party file; a wrong hash fails the build and the live release stays.
+
+**Rejected.** Committing the files; fetching from the publisher in the browser; an npm repackaging of GeoNames
+(not the original publisher). For GeoNames the record lists six options with measurements (an Internet Archive
+snapshot of GeoNames' own file, a copy in the project's bucket, Natural Earth instead, and others).
+
+**Consequences.** The build contacts `data.iana.org` when its cache is cold. Without the place list the page shows
+coordinates for a map or dial place. A GeoNames credit is added with the list, not before.
+
+**Evidence.** `python vendor/fetch.py` on 7 Dec 2026 downloaded and verified tzdata 2026f; `test_vendor_fetch.py`
+covers the mechanism and both transforms.

@@ -20,11 +20,13 @@ from dash.dependencies import Input, Output, State
 
 # Callback wrapper function
 def page_for(pathname):
-    """Which page a path shows (the router in run_app.py uses the same rule): tracker, explore (the summary and its
-    views), sources, faq, about; anything else is the home page."""
+    """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, explore (the summary
+    and its views), sources, faq, about; anything else is the home page."""
     path = (pathname or "/").rstrip("/") or "/"
     if path == "/sat_visualisation":
         return "tracker"
+    if path == "/passes":
+        return "passes"
     if path == "/explore" or path.startswith("/explore/"):
         return "explore"
     if path in ("/sources", "/faq", "/about"):
@@ -89,6 +91,7 @@ def register(app):
             Output("nav-sources", "active"),
             Output("nav-faq", "active"),
             Output("nav-about", "active"),
+            Output("nav-passes", "active"),
         ],
         [Input("url", "pathname")],
     )
@@ -102,4 +105,4 @@ def register(app):
         """
         page = page_for(pathname)
         return (page == "home", page == "tracker", "active" if page == "explore" else "", page == "sources",
-                page == "faq", page == "about")
+                page == "faq", page == "about", page == "passes")

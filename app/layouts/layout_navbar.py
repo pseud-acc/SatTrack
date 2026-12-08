@@ -11,7 +11,8 @@ The links (owner's N2 choice, 28 Nov 2026, D-059): Overview, Tracker, an Explore
 view, each with a line saying what it is), Sources and FAQ; About added after FAQ (owner, 1 Dec 2026, D-071).
 
 The ids navbar-toggler, navbar-collapse, nav-home, nav-viz, nav-explore, nav-sources, nav-faq and nav-about are used by app/callbacks/callback_navbar.py and the
-tests; keep them.
+tests; keep them. Passes (roadmap 7.1, D-081; owner, 7 Dec 2026: "a new top-bar tab beside Home and Tracker") sits
+after Tracker, with the id nav-passes.
 """
 
 ## Packages
@@ -65,6 +66,7 @@ def create_navbar():
                         [
                             dbc.NavItem(dbc.NavLink("Overview", href="/", id="nav-home")),
                             dbc.NavItem(dbc.NavLink("Tracker", href="/sat_visualisation", id="nav-viz")),
+                            dbc.NavItem(dbc.NavLink("Passes", href="/passes", id="nav-passes")),
                             dbc.DropdownMenu(
                                 [dbc.DropdownMenuItem(
                                     [html.Span(title, className="st-menu-title"),

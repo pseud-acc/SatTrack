@@ -124,6 +124,8 @@
 .sattrack-select-toggle:hover, .sattrack-select-copy:hover { background: var(--st-hover); }
 a.sattrack-select-page { display: inline-flex; align-items: center; text-decoration: none; }   /* a link among the buttons (D-062) */
 a.sattrack-select-page:hover { color: var(--st-fg); }
+/* "Passes over me" (roadmap 7.1, D-081): the card's way into the Passes page, marked with the accent */
+a.sattrack-select-passes { border-color: var(--st-accent); background: var(--st-accent-soft); }
 /* Follow above 100x (D-065): switched off and not offered until the speed comes down */
 .sattrack-select-toggle:disabled { background: transparent; color: var(--st-faint); border-style: dashed; cursor: not-allowed; }
 .sattrack-select-toggle:disabled:hover { background: transparent; }

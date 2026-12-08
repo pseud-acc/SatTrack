@@ -30,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 VENDOR_DIR_ENV = "SATTRACK_VENDOR_DIR"   # tests and local experiments only; production uses static/vendor
 LOCK_PATH = REPO_ROOT / "vendor" / "cesium.lock"
 VIEWER_DIR = REPO_ROOT / "static" / "viewer"
+PASSES_DIR = REPO_ROOT / "static" / "passes"   # the pass predictor's page (roadmap 7.1, D-081)
 VENDOR_URL = "/static/vendor/"
 SUFFIX = {"br": ".br", "gzip": ".gz"}
 MIMETYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".md": "text/markdown",
@@ -106,6 +107,31 @@ def viewer_config(manifest):
             "detail": "/data/object_detail.json",
             # the filter spec's rules for the browser's implementation (static/viewer/filter_spec.js; roadmap 3.3a)
             "specRules": filter_spec.browser_rules()}
+
+
+def passes_config(manifest):
+    """What the Passes page's script needs (roadmap 7.1, D-081): same-origin URLs only, never anything about the
+    visitor. Its own files carry a content hash; the vendor folders are versioned. The reference data files (D-082)
+    are named only when the build fetched them: without one, the page leaves out what it feeds."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+    data = {d["name"]: d for d in manifest.get("data", [])}
+
+    def own(name):
+        return f"/static/passes/{name}?v={_sha256(PASSES_DIR / name)[:12]}"
+
+    def reference(name, file):
+        rel = f"{data[name]['dest']}/{file}" if name in data else None
+        return VENDOR_URL + rel if rel in manifest["files"] else None
+
+    return {"module": own("passes.js"), "core": own("passes_core.js"), "worker": own("passes_worker.js"),
+            "css": own("passes.css"),
+            "satellite": f"{VENDOR_URL}{dest['satellite.js']}/",
+            "data": "/data/objects.json",      # the same orbit data the tracker loads
+            "search": "/data/search.json",     # the tracker's browsable satellite list (D-052)
+            # the world map for "On the map": Cesium's Natural Earth II tiles (D-022), already self-hosted
+            "earth": f"{VENDOR_URL}{dest['cesium']}/Assets/Textures/NaturalEarthII/",
+            "zones": reference("tzdata", "zones.json"),      # IANA time zones: the "rough guess" (D-082)
+            "places": reference("geonames", "places.json")}  # GeoNames place names: None until a source is pinned
 
 
 _STATE = {"checked": False, "manifest": None, "reason": None}

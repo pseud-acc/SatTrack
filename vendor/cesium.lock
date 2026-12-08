@@ -65,3 +65,20 @@ files = [
     # Not dist/wasm/ or wasm-build/: the JavaScript engine needs no WebAssembly (D-029). The switch to the WASM
     # BulkPropagator (roadmap 3.11) adds them here with 'wasm-unsafe-eval' in the CSP.
 ]
+
+# ---- Reference data (decision D-082: the pass predictor's data sources) ------------------------------------------
+# One file from its publisher's own host, at an address that names the version (so it never serves different bytes),
+# pinned by SHA-256. vendor/fetch.py downloads it at build time, checks the hash and runs the named transform, which
+# writes the small JSON file the browser reads into static/vendor/<dest>/. The download itself is never served.
+# Upgrading: change version, url, sha256 and dest together (the hash from the publisher's file, never a mirror).
+
+[[data]]
+# IANA Time Zone Database: zone.tab, zone1970.tab and the 'backward' links give each time zone's principal place and
+# coordinates, for the Passes page's "Rough guess from your time zone". Public domain (the database's LICENSE file).
+name = "tzdata"
+version = "2026f"
+url = "https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
+sha256 = "01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d"
+licence = "Public domain"
+dest = "tzdata-2026f"
+transform = "tz_zones"

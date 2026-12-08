@@ -508,6 +508,19 @@ def test_the_page_link_opens_the_selected_objects_page(page, viewer_url):
     assert [e for e in page.errors if not e.startswith("request failed: ")] == []
 
 
+def test_passes_over_me_links_to_the_passes_page_with_the_satellite_only(page, viewer_url):
+    """Roadmap 7.1, D-081: "Passes over me" is a plain link to /passes?sat=<SATCAT number>. It carries the satellite
+    and nothing else; the journey onto the Passes page is tests/e2e/test_passes.py."""
+    open_viewer(page, viewer_url)
+    first, second = page.evaluate("window.sattrackViewer.shownIds().slice(0, 2)")
+    page.evaluate(f"window.sattrackViewer.selectSatcat({first})")
+    link = page.locator("#sattrack-select-passes")
+    expect(link).to_be_visible()
+    assert link.inner_text() == "Passes over me" and link.get_attribute("href") == f"/passes?sat={first}"
+    page.evaluate(f"window.sattrackViewer.selectSatcat({second})")
+    expect(link).to_have_attribute("href", f"/passes?sat={second}")   # it follows the selection
+
+
 # Every control in the selection panel and the test that checks its effect (no dead controls in production). The
 # pill shows only while minimised and More (sattrack-select-expand) only on phones, so they're listed separately.
 PANEL_CONTROLS = {
@@ -520,6 +533,7 @@ PANEL_CONTROLS = {
     "sattrack-select-link": "test_link_and_cite_copy_text",
     "sattrack-select-cite": "test_link_and_cite_copy_text",
     "sattrack-select-page": "test_the_page_link_opens_the_selected_objects_page",
+    "sattrack-select-passes": "test_passes_over_me_links_to_the_passes_page_with_the_satellite_only",
     "sattrack-select-sections": "test_click_selects_and_the_panel_shows_the_headline_and_sources",   # each section
 }
 OTHER_CONTROLS = {

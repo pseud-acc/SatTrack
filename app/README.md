@@ -87,6 +87,31 @@ the map fails to load.
   `Strict-Transport-Security: max-age=86400` (D-041). Cesium's one `eval` is patched to `globalThis` at vendoring
   (`[[package.patch]]` in `vendor/cesium.lock`). The policy stays report-only: enforcing it is a separate decision (roadmap 3.6). Plotly's `blob:` workers, its one known report, went with the 2D map (D-080).
 
+### Passes
+
+`/passes` (roadmap 7.1; D-081, D-082) tells a visitor when a satellite passes over them. The server renders one host
+element (`layouts/layout_passes.py`) with same-origin addresses in `data-config`; `assets/10_passes.js` then loads
+`static/passes/passes.js`, which builds the whole page. **No Dash callback touches the page**, so the visitor's
+place can't reach the server: it is rounded to 0.01° (about 1 km), kept in the page, saved to `localStorage` only
+while "Remember on this device" is ticked, and never put in the address (a link carries the satellite only:
+`/passes?sat=25544`).
+
+- `static/passes/passes_core.js`: the calculations, with no DOM and no clock: pass search (a coarse scan, then rise,
+  highest point and set refined to under half a second), the visibility rule (above the chosen angle, the Sun at
+  least 6° below the horizon, the satellite lit, for at least 30 s), the star rating, "tonight", and the CSV and
+  calendar files. The FAQ's numbers are these constants (a test reads both).
+- `static/passes/passes_worker.js`: a Web Worker that fetches `/data/objects.json` (the tracker's file), builds
+  satellite.js records for the satellites asked about and answers `passes` and `tonight` messages. "Tonight" is the
+  visible passes of the objects with `flag_space_station = 1` (CelesTrak's group, D-043).
+- `static/passes/passes.js` and `passes.css`: the screens (location, passes as cards or a table, the picker). The
+  satellite picker is the tracker's list, `assets/07_search.js`, with `data-pick="event"`.
+- Reference data (D-082): `[[data]]` entries in `vendor/cesium.lock` are fetched, verified and transformed by
+  `vendor/fetch.py` into `static/vendor/<name>-<version>/`. Today: the IANA time zone table (`zones.json`) for the
+  "rough guess from your time zone". The GeoNames place list is not pinned yet; without it the page shows
+  coordinates instead of "near <town>".
+- Sensors: "My location" uses the browser's geolocation, which needs a secure context (HTTPS, or localhost when
+  developing). On plain HTTP over a LAN address the tile says so and the other three ways still work.
+
 Locally: `python vendor/fetch.py` (add `--out <dir>` and set `SATTRACK_VENDOR_DIR=<dir>` to keep the files out of a
 synced folder), then `SATTRACK_APP_DATA_DIR=tests/app_data uv run python run_app.py`. Without the vendor files the tracker
 still runs, with the "map isn't available" message in place of the globe.
@@ -98,7 +123,8 @@ still runs, with the "map isn't available" message in place of the globe.
 | `../run_app.py` | Production entry point: creates the Dash app (`server` for gunicorn), page template with analytics, URL routing (with a `validation_layout` covering both pages), registers callbacks |
 | `../run_app_dev.py` | Local development server with hot reload |
 | `core/state.py` | Loads the data (S3 or local folder), builds filters and the list's rows, caches them (`get_app_data`) |
-| `layouts/` | Page layouts: `layout_home.py` (landing page, data sources), `layout_sat_visualisations.py` (tracker), `layout_navbar.py` |
+| `layouts/` | Page layouts: `layout_home.py` (landing page, data sources), `layout_sat_visualisations.py` (tracker), `layout_passes.py` (the Passes page's host element), `layout_navbar.py` |
+| `../static/passes/` | The pass predictor (roadmap 7.1, D-081): `passes.js` (the page), `passes_core.js` (the calculations), `passes_worker.js` (the Web Worker), `passes.css`; loaded by `../assets/10_passes.js` |
 | `layouts/components/` | Tracker building blocks: `header.py` (title, credits, data age), `filter_sidebar.py` + `filters/`, `visualization_area.py` + `visualizations/` (Globe, Flat map and List tabs) |
 | `callbacks/` | One module per area (`callback_table.py`, `callback_filters.py`, `callback_navbar.py`, `callback_viewer.py`), registered by `callback_registry.py` |
 | `helper/` | `helper__app_data.py` (filter options, the filter spec, the list's objects), `helper__satellite_position.py` (`Satrec`s from OMM with TLE fallback, cached; SGP4; TEME → WGS 84 lat/lon/alt; xyz), `helper__table_display.py`, `helper__filter_display.py`, `helper__constants.py` |
@@ -111,6 +137,7 @@ still runs, with the "map isn't available" message in place of the globe.
 |---|---|
 | `/` | Home: what the app does, data sources and their required credits, link to the tracker |
 | `/sat_visualisation` | Live tracker: filter panel; Globe, Flat map and List tabs |
+| `/passes`, `/passes?sat=<SATCAT number>` | Passes (D-081): when a satellite passes over the visitor's place. One host element; everything else is `static/passes/` in the browser. No callbacks |
 | `/satellite/<SATCAT number>` | One object's page (D-062): the details card's facts with sources and a citation. Not a Dash page: `core/satellite_page.py` writes the whole HTML document on the server, so search engines and link previews can read it; `static/pages/satellite.js` adds the phone menu and the copy buttons |
 | `/sitemap.xml`, `/robots.txt` | The site's pages and every object's page; robots names the sitemap (`core/satellite_page.py`) |
 
@@ -211,6 +238,10 @@ The List View's "Download CSV" button posts the page's filter spec to `POST /dow
   view; no Plotly view; without WebGL a message and a working list), failing on any JS or console error or failed
   request to the app. Third-party requests are blocked, so the tests need no internet. Run locally:
   `uv run --group e2e playwright install chromium` once, then `uv run --group e2e pytest tests/e2e -q`.
+  `tests/e2e/test_passes.py` and `test_passes_layout.py` cover the Passes page: its worker against an independent
+  predictor (`_passes_reference.py`: Python sgp4 with its own geometry, Sun and shadow), the journeys, that the
+  visitor's place is in no request, phone layouts with real touch events, and a list of every control with the test
+  that checks it. The browser's clock is set to the sample's date, so results don't depend on the day.
   `tests/e2e/test_viewer.py` runs against the app with the real vendor files (fetched first, into
   `SATTRACK_VENDOR_DIR` if set): globe journeys, parity of the worker's positions with the Python sgp4 library
   (50 m, same failures), the D-027 budget checks a GPU-less runner can make (main-thread ms per frame, first

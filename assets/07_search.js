@@ -17,6 +17,10 @@
      panel messy); picking a satellite, Esc, the toggle or a tap outside closes it again.
    - Objects Space-Track hasn't named yet ("TBA - TO BE ASSIGNED") show as "Not yet named" with their international
      designator, and can be found by it.
+   - The Passes page (roadmap 7.1, D-081) uses the same list as its satellite picker: its #sat-search carries
+     data-pick="event" (a pick is announced with a "sattrack-pick" event on the element instead of selecting on the
+     globe; the list is the whole catalogue, whatever the tracker's filters were) and data-open="1" (the list is open
+     from the start and stays open: browsing comes first there).
    Every data string goes in through textContent. */
 (function () {
   "use strict";
@@ -57,6 +61,7 @@
   // off or not ready) the list is the whole catalogue, as before.
   var DIVIDER = { _divider: true };
   function matched() {
+    if (announces()) return null;   // the Passes page's picker: every object, not the globe's filtered set
     var v = window.sattrackViewer;
     return v && v.matchedIds ? v.matchedIds() : null;
   }
@@ -203,7 +208,15 @@
     }
   }
 
+  // The Passes page's picker (data-pick="event"): a pick is announced, not applied to the globe
+  function announces() { return !!(state.el && state.el.getAttribute("data-pick") === "event"); }
+  function stays() { return !!(state.el && state.el.getAttribute("data-open") === "1"); }
+
   function pick(id) {
+    if (announces()) {
+      state.el.dispatchEvent(new CustomEvent("sattrack-pick", { bubbles: true, detail: { satcat_id: Number(id) } }));
+      return;
+    }
     var value = state.selected === id ? null : id;
     state.selected = value;
     // Roadmap 3.4 (owner, 28 Nov 2026, after trying it on a phone): the pick selects the object on the globe and flies
@@ -223,6 +236,7 @@
   }
 
   function setOpen(open) {
+    if (!open && stays()) return;
     if (!state.el || state.open === open) return;
     state.open = open;
     state.el.classList.toggle("is-open", open);
@@ -233,6 +247,7 @@
 
   function mount(el) {
     state.el = el;
+    if (announces()) { state.selected = null; state.query = ""; }   // the tracker's pick and search text stay there
     el.textContent = "";
     var input = document.createElement("input");
     input.type = "search"; input.id = "sat-search-input"; input.className = "form-control st-search-input";
@@ -272,6 +287,7 @@
     list.addEventListener("scroll", function () {
       if (list.scrollTop + list.clientHeight > list.scrollHeight - 80 && state.shown < state.matches.length) more();
     });
+    if (stays()) { setOpen(true); return; }   // open from the start: loads the list at once
     if (state.records) render();
     else {
       status("");

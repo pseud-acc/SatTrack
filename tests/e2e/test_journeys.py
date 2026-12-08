@@ -77,7 +77,7 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     expect(page.locator(".x-scard").first).to_be_visible(timeout=TIMEOUT)
     expect(page.locator(".x-pagefaq .x-qa").first).to_be_visible()
     page.locator("#nav-faq").click()
-    expect(page.locator(".x-thead")).to_have_count(7, timeout=TIMEOUT)
+    expect(page.locator(".x-thead")).to_have_count(8, timeout=TIMEOUT)   # eight topics since "Seeing satellites pass" (D-081)
     expect(page.locator(".x-qa:visible")).to_have_count(0)            # every topic starts closed
     page.locator(".x-thead").nth(1).click()
     expect(page.locator(".x-thead").nth(1)).to_have_attribute("aria-expanded", "true")
