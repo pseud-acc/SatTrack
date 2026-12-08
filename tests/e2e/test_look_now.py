@@ -227,6 +227,9 @@ def test_before_the_pass_it_counts_down_and_says_where_to_face(opened):
     r = ring(page)
     assert near(r["north"], 0, 0.5) and near(r["mark"], first["bearing"], 2)   # no compass: north at the top
     assert page.locator("#p-look-sat").count() == 0
+    # the ring where it appears is labelled, when it is inside the window
+    if page.locator("#p-look-compass .k-start").count():
+        assert page.locator("#p-look-appears").text_content() == "appears here"
     assert v.errors == []
 
 
@@ -306,7 +309,10 @@ def test_in_the_shadow_and_after_the_pass(opened):
     assert page.locator("#p-look").get_attribute("data-phase") == "shadow"
     marker = page.locator("#p-look-sat")
     if marker.count():   # inside the window when north is at the top
-        assert marker.evaluate("e => e.tagName") == "circle" and "is-dark" in marker.get_attribute("class")
+        # the same teardrop as while it was seen, grey now, and no glow (owner, 8 Dec 2026)
+        assert marker.evaluate("e => e.tagName") == "path" and "is-dark" in marker.get_attribute("class")
+        assert marker.get_attribute("d") == "M15 0 L2.6 -5.9 A6.4 6.4 0 1 0 2.6 5.9 Z"
+        assert page.locator("#p-look-compass .k-glow").count() == 0
     assert "is-dark" in page.locator("#p-look-mark").get_attribute("class")
     later = [q for q in expected(sat_id()) if q["visible"] and q["start"] > p["end"]]
     if later:

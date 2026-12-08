@@ -269,18 +269,24 @@ function compassSvg(s) {
     g += line(dark < 0 ? r : r.slice(0, dark + 1), "k-path") + (dark >= 0 ? line(r.slice(Math.max(0, dark - 1)), "k-path is-shadow") : "");
     g += line(r.filter((x) => x.ms <= now), "k-path is-past");
   }
-  if (s.phase === "before") { const q = M(s.target); if (q) g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="5" class="k-start"/>`; }
+  if (s.phase === "before") {
+    const q = M(s.target);
+    if (q) g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="5" class="k-start"/>`
+      + `<text x="${n1(q[0] + 9)}" y="${n1(q[1] - 9)}" class="k-start-label" id="p-look-appears">appears here</text>`;
+  }
   if (s.cur && s.phase !== "after") {
     const q = M(s.cur), ahead = at(Math.min(t.to, now + 4000)), q2 = ahead ? M(ahead) : null;
     if (q) {
-      const lit = s.phase === "during";
-      g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="14.8" class="k-glow"/>`;
-      if (lit && q2 && (q2[0] !== q[0] || q2[1] !== q[1])) {
+      // one shape for the whole pass, grey while it can't be seen and gold once it can, glowing only then (owner,
+      // 8 Dec 2026: a grey ball turning into a teardrop read as two different things)
+      const lit = s.phase === "during", cls = lit ? "k-sat" : "k-sat is-dark";
+      if (lit) g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="14.8" class="k-glow"/>`;
+      if (q2 && (q2[0] !== q[0] || q2[1] !== q[1])) {
         // the round head leads and the point trails behind, like a comet's tail (owner, 7 Dec 2026: point-first read
         // as going the wrong way)
         const ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]) / RAD + 180;
-        g += `<g transform="translate(${n1(q[0])} ${n1(q[1])}) rotate(${n1(ang)}) scale(1.35)"><path d="${TEARDROP}" class="k-sat" id="p-look-sat"/></g>`;
-      } else g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="7.4" class="${lit ? "k-sat" : "k-sat is-dark"}" id="p-look-sat"/>`;
+        g += `<g transform="translate(${n1(q[0])} ${n1(q[1])}) rotate(${n1(ang)}) scale(1.35)"><path d="${TEARDROP}" class="${cls}" id="p-look-sat"/></g>`;
+      } else g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="7.4" class="${cls}" id="p-look-sat"/>`;
     }
   }
   if (s.compass && L.pitch !== null && L.pitch > -5) { const q = fisheye(s.H, Math.min(90, L.pitch), s.H); g += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="9" class="k-aim"/>`; }   // where the phone points

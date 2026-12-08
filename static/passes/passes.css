@@ -256,6 +256,7 @@ button.p-pass-head:hover { background: var(--st-hover); }
 .k-path.is-shadow { stroke: var(--st-faint); stroke-width: 2; stroke-dasharray: 3 4; }
 .k-path.is-past { stroke: var(--st-globe); stroke-width: 3.6; opacity: 0.6; }
 .k-start { fill: none; stroke: var(--p-gold); stroke-width: 2; }
+.k-start-label { fill: var(--p-gold); font-size: 12px; }
 .k-glow { fill: color-mix(in srgb, var(--st-warn) 22%, transparent); }
 .k-sat { fill: color-mix(in srgb, var(--st-warn) 25%, white); }
 .k-sat.is-dark { fill: var(--st-faint); }
