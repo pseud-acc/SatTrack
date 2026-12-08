@@ -135,19 +135,18 @@ def passes_filters(options):
             "wide": {k: ([int(y) for y in v] if k == "year" else v) for k, v in wide.items()}}
 
 
-def passes_config(manifest, options=None):
+def passes_config(manifest, options=None, datasets=()):
     """What the Passes page's script needs (roadmap 7.1, D-081): same-origin URLs only, never anything about the
-    visitor. Its own files carry a content hash; the vendor folders are versioned. The reference data files (D-082)
-    are named only when the build fetched them: without one, the page leaves out what it feeds."""
+    visitor. Its own files carry a content hash; the vendor folders are versioned. The reference datasets (D-082,
+    amended: zones, places, wmm) are published by the pipeline like objects.json and served at /data/<name>.json;
+    `datasets` names the ones the app has loaded, and without one the page leaves out what it feeds."""
     dest = {p["name"]: p["dest"] for p in manifest["packages"]}
-    data = {d["name"]: d for d in manifest.get("data", [])}
 
     def own(name):
         return f"/static/passes/{name}?v={_sha256(PASSES_DIR / name)[:12]}"
 
-    def reference(name, file):
-        rel = f"{data[name]['dest']}/{file}" if name in data else None
-        return VENDOR_URL + rel if rel in manifest["files"] else None
+    def reference(name):
+        return f"/data/{name}.json" if name in datasets else None
 
     return {"module": own("passes.js"), "core": own("passes_core.js"), "worker": own("passes_worker.js"),
             "css": own("passes.css"),
@@ -157,10 +156,10 @@ def passes_config(manifest, options=None):
             # the world map for "On the map": Cesium's Natural Earth II tiles (D-022), already self-hosted
             "earth": f"{VENDOR_URL}{dest['cesium']}/Assets/Textures/NaturalEarthII/",
             # Look now (D-083): the compass view, and NOAA's World Magnetic Model for true north. Without the model
-            # file the view still loads and treats the compass's north as true north.
-            "look": own("look.js"), "wmmModule": own("wmm.js"), "wmm": reference("wmm", "wmm.json"),
-            "zones": reference("tzdata", "zones.json"),      # IANA time zones: the "rough guess" (D-082)
-            "places": reference("geonames", "places.json"),  # GeoNames place names: None until a source is pinned
+            # the view still loads and treats the compass's north as true north.
+            "look": own("look.js"), "wmmModule": own("wmm.js"), "wmm": reference("wmm"),
+            "zones": reference("zones"),     # IANA time zones: the "rough guess" (D-082)
+            "places": reference("places"),   # Natural Earth's places: "near <town>" and the big-city chips
             # the Filter screen (D-085): the tracker's filters, and the filter spec's browser implementation and rules
             "filters": passes_filters(options),
             "filterSpec": f"/static/viewer/filter_spec.js?v={_sha256(VIEWER_DIR / 'filter_spec.js')[:12]}",

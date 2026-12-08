@@ -19,10 +19,15 @@ last good files stay in place.
 A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
+The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
+the warehouse (sattrack_ingest/reference_data.py), not from an analysis: each is turned into records, wrapped in the
+same envelope plus a `source` block (publisher, version, address, SHA-256, licence), validated against its contract and
+published the same way. They are optional like the re-entry datasets; the manifest entry names the source's version
+and SHA-256.
 
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
-reentry_predictions.json.{br,gz}, manifest.json.
+reentry_predictions.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz}, wmm.json.{br,gz}, manifest.json.
 
 Why read the analyses directly rather than `dbt compile`: the only Jinja allowed is ref(), which resolves to a
 table in the live DB, so no dbt run (and no project-wide parse) is needed at export time. `dbt parse` still sees
@@ -49,7 +54,8 @@ from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ingestion"))
-from sattrack_ingest.config import DATA_DIR, LIVE_DB, connect  # noqa: E402
+from sattrack_ingest import reference_data  # noqa: E402
+from sattrack_ingest.config import DATA_DIR, LIVE_DB, REFERENCE_FILES, connect  # noqa: E402
 
 ANALYSES_DIR = ROOT / "transform" / "analyses" / "app_export"
 ANALYSES_YML = ANALYSES_DIR / "_app_export__analyses.yml"
@@ -97,6 +103,11 @@ DATASETS = {
     "reentry_predictions": {"schema": 1, "key": "tip_message_id", "min_records": 0, "attribution": TIP_ATTRIBUTION,
                             "caution": TIP_CAUTION, "optional": True},
 }
+
+
+# The reference datasets (D-082, amended): dataset -> the envelope's schema version and the credit line's label
+REFERENCE = {"zones": {"schema": 1, "label": "Time zones"}, "places": {"schema": 1, "label": "Place names"},
+             "wmm": {"schema": 1, "label": "Magnetic model"}}
 
 
 def dataset_files(name: str) -> list[str]:
@@ -196,6 +207,46 @@ def check_file(con, path: Path, csv_name: str) -> int:
     return rows
 
 
+def check_envelope(name: str, envelope: dict, key, min_records: int) -> bytes:
+    """The envelope as UTF-8 JSON, after checking it against app/contracts/<name>.schema.json, its key (one field,
+    or several taken together) unique and sorted, and the count above the floor. Raises ExportError."""
+    records = envelope["records"]
+    schema = json.loads((CONTRACTS_DIR / f"{name}.schema.json").read_text(encoding="utf-8"))
+    errors = sorted(Draft202012Validator(schema).iter_errors(envelope), key=lambda e: list(e.absolute_path))
+    if errors:
+        shown = [f"{'/'.join(map(str, e.absolute_path)) or '(envelope)'}: {e.message}" for e in errors[:5]]
+        raise ExportError(f"{name}: {len(errors)} contract violations, e.g.\n    " + "\n    ".join(shown))
+    keys = [tuple(r[k] for k in key) if isinstance(key, list) else r[key] for r in records]
+    if any(k is None or (isinstance(k, tuple) and None in k) for k in keys) or keys != sorted(set(keys)):
+        raise ExportError(f"{name}: {key} is not unique and sorted")
+    if len(records) < min_records:
+        raise ExportError(f"{name}: only {len(records)} records (< {min_records})")
+    # allow_nan=False: NaN/Infinity are not JSON; the schema's number checks already exclude them
+    return json.dumps(envelope, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def build_reference(con, name: str, generated_at: str) -> tuple[bytes, int, dict]:
+    """A reference dataset from the warehouse's copy of its publisher's file: (envelope JSON, records, source).
+    Raises MissingMart when the ingest step has not stored the file yet, ExportError when it fails its checks."""
+    have = reference_data.stored(con, name)
+    if have is None:
+        raise MissingMart(f"{name}: no {reference_data.TABLE} row (the ingest step has not fetched it yet)")
+    if reference_data.sha256(have["body"]) != have["sha256"]:
+        raise ExportError(f"{name}: the stored file does not match its recorded SHA-256")
+    try:
+        records, extra = reference_data.records(name, have["body"])
+    except Exception as exc:  # noqa: BLE001 - a file that no longer reads is left out, not fatal
+        raise ExportError(f"{name}: {type(exc).__name__}: {exc}") from None
+    source = {k: have[k] for k in ("publisher", "title", "version", "url", "sha256", "licence", "homepage")}
+    key = reference_data.KEYS[name]
+    envelope = {"dataset": name, "schema": REFERENCE[name]["schema"], "count": len(records),
+                "generated_at": generated_at, "run_id": have["run_id"], "key": key,
+                "attribution": [f"{REFERENCE[name]['label']}: {have['publisher']}, {have['title']} {have['version']} "
+                                f"({have['licence']})"],
+                "caution": None, "source": source, **extra, "records": records}
+    return check_envelope(name, envelope, key, 1), len(records), source
+
+
 def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: str) -> tuple[bytes, int]:
     """Run a dataset analysis and return (the envelope as UTF-8 JSON, record count) after checking it against the
     contract: every record valid under app/contracts/<name>.schema.json, the key (one field, or several taken
@@ -216,20 +267,7 @@ def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: st
         "caution": spec.get("caution", CAUTION),
         "records": records,
     }
-    schema = json.loads((CONTRACTS_DIR / f"{name}.schema.json").read_text(encoding="utf-8"))
-    errors = sorted(Draft202012Validator(schema).iter_errors(envelope), key=lambda e: list(e.absolute_path))
-    if errors:
-        shown = [f"{'/'.join(map(str, e.absolute_path)) or '(envelope)'}: {e.message}" for e in errors[:5]]
-        raise ExportError(f"{name}: {len(errors)} contract violations, e.g.\n    " + "\n    ".join(shown))
-    key = spec["key"]
-    keys = [tuple(r[k] for k in key) if isinstance(key, list) else r[key] for r in records]
-    if any(k is None or (isinstance(k, tuple) and None in k) for k in keys) or keys != sorted(set(keys)):
-        raise ExportError(f"{name}: {key} is not unique and sorted")
-    if len(records) < spec["min_records"]:
-        raise ExportError(f"{name}: only {len(records)} records (< {spec['min_records']})")
-    # allow_nan=False: NaN/Infinity are not JSON; the schema's number checks already exclude them
-    body = json.dumps(envelope, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
-    return body, len(records)
+    return check_envelope(name, envelope, spec["key"], spec["min_records"]), len(records)
 
 
 def sha256(path: Path) -> str:
@@ -303,6 +341,25 @@ def export(out_dir: Path, db: Path) -> Path:
                             "(format csv, header true, delimiter ',', quote '\"', new_line '\\n')")
                 rows = check_file(con, tmp, output)
                 files.append({"file": output, "rows": rows, "sha256": sha256(tmp), "analysis": analysis})
+            # the reference datasets (D-082, amended): optional, from the publishers' files kept in the warehouse
+            for pin in REFERENCE_FILES:
+                name = pin.dataset
+                try:
+                    body, rows, source = build_reference(con, name, generated_at)
+                except ExportError as exc:
+                    reason = "not fetched yet" if isinstance(exc, MissingMart) else "failed its checks"
+                    skipped.append({"dataset": name, "reason": reason, "detail": str(exc)[:500]})
+                    print(f"app export: {name} left out ({reason}): {exc}", file=sys.stderr)
+                    continue
+                encoded = {f"{name}.json.br": brotli.compress(body, quality=11, lgwin=24),
+                           f"{name}.json.gz": gzip.compress(body, compresslevel=9, mtime=0)}
+                for file_name, data in encoded.items():
+                    tmp = out_dir / f".{file_name}.tmp"
+                    temps[file_name] = tmp
+                    tmp.write_bytes(data)
+                    files.append({"file": file_name, "rows": rows, "sha256": sha256(tmp), "dataset": name,
+                                  "schema": REFERENCE[name]["schema"], "source_version": source["version"],
+                                  "source_sha256": source["sha256"], "source_url": source["url"]})
         manifest = {
             "generated_at": generated_at,
             "source_db": db.name,

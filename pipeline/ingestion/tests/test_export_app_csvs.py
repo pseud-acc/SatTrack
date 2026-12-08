@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import hashlib
 import importlib.util
 import json
 import sys
@@ -33,6 +34,10 @@ def _load(name):
 
 export_app_csvs = _load("export_app_csvs")
 build_health_page = _load("build_health_page")
+from sattrack_ingest import reference_data  # noqa: E402
+from sattrack_ingest.config import RunContext  # noqa: E402
+
+import _reference_files as ref_files  # noqa: E402
 
 # Hand-edited, ISS-like TLE lines (catalogue 25544) at two epochs: the stale set sits in the enrichment mart, the
 # fresh one in tracking. They are not real element sets (checksums not valid); the export copies them as text.
@@ -218,8 +223,20 @@ def run_export(tmp_path, monkeypatch):
         spec = export_app_csvs.DATASETS[name]
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
 
-    def go(master, gp, out=None, reentries=None, predictions=()):
+    def go(master, gp, out=None, reentries=None, predictions=(), reference=None):
+        """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
+        reference datasets out of the export altogether, as most tests here don't concern them."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions)
+        if reference is None:
+            monkeypatch.setattr(export_app_csvs, "REFERENCE_FILES", [])
+        else:
+            pins = [ref_files.pin(name, body, "1.0") for name, body in reference.items()]
+            monkeypatch.setattr(export_app_csvs, "REFERENCE_FILES", pins)
+            monkeypatch.setattr(reference_data, "MIN_ZONES", 5)
+            monkeypatch.setattr(reference_data, "MIN_PLACES", 3)
+            with duckdb.connect(str(db)) as con:
+                reference_data.ingest_reference_data(con, None, RunContext("run_ref", "x"), pins=pins,
+                                                     fetch=lambda pin: reference[pin.dataset])
         out = out or tmp_path / "app"
         export_app_csvs.export(out, db)
         return {f.name: f for f in out.iterdir()}
@@ -790,3 +807,60 @@ def test_a_prediction_that_breaks_the_contract_leaves_only_that_dataset_out(run_
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [(s["dataset"], s["reason"]) for s in skipped] == [("reentry_predictions", "failed its checks")]
 
+
+
+# ---- reference datasets (D-082, amended 8 Dec 2026): from the publishers' files the ingest step keeps -------------
+
+REFERENCE_FILES = {"zones": ref_files.tz_archive(),
+                   "places": ref_files.ne_file([ref_files.ne_feature(10, "London", "GB", -0.118668, 51.501941, 8567000),
+                                                ref_files.ne_feature(20, "Pristina", "-99", 21.165984, 42.66671, 465186),
+                                                ref_files.ne_feature(30, "Guildford", "GB", -0.57427, 51.23536, 77057)]),
+                   "wmm": ref_files.wmm_archive()}
+
+
+def test_reference_datasets_are_published_with_their_source(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], reference=REFERENCE_FILES)
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert manifest["skipped_datasets"] == []
+    listed = {f["file"]: f for f in manifest["files"]}
+    labels = {"zones": "Time zones", "places": "Place names", "wmm": "Magnetic model"}
+    for name, body in REFERENCE_FILES.items():
+        doc = read_dataset(files, name)
+        sha = hashlib.sha256(body).hexdigest()
+        assert doc["dataset"] == name and doc["schema"] == 1 and doc["count"] == len(doc["records"])
+        assert doc["run_id"] == "run_ref" and doc["caution"] is None
+        assert doc["attribution"] == [f"{labels[name]}: Publisher of {name}, Title of {name} 1.0 (Public domain)"]
+        assert doc["source"]["version"] == "1.0" and doc["source"]["sha256"] == sha
+        for ext in (".json.br", ".json.gz"):
+            entry = listed[name + ext]
+            assert (entry["dataset"], entry["schema"], entry["source_version"], entry["source_sha256"]) == (name, 1, "1.0", sha)
+    places = read_dataset(files, "places")
+    assert places["key"] == "ne_id" and places["records"][1] == {
+        "ne_id": 20, "name": "Pristina", "country": None, "latitude": 42.67, "longitude": 21.17, "population": 465186}
+    zones = read_dataset(files, "zones")
+    assert zones["key"] == "zone" and {"zone": "Europe/London", "place": "London", "country": "GB",
+                                       "latitude": 51.51, "longitude": -0.13} in zones["records"]
+    wmm = read_dataset(files, "wmm")
+    assert wmm["key"] == ["n", "m"] and wmm["model"]["epoch"] == 2025.0 and len(wmm["records"]) == 90
+
+
+def test_reference_datasets_not_fetched_yet_are_left_out_alone(run_export, monkeypatch, capsys):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], reference={"zones": REFERENCE_FILES["zones"]})
+    pins = list(export_app_csvs.REFERENCE_FILES) + [ref_files.pin("places", b"p"), ref_files.pin("wmm", b"w")]
+    monkeypatch.setattr(export_app_csvs, "REFERENCE_FILES", pins)
+    db = sorted(files["manifest.json"].parent.parent.glob("wh*.duckdb"))[-1]
+    out = files["manifest.json"].parent
+    export_app_csvs.export(out, db)
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("places", "not fetched yet"), ("wmm", "not fetched yet")]
+    assert "zones.json.br" in {f["file"] for f in manifest["files"]} and "objects.json.br" in {f["file"] for f in manifest["files"]}
+    assert "places left out (not fetched yet)" in capsys.readouterr().err
+
+
+def test_a_stored_reference_file_that_breaks_the_contract_is_left_out(run_export, monkeypatch):
+    bad = ref_files.ne_file([ref_files.ne_feature(10, "London", "GB", -0.12, 51.5, 1)] * 3)   # a repeated ne_id
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], reference={"places": bad})
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [("places", "failed its checks")]
+    assert "places.json.br" not in files and "objects.json.br" in files

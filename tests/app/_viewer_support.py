@@ -24,18 +24,11 @@ def make_fake_vendor(directory):
     lock = (REPO_ROOT / "vendor" / "cesium.lock").read_bytes()
     files = {"cesium-1.147.0/index.js": b"export const CesiumWidget = 1;\n" * 50,
              "cesium-1.147.0/Assets/Textures/NaturalEarthII/0/0/0.jpg": b"\xff\xd8\xff fake jpeg",
-             "satellite.js-7.1.0/dist/io.js": b"export function json2satrec() {}\n",
-             # reference data (D-082): what vendor/fetch.py's tz_zones transform writes, cut to one zone
-             "tzdata-2026f/zones.json": json.dumps({"zones": {"Europe/London": {
-                 "place": "London", "country": "GB", "latitude": 51.51, "longitude": -0.13}}}).encode(),
-             "wmm-2025/wmm.json": json.dumps({"model": "WMM-2025", "epoch": 2025.0, "degree": 12,
-                                              "coefficients": [[1, 0, -29351.8, 0.0, 12.0, 0.0]]}).encode()}
+             "satellite.js-7.1.0/dist/io.js": b"export function json2satrec() {}\n"}
+    # only code: the reference data (time zones, places, magnetic model) is app data from the pipeline (D-082, amended)
     manifest = {"schema": 1, "lock_sha256": hashlib.sha256(lock).hexdigest(), "files": {},
                 "packages": [{"name": "cesium", "version": "1.147.0", "dest": "cesium-1.147.0"},
-                             {"name": "satellite.js", "version": "7.1.0", "dest": "satellite.js-7.1.0"}],
-                "data": [{"name": "tzdata", "version": "2026f", "dest": "tzdata-2026f",
-                          "files": ["tzdata-2026f/zones.json"]},
-                         {"name": "wmm", "version": "2025", "dest": "wmm-2025", "files": ["wmm-2025/wmm.json"]}]}
+                             {"name": "satellite.js", "version": "7.1.0", "dest": "satellite.js-7.1.0"}]}
     for rel, body in files.items():
         path = directory / rel
         path.parent.mkdir(parents=True, exist_ok=True)

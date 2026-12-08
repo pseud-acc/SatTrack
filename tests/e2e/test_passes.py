@@ -20,8 +20,9 @@ import pytest
 from playwright.sync_api import expect
 
 import _passes_reference as reference
-from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, clock, expected,
-                             firm, low_orbit_ids, records, star, stations, which)
+from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, big_cities, clock,
+                             expected, firm, low_orbit_ids, nearest_place_name, place_list, records, star, stations,
+                             which)
 
 
 def rect(page, selector):
@@ -289,7 +290,7 @@ def test_remind_me_downloads_a_calendar_file_for_the_pass(visit):
     start = re.search(r"DTSTART:(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z", text).groups()
     assert abs(reference.ms_of("{}-{}-{}T{}:{}:{}Z".format(*start)) - seen[0]["start"]) <= 10000
     unfolded = text.replace("\r\n ", "")
-    assert f"SUMMARY:{records()[star()]['object_name']} passes over London" in unfolded
+    assert f"SUMMARY:{records()[star()]['object_name']} passes near London" in unfolded   # named from the place list
     assert "TRIGGER:-PT10M" in text and "USSPACECOM via Space-Track.org" in unfolded
     assert "51.5" not in text and "0.13" not in text   # the place's name at most, never its coordinates
     assert all(len(line.encode()) <= 75 for line in text.split("\r\n"))
@@ -307,7 +308,8 @@ def test_the_time_zone_gives_a_rough_guess_in_one_tap(visit):
     assert page.locator("#p-tile-dials svg").get_attribute("viewBox") == "0 0 32 32"   # the gridded globe
     assert page.locator("#p-tile-dials svg ellipse").count() == 1 and page.locator("#p-tile-dials svg circle").count() == 1
     v.use_time_zone()
-    expect(page.locator("#p-place-name")).to_have_text("Sydney")
+    assert nearest_place_name(-33.87, 151.22) == "Sydney"   # the IANA place is in Natural Earth's list
+    expect(page.locator("#p-place-name")).to_have_text("near Sydney")
     assert v.state("[S.place.lat, S.place.lon]") == [-33.87, 151.22]
 
 
@@ -327,7 +329,8 @@ def test_my_location_is_asked_for_on_a_tap_and_rounded_to_about_1_km(visit):
     page.locator("#p-tile-geo").click()
     v.listed()
     assert v.state("[S.place.lat, S.place.lon]") == [48.37, 10.9]
-    expect(page.locator("#p-place-name")).to_have_text("48.37° N, 10.90° E")
+    assert nearest_place_name(48.37, 10.9) == "Augsburg"
+    expect(page.locator("#p-place-name")).to_have_text("near Augsburg")
 
 
 def test_my_location_refused_says_what_to_do_instead(browser, base_url):
@@ -431,36 +434,58 @@ def test_the_dials_set_an_exact_place_without_typing(visit):
     page.locator("#p-dials-use").click()
     v.listed()
     assert v.state("[S.place.lat, S.place.lon]") == [53.01, -3.2]
-    expect(page.locator("#p-place-name")).to_have_text("53.01° N, 3.20° W")
+    expect(page.locator("#p-place-name")).to_have_text(f"near {nearest_place_name(53.01, -3.2)}")
     assert v.errors == []
 
 
+# Places to name, against the list worked out in Python: big cities, a small town's surroundings, both sides of the
+# antimeridian, a point Natural Earth's older attributes put 40 km away (Lisburn), and open ocean (no name)
+NAMED = [(-33.87, 151.22), (48.37, 10.9), (53.01, -3.2), (51.24, -0.57), (54.51, -6.05), (-1.29, 36.82),
+         (64.15, -21.94), (35.69, 139.69), (-18.14, 178.44), (65.0, -179.9), (0.0, -140.0), (-60.0, 0.0)]
+
+
 def test_place_names_and_big_city_chips_come_from_the_place_list(visit):
-    """With a GeoNames file (not pinned yet, D-082: handed to the page here as the build would): a map or dial place
-    is named "near <town>" from the nearest listed place within 100 km, and the chips are the most populous places of
-    the time zone's country, with the list's coordinates."""
-    places = [{"name": "London", "country": "GB", "latitude": 51.51, "longitude": -0.13, "population": 8961989},
-              {"name": "Paris", "country": "FR", "latitude": 48.85, "longitude": 2.35, "population": 2138551},
-              {"name": "Birmingham", "country": "GB", "latitude": 52.48, "longitude": -1.9, "population": 1144919},
-              {"name": "Guildford", "country": "GB", "latitude": 51.24, "longitude": -0.57, "population": 77057}]
-    v = visit(places=places)
+    """Natural Earth's populated places (D-082, amended), as the pipeline publishes them: a map or dial place is named
+    "near <town>" from the nearest listed place within 100 km, and the chips are the six most populous places of the
+    time zone's country, with the list's coordinates. Expected values come from the file read in plain Python."""
+    assert len(place_list()) > 500   # the sample's cut of the 7,342 places (tests/app_data/README.md)
+    expected_names = [nearest_place_name(lat, lon) for lat, lon in NAMED]
+    assert expected_names[:2] == ["Sydney", "Augsburg"] and expected_names[-2:] == [None, None]
+    v = visit()
     page = v.open(f"/passes?sat={star()}")
-    expect(page.locator("#p-cities .p-chip")).to_have_text(["London", "Birmingham", "Guildford"], timeout=TIMEOUT)
+    cities = big_cities("GB")
+    assert cities[:3] == ["London", "Birmingham", "Manchester"]
+    expect(page.locator("#p-cities .p-chip")).to_have_text(cities, timeout=TIMEOUT)
+    # the page's own naming function, on the list the page loaded
+    names = page.evaluate("""async ([url, points]) => { const core = await import(url);
+      return points.map(([lat, lon]) => { const p = core.nearestPlace(window.sattrackPasses.places, lat, lon); return p ? p.name : null; }); }""",
+                          [v.state("S.cfg.core"), NAMED])
+    assert names == expected_names
     page.locator("#p-tile-dials").click()
     page.locator("#p-step-0_1").click()
     for _ in range(3):
         page.locator("#p-down-lat").click()
     for _ in range(4):
         page.locator("#p-down-lon").click()
-    expect(page.locator("#p-dials-readout")).to_have_text("51.20° N, 0.50° W · near Guildford")
+    near = nearest_place_name(51.2, -0.5)
+    expect(page.locator("#p-dials-readout")).to_have_text(f"51.20° N, 0.50° W · near {near}")
     page.locator("#p-dials-use").click()
     v.listed()
-    expect(page.locator("#p-place-name")).to_have_text("near Guildford")
+    expect(page.locator("#p-place-name")).to_have_text(f"near {near}")
     page.locator("#p-place-change").click()
     page.locator("#p-cities .p-chip", has_text="Birmingham").click()
     v.listed()
-    assert v.state("[S.place.lat, S.place.lon, S.place.name]") == [52.48, -1.9, "Birmingham"]
+    (brum,) = [p for p in place_list() if p["name"] == "Birmingham" and p["country"] == "GB"]
+    assert v.state("[S.place.lat, S.place.lon, S.place.name]") == [brum["latitude"], brum["longitude"], "Birmingham"]
     assert v.errors == []
+
+
+def test_no_chips_where_the_time_zone_has_no_country_in_the_list(visit):
+    """A device on UTC gets no time-zone guess, so no country and no chips; naming still works for a dial place."""
+    v = visit(tz="UTC")
+    page = v.open(f"/passes?sat={star()}")
+    v.wait("Array.isArray(window.sattrackPasses.places) && window.sattrackPasses.places.length > 0")
+    assert page.locator("#p-cities").count() == 0
 
 
 # ---- privacy ---------------------------------------------------------------------------------------------------------
@@ -473,14 +498,17 @@ def test_remember_keeps_the_place_on_this_device_only_while_ticked(visit):
     assert page.evaluate("Object.keys(sessionStorage).length + document.cookie.length") == 0
     page.locator("#p-remember").check()
     saved = json.loads(stored()["sattrack.passes.v1"])
-    assert saved == {"v": 1, "place": {"lat": 51.51, "lon": -0.13, "name": "London"},
-                     "recent": [{"lat": 51.51, "lon": -0.13, "name": "London"}]}
+    assert nearest_place_name(*LONDON) == "London"
+    assert saved == {"v": 1, "place": {"lat": 51.51, "lon": -0.13, "name": "near London"},
+                     "recent": [{"lat": 51.51, "lon": -0.13, "name": "near London"}]}
     page.reload()
     v.listed()   # straight to the passes: the place is remembered
-    expect(page.locator("#p-place-name")).to_have_text("London")
+    expect(page.locator("#p-place-name")).to_have_text("near London")
     assert page.locator("#p-remember").is_checked()
+    assert v.state("S.places") is None   # the place list loads only when the location screen opens
     page.locator("#p-place-change").click()
-    expect(page.locator("#p-recent .p-chip")).to_have_text(["London"])
+    v.wait("Array.isArray(window.sattrackPasses.places)")
+    expect(page.locator("#p-recent .p-chip")).to_have_text(["near London"])
     page.locator("#p-recent .p-chip").click()
     v.listed()
     page.locator("#p-remember").uncheck()
@@ -544,6 +572,9 @@ def test_the_page_adds_no_csp_violation_and_calls_no_other_host(visit):
     assert ours == [], ours
     offsite = {u for _, u, _ in v.requests if not u.startswith(v.base) and not u.startswith(("data:", "blob:"))}
     assert all(u.startswith(GA_HOSTS) for u in offsite), offsite   # only the page shell's analytics tag, as on every page
+    # the reference datasets (D-082, amended) come from the app's own routes, like the orbit data
+    asked = {u for _, u, _ in v.requests}
+    assert {f"{v.base}/data/zones.json", f"{v.base}/data/places.json", f"{v.base}/data/wmm.json"} <= asked
     assert v.errors == []
 
 

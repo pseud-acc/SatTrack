@@ -30,7 +30,7 @@ import duckdb
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "ingestion"))
 
-from sattrack_ingest import audit, celestrak_groups, extractors, runlog  # noqa: E402
+from sattrack_ingest import audit, celestrak_groups, extractors, reference_data, runlog  # noqa: E402
 from sattrack_ingest.config import BUILD_DB, DATA_DIR, LIVE_DB, OPS_DB, WAREHOUSE_DIR, RunContext, connect  # noqa: E402
 from sattrack_ingest.raw_writer import prune_history  # noqa: E402
 
@@ -185,7 +185,10 @@ def main() -> int:
                                 ("pycountry", extractors.ingest_pycountry, ["enrichment"]),
                                 ("geonames", extractors.ingest_geonames, ["enrichment"]),
                                 # CelesTrak groups (D-026) hold no unit: a refusal or failure keeps the last copy
-                                ("celestrak", celestrak_groups.ingest_celestrak_groups, [])]:
+                                ("celestrak", celestrak_groups.ingest_celestrak_groups, []),
+                                # the Passes page's reference files (D-082): a pin is downloaded once; a failure
+                                # keeps the last good copy and holds no unit
+                                ("reference", reference_data.ingest_reference_data, [])]:
             t0 = time.time()
             try:
                 rows = fn(con, ops, ctx)

@@ -2,6 +2,7 @@
 
 **Status:** Accepted for the IANA Time Zone Database and the pinning mechanism (owner, 7 Dec 2026: add the time-zone
 suggestion; "follow how `vendor/fetch.py` pins and verifies Cesium"); **open** for GeoNames (see below)
+**Amended 2026-12-08:** place names from Natural Earth instead of GeoNames, and all three reference files published by the pipeline as app data (see the end)
 **Date:** 2026-12-07 · **PRs:** (this PR)
 **Component:** `vendor/cesium.lock`, `vendor/fetch.py`, `static/vendor/`, the Passes page's location screen
 **Tier:** full (new data sources and a new build-time host)
@@ -77,3 +78,100 @@ or 1.3 MB (430 kB Brotli) as arrays. The records form is kept (robust contracts 
 ## Related
 D-008, D-014, D-038, D-041, D-081, D-083 (which adds NOAA's World Magnetic Model by this mechanism); CLAUDE.md
 "Security and data".
+
+## Amended 2026-12-08: Natural Earth for place names; all three files are app data from the pipeline
+**Status of this amendment:** Accepted (owner). Two decisions:
+1. 7 Dec 2026, place names from Natural Earth instead of GeoNames (option E above): "Yes - queue Natural Earth after
+   #133 and #134".
+2. 8 Dec 2026, on where the files come from: "Can it not be stored in S3 - feels like this is a dataset, no data
+   should be stored as code". The owner chose to move **all three** reference files (IANA time zones, Natural Earth's
+   places, NOAA's World Magnetic Model of D-083) from the build-time `[[data]]` entries to the pipeline → S3 path that
+   objects.json takes, in one PR.
+
+This replaces Decision points 1 and 3 above (the `[[data]]` mechanism in `vendor/cesium.lock` and `vendor/fetch.py`,
+and GeoNames' open status). The choice of the IANA database and its transform (point 2) stand, as does the "take
+data only from its original publisher, pinned by version and SHA-256" rule; only where the pin lives and who
+fetches it change. `vendor/cesium.lock` pins code only again (Cesium, satellite.js).
+
+**How it works now.**
+- *Pins:* `pipeline/ingestion/sattrack_ingest/config.py`, `REFERENCE_FILES`: per dataset the publisher, title,
+  version, HTTPS address naming the version, SHA-256, licence and credit link. Hosts allowed: `REFERENCE_HOSTS`
+  (`data.iana.org`, `raw.githubusercontent.com`, `www.ncei.noaa.gov`).
+- *Ingest* (`sattrack_ingest/reference_data.py`, stage `ingest:reference`, holds no dbt unit): the warehouse keeps
+  each publisher's file as downloaded (schema `reference_data`, table `source_file`, one row per dataset with its
+  version, address, SHA-256 and the run that fetched it). A pin whose version, address and hash match the stored row
+  makes no request. Otherwise the file is downloaded once, checked against the pin's SHA-256 and read by its transform;
+  only then does it replace the row. A network error, a wrong hash or an unreadable file keeps the row that is there
+  (the last good version) and reports the stage as `warn`; the next run tries again. The warehouse travels from run to
+  run through `infra/state/sattrack_state.py` (pull/push), which is why the stored copy lives there: the runner starts
+  with no app files. About 2.1 MB of the DuckDB file (measured).
+- *Export* (`scripts/export_app_csvs.py`): the stored files become the datasets `zones`, `places` and `wmm`: the usual
+  envelope (dataset, schema, count, generated_at, run_id, key, attribution, caution `null`) plus a `source` block
+  (publisher, title, version, url, sha256, licence, homepage), and for `wmm` a `model` block (name, epoch, released,
+  valid_until, degree). Each is validated against its new contract in `app/contracts/` (key unique and sorted) and
+  written as `<name>.json.br/.gz`; the manifest entry carries `source_version`, `source_sha256` and `source_url`. They
+  are optional like the re-entry datasets: missing or failing, one is left out and named in `skipped_datasets`.
+- *Publish:* unchanged. `sattrack_state.py push` already uploads every file the export's manifest lists under `app/`
+  and names them in `app/current.json`; the pipeline role's `app/*` permission covers them. No workflow, IAM or
+  infrastructure change.
+- *App:* loads them at start-up and on a data reload like every listed dataset (`SATTRACK_APP_DATA_DIR` locally) and
+  serves them at `/data/zones.json`, `/data/places.json` and `/data/wmm.json` with objects.json's compression and
+  caching (Brotli or gzip as published, ETag, `no-cache`). `passes_config` names a route only when the dataset is
+  loaded: without `zones` there is no time-zone guess, without `places` places show coordinates and no chips, and
+  without `wmm` Look now uses the compass's magnetic north and says so.
+
+**Natural Earth's file.** 1:10m Populated Places, "simple" variant, release **v5.1.2** (tagged 13 May 2022, commit
+`f1890d9f`), from Natural Earth's own repository at the release tag:
+`https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_populated_places_simple.geojson`,
+4,932,147 bytes, sha256 `fd3fa867a320cbd5c5b6bb5bc550afeec2939fb2cef688e508007282a55ac42f`, public domain
+(naturalearthdata.com terms of use). Two downloads on 8 Dec 2026 gave the same hash.
+
+| Address considered | Versioned | Notes |
+|---|---|---|
+| **Natural Earth's repository at the release tag (raw.githubusercontent.com)** | Yes: the tag is in the address | A moved tag would fail the hash check and keep the last good copy, never change the data |
+| naciscdn.org (Natural Earth's download CDN) | No: `/naturalearth/10m/cultural/ne_10m_populated_places_simple.zip` names no version | A new release would change the bytes behind the address |
+| The repository's release archive (`archive/refs/tags/v5.1.2.zip`) | Yes | The whole repository (every scale and format) for one 5 MB file |
+| The full `ne_10m_populated_places` (19.4 MB) | Yes | Same places; its extra fields (names in other languages, ranks) are not needed |
+
+Records (`places`, key `ne_id`): `ne_id`, `name`, `country` (its `iso_a2`; `null` where it gives `-99`), `latitude`
+and `longitude` (the feature's point rounded to 0.01°; not the older `latitude`/`longitude` attributes, which differ by
+over 0.1° for 98 places: Lisburn's attribute is 6.67° W, its point 6.05° W) and `population` (`pop_max`, the larger of
+the city and its urban area; 0 for the 10 places without one). 7,342 places in 225 countries and territories with an
+ISO code; 12 have none (Somaliland 7, Kosovo 3, Northern Cyprus 2): named, never offered as chips. 800 kB as JSON,
+120 kB Brotli, 160 kB gzip. The page sorts a country's places by population for the six chips.
+
+**The other two.** `zones`: tzdata 2026f as before, 549 zone names, key `zone`, 8.2 kB Brotli. `wmm`: NOAA's
+`WMM2025COF.zip` (42,887 bytes, sha256 `2e765693…af460d03`, as D-083 pinned it), 90 coefficients, key `[n, m]`,
+1.2 kB Brotli.
+
+**The owner's answers on the Natural Earth build (8 Dec 2026, all "Yes").** Keep Natural Earth's coarse coverage
+(51.20° N 0.50° W in Surrey is "near London", 42 km; Guildford is not listed; more than 100 km from any listed place
+shows coordinates); "near London" for the time-zone guess; the calendar title "<satellite> passes near <town>" for a
+named place ("passes over <city>" for a chip); six chips, without the places that have no ISO code.
+
+**Options weighed for where the files come from (8 Dec 2026).**
+| Option | For | Against |
+|---|---|---|
+| **Pipeline → S3 app data (chosen)** | Data is data: versioned and published with the rest, checked against a contract, credited in the file itself; the Heroku build no longer contacts three publishers; a failed fetch keeps the last good copy instead of failing a deploy | ~2 MB more in the warehouse; a new pin goes live with the next pipeline run, not the next deploy; the reference data depends on the pipeline like objects.json does |
+| Build-time `[[data]]` entries (as built on 7 Dec) | Fewer moving parts; a pin and its code change ship together | "No data should be stored as code" (owner); the build depends on three outside hosts |
+| Store only the trimmed JSON in the warehouse | Smaller (~0.2 MB) | A transform change would need a new download; the original file is the evidence the hash pins |
+
+**Consequences.** The first pipeline run after merge downloads the three files (5.5 MB in all), later runs make no
+request until a pin changes. Until that run publishes them the live site has no time-zone guess, place names or
+true-north correction: the page leaves them out and Look now says it uses magnetic north. Upgrading a file is a pin
+change in `config.py` (version, url and sha256 together), live after the next run. `vendor/fetch.py` contacts only the
+npm registry again.
+
+**Evidence.** `pipeline/ingestion/tests/test_reference_data.py`: the committed pins (exact addresses and hashes, HTTPS
+on the listed hosts); a good hash is stored with its version; an unchanged pin makes no request; a bad hash, a network
+error or an unreadable file keeps the last good copy (or stores nothing on a first run) and warns; the three transforms.
+`test_export_app_csvs.py`: the three datasets are published with their source and pass their contracts; one not
+fetched yet or failing its contract is left out alone. App: `tests/app/test_passes.py` (served from `/data/` with
+ETag and `no-cache`, the sample files meet their contracts, the page renders without them). E2E: the time-zone guess,
+"near <town>" against plain Python over the sample file, the UK chips, NOAA's test values through the dataset, Look
+now without the model, no new host and no CSP report. The real files run through the pipeline's code on 8 Dec 2026:
+549 zones, 7,342 places, 90 coefficients, every record valid.
+
+**Revisit when.** Natural Earth publishes a new release, IANA a release that changes a zone's place, NOAA WMM2030
+(due before 2030.0): change the pin. Visitors or the owner want finer place names (GeoNames options A or C above, now
+through the same pipeline step). The warehouse's size matters for the run's pull and push.

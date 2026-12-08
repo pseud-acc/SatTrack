@@ -66,30 +66,5 @@ files = [
     # BulkPropagator (roadmap 3.11) adds them here with 'wasm-unsafe-eval' in the CSP.
 ]
 
-# ---- Reference data (decision D-082: the pass predictor's data sources) ------------------------------------------
-# One file from its publisher's own host, at an address that names the version (so it never serves different bytes),
-# pinned by SHA-256. vendor/fetch.py downloads it at build time, checks the hash and runs the named transform, which
-# writes the small JSON file the browser reads into static/vendor/<dest>/. The download itself is never served.
-# Upgrading: change version, url, sha256 and dest together (the hash from the publisher's file, never a mirror).
-
-[[data]]
-# IANA Time Zone Database: zone.tab, zone1970.tab and the 'backward' links give each time zone's principal place and
-# coordinates, for the Passes page's "Rough guess from your time zone". Public domain (the database's LICENSE file).
-name = "tzdata"
-version = "2026f"
-url = "https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
-sha256 = "01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d"
-licence = "Public domain"
-dest = "tzdata-2026f"
-transform = "tz_zones"
-
-[[data]]
-# NOAA NCEI World Magnetic Model 2025 (valid 2025.0 to 2030.0): the coefficient file, for turning a phone compass's
-# magnetic heading into a true one in Look now (D-083). A work of the US Government: public domain.
-name = "wmm"
-version = "2025"
-url = "https://www.ncei.noaa.gov/sites/default/files/2024-12/WMM2025COF.zip"
-sha256 = "2e76569370d081f2cd7919490218bd094ca9afde347b198eff5621e0af460d03"
-licence = "Public domain"
-dest = "wmm-2025"
-transform = "wmm_cof"
+# Reference data (the Passes page's time zones, place names and magnetic model) is not vendored: it is a dataset the
+# pipeline publishes with the other app data (D-082, amended 8 Dec 2026). Only code is pinned here.

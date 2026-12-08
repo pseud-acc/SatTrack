@@ -166,3 +166,11 @@ Evidence: `tests/e2e/test_look_now.py`: the facing converges back on the satelli
 after being turned away; a slider jump snaps to it; the toggle is absent without orientation events; with mocked
 Android events the cues, ring and wake lock match Look now, and switching off releases the lock and the sensors; an
 iPhone is asked from the tap.
+## Amended 2026-12-08: the model is app data from the pipeline (D-082, amended)
+The owner (8 Dec 2026): "Can it not be stored in S3 - feels like this is a dataset, no data should be stored as code".
+NOAA's `WMM2025COF.zip` (same version and SHA-256) is no longer a `[[data]]` entry in `vendor/cesium.lock`: the
+pipeline pins, downloads, verifies and publishes it as the `wmm` dataset (`/data/wmm.json`: an envelope `model` block
+with name, epoch, released, valid_until and degree, and one record per coefficient `n, m, g, h, g_change, h_change`).
+`wmm.js` reads it through `modelFrom()`; the evaluation is unchanged and still meets NOAA's test values. Without the
+dataset Look now uses the compass's magnetic north and says so ("True north isn't available right now, so the compass uses magnetic north (a few degrees off in most places)."). Details
+in D-082's amendment.

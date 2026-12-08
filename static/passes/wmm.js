@@ -2,8 +2,8 @@
 // points to magnetic north; adding the declination at the visitor's place gives true north, which the satellite's
 // bearing is measured from.
 //
-// The model is the publisher's coefficient file (WMM.COF, public domain), pinned and turned into wmm.json by
-// vendor/fetch.py (D-082's mechanism). This file is the standard evaluation of it, written here (no library): the
+// The model is the publisher's coefficient file (WMM.COF, public domain), pinned, verified and published by the
+// pipeline as the wmm dataset (/data/wmm.json, D-082 amended). This file is the standard evaluation of it, written here (no library): the
 // geomagnetic potential's spherical-harmonic series to degree 12, with Schmidt semi-normalised associated Legendre
 // functions, as "The US/UK World Magnetic Model for 2025-2030" (NOAA NCEI, section 1.2 and equations 5 to 18)
 // sets out. tests/e2e/test_look_now.py checks it against the test values NOAA publishes with the coefficients.
@@ -13,6 +13,15 @@
 const RAD = Math.PI / 180;
 const A = 6378.137, F = 1 / 298.257223563;   // WGS 84
 const REF = 6371.2;                          // the model's reference radius, km
+
+// The pipeline's wmm dataset (D-082, amended: one record per coefficient, the model's header in `model`) as the
+// model the functions below take, or null if it isn't one.
+export function modelFrom(doc) {
+  const m = doc && doc.model, rows = doc && doc.records;
+  if (!m || !Array.isArray(rows) || !rows.length) return null;
+  return { model: m.name, epoch: m.epoch, degree: m.degree,
+           coefficients: rows.map((r) => [r.n, r.m, r.g, r.h, r.g_change, r.h_change]) };
+}
 
 export function decimalYear(ms) {
   const d = new Date(ms), y = d.getUTCFullYear();

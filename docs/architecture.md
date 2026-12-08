@@ -12,6 +12,7 @@ flowchart LR
     ST["Space-Track.org<br/>GP (OMM) and TIP API · login<br/>every run, at most once an hour"]
     GCAT["GCAT · planet4589.org<br/>TSV catalogues (CC-BY)<br/>at most once a day"]
     CT["CelesTrak · celestrak.org<br/>constellation groups (CSV)<br/>at most once a day"]
+    REF["IANA · Natural Earth · NOAA<br/>pinned reference files (SHA-256)<br/>once per pinned version"]
   end
 
   subgraph AWS["AWS · eu-west-1"]
@@ -48,6 +49,7 @@ flowchart LR
   ST -- "5 GP elements" --> PIPE
   GCAT -- "5 catalogues" --> PIPE
   CT -- "5 group lists" --> PIPE
+  REF -- "5 reference files" --> PIPE
   PIPE -- "6 conditional commit" --> S3
   S3 -- "7 app/* at start-up (read-only key)" --> APP
   APP -- "HTTPS" --> BR
@@ -72,7 +74,9 @@ flowchart LR
    data went live stops here (the run gate, D-001, D-078).
 5. It downloads Space-Track GP elements and TIP re-entry forecasts (every run; at most once an hour each), and,
    once a day each, Space-Track's boxscore, the GCAT catalogues and CelesTrak's constellation group lists (a
-   CelesTrak refusal keeps the last copy, D-026, D-039), then builds with dbt on DuckDB.
+   CelesTrak refusal keeps the last copy, D-026, D-039), and any reference file whose pinned version it doesn't hold
+   yet (IANA time zones, Natural Earth's places, NOAA's magnetic model; a failure keeps the last copy, D-082), then
+   builds with dbt on DuckDB.
 6. It validates the export (every `objects` record against `app/contracts/objects.schema.json`) and commits to S3
    with a conditional write, on a fresh 15-minute session. A failed build publishes nothing, so the app keeps the
    last good data, and the job fails, which emails the owner. A run that publishes but has warnings passes, and

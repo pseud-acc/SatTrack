@@ -72,3 +72,12 @@ longer tracked (32730). The forecast pages' clock is frozen at the file's `gener
 the 10 of those objects still in the element sets, unchanged, so the tests can check the drawn path against the sgp4
 library. The sample's own `objects` dataset (21 Nov) holds none of them, so the sample app draws the forecast maps
 without a path. Space-Track data: cite USSPACECOM via Space-Track.org; not for conjunction assessment.
+
+The Passes page's reference datasets (D-082, amended 8 Dec 2026): `zones.json.br/.gz`, `places.json.br/.gz` and
+`wmm.json.br/.gz`, built on 8 Dec 2026 by the pipeline's own code (`sattrack_ingest/reference_data.py` and
+`scripts/export_app_csvs.py`: transform, envelope, contract validation, compression) from the pinned publishers' files
+(tzdata 2026f, Natural Earth 5.1.2, WMM2025; versions and SHA-256 in each file's `source` block), with `run_id` null.
+`zones` (549 zone names) and `wmm` (90 coefficients) are whole. `places` is cut to 943 of the 7,342 places: every place
+in GB, IE, DE, AU, JP, KE, IS and FJ (the countries the browser journeys visit, both sides of the antimeridian
+included) and every place of a million people or more elsewhere; the records are unchanged. All three are public
+domain (IANA, Natural Earth, NOAA NCEI).

@@ -6,9 +6,11 @@ served; without verified vendor files the page says so; the FAQ states the rules
 script itself); the page's script never sends the place anywhere (no request is built from it) and never writes it
 to the address.
 """
+import gzip
 import json
 import re
 
+import brotli
 import pytest
 
 from _support import REPO_ROOT, layout_by_id
@@ -32,13 +34,14 @@ def config(host):
 def test_the_page_is_a_host_element_with_same_origin_addresses_only(host, config):
     assert set(config) == {"module", "core", "worker", "css", "satellite", "data", "search", "earth", "zones", "places",
                            "look", "wmmModule", "wmm", "filters", "filterSpec", "specRules"}
-    assert config["wmm"] == "/static/vendor/wmm-2025/wmm.json"   # NOAA's magnetic model, for Look now (D-083)
+    # the reference datasets the pipeline publishes (D-082, amended 8 Dec 2026), served like objects.json
+    assert config["wmm"] == "/data/wmm.json"         # NOAA's magnetic model, for Look now (D-083)
     for key, value in ((k, v) for k, v in config.items() if k not in ("filters", "specRules")):
         assert value is None or (value.startswith("/") and not value.startswith("//")), (key, value)
     assert config["data"] == "/data/objects.json"      # the same orbit data the tracker loads
     assert config["search"] == "/data/search.json"     # the tracker's browsable list (D-052)
-    assert config["zones"] == "/static/vendor/tzdata-2026f/zones.json"
-    assert config["places"] is None                    # GeoNames is not pinned yet (D-082, open point)
+    assert config["zones"] == "/data/zones.json"     # IANA time zones
+    assert config["places"] == "/data/places.json"   # Natural Earth's populated places
     assert [n for n in walk(host) if n.get("type") in ("Input", "Store", "Location", "Dropdown")] == []
 
 
@@ -51,10 +54,27 @@ def test_the_pages_files_are_served_with_a_content_hash_in_their_address(client,
     assert resp.status_code == 200 and resp.data.replace(b"\r\n", b"\n") == (PASSES / name).read_bytes().replace(b"\r\n", b"\n")
 
 
-def test_the_time_zone_table_is_served_from_the_vendor_folder(client, config):
-    resp = client.get(config["zones"])
-    assert resp.status_code == 200 and resp.headers["Cache-Control"] == "public, max-age=31536000, immutable"
-    assert resp.get_json()["zones"]["Europe/London"]["place"] == "London"
+@pytest.mark.parametrize("name, key", [("zones", "zone"), ("places", "ne_id"), ("wmm", ["n", "m"])])
+def test_the_reference_datasets_are_served_like_the_other_app_data(client, config, name, key):
+    """From the app's own route, as the pipeline compressed them, revalidated with their ETag (D-010, D-012)."""
+    resp = client.get(config[name], headers={"Accept-Encoding": "br, gzip"})
+    assert resp.status_code == 200 and resp.headers["Content-Encoding"] == "br"
+    assert resp.headers["Cache-Control"] == "no-cache" and resp.headers["ETag"]
+    doc = json.loads(brotli.decompress(resp.data))
+    assert doc["dataset"] == name and doc["key"] == key and doc["count"] == len(doc["records"]) > 0
+    assert doc["source"]["licence"] == "Public domain" and len(doc["source"]["sha256"]) == 64
+    again = client.get(config[name], headers={"Accept-Encoding": "br, gzip", "If-None-Match": resp.headers["ETag"]})
+    assert again.status_code == 304
+
+
+def test_the_sample_reference_datasets_meet_their_contracts():
+    """tests/app_data's three files against app/contracts/<name>.schema.json (the pipeline checks the same)."""
+    from jsonschema import Draft202012Validator
+    for name in ("zones", "places", "wmm"):
+        schema = json.loads((REPO_ROOT / "app" / "contracts" / f"{name}.schema.json").read_text(encoding="utf-8"))
+        doc = json.loads(gzip.decompress((REPO_ROOT / "tests" / "app_data" / f"{name}.json.gz").read_bytes()))
+        assert list(Draft202012Validator(schema).iter_errors(doc)) == [], name
+        assert brotli.decompress((REPO_ROOT / "tests" / "app_data" / f"{name}.json.br").read_bytes()) ==             gzip.decompress((REPO_ROOT / "tests" / "app_data" / f"{name}.json.gz").read_bytes())
 
 
 def test_no_callback_reads_or_writes_the_passes_page(app_module, dependencies):
@@ -80,13 +100,24 @@ def test_without_verified_vendor_files_the_page_says_so(monkeypatch):
     assert tree["props"]["children"].children == layout.UNAVAILABLE_TEXT
 
 
-def test_config_leaves_out_reference_data_the_build_did_not_fetch():
+def test_config_leaves_out_reference_data_the_app_has_not_loaded():
     from app.core.viewer import passes_config
     manifest = {"packages": [{"name": "cesium", "dest": "cesium-1"}, {"name": "satellite.js", "dest": "sat-1"}],
-                "data": [{"name": "geonames", "dest": "geonames-1"}], "files": {"geonames-1/places.json": {}}}
-    config = passes_config(manifest)
-    assert config["zones"] is None and config["places"] == "/static/vendor/geonames-1/places.json"
+                "files": {}}
+    config = passes_config(manifest, datasets={"objects", "places"})
+    assert config["zones"] is None and config["places"] == "/data/places.json"
     assert config["wmm"] is None and config["look"].startswith("/static/passes/look.js?v=")   # the view loads without it
+    assert passes_config(manifest)["places"] is None   # not published: no names, no chips
+
+
+def test_without_the_reference_datasets_the_page_still_renders(monkeypatch):
+    """A pipeline that has not published them yet (or a sample without them): the page loads and leaves out the
+    time-zone guess, the place names and the true-north correction."""
+    import app.layouts.layout_passes as layout
+    monkeypatch.setattr(layout, "loaded_datasets", lambda: {"objects", "object_detail", "search"})
+    config = json.loads(layout.create_passes_layout().to_plotly_json()["props"]["data-config"])
+    assert (config["zones"], config["places"], config["wmm"]) == (None, None, None)
+    assert config["data"] == "/data/objects.json"
 
 
 # ---- the script: what it may do with the place ---------------------------------------------------------------------
@@ -180,9 +211,10 @@ def test_the_page_never_says_height_or_altitude_for_the_angle():
         assert chip in visible
 
 
-def test_sources_credits_the_time_zone_database_and_the_magnetic_model(callbacks):
+def test_sources_credits_the_time_zone_database_the_magnetic_model_and_natural_earth(callbacks):
     whole = text(page(callbacks, "/sources"))
     assert "IANA Time Zone Database" in whole and "World Magnetic Model" in whole and "NOAA" in whole
+    assert "Natural Earth" in whole and "populated places" in whole
 
 
 def test_look_now_says_fists_and_never_height_or_altitude():
