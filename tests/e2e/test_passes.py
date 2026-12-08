@@ -22,7 +22,7 @@ from playwright.sync_api import expect
 import _passes_reference as reference
 from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, big_cities, clock,
                              expected, firm, low_orbit_ids, nearest_place_name, place_list, records, star, stations,
-                             which)
+                             which, without_brightness)
 
 
 def rect(page, selector):
@@ -584,7 +584,7 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
     """No satellite chosen: "What can you see tonight?", a faded preview under a clear label, then tonight's visible
     passes of the space stations group, each naming its satellite; a pass leads to all of that satellite's passes
     and to the tracker."""
-    v = visit(width=900, height=900, flag=stations())
+    v = visit(width=900, height=900, flag=stations(), edit=without_brightness)   # schema 4, as live before D-084's run
     page = v.open()
     expect(page.locator("#p-title")).to_have_text("What can you see tonight?")
     expect(page.locator(".p-teaser-lbl")).to_have_text("Set a place to see these")
@@ -630,7 +630,7 @@ def test_the_tab_asks_for_the_place_first_then_lists_tonight(visit):
 def test_the_suggestions_take_every_span_and_list_only_visible_passes(visit):
     """When (Tonight | 3 | 5 | 10 days) works for the suggestions as for one satellite. Worth looking up lists only
     the passes you can see, and says so (owner, 7 Dec 2026: by audience); the CSV says what it holds."""
-    v = visit(width=900, height=900, flag=stations())
+    v = visit(width=900, height=900, flag=stations(), edit=without_brightness)   # schema 4, as live before D-084's run
     page = v.open()
     v.use_time_zone()
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
@@ -815,7 +815,7 @@ def test_the_faq_page_opens_the_pass_questions(visit):
     expect(head).to_be_visible(timeout=TIMEOUT)
     head.tap()
     topic = page.locator(".x-topic", has=page.locator(".x-thead", has_text="Seeing satellites pass"))
-    expect(topic.locator("summary")).to_have_count(7)
+    expect(topic.locator("summary")).to_have_count(9)   # 7, then 9 with Worth looking up and All satellites (D-084)
     topic.locator("summary", has_text="Does SatTrack know where I am?").tap()
     expect(topic.locator("details[open] .x-ans")).to_contain_text("never sent to SatTrack's server")
     assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1

@@ -6,6 +6,7 @@ The slow-client behaviour of the threaded workers is checked against the real Pr
 """
 import gzip
 import json
+import math
 import re
 from pathlib import Path
 
@@ -116,7 +117,7 @@ def test_the_sample_follows_the_contract(sample_objects):
     """The committed sample has the envelope and keeps every object type (D-011). The pipeline validates the full
     JSON Schema; here the parts the app relies on are checked without the pipeline's validator."""
     d = sample_objects
-    assert d["dataset"] == "objects" and d["schema"] == 4 and d["key"] == "satcat_id"   # 2: D-047; 3: D-067; 4: D-073
+    assert d["dataset"] == "objects" and d["schema"] == 5 and d["key"] == "satcat_id"   # 2: D-047; 3: D-067; 4: D-073; 5: D-084
     assert d["count"] == len(d["records"])
     ids = [r["satcat_id"] for r in d["records"]]
     assert ids == sorted(set(ids))
@@ -126,6 +127,29 @@ def test_the_sample_follows_the_contract(sample_objects):
     assert all(list(r) == required for r in d["records"])                      # same fields, same order
     assert all(isinstance(r["mission_category_labels"], list) for r in d["records"])
     assert all(isinstance(r["satellite_system_names"], list) for r in d["records"])
+
+
+def test_the_sample_carries_size_and_estimated_brightness(sample_objects):
+    """D-084 (schema 5): GCAT's sizes, and a standard magnitude wherever GCAT gives a Length and Diameter, matching the
+    published diffuse-sphere formula worked out here (Sun -26.74, albedo 0.175, phase function 2/(3 pi^2) at 90
+    degrees, range 1e6 m); null otherwise, never guessed."""
+    records = sample_objects["records"]
+    # GCAT's 0 m (no size) is published as null: shown as unknown (owner, 7 Dec 2026: "Show as unknown")
+    assert all(r[f] is None or r[f] > 0 for r in records for f in ("length_m", "diameter_m", "span_m"))
+    detail = json.loads(gzip.decompress((APP_DATA_DIR / "object_detail.json.gz").read_bytes()))["records"]
+    assert all(r["span_m"] is None or r["span_m"] > 0 for r in detail)
+    checked = 0
+    for r in records:
+        length, diameter = r["length_m"], r["diameter_m"]
+        if length and diameter and length > 0 and diameter > 0:
+            area = length * diameter
+            expected = -26.74 - 2.5 * math.log10(0.175 * area * 2 / (3 * math.pi ** 2)) + 5 * math.log10(1e6)
+            assert abs(r["estimated_standard_magnitude"] - expected) <= 0.051, r["satcat_id"]
+            checked += 1
+        else:
+            assert r["estimated_standard_magnitude"] is None, r["satcat_id"]
+    assert checked > len(records) // 2
+    assert any(r["estimated_standard_magnitude"] is None for r in records)   # e.g. debris and UNKNOWN objects
 
 
 def test_the_detail_sample_follows_the_contract_and_is_served(client, sample_objects):

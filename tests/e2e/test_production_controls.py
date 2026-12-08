@@ -318,8 +318,10 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     contracts = APP_DATA_DIR.parents[1] / "app" / "contracts"
     schema = json.loads((contracts / "objects.schema.json").read_text("utf-8"))
     detail = json.loads((contracts / "object_detail.schema.json").read_text("utf-8"))["$defs"]["record"]["properties"]
-    # a field both files carry (operator_group_name, D-073) comes once, in object_detail's place
-    fields = [f for f in schema["$defs"]["record"]["properties"] if f not in detail or f == "satcat_id"]
+    # a field both files carry (operator_group_name, D-073) comes once, in object_detail's place; a field kept out of
+    # the download on purpose (estimated_standard_magnitude, rank only for now, D-084) is not in it
+    fields = [f for f in schema["$defs"]["record"]["properties"]
+              if (f not in detail or f == "satcat_id") and f != "estimated_standard_magnitude"]
     assert list(got.columns[:len(fields)]) == fields
     notes = body.decode("utf-8-sig")
     assert "USSPACECOM via Space-Track.org" in notes and "GCAT (J. McDowell, planet4589.org)" in notes

@@ -49,6 +49,11 @@ with cte_fct__gp_elements as (
         , primary_satellite_system_name
         , satellite_system_names
         , flag_space_station
+        , length_m
+        , diameter_m
+        , span_m
+        , shape
+        , estimated_standard_magnitude
     from {{ ref('fct__satellite_master') }}
 )
 
@@ -88,6 +93,13 @@ with cte_fct__gp_elements as (
         , sat.primary_satellite_system_name
         , sat.satellite_system_names
         , coalesce(sat.flag_space_station, 0) as flag_space_station   -- no satellite-mart row: not flagged
+        -- GCAT's size and the brightness estimated from it, for the Passes page (D-084). GCAT gives 0 when it has
+        -- no size (most debris): shown as unknown (null); the warehouse keeps GCAT's value as published
+        , nullif(sat.length_m, 0) as length_m
+        , nullif(sat.diameter_m, 0) as diameter_m
+        , nullif(sat.span_m, 0) as span_m
+        , sat.shape
+        , sat.estimated_standard_magnitude
     from cte_fct__gp_elements as gp
     left join cte_fct__satellite_master as sat
         on gp.satcat_id = sat.satcat_id
@@ -144,6 +156,11 @@ with cte_fct__gp_elements as (
         , cast(primary_satellite_system_name as varchar) as primary_satellite_system_name
         , cast(coalesce(satellite_system_names, []) as varchar[]) as satellite_system_names
         , cast(flag_space_station as integer) as flag_space_station
+        , cast(length_m as double) as length_m
+        , cast(diameter_m as double) as diameter_m
+        , cast(span_m as double) as span_m
+        , cast(shape as varchar) as shape
+        , cast(estimated_standard_magnitude as double) as estimated_standard_magnitude
     from cte_tracked_objects
 )
 

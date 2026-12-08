@@ -204,6 +204,12 @@ Start, end and precision of the GCAT date range of `end_transmission_date` (GCAT
 Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__estimated_standard_magnitude %}
+An estimate of how bright the object looks from 1,000 km when half lit by the Sun (its "standard magnitude"; lower is brighter), from its size in GCAT (Length × Diameter), treated as a matt sphere of albedo 0.175 (NASA ODPO's method). E.g. 3.8 for the ISS (NORAD 25544, Zarya module only); 11.1 for the cubesat DUPLEX.
+
+Source: SatTrack-derived: see `int__jsr__satellite_catalogue`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 18).
+{% enddocs %}
+
 {% docs col__expected_name_string %}
 The text a CelesTrak group member's name must contain to fit the group: the group's member-name prefix, else the most common leading word of its members' names. E.g. `TDRS` for `tdrss`; `STARLINK` for `starlink`.
 

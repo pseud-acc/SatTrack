@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.sattrackapp.com/contracts/objects.schema.json",
   "title": "SatTrack objects dataset",
-  "description": "Every tracked object with its OMM element set and the fields the app filters on (docs/app-data-contract.md, decisions D-009 to D-011). Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Schema 2 (D-047): constellation replaced by satellite_constellation_name, primary_satellite_system_name and satellite_system_names.",
+  "description": "Every tracked object with its OMM element set and the fields the app filters on (docs/app-data-contract.md, decisions D-009 to D-011). Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Any change to the record shape raises the schema number: an added field (as D-073 and D-084 did), a renamed one or one whose meaning changes. Schema 2 (D-047): constellation replaced by satellite_constellation_name, primary_satellite_system_name and satellite_system_names.",
   "type": "object",
   "additionalProperties": false,
   "required": ["dataset", "schema", "count", "generated_at", "run_id", "key", "attribution", "caution", "records"],
   "properties": {
     "dataset": {"const": "objects"},
-    "schema": {"const": 4, "description": "3 since D-067: orbit_class has new edges and HEO became VHEO; flag_highly_elliptical added. 4 since D-073: operator_group_name added."},
+    "schema": {"const": 5, "description": "3 since D-067: orbit_class has new edges and HEO became VHEO; flag_highly_elliptical added. 4 since D-073: operator_group_name added. 5 since D-084: length_m, diameter_m, span_m, shape and estimated_standard_magnitude added."},
     "count": {"type": "integer", "minimum": 0, "description": "Number of records; equals the length of records."},
     "generated_at": {"type": "string", "format": "date-time", "description": "When the export wrote the file (UTC)."},
     "run_id": {"type": ["string", "null"], "description": "Pipeline run that built the tracking mart."},
@@ -21,6 +21,7 @@
     "nullable_text": {"type": ["string", "null"]},
     "labels": {"type": "array", "items": {"type": "string"}, "description": "Always a list; empty when there are none."},
     "angle": {"type": "number", "minimum": 0, "maximum": 360},
+    "size_m": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "Metres, as GCAT gives it; null when GCAT gives no size (its 0, shown as unknown: owner, D-084) or does not list the object."},
     "record": {
       "type": "object",
       "additionalProperties": false,
@@ -31,7 +32,8 @@
         "classification_type", "orbital_period",
         "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "operator_group_name", "launch_year", "mission_category_labels",
         "ownership_class_labels", "launch_vehicle_brand", "site_location_country", "satellite_constellation_name",
-        "primary_satellite_system_name", "satellite_system_names", "flag_space_station"
+        "primary_satellite_system_name", "satellite_system_names", "flag_space_station",
+        "length_m", "diameter_m", "span_m", "shape", "estimated_standard_magnitude"
       ],
       "properties": {
         "satcat_id": {"type": "integer", "minimum": 1, "description": "Catalogue number (NORAD_CAT_ID); the key."},
@@ -66,7 +68,12 @@
         "satellite_constellation_name": {"$ref": "#/$defs/nullable_text", "description": "The constellation the object belongs to (near-identical satellites working together), e.g. Starlink or Sentinel-2; null when none (D-047). Credit: Constellation groups: CelesTrak (Dr T.S. Kelso)."},
         "primary_satellite_system_name": {"$ref": "#/$defs/nullable_text", "description": "The satellite system the object was built for, e.g. GPS; null when none (D-047)."},
         "satellite_system_names": {"$ref": "#/$defs/labels", "description": "Every satellite system the object belongs to, primary first, then systems it hosts a payload for (e.g. Search & Rescue (SARSAT), EGNOS); empty when none (D-047)."},
-        "flag_space_station": {"type": "integer", "enum": [0, 1], "description": "1 when the object is in CelesTrak's Space Stations group (the ISS and Tiangong modules and visiting spacecraft), else 0 (D-043). Credit: Constellation groups: CelesTrak (Dr T.S. Kelso)."}
+        "flag_space_station": {"type": "integer", "enum": [0, 1], "description": "1 when the object is in CelesTrak's Space Stations group (the ISS and Tiangong modules and visiting spacecraft), else 0 (D-043). Credit: Constellation groups: CelesTrak (Dr T.S. Kelso)."},
+        "length_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Length: the longest dimension of the main body of the object in metres, e.g. 12.6 for the ISS Zarya module (NORAD 25544); null when GCAT gives no size (0, e.g. most debris) or does not list the object. Credit: GCAT (J. McDowell)."},
+        "diameter_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Diameter: the second longest dimension of the main body in metres, e.g. 4.2 for Zarya; null as length_m. Credit: GCAT (J. McDowell)."},
+        "span_m": {"$ref": "#/$defs/size_m", "description": "GCAT satcat Span: the largest dimension of the entire object across all appendages (booms, solar arrays, antennae) in metres, e.g. 23.9 for Zarya; null as length_m. Credit: GCAT (J. McDowell)."},
+        "shape": {"$ref": "#/$defs/nullable_text", "description": "GCAT satcat Shape: the approximate shape of the object, e.g. Cyl + 2 Pan (a cylinder with two panels) for Zarya; null when GCAT gives none. Credit: GCAT (J. McDowell)."},
+        "estimated_standard_magnitude": {"type": ["number", "null"], "minimum": -10, "maximum": 30, "description": "An estimate of how bright the object looks from 1,000 km when half lit by the Sun (its standard magnitude; lower is brighter), from GCAT Length x Diameter as a matt sphere of albedo 0.175 (NASA ODPO), rounded to 0.1 (D-084). E.g. 3.8 for the ISS (Zarya module only), 11.1 for DUPLEX. Null when GCAT gives no size."}
       }
     }
   }

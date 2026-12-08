@@ -59,7 +59,7 @@ Every dataset is one JSON document:
 | Field | Meaning |
 |---|---|
 | `dataset` | The dataset's name; also its file name and URL (`/data/<dataset>.json`) |
-| `schema` | Version of the record shape. Additive changes keep it; renaming a field or changing its meaning raises it, and a reader rejects a version it doesn't know |
+| `schema` | Version of the record shape. Any change to it raises the number: an added field (as D-073 and D-084 did), a renamed one or one whose meaning changes; a reader rejects a version it doesn't know |
 | `count` | Number of records; a reader checks it equals `len(records)` |
 | `generated_at` | When the export wrote the file (UTC) |
 | `run_id` | The pipeline run that built the data (the tracking mart's run, for `objects`) |
@@ -80,7 +80,7 @@ Every dataset is one JSON document:
   before it built them) or its records fail their checks, it alone is left out of that run's files and named, with
   the reason, in the export manifest's `skipped_datasets`. A reader of an optional dataset must cope with a 404.
 
-## `objects` (schema 3)
+## `objects` (schema 5)
 
 Written by `pipeline/transform/analyses/app_export/app__objects.sql` through `scripts/export_app_csvs.py`.
 One record per object in the Space-Track GP feed with a full element set, of every type (D-011). Elements come
@@ -122,6 +122,10 @@ enrichment next succeeds.
 | `satellite_constellation_name` | string | yes | `fct__satellite_master.satellite_constellation_name`: the constellation (near-identical satellites working together), from CelesTrak's groups or the ad-hoc seed (D-047), e.g. `Starlink`, `Sentinel-2`; null when none. Anything that shows it carries the credit "Constellation groups: CelesTrak (Dr T.S. Kelso)" |
 | `primary_satellite_system_name` | string | yes | `fct__satellite_master.primary_satellite_system_name`: the satellite system the object was built for (D-047), e.g. `GPS`; null when none |
 | `satellite_system_names` | array of strings | no (may be `[]`) | `fct__satellite_master.satellite_system_names`: every system, primary first, then hosted ones (e.g. `Search & Rescue (SARSAT)`, `EGNOS`) |
+| `flag_space_station` | integer | no | `fct__satellite_master.flag_space_station`: 1 when the object is in CelesTrak's Space Stations group (D-043), else 0 |
+| `length_m`, `diameter_m`, `span_m` | number | yes | `fct__satellite_master`: GCAT satcat `Length` (longest dimension of the main body), `Diameter` (second longest) and `Span` (largest dimension across all appendages), in metres, e.g. 12.6, 4.2 and 23.9 for the ISS Zarya module. Null when GCAT gives no size (it writes 0, e.g. for most debris; the export turns that into null so it shows as unknown, while the warehouse keeps GCAT's 0) or does not list the object (D-084) |
+| `shape` | string | yes | `fct__satellite_master.shape`: GCAT satcat `Shape`, e.g. `Cyl + 2 Pan` (D-084) |
+| `estimated_standard_magnitude` | number | yes | `fct__satellite_master.estimated_standard_magnitude`: how bright the object looks from 1,000 km when half lit by the Sun (phase angle 90°), estimated from `length_m` × `diameter_m` as a matt sphere of albedo 0.175 (NASA ODPO); lower is brighter; rounded to 0.1; null when GCAT gives no size (D-084) |
 
 Schema 2 (D-047, 25 Nov 2026) replaced schema 1's `constellation` (CelesTrak's constellation or operator group, D-026)
 with the three fields above; a reader that knows only schema 1 rejects the file, as the contract requires.
@@ -134,6 +138,11 @@ column `OrbitClass` carries the same five codes.
 
 Schema 4 (D-073, 5 Dec 2026) added `operator_group_name`, which the globe's "Colour by" reads. Nothing else changed;
 the app hides the Operator choice while it is served an older file.
+
+Schema 5 (D-084, 7 Dec 2026) added GCAT's size (`length_m`, `diameter_m`, `span_m`, `shape`) and
+`estimated_standard_magnitude`, which the Passes page (roadmap 7.1) uses to rank passes by brightness; it is not shown
+to users or in the list download for now (owner: "Rank only, for now"). Nothing else changed. The apparent magnitude during a pass follows from it, the range and the phase angle (formula in D-084). A
+reader of an older file finds the fields absent and must cope (no estimate).
 
 **Using it in the browser.** satellite.js's `json2satrec` takes the OMM keywords in capitals. The element fields'
 names are those keywords in lower case, so the browser builds the OMM record by uppercasing them (`mean_motion` →
@@ -171,7 +180,8 @@ query: `pipeline/transform/analyses/app_export/app__object_detail.sql`. Field gr
   `owner_country_codes`.
 - **Launch:** `launch_date` with `launch_datetime_precision`, `site_code`, `site_name`, `site_latitude`,
   `site_longitude`, `launch_vehicle_type`, `launch_vehicle_family`, `flight_id`.
-- **Physical:** `mass_kg` (with `flag_mass_estimated`), `dry_mass_kg`, `span_m`; bus, shape, dimensions, power and
+- **Physical:** `mass_kg` (with `flag_mass_estimated`), `dry_mass_kg`, `span_m` (null where GCAT gives 0, no size:
+  D-084); bus, shape, dimensions, power and
   payload are added in plan 5.1.
 - **Status:** `operational_status` with `operational_status_source`, `flag_still_operating`,
   `flag_still_transmitting`, `end_operation_date` and `end_transmission_date` with their precision, `end_of_life_code`.
