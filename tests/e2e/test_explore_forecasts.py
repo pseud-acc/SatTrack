@@ -88,7 +88,10 @@ def test_every_map_dot_selects_its_object_by_click_and_by_keyboard(page, base_ur
             dot.focus()
             page.keyboard.press("Enter")
         else:
-            dot.click(force=True)       # a neighbouring dot or ring may overlap it
+            # a real click, with Playwright's checks: scrolled into view, settled, and the dot itself on top. force=True
+            # skipped the settled check, so a dot below the fold was sometimes clicked where it had been before the
+            # page finished moving, and another object took the click (issue #146)
+            dot.click()
         expect(page.locator(f'#fx-timeline button.x-fx-row[data-fx-pick="{sid}"]')).to_have_attribute("aria-pressed", "true")
         assert shown_object(page) == (sid, sid)
     assert page.errors == []
