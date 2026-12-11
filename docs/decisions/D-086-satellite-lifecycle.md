@@ -85,7 +85,7 @@ field.
 | Identity | `jcat`, `satcat_id`, `cospar_id`, `gcat_name`, `sat_type`, `sat_type_class` | `int__jsr__satellite_current` |
 | Launch | `gcat_launch_date`, `gcat_launch_date_start`, `gcat_launch_date_end`, `gcat_launch_date_precision` | `int__jsr__satellite_current` (GCAT `LDate`) |
 | End of operation (payloads) | `flag_still_operating`, `end_operation_date` (+ `_start`, `_end`, `_precision`), `flag_still_transmitting`, `end_transmission_date` (+ `_start`, `_end`, `_precision`), `operational_status` | `int__jsr__satellite_status` (GCAT psatcat `TOp`, `TDate`; the status rule of 25 Oct 2026) |
-| Descent and how it ended | `flag_gcat_in_orbit`, `descent_date` (+ `_start`, `_end`, `_precision`), `orbit_end_kind` (`in_orbit`, `came_down_to_earth`, `other_end`), `reentry_status_code` (when it came down to Earth), `current_status` (GCAT's wording, e.g. "Impacted Luna") | `int__jsr__satellite_current` (GCAT `DDate`, `ExpandedStatus`); `int__jsr__satellite_reentry` |
+| Descent and how it ended | `flag_gcat_in_orbit`, `descent_date` (+ `_start`, `_end`, `_precision`), `orbit_end_kind` (`in_orbit`, `came_down_to_earth`, `other_end`; `lost` added by decision 11), `flag_earth_orbit` (decision 9), `reentry_status_code` (when it came down to Earth), `current_status` (GCAT's wording, e.g. "Impacted Luna") | `int__jsr__satellite_current` (GCAT `DDate`, `ExpandedStatus`); `int__jsr__satellite_reentry` |
 | Owner and operator | `owner_code`, `operator_name`, `operator_group_name`, `owner_state_code`, `owner_country` (point 5) | `int__jsr__satellite_catalogue`, `int__jsr__org_satellite_org_lists` (D-061), `int__xsrc__geo_state_country` |
 | Mass | `mass_kg`, `flag_mass_estimated` (point 7) | `int__jsr__satellite_catalogue` (GCAT satcat `Mass`, `MassFlag`) |
 | Programme | `satellite_program`, `satellite_program_family`, `mission_details_source` (`own`, `inherited_parent`, `none`) | `int__jsr__satellite_status` (GCAT psatcat `Program`; a stage or debris takes its parent payload's) |
@@ -289,7 +289,9 @@ Measured on 10 Dec 2026, read only, on local warehouse copies; nothing fetched a
   decision.
 
 ## Revisit when
-- The owner wants families split as CelesTrak splits them (Iridium against Iridium NEXT; decision 1's other variant).
+- A family's programmes resolve to two CelesTrak names other than Iridium's, or Sentinel's programme gains a
+  majority name (decision 10's split rule starts to act elsewhere).
+- GCAT adds a wording for objects in orbit that the `flag_earth_orbit` rule does not know (decision 11's test warns).
 - A family's CelesTrak display name changes between runs (its in-orbit majority moved).
 - The phone parse test of the per-object file fails (decision 4: move to the monthly summary).
 - GCAT changes the Current Catalog's columns or `DDate` rule, or starts giving debris a mass.
@@ -349,8 +351,8 @@ accepts it as a whole.
      GCAT's "Flock" shows as "PlanetScope"; a family with nothing left in orbit keeps GCAT's name;
    - the table stores both names (`satellite_program_family` and the display name); no hand-kept list; the mapping is
      tested each run (an accepted-values or change warning, as D-047).
-   The variant that also splits families CelesTrak keeps apart (Iridium against Iridium NEXT) was not chosen: those
-   stay merged for now (Revisit when). Because the display name comes from CelesTrak, the mart is no longer GCAT-only
+   The variant that also splits families CelesTrak keeps apart (Iridium against Iridium NEXT) was not chosen at
+   first; the follow-up decision 10 below splits them after all. Because the display name comes from CelesTrak, the mart is no longer GCAT-only
    for that one column: it reads the tracker's constellation through the GP feed, and any dataset that shows the name
    carries "Constellation groups: CelesTrak (Dr T.S. Kelso)" beside GCAT's citation (D-026, D-047).
 2. **Partial dates: a separate "month not known" band** (open point 2). A date known only to the year (or quarter,
@@ -392,26 +394,71 @@ definition; deep-space categories (DSO, CLO, EEO) are shells only in name. The t
 MEO, GSO, GEO, VHEO, by period from Space-Track's elements) are a different set of edges: GCAT splits LEO at 600 km
 and has no GSO, so the two views' shells won't match one to one, and each page must say whose they are.
 
+### Follow-up decisions (11 Dec 2026)
+Given by the owner through the question dialog in the main session, the same day, after the points below were raised.
+They settle three of them; the record stays **Proposed**.
+
+10. **Naming rule and Iridium: "Split by GCAT programme".** A strict majority of the tracked members (objects in the
+    GP feed) decides the CelesTrak display name, and a family that spans two CelesTrak constellations is split by
+    GCAT's finer programme field (psatcat `Program`, "This field identifies groups of related satellites", pcols.html),
+    so first-generation Iridiums stay "Iridium" and the new ones show as "Iridium NEXT". This replaces decision 1's
+    "merged families stay merged" and its revisit trigger. **The rule in data terms**, applied to each GCAT programme
+    (`satellite_program`), no hand-kept list:
+    - a programme with tracked members takes the CelesTrak constellation name that more than half of its tracked
+      members carry (`satellite_constellation_name` in `fct__satellite_master`, joined by `jcat`); with no such name,
+      it takes GCAT's family name;
+    - a programme with no tracked members (all came down, or never numbered) takes its family's name: the CelesTrak
+      name that more than half of the family's tracked members carry, else GCAT's family name;
+    - so a family is split exactly when its programmes resolve to different names; the mart keeps
+      `satellite_program`, `satellite_program_family` and the display name side by side.
+    **Which families it splits** (27 Nov 2026 files, payloads of the standard catalogue; tracked = in the GP feed):
+
+    | Family | Programme | Payloads | Tracked | CelesTrak names among tracked | Display name |
+    |---|---|---|---|---|---|
+    | Iridium | Iridium | 96 | 27 | none 27 | Iridium (GCAT) |
+    | Iridium | Iridium Next | 80 | 80 | Iridium NEXT 80 | Iridium NEXT |
+
+    Iridium is the only family split. Every other family with a CelesTrak name resolves to one name across its
+    programmes: Flock (7 programmes, 666 payloads; Flock-4 120 of 120 and Flock Dove 1 of 1 tracked as PlanetScope;
+    Flock-1, -2 and -3, none tracked, take the family's PlanetScope); Starlink (21 programmes; the two with none
+    tracked, Starlink 0.9 and Starlink 0, take Starlink); Globalstar (Globalstar 3 of 60 named, Globalstar-2 33 of 33,
+    both "Globalstar"); Orbcomm (6 of 41, 8 of 17, 0 of 3 named: all keep GCAT's "Orbcomm"); Qianfan (Qianfan 274 of
+    274; Qianfan DTC 0 of 1 keeps GCAT's "Qianfan"); HWD, Kuiper, OneWeb (one programme each). Two cases the rule
+    can't help: **Sentinel** is one GCAT programme ("Sentinel", 13 payloads) whose tracked members carry Sentinel-1
+    (4), Sentinel-2 (3) and Sentinel-3 (3), with 3 unnamed, so no majority and it stays "Sentinel"; and the
+    one-member family **EUHT** (programme EUHT, tracked as Qianfan) shows as "Qianfan", which is CelesTrak's own
+    membership. Note that the first-generation Iridiums carry no CelesTrak constellation at all (27 tracked, none
+    named), so Iridium splits because one programme has a name and the other has none, not because it spans two
+    CelesTrak constellations.
+    *Build proposal, not ruled on:* when CelesTrak's groups are missing for a run, keep the last good mapping rather
+    than falling back to GCAT's names for every family (as a failing build keeps the last good data).
+11. **"Lost" objects: "Own band, not in orbit".** "Lost" is a state of its own: not counted as in Earth orbit, not
+    counted as come down, shown as a separate "lost" figure so the totals still add up to GCAT's. In the mart:
+    - `orbit_end_kind` gains the value `lost`, set when GCAT's Current Catalog wording (`current_status`) is "Lost",
+      whatever `DDate` says. Values: `in_orbit`, `lost`, `came_down_to_earth`, `other_end`. Order of the rule:
+      came down to Earth (in `int__jsr__satellite_reentry`), then lost, then in orbit (`DDate` blank), then other end.
+      On the 27 Nov files: 1,211 lost (1,185 with `DDate` blank, 26 with a `DDate`, which were "other end" before).
+    - `flag_earth_orbit` is 1 only for `in_orbit` objects whose wording is "In Earth orbit" (34,319), or "Docked with
+      <object>" (13) or "Attached to <object>" (78) when that host object is itself in Earth orbit (one step through
+      the wording's GCAT catalogue number, in the same table); 0 for lost objects and every other wording ("In solar
+      orbit" 207, "In Mars orbit" 16, "In lunar orbit" 15, "In SEL1 orbit" 8, ...).
+    - A test warns on any `current_status` wording the rule does not know (D-064's guard), so a new GCAT wording is
+      seen at the next run and is never silently counted as Earth orbit.
+12. **Country: the current `State`.** The growth view's country uses GCAT's current `State` (currentcat `State`,
+    `current_owner_state_code`), matching the choice to chart by current owner (decision 5). Both the launch `State`
+    (`owner_state_code`) and the current one stay in the table and in the CSV. On the 27 Nov files the current `State`
+    is present for all 71,886 objects (the launch `State` lacks the 392 with no satcat row) and resolves to a country
+    for 71,517; the 369 left are international bodies and other non-country codes (I-ESA 175, I-EU 42, UNK 37, I-EUM 25,
+    HK 21, ...), labelled as the organisation (decision 6). The two differ for 157 objects (e.g. I-INT to US 53:
+    Intelsat's satellites under their later US owner).
+
 **Points the decisions leave for the build (raised 11 Dec 2026, not yet put to the owner):**
-- *"Most of the family's in-orbit members".* Read as a strict majority of all the family's members in the GP feed
-  (with or without a CelesTrak name), the rule renames Flock, HWD, Kuiper, OneWeb, Qianfan and Starlink, and keeps
-  GCAT's name for Globalstar (36 of 93), Orbcomm (14 of 61) and Sentinel (4 of 13 at most), which is right. But it
-  names the whole Iridium family "Iridium NEXT" (80 of 107), including the first-generation Iridiums of 1997 to 2002
-  (176 payloads in all): a merged family under the newer constellation's name. Read as "the most common name among
-  members that have one", Sentinel would become "Sentinel-1" and Globalstar and Orbcomm would take CelesTrak's name
-  from a minority. The build needs the strict-majority reading, and Iridium needs either the split variant or a
-  minimum share well above 75%.
-- *Names that move.* The display name follows today's fleet, so a family's history can be renamed when its in-orbit
-  majority changes (or when the CelesTrak groups are missing for a run, when every family would fall back to GCAT's
-  name). The fallback should keep the last good mapping, as a failing build keeps the last good data.
-- *Current owner and country.* Charts group by the current owner, but `operator_group_name` (D-061) and the tracker
-  are built on the owner at launch: 446 payloads changed organisation, so the growth view and the tracker will name a
-  different operator for them. The operator group map is keyed by organisation code, so it can be applied to the
-  current owner too. Decision 6 doesn't say whose `State` gives the country: the launch `State` and the current one
-  differ for 156 payloads. The current one would match decision 5.
-- *The wording rule for `flag_earth_orbit`.* GCAT's 98 wordings include "Lost" (1,185, nearly all with an Earth
-  orbit category) and "Docked with ..." and "Attached to ..." (in Earth orbit). The rule must say whether "Lost" counts
-  as Earth orbit; a fixed rule over GCAT's wording needs D-064's guard (a test that warns on a new wording).
+- *Names that move.* The display name follows today's fleet, so a family's history can be renamed when its tracked
+  majority changes. Together with the last-good-mapping proposal under decision 10.
+- *Current owner and the tracker's operator.* Charts group by the current owner, but `operator_group_name` (D-061) and
+  the tracker are built on the owner at launch: 446 payloads changed organisation, so the growth view and the tracker
+  will name a different operator for them. The operator group map is keyed by organisation code, so it can be applied
+  to the current owner too.
 
 ## Related
 D-002, D-009 to D-011, D-026, D-047, D-060, D-061, D-064, D-075, D-084; roadmap 7.3, 7.5b; the planned fleet growth
