@@ -13,7 +13,13 @@ view, each with a line saying what it is), Sources and FAQ; About added after FA
 The ids navbar-toggler, navbar-collapse, nav-home, nav-viz, nav-explore, nav-sources, nav-faq and nav-about are used by app/callbacks/callback_navbar.py and the
 tests; keep them. Passes (roadmap 7.1, D-081; owner, 7 Dec 2026: "a new top-bar tab beside Home and Tracker") sits
 after Tracker, with the id nav-passes.
+
+Look refresh (owner, 11 Dec 2026: "drop down for explore is getting a bit too long"): five fixed sections, so the bar
+never grows as tools are added. Tracker, Passes, Events (the re-entry pages), Explore (the index and its views, names
+only) and Data (Sources, FAQ, About). The brand is the way home and keeps the id nav-home. Only pages that exist are
+linked. New ids: nav-events, nav-data.
 """
+import os
 
 ## Packages
 from dash import html
@@ -21,6 +27,43 @@ import dash_bootstrap_components as dbc
 
 from app.core.state import get_app_data
 from app.layouts.layout_pages import explore_links
+
+PREVIEW_ENV = "SATTRACK_DESIGN_PREVIEW"   # "1": show the Preview control (theme and font), local design previews only
+
+
+def _item(key, title, href, **extra):
+    return dbc.DropdownMenuItem(title, href=href, id=f"nav-{key}", className="st-menu-item", **extra)
+
+
+def events_links():
+    """(key, title, href) for the Events menu: the re-entry pages the data in use has (D-075, D-077)."""
+    data = get_app_data()["data"]
+    if "reentries" not in data.get("explore_html", {}):
+        return []
+    out = [("explore-reentries", "Re-entries", "/explore/reentries")]
+    if data.get("forecasts") is not None:
+        out += [("events-soon", "Coming down soon", "/explore/reentries/soon"),
+                ("events-history", "Re-entry history", "/explore/reentries/history")]
+    return out
+
+
+def preview_control():
+    """PREVIEW ONLY: the theme and font switcher (assets/12_preview.js, assets/03_tokens_preview.css)."""
+    if os.environ.get(PREVIEW_ENV) != "1":
+        return None
+    def pick(name, label, options):
+        return html.Label([label, html.Select([html.Option(text, value=value) for value, text in options],
+                                              id=f"st-preview-{name}", **{"data-preview": name})])
+    return html.Details([
+        html.Summary("Preview"),
+        html.Div([
+            pick("theme", "Colour theme", [("ink", "C · Near-black with teal"), ("slate", "B · Black, slate and blue"),
+                                           ("navy", "Today's navy and teal")]),
+            pick("font", "Font", [("source", "Source Sans 3"), ("inter", "Inter"), ("plex", "IBM Plex Sans")]),
+            html.P("Design preview only. The choice is kept in this browser.", className="st-preview-note"),
+        ], className="st-preview-box"),
+    ], className="st-preview", id="st-preview")
+
 
 
 def data_freshness():
@@ -46,38 +89,45 @@ def create_navbar():
         className="st-fresh d-none d-md-inline-flex",
         id="nav-freshness",
     ) if freshness else None
+    events = events_links()
+    explore = [(key, "All views" if key == "summary" else title, href)
+               for key, title, href, _ in explore_links() if key != "reentries"]
 
     navbar = dbc.Navbar(
         dbc.Container(
             [
-                # Brand: a small orbit mark and the name
-                html.A(
+                # Brand: a small orbit mark and the name; the way to the home page
+                dbc.NavLink(
                     [html.Span(className="st-mark", **{"aria-hidden": "true"}), "SatTrack"],
-                    href="/",
+                    href="/", id="nav-home",
                     className="st-brand navbar-brand",
                 ),
+
+                preview_control(),
 
                 # Menu button on phones
                 dbc.NavbarToggler(id="navbar-toggler", n_clicks=0, className="st-toggler"),
 
-                # Page links (collapsed into the menu on phones)
+                # The five sections (collapsed into the menu on phones)
                 dbc.Collapse(
                     dbc.Nav(
                         [
-                            dbc.NavItem(dbc.NavLink("Overview", href="/", id="nav-home")),
                             dbc.NavItem(dbc.NavLink("Tracker", href="/sat_visualisation", id="nav-viz")),
                             dbc.NavItem(dbc.NavLink("Passes", href="/passes", id="nav-passes")),
+                            # Hidden, not removed, when the data has no re-entry pages (the callback sets its class)
                             dbc.DropdownMenu(
-                                [dbc.DropdownMenuItem(
-                                    [html.Span(title, className="st-menu-title"),
-                                     html.Span(text, className="st-menu-text")],
-                                    href=href, id=f"nav-explore-{key}", className="st-menu-item")
-                                 for key, title, href, text in explore_links()],
+                                [_item(key, title, href) for key, title, href in events],
+                                label="Events", nav=True, in_navbar=True, id="nav-events",
+                                className="st-nav-menu" + ("" if events else " d-none")),
+                            dbc.DropdownMenu(
+                                [_item(f"explore-{key}", title, href) for key, title, href in explore],
                                 label="Explore", nav=True, in_navbar=True, id="nav-explore",
                                 className="st-nav-menu"),
-                            dbc.NavItem(dbc.NavLink("Sources", href="/sources", id="nav-sources")),
-                            dbc.NavItem(dbc.NavLink("FAQ", href="/faq", id="nav-faq")),
-                            dbc.NavItem(dbc.NavLink("About", href="/about", id="nav-about")),
+                            dbc.DropdownMenu(
+                                [_item("sources", "Sources", "/sources"), _item("faq", "FAQ", "/faq"),
+                                 _item("about", "About", "/about")],
+                                label="Data", nav=True, in_navbar=True, id="nav-data",
+                                className="st-nav-menu"),
                         ],
                         className="st-nav",
                         navbar=True,

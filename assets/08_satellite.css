@@ -11,12 +11,12 @@
 .x-frame .x-sat-dl { display: grid; grid-template-columns: minmax(120px, 30%) 1fr; gap: 8px 16px; margin: 0; }
 .x-frame .x-sat-dl dt { color: var(--muted); font-weight: 400; }
 .x-frame .x-sat-dl dd { margin: 0; overflow-wrap: anywhere; }
-.x-frame .x-sat-from { color: var(--muted); font-size: 14px; }
-.x-frame .x-sat-unsure { color: var(--st-warn); font-size: 14px; }
+.x-frame .x-sat-from { color: var(--muted); font-size: var(--st-fs-sm); }
+.x-frame .x-sat-unsure { color: var(--st-warn); font-size: var(--st-fs-sm); }
 .x-frame .x-sat-cite { margin: 0 0 12px; max-width: 70ch; overflow-wrap: anywhere; user-select: all; }
 .x-frame .x-sat .x-srcline a { color: var(--accent-hi); }
 @media (max-width: 700px) {
   .x-frame .x-sat-dl { grid-template-columns: 1fr; gap: 0; }
-  .x-frame .x-sat-dl dt { font-size: 13px; margin-top: 10px; }
+  .x-frame .x-sat-dl dt { font-size: var(--st-fs-sm); margin-top: 10px; }
   .x-frame .x-sat-dl dt:first-child { margin-top: 0; }
 }

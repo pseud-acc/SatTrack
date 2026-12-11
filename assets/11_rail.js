@@ -1,0 +1,88 @@
+/* The tracker's tool rail and drawer (look refresh, 11 Dec 2026). The rail's buttons are the filter panel's own tab
+   buttons (Filter, Colour, Find: app/layouts/components/filter_sidebar.py), so the pane shown is still set by the
+   panel's callback. This file only opens and closes the drawer the panes sit in:
+   - a rail button opens the drawer on its pane; pressing the open pane's button again closes it;
+   - Close and Esc close it; one drawer at a time;
+   - the drawer and the record card are never open together (the card goes to its pill; a new selection closes the
+     drawer), so the panels never cover more than the owner's 1/5 of the view;
+   - on phones the drawer is a bottom sheet: it opens small, and More / Less or a drag on its top makes it taller,
+     shorter or closes it.
+   State is three things on <body>: the class st-drawer-open, data-drawer (the pane) and the class st-drawer-tall.
+   Loaded on every page (Dash serves assets/ everywhere); it does nothing without the rail. */
+(function () {
+  "use strict";
+  var body = document.body;
+  var TABS = ["filter", "colour", "find"];
+
+  function isOpen() { return body.classList.contains("st-drawer-open"); }
+
+  function setOpen(open, tab) {
+    body.classList.toggle("st-drawer-open", open);
+    if (!open) body.classList.remove("st-drawer-tall");
+    if (open) body.dataset.drawer = tab; else delete body.dataset.drawer;
+    TABS.forEach(function (key) {
+      var b = document.getElementById("panel-tab-" + key);
+      if (b) b.setAttribute("aria-expanded", String(open && key === tab));
+    });
+    if (open) {   // the record card gives way: it goes to its pill, and the satellite stays selected
+      var card = document.getElementById("sattrack-select"), min = document.getElementById("sattrack-select-minimise");
+      if (card && !card.hidden && min) min.click();
+      var drawer = document.getElementById("tool-drawer");
+      if (drawer) drawer.scrollTop = 0;
+    }
+    window.sattrackRail.open = open ? tab : null;
+  }
+
+  window.sattrackRail = { open: null, close: function () { setOpen(false); } };
+
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var tab = t.closest(".st-rail .st-tab");
+    if (tab) {
+      var key = tab.id.replace("panel-tab-", "");
+      if (isOpen() && body.dataset.drawer === key) setOpen(false); else setOpen(true, key);
+      return;
+    }
+    if (t.closest("#sheet-done")) { setOpen(false); return; }
+    if (t.closest("#drawer-size")) body.classList.toggle("st-drawer-tall");
+  }, true);
+
+  // Esc closes the open drawer first (in full screen too, where Esc otherwise leaves full screen)
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !isOpen()) return;
+    e.stopPropagation();
+    setOpen(false);
+  }, true);
+
+  // A satellite's card opening closes the drawer; leaving the tracker page clears the state
+  new MutationObserver(function (changes) {
+    if (!isOpen()) return;
+    for (var i = 0; i < changes.length; i++) {
+      var el = changes[i].target;
+      if (changes[i].type === "attributes" && el.id === "sattrack-select" && !el.hidden) { setOpen(false); return; }
+    }
+    if (!document.getElementById("tool-rail")) setOpen(false);
+  }).observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
+
+  // Phones: typing in the search box needs room for the list, so the sheet grows
+  document.addEventListener("focusin", function (e) {
+    if (isOpen() && e.target && e.target.closest && e.target.closest("#tool-drawer .st-search-input")) body.classList.add("st-drawer-tall");
+  });
+
+  // Phones: drag the sheet's top up for the taller sheet, down for the small one, down again to close
+  var drag = null;
+  document.addEventListener("pointerdown", function (e) {
+    var head = e.target && e.target.closest && e.target.closest("#drawer-head");
+    if (!head || e.target.closest("button")) return;
+    drag = { y: e.clientY, id: e.pointerId };
+  });
+  document.addEventListener("pointerup", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dy = e.clientY - drag.y;
+    drag = null;
+    if (dy < -30) body.classList.add("st-drawer-tall");
+    else if (dy > 30) { if (body.classList.contains("st-drawer-tall")) body.classList.remove("st-drawer-tall"); else setOpen(false); }
+  });
+  document.addEventListener("pointercancel", function () { drag = null; });
+})();

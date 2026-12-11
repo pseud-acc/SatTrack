@@ -242,6 +242,11 @@ def content_security_policy(app):
     Plotly 2D map and its blob: workers are gone since D-080. Styles allow 'unsafe-inline' because Dash components
     write style attributes and <style> elements."""
     third = SHELL_THIRD_PARTIES
+    if os.environ.get("SATTRACK_DESIGN_PREVIEW") == "1":
+        # PREVIEW ONLY (look refresh): the font switcher loads Inter and IBM Plex Sans from Google Fonts. Production
+        # allows no font or style host (D-044): a chosen font would be self-hosted like Source Sans 3.
+        third = {**third, "style-src": third["style-src"] + ["https://fonts.googleapis.com"],
+                 "font-src": third["font-src"] + ["https://fonts.gstatic.com"]}
     directives = {
         "default-src": ["'self'"],
         "script-src": ["'self'", "'wasm-unsafe-eval'", "'report-sample'"] + inline_script_hashes(app)

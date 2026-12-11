@@ -329,6 +329,8 @@ class Viewer {
     S.webgl = (() => { try { const gl = this.widget.scene.context._gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
     S.marks.viewer = performance.now();
+    this.widget.resize();
+    this.homeView(0);   // the opening view fitted to this view's shape (portrait: homeFactor)
 
     const m = await meta;
     S.marks.data = performance.now();
@@ -480,7 +482,14 @@ class Viewer {
     const fill = (box, heading) => {
       if (!box) return;
       box.replaceChildren();
-      if (heading) box.append(el("div", "st-key-title", `Coloured by ${COLOUR_BY[mode].title}`));
+      if (heading) {
+        const title = el("button", "st-key-title");
+        title.type = "button"; title.title = "Show or hide the colour key";
+        const words = el("span");
+        words.append(el("span", "st-key-by", "Coloured by "), document.createTextNode(COLOUR_BY[mode].title));
+        title.append(words);
+        box.append(title);
+      }
       for (const e of rows) {
         const row = el("div", "st-key-row"), sw = el("span", "st-key-swatch");
         sw.style.background = e.colour;
@@ -494,6 +503,16 @@ class Viewer {
       if (box && source) box.append(el("div", "st-key-source", source));
       // phones show the globe's key compact (owner, 5 Dec 2026: option A), with the source in a few words
       if (box && short && heading) box.append(el("div", "st-key-source-short", short));
+    }
+    if (this.keyEl) {
+      const phone = window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches;
+      const folded = this.keyFolded === undefined || this.keyMode !== mode ? phone && rows.length > 1 : this.keyFolded;
+      this.keyEl.classList.toggle("is-single", rows.length === 1);
+      this.keyFolded = folded; this.keyMode = mode;
+      this.keyEl.classList.toggle("is-folded", folded);
+      const t = this.keyEl.querySelector(".st-key-title");
+      if (t) t.setAttribute("aria-expanded", String(!folded));
+      S.keyFolded = folded;
     }
   }
 
@@ -896,7 +915,11 @@ class Viewer {
     panel.setAttribute("aria-label", "Globe status");
     this.statusEl = el("div", "sattrack-viewer-status", "Loading…");
     this.hintEl = el("div", "sattrack-viewer-hint");
-    const credits = el("div", "sattrack-viewer-credits");
+    // Sources (look refresh, 11 Dec 2026): the credits fold to one word in a corner and open on a press, so they are
+    // a small panel on the globe, not a strip under it. The same citation and caution are in the page under the globe.
+    const credits = el("details", "sattrack-viewer-credits");
+    credits.id = "sattrack-sources";
+    credits.append(el("summary", null, "Sources"));
     for (const [before, name, href, after] of CREDITS) {
       const line = el("div"), link = el("a", null, name);
       link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -935,6 +958,15 @@ class Viewer {
     this.keyEl = el("div", "sattrack-viewer-key st-key");
     this.keyEl.id = "sattrack-key";
     this.keyEl.setAttribute("aria-label", "Colour key");
+    // The key's title folds it to one line and opens it again (look refresh). Folded to start with on a phone when
+    // it has more than one row (drawKey), so a long key never takes the view.
+    this.keyEl.addEventListener("click", (e) => {
+      if (!e.target.closest(".st-key-title")) return;
+      this.keyFolded = !this.keyEl.classList.contains("is-folded");
+      this.keyEl.classList.toggle("is-folded", this.keyFolded);
+      const t = this.keyEl.querySelector(".st-key-title");
+      if (t) t.setAttribute("aria-expanded", String(!this.keyFolded));
+    });
     // One column down the left edge (status box, zoom, key at the foot): they stack, never overlap (viewer.css)
     const corner = el("div", "sattrack-viewer-corner");
     corner.append(panel, this.keyEl);
@@ -1041,12 +1073,28 @@ class Viewer {
     return true;
   }
 
+  // Portrait views (phones; look refresh, 11 Dec 2026): Cesium's opening view fits the Earth to the view's longer
+  // side, so on a tall, narrow globe the Earth's sides ran off the screen once the globe filled the page. There the
+  // camera stands further back, so the whole disc fits the width with room either side (radius 46% of the width, as
+  // it was in the boxed layout). Wider views keep Cesium's own distance (factor 0.5).
+  homeFactor() {
+    const C = this.Cesium, scene = this.widget.scene, w = scene.canvas.clientWidth, h = scene.canvas.clientHeight;
+    if (!(h > w) || !w) return 0.5;
+    const tanA = ((0.46 * w) / (h / 2)) * Math.tan(Math.PI / 6);   // the 60 degree field of view is across the height
+    const distance = 6378137 / Math.sin(Math.atan(tanA));
+    const usual = C.Cartesian3.magnitude(scene.camera.getRectangleCameraCoordinates(C.Camera.DEFAULT_VIEW_RECTANGLE));
+    return Math.max(distance / usual - 1, 0.5);
+  }
+
   // The opening view of each mode; the flat map opens on the whole world (filling the height: keepFlatOnMap)
   homeView(seconds) {
     const C = this.Cesium, camera = this.widget.scene.camera;
     if (S.sceneMode === "2d") {
       if (!this.flatHome()) camera.flyTo({ destination: C.Rectangle.fromDegrees(-180, -90, 180, 90), duration: seconds });
-    } else camera.flyHome(seconds);
+    } else {
+      C.Camera.DEFAULT_VIEW_FACTOR = this.homeFactor();
+      camera.flyHome(seconds);
+    }
   }
 
   resetView() {

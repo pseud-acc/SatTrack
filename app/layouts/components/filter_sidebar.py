@@ -9,6 +9,13 @@ The count and the active-filter chips sit at the top, then three tabs, one shown
 Every control stays in the page whichever tab shows (hidden panes are only hidden), so the callbacks, chips and links
 work as before. On phones the head is a bar over the globe (the count, a colour button and Filters) and the panel
 opens as a sheet from the bottom of the screen, leaving the top of the globe in view (D-072).
+
+Look refresh (owner, 11 Dec 2026: the tracker "takes away from the main visual area too much when tooling is
+expanded"): the globe fills the page and this panel is a drawer over it. The three tab buttons are the rail at the
+globe's left edge (create_tool_rail; the same buttons, ids and callback as before); assets/11_rail.js opens the drawer
+on the tab pressed and closes it on a second press, Close or Esc. One drawer at a time. On phones the drawer is a
+sheet from the bottom that opens small (More makes it taller). The old head (the phones' bar and the fold button)
+stays in the page for its callbacks but is not shown.
 """
 
 from dash import dcc, html
@@ -26,7 +33,8 @@ TABS = (("filter", "Filter"), ("colour", "Colour"), ("find", "Find"))
 
 
 def _tab(key, label, selected, badge=None):
-    parts = [label] + ([badge] if badge is not None else [])
+    parts = [html.Span(className=f"st-rail-ico st-rail-ico-{key}", **{"aria-hidden": "true"}),
+             html.Span(label, className="st-rail-label")] + ([badge] if badge is not None else [])
     return html.Button(parts, id=f"panel-tab-{key}", n_clicks=0, role="tab", className="st-tab",
                        **{"aria-selected": "true" if selected else "false", "aria-controls": f"panel-pane-{key}"})
 
@@ -34,6 +42,18 @@ def _tab(key, label, selected, badge=None):
 def _pane(key, children, selected):
     return html.Div(children, id=f"panel-pane-{key}", role="tabpanel", className="st-pane", hidden=not selected,
                     **{"aria-labelledby": f"panel-tab-{key}"})
+
+
+def create_tool_rail(summary):
+    """The rail at the globe's left edge: Filter, Colour, Find. Each opens the drawer on its pane."""
+    changes = summary.get("changes", 0)
+    return html.Div([
+        _tab("filter", "Filter", True,
+             badge=html.Span(str(changes), id="panel-tab-badge", className="st-tab-badge",
+                             hidden=not changes, title="Filters changed")),
+        _tab("colour", "Colour", False),
+        _tab("find", "Find", False),
+    ], className="st-tabs st-rail", id="tool-rail", role="tablist", **{"aria-label": "Tools"})
 
 
 def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, choices=None):
@@ -50,7 +70,6 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
     Returns:
         dbc.Col: Filter sidebar column component
     """
-    changes = summary.get("changes", 0)
     return dbc.Col([
         dcc.Store(id="panel-tab", data="filter"),
         dbc.Card([
@@ -75,25 +94,20 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
                 ),
             ], className="st-panel-head"),
             dbc.Collapse([
-                # Phones: the sheet's own head, with Done
+                # The drawer's head: which pane is open (named by CSS from the rail's choice), More / Less on
+                # phones (assets/11_rail.js) and Close
                 html.Div([
                     html.Span(className="st-sheet-grip"),
-                    html.Strong("Filters", className="st-sheet-title"),
-                    html.Button("Done", id="sheet-done", n_clicks=0, className="st-sheet-done"),
-                ], className="st-sheet-head"),
+                    html.Strong(className="st-sheet-title"),
+                    html.Button(id="drawer-size", className="st-sheet-size", **{"aria-label": "Make the panel taller or shorter"}),
+                    html.Button("Close", id="sheet-done", n_clicks=0, className="st-sheet-done"),
+                ], className="st-sheet-head", id="drawer-head"),
                 dbc.CardBody([
                     html.Div([
                         # Live match count (roadmap 3.3b) and the chips with Clear all (3.3b), above the tabs
                         create_match_count(summary),
                         create_active_filters(summary),
                     ], className="st-panel-top"),
-                    html.Div([
-                        _tab("filter", "Filter", True,
-                             badge=html.Span(str(changes), id="panel-tab-badge", className="st-tab-badge",
-                                             hidden=not changes, title="Filters changed")),
-                        _tab("colour", "Colour", False),
-                        _tab("find", "Find", False),
-                    ], className="st-tabs", role="tablist", **{"aria-label": "Panel"}),
                     _pane("filter", [
                         # Object types (3.3a), status, orbit, then More filters
                         create_type_filter(summary, controls["types"]),
@@ -106,4 +120,4 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
                 ])
             ], id="filter-collapse", is_open=False, className="st-sheet")
         ], className="st-panel mb-3")
-    ], xs=12, md=4, lg=3, className="st-panel-col")
+    ], width="auto", className="st-panel-col", id="tool-drawer")

@@ -554,6 +554,11 @@ export class Selection {
     close.setAttribute("aria-label", "Clear the selection"); close.title = "Clear the selection";
     close.addEventListener("click", (e) => { e.stopPropagation(); this.clear(); });
     head.append(this.nameEl, minimise, close);
+    // The record card (look refresh, 11 Dec 2026): identifiers under the name, chips for type, status and orbit,
+    // label / value rows, the actions, then one line saying where the numbers come from
+    this.idsEl = el("div", "sattrack-select-ids");
+    this.chipsEl = el("div", "sattrack-select-chips");
+    this.srcEl = el("div", "sattrack-select-src");
     this.descEl = el("div", "sattrack-select-desc");
     // The pill: the selection's name while the panel is minimised; a tap brings the panel back
     const pill = this.pillEl = el("button", "sattrack-select-pill");
@@ -618,8 +623,8 @@ export class Selection {
     this.factsEl = el("dl", "sattrack-select-facts");
     const actions = el("div", "sattrack-select-actions");
     this.buttons = {};
-    for (const [key, text] of [["orbit", "Orbit"], ["ground", "Ground track"], ["follow", "Follow"], ["solo", "Only this"]]) {
-      const b = el("button", "sattrack-select-toggle", text);
+    for (const [key, text] of [["follow", "Follow"], ["orbit", "Orbit"], ["ground", "Ground track"], ["solo", "Only this"]]) {
+      const b = el("button", key === "follow" ? "sattrack-select-toggle is-primary" : "sattrack-select-toggle", text);
       b.type = "button"; b.id = `sattrack-select-${key}`; b.setAttribute("aria-pressed", "false");
       b.addEventListener("click", () => this.toggle(key));
       this.buttons[key] = b; actions.append(b);
@@ -644,8 +649,9 @@ export class Selection {
     this.noteEl = el("div", "sattrack-select-note");
     // The drag bar, name, – and × stay in view while the details scroll (owner, 28 Nov 2026)
     const top = el("div", "sattrack-select-top");
-    top.append(this.handleEl, head, this.descEl);
-    p.append(top, this.statusEl, this.peekEl, this.factsEl, actions, this.sectionsEl, this.noteEl);
+    top.append(this.handleEl, head, this.idsEl);
+    p.append(top, this.chipsEl, this.descEl, this.statusEl, this.peekEl, this.factsEl, actions, this.srcEl, this.sectionsEl,
+             this.noteEl);
     this.v.container.append(p, pill);
   }
 
@@ -725,12 +731,26 @@ export class Selection {
     this.pageEl.href = pageFor(r.satcat_id);
     this.passesEl.href = passesFor(r.satcat_id);
     this.statusEl.textContent = statusLine(r, d);
+    this.idsEl.textContent = [`SATCAT ${r.satcat_id}`, r.object_id && r.object_id !== "UNKNOWN" ? r.object_id : null]
+      .filter(Boolean).join(" · ");
+    this.chipsEl.textContent = "";
+    const chip = (text, cls) => { if (text) this.chipsEl.append(el("span", `sattrack-select-chip${cls ? ` ${cls}` : ""}`, text)); };
+    chip(TYPE_LABEL[r.object_type]);
+    if (r.operational_status) {   // the status carries the globe's status colour as a dot, and always its word
+      const c = el("span", `sattrack-select-chip${/^active/i.test(r.operational_status) ? " is-active" : ""}`);
+      c.append(el("i"), document.createTextNode(r.operational_status));
+      this.chipsEl.append(c);
+    }
+    chip(r.orbit_class);
+    if (this.chipsEl.lastChild && r.orbit_class && ORBIT_NAMES[r.orbit_class]) this.chipsEl.lastChild.title = ORBIT_NAMES[r.orbit_class];
     const f = this.factsEl;
     f.textContent = "";
     this.liveEls = {
       height: this.fact(f, "Height", "…"),
       speed: this.fact(f, "Speed", "…"),
     };
+    this.fact(f, "One orbit takes", r.orbital_period ? `${num(r.orbital_period, 1)} min` : null);
+    this.liveEls.age = this.fact(f, "Orbit data age", "…");
     if (r.orbit_class === GEOSTATIONARY) this.liveEls.lon = this.fact(f, "Over", "…");
     if (d) {
       this.fact(f, "Owner", list(d.owner_org_names) || r.owner_country);
@@ -770,6 +790,17 @@ export class Selection {
     if (this.elementsEl && this.record) {
       const text = this.elementsText();
       if (this.elementsEl.textContent !== text) this.elementsEl.textContent = text;
+    }
+    if (this.record) {   // the age of the element set at the time shown, and the card's source line
+      const r = this.record, d = this.detail;
+      const hours = r.epoch ? (this.v.simTime() - Date.parse(`${r.epoch.slice(0, 19)}Z`)) / 3600000 : null;
+      const age = hours === null ? "not available" : hours < 0 ? `measured ${num(-hours / 24, 1)} days later`
+        : hours < 48 ? `${num(hours)} h` : `${num(hours / 24, 1)} days`;
+      set(E.age, age);
+      const src = `Orbit: USSPACECOM via Space-Track.org, elements of ${dayText(r.epoch) || "unknown date"}` +
+        (d && d.gcat_updated_at ? ` · Details: GCAT (J. McDowell), ${dayText(d.gcat_updated_at)}` : "") +
+        ". Not for conjunction assessment.";
+      if (this.srcEl.textContent !== src) this.srcEl.textContent = src;
     }
     if (!L || L.heightKm === null) {
       set(E.height, "not available"); set(E.speed, "not available"); set(E.lon, "not available");

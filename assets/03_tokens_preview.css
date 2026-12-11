@@ -1,0 +1,82 @@
+/* PREVIEW ONLY (look refresh, 11 Dec 2026): the two other colour themes and the two other fonts the owner is comparing
+   against the default in 03_tokens.css. Chosen with the "Preview" control in the top bar or ?theme= / ?font= in the
+   address (assets/12_preview.js), which exist only when the app runs with SATTRACK_DESIGN_PREVIEW=1. Not for
+   production: delete this file once a theme and a font are chosen. */
+
+/* Theme B: black, slate panels, blue accent. The foundations page had white text on the blue (3.7:1, under WCAG AA
+   for normal text); here text on the blue is near-black (5.3:1). */
+html[data-theme="slate"] {
+  --st-bg: #05070c;
+  --st-bar: #0a0e15;
+  --st-panel: #161d2b;
+  --st-raised: #1f2937;
+  --st-hover: #2a3649;
+  --st-globe: #020305;
+  --st-globe-base: #0b111c;
+  --st-line: #2b3648;
+  --st-control: #7485a0;
+  --st-fg: #f1f5f9;
+  --st-muted: #94a3b8;
+  --st-faint: #64748b;
+  --st-accent: #3b82f6;
+  --st-accent-hi: #7ab0ff;
+  --st-on-accent: #04122b;
+  --st-accent-soft: rgba(59, 130, 246, 0.18);
+  --st-link-hover: #a9cbff;
+  --st-bg-rgb: 5, 7, 12;
+  --st-fg-rgb: 241, 245, 249;
+  --st-accent-rgb: 59, 130, 246;
+  --st-accent-hi-rgb: 122, 176, 255;
+  --st-control-rgb: 116, 133, 160;
+  --st-link-hover-rgb: 169, 203, 255;
+  --st-overlay: rgba(22, 29, 43, 0.92);
+  --st-overlay-bar: rgba(10, 14, 21, 0.85);
+}
+
+/* Today's theme: navy with teal (the values 03_tokens.css had before the refresh) */
+html[data-theme="navy"] {
+  --st-bg: #0a1220;
+  --st-bar: #0c1526;
+  --st-panel: #0d1729;
+  --st-raised: #111d33;
+  --st-hover: #16243f;
+  --st-globe: #050a14;
+  --st-globe-base: #0b1324;
+  --st-line: #1d2a40;
+  --st-control: #55688c;
+  --st-fg: #dfe7f2;
+  --st-muted: #8b9ab3;
+  --st-faint: #5f6f8a;
+  --st-accent: #2bb3a3;
+  --st-accent-hi: #3cc9b8;
+  --st-on-accent: #04201c;
+  --st-accent-soft: rgba(43, 179, 163, 0.16);
+  --st-link-hover: #6fdccf;
+  --st-bg-rgb: 10, 18, 32;
+  --st-fg-rgb: 223, 231, 242;
+  --st-accent-rgb: 43, 179, 163;
+  --st-accent-hi-rgb: 60, 201, 184;
+  --st-control-rgb: 85, 104, 140;
+  --st-link-hover-rgb: 111, 220, 207;
+  --st-overlay: rgba(13, 23, 41, 0.92);
+  --st-overlay-bar: rgba(12, 21, 38, 0.85);
+}
+
+/* Fonts: Inter and IBM Plex Sans are loaded from Google Fonts by 12_preview.js only when chosen. Production would
+   need them self-hosted like Source Sans 3 (assets/fonts, D-044) or allowed in the Content-Security-Policy. */
+html[data-font="inter"] { --st-font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; }
+html[data-font="plex"] { --st-font: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif; }
+
+/* The Preview control itself (top bar) */
+.st-preview { position: relative; flex: none; font-size: var(--st-fs-xs); }
+.st-preview > summary { list-style: none; cursor: pointer; padding: 2px 8px; border: 1px dashed var(--st-control);
+  border-radius: var(--st-r); color: var(--st-muted); white-space: nowrap; }
+.st-preview > summary::-webkit-details-marker { display: none; }
+.st-preview[open] > summary, .st-preview > summary:hover { color: var(--st-fg); }
+.st-preview-box { position: absolute; left: 0; top: calc(100% + 8px); z-index: 1100; width: 230px; display: grid; gap: var(--st-2);
+  padding: var(--st-3); background: var(--st-panel); border: 1px solid var(--st-control); border-radius: var(--st-r); }
+.st-preview-box label { display: grid; gap: 2px; color: var(--st-muted); }
+.st-preview-box select { font: inherit; font-size: var(--st-fs-sm); color: var(--st-fg); background: var(--st-raised);
+  border: 1px solid var(--st-control); border-radius: var(--st-r); padding: 4px 6px; }
+.st-preview-note { margin: 0; color: var(--st-muted); line-height: 1.35; }
+@media (max-width: 767.98px) { .st-preview { margin-left: auto; } .st-preview-box { left: auto; right: 0; } }
