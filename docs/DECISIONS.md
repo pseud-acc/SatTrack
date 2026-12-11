@@ -1744,9 +1744,9 @@ satellites, every pass for Choose and Filter up to 5,000; Best order first for t
 the Filter starts from the space stations, with quick picks derived from the data.
 
 ## D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
-**Status:** Proposed, 2026-12-10 (nine points open for the owner, in the record). **Component:** a new mart
-`fct__satellite_lifecycle` from the GCAT intermediate models; possibly a new app dataset; a planned fleet growth
-Explore tab. Record: [D-086](decisions/D-086-satellite-lifecycle.md). Builds on D-064, D-047, D-061.
+**Status:** Proposed, 2026-12-10; the owner decided its open points on 2026-12-11 (below), the record as a whole is
+not yet accepted. **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
+per-object app dataset; a planned fleet growth Explore tab. Record: [D-086](decisions/D-086-satellite-lifecycle.md). Builds on D-064, D-047, D-061.
 
 **Context.** The owner (10 Dec 2026): "a new master dataset of all satellites ever in orbit with launch, inactivity
 and decay date", for counts and mass going into and leaving orbit each month by group, country and operator. The
@@ -1756,16 +1756,25 @@ master holds only objects in Space-Track's GP feed; the re-entry fact only objec
 with `satcat_id`, built from GCAT alone: launch date, end of operation and of transmission (payloads), descent date,
 each with its precision; how it ended (`orbit_end_kind`: in orbit, came down to Earth with `reentry_status_code`, or
 another end with GCAT's wording); type; owner, operator group and `State` country; `mass_kg` and whether it is
-estimated; GCAT programme and family. Open for the owner: grouping for objects that have come down (GCAT programme
-recommended), partial dates (a separate band recommended), inactive payloads without a date (a state recommended;
-none today), what the app receives (the per-object file recommended), and owner at launch or now, country source,
-debris mass, scope and GCAT's "in orbit" rule.
+estimated; GCAT programme and family; GCAT's orbit category `orbit_regime` (added 11 Dec for orbit shells).
+
+**Owner's decisions (11 Dec 2026).** Membership by GCAT family for all of history, shown under the CelesTrak
+constellation name most of the family's in-orbit members carry today ("CelesTrak name by rule": Flock shows as
+PlanetScope; families with nothing in orbit keep GCAT's name; both names stored; mapping tested each run; merged
+families such as Iridium stay merged for now). Dates known only to the year go in a "month not known" band. Inactive
+payloads without an end date: the case does not arise. The app gets the per-object file if a phone parse test
+passes, else a monthly summary. Owner at launch and current owner both kept; charts group by the current owner.
+Country from GCAT's `State`, international bodies labelled as organisations. Mass charts cover payloads and rocket
+stages only. `flag_earth_orbit` from GCAT's status wording; "in orbit" on charts means Earth orbit. Scope: the
+standard catalogue, as a default the owner can change. Left for the build: the exact majority rule (Iridium would
+otherwise be named "Iridium NEXT" throughout), whose `State` gives the country under the current owner, and
+whether "Lost" counts as Earth orbit.
 
 **Why.** Joining the master and the re-entry fact drops 3,928 standard-catalogue objects (in orbit without public
 elements, lost, beyond Earth orbit, or ended another way), mixes the NORAD number and `jcat` as keys, and takes launch
 date and country from Space-Track for some objects and GCAT for others.
 
-**Rejected (proposed).** The join; widening `fct__satellite_reentry` or `fct__satellite_master` to every object; a
+**Rejected.** The join; CelesTrak's names for objects in orbit with GCAT's after (two definitions); operator only; widening `fct__satellite_reentry` or `fct__satellite_master` to every object; a
 monthly aggregate as the only output.
 
 **Evidence.** Read-only queries on the 28 Nov 2026 warehouse copy (GCAT files of 27 Nov): coverage of every column by

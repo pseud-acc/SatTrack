@@ -1,6 +1,7 @@
 # D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
 
-**Status:** Proposed (owner to decide points 1 to 9 under "For the owner") · **Date:** 2026-12-10 · **PRs:** none
+**Status:** Proposed; the owner decided the open points on 11 Dec 2026 (see "Owner's decisions"), the record as a
+whole is not yet accepted · **Date:** 2026-12-10, decisions 2026-12-11 · **PRs:** none
 yet (branch `docs/d-086-satellite-lifecycle`, record only; nothing is built)
 **Component:** pipeline: a new mart `fct__satellite_lifecycle` (`pipeline/transform/models/marts/satellite/`), reading
 `int__jsr__satellite_current`, `int__jsr__satellite_catalogue`, `int__jsr__satellite_status`,
@@ -89,6 +90,7 @@ field.
 | Mass | `mass_kg`, `flag_mass_estimated` (point 7) | `int__jsr__satellite_catalogue` (GCAT satcat `Mass`, `MassFlag`) |
 | Programme | `satellite_program`, `satellite_program_family`, `mission_details_source` (`own`, `inherited_parent`, `none`) | `int__jsr__satellite_status` (GCAT psatcat `Program`; a stage or debris takes its parent payload's) |
 | Partial dates | one band column per date for monthly counts (point 2) | derived from the precision |
+| Orbit (added 11 Dec 2026) | `orbit_regime` (GCAT's orbit category: LLEO, LEO, MEO, GEO, HEO, GTO, EEO, VHEO, DSO, CLO, SO, TA) | `int__jsr__satellite_catalogue` (the part of GCAT satcat `OpOrbit` before the `/`) |
 
 `orbit_end_kind` is derived by one rule: `came_down_to_earth` when the object is in `int__jsr__satellite_reentry`,
 else `in_orbit` when GCAT's `DDate` is blank, else `other_end`. Its definition will say that "in orbit" is GCAT's rule
@@ -118,6 +120,8 @@ and so includes objects GCAT lists as lost and objects orbiting the Sun or Mars.
 Each is laid out with its trade-offs; "Recommended" is the lead engineer's view, not a decision.
 
 ### 1. Grouping for objects that have come down
+**Decided 11 Dec 2026:** GCAT family for membership, CelesTrak's name by rule (Owner's decisions, 1).
+
 CelesTrak's constellation and system groups list only objects in orbit now. CelesTrak is the golden source for
 constellations and systems (D-026, D-047), and D-047 already completes system membership from GCAT for retired
 members. On the 27 Nov data, CelesTrak's constellations map almost one to one onto GCAT's programme family for objects
@@ -132,6 +136,8 @@ first Iridiums, and Sentinel-1, -2 and -3 share the family Sentinel.
 | (c) CelesTrak for objects in orbit, GCAT programme for the rest | Tracker names for today's fleet | Two definitions in one series: a Starlink counts under "Starlink" (CelesTrak) while in orbit and under "Starlink" (GCAT family) after; for PlanetScope/Flock the series breaks at the moment of descent; harder to explain and test | Fits the tracker's "Colour by" names; misleading over time |
 
 ### 2. Partial dates in monthly counts
+**Decided 11 Dec 2026:** a separate "month not known" band (Owner's decisions, 2).
+
 GCAT writes vague dates (`1967 Jun?`, `1970?`). Launch dates are nearly all to the day; descent dates mostly; end of
 operation often only to the year (Evidence).
 
@@ -142,6 +148,8 @@ operation often only to the year (Evidence).
 | Spread across the possible months | Totals add up; no spikes | Fractional objects in a count; a made-up distribution GCAT doesn't give; harder to explain to a casual visitor | Analysts might accept it; children wouldn't |
 
 ### 3. Inactive payloads with no end date
+**Closed 11 Dec 2026:** the case does not arise; the precision case follows decision 2 (Owner's decisions, 3).
+
 **On the 27 Nov data this case does not arise**: every payload GCAT records as no longer operating has an
 end-of-operation date (0 without). The real gap is precision: of the 3,418 payloads in orbit that are no longer
 operating, 1,083 have only an uncertain year (`year?`). Two smaller oddities: 106 payloads in orbit have an
@@ -154,6 +162,8 @@ end-of-operation date but are Active through GCAT's Current Catalog (`Active = '
 | Leave them out | Simplest | A silent undercount if the case ever appears | — |
 
 ### 4. What the app receives
+**Decided 11 Dec 2026:** the per-object file, subject to a parse test on a phone (Owner's decisions, 4).
+
 | Option | For | Against | Fit |
 |---|---|---|---|
 | **The per-object table as a new app dataset, aggregated in the browser (Recommended, subject to the measurement)** | Any cut (by month, group, country, operator, type) without a pipeline change; the same file serves per-object pages and a CSV download | Size: see Evidence; parsing about 72,000 records on a phone | Fleet growth tab, mass re-entered per year, later per-object pages |
@@ -224,6 +234,19 @@ Measured on 10 Dec 2026, read only, on local warehouse copies; nothing fetched a
   components 4,378 of 7,934; rocket stages 47 of 6,348. 1,693 families, 2,346 programmes. Largest payload families:
   Starlink 13,052, Flock 666, OneWeb 656, Strela 571, ESO 570, Zenit 504, Kuiper 434.
 - **CelesTrak constellation against GCAT family** (objects in the GP feed): listed under point 1.
+- **Family and CelesTrak name, payloads in the GP feed** (measured 11 Dec 2026 for decision 1, same files): Flock:
+  PlanetScope 121 of 121; HWD: Hulianwang Digui 248 of 249; Kuiper 427 of 428; OneWeb 651 of 654; Qianfan 274 of 275;
+  Starlink 11,186 of 11,188; Iridium: Iridium NEXT 80 of 107 (27 first-generation Iridiums still tracked; 176 Iridium
+  payloads in all); Globalstar: Globalstar 36 of 93; Orbcomm: Orbcomm 14 of 61; Sentinel: Sentinel-1 4, Sentinel-2 3,
+  Sentinel-3 3, none 3 (13).
+- **Orbit category** (`orbit_regime`, standard catalogue joined to GCAT's satcat; in brackets, still in orbit by GCAT's
+  rule): LLEO 38,711 (15,235); LEO 24,158 (14,238); HEO 2,274 (1,278); MEO 2,090 (1,497); GEO 1,803 (1,793); GTO
+  1,709 (962); EEO 223 (179); CLO 199 (99); VHEO 141 (96); DSO 56 (14); TA 18 (0); SO 9 (1); none 495 (467: the 392
+  with no satcat row and 103 with no `OpOrbit`).
+- **GCAT's wording for objects "in orbit"** (11 Dec): 98 distinct values. Besides "In Earth orbit": "Lost" 1,185
+  (by `orbit_regime`: LEO 522, MEO 237, HEO 227, GTO 142, CLO 24, LLEO 12, GEO 10, VHEO 10), "In solar orbit" 207,
+  "In Mars orbit" 16, "In lunar orbit" 15, "In SEL1 orbit" 8, "In SEL2 orbit" 4, and wordings such as "Docked with
+  S48274 Tianhe" or "Attached to A11994 OSSIE dispenser" (in Earth orbit, attached to another object).
 - **Size of a draft per-object dataset** (point 4). Built in memory from the same models in the app's envelope
   (D-010: `dataset`, `count`, `key` `jcat`, GCAT attribution, `records`), serialised as the export does (compact JSON,
   gzip level 9, Brotli quality 11, window 24), 21 fields per record (`jcat`, `satcat_id`, `gcat_name`, type, the four
@@ -266,6 +289,9 @@ Measured on 10 Dec 2026, read only, on local warehouse copies; nothing fetched a
   decision.
 
 ## Revisit when
+- The owner wants families split as CelesTrak splits them (Iridium against Iridium NEXT; decision 1's other variant).
+- A family's CelesTrak display name changes between runs (its in-orbit majority moved).
+- The phone parse test of the per-object file fails (decision 4: move to the monthly summary).
 - GCAT changes the Current Catalog's columns or `DDate` rule, or starts giving debris a mass.
 - CelesTrak publishes historical (decayed) members of its groups: point 1's option (c) would no longer mix sources.
 - The per-object dataset passes 3 MB Brotli, or the fleet growth tab takes more than 1 s to first draw on a mid-range
@@ -284,6 +310,8 @@ Measured on 10 Dec 2026, read only, on local warehouse copies; nothing fetched a
    date, or leave out.
 4. **What the app receives:** the per-object table, aggregated in the browser (Recommended, on the measured size), a
    monthly aggregate, or both.
+
+All nine points were answered on 11 Dec 2026 (point 8 as a default): see "Owner's decisions (11 Dec 2026)".
 
 Further points the measurements raised (not in the original question):
 
@@ -307,6 +335,83 @@ Further points the measurements raised (not in the original question):
    elsewhere beyond Earth orbit (Mars, the Moon, Sun–Earth L1 and L2, on the surface of Mars or the Moon).
    Recommended: keep GCAT's rule and show GCAT's wording (`current_status`) beside it; fleet growth counts Earth orbit
    only by a rule on that wording. Alternative: a separate `flag_earth_orbit`, which needs a wording rule like D-064's.
+
+## Owner's decisions (11 Dec 2026)
+Given by the owner through the question dialog in the main session. The record stays **Proposed** until the owner
+accepts it as a whole.
+
+1. **Grouping: GCAT family for membership, CelesTrak's name by rule** (open point 1). The owner: "Preference is (1) -
+   I'd like consistent naming wherever possible. How feasible is it to get historic celestrak data?" It is not
+   practical: CelesTrak's group lists hold only objects in orbit now, it publishes no past versions, and SatTrack has
+   kept copies only since Nov 2026. The owner then chose **"CelesTrak name by rule"**:
+   - membership is GCAT's programme family for all of history (option (a));
+   - the display name is the CelesTrak constellation name that most of the family's in-orbit members carry today, so
+     GCAT's "Flock" shows as "PlanetScope"; a family with nothing left in orbit keeps GCAT's name;
+   - the table stores both names (`satellite_program_family` and the display name); no hand-kept list; the mapping is
+     tested each run (an accepted-values or change warning, as D-047).
+   The variant that also splits families CelesTrak keeps apart (Iridium against Iridium NEXT) was not chosen: those
+   stay merged for now (Revisit when). Because the display name comes from CelesTrak, the mart is no longer GCAT-only
+   for that one column: it reads the tracker's constellation through the GP feed, and any dataset that shows the name
+   carries "Constellation groups: CelesTrak (Dr T.S. Kelso)" beside GCAT's citation (D-026, D-047).
+2. **Partial dates: a separate "month not known" band** (open point 2). A date known only to the year (or quarter,
+   or decade) is counted in its year's "month not known" band, never in a month.
+3. **Inactive payloads with no end date: closed** (open point 3). On the 27 Nov data the case does not arise (0
+   payloads). Dates known only to the year (1,083 inactive payloads in orbit) follow decision 2.
+4. **App dataset: the per-object file** (open point 4), subject to a parse test on a phone (about 42 MB of JSON, 0.84
+   MB Brotli). If the test fails, fall back to the monthly summary.
+5. **Owner: keep both** (point 5): the owner at launch (satcat `Owner`) and the current owner (currentcat `Owner`).
+   Charts group by the **current owner**.
+6. **Country from GCAT's `State`** (point 6); international bodies (`I-ESA`, `I-INT`, ...) are labelled as the
+   organisation, never a guessed country.
+7. **Mass: payloads and rocket stages only** (point 7); mass charts say so.
+8. **Scope: the standard catalogue only, as a default** (point 8). Not asked; the build proceeds with GCAT's S
+   catalogue. The owner can change it; this is not an owner decision.
+9. **"In orbit": add `flag_earth_orbit`** (point 9), from GCAT's status wording. The chart's "in orbit" counts Earth
+   orbit only; lost and deep-space objects stay in the table.
+
+**Orbit shells (owner, 11 Dec 2026).** The owner asked for orbit shells in the growth view's design. The mart gains
+`orbit_regime`, GCAT's orbit category, which `int__jsr__satellite_catalogue` already reads for every object in
+GCAT's satcat, including those that came down. Definition (to go in the doc block): GCAT's orbit codes are "the
+abbreviations I use to summarize different orbital categories (notably, in the OpOrbit field of the object catalogs.)"
+(https://planet4589.org/space/gcat/web/intro/orbits.html, read 11 Dec 2026); `OpOrbit` is the "Orbit type of the
+canonical orbit" (https://planet4589.org/space/gcat/web/cat/cols.html). From the orbits page's table: "LLEO is Lower
+LEO, below 600 km" (height 80 to 600 km) and LEO is upper LEO (600 to 2,000 km); MEO "Medium Earth Orbit", period
+2:07 to 23:00, eccentricity 0.00 to 0.50; HEO "Highly Elliptical orbit", 4:03 to 23:00, 0.50 to 0.92; GTO
+"Geotransfer", 10:00 to 12:30; GEO the geosynchronous classes (GEO/S "Stationary", 23:55.5 to 23:56.5); VHEO "Very
+High Earth Orbit", above 25:00; DSO "Deep Space Orbit", height 145,688 to 318,200 km; CLO "Cislunar/Translunar", 318,200
+km to 1.5 million km; EEO "Earth Escape", eccentricity above 1.0; SO "Suborbital" (perigee below 0, apogee above 80
+km); TA "Trans-Atm." (perigee 0 to 80 km, apogee above 80 km). "Height" is "geocentric semi-major axis minus Earth
+equatorial radius". E.g. `LLEO` for the ISS (NORAD 25544).
+
+How it relates to decision 9: `orbit_regime` is where GCAT puts the object's canonical (working) orbit, fixed per
+object; `flag_earth_orbit` is where the object is now, from the Current Catalog's wording. They answer different
+questions and can disagree: 151 objects "In solar orbit" have `EEO`, but 5 have `LLEO` (a parking orbit before
+departure), and "Lost" objects keep their Earth category. So the growth view takes "is it in Earth orbit now?" from
+`flag_earth_orbit` and "which shell?" from `orbit_regime`. SO and TA (27 objects) were never in orbit by GCAT's
+definition; deep-space categories (DSO, CLO, EEO) are shells only in name. The tracker's orbit classes (D-067: LEO,
+MEO, GSO, GEO, VHEO, by period from Space-Track's elements) are a different set of edges: GCAT splits LEO at 600 km
+and has no GSO, so the two views' shells won't match one to one, and each page must say whose they are.
+
+**Points the decisions leave for the build (raised 11 Dec 2026, not yet put to the owner):**
+- *"Most of the family's in-orbit members".* Read as a strict majority of all the family's members in the GP feed
+  (with or without a CelesTrak name), the rule renames Flock, HWD, Kuiper, OneWeb, Qianfan and Starlink, and keeps
+  GCAT's name for Globalstar (36 of 93), Orbcomm (14 of 61) and Sentinel (4 of 13 at most), which is right. But it
+  names the whole Iridium family "Iridium NEXT" (80 of 107), including the first-generation Iridiums of 1997 to 2002
+  (176 payloads in all): a merged family under the newer constellation's name. Read as "the most common name among
+  members that have one", Sentinel would become "Sentinel-1" and Globalstar and Orbcomm would take CelesTrak's name
+  from a minority. The build needs the strict-majority reading, and Iridium needs either the split variant or a
+  minimum share well above 75%.
+- *Names that move.* The display name follows today's fleet, so a family's history can be renamed when its in-orbit
+  majority changes (or when the CelesTrak groups are missing for a run, when every family would fall back to GCAT's
+  name). The fallback should keep the last good mapping, as a failing build keeps the last good data.
+- *Current owner and country.* Charts group by the current owner, but `operator_group_name` (D-061) and the tracker
+  are built on the owner at launch: 446 payloads changed organisation, so the growth view and the tracker will name a
+  different operator for them. The operator group map is keyed by organisation code, so it can be applied to the
+  current owner too. Decision 6 doesn't say whose `State` gives the country: the launch `State` and the current one
+  differ for 156 payloads. The current one would match decision 5.
+- *The wording rule for `flag_earth_orbit`.* GCAT's 98 wordings include "Lost" (1,185, nearly all with an Earth
+  orbit category) and "Docked with ..." and "Attached to ..." (in Earth orbit). The rule must say whether "Lost" counts
+  as Earth orbit; a fixed rule over GCAT's wording needs D-064's guard (a test that warns on a new wording).
 
 ## Related
 D-002, D-009 to D-011, D-026, D-047, D-060, D-061, D-064, D-075, D-084; roadmap 7.3, 7.5b; the planned fleet growth
