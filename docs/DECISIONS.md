@@ -1742,3 +1742,32 @@ and selecting exactly what the tracker's rules keep; timings in the record.
 link parameters, or the mode; never a long list, never the place); visible-only for Worth looking up and All
 satellites, every pass for Choose and Filter up to 5,000; Best order first for the first two, Soonest for the others;
 the Filter starts from the space stations, with quick picks derived from the data.
+
+## D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
+**Status:** Proposed, 2026-12-10 (nine points open for the owner, in the record). **Component:** a new mart
+`fct__satellite_lifecycle` from the GCAT intermediate models; possibly a new app dataset; a planned fleet growth
+Explore tab. Record: [D-086](decisions/D-086-satellite-lifecycle.md). Builds on D-064, D-047, D-061.
+
+**Context.** The owner (10 Dec 2026): "a new master dataset of all satellites ever in orbit with launch, inactivity
+and decay date", for counts and mass going into and leaving orbit each month by group, country and operator. The
+master holds only objects in Space-Track's GP feed; the re-entry fact only objects that came down to Earth.
+
+**Decision (proposed).** One row per object of GCAT's standard catalogue (71,886 on 27 Nov 2026), keyed by `jcat`
+with `satcat_id`, built from GCAT alone: launch date, end of operation and of transmission (payloads), descent date,
+each with its precision; how it ended (`orbit_end_kind`: in orbit, came down to Earth with `reentry_status_code`, or
+another end with GCAT's wording); type; owner, operator group and `State` country; `mass_kg` and whether it is
+estimated; GCAT programme and family. Open for the owner: grouping for objects that have come down (GCAT programme
+recommended), partial dates (a separate band recommended), inactive payloads without a date (a state recommended;
+none today), what the app receives (the per-object file recommended), and owner at launch or now, country source,
+debris mass, scope and GCAT's "in orbit" rule.
+
+**Why.** Joining the master and the re-entry fact drops 3,928 standard-catalogue objects (in orbit without public
+elements, lost, beyond Earth orbit, or ended another way), mixes the NORAD number and `jcat` as keys, and takes launch
+date and country from Space-Track for some objects and GCAT for others.
+
+**Rejected (proposed).** The join; widening `fct__satellite_reentry` or `fct__satellite_master` to every object; a
+monthly aggregate as the only output.
+
+**Evidence.** Read-only queries on the 28 Nov 2026 warehouse copy (GCAT files of 27 Nov): coverage of every column by
+type and end, date precisions, and a draft per-object dataset of
+71,886 records is 0.84 MB Brotli, 1.58 MB gzip (42 MB of JSON to parse); a monthly aggregate 0.27 MB (in the record).
