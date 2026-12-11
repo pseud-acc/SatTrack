@@ -93,6 +93,34 @@ const TIME_RANGE_MS = 86400000;              // the slider's reach either side o
 const EARTH_RAD_PER_S = 7.292115855e-5;      // the Earth's rotation (sidereal), for lines drawn in the frame of one moment
 const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
 const GLOBE_BASE = ["--st-globe-base", "#0b1324"];
+// Day and night, and the sky (design preview, 11 Dec 2026). The globe is lit from the Sun's place at the time shown:
+// Cesium works that out from the widget's clock, which is also SatTrack's only clock (simTime, setClock), so the
+// day/night line follows the time bar with nothing to keep in step. NIGHT_SHADE is how much of Cesium's night
+// darkening is applied (1: its full darkening, the night side at 30% of the day side; 0: none).
+const NIGHT_SHADE = 0.75;   // night side at about 47% of the day side: coastlines still readable
+// The star field is drawn here, not downloaded (the vendored Cesium has no sky images): six square pictures of
+// faint grey-white points, the same every visit. Smaller and dimmer than a satellite's dot, and never coloured.
+const STAR_FACE_PX = 1024, STARS_PER_FACE = 420;
+function starFaces() {
+  let seed = 20261211;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const face = () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = STAR_FACE_PX;
+    const g = c.getContext("2d");
+    g.fillStyle = "#000"; g.fillRect(0, 0, STAR_FACE_PX, STAR_FACE_PX);
+    for (let i = 0; i < STARS_PER_FACE; i++) {
+      const bright = rnd() ** 3;                       // most stars faint, a few brighter
+      const tint = Math.round(200 + 40 * rnd());       // grey-white, a touch warm or cool
+      g.fillStyle = `rgba(${tint}, ${Math.round(tint * 0.98)}, ${Math.round(210 + 40 * rnd())}, ${0.25 + 0.45 * bright})`;
+      g.beginPath();
+      g.arc(rnd() * STAR_FACE_PX, rnd() * STAR_FACE_PX, 0.4 + 0.45 * bright, 0, 2 * Math.PI);
+      g.fill();
+    }
+    return c;
+  };
+  return { positiveX: face(), negativeX: face(), positiveY: face(), negativeY: face(), positiveZ: face(), negativeZ: face() };
+}
 const DOT_PX = 3;
 const HOVER_ORBIT_MS = 300;                  // rest the pointer this long on a dot and its orbit is drawn (3.16)
 const BUSY_FRAME_MS = 200;                   // frames closer than this are continuous drawing (a gesture or fast play)
@@ -326,6 +354,12 @@ class Viewer {
     const darken = (layer) => Object.assign(layer, EARTH_LOOK);
     for (let i = 0; i < scene.imageryLayers.length; i++) darken(scene.imageryLayers.get(i));
     scene.imageryLayers.layerAdded.addEventListener(darken);
+    try {
+      this.starBox = new Cesium.SkyBox({ sources: starFaces() });
+      scene.skyBox = this.starBox;
+      scene.sun = new Cesium.Sun();
+    } catch (e) { this.starBox = null; }   // no sky is not an error: the globe still works
+    this.applyLook();
     S.webgl = (() => { try { const gl = this.widget.scene.context._gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
     S.marks.viewer = performance.now();
@@ -407,6 +441,19 @@ class Viewer {
   }
 
   simTime() { return this.Cesium.JulianDate.toDate(this.widget.clock.currentTime).getTime(); }
+
+  // Day/night shading and the sky, each on or off (S.look; S.setLook changes them without a reload)
+  applyLook() {
+    if (!this.widget || this.widget.isDestroyed()) return;
+    const scene = this.widget.scene, globe = scene.globe, look = S.look;
+    globe.enableLighting = !!look.daynight;
+    // Cesium fades its night shading in with the camera's distance; these two make that fade the constant NIGHT_SHADE
+    globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13;
+    globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
+    if (this.starBox) this.starBox.show = !!look.sky;
+    if (scene.sun) scene.sun.show = !!look.sky;
+    scene.requestRender();
+  }
 
   // "Colour by" (roadmap 3.13, D-072): a new choice from the panel recolours every point and redraws the key.
   setColourBy(mode) {
@@ -1233,6 +1280,32 @@ S.stateAt = async (satcatId, iso) => {
 // The clock's state (D-065), for the browser tests; slowWorker makes every worker pass take ms longer, to try the
 // keep-up guard; orbitGap is how far (km) the selected object's dot is from its orbit line as both are drawn now
 S.timeState = () => (current && current.widget ? current.timeState() : null);
+// Day/night and the sky: on unless <html data-daynight="off"> / <html data-sky="off"> (the preview switcher)
+S.look = { daynight: document.documentElement.dataset.daynight !== "off", sky: document.documentElement.dataset.sky !== "off" };
+S.seek = (ms) => { if (current && current.widget) current.seek(ms); };   // for the browser checks
+S.setLook = (look) => { Object.assign(S.look, look); if (current) current.applyLook(); };
+// Where the Sun is overhead at the time shown ({lat, lon} in degrees), and the drawing time of the last frames
+S.subsolar = () => {
+  if (!current || !current.widget) return null;
+  const C = current.Cesium, t = current.widget.clock.currentTime;
+  const m = C.Transforms.computeIcrfToFixedMatrix(t) || C.Transforms.computeTemeToPseudoFixedMatrix(t);
+  const sun = C.Matrix3.multiplyByVector(m, C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t), new C.Cartesian3());
+  const c = C.Cartographic.fromCartesian(sun);
+  return { lat: C.Math.toDegrees(c.latitude), lon: C.Math.toDegrees(c.longitude) };
+};
+S.drawMs = async (frames) => {
+  const scene = current.widget.scene, times = [], px = new Uint8Array(4);
+  for (let i = 0; i < (frames || 60); i++) {
+    const t = performance.now();
+    scene.requestRender();   // request-render mode skips a frame nobody asked for
+    scene.render(current.widget.clock.currentTime);
+    scene.context._gl.readPixels(0, 0, 1, 1, 6408, 5121, px);   // waits until the frame is really drawn
+    times.push(performance.now() - t);
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  times.sort((a, b) => a - b);
+  return { median: times[times.length >> 1], p90: times[Math.floor(times.length * 0.9)], frames: times.length };
+};
 S.slowWorker = (ms) => current.call({ type: "slow", ms });
 S.orbitGap = () => (current && current.selection ? current.selection.orbitGap() : null);
 S.groundPoints = () => (current && current.selection ? current.selection.groundPoints() : []);

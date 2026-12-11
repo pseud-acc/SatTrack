@@ -60,6 +60,8 @@ def preview_control():
             pick("theme", "Colour theme", [("ink", "C · Near-black with teal"), ("slate", "B · Black, slate and blue"),
                                            ("navy", "Today's navy and teal")]),
             pick("font", "Font", [("source", "Source Sans 3"), ("inter", "Inter"), ("plex", "IBM Plex Sans")]),
+            pick("daynight", "Day and night on the globe", [("on", "On"), ("off", "Off")]),
+            pick("sky", "Stars and Sun behind the globe", [("on", "On"), ("off", "Off")]),
             html.P("Design preview only. The choice is kept in this browser.", className="st-preview-note"),
         ], className="st-preview-box"),
     ], className="st-preview", id="st-preview")

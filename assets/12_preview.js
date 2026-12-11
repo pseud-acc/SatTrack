@@ -1,5 +1,6 @@
 /* PREVIEW ONLY (look refresh, 11 Dec 2026): the colour theme and font switcher. Does nothing unless the page has the
    Preview control, which app/layouts/layout_navbar.py renders only when SATTRACK_DESIGN_PREVIEW=1.
+   Also day/night shading and the star field on the tracker's globe (?daynight=on|off, ?sky=on|off; both on).
    The choice comes from the address (?theme=ink|slate|navy, ?font=source|inter|plex), else from this browser's
    store, else the defaults (ink, source). ?preview=off hides the control (for measurements and screenshots).
    Themes are token sets in assets/03_tokens_preview.css, picked by <html data-theme>. The globe reads its colours
@@ -31,7 +32,20 @@
     store("theme", theme); store("font", font);
     if (theme === "ink") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", theme);
     if (font === "source") root.removeAttribute("data-font"); else { root.setAttribute("data-font", font); loadFont(font); }
-    return { theme: theme, font: font, hide: query.get("preview") === "off" };
+    // Day/night shading and the star field on the tracker's globe: on unless switched off
+    var look = {};
+    ["daynight", "sky"].forEach(function (key) {
+      var v = query.get(key);
+      if (v !== "on" && v !== "off") v = stored(key);
+      if (v !== "on" && v !== "off") v = "on";
+      store(key, v);
+      look[key] = v;
+      if (v === "off") root.setAttribute("data-" + key, "off"); else root.removeAttribute("data-" + key);
+    });
+    if (window.sattrackViewer && window.sattrackViewer.setLook) {
+      window.sattrackViewer.setLook({ daynight: look.daynight === "on", sky: look.sky === "on" });
+    }
+    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, hide: query.get("preview") === "off" };
   }
 
   function start(control) {
