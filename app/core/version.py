@@ -1,7 +1,8 @@
-"""Which SatTrack this is: the release version and the build (D-066).
+"""Which SatTrack this is: the version and the build (D-066, D-089).
 
-- Version: `[project].version` in pyproject.toml, the number a CHANGELOG.md section carries (a test keeps the two in
-  step). It changes when a release is cut, not on every deploy.
+- Version: `[project].version` in pyproject.toml, the number of the newest CHANGELOG.md heading (a test keeps the
+  two in step). Every pull request that changes what visitors see or use sets the next one (D-089), so it is the
+  version that is live; a deploy that changes nothing visible moves only the build.
 - Build: the commit a deploy was made from and that commit's date. Every deploy sends `git archive HEAD`
   (.github/scripts/heroku_deploy.sh), and git fills in app/build_info.txt as it archives (`export-subst` in
   .gitattributes), so the stamp needs no build step, no Heroku setting and no network. In a working copy the file
@@ -21,7 +22,7 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 
 
 def app_version(pyproject: Path = REPO_ROOT / "pyproject.toml") -> str:
-    """The release version, e.g. "2.2.0"."""
+    """The version, e.g. "2.3.0"."""
     return tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
 
 

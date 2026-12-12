@@ -1,12 +1,14 @@
-"""The version and build shown on every page (D-066).
+"""The version and build shown on every page (D-066, D-089).
 
-Scope: the release version is pyproject.toml's and matches the newest released section of CHANGELOG.md (so a release
-cannot be cut in one and forgotten in the other) and the lockfile; the build stamp is read only when git has filled it
+Scope: the version is pyproject.toml's and matches the newest heading of CHANGELOG.md (so a pull request cannot set
+it in one and forget the other) and the lockfile; the changelog has no [Unreleased] section and every version heading
+carries a real date, newest first; the build stamp is read only when git has filled it
 in, and git does fill it in when it archives the commit (which is how every deploy is made); the footer is on every
 page, links to the changelog and never shows an unfilled placeholder.
 """
 import io
 import re
+from datetime import date
 import subprocess
 import tarfile
 import tomllib
@@ -19,11 +21,17 @@ from app.core.version import CHANGELOG_URL, app_version, build, parse_build, ver
 SHA = "44b7c7b2c146fce73f054beeb7e03fc00b7b8ff2"
 
 
-def test_version_is_the_newest_release_in_the_changelog_and_the_lockfile():
+def test_version_is_the_newest_changelog_heading_and_the_lockfile():
     version = app_version()
     assert re.fullmatch(r"\d+\.\d+\.\d+", version)
     assert tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"] == version
-    released = re.findall(r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$", (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), flags=re.M)
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    released = re.findall(r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$", changelog, flags=re.M)
+    # D-089: every heading in the list is a dated version; nothing waits under "Unreleased"
+    assert len(released) == len(re.findall(r"^## \[", changelog, flags=re.M))
+    assert not re.search(r"^#+\s*\[?unreleased", changelog, flags=re.M | re.I)
+    dates = [date.fromisoformat(d) for _, d in released]
+    assert dates == sorted(dates, reverse=True)
     assert released and released[0][0] == version
     assert [v for v, _ in released] == sorted((v for v, _ in released), key=lambda v: tuple(map(int, v.split("."))), reverse=True)
     lock = tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))

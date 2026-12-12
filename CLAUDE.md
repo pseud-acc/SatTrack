@@ -61,10 +61,14 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   "pipeline / tests + dbt checks"). No manual Heroku test apps; the CI build is Heroku-identical.
 - Merging app files to `main` deploys to Heroku automatically (`merge.yml`). Pipeline-, infra-, test-, CI- and
   docs-only merges don't.
-- Add a `CHANGELOG.md` entry under `[Unreleased]` for every user-visible change.
-- Releases (D-066) are cut when a batch of work is complete, not on every deploy: move `[Unreleased]` under a
-  `[x.y.z] - date` heading, bump `pyproject.toml` and `uv.lock` in the same PR (`tests/app/test_version.py` keeps them
-  in step), and tag the merge `vx.y.z`. The footer's build stamp identifies each deploy in between.
+- Versions (D-089, rule in `CHANGELOG.md` "How versions work"): a PR that changes what visitors see or use sets its
+  own version, because merging is releasing. `feature/` takes the next minor number, `fix/` the next patch, `major/`
+  the next major, counted from `main`: set it in `pyproject.toml`, run `uv lock`, and put the entries under a new
+  `## [x.y.z] - YYYY-MM-DD` heading at the top of `CHANGELOG.md`, dated the day it merges. There is no `[Unreleased]`
+  section. `docs/`, `test/`, `chore/`, `refactor/` and pipeline-, infra- or CI-only PRs set no version and add no
+  changelog entry; their record is the PR title and description. The PR check "version / version + changelog"
+  (`.github/scripts/version_check.py`) and `tests/app/test_version.py` enforce it. If another PR merges first with
+  the same number, update the branch and take the next one.
 - Commit only verified work. When an assumption turns out wrong, stop and write up options in the PR rather
   than working around it.
 - Record every architecture decision in `docs/DECISIONS.md` (context, decision, why, rejected options,

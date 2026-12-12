@@ -94,7 +94,7 @@ Each phase's hours are the sum of its task estimates, done tasks included; the p
 
 ## Working rules (apply to every task)
 
-- **Branch/PR naming** per `CHANGELOG.md`: `feature/`, `fix/`, `refactor/`, `chore/`, `docs/`, `test/`, `major/`. Add an entry under `[Unreleased]` in `CHANGELOG.md` for every user-visible change.
+- **Branch/PR naming** per `CHANGELOG.md`: `feature/`, `fix/`, `refactor/`, `chore/`, `docs/`, `test/`, `major/`. A PR that changes what visitors see or use sets its own version and dated `CHANGELOG.md` heading (D-089; `CHANGELOG.md`, "How versions work").
 - **Dependencies** via `uv` (app: root `pyproject.toml`; pipeline: `pipeline/pyproject.toml`). Keep `uv.lock` committed.
 - **dbt**: every new/changed column gets a schema YAML entry and a doc block; keep `model_health` tests and contracts passing (`dbt build`). Regenerate contracts with `pipeline/scripts/codegen_contracts.py` if it applies.
 - **Space-Track quota**: GP at most once per hour. Never add loops or retries that could exceed this. No credentials in code, logs or the public Actions log.
