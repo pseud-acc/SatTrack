@@ -633,22 +633,53 @@ export class Selection {
       b.addEventListener("click", () => this.toggle(key));
       this.buttons[key] = b; actions.append(b);
     }
+    // PREVIEW round 4 (owner, 12 Dec 2026: "Actions in a 'More' menu"): on laptops the card shows one row, Follow,
+    // Orbit, Ground track and a More button; Only this, Link, Cite, Page and Passes over me sit behind More, in a
+    // row that opens under the first. (Four actions and More do not fit one row of the 320 px card, and a second row
+    // is below the card's fold on a laptop, so Only this goes behind More; while it is on, More is marked.) On phones
+    // (the bottom card) every action shows as before. Only in the design preview (the page has the Preview control);
+    // otherwise the later actions go straight into the row, as they always have.
+    let later = actions;
+    if (document.getElementById("st-preview")) {
+      const more = this.moreEl = el("button", "sattrack-select-copy sattrack-select-more", "More ▾");
+      more.type = "button"; more.id = "sattrack-select-more";
+      more.setAttribute("aria-expanded", "false"); more.setAttribute("aria-controls", "sattrack-select-later");
+      more.title = "Only this, Link, Cite, Page and Passes over me";
+      later = el("div", "sattrack-select-later");
+      later.id = "sattrack-select-later";
+      later.append(this.buttons.solo);
+      // More shows that something behind it is switched on (Only this hides every other object)
+      new MutationObserver(() => {
+        const on = this.buttons.solo.getAttribute("aria-pressed") === "true";
+        more.classList.toggle("has-on", on);
+        more.title = on ? "Only this is on. Also here: Link, Cite, Page and Passes over me" : "Only this, Link, Cite, Page and Passes over me";
+      }).observe(this.buttons.solo, { attributes: true, attributeFilter: ["aria-pressed"] });
+      more.addEventListener("click", () => {
+        const on = !p.classList.contains("is-more-open");
+        p.classList.toggle("is-more-open", on);
+        more.setAttribute("aria-expanded", String(on));
+        more.textContent = on ? "Less ▴" : "More ▾";
+        this.S.selectionMoreOpen = on;
+      });
+      p.classList.add("has-more");
+      actions.append(more, later);
+    }
     for (const [key, text] of [["link", "Link"], ["cite", "Cite"]]) {
       const b = el("button", "sattrack-select-copy", text);
       b.type = "button"; b.id = `sattrack-select-${key}`;
       b.addEventListener("click", () => this.copy(key, b));
-      this.buttons[key] = b; actions.append(b);
+      this.buttons[key] = b; later.append(b);
     }
     // "Page": the object's own page (/satellite/<SATCAT number>, roadmap 5.4, D-062), with these details at an
     // address that can be shared, cited and found by search engines. A plain link; render() sets its address.
     const pageLink = this.pageEl = el("a", "sattrack-select-copy sattrack-select-page", "Page");
     pageLink.id = "sattrack-select-page"; pageLink.title = "Open this object's page";
-    actions.append(pageLink);
+    later.append(pageLink);
     // "Passes over me" (roadmap 7.1, D-081; owner, 7 Dec 2026): when this object passes over the visitor's place,
     // on the Passes page. A plain link carrying the SATCAT number only; the place is chosen there and stays there.
     const passesLink = this.passesEl = el("a", "sattrack-select-copy sattrack-select-page sattrack-select-passes", "Passes over me");
     passesLink.id = "sattrack-select-passes"; passesLink.title = "When it passes over you";
-    actions.append(passesLink);
+    later.append(passesLink);
     this.sectionsEl = el("div", "sattrack-select-sections");
     this.noteEl = el("div", "sattrack-select-note");
     // The drag bar, name, – and × stay in view while the details scroll (owner, 28 Nov 2026)

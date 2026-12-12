@@ -15,6 +15,12 @@ publish the faces from the pipeline (D-014, "no data stored as code").
 Run (Python 3.12, needs OpenEXR, numpy and opencv):
   uv run --no-project --python 3.12 --with OpenEXR --with numpy --with opencv-python-headless \
       python vendor/preview_sky_faces.py --src <folder with the .exr files> --out static/sky-preview --k 4 --face 1024
+
+The default sky and its phone-size set (round 4, 12 Dec 2026; 2.1 MB and 0.6 MB):
+  ... --k 8 --face 2048 --suffix=-2k --only nasa-crisp --quality 88
+  ... --k 8 --face 1024 --shrink 2 --suffix=-1k --only nasa-crisp --quality 85
+(static/viewer/viewer.js serves nasa-crisp-1k in place of nasa-crisp-2k on screens under 768 px wide. Add --grain for
+the set as it was in rounds 1 to 3, kept in the preview as nasa-crisp-2k-grain, 6.8 MB.)
 """
 import argparse
 from pathlib import Path
@@ -39,6 +45,11 @@ SETS = {
 # The last value is the share of the sky, darkest first, whose glow is taken down to black, so the sky away from the
 # Milky Way stays dark and free of grain.
 SHARP = {"nasa-crisp": (1.6, 2.0, 0.42, 0.5, 1.0, (1.15, 0.93, 0.8), 45)}
+# Round 4 (owner, 12 Dec 2026: less fine grain across the dark sky, the Milky Way still crisp). name -> (the share of
+# the sky, darkest first, where the glow is smoothed and gets no sharpening; the share above which it is left fully
+# crisp, with a smooth change between the two; and the smallest light a star must have to be drawn at all, as a share
+# of the star cap, so the specks too faint to read as stars go). The cap on a star's brightness is unchanged.
+CALM = {"nasa-crisp": (60, 82, 0.02)}
 
 
 def wrapped_blur(img, sigma):
@@ -46,6 +57,24 @@ def wrapped_blur(img, sigma):
     pad = int(sigma * 3) + 1
     wide = np.concatenate([img[:, -pad:], img, img[:, :pad]], axis=1)
     return cv2.GaussianBlur(wide, (0, 0), sigma)[:, pad:-pad]
+
+
+def sky_blur(img, sigma, band=32):
+    """A Gaussian blur that is the same width on the sky at every declination: the map's rows shrink towards the
+    poles, so each band of rows is blurred sideways by sigma / cos(declination) (at most an eighth of the map), and
+    the whole map up and down by sigma. A plain blur of the map leaves streaks pointing at the poles."""
+    height, width = img.shape[:2]
+    out = cv2.GaussianBlur(img, (0, 0), sigmaX=1e-6, sigmaY=sigma).copy()
+    for top in range(0, height, band):
+        dec = (0.5 - (top + band / 2) / height) * np.pi
+        across = min(sigma / max(np.cos(dec), 1e-3), width / 8)
+        pad = min(int(across * 3) + 1, width)
+        rows = out[top:top + band]
+        wide = np.concatenate([rows[:, -pad:], rows, rows[:, :pad]], axis=1)
+        out[top:top + band] = cv2.GaussianBlur(wide, (0, 0), sigmaX=across, sigmaY=1e-6)[:, pad:-pad]
+    return out
+
+
 # The direction (x, y, z) seen at a face's column s and row t, both -1 to 1, s to the right and t upwards (the
 # OpenGL cube map rule with the rows the other way up, which is how Cesium's SkyBox reads its pictures). Checked
 # against the six Tycho pictures Cesium ships: each face built here matches the same-named one, the same way up.
@@ -83,6 +112,9 @@ def main():
     ap.add_argument("--suffix", default="", help="added to each set's folder name, e.g. -2k")
     ap.add_argument("--quality", type=int, default=82)
     ap.add_argument("--only", default="", help="build just this set")
+    ap.add_argument("--shrink", type=int, default=1, help="draw each face this many times larger, then average it down "
+                    "(a small set that matches the large one: --face 1024 --shrink 2)")
+    ap.add_argument("--grain", action="store_true", help="leave the dark sky's fine grain in (the set as built before round 4)")
     args = ap.parse_args()
     src, out = Path(args.src), Path(args.out)
     stars = read_exr(src / f"hiptyc_2020_{args.k}k.exr")
@@ -98,7 +130,23 @@ def main():
             star_layer = np.clip(star_layer + tighten * (star_layer - wrapped_blur(star_layer, width / 8192 * 1.2)), 0, None)
             star_layer = np.minimum(star_layer * star_gain, (star_cap / peak) ** gamma) / star_gain
             glow_layer = glow + deepen * (glow - wrapped_blur(glow, width / 8192 * 40))
-            glow_layer = glow_layer + fine * (glow_layer - wrapped_blur(glow_layer, width / 8192 * 3))
+            if name in CALM and not args.grain:
+                # the glow's pixel-to-pixel speckle is taken off before the sharpening, which would otherwise make
+                # grain of it; the dust lanes, several pixels wide, keep their edges
+                glow_layer = sky_blur(glow_layer, width / 8192 * 1.1)
+            crisp = glow_layer + fine * (glow_layer - wrapped_blur(glow_layer, width / 8192 * 3))
+            if name in CALM and not args.grain:
+                lo_share, hi_share, star_floor = CALM[name]
+                local = wrapped_blur(glow.mean(axis=2), width / 8192 * 16)
+                lo, hi = np.percentile(local[::8, ::8], (lo_share, hi_share))
+                keep = np.clip((local - lo) / (hi - lo), 0, 1)
+                keep = (keep * keep * (3 - 2 * keep))[..., None]
+                smooth = sky_blur(glow_layer, width / 8192 * 8)
+                glow_layer = smooth + keep * (crisp - smooth)
+                cap = (star_cap / peak) ** gamma / star_gain
+                star_layer = np.clip(star_layer - star_floor * cap, 0, None) / (1 - star_floor)
+            else:
+                glow_layer = crisp
             floor = np.percentile(glow.mean(axis=2)[::8, ::8], black)
             glow_layer = np.clip(glow_layer - floor, 0, None) * np.array(tint, dtype=np.float32)
         light = star_layer * star_gain + glow_layer * glow_gain
@@ -107,8 +155,10 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
         total = 0
         for face in FACES:
-            col, row = face_lookup(face, args.face, width, height)
+            col, row = face_lookup(face, args.face * args.shrink, width, height)
             picked = cv2.remap(light, col + 2, row, cv2.INTER_CUBIC if name in SHARP else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            if args.shrink > 1:   # averaged in linear light, so a star dims as it shrinks and is never brightened
+                picked = cv2.resize(picked, (args.face, args.face), interpolation=cv2.INTER_AREA)
             srgb = np.clip(picked, 0, 1) ** (1 / gamma) * peak
             target = folder / f"{face}.jpg"
             cv2.imwrite(str(target), cv2.cvtColor((srgb * 255 + 0.5).astype(np.uint8), cv2.COLOR_RGB2BGR),

@@ -2,6 +2,7 @@
    Preview control, which app/layouts/layout_navbar.py renders only when SATTRACK_DESIGN_PREVIEW=1.
    Also day/night shading and the sky on the tracker's globe: ?daynight=on|off,
    ?sky=off|drawn|tycho|nasa-stars|nasa-calm|nasa-full (and -2k versions of the last two), ?moon=off|label|big2|big, ?rim=on|off.
+   Round 4: ?lights=on|off (city lights on the night side, NASA Black Marble; off by default).
    The top menu trial (12 Dec): ?menu=now|fleets|tools, on <html data-menu> (see app/layouts/layout_navbar.py).
    The choice comes from the address (?theme=ink|slate|navy, ?font=source|inter|plex), else from this browser's
    store, else the defaults (ink, source). ?preview=off hides the control (for measurements and screenshots).
@@ -10,7 +11,7 @@
 (function () {
   "use strict";
   var THEMES = ["ink", "slate", "navy"], FONTS = ["source", "inter", "plex"];
-  var SKIES = ["off", "drawn", "tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k"];
+  var SKIES = ["off", "drawn", "tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k", "nasa-crisp-2k-grain"];
   var GOOGLE = {
     inter: "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap",
     plex: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap"
@@ -59,7 +60,8 @@
     var look = {};
     // (12 Dec) the sky is a choice of pictures; the Moon and the rim of air are extras, off unless switched on
     var CHOICES = { daynight: ["on", "off"], sky: SKIES, moon: ["off", "label", "big2", "big"], rim: ["off", "on"],
-                    inactive: ["blue", "grey"], menu: MENUS };   // (12 Dec) the colour of inactive objects' dots: a trial
+                    inactive: ["blue", "grey"], menu: MENUS,   // (12 Dec) the colour of inactive objects' dots: a trial
+                    lights: ["off", "on"] };   // (round 4) city lights on the night side: a trial, off unless switched on
     Object.keys(CHOICES).forEach(function (key) {
       var allowed = CHOICES[key], v = query.get(key);
       if (allowed.indexOf(v) < 0) v = stored(key);
@@ -69,9 +71,10 @@
       root.setAttribute("data-" + key, v);
     });
     if (window.sattrackViewer && window.sattrackViewer.setLook) {
-      window.sattrackViewer.setLook({ daynight: look.daynight === "on", sky: look.sky, moon: look.moon, rim: look.rim === "on" });
+      window.sattrackViewer.setLook({ daynight: look.daynight === "on", sky: look.sky, moon: look.moon, rim: look.rim === "on",
+                                    lights: look.lights === "on" });
     }
-    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, moon: look.moon, rim: look.rim, inactive: look.inactive, menu: look.menu,
+    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, moon: look.moon, rim: look.rim, inactive: look.inactive, menu: look.menu, lights: look.lights,
              hide: query.get("preview") === "off" };
   }
 
@@ -79,6 +82,13 @@
     var now = apply();
     applied = true;
     control.hidden = now.hide;
+    // City lights show on the night side only: with day and night off the switch is not offered, and says why
+    function lightsNeedNight() {
+      var lights = document.getElementById("st-preview-lights"), night = document.getElementById("st-preview-daynight");
+      if (!lights || !night) return;
+      lights.disabled = night.value === "off";
+      lights.title = lights.disabled ? "Turn day and night on to see the city lights" : "";
+    }
     control.querySelectorAll("select[data-preview]").forEach(function (select) {
       var key = select.getAttribute("data-preview");
       select.value = now[key];
@@ -88,8 +98,10 @@
         url.searchParams.delete(key);        // the address no longer overrides the choice
         history.replaceState(null, "", url.toString());
         if (key === "theme" || key === "inactive") location.reload(); else apply();
+        lightsNeedNight();
       });
     });
+    lightsNeedNight();
   }
 
   // Dash draws the top bar after this file runs: wait for the control, and do nothing at all if it never comes

@@ -5,6 +5,8 @@
    - Close and Esc close it; one drawer at a time;
    - the drawer and the record card are never open together (the card goes to its pill; a new selection closes the
      drawer), so the panels never cover more than the owner's 1/5 of the view;
+     PREVIEW round 4 (owner, 12 Dec 2026): on screens 1270 px wide or more both may be open, at opposite edges.
+     Narrower screens and phones are as above. Only in the design preview (the page has the Preview control);
    - on phones the drawer is a bottom sheet: it opens small, and More / Less or a drag on its top makes it taller,
      shorter or closes it.
    State is three things on <body>: the class st-drawer-open, data-drawer (the pane) and the class st-drawer-tall.
@@ -16,6 +18,14 @@
 
   function isOpen() { return body.classList.contains("st-drawer-open"); }
 
+  var WIDE = window.matchMedia ? window.matchMedia("(min-width: 1270px)") : null;
+  // true where the drawer and the card may be open together
+  function both() { return !!(WIDE && WIDE.matches && document.getElementById("st-preview")); }
+  function foldCard() {   // the record card goes to its pill; the satellite stays selected
+    var card = document.getElementById("sattrack-select"), min = document.getElementById("sattrack-select-minimise");
+    if (card && !card.hidden && min) min.click();
+  }
+
   function setOpen(open, tab) {
     body.classList.toggle("st-drawer-open", open);
     if (!open) body.classList.remove("st-drawer-tall");
@@ -24,9 +34,8 @@
       var b = document.getElementById("panel-tab-" + key);
       if (b) b.setAttribute("aria-expanded", String(open && key === tab));
     });
-    if (open) {   // the record card gives way: it goes to its pill, and the satellite stays selected
-      var card = document.getElementById("sattrack-select"), min = document.getElementById("sattrack-select-minimise");
-      if (card && !card.hidden && min) min.click();
+    if (open) {   // the record card gives way (it stays where there is room for both)
+      if (!both()) foldCard();
       var drawer = document.getElementById("tool-drawer");
       if (drawer) drawer.scrollTop = 0;
     }
@@ -58,12 +67,18 @@
   // A satellite's card opening closes the drawer; leaving the tracker page clears the state
   new MutationObserver(function (changes) {
     if (!isOpen()) return;
-    for (var i = 0; i < changes.length; i++) {
+    for (var i = 0; !both() && i < changes.length; i++) {
       var el = changes[i].target;
       if (changes[i].type === "attributes" && el.id === "sattrack-select" && !el.hidden) { setOpen(false); return; }
     }
     if (!document.getElementById("tool-rail")) setOpen(false);
   }).observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
+
+  // A window made narrower than 1270 px with both open: the card gives way, as it would have when the drawer opened
+  if (WIDE) {
+    var narrowed = function () { if (!WIDE.matches && isOpen()) foldCard(); };
+    if (WIDE.addEventListener) WIDE.addEventListener("change", narrowed); else if (WIDE.addListener) WIDE.addListener(narrowed);
+  }
 
   // Phones: typing in the search box needs room for the list, so the sheet grows
   document.addEventListener("focusin", function (e) {

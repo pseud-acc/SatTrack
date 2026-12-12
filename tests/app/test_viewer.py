@@ -220,4 +220,6 @@ def test_viewer_writes_data_strings_with_text_content_only():
         # the only absolute URLs are the credit links' targets (opened by the user, never fetched) and the SVG
         # namespace the map tools' icons are drawn in (a name, never fetched; D-079)
         assert hosts <= {"www.space-track.org", "planet4589.org", "cesium.com", "github.com",
-                         "www.naturalearthdata.com", "www.w3.org"}, hosts
+                         "www.naturalearthdata.com", "www.w3.org",
+                         # PREVIEW round 4: the city lights' credit link (NASA Earth Observatory), shown with ?lights=on
+                         "science.nasa.gov"}, hosts

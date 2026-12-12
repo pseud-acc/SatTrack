@@ -35,3 +35,5 @@ static/vendor.old/
 
 # PREVIEW ONLY: sky pictures for the look-refresh design preview (vendor/preview_sky_faces.py builds them)
 static/sky-preview/
+# PREVIEW ONLY: the city-lights picture (vendor/preview_night_lights.py builds it from NASA's Black Marble 2016)
+static/lights-preview/

@@ -15,11 +15,30 @@ from urllib.parse import quote
 from app.core.explore_data import kind
 
 MIN_WORKING = 10   # fleets with fewer working satellites are left to the Explore pages' full lists
+HOSTED = "Hosted systems"
 
 
-def build_fleets(records):
+def hosted_systems(records):
+    """PREVIEW round 4 (owner, 12 Dec 2026): the satellite systems that are payloads carried on other operators'
+    satellites (SARSAT's search-and-rescue receivers on GPS, Galileo, GOES and others; the SBAS payloads on
+    communications satellites). The rule is the data's own: a system named in satellite_system_names that is no
+    object's primary_satellite_system_name. The pipeline sets a satellite's primary system to the one it belongs to
+    as a member and never to one it only hosts (flag_primary_system = 1 - flag_hosted_system,
+    int__xsrc__satellite_system_membership), so a system that is nobody's primary is hosted on every satellite that
+    carries it. No names are written here."""
+    named, primary = set(), set()
+    for r in records:
+        named.update(r.get("satellite_system_names") or [])
+        if r.get("primary_satellite_system_name"):
+            primary.add(r["primary_satellite_system_name"])
+    return named - primary
+
+
+def build_fleets(records, split_hosted=False):
     """[{"purpose": label, "working": n, "fleets": [{"name", "field", "working", "href"}]}], the purposes and the
-    fleets in each by working satellites, largest first (ties by name)."""
+    fleets in each by working satellites, largest first (ties by name). split_hosted (preview round 4): hosted
+    systems (hosted_systems) leave the purpose groups for a last group of their own, marked "hosted": True."""
+    hosted = hosted_systems(records) if split_hosted else set()
     members, inactive = defaultdict(list), Counter()
     for r in records:
         k = kind(r)
@@ -39,11 +58,15 @@ def build_fleets(records):
             continue
         labels = Counter(label for r in rows for label in r.get("mission_category_labels") or [])
         purpose = min(labels, key=lambda k: (-labels[k], k)) if labels else "Other"
+        if field == "system" and name in hosted:
+            purpose = HOSTED
         groups[purpose].append({"name": name, "field": field, "working": len(rows), "inactive": inactive[(field, name)],
                                 "href": f"/sat_visualisation?{field}={quote(name)}"})
     out = [{"purpose": purpose, "working": sum(f["working"] for f in fleets),
             "fleets": sorted(fleets, key=lambda f: (-f["working"], f["name"]))} for purpose, fleets in groups.items()]
-    return sorted(out, key=lambda g: (-g["working"], g["purpose"]))
+    for g in out:
+        g["hosted"] = g["purpose"] == HOSTED
+    return sorted(out, key=lambda g: (g["hosted"], -g["working"], g["purpose"]))   # the purposes first, hosted last
 
 
 def build_stations(records):

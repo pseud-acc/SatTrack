@@ -190,6 +190,28 @@ a.sattrack-select-page { display: inline-flex; align-items: center; text-decorat
 a.sattrack-select-page:hover { color: var(--st-fg); }
 /* "Passes over me" (roadmap 7.1, D-081): the card's way into the Passes page, marked with the accent */
 a.sattrack-select-passes { border-color: var(--st-control); }
+/* PREVIEW round 4: the card's later actions (Only this, Link, Cite, Page, Passes over me) behind "More" on laptops, so
+   the first row (Follow, Orbit, Ground track, More) is all the card needs to show; the buttons are a little narrower
+   there so the row holds even with all three switched on. On phones the wrapper is not a box at all, so the actions
+   sit in the row as before and there is no More button. */
+.sattrack-select-more { display: none; }
+.sattrack-select-later { display: contents; }
+@media (min-width: 576.02px) {
+  .sattrack-select.has-more .sattrack-select-actions > .sattrack-select-toggle,
+  .sattrack-select.has-more .sattrack-select-more { padding-inline: 8px; white-space: nowrap; }
+  /* the actions stay at the card's bottom edge while the details scroll under them, so no satellite's card needs a
+     scroll to reach them (owner: "No scroll"); scrolled to, they sit in their own place between the facts and sources */
+  .sattrack-select.has-more .sattrack-select-actions { position: sticky; bottom: 0; z-index: 1; background: var(--st-panel);
+    margin: var(--st-2) calc(-1 * var(--st-3)) 0; padding: var(--st-2) var(--st-3); border-top: 1px solid var(--st-line); }
+  .sattrack-select.has-more { padding-bottom: 0; }
+  .sattrack-select.has-more .sattrack-select-src { border-top: 0; padding-top: 0; }
+  .sattrack-select.has-more .sattrack-select-sections { padding-bottom: var(--st-3); }
+  .sattrack-select.has-more .sattrack-select-more { display: inline-flex; align-items: center; margin-left: auto; }
+  .sattrack-select.has-more .sattrack-select-more[aria-expanded="true"] { background: var(--st-hover); }
+  .sattrack-select.has-more .sattrack-select-more.has-on { border-color: var(--st-accent); background: var(--st-accent-soft); font-weight: 600; }
+  .sattrack-select.has-more .sattrack-select-later { display: none; }
+  .sattrack-select.has-more.is-more-open .sattrack-select-later { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+}
 /* Follow above 100x (D-065): switched off and not offered until the speed comes down */
 .sattrack-select-toggle:disabled { background: transparent; color: var(--st-faint); border-style: dashed; cursor: not-allowed; }
 .sattrack-select-toggle:disabled:hover { background: transparent; }

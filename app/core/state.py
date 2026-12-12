@@ -290,7 +290,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     from app.layouts.components.filters.colour_by import offered
     colour_choices = offered(set(objects_doc["records"][0]) if objects_doc["records"] else set())
     from app.core.fleet_menu import build_fleets   # PREVIEW ONLY (menu trial)
-    fleets = build_fleets(objects_doc["records"])
+    # round 4: hosted systems in a group of their own, in the design preview only
+    fleets = build_fleets(objects_doc["records"], split_hosted=os.environ.get("SATTRACK_DESIGN_PREVIEW") == "1")
     from app.core.fleet_menu import build_stations
     fleet_stations = build_stations(objects_doc["records"])
     del objects_doc

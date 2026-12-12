@@ -104,7 +104,32 @@ const STAR_FACE_PX = 1024, STARS_PER_FACE = 420;
 // Sky pictures for the design preview (vendor/preview_sky_faces.py builds the NASA sets; "tycho" is the set Cesium
 // ships). Preview only: the folder is not part of the build.
 const SKY_URL = "/static/sky-preview/";
-const SKY_SETS = ["tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k"];
+const SKY_SETS = ["tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k", "nasa-crisp-2k-grain"];
+// PREVIEW round 4 (owner, 12 Dec 2026). A smaller set of the same sky for narrow screens (a tenth of the download):
+const SKY_PHONE = { "nasa-crisp-2k": "nasa-crisp-1k" };
+const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
+// The design preview's own additions run only when the page has the Preview control, which the server renders only
+// with SATTRACK_DESIGN_PREVIEW=1 (app/layouts/layout_navbar.py)
+const inPreview = () => !!document.getElementById("st-preview");
+// City lights on the night side (a trial, ?lights=on): NASA's Black Marble 2016 with everything but the lights made
+// clear (vendor/preview_night_lights.py), drawn only where the globe is in night. The globe's night shading darkens
+// every layer, this one included, so it is brightened by as much as the night side is dimmed.
+const LIGHTS_URL = "/static/lights-preview/black-marble-2016-";
+const LIGHTS_LOOK = { brightness: 2.1, contrast: 1, saturation: 1, gamma: 1, hue: 0, alpha: 1 };
+const LIGHTS_CREDIT = ["City lights: ", "NASA Earth Observatory, Black Marble 2016", "https://science.nasa.gov/earth/earth-observatory/",
+                       " (Suomi NPP VIIRS data; the lights only, recoloured)."];
+// The opening view faces the visitor's part of the world: the device's standard-time offset from UTC, 15 degrees of
+// longitude an hour. Read in the browser, sent nowhere, no permission asked. null if the device gives no offset.
+function visitorLongitude() {
+  try {
+    const year = new Date().getFullYear();
+    const minutes = Math.max(new Date(year, 0, 1).getTimezoneOffset(), new Date(year, 6, 1).getTimezoneOffset());
+    if (!Number.isFinite(minutes)) return null;
+    let lon = -minutes / 4 || 0;                  // 60 minutes = 15 degrees; east is positive
+    if (lon > 180) lon -= 360; else if (lon < -180) lon += 360;
+    return lon;
+  } catch (e) { return null; }
+}
 function starFaces() {
   let seed = 20261211;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -456,7 +481,9 @@ class Viewer {
     const sky = SKY_SETS.includes(look.sky) || look.sky === "drawn" ? look.sky : "off";
     try {
       if (sky !== "off" && !this.skies[sky]) {
-        const face = (f) => `${SKY_URL}${sky}/${f}.jpg`;
+        const folder = SKY_PHONE[sky] && inPreview() && narrowScreen() ? SKY_PHONE[sky] : sky;
+        (S.skyFolders = S.skyFolders || {})[sky] = folder;
+        const face = (f) => `${SKY_URL}${folder}/${f}.jpg`;
         this.skies[sky] = new Cesium.SkyBox({ sources: sky === "drawn" ? starFaces() : {
           positiveX: face("px"), negativeX: face("mx"), positiveY: face("py"), negativeY: face("my"),
           positiveZ: face("pz"), negativeZ: face("mz") } });
@@ -467,6 +494,25 @@ class Viewer {
       if (scene.skyBox) scene.skyBox.show = true;
     } catch (e) { scene.skyBox = undefined; S.skyError = String(e); }
     S.skyShown = scene.skyBox ? sky : "off";
+    S.skyFolder = scene.skyBox && S.skyFolders ? S.skyFolders[sky] || sky : null;
+    // City lights (round 4 trial): a layer seen on the night side only, so it needs day and night to be on
+    try {
+      const lights = !!look.lights && !!look.daynight;
+      if (lights && !this.lightsLayer) {
+        const small = narrowScreen() || Cesium.ContextLimits.maximumTextureSize < 5400;
+        S.lightsFile = LIGHTS_URL + (small ? "phone" : "wide") + ".png";
+        this.lightsLayer = Cesium.ImageryLayer.fromProviderAsync(
+          Cesium.SingleTileImageryProvider.fromUrl(S.lightsFile, { rectangle: Cesium.Rectangle.MAX_VALUE }),
+          { dayAlpha: 0, nightAlpha: 1 });
+        this.lightsLayer.errorEvent.addEventListener((e) => { S.lightsError = String(e); });
+        this.lightsLayer.readyEvent.addEventListener(() => { S.lightsReady = true; scene.requestRender(); });
+        scene.imageryLayers.add(this.lightsLayer);
+        Object.assign(this.lightsLayer, LIGHTS_LOOK);   // after the add: every added layer is given the Earth's look
+      }
+      if (this.lightsLayer) this.lightsLayer.show = lights;
+      if (this.lightsNoteEl) this.lightsNoteEl.hidden = !lights;
+      S.lightsShown = lights;
+    } catch (e) { S.lightsError = String(e); }
     if (scene.sun) scene.sun.show = sky !== "off";
     // The Moon in its true place (Cesium's own), two trials (12 Dec 2026): "label" is its true size with a name
     // beside it, "big2" and "big" are twice and three times its true size. In both the unlit part glows faintly, so the disc can be found
@@ -1036,6 +1082,14 @@ class Viewer {
     this.moonNoteEl.id = "sattrack-moon-note";
     this.moonNoteEl.hidden = S.look.moon !== "big";
     credits.append(this.moonNoteEl);
+    // PREVIEW round 4: the city lights' credit, shown only while the lights are (applyLook)
+    this.lightsNoteEl = el("div");
+    this.lightsNoteEl.id = "sattrack-lights-credit";
+    const lightsLink = el("a", null, LIGHTS_CREDIT[1]);
+    lightsLink.href = LIGHTS_CREDIT[2]; lightsLink.target = "_blank"; lightsLink.rel = "noopener noreferrer";
+    this.lightsNoteEl.append(document.createTextNode(LIGHTS_CREDIT[0]), lightsLink, document.createTextNode(LIGHTS_CREDIT[3]));
+    this.lightsNoteEl.hidden = !(S.look.lights && S.look.daynight);
+    credits.append(this.lightsNoteEl);
     // The status line shows only when it has something to say (a slow device, a failed load); the count is in the
     // page header and the colour key (owner, 6 Dec 2026, D-079)
     panel.append(this.statusEl, this.hintEl);
@@ -1178,7 +1232,9 @@ class Viewer {
     const maxY = scene.mapProjection.project(new C.Cartographic(0, Math.PI / 2)).y;
     const k = maxY / ((f.top - f.bottom) / 2);
     f.left *= k; f.right *= k; f.top *= k; f.bottom *= k;
-    cam.position.x = 0; cam.position.y = 0;
+    const lon = this.homeLongitude();   // preview round 4: the visitor's longitude in the middle; else 0
+    cam.position.x = lon === null ? 0 : scene.mapProjection.project(C.Cartographic.fromDegrees(lon, 0)).x;
+    cam.position.y = 0;
     scene.requestRender();
     return true;
   }
@@ -1196,9 +1252,23 @@ class Viewer {
     return Math.max(distance / usual - 1, 0.5);
   }
 
+  // PREVIEW round 4 (owner, 12 Dec 2026): the longitude the opening view is centred on, from the device's time zone;
+  // null outside the design preview or when the device gives none (the opening view is then Cesium's own, the Americas)
+  homeLongitude() {
+    if (this.homeLon === undefined) this.homeLon = inPreview() ? visitorLongitude() : null;
+    S.homeLongitude = this.homeLon;
+    return this.homeLon;
+  }
+
   // The opening view of each mode; the flat map opens on the whole world (filling the height: keepFlatOnMap)
   homeView(seconds) {
     const C = this.Cesium, camera = this.widget.scene.camera;
+    const lon = this.homeLongitude();
+    if (lon !== null) {   // Cesium's own opening rectangle (25 degrees wide, 20 S to 90 N), moved to the visitor's longitude
+      if (!this.cesiumHome) this.cesiumHome = C.Rectangle.clone(C.Camera.DEFAULT_VIEW_RECTANGLE);
+      const wrap = (d) => ((d + 540) % 360) - 180;
+      C.Camera.DEFAULT_VIEW_RECTANGLE = C.Rectangle.fromDegrees(wrap(lon - 12.5), -20, wrap(lon + 12.5), 90);
+    }
     if (S.sceneMode === "2d") {
       if (!this.flatHome()) camera.flyTo({ destination: C.Rectangle.fromDegrees(-180, -90, 180, 90), duration: seconds });
     } else {
@@ -1324,6 +1394,12 @@ S.matchedIds = () => {
 };
 // The camera's height above the ellipsoid (m), for the browser tests (Reset view)
 S.cameraHeight = () => (current && current.widget ? current.widget.scene.camera.positionCartographic.height : null);
+// Where the camera is over the Earth ({lon, lat} in degrees), for the browser checks of the opening view
+S.cameraLonLat = () => {
+  if (!current || !current.widget) return null;
+  const c = current.widget.scene.camera.positionCartographic, deg = 180 / Math.PI;
+  return { lon: c.longitude * deg, lat: c.latitude * deg };
+};
 S.shownIds = () => {
   if (!current || !current.handles) return [];
   // the pinned selection counts as shown when it's drawn, though the filters hide it (roadmap 3.4)
@@ -1345,7 +1421,8 @@ S.stateAt = async (satcatId, iso) => {
 S.timeState = () => (current && current.widget ? current.timeState() : null);
 // Day/night and the sky: on unless <html data-daynight="off"> / <html data-sky="off"> (the preview switcher)
 S.look = (() => { const d = document.documentElement.dataset;
-  return { daynight: d.daynight !== "off", sky: d.sky || "nasa-crisp-2k", moon: d.moon === "on" ? "label" : (d.moon || "big"), rim: d.rim === "on" }; })();
+  return { daynight: d.daynight !== "off", sky: d.sky || "nasa-crisp-2k", moon: d.moon === "on" ? "label" : (d.moon || "big"), rim: d.rim === "on",
+           lights: d.lights === "on" }; })();
 S.seek = (ms) => { if (current && current.widget) current.seek(ms); };   // for the browser checks
 S.setLook = (look) => { Object.assign(S.look, look); if (current) current.applyLook(); };
 // Where the Sun is overhead at the time shown ({lat, lon} in degrees), and the drawing time of the last frames

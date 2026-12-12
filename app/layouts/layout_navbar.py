@@ -64,6 +64,10 @@ def _counts(f):
     return html.Span(off + [html.Span(f"{f['working']:,}")], className="st-fleet-n")
 
 
+def _n_of(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def fleets_menu():
     """PREVIEW ONLY (menu trial, 12 Dec 2026): the Fleets menu's contents. Purpose first, each a fold that opens on a
     tap or the keyboard (a <details>, no hover); under it the named fleets with their working satellites, each a link
@@ -72,12 +76,19 @@ def fleets_menu():
     out = []
     for i, group in enumerate(groups):
         out.append(html.Details(
-            [html.Summary([html.Span(group["purpose"]), html.Span(f"{len(group['fleets'])} fleets", className="st-fleet-n")],
+            [html.Summary([html.Span(group["purpose"]),
+                           html.Span(_n_of(len(group["fleets"]), "system" if group.get("hosted") else "fleet"),
+                                     className="st-fleet-n")],
                           className="st-fleet-purpose")]
+            # round 4: what "hosted" means, said once inside the group
+            + ([html.P("Payloads carried on other operators' satellites. The count is the satellites carrying one; "
+                       "they also appear in their own fleets.", className="st-fleet-note st-fleet-hosted-note")]
+               if group.get("hosted") else [])
             + [html.A([html.Span(f["name"]), _counts(f)],
                       href=f["href"], className="dropdown-item st-menu-item st-fleet", id=f"nav-fleet-{i}-{j}")
                for j, f in enumerate(group["fleets"])],
-            className="st-fleet-group", open=(i == 0), id=f"nav-fleet-group-{i}"))
+            className="st-fleet-group" + (" st-fleet-hosted" if group.get("hosted") else ""), open=(i == 0),
+            id="nav-fleet-group-hosted" if group.get("hosted") else f"nav-fleet-group-{i}"))
     # Space stations (owner, 12 Dec): CelesTrak's station list; one link, the tracker's "Space stations only" filter
     stations = get_app_data()["data"].get("fleet_stations")
     if stations and stations["working"]:
@@ -113,7 +124,9 @@ def preview_control():
                 ("tycho", "Real stars · Cesium's Tycho set"), ("nasa-stars", "Real stars · NASA, no Milky Way"),
                 ("nasa-calm", "Real stars · NASA, faint Milky Way"), ("nasa-full", "Real stars · NASA, full Milky Way"),
                 ("nasa-calm-2k", "NASA, faint Milky Way · sharper"), ("nasa-full-2k", "NASA, full Milky Way · sharper"),
-                ("nasa-crisp-2k", "NASA, full Milky Way · crisp, small stars")]),
+                ("nasa-crisp-2k", "NASA, full Milky Way · crisp, small stars"),
+                ("nasa-crisp-2k-grain", "The same, as in round 3 (grainier dark sky)")]),
+            pick("lights", "City lights on the night side (trial)", [("off", "Off"), ("on", "On · NASA Black Marble 2016")]),
             pick("inactive", "Inactive objects (space junk)", [("blue", "Sky blue (trial)"), ("grey", "Grey (today)")]),
             pick("moon", "The Moon", [("big", "Three times its size"), ("big2", "Twice its size"), ("label", "True size, with a label"), ("off", "Off")]),
             pick("rim", "Blue rim of air round the Earth", [("off", "Off"), ("on", "On")]),

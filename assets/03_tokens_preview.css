@@ -3,8 +3,11 @@
    address (assets/12_preview.js), which exist only when the app runs with SATTRACK_DESIGN_PREVIEW=1. Not for
    production: delete this file once a theme and a font are chosen. */
 
-/* Theme B: black, slate panels, blue accent. The foundations page had white text on the blue (3.7:1, under WCAG AA
-   for normal text); here text on the blue is near-black (5.3:1). */
+/* Theme B: black, slate panels, blue accent. The foundations page had white text on the blue #3b82f6 (3.7:1, under
+   WCAG AA for normal text); rounds 1 to 3 kept that blue with near-black text (5.3:1).
+   Round 4 (owner, 12 Dec 2026: "darken the blue", white button text): the blue is #2563eb, which carries white text at
+   5.2:1 (AA). The lighter blue used for text, outlines and hover on dark panels (--st-accent-hi) is unchanged, since a
+   darker blue would not be readable as text on the slate panels. */
 html[data-theme="slate"] {
   --st-bg: #05070c;
   --st-bar: #0a0e15;
@@ -18,20 +21,29 @@ html[data-theme="slate"] {
   --st-fg: #f1f5f9;
   --st-muted: #94a3b8;
   --st-faint: #64748b;
-  --st-accent: #3b82f6;
+  --st-accent: #2563eb;
   --st-accent-hi: #7ab0ff;
-  --st-on-accent: #04122b;
-  --st-accent-soft: rgba(59, 130, 246, 0.18);
+  --st-on-accent: #ffffff;
+  --st-accent-soft: rgba(37, 99, 235, 0.24);
   --st-link-hover: #a9cbff;
   --st-bg-rgb: 5, 7, 12;
   --st-fg-rgb: 241, 245, 249;
-  --st-accent-rgb: 59, 130, 246;
+  --st-accent-rgb: 37, 99, 235;
   --st-accent-hi-rgb: 122, 176, 255;
   --st-control-rgb: 116, 133, 160;
   --st-link-hover-rgb: 169, 203, 255;
   --st-overlay: rgba(22, 29, 43, 0.92);
   --st-overlay-bar: rgba(10, 14, 21, 0.85);
 }
+/* Theme B, round 4: with white text on the blue, a primary button's hover goes darker, not to the light blue; and
+   a switched-on map tool is drawn in the light blue, which the darker blue is too dim for on the black bar. */
+html[data-theme="slate"] .sattrack-select-toggle.is-primary:hover { background: #1d4ed8; }
+html[data-theme="slate"] .btn-primary { --bs-btn-hover-bg: #1d4ed8; --bs-btn-hover-border-color: #1d4ed8;
+  --bs-btn-active-bg: #1d4ed8; --bs-btn-active-border-color: #1d4ed8; }
+/* Explore's tree and bar cells are a fixed light blue (08_explore.css, --b3): their text stays near-black (as before) */
+html[data-theme="slate"] .x-frame .x-cell, html[data-theme="slate"] .x-frame .x-bo:not(.x-oth) { color: #04122b; }
+html[data-theme="slate"] .sattrack-tabtool[aria-pressed="true"],
+html[data-theme="slate"] .sattrack-tabtool[aria-expanded="true"] { color: var(--st-accent-hi); }
 
 /* Today's theme: navy with teal (the values 03_tokens.css had before the refresh) */
 html[data-theme="navy"] {
@@ -110,6 +122,7 @@ a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st
 .st-fleet { display: flex; justify-content: space-between; gap: var(--st-3); padding-left: calc(var(--st-3) + 1.1em); text-decoration: none; }
 .st-fleet-n { color: var(--st-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .st-fleet-note { margin: var(--st-1) 0 0; padding: 4px var(--st-3); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.35; white-space: normal; }
+.st-fleet-hosted-note { margin: 0; }   /* round 4: what "hosted" means */
 @media (max-width: 767.98px) { .st-fleet, .st-fleet-purpose { padding-block: 10px; } }
 
 /* (round 3) FAQ and About: under Data in "now" and "fleets", under Site info in "tools". The Data tab is not lit for
