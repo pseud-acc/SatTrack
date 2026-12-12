@@ -34,7 +34,9 @@ from dash import html
 import dash_bootstrap_components as dbc
 
 from app.core.state import get_app_data
-from app.layouts.layout_pages import explore_links
+from app.layouts.layout_pages import explore_links, REPO
+from app.core.sources import DOCS
+from app.core.version import CHANGELOG_URL
 
 PREVIEW_ENV = "SATTRACK_DESIGN_PREVIEW"   # "1": show the Preview control (theme and font), local design previews only
 
@@ -51,7 +53,7 @@ def events_links():
     out = [("explore-reentries", "Re-entries", "/explore/reentries")]
     if data.get("forecasts") is not None:
         out += [("events-soon", "Coming down soon", "/explore/reentries/soon"),
-                ("events-history", "Re-entry history", "/explore/reentries/history")]
+                ("events-history", "Re-entered objects", "/explore/reentries/history")]
     return out
 
 
@@ -160,6 +162,10 @@ def create_navbar():
 
                 preview_control(),
 
+                # PREVIEW (owner, 12 Dec): where site-wide search will live. Today it finds satellites by name or
+                # catalogue number and opens the one chosen (assets/13_topsearch.js fills it in)
+                html.Div(id="top-search", className="st-topsearch", **{"data-src": "/data/search.json"}),
+
                 # Menu button on phones
                 dbc.NavbarToggler(id="navbar-toggler", n_clicks=0, className="st-toggler"),
 
@@ -188,15 +194,30 @@ def create_navbar():
                             dbc.DropdownMenu(
                                 [_item(f"explore-{key}", title, href) for key, title, href in explore]
                                 # version B has no Events menu: the Re-entries overview is an Explore view again
-                                + [_item("explore-reentries-b", title, href, className="st-menu-item st-only-tools")
+                                + [_item("explore-reentries-b", "Re-entries in numbers" if len(events) > 1 else title,
+                                         href, className="st-menu-item st-only-tools")
                                    for key, title, href in events[:1]],
                                 label="Explore", nav=True, in_navbar=True, id="nav-explore",
                                 className="st-nav-menu"),
                             dbc.DropdownMenu(
-                                [_item("sources", "Sources", "/sources"), _item("faq", "FAQ", "/faq"),
-                                 _item("about", "About", "/about")],
+                                # "tools" menu (owner, 12 Dec): Data is downloads, definitions, API and feeds, plus
+                                # Sources. Only what exists: Sources and the data documentation site it links to
+                                [_item("sources", "Sources", "/sources"),
+                                 _item("data-docs", "Data definitions", DOCS, className="st-menu-item st-only-tools",
+                                       target="_blank", external_link=True),
+                                 _item("faq", "FAQ", "/faq", className="st-menu-item st-not-tools"),
+                                 _item("about", "About", "/about", className="st-menu-item st-not-tools")],
                                 label="Data", nav=True, in_navbar=True, id="nav-data",
                                 className="st-nav-menu"),
+                            # Site info ("tools" menu only): About, FAQ and the two GitHub links the app already has
+                            # (the footer's changelog, the About page's issues)
+                            dbc.DropdownMenu(
+                                [_item("site-about", "About", "/about"), _item("site-faq", "FAQ", "/faq"),
+                                 _item("site-changelog", "Changelog", CHANGELOG_URL, target="_blank", external_link=True),
+                                 _item("site-issues", "Report a problem", f"{REPO}/issues", target="_blank",
+                                       external_link=True)],
+                                label="Site info", nav=True, in_navbar=True, id="nav-site",
+                                className="st-nav-menu st-m-tools"),
                         ],
                         className="st-nav",
                         navbar=True,

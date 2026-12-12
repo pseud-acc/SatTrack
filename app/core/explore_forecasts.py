@@ -335,10 +335,22 @@ def land_defs():
 
 # ---------------------------------------------------------------- page parts
 def tabs(active):
-    items = (("overview", "Overview", BASE), ("soon", "Coming down soon", BASE + "/soon"), ("history", "History", BASE + "/history"))
-    return ('<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div><nav class="fx-tabs" aria-label="Re-entries">'
+    """The head of the two Events pages (owner, 12 Dec 2026): the dated records, Coming down soon and Re-entered
+    objects, with a plain link to the aggregate page, Explore's Re-entries in numbers."""
+    items = (("soon", "Coming down soon", BASE + "/soon"), ("history", "Re-entered objects", BASE + "/history"))
+    return ('<div class="crumbs">Events <span>/</span> Re-entries</div><nav class="fx-tabs" aria-label="Re-entry events">'
             + "".join(f'<a href="{href}"{" class=\"fx-on\" aria-current=\"page\"" if key == active else ""}>{label}</a>'
-                      for key, label, href in items) + "</nav>")
+                      for key, label, href in items)
+            + f'<a id="fx-to-numbers" href="{BASE}">Re-entries in numbers</a></nav>')
+
+
+def events_links(F, history, at):
+    """The numbers page's plain links to the two Events pages, each with its count."""
+    soon = len(F.soon(at))
+    past = f'{history["count"]:,} in the last 12 months' if history else "the last 12 months"
+    return ('<p class="hint" id="rx-events">The events themselves: '
+            f'<a id="rx-go-soon" href="{BASE}/soon">Coming down soon</a> ({soon} forecast{"" if soon == 1 else "s"} open) and '
+            f'<a id="rx-go-list" href="{BASE}/history">Re-entered objects</a> ({past}).</p>')
 
 
 def cite(F):
@@ -601,18 +613,25 @@ def render_unknown(F):
 
 
 # ---------------------------------------------------------------- the fragments and the satellite page's line
-def fragment(F, sub, history_html, history, at=None):
+def fragment(F, sub, history_html, history, at=None, numbers_html=None, list_html=None):
     """The view for /explore/reentries/<sub>, prefixed; None for an address that is not one. history_html: the D-075
     view as drawn at start-up (already prefixed); history: history_figures()."""
     from app.core.explore_reentries import CRUMBS
     from app.core.explore_render import _prefix
     at = at or now()
     sub = (sub or "").strip("/")
+    from app.core.explore_reentries import EVENTS_SLOT, LIST_SLOT
     if sub in ("", "overview"):
+        # Explore: Re-entries in numbers, the aggregate half of the D-075 view (owner, 12 Dec 2026); the old overview
+        # (render_overview) is shown only if that half was not drawn
+        if numbers_html:
+            return numbers_html.replace(EVENTS_SLOT, _prefix(events_links(F, history, at)), 1)
         return _prefix(render_overview(F, history, at))
     if sub == "soon":
         return _prefix(render_soon(F, at))
-    if sub == "history":
+    if sub == "history":   # Events: Re-entered objects, the list half
+        if list_html:
+            return list_html.replace(LIST_SLOT, _prefix(tabs("history")), 1)
         return history_html.replace(_prefix(CRUMBS), _prefix(tabs("history")), 1)
     if sub.startswith("soon/") and sub[5:].isdigit():
         o = F.get(int(sub[5:]))

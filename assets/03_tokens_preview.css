@@ -111,3 +111,35 @@ a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st
 .st-fleet-n { color: var(--st-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .st-fleet-note { margin: var(--st-1) 0 0; padding: 4px var(--st-3); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.35; white-space: normal; }
 @media (max-width: 767.98px) { .st-fleet, .st-fleet-purpose { padding-block: 10px; } }
+
+/* (round 3) FAQ and About: under Data in "now" and "fleets", under Site info in "tools". The Data tab is not lit for
+   them in "tools" (callback_navbar marks it st-on-site), and Site info, hidden otherwise, is. */
+html:not([data-menu="now"]):not([data-menu="fleets"]) .st-nav .dropdown-toggle.active.st-on-site {
+  color: var(--bs-nav-link-color); border-bottom-color: transparent; font-weight: 400; }
+
+/* PREVIEW (owner, 12 Dec 2026): the top bar's search box (assets/13_topsearch.js). A box on laptops; on phones an
+   icon that opens the box under the bar. */
+.st-topsearch { position: relative; margin-left: auto; flex: none; }
+@media (min-width: 768px) { .st-topsearch { order: 3; } .st-topsearch ~ .st-fresh { order: 4; margin-left: 0; } }
+.st-topsearch-input { width: 190px; height: 30px; padding: 2px 8px 2px 28px; font: inherit; font-size: var(--st-fs-sm); color: var(--st-fg);
+  background: var(--st-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b9ab3' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 7px center / 15px no-repeat;
+  border: 1px solid var(--st-control); border-radius: var(--st-r); }
+.st-topsearch-input::placeholder { color: var(--st-muted); }
+.st-topsearch-input:focus { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
+.st-topsearch .st-topsearch-open { display: none; }
+.st-topsearch-open { --st-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E"); }
+.st-topsearch-list { position: absolute; z-index: 1100; right: 0; top: calc(100% + 8px); width: 300px; max-height: 60vh; overflow-y: auto;
+  background: var(--st-panel); border: 1px solid var(--st-control); border-radius: var(--st-r); }
+.st-topsearch-list[hidden] { display: none; }
+.st-topsearch-list .st-search-row.is-active { background: var(--st-hover); }
+.st-topsearch-note { padding: 6px 10px; color: var(--st-muted); font-size: var(--st-fs-xs); }
+@media (max-width: 767.98px) {
+  .st-topsearch { position: static; }
+  .st-topsearch .st-topsearch-open { display: inline-flex; }
+  .st-topsearch-field { display: none; position: absolute; z-index: 1100; left: 0; right: 0; top: 100%; padding: var(--st-2);
+    background: var(--st-bar); border-bottom: 1px solid var(--st-line); }
+  .st-topsearch.is-open .st-topsearch-field { display: block; }
+  .st-topsearch-input { width: 100%; height: 40px; font-size: 16px; }   /* 16 px: phones don't zoom the page on focus */
+  .st-topsearch-list { position: static; width: auto; margin-top: var(--st-2); max-height: 50vh; }
+  .st-preview { margin-left: 0; }
+}

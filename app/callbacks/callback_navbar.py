@@ -40,7 +40,8 @@ def section_for(pathname):
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
-        return "events" if path == "/explore/reentries" or path.startswith("/explore/reentries/") else "explore"
+        # the dated records are Events; the aggregate page, /explore/reentries, is Explore (owner, 12 Dec 2026)
+        return "events" if path.startswith("/explore/reentries/") else "explore"
     return "data" if page in ("sources", "faq", "about") else page
 
 
@@ -105,6 +106,7 @@ def register(app):
             Output("nav-events", "toggleClassName"),
             Output("nav-data", "toggleClassName"),
             Output("nav-tools", "toggleClassName"),   # PREVIEW ONLY (menu trial)
+            Output("nav-site", "toggleClassName"),
         ],
         [Input("url", "pathname")],
     )
@@ -119,5 +121,9 @@ def register(app):
         page, section = page_for(pathname), section_for(pathname)
         return (page == "home", page == "tracker", "active" if section == "explore" else "", page == "sources",
                 page == "faq", page == "about", page == "passes",
-                "active" if section == "events" else "", "active" if section == "data" else "",
-                "active" if page == "passes" else "")
+                "active" if section == "events" else "",
+                # FAQ and About are under Data in the "now" and "fleets" menus and under Site info in "tools": the
+                # extra class lets the stylesheet light the right one (assets/03_tokens_preview.css)
+                ("active" if page == "sources" else "active st-on-site" if section == "data" else ""),
+                "active" if page == "passes" else "",
+                "active" if page in ("faq", "about") else "")

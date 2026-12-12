@@ -170,7 +170,9 @@ def reentry_fragment(sub):
     from app.core import explore_forecasts
     data = get_app_data()["data"]
     forecasts, history = data.get("forecasts"), data.get("explore_html", {}).get("reentries")
-    fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"))
+    drawn = data.get("explore_html", {})
+    fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"),
+                                           numbers_html=drawn.get("reentries_numbers"), list_html=drawn.get("reentries_list"))
                 if forecasts is not None and history else None)
     if fragment is None:
         abort(404)

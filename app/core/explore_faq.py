@@ -40,7 +40,7 @@ NATURAL_EARTH = ("Natural Earth, 1:10m Populated Places (public domain)",
 
 # Explore view -> the topic whose questions sit under it, and how many
 PAGE_TOPIC = {"orbits": "Orbits", "missions": "What satellites do", "constellations": "What satellites do",
-              "launches": "Launches", "countries": "Ownership", "operators": "Ownership", "junk": "Space junk", "reentries": "Space junk",
+              "launches": "Launches", "countries": "Ownership", "operators": "Ownership", "junk": "Space junk", "reentries": "Space junk", "reentries_numbers": "Space junk",
               "systems": "What satellites do"}
 PAGE_LIMIT = 4
 

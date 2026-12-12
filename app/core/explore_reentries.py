@@ -159,10 +159,27 @@ def _land(topo):
 CRUMBS = '<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div>'
 
 
-def render(R, topo):
-    out = ['<div class="frame"><div class="page">' + CRUMBS +
-           '<h1 class="ptitle">Re-entries</h1><p class="plede">Objects that have come back down from orbit to Earth, '
-           "from GCAT's records: when, how and after how long.</p>"]
+NUMBERS_CRUMBS = '<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries in numbers</div>'
+EVENTS_SLOT = "<!--rx-events-->"   # where the numbers page's links to the two Events pages go (explore_forecasts)
+LIST_SLOT = "<!--rx-list-head-->"  # the list page's head (the Events pages' links), put in by explore_forecasts
+
+
+def render(R, topo, part="all"):
+    """part (look refresh, owner, 12 Dec 2026: Explore is aggregations, Events is dated records): "all" is the D-075
+    view, as shown when no forecasts are published; "numbers" is its counts and charts only (Explore: Re-entries in
+    numbers); "list" is its list of the last 12 months' re-entries only (Events: Re-entered objects)."""
+    src = ('<p class="srcline">Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0. Counts are objects in '
+           "GCAT's standard catalogue (the Space-Track catalogue) that came down on their own; objects that came down "
+           "attached to or inside another are left out. GCAT's parts (fairings, adapters) are counted as debris, as on "
+           "the globe. Dates are given as precisely as GCAT records them.</p></div></div>")
+    if part == "list":
+        return ('<div class="frame"><div class="page">' + LIST_SLOT + '<h1 class="ptitle">Re-entered objects</h1>'
+                '<p class="plede">Every object that came back down from orbit in the last 12 months, newest first, '
+                "from GCAT's records.</p>" + (_table(R) if R.get("newest") else "") + src)
+    out = ['<div class="frame"><div class="page">' + (NUMBERS_CRUMBS if part == "numbers" else CRUMBS) +
+           f'<h1 class="ptitle">{"Re-entries in numbers" if part == "numbers" else "Re-entries"}</h1>'
+           '<p class="plede">Objects that have come back down from orbit to Earth, '
+           "from GCAT's records: when, how and after how long.</p>" + (EVENTS_SLOT if part == "numbers" else "")]
     stats = []
     if "recent_count" in R:
         stats.append((n(R["recent_count"]), f"objects came down in the last 12 months, about {R['recent_count'] / 365:.1f} a day"))
@@ -182,12 +199,9 @@ def render(R, topo):
         out.append(_cohorts(R))
     if R.get("located"):
         out.append(_map(R, topo))
-    if R.get("newest"):
+    if R.get("newest") and part == "all":
         out.append(_table(R))
-    out.append('<p class="srcline">Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0. Counts are objects in '
-               "GCAT's standard catalogue (the Space-Track catalogue) that came down on their own; objects that came down "
-               "attached to or inside another are left out. GCAT's parts (fairings, adapters) are counted as debris, as on "
-               "the globe. Dates are given as precisely as GCAT records them.</p></div></div>")
+    out.append(src)
     return "".join(out)
 
 
