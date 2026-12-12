@@ -18,6 +18,11 @@ Look refresh (owner, 11 Dec 2026: "drop down for explore is getting a bit too lo
 never grows as tools are added. Tracker, Passes, Events (the re-entry pages), Explore (the index and its views, names
 only) and Data (Sources, FAQ, About). The brand is the way home and keeps the id nav-home. Only pages that exist are
 linked. New ids: nav-events, nav-data.
+
+PREVIEW ONLY (menu trial, owner, 12 Dec 2026): three menu structures to compare, picked by <html data-menu> (the Preview
+control or ?menu=now|fleets|tools; assets/12_preview.js). "now" is the five sections above; "fleets" adds a Fleets
+menu (purpose, then named fleets, each a tracker link filtered to it); "tools" also gathers Passes and the re-entry
+forecast and history pages under Tools, leaving Tracker, Fleets, Tools, Explore, Data. New ids: nav-fleets, nav-tools.
 """
 import os
 
@@ -31,8 +36,8 @@ from app.layouts.layout_pages import explore_links
 PREVIEW_ENV = "SATTRACK_DESIGN_PREVIEW"   # "1": show the Preview control (theme and font), local design previews only
 
 
-def _item(key, title, href, **extra):
-    return dbc.DropdownMenuItem(title, href=href, id=f"nav-{key}", className="st-menu-item", **extra)
+def _item(key, title, href, className="st-menu-item", **extra):
+    return dbc.DropdownMenuItem(title, href=href, id=f"nav-{key}", className=className, **extra)
 
 
 def events_links():
@@ -47,6 +52,29 @@ def events_links():
     return out
 
 
+def fleets_menu():
+    """PREVIEW ONLY (menu trial, 12 Dec 2026): the Fleets menu's contents. Purpose first, each a fold that opens on a
+    tap or the keyboard (a <details>, no hover); under it the named fleets with their working satellites, each a link
+    to the tracker filtered to that fleet. All from the data (app/core/fleet_menu.py)."""
+    groups = get_app_data()["data"].get("fleets") or []
+    out = []
+    for i, group in enumerate(groups):
+        out.append(html.Details(
+            [html.Summary([html.Span(group["purpose"]), html.Span(f"{len(group['fleets'])} fleets", className="st-fleet-n")],
+                          className="st-fleet-purpose")]
+            + [html.A([html.Span(f["name"]), html.Span(f"{f['working']:,}", className="st-fleet-n")],
+                      href=f["href"], className="dropdown-item st-menu-item st-fleet", id=f"nav-fleet-{i}-{j}")
+               for j, f in enumerate(group["fleets"])],
+            className="st-fleet-group", open=(i == 0), id=f"nav-fleet-group-{i}"))
+    if out:
+        out.append(html.P("Working satellites in each. Groups: CelesTrak. Purpose: GCAT mission category.",
+                          className="st-fleet-note"))
+        out.append(dbc.DropdownMenuItem(divider=True))
+    out += [_item("fleets-constellations", "All constellations", "/explore/constellations"),
+            _item("fleets-systems", "All satellite systems", "/explore/systems")]
+    return out
+
+
 def preview_control():
     """PREVIEW ONLY: the theme and font switcher (assets/12_preview.js, assets/03_tokens_preview.css)."""
     if os.environ.get(PREVIEW_ENV) != "1":
@@ -57,6 +85,8 @@ def preview_control():
     return html.Details([
         html.Summary("Preview"),
         html.Div([
+            pick("menu", "Top menu", [("fleets", "A · adds Fleets"), ("tools", "B · Fleets and Tools"),
+                                      ("now", "Today's preview menu")]),
             pick("theme", "Colour theme", [("ink", "C · Near-black with teal"), ("slate", "B · Black, slate and blue"),
                                            ("navy", "Today's navy and teal")]),
             pick("font", "Font", [("source", "Source Sans 3"), ("inter", "Inter"), ("plex", "IBM Plex Sans")]),
@@ -68,7 +98,7 @@ def preview_control():
                 ("nasa-calm-2k", "NASA, faint Milky Way · sharper"), ("nasa-full-2k", "NASA, full Milky Way · sharper"),
                 ("nasa-crisp-2k", "NASA, full Milky Way · crisp, small stars")]),
             pick("inactive", "Inactive objects (space junk)", [("blue", "Sky blue (trial)"), ("grey", "Grey (today)")]),
-            pick("moon", "The Moon", [("off", "Off"), ("label", "True size, with a label"), ("big2", "Twice its size"), ("big", "Three times its size")]),
+            pick("moon", "The Moon", [("big", "Three times its size"), ("big2", "Twice its size"), ("label", "True size, with a label"), ("off", "Off")]),
             pick("rim", "Blue rim of air round the Earth", [("off", "Off"), ("on", "On")]),
             html.P("Design preview only. The choice is kept in this browser.", className="st-preview-note"),
         ], className="st-preview-box"),
@@ -123,14 +153,26 @@ def create_navbar():
                     dbc.Nav(
                         [
                             dbc.NavItem(dbc.NavLink("Tracker", href="/sat_visualisation", id="nav-viz")),
-                            dbc.NavItem(dbc.NavLink("Passes", href="/passes", id="nav-passes")),
+                            # PREVIEW ONLY (menu trial): Fleets and Tools are always in the page; which entries show
+                            # is <html data-menu> (assets/03_tokens_preview.css, st-m-* and st-only-tools)
+                            dbc.DropdownMenu(fleets_menu(), label="Fleets", nav=True, in_navbar=True, id="nav-fleets",
+                                             className="st-nav-menu st-fleets-menu st-m-fleets"),
+                            dbc.NavItem(dbc.NavLink("Passes", href="/passes", id="nav-passes"), className="st-m-passes"),
                             # Hidden, not removed, when the data has no re-entry pages (the callback sets its class)
                             dbc.DropdownMenu(
                                 [_item(key, title, href) for key, title, href in events],
                                 label="Events", nav=True, in_navbar=True, id="nav-events",
-                                className="st-nav-menu" + ("" if events else " d-none")),
+                                className="st-nav-menu st-m-events" + ("" if events else " d-none")),
                             dbc.DropdownMenu(
-                                [_item(f"explore-{key}", title, href) for key, title, href in explore],
+                                [_item("tools-passes", "Passes over me", "/passes")]
+                                + [_item(f"tools-{key}", title, href) for key, title, href in events[1:]],
+                                label="Tools", nav=True, in_navbar=True, id="nav-tools",
+                                className="st-nav-menu st-m-tools"),
+                            dbc.DropdownMenu(
+                                [_item(f"explore-{key}", title, href) for key, title, href in explore]
+                                # version B has no Events menu: the Re-entries overview is an Explore view again
+                                + [_item("explore-reentries-b", title, href, className="st-menu-item st-only-tools")
+                                   for key, title, href in events[:1]],
                                 label="Explore", nav=True, in_navbar=True, id="nav-explore",
                                 className="st-nav-menu"),
                             dbc.DropdownMenu(

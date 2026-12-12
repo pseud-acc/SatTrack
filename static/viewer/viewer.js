@@ -489,6 +489,7 @@ class Viewer {
         this.moonMode = moonMode;
       }
       if (scene.moon) scene.moon.show = moonMode !== "off";
+      if (this.moonNoteEl) this.moonNoteEl.hidden = moonMode !== "big";
       if (moonMode === "label" && !this.moonLabel) {
         this.moonLabel = scene.primitives.add(new Cesium.LabelCollection()).add({
           text: "Moon", font: "600 13px 'Source Sans 3', system-ui, sans-serif",
@@ -1030,6 +1031,11 @@ class Viewer {
       line.append(document.createTextNode(before), link, document.createTextNode(after));
       credits.append(line);
     }
+    // PREVIEW (owner, 12 Dec 2026): said only while the Moon is drawn at three times its size (applyLook)
+    this.moonNoteEl = el("div", null, "The Moon is drawn three times its true size so it can be seen.");
+    this.moonNoteEl.id = "sattrack-moon-note";
+    this.moonNoteEl.hidden = S.look.moon !== "big";
+    credits.append(this.moonNoteEl);
     // The status line shows only when it has something to say (a slow device, a failed load); the count is in the
     // page header and the colour key (owner, 6 Dec 2026, D-079)
     panel.append(this.statusEl, this.hintEl);
@@ -1339,7 +1345,7 @@ S.stateAt = async (satcatId, iso) => {
 S.timeState = () => (current && current.widget ? current.timeState() : null);
 // Day/night and the sky: on unless <html data-daynight="off"> / <html data-sky="off"> (the preview switcher)
 S.look = (() => { const d = document.documentElement.dataset;
-  return { daynight: d.daynight !== "off", sky: d.sky || "nasa-calm", moon: d.moon === "on" ? "label" : (d.moon || "off"), rim: d.rim === "on" }; })();
+  return { daynight: d.daynight !== "off", sky: d.sky || "nasa-crisp-2k", moon: d.moon === "on" ? "label" : (d.moon || "big"), rim: d.rim === "on" }; })();
 S.seek = (ms) => { if (current && current.widget) current.seek(ms); };   // for the browser checks
 S.setLook = (look) => { Object.assign(S.look, look); if (current) current.applyLook(); };
 // Where the Sun is overhead at the time shown ({lat, lon} in degrees), and the drawing time of the last frames

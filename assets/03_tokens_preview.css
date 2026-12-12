@@ -83,3 +83,25 @@ html[data-font="plex"] { --st-font: "IBM Plex Sans", "Segoe UI", system-ui, -app
 
 /* PREVIEW ONLY (12 Dec 2026): a trial colour for inactive objects, so they are not taken for stars. D-050 sets the grey. */
 html[data-inactive="blue"] { --st-inactive: #56b4e9; }
+
+/* PREVIEW ONLY (menu trial, 12 Dec 2026): which top-bar entries show, by <html data-menu> (12_preview.js).
+   fleets (the default, version A): everything but Tools. now: no Fleets, no Tools. tools (version B): Fleets and
+   Tools; Passes and Events go inside Tools, and the Re-entries overview shows under Explore. */
+.st-m-tools, .st-only-tools { display: none; }
+html[data-menu="now"] .st-m-fleets { display: none; }
+html[data-menu="tools"] .st-m-tools, html[data-menu="tools"] .st-only-tools { display: block; }
+html[data-menu="tools"] .st-m-passes, html[data-menu="tools"] .st-m-events { display: none; }
+
+/* The Fleets menu: a fold per purpose (a <details>: tap or keyboard, never hover), the fleets and their counts inside */
+.st-fleets-menu .dropdown-menu { min-width: 260px; }
+.st-fleet-purpose { display: flex; justify-content: space-between; align-items: center; gap: var(--st-3); list-style: none;
+  cursor: pointer; padding: 8px var(--st-3); border-radius: 4px; color: var(--st-fg); font-size: var(--st-fs-sm); font-weight: 600; }
+.st-fleet-purpose::-webkit-details-marker { display: none; }
+.st-fleet-purpose > span:first-child::before { content: "\25B8"; display: inline-block; width: 1.1em; color: var(--st-muted); }
+.st-fleet-group[open] > .st-fleet-purpose > span:first-child::before { content: "\25BE"; }
+.st-fleet-purpose:hover { background: var(--st-hover); }
+.st-fleet-purpose:focus-visible, .st-fleet:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
+.st-fleet { display: flex; justify-content: space-between; gap: var(--st-3); padding-left: calc(var(--st-3) + 1.1em); text-decoration: none; }
+.st-fleet-n { color: var(--st-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.st-fleet-note { margin: var(--st-1) 0 0; padding: 4px var(--st-3); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.35; white-space: normal; }
+@media (max-width: 767.98px) { .st-fleet, .st-fleet-purpose { padding-block: 10px; } }

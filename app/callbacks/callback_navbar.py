@@ -104,6 +104,7 @@ def register(app):
             Output("nav-passes", "active"),
             Output("nav-events", "toggleClassName"),
             Output("nav-data", "toggleClassName"),
+            Output("nav-tools", "toggleClassName"),   # PREVIEW ONLY (menu trial)
         ],
         [Input("url", "pathname")],
     )
@@ -118,4 +119,5 @@ def register(app):
         page, section = page_for(pathname), section_for(pathname)
         return (page == "home", page == "tracker", "active" if section == "explore" else "", page == "sources",
                 page == "faq", page == "about", page == "passes",
-                "active" if section == "events" else "", "active" if section == "data" else "")
+                "active" if section == "events" else "", "active" if section == "data" else "",
+                "active" if page == "passes" or (pathname or "").startswith("/explore/reentries/") else "")

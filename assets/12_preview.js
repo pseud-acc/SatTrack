@@ -1,7 +1,8 @@
 /* PREVIEW ONLY (look refresh, 11 Dec 2026): the colour theme and font switcher. Does nothing unless the page has the
    Preview control, which app/layouts/layout_navbar.py renders only when SATTRACK_DESIGN_PREVIEW=1.
    Also day/night shading and the sky on the tracker's globe: ?daynight=on|off,
-   ?sky=off|drawn|tycho|nasa-stars|nasa-calm|nasa-full (and -2k versions of the last two), ?moon=on|off, ?rim=on|off.
+   ?sky=off|drawn|tycho|nasa-stars|nasa-calm|nasa-full (and -2k versions of the last two), ?moon=off|label|big2|big, ?rim=on|off.
+   The top menu trial (12 Dec): ?menu=now|fleets|tools, on <html data-menu> (see app/layouts/layout_navbar.py).
    The choice comes from the address (?theme=ink|slate|navy, ?font=source|inter|plex), else from this browser's
    store, else the defaults (ink, source). ?preview=off hides the control (for measurements and screenshots).
    Themes are token sets in assets/03_tokens_preview.css, picked by <html data-theme>. The globe reads its colours
@@ -14,6 +15,8 @@
     inter: "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap",
     plex: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap"
   };
+  var MENUS = ["fleets", "now", "tools"];   // (12 Dec) the top menu trial: ?menu=now|fleets|tools, default fleets
+  var DEFAULTS = { sky: "nasa-crisp-2k", moon: "big" };   // owner, 12 Dec; the others default to their first value
   var root = document.documentElement, applied = false;
 
   function stored(key) { try { return localStorage.getItem("sattrack-preview-" + key); } catch (e) { return null; } }
@@ -24,6 +27,24 @@
     link.rel = "stylesheet"; link.id = "st-preview-font-" + font; link.href = GOOGLE[font];
     document.head.appendChild(link);
   }
+  // The owner's new defaults (12 Dec) replace a sky and Moon choice kept from before them, once
+  if (stored("defaults") !== "2") {
+    try { localStorage.removeItem("sattrack-preview-sky"); localStorage.removeItem("sattrack-preview-moon"); } catch (e) { /* none kept */ }
+    store("defaults", "2");
+  }
+  // The menu is set at once, before the top bar is drawn, so the entries never jump
+  (function () {
+    var menu = new URLSearchParams(location.search).get("menu");
+    if (MENUS.indexOf(menu) < 0) menu = stored("menu");
+    root.setAttribute("data-menu", MENUS.indexOf(menu) < 0 ? MENUS[0] : menu);
+  })();
+  // The Fleets menu: opening one purpose closes the others, so the menu stays short on a phone
+  document.addEventListener("toggle", function (event) {
+    var group = event.target;
+    if (!group.classList || !group.classList.contains("st-fleet-group") || !group.open) return;
+    group.parentNode.querySelectorAll(".st-fleet-group[open]").forEach(function (other) { if (other !== group) other.open = false; });
+  }, true);
+
   function apply() {
     var query = new URLSearchParams(location.search);
     var theme = query.get("theme"), font = query.get("font");
@@ -38,11 +59,11 @@
     var look = {};
     // (12 Dec) the sky is a choice of pictures; the Moon and the rim of air are extras, off unless switched on
     var CHOICES = { daynight: ["on", "off"], sky: SKIES, moon: ["off", "label", "big2", "big"], rim: ["off", "on"],
-                    inactive: ["blue", "grey"] };   // (12 Dec) the colour of inactive objects' dots: a trial
+                    inactive: ["blue", "grey"], menu: MENUS };   // (12 Dec) the colour of inactive objects' dots: a trial
     Object.keys(CHOICES).forEach(function (key) {
       var allowed = CHOICES[key], v = query.get(key);
       if (allowed.indexOf(v) < 0) v = stored(key);
-      if (allowed.indexOf(v) < 0) v = key === "sky" ? "nasa-calm" : allowed[0];
+      if (allowed.indexOf(v) < 0) v = DEFAULTS[key] || allowed[0];
       store(key, v);
       look[key] = v;
       root.setAttribute("data-" + key, v);
@@ -50,7 +71,7 @@
     if (window.sattrackViewer && window.sattrackViewer.setLook) {
       window.sattrackViewer.setLook({ daynight: look.daynight === "on", sky: look.sky, moon: look.moon, rim: look.rim === "on" });
     }
-    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, moon: look.moon, rim: look.rim, inactive: look.inactive,
+    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, moon: look.moon, rim: look.rim, inactive: look.inactive, menu: look.menu,
              hide: query.get("preview") === "off" };
   }
 
