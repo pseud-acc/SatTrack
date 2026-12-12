@@ -130,7 +130,7 @@ def preview_control():
             pick("lights", "City lights on the night side (trial)", [("off", "Off"), ("on", "On · NASA Black Marble 2016")]),
             pick("inactive", "Inactive objects (space junk)", [("blue", "Sky blue (trial)"), ("grey", "Grey (today)")]),
             pick("moon", "The Moon", [("big", "Three times its size"), ("big2", "Twice its size"), ("label", "True size, with a label"), ("off", "Off")]),
-            pick("rim", "Blue rim of air round the Earth", [("off", "Off"), ("on", "On")]),
+            pick("rim", "Blue rim of air round the Earth", [("on", "On · soft glow (round 6 default)"), ("off", "Off")]),
             html.P("Design preview only. The choice is kept in this browser.", className="st-preview-note"),
         ], className="st-preview-box"),
     ], className="st-preview", id="st-preview")

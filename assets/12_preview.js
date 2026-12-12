@@ -17,7 +17,9 @@
     plex: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap"
   };
   var MENUS = ["tools", "fleets", "now"];   // (12 Dec) the top menu trial: ?menu=now|fleets|tools, default tools
-  var DEFAULTS = { sky: "nasa-crisp-2k", moon: "big" };   // owner, 12 Dec; the others default to their first value
+  // owner, 12 Dec; the others default to their first value. Round 6 (owner on round 5's soft rim: "Yes - looks
+  // good"): the rim is on unless switched off (?rim=off)
+  var DEFAULTS = { sky: "nasa-crisp-2k", moon: "big", rim: "on" };
   var root = document.documentElement, applied = false;
 
   function stored(key) { try { return localStorage.getItem("sattrack-preview-" + key); } catch (e) { return null; } }
@@ -32,6 +34,11 @@
   if (stored("defaults") !== "3") {   // "3": the menu's default became tools
     try { ["sky", "moon", "menu"].forEach(function (k) { localStorage.removeItem("sattrack-preview-" + k); }); } catch (e) { /* none kept */ }
     store("defaults", "3");
+  }
+  // Round 6: the rim's new default replaces an "off" kept from before it, once
+  if (stored("defaults-r6") !== "1") {
+    try { localStorage.removeItem("sattrack-preview-rim"); } catch (e) { /* none kept */ }
+    store("defaults-r6", "1");
   }
   // The menu is set at once, before the top bar is drawn, so the entries never jump
   (function () {
