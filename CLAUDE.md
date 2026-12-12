@@ -56,7 +56,7 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
 
 **Git and review**
 - Branch names per `CHANGELOG.md`: `feature/`, `fix/`, `refactor/`, `chore/`, `docs/`, `test/`, `major/`.
-  One roadmap task per PR, small enough for a 5-hour week including review.
+  One roadmap task per PR, small enough for a week of the owner's time (10 to 15 hours) including review.
 - `main` is protected: merge only through a PR with the required checks green ("app / Heroku build",
   "pipeline / tests + dbt checks"). No manual Heroku test apps; the CI build is Heroku-identical.
 - Merging app files to `main` deploys to Heroku automatically (`merge.yml`). Pipeline-, infra-, test-, CI- and
