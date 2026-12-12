@@ -378,10 +378,11 @@ body.st-drawer-open .st-tracker-row > .st-panel-col { display: block; }
 body[data-drawer="filter"] .st-sheet-title::after { content: "Filter"; }
 body[data-drawer="colour"] .st-sheet-title::after { content: "Colour"; }
 body[data-drawer="find"] .st-sheet-title::after { content: "Find a satellite"; }
-.st-sheet-done, .st-sheet-size { border: 0; background: none; color: var(--st-accent-hi); font-size: var(--st-fs-sm);
+/* Close is the plain icon button (.st-icon-btn, 04_shell.css), as on the record card; More / Less stays words */
+.st-sheet-size { border: 0; background: none; color: var(--st-accent-hi); font-size: var(--st-fs-sm);
   min-height: 30px; padding: 0 var(--st-2); border-radius: 4px; }
-.st-sheet-done:hover, .st-sheet-size:hover { background: var(--st-hover); }
-.st-sheet-done:focus-visible, .st-sheet-size:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
+.st-sheet-size:hover { background: var(--st-hover); }
+.st-sheet-size:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
 .st-sheet-size, .st-sheet-grip { display: none; }
 .st-chip { border-radius: var(--st-r); }   /* squared chips, as on the record card */
 /* The count and the filter chips belong to the Filter pane: Colour and Find open straight on their own controls */
@@ -410,5 +411,5 @@ body[data-drawer="colour"] .st-panel-top, body[data-drawer="find"] .st-panel-top
   .st-sheet-size { display: inline-block; }
   .st-sheet-size::after { content: "More \25B4"; }
   body.st-drawer-tall .st-sheet-size::after { content: "Less \25BE"; }
-  .st-sheet-done, .st-sheet-size { min-height: 34px; }
+  .st-sheet-size { min-height: 34px; }
 }

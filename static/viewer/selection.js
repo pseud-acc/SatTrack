@@ -544,16 +544,20 @@ export class Selection {
     this.nameEl = el("h2", "sattrack-select-name");
     // "–" puts the panel away as a pill and keeps the selection; "Clear" ends it (owner's option 2, 28 Nov 2026:
     // an unlabelled x read as "close the card" but dropped the satellite)
-    const minimise = el("button", "sattrack-select-minimise", "–");
+    const minimise = el("button", "sattrack-select-minimise st-icon-btn st-icon-btn-minimise");
     minimise.type = "button"; minimise.id = "sattrack-select-minimise";
     minimise.setAttribute("aria-label", "Minimise"); minimise.title = "Minimise (keeps the satellite selected)";
     minimise.addEventListener("click", (e) => { e.stopPropagation(); this.minimise(true); });
     // "–" and "×" side by side, as on a window (owner, 28 Nov 2026): minimise keeps it, × clears it
-    const close = el("button", "sattrack-select-close", "×");
+    const close = el("button", "sattrack-select-close st-icon-btn st-icon-btn-close");
     close.type = "button"; close.id = "sattrack-select-close";
     close.setAttribute("aria-label", "Clear the selection"); close.title = "Clear the selection";
     close.addEventListener("click", (e) => { e.stopPropagation(); this.clear(); });
     head.append(this.nameEl, minimise, close);
+    // The card's height, for the colour key: on phones the key sits just above the card (viewer.css, --st-card-h)
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => this.v.container.style.setProperty("--st-card-h", `${p.hidden ? 0 : p.offsetHeight}px`)).observe(p);
+    }
     // The record card (look refresh, 11 Dec 2026): identifiers under the name, chips for type, status and orbit,
     // label / value rows, the actions, then one line saying where the numbers come from
     this.idsEl = el("div", "sattrack-select-ids");

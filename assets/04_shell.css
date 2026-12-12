@@ -99,6 +99,21 @@
 .st-credits a { color: var(--st-accent-hi); text-decoration: none; }
 .st-credits a:hover { text-decoration: underline; }
 
+/* ---- Plain icon buttons (owner, 12 Dec 2026): one treatment for the record card's minimise and clear and the drawer's
+   close, matching the map tools (.sattrack-tabtool, static/viewer/viewer.css): no fill, muted until hovered, 32 px,
+   an 18 px line icon, the same focus ring. On touch screens the hit area reaches 40 px without the button growing. */
+.st-icon-btn {
+  position: relative; flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--st-muted); cursor: pointer;
+}
+.st-icon-btn::before { content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--st-btn-icon) center / contain no-repeat; mask: var(--st-btn-icon) center / contain no-repeat; }
+.st-icon-btn:hover, .st-icon-btn:focus-visible { background: var(--st-hover); color: var(--st-fg); }
+.st-icon-btn:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
+@media (pointer: coarse) { .st-icon-btn::after { content: ""; position: absolute; inset: -4px; } }
+.st-icon-btn-close { --st-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+.st-icon-btn-minimise { --st-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E"); }
+
 /* ---- The tool rail (filter_sidebar.create_tool_rail): Filter, Colour, Find. Small, labelled, top left. ---------- */
 .st-rail-ico { display: block; width: 18px; height: 18px; flex: none; background: currentColor;
   -webkit-mask: var(--st-rail-icon) center / contain no-repeat; mask: var(--st-rail-icon) center / contain no-repeat; }
@@ -168,8 +183,8 @@
   .st-viz-tabs.nav-tabs { --bs-nav-link-padding-x: 6px; --bs-nav-link-padding-y: 5px; gap: 0; padding: 1px 2px; }
   .st-viz-tabs .st-tab-ico { gap: 4px; }
   .st-tabs.st-rail { top: calc(var(--st-edge) + 42px); flex-direction: row; gap: 0; padding: 1px; }
-  .st-rail .st-tab { flex-direction: row; gap: 5px; width: auto; min-height: 32px; padding: 0 10px; font-size: var(--st-fs-sm); }
-  .st-rail .st-rail-ico { display: none; }   /* words only on a phone: every pixel of the view counts */
+  .st-rail .st-tab { flex-direction: row; gap: 4px; width: auto; min-height: 32px; padding: 0 7px; font-size: var(--st-fs-sm); }
+  .st-rail .st-rail-ico { width: 15px; height: 15px; }   /* the icons with the words on a phone too (owner, 12 Dec 2026) */
   .st-rail .st-tab[aria-expanded="true"] { box-shadow: inset 0 -2px 0 var(--st-accent); }
   .st-rail .st-tab-badge { position: static; }
   .st-list-pane { padding: 92px var(--st-edge) var(--st-edge); --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 160px)); }

@@ -100,7 +100,8 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
                     html.Span(className="st-sheet-grip"),
                     html.Strong(className="st-sheet-title"),
                     html.Button(id="drawer-size", className="st-sheet-size", **{"aria-label": "Make the panel taller or shorter"}),
-                    html.Button("Close", id="sheet-done", n_clicks=0, className="st-sheet-done"),
+                    html.Button(id="sheet-done", n_clicks=0, className="st-sheet-done st-icon-btn st-icon-btn-close",
+                                title="Close", **{"aria-label": "Close"}),
                 ], className="st-sheet-head", id="drawer-head"),
                 dbc.CardBody([
                     html.Div([
