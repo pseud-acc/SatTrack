@@ -161,7 +161,7 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
   - name: int__jsr__satellite_status
-    description: "One row per GCAT object in the Current Catalog or the payload catalogs: operating / transmitting primitives (D9), current-catalog activity, and the GCAT activity signal used by the status rule (decided 2026-10-25): flag_gcat_active = (TOp = '*' OR currentcat Active = 'A') AND TF <> 'Z' (zombie = Inactive), set for payload rows only. Ownership class and mission category codes get GCAT's rule-derived short labels; unlabelled codes show raw. Rocket stages, components and debris without a payload record take mission_category_list / mission_category_labels / satellite_program / satellite_program_family from the payload their GCAT Parent chain leads to (int__jsr__satellite_parent_payload); mission_details_source says which. The raw mission_category stays the object's own. purpose_group (D-088) is the purpose group of the first listed mission category (helper__classify_purpose_group), inherited the same way."
+    description: "One row per GCAT object in the Current Catalog or the payload catalogs: operating / transmitting primitives (D9), current-catalog activity, and the GCAT activity signal used by the status rule (decided 2026-10-25): flag_gcat_active = (TOp = '*' OR currentcat Active = 'A') AND TF <> 'Z' (zombie = Inactive), set for payload rows only. Ownership class and mission category codes get GCAT's rule-derived short labels; unlabelled codes show raw. Rocket stages, components and debris without a payload record take mission_category_list / mission_category_labels / satellite_program / satellite_program_family from the payload their GCAT Parent chain leads to (int__jsr__satellite_parent_payload); mission_details_source says which. The raw mission_category stays the object's own. purpose_group_names (D-088) is the purpose group of each listed mission category, each once, in GCAT's order (helper__classify_purpose_group); purpose_group is its first element; both are inherited the same way."
     data_tests:
       - model_health:
           name: mh__int__jsr__satellite_status__pk_unique
@@ -224,6 +224,13 @@ models:
         description: '{{ doc("col__mission_category_list") }}'
       - name: mission_category_labels
         description: '{{ doc("col__mission_category_labels") }}'
+      - name: purpose_group_names
+        description: '{{ doc("col__purpose_group_names") }}'
+        data_tests:
+          - dbt_utils.expression_is_true:
+              name: expression_is_true__int__jsr__satellite_status__purpose_group_names
+              arguments:
+                expression: "<@ ['Communications', 'Navigation', 'Earth observation', 'Weather', 'Science', 'Technology', 'Defence', 'Human spaceflight', 'Other']"
       - name: purpose_group
         description: '{{ doc("col__purpose_group") }}'
         data_tests:
@@ -1166,7 +1173,7 @@ unit_tests:
       first category, Communications runner-up, no tie. "Tie A": IMG against MET/IMG is 1 to 1 by first category
       (tied); Earth observation wins because both satellites name it. "Tie B": SCI against TECH is level both ways, so
       the name decides (Science). SARSAT is hosted (no primary member): counts but no purpose group. A code the rule
-      doesn't name (XYZ) is Other. The satellite rows are made up; the names are real.
+      doesn't name arrives here as Other, like any group. The satellite rows are made up; the names are real.
     model: int__xsrc__satellite_grouping_purpose
     given:
       - input: ref('int__xsrc__satellite_constellation')
@@ -1206,18 +1213,18 @@ unit_tests:
       - input: ref('int__jsr__satellite_status')
         format: sql
         rows: |
-          select 'S1' as jcat, 'Active' as operational_status, ['COM'] as mission_category_list, 'Communications' as purpose_group
-          union all select 'S2', 'Active', ['COM'], 'Communications'
-          union all select 'S3', 'Active', ['COM'], 'Communications'
-          union all select 'S4', 'Inactive', ['COM'], 'Communications'
-          union all select 'S5', 'Active', ['COM'], 'Communications'
-          union all select 'S10', 'Active', ['NAV', 'COM'], 'Navigation'
-          union all select 'S11', 'Active', ['NAV', 'COM'], 'Navigation'
-          union all select 'S20', 'Active', ['IMG'], 'Earth observation'
-          union all select 'S21', 'Active', ['MET', 'IMG'], 'Weather'
-          union all select 'S22', 'Active', ['TECH'], 'Technology'
-          union all select 'S23', 'Active', ['SCI'], 'Science'
-          union all select 'S30', 'Active', ['XYZ'], 'Other'
+          select 'S1' as jcat, 'Active' as operational_status, ['Communications'] as purpose_group_names, 'Communications' as purpose_group
+          union all select 'S2', 'Active', ['Communications'], 'Communications'
+          union all select 'S3', 'Active', ['Communications'], 'Communications'
+          union all select 'S4', 'Inactive', ['Communications'], 'Communications'
+          union all select 'S5', 'Active', ['Communications'], 'Communications'
+          union all select 'S10', 'Active', ['Navigation', 'Communications'], 'Navigation'
+          union all select 'S11', 'Active', ['Navigation', 'Communications'], 'Navigation'
+          union all select 'S20', 'Active', ['Earth observation'], 'Earth observation'
+          union all select 'S21', 'Active', ['Weather', 'Earth observation'], 'Weather'
+          union all select 'S22', 'Active', ['Technology'], 'Technology'
+          union all select 'S23', 'Active', ['Science'], 'Science'
+          union all select 'S30', 'Active', ['Other'], 'Other'
     expect:
       rows:
         - {grouping_kind: constellation, grouping_name: "Starlink", active_satellite_count: 3, inactive_satellite_count: 3, flag_hosted_system: 0, majority_purpose_group: "Communications", majority_purpose_group_satellite_count: 3, runner_up_purpose_group: null, flag_purpose_group_tied: 0}

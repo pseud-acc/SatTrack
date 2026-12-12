@@ -2,8 +2,9 @@
 -- current-catalog activity, and the GCAT activity signal used by the status rule (decided 2026-10-25):
 -- flag_gcat_active = (TOp = '*' OR currentcat Active = 'A') AND TF <> 'Z' (zombie = Inactive), set for payload rows only.
 -- Ownership class and mission category codes get GCAT's rule-derived short labels; unlabelled codes show raw.
--- purpose_group (D-088) is the purpose group of the first mission category GCAT lists for the payload
--- (helper__classify_purpose_group: nine groups, a code it doesn't name is 'Other'); NULL without a category.
+-- purpose_group_names (D-088) holds the purpose group of each mission category, in GCAT's listed order, each group
+-- once (helper__classify_purpose_group: nine groups, a code it doesn't name is 'Other'); purpose_group is its first
+-- element, the one a constellation's or system's majority counts (SatTrack's rule: GCAT gives the order no meaning).
 -- Rocket stages, components and debris without a payload record take the mission category, purpose group and programme of the payload
 -- their GCAT Parent chain leads to (int__jsr__satellite_parent_payload); an object's own payload record always wins.
 -- satellite_program_family (leading letters of the programme) follows the programme; constellation_plane is always the object's own.
@@ -119,6 +120,10 @@ with cte_stg__jsr__psatcat as (
         , case when regexp_full_match(ownership_class, '[ABCD]{1,2}') then ownership_class end as ownership_class
         , mission_category
         , list_filter(string_split(regexp_replace(coalesce(mission_category, ''), '[?*]', '', 'g'), '/'), lambda x: x <> '') as mission_category_list
+        , list_transform(
+            list_filter(string_split(regexp_replace(coalesce(mission_category, ''), '[?*]', '', 'g'), '/'), lambda x: x <> '')
+            , lambda x: {{ helper__classify_purpose_group('x') }}
+        ) as purpose_group_list
         , satellite_program
         -- family = the leading run of letters of the GCAT programme name ('Starlink 2MO S1' -> 'Starlink'); NULL when none
         , nullif(regexp_extract(satellite_program, '^[A-Za-z]+'), '') as satellite_program_family
@@ -156,8 +161,10 @@ with cte_stg__jsr__psatcat as (
         , p.mission_category_list
         , list_transform(p.mission_category_list,
             lambda x: coalesce(map_extract_value(labels.mission_map, x), x)) as mission_category_labels
-        -- the first category GCAT lists decides the group (proposed, D-088); an empty list has no first code
-        , {{ helper__classify_purpose_group('p.mission_category_list[1]') }} as purpose_group
+        -- each group once, in GCAT's listed order (two codes of one group, e.g. IMG/IMG-R, give one name)
+        , list_filter(p.purpose_group_list, lambda x, i: list_position(p.purpose_group_list, x) = i) as purpose_group_names
+        -- the first category listed decides the single group (owner, 12 Dec 2026, D-088); an empty list has none
+        , p.purpose_group_list[1] as purpose_group
         , cast(coalesce(p.mission_category like '%?%', false) as integer) as flag_mission_category_uncertain
         , cast(coalesce(p.mission_category like '%*%', false) as integer) as flag_orbit_data_secret
         , p.satellite_program
@@ -184,6 +191,7 @@ with cte_stg__jsr__psatcat as (
         obj.jcat
         , case when obj.flag_has_psatcat_record = 1 then obj.mission_category_list else parent.mission_category_list end as mission_category_list
         , case when obj.flag_has_psatcat_record = 1 then obj.mission_category_labels else parent.mission_category_labels end as mission_category_labels
+        , case when obj.flag_has_psatcat_record = 1 then obj.purpose_group_names else parent.purpose_group_names end as purpose_group_names
         , case when obj.flag_has_psatcat_record = 1 then obj.purpose_group else parent.purpose_group end as purpose_group
         , case when obj.flag_has_psatcat_record = 1 then obj.satellite_program else parent.satellite_program end as satellite_program
         , case when obj.flag_has_psatcat_record = 1 then obj.satellite_program_family else parent.satellite_program_family end as satellite_program_family
@@ -226,6 +234,7 @@ with cte_stg__jsr__psatcat as (
         , obj.mission_category
         , inherit.mission_category_list
         , inherit.mission_category_labels
+        , inherit.purpose_group_names
         , inherit.purpose_group
         , flag_mission_category_uncertain
         , flag_orbit_data_secret

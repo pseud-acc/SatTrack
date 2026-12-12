@@ -15,7 +15,7 @@ macros:
     arguments:
       - name: code
         type: string
-        description: "SQL expression giving one mission category code, e.g. mission_category_list[1]."
+        description: "SQL expression giving one mission category code, e.g. the lambda variable over mission_category_list."
       - name: unnamed
         type: string
         description: "SQL expression returned for a code no line names. Default 'Other'; the warn test passes null to find such codes."

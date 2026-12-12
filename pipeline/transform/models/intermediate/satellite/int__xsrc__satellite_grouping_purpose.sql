@@ -3,10 +3,11 @@
 -- Deterministic rules:
 --   1. Working = the status the master shows: GCAT's Active, except that rocket bodies and debris (Space-Track's object
 --      type) are always Inactive (D-053) and an object with no GCAT status record is Inactive.
---   2. A satellite's purpose group is that of the first mission category GCAT lists for it (int__jsr__satellite_status).
+--   2. Each working satellite counts once, under the purpose group of the first mission category GCAT lists for it
+--      (owner, 12 Dec 2026). This is SatTrack's rule: GCAT says only that two categories are joined with a slash.
 --   3. The majority group is the one with the most working satellites. On equal counts (flag_purpose_group_tied = 1)
 --      the group that more working satellites name in any of their categories wins, then the group's name in
---      alphabetical order, so the result never depends on row order. (Proposed rule, D-088.)
+--      alphabetical order, so the result never depends on row order.
 --   4. The runner-up is the next group in that order, among every group a working satellite's categories name.
 --   5. A hosted system (no member has it as its primary system, D-047) gets no purpose group: its members are other
 --      systems' satellites carrying its payload, listed apart as hosted systems.
@@ -37,7 +38,7 @@ with cte_int__xsrc__satellite_constellation as (
     select
         jcat
         , operational_status
-        , mission_category_list
+        , purpose_group_names
         , purpose_group
     from {{ ref('int__jsr__satellite_status') }}
 )
@@ -58,7 +59,7 @@ with cte_int__xsrc__satellite_constellation as (
     from cte_int__xsrc__satellite_system_membership
 )
 
-, cte_member_details as ( -- rule 1 (working, as the master shows it) and each member's categories
+, cte_member_details as ( -- rule 1 (working, as the master shows it) and each member's purpose groups
     select
         mem.grouping_kind
         , mem.grouping_name
@@ -68,7 +69,7 @@ with cte_int__xsrc__satellite_constellation as (
             coalesce(sat.object_type not in ('ROCKET BODY', 'DEBRIS'), false)
                 and coalesce(st.operational_status = 'Active', false) as integer
         ) as flag_active
-        , st.mission_category_list
+        , st.purpose_group_names
         , st.purpose_group
     from cte_grouping_members as mem
     left join cte_int__xsrc__satellite_gcat_matched as sat
@@ -105,12 +106,12 @@ with cte_int__xsrc__satellite_constellation as (
         , purpose_group
 )
 
-, cte_member_category_codes as ( -- one row per working satellite and category code it carries
+, cte_member_purpose_groups as ( -- one row per working satellite and purpose group any of its categories names
     select
         grouping_kind
         , grouping_name
         , satcat_id
-        , unnest(mission_category_list) as mission_category_code
+        , unnest(purpose_group_names) as purpose_group
     from cte_member_details
     where flag_active = 1
 )
@@ -119,13 +120,13 @@ with cte_int__xsrc__satellite_constellation as (
     select
         grouping_kind
         , grouping_name
-        , {{ helper__classify_purpose_group('mission_category_code') }} as purpose_group
+        , purpose_group
         , count(distinct satcat_id) as any_listed_satellite_count
-    from cte_member_category_codes
+    from cte_member_purpose_groups
     group by
         grouping_kind
         , grouping_name
-        , {{ helper__classify_purpose_group('mission_category_code') }}
+        , purpose_group
 )
 
 , cte_ranked_purpose_groups as ( -- rules 3 and 4: the order of a grouping's purpose groups

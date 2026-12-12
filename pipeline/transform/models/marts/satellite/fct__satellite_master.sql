@@ -67,7 +67,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , ownership_class_labels
         , mission_category_list
         , mission_category_labels
-        , purpose_group
+        , purpose_group_names
         , satellite_program
         , satellite_program_family
         , constellation_plane
@@ -191,7 +191,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         -- payload-level: own payload record, else inherited from the GCAT Parent chain (see mission_details_source)
         , st.mission_category_list
         , st.mission_category_labels
-        , st.purpose_group
+        , st.purpose_group_names
         -- launch: own launch-log row, else inherited from the satcat Launch_Tag (see launch_details_source)
         , ld.launch_tag
         , ld.launch_datetime
@@ -301,7 +301,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , cast(ownership_class_labels as varchar[]) as ownership_class_labels
         , cast(mission_category_list as varchar[]) as mission_category_list
         , cast(mission_category_labels as varchar[]) as mission_category_labels
-        , cast(purpose_group as varchar) as purpose_group
+        , cast(purpose_group_names as varchar[]) as purpose_group_names
         , cast(launch_tag as varchar) as launch_tag
         , cast(launch_datetime as timestamp) as launch_datetime
         , cast(launch_datetime_precision as varchar) as launch_datetime_precision

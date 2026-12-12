@@ -985,7 +985,13 @@ Source: SatTrack-derived: see `int__xsrc__satellite_group_names`, `fct__satellit
 {% enddocs %}
 
 {% docs col__purpose_group %}
-One of nine broad purposes SatTrack files a satellite under, from the first mission category GCAT psatcat `Category` lists for it. E.g. `Human spaceflight` for the ISS (NORAD 25544, GCAT `SS`); `Navigation` for QZS-1R (NORAD 49336, GCAT `NAV/COM`).
+The one purpose group a satellite is counted under for its constellation or system: the group of the first mission category GCAT psatcat `Category` lists, a SatTrack rule. E.g. `Navigation` for QZS-1R (NORAD 49336, GCAT `NAV/COM`); `Communications` for LEMUR 2 AFFIE-WAUWIE (NORAD 66295, `COM/MET-RO`).
+
+Source: SatTrack-derived: see `int__jsr__satellite_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 19).
+{% enddocs %}
+
+{% docs col__purpose_group_names %}
+The broad purposes SatTrack files a satellite under, as a list: one of nine groups for each mission category in GCAT psatcat `Category`, in GCAT's order. E.g. [Human spaceflight] for the ISS (NORAD 25544, GCAT `SS`); [Navigation, Communications] for QZS-1R (NORAD 49336, GCAT `NAV/COM`).
 
 Source: SatTrack-derived: see `helper__classify_purpose_group`, `int__jsr__satellite_status`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 19).
 {% enddocs %}

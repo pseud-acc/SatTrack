@@ -1,7 +1,7 @@
 # D-088 Purpose groups: nine broad purposes from GCAT's mission category, for satellites and for fleets
 
-**Status:** Proposed; the owner decided the groups and the rules around them on 12 Dec 2026 (see "Owner's
-decisions"); six choices are open (see "Open choices"); the record as a whole is not yet accepted ·
+**Status:** Proposed; the owner decided the groups, the rules around them and the choices this record first left
+open, all on 12 Dec 2026 (see "Owner's decisions"); nothing is open; the record as a whole is not yet accepted ·
 **Date:** 2026-12-12 · **PRs:** none yet (branch `feature/fleet-purpose-groups`, local, not pushed)
 **Component:** pipeline: the macro `helper__classify_purpose_group`, `int__jsr__satellite_status`, a new
 `int__xsrc__satellite_grouping_purpose`, `int__xsrc__satellite_constellation_definition`,
@@ -36,11 +36,22 @@ Quoted as decided; not reopened here.
 7. Pipeline rules: unattended and deterministic, no hand-kept list of fleet names, unknown values degrade gracefully
    (`else 'Other'`).
 
+Later the same day, on the choices this record put to the owner (question dialog; the options are kept further down):
+
+8. Two-category satellites and ties: "First listed decides". Each satellite counts once for its fleet, under the
+   first category GCAT lists. This is SatTrack's rule, not GCAT's (see "Decision").
+9. The fleet's group is a column on the two dims, named `majority_purpose_group`.
+10. Per satellite: "Yes, as a list". Each satellite carries every purpose group its categories map to, so a
+    `COM/MET-RO` satellite is in both Communications and Weather.
+11. Scope: marts only; no app dataset change in this change.
+12. Not an explicit decision: GCAT's codes INF, MISC, RB and RV are named in the rule as Other. Proposed; the owner
+    was told and did not object.
+
 ### What GCAT says each code means
 GCAT's own wording, as the pipeline lands it from GCAT's category table on pcols.html
 (`gcat_docs.py` → `raw_jsr.gcat_code_labels.gcat_meaning`, "GCAT's text verbatim"). Read from the local warehouse
-copy (GCAT files of 27 Nov 2026). The repo's doc blocks do not carry these per-code meanings, and the live page was
-not read for this record, so a wording change at GCAT since 27 Nov would not show here.
+copy (GCAT files of 27 Nov 2026); the repo's doc blocks do not carry these per-code meanings. GCAT's live page (GCAT
+Release 1.8.9) was read on 12 Dec 2026 and its meanings match the ones below.
 
 | Group | Code | GCAT's meaning |
 |---|---|---|
@@ -65,7 +76,7 @@ not read for this record, so a wording change at GCAT since 27 Nov would not sho
 | | WEAPON | "Weapon, including antisatellite experiment and FOBS" |
 | | TARG | "Target for missile defense or antisatellite tests" |
 | Human spaceflight | SS | "Spaceship, i..e human spaceflight related (including cargo ships)" |
-| Other (choice 6) | INF | "Infrastructure (support structures, deployers etc)" |
+| Other (point 12) | INF | "Infrastructure (support structures, deployers etc)" |
 | | MISC | "Miscellaneous (e.g. burial services)" |
 | | RB | "Rocket body (rocket upper stage)" |
 | | RV | "Reentry vehicle" |
@@ -107,6 +118,25 @@ Fleets with 10 or more working satellites (the menu's threshold), as built:
 | Copernicus Sentinels | system | 11 | 2 | Earth observation | none | no |
 | Search & Rescue (SARSAT) | hosted system | 83 | 0 | none (hosted) | n/a | n/a |
 
+Working satellites by purpose group. "By list" counts a satellite in every group its categories name
+(`purpose_group_names`, what the master carries); "first listed" counts it once (what a fleet's majority uses):
+
+| Purpose group | Working, by list | Working, first listed |
+|---|---|---|
+| Communications | 14,154 | 14,112 |
+| Earth observation | 1,080 | 1,077 |
+| Technology | 565 | 556 |
+| Navigation | 286 | 286 |
+| Defence | 276 | 272 |
+| Weather | 220 | 157 |
+| Science | 149 | 141 |
+| Human spaceflight | 18 | 18 |
+| Other | 0 | 0 |
+| Total | 16,748 | 16,619 |
+
+129 working satellites are in two groups (of the 132 with two categories, 3 have both in one group). Weather gains
+most from the list: Spire's 61 `COM/MET-RO` satellites and two others.
+
 So the menu today has three groups with fleets in them: Communications 8, Navigation 4, Earth observation 2, plus
 one hosted system. Weather, Science, Technology, Defence, Human spaceflight and Other have no fleet of 10 or more.
 (An earlier read-only count gave Navigation 5: it included SARSAT, now listed apart.)
@@ -116,13 +146,13 @@ Below the threshold: NavIC 9 (Navigation), TDRSS 8 (Communications), Disaster Mo
 (Earth observation), and the seven small hosted systems.
 
 ## Options
-The main choice is how a fleet gets one group when its satellites carry more than one. It decides QZSS today and
-nothing else; it is a rule for the future.
+The main choice was how a fleet gets one group when its satellites carry more than one. It decides QZSS today and
+nothing else; it is a rule for the future. The owner chose A.
 
 | Option | For | Against | Fit with planned features |
 |---|---|---|---|
-| **A. The first category GCAT lists decides each satellite's group; the fleet takes the group of most working satellites (proposed)** | One rule answers both "two categories" and "which group for the fleet"; each satellite has exactly one group, so counts add up; no tie on this build; QZSS is Navigation | Leans on GCAT's order, which GCAT's page (as quoted in the repo) does not say is meaningful; Spire's 61 `COM/MET-RO` satellites are Communications, not Weather | A single per-satellite field can drive a tracker filter and the lifecycle mart (D-086) with no extra rule |
-| B. Every category counts in full; ties broken alphabetically (the preview's rule) | Uses nothing but the codes | QZSS ties 6 to 6 and becomes Communications, which the owner called wrong-looking; a satellite counts in two groups, so group totals exceed the satellite count; alphabetical order is arbitrary | A per-satellite field would have to be a list |
+| **A. The first category GCAT lists decides which group a satellite counts under; the fleet takes the group of most working satellites (chosen)** | One rule answers both "two categories" and "which group for the fleet"; each satellite counts once, so a fleet's counts add up; no tie on this build; QZSS is Navigation | Leans on GCAT's order, which GCAT's page does not say is meaningful; Spire's 61 `COM/MET-RO` satellites count as Communications for a fleet (the per-satellite list still shows Weather) | The per-satellite list can drive a tracker filter and the lifecycle mart (D-086) with no extra rule |
+| B. Every category counts in full; ties broken alphabetically (the preview's rule) | Uses nothing but the codes | QZSS ties 6 to 6 and becomes Communications, which the owner called wrong-looking; a satellite counts in two groups, so a fleet's group totals exceed its satellite count; alphabetical order is arbitrary | Fits a per-satellite list |
 | C. Every category counts; ties go to the group that is rarer across all working satellites | QZSS is Navigation (286 against 14,154); "the more specific purpose wins" | The winner can flip when catalogue totals move, with no change in the fleet; harder to explain | As B |
 | D. Every category counts; ties go to a fixed order of the nine groups | Stable | The order is one more hand-set rule; the owner's list order puts Communications first, which gives QZSS to Communications | As B |
 | E. A tied fleet gets no group (or a tenth value "Mixed") | Honest | A fleet missing from the menu, or a tenth group, for a case the data can settle | Menu needs a special case |
@@ -137,20 +167,30 @@ Counting rule against each grouping that names two groups (same build):
 | SARSAT (hosted, so no group either way) | 83 | Navigation 63, Weather 17, Communications 3 | the same | the same | the same |
 | the other 28 | | one group | the same group | the same | the same |
 
-## Decision (proposed)
-Decided parts are built as decided. The parts marked **proposed** are the recommended options of the open choices
-below, built so the owner can see them work; each is one small change to undo.
+## Decision
+The record is Proposed until the owner accepts it as a whole; every rule below is the owner's (12 Dec 2026) except
+the one marked "proposed, not objected to".
 
 **The rule, one place.** The macro `helper__classify_purpose_group(code, unnamed)` holds the owner's nine groups as an
 explicit `case`, one line per group, ending `else 'Other'`. (A mapping table was the earlier plan. The bouncer's
 lineage rules make a one-use mapping model a violation, LIN-07, and `fct__satellite_master` is already at its limit
 of six parents, LIN-06; a macro used by the status model and by the warning test avoids both and keeps one copy of
-the rule.)
+the rule.) GCAT's codes INF, MISC, RB and RV are named on the Other line (proposed, not objected to; point 12).
 
-**Per satellite** (**proposed**, choice 3). `purpose_group` on `int__jsr__satellite_status` and
-`fct__satellite_master`: the group of the first category GCAT lists (**proposed**, choices 1 and 5). NULL when the
-object has no mission category. Rocket stages and debris take their parent payload's, as `mission_category_list`
-already does.
+**Per satellite: a list.** `purpose_group_names` (`VARCHAR[]`) on `int__jsr__satellite_status` and
+`fct__satellite_master`: the purpose group of each of the satellite's mission categories, in the order GCAT lists
+them, each group once. A `COM/MET-RO` satellite is `[Communications, Weather]`; `IMG/IMG-R` is `[Earth observation]`.
+NULL when the object has no payload record and empty when its Category is blank, like `mission_category_list`.
+Rocket stages and debris take their parent payload's, as `mission_category_list` already does. Named and typed like
+the master's other lists (`satellite_system_names`).
+
+**First listed decides** (SatTrack's rule, not GCAT's). The single value `purpose_group` is the first element of the
+list. It stays in `int__jsr__satellite_status` for the fleet rule and is not on the mart. GCAT's page says only "It
+describes the general purpose of the satellite. A satellite may have one or two categories." and "In the case where
+two values are present, the values in this field are concatenated with a slash between them"
+(https://planet4589.org/space/gcat/web/cat/pcols.html, GCAT Release 1.8.9, read 12 Dec 2026). It has no wording on
+order, or on a primary and a secondary category. The data fits the rule without proving it: GCAT writes `NAV/COM`
+38 times and `COM/NAV` never, `COM/MET-RO` 61 times and `MET-RO/COM` never (working payloads, 27 Nov 2026 files).
 
 **Per fleet.** A new `int__xsrc__satellite_grouping_purpose` (one row per constellation or system with members)
 feeds the two definition models and so `dim__satellite_constellation` and `dim__satellite_system`:
@@ -159,107 +199,86 @@ feeds the two definition models and so `dim__satellite_constellation` and `dim__
 |---|---|---|
 | `active_satellite_count`, `inactive_satellite_count` | both dims | Members that are working, and not, by the status the master shows (GCAT's Active; rocket bodies and debris always Inactive, D-053). They add up to `satellite_count` |
 | `flag_hosted_system` | `dim__satellite_system` | 1 when no member has the system as its primary system |
-| `majority_purpose_group`, `majority_purpose_group_satellite_count` | both dims | The group most working satellites are in, and how many. NULL for a hosted system, and when no working satellite has a category |
+| `majority_purpose_group`, `majority_purpose_group_satellite_count` | both dims | The group most working satellites are in, each satellite counted once under its first-listed category, and how many. NULL for a hosted system, and when no working satellite has a category |
 | `runner_up_purpose_group` | both dims | The next group, counting any category the working satellites list; NULL when they name one group only |
 | `flag_purpose_group_tied` | both dims | 1 when the first two groups have equal counts and the tie-break chose |
 
-**Tie-break** (**proposed**, choice 1): most working satellites by first-listed category; on equal counts, the group
-more working satellites name in any category; then the group's name, so the result never depends on row order. A tie
-sets `flag_purpose_group_tied`.
+**Ties.** Most working satellites by first-listed category; on equal counts, the group more working satellites name
+in any category; then the group's name, so the result never depends on row order. A tie sets
+`flag_purpose_group_tied`. No fleet ties on the measured build. (The two fallback steps were part of option A as
+put to the owner; the owner's words were "First listed decides".)
 
-**Hosted systems** (decided, 5). The pipeline's definition is per membership: `flag_primary_system = 0` on
+**Hosted systems.** The pipeline's definition is per membership: `flag_primary_system = 0` on
 `fct__satellite_system`, set for CelesTrak's `sarsat` group, the SBAS systems named in its `sbas` group, and seed rows
 with `flag_hosted_system = 1` (D-047). A system is hosted when none of its memberships is primary. That is the same
 set as the preview's rule ("in `satellite_system_names` but no object's `primary_satellite_system_name`"), stated on
 the pipeline's own flag. Hosted systems keep their counts and get no purpose group.
 
-**Threshold** (decided, 6). Not stored: the menu filters `active_satellite_count >= 10`, so changing 10 needs no
-pipeline run.
+**Threshold.** Not stored: the menu filters `active_satellite_count >= 10`, so changing 10 needs no pipeline run.
+
+**Scope.** Marts only. No app dataset, CSV or app code changes in this change.
 
 **Tests.**
-- Warning, never a failure (decided, 3): `assert__int__jsr__satellite_status__mission_categories_in_purpose_group`
-  lists any code the macro names in no group, from two places: codes satellites carry, and codes on GCAT's own list
-  (so a code is seen when GCAT documents it, before a satellite uses it). It is emailed like the other warnings (D-037).
-- Failures: the nine names are the only values of `purpose_group` and `majority_purpose_group`; a hosted system has no
-  group; each dim's working and inactive counts equal the master's
-  (`assert__dim__satellite_constellation__active_count_matches_master`, and the same for systems), because the
-  grouping model has to repeat the master's status rule.
-- A unit test of the majority rule: a plain majority, a `NAV/COM` fleet, a tie settled by any-category counts, a
-  tie settled by name, a hosted system, debris GCAT calls active, an unknown code.
+- Warning, never a failure: `assert__int__jsr__satellite_status__mission_categories_in_purpose_group` lists any code
+  the macro names in no group, from two places: codes satellites carry, and codes on GCAT's own list (so a code is
+  seen when GCAT documents it, before a satellite uses it). It is emailed like the other warnings (D-037).
+- Failures: every element of `purpose_group_names` is one of the nine names (status model and master); the nine names
+  are the only values of `purpose_group` and `majority_purpose_group`; a hosted system has no group; each dim's
+  working and inactive counts equal the master's (`assert__dim__satellite_constellation__active_count_matches_master`,
+  and the same for systems), because the grouping model has to repeat the master's status rule.
+- A unit test of the majority rule: a plain majority, a Navigation-then-Communications fleet, a tie settled by
+  any-category counts, a tie settled by name, a hosted system, debris GCAT calls active.
 
 **Not changed:** D-047's rules, names and seed; the app datasets; the app.
 
-## Open choices (for the owner)
+## The choices put to the owner, and the answers (12 Dec 2026)
+Kept so the options considered stay on record. The answers are points 8 to 12 under "Owner's decisions".
 
-### 1. The tie-break rule
-When a fleet's working satellites split evenly between two groups, which group does the fleet get? Options A to E
-above. Today it only matters for QZSS (6 working satellites, each `NAV/COM`: GCAT "Navigation, positioning and
-timing" then "Communications"), which is below the menu's threshold of 10.
-**Recommended: A.** Count each satellite once, under the first category GCAT lists; if two groups are still level,
-prefer the one more satellites name in any category, then the name. QZSS is Navigation with no tie at all.
-Not verified: that GCAT means the first category to be the main one. The pattern in the data fits (`NAV/COM` 38 times,
-never `COM/NAV`), but GCAT's page was not read for this.
-
-### 2. Where the fleet's group lives, and its name
-Options: (a) columns on `dim__satellite_constellation` and `dim__satellite_system` (built); (b) a new mart with one
-row per fleet of either kind. Names: `majority_purpose_group` (built), `purpose_group`, or `fleet_purpose_group`.
-**Recommended: (a), named `majority_purpose_group`.** The two dims already are the list of fleets, and the planned
-groupings dataset (3.14b) reads them. The name differs from the satellite's `purpose_group` on purpose: the bouncer
-requires one definition per column name (DOC-05), and "the group most of the fleet's working satellites are in" is not
-the same thing as "this satellite's group". "Fleet" is not a word the pipeline uses yet.
-
-### 3. Is the group also shown per satellite?
-Options: (a) yes, `purpose_group` on `fct__satellite_master` (built); (b) keep it inside the pipeline only; (c) a
-list per satellite (`purpose_groups`), so a `COM/MET-RO` satellite is in both Communications and Weather.
-**Recommended: (a).** The fleet rule needs it anyway; on the master it is one column, and it lets a later tracker
-filter or the lifecycle mart (D-086) cut by purpose without a second rule. Its cost: 132 working satellites with two
-categories show only the first, so Weather is 157 working satellites by this field against 220 that list a weather
-code (Spire's 61 and two others). (c) would fix that and can be added later without changing (a).
-
-### 4. A contract change to an app dataset now, or marts only?
-Options: (a) marts only for now (built): three marts gain columns, the app exports name their columns one by one, so
-no dataset or CSV changes; (b) add the columns to `objects` or the planned groupings dataset in this change.
-**Recommended: (a).** Nothing in the app reads purpose groups until the Fleets menu (3.19) is built; the dataset change
-belongs with the first reader (3.14b or 3.19), with its own schema bump, when the menu's needs are known.
-
-### 5. A satellite with two categories
-GCAT: "A satellite may have one or two categories." 132 working payloads have two. Options: (a) the first listed
-decides (built; the same rule as choice 1's A); (b) the satellite counts in both groups; (c) half in each.
-**Recommended: (a)**, for the reasons under choice 1, with the same caveat about GCAT's order. If the owner prefers
-(b), choice 1 needs option C or D for QZSS, and choice 3 becomes a list.
-
-### 6. GCAT's four other codes: named as Other, or left to warn?
-GCAT's list has four codes outside the owner's eight named groups: INF ("Infrastructure (support structures, deployers
-etc)"), MISC ("Miscellaneous (e.g. burial services)"), RB ("Rocket body (rocket upper stage)"), RV ("Reentry vehicle").
-One object in the GP feed carries one (MISC); 24 catalogued objects, none in the feed, carry RV. Options: (a) name
-them in the rule as Other (built), so the warning fires only for a code that is new; (b) leave them unnamed, so they
-fall to Other by default and the warning lists them on every run.
-**Recommended: (a).** A warning that always fires hides the one that matters.
+1. **Two-category satellites and ties.** Options A to E in the table above, and for a single satellite: first listed
+   decides, counts in both groups, or half in each. **Answer: "First listed decides".** Each satellite counts once
+   for its fleet, under the first category GCAT lists.
+2. **Where the fleet's group lives, and its name.** Columns on the two dims, or a new mart of fleets; named
+   `majority_purpose_group`, `purpose_group` or `fleet_purpose_group`. **Answer: on the two dims, named
+   `majority_purpose_group`.** (The bouncer requires one definition per column name, DOC-05, and "the group most of
+   the fleet's working satellites are in" is not "this satellite's groups".)
+3. **Is the group also shown per satellite?** One value on the master, pipeline-internal only, or a list.
+   **Answer: "Yes, as a list".** Each satellite carries every purpose group its categories map to.
+4. **An app dataset change now, or marts only?** **Answer: marts only;** the dataset change belongs with its first
+   reader (3.14b or 3.19).
+5. **GCAT's four other codes** (INF, MISC, RB, RV): named in the rule as Other, or left unnamed so the warning lists
+   them on every run. **Built as named; the owner was told and did not object.** Not an explicit decision.
 
 ## Evidence
-All on this machine, 12 Dec 2026; nothing was fetched from Space-Track, CelesTrak, GCAT or AWS.
+All on this machine, 12 Dec 2026. The build and the measurements fetched nothing from Space-Track, CelesTrak, GCAT or
+AWS.
 
+- **GCAT's page.** https://planet4589.org/space/gcat/web/cat/pcols.html (GCAT Release 1.8.9) was read on 12 Dec 2026
+  in the session that put the choices to the owner, not by the pipeline or by this branch's build. Its category wording is as quoted under
+  "First listed decides", and its code meanings match the table above (e.g. "NAV | Navigation, positioning and
+  timing", "MET-RO | Meteorology (radio occultation)", "SS | Spaceship, i..e human spaceflight related (including
+  cargo ships)").
 - **Warehouse.** A copy of `sattrack-data/size-trial-build/sattrack_build.duckdb` (built 7 Dec 2026; GCAT files
   updated 27 Nov 2026; 32,631 GP objects). It predates the `gcat_phase_status` table, so 1 source test errored and 15
   re-entry nodes were skipped in the local build; none is touched by this change.
-- **Build.** `dbt build --selector enrichment --indirect-selection buildable` on the copy: 404 passed, 1 warning
+- **Build.** `dbt build --selector enrichment --indirect-selection buildable` on the copy: 405 passed, 1 warning
   (`fk__dim__org__org_parent_code`, existing), 1 error (the missing table above), 15 skipped. Every new or changed
   model built and every new test passed, including the unit test and the two count checks against the master.
 - **The warning fires.** The compiled test, with MISC, RB and RV taken out of the rule's Other line, returned MISC,
   RB and RV (from GCAT's list) and MISC and RV (from the data). With the rule as built it returns nothing.
 - **Measurements** (read-only SQL on the same copy, before and after the build): category pairs, the fleet table,
-  the option table, hosted systems, counts by group. Working satellites by `purpose_group`: Communications 14,112,
-  Earth observation 1,077, Technology 556, Navigation 286, Defence 272, Weather 157, Science 141, Human spaceflight 18.
-  7,508 objects (all inactive: debris, rocket bodies, unmatched) have no group.
-- **Checks.** `dbt parse` clean; dbt-bouncer 3,574 checks passed, 0 warnings, 0 errors;
-  `build_docs_registry.py --check` ok (439 column blocks); pytest: `ingestion/tests` 247 passed, `bouncer/tests` 126
+  the option table, hosted systems, counts by group (the table under "What the data looks like"). `purpose_group`
+  equals the first element of `purpose_group_names` on every row. 7,508 objects (all inactive: debris, rocket bodies,
+  unmatched) have no list.
+- **Checks.** `dbt parse` clean; dbt-bouncer 3,575 checks passed, 0 warnings, 0 errors;
+  `build_docs_registry.py --check` ok (440 column blocks); pytest: `ingestion/tests` 247 passed, `bouncer/tests` 126
   passed, `infra/state/tests` 33 passed.
-- **Not verified.** GCAT's live page (code meanings are the landed copy of 27 Nov 2026; whether the order of two
-  categories carries meaning). A build on today's warehouse. Anything in the app.
+- **Not verified.** A build on today's warehouse (the copy's GCAT files are of 27 Nov). Anything in the app. CI.
 
 ## Consequences
-- Three marts gain columns (contract changes): `fct__satellite_master` +1, `dim__satellite_constellation` +6,
-  `dim__satellite_system` +7. Consumers that name their columns are unaffected.
+- Three marts gain columns (contract changes): `fct__satellite_master` +1 (`purpose_group_names`),
+  `dim__satellite_constellation` +6, `dim__satellite_system` +7. Consumers that name their columns are unaffected.
+- A satellite can be in two groups, so counts by group from the list add up to more than the number of satellites
+  (16,748 group memberships for 16,619 working payloads). A fleet still has one group.
 - A new GCAT code never fails a build: its satellites are Other and a warning is emailed. The fix is one line in the
   macro. The group names are checked by error-level tests, so a renamed group must be renamed in the YAML lists too.
 - `int__xsrc__satellite_grouping_purpose` repeats the master's working rule (D-053); two error-level tests fail the
@@ -272,14 +291,15 @@ All on this machine, 12 Dec 2026; nothing was fetched from Space-Track, CelesTra
 
 ## Revisit when
 - The warning test fires: GCAT has added a code. Put it in a group.
-- `flag_purpose_group_tied` is 1 for any fleet, or a fleet's `runner_up_purpose_group` holds more than a third of
-  its working satellites: the first real mixed fleet; check the rule gives the group a person would.
-- GCAT's documentation is read and says the order of two categories carries no meaning (or the opposite): settle
-  choices 1 and 5 on that.
+- GCAT documents what the order of two categories means, or starts writing pairs both ways round (`COM/NAV` beside
+  `NAV/COM`): "first listed decides" is SatTrack's reading and would need a second look.
+- `flag_purpose_group_tied` is 1 for any fleet, or a fleet's `runner_up_purpose_group` is named by more than a third
+  of its working satellites and it is not a fleet of two-category satellites like QZSS: the first real mixed fleet;
+  check the rule gives the group a person would.
 - A fleet with no working satellites needs a group (7.13's scorecards for retired fleets).
-- The Fleets menu (3.19) or the groupings dataset (3.14b) is built: decide the app contract (choice 4), and whether
-  to split Communications after all (decision 4 would need reopening by the owner).
-- D-086's lifecycle mart is built: it reads `int__jsr__satellite_status`, so it can carry `purpose_group`.
+- The Fleets menu (3.19) or the groupings dataset (3.14b) is built: decide the app contract, and whether to split
+  Communications after all (point 4 would need reopening by the owner).
+- D-086's lifecycle mart is built: it reads `int__jsr__satellite_status`, so it can carry `purpose_group_names`.
 
 ## Related
 D-047 (constellations and systems), D-026 and D-043 (CelesTrak groups, station flag), D-053 (always-inactive types),
