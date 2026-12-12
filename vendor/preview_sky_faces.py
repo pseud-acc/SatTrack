@@ -29,7 +29,18 @@ SETS = {
     "nasa-stars": (0.45, 0.0, 1.7, 0.8),     # the catalogue stars alone
     "nasa-calm": (0.45, 0.07, 1.7, 0.8),     # the stars with the Milky Way as a faint band
     "nasa-full": (0.8, 0.28, 2.2, 0.95),     # the Milky Way about as it looks in a long-exposure photograph
+    "nasa-crisp": (0.7, 0.14, 1.9, 0.85),    # pin-sharp stars, the Milky Way defined but dimmer than "full" (SHARP)
 }
+# name -> (how far each star is tightened to a point, how far the Milky Way's dust lanes are deepened). Done on the
+# map before it is cut into faces, so no face edge shows. Sets not listed here are left as the source has them.
+SHARP = {"nasa-crisp": (1.5, 0.8)}
+
+
+def wrapped_blur(img, sigma):
+    """A Gaussian blur that carries on round the map's left and right edges."""
+    pad = int(sigma * 3) + 1
+    wide = np.concatenate([img[:, -pad:], img, img[:, :pad]], axis=1)
+    return cv2.GaussianBlur(wide, (0, 0), sigma)[:, pad:-pad]
 # The direction (x, y, z) seen at a face's column s and row t, both -1 to 1, s to the right and t upwards (the
 # OpenGL cube map rule with the rows the other way up, which is how Cesium's SkyBox reads its pictures). Checked
 # against the six Tycho pictures Cesium ships: each face built here matches the same-named one, the same way up.
@@ -66,20 +77,28 @@ def main():
     ap.add_argument("--face", type=int, default=1024, help="face size in pixels")
     ap.add_argument("--suffix", default="", help="added to each set's folder name, e.g. -2k")
     ap.add_argument("--quality", type=int, default=82)
+    ap.add_argument("--only", default="", help="build just this set")
     args = ap.parse_args()
     src, out = Path(args.src), Path(args.out)
     stars = read_exr(src / f"hiptyc_2020_{args.k}k.exr")
     glow = read_exr(src / f"milkyway_2020_{args.k}k.exr")
     height, width = stars.shape[:2]
     for name, (star_gain, glow_gain, gamma, peak) in SETS.items():
-        light = stars * star_gain + glow * glow_gain
+        if args.only and name != args.only:
+            continue
+        star_layer, glow_layer = stars, glow
+        if name in SHARP:
+            tighten, deepen = SHARP[name]
+            star_layer = np.clip(stars + tighten * (stars - wrapped_blur(stars, width / 8192 * 1.6)), 0, None)
+            glow_layer = np.clip(glow + deepen * (glow - wrapped_blur(glow, width / 8192 * 60)), 0, None)
+        light = star_layer * star_gain + glow_layer * glow_gain
         light = np.concatenate([light[:, -2:], light, light[:, :2]], axis=1)   # so sampling wraps at 12h
         folder = out / (name + args.suffix)
         folder.mkdir(parents=True, exist_ok=True)
         total = 0
         for face in FACES:
             col, row = face_lookup(face, args.face, width, height)
-            picked = cv2.remap(light, col + 2, row, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            picked = cv2.remap(light, col + 2, row, cv2.INTER_CUBIC if name in SHARP else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
             srgb = np.clip(picked, 0, 1) ** (1 / gamma) * peak
             target = folder / f"{face}.jpg"
             cv2.imwrite(str(target), cv2.cvtColor((srgb * 255 + 0.5).astype(np.uint8), cv2.COLOR_RGB2BGR),

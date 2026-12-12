@@ -104,7 +104,7 @@ const STAR_FACE_PX = 1024, STARS_PER_FACE = 420;
 // Sky pictures for the design preview (vendor/preview_sky_faces.py builds the NASA sets; "tycho" is the set Cesium
 // ships). Preview only: the folder is not part of the build.
 const SKY_URL = "/static/sky-preview/";
-const SKY_SETS = ["tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k"];
+const SKY_SETS = ["tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k"];
 function starFaces() {
   let seed = 20261211;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
