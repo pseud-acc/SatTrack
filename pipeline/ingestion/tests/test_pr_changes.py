@@ -69,7 +69,7 @@ def test_main_writes_outputs_and_falls_back_to_everything(tmp_path, monkeypatch,
     monkeypatch.setenv("GITHUB_OUTPUT", str(out))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     assert pr_changes.main(["--all"]) == 0
-    assert out.read_text().split() == ["app_build=true", "app_tests=true", "app_e2e=true", "pipeline=true"]
+    assert out.read_text().split() == ["app_build=true", "app_tests=true", "app_e2e=true", "pipeline=true", "reaches_app=true"]
     out.unlink()
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO(""))   # an empty file list is suspicious: run everything
     pr_changes.main([])
@@ -77,4 +77,19 @@ def test_main_writes_outputs_and_falls_back_to_everything(tmp_path, monkeypatch,
     out.unlink()
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO("docs/ROADMAP.md\n"))
     pr_changes.main([])
-    assert out.read_text().split() == ["app_build=false", "app_tests=false", "app_e2e=false", "pipeline=false"]
+    assert out.read_text().split() == ["app_build=false", "app_tests=false", "app_e2e=false", "pipeline=false", "reaches_app=false"]
+
+
+def test_reaches_app_is_merge_ymls_deploy_rule():
+    """The version check (D-089) applies to pull requests whose merge would deploy: the same expression merge.yml greps
+    with, so the two cannot drift."""
+    merge_yml = (SCRIPT.parents[1] / "workflows" / "merge.yml").read_text(encoding="utf-8")
+    assert f"grep -v -E '{pr_changes.NOT_DEPLOYED}'" in merge_yml
+    for path in ("app/core/viewer.py", "pyproject.toml", "uv.lock", "assets/03_tokens.css", "Procfile", "run_app.py",
+                 "docs/images/tracker-globe.webp", ".slugignore"):
+        assert pr_changes.reaches_app([path]), path
+    for path in ("pipeline/run_pipeline.py", "infra/aws/core.yml", "tests/app/test_app.py", ".github/workflows/pr.yml",
+                 "CHANGELOG.md", "docs/DECISIONS.md", "app/README.md", ".gitignore", "LICENSE", "", "  "):
+        assert not pr_changes.reaches_app([path]), path
+    assert pr_changes.reaches_app(["CHANGELOG.md", "pipeline/x.py", "pyproject.toml"])
+    assert not pr_changes.reaches_app(["CHANGELOG.md", "pipeline/x.py"]) and not pr_changes.reaches_app([])

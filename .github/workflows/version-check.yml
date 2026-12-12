@@ -1,0 +1,49 @@
+# Shared job: a pull request that changes what visitors see sets its own version and changelog heading (D-089).
+# Called by pr.yml. The rules are in .github/scripts/version_check.py (tested by
+# pipeline/ingestion/tests/test_version_check.py) and written out in CHANGELOG.md, "How versions work":
+# a feature/, fix/ or major/ branch whose files reach the app must carry the next minor, patch or major number
+# after main's in pyproject.toml (and uv.lock), under a new dated heading at the top of CHANGELOG.md, with no
+# [Unreleased] heading. Any other pull request passes with a line saying why.
+#
+# The job compares the pull request as merged (the checkout's merge commit) with main (that commit's first parent),
+# so a branch that is behind main is still judged against the current main. No secrets, read-only token, no network
+# beyond the checkout.
+
+name: version check
+
+on:
+  workflow_call:
+    inputs:
+      run:
+        description: "Run this check? From changed-files.yml on PRs (reaches_app; false: nothing in the PR deploys,
+          and the skipped job counts as passing for required checks)."
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: version + changelog
+    if: inputs.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the pull request as merged, with main as its parent
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Version and changelog heading
+        shell: bash
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          # On pull_request the checkout is GitHub's merge commit: parent 1 is main, parent 2 the branch.
+          git rev-parse --verify --quiet 'HEAD^2' >/dev/null \
+            || { echo "::error::expected a pull request merge commit (HEAD has one parent)"; exit 1; }
+          git show 'HEAD^1:pyproject.toml' > "$RUNNER_TEMP/base_pyproject.toml"
+          python3 .github/scripts/version_check.py --branch "$BRANCH" --base-pyproject "$RUNNER_TEMP/base_pyproject.toml"
