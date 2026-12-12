@@ -1,7 +1,8 @@
 # D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 
-**Status:** Proposed; the owner decided choices 1 to 6 on 12 Dec 2026 (see "Owner's decisions"), choices 7 and 8
-are still open, and the record as a whole is not yet accepted ·
+**Status:** Proposed; the owner decided choices 1 to 6 and the sequencing (choice 8) on 12 Dec 2026 (see "Owner's
+decisions"); the app's history-file design (choice 7) is its own later decision; the record as a whole is not yet
+accepted ·
 **Date:** 2026-12-12, decisions the same day · **PRs:** none yet (branch `docs/d-087-orbit-history`, record only; nothing is built, no
 infrastructure is changed, Space-Track was not called)
 **Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
@@ -108,7 +109,8 @@ The main choice is whether to do this at all, and in what order. The eight detai
 Option A. Keep, from every run, the element sets not seen before, in a typed, append-only store outside the
 versioned warehouse file, with no expiry. Backfill it once from a stored copy of Space-Track's archive. Each of the
 points below was open when this was written. "Recommended" is the engineer's view, not a decision. The owner has
-since decided choices 1 to 6 (marked under each, and set out in "Owner's decisions"); 7 and 8 are open.
+since decided choices 1 to 6 and 8 (marked under each, and set out in "Owner's decisions"); the design in choice 7
+is left to a later decision.
 
 ## Open choices (for the owner)
 
@@ -321,7 +323,8 @@ How to ask: through the contact route Space-Track gives its account holders. The
 record.
 
 ### 7. How the app would receive it (outline only; its own decision before it is built)
-**Open.** The owner asked to discuss the trade-offs.
+**Decided 12 Dec 2026, in part:** the chart waits for the backfill (Owner's decisions, 8). The design of the app's
+history file below is still an outline and remains its own later decision.
 
 - D-010's trigger fires: "dense time series for orbit history: consider a binary feature dataset inside the same
   envelope rules". The dataset is `element_history`, one object at a time.
@@ -341,8 +344,8 @@ record.
   mock-up first. Nothing here settles it.
 
 ### 8. Sequencing
-**Open.** The owner asked to discuss the trade-offs: whether the chart launches on snapshot data alone or waits for
-the backfill, and whether to apply the `RawHistoryDays` stopgap.
+**Decided 12 Dec 2026:** apply the `RawHistoryDays` stopgap; build (a) first; the chart waits for the backfill
+(Owner's decisions, 7 and 8). Point 3 below was therefore not chosen; it is kept as what was weighed.
 
 1. **A stopgap the owner can apply now, if wanted:** raise the stack parameter `RawHistoryDays` (e.g. 91 to 400). It
    is a parameter update, no template change. It stops the first raw GP copies expiring (91 days after production's first
@@ -426,6 +429,10 @@ If accepted as proposed:
 - `fct__gp_elements` or a sibling gains `gp_id` and `creation_date` (additive).
 - History has permanent gaps wherever runs were missed. The chart shows them as gaps.
 - One recorded exception to "unattended": the backfill, once, by the owner, from a stored copy.
+- The chart's launch date now depends on the backfill: on the owner seeing and downloading the zips, the archive
+  prefix, and the app's history-file decision.
+- While the stopgap is in force every raw copy is kept, GCAT's included (about 9.9 GB a year for GP alone). Lowering
+  `RawHistoryDays` again after the seed is a step someone must remember: it belongs in the seed PR's checklist.
 - A risk the owner has accepted: backfilled history is published on the blanket approval alone. Neither the
   agreement nor the approval mentions historical data, and the agreement restricts "the analysis of data".
 - S3 cost rises by cents a month for (a). The backfill and its stored download would take the bucket past D-078's
@@ -440,6 +447,9 @@ If accepted as proposed:
 - A gap-fill from `gp_history` is ever wanted: that is a new question for the owner and for Space-Track (the
   design assumes it is not allowed).
 - The owner sees the zips: their size, format and span replace every "unknown" in choice 5.
+- The store has been seeded from `raw_history`: lower `RawHistoryDays` again (owner's decision 7).
+- The zips turn out unusable or far larger than expected, so the backfill stalls: put the choice of launching the
+  chart on snapshot data alone back to the owner.
 - The first week of kept runs is in: replace choice 1's stand-in rate with real sets per object per day, and
   re-work the yearly sizes.
 - The store passes 20 GB, or S3 passes $1 a month (D-078's trigger): consider thinning or a cheaper storage class.
@@ -478,10 +488,15 @@ accepts it as a whole. The option tables above are kept as the record of what wa
 gap-fill from `gp_history` counts as downloading "again" and is not allowed, so gaps in the kept history are
 permanent and the chart shows them as gaps.
 
-**Still open** (the owner asked to discuss the trade-offs first):
-- Choice 7 and choice 8, point 3: whether the chart launches on snapshot data alone or waits for the backfill, and
-  how the app receives the series.
-- Choice 8, point 1: whether to apply the `RawHistoryDays` stopgap.
+7. **Stopgap: raise `RawHistoryDays`** (choice 8, point 1), so the oldest raw GP copies do not expire while the store
+   is built. The value is to be confirmed when it is applied (400 proposed). It is to be lowered again once the store
+   has been seeded from those files. This records the decision, not the change: it is a stack parameter update the
+   owner applies, and this record does not say whether it has been applied.
+8. **The height chart waits for the backfill** (choices 7 and 8). It does not launch on snapshot data alone.
+   Snapshot-keeping (a) is still built first, so no more element sets are lost and the two sources overlap.
+
+**Still open.** The design of the app's history file (choice 7: blocks, thinning, format, the route). It remains its
+own later decision, with its own measurements and a UX discussion and mock-up for the chart.
 
 ## Related
 D-003 (elements in the tracking mart), D-008 (CelesTrak only from the pipeline), D-009 to D-012 (datasets, their

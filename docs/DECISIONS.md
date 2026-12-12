@@ -1789,8 +1789,8 @@ type and end, date precisions, and a draft per-object dataset of 71,886 records 
 of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
-**Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 the same day (below), choices 7 and 8 are open,
-and the record as a whole is not yet accepted.
+**Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day (below); the app's
+history-file design is its own later decision; the record as a whole is not yet accepted.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
 Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off). D-086 is
@@ -1817,8 +1817,11 @@ with the citation and the conjunction caution, without asking first; the risk th
 approval mentions historical data is accepted, with a revisit trigger. A design assumption, not an owner decision:
 a later gap-fill is treated as not allowed, so gaps are permanent.
 
-**Still open.** How the app receives the series; whether the chart launches on snapshot data alone or waits for the
-backfill; whether to raise `RawHistoryDays` as a stopgap.
+Stopgap: raise the `RawHistoryDays` stack parameter (400 proposed, value confirmed when applied; decided, and this
+entry does not say it has been applied) so the oldest raw GP copies do not expire while the store is built, and lower
+it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
+
+**Still open.** The design of the app's history file: its own later decision.
 
 **Why.** Element sets not kept cannot be fetched again. All history inside the warehouse would be uploaded whole
 every run and kept in about 120 versions (about 250 GB after a year, estimated). Raising the 90-day window keeps
