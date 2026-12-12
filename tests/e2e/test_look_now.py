@@ -33,6 +33,8 @@ NOAA_TEST_VALUES = [
     (2025.0, 18, 0, 21, 1.29),
 ]
 
+CUE_TIMEOUT = 5000   # ms to wait for the cue to follow a simulated turn of the phone (it is redrawn every 100 ms)
+
 MOCKS = """(() => {
   window.__look = { wake: [], released: 0, buzz: [] };
   const lock = () => ({ release: () => { window.__look.released += 1; return Promise.resolve(); }, addEventListener: () => {} });
@@ -247,10 +249,9 @@ def test_during_the_pass_it_says_turn_then_look_up(opened):
     # held upright facing 100 degrees to the left of the satellite: alpha is anticlockwise from north, magnetic
     facing = (sat["bearing"] - 100) % 360
     page.evaluate(ANDROID_EVENTS, [(360 - (facing - declination)) % 360, 90, 0, 60])
-    page.wait_for_timeout(300)
     assert near(v.page.evaluate("window.sattrackLook.heading"), facing, 0.5)
-    cue = page.locator("#p-look-cue").inner_text()
-    assert re.fullmatch(r"Turn right (95|100|105)°", cue), cue
+    # the drawing refreshes on a timer: wait for the cue itself, not for a fixed pause (a busy runner missed 300 ms)
+    expect(page.locator("#p-look-cue")).to_have_text(re.compile(r"^Turn right (95|100|105)°$"), timeout=CUE_TIMEOUT)
     r = ring(page)
     assert near(r["north"], -facing, 1.5)             # the ring has turned: north is where north is
     assert near(r["mark"], 100, 4)                     # the gold mark: the satellite, 100 degrees to the right
@@ -260,7 +261,7 @@ def test_during_the_pass_it_says_turn_then_look_up(opened):
     now = v.page.evaluate("Date.now()")
     sat = reference.at(records()[sat_id()], *LONDON, now)
     page.evaluate(ANDROID_EVENTS, [(360 - (sat["bearing"] - declination)) % 360, 90, 0, 60])
-    page.wait_for_timeout(300)
+    expect(page.locator("#p-look-cue")).not_to_have_text(re.compile("^Turn "), timeout=CUE_TIMEOUT)
     cue = page.locator("#p-look-cue").inner_text()
     if sat["angle"] > 12:
         n = max(1, round(sat["angle"] / 10))
@@ -269,8 +270,7 @@ def test_during_the_pass_it_says_turn_then_look_up(opened):
     now = v.page.evaluate("Date.now()")
     sat = reference.at(records()[sat_id()], *LONDON, now)
     page.evaluate(ANDROID_EVENTS, [(360 - (sat["bearing"] - declination)) % 360, 90 + sat["angle"], 0, 80])
-    page.wait_for_timeout(300)
-    assert page.locator("#p-look-cue").inner_text() == "You're pointing at it"
+    expect(page.locator("#p-look-cue")).to_have_text("You're pointing at it", timeout=CUE_TIMEOUT)
     assert page.locator("#p-look-compass .k-aim").count() == 1
     # the teardrop, at the satellite's place in the window: straight ahead, its angle up from the horizon line
     marker = page.locator("#p-look-sat")
@@ -676,14 +676,12 @@ def test_replay_can_use_the_phones_compass_as_look_now_does(opened):
     d = L("L.declination")
     facing = (sat["bearing"] - 100) % 360   # facing 100 degrees to the left of it
     page.evaluate(ANDROID_EVENTS, [(360 - (facing - d)) % 360, 90, 0, 60])
-    page.wait_for_timeout(300)
     assert near(L("L.heading"), facing, 0.5)
-    assert re.fullmatch(r"Turn right (95|100|105)°", page.locator("#p-look-cue").inner_text())
+    expect(page.locator("#p-look-cue")).to_have_text(re.compile(r"^Turn right (95|100|105)°$"), timeout=CUE_TIMEOUT)
     assert near(ring(page)["north"], -facing, 1.5)   # the ring follows the phone, not the satellite
     assert "Compass on" in page.locator("#p-look-nums").inner_text()
     page.evaluate(ANDROID_EVENTS, [(360 - (sat["bearing"] - d)) % 360, 90 + sat["angle"], 0, 80])
-    page.wait_for_timeout(300)
-    assert page.locator("#p-look-cue").inner_text() == "You're pointing at it"
+    expect(page.locator("#p-look-cue")).to_have_text("You're pointing at it", timeout=CUE_TIMEOUT)
     assert page.evaluate("window.__look.buzz") == []
     button.click()   # off: following again
     expect(button).to_have_attribute("aria-pressed", "false")
