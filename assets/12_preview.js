@@ -1,6 +1,7 @@
 /* PREVIEW ONLY (look refresh, 11 Dec 2026): the colour theme and font switcher. Does nothing unless the page has the
    Preview control, which app/layouts/layout_navbar.py renders only when SATTRACK_DESIGN_PREVIEW=1.
-   Also day/night shading and the star field on the tracker's globe (?daynight=on|off, ?sky=on|off; both on).
+   Also day/night shading and the sky on the tracker's globe: ?daynight=on|off,
+   ?sky=off|drawn|tycho|nasa-stars|nasa-calm|nasa-full (and -2k versions of the last two), ?moon=on|off, ?rim=on|off.
    The choice comes from the address (?theme=ink|slate|navy, ?font=source|inter|plex), else from this browser's
    store, else the defaults (ink, source). ?preview=off hides the control (for measurements and screenshots).
    Themes are token sets in assets/03_tokens_preview.css, picked by <html data-theme>. The globe reads its colours
@@ -8,6 +9,7 @@
 (function () {
   "use strict";
   var THEMES = ["ink", "slate", "navy"], FONTS = ["source", "inter", "plex"];
+  var SKIES = ["off", "drawn", "tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k"];
   var GOOGLE = {
     inter: "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap",
     plex: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap"
@@ -34,18 +36,21 @@
     if (font === "source") root.removeAttribute("data-font"); else { root.setAttribute("data-font", font); loadFont(font); }
     // Day/night shading and the star field on the tracker's globe: on unless switched off
     var look = {};
-    ["daynight", "sky"].forEach(function (key) {
-      var v = query.get(key);
-      if (v !== "on" && v !== "off") v = stored(key);
-      if (v !== "on" && v !== "off") v = "on";
+    // (12 Dec) the sky is a choice of pictures; the Moon and the rim of air are extras, off unless switched on
+    var CHOICES = { daynight: ["on", "off"], sky: SKIES, moon: ["off", "on"], rim: ["off", "on"] };
+    Object.keys(CHOICES).forEach(function (key) {
+      var allowed = CHOICES[key], v = query.get(key);
+      if (allowed.indexOf(v) < 0) v = stored(key);
+      if (allowed.indexOf(v) < 0) v = key === "sky" ? "nasa-calm" : allowed[0];
       store(key, v);
       look[key] = v;
-      if (v === "off") root.setAttribute("data-" + key, "off"); else root.removeAttribute("data-" + key);
+      root.setAttribute("data-" + key, v);
     });
     if (window.sattrackViewer && window.sattrackViewer.setLook) {
-      window.sattrackViewer.setLook({ daynight: look.daynight === "on", sky: look.sky === "on" });
+      window.sattrackViewer.setLook({ daynight: look.daynight === "on", sky: look.sky, moon: look.moon === "on", rim: look.rim === "on" });
     }
-    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, hide: query.get("preview") === "off" };
+    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, moon: look.moon, rim: look.rim,
+             hide: query.get("preview") === "off" };
   }
 
   function start(control) {

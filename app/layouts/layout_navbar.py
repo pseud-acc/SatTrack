@@ -61,7 +61,13 @@ def preview_control():
                                            ("navy", "Today's navy and teal")]),
             pick("font", "Font", [("source", "Source Sans 3"), ("inter", "Inter"), ("plex", "IBM Plex Sans")]),
             pick("daynight", "Day and night on the globe", [("on", "On"), ("off", "Off")]),
-            pick("sky", "Stars and Sun behind the globe", [("on", "On"), ("off", "Off")]),
+            pick("sky", "Sky behind the globe", [
+                ("off", "Off (plain black)"), ("drawn", "Made-up stars (11 Dec preview)"),
+                ("tycho", "Real stars · Cesium's Tycho set"), ("nasa-stars", "Real stars · NASA, no Milky Way"),
+                ("nasa-calm", "Real stars · NASA, faint Milky Way"), ("nasa-full", "Real stars · NASA, full Milky Way"),
+                ("nasa-calm-2k", "NASA, faint Milky Way · sharper"), ("nasa-full-2k", "NASA, full Milky Way · sharper")]),
+            pick("moon", "The Moon", [("off", "Off"), ("on", "On")]),
+            pick("rim", "Blue rim of air round the Earth", [("off", "Off"), ("on", "On")]),
             html.P("Design preview only. The choice is kept in this browser.", className="st-preview-note"),
         ], className="st-preview-box"),
     ], className="st-preview", id="st-preview")

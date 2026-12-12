@@ -32,3 +32,6 @@ static/vendor.old/
 # Screenshots saved while checking a page must not be committed from the repo root (pr_full_phone.png, #115)
 /*.png
 /*.jpg
+
+# PREVIEW ONLY: sky pictures for the look-refresh design preview (vendor/preview_sky_faces.py builds them)
+static/sky-preview/

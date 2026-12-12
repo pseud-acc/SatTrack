@@ -101,6 +101,10 @@ const NIGHT_SHADE = 0.75;   // night side at about 47% of the day side: coastlin
 // The star field is drawn here, not downloaded (the vendored Cesium has no sky images): six square pictures of
 // faint grey-white points, the same every visit. Smaller and dimmer than a satellite's dot, and never coloured.
 const STAR_FACE_PX = 1024, STARS_PER_FACE = 420;
+// Sky pictures for the design preview (vendor/preview_sky_faces.py builds the NASA sets; "tycho" is the set Cesium
+// ships). Preview only: the folder is not part of the build.
+const SKY_URL = "/static/sky-preview/";
+const SKY_SETS = ["tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k"];
 function starFaces() {
   let seed = 20261211;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -354,11 +358,8 @@ class Viewer {
     const darken = (layer) => Object.assign(layer, EARTH_LOOK);
     for (let i = 0; i < scene.imageryLayers.length; i++) darken(scene.imageryLayers.get(i));
     scene.imageryLayers.layerAdded.addEventListener(darken);
-    try {
-      this.starBox = new Cesium.SkyBox({ sources: starFaces() });
-      scene.skyBox = this.starBox;
-      scene.sun = new Cesium.Sun();
-    } catch (e) { this.starBox = null; }   // no sky is not an error: the globe still works
+    this.skies = {};   // the sky boxes made so far, by choice (applyLook)
+    try { scene.sun = new Cesium.Sun(); } catch (e) { /* no Sun is not an error: the globe still works */ }
     this.applyLook();
     S.webgl = (() => { try { const gl = this.widget.scene.context._gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
@@ -446,12 +447,36 @@ class Viewer {
   applyLook() {
     if (!this.widget || this.widget.isDestroyed()) return;
     const scene = this.widget.scene, globe = scene.globe, look = S.look;
+    const Cesium = this.Cesium;
     globe.enableLighting = !!look.daynight;
     // Cesium fades its night shading in with the camera's distance; these two make that fade the constant NIGHT_SHADE
     globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13;
     globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
-    if (this.starBox) this.starBox.show = !!look.sky;
-    if (scene.sun) scene.sun.show = !!look.sky;
+    // The sky (12 Dec 2026): "off", "drawn" (made-up points, drawn here) or a set of six pictures under SKY_URL
+    const sky = SKY_SETS.includes(look.sky) || look.sky === "drawn" ? look.sky : "off";
+    try {
+      if (sky !== "off" && !this.skies[sky]) {
+        const face = (f) => `${SKY_URL}${sky}/${f}.jpg`;
+        this.skies[sky] = new Cesium.SkyBox({ sources: sky === "drawn" ? starFaces() : {
+          positiveX: face("px"), negativeX: face("mx"), positiveY: face("py"), negativeY: face("my"),
+          positiveZ: face("pz"), negativeZ: face("mz") } });
+        // Cesium destroys a sky box it is told to drop, unless told these stay ours
+        this.skies[sky].destroy = () => {};
+      }
+      scene.skyBox = sky === "off" ? undefined : this.skies[sky];
+      if (scene.skyBox) scene.skyBox.show = true;
+    } catch (e) { scene.skyBox = undefined; S.skyError = String(e); }
+    S.skyShown = scene.skyBox ? sky : "off";
+    if (scene.sun) scene.sun.show = sky !== "off";
+    // The Moon in its true place, and the thin blue rim of air round the Earth: both Cesium's own
+    try {
+      if (look.moon && !scene.moon) scene.moon = new Cesium.Moon({ textureUrl: SKY_URL + "moon.jpg", onlySunLighting: true });
+      if (scene.moon) scene.moon.show = !!look.moon;
+      if (look.rim && !scene.skyAtmosphere) scene.skyAtmosphere = new Cesium.SkyAtmosphere();
+      if (scene.skyAtmosphere) scene.skyAtmosphere.show = !!look.rim;
+    } catch (e) { /* neither is needed for the globe to work */ }
+    // The sky pictures arrive after this call: draw again a few times so they appear without a nudge
+    [300, 1000, 2500, 5000].forEach((ms) => setTimeout(() => { if (this.widget && !this.widget.isDestroyed()) this.widget.scene.requestRender(); }, ms));
     scene.requestRender();
   }
 
@@ -1281,7 +1306,8 @@ S.stateAt = async (satcatId, iso) => {
 // keep-up guard; orbitGap is how far (km) the selected object's dot is from its orbit line as both are drawn now
 S.timeState = () => (current && current.widget ? current.timeState() : null);
 // Day/night and the sky: on unless <html data-daynight="off"> / <html data-sky="off"> (the preview switcher)
-S.look = { daynight: document.documentElement.dataset.daynight !== "off", sky: document.documentElement.dataset.sky !== "off" };
+S.look = (() => { const d = document.documentElement.dataset;
+  return { daynight: d.daynight !== "off", sky: d.sky || "nasa-calm", moon: d.moon === "on", rim: d.rim === "on" }; })();
 S.seek = (ms) => { if (current && current.widget) current.seek(ms); };   // for the browser checks
 S.setLook = (look) => { Object.assign(S.look, look); if (current) current.applyLook(); };
 // Where the Sun is overhead at the time shown ({lat, lon} in degrees), and the drawing time of the last frames
@@ -1292,6 +1318,20 @@ S.subsolar = () => {
   const sun = C.Matrix3.multiplyByVector(m, C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t), new C.Cartesian3());
   const c = C.Cartographic.fromCartesian(sun);
   return { lat: C.Math.toDegrees(c.latitude), lon: C.Math.toDegrees(c.longitude) };
+};
+// Where the Sun and Moon are on screen (pixels; null when behind the camera) and what is switched on: browser checks
+S.skyMarks = () => {
+  if (!current || !current.widget) return null;
+  const C = current.Cesium, scene = current.widget.scene, t = current.widget.clock.currentTime;
+  const m = C.Transforms.computeIcrfToFixedMatrix(t) || C.Transforms.computeTemeToPseudoFixedMatrix(t);
+  const at = (inertial) => {
+    const w = C.SceneTransforms.worldToWindowCoordinates(scene, C.Matrix3.multiplyByVector(m, inertial, new C.Cartesian3()));
+    return w ? { x: Math.round(w.x), y: Math.round(w.y) } : null;
+  };
+  return { sun: at(C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t)),
+           moon: at(C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t)),
+           sunShown: !!(scene.sun && scene.sun.show), moonShown: !!(scene.moon && scene.moon.show),
+           rimShown: !!(scene.skyAtmosphere && scene.skyAtmosphere.show), sky: S.skyShown };
 };
 S.drawMs = async (frames) => {
   const scene = current.widget.scene, times = [], px = new Uint8Array(4);

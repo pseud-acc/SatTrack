@@ -1,0 +1,92 @@
+"""PREVIEW ONLY (look refresh, 12 Dec 2026): builds the sky pictures the design preview can show behind the globe.
+
+Source: NASA/Goddard Space Flight Center Scientific Visualization Studio, "Deep Star Maps 2020"
+(https://svs.gsfc.nasa.gov/4851), star positions, brightness and colour from Hipparcos-2, Tycho-2 and Gaia DR2
+(ESA/Gaia/DPAC). The maps are plate carree in celestial coordinates (ICRF/J2000), centred on 0h right ascension,
+with right ascension increasing to the left, in linear light (OpenEXR half-float). Two of its layers are used:
+  hiptyc_2020_<n>k.exr    the Hipparcos and Tycho stars (to about magnitude 11.5): the stars an eye could pick out
+  milkyway_2020_<n>k.exr  the fainter Gaia stars, which add up to the Milky Way's glow
+
+Each set is six square JPEGs, the faces of the cube Cesium's SkyBox wraps round the scene (its axes are the
+equator and equinox, which for a backdrop is the same as the maps' frame: the difference is under half a degree).
+Not part of the app or its build: a production version would fetch and pin the source in vendor/cesium.lock or
+publish the faces from the pipeline (D-014, "no data stored as code").
+
+Run (Python 3.12, needs OpenEXR, numpy and opencv):
+  uv run --no-project --python 3.12 --with OpenEXR --with numpy --with opencv-python-headless \
+      python vendor/preview_sky_faces.py --src <folder with the .exr files> --out static/sky-preview --k 4 --face 1024
+"""
+import argparse
+from pathlib import Path
+
+import cv2
+import numpy as np
+import OpenEXR
+
+# name -> (how bright the stars are, how bright the Milky Way is, the display gamma, the brightest value written).
+# A lower gamma hides more of the faint stars; the first two sets are kept dimmer than a satellite's dot.
+SETS = {
+    "nasa-stars": (0.45, 0.0, 1.7, 0.8),     # the catalogue stars alone
+    "nasa-calm": (0.45, 0.07, 1.7, 0.8),     # the stars with the Milky Way as a faint band
+    "nasa-full": (0.8, 0.28, 2.2, 0.95),     # the Milky Way about as it looks in a long-exposure photograph
+}
+# The direction (x, y, z) seen at a face's column s and row t, both -1 to 1, s to the right and t upwards (the
+# OpenGL cube map rule with the rows the other way up, which is how Cesium's SkyBox reads its pictures). Checked
+# against the six Tycho pictures Cesium ships: each face built here matches the same-named one, the same way up.
+FACES = {
+    "px": lambda s, t, one: (one, -t, -s), "mx": lambda s, t, one: (-one, -t, s),
+    "py": lambda s, t, one: (s, one, t), "my": lambda s, t, one: (s, -one, -t),
+    "pz": lambda s, t, one: (s, -t, one), "mz": lambda s, t, one: (-s, -t, -one),
+}
+
+
+def read_exr(path):
+    channels = OpenEXR.File(str(path)).channels()
+    pixels = channels["RGB"].pixels if "RGB" in channels else np.dstack([channels[c].pixels for c in "RGB"])
+    return np.ascontiguousarray(pixels, dtype=np.float32)
+
+
+def face_lookup(name, size, width, height):
+    """Where in the map (column, row) each pixel of one face looks."""
+    centre = (np.arange(size, dtype=np.float32) + 0.5) / size * 2 - 1
+    s, t = np.meshgrid(centre, -centre)
+    x, y, z = FACES[name](s, t, np.ones_like(s))
+    ra = np.arctan2(y, x)                                  # right ascension, -pi to pi
+    dec = np.arctan2(z, np.hypot(x, y))                    # declination
+    col = (0.5 - ra / (2 * np.pi)) % 1.0 * width - 0.5     # 0h in the middle, increasing to the left
+    row = (0.5 - dec / np.pi) * height - 0.5
+    return col.astype(np.float32), row.astype(np.float32)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--k", type=int, default=4, help="which source size to read (4 or 8)")
+    ap.add_argument("--face", type=int, default=1024, help="face size in pixels")
+    ap.add_argument("--suffix", default="", help="added to each set's folder name, e.g. -2k")
+    ap.add_argument("--quality", type=int, default=82)
+    args = ap.parse_args()
+    src, out = Path(args.src), Path(args.out)
+    stars = read_exr(src / f"hiptyc_2020_{args.k}k.exr")
+    glow = read_exr(src / f"milkyway_2020_{args.k}k.exr")
+    height, width = stars.shape[:2]
+    for name, (star_gain, glow_gain, gamma, peak) in SETS.items():
+        light = stars * star_gain + glow * glow_gain
+        light = np.concatenate([light[:, -2:], light, light[:, :2]], axis=1)   # so sampling wraps at 12h
+        folder = out / (name + args.suffix)
+        folder.mkdir(parents=True, exist_ok=True)
+        total = 0
+        for face in FACES:
+            col, row = face_lookup(face, args.face, width, height)
+            picked = cv2.remap(light, col + 2, row, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            srgb = np.clip(picked, 0, 1) ** (1 / gamma) * peak
+            target = folder / f"{face}.jpg"
+            cv2.imwrite(str(target), cv2.cvtColor((srgb * 255 + 0.5).astype(np.uint8), cv2.COLOR_RGB2BGR),
+                        [cv2.IMWRITE_JPEG_QUALITY, args.quality])
+            total += target.stat().st_size
+        print(f"{folder.name}: 6 x {args.face}px, {total / 1024:.0f} KB")
+
+
+if __name__ == "__main__":
+    main()
