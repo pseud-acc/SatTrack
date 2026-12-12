@@ -68,7 +68,7 @@ def preview_control():
                 ("nasa-calm-2k", "NASA, faint Milky Way · sharper"), ("nasa-full-2k", "NASA, full Milky Way · sharper"),
                 ("nasa-crisp-2k", "NASA, full Milky Way · crisp, small stars")]),
             pick("inactive", "Inactive objects (space junk)", [("blue", "Sky blue (trial)"), ("grey", "Grey (today)")]),
-            pick("moon", "The Moon", [("off", "Off"), ("on", "On")]),
+            pick("moon", "The Moon", [("off", "Off"), ("label", "True size, with a label"), ("big", "Three times its size")]),
             pick("rim", "Blue rim of air round the Earth", [("off", "Off"), ("on", "On")]),
             html.P("Design preview only. The choice is kept in this browser.", className="st-preview-note"),
         ], className="st-preview-box"),

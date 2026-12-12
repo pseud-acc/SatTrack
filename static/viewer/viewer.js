@@ -468,10 +468,42 @@ class Viewer {
     } catch (e) { scene.skyBox = undefined; S.skyError = String(e); }
     S.skyShown = scene.skyBox ? sky : "off";
     if (scene.sun) scene.sun.show = sky !== "off";
-    // The Moon in its true place, and the thin blue rim of air round the Earth: both Cesium's own
+    // The Moon in its true place (Cesium's own), two trials (12 Dec 2026): "label" is its true size with a name
+    // beside it, "big" is three times its true size. In both the unlit part glows faintly, so the disc can be found
+    // near new Moon. And the thin blue rim of air round the Earth.
     try {
-      if (look.moon && !scene.moon) scene.moon = new Cesium.Moon({ textureUrl: SKY_URL + "moon.jpg", onlySunLighting: true });
-      if (scene.moon) scene.moon.show = !!look.moon;
+      const moonMode = look.moon === "big" ? "big" : (look.moon && look.moon !== "off" ? "label" : "off");
+      if (moonMode !== "off" && this.moonMode !== moonMode) {
+        const k = moonMode === "big" ? 3 : 1, r = Cesium.Ellipsoid.MOON.radii;
+        scene.moon = new Cesium.Moon({ textureUrl: SKY_URL + "moon.jpg", onlySunLighting: true,
+                                       ellipsoid: new Cesium.Ellipsoid(r.x * k, r.y * k, r.z * k) });
+        try {
+          scene.moon._ellipsoidPrimitive.material = new Cesium.Material({ fabric: {
+            uniforms: { image: SKY_URL + "moon.jpg" },
+            source: "czm_material czm_getMaterial(czm_materialInput materialInput) {\n" +
+                    "  czm_material material = czm_getDefaultMaterial(materialInput);\n" +
+                    "  vec3 c = texture(image, materialInput.st).rgb;\n" +
+                    "  material.diffuse = c; material.emission = c * 0.22; material.alpha = 1.0;\n" +
+                    "  return material;\n}" } });
+        } catch (e) { S.moonError = String(e); }
+        this.moonMode = moonMode;
+      }
+      if (scene.moon) scene.moon.show = moonMode !== "off";
+      if (moonMode === "label" && !this.moonLabel) {
+        this.moonLabel = scene.primitives.add(new Cesium.LabelCollection()).add({
+          text: "Moon", font: "600 13px 'Source Sans 3', system-ui, sans-serif",
+          fillColor: Cesium.Color.fromCssColorString("#dfe7f2").withAlpha(0.9), outlineWidth: 0,
+          pixelOffset: new Cesium.Cartesian2(9, 0), verticalOrigin: Cesium.VerticalOrigin.CENTER,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY });
+        scene.preRender.addEventListener(() => {
+          if (!this.moonLabel.show) return;
+          const t = this.widget.clock.currentTime;
+          const m = Cesium.Transforms.computeIcrfToFixedMatrix(t) || Cesium.Transforms.computeTemeToPseudoFixedMatrix(t);
+          this.moonLabel.position = Cesium.Matrix3.multiplyByVector(
+            m, Cesium.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t), new Cesium.Cartesian3());
+        });
+      }
+      if (this.moonLabel) this.moonLabel.show = moonMode === "label";
       if (look.rim && !scene.skyAtmosphere) scene.skyAtmosphere = new Cesium.SkyAtmosphere();
       if (scene.skyAtmosphere) scene.skyAtmosphere.show = !!look.rim;
     } catch (e) { /* neither is needed for the globe to work */ }
@@ -1307,7 +1339,7 @@ S.stateAt = async (satcatId, iso) => {
 S.timeState = () => (current && current.widget ? current.timeState() : null);
 // Day/night and the sky: on unless <html data-daynight="off"> / <html data-sky="off"> (the preview switcher)
 S.look = (() => { const d = document.documentElement.dataset;
-  return { daynight: d.daynight !== "off", sky: d.sky || "nasa-calm", moon: d.moon === "on", rim: d.rim === "on" }; })();
+  return { daynight: d.daynight !== "off", sky: d.sky || "nasa-calm", moon: d.moon === "on" ? "label" : (d.moon || "off"), rim: d.rim === "on" }; })();
 S.seek = (ms) => { if (current && current.widget) current.seek(ms); };   // for the browser checks
 S.setLook = (look) => { Object.assign(S.look, look); if (current) current.applyLook(); };
 // Where the Sun is overhead at the time shown ({lat, lon} in degrees), and the drawing time of the last frames
@@ -1332,6 +1364,23 @@ S.skyMarks = () => {
            moon: at(C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t)),
            sunShown: !!(scene.sun && scene.sun.show), moonShown: !!(scene.moon && scene.moon.show),
            rimShown: !!(scene.skyAtmosphere && scene.skyAtmosphere.show), sky: S.skyShown };
+};
+// Turns the globe so the Moon sits beside the Earth (for the browser checks and to find it in the preview)
+S.faceMoon = () => {
+  if (!current || !current.widget) return false;
+  const C = current.Cesium, t = current.widget.clock.currentTime;
+  const m = C.Transforms.computeIcrfToFixedMatrix(t) || C.Transforms.computeTemeToPseudoFixedMatrix(t);
+  const moon = C.Cartesian3.normalize(C.Matrix3.multiplyByVector(
+    m, C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t), new C.Cartesian3()), new C.Cartesian3());
+  const side = C.Cartesian3.normalize(C.Cartesian3.cross(moon, C.Cartesian3.UNIT_Z, new C.Cartesian3()), new C.Cartesian3());
+  const a = C.Math.toRadians(20), from = new C.Cartesian3();
+  C.Cartesian3.add(C.Cartesian3.multiplyByScalar(moon, -Math.cos(a), new C.Cartesian3()),
+                   C.Cartesian3.multiplyByScalar(side, Math.sin(a), new C.Cartesian3()), from);
+  C.Cartesian3.multiplyByScalar(from, 4.5e7, from);
+  current.widget.scene.camera.setView({ destination: from,
+    orientation: { direction: C.Cartesian3.negate(C.Cartesian3.normalize(from, new C.Cartesian3()), new C.Cartesian3()), up: C.Cartesian3.UNIT_Z } });
+  current.widget.scene.requestRender();
+  return true;
 };
 S.drawMs = async (frames) => {
   const scene = current.widget.scene, times = [], px = new Uint8Array(4);
