@@ -1,7 +1,8 @@
 # D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 
-**Status:** Proposed. Nothing is decided: the eight points under "Open choices (for the owner)" are the owner's ·
-**Date:** 2026-12-12 · **PRs:** none yet (branch `docs/d-087-orbit-history`, record only; nothing is built, no
+**Status:** Proposed; the owner decided choices 1 to 6 on 12 Dec 2026 (see "Owner's decisions"), choices 7 and 8
+are still open, and the record as a whole is not yet accepted ·
+**Date:** 2026-12-12, decisions the same day · **PRs:** none yet (branch `docs/d-087-orbit-history`, record only; nothing is built, no
 infrastructure is changed, Space-Track was not called)
 **Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
 and its access and lifecycle rules (`infra/aws/sattrack-core.yaml`), the state script (`infra/state/sattrack_state.py`),
@@ -27,8 +28,9 @@ What exists today (read from `main` on 12 Dec 2026):
   every column as text. `prune_history()` deletes local files older than `SATTRACK_RAW_HISTORY_DAYS` (90). In S3 the
   rule `raw-history-retention` expires the prefix `raw_history/` after `RawHistoryDays` (91). On a fresh GitHub
   runner the local prune finds nothing; S3's rule does the work (D-078).
-- **The pipeline runs every 6 hours** (D-078: 03:17, 09:17, 15:17, 21:17 UTC). `CLAUDE.md` still says "daily"; that
-  line is stale.
+- **The pipeline runs every 6 hours** (D-078: 03:17, 09:17, 15:17, 21:17 UTC). The scheduler stack was updated on
+  10 Dec 2026 at about 01:00 UTC and four scheduled runs were seen that day (reported by the main session on 12 Dec;
+  not re-checked for this record). Before that it ran once a day. `CLAUDE.md` still says "daily"; that line is stale.
 - **There is no incremental dbt model.** Every model is rebuilt each run. The only appended table is
   `raw_spacetrack.tip` (D-076), appended by the ingestion code, not by dbt.
 - **The warehouse file is downloaded and uploaded whole by every run**, and S3 keeps superseded versions for 30 days
@@ -83,7 +85,7 @@ Other sources looked at on 12 Dec 2026 (second-hand; none was re-checked for thi
 5. Later: an export that turns the store into what the app reads (choice 7).
 
 **(b) The backfill, once, by hand:**
-1. Settle the terms questions (choice 6).
+1. Settle the terms questions (choice 6; decided 12 Dec 2026).
 2. The owner signs in to Space-Track and downloads the archive (choice 5). There are no Space-Track credentials on
    the development machine (by design), and the scheduled run must not do this.
 3. The untouched download goes to a private S3 prefix, with a checksum list.
@@ -105,11 +107,14 @@ The main choice is whether to do this at all, and in what order. The eight detai
 ## Decision (proposed)
 Option A. Keep, from every run, the element sets not seen before, in a typed, append-only store outside the
 versioned warehouse file, with no expiry. Backfill it once from a stored copy of Space-Track's archive. Each of the
-points below is open. "Recommended" is the engineer's view, not a decision.
+points below was open when this was written. "Recommended" is the engineer's view, not a decision. The owner has
+since decided choices 1 to 6 (marked under each, and set out in "Owner's decisions"); 7 and 8 are open.
 
 ## Open choices (for the owner)
 
 ### 1. Grain of the kept history
+**Decided 12 Dec 2026:** each element set once, keyed by `GP_ID` (Owner's decisions, 1).
+
 Measured on five local copies of `raw_spacetrack.gp` (Evidence): 71.7% of objects on average had an element set
 published in the 6 hours before the run (range 56.3% to 91.7%), and about 90% in the 24 hours before.
 
@@ -130,6 +135,9 @@ published in the 6 hours before the run (range 56.3% to 91.7%), and about 90% in
 - The cost gap between the options is about 1.4 GB a year, roughly $0.03 a month more for each year kept (choice 3).
 
 ### 2. Columns to keep
+**Decided 12 Dec 2026:** the full element set, the 18 typed fields, plus `_run_id` and the source flag (Owner's
+decisions, 2).
+
 Field names are Space-Track's. Types are from its public field list for `gp_history`
 (https://www.space-track.org/basicspacedata/modeldef/class/gp_history/format/html, read 12 Dec 2026), which has the
 same 40 fields as the GP response landed today. Wording is Space-Track's own from its documentation page unless
@@ -170,6 +178,9 @@ In the warehouse the columns take the repo's names (`satcat_id`, `gp_id`, `epoch
 exactly as `stg__spacetrack__gp` already renames them.
 
 ### 3. Retention and storage
+**Decided 12 Dec 2026:** keep for ever, in a new prefix that never expires; `raw_history` stays at 91 days (Owner's
+decisions, 3). The template change is still the owner's to apply.
+
 Estimates use the row counts of choice 1, 61 bytes a row, and $0.023 per GB-month for S3 Standard in eu-west-1. That
 price is the one D-078 recalled. It was **not verified**: AWS's price page did not show the regional table when
 fetched on 12 Dec. The owner's bill, or the page in a browser, settles it. The catalogue is growing (32,404 objects
@@ -208,6 +219,9 @@ after about nine years. The backfill would cross it at once if the download is n
   proposed.
 
 ### 4. Model design
+**Decided 12 Dec 2026:** option C, a write-once Parquet store outside dbt plus a small incremental dbt mart for a
+rolling recent window (Owner's decisions, 4).
+
 | Option | For | Against |
 |---|---|---|
 | A. A dbt incremental model in the warehouse holding all history | All in dbt: contract, tests, lineage | The warehouse is uploaded whole each run and 120 versions are kept: 2.1 GB a year of rows becomes about 250 GB of versions after a year (about $5.80 a month), and every run downloads and uploads it. The backfill could never live there. A `--full-refresh`, a rename or the orphan clean-up (stage 4b) would wipe data that cannot be fetched again. DuckDB's own table size was not measured; Parquet's was used |
@@ -243,13 +257,17 @@ How C would work, precisely enough to build:
   whether a basic check (row count, non-null key) should gate the store file too.
 - **Seeding the first run.** The up-to-90 days of `raw_history/raw_spacetrack/gp/*.parquet` already hold every past
   run's rows. A one-off, deterministic script reads them in run order, keeps each `GP_ID` once, and writes the same
-  store files. **Whether those files exist in S3, and from what date, was not checked** (no AWS call was made). D-078
-  speaks of "three weeks of daily runs" on 5 Dec, so the oldest are probably from mid-November 2026 and would start
-  to expire around mid-February 2027. The pipeline role cannot read `raw_history/`, so the seed needs the admin
+  store files. **Whether those files exist in S3, and from what date, was not checked** (no AWS call was made). Each
+  file expires 91 days after it was written, so the first expiry is 91 days after production's first upload. That
+  date was not checked. D-078 speaks of "three weeks of daily runs" on 5 Dec; if that is when uploads began, the
+  first files are from mid-November 2026 and go around mid-February 2027. Runs were daily until 10 Dec 2026 and four
+  a day since, so the seed has about one file a day before that date and four a day after. The pipeline role cannot read `raw_history/`, so the seed needs the admin
   identity or a read rule. At least ten local `raw_history` GP files (25 Oct to 15 Nov) and later landings to 27 Nov exist on the
   development machine (spike and trial runs); they could seed earlier days, if the owner accepts files from outside production.
 
 ### 5. Backfill scope and method
+**Decided 12 Dec 2026:** the yearly zip files; objects in orbit today first (Owner's decisions, 5).
+
 The backfill is **a manual one-off outside the scheduled run**: an exception to the "unattended" rule, done once, by
 the owner. It is made deterministic and repeatable by storing the untouched download and deriving everything from
 that copy with a script in the repo. The app never depends on it day to day.
@@ -288,6 +306,10 @@ is unique.
 repo (hashes, not data). Never in the repo, never on Heroku.
 
 ### 6. Terms to settle before the backfill
+**Decided 12 Dec 2026:** rely on the blanket approval, without asking Space-Track first (Owner's decisions, 6). This
+is not what the table below recommended; the table is kept as what was weighed. The gap-fill row was not put to the
+owner: it stays a design assumption.
+
 | Question | Options | Recommended |
 |---|---|---|
 | Does a later gap-fill for the same object count as downloading "again"? | (i) Assume yes: never ask `gp_history` for a gap; gaps are permanent. (ii) Ask Space-Track | (i) now, and design for it (choice 4). Ask as part of (iii) below |
@@ -299,6 +321,8 @@ How to ask: through the contact route Space-Track gives its account holders. The
 record.
 
 ### 7. How the app would receive it (outline only; its own decision before it is built)
+**Open.** The owner asked to discuss the trade-offs.
+
 - D-010's trigger fires: "dense time series for orbit history: consider a binary feature dataset inside the same
   envelope rules". The dataset is `element_history`, one object at a time.
 - It cannot be one file. At one row a day, 32,600 objects over decades is hundreds of millions of values.
@@ -317,15 +341,20 @@ record.
   mock-up first. Nothing here settles it.
 
 ### 8. Sequencing
+**Open.** The owner asked to discuss the trade-offs: whether the chart launches on snapshot data alone or waits for
+the backfill, and whether to apply the `RawHistoryDays` stopgap.
+
 1. **A stopgap the owner can apply now, if wanted:** raise the stack parameter `RawHistoryDays` (e.g. 91 to 400). It
-   is a parameter update, no template change. It stops the first raw GP copies expiring (probably mid-February 2027)
-   while the rest is decided. Cost: it keeps every raw copy, GCAT included; about 9.9 GB a year for GP alone.
+   is a parameter update, no template change. It stops the first raw GP copies expiring (91 days after production's first
+   upload; probably mid-February 2027, not checked) while the rest is decided. Cost: it keeps every raw copy, GCAT
+   included; about 9.9 GB a year for GP alone at four runs a day.
 2. **(a) ships first and on its own.** It needs choices 1 to 4, the prefix and access rule applied by the owner, and
    the seed from `raw_history`. It needs nothing from Space-Track beyond the GP query already made, and no extra
    request.
 3. **The chart can launch on (a) alone**, with weeks or months of data, if the owner prefers that to waiting.
-4. **(b) is blocked on:** the terms answers (choice 6); the owner signing in to see the zips' size and format; the
-   archive prefix; choices 1, 2 and 5; and, to be useful, the app design of choice 7. It is not blocked on (a), but
+4. **(b) is blocked on:** the owner signing in to see the zips' size and format; the archive prefix; and, to be
+   useful, the app design of choice 7. (As first written it also waited on the terms answers and on choices 1, 2
+   and 5; the owner settled those on 12 Dec 2026.) It is not blocked on (a), but
    doing (a) first means the two sources overlap, which checks the backfill's computed heights against Space-Track's
    own.
 5. **Alerts come last.** They read the recent-window mart. What counts as an orbit change is its own decision.
@@ -384,8 +413,7 @@ summarised by the fetch tool), its user agreement, and the `gp_history` field li
   (the class sections need a login). The repo's doc blocks cite CCSDS for these.
 - S3's price for eu-west-1.
 - Whether `raw_history/raw_spacetrack/gp/` files exist in S3, and from when.
-- Whether the 6-hourly schedule has been applied to the stack (D-078 left that to the owner). The estimates assume
-  four runs a day.
+- The date of production's first `raw_history` upload, which sets when the first files expire.
 - Distinct element sets per object per day, and DuckDB's table size for these rows.
 
 ## Consequences
@@ -398,14 +426,19 @@ If accepted as proposed:
 - `fct__gp_elements` or a sibling gains `gp_id` and `creation_date` (additive).
 - History has permanent gaps wherever runs were missed. The chart shows them as gaps.
 - One recorded exception to "unattended": the backfill, once, by the owner, from a stored copy.
+- A risk the owner has accepted: backfilled history is published on the blanket approval alone. Neither the
+  agreement nor the approval mentions historical data, and the agreement restricts "the analysis of data".
 - S3 cost rises by cents a month for (a). The backfill and its stored download would take the bucket past D-078's
   $1 trigger (estimate; the download's size is unknown). Accepted or revisited there.
 - `CLAUDE.md`'s "EventBridge (daily)" should be corrected in a docs PR.
 - This record and D-086 (PR #149) both add to `docs/DECISIONS.md`; whichever merges second will need a simple merge.
 
 ## Revisit when
-- Space-Track answers the terms questions (choice 6), or changes its wording on `gp_history`, the zips, the rate
-  limits or redistribution.
+- Space-Track changes its wording on `gp_history`, the zips, the rate limits, the user agreement or redistribution,
+  or objects to the published history: stop publishing the backfilled rows until it is settled (they are flagged,
+  so they can be left out by rule), and ask for written confirmation.
+- A gap-fill from `gp_history` is ever wanted: that is a new question for the owner and for Space-Track (the
+  design assumes it is not allowed).
 - The owner sees the zips: their size, format and span replace every "unknown" in choice 5.
 - The first week of kept runs is in: replace choice 1's stand-in rate with real sets per object per day, and
   re-work the yearly sizes.
@@ -418,6 +451,37 @@ If accepted as proposed:
   reason it is not recommended.
 - A phone test of a real per-object series fails on size or parse time: thin harder, or move to a binary dataset
   (D-010).
+
+## Owner's decisions (12 Dec 2026)
+Given by the owner through the question dialog in the main session. The record stays **Proposed** until the owner
+accepts it as a whole. The option tables above are kept as the record of what was weighed.
+
+1. **Grain: each element set once, keyed by `GP_ID`** (choice 1). Not thinned in the store. The daily grain remains
+   available for what the app is served (choice 7, open).
+2. **Columns: the full element set** (choice 2): the 18 typed fields marked "Yes", plus `_run_id` and the source
+   flag (`flag_from_gp_history`). `ELEMENT_SET_NO`, the catalogue fields and the TLE lines are not kept in the store.
+3. **Retention: keep for ever, in a new prefix that never expires** (choice 3). `raw_history/` stays at 91 days;
+   `prune_history()` and `SATTRACK_RAW_HISTORY_DAYS` are unchanged. The template change described under choice 3 is
+   still to be proposed in a PR and applied by the owner.
+4. **Model: option C** (choice 4): a write-once Parquet store outside dbt, plus a small incremental dbt mart for a
+   rolling recent window. The mart's name, its window (90 days proposed) and its columns were not ruled on.
+5. **Backfill: the yearly zip files, objects in orbit today first** (choice 5). The download is stored untouched, so
+   objects that have come down can be added later from that copy. Their size and format are still unknown; if the
+   files turn out not to suit (not element sets, or not complete), that comes back to the owner.
+6. **Terms: rely on the blanket approval** (choice 6). Backfilled history is published under Space-Track's existing
+   blanket approval for basic SSA data, with the citation "USSPACECOM via Space-Track.org" and the conjunction
+   caution, **without asking Space-Track first**. The engineer had recommended written confirmation first. The risk
+   stays as stated: the user agreement restricts transfer "including the analysis of data", and neither it nor the
+   approval mentions historical data. A revisit trigger covers a change of terms or an objection.
+
+**An assumption, not an owner decision.** The gap-fill question was not put to the owner. The design assumes a later
+gap-fill from `gp_history` counts as downloading "again" and is not allowed, so gaps in the kept history are
+permanent and the chart shows them as gaps.
+
+**Still open** (the owner asked to discuss the trade-offs first):
+- Choice 7 and choice 8, point 3: whether the chart launches on snapshot data alone or waits for the backfill, and
+  how the app receives the series.
+- Choice 8, point 1: whether to apply the `RawHistoryDays` stopgap.
 
 ## Related
 D-003 (elements in the tracking mart), D-008 (CelesTrak only from the pipeline), D-009 to D-012 (datasets, their

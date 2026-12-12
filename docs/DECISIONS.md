@@ -1789,7 +1789,8 @@ type and end, date precisions, and a draft per-object dataset of 71,886 records 
 of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
-**Status:** Proposed, 2026-12-12. Nothing is decided: the record's eight open choices are the owner's.
+**Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 the same day (below), choices 7 and 8 are open,
+and the record as a whole is not yet accepted.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
 Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off). D-086 is
@@ -1806,11 +1807,18 @@ write-once Parquet files under a new S3 prefix with no expiry, outside the versi
 incremental mart holds a rolling recent window with a contract. Keyed by `satcat_id`. (b) Backfill once, by hand,
 from a stored, untouched copy of Space-Track's archive, with a script that can be re-run from that copy; rows carry
 `flag_from_gp_history`; one row per object and epoch, the forward row winning. (a) ships first and alone; (b) waits
-on Space-Track's terms and on seeing the archive files.
+on seeing the archive files.
 
-**Open choices (owner).** Grain; columns; retention and the storage rules; model design; backfill scope and method;
-the terms questions; how the app receives it; sequencing. Each has options, numbers and a recommendation in the
-record.
+**Owner's decisions (12 Dec 2026).** Each element set once, keyed by `GP_ID`. The full element set (18 typed fields)
+plus `_run_id` and the source flag. Kept for ever in a new prefix that never expires; `raw_history` stays at 91 days.
+A write-once Parquet store outside dbt plus a small incremental dbt mart for a rolling recent window. Backfill from
+the yearly zip files, objects in orbit today first. Terms: rely on Space-Track's blanket approval for basic SSA data,
+with the citation and the conjunction caution, without asking first; the risk that neither the agreement nor the
+approval mentions historical data is accepted, with a revisit trigger. A design assumption, not an owner decision:
+a later gap-fill is treated as not allowed, so gaps are permanent.
+
+**Still open.** How the app receives the series; whether the chart launches on snapshot data alone or waits for the
+backfill; whether to raise `RawHistoryDays` as a stopgap.
 
 **Why.** Element sets not kept cannot be fetched again. All history inside the warehouse would be uploaded whole
 every run and kept in about 120 versions (about 250 GB after a year, estimated). Raising the 90-day window keeps
@@ -1820,7 +1828,8 @@ every column as text at 207 bytes a row against 61 typed.
 Space-Track per visitor; CelesTrak's request form and McDowell's TLE archive as sources; one request per object.
 
 **Consequences.** A template change for the owner to apply (prefix, read rule, no expiry); the first incremental
-dbt model; permanent gaps where runs are missed; one recorded exception to "unattended" (the backfill, once).
+dbt model; permanent gaps where runs are missed; one recorded exception to "unattended" (the backfill, once);
+backfilled history published on the blanket approval alone.
 
 **Evidence.** Read-only measurements on five local GP landings (25 Oct to 27 Nov 2026): 56% to 92% of objects had a
 new element set in the 6 hours before a run, about 90% in 24 hours; `ELEMENT_SET_NO` is always 999; Parquet bytes a
