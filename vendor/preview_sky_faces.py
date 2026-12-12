@@ -19,8 +19,15 @@ Run (Python 3.12, needs OpenEXR, numpy and opencv):
 The default sky and its phone-size set (round 4, 12 Dec 2026; 2.1 MB and 0.6 MB):
   ... --k 8 --face 2048 --suffix=-2k --only nasa-crisp --quality 88
   ... --k 8 --face 1024 --shrink 2 --suffix=-1k --only nasa-crisp --quality 85
-(static/viewer/viewer.js serves nasa-crisp-1k in place of nasa-crisp-2k on screens under 768 px wide. Add --grain for
-the set as it was in rounds 1 to 3, kept in the preview as nasa-crisp-2k-grain, 6.8 MB.)
+(Add --grain for the set as it was in rounds 1 to 3, kept in the preview as nasa-crisp-2k-grain, 6.8 MB.)
+
+Round 5 (owner, 12 Dec 2026: "A bit more grain/sharpness to milkyway but not critical"): the default sky is now the
+round 4 recipe with --milky-way sharper, which leaves more of the Milky Way's own grain in and sharpens its fine
+detail further, and changes nothing in the dark sky away from it or in the stars:
+  ... --k 8 --face 2048 --suffix=-2k-r5 --only nasa-crisp --quality 88 --milky-way sharper
+  ... --k 8 --face 1024 --shrink 2 --suffix=-1k-r5 --only nasa-crisp --quality 85 --milky-way sharper
+(static/viewer/viewer.js serves nasa-crisp-2k-r5 as the sky "nasa-crisp-2k", nasa-crisp-1k-r5 in its place on screens
+under 768 px wide, and round 4's folder nasa-crisp-2k as "nasa-crisp-2k-r4" for comparison.)
 """
 import argparse
 from pathlib import Path
@@ -50,6 +57,11 @@ SHARP = {"nasa-crisp": (1.6, 2.0, 0.42, 0.5, 1.0, (1.15, 0.93, 0.8), 45)}
 # crisp, with a smooth change between the two; and the smallest light a star must have to be drawn at all, as a share
 # of the star cap, so the specks too faint to read as stars go). The cap on a star's brightness is unchanged.
 CALM = {"nasa-crisp": (60, 82, 0.02)}
+# Round 5, --milky-way sharper. name -> (the width of the blur that takes the speckle off before sharpening, as a
+# share of round 4's: narrower leaves more of the Milky Way's grain; how much further its fine detail is sharpened;
+# and the two shares above, moved down a little so the crisp part reaches the band's fainter edges). Round 4 is
+# (1.0, 1.0, 60, 82).
+MILKY_WAY = {"calm": (1.0, 1.0, 60, 82), "sharper": (0.65, 1.5, 58, 78)}
 
 
 def wrapped_blur(img, sigma):
@@ -114,6 +126,7 @@ def main():
     ap.add_argument("--only", default="", help="build just this set")
     ap.add_argument("--shrink", type=int, default=1, help="draw each face this many times larger, then average it down "
                     "(a small set that matches the large one: --face 1024 --shrink 2)")
+    ap.add_argument("--milky-way", default="calm", choices=sorted(MILKY_WAY), help="calm: round 4's; sharper: round 5's default")
     ap.add_argument("--grain", action="store_true", help="leave the dark sky's fine grain in (the set as built before round 4)")
     args = ap.parse_args()
     src, out = Path(args.src), Path(args.out)
@@ -133,10 +146,12 @@ def main():
             if name in CALM and not args.grain:
                 # the glow's pixel-to-pixel speckle is taken off before the sharpening, which would otherwise make
                 # grain of it; the dust lanes, several pixels wide, keep their edges
-                glow_layer = sky_blur(glow_layer, width / 8192 * 1.1)
-            crisp = glow_layer + fine * (glow_layer - wrapped_blur(glow_layer, width / 8192 * 3))
+                glow_layer = sky_blur(glow_layer, width / 8192 * 1.1 * MILKY_WAY[args.milky_way][0])
+            more = MILKY_WAY[args.milky_way][1] if name in CALM and not args.grain else 1.0
+            crisp = glow_layer + fine * more * (glow_layer - wrapped_blur(glow_layer, width / 8192 * 3))
             if name in CALM and not args.grain:
                 lo_share, hi_share, star_floor = CALM[name]
+                lo_share, hi_share = MILKY_WAY[args.milky_way][2:]
                 local = wrapped_blur(glow.mean(axis=2), width / 8192 * 16)
                 lo, hi = np.percentile(local[::8, ::8], (lo_share, hi_share))
                 keep = np.clip((local - lo) / (hi - lo), 0, 1)

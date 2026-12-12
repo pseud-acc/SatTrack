@@ -11,7 +11,7 @@
 (function () {
   "use strict";
   var THEMES = ["ink", "slate", "navy"], FONTS = ["source", "inter", "plex"];
-  var SKIES = ["off", "drawn", "tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k", "nasa-crisp-2k-grain"];
+  var SKIES = ["off", "drawn", "tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k", "nasa-crisp-2k-grain", "nasa-crisp-2k-r4"];
   var GOOGLE = {
     inter: "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap",
     plex: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap"

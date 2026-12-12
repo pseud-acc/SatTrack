@@ -8,7 +8,7 @@
     el.dataset.stLoaded = "1";
     fetch(el.dataset.stFragment, { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); })
+      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-rx-globe").forEach(rxGlobe); })
       .catch(function () { el.textContent = "This view could not be loaded."; });
   }
 
@@ -53,6 +53,15 @@
     if (group.classList.contains("x-rx-list")) { group.removeAttribute("data-rx-limit"); rxList(group); }
   });
 
+  // PREVIEW round 5: the Events page's globe (the element exists only in the design preview). Its module is loaded
+  // here, on demand; it reads the list's rows and follows the list's filters ("x-rx-filtered", sent by rxList).
+  function rxGlobe(box) {
+    if (box.dataset.stGlobe || !box.dataset.cesium) return;
+    box.dataset.stGlobe = "1";
+    import("/static/viewer/reentry_globe.js").then(function (m) { return m.mount(box); })
+      .catch(function (e) { window.sattrackReentryGlobe = { error: String(e) }; var w = box.querySelector(".x-rx-gwait"); if (w) w.textContent = "The globe could not load. The list below has the same objects."; });
+  }
+
   // The re-entries list (D-075): every row is in the page; show those the type and "how" filters select, a page at a
   // time (40 on a laptop, 10 on a phone), with "Show more" and a count.
   function rxStep(group) { return group.clientWidth < 700 ? 10 : 40; }
@@ -60,10 +69,17 @@
     var type = group.getAttribute("data-rx-type") || "all", status = group.getAttribute("data-rx-status") || "all";
     var limit = parseInt(group.getAttribute("data-rx-limit"), 10) || rxStep(group);
     var match = 0, shown = 0;
+    // PREVIEW round 5: a period in days (data-rx-period), counted back from the newest re-entry in the list
+    // (data-rx-last), so "30 days" is never empty because the data is a few days old. Absent on today's pages.
+    var days = parseInt(group.getAttribute("data-rx-period"), 10), last = group.getAttribute("data-rx-last"), since = null;
+    if (days && last) since = new Date(Date.parse(last + "T00:00:00Z") - days * 86400000).toISOString().slice(0, 10);
     group.querySelectorAll("tr.x-rx-row").forEach(function (r) {
-      var ok = (type === "all" || r.getAttribute("data-k") === type) && (status === "all" || r.getAttribute("data-h") === status);
+      var ok = (type === "all" || r.getAttribute("data-k") === type) && (status === "all" || r.getAttribute("data-h") === status)
+        && (!since || (r.getAttribute("data-t") || "") > since);
+      r.setAttribute("data-m", ok ? "1" : "0");
       if (ok) { match += 1; r.hidden = match > limit; if (!r.hidden) shown += 1; } else { r.hidden = true; }
     });
+    group.dispatchEvent(new CustomEvent("x-rx-filtered"));
     var info = group.querySelector(".x-rx-shown"), more = group.querySelector(".x-rx-more");
     if (info) info.textContent = "Showing " + shown.toLocaleString("en-GB") + " of " + match.toLocaleString("en-GB") + ", newest first";
     if (more) more.hidden = shown >= match;

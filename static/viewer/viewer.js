@@ -98,13 +98,23 @@ const GLOBE_BASE = ["--st-globe-base", "#0b1324"];
 // day/night line follows the time bar with nothing to keep in step. NIGHT_SHADE is how much of Cesium's night
 // darkening is applied (1: its full darkening, the night side at 30% of the day side; 0: none).
 const NIGHT_SHADE = 0.75;   // night side at about 47% of the day side: coastlines still readable
+// PREVIEW round 5 (owner, 12 Dec 2026: "Can the 'night time' be made slightly darker?"): in the design preview the
+// night side is at about 37% of the day side, on the globe and the flat map. S.setLook({ night: 0.75 }) puts round
+// 4's value back for a comparison.
+const NIGHT_SHADE_PREVIEW = 0.9;
+const nightLevel = (shade) => 1 - 0.7 * shade;   // the night side's brightness as a share of the day side's
 // The star field is drawn here, not downloaded (the vendored Cesium has no sky images): six square pictures of
 // faint grey-white points, the same every visit. Smaller and dimmer than a satellite's dot, and never coloured.
 const STAR_FACE_PX = 1024, STARS_PER_FACE = 420;
 // Sky pictures for the design preview (vendor/preview_sky_faces.py builds the NASA sets; "tycho" is the set Cesium
 // ships). Preview only: the folder is not part of the build.
 const SKY_URL = "/static/sky-preview/";
-const SKY_SETS = ["tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k", "nasa-crisp-2k-grain"];
+const SKY_SETS = ["tycho", "nasa-stars", "nasa-calm", "nasa-full", "nasa-calm-2k", "nasa-full-2k", "nasa-crisp-2k", "nasa-crisp-2k-grain", "nasa-crisp-2k-r4"];
+// PREVIEW round 5 (owner, 12 Dec 2026: "A bit more grain/sharpness to milkyway"): in the design preview the default
+// sky, still called nasa-crisp-2k, is the set built with --milky-way sharper (folder nasa-crisp-2k-r5); round 4's
+// set (folder nasa-crisp-2k) stays as the choice nasa-crisp-2k-r4 for comparison.
+const SKY_FOLDER = { "nasa-crisp-2k": "nasa-crisp-2k-r5", "nasa-crisp-2k-r4": "nasa-crisp-2k" };
+const SKY_PHONE_R5 = { "nasa-crisp-2k": "nasa-crisp-1k-r5", "nasa-crisp-2k-r4": "nasa-crisp-1k" };
 // PREVIEW round 4 (owner, 12 Dec 2026). A smaller set of the same sky for narrow screens (a tenth of the download):
 const SKY_PHONE = { "nasa-crisp-2k": "nasa-crisp-1k" };
 const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
@@ -118,18 +128,37 @@ const LIGHTS_URL = "/static/lights-preview/black-marble-2016-";
 const LIGHTS_LOOK = { brightness: 2.1, contrast: 1, saturation: 1, gamma: 1, hue: 0, alpha: 1 };
 const LIGHTS_CREDIT = ["City lights: ", "NASA Earth Observatory, Black Marble 2016", "https://science.nasa.gov/earth/earth-observatory/",
                        " (Suomi NPP VIIRS data; the lights only, recoloured)."];
-// The opening view faces the visitor's part of the world: the device's standard-time offset from UTC, 15 degrees of
-// longitude an hour. Read in the browser, sent nowhere, no permission asked. null if the device gives no offset.
-function visitorLongitude() {
-  try {
-    const year = new Date().getFullYear();
-    const minutes = Math.max(new Date(year, 0, 1).getTimezoneOffset(), new Date(year, 6, 1).getTimezoneOffset());
-    if (!Number.isFinite(minutes)) return null;
-    let lon = -minutes / 4 || 0;                  // 60 minutes = 15 degrees; east is positive
-    if (lon > 180) lon -= 360; else if (lon < -180) lon += 360;
-    return lon;
-  } catch (e) { return null; }
-}
+// The opening view faces the visitor's part of the world (preview rounds 4 and 5): static/viewer/home_place.js
+// PREVIEW round 5 (owner, 12 Dec 2026: the blue line round the Earth "looks a bit pixilated - can it be made smoother
+// and softer?"). Cesium's own atmosphere shell, seen from this far out, is a bright line one pixel wide with stepped
+// edges. In the design preview the rim is drawn here instead, as one pass over the finished picture: for each pixel,
+// how far its line of sight passes above the Earth's edge, and a blue glow that falls off smoothly with that height
+// (never thinner than about three screen pixels, so it cannot step), a little of it over the Earth's edge too, as
+// haze. Brightest on the sunlit side, faint on the night side. Globe only: the flat map has no edge.
+const RIM_SHADER = `
+uniform sampler2D colorTexture;
+uniform float strength;
+uniform float metresPerPixel;
+in vec2 v_textureCoordinates;
+void main() {
+  vec4 base = texture(colorTexture, v_textureCoordinates);
+  out_FragColor = base;
+  if (strength <= 0.0) { return; }
+  vec4 eye = czm_inverseProjection * vec4(v_textureCoordinates * 2.0 - 1.0, -1.0, 1.0);
+  vec3 dir = normalize(eye.xyz / eye.w);
+  vec3 centre = (czm_view * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float along = dot(dir, centre);
+  if (along <= 0.0) { return; }
+  vec3 nearest = dir * along - centre;                    // from the Earth's centre to the line of sight
+  float height = length(nearest) - 6371000.0;
+  float outer = max(60000.0, 3.0 * metresPerPixel);
+  float inner = max(15000.0, 1.25 * metresPerPixel);
+  float glow = height >= 0.0 ? exp(-height / outer) : exp(height / inner);
+  float lit = smoothstep(-0.25, 0.35, dot(normalize(nearest), czm_sunDirectionEC));
+  // added only where the picture is dark, so a satellite's dot on the rim keeps its own colour
+  float room = 1.0 - max(base.r, max(base.g, base.b));
+  out_FragColor = vec4(base.rgb + vec3(0.30, 0.56, 1.0) * (strength * glow * room * mix(0.10, 0.55, lit)), base.a);
+}`;
 function starFaces() {
   let seed = 20261211;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -390,6 +419,26 @@ class Viewer {
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
     S.marks.viewer = performance.now();
     this.widget.resize();
+    // PREVIEW round 5: the visitor's place if this browser already has one, without asking (static/viewer/home_place.js)
+    if (inPreview()) {
+      try {
+        const places = await import(new URL("./home_place.js", import.meta.url).href);
+        this.homePlace = places.placeNow();
+        scene.canvas.addEventListener("pointerdown", () => { this.cameraTouched = true; });
+        scene.canvas.addEventListener("wheel", () => { this.cameraTouched = true; }, { passive: true });
+        if (!this.homePlace || this.homePlace.source !== "saved") {
+          places.grantedPlace().then((place) => {
+            if (!place || this.destroyed) return;
+            this.homePlace = place;   // Reset view uses it from now on
+            // the opening view is turned to it only if the visitor has not moved the globe or opened a satellite
+            if (!this.cameraTouched && !S.viewResets && !(this.selection && this.selection.index !== null)
+                && !/[#&]sat=/.test(location.hash)) this.homeView(0);
+            else S.homePlace = { ...place };
+          });
+        }
+      } catch (e) { S.homePlaceError = String(e); }
+    }
+    if (this.destroyed) return;
     this.homeView(0);   // the opening view fitted to this view's shape (portrait: homeFactor)
 
     const m = await meta;
@@ -475,13 +524,15 @@ class Viewer {
     const Cesium = this.Cesium;
     globe.enableLighting = !!look.daynight;
     // Cesium fades its night shading in with the camera's distance; these two make that fade the constant NIGHT_SHADE
-    globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13;
-    globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
+    const shade = !inPreview() ? NIGHT_SHADE : (Number.isFinite(look.night) ? look.night : NIGHT_SHADE_PREVIEW);
+    S.nightShade = shade;
+    globe.lightingFadeOutDistance = -shade * 1e13;
+    globe.lightingFadeInDistance = (1 - shade) * 1e13;
     // The sky (12 Dec 2026): "off", "drawn" (made-up points, drawn here) or a set of six pictures under SKY_URL
     const sky = SKY_SETS.includes(look.sky) || look.sky === "drawn" ? look.sky : "off";
     try {
       if (sky !== "off" && !this.skies[sky]) {
-        const folder = SKY_PHONE[sky] && inPreview() && narrowScreen() ? SKY_PHONE[sky] : sky;
+        const folder = !inPreview() ? sky : (SKY_PHONE_R5[sky] && narrowScreen() ? SKY_PHONE_R5[sky] : SKY_FOLDER[sky] || sky);
         (S.skyFolders = S.skyFolders || {})[sky] = folder;
         const face = (f) => `${SKY_URL}${folder}/${f}.jpg`;
         this.skies[sky] = new Cesium.SkyBox({ sources: sky === "drawn" ? starFaces() : {
@@ -509,6 +560,8 @@ class Viewer {
         scene.imageryLayers.add(this.lightsLayer);
         Object.assign(this.lightsLayer, LIGHTS_LOOK);   // after the add: every added layer is given the Earth's look
       }
+      // round 5: the lights keep their round 4 strength on the darker night side (brightened by as much as it dimmed)
+      if (this.lightsLayer) this.lightsLayer.brightness = LIGHTS_LOOK.brightness * nightLevel(NIGHT_SHADE) / nightLevel(shade);
       if (this.lightsLayer) this.lightsLayer.show = lights;
       if (this.lightsNoteEl) this.lightsNoteEl.hidden = !lights;
       S.lightsShown = lights;
@@ -551,9 +604,23 @@ class Viewer {
         });
       }
       if (this.moonLabel) this.moonLabel.show = moonMode === "label";
-      if (look.rim && !scene.skyAtmosphere) scene.skyAtmosphere = new Cesium.SkyAtmosphere();
-      if (scene.skyAtmosphere) scene.skyAtmosphere.show = !!look.rim;
-    } catch (e) { /* neither is needed for the globe to work */ }
+      // round 5: in the design preview the rim is the soft glow (RIM_SHADER); S.setLook({ rimStyle: "shell" }) shows
+      // Cesium's own shell again, as in round 4, for a comparison
+      const soft = inPreview() && look.rimStyle !== "shell";
+      if (look.rim && soft && !this.rimStage) {
+        this.rimStage = scene.postProcessStages.add(new Cesium.PostProcessStage({ name: "sattrack_rim", fragmentShader: RIM_SHADER,
+          uniforms: {
+            strength: () => (scene.mode === Cesium.SceneMode.SCENE3D ? 1 : 0),
+            metresPerPixel: () => {
+              const f = scene.camera.frustum, h = scene.canvas.clientHeight || 1;
+              return f.fovy ? 2 * Cesium.Cartesian3.magnitude(scene.camera.positionWC) * Math.tan(f.fovy / 2) / h : 1e9;
+            } } }));
+      }
+      if (this.rimStage) this.rimStage.enabled = !!look.rim && soft;
+      if (look.rim && !soft && !scene.skyAtmosphere) scene.skyAtmosphere = new Cesium.SkyAtmosphere();
+      if (scene.skyAtmosphere) scene.skyAtmosphere.show = !!look.rim && !soft;
+      S.rimStyle = look.rim ? (soft ? "soft" : "shell") : "off";
+    } catch (e) { S.rimError = String(e); /* neither is needed for the globe to work */ }
     // The sky pictures arrive after this call: draw again a few times so they appear without a nudge
     [300, 1000, 2500, 5000].forEach((ms) => setTimeout(() => { if (this.widget && !this.widget.isDestroyed()) this.widget.scene.requestRender(); }, ms));
     scene.requestRender();
@@ -1254,18 +1321,31 @@ class Viewer {
 
   // PREVIEW round 4 (owner, 12 Dec 2026): the longitude the opening view is centred on, from the device's time zone;
   // null outside the design preview or when the device gives none (the opening view is then Cesium's own, the Americas)
+  // Round 5: a place the browser already has for the visitor comes first (this.homePlace, set in start())
   homeLongitude() {
-    if (this.homeLon === undefined) this.homeLon = inPreview() ? visitorLongitude() : null;
-    S.homeLongitude = this.homeLon;
-    return this.homeLon;
+    const place = inPreview() ? this.homePlace || null : null;
+    S.homePlace = place ? { ...place } : null;
+    S.homeLongitude = place ? place.lon : null;
+    return S.homeLongitude;
   }
 
   // The opening view of each mode; the flat map opens on the whole world (filling the height: keepFlatOnMap)
   homeView(seconds) {
     const C = this.Cesium, camera = this.widget.scene.camera;
     const lon = this.homeLongitude();
+    if (!this.cesiumHome) this.cesiumHome = C.Rectangle.clone(C.Camera.DEFAULT_VIEW_RECTANGLE);
+    const lat = lon !== null && this.homePlace && Number.isFinite(this.homePlace.lat) ? this.homePlace.lat : null;
+    if (lat !== null && S.sceneMode !== "2d") {
+      // round 5: a known place (saved, or a location already allowed): the camera stands over that longitude and
+      // latitude, as far out as the opening view always is, looking straight down with north up
+      C.Camera.DEFAULT_VIEW_FACTOR = this.homeFactor();
+      const far = C.Cartesian3.magnitude(camera.getRectangleCameraCoordinates(this.cesiumHome)) * (1 + C.Camera.DEFAULT_VIEW_FACTOR);
+      const over = C.Cartesian3.normalize(C.Cartesian3.fromDegrees(lon, lat), new C.Cartesian3());
+      camera.cancelFlight();
+      camera.flyTo({ destination: C.Cartesian3.multiplyByScalar(over, far, over), duration: seconds });
+      return;
+    }
     if (lon !== null) {   // Cesium's own opening rectangle (25 degrees wide, 20 S to 90 N), moved to the visitor's longitude
-      if (!this.cesiumHome) this.cesiumHome = C.Rectangle.clone(C.Camera.DEFAULT_VIEW_RECTANGLE);
       const wrap = (d) => ((d + 540) % 360) - 180;
       C.Camera.DEFAULT_VIEW_RECTANGLE = C.Rectangle.fromDegrees(wrap(lon - 12.5), -20, wrap(lon + 12.5), 90);
     }
@@ -1394,6 +1474,8 @@ S.matchedIds = () => {
 };
 // The camera's height above the ellipsoid (m), for the browser tests (Reset view)
 S.cameraHeight = () => (current && current.widget ? current.widget.scene.camera.positionCartographic.height : null);
+// The scene itself, for the design preview's browser checks only (null outside the preview)
+Object.defineProperty(S, "scene", { configurable: true, get: () => (inPreview() && current && current.widget ? current.widget.scene : null) });
 // Where the camera is over the Earth ({lon, lat} in degrees), for the browser checks of the opening view
 S.cameraLonLat = () => {
   if (!current || !current.widget) return null;
@@ -1446,7 +1528,7 @@ S.skyMarks = () => {
   return { sun: at(C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t)),
            moon: at(C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t)),
            sunShown: !!(scene.sun && scene.sun.show), moonShown: !!(scene.moon && scene.moon.show),
-           rimShown: !!(scene.skyAtmosphere && scene.skyAtmosphere.show), sky: S.skyShown };
+           rimShown: !!(scene.skyAtmosphere && scene.skyAtmosphere.show) || !!(current.rimStage && current.rimStage.enabled), sky: S.skyShown };
 };
 // Turns the globe so the Moon sits beside the Earth (for the browser checks and to find it in the preview)
 S.faceMoon = () => {

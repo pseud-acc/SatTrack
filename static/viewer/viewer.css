@@ -212,6 +212,29 @@ a.sattrack-select-passes { border-color: var(--st-control); }
   .sattrack-select.has-more .sattrack-select-later { display: none; }
   .sattrack-select.has-more.is-more-open .sattrack-select-later { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
 }
+/* PREVIEW round 5 (owner, 12 Dec 2026: "all buttons stay on the same line even when clicked"; "not too happy with
+   floating buttons/pills ... the size of buttons dictate the button width"). In the design preview (.has-more) the
+   card's actions are a grid, so a button's width never depends on its label or its state: no tick is added to a
+   switched-on button (the fill, the accent border and the bold label mark it), and nothing can wrap or move.
+   Laptops: one row of four (Follow, Orbit, Ground track, More); More opens a second grid of three columns under it.
+   Phones: two rows of four. */
+.sattrack-select.has-more .sattrack-select-actions { display: grid; gap: 6px; }
+.sattrack-select.has-more .sattrack-select-actions .sattrack-select-toggle,
+.sattrack-select.has-more .sattrack-select-actions .sattrack-select-copy {
+  display: flex; align-items: center; justify-content: center; min-width: 0; padding-inline: 2px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sattrack-select.has-more .sattrack-select-toggle[aria-pressed="true"]::before { content: none; }
+@media (min-width: 576.02px) {
+  .sattrack-select.has-more .sattrack-select-actions { grid-template-columns: 1fr 1fr 1.5fr 1fr; }
+  .sattrack-select.has-more .sattrack-select-more { margin-left: 0; }
+  .sattrack-select.has-more.is-more-open .sattrack-select-later { display: grid; grid-column: 1 / -1;
+    grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .sattrack-select.has-more .sattrack-select-later > .sattrack-select-passes { grid-column: span 2; }
+}
+@media (max-width: 576px) {
+  .sattrack-select.has-more .sattrack-select-actions { grid-template-columns: 1fr 1fr 1.45fr 1.6fr; }
+  .sattrack-select.has-more .sattrack-select-actions .sattrack-select-more { display: none; }   /* phones have no More */
+}
 /* Follow above 100x (D-065): switched off and not offered until the speed comes down */
 .sattrack-select-toggle:disabled { background: transparent; color: var(--st-faint); border-style: dashed; cursor: not-allowed; }
 .sattrack-select-toggle:disabled:hover { background: transparent; }

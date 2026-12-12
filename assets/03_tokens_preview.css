@@ -124,6 +124,11 @@ a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st
 .st-fleet-note { margin: var(--st-1) 0 0; padding: 4px var(--st-3); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.35; white-space: normal; }
 .st-fleet-hosted-note { margin: 0; }   /* round 4: what "hosted" means */
 @media (max-width: 767.98px) { .st-fleet, .st-fleet-purpose { padding-block: 10px; } }
+/* Round 5 (owner, 12 Dec 2026: "the list should have an indent ... it looks weird to have the list values to the
+   left of the header"): the fleets under a purpose start to the right of the purpose's own text. (The indent above
+   lost to Bootstrap's .dropdown-item padding, so the rows sat under the header's arrow.) */
+html:has(#st-preview) .st-fleets-menu .dropdown-menu .st-fleet-group > a.st-fleet.dropdown-item { padding-left: calc(var(--st-3) + 2.2em); }
+html:has(#st-preview) .st-fleets-menu .dropdown-menu .st-fleet-group > .st-fleet-hosted-note { padding-left: calc(var(--st-3) + 2.2em * 14 / 12); }
 
 /* (round 3) FAQ and About: under Data in "now" and "fleets", under Site info in "tools". The Data tab is not lit for
    them in "tools" (callback_navbar marks it st-on-site), and Site info, hidden otherwise, is. */
@@ -156,3 +161,112 @@ html:not([data-menu="now"]):not([data-menu="fleets"]) .st-nav .dropdown-toggle.a
   .st-topsearch-list { position: static; width: auto; margin-top: var(--st-2); max-height: 50vh; }
   .st-preview { margin-left: 0; }
 }
+
+/* ==== PREVIEW round 5 (owner, 12 Dec 2026) ======================================================================== */
+
+/* Re-entries, cross-links both ways ("the links to the events are somewhat hidden, made it easier to select"; "on the
+   events page ... there should be a link to reentries in numbers"). Link cards: the whole card is the link. */
+.x-frame .x-rx-golinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+.x-frame .x-rx-gohead { grid-column: 1 / -1; font-size: var(--st-fs-sm); color: var(--muted); font-weight: 600; margin-bottom: -4px; }
+.x-frame .x-rx-golink, .x-frame .x-fx-numlink { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px;
+  padding: 10px 16px; background: var(--panel); border: 1px solid var(--control); border-radius: 6px; color: var(--fg); text-decoration: none; }
+.x-frame .x-rx-golink:hover, .x-frame .x-fx-numlink:hover { border-color: var(--accent-hi); background: var(--raised); color: var(--fg); }
+.x-frame .x-rx-golink:focus-visible, .x-frame .x-fx-numlink:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .x-rx-golink b, .x-frame .x-fx-numlink b { display: block; font-size: var(--st-fs-md); font-weight: 600; }
+.x-frame .x-rx-golink small, .x-frame .x-fx-numlink small { display: block; color: var(--muted); font-size: var(--st-fs-sm); }
+.x-frame .x-rx-golink i, .x-frame .x-fx-numlink i { font-style: normal; font-size: 22px; line-height: 1; color: var(--accent-hi); }
+/* the Events pages' head: the two event pages as two equal tabs; the numbers page as its own link beside them */
+.x-frame .x-fx-head { display: flex; align-items: stretch; justify-content: space-between; gap: 12px 24px; margin: 4px 0 16px; }
+.x-frame .x-fx-head .x-fx-tabs2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; align-self: center; }
+.x-frame .x-fx-head .x-fx-tabs2 a { justify-content: center; white-space: nowrap; border-radius: 6px; min-height: 40px; padding-inline: 18px; }
+.x-frame .x-fx-numlink { min-height: 52px; padding: 6px 14px; min-width: 250px; }
+@container (max-width: 700px) {
+  .x-frame .x-rx-golinks { grid-template-columns: 1fr; gap: 8px; }
+  .x-frame .x-fx-head { flex-direction: column; }
+  .x-frame .x-fx-head .x-fx-tabs2 { align-self: stretch; }
+  .x-frame .x-fx-head .x-fx-tabs2 a { padding-inline: 6px; }
+}
+
+/* Switches as equal-width grids ("the size of buttons dictate the button width"): every button of a switch is the same
+   width, on one line on a laptop and in aligned rows on a phone; nothing wraps on its own. */
+.x-frame .x-rx-switch.x-rx-eq { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.x-frame .x-rx-switch.x-rx-eq button { justify-content: center; white-space: nowrap; min-height: 36px; padding-inline: 14px; border-left: 1px solid var(--line); }
+.x-frame .x-rx-switch.x-rx-eq button:first-child { border-left: 0; }
+.x-frame .x-rx-field { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.x-frame .x-rx-flabel { font-size: var(--st-fs-sm); color: var(--muted); white-space: nowrap; }
+.x-frame .x-rx-evbar { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; margin: 0 0 4px; }
+.x-frame #rx-ev-list .x-rx-field { margin-bottom: 12px; }
+@container (max-width: 700px) {
+  .x-frame .x-rx-evbar { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .x-frame .x-rx-field { display: grid; grid-template-columns: 1fr; gap: 4px; }
+  .x-frame .x-rx-switch.x-rx-eq { display: grid; width: 100%; }
+  .x-frame .x-rx-switch.x-rx-eq4 { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .x-frame .x-rx-switch.x-rx-eq4 button { border-left: 0; padding-inline: 6px; }
+  .x-frame .x-rx-switch.x-rx-eq4 button:nth-child(even) { border-left: 1px solid var(--line); }
+  .x-frame .x-rx-switch.x-rx-eq4 button:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .x-frame .x-rx-switch.x-rx-eq3 button { padding-inline: 6px; }
+}
+
+/* Events > Re-entered objects: the globe (static/viewer/reentry_globe.js) */
+.x-frame .x-rx-globe { position: relative; height: min(540px, calc(100vh - 400px)); min-height: 340px; border-radius: 6px; overflow: hidden; background: var(--st-globe); }
+.x-frame .x-rx-globe .cesium-widget, .x-frame .x-rx-globe canvas { width: 100%; height: 100%; display: block; }
+.x-frame .x-rx-gwait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center;
+  color: var(--muted); font-size: var(--st-fs-sm); pointer-events: none; }
+.x-frame .x-rx-gwait[hidden] { display: none; }
+.x-frame .x-rx-glabel { position: absolute; z-index: 2; max-width: 200px; padding: 4px 8px; border-radius: 6px; background: var(--st-overlay); border: 1px solid var(--line);
+  color: var(--fg); font-size: var(--st-fs-xs); font-weight: 600; pointer-events: none; }
+.x-frame .x-rx-glabel[hidden] { display: none; }
+.x-frame .x-rx-gtools { display: inline-grid; grid-auto-flow: column; gap: 6px; }
+.x-frame .x-rx-gtool { font: inherit; font-size: var(--st-fs-md); min-width: 36px; min-height: 36px; padding: 0 10px; border: 1px solid var(--control); border-radius: 6px;
+  background: transparent; color: var(--fg); cursor: pointer; }
+.x-frame .x-rx-gtool-text { font-size: var(--st-fs-sm); }
+.x-frame .x-rx-gtool:hover { border-color: var(--accent-hi); background: var(--hover); }
+.x-frame .x-rx-gtool:focus-visible, .x-frame .x-rx-goto:focus-visible, .x-frame .x-rx-gshow:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .x-rx-ginfo { min-height: 44px; margin: 10px 0 8px; padding: 10px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px;
+  font-size: var(--st-fs-sm); line-height: 1.5; }
+.x-frame .x-rx-ginfo .x-sw { display: inline-block; margin-right: 8px; border-radius: 50%; }
+.x-frame .x-rx-gshow, .x-frame .x-rx-goto { font: inherit; color: var(--accent-hi); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.x-frame .x-rx-goto { font-variant-numeric: tabular-nums; }
+.x-frame .x-rx-table tr.x-rx-rowsel td { background: var(--st-accent-soft); }
+.x-frame #rx-ev-globe .x-phead { align-items: center; }
+@container (max-width: 700px) {
+  .x-frame .x-rx-globe { height: min(92vw, 380px); min-height: 280px; }
+}
+
+/* Explore > Re-entries in numbers: over land or sea (app/core/explore_reentries.py _where). The map is one flat
+   picture laid back in perspective on a slab; cells use Explore's own blue steps (--b2 to --b4), lighter = more. */
+.x-frame .x-rx-lsstats .x-stat.x-rx-ref { border-top-style: dashed; }
+.x-frame .x-rx-lsstats .x-stat.x-rx-ref .x-sv { color: var(--muted); }
+.x-frame .x-rx-tilt { perspective: 1500px; perspective-origin: 50% 0%; margin: -1% 8% -6%; }
+.x-frame .x-rx-dens { display: block; width: 100%; height: auto; transform: rotateX(46deg); transform-origin: 50% 0%; overflow: visible; }
+.x-frame .x-rx-slab { fill: #000; opacity: .55; }
+.x-frame .x-rx-dens .x-rx-ocean { fill: #0d1422; stroke: var(--control); stroke-width: 1; }
+.x-frame .x-rx-dland { fill: #2a3444; }
+.x-frame .x-rx-coast { fill: none; stroke: #7d8aa0; stroke-width: .7; pointer-events: none; }
+.x-frame .x-rx-cell { stroke: none; }
+.x-frame .x-rx-cell:hover { stroke: var(--fg); stroke-width: 2; }
+.x-frame .x-rx-c1 { fill: #2c6a9c; background: #2c6a9c; }
+.x-frame .x-rx-c2 { fill: #4a9fd8; background: #4a9fd8; }
+.x-frame .x-rx-c3 { fill: #a9dcfa; background: #a9dcfa; }
+.x-frame .x-rx-c4 { fill: #ffffff; background: #ffffff; }
+.x-frame .x-rx-dkey { margin-top: 4px; }
+.x-frame .x-rx-sure { margin-top: 16px; padding: 14px 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; }
+.x-frame .x-rx-sure h3 { margin: 0 0 8px; font-size: var(--st-fs-md); }
+.x-frame .x-rx-sure ul { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; font-size: var(--st-fs-sm); color: var(--muted); max-width: 90ch; }
+.x-frame .x-rx-sure b { color: var(--fg); font-weight: 600; }
+.x-frame .x-rx-lstable { margin-top: 16px; }
+.x-frame .x-rx-lstable tr.x-rx-total td { font-weight: 600; border-bottom: 0; }
+@container (max-width: 700px) {
+  .x-frame .x-rx-tilt { margin: 0 0 -5%; perspective: 900px; }
+  .x-frame .x-rx-dens { transform: rotateX(38deg); }
+  .x-frame .x-rx-sure { padding: 12px; }
+}
+
+/* Round 5, the pill audit ("not too happy with floating buttons/pills ... the size of buttons dictate the button
+   width"): Explore > Countries, "Not on the map". The eight owners were a wrapped row of pills of eight widths; here
+   they are one aligned grid, name on the left and count on the right. #st-preview is drawn only in the design preview
+   (app/layouts/layout_navbar.py), so production keeps its row. */
+html:has(#st-preview) .x-frame .x-offmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 8px; }
+html:has(#st-preview) .x-frame .x-offmap .x-lt { grid-column: 1 / -1; }
+html:has(#st-preview) .x-frame .x-offmap .x-chip { display: flex; justify-content: space-between; gap: 10px; min-width: 0; border-radius: 6px; padding: 6px 12px; }
+html:has(#st-preview) .x-frame .x-offmap .x-chip > :first-child, html:has(#st-preview) .x-frame .x-offmap .x-chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
