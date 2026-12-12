@@ -1,6 +1,8 @@
 # D-066 A release version and a build stamp, shown on every page
 
-**Status:** Accepted (owner, 29 Nov 2026: "your recommendations are sensible") · **Date:** 2026-11-29 ·
+**Status:** Accepted (owner, 29 Nov 2026: "your recommendations are sensible"); **superseded in part by
+[D-089](D-089-version-per-visible-pr.md)** (12 Dec 2026): the version is now set by each pull request that visitors
+would notice, not cut per batch, and `[Unreleased]` is gone. The build stamp and the footer stand · **Date:** 2026-11-29 ·
 **PRs:** this PR (`feature/app-version-stamp`)
 **Component:** `app/core/version.py`, `app/build_info.txt` with `.gitattributes`, the page footer
 (`app/layouts/components/footer.py`, `run_app.py`), `pyproject.toml`, `CHANGELOG.md` · **Tier:** light

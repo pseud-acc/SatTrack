@@ -1187,7 +1187,8 @@ few km off between samples and exact when paused. Share links carry no time and 
 play-speed measurements in the record.
 
 ## D-066 A release version and a build stamp, shown on every page
-**Status:** Accepted, 2026-11-29 (owner). **Component:** `app/core/version.py`, `app/build_info.txt`, the page footer.
+**Status:** Accepted, 2026-11-29 (owner); superseded in part by [D-089](#d-089-each-pull-request-that-visitors-would-notice-sets-its-own-version-no-unreleased-section)
+(when the version changes). The build stamp and the footer stand. **Component:** `app/core/version.py`, `app/build_info.txt`, the page footer.
 Record: [D-066](decisions/D-066-app-version-and-build-stamp.md).
 
 **Context.** Five deploys in a day, and a last release two weeks behind what was live; nothing on the site said which
@@ -1837,3 +1838,36 @@ new element set in the 6 hours before a run, about 90% in 24 hours; `ELEMENT_SET
 row. Space-Track's public pages read 12 Dec 2026. Sizes per year and all costs are estimates. The archive as the
 owner downloaded it on 12 Dec: 29 yearly zips (2004 to 2025) of two-line element text, without `GP_ID`; 14 arrived
 truncated and are being fetched again one at a time. Not verified: S3's price (in the record).
+
+## D-089 Each pull request that visitors would notice sets its own version; no "Unreleased" section
+**Status:** Accepted, 2026-12-12 (owner), for the rule; four details are proposed, not yet put to the owner (below).
+**Component:** `CHANGELOG.md`, `pyproject.toml`, the PR check `version / version + changelog`
+(`.github/scripts/version_check.py`). Record: [D-089](decisions/D-089-version-per-visible-pr.md). Supersedes D-066
+in part (when the version changes).
+
+**Context.** Every merge of app files deploys at once, but the version was cut by hand per batch (D-066). On 12 Dec
+2026 the Passes feature and more (54 entries) were live yet listed under "Unreleased", and the footer still
+read 2.2.0, cut on 29 Nov. The owner: "What does this even mean in this context considering they're already live on
+the site? I think how changes are documented and assigned to app version needs to be aligned."
+
+**Decision.** The owner chose "Each user-visible PR sets its version": `feature/` sets the next minor number, `fix/`
+the next patch, `major/` the next major, in `pyproject.toml` and `uv.lock`, with its entries under a new dated heading
+at the top of `CHANGELOG.md`. No `[Unreleased]` section. `docs/`, `test/`, `chore/` and `refactor/` PRs set no
+version. A PR check enforces it for PRs whose files reach the app. 2.3.0 is cut from everything that was Unreleased.
+
+**Why.** Merging is releasing, so the version in the footer should be the version that is live, and nothing that is
+live should be called unreleased.
+
+**Rejected.** Dated releases without version numbers (the footer and citations lose a short name for what is live);
+a routine release cut (changes stay "unreleased but live" between cuts).
+
+**Consequences.** Many small version numbers. Two open PRs can pick the same number: the first to merge keeps it,
+and the second, which must be up to date with `main` to merge, fails the check and takes the next. The check is
+required only once the owner adds it to the `protect-main` ruleset.
+
+**Proposed, not yet put to the owner.** The date is the merge day (CI warns on a stale date, fails only on an
+impossible one). PRs without a version add nothing to the changelog; the PR itself is the record. A pipeline change
+visitors notice counts as visible and sets a version. `merge.yml` tags `v<version>` after a successful deploy.
+
+**Evidence.** `pipeline/ingestion/tests/test_version_check.py`, `test_pr_changes.py`, `tests/app/test_version.py`.
+The workflows have not run: they cannot run locally.
