@@ -469,12 +469,12 @@ class Viewer {
     S.skyShown = scene.skyBox ? sky : "off";
     if (scene.sun) scene.sun.show = sky !== "off";
     // The Moon in its true place (Cesium's own), two trials (12 Dec 2026): "label" is its true size with a name
-    // beside it, "big" is three times its true size. In both the unlit part glows faintly, so the disc can be found
+    // beside it, "big2" and "big" are twice and three times its true size. In both the unlit part glows faintly, so the disc can be found
     // near new Moon. And the thin blue rim of air round the Earth.
     try {
-      const moonMode = look.moon === "big" ? "big" : (look.moon && look.moon !== "off" ? "label" : "off");
+      const moonMode = look.moon === "big" || look.moon === "big2" ? look.moon : (look.moon && look.moon !== "off" ? "label" : "off");
       if (moonMode !== "off" && this.moonMode !== moonMode) {
-        const k = moonMode === "big" ? 3 : 1, r = Cesium.Ellipsoid.MOON.radii;
+        const k = moonMode === "big" ? 3 : (moonMode === "big2" ? 2 : 1), r = Cesium.Ellipsoid.MOON.radii;
         scene.moon = new Cesium.Moon({ textureUrl: SKY_URL + "moon.jpg", onlySunLighting: true,
                                        ellipsoid: new Cesium.Ellipsoid(r.x * k, r.y * k, r.z * k) });
         try {

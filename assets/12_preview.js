@@ -37,7 +37,7 @@
     // Day/night shading and the star field on the tracker's globe: on unless switched off
     var look = {};
     // (12 Dec) the sky is a choice of pictures; the Moon and the rim of air are extras, off unless switched on
-    var CHOICES = { daynight: ["on", "off"], sky: SKIES, moon: ["off", "label", "big"], rim: ["off", "on"],
+    var CHOICES = { daynight: ["on", "off"], sky: SKIES, moon: ["off", "label", "big2", "big"], rim: ["off", "on"],
                     inactive: ["blue", "grey"] };   // (12 Dec) the colour of inactive objects' dots: a trial
     Object.keys(CHOICES).forEach(function (key) {
       var allowed = CHOICES[key], v = query.get(key);
