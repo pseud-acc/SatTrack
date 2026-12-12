@@ -1787,3 +1787,42 @@ widening `fct__satellite_reentry` or `fct__satellite_master` to every object; a 
 **Evidence.** Read-only queries on the 28 Nov 2026 warehouse copy (GCAT files of 27 Nov): coverage of every column by
 type and end, date precisions, and a draft per-object dataset of 71,886 records is 0.84 MB Brotli, 1.58 MB gzip (42 MB
 of JSON to parse); a monthly aggregate 0.27 MB (in the record).
+
+## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
+**Status:** Proposed, 2026-12-12. Nothing is decided: the record's eight open choices are the owner's.
+**Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
+app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
+Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off). D-086 is
+taken by PR #149.
+
+**Context.** The owner wants a height-over-time chart per satellite and, later, orbit-change alerts, and on 12 Dec
+2026 chose to plan the forward capture and a one-off backfill together. The GP query returns only the newest element
+set per object (about 32,600 rows, every 6 hours, D-078). Each run's raw copy goes to `raw_history/` and expires
+after 90 days. Space-Track's `gp_history` class ("over 138 Million elsets") may be downloaded once: "do not download
+it again".
+
+**Decision (proposed).** (a) From every run, keep each element set not seen before (by `GP_ID`), 18 typed fields, in
+write-once Parquet files under a new S3 prefix with no expiry, outside the versioned warehouse file; a small dbt
+incremental mart holds a rolling recent window with a contract. Keyed by `satcat_id`. (b) Backfill once, by hand,
+from a stored, untouched copy of Space-Track's archive, with a script that can be re-run from that copy; rows carry
+`flag_from_gp_history`; one row per object and epoch, the forward row winning. (a) ships first and alone; (b) waits
+on Space-Track's terms and on seeing the archive files.
+
+**Open choices (owner).** Grain; columns; retention and the storage rules; model design; backfill scope and method;
+the terms questions; how the app receives it; sequencing. Each has options, numbers and a recommendation in the
+record.
+
+**Why.** Element sets not kept cannot be fetched again. All history inside the warehouse would be uploaded whole
+every run and kept in about 120 versions (about 250 GB after a year, estimated). Raising the 90-day window keeps
+every column as text at 207 bytes a row against 61 typed.
+
+**Rejected.** Repeating the backfill; snapshots only; `raw_history` as the history; fetching history from
+Space-Track per visitor; CelesTrak's request form and McDowell's TLE archive as sources; one request per object.
+
+**Consequences.** A template change for the owner to apply (prefix, read rule, no expiry); the first incremental
+dbt model; permanent gaps where runs are missed; one recorded exception to "unattended" (the backfill, once).
+
+**Evidence.** Read-only measurements on five local GP landings (25 Oct to 27 Nov 2026): 56% to 92% of objects had a
+new element set in the 6 hours before a run, about 90% in 24 hours; `ELEMENT_SET_NO` is always 999; Parquet bytes a
+row. Space-Track's public pages read 12 Dec 2026. Sizes per year and all costs are estimates. Not verified: the
+archive files' size and format, S3's price, whether `raw_history` GP files exist in S3 (in the record).

@@ -1,0 +1,426 @@
+# D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
+
+**Status:** Proposed. Nothing is decided: the eight points under "Open choices (for the owner)" are the owner's ·
+**Date:** 2026-12-12 · **PRs:** none yet (branch `docs/d-087-orbit-history`, record only; nothing is built, no
+infrastructure is changed, Space-Track was not called)
+**Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
+and its access and lifecycle rules (`infra/aws/sattrack-core.yaml`), the state script (`infra/state/sattrack_state.py`),
+new dbt models in the tracking unit, a new per-object app dataset (`element_history` in `docs/app-data-contract.md`),
+the satellite's record card · **Tier:** full (element sets that are not kept cannot be fetched again; Space-Track
+allows the archive to be downloaded once; a new long-lived data contract)
+**Roadmap:** 7.3 (element history). **Answers:** D-010's revisit trigger (dense time series), D-086's trigger on 7.3
+(which key the history hangs off), D-078's "the lifecycle rules" (not changed there).
+
+## Context
+The owner wants a height-over-time chart on each satellite's record card, and later alerts when an orbit changes.
+On 12 Dec 2026 the owner chose to "plan both together": one record for (a) keeping orbit snapshots from now on and
+(b) a one-off backfill, so the chart can launch with decades of history.
+
+What exists today (read from `main` on 12 Dec 2026):
+
+- **The GP query returns only the newest element set per object.** `extractors.GP_QUERY` is
+  `/class/gp/decay_date/null-val/epoch/%3Enow-10/`: objects still in orbit whose newest element set is under 10 days
+  old. About 32,600 rows a run. Space-Track describes the class as "the newest SGP4 keplerian element set for each
+  man-made earth-orbiting object" (https://www.space-track.org/documentation, read 12 Dec 2026). An element set that
+  is replaced between two runs is never seen.
+- **Each run's raw GP table is copied to `raw_history/raw_spacetrack/gp/<run_id>.parquet`** (`raw_writer._write_history`),
+  every column as text. `prune_history()` deletes local files older than `SATTRACK_RAW_HISTORY_DAYS` (90). In S3 the
+  rule `raw-history-retention` expires the prefix `raw_history/` after `RawHistoryDays` (91). On a fresh GitHub
+  runner the local prune finds nothing; S3's rule does the work (D-078).
+- **The pipeline runs every 6 hours** (D-078: 03:17, 09:17, 15:17, 21:17 UTC). `CLAUDE.md` still says "daily"; that
+  line is stale.
+- **There is no incremental dbt model.** Every model is rebuilt each run. The only appended table is
+  `raw_spacetrack.tip` (D-076), appended by the ingestion code, not by dbt.
+- **The warehouse file is downloaded and uploaded whole by every run**, and S3 keeps superseded versions for 30 days
+  (`RollbackDays`). At four runs a day that is about 120 copies of whatever the warehouse holds (D-078: 131 MB each,
+  17.9 GB).
+- **The pipeline's role can write to `raw_history/` but cannot read it** (`sattrack-core.yaml`: `GetObject` covers
+  `state/manifest.json` and `warehouse/*` only) and cannot delete anything ("retention is done by lifecycle rules").
+- **`fct__gp_elements` does not carry `gp_id` or `creation_date`.** The staging model does.
+- **The app's dyno has no spare memory** (D-078 quoting D-069: 449 of 512 MB). `docs/app-data-contract.md` already
+  lists `element_history` as a planned feature dataset, "One object at a time ... needs a per-object store".
+
+What Space-Track says (https://www.space-track.org/documentation and
+https://www.space-track.org/auth/createAccount, both read 12 Dec 2026 without a login; quotes are verbatim):
+
+- `gp_history`: "GP_History has the complete set of historical ephemerides, totaling over 138 Million elsets."
+- Its allowed frequency is "1 / lifetime". "Once you download an object's history, you need to store it on your own
+  servers; do not download it again." "**Do NOT use this class to retrieve current ephemerides**; use the GP class."
+- "For queries of many objects or large date ranges, download TLEs bundled as zip files by year from our cloud
+  storage site". The page links to a file-sharing site. The link was not opened. The files' sizes, their format and
+  whether they need a login are **not known**.
+- Limits: "Limit API queries to less than 30 requests per 1 minute(s) and 300 requests per 1 hour(s)". "Do not send
+  hundreds of individual /class/gp/ or /class/satcat/ queries ... with one request per satellite"; combine objects
+  "using a comma-delimited list where appropriate". GP is "1 / hour".
+- The detailed sections for each class (`#api`, `#howto`) say "Please login to view this content." They were not read.
+- The user agreement: "The User agrees not to transfer any data or technical information received from this
+  website, or other U.S. Government source, including the analysis of data, to any other entity without prior
+  express approval." And: "A TLE AVAILABLE TO THE PUBLIC SHOULD NOT BE USED FOR CONJUNCTION ASSESSMENT PREDICTION."
+  It does not mention historical data.
+- The blanket approval, as quoted in D-064 from the documentation page on 29 Nov 2026: "USSPACECOM has provided
+  express blanket approval for transfer/redistribution of basic SSA data and services accessed via
+  www.Space-Track.org conditioned on appropriate citation. Publications of analysis based on USSPACECOM data also
+  require appropriate citations. Basic SSA data are Two-Line Elements (TLEs) and Orbital Mean-element Messages
+  (OMMs); SATCAT; and Satellite Decay and Reentry Data." On 12 Dec this sentence fell in the part of the page that
+  was not read word for word, so D-064's quote is relied on. It does not mention historical element sets either.
+
+Other sources looked at on 12 Dec 2026 (second-hand; none was re-checked for this record):
+
+- The `tl3` package on PyPI is reported to say the whole archive is about 28 GB of TLE text and takes about 5 hours
+  within the limits. **Unverified**: PyPI returned a challenge page instead of the project page.
+- CelesTrak's archive request form (reported as 10 requests a day, 100 satellites each) needs a person. It does not
+  suit an unattended pipeline, and D-008 limits CelesTrak fetches to the pipeline.
+- J. McDowell's per-object TLE archive states no licence, and marks elements after 2005 as under Space-Track's
+  restrictions. CLAUDE.md: take data only from its original publisher. So Space-Track is the source.
+- GCAT gives one early-life orbit per object, not a series.
+
+## The operations involved
+**(a) Keeping snapshots, every run, unattended:**
+1. The run lands the GP response in `raw_spacetrack.gp` and copies it to `raw_history/` (today).
+2. New: pick the rows to keep (choice 1), with the kept columns (choice 2), typed.
+3. New: write them once to a store that is never pruned (choices 3 and 4) and upload it.
+4. New: a dbt model with a contract and tests over the kept rows (choice 4).
+5. Later: an export that turns the store into what the app reads (choice 7).
+
+**(b) The backfill, once, by hand:**
+1. Settle the terms questions (choice 6).
+2. The owner signs in to Space-Track and downloads the archive (choice 5). There are no Space-Track credentials on
+   the development machine (by design), and the scheduled run must not do this.
+3. The untouched download goes to a private S3 prefix, with a checksum list.
+4. A script in the repo reads that stored copy, keeps the chosen objects, grain and columns, and writes the same
+   store as (a). It can be run again from the stored copy. It never calls Space-Track.
+5. Rows from the archive and rows from runs are told apart and de-duplicated (choice 5).
+
+## Options
+The main choice is whether to do this at all, and in what order. The eight detailed choices follow.
+
+| Option | For | Against | Fit with planned features |
+|---|---|---|---|
+| **A. Keep element sets from every run now; backfill once later, into the same store (proposed)** | Stops losing data at once; (a) needs no answer from Space-Track; the chart can launch with what has been kept and gain decades when (b) lands | Two sources in one series (choice 5); a new store, prefix and access rule | Height chart (7.3); orbit-change alerts; decay plots for the Re-entries views (D-075, D-077); D-086's lifecycle mart can join by `satcat_id` |
+| B. Backfill only, repeat it now and then | One source | Against Space-Track's "1 / lifetime" and "do not download it again"; needs a person each time | Breaks the unattended rule |
+| C. Keep snapshots only, never backfill | Fully unattended; no terms question | The chart starts with weeks of data, not decades; the owner asked for both | A thin chart at launch |
+| D. Raise the 90-day window and read `raw_history/` as the history | One parameter | 207 bytes a row, every column as text, every run in full: about 9.9 GB a year (Evidence); GCAT and the other raw copies are kept too; no contract or tests | A stopgap at most (see choice 8) |
+| E. Fetch history per object from Space-Track when a visitor opens a card | No store | A Space-Track call from the app, per visitor; against "1 / lifetime" and the rate limits; the app has no Space-Track login and must not have one | Rejected outright |
+
+## Decision (proposed)
+Option A. Keep, from every run, the element sets not seen before, in a typed, append-only store outside the
+versioned warehouse file, with no expiry. Backfill it once from a stored copy of Space-Track's archive. Each of the
+points below is open. "Recommended" is the engineer's view, not a decision.
+
+## Open choices (for the owner)
+
+### 1. Grain of the kept history
+Measured on five local copies of `raw_spacetrack.gp` (Evidence): 71.7% of objects on average had an element set
+published in the 6 hours before the run (range 56.3% to 91.7%), and about 90% in the 24 hours before.
+
+| Option | Rows a year (estimated) | Typed Parquet a year (estimated) | For | Against |
+|---|---|---|---|---|
+| Every run, every row | 47.6 million | 2.9 GB | Simplest rule | About 28% of rows repeat the last run's element set; no gain |
+| **Each element set once, by `GP_ID` (Recommended)** | about 34 million (27 to 44) | about 2.1 GB (1.6 to 2.7) | Keeps everything the runs see; no rule to choose "the day's" set; thinning can still be done later, but dropped rows cannot be recovered; feeds alerts at 6-hour resolution | Three times the daily option's size |
+| One row per object per UTC day | at most 11.9 million; about 10.8 million | about 0.7 GB | Smallest; enough for a height chart | Needs a rule for which set stands for the day; throws away up to three sets a day that GP will never return; a manoeuvre is seen up to a day late |
+
+- "Only when the epoch changes" is nearly the same as "by `GP_ID`", but not quite. Between the 20 Nov and 21 Nov
+  copies, 118 objects had the same `EPOCH` with a new `GP_ID` (a re-issued set). `ELEMENT_SET_NO` cannot be the key:
+  it was 999 on every row, and Space-Track's FAQ confirms it ("Why do all ELSETs have a constant element number of
+  999?"). So the key is `GP_ID`.
+- **Not measured:** distinct epochs per object per day. No two local copies are from the same day. The publication
+  rate above is a stand-in. The first week of kept runs will give the real figure.
+- The daily grain can still be what the chart is served at (choice 7) and what the backfill is thinned to (choice 5).
+  The recommendation is only about what is stored.
+- The cost gap between the options is about 1.4 GB a year, roughly $0.03 a month more for each year kept (choice 3).
+
+### 2. Columns to keep
+Field names are Space-Track's. Types are from its public field list for `gp_history`
+(https://www.space-track.org/basicspacedata/modeldef/class/gp_history/format/html, read 12 Dec 2026), which has the
+same 40 fields as the GP response landed today. Wording is Space-Track's own from its documentation page unless
+marked. The repo already has a sourced doc block for each (`pipeline/transform/docs/columns/spacetrack__gp.md`,
+e.g. `col__apoapsis`, `col__epoch`); the new model would reuse them and add none from general knowledge.
+
+| Field (type) | Space-Track's wording (12 Dec 2026) | Keep? |
+|---|---|---|
+| `NORAD_CAT_ID` (int) | "Sequential number assigned by the US Space Force as objects are cataloged." | Yes: the object |
+| `GP_ID` (int, not null) | Not found in the public part of the page on 12 Dec. The repo's `col__gp_id` quotes Space-Track as "Unique ephemerides identifier" | Yes: the key |
+| `EPOCH` (datetime(6)) | "Element Set Epoch" | Yes: the time axis |
+| `CREATION_DATE` (datetime) | "use the CREATION_DATE field ... to differentiate when the ephemerides was published to Space-Track.org" | Yes: when it was published |
+| `APOAPSIS` (double) | "Apogee": "Point in the orbit where an Earth satellite is farthest from the Earth. Units are kilometers." Computed: "apogee = (a * (1 + e))- 6378.135" | Yes: the chart |
+| `PERIAPSIS` (double) | "Perigee": "Point in the orbit where an Earth satellite is closest to the Earth. Units are kilometers." Computed: "perigee = (a * (1 - e))- 6378.135" | Yes: the chart |
+| `SEMIMAJOR_AXIS` (double) | No legend entry. The FAQ gives the formula from mean motion and says the value "may not match exactly". Units not stated on the page | Yes |
+| `PERIOD` (double) | "The number of minutes an object takes to make one full orbit." Computed: "period = 1440/n" | Yes |
+| `MEAN_MOTION` (decimal) | Named as the object's mean motion "n"; units not in the part read word for word | Yes |
+| `ECCENTRICITY` (decimal) | "A constant defining the shape of the orbit (0=circular, Less than 1=elliptical)." | Yes |
+| `INCLINATION` (decimal) | "Orbit Inclination (Degrees)": "The angle between the equator and the orbit plane." | Yes: plane changes |
+| `RA_OF_ASC_NODE` (decimal) | "Is the angle of the ascending node measured EAST of the vernal equinox along the celestial equator." | Yes |
+| `ARG_OF_PERICENTER` (decimal) | "The angle between the ascending node and the orbit's point of closest approach to the earth (perigee)." | Yes |
+| `MEAN_ANOMALY` (decimal) | "The angle, measured from perigee, of the satellite location in the orbit referenced to a circular orbit with radius equal to the semi-major axis." | Yes |
+| `BSTAR` (decimal) | "B* Drag Term" | Yes: drag, for decay views |
+| `MEAN_MOTION_DOT` (decimal) | "First Derivative of the Mean Motion" | Yes |
+| `MEAN_MOTION_DDOT` (decimal) | Not in the part read word for word | Yes (see below) |
+| `REV_AT_EPOCH` (int) | "The number of orbits the object has completed at Epoch Time." | Yes |
+| `ELEMENT_SET_NO` | Always 999 (measured, and the FAQ) | No |
+| `OBJECT_NAME`, `OBJECT_ID`, `OBJECT_TYPE`, `COUNTRY_CODE`, `LAUNCH_DATE`, `SITE`, `RCS_SIZE`, `DECAY_DATE` | Catalogue fields, repeated on every element set | No: they are the object's, held in `fct__satellite_master`. Renames over time would be lost (accepted; choice 8's stopgap keeps them for now) |
+| `TLE_LINE0/1/2`, `CCSDS_OMM_VERS`, `COMMENT`, `ORIGINATOR`, `CENTER_NAME`, `REF_FRAME`, `TIME_SYSTEM`, `MEAN_ELEMENT_THEORY`, `EPHEMERIS_TYPE`, `CLASSIFICATION_TYPE`, `FILE` | The same values in another form, or constants | No. To check first: that `EPHEMERIS_TYPE`, `CLASSIFICATION_TYPE` and the four constants really are constant across the local copies |
+
+| Option | Bytes a row (measured, zstd Parquet) | For | Against |
+|---|---|---|---|
+| **The 18 fields marked Yes, plus SatTrack's `_run_id` and a source flag (Recommended)** | 61 to 66 (measured with `ELEMENT_SET_NO` in and the flag out) | A full element set: any past position can be worked out (replay, D-065; decay plots; alerts on plane or drag changes), not only height | Three times the height-only size |
+| Height only: `NORAD_CAT_ID`, `GP_ID`, `EPOCH`, `APOAPSIS`, `PERIAPSIS`, `INCLINATION` | 17 to 20 | Smallest | A later feature that needs another field has no past to draw on, and the forward data cannot be fetched again |
+| Every field, as text (today's `raw_history` copy) | 181 to 207 | Nothing to decide | Nine to ten times the height-only size; untyped |
+
+In the warehouse the columns take the repo's names (`satcat_id`, `gp_id`, `epoch`, `apoapsis`, `orbital_period`, ...)
+exactly as `stg__spacetrack__gp` already renames them.
+
+### 3. Retention and storage
+Estimates use the row counts of choice 1, 61 bytes a row, and $0.023 per GB-month for S3 Standard in eu-west-1. That
+price is the one D-078 recalled. It was **not verified**: AWS's price page did not show the regional table when
+fetched on 12 Dec. The owner's bill, or the page in a browser, settles it. The catalogue is growing (32,404 objects
+on 25 Oct, 32,631 on 27 Nov), so later years will be larger.
+
+| What is kept | A year | After 10 years | Monthly cost after 10 years |
+|---|---|---|---|
+| Each element set once, 18 fields | 2.1 GB | 21 GB | about $0.48 |
+| One per object per day, 18 fields | 0.7 GB | 7 GB | about $0.16 |
+| One per object per day, height only | 0.2 GB | 2 GB | about $0.05 |
+| `raw_history` GP copies kept for ever (option D) | 9.9 GB | 99 GB | about $2.28 |
+| The backfill, 138 million sets at 61 bytes (if all were kept) | 8.4 GB once | 8.4 GB | about $0.19 |
+| The untouched download (size unknown; 28 GB is the unverified figure) | unknown | unknown | about $0.64 if 28 GB |
+
+Today's bucket is about 24 GB, about $0.56 a month (D-078's estimate). The budget alert is $5. D-078's own trigger is
+"S3 passes $1 a month". Forward rows alone add about $0.05 a month for each year kept, so they would cross it
+after about nine years. The backfill would cross it at once if the download is near 28 GB ($0.56 + $0.19 + $0.64).
+
+| Option | For | Against |
+|---|---|---|
+| **Keep for ever at the stored grain (Recommended)** | No job that deletes; fits the pipeline role, which cannot delete; about $1.90 a month for the whole bucket after a decade on these estimates, the download included | Grows without limit; review at the triggers below |
+| Thin old data (e.g. weekly after 5 years) | Smaller | Needs a job with delete rights the role does not have by design, or rewriting files; a lifecycle rule can only expire by prefix and age, it cannot thin; the saving is cents |
+| Expire after N years | Simple rule | Loses the history the backfill bought, which cannot be downloaded again |
+
+**The infrastructure change this would need (described, not made; the owner applies it):**
+- A new prefix, e.g. `orbit_history/`, added to the pipeline role's `WriteOwnPrefixesNoDelete` statement, and
+  `GetObject` on it for the later export. No expiry rule for it. A one-day `NoncurrentVersionExpiration` like
+  `raw_history/` has, since files are written once.
+- A second prefix for the untouched backfill download, e.g. `source_archive/spacetrack_gp_history/`, written only by
+  the admin identity, readable by the pipeline role, never expired.
+- `raw-history-retention` stays at 91 days. `prune_history()` and `SATTRACK_RAW_HISTORY_DAYS` stay as they are: they
+  only walk `raw_history/`. The new local folder is not pruned.
+- `sattrack_state.py push` uploads the new folder with `create_only=True`, as it does for `raw_history/`, also when a
+  build is held.
+- A cheaper storage class by lifecycle transition is possible. Prices were not verified and the sums are small. Not
+  proposed.
+
+### 4. Model design
+| Option | For | Against |
+|---|---|---|
+| A. A dbt incremental model in the warehouse holding all history | All in dbt: contract, tests, lineage | The warehouse is uploaded whole each run and 120 versions are kept: 2.1 GB a year of rows becomes about 250 GB of versions after a year (about $5.80 a month), and every run downloads and uploads it. The backfill could never live there. A `--full-refresh`, a rename or the orphan clean-up (stage 4b) would wipe data that cannot be fetched again. DuckDB's own table size was not measured; Parquet's was used |
+| B. Parquet files appended outside dbt; dbt only declares them as a source | Small warehouse; write-once files match the role (put, no delete) and the `raw_history` pattern; nothing in a dbt run can delete them | The kept rows have no contract or tests unless added; the runner does not hold old files |
+| **C. B as the permanent store, plus a small dbt incremental mart for a rolling recent window (Recommended)** | The permanent copy is safe from dbt; the recent window (what alerts and the chart's newest part need) has a contract and tests; the mart can always be rebuilt from the store | Two places; the first incremental model in the project (dbt-bouncer rules and the held-unit restore need checking against it) |
+
+How C would work, precisely enough to build:
+
+- **Store.** After landing GP, the ingestion step writes one file per run,
+  `orbit_history/spacetrack_gp/<run_id>.parquet`: the rows whose `GP_ID` is not in the previous landing (the working
+  copy still holds it before it is replaced), the columns of choice 2, typed, sorted by `NORAD_CAT_ID`, `EPOCH`.
+  Nothing else is ever written to that file. Rules come from the data only.
+- **Duplicates are possible and harmless.** If a run fails after writing, the next run writes some of the same
+  `GP_ID`s again. Every reader de-duplicates on `GP_ID`.
+- **Key.** `satcat_id` (Space-Track's `NORAD_CAT_ID`) with `gp_id`. This answers D-086's trigger: element history
+  hangs off the NORAD number, because Space-Track keys element sets by it and the tracker's card is keyed by it.
+  `fct__satellite_lifecycle` carries `satcat_id`, so the two join.
+- **Mart.** In the tracking unit, e.g. `fct__orbit_history_recent`: one row per object per UTC day for the last 90
+  days (the last element set by `epoch` in each day), `materialized: incremental`, `full_refresh: false`, a contract,
+  `access: public`, every column cast and written out, `cte_<model>` per `ref()`, named transform CTEs, `cte_final`
+  with `{{ helper__audit_fields() }}`, `select * from cte_final`. Yes/no columns are `flag_*` integers, e.g.
+  `flag_from_gp_history` (1 = from Space-Track's archive, 0 = seen by a SatTrack run). Tests: unique
+  (`satcat_id`, `epoch_date`), not null, `apoapsis >= periapsis`. At 6 columns and about 2.9 million rows it is about
+  50 MB (estimated from 17 bytes a row), so about 6 GB of warehouse versions. The names and the 90 days are
+  provisional. The model also needs `gp_id` and `creation_date` carried from staging.
+- **A failed or missed run.** The run fails closed, as today: a held tracking unit keeps its last good marts, and the
+  window mart keeps its last good rows. A missed run cannot be made up: GP only holds the newest set, so sets
+  replaced in the gap are gone for good. At 6-hourly runs one missed run widens the sampling to 12 hours. A daily
+  chart shows a gap only when a whole day of runs is missed. The chart must draw a gap as a gap, never a line
+  across it. Objects whose newest set is over 10 days old drop out of the query; their last set was already kept.
+- **A run that lands GP but fails in dbt** still writes and uploads its store file (as `raw_history` is uploaded on a
+  held build). The store is raw material; the checks sit on the mart and on the export. To decide at build time:
+  whether a basic check (row count, non-null key) should gate the store file too.
+- **Seeding the first run.** The up-to-90 days of `raw_history/raw_spacetrack/gp/*.parquet` already hold every past
+  run's rows. A one-off, deterministic script reads them in run order, keeps each `GP_ID` once, and writes the same
+  store files. **Whether those files exist in S3, and from what date, was not checked** (no AWS call was made). D-078
+  speaks of "three weeks of daily runs" on 5 Dec, so the oldest are probably from mid-November 2026 and would start
+  to expire around mid-February 2027. The pipeline role cannot read `raw_history/`, so the seed needs the admin
+  identity or a read rule. At least ten local `raw_history` GP files (25 Oct to 15 Nov) and later landings to 27 Nov exist on the
+  development machine (spike and trial runs); they could seed earlier days, if the owner accepts files from outside production.
+
+### 5. Backfill scope and method
+The backfill is **a manual one-off outside the scheduled run**: an exception to the "unattended" rule, done once, by
+the owner. It is made deterministic and repeatable by storing the untouched download and deriving everything from
+that copy with a script in the repo. The app never depends on it day to day.
+
+**Method.**
+
+| Option | For | Against |
+|---|---|---|
+| **The yearly zip files (Recommended, if the terms allow and the format suits)** | What Space-Track's page tells users to do "for queries of many objects or large date ranges"; no API calls, so no rate-limit risk; one stored copy covers every scope below, so scope can be widened later without downloading again | Size, format and access **not seen**. "download TLEs" suggests TLE text: then `GP_ID`, `CREATION_DATE`, `APOAPSIS`, `PERIAPSIS`, `SEMIMAJOR_AXIS` and `PERIOD` are not in the files and the last four must be computed with Space-Track's published formulas (choice 2), which "may not match exactly" |
+| `gp_history` API in batches (comma-delimited lists) | OMM fields exactly as the forward rows, `GP_ID` included | Under 300 requests an hour; response sizes for many objects over decades are unknown; a failed batch must not be asked for again without care ("do not download it again"); needs the account's login in a script, on a machine that has none by design |
+| One request per object | – | Space-Track says not to. Rejected |
+
+**Scope** (a filter on the stored copy; with the zips it does not change what is downloaded):
+
+| Option | Objects | For | Against |
+|---|---|---|---|
+| Active payloads only | Not counted for this record | Smallest | Leaves out the junk the app is about; "active" changes over time |
+| **Every object in orbit today (Recommended first)** | 32,631 on 27 Nov 2026 (19,776 payloads, 10,125 debris, 2,221 rocket bodies, 509 unknown) | Exactly the objects that have a card today | No decay curves for objects that have come down |
+| Also objects that have come down | Space-Track's whole catalogue | Decay curves for the Re-entries views; pairs with D-086's lifecycle mart | No card to show them on yet (D-062: `catalogue_history` not published); the largest |
+
+How many of the 138 million sets belong to objects in orbit today is **unknown** until the files are read. The
+objects in orbit today add up to about 559,000 object-years since launch (measured from `LAUNCH_DATE`), or 204
+million object-days. That is more than the whole archive, so past sets were on average fewer than one a day per
+object, and thinning to a day may remove little.
+
+**Thinning.** The backfill is thinned to the grain chosen in choice 1 for stored rows (recommended: not thinned,
+each archived set once). The stored download is untouched either way.
+
+**Telling the two apart, and duplicates.** Every row carries `flag_from_gp_history`. Forward rows also carry
+`_run_id`; backfilled rows carry the source file's name. Across the two sources `GP_ID` may be missing from the
+archive, so the rule is: one row per (`NORAD_CAT_ID`, `EPOCH`); where both exist, the forward row wins (it has
+Space-Track's own derived values); within the archive, the later row in file order wins. A dbt test asserts the pair
+is unique.
+
+**Where the download lives.** Private S3 only (`source_archive/...` above), with a SHA-256 list committed to the
+repo (hashes, not data). Never in the repo, never on Heroku.
+
+### 6. Terms to settle before the backfill
+| Question | Options | Recommended |
+|---|---|---|
+| Does a later gap-fill for the same object count as downloading "again"? | (i) Assume yes: never ask `gp_history` for a gap; gaps are permanent. (ii) Ask Space-Track | (i) now, and design for it (choice 4). Ask as part of (iii) below |
+| Is a public height series per object "basic SSA data", or "analysis of data" needing approval? | (i) Rely on the blanket approval: the series is TLE/OMM fields (`APOAPSIS`, `PERIAPSIS`, `EPOCH`) with the citation, as D-064 did for TIP. (ii) Get written confirmation first | (ii) before the backfill is published. The agreement and the approval do not mention historical data. (a) can ship on (i): it republishes the same fields the app shows today |
+| Does bulk historical data change anything? | Unknown | Ask in the same message; keep the reply in the repo's records (no personal details) |
+| Citation and caution | – | Every chart and dataset: "USSPACECOM via Space-Track.org" and the caution that public element sets must not be used for conjunction assessment, in the dataset envelope (D-010) and beside the chart. Not a choice: CLAUDE.md already requires it |
+
+How to ask: through the contact route Space-Track gives its account holders. The address was not looked up for this
+record.
+
+### 7. How the app would receive it (outline only; its own decision before it is built)
+- D-010's trigger fires: "dense time series for orbit history: consider a binary feature dataset inside the same
+  envelope rules". The dataset is `element_history`, one object at a time.
+- It cannot be one file. At one row a day, 32,600 objects over decades is hundreds of millions of values.
+- It cannot be held in the dyno's memory (449 of 512 MB in use). D-062's page store (compressed blocks, one block
+  read per request) is the pattern to look at: blocks of objects, read from disk on demand.
+- A likely shape: history up to the end of last year in frozen blocks, rebuilt only at the backfill and once a year;
+  the recent window from the mart of choice 4, rebuilt each run. The card joins the two.
+- Size on a phone, by arithmetic, not measured: the ISS (launched 1998) at one point a day is about 10,200 points;
+  as three plain JSON arrays about 215 KB before compression. Vanguard 1 (1958) about 25,000 points, about 520 KB.
+  A 360 px wide chart cannot show more than a few hundred positions, so a per-object series thinned to about 700 to
+  1,500 points (lowest and highest per bucket) is about 15 to 30 KB before compression, with a "last 90 days" view at
+  full daily detail. Compressed sizes and parse times need measuring on a real series.
+- Column arrays under real field names (`epoch`, `apoapsis`, `periapsis`), with the envelope's `attribution` and
+  `caution`; no lookup layer (D-009, D-010).
+- The chart itself (look, controls, where it sits on the card) is a UX decision for discussion and a local
+  mock-up first. Nothing here settles it.
+
+### 8. Sequencing
+1. **A stopgap the owner can apply now, if wanted:** raise the stack parameter `RawHistoryDays` (e.g. 91 to 400). It
+   is a parameter update, no template change. It stops the first raw GP copies expiring (probably mid-February 2027)
+   while the rest is decided. Cost: it keeps every raw copy, GCAT included; about 9.9 GB a year for GP alone.
+2. **(a) ships first and on its own.** It needs choices 1 to 4, the prefix and access rule applied by the owner, and
+   the seed from `raw_history`. It needs nothing from Space-Track beyond the GP query already made, and no extra
+   request.
+3. **The chart can launch on (a) alone**, with weeks or months of data, if the owner prefers that to waiting.
+4. **(b) is blocked on:** the terms answers (choice 6); the owner signing in to see the zips' size and format; the
+   archive prefix; choices 1, 2 and 5; and, to be useful, the app design of choice 7. It is not blocked on (a), but
+   doing (a) first means the two sources overlap, which checks the backfill's computed heights against Space-Track's
+   own.
+5. **Alerts come last.** They read the recent-window mart. What counts as an orbit change is its own decision.
+
+## Evidence
+**Measured, 12 Dec 2026, read-only, on local DuckDB copies of `raw_spacetrack.gp`** (five distinct landings: runs of
+25 Oct, 15 Nov, 20 Nov, 21 Nov and 27 Nov 2026, in `%LOCALAPPDATA%\sattrack_spike`, `sattrack-omm` and
+`sattrack-data`). No production data was read; no AWS or Space-Track call was made.
+
+| Landing (UTC) | Rows | Published in the last 6 h | last 24 h | last 48 h | Epoch after the load time |
+|---|---|---|---|---|---|
+| 25 Oct 22:43 | 32,404 | 91.7% | 91.7% | 95.9% | 8 |
+| 15 Nov 12:49 | 32,658 | 71.9% | 91.7% | 95.8% | 14 |
+| 20 Nov 03:17 | 32,676 | 70.4% | 87.5% | 92.8% | 15 |
+| 21 Nov 14:23 | 32,652 | 68.1% | 91.7% | 95.3% | 13 |
+| 27 Nov 20:38 | 32,631 | 56.3% | 90.4% | 95.2% | 12 |
+
+("Published" is `CREATION_DATE` against the landing's `_loaded_at`. One row per object in every landing.)
+
+- **Change between landings.** 20 Nov to 21 Nov (35.1 hours): 32,605 objects in both; 30,598 (93.8%) had a new
+  `EPOCH`; 118 more had the same `EPOCH` with a new `GP_ID`. 21 Nov to 27 Nov (6.3 days): 32,124 of 32,392 (99.2%)
+  had a new `EPOCH`. 25 Oct to 27 Nov: all 32,001.
+- **By type, 27 Nov, published in the last 24 hours:** payloads 97.6%, rocket bodies 95.7%, debris 77.2%, unknown
+  50.5%.
+- **`ELEMENT_SET_NO`** was 999 on every row of every landing.
+- **A few epochs are in the future** (8 to 15 rows a landing, up to days ahead). A day-grain rule must expect them.
+- **Parquet bytes a row** (DuckDB `copy`, 27 Nov landing, 32,631 rows; and the five landings stacked, one row per
+  object and epoch, 160,194 rows, sorted by object and epoch):
+
+| Columns | One landing | Five stacked |
+|---|---|---|
+| All 46, as text (as `raw_history` writes it) | 6,768,624 bytes, 207 a row | 181 a row |
+| 20 typed (the 18 of choice 2, `ELEMENT_SET_NO`, `_run_id`), zstd | 66 a row (90 with DuckDB's default compression) | 61 a row |
+| 6 typed (height only), zstd | 20 a row | 17 a row |
+
+  The ten local `raw_history` GP files are 6.62 to 6.79 MB each; D-078 measured 6.7 MB in a production run.
+- **ISS (25544), from the five landings:** apogee 424.2 km on 25 Oct to 422.8 km on 27 Nov; perigee 414.8 to 412.8.
+  So the fields do draw a height curve.
+- **Objects in orbit by launch decade** (27 Nov): 1950s 8; 1960s 1,260; 1970s 2,562; 1980s 2,306; 1990s 4,831;
+  2000s 1,652; 2010s 2,202; 2020s 17,301; no launch date 509.
+
+**Estimated** (arithmetic on the above; none observed): rows a year for each grain (32,631 objects × 1,460 runs, ×
+the measured rates); GB a year (rows × 61 bytes); every dollar figure; the warehouse-versions sums (× 120); the
+backfill's 8.4 GB (138 million × 61 bytes); the 50 MB window mart; every app payload size.
+
+**Read on 12 Dec 2026 without a login:** Space-Track's documentation page (the first part word for word, the rest
+summarised by the fetch tool), its user agreement, and the `gp_history` field list. All quotes above are from those.
+
+**Could not be verified:**
+- The yearly zips: size, format, whether a login is needed, how far back they go.
+- `tl3`'s 28 GB and 5 hours; CelesTrak's form limits; McDowell's archive notes (all second-hand, from the 12 Dec
+  research pass).
+- The redistribution sentence on the page as it stood on 12 Dec (D-064's quote of 29 Nov is used). The exact
+  citation wording Space-Track wants, beyond "appropriate citation".
+- Space-Track's own definitions of `GP_ID`, `MEAN_MOTION_DDOT` and the units of `MEAN_MOTION` and `SEMIMAJOR_AXIS`
+  (the class sections need a login). The repo's doc blocks cite CCSDS for these.
+- S3's price for eu-west-1.
+- Whether `raw_history/raw_spacetrack/gp/` files exist in S3, and from when.
+- Whether the 6-hourly schedule has been applied to the stack (D-078 left that to the owner). The estimates assume
+  four runs a day.
+- Distinct element sets per object per day, and DuckDB's table size for these rows.
+
+## Consequences
+If accepted as proposed:
+- A second place where pipeline data lives for good, outside the warehouse file. It needs its own line in
+  `docs/architecture.md`, `pipeline/README.md` and `infra/aws/README.md`.
+- A template change the owner applies (a prefix, a read rule, no expiry). The pipeline role still cannot delete.
+- The first incremental dbt model, with `full_refresh: false`. dbt-bouncer's rules and stage 4b's orphan clean-up
+  must be checked against it before it merges.
+- `fct__gp_elements` or a sibling gains `gp_id` and `creation_date` (additive).
+- History has permanent gaps wherever runs were missed. The chart shows them as gaps.
+- One recorded exception to "unattended": the backfill, once, by the owner, from a stored copy.
+- S3 cost rises by cents a month for (a). The backfill and its stored download would take the bucket past D-078's
+  $1 trigger (estimate; the download's size is unknown). Accepted or revisited there.
+- `CLAUDE.md`'s "EventBridge (daily)" should be corrected in a docs PR.
+- This record and D-086 (PR #149) both add to `docs/DECISIONS.md`; whichever merges second will need a simple merge.
+
+## Revisit when
+- Space-Track answers the terms questions (choice 6), or changes its wording on `gp_history`, the zips, the rate
+  limits or redistribution.
+- The owner sees the zips: their size, format and span replace every "unknown" in choice 5.
+- The first week of kept runs is in: replace choice 1's stand-in rate with real sets per object per day, and
+  re-work the yearly sizes.
+- The store passes 20 GB, or S3 passes $1 a month (D-078's trigger): consider thinning or a cheaper storage class.
+- The warehouse passes 250 MB because of the window mart: shorten the window.
+- Runs move again (D-078's trigger: hourly for LEO, a GP-only mode): the rows a year move with them.
+- `catalogue_history` or D-086's lifecycle mart reaches the app: widen the backfill's scope to objects that have
+  come down (from the stored copy, no new download).
+- A feature needs a field that was not kept: it has no past. This is the cost of the height-only option, and the
+  reason it is not recommended.
+- A phone test of a real per-object series fails on size or parse time: thin harder, or move to a binary dataset
+  (D-010).
+
+## Related
+D-003 (elements in the tracking mart), D-008 (CelesTrak only from the pipeline), D-009 to D-012 (datasets, their
+envelope and delivery), D-054 and D-062 (the detail file and the page store), D-064 and D-076 (Space-Track's terms;
+appending by key), D-069 (the dyno's memory), D-078 (every 6 hours; storage sums; the $1 trigger), D-086 (the
+lifecycle mart, PR #149); roadmap 7.3; `docs/app-data-contract.md` (`element_history`).
