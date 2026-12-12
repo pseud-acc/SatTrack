@@ -1839,6 +1839,54 @@ row. Space-Track's public pages read 12 Dec 2026. Sizes per year and all costs a
 owner downloaded it on 12 Dec: 29 yearly zips (2004 to 2025) of two-line element text, without `GP_ID`; 14 arrived
 truncated and are being fetched again one at a time. Not verified: S3's price (in the record).
 
+## D-088 Purpose groups: nine broad purposes from GCAT's mission category, for satellites and for fleets
+**Status:** Proposed, 2026-12-12; the owner decided the groups and the rules around them the same day (below); six
+choices are open; the record as a whole is not yet accepted.
+**Component:** pipeline: the macro `helper__classify_purpose_group`, `int__jsr__satellite_status`, a new
+`int__xsrc__satellite_grouping_purpose`, new columns on `dim__satellite_constellation`, `dim__satellite_system` and
+`fct__satellite_master`. No app dataset changes. Record: [D-088](decisions/D-088-fleet-purpose-groups.md).
+Roadmap 3.20. D-047 is not changed.
+
+**Context.** The Fleets menu (3.19) lists fleets (constellations and satellite systems) by purpose. The pipeline had
+no purpose for a fleet, only GCAT's mission category per satellite: "It describes the general purpose of the
+satellite. A satellite may have one or two categories" (25 codes).
+
+**Owner's decisions (12 Dec 2026).** Purpose comes from GCAT's mission category. Nine groups: Communications (COM),
+Navigation (NAV), Earth observation (IMG, IMG-R, EOSCI), Weather (MET, MET-RO), Science (AST, SCI, BIO, MGRAV, GEOD,
+PLAN), Technology (TECH, EDU, CAL), Defence (SIG, EW, WEAPON, TARG), Human spaceflight (SS), Other. Defined in dbt,
+with a warning test for codes in no group. Communications stays one group. Hosted systems (e.g. SARSAT) are listed
+apart and kept out of the groups. The menu lists fleets with 10 or more working satellites; counts are working
+satellites. No hand-kept list of fleets; unknown codes fall to Other.
+
+**Decision (proposed).** One explicit `case` in a macro maps a code to a group. Each satellite gets `purpose_group`
+from the first category GCAT lists. Each constellation and system gets its working and inactive counts,
+`majority_purpose_group` (the group most working satellites are in), a runner-up and a tie flag; a system gets
+`flag_hosted_system` (no member has it as its primary system) and, when hosted, no group. Ties go to the group more
+satellites name in any category, then by name.
+
+**Still open.** (1) The tie-break rule. (2) Where the fleet's group lives and its name. (3) Whether the group is also
+shown per satellite. (4) Marts only for now, or an app dataset change. (5) A satellite with two categories: first
+listed, both, or half each. (6) GCAT's codes INF, MISC, RB and RV: named as Other, or left to warn.
+
+**Why.** On the measured build every fleet that is not hosted has all its working satellites in one group; only QZSS
+names two (each satellite is `NAV/COM`). Counting every category ties it 6 to 6 and an alphabetical tie-break calls
+it Communications; the first-listed rule calls it Navigation with no tie, and gives each satellite exactly one group.
+
+**Rejected.** A hand-written purpose per fleet (the seed's `definition_purpose` covers 11 groupings only); a mapping
+model (breaks the bouncer's lineage rules; the master is at its six-parent limit); a split of Communications; ties
+by alphabet, by a fixed order, or left without a group.
+
+**Consequences.** Contract changes on three marts (+1, +6, +7 columns); the app exports are unaffected. A new GCAT
+code never fails a build: Other, plus an emailed warning. Two error-level tests keep the fleet counts equal to the
+master's. Six of the nine groups have no fleet of 10 or more today (Communications 8, Navigation 4, Earth
+observation 2, plus SARSAT as a hosted system).
+
+**Evidence.** Local build on a copy of the 7 Dec 2026 warehouse (GCAT files of 27 Nov 2026; 16,619 working payloads,
+132 with two categories): every new model and test passed; the one error and 15 skips come from a table that copy
+predates. `dbt parse`, dbt-bouncer (3,574 checks) and the pipeline pytest suites passed. Code meanings are GCAT's
+text as landed on 27 Nov; the live page was not read, and whether GCAT's category order carries meaning is not
+verified.
+
 ## D-089 Each pull request that visitors would notice sets its own version; no "Unreleased" section
 **Status:** Accepted, 2026-12-12 (owner): the rule, and four follow-up points answered the same day (below).
 **Component:** `CHANGELOG.md`, `pyproject.toml`, the PR check `version / version + changelog`

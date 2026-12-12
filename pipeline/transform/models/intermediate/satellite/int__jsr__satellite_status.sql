@@ -2,7 +2,9 @@
 -- current-catalog activity, and the GCAT activity signal used by the status rule (decided 2026-10-25):
 -- flag_gcat_active = (TOp = '*' OR currentcat Active = 'A') AND TF <> 'Z' (zombie = Inactive), set for payload rows only.
 -- Ownership class and mission category codes get GCAT's rule-derived short labels; unlabelled codes show raw.
--- Rocket stages, components and debris without a payload record take the mission category and programme of the payload
+-- purpose_group (D-088) is the purpose group of the first mission category GCAT lists for the payload
+-- (helper__classify_purpose_group: nine groups, a code it doesn't name is 'Other'); NULL without a category.
+-- Rocket stages, components and debris without a payload record take the mission category, purpose group and programme of the payload
 -- their GCAT Parent chain leads to (int__jsr__satellite_parent_payload); an object's own payload record always wins.
 -- satellite_program_family (leading letters of the programme) follows the programme; constellation_plane is always the object's own.
 with cte_stg__jsr__psatcat as (
@@ -154,6 +156,8 @@ with cte_stg__jsr__psatcat as (
         , p.mission_category_list
         , list_transform(p.mission_category_list,
             lambda x: coalesce(map_extract_value(labels.mission_map, x), x)) as mission_category_labels
+        -- the first category GCAT lists decides the group (proposed, D-088); an empty list has no first code
+        , {{ helper__classify_purpose_group('p.mission_category_list[1]') }} as purpose_group
         , cast(coalesce(p.mission_category like '%?%', false) as integer) as flag_mission_category_uncertain
         , cast(coalesce(p.mission_category like '%*%', false) as integer) as flag_orbit_data_secret
         , p.satellite_program
@@ -180,6 +184,7 @@ with cte_stg__jsr__psatcat as (
         obj.jcat
         , case when obj.flag_has_psatcat_record = 1 then obj.mission_category_list else parent.mission_category_list end as mission_category_list
         , case when obj.flag_has_psatcat_record = 1 then obj.mission_category_labels else parent.mission_category_labels end as mission_category_labels
+        , case when obj.flag_has_psatcat_record = 1 then obj.purpose_group else parent.purpose_group end as purpose_group
         , case when obj.flag_has_psatcat_record = 1 then obj.satellite_program else parent.satellite_program end as satellite_program
         , case when obj.flag_has_psatcat_record = 1 then obj.satellite_program_family else parent.satellite_program_family end as satellite_program_family
         , case
@@ -221,6 +226,7 @@ with cte_stg__jsr__psatcat as (
         , obj.mission_category
         , inherit.mission_category_list
         , inherit.mission_category_labels
+        , inherit.purpose_group
         , flag_mission_category_uncertain
         , flag_orbit_data_secret
         , inherit.satellite_program

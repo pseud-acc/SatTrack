@@ -196,6 +196,23 @@ models:
         config:
           meta:
             label: "Purpose"
+      - name: purpose_group
+        data_type: varchar
+        description: '{{ doc("col__purpose_group") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_master__purpose_group
+              arguments:
+                values:
+                - "Communications"
+                - "Navigation"
+                - "Earth observation"
+                - "Weather"
+                - "Science"
+                - "Technology"
+                - "Defence"
+                - "Human spaceflight"
+                - "Other"
       - name: launch_tag
         data_type: varchar
         description: '{{ doc("col__launch_tag") }}'
@@ -448,7 +465,7 @@ models:
         description: '{{ doc("col__inserted_by") }}'
 
   - name: dim__satellite_constellation
-    description: "One row per satellite constellation SatTrack shows (D-047): from CelesTrak (golden source, named by CelesTrak) or from the ad-hoc seed of manual ones with their publisher's details, with how many objects in the GP feed it names."
+    description: "One row per satellite constellation SatTrack shows (D-047): from CelesTrak (golden source, named by CelesTrak) or from the ad-hoc seed of manual ones with their publisher's details, with how many objects in the GP feed it names, how many are working, and the purpose group most of the working ones are in (D-088)."
     config:
       access: public
     data_tests:
@@ -521,6 +538,48 @@ models:
         description: '{{ doc("col__satellite_count") }}'
         constraints:
           - type: not_null
+      - name: active_satellite_count
+        data_type: integer
+        description: '{{ doc("col__active_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: inactive_satellite_count
+        data_type: integer
+        description: '{{ doc("col__inactive_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: majority_purpose_group
+        data_type: varchar
+        description: '{{ doc("col__majority_purpose_group") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_constellation__majority_purpose_group
+              arguments:
+                values:
+                - "Communications"
+                - "Navigation"
+                - "Earth observation"
+                - "Weather"
+                - "Science"
+                - "Technology"
+                - "Defence"
+                - "Human spaceflight"
+                - "Other"
+      - name: majority_purpose_group_satellite_count
+        data_type: integer
+        description: '{{ doc("col__majority_purpose_group_satellite_count") }}'
+      - name: runner_up_purpose_group
+        data_type: varchar
+        description: '{{ doc("col__runner_up_purpose_group") }}'
+      - name: flag_purpose_group_tied
+        data_type: integer
+        description: '{{ doc("col__flag_purpose_group_tied") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_constellation__flag_purpose_group_tied
+              arguments: {values: [0, 1]}
       - name: inserted_date_time
         data_type: timestamp
         description: '{{ doc("col__inserted_date_time") }}'
@@ -529,7 +588,7 @@ models:
         description: '{{ doc("col__inserted_by") }}'
 
   - name: dim__satellite_system
-    description: "One row per satellite system SatTrack shows (D-047): from CelesTrak (golden source, named by CelesTrak) or from the ad-hoc seed of manual ones with their publisher's details, with how many objects in the GP feed it names."
+    description: "One row per satellite system SatTrack shows (D-047): from CelesTrak (golden source, named by CelesTrak) or from the ad-hoc seed of manual ones with their publisher's details, with how many objects in the GP feed it names, how many are working, whether it is a hosted system, and the purpose group most of the working ones are in (D-088; none for a hosted system)."
     config:
       access: public
     data_tests:
@@ -614,6 +673,53 @@ models:
         description: '{{ doc("col__primary_satellite_count") }}'
         constraints:
           - type: not_null
+      - name: active_satellite_count
+        data_type: integer
+        description: '{{ doc("col__active_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: inactive_satellite_count
+        data_type: integer
+        description: '{{ doc("col__inactive_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: flag_hosted_system
+        data_type: integer
+        description: '{{ doc("col__flag_hosted_system") }}'
+        constraints:
+          - type: not_null
+      - name: majority_purpose_group
+        data_type: varchar
+        description: '{{ doc("col__majority_purpose_group") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_system__majority_purpose_group
+              arguments:
+                values:
+                - "Communications"
+                - "Navigation"
+                - "Earth observation"
+                - "Weather"
+                - "Science"
+                - "Technology"
+                - "Defence"
+                - "Human spaceflight"
+                - "Other"
+      - name: majority_purpose_group_satellite_count
+        data_type: integer
+        description: '{{ doc("col__majority_purpose_group_satellite_count") }}'
+      - name: runner_up_purpose_group
+        data_type: varchar
+        description: '{{ doc("col__runner_up_purpose_group") }}'
+      - name: flag_purpose_group_tied
+        data_type: integer
+        description: '{{ doc("col__flag_purpose_group_tied") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_system__flag_purpose_group_tied
+              arguments: {values: [0, 1]}
       - name: inserted_date_time
         data_type: timestamp
         description: '{{ doc("col__inserted_date_time") }}'

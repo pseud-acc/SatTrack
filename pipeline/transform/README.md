@@ -54,7 +54,7 @@ The 17 marts, by folder:
 | Folder | Marts |
 |---|---|
 | `tracking` | `fct__gp_elements`: newest GP element set per tracked object |
-| `satellite` | `fct__satellite_master`: one row per satellite, GCAT details joined to Space-Track; feeds the app; `dim__satellite_constellation`, `dim__satellite_system`, `fct__satellite_system` (D-047); `fct__satellite_reentry`: one row per GCAT object that has come down to Earth, with `dim__reentry_status` (GCAT's own wording for how) and `fct__satellite_launch_cohort` (objects by decade of launch: still in orbit, came down), D-064 |
+| `satellite` | `fct__satellite_master`: one row per satellite, GCAT details joined to Space-Track; feeds the app; `dim__satellite_constellation`, `dim__satellite_system`, `fct__satellite_system` (D-047; the two dims also carry working counts and the purpose group most of their working satellites are in, and the master a `purpose_group` per satellite: nine groups from GCAT's mission category, D-088); `fct__satellite_reentry`: one row per GCAT object that has come down to Earth, with `dim__reentry_status` (GCAT's own wording for how) and `fct__satellite_launch_cohort` (objects by decade of launch: still in orbit, came down), D-064 |
 | `launch` | `dim__launch_site`, `dim__launch_vehicle`, `fct__launch_event` |
 | `organisation` | `dim__org`, `fct__launch_agency_org`, `fct__satellite_manufacturer_org`, `fct__satellite_owner_org` |
 | `geography` | `dim__country`, `fct__satellite_owner_country` |
@@ -87,7 +87,7 @@ run with both units.
 | `models/staging/` | `spacetrack/`, `jsr/` (GCAT), `pycountry/`, `geonames/`, `celestrak/` (constellation and system groups, D-026, D-047), `sattrack/` (the ad-hoc seed `seeds/manual_satellite_grouping.csv`, D-047): sources + staging models |
 | `models/intermediate/` | `tracking/`, `satellite/`, `launch/`, `organisation/`, `geography/` |
 | `models/marts/` | the same five areas, one `_<area>__schema.yml` each with contracts and tests |
-| `macros/` | `helper__*` macros by area: GCAT parsing (vague dates, text cleaning, casts), geography keys and distances, launch-vehicle brand, org-code lists, orbit class; `project/` holds `generate_schema_name` and `helper__audit_fields`; `elementary/` holds DuckDB fixes for Elementary |
+| `macros/` | `helper__*` macros by area: GCAT parsing (vague dates, text cleaning, casts) and the purpose group of a mission category (D-088), geography keys and distances, launch-vehicle brand, org-code lists, orbit class; `project/` holds `generate_schema_name` and `helper__audit_fields`; `elementary/` holds DuckDB fixes for Elementary |
 | `tests/generic/`, `tests/singular/` | the `model_health` generic test; singular tests for GCAT match rate, owner-country rules, launch and status precedence, vague-date parsing |
 | `analyses/app_export/` | `app__satcat_tle.sql`, `app__last_data_update.sql`: the app's CSV queries, run by `scripts/export_app_csvs.py` |
 | `analyses/data_summary/` | `ds__<tab>__<panel>.sql`: one query per panel of the data summary report |
