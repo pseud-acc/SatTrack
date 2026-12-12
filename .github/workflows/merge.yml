@@ -3,6 +3,10 @@
 #
 # "Reaches the app" = any changed file outside pipeline/, infra/, tests/ (all three in .slugignore),
 # .github/, Markdown files, .gitignore and LICENSE. Pipeline-, CI- or docs-only merges don't restart the dyno.
+#
+# After a successful deploy the `tag` job tags the deployed commit v<version> (pyproject.toml) when that tag does not
+# exist yet, i.e. when the merge set a new version (D-089). It is the only job that can write: `contents: write` on
+# that job alone, with the workflow's own token and no secret. An existing tag is never moved.
 
 name: merge
 
@@ -98,3 +102,38 @@ jobs:
     # A called workflow sees its job environment's secrets (`heroku`: HEROKU_API_KEY) only when the caller
     # passes secrets on. The repo has no repository- or organisation-level secrets, so this adds nothing else.
     secrets: inherit
+
+  tag:
+    name: tag the version
+    needs: deploy
+    if: needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write   # create one tag ref; every other job in this workflow is read-only
+    steps:
+      - name: Check out pyproject.toml
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: pyproject.toml
+          sparse-checkout-cone-mode: false
+
+      - name: Tag the deployed commit with its version, if that tag is new
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version '$version' is not x.y.z"; exit 1; }
+          tag="v$version"
+          if existing="$(gh api "repos/$REPO/git/ref/tags/$tag" --jq .object.sha 2>/dev/null)"; then
+            echo "$tag already exists ($existing): this deploy did not set a new version, nothing to tag"
+            exit 0
+          fi
+          gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" --jq .ref
+          echo "tagged $SHA as $tag"
+
