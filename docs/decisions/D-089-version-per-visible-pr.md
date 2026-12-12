@@ -1,7 +1,7 @@
 # D-089 Each pull request that visitors would notice sets its own version; no "Unreleased" section
 
-**Status:** Accepted for the rule itself (owner, 12 Dec 2026: "Each user-visible PR sets its version"). Four details
-chosen while writing it down are **proposed, not yet put to the owner** (listed under Decision) ·
+**Status:** Accepted (owner, 12 Dec 2026): the rule itself ("Each user-visible PR sets its version") and, the same
+day, four follow-up points (the date, a Maintenance list, pipeline changes, tags; under Decision) ·
 **Date:** 2026-12-12 · **PRs:** this PR (`chore/version-per-pr`)
 **Component:** `CHANGELOG.md`, `pyproject.toml` and `uv.lock`, `.github/scripts/version_check.py`,
 `.github/workflows/version-check.yml` and `pr.yml`, `tests/app/test_version.py`, the footer (`app/core/version.py`)
@@ -39,7 +39,8 @@ As implemented:
 - `feature/` sets the next minor number, `fix/` the next patch, `major/` the next major, counted from the version on
   `main`, in `pyproject.toml` (and `uv.lock`), with the entries under a new `## [x.y.z] - YYYY-MM-DD` heading at the
   top of `CHANGELOG.md`. No `[Unreleased]` heading exists.
-- `docs/`, `test/`, `chore/`, `refactor/` PRs set no version.
+- `docs/`, `test/`, `chore/`, `refactor/` PRs set no version; they add a line to the Maintenance list (point 2
+  below).
 - A clash resolves itself: the ruleset requires a branch to be up to date with `main`, so after the first PR merges
   the second is re-checked against the new `main`, fails, and takes the next number.
 - The check is `version / version + changelog` in `pr.yml` (`.github/scripts/version_check.py`). It applies to a
@@ -50,28 +51,41 @@ As implemented:
 - 2.3.0 is cut in this PR from everything that was under `[Unreleased]`, dated 12 Dec 2026, with the duplicated
   blocks merged and no entry reworded.
 
-**Proposed, not yet put to the owner** (each works as written and is easy to change):
-1. **What the date means.** The day the PR merges, which is the day it goes live. The author writes the expected
-   day and corrects it in the last push if the merge slips. CI warns when the date is not today's and fails only on
-   an impossible date (not a date, earlier than the version below, or after tomorrow). A date missed at merge is
-   left alone; the footer's build stamp gives the exact day. Alternative: fail when the date is not today's
-   (stricter, but a PR that passed yesterday would fail today with no change to it).
-2. **Where notes for PRs without a version go.** Nowhere in `CHANGELOG.md`: the PR's title and description (the
-   commit on `main`) are the record, with `docs/DECISIONS.md` for decisions. Alternative: a separate
-   "Maintenance" list in the changelog (more to write, and no visitor reads it).
-3. **Pipeline changes that visitors notice** (new or corrected data on the site) count as visible: `feature/` or
-   `fix/`, with a version. The bump to `pyproject.toml` deploys the app, so the footer shows the number; the data
-   itself arrives with the next pipeline run. The check does not force this (a pipeline-only PR that leaves
-   `pyproject.toml` alone reaches no app file and is skipped). Alternative: versions for app changes only.
-4. **Tags.** `merge.yml` tags the deployed commit `v<version>` after a successful deploy when that tag does not exist
-   yet, using the workflow's own token with `contents: write` on that one job and no new secret. It is a separate
-   commit in this PR so it can be dropped; without it, tags stay a manual step (as `v2.2.0` was) or lapse.
+**Four follow-up points, answered by the owner on 12 Dec 2026** (question dialog, after the first draft of this
+record listed them as proposed):
+1. **A heading date that is not the merge day:** "Warn only". The date is the day the PR merges, which is the day
+   it goes live. The author writes the expected day and corrects it in the last push if the merge slips. CI warns
+   when the date is not today's and fails only on an impossible date (not a date, earlier than the version below, or
+   after tomorrow). A date missed at merge is left alone; the footer's build stamp gives the exact day. Not chosen:
+   failing when the date is not today's (a PR that passed yesterday would fail today with no change to it).
+2. **Where notes for PRs without a version go:** "A 'Maintenance' list" in `CHANGELOG.md`. The draft had
+   recommended "nowhere" (the PR's title and description as the only record); the owner chose the list instead.
+   As built: one `## Maintenance` section at the end of the file, below every version heading; one line per PR,
+   `- YYYY-MM-DD: what was done (#PR)`, dated the merge day, newest first, no version numbers. It is for `docs/`,
+   `test/`, `chore/`, `refactor/` and pipeline, infrastructure or CI work visitors won't notice. Dependabot's PRs add
+   no line. The list starts with this PR; older maintenance is not reconstructed.
+   Why at the end: the top of the file stays the newest version, so the "top heading" rule and anything that reads
+   the version headings (the planned "What's new" page) are untouched and stop at `## Maintenance`; and a dated list
+   with no numbers cannot be mistaken for an `[Unreleased]` section, which stays banned.
+   The check and `tests/app/test_version.py` hold the list's shape (one section, last, dated lines, newest first)
+   and never count it as a version heading. They do not check that a PR without a version added its line.
+3. **Pipeline changes that visitors notice** (new or corrected data on the site): "Yes", they count as visible:
+   `feature/` or `fix/`, with a version. The bump to `pyproject.toml` deploys the app, so the footer shows the
+   number; the data itself arrives with the next pipeline run. The check does not force this (a pipeline-only PR
+   that leaves `pyproject.toml` alone reaches no app file and is skipped). Not chosen: versions for app changes only.
+4. **Tags:** "Keep". `merge.yml` tags the deployed commit `v<version>` after a successful deploy when that tag does
+   not exist yet, using the workflow's own token with `contents: write` on that one job and no new secret. An
+   existing tag is never moved.
+
+**Still open, not put to the owner:** whether the check should require a Maintenance line from a PR without a
+version (today it does not; see Revisit when).
 
 ## Evidence
 - `pipeline/ingestion/tests/test_version_check.py`: the three prefixes and their steps; wrong and missing steps; a
   clash (the second PR fails against the moved `main` and passes after re-bumping); `[Unreleased]` anywhere; the top
   heading's version, date and entries; stale, future and out-of-order dates; the lockfile; Windows line endings; the
-  repo's own files.
+  repo's own files; the Maintenance list (never a version heading or a version's entries, does not satisfy a
+  `feature/` PR, must be one section below the versions with dated lines newest first).
 - `pipeline/ingestion/tests/test_pr_changes.py`: `reaches_app` uses the same expression `merge.yml` greps with.
 - `tests/app/test_version.py`: the footer shows `pyproject.toml`'s version, which is the top changelog heading.
 - Not verified: the workflows themselves. They cannot run locally; the first PR after this one is their first real
@@ -86,7 +100,9 @@ As implemented:
   ruleset. Skipped runs count as passing, so adding it does not block other PRs.
 - The branch prefix now carries meaning that CI acts on: a visible change on a `chore/` branch escapes the check.
   Review catches it, as it catches a wrong prefix today.
-- Dependabot PRs (`dependabot/…`) set no version.
+- Dependabot PRs (`dependabot/…`) set no version and add no Maintenance line.
+- The Maintenance list relies on the author remembering the line; nothing fails without it. Two open PRs that both
+  add a line at its top conflict in `CHANGELOG.md`, as two version headings do, and the second resolves it by hand.
 
 ## Revisit when
 - Version clashes become frequent (more than one re-bump a week), or a re-bump is forgotten and a merge is blocked
@@ -95,6 +111,10 @@ As implemented:
   numbers, e.g. it groups by date and nobody reads the number: reconsider dated releases without numbers.
 - Visible changes keep arriving on `chore/` or `refactor/` branches without a version: make the check look at what
   changed (e.g. `app/`, `assets/`, `static/`) instead of the prefix.
+- Maintenance lines are often forgotten, or the list is not read: either require a line from every PR without a
+  version (the check can tell, from the diff against `main`), or drop the list for the commits on `main`.
+- Maintenance-line conflicts between open PRs become a nuisance: consider one file per entry, or generating the
+  list from merged PR titles.
 - More than one person merges regularly: the date rule and the clash rule were written for one maintainer.
 
 ## Related

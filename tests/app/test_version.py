@@ -2,7 +2,8 @@
 
 Scope: the version is pyproject.toml's and matches the newest heading of CHANGELOG.md (so a pull request cannot set
 it in one and forget the other) and the lockfile; the changelog has no [Unreleased] section and every version heading
-carries a real date, newest first; the build stamp is read only when git has filled it
+carries a real date, newest first; the Maintenance list (work visitors would not notice, no versions) is one section
+below every version heading with dated lines, newest first; the build stamp is read only when git has filled it
 in, and git does fill it in when it archives the commit (which is how every deploy is made); the footer is on every
 page, links to the changelog and never shows an unfilled placeholder.
 """
@@ -36,6 +37,25 @@ def test_version_is_the_newest_changelog_heading_and_the_lockfile():
     assert [v for v, _ in released] == sorted((v for v, _ in released), key=lambda v: tuple(map(int, v.split("."))), reverse=True)
     lock = tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))
     assert next(p["version"] for p in lock["package"] if p["name"] == "sattrack") == version
+
+
+def test_maintenance_list_sits_below_the_versions_with_dated_lines_newest_first():
+    """D-089: pull requests without a version leave one dated line under `## Maintenance`. It is the last section, so
+    the top of the file is always the newest version and a reader of the versions stops before it."""
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    parts = re.split(r"^## Maintenance[ \t]*$", changelog, flags=re.M)
+    assert len(parts) == 2, "one `## Maintenance` section"
+    versions, maintenance = parts
+    assert re.search(r"^## \[\d+\.\d+\.\d+\]", versions, flags=re.M) and not re.search(r"^## ", maintenance, flags=re.M)
+    lines = [line for line in maintenance.splitlines() if line.startswith(("- ", "* "))]
+    assert lines
+    dates = []
+    for line in lines:
+        m = re.fullmatch(r"- (\d{4}-\d{2}-\d{2}): \S.*", line)
+        assert m, line
+        assert not re.search(r"\bv?\d+\.\d+\.\d+ - \d{4}", line), f"no version heading in a Maintenance line: {line}"
+        dates.append(date.fromisoformat(m[1]))
+    assert dates == sorted(dates, reverse=True)
 
 
 def test_build_stamp_is_read_only_when_git_has_filled_it_in():

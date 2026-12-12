@@ -113,6 +113,53 @@ def test_the_date_is_the_merge_day_stale_dates_warn_and_impossible_ones_fail():
     assert run(text=changelog(when="2026-12-12"), today=None) == (True, [], [])                   # no clock, no warning
 
 
+MAINTENANCE = "\n## Maintenance\n\nWork a visitor would not notice.\n\n- 2026-12-14: Tidied the CI pins (#160)\n- 2026-12-12: Started this list (#156)\n"
+
+
+def test_a_maintenance_list_below_the_versions_changes_nothing_for_a_version_pr():
+    for branch, version in (("feature/x", "2.4.0"), ("fix/x", "2.3.1"), ("major/x", "3.0.0")):
+        assert run(branch, version=version, text=changelog(version) + MAINTENANCE) == (True, [], [])
+    found = vc.headings(changelog() + MAINTENANCE)
+    assert [h["label"] for h in found] == ["2.4.0", "2.3.0", "2.2.0"]                  # Maintenance is not a version
+    assert "Maintenance" not in found[-1]["body"] and "#160" not in found[-1]["body"]  # nor part of the oldest one's entries
+    assert vc.maintenance_lines(changelog() + MAINTENANCE) == [
+        (date(2026, 12, 14), "- 2026-12-14: Tidied the CI pins (#160)"), (date(2026, 12, 12), "- 2026-12-12: Started this list (#156)")]
+    assert vc.maintenance_lines(changelog()) is None and vc.maintenance_problems(changelog()) == []
+
+
+def test_a_maintenance_line_does_not_stand_in_for_a_version_heading():
+    """A feature/ pull request that only added a Maintenance line: no bump, no heading. It fails like any other."""
+    applies, errors, _ = run(version="2.3.0", text=OLD + MAINTENANCE)
+    assert applies and "still main's (2.3.0)" in errors[0] and "top heading is `## [2.3.0]" in errors[1]
+    # bumped, but the entry was put under Maintenance instead of a `## [2.4.0]` heading
+    _, errors, _ = run(version="2.4.0", text=OLD + MAINTENANCE)
+    assert any("top heading is `## [2.3.0] - 2026-12-12`" in e and "## [2.4.0]" in e for e in errors)
+    # a version's entries can't be borrowed from the Maintenance list below it
+    borrowed = "## [2.4.0] - 2026-12-14\n" + MAINTENANCE
+    assert any("no entries" in e for e in run(text=borrowed)[1])
+
+
+def test_a_pr_without_a_version_that_adds_a_maintenance_line_is_skipped():
+    for branch in ("chore/x", "docs/x", "refactor/x", "test/x"):
+        applies, errors, warnings = run(branch, version="2.3.0", text=OLD + MAINTENANCE)
+        assert (applies, errors) == (False, []) and "no version needed" in warnings[0]
+
+
+def test_maintenance_must_be_one_section_below_the_versions_with_dated_lines_newest_first():
+    on_top = "## Maintenance\n\n- 2026-12-14: Tidied (#160)\n\n" + changelog()
+    assert any("below `## Maintenance`" in e for e in run(text=on_top)[1])
+    assert vc.headings(on_top)[0]["label"] == "2.4.0"                                   # still not mistaken for the top version
+    assert any("more than one" in e for e in run(text=changelog() + MAINTENANCE + MAINTENANCE)[1])
+    for bad in ("- Tidied the CI pins (#160)", "- 14 Dec 2026: Tidied", "- 2026-02-30: Tidied", "- 2026-12-14 Tidied", "- 2026-12-14:"):
+        text = changelog() + MAINTENANCE.replace("- 2026-12-14: Tidied the CI pins (#160)", bad)
+        assert any("should read `- YYYY-MM-DD: what was done (#PR)`" in e for e in run(text=text)[1]), bad
+    oldest_first = changelog() + "\n## Maintenance\n\n- 2026-12-12: Started (#156)\n- 2026-12-14: Tidied (#160)\n"
+    assert any("not newest first" in e for e in run(text=oldest_first)[1])
+    same_day = changelog() + "\n## Maintenance\n\n- 2026-12-14: One (#161)\n- 2026-12-14: Two (#160)\n"
+    assert run(text=same_day) == (True, [], [])
+    assert any("[Unreleased]" in e for e in run(text=changelog() + MAINTENANCE + "\n## [Unreleased]\n")[1])
+
+
 def test_the_lockfile_must_carry_the_version():
     assert any("run `uv lock`" in e for e in run(lock="2.3.0")[1])
     assert run(lock="2.4.0")[1] == [] and run(lock=None)[1] == []
@@ -154,6 +201,7 @@ def test_the_repo_itself_passes_as_a_feature_after_the_version_before():
     text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     found = vc.headings(text)
     assert found[0]["label"] == version and all(h["date"] for h in found)
+    assert vc.maintenance_lines(text) and vc.maintenance_problems(text) == []
     previous = vc.parse_version(found[1]["label"])
     branch = next(p for p, kind in vc.KINDS.items() if vc.next_version(previous, kind) == vc.parse_version(version)) + "x"
     lock = vc.lock_version((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))

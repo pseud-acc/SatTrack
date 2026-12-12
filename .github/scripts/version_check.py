@@ -11,7 +11,12 @@ It then fails unless:
   (b) the first `## [...]` heading of CHANGELOG.md is `## [that version] - YYYY-MM-DD` with a real date, not earlier
       than the heading below it and not after tomorrow, with at least one entry, and main's version still has its
       heading;
-  (c) CHANGELOG.md has no `[Unreleased]` heading.
+  (c) CHANGELOG.md has no `[Unreleased]` heading;
+  (d) the `## Maintenance` list, if there is one, is well formed: one section, below every version heading, each
+      line `- YYYY-MM-DD: what`, newest first.
+The Maintenance list is where pull requests WITHOUT a version leave a dated line. It is never a version heading: it
+cannot be the "top heading" of (b) and does not stand in for main's. Whether a pull request without a version added
+its line is not checked.
 A date that is not today's is a warning, never a failure: the date is the merge day, and a pull request may be
 checked days before it merges.
 
@@ -31,6 +36,9 @@ from pathlib import Path
 KINDS = {"feature/": "minor", "fix/": "patch", "major/": "major"}
 HEADING = re.compile(r"^##[ \t]*\[(?P<label>[^\]]*)\](?P<rest>.*)$", re.M)
 UNRELEASED = re.compile(r"^#{1,6}[ \t]*\[?[ \t]*unreleased\b", re.M | re.I)
+SECTION = re.compile(r"^##[ \t]+\S.*$", re.M)                 # any second-level heading: ends a version's entries
+MAINTENANCE = re.compile(r"^##[ \t]+Maintenance[ \t]*$", re.M | re.I)
+MAINTENANCE_LINE = re.compile(r"[-*] (\d{4}-\d{2}-\d{2}): \S.*")
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 
 
@@ -81,9 +89,53 @@ def headings(changelog):
             when = date.fromisoformat(rest[1]) if rest else None
         except ValueError:
             when = None
-        body = text[m.end():found[i + 1].start() if i + 1 < len(found) else len(text)]
+        following = SECTION.search(text, m.end())   # the next heading of any kind, e.g. `## Maintenance`
+        body = text[m.end():following.start() if following else len(text)]
         out.append({"label": m["label"].strip(), "date": when, "line": m[0].strip(), "body": body})
     return out
+
+
+def maintenance_lines(changelog):
+    """The Maintenance list's lines as [(date or None, text)], in file order; None when there is no such section."""
+    text = changelog.replace("\r\n", "\n")
+    start = MAINTENANCE.search(text)
+    if not start:
+        return None
+    following = SECTION.search(text, start.end())
+    out = []
+    for line in text[start.end():following.start() if following else len(text)].split("\n"):
+        if not re.match(r"[ \t]*[-*] ", line):
+            continue
+        m = MAINTENANCE_LINE.fullmatch(line.strip())
+        try:
+            out.append((date.fromisoformat(m[1]) if m else None, line.strip()))
+        except ValueError:
+            out.append((None, line.strip()))
+    return out
+
+
+def maintenance_problems(changelog):
+    """What is wrong with the `## Maintenance` list, as messages; [] when it is fine or absent."""
+    text = changelog.replace("\r\n", "\n")
+    sections = list(MAINTENANCE.finditer(text))
+    if not sections:
+        return []
+    problems = []
+    if len(sections) > 1:
+        problems.append("CHANGELOG.md has more than one `## Maintenance` section: keep one, at the end of the file")
+    below = HEADING.search(text, sections[0].end())
+    if below:
+        problems.append(f"CHANGELOG.md has `{below[0].strip()}` below `## Maintenance`: version headings go above it, "
+                        "newest at the top; Maintenance stays last")
+    lines = maintenance_lines(changelog)
+    for when, line in lines:
+        if when is None:
+            problems.append(f"CHANGELOG.md's Maintenance line `{line[:60]}` should read `- YYYY-MM-DD: what was done (#PR)` "
+                            "with a real date")
+    dates = [when for when, _ in lines if when]
+    if dates != sorted(dates, reverse=True):
+        problems.append("CHANGELOG.md's Maintenance list is not newest first: add new lines at its top")
+    return problems
 
 
 def check(branch, reaches_app, base_version, version, changelog, lock=None, today=None):
@@ -146,6 +198,9 @@ def check(branch, reaches_app, base_version, version, changelog, lock=None, toda
     if parse_version(top["label"]) == want and not any(parse_version(h["label"]) == base for h in found[1:]):
         errors.append(f"CHANGELOG.md no longer has main's `## [{show(base)}]` heading below the new one: add a heading, "
                       "don't rename the last one")
+
+    # (d) the Maintenance list, where pull requests without a version leave a line: well formed, never a version
+    errors.extend(maintenance_problems(changelog))
     return True, errors, warnings
 
 

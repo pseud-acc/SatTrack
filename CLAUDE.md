@@ -65,10 +65,12 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   own version, because merging is releasing. `feature/` takes the next minor number, `fix/` the next patch, `major/`
   the next major, counted from `main`: set it in `pyproject.toml`, run `uv lock`, and put the entries under a new
   `## [x.y.z] - YYYY-MM-DD` heading at the top of `CHANGELOG.md`, dated the day it merges. There is no `[Unreleased]`
-  section. `docs/`, `test/`, `chore/`, `refactor/` and pipeline-, infra- or CI-only PRs set no version and add no
-  changelog entry; their record is the PR title and description. The PR check "version / version + changelog"
-  (`.github/scripts/version_check.py`) and `tests/app/test_version.py` enforce it. If another PR merges first with
-  the same number, update the branch and take the next one.
+  section. `docs/`, `test/`, `chore/`, `refactor/` and pipeline-, infra- or CI-only PRs that visitors won't notice
+  set no version: they add one line, `- YYYY-MM-DD: what (#PR)`, at the top of the `## Maintenance` list at the end
+  of `CHANGELOG.md`. A pipeline change visitors will notice is a `feature/` or `fix/` with a version. The PR check
+  "version / version + changelog" (`.github/scripts/version_check.py`) and `tests/app/test_version.py` enforce the
+  version rules and the list's format (not that a line was added). If another PR merges first with the same number,
+  update the branch and take the next one.
 - Commit only verified work. When an assumption turns out wrong, stop and write up options in the PR rather
   than working around it.
 - Record every architecture decision in `docs/DECISIONS.md` (context, decision, why, rejected options,

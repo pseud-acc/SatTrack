@@ -194,7 +194,7 @@ helpers. The pipeline's checks (ingestion tests, dbt parse, the dbt style rules)
 | [docs/architecture.md](docs/architecture.md) | How the pipeline, AWS, GitHub, Heroku and the publishers connect |
 | [docs/app-data-contract.md](docs/app-data-contract.md) | The files the pipeline publishes and the app reads |
 | [Column documentation](https://pseud-acc.github.io/SatTrack/) | Every column's definition and source, with the data model |
-| [CHANGELOG.md](CHANGELOG.md) | What changed in each version, and how versions are set |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version, how versions are set, and a dated list of maintenance work |
 | [CLAUDE.md](CLAUDE.md) | Commands and working rules, for people and coding assistants |
 
 ## Contributing
@@ -206,8 +206,8 @@ Issues and pull requests are welcome.
 - **Tests** come with every change, and the required checks must pass before a merge.
 - **Changes a visitor would notice** (`feature/`, `fix/`, `major/`) set their own version: the next number in
   `pyproject.toml` and a dated heading with the entries at the top of [CHANGELOG.md](CHANGELOG.md), because a merge
-  goes live at once. A check on the pull request confirms it. Other pull requests set no version. The rule is in the
-  changelog's "How versions work".
+  goes live at once. A check on the pull request confirms it. Other pull requests set no version
+  and add one dated line to the changelog's Maintenance list. The rule is in the changelog's "How versions work".
 - **Decisions** about architecture or data are recorded in [docs/DECISIONS.md](docs/DECISIONS.md), in the pull
   request that makes them.
 - **Data rules:** take data only from its original publisher, keep the credits and the conjunction caution, and

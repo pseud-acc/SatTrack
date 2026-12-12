@@ -1840,7 +1840,7 @@ owner downloaded it on 12 Dec: 29 yearly zips (2004 to 2025) of two-line element
 truncated and are being fetched again one at a time. Not verified: S3's price (in the record).
 
 ## D-089 Each pull request that visitors would notice sets its own version; no "Unreleased" section
-**Status:** Accepted, 2026-12-12 (owner), for the rule; four details are proposed, not yet put to the owner (below).
+**Status:** Accepted, 2026-12-12 (owner): the rule, and four follow-up points answered the same day (below).
 **Component:** `CHANGELOG.md`, `pyproject.toml`, the PR check `version / version + changelog`
 (`.github/scripts/version_check.py`). Record: [D-089](decisions/D-089-version-per-visible-pr.md). Supersedes D-066
 in part (when the version changes).
@@ -1853,7 +1853,8 @@ the site? I think how changes are documented and assigned to app version needs t
 **Decision.** The owner chose "Each user-visible PR sets its version": `feature/` sets the next minor number, `fix/`
 the next patch, `major/` the next major, in `pyproject.toml` and `uv.lock`, with its entries under a new dated heading
 at the top of `CHANGELOG.md`. No `[Unreleased]` section. `docs/`, `test/`, `chore/` and `refactor/` PRs set no
-version. A PR check enforces it for PRs whose files reach the app. 2.3.0 is cut from everything that was Unreleased.
+version and add one dated line to a `## Maintenance` list at the end of the changelog. A PR check enforces the
+version rules for PRs whose files reach the app. 2.3.0 is cut from everything that was Unreleased.
 
 **Why.** Merging is releasing, so the version in the footer should be the version that is live, and nothing that is
 live should be called unreleased.
@@ -1865,9 +1866,12 @@ a routine release cut (changes stay "unreleased but live" between cuts).
 and the second, which must be up to date with `main` to merge, fails the check and takes the next. The check is
 required only once the owner adds it to the `protect-main` ruleset.
 
-**Proposed, not yet put to the owner.** The date is the merge day (CI warns on a stale date, fails only on an
-impossible one). PRs without a version add nothing to the changelog; the PR itself is the record. A pipeline change
-visitors notice counts as visible and sets a version. `merge.yml` tags `v<version>` after a successful deploy.
+**Follow-up points, answered by the owner on 12 Dec 2026.** A heading date that is not the merge day: "Warn only"
+(CI fails only on an impossible date). Notes for PRs without a version: "A 'Maintenance' list" in the changelog
+(chosen over the draft's recommendation of none): one section below every version heading, one dated line per PR,
+newest first, no version numbers, never read as a version. A pipeline change visitors notice takes a version:
+"Yes". Automatic tags (`merge.yml` tags `v<version>` after a successful deploy): "Keep". Still open: whether CI
+should require the Maintenance line; it does not.
 
 **Evidence.** `pipeline/ingestion/tests/test_version_check.py`, `test_pr_changes.py`, `tests/app/test_version.py`.
 The workflows have not run: they cannot run locally.

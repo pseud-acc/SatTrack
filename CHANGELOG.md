@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Every merge of app files to `main` goes live on www.sattrackapp.com at once, so a change is released the moment its
 pull request merges. Each pull request that changes what visitors see or use therefore sets its own version (D-089).
-There is no `[Unreleased]` section: nothing in this file is waiting for a release.
+There is no `[Unreleased]` section: nothing in this file is waiting for a release. Work a visitor would not notice
+is listed by date, without a version, under [Maintenance](#maintenance) at the end of this file.
 
 **The branch prefix says what the pull request does to the version:**
 
@@ -18,7 +19,7 @@ There is no `[Unreleased]` section: nothing in this file is waiting for a releas
 | `feature/` | Something new that visitors can see or use | MINOR: 2.3.0 → 2.4.0 | `feature/satellite-pass-predictor` |
 | `fix/` | A correction to something visitors see or use | PATCH: 2.3.0 → 2.3.1 | `fix/csv-export-encoding` |
 | `major/` | A change that breaks links, downloads or data that people rely on | MAJOR: 2.3.0 → 3.0.0 | `major/new-link-format` |
-| `docs/`, `test/`, `chore/`, `refactor/` | Nothing a visitor would notice: documentation, tests, upkeep, dependency updates, tidying code, and pipeline, infrastructure or CI work with no effect on the site | None | `chore/update-ci-pins` |
+| `docs/`, `test/`, `chore/`, `refactor/` | Nothing a visitor would notice: documentation, tests, upkeep, dependency updates, tidying code, and pipeline, infrastructure or CI work with no effect on the site | None: one line under Maintenance | `chore/update-ci-pins` |
 
 **A `feature/`, `fix/` or `major/` pull request:**
 
@@ -40,11 +41,15 @@ commit and day that is live.
 branch is up to date with `main`; once it is, the check fails because its number is no longer a step up. It takes the
 next number, moves its heading above the one that just merged, sets the date, and pushes again.
 
-**Pull requests that set no version** (`docs/`, `test/`, `chore/`, `refactor/`) add nothing to this file. Their
-record is the pull request's title and description, which become the commit on `main`, and `docs/DECISIONS.md` for
-decisions. If such a pull request turns out to change what visitors see, it is a `fix/` or a `feature/`: rename the
-branch and set a version. The same goes for a pipeline change that visitors will notice (new or corrected data on the
-site): it is a `feature/` or `fix/` and sets a version like any other.
+**Pull requests that set no version** (`docs/`, `test/`, `chore/`, `refactor/`, and pipeline, infrastructure or CI
+work that visitors won't notice) add one line at the top of the [Maintenance](#maintenance) list at the end of this
+file: `- YYYY-MM-DD: what was done (#PR number)`, dated the day it merges, newest first. They add no version and no
+`## [x.y.z]` heading, and a Maintenance line never stands in for one. The version headings stay the visitor's list:
+anything that reads this file for "what's new" reads those and stops at Maintenance. Dependabot's own pull requests
+add no line; their commits on `main` are the record. If a pull request without a version turns out to change what
+visitors see, it is a `fix/` or a `feature/`: rename the branch and set a version. The same goes for a pipeline
+change that visitors will notice (new or corrected data on the site): it is a `feature/` or `fix/` and sets a version
+like any other.
 
 The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b7c7b · 12 Dec 2026"). The version is
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
@@ -291,3 +296,12 @@ The Cesium globe, the redesigned filter panel, the new home page, Explore pages 
 ### Fixed
 - Filter toggle drop-down functionality
 - Mobile zoom interactions
+
+## Maintenance
+
+Work a visitor would not notice: documentation, tests, upkeep, tidying code, and pipeline, infrastructure and CI
+changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
+numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
+maintenance is in the versions above and in the commits on `main`.
+
+- 2026-12-12: Each pull request that visitors would notice now sets its own version, and a check on the pull request confirms it; 2.3.0 was cut from everything that was live but still listed as "Unreleased"; this list started (D-089) (#156)
