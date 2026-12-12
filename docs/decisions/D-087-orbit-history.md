@@ -3,8 +3,8 @@
 **Status:** Proposed; the owner decided choices 1 to 6 and the sequencing (choice 8) on 12 Dec 2026 (see "Owner's
 decisions"); the app's history-file design (choice 7) is its own later decision; the record as a whole is not yet
 accepted ·
-**Date:** 2026-12-12, decisions the same day · **PRs:** none yet (branch `docs/d-087-orbit-history`, record only; nothing is built, no
-infrastructure is changed, Space-Track was not called)
+**Date:** 2026-12-12, decisions the same day · **PRs:** #151 (record only; nothing is built. The one
+infrastructure change so far is the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call)
 **Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
 and its access and lifecycle rules (`infra/aws/sattrack-core.yaml`), the state script (`infra/state/sattrack_state.py`),
 new dbt models in the tracking unit, a new per-object app dataset (`element_history` in `docs/app-data-contract.md`),
