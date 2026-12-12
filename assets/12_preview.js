@@ -37,7 +37,8 @@
     // Day/night shading and the star field on the tracker's globe: on unless switched off
     var look = {};
     // (12 Dec) the sky is a choice of pictures; the Moon and the rim of air are extras, off unless switched on
-    var CHOICES = { daynight: ["on", "off"], sky: SKIES, moon: ["off", "on"], rim: ["off", "on"] };
+    var CHOICES = { daynight: ["on", "off"], sky: SKIES, moon: ["off", "on"], rim: ["off", "on"],
+                    inactive: ["blue", "grey"] };   // (12 Dec) the colour of inactive objects' dots: a trial
     Object.keys(CHOICES).forEach(function (key) {
       var allowed = CHOICES[key], v = query.get(key);
       if (allowed.indexOf(v) < 0) v = stored(key);
@@ -49,7 +50,7 @@
     if (window.sattrackViewer && window.sattrackViewer.setLook) {
       window.sattrackViewer.setLook({ daynight: look.daynight === "on", sky: look.sky, moon: look.moon === "on", rim: look.rim === "on" });
     }
-    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, moon: look.moon, rim: look.rim,
+    return { theme: theme, font: font, daynight: look.daynight, sky: look.sky, moon: look.moon, rim: look.rim, inactive: look.inactive,
              hide: query.get("preview") === "off" };
   }
 
@@ -65,7 +66,7 @@
         var url = new URL(location.href);
         url.searchParams.delete(key);        // the address no longer overrides the choice
         history.replaceState(null, "", url.toString());
-        if (key === "theme") location.reload(); else apply();
+        if (key === "theme" || key === "inactive") location.reload(); else apply();
       });
     });
   }

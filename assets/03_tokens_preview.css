@@ -80,3 +80,6 @@ html[data-font="plex"] { --st-font: "IBM Plex Sans", "Segoe UI", system-ui, -app
   border: 1px solid var(--st-control); border-radius: var(--st-r); padding: 4px 6px; }
 .st-preview-note { margin: 0; color: var(--st-muted); line-height: 1.35; }
 @media (max-width: 767.98px) { .st-preview { margin-left: auto; } .st-preview-box { left: auto; right: 0; } }
+
+/* PREVIEW ONLY (12 Dec 2026): a trial colour for inactive objects, so they are not taken for stars. D-050 sets the grey. */
+html[data-inactive="blue"] { --st-inactive: #56b4e9; }

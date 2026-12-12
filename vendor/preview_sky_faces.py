@@ -36,7 +36,7 @@ SETS = {
 # star is never taken for one), how far the Milky Way's dust lanes are deepened, how far its fine detail is
 # sharpened, and its red, green, blue tint). Done on the map before it is cut into faces, so no face edge shows.
 # Sets not listed here are left as the source has them.
-SHARP = {"nasa-crisp": (1.6, 2.0, 0.42, 1.0, 1.2, (1.25, 0.88, 0.68))}
+SHARP = {"nasa-crisp": (1.6, 2.0, 0.42, 1.4, 2.2, (1.4, 0.8, 0.5))}
 
 
 def wrapped_blur(img, sigma):
