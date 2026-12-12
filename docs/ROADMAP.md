@@ -1,6 +1,6 @@
 # SatTrack improvement plan
 
-> **For Claude Code.** This is the working improvement plan for SatTrack (`pseud-acc/SatTrack`). Work through phases in order unless told otherwise. Each phase is sized for **~5 hours/week** of the owner's time; treat each numbered task as roughly one PR. Read the "Working rules" before starting any task.
+> **For Claude Code.** This is the working improvement plan for SatTrack (`pseud-acc/SatTrack`). Work through phases in order unless told otherwise. Each phase is planned at **10 to 15 hours a week** of the owner's time (revised on 12 Dec 2026 from about 5); treat each numbered task as roughly one PR. Read the "Working rules" before starting any task.
 
 ---
 
@@ -45,7 +45,7 @@ The hour totals in "Timeline" below were last reconciled on 28 Nov 2026 and are 
 
 ## Capability plan
 
-Where SatTrack is today in each area, what it should do, and the work to get there. Hours are rough owner-time estimates at the current pace.
+Where SatTrack is today in each area, what it should do, and the work to get there. Hours are rough estimates of the owner's time.
 
 | Area | SatTrack today | Target | Work | Phase | Est. h |
 |---|---|---|---|---|---|
@@ -73,20 +73,22 @@ Where SatTrack is today in each area, what it should do, and the work to get the
 
 ---
 
-## Timeline at ~5 h/week
+## Timeline at 10 to 15 h/week
 
-| Phase | Theme | Est. hours | Est. weeks |
+The pace was revised on 12 Dec 2026 from about 5 hours a week (owner: "the hours per week are closer to 10-15 hours considering how fast the app has developed"). No task's hour estimate changed; only the weeks were recomputed, each shown as a range from 15 h a week to 10 h a week. They are estimates.
+
+| Phase | Theme | Est. hours | Est. weeks (at 15 h to at 10 h a week) |
 |---|---|---|---|
-| 0 | Housekeeping & guardrails | 12 (done) | 2–3 |
-| 1 | OMM propagation | 8 (done) | 2 |
-| 2 | Client data contract + filter spec | 11.5 (incl. 2.4, the one task left) | 2–3 |
-| 3 | Cesium migration | 85.5 (spike 3.1: 3, done; core 63.5 incl. 3.3a/3.3b, 3.7, 3.12, 3.13; extensions 19 incl. 3.14; +15% buffer → ~98) | 18–20 |
-| 4 | Freshness & SupGP | 12 | 3 |
-| 5 | Detail enrichment | 14 (incl. 5.4, 5.5 and the optional 5.3) | 3 |
-| 6 | Natural-language query | 20 (+25% buffer → 25); needs re-estimating after the wider scope of 12 Dec 2026 | 4–5 |
+| 0 | Housekeeping & guardrails | 12 (done) | about 1 |
+| 1 | OMM propagation | 8 (done) | under 1 |
+| 2 | Client data contract + filter spec | 11.5 (incl. 2.4, the one task left) | about 1 |
+| 3 | Cesium migration | 85.5 (spike 3.1: 3, done; core 63.5 incl. 3.3a/3.3b, 3.7, 3.12, 3.13; extensions 19 incl. 3.14; +15% buffer → ~98) | 7–10 |
+| 4 | Freshness & SupGP | 12 | about 1 |
+| 5 | Detail enrichment | 14 (incl. 5.4, 5.5 and the optional 5.3) | 1–1.5 |
+| 6 | Natural-language query | 20 (+25% buffer → 25); needs re-estimating after the wider scope of 12 Dec 2026 | 2–2.5 |
 | 7 | Backlog (pick as wanted) | — | — |
 
-Each phase's hours are the sum of its task estimates, done tasks included; the plan adds the stated buffers (Phase 3 +15%, Phase 6 +25%). To the end of Phase 6 that is **163 h of estimates, ~181 h with the buffers: roughly 36 weeks (~8 months) at 5 h a week**, of which ~56 h was done when this was written (Phases 0 and 1, 2.1 to 2.3, 3.1, 3.2, 3.8 and 3.12; see "Status at 12 Dec 2026" for what has merged since), leaving ~121 h with the buffers (~24 weeks). On 26 Nov 2026 3.3 was split into 3.3a and 3.3b (~11 h against ~6 h, D-048) and the constellation and system filters were added as 3.14 (~3 h, D-047). It includes the tasks added by the review, the Phase 3 scope set after the Cesium spike (D-028; 93 h as originally written) and the design and "Colour by" tasks added on 24 Nov 2026 (3.12, 3.13; D-044, D-045). Phases 4 and 5 are independent of 3 and can be swapped in if Cesium work stalls. On 28 Nov 2026 3.4 grew to ~13 h (detail dataset, citation, share link, GEO longitude), 5.5 was added (~2 h), and 5.4, 5.5, 5.3 and 7.5 were moved straight after 3.4 for the analyst and journalist audience; 7.4 rose to ~6–8 h, behind a coverage check.
+Each phase's hours are the sum of its task estimates, done tasks included; the plan adds the stated buffers (Phase 3 +15%, Phase 6 +25%). To the end of Phase 6 that is **163 h of estimates, ~181 h with the buffers: an estimated 12 weeks at 15 h a week to 18 weeks at 10 h a week (about 3 to 4 months)**, of which ~56 h was done when this was written (Phases 0 and 1, 2.1 to 2.3, 3.1, 3.2, 3.8 and 3.12; see "Status at 12 Dec 2026" for what has merged since), leaving ~121 h with the buffers (an estimated 8 weeks at 15 h a week to 12 weeks at 10 h a week; the ~121 h is the figure of 28 Nov 2026 and is not recomputed for what has merged since, nor for the items added on 12 Dec 2026). On 26 Nov 2026 3.3 was split into 3.3a and 3.3b (~11 h against ~6 h, D-048) and the constellation and system filters were added as 3.14 (~3 h, D-047). It includes the tasks added by the review, the Phase 3 scope set after the Cesium spike (D-028; 93 h as originally written) and the design and "Colour by" tasks added on 24 Nov 2026 (3.12, 3.13; D-044, D-045). Phases 4 and 5 are independent of 3 and can be swapped in if Cesium work stalls. On 28 Nov 2026 3.4 grew to ~13 h (detail dataset, citation, share link, GEO longitude), 5.5 was added (~2 h), and 5.4, 5.5, 5.3 and 7.5 were moved straight after 3.4 for the analyst and journalist audience; 7.4 rose to ~6–8 h, behind a coverage check.
 
 ---
 
@@ -98,7 +100,7 @@ Each phase's hours are the sum of its task estimates, done tasks included; the p
 - **Space-Track quota**: GP at most once per hour. Never add loops or retries that could exceed this. No credentials in code, logs or the public Actions log.
 - **Infra** (`infra/`, `.github/workflows/`): propose changes in the PR description; do not deploy or alter AWS resources without the owner's explicit go-ahead.
 - **Tests**: add/extend tests with each change; parity tests for anything that changes satellite positions.
-- **Keep PRs small** (one task each) so they fit a 5-hour week, including review.
+- **Keep PRs small** (one task each) so that each fits within a week of the owner's time (10 to 15 hours since 12 Dec 2026), including review.
 - When a task's assumption turns out wrong (e.g. a library lacks a feature), stop and write up options in the PR rather than working around it silently.
 - **Accessibility** (owner, 28 Nov 2026: essential, for every task): everything works from the keyboard with a visible focus; controls have names a screen reader can read; text meets WCAG AA contrast and colour is never the only signal (colour-blind-safe palettes); tap targets are at least 24 px (WCAG 2.2); motion respects `prefers-reduced-motion`. Check these in the PR for anything a visitor sees.
 - **UX choices** are discussed with the owner and tried on a laptop and a phone before they're decided (owner, 28 Nov 2026). Keep the app sleek and uncluttered: one panel open at a time, nothing shown that wasn't asked for, depth inside sections that open.
