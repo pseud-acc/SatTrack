@@ -71,9 +71,9 @@ Parameters:
     Description: Days a superseded version of the warehouse, state and app objects is kept for rollback.
   RawHistoryDays:
     Type: Number
-    Default: 91
+    Default: 400
     MinValue: 1
-    Description: Days raw-history parquet files are kept (pipeline retention is 90 days; one day of margin).
+    Description: Days raw-history parquet files are kept. 400 since 12 Dec 2026 (D-087 stopgap, so raw GP copies outlive the orbit history seed); 91 before and after (pipeline retention 90 days plus a day of margin).
   LogDays:
     Type: Number
     Default: 90

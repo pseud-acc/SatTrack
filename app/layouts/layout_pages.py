@@ -218,7 +218,7 @@ def faq_items():
                   dcc.Link("Sources", href="/sources", className="st-home-link"), "."])]),
         ("How accurate are the positions?",
          [html.P("Positions are worked out with the SGP4 model from the latest public element set for each object, "
-                 "updated daily; the tracker shows how old each element set is. They are good for seeing where "
+                 "updated every six hours; the tracker shows how old each element set is. They are good for seeing where "
                  "things are, and must not be used for conjunction (collision) assessment.")]),
     ]
 
