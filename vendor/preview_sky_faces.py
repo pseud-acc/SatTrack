@@ -29,14 +29,16 @@ SETS = {
     "nasa-stars": (0.45, 0.0, 1.7, 0.8),     # the catalogue stars alone
     "nasa-calm": (0.45, 0.07, 1.7, 0.8),     # the stars with the Milky Way as a faint band
     "nasa-full": (0.8, 0.28, 2.2, 0.95),     # the Milky Way about as it looks in a long-exposure photograph
-    "nasa-crisp": (0.5, 0.17, 1.9, 0.85),    # small dim stars, the Milky Way defined but dimmer than "full" (SHARP)
+    "nasa-crisp": (0.5, 0.28, 2.2, 0.95),    # small dim stars, the Milky Way as bright as in "full" (SHARP)
 }
 # name -> (power that shrinks each star and drops the faintest, how far each star is tightened to a point, the
 # brightest a star may be drawn (0 to 1 on screen: kept under the grey of an inactive object's dot, #7d8aa0, so a
 # star is never taken for one), how far the Milky Way's dust lanes are deepened, how far its fine detail is
 # sharpened, and its red, green, blue tint). Done on the map before it is cut into faces, so no face edge shows.
 # Sets not listed here are left as the source has them.
-SHARP = {"nasa-crisp": (1.6, 2.0, 0.42, 1.4, 2.2, (1.4, 0.8, 0.5))}
+# The last value is the share of the sky, darkest first, whose glow is taken down to black, so the sky away from the
+# Milky Way stays dark and free of grain.
+SHARP = {"nasa-crisp": (1.6, 2.0, 0.42, 0.5, 1.0, (1.15, 0.93, 0.8), 45)}
 
 
 def wrapped_blur(img, sigma):
@@ -91,13 +93,14 @@ def main():
             continue
         star_layer, glow_layer = stars, glow
         if name in SHARP:
-            power, tighten, star_cap, deepen, fine, tint = SHARP[name]
+            power, tighten, star_cap, deepen, fine, tint, black = SHARP[name]
             star_layer = np.clip(stars, 0, None) ** power
             star_layer = np.clip(star_layer + tighten * (star_layer - wrapped_blur(star_layer, width / 8192 * 1.2)), 0, None)
             star_layer = np.minimum(star_layer * star_gain, (star_cap / peak) ** gamma) / star_gain
             glow_layer = glow + deepen * (glow - wrapped_blur(glow, width / 8192 * 40))
             glow_layer = glow_layer + fine * (glow_layer - wrapped_blur(glow_layer, width / 8192 * 3))
-            glow_layer = np.clip(glow_layer, 0, None) * np.array(tint, dtype=np.float32)
+            floor = np.percentile(glow.mean(axis=2)[::8, ::8], black)
+            glow_layer = np.clip(glow_layer - floor, 0, None) * np.array(tint, dtype=np.float32)
         light = star_layer * star_gain + glow_layer * glow_gain
         light = np.concatenate([light[:, -2:], light, light[:, :2]], axis=1)   # so sampling wraps at 12h
         folder = out / (name + args.suffix)

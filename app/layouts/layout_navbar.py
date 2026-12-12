@@ -66,7 +66,7 @@ def preview_control():
                 ("tycho", "Real stars · Cesium's Tycho set"), ("nasa-stars", "Real stars · NASA, no Milky Way"),
                 ("nasa-calm", "Real stars · NASA, faint Milky Way"), ("nasa-full", "Real stars · NASA, full Milky Way"),
                 ("nasa-calm-2k", "NASA, faint Milky Way · sharper"), ("nasa-full-2k", "NASA, full Milky Way · sharper"),
-                ("nasa-crisp-2k", "NASA, crisp stars, defined Milky Way")]),
+                ("nasa-crisp-2k", "NASA, full Milky Way · crisp, small stars")]),
             pick("inactive", "Inactive objects (space junk)", [("blue", "Sky blue (trial)"), ("grey", "Grey (today)")]),
             pick("moon", "The Moon", [("off", "Off"), ("on", "On")]),
             pick("rim", "Blue rim of air round the Earth", [("off", "Off"), ("on", "On")]),
