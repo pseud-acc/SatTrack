@@ -177,16 +177,16 @@
 /* The Flat map tab has no pane of its own: the globe's pane (the one viewer) stays shown under it */
 .tab-content:has(> .st-flat-pane.active) > .st-viewer-pane { display: block; opacity: 1; }
 
-/* ---- Phones: the view switch across the top, the rail under it as one short row --------------------------------- */
+/* ---- Phones: the view switch across the top, the rail under it as a column at the left edge (owner, 12 Dec 2026:
+   the row sat over the globe) ------------------------------------------------------------------------------------- */
 @media (max-width: 767.98px) {
   :root { --st-edge: 8px; }
   .st-viz-tabs.nav-tabs { --bs-nav-link-padding-x: 6px; --bs-nav-link-padding-y: 5px; gap: 0; padding: 1px 2px; }
   .st-viz-tabs .st-tab-ico { gap: 4px; }
-  .st-tabs.st-rail { top: calc(var(--st-edge) + 42px); flex-direction: row; gap: 0; padding: 1px; }
-  .st-rail .st-tab { flex-direction: row; gap: 4px; width: auto; min-height: 32px; padding: 0 7px; font-size: var(--st-fs-sm); }
-  .st-rail .st-rail-ico { width: 15px; height: 15px; }   /* the icons with the words on a phone too (owner, 12 Dec 2026) */
-  .st-rail .st-tab[aria-expanded="true"] { box-shadow: inset 0 -2px 0 var(--st-accent); }
-  .st-rail .st-tab-badge { position: static; }
+  .st-tabs.st-rail { top: calc(var(--st-edge) + 42px); gap: 0; padding: 2px; }
+  .st-rail .st-tab { width: 42px; min-height: 40px; gap: 1px; padding: 3px 0; font-size: 11px; line-height: 1.2; }
+  .st-rail .st-rail-ico { width: 16px; height: 16px; }   /* the icons with small words under them, as on the laptop */
+  .st-rail .st-tab-badge { top: 0; right: 0; min-width: 14px; padding: 0 3px; line-height: 14px; font-size: 10px; }
   .st-list-pane { padding: 92px var(--st-edge) var(--st-edge); --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 160px)); }
 }
 

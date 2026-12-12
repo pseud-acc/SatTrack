@@ -36,3 +36,6 @@ fields:
     model: fct__satellite_master
   - name: satellite_system_names
     model: fct__satellite_master
+  # Space stations (PREVIEW, look refresh, 12 Dec 2026: the Fleets menu's "Space stations" link and the panel's switch)
+  - name: flag_space_station
+    model: fct__satellite_master

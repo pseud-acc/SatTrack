@@ -87,13 +87,19 @@ html[data-inactive="blue"] { --st-inactive: #56b4e9; }
 /* PREVIEW ONLY (menu trial, 12 Dec 2026): which top-bar entries show, by <html data-menu> (12_preview.js).
    fleets (the default, version A): everything but Tools. now: no Fleets, no Tools. tools (version B): Fleets and
    Tools; Passes and Events go inside Tools, and the Re-entries overview shows under Explore. */
-.st-m-tools, .st-only-tools { display: none; }
-html[data-menu="now"] .st-m-fleets { display: none; }
-html[data-menu="tools"] .st-m-tools, html[data-menu="tools"] .st-only-tools { display: block; }
-html[data-menu="tools"] .st-m-passes, html[data-menu="tools"] .st-m-events { display: none; }
+/* (owner, 12 Dec, round 2) tools is the default and has six entries: Tracker, Fleets, Events, Tools, Explore, Data.
+   Passes goes inside Tools; Events keeps the dated records only and the Re-entries overview shows under Explore. */
+.st-m-passes, .st-not-tools { display: none; }
+html[data-menu="now"] .st-m-fleets, html[data-menu="now"] .st-m-tools, html[data-menu="now"] .st-only-tools,
+html[data-menu="fleets"] .st-m-tools, html[data-menu="fleets"] .st-only-tools { display: none; }
+html[data-menu="now"] .st-m-passes, html[data-menu="now"] .st-not-tools,
+html[data-menu="fleets"] .st-m-passes, html[data-menu="fleets"] .st-not-tools { display: block; }
 
 /* The Fleets menu: a fold per purpose (a <details>: tap or keyboard, never hover), the fleets and their counts inside */
-.st-fleets-menu .dropdown-menu { min-width: 260px; }
+.st-nav-menu.st-fleets-menu .dropdown-menu { min-width: 330px; }
+.st-fleet-purpose > span, .st-fleet-n { white-space: nowrap; }
+.st-fleet-off { margin-right: var(--st-2); color: var(--st-faint); font-size: var(--st-fs-xs); }
+a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st-3) + 1.1em); }
 .st-fleet-purpose { display: flex; justify-content: space-between; align-items: center; gap: var(--st-3); list-style: none;
   cursor: pointer; padding: 8px var(--st-3); border-radius: 4px; color: var(--st-fg); font-size: var(--st-fs-sm); font-weight: 600; }
 .st-fleet-purpose::-webkit-details-marker { display: none; }

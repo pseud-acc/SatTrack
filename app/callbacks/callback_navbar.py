@@ -120,4 +120,4 @@ def register(app):
         return (page == "home", page == "tracker", "active" if section == "explore" else "", page == "sources",
                 page == "faq", page == "about", page == "passes",
                 "active" if section == "events" else "", "active" if section == "data" else "",
-                "active" if page == "passes" or (pathname or "").startswith("/explore/reentries/") else "")
+                "active" if page == "passes" else "")

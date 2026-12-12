@@ -15,7 +15,7 @@
     inter: "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap",
     plex: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap"
   };
-  var MENUS = ["fleets", "now", "tools"];   // (12 Dec) the top menu trial: ?menu=now|fleets|tools, default fleets
+  var MENUS = ["tools", "fleets", "now"];   // (12 Dec) the top menu trial: ?menu=now|fleets|tools, default tools
   var DEFAULTS = { sky: "nasa-crisp-2k", moon: "big" };   // owner, 12 Dec; the others default to their first value
   var root = document.documentElement, applied = false;
 
@@ -28,9 +28,9 @@
     document.head.appendChild(link);
   }
   // The owner's new defaults (12 Dec) replace a sky and Moon choice kept from before them, once
-  if (stored("defaults") !== "2") {
-    try { localStorage.removeItem("sattrack-preview-sky"); localStorage.removeItem("sattrack-preview-moon"); } catch (e) { /* none kept */ }
-    store("defaults", "2");
+  if (stored("defaults") !== "3") {   // "3": the menu's default became tools
+    try { ["sky", "moon", "menu"].forEach(function (k) { localStorage.removeItem("sattrack-preview-" + k); }); } catch (e) { /* none kept */ }
+    store("defaults", "3");
   }
   // The menu is set at once, before the top bar is drawn, so the entries never jump
   (function () {

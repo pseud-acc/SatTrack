@@ -23,6 +23,9 @@ PREVIEW ONLY (menu trial, owner, 12 Dec 2026): three menu structures to compare,
 control or ?menu=now|fleets|tools; assets/12_preview.js). "now" is the five sections above; "fleets" adds a Fleets
 menu (purpose, then named fleets, each a tracker link filtered to it); "tools" also gathers Passes and the re-entry
 forecast and history pages under Tools, leaving Tracker, Fleets, Tools, Explore, Data. New ids: nav-fleets, nav-tools.
+Round 2 (owner, 12 Dec): "tools" is the default and has six entries, Tracker, Fleets, Events, Tools, Explore, Data.
+Tools = pages that take the visitor's input and work out an answer (Passes over me); Events = dated records, one
+event each (Coming down soon, Re-entry history); Explore = aggregates (the Re-entries overview among them).
 """
 import os
 
@@ -52,6 +55,13 @@ def events_links():
     return out
 
 
+def _counts(f):
+    """A fleet's working satellites and, quietly before it, how many more are inactive (owner, 12 Dec: true to
+    source); nothing extra when none are."""
+    off = [html.Span(f"+{f['inactive']:,} inactive", className="st-fleet-off")] if f.get("inactive") else []
+    return html.Span(off + [html.Span(f"{f['working']:,}")], className="st-fleet-n")
+
+
 def fleets_menu():
     """PREVIEW ONLY (menu trial, 12 Dec 2026): the Fleets menu's contents. Purpose first, each a fold that opens on a
     tap or the keyboard (a <details>, no hover); under it the named fleets with their working satellites, each a link
@@ -62,13 +72,18 @@ def fleets_menu():
         out.append(html.Details(
             [html.Summary([html.Span(group["purpose"]), html.Span(f"{len(group['fleets'])} fleets", className="st-fleet-n")],
                           className="st-fleet-purpose")]
-            + [html.A([html.Span(f["name"]), html.Span(f"{f['working']:,}", className="st-fleet-n")],
+            + [html.A([html.Span(f["name"]), _counts(f)],
                       href=f["href"], className="dropdown-item st-menu-item st-fleet", id=f"nav-fleet-{i}-{j}")
                for j, f in enumerate(group["fleets"])],
             className="st-fleet-group", open=(i == 0), id=f"nav-fleet-group-{i}"))
+    # Space stations (owner, 12 Dec): CelesTrak's station list; one link, the tracker's "Space stations only" filter
+    stations = get_app_data()["data"].get("fleet_stations")
+    if stations and stations["working"]:
+        out.append(html.A([html.Span("Space stations"), _counts(stations)], href=stations["href"],
+                          className="dropdown-item st-menu-item st-fleet st-fleet-direct", id="nav-fleet-stations"))
     if out:
-        out.append(html.P("Working satellites in each. Groups: CelesTrak. Purpose: GCAT mission category.",
-                          className="st-fleet-note"))
+        out.append(html.P("Working satellites in each; inactive ones in grey. Groups: CelesTrak. "
+                          "Purpose: GCAT mission category.", className="st-fleet-note"))
         out.append(dbc.DropdownMenuItem(divider=True))
     out += [_item("fleets-constellations", "All constellations", "/explore/constellations"),
             _item("fleets-systems", "All satellite systems", "/explore/systems")]
@@ -85,7 +100,7 @@ def preview_control():
     return html.Details([
         html.Summary("Preview"),
         html.Div([
-            pick("menu", "Top menu", [("fleets", "A · adds Fleets"), ("tools", "B · Fleets and Tools"),
+            pick("menu", "Top menu", [("tools", "B · Fleets, Events, Tools"), ("fleets", "A · adds Fleets"),
                                       ("now", "Today's preview menu")]),
             pick("theme", "Colour theme", [("ink", "C · Near-black with teal"), ("slate", "B · Black, slate and blue"),
                                            ("navy", "Today's navy and teal")]),
@@ -160,12 +175,14 @@ def create_navbar():
                             dbc.NavItem(dbc.NavLink("Passes", href="/passes", id="nav-passes"), className="st-m-passes"),
                             # Hidden, not removed, when the data has no re-entry pages (the callback sets its class)
                             dbc.DropdownMenu(
-                                [_item(key, title, href) for key, title, href in events],
+                                # version B keeps the dated records here; the overview is an aggregate (Explore)
+                                [_item(key, title, href, className="st-menu-item" + (" st-not-tools" if n == 0 else ""))
+                                 for n, (key, title, href) in enumerate(events)],
                                 label="Events", nav=True, in_navbar=True, id="nav-events",
                                 className="st-nav-menu st-m-events" + ("" if events else " d-none")),
                             dbc.DropdownMenu(
-                                [_item("tools-passes", "Passes over me", "/passes")]
-                                + [_item(f"tools-{key}", title, href) for key, title, href in events[1:]],
+                                # things that take the visitor's input and work out an answer (owner, 12 Dec)
+                                [_item("tools-passes", "Passes over me", "/passes")],
                                 label="Tools", nav=True, in_navbar=True, id="nav-tools",
                                 className="st-nav-menu st-m-tools"),
                             dbc.DropdownMenu(

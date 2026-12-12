@@ -53,7 +53,7 @@
 }
 @media (max-width: 767.98px) {
   .sattrack-viewer-panel { max-width: 75%; font-size: var(--st-fs-xs); }
-  .sattrack-viewer-corner { top: 96px; }
+  .sattrack-viewer-corner { top: 184px; }   /* under the rail's column */
   /* Sources goes to the top right, beside the rail: the bottom corners are the key's and the selection's */
   .sattrack-viewer-credits { top: calc(var(--st-edge, 8px) + 42px); bottom: auto; }
   .sattrack-viewer-credits > summary { padding: 4px 8px; }

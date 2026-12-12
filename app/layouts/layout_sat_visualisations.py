@@ -53,6 +53,8 @@ def preset_from(search, options):
         preset["orbit"] = orbits
     if query.get("status", [""])[0] in ("All", "Active", "Inactive"):
         preset["status"] = query["status"][0]
+    if query.get("stations", [""])[0] == "1":   # the Fleets menu's "Space stations" link (preview, 12 Dec 2026)
+        preset["stations"] = True
     if query.get("types", [""])[0] == "all":
         preset["types"] = ["PAYLOAD", "ROCKET BODY", "DEBRIS"]
     return preset
