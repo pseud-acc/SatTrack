@@ -88,7 +88,8 @@ def topics(A):
            "through Space-Track.org. Owners, operators, launch details and whether a satellite still works come from "
            "Jonathan McDowell's General Catalog of Artificial Space Objects. Constellation and satellite system "
            "groupings follow CelesTrak.",
-           "SatTrack rebuilds its data once a day. The tracker shows the age of each object's orbit data."],
+           "SatTrack collects orbits and re-entry forecasts every six hours, and owners, operators and other catalogue "
+           "details once a day. The tracker shows the age of each object's orbit data."],
           ("Publishers, licences and credits are listed in full.", "Sources", "/sources"), [SPACETRACK, GCAT, CELESTRAK]),
         q("How accurate are the positions?",
           ["Positions are worked out with the SGP4 model from the latest public element set for each object, updated "
