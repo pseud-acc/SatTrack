@@ -122,7 +122,9 @@ def create_sources_layout():
                                             className="st-home-link"), ". ", text], className="st-home-card-text")],
                             className="st-home-card")
     return _page(
-        "Sources and credits", "SatTrack takes its data only from the original publishers and updates it daily.",
+        "Sources and credits",
+        "SatTrack takes its data only from the original publishers and updates it every six hours (catalogue details "
+        "once a day).",
         html.Div([
             *[source(*entry) for entry in DATA_SOURCES],   # also cited in the list download
             source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",

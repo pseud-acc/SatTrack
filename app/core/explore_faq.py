@@ -93,8 +93,8 @@ def topics(A):
           ("Publishers, licences and credits are listed in full.", "Sources", "/sources"), [SPACETRACK, GCAT, CELESTRAK]),
         q("How accurate are the positions?",
           ["Positions are worked out with the SGP4 model from the latest public element set for each object, updated "
-           "daily; the tracker shows how old each element set is. They are good for seeing where things are, and "
-           "must not be used for conjunction (collision) assessment."], None, [SPACETRACK]),
+           "every six hours; the tracker shows how old each element set is. They are good for seeing where things "
+           "are, and must not be used for conjunction (collision) assessment."], None, [SPACETRACK]),
         q("Can I use SatTrack to predict a collision?",
           ["No. Public element sets must not be used for conjunction (collision) assessment. SatTrack shows where "
            "objects are to a precision suited to a map, not to the precision needed to judge a close approach."],
