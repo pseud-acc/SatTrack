@@ -30,8 +30,8 @@ What exists today (read from `main` on 12 Dec 2026):
   rule `raw-history-retention` expires the prefix `raw_history/` after `RawHistoryDays` (91). On a fresh GitHub
   runner the local prune finds nothing; S3's rule does the work (D-078).
 - **The pipeline runs every 6 hours** (D-078: 03:17, 09:17, 15:17, 21:17 UTC). The scheduler stack was updated on
-  10 Dec 2026 at about 01:00 UTC and four scheduled runs were seen that day (reported by the main session on 12 Dec;
-  not re-checked for this record). Before that it ran once a day. `CLAUDE.md` still says "daily"; that line is stale.
+  10 Dec 2026 at about 01:00 UTC and four scheduled runs were seen that day (verified in the Actions run list on
+  10 Dec 2026). Before that it ran once a day. `CLAUDE.md` still says "daily"; that line is stale.
 - **There is no incremental dbt model.** Every model is rebuilt each run. The only appended table is
   `raw_spacetrack.tip` (D-076), appended by the ingestion code, not by dbt.
 - **The warehouse file is downloaded and uploaded whole by every run**, and S3 keeps superseded versions for 30 days
@@ -50,8 +50,8 @@ https://www.space-track.org/auth/createAccount, both read 12 Dec 2026 without a 
 - Its allowed frequency is "1 / lifetime". "Once you download an object's history, you need to store it on your own
   servers; do not download it again." "**Do NOT use this class to retrieve current ephemerides**; use the GP class."
 - "For queries of many objects or large date ranges, download TLEs bundled as zip files by year from our cloud
-  storage site". The page links to a file-sharing site. The link was not opened. The files' sizes, their format and
-  whether they need a login are **not known**.
+  storage site". The page links to a file-sharing site. When this record was first written the link had not been
+  opened. The owner downloaded the files later on 12 Dec 2026: see "The archive as downloaded" under Evidence.
 - Limits: "Limit API queries to less than 30 requests per 1 minute(s) and 300 requests per 1 hour(s)". "Do not send
   hundreds of individual /class/gp/ or /class/satcat/ queries ... with one request per satellite"; combine objects
   "using a comma-delimited list where appropriate". GP is "1 / hour".
@@ -406,8 +406,28 @@ backfill's 8.4 GB (138 million × 61 bytes); the 50 MB window mart; every app pa
 **Read on 12 Dec 2026 without a login:** Space-Track's documentation page (the first part word for word, the rest
 summarised by the fetch tool), its user agreement, and the `gp_history` field list. All quotes above are from those.
 
+**The archive as downloaded (owner, 12 Dec 2026; read locally, nothing uploaded or published):**
+- One download, `TLEs.zip`, 5.18 GB, holding 29 inner zips: `tle2004_1of8.txt.zip` to `tle2004_8of8.txt.zip`, then
+  one a year, `tle2005.txt.zip` to `tle2025.txt.zip`. There is no file for 2026.
+- **The format is two-line element text**, one element set on two lines (line 1 ends with a backslash). So the files
+  carry no `GP_ID` and no `CREATION_DATE`, as choice 5's table expected: backfilled rows are keyed by object and
+  epoch, and `APOAPSIS`, `PERIAPSIS`, `SEMIMAJOR_AXIS` and `PERIOD` must be computed.
+- **14 of the 29 inner zips arrived truncated** (no end-of-directory record; they cannot be opened): 2004 parts 1,
+  5, 6 and 8, and 2006, 2007, 2008, 2010, 2011, 2013, 2015, 2017, 2020 and 2022. The 15 intact ones unpack to about
+  21.5 GB of text.
+- The owner fetched `tle2004_1of8.txt.zip` again on its own as a test: 98,535,452 bytes (the truncated copy was
+  31,448,640), every entry passes its CRC check, 252,632,381 bytes of text. So the files on the share are whole
+  and the first transfer was cut short. The other 13 are still to be fetched.
+- Not checked: how far back the 2004 parts go, rows per file, and how many sets belong to objects in orbit today.
+- The copy is on the owner's development machine for now. "Where the download lives" (choice 5) still stands: the
+  untouched copy belongs in private S3 only, with its SHA-256 list in the repo, before the backfill is built.
+
+**Verified after the record was first written (12 Dec 2026):** the stopgap was applied (`RawHistoryDays` 91 to 400,
+stack `sattrack-core`, rule `raw-history-retention` on `raw_history/` now 400 days); S3 held 40 raw GP copies, about
+264 MB, the oldest from 16 Nov 2026.
+
 **Could not be verified:**
-- The yearly zips: size, format, whether a login is needed, how far back they go.
+- The yearly zips: whether the 13 files still to be fetched arrive whole, and how far back the archive goes.
 - `tl3`'s 28 GB and 5 hours; CelesTrak's form limits; McDowell's archive notes (all second-hand, from the 12 Dec
   research pass).
 - The redistribution sentence on the page as it stood on 12 Dec (D-064's quote of 29 Nov is used). The exact
@@ -415,8 +435,6 @@ summarised by the fetch tool), its user agreement, and the `gp_history` field li
 - Space-Track's own definitions of `GP_ID`, `MEAN_MOTION_DDOT` and the units of `MEAN_MOTION` and `SEMIMAJOR_AXIS`
   (the class sections need a login). The repo's doc blocks cite CCSDS for these.
 - S3's price for eu-west-1.
-- Whether `raw_history/raw_spacetrack/gp/` files exist in S3, and from when.
-- The date of production's first `raw_history` upload, which sets when the first files expire.
 - Distinct element sets per object per day, and DuckDB's table size for these rows.
 
 ## Consequences
@@ -438,7 +456,7 @@ If accepted as proposed:
 - S3 cost rises by cents a month for (a). The backfill and its stored download would take the bucket past D-078's
   $1 trigger (estimate; the download's size is unknown). Accepted or revisited there.
 - `CLAUDE.md`'s "EventBridge (daily)" should be corrected in a docs PR.
-- This record and D-086 (PR #149) both add to `docs/DECISIONS.md`; whichever merges second will need a simple merge.
+- D-086 merged first (PR #149); this record's entry follows it in `docs/DECISIONS.md`.
 
 ## Revisit when
 - Space-Track changes its wording on `gp_history`, the zips, the rate limits, the user agreement or redistribution,
@@ -476,8 +494,9 @@ accepts it as a whole. The option tables above are kept as the record of what wa
 4. **Model: option C** (choice 4): a write-once Parquet store outside dbt, plus a small incremental dbt mart for a
    rolling recent window. The mart's name, its window (90 days proposed) and its columns were not ruled on.
 5. **Backfill: the yearly zip files, objects in orbit today first** (choice 5). The download is stored untouched, so
-   objects that have come down can be added later from that copy. Their size and format are still unknown; if the
-   files turn out not to suit (not element sets, or not complete), that comes back to the owner.
+   objects that have come down can be added later from that copy. The files have since been seen (two-line element
+   text, 2004 to 2025; 13 files still to be fetched whole: "The archive as downloaded" under Evidence); if they turn
+   out not to suit (not complete), that comes back to the owner.
 6. **Terms: rely on the blanket approval** (choice 6). Backfilled history is published under Space-Track's existing
    blanket approval for basic SSA data, with the citation "USSPACECOM via Space-Track.org" and the conjunction
    caution, **without asking Space-Track first**. The engineer had recommended written confirmation first. The risk
@@ -490,8 +509,7 @@ permanent and the chart shows them as gaps.
 
 7. **Stopgap: raise `RawHistoryDays`** (choice 8, point 1), so the oldest raw GP copies do not expire while the store
    is built. The value is to be confirmed when it is applied (400 proposed). It is to be lowered again once the store
-   has been seeded from those files. This records the decision, not the change: it is a stack parameter update the
-   owner applies, and this record does not say whether it has been applied.
+   has been seeded from those files. Applied on 12 Dec 2026 with the owner's go: 91 to 400 (see Evidence).
 8. **The height chart waits for the backfill** (choices 7 and 8). It does not launch on snapshot data alone.
    Snapshot-keeping (a) is still built first, so no more element sets are lost and the two sources overlap.
 

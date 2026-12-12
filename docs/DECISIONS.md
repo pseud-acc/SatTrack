@@ -1793,8 +1793,7 @@ of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 history-file design is its own later decision; the record as a whole is not yet accepted.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
-Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off). D-086 is
-taken by PR #149.
+Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off).
 
 **Context.** The owner wants a height-over-time chart per satellite and, later, orbit-change alerts, and on 12 Dec
 2026 chose to plan the forward capture and a one-off backfill together. The GP query returns only the newest element
@@ -1817,9 +1816,8 @@ with the citation and the conjunction caution, without asking first; the risk th
 approval mentions historical data is accepted, with a revisit trigger. A design assumption, not an owner decision:
 a later gap-fill is treated as not allowed, so gaps are permanent.
 
-Stopgap: raise the `RawHistoryDays` stack parameter (400 proposed, value confirmed when applied; decided, and this
-entry does not say it has been applied) so the oldest raw GP copies do not expire while the store is built, and lower
-it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
+Stopgap: raise the `RawHistoryDays` stack parameter so the oldest raw GP copies do not expire while the store is
+built (applied 12 Dec 2026, 91 to 400), and lower it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
 
 **Still open.** The design of the app's history file: its own later decision.
 
@@ -1836,5 +1834,6 @@ backfilled history published on the blanket approval alone.
 
 **Evidence.** Read-only measurements on five local GP landings (25 Oct to 27 Nov 2026): 56% to 92% of objects had a
 new element set in the 6 hours before a run, about 90% in 24 hours; `ELEMENT_SET_NO` is always 999; Parquet bytes a
-row. Space-Track's public pages read 12 Dec 2026. Sizes per year and all costs are estimates. Not verified: the
-archive files' size and format, S3's price, whether `raw_history` GP files exist in S3 (in the record).
+row. Space-Track's public pages read 12 Dec 2026. Sizes per year and all costs are estimates. The archive as the
+owner downloaded it on 12 Dec: 29 yearly zips (2004 to 2025) of two-line element text, without `GP_ID`; 14 arrived
+truncated and are being fetched again one at a time. Not verified: S3's price (in the record).
