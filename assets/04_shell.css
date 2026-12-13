@@ -81,7 +81,7 @@
    panels cover at most 1/8 of the view; with a drawer or the record card open at most 1/5; nothing over the Earth
    at the opening zoom. --st-viz-h is read by viz_table.py and viewer.css. */
 :root {
-  --st-viz-h: max(360px, calc(100dvh - var(--st-bar-h)));
+  --st-viz-h: max(280px, calc(100dvh - var(--st-bar-h)));   /* 280: a landscape phone (740 x 360) fits whole (owner, 13 Dec 2026) */
   --st-edge: 10px;           /* panels' distance from the view's edges */
   --st-rail-w: 56px;
   --st-drawer-w: 296px;      /* rail + drawer end left of the Earth's disc at 1366 x 768 */
@@ -94,7 +94,7 @@
 .st-viz-card { border: 0; border-radius: 0; background: transparent; }
 /* The viewer's area is sized here too, not only in static/viewer/viewer.css, which loads with the viewer: the loading
    bar, and the message shown when the map can't load (no WebGL, D-080), need the area before that file arrives */
-#globe { position: relative; width: 100%; height: var(--st-viz-h); min-height: 360px; background: var(--st-globe); }
+#globe { position: relative; width: 100%; height: var(--st-viz-h); min-height: 280px; background: var(--st-globe); }
 .st-credits {
   padding: var(--st-2) var(--st-4) var(--st-3);
   color: var(--st-muted);

@@ -4,7 +4,7 @@
   position: relative;
   width: 100%;
   height: var(--st-viz-h, calc(100vh - 48px));   /* the shell's view height (assets/04_shell.css) */
-  min-height: 360px;
+  min-height: 280px;
   background: var(--st-globe);
   overflow: hidden;
 }

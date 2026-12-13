@@ -1261,11 +1261,22 @@ class Viewer {
   // phone) and can be zoomed out until the whole world is in view ("you cant zoom out in 2d view", same day). While it
   // is taller than the viewer it can't slide past the top or bottom edge; once shorter, it stays centred. Sideways it
   // scrolls round the world without end.
+  // When the viewer changes size (full screen in or out, a phone turned round) the flat map is fitted again to fill
+  // the height, as when it first opens, staying on the same longitude (owner, 13 Dec 2026: black bands after going
+  // full screen). Zooming out to the whole world afterwards still works (6 Dec).
   keepFlatOnMap() {
-    if (S.sceneMode !== "2d" || S.morphing) return;
+    if (S.sceneMode !== "2d" || S.morphing) { this.flatSize = null; return; }
     const C = this.Cesium, scene = this.widget.scene, cam = scene.camera, f = cam.frustum;
     if (!(f.top > f.bottom) || !(f.right > f.left)) return;
     const proj = scene.mapProjection;
+    const size = `${scene.canvas.clientWidth}x${scene.canvas.clientHeight}`;
+    if (this.flatSize && this.flatSize !== size) {
+      const fill = proj.project(new C.Cartographic(0, Math.PI / 2)).y, k = fill / ((f.top - f.bottom) / 2);
+      f.left *= k; f.right *= k; f.top *= k; f.bottom *= k;
+      cam.position.y = 0;
+      S.flatRefits = (S.flatRefits || 0) + 1;
+    }
+    this.flatSize = size;
     const maxY = this.flatMaxY || (this.flatMaxY = proj.project(new C.Cartographic(0, Math.PI / 2)).y);
     const maxX = this.flatMaxX || (this.flatMaxX = proj.project(new C.Cartographic(Math.PI, 0)).x);
     let half = (f.top - f.bottom) / 2;
