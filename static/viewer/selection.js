@@ -827,7 +827,12 @@ export class Selection {
   // note: shown after the value; kind "info" (where it came from) is muted, anything else is an uncertainty (warning)
   fact(dl, term, value, note, kind) {
     if (value === null || value === undefined || value === "") return;
-    const dt = el("dt", null, term), dd = el("dd", null, value);
+    const dt = el("dt", null, term), dd = el("dd");
+    // a value wraps only between words: a hyphenated name ("Soyuz-ST-B", "2022-012AH") is never split at its hyphen
+    // (owner, 13 Dec 2026); the text itself is unchanged, so it copies as written
+    for (const part of String(value).split(/(\s+)/)) {
+      if (/\S-\S/.test(part)) dd.append(el("span", "sattrack-select-nb", part)); else if (part) dd.append(part);
+    }
     if (note) dd.append(el("span", kind === "info" ? "sattrack-select-from" : "sattrack-select-unsure", ` ${note}`));
     dl.append(dt, dd);
     return dd;
@@ -854,9 +859,11 @@ export class Selection {
     // Organisations); the orbit data's age also shows in the source line.
     this.liveEls = { height: this.fact(f, "Height", "…") };
     this.fact(f, "Owner", d ? list(d.owner_org_names) || r.owner_country : r.owner_country);
-    const launched = d ? vagueDate(d.launch_datetime, d.launch_datetime_precision) : (r.launch_year ? String(r.launch_year) : null);
-    const how = d ? [d.launch_vehicle_type ? `on ${d.launch_vehicle_type}` : null, d.site_name ? `from ${d.site_name}` : null].filter(Boolean).join(" ") : "";
-    this.fact(f, "Launched", launched ? `${launched}${how ? ` ${how}` : ""}` : null);
+    // Launched, short (owner, 13 Dec 2026): the day, the rocket and the site, "10 Feb 2022 · Soyuz-ST-B · Kourou"; the
+    // time of day is under Launch (Date)
+    const dayOnly = (prec) => prec && /^(hour|minute|second)/.test(prec) ? prec.replace(/^[a-z]+/, "day") : prec;
+    const launched = d ? vagueDate(d.launch_datetime, dayOnly(d.launch_datetime_precision)) : (r.launch_year ? String(r.launch_year) : null);
+    this.fact(f, "Launched", launched ? [launched, d && d.launch_vehicle_type, d && d.site_name].filter(Boolean).join(" · ") : null);
     if (this.group && this.group.total > 1) {
       // "(2 active)" stays in one piece when the value wraps: no bracket left alone on a line (owner, 13 Dec 2026)
       this.fact(f, this.group.kind === "satellite_constellation_name" ? "Constellation" : "System",
@@ -956,6 +963,8 @@ export class Selection {
   renderSections() {
     const r = this.record, d = this.detail, S = this.S;
     this.sectionsEl.textContent = "";
+    // the sections are a group of their own under the four key rows: a divider, then a small "More details" label
+    this.sectionsEl.append(el("div", "sattrack-select-overline", "More details"));
     const gcat = d && d.gcat_updated_at ? `Source: GCAT (J. McDowell, planet4589.org), catalogue of ${dayText(d.gcat_updated_at)}` : null;
     this.elementsEl = null;
     this.section("Identity", [

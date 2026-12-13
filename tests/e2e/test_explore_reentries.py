@@ -226,6 +226,27 @@ LABELS_FIT = """({ sel, within, wrapOk = [] }) => { const bad = [], vis = (e) =>
     return { bad, n: btns.length }; }"""
 
 
+# A value wraps only between words (owner, 13 Dec 2026, after the card's "Launched ... on Soyuz-ST-" broke to "B from
+# Kourou"): for every visible element matching `sel`, a new line starts only after a space, never inside a word such as
+# a rocket name at its hyphen or an ID. Returns the lines that break where the text has no space, as [text, where].
+VALUES_WRAP_AT_SPACES = """(sel) => { const bad = [];
+  for (const e of document.querySelectorAll(sel)) {
+    if (!e.offsetParent) continue;
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let top = null, space = false, n, prev = '';
+    while ((n = w.nextNode())) {
+      for (let i = 0; i < n.data.length; i++) {
+        const c = n.data[i];
+        if (/\\s/.test(c)) { space = true; continue; }
+        const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1);
+        const b = [...r.getClientRects()].find((x) => x.width > 0); if (!b) continue;
+        if (top !== null && b.top > top + 2 && !space) bad.push([e.textContent.trim(), prev + '|' + n.data.slice(i, i + 6)]);
+        top = b.top; space = false; prev = (prev + c).slice(-8);
+      }
+    }
+  }
+  return bad; }"""
+
+
 @pytest.mark.parametrize("width,zoom", [(1366, 1), (1024, 1), (768, 1), (360, 1), (360, 1.15)])
 def test_every_filter_label_fits_its_button_on_one_line(browser, base_url, width, zoom):
     """The Show strip's buttons (Payload / Rocket body / Debris; Re-entered / Deorbited / Landed; Starlink), the colour

@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.test_explore_reentries import LABELS_FIT
+from tests.e2e.test_explore_reentries import LABELS_FIT, VALUES_WRAP_AT_SPACES
 
 from tests.e2e.test_viewer import open_viewer, sample_records, wait_until, check_security
 
@@ -1062,6 +1062,54 @@ def open_card(browser, viewer_url, size, zoom, drawer):
     if w < 600:
         pg.locator("#sattrack-select-expand").click()
     return pg
+
+
+# Satellites with long hyphenated launch rockets (GCAT), the names that broke at their hyphens; the test takes the first
+# that the tracker shows, else its first satellite
+LONG_ROCKETS = (37847, 38857, 39189, 40079, 4168, 727, 4068, 4510)
+
+
+@pytest.mark.parametrize("size,zoom", [((1366, 768), 1), ((390, 844), 1), ((360, 800), 1), ((360, 800), 1.15)])
+def test_the_card_rows_wrap_only_between_words_and_the_sections_sit_under_more_details(browser, viewer_url, size, zoom):
+    """The card's values wrap only between words, at its 400 px laptop width and on phones (owner, 13 Dec 2026: "on
+    Soyuz-ST-" broke to "B from Kourou"). Launched is short, "day · rocket · site"; the time of day is under Launch.
+    The sections sit apart from the key rows under a "More details" label and a divider in the stronger border."""
+    w, h = size
+    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=w < 600, has_touch=w < 600)
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    if zoom != 1:
+        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
+    open_viewer(pg, viewer_url)
+    shown = set(pg.evaluate("window.sattrackViewer.shownIds()"))
+    sid = next((s for s in LONG_ROCKETS if s in shown), min(shown))
+    pg.evaluate(f"window.sattrackViewer.selectSatcat({sid}, {{fly: false}})")
+    expect(pg.locator("#sattrack-select")).to_be_visible()
+    if w < 600:
+        pg.locator("#sattrack-select-expand").click()
+    wait_until(pg, "document.querySelectorAll('#sattrack-select .sattrack-select-section').length > 0")
+    launched = pg.evaluate("""(() => { const t = [...document.querySelectorAll('.sattrack-select-facts dt')].find(e => e.textContent === 'Launched');
+        return t ? t.nextElementSibling.textContent : null; })()""")
+    assert launched and "UTC" not in launched and " on " not in launched and " from " not in launched, launched
+    over = pg.locator("#sattrack-select .sattrack-select-overline")
+    expect(over).to_have_text("More details")
+    look = pg.evaluate("""(() => { const s = getComputedStyle(document.querySelector('.sattrack-select-sections')),
+        f = document.querySelector('.sattrack-select-facts').getBoundingClientRect(), g = document.querySelector('.sattrack-select-sections').getBoundingClientRect(),
+        c = document.querySelector('#sattrack-select').getBoundingClientRect();
+        return [s.borderTopWidth, s.borderTopColor, Math.round(g.top - f.bottom), Math.round(g.left - c.left), Math.round(c.right - g.right)]; })()""")
+    line = pg.evaluate("""(() => { const p = document.createElement('i'); p.style.color = 'var(--st-control)'; document.body.append(p);
+        const c = getComputedStyle(p).color; p.remove(); return c; })()""")
+    assert 0.5 < float(look[0][:-2]) <= 1 and look[1] == line, (look, line)                # a hairline in the stronger border
+    assert look[2] >= 12 and look[3] <= 1 and look[4] <= 1, look                           # full width, 12 px+ below the rows
+    pg.evaluate("document.querySelectorAll('#sattrack-select details').forEach(d => d.open = true)")
+    if pg.locator("#sattrack-select-sec-launch").count():
+        date = pg.evaluate("""(() => { const t = [...document.querySelectorAll('#sattrack-select-sec-launch dt')].find(e => e.textContent === 'Date');
+            return t ? t.nextElementSibling.textContent : ''; })()""")
+        assert launched.split(" · ")[0] in date, (launched, date)                             # no fact lost
+    bad = pg.evaluate(VALUES_WRAP_AT_SPACES, "#sattrack-select dd")
+    assert bad == [], (sid, bad)
+    assert errors == [], errors
+    pg.close()
 
 
 @pytest.mark.parametrize("size,zoom,drawer", TOOLBAR_SIZES)

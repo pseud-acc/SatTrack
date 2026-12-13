@@ -228,8 +228,13 @@
 .sattrack-select-section summary .sattrack-select-ico { width: 16px; height: 16px; color: var(--st-muted); transition: transform .15s; }
 .sattrack-select-section[open] summary .sattrack-select-ico { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .sattrack-select-section summary .sattrack-select-ico { transition: none; } }
-.sattrack-select-facts + .sattrack-select-sections { margin-top: var(--st-3); border-top: 1px solid var(--st-line); }
-.sattrack-select-sections > .sattrack-select-section:first-child { border-top: 0; }
+/* the key rows, then a clear break (owner, 13 Dec 2026: it "looks like more of the same rows"): 16 px, a full-width
+   divider in the stronger border, and a small "More details" label over the sections, which are one group of rows */
+.sattrack-select-facts + .sattrack-select-sections { margin: var(--st-4) calc(-1 * var(--st-3)) 0; padding: var(--st-2) var(--st-3) 0;
+  border-top: 1px solid var(--st-control); }
+.sattrack-select-overline { margin: 0 0 var(--st-1); color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; }
+.sattrack-select-overline + .sattrack-select-section { border-top: 0; }
 .sattrack-select-section summary::-webkit-details-marker { display: none; }
 .sattrack-select-section summary:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
 .sattrack-select-section[open] { padding-bottom: var(--st-2); }
