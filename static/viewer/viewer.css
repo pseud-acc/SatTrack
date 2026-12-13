@@ -119,18 +119,14 @@
    only as tall as its content and at most 58% of the view; a sheet at the bottom on phones. */
 .sattrack-select {
   position: absolute; z-index: 5; top: calc(var(--st-edge, 10px) + 48px); right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px));
-  width: clamp(310px, 45%, 320px); max-height: 58%;   /* 310: the toolbar's "Only this" stays on one line (Card A) */
-  overflow-y: auto; padding: var(--st-3) var(--st-3); border-radius: var(--st-r);
+  width: clamp(320px, 45%, 400px); max-height: 58%;   /* card A's width (owner's pick, round 11: 400 px), 320 at least */
+  border-radius: var(--st-r);
   background: var(--st-panel); color: var(--st-fg); border: 1px solid var(--st-line);
   font-size: var(--st-fs-sm); line-height: 1.4;
 }
 .sattrack-select[hidden] { display: none; }
 /* The top (drag bar, name, - and x) stays in view while the rest scrolls under it (owner, 28 Nov 2026) */
 .sattrack-select { padding-top: 0; }
-.sattrack-select-top {
-  position: sticky; top: 0; z-index: 2; background: var(--st-panel);
-  margin: 0 calc(-1 * var(--st-3)); padding: var(--st-3) var(--st-3) var(--st-1);
-}
 .sattrack-select-head { display: flex; align-items: flex-start; gap: var(--st-2); }
 .sattrack-select-name { flex: 1; margin: 0; font-size: var(--st-fs-md); font-weight: 600; line-height: 1.25; }
 /* Minimise and clear (owner, 12 Dec 2026): the same plain icon buttons as the map tools and the drawer's close
@@ -155,96 +151,88 @@
 .sattrack-select-pill-open { color: var(--st-accent-hi); }
 .sattrack-select-status { margin: 0 0 var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); }
 /* Label on the left, value on the right, a hairline between rows: reads as a record */
-.sattrack-select dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 0 var(--st-3); margin: 0; }
-.sattrack-select dt { color: var(--st-muted); font-weight: 400; padding: 3px 0; border-top: 1px solid var(--st-line); }
-.sattrack-select dd { margin: 0; padding: 3px 0; border-top: 1px solid var(--st-line); overflow-wrap: anywhere; text-align: right;
+.sattrack-select dl { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 0; margin: 0; }
+.sattrack-select dt { color: var(--st-muted); font-weight: 400; padding: 6px 0; border-top: 1px solid var(--st-line); }
+.sattrack-select dd { margin: 0; padding: 6px 0 6px var(--st-3); border-top: 1px solid var(--st-line); overflow-wrap: anywhere; text-align: right;
   font-weight: 600; font-variant-numeric: tabular-nums; }
 .sattrack-select dl > dt:first-of-type, .sattrack-select dl > dt:first-of-type + dd { border-top: 0; }
 .sattrack-select dd span { font-weight: 400; }
 .sattrack-select dd .sattrack-select-nb { font-weight: inherit; white-space: nowrap; }
 /* Identifiers under the name; chips for the type, status and orbit */
 .sattrack-select-ids { color: var(--st-muted); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums; }
-.sattrack-select-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--st-2) 0; }
-.sattrack-select-chips:empty { display: none; }
-.sattrack-select-chip { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--st-control);
-  border-radius: var(--st-r); color: var(--st-fg); font-size: var(--st-fs-xs); line-height: 20px; white-space: nowrap; }
-.sattrack-select-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--st-inactive); }
-.sattrack-select-chip.is-active i { background: var(--st-active); }
-/* The source line: where the orbit and the details come from, always in view above the sections */
-.sattrack-select-src { margin: 0 0 var(--st-2); padding-top: var(--st-2); border-top: 1px solid var(--st-line);
+.sattrack-select-src { margin: var(--st-3) 0 0; padding-top: var(--st-2); border-top: 1px solid var(--st-line);
   color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.4; }
 .sattrack-select-unsure { color: var(--st-warn); }
 .sattrack-select-from { color: var(--st-muted); }   /* where a value came from, not a doubt */
-.sattrack-select-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--st-3) 0; }
-.sattrack-select-toggle, .sattrack-select-copy {
-  min-height: 28px; padding: 1px 10px; border: 1px solid var(--st-control); border-radius: var(--st-r);
-  background: transparent; color: var(--st-fg); font-size: var(--st-fs-xs);
-}
-/* One primary action (Follow); a switched-on action is marked by a soft fill and the accent border */
-.sattrack-select-toggle.is-primary { background: var(--st-accent); border-color: var(--st-accent); color: var(--st-on-accent); font-weight: 600; }
-.sattrack-select-toggle.is-primary:hover { background: var(--st-accent-hi); }
-.sattrack-select-toggle[aria-pressed="true"] { background: var(--st-accent-soft); border-color: var(--st-accent); color: var(--st-fg); font-weight: 600; }
-.sattrack-select-toggle[aria-pressed="true"]::before { content: "\2713\00a0"; }
-@media (pointer: coarse) { .sattrack-select-toggle, .sattrack-select-copy { min-height: 36px; } }
-.sattrack-select-toggle:hover, .sattrack-select-copy:hover { background: var(--st-hover); }
-a.sattrack-select-page { display: inline-flex; align-items: center; text-decoration: none; }   /* a link among the buttons (D-062) */
-a.sattrack-select-page:hover { color: var(--st-fg); }
-/* "Passes over me" (roadmap 7.1, D-081): the card's way into the Passes page, marked with the accent */
-a.sattrack-select-passes { border-color: var(--st-control); }
-/* Card A (owner's pick, 13 Dec 2026): the card's actions are one toolbar of five equal cells, icon over label, the
-   same 3 px padding either side in every cell (the most that keeps "Only this" on one line, in bold, on a 360 px phone
-   with 115% text); nothing moves or changes width when a cell switches on. On: the blue
-   fill, a blue underline and a bold label (owner, 13 Dec 2026: no ticks). A label breaks only between words, never
-   inside one; "Ground track" still takes two lines in the card's ~59 px cells (strict xfail in
-   tests/e2e/test_selection.py until the owner picks a shorter label). More opens an aligned list under the toolbar. */
-.sattrack-select.has-tb .sattrack-select-actions { display: block; margin: var(--st-3) 0; }
-.sattrack-select-tb { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--st-control);
-  border-radius: var(--st-r); overflow: hidden; }
-.sattrack-select-tb > .sattrack-select-cell { position: relative; display: grid; grid-template-rows: 20px 30px; justify-items: center; align-items: center;
-  gap: 2px; min-width: 0; min-height: 64px; padding: 8px 3px 4px; margin: 0; border: 0; border-left: 1px solid var(--st-line); border-radius: 0;
-  background: transparent; color: var(--st-fg); font-size: 12px; font-weight: 400; line-height: 1.15; text-align: center; cursor: pointer; white-space: normal; }
-.sattrack-select-tb > .sattrack-select-cell:first-child { border-left: 0; }
-.sattrack-select-tb > .sattrack-select-cell[hidden] { display: none; }
-.sattrack-select-tb > .sattrack-select-cell:hover { background: var(--st-hover); }
-.sattrack-select-tb > .sattrack-select-cell:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
-.sattrack-select-tb > .sattrack-select-cell[aria-pressed="true"] { background: var(--st-accent-soft); box-shadow: inset 0 -2px 0 var(--st-accent);
-  font-weight: 600; border-color: var(--st-line); }
-.sattrack-select-tb > .sattrack-select-cell[aria-pressed="true"]::before { content: none; }
-.sattrack-select-tb > .sattrack-select-cell[aria-expanded="true"] { background: var(--st-hover); }
-.sattrack-select-tb > .sattrack-select-cell:disabled { color: var(--st-faint); cursor: not-allowed; background: transparent; }
+/* Card A, as built (owner's pick, round 11, 13 Dec 2026): one surface. The header stays at the top and the footer at
+   the bottom; the details scroll between them. A hairline above the footer always, a soft shadow only while details are
+   hidden under it (and under the header once scrolled). */
+.sattrack-select { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.sattrack-select-top { flex: none; position: relative; margin: 0; padding: var(--st-3) var(--st-3) var(--st-2); transition: box-shadow .15s; }
+.sattrack-select.is-scrolled .sattrack-select-top { box-shadow: 0 1px 0 var(--st-line), 0 8px 10px -6px var(--st-shadow); }
+.sattrack-select-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--st-3) var(--st-3); }
+.sattrack-select-foot { flex: none; position: relative; z-index: 3; background: var(--st-panel); border-top: 1px solid var(--st-line);
+  border-radius: 0 0 var(--st-r) var(--st-r); transition: box-shadow .15s; }
+.sattrack-select.is-below .sattrack-select-foot { box-shadow: 0 -10px 12px -8px var(--st-shadow); }
+@media (prefers-reduced-motion: reduce) { .sattrack-select-top, .sattrack-select-foot { transition: none; } }
+/* the header's status line: the globe's status colour as a dot, then the description; the status under it */
+.sattrack-select-desc { display: flex; align-items: baseline; gap: var(--st-2); margin: 0; }
+.sattrack-select-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--st-inactive); transform: translateY(-1px); }
+.sattrack-select-dot.is-active { background: var(--st-active); }
+.sattrack-select-body > .sattrack-select-status { margin: 0 0 var(--st-2) 16px; }
+/* the footer: four equal cells, borderless, flush with the card. On: blue text, a blue icon and a short blue bar */
+.sattrack-select-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 var(--st-1); }
+.sattrack-select-bar > .sattrack-select-cell { position: relative; display: grid; grid-template-rows: 20px 18px; justify-items: center; align-items: center;
+  gap: 2px; min-width: 0; min-height: 56px; margin: 0; padding: 8px 2px 6px; border: 0; border-radius: 0; background: transparent;
+  color: var(--st-fg); font-size: var(--st-fs-xs); font-weight: 400; line-height: 1.15; text-align: center; cursor: pointer; }
+.sattrack-select-bar > .sattrack-select-cell[hidden] { display: none; }
+.sattrack-select-bar > .sattrack-select-cell:hover { background: var(--st-hover); }
+.sattrack-select-bar > .sattrack-select-cell:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
+.sattrack-select-bar > .sattrack-select-cell[aria-pressed="true"] { color: var(--st-accent-hi); font-weight: 600; }
+.sattrack-select-bar > .sattrack-select-cell[aria-pressed="true"]::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: 0; height: 2px;
+  border-radius: 2px 2px 0 0; background: var(--st-accent-hi); }
+.sattrack-select-bar > .sattrack-select-cell[aria-expanded="true"] { background: var(--st-hover); }
 .sattrack-select-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.sattrack-select-cl { display: block; max-width: 100%; }
-.sattrack-select-menu { margin-top: 6px; border: 1px solid var(--st-control); border-radius: var(--st-r); overflow: hidden; }
+.sattrack-select-cl { display: inline-grid; white-space: nowrap; }
+.sattrack-select-cl::after { content: attr(data-t); font-weight: 600; height: 0; visibility: hidden; }   /* bold or not, one width */
+/* Follow above 100x (D-065): switched off and not offered until the speed comes down */
+.sattrack-select-bar > .sattrack-select-cell:disabled { color: var(--st-faint); cursor: not-allowed; background: transparent; }
+/* More: an aligned list (icon, label, hint) floating over the details, above the footer */
+.sattrack-select-menu { position: absolute; z-index: 6; right: 6px; bottom: calc(100% + 6px); width: min(320px, calc(100% - 12px)); padding: var(--st-1) 0;
+  background: var(--st-raised); border: 1px solid var(--st-control); border-radius: var(--st-r); box-shadow: 0 10px 28px var(--st-shadow); }
 .sattrack-select-menu[hidden] { display: none; }
-.sattrack-select-menu > .sattrack-select-mi { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 10px; width: 100%;
-  min-height: 40px; margin: 0; padding: 6px 12px; border: 0; border-top: 1px solid var(--st-line); border-radius: 0; background: transparent;
-  color: var(--st-fg); text-align: left; text-decoration: none; font-size: var(--st-fs-sm); cursor: pointer; }
-.sattrack-select-menu > .sattrack-select-mi:first-child { border-top: 0; }
+.sattrack-select-menu > .sattrack-select-mi { display: grid; grid-template-columns: 18px max-content minmax(0, 1fr); align-items: center; gap: 10px; width: 100%;
+  min-height: 40px; margin: 0; padding: 6px 12px; border: 0; border-radius: 0; background: none; color: var(--st-fg); text-align: left;
+  text-decoration: none; font-size: var(--st-fs-sm); cursor: pointer; }
 .sattrack-select-menu > .sattrack-select-mi:hover { background: var(--st-hover); color: var(--st-fg); }
 .sattrack-select-menu > .sattrack-select-mi:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
-.sattrack-select-menu small { color: var(--st-muted); font-size: var(--st-fs-xs); text-align: right; }
-@media (min-width: 576.02px) {
-  /* the toolbar stays at the card's bottom edge while the details scroll under it (owner: "No scroll") */
-  .sattrack-select.has-tb .sattrack-select-actions { position: sticky; bottom: 0; z-index: 1; background: var(--st-panel);
-    margin: var(--st-2) calc(-1 * var(--st-3)) 0; padding: var(--st-2) var(--st-3); border-top: 1px solid var(--st-line); }
-  .sattrack-select.has-tb { padding-bottom: 0; }
-  .sattrack-select.has-tb .sattrack-select-src { border-top: 0; padding-top: 0; }
-  .sattrack-select.has-tb .sattrack-select-sections { padding-bottom: var(--st-3); }
-}
-/* Follow above 100x (D-065): switched off and not offered until the speed comes down */
-.sattrack-select-toggle:disabled { background: transparent; color: var(--st-faint); border-style: dashed; cursor: not-allowed; }
-.sattrack-select-toggle:disabled:hover { background: transparent; }
+.sattrack-select-menu .sattrack-select-al { white-space: nowrap; }
+.sattrack-select-menu small { min-width: 0; color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.sattrack-select-menu hr { margin: var(--st-1) 0; border: 0; border-top: 1px solid var(--st-line); opacity: 1; }
+.sattrack-select-menu [aria-checked="true"] { background: var(--st-accent-soft); color: var(--st-accent-hi); font-weight: 600; }
+.sattrack-select-menu [aria-checked="true"] small { color: var(--st-accent-hi); font-weight: 600; }
+/* Only this is on: said in words, with the way back */
+.sattrack-select-solostrip { display: flex; align-items: center; gap: var(--st-2); min-height: 32px; padding: var(--st-1) var(--st-3);
+  background: var(--st-accent-soft); color: var(--st-fg); font-size: var(--st-fs-xs); }
+.sattrack-select-solostrip[hidden] { display: none; }
+.sattrack-select-solostrip span { flex: 1; min-width: 0; }
+.sattrack-select-showall { flex: none; min-height: 28px; padding: 0 var(--st-1); border: 0; background: none; color: var(--st-accent-hi) !important;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font-size: var(--st-fs-xs); }
 /* Sections that open on their own (owner's C2) */
 .sattrack-select-section { border-top: 1px solid var(--st-line); }
-.sattrack-select-section summary { cursor: pointer; padding: var(--st-2) 0; list-style: none; display: flex;
+.sattrack-select-section summary { cursor: pointer; min-height: 40px; padding: 0; list-style: none; display: flex;
   align-items: center; gap: var(--st-2); }
+.sattrack-select-section summary h3 { flex: 1; }
+.sattrack-select-section summary:hover h3 { color: var(--st-accent-hi); }
+.sattrack-select-count { color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 400; }
+.sattrack-select-section summary .sattrack-select-ico { width: 16px; height: 16px; color: var(--st-muted); transition: transform .15s; }
+.sattrack-select-section[open] summary .sattrack-select-ico { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .sattrack-select-section summary .sattrack-select-ico { transition: none; } }
+.sattrack-select-facts + .sattrack-select-sections { margin-top: var(--st-3); border-top: 1px solid var(--st-line); }
+.sattrack-select-sections > .sattrack-select-section:first-child { border-top: 0; }
 .sattrack-select-section summary::-webkit-details-marker { display: none; }
-.sattrack-select-section summary::before { content: "▸"; color: var(--st-accent-hi); width: 1em; }
-.sattrack-select-section[open] summary::before { content: "▾"; }
 .sattrack-select-section summary:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
-.sattrack-select-section > dl, .sattrack-select-section > .sattrack-select-source { margin-left: 1.5em; }
 .sattrack-select-section[open] { padding-bottom: var(--st-2); }
-.sattrack-select-desc { margin-top: 2px; color: var(--st-fg); font-size: var(--st-fs-sm); }
 .sattrack-select-status:empty { display: none; }
 .sattrack-select-section h3 { margin: 0; font-size: var(--st-fs-sm); font-weight: 600; }
 .sattrack-select-source { margin-top: var(--st-1); color: var(--st-muted); font-size: var(--st-fs-xs); }
@@ -256,26 +244,24 @@ a.sattrack-select-passes { border-color: var(--st-control); }
      rail it stays under 1/5 of the view when small, and "More" opens it to half the view at most */
   .sattrack-select.is-card {
     top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 45%; z-index: 6;
-    border-width: 1px 0 0; border-color: var(--st-control); border-radius: 12px 12px 0 0; padding: var(--st-2) var(--st-3);
+    border-width: 1px 0 0; border-color: var(--st-control); border-radius: 12px 12px 0 0; padding: 0;
   }
   .sattrack-select.is-card .sattrack-select-name { font-size: var(--st-fs-md); }
-  .sattrack-select.is-card { padding-top: 0; }
-  .sattrack-select.is-card .sattrack-select-top { margin: 0 calc(-1 * var(--st-3)); padding: var(--st-1) var(--st-3) var(--st-1); }
-  /* Peek (owner, 28 Nov 2026): name, chips, height and speed; More expands to the full card */
-  .sattrack-select.is-card:not(.is-expanded) { overflow: hidden; }
+  .sattrack-select.is-card .sattrack-select-top { padding: var(--st-1) var(--st-3) var(--st-1); }
+  .sattrack-select.is-card .sattrack-select-foot { border-radius: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  /* Peek (owner, 28 Nov 2026): name, the status line, height and speed; More expands to the full card (card A: its
+     details, then the footer) */
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-facts,
-  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-actions,
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-foot,
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-sections,
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-src,
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-status,
-  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-desc,
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-ids,
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-note { display: none; }
-  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-chips { margin: 0; }
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-body { overflow: hidden; padding-bottom: 4px; }
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-peek { margin-top: 0; }
-  .sattrack-select.is-card:not(.is-expanded) { padding-bottom: 4px; }
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-expand { min-height: 28px; }
-  .sattrack-select.is-card .sattrack-select-status { margin: 0; font-size: var(--st-fs-xs); }
+  .sattrack-select.is-card .sattrack-select-body > .sattrack-select-status { margin: 0 0 var(--st-2) 16px; font-size: var(--st-fs-xs); }
   /* the pill: bottom right, above the time bar, beside the colour key (bottom left) */
   .sattrack-select-pill { top: auto; left: auto; right: 8px; transform: none; bottom: var(--st-above-bar); max-width: calc(44% - 16px); }
   .sattrack-select.is-card.is-expanded { max-height: 43%; }
