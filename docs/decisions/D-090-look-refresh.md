@@ -5,7 +5,7 @@
 **Component:** `assets/03_tokens.css`, `assets/02_ibm-plex-sans.css`, `assets/fonts/`, `static/sky/`, `static/lights/`,
 `static/viewer/viewer.js`, `vendor/sky_faces.py`, `vendor/night_lights.py`
 · **Tier:** light (a look; reversible in one PR)
-**Supersedes in part:** D-044 (colours and font). D-050 unchanged.
+**Supersedes in part:** D-044 (colours and font); D-079 in part (the map tools' row floats on the map). D-050 unchanged.
 
 ## Context
 The look refresh was built behind a design preview (`SATTRACK_DESIGN_PREVIEW=1`): a Preview control in the top bar
@@ -41,6 +41,12 @@ are approved - i was happy with the look"; city lights "On by default, no switch
 
 ## Consequences
 - About 4.2 MB more in the slug (pictures that do not compress further).
+- The pictures (sky, city lights, Moon) are fetched only after the first positions are drawn, so they stay outside
+  D-042's start-up budget (5 MB before the first positions; `tests/e2e/test_viewer.py`): with them fetched at start
+  the first visit measured 5.88 MB.
+- The map tools (D-079) stay at the end of the view tabs' row, but that row is now one small panel floating in the
+  globe's top right corner, on the map rather than above it; the time bar floats too, centred along the bottom, with
+  the canvas running under both. The tests check they keep clear of the key, the rail and each other instead.
 - The inactive-colour trial (sky blue) is not adopted; D-050's grey stands until a record supersedes it.
 
 ## Revisit when

@@ -1958,5 +1958,9 @@ fetch and add about 4.2 MB to the slug).
 Fonts (a third-party host, against D-044); fetching the sky at build from NASA (an extra build dependency for a file
 that never changes).
 
+**Consequences.** The pictures are fetched after the first positions, outside D-042's 5 MB start-up budget. The
+view tabs' row with D-079's map tools floats in the globe's top right corner, on the map, and the time bar floats along
+the bottom; the canvas runs under both.
+
 **Revisit when.** The slug nears Heroku's limit; a light theme is wanted; NASA publishes a newer star map or night
 lights.
