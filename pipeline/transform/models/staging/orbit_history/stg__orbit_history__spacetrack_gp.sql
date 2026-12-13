@@ -22,6 +22,7 @@ with cte_final as (
         , cast("REV_AT_EPOCH" as integer) as rev_at_epoch
         , cast(_run_id as varchar) as _run_id
         , cast(flag_from_gp_history as integer) as flag_from_gp_history
+        , cast(flag_without_checksum as integer) as flag_without_checksum
         , cast(_loaded_at as timestamp) as _loaded_at
     from {{ source('orbit_history', 'spacetrack_gp') }}
 )

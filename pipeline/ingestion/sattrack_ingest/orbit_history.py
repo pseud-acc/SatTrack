@@ -7,7 +7,9 @@ kept before are written, typed, to one write-once Parquet file:
 
 YYYY/MM is the run's own UTC month, so a run's rows are always one file and a later month never touches an earlier
 folder. Columns: the 18 GP fields D-087 keeps (Space-Track's names, typed), `_run_id` (the run that landed the row)
-and `flag_from_gp_history` (false: seen by a SatTrack run, not taken from Space-Track's gp_history archive).
+`flag_from_gp_history` (false: seen by a SatTrack run, not taken from Space-Track's gp_history archive) and
+`flag_without_checksum` (false: GP's element sets all carry checksums; true only on backfilled sets from the archive's
+padded layout, D-087 part (b)).
 
 "Not kept before" is known without reading S3: the warehouse table ingest_state.orbit_history_seen_gp_id holds the
 GP_IDs of the last landing whose rows are safely in the store (about 32,600 numbers). GP returns only the newest set
@@ -60,7 +62,8 @@ KEPT_FIELDS: list[tuple[str, str]] = [
     ("REV_AT_EPOCH", "INTEGER"),
 ]
 KEY_FIELDS = ("GP_ID", "NORAD_CAT_ID", "EPOCH")
-STORE_COLUMNS = [name for name, _ in KEPT_FIELDS] + ["_run_id", "flag_from_gp_history"]
+# flag_without_checksum was added with the backfill (D-087 part (b)); forward rows always carry false.
+STORE_COLUMNS = [name for name, _ in KEPT_FIELDS] + ["_run_id", "flag_from_gp_history", "flag_without_checksum"]
 
 
 def _q(ident: str) -> str:
@@ -77,7 +80,11 @@ def ensure_tables(con) -> None:
     con.execute(f"create schema if not exists {RECENT_SCHEMA}")
     cols = ", ".join(f"{_q(n)} {t}" for n, t in KEPT_FIELDS)
     con.execute(f"create table if not exists {RECENT_SCHEMA}.{RECENT_TABLE} "
-                f"({cols}, _run_id varchar, flag_from_gp_history boolean, _loaded_at varchar)")
+                f"({cols}, _run_id varchar, flag_from_gp_history boolean, flag_without_checksum boolean, "
+                "_loaded_at varchar)")
+    # A warehouse made before the column existed: add it, false for the rows already there.
+    con.execute(f"alter table {RECENT_SCHEMA}.{RECENT_TABLE} add column if not exists flag_without_checksum boolean "
+                "default false")
     con.execute(f"create schema if not exists {SEEN_SCHEMA}")
     con.execute(f"create table if not exists {SEEN_SCHEMA}.{SEEN_TABLE} (gp_id bigint, _run_id varchar)")
 
@@ -105,7 +112,7 @@ def keep_new_element_sets(con, ctx: RunContext, *, store_dir: Path | None = None
 
     typed = ",\n".join(f"try_cast(nullif(trim({_q(n)}), '') as {t}) as {_q(n)}" for n, t in KEPT_FIELDS)
     con.execute(f"create or replace temp table orbit_capture_typed as select {typed}, _run_id, "
-                f"false as flag_from_gp_history from {SOURCE_TABLE}")
+                f"false as flag_from_gp_history, false as flag_without_checksum from {SOURCE_TABLE}")
     untyped_checks = " + ".join(
         f"count(*) filter (where nullif(trim({_q(n)}), '') is not null "
         f"and try_cast(nullif(trim({_q(n)}), '') as {t}) is null)"
