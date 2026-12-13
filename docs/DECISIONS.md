@@ -1067,3 +1067,23 @@ needs no build step, no Heroku setting and no change to the deploy script.
 
 **Rejected.** Bumping the version on every deploying PR (the number would move several times a day); showing it on
 the Sources page only; Heroku dyno metadata; a file written by the deploy script.
+
+## D-067 Orbit classes: GSO is 23 to 25 hours; HEO is High Earth orbit
+**Status:** Accepted, 2026-11-29 (owner). **Component:** dbt macro `helper__classify_orbit_class`; the orbit help
+text, details card, Explore pages and FAQ.
+Record: [D-067](decisions/D-067-orbit-classes-gso-window-and-high-earth-orbit.md).
+
+**Context.** Geosynchronous objects were shown as HEO, "Highly elliptical orbit" (e.g. SATCAT 43513, a near-circular
+graveyard orbit). The GSO window (±3% of 1,436 min) was narrower than GCAT's published 23:00 to 25:00, and HEO in the
+rule meant "slower than GSO", not highly elliptical.
+
+**Decision.** GSO is 1,380 to 1,500 min, citing GCAT's near-synchronous window. HEO is named High Earth orbit: slower
+than 25 hours, beyond geosynchronous (GCAT's "Very High Earth Orbit"). The code stays `HEO`. Highly elliptical orbits
+are counted by their period, and the MEO help text says so. LEO drops an eccentricity condition that was never
+decisive.
+
+**Why.** A published boundary, and a name that describes what the rule selects. On 28 Nov data 42 objects move to GSO
+and no working satellite changes.
+
+**Rejected.** A separate highly-elliptical class (about 1,323 objects, 21 working, would change); a graveyard class or
+a wider window (no published cut above 25:00); adopting GCAT's category outright (623 objects without a class).

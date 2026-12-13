@@ -29,6 +29,7 @@ UN_REG = ("United Nations, Convention on Registration of Objects Launched into O
           "https://www.unoosa.org/oosa/en/ourwork/spacelaw/treaties/registration-convention.html")
 SPACETRACK = ("USSPACECOM via Space-Track.org", "https://www.space-track.org")
 GCAT = ("Jonathan McDowell, General Catalog of Artificial Space Objects (GCAT)", "https://planet4589.org/space/gcat/")
+GCAT_ORBITS = ("GCAT, Orbital categories", "https://planet4589.org/space/gcat/web/intro/orbits.html")
 CELESTRAK = ("CelesTrak", "https://celestrak.org")
 
 # Explore view -> the topic whose questions sit under it, and how many
@@ -103,11 +104,12 @@ def topics(A):
            "equator, where a satellite keeps pace with the Earth's rotation. Medium Earth orbit is everything "
            "between the two.",
            "SatTrack sorts orbits by how long one lap takes, not by height: under 128 minutes is low Earth orbit, "
-           "about one day is geostationary or geosynchronous, and in between is medium Earth orbit. For a circular "
-           "orbit the two rules agree."],
+           "23 to 25 hours is geostationary or geosynchronous, in between is medium Earth orbit, and anything "
+           "slower is high Earth orbit. The 23 to 25 hour window is GCAT's for near-synchronous orbits. For a "
+           "circular orbit the two rules agree."],
           (f"{n(ow('LEO'))} working satellites in low Earth orbit, {n(ow('MEO'))} in medium Earth orbit, "
            f"{n(ow('GEO') + ow('GSO'))} geostationary or geosynchronous.", "See the Orbits view", "/explore/orbits"),
-          [ESA_ORBITS]),
+          [ESA_ORBITS, GCAT_ORBITS]),
         q("Why are most satellites in low Earth orbit?",
           ["Being close to the ground has practical advantages. Cameras see more detail, crews can reach a space "
            "station more easily, and communications satellites can work as a constellation, a net of many "

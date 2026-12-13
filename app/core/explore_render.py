@@ -369,13 +369,13 @@ def render(A, topo):
     st = A["sites"]
 
     # ---------------------------------------------------------------- 5 orbits
-    ONAME = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous", "GEO": "Geostationary", "HEO": "Highly elliptical"}
+    ONAME = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous", "GEO": "Geostationary", "HEO": "High Earth orbit"}
     orows = [dict(oc[k], name=ONAME[k], href=flt(orbit=k, status="All", types="all")) for k in ("LEO", "MEO", "GSO", "GEO", "HEO")]
     orbits = frame("orbits", "explore",
                    crumbs("Orbits") + '<h1 class="ptitle">Where satellites fly</h1>'
                    '<p class="plede">Almost every working satellite stays close to the Earth. The drawing below is to scale.</p>'
                    + f'<div class="panel"><div class="phead"><h2>The orbit bands, to scale</h2></div>{orbit_svg}'
-                   f'<p class="hint">{n(oc["HEO"]["w"])} more working satellites are on highly elliptical orbits that cross these bands.</p></div>'
+                   f'<p class="hint">{n(oc["HEO"]["w"])} more working satellites are in high Earth orbit, beyond these bands.</p></div>'
                    + f'<div class="panel"><div class="phead"><h2>Working satellites by altitude</h2></div>{alt_chart()}{alt_chart(True)}'
                    '<p class="hint">Altitude is the average of each orbit\'s highest and lowest points. The altitude axis is stretched so the low orbits can be read.</p></div>'
                    + f'<div class="panel"><div class="phead"><h2>Everything in each band</h2>{legend("wird")}</div><div class="bars">{bar_rows(orows, "wird", orows[0]["t"])}</div>'
@@ -686,7 +686,7 @@ def render(A, topo):
     SI = A.get("system_info", {})
     OCOL = {"LEO": "leo", "MEO": "meo", "GSO": "geo", "GEO": "geo", "HEO": "heo"}
     ORAD = {"LEO": 20.0, "MEO": 36.0, "GSO": 52.0, "GEO": 52.0, "HEO": 64.0}
-    OSHORT = {"LEO": "low Earth", "MEO": "medium Earth", "GSO": "geosynchronous", "GEO": "geostationary", "HEO": "highly elliptical"}
+    OSHORT = {"LEO": "low Earth", "MEO": "medium Earth", "GSO": "geosynchronous", "GEO": "geostationary", "HEO": "high Earth"}
 
     def system_rings(orbs):
         """One dot per working satellite, on the ring of its orbit band (not to scale)."""

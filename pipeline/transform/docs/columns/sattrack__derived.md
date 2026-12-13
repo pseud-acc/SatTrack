@@ -595,7 +595,7 @@ Source: SatTrack-derived: see `int__jsr__org_satellite_org_lists`, `fct__satelli
 {% enddocs %}
 
 {% docs col__orbit_class %}
-Orbit class (LEO, MEO, GEO, GSO or HEO) that SatTrack computes from Space-Track GP period, eccentricity, mean motion and inclination. E.g. `LEO` for the ISS; `GSO` for geosynchronous satellites.
+Orbit class (LEO, MEO, GEO, GSO or HEO) that SatTrack computes from Space-Track GP period, eccentricity, mean motion and inclination. HEO is High Earth orbit: slower than 25 hours, beyond geosynchronous. E.g. `LEO` for the ISS; `GSO` for Chinasat 22 (NORAD 26058); `HEO` for Chandra (NORAD 25867).
 
 Source: SatTrack-derived: see `helper__classify_orbit_class`, `int__spacetrack__satellite_catalogue`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 8).
 {% enddocs %}

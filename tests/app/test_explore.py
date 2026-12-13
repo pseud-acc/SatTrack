@@ -21,7 +21,7 @@ from app.callbacks.callback_navbar import page_for
 
 VIEWS = ["summary", "countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]
 ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous", "GEO": "Geostationary",
-               "HEO": "Highly elliptical"}
+               "HEO": "High Earth orbit"}
 # the publishers the answers may cite: space agencies, the UN, and the app's own data sources
 SOURCE_HOSTS = {"www.esa.int", "sdup.esoc.esa.int", "orbitaldebris.jsc.nasa.gov", "science.nasa.gov", "spaceplace.nasa.gov",
                 "www.nasa.gov", "www.gps.gov", "www.unoosa.org", "www.space-track.org", "planet4589.org", "celestrak.org"}

@@ -88,24 +88,50 @@ models:
 
 unit_tests:
   - name: ut__int__spacetrack__satellite_catalogue__orbit_class
-    description: "Boundaries of the live app's 5-class orbit rule."
+    description: >-
+      Boundaries of SatTrack's 5-class orbit rule (D-067). Classes go by period: under 128 min LEO; 23:00 to 25:00
+      (1380 to 1500 min, GCAT's near-synchronous window) GSO, or GEO when also circular and untilted; in between MEO;
+      slower than 25:00 HEO (High Earth orbit). Rows 8 to 13 are real objects of 28 Nov 2026 that the old window
+      (1392.92 to 1479.08 min) put outside GSO: GSAT 1 (26745) and an SL-12 stage (18634) below it, Chinasat 22 (26058)
+      and Ekran 13 (15219) above it; Transtage debris 43513, just past 25 hours, stays HEO, as does Chandra (25867).
+      A stretched orbit goes by its period too: a Molniya-type orbit (row 6) is MEO.
     model: int__spacetrack__satellite_catalogue
     given:
       - input: ref('stg__spacetrack__gp')
         rows:
           - {satcat_id: 1, orbital_period: 95.0, eccentricity: 0.001, mean_motion: 15.1, inclination: 51.6}
-          - {satcat_id: 2, orbital_period: 120.0, eccentricity: 0.30, mean_motion: 12.0, inclination: 63.4}
+          - {satcat_id: 2, orbital_period: 127.9, eccentricity: 0.20, mean_motion: 11.26, inclination: 63.4}
           - {satcat_id: 3, orbital_period: 1436.0, eccentricity: 0.0002, mean_motion: 1.0027, inclination: 0.05}
           - {satcat_id: 4, orbital_period: 1436.0, eccentricity: 0.0002, mean_motion: 1.0027, inclination: 5.0}
           - {satcat_id: 5, orbital_period: 718.0, eccentricity: 0.01, mean_motion: 2.0, inclination: 55.0}
-          - {satcat_id: 6, orbital_period: 2000.0, eccentricity: 0.6, mean_motion: 0.72, inclination: 63.4}
+          - {satcat_id: 6, orbital_period: 717.7, eccentricity: 0.72, mean_motion: 2.0064, inclination: 63.4}
           - {satcat_id: 7, orbital_period: 128.0, eccentricity: 0.001, mean_motion: 11.25, inclination: 98.0}
+          - {satcat_id: 26745, orbital_period: 1387.0, eccentricity: 0.0237, mean_motion: 1.0382, inclination: 12.85}
+          - {satcat_id: 18634, orbital_period: 1392.64, eccentricity: 0.0018, mean_motion: 1.0340, inclination: 9.47}
+          - {satcat_id: 26058, orbital_period: 1479.62, eccentricity: 0.0007, mean_motion: 0.9732, inclination: 12.73}
+          - {satcat_id: 15219, orbital_period: 1499.6, eccentricity: 0.0015, mean_motion: 0.9603, inclination: 10.57}
+          - {satcat_id: 43513, orbital_period: 1511.528, eccentricity: 0.0051, mean_motion: 0.9527, inclination: 1.79}
+          - {satcat_id: 25867, orbital_period: 3808.9, eccentricity: 0.74, mean_motion: 0.3781, inclination: 59.2}
+          - {satcat_id: 101, orbital_period: 1379.9, eccentricity: 0.001, mean_motion: 1.0436, inclination: 0.2}
+          - {satcat_id: 102, orbital_period: 1380.0, eccentricity: 0.001, mean_motion: 1.0435, inclination: 0.2}
+          - {satcat_id: 103, orbital_period: 1500.0, eccentricity: 0.001, mean_motion: 0.96, inclination: 0.2}
+          - {satcat_id: 104, orbital_period: 1500.1, eccentricity: 0.001, mean_motion: 0.9599, inclination: 0.2}
     expect:
       rows:
         - {satcat_id: 1, orbit_class: LEO}
-        - {satcat_id: 2, orbit_class: HEO}
+        - {satcat_id: 2, orbit_class: LEO}
         - {satcat_id: 3, orbit_class: GEO}
         - {satcat_id: 4, orbit_class: GSO}
         - {satcat_id: 5, orbit_class: MEO}
-        - {satcat_id: 6, orbit_class: HEO}
+        - {satcat_id: 6, orbit_class: MEO}
         - {satcat_id: 7, orbit_class: MEO}
+        - {satcat_id: 26745, orbit_class: GSO}
+        - {satcat_id: 18634, orbit_class: GSO}
+        - {satcat_id: 26058, orbit_class: GSO}
+        - {satcat_id: 15219, orbit_class: GSO}
+        - {satcat_id: 43513, orbit_class: HEO}
+        - {satcat_id: 25867, orbit_class: HEO}
+        - {satcat_id: 101, orbit_class: MEO}
+        - {satcat_id: 102, orbit_class: GSO}
+        - {satcat_id: 103, orbit_class: GSO}
+        - {satcat_id: 104, orbit_class: HEO}

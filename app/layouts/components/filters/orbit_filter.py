@@ -12,22 +12,25 @@ import dash_bootstrap_components as dbc
 
 from app.helper.helper__app_data import DEFAULT_ORBITS
 
-# Orbit class -> (name, indicative height, how SatTrack decides it). Periods: 128 min; one sidereal day ~1,436 min (GSO:
-# 97-103% of it). Heights are above the equator for a circular orbit with that period (Kepler's third law, WGS 84):
-# 128 min -> 2,035 km; 0.97 / 1 / 1.03 day -> 34,937 / 35,785 / 36,624 km. Indicative only: the
-# class is decided by the period, not the height.
+# Orbit class -> (name, indicative height, how SatTrack decides it). The class is decided by the period, not the height
+# (D-067): under 128 min LEO; 23 to 25 hours GSO (GCAT's window for near-synchronous orbits), or GEO when also circular
+# and over the equator; in between MEO; slower than 25 hours HEO. Heights are above the equator for a circular orbit
+# with that period (Kepler's third law, WGS 84): 128 min -> 2,035 km; 23 h / one sidereal day / 25 h -> 34,681 /
+# 35,786 / 37,028 km. Indicative only.
 ORBIT_HELP = {
     "LEO": ("Low Earth orbit", "up to about 2,000 km",
-            "Goes round the Earth in under 128 minutes, on a near-circular path. E.g. the ISS."),
-    "MEO": ("Medium Earth orbit", "about 2,000 to 35,000 km",
-            "Takes from 128 minutes to just under a day per orbit."),
+            "Goes round the Earth in under 128 minutes. E.g. the ISS."),
+    "MEO": ("Medium Earth orbit", "about 2,000 to 34,700 km",
+            "Takes from 128 minutes to just under 23 hours per orbit. Long, stretched (highly elliptical) orbits are "
+            "counted here too, by how long they take."),
     "GEO": ("Geostationary orbit", "about 35,800 km",
             "Goes round once a day on a circular path over the equator, so it stays above one spot on the ground."),
-    "GSO": ("Geosynchronous orbit", "about 35,000 to 36,600 km on average",
-            "Goes round about once a day (23.2 to 24.7 hours) but isn't geostationary: tilted or slightly oval, so it "
-            "drifts back and forth over the ground."),
-    "HEO": ("Highly elliptical orbit", "varies: low at one end, far out at the other",
-            "Any other orbit: long, stretched paths that swing far out from the Earth and back."),
+    "GSO": ("Geosynchronous orbit", "about 34,700 to 37,000 km on average",
+            "Goes round about once a day (23 to 25 hours) but isn't geostationary: tilted, slightly oval or slowly "
+            "drifting, so it moves over the ground. Includes retired satellites parked just above the geostationary "
+            "ring."),
+    "HEO": ("High Earth orbit", "above about 37,000 km on average",
+            "Takes longer than 25 hours to go round: beyond geosynchronous orbit. E.g. the Chandra X-ray telescope."),
 }
 
 

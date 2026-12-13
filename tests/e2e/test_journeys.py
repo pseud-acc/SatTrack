@@ -318,7 +318,7 @@ def test_pages_use_only_the_self_hosted_design(page, base_url, path, ready):
 
 
 @pytest.mark.parametrize("orbit, name", [("LEO", "Low Earth orbit"), ("GEO", "Geostationary orbit"),
-                                         ("HEO", "Highly elliptical orbit")])
+                                         ("HEO", "High Earth orbit")])
 def test_each_orbit_button_has_an_info_card_on_hover(page, base_url, orbit, name):
     """Owner, 26 Nov 2026: hovering an orbit button shows what that orbit class means."""
     open_tracker(page, base_url)

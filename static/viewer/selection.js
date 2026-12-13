@@ -31,7 +31,7 @@ const STATUS_SOURCE = {
 // The orbit names of the filter panel's orbit hover cards (app/layouts/components/filters/orbit_filter.py ORBIT_HELP;
 // a browser test holds the two to the same names)
 export const ORBIT_NAMES = { LEO: "Low Earth orbit", MEO: "Medium Earth orbit", GEO: "Geostationary orbit",
-                             GSO: "Geosynchronous orbit", HEO: "Highly elliptical orbit" };
+                             GSO: "Geosynchronous orbit", HEO: "High Earth orbit" };
 const NEAR_LABELS = 20;                  // D-023
 const SECTIONS_KEY = "sattrack-open-sections";
 const NEAR_LABEL_HEIGHT_M = 6.0e6;       // camera height below which nearby objects get labels

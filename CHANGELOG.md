@@ -19,6 +19,9 @@ When creating pull requests, use the following prefixes to indicate the type of 
 
 ## [Unreleased]
 
+### Changed
+- Orbit classes (D-067): geosynchronous orbit (GSO) now covers 23 to 25 hours per orbit, the window GCAT publishes for near-synchronous orbits, where it was about 23.2 to 24.7 hours. On the 28 Nov data 42 objects move to GSO, mostly retired geostationary satellites and stages in graveyard orbits; no working satellite changes. HEO is now named "High Earth orbit" (slower than 25 hours, beyond geosynchronous) wherever it is shown; it was labelled "Highly elliptical orbit", which the rule never selected. Highly elliptical orbits are counted by how long they take, mostly under MEO
+
 ## [2.2.0] - 2026-11-29
 
 The Cesium globe, the redesigned filter panel, the new home page, Explore pages and FAQ, and the unattended daily pipeline: everything merged since 2.1.0.
