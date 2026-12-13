@@ -1791,7 +1791,8 @@ of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 **Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day, and the mart on
-13 Dec 2026 (below); part (a), the forward capture, built in PR #160; the backfill is not built; the app's
+13 Dec 2026 (below); part (a), the forward capture, built in PR #160; the backfill (b) built and run locally, not
+uploaded, in PR #TBD; the app's
 history-file design is its own later decision; the record as a whole is not yet accepted.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
@@ -1835,6 +1836,16 @@ warehouse, and skips it with a warning while the bucket rule is missing. Templat
 read on `orbit_history/*`, read on `source_archive/spacetrack_gp_history/*`, a lifecycle rule with only a 1-day
 noncurrent expiry; cfn-lint passes. Sizes (measured 58 to 66 bytes a row): the store about 2.1 GB a year; the 90-day
 mart about 490 MB (estimated), which passes the record's 250 MB warehouse trigger: put to the owner.
+
+**Part (b) as built (PR #TBD; run locally, nothing uploaded).** `pipeline/scripts/backfill_gp_history.py`, by hand, on
+a local copy of `source_archive/spacetrack_gp_history/`: checks `SHA256SUMS` first, reads the 29 separately fetched
+yearly files (all of `TLEs.zip`'s inner zips are damaged), checksums every TLE line, keeps objects in orbit today (from
+a given GP landing), keys rows by (`NORAD_CAT_ID`, `EPOCH`) with the later set in file order winning, and writes the
+capture's schema to `orbit_history/spacetrack_gp_history/year=YYYY/month=MM/<run_id>.parquet` (epoch month),
+`GP_ID` and `CREATION_DATE` NULL, `flag_from_gp_history` true. Owner, 13 Dec 2026, on the derived fields: "Compute
+them, flagged": Space-Track's FAQ formulas (mu 398600.4418, Earth radius 6378.135 km) match GP's values to its printed
+rounding (mean difference 0.00025, at most 0.001 km below 10,000 km semi-major axis, 0.043 km above 50,000 km, on
+358,231 GP rows). Sets without a checksum column are rejected and counted: put to the owner.
 
 **Still open.** The design of the app's history file: its own later decision.
 

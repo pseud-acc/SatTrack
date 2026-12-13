@@ -2,11 +2,12 @@
 
 **Status:** Proposed; the owner decided choices 1 to 6 and the sequencing (choice 8) on 12 Dec 2026 and the mart on
 13 Dec 2026 (see "Owner's decisions"); **part (a), the forward capture, is built in PR #160** (see "Part (a) as built");
-the backfill (b) is not built; the app's history-file design (choice 7) is its own later decision; the record as a
+**the backfill (b) is built and run locally, not uploaded, in PR #TBD** (see "Part (b) as built"); the app's history-file design (choice 7) is its own later decision; the record as a
 whole is not yet accepted ·
 **Date:** 2026-12-12, decisions the same day · **PRs:** #151 (record only. The one infrastructure change
 then was the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call); #160 (part (a):
-the capture, the state upload, the template change, not deployed, and the mart)
+the capture, the state upload, the template change, not deployed, and the mart); #TBD (part (b): the backfill
+script, run locally only)
 **Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
 and its access and lifecycle rules (`infra/aws/sattrack-core.yaml`), the state script (`infra/state/sattrack_state.py`),
 new dbt models in the tracking unit, a new per-object app dataset (`element_history` in `docs/app-data-contract.md`),
@@ -450,6 +451,91 @@ warning and the run is otherwise unchanged.
 `RawHistoryDays` after it; the backfill (b); the export and the chart (choice 7); `fct__gp_elements` gaining `gp_id`
 and `creation_date` (not needed: the new mart carries both).
 
+## Part (b) as built (13 Dec 2026, PR #TBD; run locally, nothing uploaded)
+`pipeline/scripts/backfill_gp_history.py` (logic in `sattrack_ingest/orbit_backfill.py`, parser in
+`sattrack_ingest/tle_format.py`). Run by hand; it never calls Space-Track and never writes to S3.
+
+**Input.** A local copy of `source_archive/spacetrack_gp_history/`: the 29 yearly files (`tle2004_1of8.txt.zip` to
+`tle2004_8of8.txt.zip`, `tle2005.txt.zip` to `tle2025.txt.zip`) and `SHA256SUMS` (`sha256sum` format). `TLEs.zip`
+is never read: **all 29 of its inner zips are damaged**, not 14 as first recorded (see Evidence); the owner re-fetched
+all 29 files separately on 13 Dec 2026. The scope comes from a GP landing given on the command line (a warehouse
+`.duckdb`, opened read-only, or a `raw_history` GP Parquet file): the objects without a decay date. The summary
+records its object count and a SHA-256 of the sorted IDs, so a re-run can use the same scope.
+
+**Checks, each failing closed (no store file is written).** Every file the run reads must be listed in `SHA256SUMS`
+and match it. Every source is read to the end of each entry, which checks its CRC; a damaged source stops the run
+(`--sources` picks a subset). Each element set must pass: both lines present and in order, length, line numbers,
+**the per-line checksum** (Space-Track's FAQ rule: digits count their value, a minus sign 1, the rest 0, modulo 10, in
+column 69), the same catalogue number on both lines (Alpha-5 decoded), and every field parsing at its column. A set
+that fails is counted by reason in the summary and left out, never repaired.
+
+**Lines without a checksum column.** The archive also holds sets whose lines are 68 characters: every field in its
+place but no column 69, mostly with old epochs (`tle2004_1of8` alone has 1,723,290, all with 2001 epochs, 1,371,842 of
+them for objects in orbit today, against 70,059 checksummed sets of those objects in the same file). They cannot be
+checksummed, so by default they are **rejected** (`no_checksum_column`) and counted, with how many would otherwise
+parse. `--accept-lines-without-checksum` keeps them after the layout and field checks. **Put to the owner.**
+
+**Fields.** The 16 of D-087's 18 that TLE text carries, under Space-Track's GP names and the capture's types
+(`KEPT_FIELDS`, imported, not redefined). `GP_ID` and `CREATION_DATE` are NULL. `EPOCH` from the two-digit year (57 to
+99 = 19xx, else 20xx, as Space-Track's glossary says) and the day fraction, to the microsecond, rounded half up.
+`MEAN_MOTION_DOT` as printed (Space-Track's GP value is the same number); `MEAN_MOTION_DDOT` and `BSTAR` from the
+implied-decimal form.
+
+**Derived fields (owner, 13 Dec 2026: "Compute them, flagged").** `PERIOD`, `SEMIMAJOR_AXIS`, `APOAPSIS` and
+`PERIAPSIS` by the formulas in Space-Track's FAQ ("Why did you add period, apogee, perigee, and semi-major axis to the
+TLE and TLE_latest API classes and how do you calculate them?", https://www.space-track.org/documentation, read
+13 Dec 2026): `period = 1440/n`; `a = (mu/(n*2*pi/(24*3600))^2)^(1/3)` with mu "the standard gravitational parameter
+for the earth (398600.4418)"; `apogee = (a * (1 + e)) - 6378.135`; `perigee = (a * (1 - e)) - 6378.135`. The FAQ is
+written for the TLE classes and says values "may not match exactly"; it does not say GP uses the same formulas, so
+they were checked against GP (below). "Flagged": every backfilled row has `flag_from_gp_history = true`, which marks
+both that the row came from the archive and that its four derived values were computed by SatTrack. There is no
+separate column for the second meaning (the store's schema is the capture's).
+
+**Validation of the derived fields** (`backfill_gp_history.py validate-derived`, 13 Dec 2026). The archive ends in
+2025 and the local GP landings are from Oct to Nov 2026, so the two do not overlap. Instead, the landings' own
+`TLE_LINE1`/`TLE_LINE2` were parsed exactly as the backfill parses the archive and compared with the same rows' GP
+fields: 358,231 rows from 11 landings (ten `raw_history` files, 25 Oct to 15 Nov 2026, and the 27 Nov warehouse
+landing). No line was rejected; `NORAD_CAT_ID` and `EPOCH` matched on every row; `MEAN_MOTION`, `INCLINATION`,
+`RA_OF_ASC_NODE`, `ARG_OF_PERICENTER`, `MEAN_ANOMALY`, `MEAN_MOTION_DOT` and `REV_AT_EPOCH` matched exactly.
+Absolute differences, computed against Space-Track's value:
+
+| Field | Max | Mean | From GP's own `MEAN_MOTION` and `ECCENTRICITY`: max / mean |
+|---|---|---|---|
+| `PERIOD` (min) | 0.0043 | 0.00025 | 0.0043 / 0.00025 |
+| `SEMIMAJOR_AXIS` (km) | 0.030 | 0.00025 | 0.030 / 0.00025 |
+| `APOAPSIS` (km) | 0.043 | 0.00034 | 0.039 / 0.00025 |
+| `PERIAPSIS` (km) | 0.025 | 0.00035 | 0.022 / 0.00025 |
+
+By orbit size, from TLE text (the worst of the three km fields): semi-major axis under 10,000 km (286,048 rows)
+0.00096 km at most; 10,000 to 50,000 km (39,301) 0.0031 km; over 50,000 km (251) 0.043 km. A mean of 0.00025 is what
+rounding to Space-Track's three printed decimals gives, so the formulas and constants are Space-Track's. The extra
+differences come from TLE text holding 7 eccentricity digits where GP holds 8, and, for the very high orbits, from the
+8-decimal mean motion. `ECCENTRICITY` itself differs by at most 5e-8, `BSTAR` by at most 4.9e-5 (GP holds more
+digits) and `MEAN_MOTION_DDOT` by at most 2.6e-7, all from TLE text's shorter fields.
+
+**Grain and duplicates** (owner, 13 Dec 2026). Each element set once. TLE text has no `GP_ID`, so the backfill's key
+is (`NORAD_CAT_ID`, `EPOCH`); within the archive the later set in file order wins (sources in year and part order,
+then line order). Store files are unique on that pair (checked when each file is read back). `_run_id` is the fixed
+backfill id `backfill-gp_history-<date>`; the run refuses a different shape.
+
+**Where it goes, and the overlap with forward rows.** A sibling of the capture's folder, as "Part (a) as built"
+suggests: `orbit_history/spacetrack_gp_history/year=YYYY/month=MM/<run_id>.parquet`, the folders being the element
+set's **epoch** month (the capture's are the run's month). Written once, zstd, sorted by `NORAD_CAT_ID`, `EPOCH`.
+The same archive copy and scope give byte-identical files (tested, and checked on `tle2004_1of8`). Overlap with forward
+rows: the archive ends with 2025 and the store starts in Dec 2026, so none today. The rule for readers stays as in
+choice 5: one row per (`NORAD_CAT_ID`, `EPOCH`), the forward row (`flag_from_gp_history = false`) winning, because it
+carries `GP_ID`, `CREATION_DATE` and Space-Track's own derived values. No reader of the backfill folder exists yet: the
+mart (`fct__gp_element_history`) reads only the capture's recent rows; the export for the chart (choice 7) will apply
+the rule.
+
+**Runs (13 Dec 2026, laptop, DuckDB 2.0.0, memory limit 1 GB, 2 threads).** Scope: the 27 Nov 2026 landing, 32,631
+objects.
+
+The full run (all 29 files) was cut off by a laptop restart while reading `tle2021` and wrote nothing (the store is written only at the end). It was restarted clean on 13 Dec 2026; its figures are added here when it finishes.
+
+**Not done.** Nothing uploaded (the store prefix's template change is not deployed). The owner's questions below.
+The published archive's own span and completeness were not checked against any other source.
+
 ## Evidence
 **Measured, 12 Dec 2026, read-only, on local DuckDB copies of `raw_spacetrack.gp`** (five distinct landings: runs of
 25 Oct, 15 Nov, 20 Nov, 21 Nov and 27 Nov 2026, in `%LOCALAPPDATA%\sattrack_spike`, `sattrack-omm` and
@@ -506,6 +592,16 @@ summarised by the fetch tool), its user agreement, and the `gp_history` field li
 - The owner fetched `tle2004_1of8.txt.zip` again on its own as a test: 98,535,452 bytes (the truncated copy was
   31,448,640), every entry passes its CRC check, 252,632,381 bytes of text. So the files on the share are whole
   and the first transfer was cut short. The other 13 are still to be fetched.
+- **Corrected 13 Dec 2026: the other 15 inner zips are damaged too.** Each has an end-of-directory record, so it can
+  be listed (the "21.5 GB" above is what their directories claim), but holds far fewer bytes than its directory says
+  (e.g. `tle2004_4of8`: 17.2 MB stored, 53.9 MB claimed; `tle2025`: 880 MB against 1,135 MB), and inflating
+  `tle2004_2of8`, `2004_4of8`, `2009` and `2014` fails with a data error after 10 to 17 MB. The outer `TLEs.zip`
+  itself is consistent. The owner re-fetched all 29 files separately on 13 Dec 2026; those are whole (every entry
+  passes its CRC check) and are what the backfill reads. `TLEs.zip` is kept in the archive prefix untouched, unused.
+- **What the files hold (13 Dec 2026, from the backfill runs).** Two layouts: standard 69-character lines with a
+  checksum, and 68-character lines without one (see "Part (b) as built"). The yearly files are by publication, not
+  by epoch: `tle2006` holds a set with a 1994 epoch and `tle2007` one from 1963 (9 such sets before 2004 in the
+  three-file sample, all with mean motion under 5 revolutions a day). They are kept as published.
 - Not checked: how far back the 2004 parts go, rows per file, and how many sets belong to objects in orbit today.
 - The copy is on the owner's development machine for now. "Where the download lives" (choice 5) still stands: the
   untouched copy belongs in private S3 only, with its SHA-256 list in the repo, before the backfill is built.
@@ -605,6 +701,23 @@ permanent and the chart shows them as gaps.
    `fct__gp_element_history` holds every kept element set (one row per `GP_ID`, not one per object per day) whose
    epoch is in the last 90 days, with all 18 fields, `_run_id` and `flag_from_gp_history`. The window is the dbt var
    `gp_element_history_days`. Its size is set out under "Part (a) as built": it passes this record's 250 MB trigger.
+
+## Owner's decisions (13 Dec 2026, for the backfill)
+Relayed to the backfill build through the main session on 13 Dec 2026.
+
+10. **Backfill grain and key.** Each element set once; TLE text has no `GP_ID`, so the backfill is keyed by
+    (`NORAD_CAT_ID`, `EPOCH`) and de-duplicated within the archive; its rows carry `flag_from_gp_history = true` and a
+    fixed `_run_id` (`backfill-gp_history-<date>`); where a forward row has the same object and epoch, the forward
+    (GP) row wins. As built: "Part (b) as built".
+11. **Derived fields: "Compute them, flagged"** (owner, 13 Dec 2026). `PERIOD`, `SEMIMAJOR_AXIS`, `APOAPSIS` and
+    `PERIAPSIS` are computed from mean motion and eccentricity with Space-Track's published formulas and checked
+    against GP values; the flag is `flag_from_gp_history`. Validation figures: "Part (b) as built".
+12. **The archive files.** Use only the 29 separately fetched yearly files; `TLEs.zip` is ignored (all its inner zips
+    are damaged). Scope: objects in orbit today first.
+
+**Put to the owner (13 Dec 2026, not decided).** (i) Keep or reject the archive's sets without a checksum column
+(built: rejected and counted). (ii) Whether `flag_from_gp_history` is enough to mark computed derived values, or a
+separate column is wanted. (iii) The GP landing that defines "in orbit today" for the run that is uploaded.
 
 **Still open.** The design of the app's history file (choice 7: blocks, thinning, format, the route). It remains its
 own later decision, with its own measurements and a UX discussion and mock-up for the chart.
