@@ -647,7 +647,7 @@ details.
 **Consequences.** The index title parser is tested on a trimmed copy of the live page (23 Nov 2026, run 45099334610).
 
 ## D-041 Security headers ship with the viewer flag; Cesium needs a decision before the CSP is enforced
-**Status:** Accepted, 2026-11-24 (owner; B chosen after a prototype); headers on every response since D-080. **Component:** response headers
+**Status:** Accepted, 2026-11-24 (owner; B chosen after a prototype); headers on every response since D-080; enforced since roadmap 3.6 (13 Dec 2026; the USGS tile host dropped; see the record). **Component:** response headers
 (`app/core/viewer.py`) and `vendor/cesium.lock`.
 
 **Context.** 3.2 asks for a report-only CSP (`'self'`, `worker-src 'self'`, no `'wasm-unsafe-eval'`) and HSTS. The
