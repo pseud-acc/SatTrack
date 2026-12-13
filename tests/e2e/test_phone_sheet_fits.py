@@ -1,0 +1,68 @@
+"""E2E: on phones the tool sheet (Filter, Colour, Find) opens to a useful height inside the screen you can see.
+
+History: the owner's phone (13 Dec 2026, Android Chrome, full screen) opened the Filter sheet at 15% of the view: only
+its head, the count and the chips showed. Since then the sheet is sized from window.visualViewport (assets/11_rail.js,
+--st-vvh): 58% of the visible height, or taller if that is what it takes to show its first group whole (Filter: Type),
+never taller than the visible screen, its bottom on the visible bottom; More makes it 88%.
+
+For each phone size (412x915, 390x844, 375x667, 360x800, 360 with 115% text, landscape 740x360), in the page and in
+full screen, and for each pane: the sheet's bottom is at or above the visible bottom, its top is on screen, and the
+pane's first group is wholly visible. The visible screen is then made shorter with the sheet open (as when Android's
+URL bar comes back) and the sheet follows.
+"""
+import pytest
+
+from tests.e2e.test_viewer import wait_until
+
+SIZES = [((412, 915), 1), ((390, 844), 1), ((375, 667), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
+
+FITS = """(tab) => { const s = document.getElementById('tool-drawer'), r = s.getBoundingClientRect(), vv = window.visualViewport;
+  const pane = document.getElementById('panel-pane-' + tab);
+  let first = tab === 'filter' ? document.getElementById('type-filter') : [...pane.children].find((c) => c.offsetHeight);
+  const f = first.getBoundingClientRect(), bottom = vv.offsetTop + vv.height;
+  return { top: r.top, bottom: r.bottom, vvBottom: bottom, height: r.height, vvh: vv.height,
+           first: [first.id || first.className, f.top, f.bottom], scrolled: s.scrollTop }; }"""
+
+
+def check(pg, tab, where):
+    pg.wait_for_timeout(350)
+    fit = pg.evaluate(FITS, tab)
+    assert fit["bottom"] <= fit["vvBottom"] + 1, (where, fit)                 # never below the visible screen
+    assert fit["top"] >= 0, (where, fit)
+    assert fit["first"][1] >= fit["top"] and fit["first"][2] <= fit["bottom"] + 0.5, (where, fit)   # first group whole
+    return fit
+
+
+@pytest.mark.parametrize("full", [False, True], ids=["page", "full-screen"])
+@pytest.mark.parametrize("size,zoom", SIZES, ids=[f"{w}x{h}" + ("-text115" if z != 1 else "") for (w, h), z in SIZES])
+def test_the_phone_sheet_opens_inside_the_visible_screen(browser, viewer_url, size, zoom, full):
+    w, h = size
+    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    if zoom != 1:
+        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
+    pg.goto(viewer_url + "/sat_visualisation", wait_until="domcontentloaded")
+    wait_until(pg, "() => !!(window.sattrackViewer && window.sattrackViewer.ready)")
+    if full:
+        pg.locator("#sattrack-fullscreen").tap()
+        wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
+    for tab in ("filter", "colour", "find"):
+        pg.locator(f"#panel-tab-{tab}").tap()
+        pg.locator(f"#panel-pane-{tab}").wait_for(state="visible")
+        fit = check(pg, tab, (size, zoom, full, tab))
+        # about 58% of the visible height where that shows the first group; never a sliver
+        assert fit["height"] >= min(0.55 * fit["vvh"], fit["vvh"] - 9) - 1, (tab, fit)
+        pg.locator(f"#panel-tab-{tab}").tap()                                   # closes it
+        pg.locator("#tool-drawer").wait_for(state="hidden")
+    # the visible screen gets shorter with the sheet open (Android's URL bar back): the sheet follows it
+    pg.locator("#panel-tab-filter").tap()
+    pg.locator("#panel-pane-filter").wait_for(state="visible")
+    pg.set_viewport_size({"width": w, "height": h - 56})
+    check(pg, "filter", (size, zoom, full, "shorter"))
+    # More: taller, still inside
+    pg.locator("#drawer-size").tap()
+    fit = check(pg, "filter", (size, zoom, full, "more"))
+    assert fit["height"] >= min(0.85 * fit["vvh"], fit["vvh"] - 9) - 1, fit
+    assert errors == [], errors
+    pg.close()

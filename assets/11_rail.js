@@ -37,9 +37,40 @@
       if (!both()) foldCard();
       var drawer = document.getElementById("tool-drawer");
       if (drawer) drawer.scrollTop = 0;
+      requestAnimationFrame(sheetNeed);
     }
     window.sattrackRail.open = open ? tab : null;
   }
+
+  // Phones: the sheet is sized from the screen the visitor can actually see (owner, 13 Dec 2026: the Filter sheet
+  // opened cut off). window.visualViewport gives the visible height, without Android Chrome's hidden URL bar or an
+  // open keyboard; it goes on <html> as --st-vvh, with --st-vv-bottom for the part of the page under the keyboard.
+  // --st-sheet-need is how tall the sheet must be to show its pane's first group whole (Filter: Type). Values are
+  // in the page's own CSS pixels (divided by the page's zoom, so a zoomed page is not counted twice).
+  function zoomOf() { var z = parseFloat(getComputedStyle(document.documentElement).zoom); return z > 0 ? z : 1; }
+  function viewport() {
+    var vv = window.visualViewport, z = zoomOf(), root = document.documentElement.style;
+    var h = vv ? vv.height : window.innerHeight;
+    var under = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    root.setProperty("--st-vvh", (h / z).toFixed(1) + "px");
+    root.setProperty("--st-vv-bottom", (under / z).toFixed(1) + "px");
+  }
+  function sheetNeed() {
+    var drawer = document.getElementById("tool-drawer"), tab = body.dataset.drawer;
+    if (!drawer || !tab || !drawer.offsetParent) return;
+    var pane = document.getElementById("panel-pane-" + tab), first = tab === "filter" ? document.getElementById("type-filter") : null;
+    if (!first && pane) for (var c = pane.firstElementChild; c; c = c.nextElementSibling) { if (c.offsetHeight) { first = c; break; } }
+    if (!first) return;
+    var y = topIn(first, drawer);
+    if (y === null) return;
+    drawer.style.setProperty("--st-sheet-need", Math.ceil(y + first.offsetHeight + 12) + "px");
+  }
+  viewport();
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", viewport);
+    window.visualViewport.addEventListener("scroll", viewport);
+  }
+  window.addEventListener("resize", function () { viewport(); requestAnimationFrame(sheetNeed); });
 
   window.sattrackRail = { open: null, close: function () { setOpen(false); } };
 

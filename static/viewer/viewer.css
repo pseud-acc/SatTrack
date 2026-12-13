@@ -98,12 +98,8 @@
 @media (min-width: 768px) {
   body.st-drawer-open .sattrack-viewer-corner { top: calc(var(--st-edge, 10px) + var(--st-viz-h) * 0.6 + 8px); }
 }
-/* Phones: the key sits just above the open sheet: the drawer (15% of the view, 45% when taller) or the record card
-   (its measured height, --st-card-h, set by selection.js) */
-@media (max-width: 767.98px) {
-  body.st-drawer-open .sattrack-viewer-corner { bottom: calc(var(--st-viz-h) * 0.15 + 6px); }
-  body.st-drawer-open.st-drawer-tall .sattrack-viewer-corner { bottom: calc(var(--st-viz-h) * 0.45 + 6px); }
-}
+/* Phones: the key sits just above the record card (its measured height, --st-card-h, set by selection.js); the
+   filter sheet, over half the screen since 13 Dec 2026, simply covers it while open */
 @media (max-width: 576px) {
   #globe:has(.sattrack-select.is-card:not([hidden])) .sattrack-viewer-corner { bottom: calc(var(--st-card-h, 100px) + 6px); }
 }

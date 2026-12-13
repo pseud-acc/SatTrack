@@ -389,17 +389,22 @@ body[data-drawer="find"] .st-sheet-title::after { content: "Find a satellite"; }
 /* The count and the filter chips belong to the Filter pane: Colour and Find open straight on their own controls */
 body[data-drawer="colour"] .st-panel-top, body[data-drawer="find"] .st-panel-top { display: none; }
 
-/* Phones: the drawer is a sheet from the bottom. It opens small (15% of the view, so that with the view
-   switch it covers under 1/5) and "More" makes it 45%, so the panels together stay under half the view. The rail
-   stays where it is, a column at the left edge (owner, 12 Dec 2026), and the sheet's head names the pane. */
+/* Phones: the drawer is a sheet from the bottom, sized from the visible screen (--st-vvh, assets/11_rail.js, from
+   window.visualViewport; 100dvh until it is measured), never the layout height that on Android Chrome includes the
+   hidden URL bar. It opens at 58% of the visible height, or taller if that is what it takes to show its first group
+   whole (--st-sheet-need: Filter's Type), and never taller than the visible screen less 8 px; "More" makes it 88%.
+   Its bottom sits on the visible bottom (above an open keyboard: --st-vv-bottom); its content scrolls inside. Full
+   screen is the same. (Owner, 13 Dec 2026: the sheet opened at 15% and showed only its head, count and chips.) The
+   rail stays a column at the left edge (owner, 12 Dec 2026); the colour key may sit under the sheet. */
 @media (max-width: 767.98px) {
   .st-tracker-row > .st-panel-col {
-    position: fixed; z-index: 1045; left: 0; right: 0; top: auto; bottom: 0; width: auto;
-    height: calc(var(--st-viz-h) * 0.15); max-height: none;
+    position: fixed; z-index: 1045; left: 0; right: 0; top: auto; bottom: var(--st-vv-bottom, 0px); width: auto;
+    height: min(calc(var(--st-vvh, 100dvh) - 8px), max(var(--st-sheet-need, 320px), calc(var(--st-vvh, 100dvh) * 0.58)));
+    max-height: none;
     border-width: 1px 0 0; border-color: var(--st-control); border-radius: 12px 12px 0 0;
     box-shadow: 0 -8px 24px var(--st-shadow); padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  body.st-drawer-tall .st-tracker-row > .st-panel-col { height: calc(var(--st-viz-h) * 0.45); }
+  body.st-drawer-tall .st-tracker-row > .st-panel-col { height: min(calc(var(--st-vvh, 100dvh) - 8px), max(var(--st-sheet-need, 320px), calc(var(--st-vvh, 100dvh) * 0.88))); }
   .st-sheet-head { min-height: 44px; padding: 8px var(--st-2) 2px var(--st-3); touch-action: none; }
   .st-sheet-grip { display: block; position: absolute; top: 3px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
     border-radius: 2px; background: var(--st-control); }

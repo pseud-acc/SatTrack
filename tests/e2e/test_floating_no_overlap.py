@@ -103,7 +103,7 @@ def check(pg, where):
     bad = [o for o in overlaps(boxes) if not (sheet and {o[0], o[1]} == {"time bar", "selection card"})]
     assert bad == [], (where, bad, boxes)
     strip, rail = next(b for b in boxes if b[0] == "view strip"), next(b for b in boxes if b[0] == "tool rail")
-    if rail[2] >= strip[2]:   # on phones the rail is under the strip: 12 px clear (owner: 8 was "too small")
+    if rail[2] > strip[2] + 1:   # on phones the rail is under the strip (on wider screens it is beside it): 12 px clear (owner: 8 was "too small")
         assert rail[2] - strip[4] >= 11.5, (where, rail[2] - strip[4])
     fit = pg.evaluate(STRIP_FITS)
     assert fit["bad"] == [], (where, fit)
