@@ -78,6 +78,7 @@ A new look for the whole site, a reorganised top bar, and new pages for objects 
 - On phones the Filter, Colour and Find sheet opens to just over half of the screen you can see (enough to show its first group whole), never below the bottom of the screen, in full screen too and as the browser's address bar comes and goes; More makes it taller
 - On a phone turned on its side the whole tracker fits the screen, time bar included; a long colour key scrolls under its title, which stays in view
 - The flat map fills the screen's height again after going in or out of full screen or turning the phone; you can still zoom out to the whole world
+- The satellite card's More list opens upwards inside the card, never over the satellite's name, and scrolls where the card is short
 
 ### Added
 - Events › **Re-entered objects**: every object that came down in the last 12 months, on a large globe that turns slowly until you touch it, and in a list below. Filter by object type, by how it came down and by Starlink (every button starts on; tap to hide); the globe, the list and every count follow the filters. Colour the marks by type or by how they came down; older marks are fainter. Select a mark or a row to see the object's card (on a phone it opens under the globe); where several objects were recorded at one spot the card steps through them. The list groups by when, by type or by how, newest first
