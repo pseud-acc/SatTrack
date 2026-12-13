@@ -15,6 +15,7 @@ from dash import html, dcc
 from app.core.state import get_app_data
 from app.core.catalogue_summary import VIEWS
 from app.core.sources import CAUTION, DATA_SOURCES, DOCS
+from app.core.version import build
 from app.layouts.components.filters.orbit_filter import ORBIT_HELP
 
 TRACKER = "/sat_visualisation"
@@ -155,6 +156,24 @@ def create_sources_layout():
 REPO = "https://github.com/pseud-acc/SatTrack"
 
 
+def _licence_paragraph(stamp):
+    """The code's licence and the AGPL's source offer (section 13; D-036, roadmap 3.7): a link to the source of the
+    exact commit this build was made from (app/build_info.txt, D-066), or to the repo's main branch when the build is
+    unknown (a working copy)."""
+    if stamp:
+        source = html.A(f"build {stamp['short']}", href=f"{REPO}/tree/{stamp['commit']}", target="_blank",
+                        rel="noopener noreferrer", className="st-home-link", id="about-source")
+        lead = "The source code of the version you are using is "
+    else:
+        source = html.A("the main branch", href=REPO, target="_blank", rel="noopener noreferrer",
+                        className="st-home-link", id="about-source")
+        lead = "The source code is on "
+    return html.P(["SatTrack is free software under the ",
+                   html.A("GNU Affero General Public License, version 3 only", href=f"{REPO}/blob/main/LICENSE",
+                          target="_blank", rel="noopener noreferrer", className="st-home-link", id="about-licence"),
+                   ". ", lead, source, "."], id="about-licence-text")
+
+
 def create_about_layout():
     """Who made SatTrack, the code and how to get in touch (D-071). The data's credits stay on the Sources page, which
     this page points to in one line, so the two never repeat each other."""
@@ -176,6 +195,7 @@ def create_about_layout():
                            className="st-home-link", id="about-repo"),
                     ". You can read the code, see what changed in each release, and report a problem or suggest an "
                     "idea there."]),
+            _licence_paragraph(build()),
         ], className="st-home-section"),
         html.Section([
             html.H2("The data", className="st-home-h2"),

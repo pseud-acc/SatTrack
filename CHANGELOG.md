@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.4.0] - 2026-12-13
+
+SatTrack is now open source under the GNU AGPL-3.0-only licence, with a contributor agreement (roadmap 3.7, D-036).
+
+### Added
+- About: a line saying SatTrack is free software under the GNU Affero General Public License, version 3 only, with links to the licence and to the source code of the exact build the site is running
+
+### Changed
+- The code is licensed AGPL-3.0-only (`LICENSE`, `NOTICE.md`); documentation written for SatTrack is CC BY 4.0; third-party software, fonts, pictures and data keep their own licences, listed in `THIRD_PARTY_NOTICES.md`. `pyproject.toml` no longer names MIT
+- Contributors sign a Contributor Licence Agreement (`CLA.md`, based on the Harmony individual agreement) with one comment on their first pull request; `CONTRIBUTING.md` explains how
+
 ## [2.3.0] - 2026-12-12
 
 The Passes page, re-entry forecasts and history, the flat map, the time bar, Colour by, a page for every object and the CSV download: everything merged since 2.2.0, all of it already live.
