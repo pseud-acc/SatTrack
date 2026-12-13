@@ -92,6 +92,14 @@ def open_viewer(page, url):
     return page.evaluate("window.sattrackViewer.metrics()")
 
 
+def open_filters(page):
+    """Open the filter drawer as a visitor does since the look refresh: the tool rail's Filter button (assets/11_rail.js).
+    Pressing it again would close the drawer, so it is pressed only when the Filter pane is not showing."""
+    if not page.locator("#panel-pane-filter").is_visible():
+        page.locator("#panel-tab-filter").click()
+    page.locator("#panel-pane-filter").wait_for(state="visible", timeout=20_000)
+
+
 def sample_records():
     return json.loads(gzip.decompress(SAMPLE.read_bytes()))
 
@@ -162,6 +170,7 @@ def test_panel_type_switches_and_space_junk_mode_filter_the_globe_without_reload
     while status is Active (the sample's debris are all Inactive; the note says they always are); junk mode adds rocket bodies, debris and
     Inactive; off restores. The data is fetched once and the canvas and worker survive every change."""
     open_viewer(page, viewer_url)
+    open_filters(page)
     records = sample_records()["records"]
     page.evaluate("window.__canvas = document.querySelector('#globe canvas')")
     types = page.locator("#type-filter-checkbox")
@@ -219,6 +228,7 @@ def test_panel_count_chips_and_clear_all_drive_the_globe(page, viewer_url):
     orbit segments, a chip's remove button and Clear all change the globe at once, with no Update button and no data
     reload."""
     open_viewer(page, viewer_url)
+    open_filters(page)
     records = sample_records()["records"]
     wait_until(page, "() => window.sattrackViewer.shownCount > 0")
     assert panel_count(page) == browser_count(page) > 0                       # server count == browser count (Q4)
@@ -263,6 +273,7 @@ def test_panel_count_chips_and_clear_all_drive_the_globe(page, viewer_url):
 
 def test_more_filters_rows_show_their_values(page, viewer_url):
     open_viewer(page, viewer_url)
+    open_filters(page)
     row = page.locator("#more-owner")
     expect(page.locator("#more-owner-summary")).to_have_text("Any")
     expect(page.locator("#owner-filter-multi-dropdown")).to_be_hidden()      # closed until opened
@@ -496,6 +507,7 @@ def test_budget_full_catalogue(page, browser, budget_url):
     assert built == payloads, "the worker must build only the shown types' records before the first positions"
     assert med["firstPositions"] <= FIRST_POSITIONS_CEILING_MS
     assert heap <= HEAP_MB
+    open_filters(page)
     page.get_by_label("Space junk mode").check()   # the panel's switch (3.3a): all types, Active + Inactive
     wait_until(page, "() => window.sattrackViewer.shownCount > 30000")
     page.evaluate("for (const k of ['frameMs', 'applyMs', 'workerMs']) window.sattrackViewer[k].length = 0")
@@ -519,6 +531,7 @@ def test_filter_change_cost(page, budget_url):
     page.add_init_script(LONG_TASKS)
     open_viewer(page, budget_url)
     wait_until(page, "() => window.sattrackViewer.shownCount > 0")
+    open_filters(page)
     page.wait_for_timeout(1500)
     steps = [
         ("Space junk mode on", lambda: page.get_by_label("Space junk mode").check()),
@@ -668,8 +681,8 @@ def test_phone_budget(browser, budget_url):
         busy = sum(min(st + d, t1) - max(st, t0) for st, d in page.evaluate("window.__longTasks")
                    if st + d > t0 and st < t1) / (t1 - t0)
         start = time.time()
-        page.locator("#toggle-filters").click()
-        expect(page.locator("#filter-collapse")).to_have_class(re.compile(r"\bshow\b"), timeout=30_000)
+        page.locator("#panel-tab-filter").click()   # the rail's Filter opens the drawer (look refresh)
+        expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=30_000)
         panel_s = time.time() - start
         page.wait_for_timeout(1500)
         changes = page.evaluate("window.sattrackViewer.filterChanges")

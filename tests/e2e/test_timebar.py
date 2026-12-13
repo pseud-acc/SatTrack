@@ -69,11 +69,13 @@ def test_the_bar_is_there_by_default_with_live_utc_time_in_its_own_strip(page, v
     # the bar carries the time, so the status line holds the count alone
     status = page.locator(".sattrack-viewer-status").text_content()   # hidden unless it has a warning (D-079)
     assert "UTC" not in status and re.fullmatch(r"[\d,]+ objects shown", status), status
-    # along the bottom of the globe, directly above the credits, and the canvas ends above it
+    # floating along the bottom of the globe, centred, at most 620 px wide, clear of the credits (look refresh, D-090);
+    # the canvas runs under it to the bottom edge and the bar takes the pointer
     b, c, g = bar.bounding_box(), page.locator(".sattrack-viewer-credits").bounding_box(), page.locator("#globe").bounding_box()
-    canvas = page.locator("#globe canvas").first.bounding_box()
-    assert abs(b["y"] + b["height"] - c["y"]) <= 1 and abs(b["width"] - g["width"]) <= 1
-    assert abs(canvas["y"] + canvas["height"] - b["y"]) <= 1
+    assert abs((b["x"] + b["width"] / 2) - (g["x"] + g["width"] / 2)) <= 1 and b["width"] <= 620.5
+    assert 0 < (g["y"] + g["height"]) - (b["y"] + b["height"]) <= 24
+    assert not boxes_overlap(b, c)
+    assert bar_floats_over_the_canvas(page)
     assert b["height"] <= 44                                         # one slim line on a laptop
     # the drawing buffer follows the smaller canvas (no stretched globe)
     ratio = page.evaluate("""() => { const c = document.querySelector('#globe canvas');
@@ -505,6 +507,8 @@ def test_the_cards_values_ground_track_and_share_link_at_a_moved_time(page, view
     page.wait_for_timeout(1500)
     assert nearest_deg(page.evaluate("window.sattrackViewer.groundPoints()")) < 2.5
     assert page.evaluate("location.hash") == hash_live == f"#v=1&sat={sid}"
+    if page.locator("#sattrack-select-later").is_hidden():
+        page.locator("#sattrack-select-more").click()   # card A: Link is in the card's More list
     page.locator("#sattrack-select-link").click()
     wait_until(page, "() => window.sattrackViewer.copied && window.sattrackViewer.copied.key === 'link'")
     assert page.evaluate("window.sattrackViewer.copied.text") == f"https://www.sattrackapp.com/sat_visualisation#v=1&sat={sid}"
@@ -588,10 +592,14 @@ def no_sideways_scroll(pg):
     return pg.evaluate("document.scrollingElement.scrollWidth <= window.innerWidth")
 
 
-def canvas_ends_above_the_bar(pg):
-    boxes = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
-        return {canvas: r('#globe canvas').bottom, bar: r('.sattrack-timebar').top}; }""")
-    return abs(boxes["canvas"] - boxes["bar"]) <= 1.5
+def bar_floats_over_the_canvas(pg):
+    """The look refresh's bar (D-090): it floats on the globe, the canvas running under it to the globe's bottom edge;
+    it lies wholly on the canvas, and pointing at it points at the bar, never at the globe beneath."""
+    return pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+        const c = r('#globe canvas'), g = r('#globe'), b = r('.sattrack-timebar');
+        const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return Math.abs(c.bottom - g.bottom) <= 1.5 && b.left >= c.left - 0.5 && b.right <= c.right + 0.5
+            && b.top >= c.top && b.bottom <= c.bottom - 2 && !!(top && top.closest('.sattrack-timebar')); }""")
 
 
 PLAYER_ROW = """() => {
@@ -654,7 +662,7 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
         assert no_sideways_scroll(pg)
         folded = bar.bounding_box()
         assert folded["height"] <= 50 and folded["x"] >= 0 and folded["x"] + folded["width"] <= 390
-        assert canvas_ends_above_the_bar(pg)
+        assert bar_floats_over_the_canvas(pg)
         height = pg.evaluate("window.sattrackViewer.cameraHeight()")
         clock.tap()
         expect(clock).to_have_attribute("aria-expanded", "true")
@@ -663,7 +671,7 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
         expect(pg.locator("#sattrack-time-rate-1000")).to_be_visible()
         assert no_sideways_scroll(pg)
         pg.wait_for_timeout(400)
-        assert canvas_ends_above_the_bar(pg)                               # the canvas made room for the open rows
+        assert bar_floats_over_the_canvas(pg)                               # the open rows float on the canvas too
         assert abs(pg.evaluate("window.sattrackViewer.cameraHeight()") - height) < 1   # and the camera stayed put
         for sel in ("#sattrack-time-back", "#sattrack-time-play", "#sattrack-time-forward", "#sattrack-time-speed",
                     "#sattrack-time-rate-1000", "#sattrack-time-tape", "#sattrack-time-zone-utc", "#sattrack-time-zone-local"):
@@ -683,31 +691,47 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
                 expect(pg.locator("#sattrack-time-tape")).to_be_hidden()
             pg.wait_for_timeout(300)
             box = bar.bounding_box()
-            assert canvas_ends_above_the_bar(pg)
+            assert bar_floats_over_the_canvas(pg)
             assert not boxes_overlap(box, pg.locator("#app-footer").bounding_box())
-            # the details card (peek, then expanded) and the minimised pill sit on top of the bar, not over it
+            # Look refresh: on a phone the details card (peek, then expanded) is a sheet at the very bottom that lies over
+            # the bar, whole and on top (so a tap on the card never reaches the bar); minimised to its pill, the bar is
+            # back and the pill keeps clear of it
             select_one(pg)
             card = pg.locator("#sattrack-select")
             expect(card).to_be_visible()
-            pg.wait_for_timeout(200)
-            assert not boxes_overlap(bar.bounding_box(), card.bounding_box())
-            card.locator(".sattrack-select-expand").tap()
-            pg.wait_for_timeout(300)
-            assert not boxes_overlap(bar.bounding_box(), card.bounding_box())
+            for expand in (False, True):
+                if expand:
+                    card.locator(".sattrack-select-expand").tap()
+                pg.wait_for_timeout(300)
+                c = card.bounding_box()
+                assert abs(c["y"] + c["height"] - 844) <= 1 and c["x"] <= 0.5 and c["width"] >= 389, c
+                b = bar.bounding_box()
+                if boxes_overlap(b, c):
+                    assert pg.evaluate(f"!!document.elementFromPoint({b['x'] + b['width'] / 2}, {max(b['y'], c['y']) + 4}).closest('#sattrack-select')")
             card.locator(".sattrack-select-minimise").tap()
             pill = pg.locator("#sattrack-select-pill")
             expect(pill).to_be_visible()
             assert not boxes_overlap(bar.bounding_box(), pill.bounding_box())
             pg.evaluate("window.sattrackViewer.clearSelection()")
-        # full screen: the bar stays at the bottom of the screen, the canvas above it, the filter drawer above both
+        # full screen: the bar stays at the bottom of the screen, the canvas above it. Since the look refresh the rail
+        # opens the filters as a bottom sheet that lies over the bar while it is open (whole, on top, so a tap meant
+        # for the sheet never reaches the bar) and closing it gives the bar back where it was
         pg.locator("#sattrack-fullscreen").tap()
-        pg.locator("#sattrack-filters-drawer").tap()
+        wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
+        pg.wait_for_timeout(500)
+        box = bar.bounding_box()
+        assert bar_floats_over_the_canvas(pg)
+        assert box["y"] + box["height"] <= 844 + 1 and no_sideways_scroll(pg)
+        pg.locator("#panel-tab-filter").tap()
         expect(pg.locator("#type-filter-checkbox")).to_be_visible()
         pg.wait_for_timeout(500)
-        box, drawer = bar.bounding_box(), pg.locator(".st-panel-col").bounding_box()
-        assert not boxes_overlap(box, drawer)
-        assert canvas_ends_above_the_bar(pg)
-        assert box["y"] + box["height"] <= 844 + 1 and no_sideways_scroll(pg)
+        sheet = pg.locator(".st-panel-col").bounding_box()
+        assert abs(sheet["y"] + sheet["height"] - 844) <= 1 and sheet["y"] <= box["y"], (sheet, box)
+        on_top = pg.evaluate(f"!!document.elementFromPoint({box['x'] + box['width'] / 2}, {box['y'] + box['height'] / 2}).closest('.st-panel-col')")
+        assert on_top
+        pg.locator("#sheet-done").tap()
+        expect(pg.locator(".st-panel-col")).to_be_hidden()
+        assert bar.bounding_box() == box and no_sideways_scroll(pg)
         assert pg.errors == []
     finally:
         context.close()
@@ -739,34 +763,35 @@ def test_on_a_laptop_the_bar_keeps_clear_of_the_panel_the_footer_and_full_screen
     page.wait_for_timeout(700)
     box = bar.bounding_box()
     assert box["y"] + box["height"] <= 900 and box["y"] > 750              # at the bottom of the window
-    assert canvas_ends_above_the_bar(page)
+    assert bar_floats_over_the_canvas(page)
     # the footer is behind the full window, not over the bar
     assert page.evaluate("""() => { const r = document.querySelector('#sattrack-timebar').getBoundingClientRect();
         const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return !!e.closest('#sattrack-timebar'); }""")
     page.locator("#sattrack-fullscreen").click()
     page.wait_for_timeout(700)
-    assert canvas_ends_above_the_bar(page)
+    assert bar_floats_over_the_canvas(page)
     assert page.errors == []
 
 
 def test_the_bar_has_its_own_strip_and_ends_any_satellite_hover(page, viewer_url):
     """Owner, 29 Nov 2026: hover text for satellites must never get in the way of the time bar or take priority over
-    it. The globe's canvas ends above the bar (nothing is drawn or hoverable beneath it), and moving the pointer from a
-    satellite onto the bar removes the hover label and the hover orbit."""
+    it. Since the look refresh the bar floats on the globe: it takes the pointer (nothing beneath it is hoverable), a
+    hover label never covers it, and moving the pointer from a satellite onto the bar removes the hover label and the
+    hover orbit."""
     open_viewer(page, viewer_url)
     settled(page)
     boxes = page.evaluate("""() => {
         const r = (s) => document.querySelector(s).getBoundingClientRect();
         return {canvas: r('#globe canvas'), bar: r('.sattrack-timebar')};
     }""")
-    assert boxes["canvas"]["bottom"] <= boxes["bar"]["top"] + 1, boxes
+    assert bar_floats_over_the_canvas(page), boxes
     ids = page.evaluate("window.sattrackViewer.shownIds()")
     canvas = page.locator("#globe canvas").first.bounding_box()
     hovered = None
     for satcat_id in ids[:400]:
         pos = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})")
-        if not pos or not (20 < pos["x"] < canvas["width"] - 240 and 20 < pos["y"] < canvas["height"] - 20):
+        if not pos or not (20 < pos["x"] < canvas["width"] - 240 and 20 < pos["y"] < boxes["bar"]["top"] - canvas["y"] - 60):
             continue
         page.mouse.move(canvas["x"] + pos["x"], canvas["y"] + pos["y"])
         page.mouse.move(canvas["x"] + pos["x"] + 1, canvas["y"] + pos["y"])
@@ -779,7 +804,7 @@ def test_the_bar_has_its_own_strip_and_ends_any_satellite_hover(page, viewer_url
     assert hovered is not None, "no satellite could be hovered"
     label = page.locator(".sattrack-viewer-label")
     expect(label).to_be_visible()
-    assert label.bounding_box()["y"] + label.bounding_box()["height"] <= boxes["bar"]["top"] + 1
+    assert not boxes_overlap(label.bounding_box(), page.locator(".sattrack-timebar").bounding_box())
     bar = page.locator(".sattrack-timebar").bounding_box()
     page.mouse.move(bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2)
     wait_until(page, "() => window.sattrackViewer.label === null && window.sattrackViewer.hoverOrbit === null")

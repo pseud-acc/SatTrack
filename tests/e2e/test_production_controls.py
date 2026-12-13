@@ -46,6 +46,11 @@ VISIBLE_CONTROLS = """() => {
 
 def open_sections(page):
     """Open every collapsed section of the panel, so the controls inside count as visible."""
+    # since the look refresh the panel sits in a drawer the tool rail's Filter button opens (assets/11_rail.js):
+    # a visitor opens it the same way
+    if not page.locator("#panel-pane-filter").is_visible():
+        page.locator("#panel-tab-filter").click()
+    expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=CHANGE_TIMEOUT)
     for button in page.locator("#filter-collapse .accordion-button.collapsed").all():
         button.click()
     page.evaluate("document.querySelectorAll('#filter-collapse details').forEach(d => d.open = true)")
@@ -70,7 +75,7 @@ def start_state():
     """The panel as production opens it: active payloads, every orbit class, the whole launch-year range."""
     return {"types": ["PAYLOAD"], "status": ["Active"], "orbit": ALL_ORBITS,
             "name": None, "satcat": None, "owner": [], "vehicle": [], "purpose": [],
-            "constellation": [], "system": [], "primary": False,
+            "constellation": [], "system": [], "primary": False, "stations": False,
             "year": [1958, datetime.now(timezone.utc).year]}
 
 
@@ -95,6 +100,8 @@ def asked_for(df, s):
     if s["system"]:   # every system the object is part of, or only the one it was built for (roadmap 3.14)
         keep &= (df["primary_satellite_system_name"].isin(s["system"]) if s["primary"]
                  else df["satellite_system_names"].map(lambda v: bool(set(v or []) & set(s["system"]))))
+    if s["stations"]:   # CelesTrak's space station list (flag_space_station)
+        keep &= df["flag_space_station"] == 1
     return int(keep.sum())
 
 
@@ -176,6 +183,10 @@ def effects():
                                  lambda s: {**s, "types": s["types"] + ["DEBRIS"]},
                                  _segment("status-filter-checkbox", "All"),
                                  lambda s: {**s, "status": ["Active", "Inactive"]}),
+        # Space stations only (look refresh, 12 Dec 2026): the objects on CelesTrak's space station list. The sample has
+        # none among the active payloads, so the switch empties the globe; the check is that it asks for exactly that
+        "stations-only-switch": (lambda page: page.get_by_label("Space stations only").check(),
+                                 lambda s: {**s, "stations": True}),
         "junk-mode-switch": (lambda page: page.get_by_label("Space junk mode").check(),
                              lambda s: {**s, "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"],
                                         "status": ["Active", "Inactive"]}),
@@ -187,7 +198,8 @@ def effects():
 CHIP_CONTROLS = {"status": "status-filter-checkbox", "orbit": "orbit-filter-checkbox",
                  "constellation": "constellation-filter-multi-dropdown", "system": "system-filter-multi-dropdown",
                  "owner": "owner-filter-multi-dropdown", "launchvehicle": "launchvehicle-filter-multi-dropdown",
-                 "purpose": "purpose-filter-multi-dropdown", "year": "launchyear-filter-slider"}
+                 "purpose": "purpose-filter-multi-dropdown", "year": "launchyear-filter-slider",
+                 "stations": "stations-only-switch"}
 
 
 def all_effects():
@@ -213,9 +225,12 @@ def all_effects():
 # pick from the list selects the object and flies to it without changing the filters, and its group links jump
 # through the list (roadmap 3.4; tests/e2e/test_selection.py). Off the globe a pick filters, checked by the journeys.
 # The panel's tabs show one pane or another and "Colour by" recolours the dots without changing which are shown: both
-# are checked in tests/e2e/test_panel_tabs.py (D-072).
+# are checked in tests/e2e/test_panel_tabs.py (D-072), as are the drawer's Close and More / Less (look refresh).
 OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-search",
               "panel-tab-filter", "panel-tab-colour", "panel-tab-find",
+              # the drawer's Close and (phones) More / Less open and close the drawer, filtering nothing: checked in
+              # tests/e2e/test_panel_tabs.py (look refresh)
+              "sheet-done", "drawer-size",
               *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "operator", "constellation", "system"))}
 
 

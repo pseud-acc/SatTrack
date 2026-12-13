@@ -1,11 +1,14 @@
-"""E2E: the map tools keep off the map and clear of the colour key, in headless Chromium on the sample.
+"""E2E: the map tools keep clear of the colour key and the other panels, in headless Chromium on the sample.
 
 History: the zoom buttons sat on the globe's left edge and the key covered them when coloured by system (owner, 5 Dec
 2026). Since D-079 (owner, 6 Dec 2026: "as little as possible" on the map) the tools (+, -, Reset view, Full screen)
-sit at the end of the view tabs' row, above the map; on touch screens + and - are left out, as pinching zooms.
+sit at the end of the view tabs' row; on touch screens + and - are left out, as pinching zooms. Since the look refresh
+(D-090) that row is one small panel floating in the globe's top right corner, so the tools are on the map, in that
+corner, kept clear of everything else drawn there.
 
 - For every colouring (?colour=<v> links), on a laptop (1366 x 900 and x 768), on a 390 x 844 phone and in full
-  screen, the tools are in the tabs' row, wholly above the map, and nothing is drawn over them.
+  screen, the tools are in the tabs' row, in the globe's top right corner, clear of the key, the tool rail and the time
+  bar, and nothing is drawn over them.
 - On a laptop + zooms where it now sits; on a phone there is no + or -, and Reset view and Full screen are
   finger-sized.
 - On a phone the folded selection pill sits beside the key, not over it (owner, 6 Dec 2026, coloured by operator).
@@ -30,12 +33,14 @@ def open_coloured(pg, url, colour):
     pg.wait_for_timeout(200)
 
 
-def assert_tools_off_the_map(pg, touch=False):
+def assert_tools_clear(pg, touch=False):
     tools = pg.locator(".sattrack-tabtools")
     assert pg.evaluate("document.querySelector('.sattrack-tabtools').closest('#sat-viz-tabs') !== null")   # in the tabs' row
     box, globe = tools.bounding_box(), pg.locator("#globe").bounding_box()
-    assert box["y"] + box["height"] <= globe["y"] + 1                        # wholly above the map
-    assert not boxes_overlap(box, pg.locator("#sattrack-key").bounding_box())
+    # in the globe's top right corner (the floating view switch, look refresh)
+    assert box["y"] <= globe["y"] + 70 and box["x"] + box["width"] >= globe["x"] + globe["width"] - 30, (box, globe)
+    for other in ("#sattrack-key", "#tool-rail", "#sattrack-timebar"):
+        assert not boxes_overlap(box, pg.locator(other).bounding_box()), other
     shown = ["#sattrack-reset-view", "#sattrack-fullscreen"] + ([] if touch else ["#sattrack-zoom-in", "#sattrack-zoom-out"])
     for sel in shown:   # nothing else is drawn over a tool: the topmost element at its centre is the tool
         b = pg.locator(sel).bounding_box()
@@ -57,16 +62,16 @@ def zoom_in_works(pg):
 
 @pytest.mark.parametrize("colour", COLOURS)
 @pytest.mark.parametrize("height", [900, 768])      # 768: the owner's report, the key reached the middle of the globe
-def test_on_a_laptop_the_map_tools_sit_above_the_map(page, viewer_url, colour, height):
+def test_on_a_laptop_the_map_tools_sit_in_the_corner_clear_of_the_key(page, viewer_url, colour, height):
     page.set_viewport_size({"width": 1366, "height": height})
     open_coloured(page, viewer_url, colour)
-    assert_tools_off_the_map(page)
+    assert_tools_clear(page)
     zoom_in_works(page)
     # full screen (D-055): the tabs' row stays, the tools with it
     page.locator("#sattrack-fullscreen").click()
     wait_until(page, "() => window.sattrackViewer.fullWindow === true")
     page.wait_for_timeout(500)
-    assert_tools_off_the_map(page)
+    assert_tools_clear(page)
     zoom_in_works(page)
     page.keyboard.press("Escape")
     wait_until(page, "() => window.sattrackViewer.fullWindow === false")
@@ -74,15 +79,15 @@ def test_on_a_laptop_the_map_tools_sit_above_the_map(page, viewer_url, colour, h
 
 
 @pytest.mark.parametrize("colour", COLOURS)
-def test_on_a_phone_the_map_tools_sit_above_the_map(browser, viewer_url, colour):
+def test_on_a_phone_the_map_tools_sit_in_the_corner_clear_of_the_key(browser, viewer_url, colour):
     context, pg = phone(browser)
     try:
         open_coloured(pg, viewer_url, colour)
-        assert_tools_off_the_map(pg, touch=True)
+        assert_tools_clear(pg, touch=True)
         pg.locator("#sattrack-fullscreen").tap()
         wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
         pg.wait_for_timeout(500)
-        assert_tools_off_the_map(pg, touch=True)
+        assert_tools_clear(pg, touch=True)
         assert pg.errors == []
     finally:
         context.close()
