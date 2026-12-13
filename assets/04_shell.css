@@ -87,7 +87,9 @@
   --st-drawer-w: 296px;      /* rail + drawer end left of the Earth's disc at 1366 x 768 */
 }
 .st-tracker { padding: 0; }
-.st-tracker-row { position: relative; margin: 0; }
+/* --st-strip-b / --st-rail-b: the view strip's and the rail's bottom edges, measured (assets/11_rail.js); the values
+   here are only for the first frame. Panels under them keep 8 px clear (owner, 13 Dec 2026). */
+.st-tracker-row { position: relative; margin: 0; --st-strip-b: 56px; --st-rail-b: 214px; --st-under: 8px; }
 .st-tracker-row > .st-viz-col { position: relative; flex: 0 0 100%; max-width: 100%; min-width: 0; padding: 0; }
 .st-viz-card { border: 0; border-radius: 0; background: transparent; }
 /* The viewer's area is sized here too, not only in static/viewer/viewer.css, which loads with the viewer: the loading
@@ -192,11 +194,12 @@
   :root { --st-edge: 8px; }
   .st-viz-tabs.nav-tabs { --bs-nav-link-padding-x: 6px; --bs-nav-link-padding-y: 5px; gap: 0; padding: 1px 2px; }
   .st-viz-tabs .st-tab-ico { gap: 4px; }
-  .st-tabs.st-rail { top: calc(var(--st-edge) + 42px); gap: 0; padding: 2px; }
+  .st-tabs.st-rail { top: calc(var(--st-strip-b) + var(--st-under)); gap: 0; padding: 2px; }
   .st-rail .st-tab { width: 42px; min-height: 40px; gap: 1px; padding: 3px 0; font-size: 11px; line-height: 1.2; }
   .st-rail .st-rail-ico { width: 16px; height: 16px; }   /* the icons with small words under them, as on the laptop */
   .st-rail .st-tab-badge { top: 0; right: 0; min-width: 14px; padding: 0 3px; line-height: 14px; font-size: 10px; }
-  .st-list-pane { padding: 92px var(--st-edge) var(--st-edge); --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 160px)); }
+  /* the list starts under the strip and right of the rail's column, never under either (owner, 13 Dec 2026) */
+  .st-list-pane { padding: calc(var(--st-strip-b) + var(--st-under)) var(--st-edge) var(--st-edge) calc(var(--st-edge) + 48px + var(--st-under)); --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 160px)); }
 }
 
 /* Page footer (D-066): the version and build, small and quiet, on every page. */

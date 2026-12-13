@@ -99,4 +99,32 @@
     else if (dy > 30) { if (body.classList.contains("st-drawer-tall")) body.classList.remove("st-drawer-tall"); else setOpen(false); }
   });
   document.addEventListener("pointercancel", function () { drag = null; });
+
+  // The floating panels stack from the view strip's real bottom edge, not a guessed top (owner, 13 Dec 2026: on an
+  // Android phone the rail and Sources sat on the strip's edge once its tools grew to 40 px; text size can grow it
+  // too). Two variables on the tracker row, in its own CSS pixels (offsets, so a zoomed page is not counted twice):
+  // --st-strip-b, the strip's bottom edge, and --st-rail-b, the rail's (04_shell.css, viewer.css place by them).
+  function topIn(e, row) { var y = 0; while (e && e !== row) { y += e.offsetTop; e = e.offsetParent; } return e === row ? y : null; }
+  function stack() {
+    var row = document.getElementById("tracker-row"), strip = document.getElementById("sat-viz-tabs");
+    var rail = document.getElementById("tool-rail");
+    if (!row || !strip || !strip.offsetParent) return;
+    var top = topIn(strip, row);
+    if (top === null) return;
+    var b = top + strip.offsetHeight;
+    row.style.setProperty("--st-strip-b", b + "px");
+    if (rail && rail.offsetParent) {
+      var rt = topIn(rail, row);
+      if (rt !== null) row.style.setProperty("--st-rail-b", (rt + rail.offsetHeight) + "px");
+    }
+  }
+  var watched = null, ro = window.ResizeObserver ? new ResizeObserver(stack) : null;
+  function watch() {
+    var strip = document.getElementById("sat-viz-tabs"), rail = document.getElementById("tool-rail");
+    if (ro && strip && strip !== watched) { ro.disconnect(); ro.observe(strip); if (rail) ro.observe(rail); watched = strip; }
+    stack();
+  }
+  new MutationObserver(watch).observe(body, { subtree: true, childList: true });
+  window.addEventListener("resize", stack);
+  watch();
 })();

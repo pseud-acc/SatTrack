@@ -17,7 +17,7 @@
 /* The left column under the rail: the status box and, at its foot, the colour key. One flex column, so they never
    overlap; it lets taps and drags through to the globe between its boxes. */
 .sattrack-viewer-corner {
-  position: absolute; top: 190px; left: max(var(--st-edge, 10px), env(safe-area-inset-left, 0px)); right: var(--st-edge, 10px);
+  position: absolute; top: calc(var(--st-rail-b, 182px) + var(--st-under, 8px)); left: max(var(--st-edge, 10px), env(safe-area-inset-left, 0px)); right: var(--st-edge, 10px);
   bottom: var(--st-above-bar); z-index: 3;
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
 }
@@ -53,9 +53,9 @@
 }
 @media (max-width: 767.98px) {
   .sattrack-viewer-panel { max-width: 75%; font-size: var(--st-fs-xs); }
-  .sattrack-viewer-corner { top: 184px; }   /* under the rail's column */
+  /* the corner starts under the rail's column (top: --st-rail-b, above) */
   /* Sources goes to the top right, beside the rail: the bottom corners are the key's and the selection's */
-  .sattrack-viewer-credits { top: calc(var(--st-edge, 8px) + 42px); bottom: auto; }
+  .sattrack-viewer-credits { top: calc(var(--st-strip-b, 52px) + var(--st-under, 8px)); bottom: auto; }
   .sattrack-viewer-credits > summary { padding: 4px 8px; }
   /* a sheet is open (the drawer or the record card): Sources steps aside; the card and the page carry the sources */
   body.st-drawer-open .sattrack-viewer-credits, #globe:has(.sattrack-select.is-card:not([hidden])) .sattrack-viewer-credits { display: none; }
