@@ -81,7 +81,7 @@ rather than only when the vendor files verified.
 ## Revisit when
 - Visitors report a tracker with no map, or analytics show a meaningful share of browsers without WebGL: consider a
   fallback picture or opening on the list.
-- The CSP is enforced (D-041): drop `basemap.nationalmap.gov` from `SHELL_THIRD_PARTIES` then.
+- ~~The CSP is enforced (D-041): drop `basemap.nationalmap.gov` from `SHELL_THIRD_PARTIES` then.~~ Done in roadmap 3.6 (13 Dec 2026).
 
 ## Related
 D-021, D-041, D-052, D-079; roadmap 3.6.

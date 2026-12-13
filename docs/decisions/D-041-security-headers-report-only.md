@@ -1,6 +1,6 @@
 # D-041 Security headers ship with the viewer flag; Cesium needs a decision before the CSP is enforced
 
-**Status:** Accepted (owner, 2026-11-24): A now, B for Cesium (after a prototype), enforced at roadmap 3.6; sent on every response, not only with the viewer flag, since D-080 · **Date:** 2026-11-23 · **PRs:** roadmap 3.2 (`feature/cesium-viewer`)
+**Status:** Accepted (owner, 2026-11-24): A now, B for Cesium (after a prototype), enforced at roadmap 3.6; sent on every response, not only with the viewer flag, since D-080; **enforced** since roadmap 3.6 (`chore/csp-enforce`, 13 Dec 2026) · **Date:** 2026-11-23 · **PRs:** roadmap 3.2 (`feature/cesium-viewer`)
 **Component:** every page's response headers (`app/core/viewer.py`) · **Tier:** full (HSTS is hard to undo)
 
 ## Context
@@ -44,6 +44,15 @@ from `blob:` URLs. 3.6 removes Plotly, drops the tile host and the `blob:` excep
 on any violation other than the Plotly map's `blob:` workers. HSTS is raised to a year once every host name is
 confirmed HTTPS-only.
 
+**Enforced (roadmap 3.6, 13 Dec 2026, `chore/csp-enforce`):** the header is now `Content-Security-Policy`; the
+USGS tile host (`basemap.nationalmap.gov`) left `img-src` and `connect-src`; there was no `blob:` worker exception left
+to drop (D-080 had already removed the Plotly map that needed it, and `worker-src` stayed `'self'`). Nothing else
+changed: `script-src` is `'self' 'wasm-unsafe-eval' 'report-sample'`, the inline scripts' hashes and Google Tag
+Manager, with no `'unsafe-inline'` and no `'unsafe-eval'`; `style-src` keeps `'unsafe-inline'` because Dash writes
+style attributes and `<style>` elements. Still no report endpoint: a blocked resource shows only in the visitor's
+console. `tests/app/test_viewer.py` pins the directives; `tests/e2e/test_csp_enforced.py` opens every page with no
+violation allowed.
+
 ## Evidence
 - `tests/e2e/test_viewer.py` (the `KNOWN_CSP` list) and the enforced-policy run described above. The Plotly views
   report nothing except the 2D map's `blob:` workers.
@@ -65,7 +74,9 @@ confirmed HTTPS-only.
 
 ## Revisit when
 - The viewer flag is turned on in production: confirm HSTS on `www.sattrackapp.com` and the apex, then raise max-age.
-- Roadmap 3.6 removes Plotly: drop the tile host and the `blob:` exception, and enforce the policy.
+- ~~Roadmap 3.6 removes Plotly: drop the tile host and the `blob:` exception, and enforce the policy.~~ Done (13 Dec 2026).
+- A new page, third party, inline script or worker: it fails the enforced-policy browser tests until the policy and this
+  record allow it. Consider a report endpoint (`report-to`) if blocked resources ever need to be seen from production.
 - A Cesium upgrade: the build fails if the patched text moved or went; review the patch, and drop it if upstream no
   longer uses `eval`.
 - 3.7 (licence): list the patched `index.js` as a modification in the third-party notices (Apache-2.0 section 4).
