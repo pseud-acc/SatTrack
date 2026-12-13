@@ -1,4 +1,4 @@
-"""PREVIEW ONLY (look refresh, 12 Dec 2026): builds the sky pictures the design preview can show behind the globe.
+"""Builds the sky pictures behind the globe (look refresh, 12 Dec 2026; committed under static/sky/).
 
 Source: NASA/Goddard Space Flight Center Scientific Visualization Studio, "Deep Star Maps 2020"
 (https://svs.gsfc.nasa.gov/4851), star positions, brightness and colour from Hipparcos-2, Tycho-2 and Gaia DR2
@@ -9,12 +9,12 @@ with right ascension increasing to the left, in linear light (OpenEXR half-float
 
 Each set is six square JPEGs, the faces of the cube Cesium's SkyBox wraps round the scene (its axes are the
 equator and equinox, which for a backdrop is the same as the maps' frame: the difference is under half a degree).
-Not part of the app or its build: a production version would fetch and pin the source in vendor/cesium.lock or
-publish the faces from the pipeline (D-014, "no data stored as code").
+The output is committed (static/sky/nasa-2k and static/sky/nasa-1k, 3.4 MB with the Moon): a fixed picture, not
+data that changes, so it is an asset like the fonts. This script is how it was made, kept so it can be made again.
 
 Run (Python 3.12, needs OpenEXR, numpy and opencv):
   uv run --no-project --python 3.12 --with OpenEXR --with numpy --with opencv-python-headless \
-      python vendor/preview_sky_faces.py --src <folder with the .exr files> --out static/sky-preview --k 4 --face 1024
+      python vendor/sky_faces.py --src <folder with the .exr files> --out static/sky-preview --k 4 --face 1024
 
 The default sky and its phone-size set (round 4, 12 Dec 2026; 2.1 MB and 0.6 MB):
   ... --k 8 --face 2048 --suffix=-2k --only nasa-crisp --quality 88
@@ -26,8 +26,9 @@ round 4 recipe with --milky-way sharper, which leaves more of the Milky Way's ow
 detail further, and changes nothing in the dark sky away from it or in the stars:
   ... --k 8 --face 2048 --suffix=-2k-r5 --only nasa-crisp --quality 88 --milky-way sharper
   ... --k 8 --face 1024 --shrink 2 --suffix=-1k-r5 --only nasa-crisp --quality 85 --milky-way sharper
-(static/viewer/viewer.js serves nasa-crisp-2k-r5 as the sky "nasa-crisp-2k", nasa-crisp-1k-r5 in its place on screens
-under 768 px wide, and round 4's folder nasa-crisp-2k as "nasa-crisp-2k-r4" for comparison.)
+The app's sky is this round 5 set: nasa-crisp-2k-r5 committed as static/sky/nasa-2k, nasa-crisp-1k-r5 as
+static/sky/nasa-1k (static/viewer/viewer.js uses the 1k set on screens under 768 px wide).
+static/sky/moon.jpg is not built here: it is moonSmall.jpg from CesiumJS 1.147's source (Assets/Textures, Apache-2.0).
 """
 import argparse
 from pathlib import Path

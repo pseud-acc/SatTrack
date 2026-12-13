@@ -47,7 +47,7 @@ from app.callbacks.callback_navbar import page_for
 ## >>>>>>>> Initialize App <<<<<<<<<<<<
 
 # Instantiate Dash App
-# No external stylesheets: Bootstrap 5.3.8, the Source Sans 3 font and SatTrack's design tokens are committed under
+# No external stylesheets: Bootstrap 5.3.8, the IBM Plex Sans font and SatTrack's design tokens are committed under
 # assets/ and served by the app (D-044, roadmap 3.12); Dash loads them in filename order on every page.
 app = Dash(__name__, compress=True)  # gzip/brotli (flask-compress)
 
@@ -149,7 +149,6 @@ register_satellite_routes(app)
 @server.route("/explore/fragment/<view>")
 def explore_fragment(view):
     """One Explore view, drawn at start-up (app/core/explore_render.py); assets/09_explore.js puts it in the page."""
-    import os
     from flask import abort, Response
     data = get_app_data()["data"]
     fragment = data.get("explore_html", {}).get(view)
@@ -160,9 +159,9 @@ def explore_fragment(view):
         count = explore_forecasts.soon_count(data.get("forecasts"))
         fragment = fragment.replace(
             "<!--fx-soon-->", f'<span class="x-fx-soon" id="explore-card-forecasts">{count} coming down soon</span>' if count else "")
-        # PREVIEW round 4: the card carries the name its page and the menu have had since round 3, "Re-entries in
-        # numbers", when that page is the one shown (forecasts published). Design preview only.
-        if (os.environ.get("SATTRACK_DESIGN_PREVIEW") == "1" and data.get("forecasts") is not None
+        # Look refresh: the card carries the name its page and the menu have, "Re-entries in numbers", when that page
+        # is the one shown (forecasts published)
+        if (data.get("forecasts") is not None
                 and "reentries_numbers" in data.get("explore_html", {})):
             fragment = fragment.replace('x-ctitle">Re-entries<span', 'x-ctitle">Re-entries in numbers<span', 1)
     return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})

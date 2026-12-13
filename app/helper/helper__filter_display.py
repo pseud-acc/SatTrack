@@ -36,7 +36,7 @@ CONTROLS = {
     "constellation": "constellation-filter-multi-dropdown",
     "system": "system-filter-multi-dropdown",
     "systemprimary": "system-primary-switch",
-    # Space stations only (preview, 12 Dec 2026): the Fleets menu's "Space stations" link switches it on
+    # Space stations only (look refresh, 12 Dec 2026): the Fleets menu's "Space stations" link switches it on
     "stations": "stations-only-switch",
 }
 

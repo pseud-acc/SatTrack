@@ -289,9 +289,9 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # "Colour by" choices the data can colour by (D-073: Operator needs schema 4's operator_group_name)
     from app.layouts.components.filters.colour_by import offered
     colour_choices = offered(set(objects_doc["records"][0]) if objects_doc["records"] else set())
-    from app.core.fleet_menu import build_fleets   # PREVIEW ONLY (menu trial)
-    # round 4: hosted systems in a group of their own, in the design preview only
-    fleets = build_fleets(objects_doc["records"], split_hosted=os.environ.get("SATTRACK_DESIGN_PREVIEW") == "1")
+    from app.core.fleet_menu import build_fleets   # the top bar's Fleets menu (look refresh)
+    # hosted systems in a group of their own (look refresh round 4)
+    fleets = build_fleets(objects_doc["records"], split_hosted=True)
     from app.core.fleet_menu import build_stations
     fleet_stations = build_stations(objects_doc["records"])
     del objects_doc

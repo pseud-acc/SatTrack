@@ -1,5 +1,5 @@
-"""PREVIEW ONLY (look refresh, 12 Dec 2026): builds the city-lights picture the design preview can show on the globe's
-night side (?lights=on).
+"""Builds the city-lights picture on the globe's night side (look refresh, 12 Dec 2026; owner, 13 Dec 2026: on, with no
+switch; committed under static/lights/).
 
 Source: NASA Earth Observatory, "Earth at Night: Black Marble 2016 colour maps" (image record 144898), the 3 km map
 BlackMarble_2016_3km.jpg (13,500 x 6,750, plate carree, 180 W at the left edge), made from Suomi NPP VIIRS day/night
@@ -12,12 +12,12 @@ has its own land, shaded for night), so each pixel becomes a warm colour with an
 pixel is from blue towards yellow-white: land, ice and sea come out clear, a city's centre opaque and near-white, its
 edges fainter and more amber. Written as two PNGs with transparency, one for laptops and a quarter-size one for phones.
 
-Not part of the app or its build: a production version would fetch and pin the source in vendor/cesium.lock (D-014).
+The output is committed (static/lights/, 0.8 MB): a fixed picture, kept with the script that made it.
 The download is untrusted: keep it in a folder of its own and run this with -I.
 
 Run (Python 3.12, needs Pillow and numpy):
   uv run --no-project --python 3.12 --with pillow --with numpy \
-      python -I vendor/preview_night_lights.py --src <folder>/BlackMarble_2016_3km.jpg --out static/lights-preview
+      python -I vendor/night_lights.py --src <folder>/BlackMarble_2016_3km.jpg --out static/lights
 """
 import argparse
 from pathlib import Path

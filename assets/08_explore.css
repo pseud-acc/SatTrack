@@ -371,3 +371,11 @@
 .x-frame .x-ccard.x-lead .x-cc-num { font-size: var(--st-fs-xl); }
 .x-frame .x-clab b { font-size: var(--st-fs-xs); }
 }
+
+/* Look refresh round 5, the pill audit ("not too happy with floating buttons/pills ... the size of buttons dictate the button
+   width"): Explore > Countries, "Not on the map". The eight owners were a wrapped row of pills of eight widths; here
+   they are one aligned grid, name on the left and count on the right.*/
+.x-frame .x-offmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 8px; }
+.x-frame .x-offmap .x-lt { grid-column: 1 / -1; }
+.x-frame .x-offmap .x-chip { display: flex; justify-content: space-between; gap: 10px; min-width: 0; border-radius: 6px; padding: 6px 12px; }
+.x-frame .x-offmap .x-chip > :first-child, .x-frame .x-offmap .x-chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

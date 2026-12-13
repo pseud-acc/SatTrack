@@ -54,8 +54,8 @@
     if (group.classList.contains("x-rx-list")) { group.removeAttribute("data-rx-limit"); rxList(group); }
   });
 
-  // PREVIEW round 5: the Events page's globe (the element exists only in the design preview). Its module is loaded
-  // here, on demand; it reads the list's rows and follows the list's filters ("x-rx-filtered", sent by rxList).
+  // The Events page's globe and list (Events > Re-entered objects). Its module is loaded here, on demand; it reads
+  // the records the page carries (script#rx-ev-data).
   function rxGlobe(box) {
     if (box.dataset.stGlobe || !box.dataset.cesium) return;
     box.dataset.stGlobe = "1";
@@ -112,13 +112,8 @@
     var type = group.getAttribute("data-rx-type") || "all", status = group.getAttribute("data-rx-status") || "all";
     var limit = parseInt(group.getAttribute("data-rx-limit"), 10) || rxStep(group);
     var match = 0, shown = 0;
-    // PREVIEW round 5: a period in days (data-rx-period), counted back from the newest re-entry in the list
-    // (data-rx-last), so "30 days" is never empty because the data is a few days old. Absent on today's pages.
-    var days = parseInt(group.getAttribute("data-rx-period"), 10), last = group.getAttribute("data-rx-last"), since = null;
-    if (days && last) since = new Date(Date.parse(last + "T00:00:00Z") - days * 86400000).toISOString().slice(0, 10);
     group.querySelectorAll("tr.x-rx-row").forEach(function (r) {
-      var ok = (type === "all" || r.getAttribute("data-k") === type) && (status === "all" || r.getAttribute("data-h") === status)
-        && (!since || (r.getAttribute("data-t") || "") > since);
+      var ok = (type === "all" || r.getAttribute("data-k") === type) && (status === "all" || r.getAttribute("data-h") === status);
       r.setAttribute("data-m", ok ? "1" : "0");
       if (ok) { match += 1; r.hidden = match > limit; if (!r.hidden) shown += 1; } else { r.hidden = true; }
     });

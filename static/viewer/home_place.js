@@ -1,4 +1,4 @@
-// PREVIEW round 5 (owner, 12 Dec 2026: "use the users lon/lat if available"): where the opening view is centred.
+// Look refresh round 5 (owner, 12 Dec 2026: "use the users lon/lat if available"): where the opening view is centred.
 // Loaded only in the design preview (static/viewer/viewer.js and static/viewer/reentry_globe.js import it there).
 //
 // The rule: a place this browser ALREADY has for the visitor, without asking for anything, else the time zone.

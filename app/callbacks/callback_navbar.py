@@ -36,13 +36,13 @@ def page_for(pathname):
 
 def section_for(pathname):
     """Which of the top bar's sections a path belongs to (look refresh): the re-entry pages are Events, the other
-    Explore pages Explore, and Sources, FAQ and About are Data. Otherwise as page_for."""
+    Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
         # the dated records are Events; the aggregate page, /explore/reentries, is Explore (owner, 12 Dec 2026)
         return "events" if path.startswith("/explore/reentries/") else "explore"
-    return "data" if page in ("sources", "faq", "about") else page
+    return "data" if page == "sources" else "site" if page in ("faq", "about") else page
 
 
 def register(app):
@@ -105,7 +105,7 @@ def register(app):
             Output("nav-passes", "active"),
             Output("nav-events", "toggleClassName"),
             Output("nav-data", "toggleClassName"),
-            Output("nav-tools", "toggleClassName"),   # PREVIEW ONLY (menu trial)
+            Output("nav-tools", "toggleClassName"),
             Output("nav-site", "toggleClassName"),
         ],
         [Input("url", "pathname")],
@@ -122,8 +122,6 @@ def register(app):
         return (page == "home", page == "tracker", "active" if section == "explore" else "", page == "sources",
                 page == "faq", page == "about", page == "passes",
                 "active" if section == "events" else "",
-                # FAQ and About are under Data in the "now" and "fleets" menus and under Site info in "tools": the
-                # extra class lets the stylesheet light the right one (assets/03_tokens_preview.css)
-                ("active" if page == "sources" else "active st-on-site" if section == "data" else ""),
-                "active" if page == "passes" else "",
-                "active" if page in ("faq", "about") else "")
+                "active" if section == "data" else "",
+                "active" if page == "passes" else "",   # Passes over me is under Tools
+                "active" if section == "site" else "")

@@ -14,7 +14,6 @@ Every figure is counted from the datasets; the only words not from GCAT are this
 import html
 import json
 import math
-import os
 import re
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -29,11 +28,6 @@ MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 def n(v):
     return f"{v:,}"
-
-
-def preview():
-    """PREVIEW ONLY (look refresh round 5): the design preview's versions of the two re-entry pages."""
-    return os.environ.get("SATTRACK_DESIGN_PREVIEW") == "1"
 
 
 def kind(code):
@@ -180,12 +174,8 @@ def render(R, topo, part="all"):
            "GCAT's standard catalogue (the Space-Track catalogue) that came down on their own; objects that came down "
            "attached to or inside another are left out. GCAT's parts (fairings, adapters) are counted as debris, as on "
            "the globe. Dates are given as precisely as GCAT records them.</p></div></div>")
-    if part == "list" and preview():
-        return _events_page(R, src)
     if part == "list":
-        return ('<div class="frame"><div class="page">' + LIST_SLOT + '<h1 class="ptitle">Re-entered objects</h1>'
-                '<p class="plede">Every object that came back down from orbit in the last 12 months, newest first, '
-                "from GCAT's records.</p>" + (_table(R) if R.get("newest") else "") + src)
+        return _events_page(R, src)
     out = ['<div class="frame"><div class="page">' + (NUMBERS_CRUMBS if part == "numbers" else CRUMBS) +
            f'<h1 class="ptitle">{"Re-entries in numbers" if part == "numbers" else "Re-entries"}</h1>'
            '<p class="plede">Objects that have come back down from orbit to Earth, '
@@ -210,7 +200,7 @@ def render(R, topo, part="all"):
     if R.get("located"):
         # round 5 (owner, 12 Dec 2026): the numbers page answers "over land or sea?" with an aggregate; the places
         # themselves, one mark each, are on the Events page's globe (_events_page)
-        out.append(_where(R, topo) if part == "numbers" and preview() else _map(R, topo))
+        out.append(_where(R, topo) if part == "numbers" else _map(R, topo))
     if R.get("newest") and part == "all":
         out.append(_table(R))
     out.append(src)
@@ -397,23 +387,18 @@ def _map(R, topo):
             f'<p class="hint">Only the {n(len(loc))} objects whose place GCAT records ({share:.0f}% of the last 12 months).</p></div>')
 
 
-def _table(R, events=False):
-    """events (preview round 5): the Events page's table. Its rows carry the date and the place for the page's globe
-    and period filter, a place is a button that shows it on the globe, and the type filter sits in the page's bar."""
+def _table(R):
+    """The list of the last 12 months' re-entries, as shown when no forecasts are published (the D-075 view)."""
     rows = []
     for i, r in enumerate(R["newest"]):
         k = r["sat_type_class"]
         h = dict(HOW).get(r["reentry_status_code"], "re")
         date, unsure = when(r)
         where = '<span class="rx-muted">Not known</span>'
-        extra = f' id="rx-row-{i}" data-t="{r["descent_date"][:10]}"' if events else ""
+        extra = ""
         if r["descent_longitude"] is not None and r["descent_latitude"] is not None:
             lat, lon = r["descent_latitude"], r["descent_longitude"]
             where = f'{abs(lat):.0f}°{"N" if lat >= 0 else "S"} {abs(lon):.0f}°{"E" if lon >= 0 else "W"}'
-            if events:
-                where = f'<button type="button" class="rx-goto" title="Show this place on the globe">{where}</button>'
-                extra += (f' data-lon="{lon:.2f}" data-lat="{lat:.2f}" data-u="{1 if r.get("flag_descent_location_uncertain") == 1 else 0}"'
-                          f' data-n="{esc(r["gcat_name"])}" data-w="{esc(date)}" data-how="{esc(r["reentry_status_name"])}"')
             if r.get("flag_descent_location_uncertain") == 1:
                 where += ' <span class="rx-unsure" title="GCAT marks this place as uncertain">?</span>'
         # every row is in the page; beyond the first RECENT_ROWS they start hidden, and assets/09_explore.js shows
@@ -434,16 +419,6 @@ def _table(R, events=False):
                  + "".join(f'<button type="button" data-rx-key="status" data-rx-val="{c}" aria-pressed="false">{esc(names[c])} <b>{n(hows[c])}</b></button>'
                            for _, c in HOW if hows.get(c)) + "</span>")
     shown = min(RECENT_ROWS, len(rows))
-    if events:
-        return {"type_chips": type_chips.replace("rx-switch rx-chips", "rx-switch rx-eq rx-eq4"),
-                "table": ('<div class="panel" id="rx-ev-list"><div class="phead"><h2>Every re-entry of the last 12 months</h2></div>'
-                          f'<div class="rx-field"><span class="rx-flabel">How it came down</span>{how_chips.replace("rx-switch rx-chips", "rx-switch rx-eq rx-eq4")}</div>'
-                          '<div class="tscroll"><table class="rx-table"><thead><tr><th>Name</th><th>Type</th><th>How</th><th>When</th><th class="rx-num">Time in orbit</th>'
-                          '<th>Where</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>"
-                          f'<p class="rx-listinfo"><span class="rx-shown" aria-live="polite">Showing {n(shown)} of {n(len(rows))}, newest first</span>'
-                          f'<button type="button" class="rx-more"{" hidden" if shown >= len(rows) else ""}>Show more</button></p>'
-                          '<p class="hint"><span class="rx-unsure">?</span> GCAT marks the date or place as uncertain. A place is a button: it shows '
-                          'that object on the globe above. Objects that have come down are not in the tracker.</p></div>')}
     return ('<div class="panel rx-group rx-list" data-rx-type="all" data-rx-status="all"><div class="phead"><h2>Every re-entry of the last 12 months</h2></div>'
             f'<div class="rx-filters">{type_chips}{how_chips}</div>'
             '<div class="tscroll"><table class="rx-table"><thead><tr><th>Name</th><th>Type</th><th>How</th><th>When</th><th class="rx-num">Time in orbit</th>'
@@ -454,7 +429,7 @@ def _table(R, events=False):
             'not in the tracker.</p></div>')
 
 
-# ---------------------------------------------------------------- PREVIEW round 5 (owner, 12 Dec 2026)
+# ---------------------------------------------------------------- Events > Re-entered objects, Explore > land or sea (look refresh)
 GLOBE_SLOT = 'data-cesium=""'   # explore_forecasts.fragment writes the self-hosted Cesium's address here
 
 
@@ -521,7 +496,6 @@ def _events_page(R, src):
 
 
 TIP_SLOT = "<!--rx-tip-match-->"   # explore_forecasts.fragment says here how GCAT's places compare with Space-Track's messages
-CELL = MW / 30                     # the density map's cells: squares on an equal-area map, so each covers the same area
 
 
 GLOW_CAP = 0.6       # the glow never covers more than 60% of the map

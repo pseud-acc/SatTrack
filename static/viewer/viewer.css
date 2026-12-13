@@ -190,52 +190,7 @@ a.sattrack-select-page { display: inline-flex; align-items: center; text-decorat
 a.sattrack-select-page:hover { color: var(--st-fg); }
 /* "Passes over me" (roadmap 7.1, D-081): the card's way into the Passes page, marked with the accent */
 a.sattrack-select-passes { border-color: var(--st-control); }
-/* PREVIEW round 4: the card's later actions (Only this, Link, Cite, Page, Passes over me) behind "More" on laptops, so
-   the first row (Follow, Orbit, Ground track, More) is all the card needs to show; the buttons are a little narrower
-   there so the row holds even with all three switched on. On phones the wrapper is not a box at all, so the actions
-   sit in the row as before and there is no More button. */
-.sattrack-select-more { display: none; }
-.sattrack-select-later { display: contents; }
-@media (min-width: 576.02px) {
-  .sattrack-select.has-more .sattrack-select-actions > .sattrack-select-toggle,
-  .sattrack-select.has-more .sattrack-select-more { padding-inline: 8px; white-space: nowrap; }
-  /* the actions stay at the card's bottom edge while the details scroll under them, so no satellite's card needs a
-     scroll to reach them (owner: "No scroll"); scrolled to, they sit in their own place between the facts and sources */
-  .sattrack-select.has-more .sattrack-select-actions { position: sticky; bottom: 0; z-index: 1; background: var(--st-panel);
-    margin: var(--st-2) calc(-1 * var(--st-3)) 0; padding: var(--st-2) var(--st-3); border-top: 1px solid var(--st-line); }
-  .sattrack-select.has-more { padding-bottom: 0; }
-  .sattrack-select.has-more .sattrack-select-src { border-top: 0; padding-top: 0; }
-  .sattrack-select.has-more .sattrack-select-sections { padding-bottom: var(--st-3); }
-  .sattrack-select.has-more .sattrack-select-more { display: inline-flex; align-items: center; margin-left: auto; }
-  .sattrack-select.has-more .sattrack-select-more[aria-expanded="true"] { background: var(--st-hover); }
-  .sattrack-select.has-more .sattrack-select-more.has-on { border-color: var(--st-accent); background: var(--st-accent-soft); font-weight: 600; }
-  .sattrack-select.has-more .sattrack-select-later { display: none; }
-  .sattrack-select.has-more.is-more-open .sattrack-select-later { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
-}
-/* PREVIEW round 5 (owner, 12 Dec 2026: "all buttons stay on the same line even when clicked"; "not too happy with
-   floating buttons/pills ... the size of buttons dictate the button width"). In the design preview (.has-more) the
-   card's actions are a grid, so a button's width never depends on its label or its state: no tick is added to a
-   switched-on button (the fill, the accent border and the bold label mark it), and nothing can wrap or move.
-   Laptops: one row of four (Follow, Orbit, Ground track, More); More opens a second grid of three columns under it.
-   Phones: two rows of four. */
-.sattrack-select.has-more .sattrack-select-actions { display: grid; gap: 6px; }
-.sattrack-select.has-more .sattrack-select-actions .sattrack-select-toggle,
-.sattrack-select.has-more .sattrack-select-actions .sattrack-select-copy {
-  display: flex; align-items: center; justify-content: center; min-width: 0; padding-inline: 2px; text-align: center;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sattrack-select.has-more .sattrack-select-toggle[aria-pressed="true"]::before { content: none; }
-@media (min-width: 576.02px) {
-  .sattrack-select.has-more .sattrack-select-actions { grid-template-columns: 1fr 1fr 1.5fr 1fr; }
-  .sattrack-select.has-more .sattrack-select-more { margin-left: 0; }
-  .sattrack-select.has-more.is-more-open .sattrack-select-later { display: grid; grid-column: 1 / -1;
-    grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .sattrack-select.has-more .sattrack-select-later > .sattrack-select-passes { grid-column: span 2; }
-}
-@media (max-width: 576px) {
-  .sattrack-select.has-more .sattrack-select-actions { grid-template-columns: 1fr 1fr 1.45fr 1.6fr; }
-  .sattrack-select.has-more .sattrack-select-actions .sattrack-select-more { display: none; }   /* phones have no More */
-}
-/* PREVIEW (owner's pick A, 13 Dec 2026): the card's actions are one toolbar of five equal cells, icon over label, with a
+/* Card A (owner's pick, 13 Dec 2026): the card's actions are one toolbar of five equal cells, icon over label, with a
    tick in the corner of a switched-on cell; the tick's room is always there, so nothing moves or changes width. More
    opens an aligned list under the toolbar (icon, label, hint). The same on laptops and phones. */
 .sattrack-select.has-tb .sattrack-select-actions { display: block; margin: var(--st-3) 0; }
@@ -365,7 +320,7 @@ a.sattrack-select-passes { border-color: var(--st-control); }
 }
 .sattrack-tabtool:hover, .sattrack-tabtool:focus-visible { background: var(--st-hover); color: var(--st-fg); }
 .sattrack-tabtool:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
-.sattrack-tabtool[aria-pressed="true"], .sattrack-tabtool[aria-expanded="true"] { color: var(--st-accent); }
+.sattrack-tabtool[aria-pressed="true"], .sattrack-tabtool[aria-expanded="true"] { color: var(--st-accent-hi); }
 .sattrack-tabtool svg { flex: none; }
 .sattrack-tabtool .sattrack-ico-exit, .sattrack-tabtool[aria-pressed="true"] .sattrack-ico-full { display: none; }
 .sattrack-tabtool[aria-pressed="true"] .sattrack-ico-exit { display: block; }

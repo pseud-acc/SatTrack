@@ -221,5 +221,5 @@ def test_viewer_writes_data_strings_with_text_content_only():
         # namespace the map tools' icons are drawn in (a name, never fetched; D-079)
         assert hosts <= {"www.space-track.org", "planet4589.org", "cesium.com", "github.com",
                          "www.naturalearthdata.com", "www.w3.org",
-                         # PREVIEW round 4: the city lights' credit link (NASA Earth Observatory), shown with ?lights=on
-                         "science.nasa.gov"}, hosts
+                         # the look refresh's sky and city lights credits (NASA SVS, NASA Earth Observatory)
+                         "svs.gsfc.nasa.gov", "science.nasa.gov"}, hosts

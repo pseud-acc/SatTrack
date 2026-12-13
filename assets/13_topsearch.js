@@ -1,4 +1,4 @@
-/* PREVIEW (look refresh, owner, 12 Dec 2026): the search box at the end of the top bar, on every page: where
+/* Look refresh (owner, 12 Dec 2026): the search box at the end of the top bar, on every page: where
    site-wide search will live. Today it finds satellites only: type a name or a catalogue (SATCAT) number, choose a
    result, and the tracker opens with that object selected (the tracker's own link, /sat_visualisation#v=1&sat=<number>;
    on the tracker itself the object is selected in place). It reads the tracker's search list (/data/search.json,

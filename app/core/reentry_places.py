@@ -1,4 +1,4 @@
-"""PREVIEW ONLY (look refresh round 5, owner, 12 Dec 2026): land or sea under each re-entry place, for the aggregate
+"""Look refresh (owner, 12 and 13 Dec 2026): land or sea under each re-entry place, for the aggregate
 on Explore's "Re-entries in numbers" ("do objects come down over land or sea?").
 
 Everything is measured from what the app already holds: GCAT's descent places in the reentries_recent dataset
@@ -6,12 +6,11 @@ Everything is measured from what the app already holds: GCAT's descent places in
 (app/core/data/world_110m.json: world-atlas 2.0.2 countries-110m, from Natural Earth, public domain; Antarctica
 included here, since this is about the surface and not about countries). Nothing is downloaded.
 
-measure(located, topo) -> the figures. A place counts as "near a coast" when land and sea are both found within
+classify(located, land) and figures(rows, land) give the figures. A place counts as "near a coast" when land and sea are both found within
 COAST_KM of it (the place itself and eight points round it), which is how far an object travels in the minute either
 way that Space-Track's final re-entry messages usually give (SPEED_KM_S, a round figure for a low orbit).
 """
 import math
-from collections import Counter
 
 SPEED_KM_S = 7.5          # about how fast an object in a low orbit moves over the ground (a general figure)
 COAST_KM = SPEED_KM_S * 60   # one minute of travel: 450 km
@@ -92,36 +91,6 @@ class Land:
         return False
 
 
-def measure(located, total, topo):
-    """located: the records with a place (sat_type_class already folded to P, R, D); total: every record of the period."""
-    land = Land(topo)
-    rows = []
-    for r in located:
-        lon, lat = r["descent_longitude"], r["descent_latitude"]
-        rows.append((r, land.is_land(lon, lat), land.near_coast(lon, lat)))
-    n = len(rows)
-    over_land = sum(1 for _, on_land, _ in rows if on_land)
-    by_type = {}
-    for k in ("P", "R", "D"):
-        mine = [(on_land, near) for r, on_land, near in rows if r["sat_type_class"] == k]
-        if mine:
-            by_type[k] = {"n": len(mine), "land": sum(1 for a, _ in mine if a), "sea": sum(1 for a, _ in mine if not a),
-                          "near": sum(1 for _, b in mine if b)}
-    family = Counter(r.get("satellite_program_family") for r, _, _ in rows if r.get("satellite_program_family"))
-    return {
-        "n": n, "total": total, "land": over_land, "sea": n - over_land,
-        "near": sum(1 for _, _, near in rows if near),
-        "clear_sea": sum(1 for _, on_land, near in rows if not on_land and not near),
-        "clear_land": sum(1 for _, on_land, near in rows if on_land and not near),
-        "by_type": by_type, "top_family": family.most_common(1)[0] if family else None,
-        "whole_degrees": sum(1 for r, _, _ in rows if float(r["descent_longitude"]).is_integer() and float(r["descent_latitude"]).is_integer()),
-        "uncertain": sum(1 for r, _, _ in rows if r.get("flag_descent_location_uncertain") == 1),
-        "earth_sea": land.sea_share(),
-        "sea_at_their_latitudes": sum(land.sea_share_at(r["descent_latitude"]) for r, _, _ in rows) / n if n else None,
-        "coast_km": COAST_KM, "speed": SPEED_KM_S,
-    }
-
-
 # ---------------------------------------------------------------- land or sea, the owner's pick B3 (13 Dec 2026)
 def classify(located, land):
     """Each place with its land test and its near-a-coast test: [(record, on_land, near_coast)]."""
@@ -153,7 +122,7 @@ def verdict(F):
         return f"More often over the sea than chance would give ({f} at these latitudes), even if every place near a coast had gone the other way ({lo})."
     if F["hi"] <= F["fair"] - 0.02:
         return f"Less often over the sea than chance would give ({f}), even if every place near a coast had gone the other way ({hi})."
-    if F["share"] > F["fair"]:
+    if F["share"] >= F["fair"] + 0.02:   # the mock-up said "more" for any excess; within 2 points is "about" here too
         return (f"As recorded, more than chance would give ({f} at these latitudes), but not certainly: the places near a coast "
                 f"could put it anywhere from {lo} to {hi}.")
     return f"About what chance would give ({f} at these latitudes); the places near a coast could put it anywhere from {lo} to {hi}."

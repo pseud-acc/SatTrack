@@ -10,8 +10,6 @@ Explore menu, Sources and FAQ).
   are the fall-back.
 - About (D-071): who made SatTrack, the GitHub repo and how to get in touch; one line points to Sources for the data.
 """
-import os
-
 from dash import html, dcc
 
 from app.core.state import get_app_data
@@ -142,6 +140,14 @@ def create_sources_layout():
             source("Place names", "Natural Earth", "https://www.naturalearthdata.com",
                    "The Passes page's place names, such as \"near Leeds\", and its big-city buttons come from "
                    "Natural Earth's 1:10m populated places (public domain), looked up in your browser."),
+            # look refresh (owner, 13 Dec 2026): the pictures behind and on the globe; NASA's own pages
+            # (vendor/sky_faces.py, vendor/night_lights.py)
+            source("Sky", "NASA/Goddard Space Flight Center Scientific Visualization Studio", "https://svs.gsfc.nasa.gov/4851",
+                   "Deep Star Maps 2020: the stars and the Milky Way behind the globe, from the Hipparcos-2, Tycho-2 "
+                   "and Gaia DR2 catalogues (ESA/Gaia/DPAC). The Moon's picture comes with CesiumJS."),
+            source("City lights", "NASA Earth Observatory", "https://science.nasa.gov/earth/earth-observatory/",
+                   "Black Marble 2016 (Suomi NPP VIIRS): the city lights on the globe's night side, the lights only, "
+                   "recoloured."),
         ], className="st-points"),
         html.Section([
             html.H2("Using the data", className="st-home-h2"),
@@ -179,22 +185,17 @@ def create_about_layout():
                     ". You can read the code, see what changed in each release, and report a problem or suggest an "
                     "idea there."]),
         ], className="st-home-section"),
-        # PREVIEW round 4 (owner, 12 Dec 2026: Sources stays under Data; About, under Site info, carries a short credits
-        # line that links to it). The credits are the dataset's own attribution lines. Design preview only; otherwise
-        # the section is as D-071 wrote it.
+        # Look refresh (owner, 12 Dec 2026: Sources stays under Data; About, under Site info, carries a short credits
+        # line that links to it). The credits are the datasets' own attribution lines.
         html.Section([
             html.H2("Credits", className="st-home-h2"),
             html.P(["Orbital data: USSPACECOM via Space-Track.org. Launch, owner and mission details: GCAT "
                     "(J. McDowell, planet4589.org), CC BY 4.0. Constellation groups: CelesTrak (Dr T.S. Kelso). "
+                    "Sky: NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020. "
+                    "City lights: NASA Earth Observatory, Black Marble 2016. "
                     "Full credits, licences and how to cite are on ",
                     dcc.Link("Sources", href="/sources", className="st-home-link", id="about-sources"), "."],
                    id="about-credits"),
-        ], className="st-home-section") if os.environ.get("SATTRACK_DESIGN_PREVIEW") == "1" else
-        html.Section([
-            html.H2("The data", className="st-home-h2"),
-            html.P(["Data comes from Space-Track.org, GCAT and CelesTrak. See ",
-                    dcc.Link("Sources", href="/sources", className="st-home-link", id="about-sources"),
-                    " for credits and how to cite."]),
         ], className="st-home-section"),
         html.Section([
             html.H2("Get in touch", className="st-home-h2"),

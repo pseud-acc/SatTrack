@@ -1,7 +1,7 @@
-// PREVIEW ONLY. Events > Re-entered objects, as the owner chose it on the round 10 mock-up (13 Dec 2026): table C3,
+// Events > Re-entered objects, as the owner chose it on the round 10 mock-up (13 Dec 2026): table C3,
 // controls on the globe's frame (D1), and the phone panel P4.
 //
-// - Loaded on demand by assets/09_explore.js, only when the page has div.x-rx-ev2 (drawn only in the design preview by
+// - Loaded on demand by assets/09_explore.js, only when the page has div.x-rx-ev2 (drawn by
 //   app/core/explore_reentries.py _events_page). The records come with the page (script#rx-ev-data, GCAT's values).
 // - One filter (Object type, How it came down, Starlink: multi-select, lit = shown) drives the globe, the table and
 //   every count. Turning off the last lit button of a group turns the group back on, with a message.
@@ -17,7 +17,7 @@ import { placeNow, grantedPlace } from "./home_place.js";
 
 const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
 const NIGHT_SHADE = 0.9;
-const SKY_URL = "/static/sky-preview/";
+const SKY_URL = "/static/sky/";
 const MARK_KM = 30;          // the marks float this far above the ground, so the Earth never cuts into them
 const FOLD = 8;              // rows shown in a group before "Show all"
 const RIM_SHADER = `
@@ -487,7 +487,7 @@ export async function mount(root) {
     scene.globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
     try {
       const small = Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
-      const face = (f) => `${SKY_URL}${small ? "nasa-crisp-1k-r5" : "nasa-crisp-2k-r5"}/${f}.jpg`;
+      const face = (f) => `${SKY_URL}${small ? "nasa-1k" : "nasa-2k"}/${f}.jpg`;
       scene.skyBox = new C.SkyBox({ sources: { positiveX: face("px"), negativeX: face("mx"), positiveY: face("py"), negativeY: face("my"), positiveZ: face("pz"), negativeZ: face("mz") } });
       scene.sun = new C.Sun();
       scene.postProcessStages.add(new C.PostProcessStage({ name: "sattrack_rim", fragmentShader: RIM_SHADER, uniforms: {
@@ -507,7 +507,7 @@ export async function mount(root) {
     for (const r of order) {
       const pos = C.Cartesian3.fromDegrees(r.lon, r.lat, MARK_KM * 1000);
       const pt = points.add({ position: pos, id: r.i, pixelSize: 7 });
-      const lb = labels.add({ position: pos, text: r.name, show: false, font: "600 11px 'Source Sans 3', system-ui, sans-serif",
+      const lb = labels.add({ position: pos, text: r.name, show: false, font: "600 11px 'IBM Plex Sans', system-ui, sans-serif",
         fillColor: C.Color.fromCssColorString("#eef2f6"), showBackground: true, backgroundColor: C.Color.fromCssColorString("rgba(11,14,19,0.8)"),
         backgroundPadding: new C.Cartesian2(5, 3), horizontalOrigin: C.HorizontalOrigin.LEFT, verticalOrigin: C.VerticalOrigin.CENTER,
         disableDepthTestDistance: Number.POSITIVE_INFINITY });

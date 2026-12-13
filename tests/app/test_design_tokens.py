@@ -1,7 +1,8 @@
-"""The design foundation (D-044, roadmap 3.12): the committed Bootstrap 5.3.8 and Source Sans 3 files are the pinned
+"""The design foundation (D-044, roadmap 3.12): the committed Bootstrap 5.3.8 and IBM Plex Sans files are the pinned
 upstream ones, no page loads a stylesheet, font or icon set from a third party, the old Bootstrap 4 files are gone,
 assets/ loads in the intended order, and the token colours meet WCAG contrast. Expected values come from the upstream
-packages (npm bootstrap 5.3.8, @fontsource-variable/source-sans-3 5.3.1, sha512-verified on download) and the WCAG
+packages (npm bootstrap 5.3.8; @fontsource-variable/ibm-plex-sans 5.3.1, its npm shasum checked on download, 13 Dec
+2026, the look refresh's font) and the WCAG
 2.x relative-luminance formula, not from the app."""
 import hashlib
 import re
@@ -16,10 +17,10 @@ TOKENS = ASSETS / "03_tokens.css"
 # SHA-256 of the files as published on npm (unchanged copies)
 PINNED = {
     "assets/01_bootstrap-5.3.8.min.css": "d85327d99c7a3ee1f9b5d0500d1370acea3ad2db39c163c2f51f232baedbdede",
-    "assets/fonts/source-sans-3-latin-wght-normal.woff2":
-        "19143dca075972bc84e3fd9eab7416dd40cc565dccb2435a044bdfabe060c7d5",
-    "assets/fonts/source-sans-3-latin-ext-wght-normal.woff2":
-        "a85a7459bdb3cdc1136751e151a506bae653fc29ada3ca86237477df6f1b59e6",
+    "assets/fonts/ibm-plex-sans-latin-wght-normal.woff2":
+        "e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470",
+    "assets/fonts/ibm-plex-sans-latin-ext-wght-normal.woff2":
+        "d160e20920ae4d6556518d352d3af27a74e9b0de3d8fe17b1c1044fc75aa2f81",
 }
 
 
@@ -30,7 +31,7 @@ def test_committed_vendor_files_are_the_pinned_upstream_files(rel):
 
 
 def test_licences_ship_with_the_vendored_files():
-    for name, phrase in (("LICENSE-bootstrap.txt", "MIT License"), ("LICENSE-source-sans-3.txt", "SIL Open Font License")):
+    for name, phrase in (("LICENSE-bootstrap.txt", "MIT License"), ("LICENSE-ibm-plex-sans.txt", "SIL Open Font License")):
         assert phrase in (REPO_ROOT / "vendor" / "shell" / name).read_text(encoding="utf-8")
 
 
@@ -49,7 +50,7 @@ def test_no_old_bootstrap_and_no_third_party_styles():
 def test_assets_load_in_order():
     """Dash includes assets/*.css in filename order: Bootstrap, then the font, the tokens, then the component styles."""
     names = sorted(p.name for p in ASSETS.glob("*.css"))
-    assert names == ["01_bootstrap-5.3.8.min.css", "02_source-sans-3.css", "03_tokens.css", "04_shell.css",
+    assert names == ["01_bootstrap-5.3.8.min.css", "02_ibm-plex-sans.css", "03_tokens.css", "04_shell.css",
                      "05_panel.css", "06_home.css", "08_explore.css", "08_explore_faq.css", "08_explore_forecasts.css",
                      "08_explore_more.css", "08_explore_reentries.css", "08_satellite.css"]
 
@@ -89,7 +90,9 @@ NON_TEXT = 3.0   # WCAG 1.4.11, control borders and icons
 @pytest.mark.parametrize("fg,bg,minimum", [
     ("--st-fg", "--st-panel", TEXT), ("--st-fg", "--st-bg", TEXT), ("--st-fg", "--st-raised", TEXT),
     ("--st-muted", "--st-panel", TEXT), ("--st-muted", "--st-raised", TEXT),
-    ("--st-accent", "--st-panel", TEXT), ("--st-accent-hi", "--st-panel", TEXT),
+    # theme B (look refresh): the blue --st-accent fills buttons and marks the active state, never text (checked in
+    # test_the_accent_is_never_a_text_colour); text, links and outlines on the panels use --st-accent-hi
+    ("--st-accent", "--st-panel", NON_TEXT), ("--st-accent-hi", "--st-panel", TEXT),
     ("--st-on-accent", "--st-accent", TEXT),
     ("--st-warn", "--st-panel", TEXT), ("--st-error", "--st-panel", TEXT), ("--st-ok", "--st-panel", TEXT),
     ("--st-payload", "--st-panel", TEXT), ("--st-rocket", "--st-panel", TEXT), ("--st-debris", "--st-panel", TEXT),
@@ -150,3 +153,13 @@ def test_layouts_have_no_inline_styles():
                  if "Archive" not in p.parts
                  and re.search(r"(style|inputStyle)\s*=\s*\{", p.read_text(encoding="utf-8"))]
     assert offenders == []
+
+
+def test_the_accent_is_never_a_text_colour():
+    """Theme B (look refresh, owner 13 Dec 2026): the blue --st-accent (#2563eb) is 3.3:1 on the panel, enough for a
+    fill or an outline (WCAG 1.4.11) but not for text (1.4.3). Text in the accent's hue uses --st-accent-hi."""
+    for path in [*sorted(ASSETS.glob("*.css")), *sorted((REPO_ROOT / "static").glob("*/*.css"))]:
+        if path.name.startswith("01_bootstrap"):
+            continue
+        text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+        assert not re.search(r"(^|[\s;{])color:\s*var\(--st-accent\)", text), path.name

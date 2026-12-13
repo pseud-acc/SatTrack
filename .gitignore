@@ -33,7 +33,7 @@ static/vendor.old/
 /*.png
 /*.jpg
 
-# PREVIEW ONLY: sky pictures for the look-refresh design preview (vendor/preview_sky_faces.py builds them)
+# Local working folders of the sky and city-lights builds (vendor/sky_faces.py, vendor/night_lights.py); the sets the
+# app uses are committed under static/sky/ and static/lights/
 static/sky-preview/
-# PREVIEW ONLY: the city-lights picture (vendor/preview_night_lights.py builds it from NASA's Black Marble 2016)
 static/lights-preview/

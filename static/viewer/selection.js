@@ -52,7 +52,7 @@ const SHARE_HOST = "https://www.sattrackapp.com/sat_visualisation";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
   if (text !== undefined && text !== null) e.textContent = text; return e; };
-// PREVIEW (card A, 13 Dec 2026): the card toolbar's line icons, 24 x 24, drawn in the text colour
+// Card A (13 Dec 2026): the card toolbar's line icons, 24 x 24, drawn in the text colour
 const ICON_PATHS = {
   follow: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   orbit: '<ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-20 12 12)"/><circle cx="12" cy="12" r="3"/>',
@@ -202,7 +202,7 @@ export class Selection {
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
     });
     this.labels = scene.primitives.add(new C.LabelCollection());
-    this.nameLabel = this.labels.add({ show: false, text: "", font: "600 13px 'Source Sans 3', sans-serif",
+    this.nameLabel = this.labels.add({ show: false, text: "", font: "600 13px 'IBM Plex Sans', sans-serif",
       fillColor: C.Color.WHITE, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE,
       pixelOffset: new C.Cartesian2(10, -10), disableDepthTestDistance: Number.POSITIVE_INFINITY });
     this.near = [];
@@ -484,7 +484,7 @@ export class Selection {
     this.near.forEach((l) => this.labels.remove(l));
     this.nearIdx = inView;
     this.near = inView.map((i, k) => this.labels.add({ position: handles[i].position, text: names[k],
-      font: "12px 'Source Sans 3', sans-serif", fillColor: C.Color.fromCssColorString(this.token("--st-muted", "#aab4c4")),
+      font: "12px 'IBM Plex Sans', sans-serif", fillColor: C.Color.fromCssColorString(this.token("--st-muted", "#aab4c4")),
       outlineColor: C.Color.BLACK, outlineWidth: 2, style: C.LabelStyle.FILL_AND_OUTLINE,
       pixelOffset: new C.Cartesian2(7, -7) }));
     this.S.nearLabels = names;
@@ -651,19 +651,12 @@ export class Selection {
       b.addEventListener("click", () => this.toggle(key));
       this.buttons[key] = b; actions.append(b);
     }
-    // PREVIEW round 4 (owner, 12 Dec 2026: "Actions in a 'More' menu"): on laptops the card shows one row, Follow,
-    // Orbit, Ground track and a More button; Only this, Link, Cite, Page and Passes over me sit behind More, in a
-    // row that opens under the first. (Four actions and More do not fit one row of the 320 px card, and a second row
-    // is below the card's fold on a laptop, so Only this goes behind More; while it is on, More is marked.) On phones
-    // (the bottom card) every action shows as before. Only in the design preview (the page has the Preview control);
-    // otherwise the later actions go straight into the row, as they always have.
-    let later = actions;
-    const preview = !!document.getElementById("st-preview");
-    if (preview) {
-      // PREVIEW (owner's pick A, 13 Dec 2026): one toolbar of five equal cells, icon over label: Follow, Orbit, Ground
-      // track, Only this, More. A switched-on cell shows a tick in its corner; the tick's room is always kept, so no
-      // cell moves or changes width with its state ("the tick was useful"; "buttons stay on one line"). More opens a
-      // list under the toolbar: Link, Cite, Page and Passes over me, each with a short hint. Laptops and phones alike.
+    // Card A (owner's pick, 13 Dec 2026): one toolbar of five equal cells, icon over label: Follow, Orbit, Ground
+    // track, Only this, More. A switched-on cell shows a tick in its corner; the tick's room is always kept, so no
+    // cell moves or changes width with its state ("the tick was useful"; "buttons stay on one line"). More opens a
+    // list under the toolbar: Link, Cite, Page and Passes over me, each with a short hint. Laptops and phones alike.
+    const later = el("div", "sattrack-select-menu");
+    {
       const tb = el("div", "sattrack-select-tb");
       tb.setAttribute("role", "toolbar"); tb.setAttribute("aria-label", "Show on the globe");
       const HINT = { follow: "Keep it in the middle of the view", orbit: "Draw its path around the Earth",
@@ -683,7 +676,6 @@ export class Selection {
       more.title = "Link, Cite, Page, Passes over me";
       more.append(icon("more"), el("span", "sattrack-select-cl", "More"));
       tb.append(more);
-      later = el("div", "sattrack-select-menu");
       later.id = "sattrack-select-later"; later.hidden = true;
       more.addEventListener("click", () => {
         const on = later.hidden;
@@ -696,9 +688,8 @@ export class Selection {
       actions.classList.add("is-tb");
       p.classList.add("has-tb");
     }
-    // In the preview's More list each action is an icon, its label and a short hint (later.dataset is set there)
+    // In the More list each action is an icon, its label and a short hint
     const item = (node, key, label, hint) => {
-      if (!preview) { node.textContent = label; return node; }
       node.textContent = "";
       node.classList.add("sattrack-select-mi");
       node.append(icon(key), el("span", "sattrack-select-al", label), el("small", null, hint));
@@ -786,7 +777,7 @@ export class Selection {
     const ok = await copyText(text);
     this.S.copied = { key, text, ok };
     const label = key === "link" ? "Link" : "Cite";
-    const target = button.querySelector(".sattrack-select-al") || button;   // the preview's More list: the label only
+    const target = button.querySelector(".sattrack-select-al") || button;   // the label only, not the hint
     target.textContent = ok ? "Copied" : "Copy failed";
     setTimeout(() => { target.textContent = label; }, 1500);
   }

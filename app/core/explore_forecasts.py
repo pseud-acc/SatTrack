@@ -338,39 +338,28 @@ def tabs(active):
     """The head of the two Events pages (owner, 12 Dec 2026): the dated records, Coming down soon and Re-entered
     objects, with a plain link to the aggregate page, Explore's Re-entries in numbers."""
     items = (("soon", "Coming down soon", BASE + "/soon"), ("history", "Re-entered objects", BASE + "/history"))
-    from app.core.explore_reentries import preview
-    if preview():
-        # round 5 (owner, 12 Dec 2026: "on the events page - for reentries, there should be a link to reentries in
-        # numbers"): the two event pages as two equal tabs, and the numbers page as a link of its own, with words
-        # that say what it is, at the right of the same line (under the tabs on a phone)
-        return ('<div class="crumbs">Events <span>/</span> Re-entries</div><div class="fx-head">'
-                '<nav class="fx-tabs fx-tabs2" aria-label="Re-entry events">'
-                + "".join(f'<a href="{href}"{" class=\"fx-on\" aria-current=\"page\"" if key == active else ""}>{label}</a>'
-                          for key, label, href in items)
-                + f'</nav><a class="fx-numlink" id="fx-to-numbers" href="{BASE}"><span><b>Re-entries in numbers</b>'
-                  '<small>Totals, trends, land or sea</small></span><i aria-hidden="true">›</i></a></div>')
-    return ('<div class="crumbs">Events <span>/</span> Re-entries</div><nav class="fx-tabs" aria-label="Re-entry events">'
+    # round 5 (owner, 12 Dec 2026: "on the events page - for reentries, there should be a link to reentries in
+    # numbers"): the two event pages as two equal tabs, and the numbers page as a link of its own, with words
+    # that say what it is, at the right of the same line (under the tabs on a phone)
+    return ('<div class="crumbs">Events <span>/</span> Re-entries</div><div class="fx-head">'
+            '<nav class="fx-tabs fx-tabs2" aria-label="Re-entry events">'
             + "".join(f'<a href="{href}"{" class=\"fx-on\" aria-current=\"page\"" if key == active else ""}>{label}</a>'
                       for key, label, href in items)
-            + f'<a id="fx-to-numbers" href="{BASE}">Re-entries in numbers</a></nav>')
+            + f'</nav><a class="fx-numlink" id="fx-to-numbers" href="{BASE}"><span><b>Re-entries in numbers</b>'
+              '<small>Totals, trends, land or sea</small></span><i aria-hidden="true">›</i></a></div>')
 
 
 def events_links(F, history, at):
     """The numbers page's plain links to the two Events pages, each with its count."""
     soon = len(F.soon(at))
     past = f'{history["count"]:,} in the last 12 months' if history else "the last 12 months"
-    from app.core.explore_reentries import preview
-    if preview():
-        # round 5 (owner, 12 Dec 2026: "the links to the events are somewhat hidden, made it easier to select"): two
-        # link cards under the page's opening lines, each the whole width of its column and at least 64 px tall
-        return ('<div class="rx-golinks" id="rx-events"><span class="rx-gohead">The events themselves</span>'
-                f'<a class="rx-golink" id="rx-go-soon" href="{BASE}/soon"><span><b>Coming down soon</b>'
-                f'<small>{soon} forecast{"" if soon == 1 else "s"} open, from Space-Track</small></span><i aria-hidden="true">›</i></a>'
-                f'<a class="rx-golink" id="rx-go-list" href="{BASE}/history"><span><b>Re-entered objects</b>'
-                f'<small>{past}, on a globe and in a list</small></span><i aria-hidden="true">›</i></a></div>')
-    return ('<p class="hint" id="rx-events">The events themselves: '
-            f'<a id="rx-go-soon" href="{BASE}/soon">Coming down soon</a> ({soon} forecast{"" if soon == 1 else "s"} open) and '
-            f'<a id="rx-go-list" href="{BASE}/history">Re-entered objects</a> ({past}).</p>')
+    # round 5 (owner, 12 Dec 2026: "the links to the events are somewhat hidden, made it easier to select"): two
+    # link cards under the page's opening lines, each the whole width of its column and at least 64 px tall
+    return ('<div class="rx-golinks" id="rx-events"><span class="rx-gohead">The events themselves</span>'
+            f'<a class="rx-golink" id="rx-go-soon" href="{BASE}/soon"><span><b>Coming down soon</b>'
+            f'<small>{soon} forecast{"" if soon == 1 else "s"} open, from Space-Track</small></span><i aria-hidden="true">›</i></a>'
+            f'<a class="rx-golink" id="rx-go-list" href="{BASE}/history"><span><b>Re-entered objects</b>'
+            f'<small>{past}, on a globe and in a list</small></span><i aria-hidden="true">›</i></a></div>')
 
 
 def cite(F):
@@ -398,13 +387,11 @@ def history_figures(recent):
     from collections import Counter
     kinds = Counter("D" if r["sat_type_class"] == "C" else r["sat_type_class"] for r in recent)
     fam = Counter(r.get("satellite_program_family") for r in recent if r.get("satellite_program_family"))
-    # places (preview round 5): GCAT's place for each object that has one, by SATCAT number, for tip_match()
+    # places (look refresh round 5): GCAT's place for each object that has one, by SATCAT number, for tip_match()
     places = {r["satcat_id"]: (r["descent_latitude"], r["descent_longitude"]) for r in recent
               if r.get("satcat_id") and r.get("descent_latitude") is not None and r.get("descent_longitude") is not None}
     out = {"count": len(recent), "kinds": dict(kinds), "top": fam.most_common(1)[0] if fam else None}
-    from app.core.explore_reentries import preview
-    if preview():
-        out["places"] = places
+    out["places"] = places
     return out
 
 
