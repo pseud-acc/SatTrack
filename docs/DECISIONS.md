@@ -1790,7 +1790,8 @@ type and end, date precisions, and a draft per-object dataset of 71,886 records 
 of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
-**Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day (below); the app's
+**Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day, and the mart on
+13 Dec 2026 (below); part (a), the forward capture, built in PR #TBD; the backfill is not built; the app's
 history-file design is its own later decision; the record as a whole is not yet accepted.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
@@ -1819,6 +1820,21 @@ a later gap-fill is treated as not allowed, so gaps are permanent.
 
 Stopgap: raise the `RawHistoryDays` stack parameter so the oldest raw GP copies do not expire while the store is
 built (applied 12 Dec 2026, 91 to 400), and lower it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
+
+Mart (owner, 13 Dec 2026): "90 days, full kept columns": `fct__gp_element_history`, one row per kept element set
+(`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`.
+
+**Part (a) as built (PR #TBD).** Each run writes the sets not kept before to
+`orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet` (write-once, folders by the run's UTC month, so a
+finished month is never touched again). "Not kept before" comes from a list of the last stored landing's GP_IDs in
+the warehouse (`ingest_state.orbit_history_seen_gp_id`), replaced only after the file is written and read back, so a
+failure repeats sets (harmless, readers de-duplicate on `GP_ID`) and never skips them. The same rows go to
+`raw_orbit_history.spacetrack_gp` (last 2 days), the source of the incremental mart (`delete+insert` by `gp_id`,
+`full_refresh: false`, a post-hook trims the window). The state script uploads the folder create-only before the
+warehouse, and skips it with a warning while the bucket rule is missing. Template change (not deployed): write and
+read on `orbit_history/*`, read on `source_archive/spacetrack_gp_history/*`, a lifecycle rule with only a 1-day
+noncurrent expiry; cfn-lint passes. Sizes (measured 58 to 66 bytes a row): the store about 2.1 GB a year; the 90-day
+mart about 490 MB (estimated), which passes the record's 250 MB warehouse trigger: put to the owner.
 
 **Still open.** The design of the app's history file: its own later decision.
 
