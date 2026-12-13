@@ -55,6 +55,23 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.4.0] - 2026-12-13
+
+A new look for the whole site, a reorganised top bar, and new pages for objects that came back down to Earth.
+
+### Changed
+- A new look: black and slate panels with a blue accent, and a new font, IBM Plex Sans (served by SatTrack itself, like every other file the pages use)
+- The top bar is now Tracker, Fleets, Events, Tools, Explore, Data and Site info, so it no longer grows as tools are added. **Fleets** lists the named fleets by purpose (with how many satellites in each are working), the space stations, and every constellation and satellite system; each opens the tracker showing just that fleet. **Events** holds the dated re-entry pages, **Tools** holds Passes over me, **Data** holds Sources and the data definitions, and **Site info** holds About, the FAQ, the changelog and a way to report a problem. A search box at the end of the bar finds a satellite by name or catalogue number on any page
+- The globe: real stars and the Milky Way behind the Earth (NASA's Deep Star Maps 2020), city lights on the night side (NASA's Black Marble), a slightly darker night side, the Moon in its true place (drawn three times its size so it can be seen), and a soft blue glow of air round the Earth's edge instead of a thin line
+- The globe opens facing your part of the world: a place you saved on the Passes page or a location your browser already shares with SatTrack (it never asks), otherwise your device's time zone
+- A selected satellite's card: Follow, Orbit, Ground track, Only this and More sit in one row of equal buttons, each with an icon; a switched-on button shows a tick and nothing moves. More opens Link, Cite, Page and Passes over me, each with a short line saying what it does
+- On wide screens the tracker's filter drawer and a satellite's card can be open together
+- Explore › Re-entries is now **Re-entries in numbers**, with large links to the two Events pages. Its map asks "over land or sea?": a soft glow shows where the recorded places gather (hover or tap for the places within 500 km), with the share over the sea as recorded, the share chance would give at those latitudes, and the sea's share of the Earth's surface, all counted from the data, a "Without Starlink" switch, a plain verdict and a folded "How sure is this?"
+- About carries a short credits line, and Sources credits NASA for the sky and the city lights
+
+### Added
+- Events › **Re-entered objects**: every object that came down in the last 12 months, on a large globe that turns slowly until you touch it, and in a list below. Filter by object type, by how it came down and by Starlink (every button starts on; tap to hide); the globe, the list and every count follow the filters. Colour the marks by type or by how they came down; older marks are fainter. Select a mark or a row to see the object's card (on a phone it opens under the globe); where several objects were recorded at one spot the card steps through them. The list groups by when, by type or by how, newest first
+
 ## [2.3.0] - 2026-12-12
 
 The Passes page, re-entry forecasts and history, the flat map, the time bar, Colour by, a page for every object and the CSV download: everything merged since 2.2.0, all of it already live.
