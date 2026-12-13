@@ -1792,7 +1792,7 @@ of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 **Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day, and the mart on
 13 Dec 2026 (below); part (a), the forward capture, built in PR #160; the backfill (b) built and run locally, not
-uploaded, in PR #TBD; the app's
+uploaded, in PR #161; the app's
 history-file design is its own later decision; the record as a whole is not yet accepted.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
@@ -1837,7 +1837,7 @@ read on `orbit_history/*`, read on `source_archive/spacetrack_gp_history/*`, a l
 noncurrent expiry; cfn-lint passes. Sizes (measured 58 to 66 bytes a row): the store about 2.1 GB a year; the 90-day
 mart about 490 MB (estimated), which passes the record's 250 MB warehouse trigger: put to the owner.
 
-**Part (b) as built (PR #TBD; run locally, nothing uploaded).** `pipeline/scripts/backfill_gp_history.py`, by hand, on
+**Part (b) as built (PR #161; run locally, nothing uploaded).** `pipeline/scripts/backfill_gp_history.py`, by hand, on
 a local copy of `source_archive/spacetrack_gp_history/`: checks `SHA256SUMS` first, reads the 29 separately fetched
 yearly files (all of `TLEs.zip`'s inner zips are damaged), checksums every TLE line, keeps objects in orbit today (from
 a given GP landing), keys rows by (`NORAD_CAT_ID`, `EPOCH`) with the later set in file order winning, and writes the
