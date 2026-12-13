@@ -1996,7 +1996,7 @@ should require the Maintenance line; it does not.
 The workflows have not run: they cannot run locally.
 
 ## D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
-**Status:** Proposed, 2026-12-13 (the owner has not seen it). PR #TBD (record and an analysis script only).
+**Status:** Proposed, 2026-12-13 (the owner has not seen it). PR #170 (record and an analysis script only).
 **Component:** a future model over the orbit history store (D-087), the height chart, a recent-manoeuvres list
 under Events, per-fleet activity (7.13). Record: [D-092](decisions/D-092-manoeuvre-detection-thresholds.md).
 Roadmap 7.20.

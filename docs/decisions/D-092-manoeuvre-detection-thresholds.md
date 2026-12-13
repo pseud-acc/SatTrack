@@ -1,6 +1,6 @@
 # D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
 
-**Status:** Proposed (13 Dec 2026; the owner has not seen it) · **Date:** 2026-12-13 · **PRs:** #TBD (record and
+**Status:** Proposed (13 Dec 2026; the owner has not seen it) · **Date:** 2026-12-13 · **PRs:** #170 (record and
 an analysis script only; no app or pipeline change)
 **Component:** a future dbt model over the orbit history store of D-087 (`orbit_history/spacetrack_gp_history/` and
 the forward capture), the height chart on the record card, a recent-manoeuvres list under Events, per-fleet
