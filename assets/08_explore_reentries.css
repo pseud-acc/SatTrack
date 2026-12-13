@@ -155,37 +155,43 @@
 .x-rx-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--control); border-radius: 8px;
   background: transparent; cursor: pointer; font-size: var(--st-fs-sm); }
 .x-rx-btn:hover { background: var(--hover); }
-/* the segmented switches (filters, colour, group by): equal cells, lit = shown */
-.x-rx-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--control); border-radius: 8px; overflow: hidden; vertical-align: middle; }
-.x-rx-seg button { min-height: 34px; padding: 0 12px; border: 0; border-left: 1px solid var(--line); background: transparent; cursor: pointer; font-size: var(--st-fs-sm); white-space: nowrap; }
-.x-rx-seg button:first-child { border-left: 0; }
+/* the segmented switches (filters, colour, group by), lit = shown. Owner, 13 Dec 2026: the cells of a group are equal
+   in width, and every label fits its cell on one line at every width. The cells are 1fr columns whose minimum is their
+   content (never minmax(0, ...)), so a group is as wide as its widest label times the cells, and never squeezes a label;
+   short of room, the band changes layout (reentry_globe.js fit()) or the group takes aligned rows (the Filters sheet).
+   Each cell draws its left and top hairline 1 px outside itself; the group's rounded edge clips the outer ones. */
+.x-rx-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--control); border-radius: 8px; overflow: hidden; vertical-align: middle; }
+.x-rx-seg button { min-height: 34px; padding: 0 12px; margin: -1px 0 0 -1px; border: 0; border-left: 1px solid var(--line); border-top: 1px solid var(--line);
+  background: transparent; cursor: pointer; font-size: var(--st-fs-sm); white-space: nowrap; }
 .x-rx-seg button[aria-pressed="true"] { background: var(--st-accent-soft); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
 .x-rx-seg button:hover { background: var(--hover); }
 .x-rx-seg .x-rx-sh { display: none; }
-.x-rx-fseg button { display: inline-grid; grid-template-rows: auto auto; justify-items: center; align-content: center; padding: 3px 10px; min-height: 40px; line-height: 1.15; }
+.x-rx-fseg button { display: inline-grid; grid-template-rows: auto auto; justify-items: center; align-content: center; padding: 3px 12px; min-height: 40px; line-height: 1.15; }
 .x-rx-fseg button[aria-pressed="true"] { font-weight: 400; }
 .x-rx-fseg button[aria-pressed="false"] { color: var(--muted); }
-.x-rx-fn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.x-rx-fn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
 .x-rx-fd { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; background: var(--dot, var(--muted)); }
 .x-rx-fdsl { background: var(--accent); }
 .x-rx-fseg button[aria-pressed="false"] .x-rx-fd { opacity: .25; }
 .x-rx-lb { display: inline-grid; }
 .x-rx-fseg button[aria-pressed="true"] .x-rx-lb { font-weight: 600; }
-.x-rx-lb::after { content: attr(data-t); font-weight: 600; height: 0; visibility: hidden; overflow: hidden; }   /* bold or not, the same width */
+.x-rx-lb::after { content: attr(data-t); font-weight: 600; height: 0; visibility: hidden; }   /* bold or not, the same width */
 .x-rx-ct { font-size: 11px; color: var(--muted); }
 .x-rx-fseg button[aria-pressed="true"] .x-rx-ct { color: var(--fg); }
 .x-rx-fseg button.x-rx-zero .x-rx-ct { color: var(--st-faint); }
 .x-rx-fgroups { display: flex; align-items: center; gap: 8px 12px; flex-wrap: nowrap; min-width: 0; }
 .x-rx-fgroups.x-rx-in-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.x-rx-fgroups.x-rx-in-sheet .x-rx-fseg { width: 100%; }
-.x-rx-fgroups.x-rx-in-sheet .x-rx-fseg button { padding: 3px 4px; }
-.x-rx-fgrp { display: inline-flex; align-items: center; min-width: 0; }
+/* in the sheet: equal cells in aligned rows, as many to a row as fit at 100 px or more (the widest label, bold, and its
+   padding), so a narrow phone or larger text gives rows of two, never a squeezed or ragged row */
+.x-rx-fgroups.x-rx-in-sheet .x-rx-fseg { display: grid; grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); width: 100%; }
+.x-rx-fgroups.x-rx-in-sheet .x-rx-fseg button { padding: 3px 8px; min-height: 44px; }
+.x-rx-fgrp { display: inline-flex; align-items: center; flex: none; }
 .x-rx-fgroups.x-rx-in-sheet .x-rx-fgrp { display: grid; }
 .x-rx-freset { visibility: hidden; flex: none; font-size: var(--st-fs-sm); }
 .x-rx-freset.x-rx-on { visibility: visible; }
 .x-rx-fsum { margin: 0; white-space: nowrap; flex: none; font-size: var(--st-fs-sm); color: var(--muted); }
 .x-rx-fsum strong { color: var(--fg); font-weight: 600; }
-.x-rx-fchip { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; min-width: 0; padding: 0 10px; border: 1px solid var(--control); border-radius: 8px;
+.x-rx-fchip { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; flex: none; white-space: nowrap; padding: 0 10px; border: 1px solid var(--control); border-radius: 8px;
   background: transparent; cursor: pointer; font-size: var(--st-fs-sm); }
 .x-rx-fchip .x-rx-fcl { font-weight: 600; }
 .x-rx-fchip .x-rx-fcs { color: var(--muted); font-size: var(--st-fs-xs); }
@@ -202,6 +208,14 @@
 .x-rx-gbox { position: relative; z-index: 2; height: 610px; border-radius: 8px; overflow: hidden; background: var(--st-globe); }
 .x-rx-gl { position: absolute; inset: 0; touch-action: none; }
 .x-rx-gl .cesium-widget, .x-rx-gl canvas { width: 100%; height: 100%; display: block; }
+/* the selected mark's name (owner, 13 Dec 2026: the old flat teal box "looks cheap"): theme B's selection, as a
+   selected row in the list and the tracker's card: a slate panel, light text, a blue ring and a 3 px blue edge */
+.x-rx-sellab { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap; will-change: transform;
+  padding: 2px 8px 2px 10px; border-radius: var(--st-r); border: 1px solid var(--st-accent-hi);
+  background: linear-gradient(var(--st-accent-soft), var(--st-accent-soft)), var(--st-panel);
+  box-shadow: inset 3px 0 0 var(--st-accent), 0 2px 8px var(--st-shadow);
+  color: var(--st-fg); font-family: var(--st-font); font-size: var(--st-fs-xs); font-weight: var(--st-fw-strong); line-height: 18px; }
+.x-rx-sellab[hidden] { display: none; }
 .x-rx-gbox > .x-rx-gwait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .x-rx-gbox > .x-rx-gwait[hidden] { display: none; }
 .x-rx-gov { position: absolute; z-index: 3; color: var(--st-fg); background: var(--st-glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
@@ -232,6 +246,11 @@
 .x-rx-bl { font-size: var(--st-fs-sm); font-weight: 600; flex: none; }
 .x-rx-slot { min-width: 0; flex: 0 1 auto; overflow: hidden; }
 .x-rx-sp { flex: 1 1 0; }
+/* the band on two lines when one is too short: the filters, then the summary and Reset (fit() in reentry_globe.js) */
+.x-rx-gband.x-rx-b2 { flex-wrap: wrap; row-gap: 4px; }
+.x-rx-gband.x-rx-b2 .x-rx-sp { order: 4; flex-basis: 100%; height: 0; margin: -2px 0; }
+.x-rx-gband.x-rx-b2 .x-rx-fsum { order: 5; }
+.x-rx-gband.x-rx-b2 .x-rx-freset { order: 6; }
 .x-rx-stage.x-rx-pp-open .x-rx-gkey { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .x-rx-gband { transition: none; } }
 /* the card: the globe's top-left corner on laptops */
@@ -282,10 +301,13 @@
 .x-rx-ph .x-rx-gcap b { font-size: 13px; }
 .x-rx-ph .x-rx-gkey { display: none; }
 .x-rx-ph .x-rx-gband { padding: 6px 8px; gap: 8px; }
+.x-rx-ph .x-rx-fchip { min-height: 44px; }
+.x-rx-ph .x-rx-freset:not(.x-rx-on) { display: none; }   /* phones: no room kept for a Reset that isn't there */
 .x-rx-ph .x-rx-bl { display: none; }
-.x-rx-ph .x-rx-fsum { font-size: 12px; white-space: nowrap; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.x-rx-ph .x-rx-fsum { font-size: 12px; white-space: nowrap; flex: 1 1 auto; text-align: right; }
+.x-rx-ph .x-rx-gband.x-rx-b2 .x-rx-fsum { text-align: left; }
 .x-rx-ph .x-rx-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 8px 0 0; font-size: var(--st-fs-xs); color: var(--muted); }
-.x-rx-ph .x-rx-legend .x-rx-seg button { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.x-rx-ph .x-rx-legend .x-rx-seg button { min-height: 32px; padding: 0 12px; font-size: 12px; }
 .x-rx-ph .x-rx-legend .x-rx-seg .x-rx-lg { display: none; } .x-rx-ph .x-rx-legend .x-rx-seg .x-rx-sh { display: inline; }
 .x-rx-ph .x-rx-ramp i { background: var(--fg); }
 /* the table (C3): one wide card, read top to bottom, in groups */
@@ -344,7 +366,8 @@
   .x-rx-gfoot { padding: 6px 12px 10px; }
   .x-rx-band-head .x-rx-sp { display: none; }
   .x-rx-bctl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; }
-  .x-rx-bctl .x-rx-seg { width: 100%; }
+  .x-rx-bctl .x-rx-seg { display: grid; width: 100%; }
+  .x-rx-bctl .x-rx-seg button { min-height: 44px; }
   .x-rx-bctl .x-rx-seg button { padding: 0 4px; font-size: 13px; }
   .x-rx-bctl .x-rx-seg .x-rx-lg { display: none; } .x-rx-bctl .x-rx-seg .x-rx-sh { display: inline; }
 }

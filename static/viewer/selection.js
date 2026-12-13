@@ -652,8 +652,8 @@ export class Selection {
       this.buttons[key] = b; actions.append(b);
     }
     // Card A (owner's pick, 13 Dec 2026): one toolbar of five equal cells, icon over label: Follow, Orbit, Ground
-    // track, Only this, More. A switched-on cell shows a tick in its corner; the tick's room is always kept, so no
-    // cell moves or changes width with its state ("the tick was useful"; "buttons stay on one line"). More opens a
+    // track, Only this, More; no cell moves or changes width with its state. A switched-on cell is filled blue with a
+    // blue underline and a bold label (owner, 13 Dec 2026: no tick, "the blue highlight is enough"). More opens a
     // list under the toolbar: Link, Cite, Page and Passes over me, each with a short hint. Laptops and phones alike.
     const later = el("div", "sattrack-select-menu");
     {
@@ -666,8 +666,7 @@ export class Selection {
         b.className = "sattrack-select-toggle sattrack-select-cell";
         b.textContent = "";
         b.title = HINT[key];
-        const tick = el("span", "sattrack-select-tick", "✓"); tick.setAttribute("aria-hidden", "true");
-        b.append(tick, icon(key), el("span", "sattrack-select-cl", label));
+        b.append(icon(key), el("span", "sattrack-select-cl", label));
         tb.append(b);
       }
       const more = this.moreEl = el("button", "sattrack-select-cell sattrack-select-more");
@@ -829,8 +828,10 @@ export class Selection {
     const how = d ? [d.launch_vehicle_type ? `on ${d.launch_vehicle_type}` : null, d.site_name ? `from ${d.site_name}` : null].filter(Boolean).join(" ") : "";
     this.fact(f, "Launched", launched ? `${launched}${how ? ` ${how}` : ""}` : null);
     if (this.group && this.group.total > 1) {
+      // "(2 active)" stays in one piece when the value wraps: no bracket left alone on a line (owner, 13 Dec 2026)
       this.fact(f, this.group.kind === "satellite_constellation_name" ? "Constellation" : "System",
-        `One of ${num(this.group.total)} ${this.group.name} (${num(this.group.active)} active)`);
+        `One of ${num(this.group.total)} ${this.group.name} `)
+        .append(el("span", "sattrack-select-nb", `(${num(this.group.active)} active)`));
     } else if (r.satellite_constellation_name || r.primary_satellite_system_name) {
       this.fact(f, r.satellite_constellation_name ? "Constellation" : "System",
                 r.satellite_constellation_name || r.primary_satellite_system_name);

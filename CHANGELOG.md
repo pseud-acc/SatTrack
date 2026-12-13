@@ -70,6 +70,10 @@ A new look for the whole site, a reorganised top bar, and new pages for objects 
 - More filters has a **Space stations only** switch (CelesTrak's space station list)
 - Explore › Re-entries is now **Re-entries in numbers**, with large links to the two Events pages. Its map asks "over land or sea?": a soft glow shows where the recorded places gather (hover or tap for the places within 500 km), with the share over the sea as recorded, the share chance would give at those latitudes, and the sea's share of the Earth's surface, all counted from the data, a "Without Starlink" switch, a plain verdict and a folded "How sure is this?"
 - About carries a short credits line, and Sources credits NASA for the sky and the city lights
+- Button labels fit inside their buttons at every screen width: the Re-entered objects filters (equal buttons; on a narrow phone they line up in rows of two) and the top bar, which leaves out "Data updated" below 1200 px wide and shows search as an icon below 900 px
+- The satellite card's toolbar: no more ticks (a switched-on button is filled blue with a bold label), the same padding in every button, and nothing runs off the card's edge
+- Re-entered objects: the selected object's name on the globe is a slate label with a blue edge, like a selected row
+- The tracker's map tools on phones are 40 px buttons again
 
 ### Added
 - Events › **Re-entered objects**: every object that came down in the last 12 months, on a large globe that turns slowly until you touch it, and in a list below. Filter by object type, by how it came down and by Starlink (every button starts on; tap to hide); the globe, the list and every count follow the filters. Colour the marks by type or by how they came down; older marks are fainter. Select a mark or a row to see the object's card (on a phone it opens under the globe); where several objects were recorded at one spot the card steps through them. The list groups by when, by type or by how, newest first

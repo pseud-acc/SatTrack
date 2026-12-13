@@ -6,11 +6,11 @@ sit at the end of the view tabs' row; on touch screens + and - are left out, as 
 (D-090) that row is one small panel floating in the globe's top right corner, so the tools are on the map, in that
 corner, kept clear of everything else drawn there.
 
-- For every colouring (?colour=<v> links), on a laptop (1366 x 900 and x 768), on a 390 x 844 phone and in full
+- For every colouring (?colour=<v> links), on a laptop (1366 x 900 and x 768), on 390 and 360 px phones and in full
   screen, the tools are in the tabs' row, in the globe's top right corner, clear of the key, the tool rail and the time
   bar, and nothing is drawn over them.
 - On a laptop + zooms where it now sits; on a phone there is no + or -, and Reset view and Full screen are
-  finger-sized.
+  finger-sized (40 x 40 px, owner 13 Dec 2026).
 - On a phone the folded selection pill sits beside the key, not over it (owner, 6 Dec 2026, coloured by operator).
 - In full screen on a phone the time bar and credits keep clear of the screen's rounded corners (owner, 6 Dec 2026).
 """
@@ -48,7 +48,7 @@ def assert_tools_clear(pg, touch=False):
                           [b["x"] + b["width"] / 2, b["y"] + b["height"] / 2])
         assert top == sel[1:], (sel, top)
         if touch:
-            assert b["width"] >= 36 and b["height"] >= 36, sel               # finger-sized
+            assert b["width"] >= 40 and b["height"] >= 40, sel               # finger-sized: 40 x 40 (owner, 13 Dec 2026)
     if touch:   # pinch zooms on a phone (owner, 6 Dec 2026: "intuitive to pinch on a phone")
         expect(pg.locator("#sattrack-zoom-in")).to_be_hidden()
         expect(pg.locator("#sattrack-zoom-out")).to_be_hidden()
@@ -79,9 +79,11 @@ def test_on_a_laptop_the_map_tools_sit_in_the_corner_clear_of_the_key(page, view
 
 
 @pytest.mark.parametrize("colour", COLOURS)
-def test_on_a_phone_the_map_tools_sit_in_the_corner_clear_of_the_key(browser, viewer_url, colour):
+@pytest.mark.parametrize("width", [390, 360])
+def test_on_a_phone_the_map_tools_sit_in_the_corner_clear_of_the_key(browser, viewer_url, colour, width):
     context, pg = phone(browser)
     try:
+        pg.set_viewport_size({"width": width, "height": 844})
         open_coloured(pg, viewer_url, colour)
         assert_tools_clear(pg, touch=True)
         pg.locator("#sattrack-fullscreen").tap()

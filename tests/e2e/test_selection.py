@@ -19,6 +19,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+from tests.e2e.test_explore_reentries import LABELS_FIT
+
 from tests.e2e.test_viewer import open_viewer, sample_records, wait_until, check_security
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -560,7 +562,7 @@ PANEL_CONTROLS = {
     "sattrack-select-ground": "test_toggles_draw_the_orbit_and_ground_track_and_follow_moves_the_camera",
     "sattrack-select-follow": "test_toggles_draw_the_orbit_and_ground_track_and_follow_moves_the_camera",
     "sattrack-select-solo": "test_only_this_hides_every_other_object_until_it_is_switched_off",
-    "sattrack-select-more": "test_the_card_toolbar_keeps_one_row_of_equal_cells_and_more_opens_its_list",
+    "sattrack-select-more": "test_the_card_toolbar_keeps_one_row_of_equal_cells_inside_the_card_and_more_opens_its_list",
     "sattrack-select-link": "test_link_and_cite_copy_text",
     "sattrack-select-cite": "test_link_and_cite_copy_text",
     "sattrack-select-page": "test_the_page_link_opens_the_selected_objects_page",
@@ -1008,30 +1010,57 @@ def test_the_name_is_drawn_whole_beside_the_object_on_the_flat_map(page, viewer_
     assert page.errors == []
 
 
-@pytest.mark.parametrize("size", [(1366, 768), (390, 844)])
-def test_the_card_toolbar_keeps_one_row_of_equal_cells_and_more_opens_its_list(browser, viewer_url, size):
-    """Card A (owner's pick, 13 Dec 2026): Follow, Orbit, Ground track, Only this and More are five equal cells on one
-    row, on a laptop and a phone; switching all four on adds a tick to each and moves nothing (the tick's room is kept).
-    More opens Link, Cite, Page and Passes over me, each with a hint, and closes again."""
+TOOLBAR_SIZES = [((1366, 768), 1, False), ((1366, 768), 1, True), ((1024, 768), 1, False), ((600, 800), 1, False),
+                 ((390, 844), 1, False), ((360, 800), 1, False), ((360, 800), 1.15, False)]
+
+
+def open_card(browser, viewer_url, size, zoom, drawer):
+    """The tracker with a satellite's card open (on a phone, unfolded); `drawer` opens the filter drawer beside it."""
     w, h = size
     pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=w < 600, has_touch=w < 600)
-    errors = []
-    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    if zoom != 1:
+        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
     open_viewer(pg, viewer_url)
+    if drawer and not pg.locator("#panel-pane-filter").is_visible():
+        pg.locator("#panel-tab-filter").click()
+        expect(pg.locator("#panel-pane-filter")).to_be_visible()
     sid = pg.evaluate("window.sattrackViewer.shownIds()")[0]
     pg.evaluate(f"window.sattrackViewer.selectSatcat({sid}, {{fly: false}})")
     expect(pg.locator("#sattrack-select")).to_be_visible()
     if w < 600:
         pg.locator("#sattrack-select-expand").click()
-    cells = "[...document.querySelectorAll('.sattrack-select-tb > button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })"
-    before = pg.evaluate(cells)
-    assert len(before) == 5 and len({c[0] for c in before}) == 1 and len({c[1] for c in before}) == 1, before
+    return pg
+
+
+@pytest.mark.parametrize("size,zoom,drawer", TOOLBAR_SIZES)
+def test_the_card_toolbar_keeps_one_row_of_equal_cells_inside_the_card_and_more_opens_its_list(browser, viewer_url, size, zoom, drawer):
+    """Card A (owner's pick, 13 Dec 2026): Follow, Orbit, Ground track, Only this and More are five equal cells on one
+    row, at laptop widths (with the filter drawer open too), on a tablet and on phones, with 115% text on a phone.
+    Owner, 13 Dec 2026: the toolbar and every cell sit inside the card (after "More" ran off its edge); every cell has
+    the same padding either side; labels sit inside their cells, one line each, no word broken ("Ground track" is the
+    known exception: the strict xfail below); switching all four on moves nothing and adds no tick (the blue fill,
+    underline and bold label say it). More opens Link, Cite, Page and Passes over me, each with a hint, and closes."""
+    pg = open_card(browser, viewer_url, size, zoom, drawer)
+    errors = pg.errors
+    cells = """[...document.querySelectorAll('.sattrack-select-tb > button')].map(b => { const r = b.getBoundingClientRect(), s = getComputedStyle(b);
+        return [Math.round(r.top), Math.round(r.width), Math.round(r.height), s.paddingLeft, s.paddingRight]; })"""
+    def check(state):
+        out = pg.evaluate(LABELS_FIT, {"sel": ".sattrack-select-tb > button", "within": "#sattrack-select", "wrapOk": ["Ground track"]})
+        assert out["n"] == 5 and out["bad"] == [], (state, out)
+        got = pg.evaluate(cells)
+        assert len({c[3] for c in got} | {c[4] for c in got}) == 1 and float(got[0][3][:-2]) >= 3, (state, got)   # the same padding
+        return got
+    before = check("off")
+    assert len({c[0] for c in before}) == 1, before                                       # one row
     for key in ("follow", "orbit", "ground", "solo"):
         pg.locator(f"#sattrack-select-{key}").click()
         expect(pg.locator(f"#sattrack-select-{key}")).to_have_attribute("aria-pressed", "true")
-    after = pg.evaluate(cells)
-    assert [c[1:] for c in after] == [c[1:] for c in before] and len({c[0] for c in after}) == 1, (before, after)
-    assert pg.evaluate("[...document.querySelectorAll('.sattrack-select-tb .sattrack-select-tick')].map(t => getComputedStyle(t).color !== 'rgba(0, 0, 0, 0)')") == [True] * 4
+    after = check("on")
+    assert [c[1:3] for c in after] == [c[1:3] for c in before] and len({c[0] for c in after}) == 1, (before, after)
+    assert pg.locator(".sattrack-select-tb .sattrack-select-tick").count() == 0          # no ticks
+    assert pg.evaluate("getComputedStyle(document.querySelector('#sattrack-select-solo')).fontWeight") == "600"   # not colour alone
     more, menu = pg.locator("#sattrack-select-more"), pg.locator("#sattrack-select-later")
     expect(menu).to_be_hidden()
     more.click()
@@ -1043,3 +1072,16 @@ def test_the_card_toolbar_keeps_one_row_of_equal_cells_and_more_opens_its_list(b
     expect(menu).to_be_hidden()
     assert errors == []
     pg.close()
+
+
+@pytest.mark.xfail(strict=True, reason="known limit (owner, 13 Dec 2026: every label on one line): \"Ground track\" needs "
+                   "~81 px with its padding and the card's five equal cells are ~59 px (laptop) to ~67 px (360 px phone), "
+                   "even at 12 px, the type scale's smallest. Fix: a shorter visible label, the owner's wording to pick")
+@pytest.mark.parametrize("size,zoom,drawer", [((1366, 768), 1, False), ((360, 800), 1, False)])
+def test_the_card_toolbar_ground_track_label_is_on_one_line(browser, viewer_url, size, zoom, drawer):
+    pg = open_card(browser, viewer_url, size, zoom, drawer)
+    try:
+        out = pg.evaluate(LABELS_FIT, {"sel": ".sattrack-select-tb > button", "within": "#sattrack-select"})
+        assert out["bad"] == [], out
+    finally:
+        pg.close()

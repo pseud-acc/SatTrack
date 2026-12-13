@@ -179,6 +179,9 @@ export async function mount(root) {
   const gbox = h("div", { class: "x-rx-gbox" });
   const gl = h("div", { class: "x-rx-gl", role: "img", tabindex: "0", "aria-label": "Globe of re-entry places. Drag to turn it, scroll or pinch to zoom. Select a row in the list below to show an object here." });
   const gwait = h("div", { class: "x-rx-gwait", text: "Loading the globe…" });
+  // the selected mark's name: a small slate panel with the blue selection edge (as a selected row), in HTML so it
+  // takes the design tokens; the other names stay quiet canvas labels (makeGlobe, placeLabels)
+  const selLab = h("div", { class: "x-rx-sellab", "aria-hidden": "true", hidden: true });
   const gcard = h("div", { class: "x-rx-gcard", role: "dialog", "aria-label": "Selected re-entry", hidden: true, tabindex: "-1" });
   const pwrap = h("div", { class: "x-rx-pwrap", hidden: true });
   const ppan = h("div", { class: "x-rx-gcard x-rx-pc1 x-rx-ppan", id: uid + "-panel", role: "region", "aria-label": "Selected re-entry", tabindex: "-1" });
@@ -194,7 +197,7 @@ export async function mount(root) {
   const gkey = h("div", { class: "x-rx-gov x-rx-gkey", role: "group", "aria-label": "Key and colour" }, h("div", { class: "x-rx-krow" }, h("span", { class: "x-rx-kl", text: "Colour" }), colourSeg), gkeyDyn);
   const gband = h("div", { class: "x-rx-gov x-rx-gband", role: "region", "aria-label": "Show on the globe and in the table" },
     h("span", { class: "x-rx-bl" }, "Show", h("span", { class: "x-rx-sr", text: " on the globe and in the table" })), slot, h("span", { class: "x-rx-sp" }), fsum, freset);
-  gbox.append(gl, gwait, gcard, cap, tools, gkey, gband);
+  gbox.append(gl, selLab, gwait, gcard, cap, tools, gkey, gband);
   new ResizeObserver(() => gbox.style.setProperty("--bandh", gband.offsetHeight + "px")).observe(gband);
   const keyFlow = h("div", { class: "x-rx-legend", "aria-live": "polite" });
   const stage = h("div", { class: "x-rx-stage" }, gbox, pwrap, sheet, keyFlow, live, toast);
@@ -225,11 +228,21 @@ export async function mount(root) {
     const phone = narrow();
     root.classList.toggle("x-rx-ph", phone);
     if (phone) { keyFlow.prepend(colourSeg); } else if (!gkey.contains(colourSeg)) { gkey.querySelector(".x-rx-krow").append(colourSeg); }
-    const cmp = phone || gband.scrollWidth > gband.clientWidth + 1 || slot.scrollWidth > slot.clientWidth + 1;
+    // the band's layouts, roomiest first: one line; the summary on a second line; the Filters button and its sheet.
+    // A label never shrinks, wraps or overlaps (the buttons are as wide as their labels), so "too wide" is measurable.
+    gband.classList.remove("x-rx-b2");
+    update();   // the summary text for this width first: the layout is measured with it
+    let cmp = phone || overBand();
+    if (cmp && !phone) { gband.classList.add("x-rx-b2"); cmp = overBand(); if (cmp) gband.classList.remove("x-rx-b2"); }
     if (cmp) { slot.replaceChildren(fchip); fgroups.classList.add("x-rx-in-sheet"); sheet.append(fgroups); } else setSheet(false);
     root.classList.toggle("x-rx-fcompact", cmp);
+    fitSummary();
     syncF(); renderKey();
   }
+  const overBand = () => gband.scrollWidth > gband.clientWidth + 1 || slot.scrollWidth > slot.clientWidth + 1;
+  // the summary (and Reset) on a line of their own only when the first line is too short; the filters stay put, so
+  // this runs again whenever the summary's text changes (update)
+  function fitSummary() { gband.classList.remove("x-rx-b2"); if (overBand()) gband.classList.add("x-rx-b2"); }
   const narrow = () => root.clientWidth > 0 && root.clientWidth <= 560;
   const cardMode = () => narrow() ? "P" : "L";
 
@@ -261,7 +274,7 @@ export async function mount(root) {
       : [h("strong", { text: on ? `${fmt(rows.length)} of ${fmt(RECS.length)} re-entries` : `All ${fmt(RECS.length)} re-entries` }), h("span", { class: "x-rx-sep", text: " · " }), h("span", { text: `${plural(placed.length, "place")} on the globe` })]));
     bandScope.replaceChildren(...(on ? [scopeChip()] : []));
     S0.shown = placed.length; S0.matching = rows.length;
-    syncF(); renderKey(); renderList();
+    syncF(); renderKey(); renderList(); fitSummary();
   }
   const scopeText = () => [...FG.map((Gr) => F[Gr.g].size === Gr.items.length ? null : Gr.items.filter(([k]) => F[Gr.g].has(k)).map((i) => i[1]).join(", ")), F.sl ? null : `without ${SL}`].filter(Boolean).join(" · ");
   const scopeChip = () => { const t = scopeText(); return h("span", { class: "x-rx-scope", title: "These filters apply to the globe and the table" },
@@ -532,7 +545,7 @@ export async function mount(root) {
     const rectIn = (el) => { if (!el.offsetParent || getComputedStyle(el).visibility === "hidden") return null; const a = el.getBoundingClientRect(), b = gl.getBoundingClientRect();
       return { x0: a.left - b.left - 4, y0: a.top - b.top - 4, x1: a.right - b.left + 4, y1: a.bottom - b.top + 4 }; };
     function placeLabels() {
-      api.labelsDirty = false;
+      api.labelsDirty = false; api.selM = null;
       const W = gl.clientWidth, H = gl.clientHeight, zk = farNow() / dist();   // 1 at the opening view
       const boxes = [cap, tools, gkey, gband, gcard].map(rectIn).filter(Boolean);
       const fits = (b) => b.x0 >= 2 && b.y0 >= 2 && b.x1 <= W - 2 && b.y1 <= H - 2 && !boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
@@ -546,19 +559,27 @@ export async function mount(root) {
         const sel = m.r === S.sel;
         if (n >= maxLab && !sel) break;
         const key = Math.round(p.x / 4) + "," + Math.round(p.y / 4); if (seen.has(key) && !sel) continue; seen.add(key);
-        const w = m.w;
-        for (const [ox, oy] of [[10, 0], [-10 - w, 0], [-w / 2, -16], [-w / 2, 16]]) {
-          const b = { x0: p.x + ox, y0: p.y + oy - 9, x1: p.x + ox + w, y1: p.y + oy + 9 };
+        if (sel && selLab.textContent !== m.r.name) selLab.textContent = m.r.name;
+        const w = sel ? (selLab.hidden = false, selLab.offsetWidth) : m.w, hh = sel ? Math.ceil(selLab.offsetHeight / 2) : 9, gap = sel ? 13 : 10;
+        for (const [ox, oy] of [[gap, 0], [-gap - w, 0], [-w / 2, -16 - hh + 9], [-w / 2, 16 + hh - 9]]) {
+          const b = { x0: p.x + ox, y0: p.y + oy - hh, x1: p.x + ox + w, y1: p.y + oy + hh };
           if (fits(b) || sel) {
             boxes.push(b); n += 1;
-            m.lb.show = true; m.lb.pixelOffset = new C.Cartesian2(ox + 5, oy);
-            m.lb.fillColor = C.Color.fromCssColorString(sel ? "#04201c" : "#eef2f6");
-            m.lb.backgroundColor = C.Color.fromCssColorString(sel ? "rgba(43,179,163,0.95)" : "rgba(11,14,19,0.8)");
+            if (sel) { api.selM = m; api.selOff = [ox, oy - hh]; }
+            else { m.lb.show = true; m.lb.pixelOffset = new C.Cartesian2(ox + 5, oy); }
             break;
           }
         }
       }
       S0.labels = n; S0.visible = cand.length;
+      placeSel();
+    }
+    // every frame: the selected name rides on its mark (the canvas names are re-placed only after the view settles)
+    function placeSel() {
+      const m = api.selM, p = m && S.sel === m.r && m.pt.show && facing(m.pos) ? winPos(m.pos) : null;
+      if (!p) { if (!selLab.hidden) selLab.hidden = true; return; }
+      selLab.hidden = false;
+      selLab.style.transform = `translate(${Math.round(p.x + api.selOff[0])}px, ${Math.round(p.y + api.selOff[1])}px)`;
     }
 
     // ---- the view: north up, looking straight down; a known place for the opening view (home_place.js)
@@ -648,6 +669,7 @@ export async function mount(root) {
       if (api.spin && root.isConnected && !document.hidden) { camera.rotate(C.Cartesian3.UNIT_Z, -dt * 0.004 * Math.PI / 180); scene.requestRender(); }
       const k = camKey();
       if ((k !== lastCam && t - lastLab > 180) || api.labelsDirty) { lastCam = k; lastLab = t; placeLabels(); scene.requestRender(); }
+      else if (api.selM || !selLab.hidden) placeSel();
       requestAnimationFrame(loop);
     };
     api.kick = () => scene.requestRender();

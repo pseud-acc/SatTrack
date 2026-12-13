@@ -651,6 +651,32 @@ def test_on_a_phone_the_player_row_is_one_line(browser, viewer_url, width, text_
         context.close()
 
 
+
+@pytest.mark.parametrize("width", [1366, 1280, 1024, 768])
+def test_on_a_laptop_the_player_row_is_one_line_live_and_not(browser, viewer_url, width):
+    """Owner, 13 Dec 2026: keep the bar as it is, one line, at most 620 px wide while live and widening to at most
+    800 px away from live; checked at every laptop and tablet width (phones: the test above)."""
+    context = browser.new_context(viewport={"width": width, "height": 900})
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    pg = context.new_page()
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    try:
+        open_viewer(pg, viewer_url)
+        for state, widest in (("live", 620.5), ("not live", 800.5)):
+            if state == "not live":
+                pg.locator("#sattrack-time-back").click()
+                expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
+                pg.wait_for_timeout(300)
+            row = pg.evaluate(PLAYER_ROW)
+            assert row["bottom"] - row["top"] <= row["tallest"] + 1, (state, row)   # one line, not two
+            assert row["right"] <= row["barRight"] + 0.5, (state, row)              # nothing cut off at the edge
+            assert pg.locator("#sattrack-timebar").bounding_box()["width"] <= widest, state
+        assert no_sideways_scroll(pg)
+        assert pg.errors == []
+    finally:
+        context.close()
+
 def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
     context, pg = phone(browser)
     try:

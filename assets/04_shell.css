@@ -60,7 +60,10 @@
 .st-nav .nav-link { font-size: var(--st-fs-sm); padding-block: 12px; line-height: 21px; border-bottom: 2px solid transparent; }
 .st-nav .dropdown-toggle.active { color: var(--st-fg); border-bottom-color: var(--st-accent); }
 .st-nav .nav-link.active { border-bottom-color: var(--st-accent); }
-.st-fresh { margin-left: auto; align-items: center; gap: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); }
+.st-fresh { margin-left: auto; align-items: center; gap: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; }
+/* One line, never off the edge (owner, 13 Dec 2026: every label on one line, at every width): the bar has room for
+   "Data updated ..." from 1200 px; narrower, it is left out, as it already was on phones */
+@media (max-width: 1199.98px) { .st-topbar-inner .st-fresh { display: none !important; } }
 .st-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st-ok); flex: none; }
 .st-toggler { padding: 4px 8px; }
 .st-toggler:focus { box-shadow: 0 0 0 3px var(--st-accent-soft); }
@@ -241,7 +244,8 @@ a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st
 .st-topsearch-list[hidden] { display: none; }
 .st-topsearch-list .st-search-row.is-active { background: var(--st-hover); }
 .st-topsearch-note { padding: 6px 10px; color: var(--st-muted); font-size: var(--st-fs-xs); }
-@media (max-width: 767.98px) {
+/* the icon that opens the box under the bar: phones, and tablets where the menus leave no room for the box */
+@media (max-width: 899.98px) {
   .st-topsearch { position: static; }
   .st-topsearch .st-topsearch-open { display: inline-flex; }
   .st-topsearch-field { display: none; position: absolute; z-index: 1100; left: 0; right: 0; top: 100%; padding: var(--st-2);

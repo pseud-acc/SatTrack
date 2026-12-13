@@ -153,9 +153,109 @@ def test_a_mark_opens_its_card_and_esc_closes_it(page, base_url):
     expect(card).to_be_visible()
     name = page.evaluate("window.sattrackReentryGlobe.selected")
     assert name and name in card.inner_text()
+    # its name on the globe is theme B's selection (owner, 13 Dec 2026: no flat teal box): a slate panel with light
+    # text and a blue ring, beside its mark
+    lab = page.locator(".x-rx-sellab")
+    expect(lab).to_be_visible()
+    expect(lab).to_have_text(name)
+    look = page.evaluate("""() => { const l = getComputedStyle(document.querySelector('.x-rx-sellab')), root = getComputedStyle(document.documentElement);
+        const rgb = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
+        return { ring: l.borderTopColor, accentHi: rgb(root.getPropertyValue('--st-accent-hi')), text: l.color, fg: rgb(root.getPropertyValue('--st-fg')),
+                 bg: l.backgroundImage + ' ' + l.backgroundColor, panel: rgb(root.getPropertyValue('--st-panel')), font: l.fontFamily }; }""")
+    assert look["ring"] == look["accentHi"] and look["text"] == look["fg"], look
+    assert look["panel"] in look["bg"] and "IBM Plex Sans" in look["font"], look
+    box = lab.bounding_box()
+    gap = max(box["x"] - point[0], point[0] - (box["x"] + box["width"]), box["y"] - point[1], point[1] - (box["y"] + box["height"]), 0)
+    assert gap <= 24, (box, point)                                              # beside its mark
     page.keyboard.press("Escape")
     expect(card).to_be_hidden()
+    expect(lab).to_be_hidden()
     assert page.errors == []
+
+
+# Every label fits its button on one line, and every button fits its group (owner, 13 Dec 2026, after "Re-entered" ran
+# into "Deorbited", "Starlink" was cut to "Starlin" and the card's "More" ran off the card's edge). Called with
+# {sel, within, wrapOk}: for the buttons matching `sel`, each text sits on one line (unless it is in `wrapOk`, the known
+# exceptions) inside its own button, and no word is broken; no group (the buttons' parent) is wider than it shows
+# (scrollWidth) or clips them; every button lies inside its group and the group inside its container (`within`, the
+# card or the frame, side to side); the cells of a group are equal in width (a row's last cells in the sheet's aligned rows included)
+# and neighbouring buttons don't overlap. Shared with the other pages' segmented controls (test_selection.py).
+LABELS_FIT = """({ sel, within, wrapOk = [] }) => { const bad = [], vis = (e) => !!e.offsetParent && getComputedStyle(e).visibility !== 'hidden';
+    const btns = [...document.querySelectorAll(sel)].filter(vis), groups = new Set(btns.map((b) => b.parentElement));
+    const inside = (a, b, slack = 1) => a.left >= b.left - slack && a.right <= b.right + slack && a.top >= b.top - slack && a.bottom <= b.bottom + slack;
+    for (const b of btns) {
+      const br = b.getBoundingClientRect(), name = b.innerText.replace(/\\s+/g, ' ').trim();
+      if (name && b.scrollWidth > b.clientWidth + 0.5) bad.push(['wider than its button', name, b.scrollWidth, b.clientWidth]);
+      const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) {
+        const t = n.textContent.trim();
+        if (!t || !vis(n.parentElement)) continue;
+        const r = document.createRange(); r.selectNodeContents(n);
+        const lines = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+        if (lines.size > 1 && !wrapOk.includes(t)) bad.push(['on two lines', t]);
+        for (const word of t.split(/\\s+/)) {      // a word is never broken inside
+          const i = n.textContent.indexOf(word), wr = document.createRange(); wr.setStart(n, i); wr.setEnd(n, i + word.length);
+          if (new Set([...wr.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1) bad.push(['word broken', word]);
+        }
+        const u = r.getBoundingClientRect();
+        if (u.left < br.left - 0.5 || u.right > br.right + 0.5) bad.push(['outside its button', t]);
+        for (let a = b.parentElement; a && a !== document.body; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX === 'visible') continue;
+          const ar = a.getBoundingClientRect();
+          if (u.left < ar.left - 0.5 || u.right > ar.right + 0.5) { bad.push(['cut off', t]); break; }
+        }
+      }
+    }
+    for (const g of groups) {
+      const gr = g.getBoundingClientRect(), kids = btns.filter((b) => b.parentElement === g), label = g.getAttribute('aria-label') || g.className;
+      if (g.scrollWidth > g.clientWidth + 0.5) bad.push(['group wider than it shows', label, g.scrollWidth, g.clientWidth]);
+      for (const b of kids) if (!inside(b.getBoundingClientRect(), gr)) bad.push(['outside its group', b.innerText.trim(), label]);
+      const box = within && g.closest(within);
+      const bx = box && box.getBoundingClientRect();   // across: a container may scroll up and down, never sideways
+      if (bx && (gr.left < bx.left - 1 || gr.right > bx.right + 1)) bad.push(['group outside its container', label, Math.round(gr.right), Math.round(bx.right)]);
+      const widths = kids.map((b) => b.getBoundingClientRect().width), cols = new Set(kids.map((b) => Math.round(b.getBoundingClientRect().left))).size;
+      const rows = new Set(kids.map((b) => Math.round(b.getBoundingClientRect().top))).size;
+      if (rows === 1 && Math.max(...widths) - Math.min(...widths) > 1.5) bad.push(['unequal cells', label, widths.map(Math.round)]);
+      if (rows > 1 && cols > 1) { const w0 = widths[0]; if (widths.some((x) => Math.abs(x - w0) > 1.5)) bad.push(['rows not aligned', label, widths.map(Math.round)]); }
+    }
+    for (const b of btns) for (const c of btns) {
+      if (b === c || b.parentElement !== c.parentElement) continue;
+      const x = b.getBoundingClientRect(), y = c.getBoundingClientRect();
+      if (x.left < y.right - 1.5 && y.left < x.right - 1.5 && x.top < y.bottom - 1.5 && y.top < x.bottom - 1.5) bad.push(['overlaps', b.innerText, c.innerText]);
+    }
+    return { bad, n: btns.length }; }"""
+
+
+@pytest.mark.parametrize("width,zoom", [(1366, 1), (1024, 1), (768, 1), (360, 1), (360, 1.15)])
+def test_every_filter_label_fits_its_button_on_one_line(browser, base_url, width, zoom):
+    """The Show strip's buttons (Payload / Rocket body / Debris; Re-entered / Deorbited / Landed; Starlink), the colour
+    switch and Group by, at laptop, tablet and phone widths and with 115% text on a phone (CSS zoom stands in for
+    Android's text size, as in test_timebar.py). When the strip is short of room the summary takes a line of its own,
+    then the filters move to the Filters sheet, whose groups take aligned rows of equal cells when a row is short of
+    room. A label never shrinks, wraps or overlaps, the cells of a group are equal, no group runs out of the globe's
+    frame or the sheet, and the summary stays whole."""
+    phone = width < 600
+    pg = browser.new_page(viewport={"width": width, "height": 844 if phone else 800}, is_mobile=phone, has_touch=phone)
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    if zoom != 1:
+        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
+    open_events(pg, base_url)
+    pg.wait_for_timeout(300)
+    if pg.locator(".x-rx-fchip").is_visible():
+        pg.locator(".x-rx-fchip").click()
+        expect(pg.locator(".x-rx-fsheet")).to_be_visible()
+    out = pg.evaluate(LABELS_FIT, {"sel": ".x-rx-seg button", "within": ".x-rx-gbox, .x-rx-fsheet, .x-rx-band, .x-rx-legend"})
+    assert out["n"] >= 9 and out["bad"] == [], out
+    assert pg.locator(".x-rx-fseg button[data-k='sl']").first.inner_text().split()[0] == "Starlink"
+    fsum = pg.evaluate("(() => { const e = document.querySelector('.x-rx-fsum'), g = document.querySelector('.x-rx-gband').getBoundingClientRect(), r = e.getBoundingClientRect();"
+                       " return [e.scrollWidth <= e.clientWidth + 0.5, r.left >= g.left - 0.5 && r.right <= g.right + 0.5, e.textContent]; })()")
+    assert fsum[0] and fsum[1] and "on the globe" in fsum[2], fsum                # the summary stays whole
+    if phone:   # finger-sized
+        sizes = pg.evaluate("[...document.querySelectorAll('.x-rx-fsheet .x-rx-fseg button, .x-rx-fchip')].map(b => b.getBoundingClientRect().height)")
+        assert sizes and min(sizes) >= 44, sizes
+    assert errors == []
+    pg.close()
 
 
 def test_a_row_turns_the_globe_and_the_list_groups_three_ways(page, base_url, recent):

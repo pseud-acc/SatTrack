@@ -119,7 +119,7 @@
    only as tall as its content and at most 58% of the view; a sheet at the bottom on phones. */
 .sattrack-select {
   position: absolute; z-index: 5; top: calc(var(--st-edge, 10px) + 48px); right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px));
-  width: min(320px, 45%); max-height: 58%;
+  width: clamp(310px, 45%, 320px); max-height: 58%;   /* 310: the toolbar's "Only this" stays on one line (Card A) */
   overflow-y: auto; padding: var(--st-3) var(--st-3); border-radius: var(--st-r);
   background: var(--st-panel); color: var(--st-fg); border: 1px solid var(--st-line);
   font-size: var(--st-fs-sm); line-height: 1.4;
@@ -161,6 +161,7 @@
   font-weight: 600; font-variant-numeric: tabular-nums; }
 .sattrack-select dl > dt:first-of-type, .sattrack-select dl > dt:first-of-type + dd { border-top: 0; }
 .sattrack-select dd span { font-weight: 400; }
+.sattrack-select dd .sattrack-select-nb { font-weight: inherit; white-space: nowrap; }
 /* Identifiers under the name; chips for the type, status and orbit */
 .sattrack-select-ids { color: var(--st-muted); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums; }
 .sattrack-select-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--st-2) 0; }
@@ -190,14 +191,17 @@ a.sattrack-select-page { display: inline-flex; align-items: center; text-decorat
 a.sattrack-select-page:hover { color: var(--st-fg); }
 /* "Passes over me" (roadmap 7.1, D-081): the card's way into the Passes page, marked with the accent */
 a.sattrack-select-passes { border-color: var(--st-control); }
-/* Card A (owner's pick, 13 Dec 2026): the card's actions are one toolbar of five equal cells, icon over label, with a
-   tick in the corner of a switched-on cell; the tick's room is always there, so nothing moves or changes width. More
-   opens an aligned list under the toolbar (icon, label, hint). The same on laptops and phones. */
+/* Card A (owner's pick, 13 Dec 2026): the card's actions are one toolbar of five equal cells, icon over label, the
+   same 3 px padding either side in every cell (the most that keeps "Only this" on one line, in bold, on a 360 px phone
+   with 115% text); nothing moves or changes width when a cell switches on. On: the blue
+   fill, a blue underline and a bold label (owner, 13 Dec 2026: no ticks). A label breaks only between words, never
+   inside one; "Ground track" still takes two lines in the card's ~59 px cells (strict xfail in
+   tests/e2e/test_selection.py until the owner picks a shorter label). More opens an aligned list under the toolbar. */
 .sattrack-select.has-tb .sattrack-select-actions { display: block; margin: var(--st-3) 0; }
 .sattrack-select-tb { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--st-control);
   border-radius: var(--st-r); overflow: hidden; }
 .sattrack-select-tb > .sattrack-select-cell { position: relative; display: grid; grid-template-rows: 20px 30px; justify-items: center; align-items: center;
-  gap: 2px; min-width: 0; min-height: 64px; padding: 8px 2px 4px; margin: 0; border: 0; border-left: 1px solid var(--st-line); border-radius: 0;
+  gap: 2px; min-width: 0; min-height: 64px; padding: 8px 3px 4px; margin: 0; border: 0; border-left: 1px solid var(--st-line); border-radius: 0;
   background: transparent; color: var(--st-fg); font-size: 12px; font-weight: 400; line-height: 1.15; text-align: center; cursor: pointer; white-space: normal; }
 .sattrack-select-tb > .sattrack-select-cell:first-child { border-left: 0; }
 .sattrack-select-tb > .sattrack-select-cell[hidden] { display: none; }
@@ -208,11 +212,8 @@ a.sattrack-select-passes { border-color: var(--st-control); }
 .sattrack-select-tb > .sattrack-select-cell[aria-pressed="true"]::before { content: none; }
 .sattrack-select-tb > .sattrack-select-cell[aria-expanded="true"] { background: var(--st-hover); }
 .sattrack-select-tb > .sattrack-select-cell:disabled { color: var(--st-faint); cursor: not-allowed; background: transparent; }
-.sattrack-select-tick { position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; display: grid; place-items: center; border-radius: 4px;
-  font-size: 10px; line-height: 1; font-weight: 700; color: transparent; }
-.sattrack-select-cell[aria-pressed="true"] > .sattrack-select-tick { background: var(--st-accent); color: var(--st-on-accent); }
 .sattrack-select-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.sattrack-select-cl { display: block; max-width: 100%; overflow-wrap: anywhere; }
+.sattrack-select-cl { display: block; max-width: 100%; }
 .sattrack-select-menu { margin-top: 6px; border: 1px solid var(--st-control); border-radius: var(--st-r); overflow: hidden; }
 .sattrack-select-menu[hidden] { display: none; }
 .sattrack-select-menu > .sattrack-select-mi { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 10px; width: 100%;
@@ -331,7 +332,7 @@ a.sattrack-select-passes { border-color: var(--st-control); }
    in/out"); Reset view and Full screen stay, at a full touch size */
 @media (hover: none) and (pointer: coarse) {
   #sattrack-zoom-in, #sattrack-zoom-out, .sattrack-tabtools-sep { display: none; }
-  .sattrack-tabtools .sattrack-tabtool { width: 36px; height: 36px; }   /* finger-sized (tests/e2e/test_zoom_clear_of_key.py) */
+  .sattrack-tabtools .sattrack-tabtool { width: 40px; height: 40px; }   /* finger-sized, 40 x 40 (owner, 13 Dec 2026; tests/e2e/test_zoom_clear_of_key.py) */
 }
 @media (max-width: 600px) {
   .sattrack-tabtools { gap: 2px; padding: 0; }
@@ -466,6 +467,15 @@ body.st-fullwindow .st-credits { display: none; }
   .sattrack-timebar-btn { min-height: 34px; }
   .sattrack-timebar-play, .sattrack-timebar-skip { width: 34px; }
   .sattrack-timebar-tape { height: 44px; }
+}
+/* Bars a little short of the 800 px (tablets, e.g. 768 px; owner, 13 Dec 2026: the bar stays one line): away from live
+   the year and the word "Speed" go first, as on phones; shorter still, "x behind" and Back to live take their own line
+   under the player row, so Speed never drops to a second line on its own */
+@container timebar (max-width: 790px) {
+  .sattrack-timebar-main:has(> .sattrack-timebar-away:not([hidden])) :is(.sattrack-timebar-year, .sattrack-timebar-word) { display: none; }
+}
+@container timebar (max-width: 720px) {
+  .sattrack-timebar-away { order: 10; flex: 1 1 100%; justify-content: space-between; }
 }
 /* Narrow bars (phones, or raised text): the player row stays one line (owner's phone: 412 px with ~115% text) */
 @container timebar (max-width: 560px) {
