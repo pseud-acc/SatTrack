@@ -79,10 +79,13 @@
    a drawer or the record card is open (owner, 12 Dec 2026: "It should remain visible"): it keeps its state and
    moves clear of whatever opened (the rules after this block). */
 .sattrack-viewer-key {
-  margin-top: auto; min-height: 0; overflow: hidden; align-content: end;   /* cut from the top if short */
+  /* where the room is short (a landscape phone) the rows scroll under the title, which stays in view so the key can
+     always be folded again (13 Dec 2026: it used to be cut from the top, title and all) */
+  margin-top: auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: safe end;
   min-width: 150px; max-width: min(230px, 60%); padding: 6px 10px; border-radius: var(--st-r); background: var(--st-overlay);
-  border: 1px solid var(--st-line); font-size: var(--st-fs-xs); pointer-events: none;
+  border: 1px solid var(--st-line); font-size: var(--st-fs-xs); pointer-events: auto;
 }
+.sattrack-viewer-key .st-key-title { position: sticky; top: -6px; z-index: 1; background: var(--st-overlay); }
 .sattrack-viewer-key:empty { display: none; }
 .sattrack-viewer-key .st-key { font-size: var(--st-fs-xs); }
 .sattrack-viewer-key .st-key-source-short { display: none; }
