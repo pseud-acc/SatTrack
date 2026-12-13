@@ -209,6 +209,7 @@
 .sattrack-select-bar > .sattrack-select-cell:disabled { color: var(--st-faint); cursor: not-allowed; background: transparent; }
 /* More: an aligned list (icon, label, hint) floating over the details, above the footer */
 .sattrack-select-menu { position: absolute; z-index: 6; right: 6px; bottom: calc(100% + 6px); width: min(320px, calc(100% - 12px)); padding: var(--st-1) 0;
+  overflow-y: auto; overscroll-behavior: contain;   /* max-height: the room under the header (selection.js fitMore) */
   background: var(--st-raised); border: 1px solid var(--st-control); border-radius: var(--st-r); box-shadow: 0 10px 28px var(--st-shadow); }
 .sattrack-select-menu[hidden] { display: none; }
 .sattrack-select-menu > .sattrack-select-mi { display: grid; grid-template-columns: 18px max-content minmax(0, 1fr); align-items: center; gap: 10px; width: 100%;

@@ -185,3 +185,39 @@ def test_the_colour_key_never_meets_the_rail_open_or_folded(browser, viewer_url,
             pg.wait_for_timeout(250)
     assert pg.errors == [], pg.errors
     pg.close()
+
+
+# The card's More list opens upwards inside the card, never over its header, scrolling if it needs more room (owner,
+# 13 Dec 2026). On phones it is checked on the open card (the peek has no footer, so no More).
+MORE_SIZES = [((412, 915), 1), ((390, 844), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
+MORE_BOX = """() => { const c = document.getElementById('sattrack-select').getBoundingClientRect(),
+  t = document.querySelector('#sattrack-select .sattrack-select-top').getBoundingClientRect(),
+  m = document.getElementById('sattrack-select-later'), r = m.getBoundingClientRect();
+  return { card: [c.left, c.top, c.right, c.bottom], head: t.bottom, menu: [r.left, r.top, r.right, r.bottom],
+           scrolls: m.scrollHeight > m.clientHeight, overflowY: getComputedStyle(m).overflowY }; }"""
+
+
+@pytest.mark.parametrize("size,zoom", MORE_SIZES, ids=[f"{w}x{h}" + ("-text115" if z != 1 else "") for (w, h), z in MORE_SIZES])
+def test_the_cards_more_list_stays_inside_the_card_under_its_header(browser, viewer_url, size, zoom):
+    pg = open_tracker(browser, viewer_url, size, zoom)
+    sid = pg.evaluate("window.sattrackViewer.shownIds()")[0]
+    pg.evaluate(f"window.sattrackViewer.selectSatcat({sid}, {{fly: false}})")
+    pg.locator("#sattrack-select").wait_for(state="visible")
+    if pg.locator("#sattrack-select-expand").is_visible():
+        pg.locator("#sattrack-select-expand").click()
+        pg.wait_for_timeout(400)
+    pg.locator("#sattrack-select-more").click()
+    pg.locator("#sattrack-select-later").wait_for(state="visible")
+    box = pg.evaluate(MORE_BOX)
+    c, m = box["card"], box["menu"]
+    assert m[0] >= c[0] - 0.5 and m[2] <= c[2] + 0.5 and m[3] <= c[3] + 0.5, box   # inside the card
+    assert m[1] >= box["head"] - 0.5, box                                          # never over the header
+    assert box["overflowY"] in ("auto", "scroll"), box                              # scrolls when it is short
+    last = pg.locator("#sattrack-select-later .sattrack-select-mi").last
+    last.scroll_into_view_if_needed()
+    expect_visible = pg.evaluate("""() => { const m = document.getElementById('sattrack-select-later').getBoundingClientRect(),
+        l = [...document.querySelectorAll('#sattrack-select-later .sattrack-select-mi')].pop().getBoundingClientRect();
+        return l.top >= m.top - 0.5 && l.bottom <= m.bottom + 0.5; }""")
+    assert expect_visible, box                                                      # every item reachable
+    assert pg.errors == [], pg.errors
+    pg.close()

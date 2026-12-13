@@ -672,7 +672,16 @@ export class Selection {
     const ml = el("span", "sattrack-select-cl", "More"); ml.dataset.t = "More";
     more.append(icon("more"), ml);
     bar.append(more);
+    // More's list opens upwards inside the card and never over its header (owner, 13 Dec 2026): it may be as tall as
+    // the room between the header and the footer, and scrolls if it needs more (offsets: the card's own pixels)
+    const fitMore = () => {
+      const top = p.querySelector(".sattrack-select-top"), foot = p.querySelector(".sattrack-select-foot");
+      if (!top || !foot) return;
+      const room = foot.offsetTop - (top.offsetTop + top.offsetHeight) - 12;
+      later.style.maxHeight = `${Math.max(room, 40)}px`;   // at least one row, scrolling
+    };
     const setMore = this.setMore = (on) => {
+      if (on) fitMore();
       later.hidden = !on; more.setAttribute("aria-expanded", String(on));
       p.classList.toggle("is-more-open", on); this.S.selectionMoreOpen = on;
     };
