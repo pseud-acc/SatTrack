@@ -38,6 +38,14 @@ def tle_set(catnum: int, epoch: str, mean_anomaly: str = "289.6212") -> str:
     return f"{l1}{_checksum(l1)}\\\n{l2}{_checksum(l2)}\n"
 
 
+def padded_set(catnum: int, epoch: str, mean_anomaly: str = "289.6212", rev: str = "59705") -> str:
+    """The archive's padded layout: 68 characters, zero-padded fields, explicit signs, no checksum."""
+    l1 = f"1 {catnum:05d}U 98067A   {epoch} +.00005227 +00000-0 +10075-3 0 0001"
+    l2 = f"2 {catnum:05d} 051.6311 212.4074 0007387 070.5574 {mean_anomaly} 15.49633135{rev}"
+    assert len(l1) == 68 and len(l2) == 68, (len(l1), len(l2))
+    return f"{l1}\\\n{l2}\n"
+
+
 def _zip_bytes(inner_name: str, text: str) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -89,12 +97,14 @@ def test_writes_the_capture_schema_and_layout(tmp_path):
     con = duckdb.connect()
     described = con.execute(f"describe select * from read_parquet('{files[1].as_posix()}', hive_partitioning = false)").fetchall()
     assert [r[0] for r in described] == STORE_COLUMNS
-    types = dict(KEPT_FIELDS) | {"_run_id": "VARCHAR", "flag_from_gp_history": "BOOLEAN"}
+    types = dict(KEPT_FIELDS) | {"_run_id": "VARCHAR", "flag_from_gp_history": "BOOLEAN",
+                                 "flag_without_checksum": "BOOLEAN"}
     assert {r[0]: r[1] for r in described} == types
     row = dict(zip(STORE_COLUMNS, store_rows(tmp_path / "out")[0]))
     assert row["NORAD_CAT_ID"] == 25544 and row["GP_ID"] is None and row["CREATION_DATE"] is None
     assert row["EPOCH"].isoformat() == "2026-11-27T09:29:25.185696"
-    assert row["_run_id"] == RUN_ID and row["flag_from_gp_history"] is True
+    assert row["_run_id"] == RUN_ID and row["flag_from_gp_history"] is True and row["flag_without_checksum"] is False
+    assert row["REV_AT_EPOCH"] == 59705
     assert round(row["APOAPSIS"], 1) == 422.8 and round(row["PERIAPSIS"], 1) == 412.8
     assert summary["rows_written"] == 2 and summary["objects"] == 2 and summary["files"] == 2
 
@@ -223,15 +233,25 @@ def test_validate_derived_on_a_gp_landing(tmp_path):
     assert result["from_tle_lines"]["MEAN_MOTION"]["max_abs_diff"] == 0
 
 
-def test_lines_without_checksum_are_counted_and_kept_only_on_request(tmp_path):
-    no_checksum = ("1 20550U 90029B   01124.88532790 -.00000001 +00000-0 +10000-3 0 0557\\\n"
+def test_padded_sets_are_kept_flagged_by_default_and_rejected_on_request(tmp_path):
+    real_padded = ("1 20550U 90029B   01124.88532790 -.00000001 +00000-0 +10000-3 0 0557\\\n"
                    "2 20550 073.9754 266.6979 0008388 018.0565 342.0784 12.4907780650529\n")
-    archive = make_archive(tmp_path / "a", {"tle2004_1of8.txt.zip": tle_set(25544, "04010.00000000") + no_checksum})
+    not_padded = ("1 25545U 98067A   04010.00000000  .00005227  00000-0  10075-3 0  999\\\n"
+                  "2 25545  51.6311 212.4074 0007387  70.5574 289.6212 15.4963313559705\n")   # checksums cut off
+    archive = make_archive(tmp_path / "a", {"tle2004_1of8.txt.zip": tle_set(25544, "04010.00000000") + real_padded
+                                            + not_padded})
     summary = run(archive, tmp_path / "out")
-    assert summary["rows_written"] == 1 and summary["rejected_by_reason"] == {"no_checksum_column": 1}
+    rows = {r["NORAD_CAT_ID"]: r for r in (dict(zip(STORE_COLUMNS, r)) for r in store_rows(tmp_path / "out"))}
+    assert sorted(rows) == [20550, 25544]
+    assert rows[20550]["flag_without_checksum"] is True and rows[20550]["REV_AT_EPOCH"] is None
+    assert rows[25544]["flag_without_checksum"] is False and rows[25544]["REV_AT_EPOCH"] == 59705
+    assert summary["rejected_by_reason"] == {"no_checksum_not_padded_layout": 1}
     assert summary["no_checksum_valid"] == 1
-    summary = run(archive, tmp_path / "out2", require_checksum=False)
-    assert summary["rows_written"] == 2 and summary["rejected_by_reason"] == {}
+    assert summary["padded_layout"] == {"parsed": 1, "in_scope": 1, "kept": 1, "dropped_as_duplicates_of_checked": 0,
+                                        "dropped_as_duplicates_of_padded": 0, "rejected": 0}
+    summary = run(archive, tmp_path / "out2", accept_padded=False)
+    assert summary["rows_written"] == 1 and summary["padded_layout"]["rejected"] == 1
+    assert summary["rejected_by_reason"] == {"no_checksum_not_padded_layout": 1, "padded_layout_rejected": 1}
 
 
 # ---------------------------------------------------------------------------------------------------- resume
@@ -326,8 +346,8 @@ def test_a_restart_with_other_settings_fails_closed(tmp_path, monkeypatch):
     monkeypatch.setattr(ob, "merge_month", lambda *a, **kw: (_ for _ in ()).throw(KeyboardInterrupt))
     with pytest.raises(KeyboardInterrupt):
         run(archive, tmp_path / "out")
-    with pytest.raises(ob.ResumeError, match="require_checksum"):
-        run(archive, tmp_path / "out", require_checksum=False)
+    with pytest.raises(ob.ResumeError, match="accept_padded"):
+        run(archive, tmp_path / "out", accept_padded=False)
 
 
 def test_a_changed_source_fails_closed_on_resume(tmp_path, monkeypatch):
@@ -407,3 +427,71 @@ def test_per_unit_then_merge_equals_one_pass_over_the_archive(tmp_path):
     run(archive, tmp_path / "out")
     got = {(r[0], r[2]): dict(zip(STORE_COLUMNS, r))["MEAN_ANOMALY"] for r in store_rows(tmp_path / "out")}
     assert got == expected
+
+
+# ---------------------------------------------------------------------------------------------------- prefer checked
+
+def _rows(out: Path) -> list[tuple]:
+    return [(r["NORAD_CAT_ID"], r["EPOCH"].isoformat(), r["MEAN_ANOMALY"], r["flag_without_checksum"])
+            for r in (dict(zip(STORE_COLUMNS, r)) for r in store_rows(out))]
+
+
+def test_a_checked_set_beats_a_padded_one_whatever_the_file_order(tmp_path):
+    """Owner, 13 Dec 2026: where a padded and a checked set share the key, the checked one is kept, within a file
+    and across files; among sets of the same kind the later wins."""
+    k1, k2, k3 = "05001.10000000", "05001.20000000", "05001.30000000"
+    archive = make_archive(tmp_path / "a", {
+        # within one file: checked first, padded later -> checked kept
+        "tle2005.txt.zip": tle_set(25544, k1, "001.0000") + padded_set(25544, k1, "002.0000")
+                           + padded_set(25544, k3, "005.0000") + padded_set(25544, k3, "006.0000"),
+        # across files: checked in the earlier file, padded in the later -> checked kept; padded only -> later padded
+        "tle2006.txt.zip": padded_set(25544, k2, "004.0000") + padded_set(26038, k1, "008.0000"),
+        "tle2007.txt.zip": tle_set(26038, k1, "009.0000") + tle_set(26038, k1, "010.0000"),
+    })
+    archive2 = make_archive(tmp_path / "b", {
+        "tle2005.txt.zip": tle_set(25544, k2, "003.0000"),
+        "tle2006.txt.zip": padded_set(25544, k2, "004.0000"),
+    })
+    summary = run(archive, tmp_path / "out")
+    assert _rows(tmp_path / "out") == [
+        (25544, "2005-01-01T02:24:00", 1.0, False),      # checked beats the later padded set in the same file
+        (25544, "2005-01-01T04:48:00", 4.0, True),       # padded only
+        (25544, "2005-01-01T07:12:00", 6.0, True),       # two padded sets: the later
+        (26038, "2005-01-01T02:24:00", 10.0, False)]     # checked (later file, later line) beats padded
+    assert summary["padded_layout"] == {"parsed": 5, "in_scope": 5, "kept": 2, "dropped_as_duplicates_of_checked": 2,
+                                        "dropped_as_duplicates_of_padded": 1, "rejected": 0}
+    assert summary["dropped_by_kind"]["checked_dropped_for_checked"] == 1
+    run(archive2, tmp_path / "out2")
+    assert _rows(tmp_path / "out2") == [(25544, "2005-01-01T04:48:00", 3.0, False)]   # earlier checked file wins
+
+
+def test_per_unit_then_merge_equals_one_pass_with_mixed_kinds(tmp_path):
+    """Randomised, checked and padded sets over shared keys in five files: the store must equal a one-pass
+    de-duplication with the owner's rule, computed here: greatest (checked, file order, line order)."""
+    import random
+
+    rng = random.Random(161)
+    names = ["tle2004_1of8.txt.zip", "tle2004_2of8.txt.zip", "tle2004_3of8.txt.zip", "tle2005.txt.zip",
+             "tle2006.txt.zip"]
+    texts = {n: [] for n in names}
+    best = {}
+    for order, name in enumerate(names):
+        for line in range(80):
+            cat = rng.choice((25544, 26038, 862))
+            epoch = f"{rng.choice(('04', '05'))}{rng.choice((1, 2, 3)):03d}.50000000"
+            ma = f"{order * 100 + line:03d}.{line:04d}"
+            checked = rng.random() < 0.5
+            texts[name].append(tle_set(cat, epoch, ma) if checked else padded_set(cat, epoch, ma))
+            l1, l2 = texts[name][-1].splitlines()
+            es, why = ob.tle.parse_pair(ob.tle.clean_line(l1.encode()), ob.tle.clean_line(l2.encode()))
+            assert why is None and es.without_checksum is (not checked)
+            rank = (checked, order, line)
+            key = (es.NORAD_CAT_ID, es.EPOCH)
+            if key not in best or rank > best[key][0]:
+                best[key] = (rank, es.MEAN_ANOMALY, not checked)
+    archive = make_archive(tmp_path / "a", {n: "".join(t) for n, t in texts.items()})
+    summary = run(archive, tmp_path / "out")
+    got = {(r[0], r[2]): (dict(zip(STORE_COLUMNS, r))["MEAN_ANOMALY"], dict(zip(STORE_COLUMNS, r))["flag_without_checksum"])
+           for r in store_rows(tmp_path / "out")}
+    assert got == {k: (v[1], v[2]) for k, v in best.items()}
+    assert summary["padded_layout"]["kept"] == sum(1 for v in best.values() if v[2])

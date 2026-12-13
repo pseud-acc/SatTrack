@@ -1840,12 +1840,15 @@ mart about 490 MB (estimated), which passes the record's 250 MB warehouse trigge
 **Part (b) as built (PR #161; run locally, nothing uploaded).** `pipeline/scripts/backfill_gp_history.py`, by hand, on
 a local copy of `source_archive/spacetrack_gp_history/`: checks `SHA256SUMS` first, reads the 29 separately fetched
 yearly files (all of `TLEs.zip`'s inner zips are damaged), checksums every TLE line, keeps objects in orbit today (from
-a given GP landing), keys rows by (`NORAD_CAT_ID`, `EPOCH`) with the later set in file order winning, and writes the
+a given GP landing), keys rows by (`NORAD_CAT_ID`, `EPOCH`) with a checksummed set first, then the later set in file
+order, winning, and writes the
 capture's schema to `orbit_history/spacetrack_gp_history/year=YYYY/month=MM/<run_id>.parquet` (epoch month),
 `GP_ID` and `CREATION_DATE` NULL, `flag_from_gp_history` true. Owner, 13 Dec 2026, on the derived fields: "Compute
 them, flagged": Space-Track's FAQ formulas (mu 398600.4418, Earth radius 6378.135 km) match GP's values to its printed
 rounding (mean difference 0.00025, at most 0.001 km below 10,000 km semi-major axis, 0.043 km above 50,000 km, on
-358,231 GP rows). Sets without a checksum column are rejected and counted: put to the owner.
+358,231 GP rows). Sets in the archive's padded layout (68 characters, no checksum) are kept, flagged
+`flag_without_checksum`, `REV_AT_EPOCH` NULL, a checksummed set winning over a padded one on the same key (owner,
+13 Dec 2026, decision 13; `--reject-padded` opts out). The run is resumable, one unit per source file.
 
 **Still open.** The design of the app's history file: its own later decision.
 

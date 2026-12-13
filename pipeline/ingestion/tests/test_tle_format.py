@@ -135,16 +135,40 @@ def test_archive_line1_backslash_is_stripped():
     assert tle.clean_line(raw) == ISS[0].encode()
 
 
-def test_lines_without_checksum_column_are_rejected_unless_accepted():
-    """The archive has 68-character lines: every field, no checksum (seen in tle2004_1of8 for 2001 epochs)."""
+def test_the_padded_layout_is_kept_flagged_without_its_revolution_number():
+    """tle2004_1of8, 2001 epochs: the padded layout (68 characters, no checksum). Kept by default, flagged, with
+    REV_AT_EPOCH None; rejected by reason when the run asks for it."""
     l1 = b"1 20550U 90029B   01124.88532790 -.00000001 +00000-0 +10000-3 0 0557"
     l2 = b"2 20550 073.9754 266.6979 0008388 018.0565 342.0784 12.4907780650529"
-    assert tle.parse_pair(l1, l2) == (None, tle.R_NO_CHECKSUM)
-    es, why = tle.parse_pair(l1, l2, require_checksum=False)
-    assert why is None
-    assert (es.NORAD_CAT_ID, es.INCLINATION, es.MEAN_MOTION, es.REV_AT_EPOCH, es.BSTAR) == (
-        20550, 73.9754, 12.49077806, 50529, pytest.approx(0.1e-3))
+    es, why = tle.parse_pair(l1, l2)
+    assert why is None and es.without_checksum is True and es.REV_AT_EPOCH is None
+    assert (es.NORAD_CAT_ID, es.INCLINATION, es.MEAN_MOTION, es.BSTAR) == (20550, 73.9754, 12.49077806,
+                                                                         pytest.approx(0.1e-3))
     assert es.EPOCH.date().isoformat() == "2001-05-04"
+    assert tle.parse_pair(l1, l2, accept_padded=False) == (None, tle.R_PADDED_REJECTED)
+
+
+def test_checked_sets_are_not_flagged():
+    es, _ = tle.parse_pair(ISS[0].encode(), ISS[1].encode())
+    assert es.without_checksum is False and es.REV_AT_EPOCH == 59705
+
+
+def test_other_68_character_lines_are_rejected():
+    """Only the exact padded shape is accepted without a checksum. Real archive lines that miss it are rejected:"""
+    # a standard set with its checksums cut off (spaces, no signs: not the padded shape)
+    assert tle.parse_pair(ISS[0][:68].encode(), ISS[1][:68].encode()) == (None, tle.R_NO_CHECKSUM)
+    # tle2020, analyst object: signed line 1 but a space-padded line 2 (a standard line 2 without its checksum)
+    assert tle.parse_pair(b"1 81014U          20001.13070038 +.00020762 +00000+0 +18976-2 0    1",
+                          b"2 81014  51.3103 274.3759 2809499 194.9834 154.7247  9.6410767721325") == (
+        None, tle.R_NO_CHECKSUM)
+    # tle2004_1of8: an international designator one digit short ("0133B")
+    assert tle.parse_pair(b"1 26881U 0133B    01230.96042280 +.00337260 -63800-5 +40944-3 0 0006",
+                          b"2 26881 051.6311 212.4074 0007387 070.5574 289.6212 15.4963313559705") == (
+        None, tle.R_NO_CHECKSUM)
+    # one checked line and one padded line
+    assert tle.parse_pair(ISS[0].encode(),
+                          b"2 25544 051.6311 212.4074 0007387 070.5574 289.6212 15.4963313559705") == (
+        None, tle.R_NO_CHECKSUM)
 
 
 # Real pairs from tle2016.txt.zip: the same object and epoch in both of the archive's layouts. The second layout pads
@@ -158,26 +182,27 @@ TWIN_UNCHECKED = (b"1 35800U 97051SJ  16157.85186778 +.00007735 +00000-0 +87860-
 
 
 def test_the_zero_padded_layout_is_read_at_the_same_columns():
-    """Not a parsing fault: read without the checksum, the padded twin gives the checked set's elements. Only the
-    revolution number differs (37634 against 37653), which is why the owner decides whether to keep such sets."""
+    """Not a parsing fault: the padded twin gives the checked set's elements. Only the revolution number differs
+    (37634 against 37653), so it is not kept on padded sets."""
     checked, why = tle.parse_pair(*TWIN_CHECKED)
     assert why is None
-    assert tle.parse_pair(*TWIN_UNCHECKED) == (None, tle.R_NO_CHECKSUM)
-    unchecked, why = tle.parse_pair(*TWIN_UNCHECKED, require_checksum=False)
-    assert why is None
+    unchecked, why = tle.parse_pair(*TWIN_UNCHECKED)
+    assert why is None and unchecked.without_checksum
     same = ("NORAD_CAT_ID", "EPOCH", "MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
             "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "MEAN_MOTION_DOT", "MEAN_MOTION_DDOT")
     assert {k: getattr(unchecked, k) for k in same} == {k: getattr(checked, k) for k in same}
-    assert (checked.REV_AT_EPOCH, unchecked.REV_AT_EPOCH) == (37653, 37634)
+    assert (checked.REV_AT_EPOCH, unchecked.REV_AT_EPOCH) == (37653, None)
+    raw, _ = tle.parse_pair(*TWIN_UNCHECKED, ignore_checksum=True)        # what the line says, for the record
+    assert raw.REV_AT_EPOCH == 37634
 
 
 def test_analyst_objects_in_the_padded_layout():
     """tle2019: objects numbered 80000-89999 with no international designator, in the padded layout."""
     l1 = b"1 81036U          19001.36102668 +.00001656 +00000-0 +32623-2 0 0171"
     l2 = b"2 81036 066.0762 016.2181 2726957 054.2135 328.2724 09.1196989641657"
-    assert tle.parse_pair(l1, l2) == (None, tle.R_NO_CHECKSUM)
-    es, _ = tle.parse_pair(l1, l2, require_checksum=False)
-    assert (es.NORAD_CAT_ID, es.MEAN_MOTION, es.REV_AT_EPOCH, es.ECCENTRICITY) == (81036, 9.11969896, 41657, 0.2726957)
+    es, _ = tle.parse_pair(l1, l2)
+    assert (es.NORAD_CAT_ID, es.MEAN_MOTION, es.REV_AT_EPOCH, es.ECCENTRICITY, es.without_checksum) == (
+        81036, 9.11969896, None, 0.2726957, True)
 
 
 def test_rejections_by_reason():

@@ -14,7 +14,9 @@ Inputs and checks, in order (any failure stops the run before a store file is wr
      (D-087, Evidence). Every source is read to the end, which checks each entry's CRC; a damaged source stops the
      run (--sources picks a subset).
   3. Each element set is parsed by sattrack_ingest.tle_format: layout, line numbers, per-line checksum, matching
-     catalogue numbers, every field. Rejected sets are counted by reason, never guessed at.
+     catalogue numbers, every field. Rejected sets are counted by reason, never guessed at. Sets in the archive's
+     padded layout (68 characters, exact shape, no checksum; owner, 13 Dec 2026) are kept with
+     flag_without_checksum = true and REV_AT_EPOCH NULL; --reject-padded rejects them instead.
   4. Scope: objects in orbit today, read from a GP landing (raw_spacetrack.gp in a warehouse file, or a raw_history
      GP Parquet file), recorded in the summary by count and hash. --all-objects keeps everything.
 
@@ -22,37 +24,40 @@ Resumable, in two phases (D-087, "Part (b) as built"). The work folder (--work-d
 holds the run's state; stop the run at any time (Ctrl+C, a crash, a restart) and run the same command again.
   Phase 1, one unit per source file. The source is parsed into a CSV, staged in a DuckDB file of its own (memory cap
      DUCKDB_MEMORY_LIMIT, DUCKDB_THREADS threads, spilling to disk), de-duplicated within the file (the later line
-     wins) and written as one Parquet file per EPOCH month in WORK/units/<source>.partial/. The unit's manifest
+     wins, a checked set first) and written as one Parquet file per EPOCH month in WORK/units/<source>.partial/. The unit's manifest
      (the source's SHA-256, the run's settings, its counts, and every output file's rows and SHA-256) is written
      last, and the folder is then renamed to WORK/units/<source>/. The CSV and the DuckDB file are deleted as soon
      as the unit's files are written. On a restart a unit whose manifest matches the plan and whose files match
      their hashes is skipped; a .partial folder (an unfinished unit) is deleted and the unit redone; a unit that
      does not match fails the run ("fail closed").
   Phase 2, one EPOCH month at a time, once every unit is done. The month's unit files are read together and
-     de-duplicated across source files on (NORAD_CAT_ID, EPOCH), the later source in (year, part) order winning, and
+     de-duplicated across source files on (NORAD_CAT_ID, EPOCH), a checked set first, then the later source in (year,
+     part) order, and
      the store file is written once. A record per month (WORK/merge/YYYY-MM.json, with the file's SHA-256) is written
      before the file is moved into place, so a restart skips the months already written and checked.
   The plan (WORK/plan.json: run id, sources and their hashes, scope hash, checksum rule, unit format) is written at
   the first start; a restart with different settings fails closed. After the summary is written the work folder is
   removed (--keep-work keeps it).
   Why the result is the same as one de-duplication over the whole archive: the winner for a key is the set with the
-  greatest (source order, line order). Within its own source it has the greatest line order, so phase 1 keeps it;
-  across sources it has the greatest source order, so phase 2 keeps it. Duplicates do cross source files (the
+  greatest (checked, source order, line order). Within its own source no set beats it on (checked, line order), so
+  phase 1 keeps it; across sources no unit's winner beats it on (checked, source order), so phase 2 keeps it. Duplicates do cross source files (the
   2004 parts overlap in epoch, and each year's file starts with the last hours of the year before: D-087, Evidence).
 
 Output, the forward capture's schema (sattrack_ingest.orbit_history, KEPT_FIELDS and STORE_COLUMNS) in a sibling folder:
     OUT/spacetrack_gp_history/year=YYYY/month=MM/<run_id>.parquet      YYYY/MM = the element set's EPOCH month
 (OUT mirrors S3 orbit_history/; the forward capture writes OUT/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet by
 the run's month.)
-GP_ID and CREATION_DATE are NULL (TLE text has neither). PERIOD, SEMIMAJOR_AXIS, APOAPSIS and PERIAPSIS are computed
+GP_ID and CREATION_DATE are NULL (TLE text has neither); REV_AT_EPOCH is NULL on padded sets, whose revolution numbers
+disagree with their checked twins (D-087, Evidence). flag_without_checksum = true marks the padded sets. PERIOD, SEMIMAJOR_AXIS, APOAPSIS and PERIAPSIS are computed
 with Space-Track's FAQ formulas (tle_format.derived_fields). flag_from_gp_history = true; _run_id = the backfill id.
-Grain (owner, 12-13 Dec 2026): each element set once, keyed by (NORAD_CAT_ID, EPOCH); within the archive the later set
-in file order wins (sources in year/part order, then line order). Where a forward row (flag false) has the same
+Grain (owner, 12-13 Dec 2026): each element set once, keyed by (NORAD_CAT_ID, EPOCH); within the archive a set with a
+checksum beats a padded one whatever the file order, and among sets of the same kind the later in file order wins
+(sources in year/part order, then line order). Where a forward row (flag false) has the same
 NORAD_CAT_ID and EPOCH, readers keep the forward row: it carries GP_ID, CREATION_DATE and Space-Track's own derived
 values.
 
-A summary (rows per epoch year, objects, rejected sets by reason, inputs and their hashes, duplicates within and
-across source files, timings, peak memory) is written to OUT/_reports/<run_id>.json and printed. `validate-derived`
+A summary (rows per epoch year, objects, rejected sets by reason, padded sets kept, dropped for a checked twin and
+rejected, inputs and their hashes, duplicates within and across source files, timings, peak memory) is written to OUT/_reports/<run_id>.json and printed. `validate-derived`
 compares the derived-field formulas with Space-Track's values on GP landings.
 """
 from __future__ import annotations
@@ -87,7 +92,7 @@ REPORTS_SUBDIR = "_reports"
 # element set's EPOCH month, written once from the archive (D-087, "Part (a) as built", and "Part (b) as built").
 BACKFILL_SUBDIR = "spacetrack_gp_history"
 # Bump when a unit's files or manifest change shape: a restart then refuses units written by the older code.
-UNIT_FORMAT = 1
+UNIT_FORMAT = 2
 PLAN_FILE = "plan.json"
 MANIFEST_FILE = "manifest.json"
 
@@ -256,7 +261,9 @@ class SourceStats:
     element_sets: int = 0          # parsed and valid, every object
     in_scope: int = 0              # of which kept for the scope
     rejected: Counter = field(default_factory=Counter)
-    # Sets rejected only for having no checksum column, that would otherwise parse (for the owner's decision on them)
+    padded: int = 0                # of element_sets, in the padded layout (no checksum; kept, flagged)
+    padded_in_scope: int = 0       # of in_scope, in the padded layout
+    # 68-character sets outside the padded layout (rejected), that would parse if the checksum were not asked for
     no_checksum_valid: int = 0
     no_checksum_valid_in_scope: int = 0
     epoch_min: str | None = None
@@ -265,7 +272,7 @@ class SourceStats:
 
 
 def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats, scope: set[int] | None,
-                        require_checksum: bool) -> None:
+                        accept_padded: bool) -> None:
     """Parse every text entry (name order) of a source zip into a CSV of typed values. Reading to the end of each
     entry checks its CRC: a damaged entry raises."""
     entries = [i for i in zf.infolist() if not i.is_dir()]
@@ -274,7 +281,7 @@ def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats,
     epoch_min = epoch_max = None
     with open(csv_path, "w", newline="", encoding="ascii") as out:
         w = csv.writer(out)
-        w.writerow(PARSED_FIELDS + ["_line_no"])
+        w.writerow(PARSED_FIELDS + ["flag_without_checksum", "_line_no"])
         for entry_no, info in enumerate(sorted(entries, key=lambda i: i.filename)):
             stats.entries.append(info.filename)
             stats.text_bytes += info.file_size
@@ -283,20 +290,22 @@ def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats,
                     if a is None:
                         stats.rejected[b] += 1
                         continue
-                    es, why = tle.parse_pair(a, b, require_checksum=require_checksum)
+                    es, why = tle.parse_pair(a, b, accept_padded=accept_padded)
                     if es is None:
                         stats.rejected[why] += 1
                         if why == tle.R_NO_CHECKSUM:
-                            unchecked, _ = tle.parse_pair(a, b, require_checksum=False)
+                            unchecked, _ = tle.parse_pair(a, b, ignore_checksum=True)
                             if unchecked is not None:
                                 stats.no_checksum_valid += 1
                                 if scope is None or unchecked.NORAD_CAT_ID in scope:
                                     stats.no_checksum_valid_in_scope += 1
                         continue
                     stats.element_sets += 1
+                    stats.padded += es.without_checksum
                     if scope is not None and es.NORAD_CAT_ID not in scope:
                         continue
                     stats.in_scope += 1
+                    stats.padded_in_scope += es.without_checksum
                     if epoch_min is None or es.EPOCH < epoch_min:
                         epoch_min = es.EPOCH
                     if epoch_max is None or es.EPOCH > epoch_max:
@@ -304,7 +313,7 @@ def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats,
                     row = [getattr(es, k) for k in PARSED_FIELDS]
                     row[PARSED_FIELDS.index("EPOCH")] = es.EPOCH.isoformat(sep=" ", timespec="microseconds")
                     # entry_no keeps line numbers unique across entries of one source (file order is preserved)
-                    w.writerow(row + [entry_no * 10**10 + line_no])
+                    w.writerow(row + ["true" if es.without_checksum else "false", entry_no * 10**10 + line_no])
     stats.epoch_min = epoch_min.isoformat() if epoch_min else None
     stats.epoch_max = epoch_max.isoformat() if epoch_max else None
 
@@ -325,6 +334,8 @@ def _store_select(run_id: str) -> str:
             parts.append(f"cast({_sql_str(run_id)} as varchar) as _run_id")
         elif name == "flag_from_gp_history":
             parts.append("true as flag_from_gp_history")
+        elif name == "flag_without_checksum":
+            parts.append("cast(flag_without_checksum as boolean) as flag_without_checksum")
         else:
             parts.append(f"cast({_q(name)} as {_TYPES[name]}) as {_q(name)}")
     return ", ".join(parts)
@@ -336,12 +347,14 @@ def _write_checked(con, select_sql: str, path: Path, expected_rows: int) -> dict
     tmp = path.with_name(path.name + ".tmp")
     try:
         con.execute(f"copy ({select_sql}) to '{tmp.as_posix()}' (format parquet, compression zstd)")
-        rows, keys, objects = con.execute(
-            f"select count(*), count(distinct (\"NORAD_CAT_ID\", \"EPOCH\")), count(distinct \"NORAD_CAT_ID\") "
+        rows, keys, objects, padded = con.execute(
+            f"select count(*), count(distinct (\"NORAD_CAT_ID\", \"EPOCH\")), count(distinct \"NORAD_CAT_ID\"), "
+            "count(*) filter (where flag_without_checksum) "
             f"from read_parquet('{tmp.as_posix()}', hive_partitioning = false)").fetchone()
         if rows != expected_rows or keys != rows:
             raise RuntimeError(f"{path.name} read back {rows} rows / {keys} keys, expected {expected_rows}")
-        info = {"rows": rows, "objects": objects, "bytes": tmp.stat().st_size, "sha256": sha256_file(tmp)}
+        info = {"rows": rows, "padded_rows": padded, "objects": objects, "bytes": tmp.stat().st_size,
+                "sha256": sha256_file(tmp)}
         os.replace(tmp, path)
         return info
     finally:
@@ -355,15 +368,38 @@ def _write_json(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
-def _month_files(con, select: str, where_dedup: str, folder: Path) -> list[dict]:
-    """Write the unit's rows, de-duplicated within the source (the later line wins), one file per EPOCH month.
-    Works one EPOCH year at a time to keep memory down."""
+# The owner's rule (13 Dec 2026): a checksummed set beats a padded one with the same key whatever the file order;
+# among sets of the same kind the later wins. flag_without_checksum sorts false (checked) first.
+PREFER_CHECKED = "flag_without_checksum"
+
+
+def duplicate_counts(con, relation: str) -> dict:
+    """What de-duplicating a relation on (NORAD_CAT_ID, EPOCH) drops, by the kind of set dropped and kept."""
+    r = con.execute(
+        "select coalesce(sum(nc - 1) filter (where nc > 0), 0), coalesce(sum(np) filter (where nc > 0), 0), "
+        "coalesce(sum(np - 1) filter (where nc = 0), 0) from (select count(*) filter (where not flag_without_checksum) "
+        "nc, count(*) filter (where flag_without_checksum) np "
+        f"from {relation} group by \"NORAD_CAT_ID\", \"EPOCH\" having count(*) > 1)").fetchone()
+    return {"checked_dropped_for_checked": int(r[0]), "padded_dropped_for_checked": int(r[1]),
+            "padded_dropped_for_padded": int(r[2])}
+
+
+def _add_counts(total: dict, part: dict) -> dict:
+    return {k: total.get(k, 0) + v for k, v in part.items()}
+
+
+def _month_files(con, select: str, folder: Path) -> tuple[list[dict], dict]:
+    """Write the unit's rows, de-duplicated within the source (checked before padded, then the later line), one file
+    per EPOCH month. Works one EPOCH year at a time to keep memory down. Returns the files and what was dropped."""
     years = [r[0] for r in con.execute("select distinct year(\"EPOCH\") from staged order by 1").fetchall()]
     written = []
+    dropped: dict = {}
     for year in years:
-        con.execute("create or replace temp table year_rows as select * from staged "
-                    f"where \"EPOCH\" >= '{year:04d}-01-01' and \"EPOCH\" < '{year + 1:04d}-01-01' "
-                    f"qualify {where_dedup}")
+        in_year = (f"\"EPOCH\" >= '{year:04d}-01-01' and \"EPOCH\" < '{year + 1:04d}-01-01'")
+        dropped = _add_counts(dropped, duplicate_counts(con, f"(select * from staged where {in_year})"))
+        con.execute(f"create or replace temp table year_rows as select * from staged where {in_year} "
+                    "qualify row_number() over (partition by \"NORAD_CAT_ID\", \"EPOCH\" "
+                    f"order by {PREFER_CHECKED}, _line_no desc) = 1")
         months = [r[0] for r in con.execute("select distinct month(\"EPOCH\") from year_rows order by 1").fetchall()]
         for month in months:
             rel = f"year={year:04d}/month={month:02d}.parquet"
@@ -374,18 +410,18 @@ def _month_files(con, select: str, where_dedup: str, folder: Path) -> list[dict]
                                        "order by \"NORAD_CAT_ID\", \"EPOCH\"", path, expected)
             written.append({"year": year, "month": month, "file": rel} | info)
         con.execute("drop table year_rows")
-    return written
+    return written, dropped
 
 
 # ---------------------------------------------------------------------------------------------------- phase 1: units
 
 def _create_staged(con) -> None:
     cols = ", ".join(f"{_q(n)} {_TYPES[n]}" for n in PARSED_FIELDS)
-    con.execute(f"create table staged ({cols}, _line_no bigint)")
+    con.execute(f"create table staged ({cols}, flag_without_checksum boolean, _line_no bigint)")
 
 
 def _load_csv(con, csv_path: Path) -> int:
-    columns = {n: _TYPES[n] for n in PARSED_FIELDS} | {"_line_no": "BIGINT"}
+    columns = {n: _TYPES[n] for n in PARSED_FIELDS} | {"flag_without_checksum": "BOOLEAN", "_line_no": "BIGINT"}
     spec = "{" + ", ".join(f"'{k}': '{v}'" for k, v in columns.items()) + "}"
     con.execute(f"insert into staged select * from read_csv('{csv_path.as_posix()}', header = true, "
                 f"columns = {spec}, auto_detect = false, timestampformat = '%Y-%m-%d %H:%M:%S.%f')")
@@ -396,7 +432,7 @@ def _unit_settings(plan: dict, src: Source, sha256: str) -> dict:
     """What a unit's files depend on; a finished unit is reused only when all of it matches."""
     return {"unit_format": UNIT_FORMAT, "run_id": plan["run_id"], "source": src.name, "source_sha256": sha256,
             "source_order": src.order, "scope_sha256": plan["scope"].get("sha256_of_sorted_ids"),
-            "scope_mode": plan["scope"]["mode"], "require_checksum": plan["require_checksum"]}
+            "scope_mode": plan["scope"]["mode"], "accept_padded": plan["accept_padded"]}
 
 
 def process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: set[int] | None, units: Path) -> dict:
@@ -419,7 +455,7 @@ def _process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: se
     csv_path = partial / "rows.csv"
     try:
         with zipfile.ZipFile(archive / src.name) as zf:
-            parse_source_to_csv(zf, csv_path, stats, scope, plan["require_checksum"])
+            parse_source_to_csv(zf, csv_path, stats, scope, plan["accept_padded"])
     except (zipfile.BadZipFile, EOFError, OSError, ValueError, zlib.error) as exc:
         raise SourceError(f"{src.name} cannot be read to the end ({type(exc).__name__}: {exc}); "
                           "fetch it whole or leave it out with --sources") from exc
@@ -431,9 +467,7 @@ def _process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: se
         csv_path.unlink()
         if loaded != stats.in_scope:
             raise RuntimeError(f"{src.name}: staged {loaded} rows, parsed {stats.in_scope}")
-        files = _month_files(con, _store_select(plan["run_id"]),
-                             "row_number() over (partition by \"NORAD_CAT_ID\", \"EPOCH\" "
-                             "order by _line_no desc) = 1", partial)
+        files, dropped = _month_files(con, _store_select(plan["run_id"]), partial)
     finally:
         con.close()
     for scratch in ("unit.duckdb", "unit.duckdb.wal"):
@@ -444,6 +478,7 @@ def _process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: se
     stats_out = asdict(stats) | {"rejected": dict(sorted(stats.rejected.items()))}
     manifest = _unit_settings(plan, src, sha256) | {
         "stats": stats_out, "rows_written": rows, "duplicates_within_source": stats.in_scope - rows,
+        "dropped_within_source": dropped,
         "files": files, "peak_memory_mb_so_far": peak_memory_mb(),
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     _write_json(partial / MANIFEST_FILE, manifest)
@@ -473,7 +508,8 @@ def check_unit(folder: Path, expected: dict) -> dict:
 def merge_month(out: Path, run_id: str, year: int, month: int, inputs: list[tuple[int, Path, int]],
                 merge_dir: Path) -> dict:
     """Write one store file from the month's unit files: de-duplicate on (NORAD_CAT_ID, EPOCH) across source files,
-    the later source order winning (each unit file is already unique on the key). Resumable through a record per
+    a checked set beating a padded one, then the later source order winning (each unit file is already unique on the
+    key). Resumable through a record per
     month; the store file itself is written once."""
     final = store_file(out, year, month, run_id)
     record_path = merge_dir / f"{year:04d}-{month:02d}.json"
@@ -494,9 +530,11 @@ def merge_month(out: Path, run_id: str, year: int, month: int, inputs: list[tupl
     con = _duck()
     try:
         con.execute(f"set temp_directory = '{(merge_dir / 'duckdb_tmp').as_posix()}'")
-        con.execute(f"create temp view month_rows as select {cols} from ({union}) "
+        con.execute(f"create temp view month_union as {union}")
+        dropped = duplicate_counts(con, "month_union")
+        con.execute(f"create temp view month_rows as select {cols} from month_union "
                     "qualify row_number() over (partition by \"NORAD_CAT_ID\", \"EPOCH\" "
-                    "order by _source_order desc) = 1")
+                    f"order by {PREFER_CHECKED}, _source_order desc) = 1")
         expected = con.execute("select count(*) from month_rows").fetchone()[0]
         tmp_final = final.with_name(final.name + ".merge")
         info = _write_checked(con, f"select {cols} from month_rows order by \"NORAD_CAT_ID\", \"EPOCH\"",
@@ -507,7 +545,7 @@ def merge_month(out: Path, run_id: str, year: int, month: int, inputs: list[tupl
     rows_in = sum(r for _, _, r in inputs)
     record = {"year": year, "month": month, "file": final.relative_to(out).as_posix(),
               "inputs": [p.parent.parent.name for _, p, _ in sorted(inputs)], "rows_in": rows_in,
-              "duplicates_across_sources": rows_in - info["rows"]} | info
+              "duplicates_across_sources": rows_in - info["rows"], "dropped_across_sources": dropped} | info
     _write_json(record_path, record)
     try:
         os.replace(tmp_final, final)
@@ -550,14 +588,14 @@ def peak_memory_mb() -> float | None:
 
 # ---------------------------------------------------------------------------------------------------- run
 
-def _plan(run_id: str, sources: list[Source], hashes: dict[str, str], scope_info: dict, require_checksum: bool) -> dict:
-    return {"unit_format": UNIT_FORMAT, "run_id": run_id, "require_checksum": require_checksum, "scope": scope_info,
+def _plan(run_id: str, sources: list[Source], hashes: dict[str, str], scope_info: dict, accept_padded: bool) -> dict:
+    return {"unit_format": UNIT_FORMAT, "run_id": run_id, "accept_padded": accept_padded, "scope": scope_info,
             "sources": [{"name": s.name, "order": s.order, "sha256": hashes[s.name]} for s in sources]}
 
 
 def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_objects: bool,
         sources_wanted: list[str] | None = None, work_dir: Path | None = None,
-        require_checksum: bool = True, keep_work: bool = False, log=print) -> dict:
+        accept_padded: bool = True, keep_work: bool = False, log=print) -> dict:
     started = time.time()
     if not RUN_ID_RE.match(run_id):
         raise ValueError(f"run id must look like backfill-gp_history-YYYY-MM-DD, got {run_id!r}")
@@ -590,7 +628,7 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
     scope_info = ({"mode": "all objects"} if scope is None else
                   {"mode": "objects in orbit today", "from": scope_path.name, "objects": len(scope),
                    "sha256_of_sorted_ids": scope_hash(scope)})
-    plan = _plan(run_id, sources, hashes, scope_info, require_checksum)
+    plan = _plan(run_id, sources, hashes, scope_info, accept_padded)
     units = work / "units"
     merge_dir = work / "merge"
     if plan_path.is_file():
@@ -655,19 +693,26 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
     in_scope = sum(s["in_scope"] for s in stats)
     within = sum(m["duplicates_within_source"] for m in manifests)
     across = sum(f["duplicates_across_sources"] for f in files)
+    dropped: dict = {}
+    for part in [m["dropped_within_source"] for m in manifests] + [f["dropped_across_sources"] for f in files]:
+        dropped = _add_counts(dropped, part)
+    dropped = {k: dropped.get(k, 0) for k in ("checked_dropped_for_checked", "padded_dropped_for_checked",
+                                              "padded_dropped_for_padded")}
     summary = {
         "run_id": run_id,
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "archive": {"folder": archive.name, "sums_file_sha256": sha256_file(sums_path), "files_verified": hashes},
         "scope": scope_info,
-        "require_checksum": require_checksum,
+        "accept_padded": accept_padded,
         "derived_field_constants": {"mu_km3_s2": tle.MU_EARTH_KM3_S2, "earth_radius_km": tle.EARTH_RADIUS_KM,
                                     "source": "Space-Track documentation, FAQ on period, apogee, perigee and "
                                               "semi-major axis"},
         "sources": [{k: s[k] for k in ("name", "sha256", "entries", "text_bytes", "element_sets", "in_scope",
-                                       "rejected", "no_checksum_valid", "no_checksum_valid_in_scope", "epoch_min",
+                                       "padded", "padded_in_scope", "rejected", "no_checksum_valid",
+                                       "no_checksum_valid_in_scope", "epoch_min",
                                        "epoch_max", "seconds")}
                     | {"rows_written": m["rows_written"], "duplicates_within_source": m["duplicates_within_source"],
+                       "dropped_within_source": m["dropped_within_source"],
                        "unit_finished_at": m["finished_at"], "peak_memory_mb_so_far": m["peak_memory_mb_so_far"]}
                     for s, m in zip(stats, manifests)],
         "units_skipped_on_resume": skipped_units,
@@ -680,17 +725,31 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
         "rows_written": rows_written,
         "objects": objects,
         "rejected_by_reason": dict(sorted(rejected.items())),
+        "padded_layout": {
+            "parsed": sum(s["padded"] for s in stats),
+            "in_scope": sum(s["padded_in_scope"] for s in stats),
+            "kept": sum(f["padded_rows"] for f in files),
+            "dropped_as_duplicates_of_checked": dropped["padded_dropped_for_checked"],
+            "dropped_as_duplicates_of_padded": dropped["padded_dropped_for_padded"],
+            "rejected": rejected.get(tle.R_PADDED_REJECTED, 0),
+        },
+        "dropped_by_kind": dropped,
         "no_checksum_valid": sum(s["no_checksum_valid"] for s in stats),
         "no_checksum_valid_in_scope": sum(s["no_checksum_valid_in_scope"] for s in stats),
         "rows_by_epoch_year": {str(k): v for k, v in sorted(by_year.items())},
         "files": len(files),
-        "store_files": [{k: f[k] for k in ("file", "rows", "objects", "bytes", "sha256", "inputs",
+        "store_files": [{k: f[k] for k in ("file", "rows", "padded_rows", "objects", "bytes", "sha256", "inputs",
                                            "duplicates_across_sources")} for f in files],
         "store_bytes": sum(f["bytes"] for f in files),
         "seconds_this_session": round(time.time() - started, 1),
         "peak_memory_mb_this_session": peak_memory_mb(),
         "duckdb": {"memory_limit": DUCKDB_MEMORY_LIMIT, "threads": DUCKDB_THREADS},
     }
+    padded_in_scope = sum(s["padded_in_scope"] for s in stats)
+    padded_kept = summary["padded_layout"]["kept"]
+    if sum(dropped.values()) != within + across or padded_kept != (
+            padded_in_scope - dropped["padded_dropped_for_checked"] - dropped["padded_dropped_for_padded"]):
+        raise RuntimeError(f"padded counts do not add up: {padded_in_scope} in scope, {padded_kept} kept, {dropped}")
     if rows_written != in_scope - within - across:
         raise RuntimeError(f"row counts do not add up: {in_scope} in scope - {within} within - {across} across "
                            f"!= {rows_written} written")
@@ -798,15 +857,15 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--work-dir", type=Path, help="the run's state, kept between restarts (default: OUT/../_work_<run "
                                                "id>; removed when the run finishes)")
     r.add_argument("--keep-work", action="store_true", help="keep the work folder (units, manifests) after the run")
-    r.add_argument("--accept-lines-without-checksum", action="store_true",
-                   help="also keep 68-character lines that have no checksum column (layout and fields still checked)")
+    r.add_argument("--reject-padded", action="store_true",
+                   help="reject the archive's padded layout (68 characters, no checksum) instead of keeping it flagged")
     v = sub.add_parser("validate-derived", help="compare the derived-field formulas with GP landings")
     v.add_argument("gp", type=Path, nargs="+", help="warehouse .duckdb files or raw_history GP .parquet files")
     args = p.parse_args(argv)
     if args.command == "run":
         summary = run(args.archive, args.out, args.run_id, scope_path=args.in_orbit_from,
                       all_objects=args.all_objects, sources_wanted=args.sources, work_dir=args.work_dir,
-                      require_checksum=not args.accept_lines_without_checksum,
+                      accept_padded=not args.reject_padded,
                       keep_work=args.keep_work)
         print(json.dumps({k: v for k, v in summary.items() if k not in ("sources", "store_files")}, indent=2))
     else:

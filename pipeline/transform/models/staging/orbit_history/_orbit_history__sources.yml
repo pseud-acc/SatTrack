@@ -32,4 +32,4 @@ sources:
                 column_list: [NORAD_CAT_ID, GP_ID, EPOCH, CREATION_DATE, APOAPSIS, PERIAPSIS, SEMIMAJOR_AXIS, PERIOD,
                               MEAN_MOTION, ECCENTRICITY, INCLINATION, RA_OF_ASC_NODE, ARG_OF_PERICENTER, MEAN_ANOMALY,
                               BSTAR, MEAN_MOTION_DOT, MEAN_MOTION_DDOT, REV_AT_EPOCH, _run_id, flag_from_gp_history,
-                              _loaded_at]
+                              flag_without_checksum, _loaded_at]

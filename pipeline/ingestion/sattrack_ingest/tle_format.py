@@ -15,12 +15,22 @@ Derived fields use Space-Track's FAQ ("Why did you add period, apogee, perigee, 
 you calculate them?"): period = 1440/n; a = (mu/(n*2*pi/(24*3600))^2)^(1/3) with mu = 398600.4418;
 apogee = (a * (1 + e)) - 6378.135; perigee = (a * (1 - e)) - 6378.135.
 
+Two layouts are read (D-087, "Lines without a checksum column"): the standard one, 69 characters a line with the
+checksum in column 69, and the archive's padded layout, recognised only by its exact shape (PADDED_LINE1/2): 68
+characters, explicit signs on line 1's three derivative fields, zero-padded angles and mean motion on line 2, and no
+column 69. Space-Track's FAQ ("Do all ELSETs have checksums?", read 13 Dec 2026): "Space-Track.org has updated its code
+to include checksums for all current and historical ELSETs", over "8 Million ELSETs that did not previously include
+one". A padded set cannot be checksummed, so it is marked (ElementSet.without_checksum) and its revolution number,
+which disagrees with the checked twin on 80% of shared keys, is not kept (None). Any other 68-character line is
+rejected.
+
 The parser never raises on bad input: it returns a reason, so a run can count rejected lines by reason.
 """
 
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -40,7 +50,8 @@ _CHECKSUM_TABLE = bytes(
 # Rejection reasons (stable strings: they appear in the run summary).
 R_LENGTH = "line_too_short"
 R_TOO_LONG = "line_too_long"
-R_NO_CHECKSUM = "no_checksum_column"
+R_NO_CHECKSUM = "no_checksum_not_padded_layout"   # 68 characters, but not the padded layout
+R_PADDED_REJECTED = "padded_layout_rejected"       # the padded layout, when the run is told to reject it
 R_LINE_NO = "wrong_line_number"
 R_CHECKSUM = "checksum_mismatch"
 R_CATNUM_MISMATCH = "catalogue_number_differs_between_lines"
@@ -48,6 +59,21 @@ R_FIELD = "unparseable_field"
 R_MEAN_MOTION = "mean_motion_not_positive"
 R_ORPHAN_LINE1 = "line1_without_line2"
 R_ORPHAN_LINE2 = "line2_without_line1"
+
+
+# The padded layout, column for column (measured on tle2004_1of8, tle2004_3of8, tle2019, tle2020: 98% to 99.97% of
+# their 68-character sets match; the rest are rejected). Catalogue number right-aligned (spaces or zeros) or Alpha-5.
+_CAT = rb"(?:[0-9 ]{4}[0-9]|[A-HJ-NP-Z][0-9]{4})"
+PADDED_LINE1 = re.compile(
+    rb"^1 " + _CAT + rb"[UCS] (?:[0-9]{5}[A-Z ]{3}| {8}) [0-9]{5}\.[0-9]{8} [+-]\.[0-9]{8} [+-][0-9]{5}[+-][0-9] "
+    rb"[+-][0-9]{5}[+-][0-9] [0-9] [0-9 ]{3}[0-9]$")
+PADDED_LINE2 = re.compile(
+    rb"^2 " + _CAT + rb" [0-9]{3}\.[0-9]{4} [0-9]{3}\.[0-9]{4} [0-9]{7} [0-9]{3}\.[0-9]{4} [0-9]{3}\.[0-9]{4} "
+    rb"[0-9]{2}\.[0-9]{8}[0-9 ]{4}[0-9]$")
+
+
+def is_padded_pair(line1: bytes, line2: bytes) -> bool:
+    return bool(PADDED_LINE1.match(line1) and PADDED_LINE2.match(line2))
 
 
 def checksum_ok(line: bytes) -> bool:
@@ -122,11 +148,12 @@ class ElementSet:
     BSTAR: float
     MEAN_MOTION_DOT: float
     MEAN_MOTION_DDOT: float
-    REV_AT_EPOCH: int
+    REV_AT_EPOCH: int | None
     PERIOD: float
     SEMIMAJOR_AXIS: float
     APOAPSIS: float
     PERIAPSIS: float
+    without_checksum: bool = False      # the padded layout: no checksum; REV_AT_EPOCH is then None
 
 
 def clean_line(raw: bytes) -> bytes:
@@ -137,12 +164,19 @@ def clean_line(raw: bytes) -> bytes:
     return line
 
 
-def parse_pair(line1: bytes, line2: bytes, *, require_checksum: bool = True) -> tuple[ElementSet | None, str | None]:
+def parse_pair(line1: bytes, line2: bytes, *, accept_padded: bool = True,
+               ignore_checksum: bool = False) -> tuple[ElementSet | None, str | None]:
     """Parse one element set from two cleaned lines. Returns (element set, None) or (None, reason).
 
-    A line of exactly 68 characters has every field but no checksum column (the archive holds such lines, mostly
-    for old epochs). It is rejected as `no_checksum_column` unless require_checksum is False, in which case only its
-    layout and fields are checked."""
+    Standard sets need both checksums. A pair in the padded layout (both lines, exact shape) is accepted without one,
+    marked without_checksum, its REV_AT_EPOCH None; with accept_padded False it is rejected as padded_layout_rejected.
+    Any other 68-character line is rejected as no_checksum_not_padded_layout. ignore_checksum (diagnostics only) reads
+    any 68- or 69-character pair's fields without checking the checksum or the padded shape."""
+    padded = False
+    if not ignore_checksum and len(line1) == 68 and len(line2) == 68 and is_padded_pair(line1, line2):
+        if not accept_padded:
+            return None, R_PADDED_REJECTED
+        padded = True
     for line, number in ((line1, 49), (line2, 50)):
         if len(line) < 68:
             return None, R_LENGTH
@@ -150,10 +184,11 @@ def parse_pair(line1: bytes, line2: bytes, *, require_checksum: bool = True) -> 
             return None, R_TOO_LONG
         if line[0] != number or line[1] != 32:
             return None, R_LINE_NO
+        if padded or ignore_checksum:
+            continue
         if len(line) == 68:
-            if require_checksum:
-                return None, R_NO_CHECKSUM
-        elif not checksum_ok(line):
+            return None, R_NO_CHECKSUM
+        if not checksum_ok(line):
             return None, R_CHECKSUM
     try:
         catnum = catalogue_number(line1[2:7])
@@ -170,7 +205,7 @@ def parse_pair(line1: bytes, line2: bytes, *, require_checksum: bool = True) -> 
         mean_anomaly = float(line2[43:51])
         mean_motion = float(line2[52:63])
         rev_text = line2[63:68].decode("ascii").strip()
-        rev = int(rev_text) if rev_text else 0
+        rev = None if padded else (int(rev_text) if rev_text else 0)
     except (ValueError, KeyError, UnicodeDecodeError, IndexError):
         return None, R_FIELD
     if not mean_motion > 0:
@@ -194,6 +229,7 @@ def parse_pair(line1: bytes, line2: bytes, *, require_checksum: bool = True) -> 
             SEMIMAJOR_AXIS=a,
             APOAPSIS=apo,
             PERIAPSIS=peri,
+            without_checksum=padded,
         ),
         None,
     )

@@ -505,9 +505,31 @@ node, perigee, mean anomaly and B* differs on 139 to 306), but **the revolution 
 by more than 50 on 9,000, and the element number is a placeholder. Accepting them means: no transmission check on
 at least 35.3 million sets (files 1 to 24; 2021 to 2025 not yet read) (a corrupted digit would go undetected; field and catalogue checks still apply);
 `REV_AT_EPOCH` on those rows is not trustworthy; and where a padded set and a checked set share a key, "later in
-file order wins" would sometimes keep the padded one. By default they stay **rejected** (`no_checksum_column`) and
-counted (`no_checksum_valid`, `no_checksum_valid_in_scope`); `--accept-lines-without-checksum` keeps them after the
-layout and field checks. **Put to the owner** (below).
+file order wins" would sometimes keep the padded one.
+
+**As decided (owner, 13 Dec 2026, decision 13: keep them, prefer checked, blank the revolution number, flag them).**
+- **Recognised strictly.** A set is padded only if both lines are 68 characters and match the padded shape column for
+  column (`tle_format.PADDED_LINE1/2`: signed derivative fields on line 1, zero-padded angles and mean motion on line
+  2, a right-aligned element number, Alpha-5 or right-aligned catalogue number). Measured: 99.97% of the 68-character
+  sets of `tle2004_1of8` and `tle2004_3of8` match, 98.7% of `tle2019` and 98.1% of `tle2020`. The rest stay
+  rejected as `no_checksum_not_padded_layout` and counted (with how many would parse, `no_checksum_valid`): a few
+  dozen with an international designator one digit short (`0133B`), and analyst objects (80000 to 89999; 53,477 in
+  `tle2019`, 133,620 in `tle2020`) whose line 2 is space-padded, a standard line without its checksum. Any line that
+  is neither a valid standard nor a valid padded line is rejected by reason as before.
+- **Prefer checked.** Where a padded and a checksummed set share (`NORAD_CAT_ID`, `EPOCH`), the checksummed one is kept
+  whatever the file order; among sets of the same kind the later in file order wins, within a unit and across units.
+- **`REV_AT_EPOCH` NULL** on padded rows (not a guess). The placeholder element number is not a kept field, so there
+  is nothing to blank.
+- **Flagged** with a new store column, `flag_without_checksum` (BOOLEAN; 1/0 in the warehouse): true on padded sets,
+  false on every other backfilled row and on every forward-capture row (GP's sets all carry checksums). Definition in
+  `col__flag_without_checksum`, citing the FAQ above. It is added to `STORE_COLUMNS` after `flag_from_gp_history`, so
+  the forward capture's files and `raw_orbit_history.spacetrack_gp` carry it too (an older warehouse's table gets the
+  column, false on its rows); `stg__orbit_history__spacetrack_gp` passes it through (accepted values: 0). It is not
+  carried into `int__spacetrack__gp_element_recent` or `fct__gp_element_history` (mart columns are decision 9; their
+  rows are all forward, so it would always be 0).
+- **The default.** `--reject-padded` rejects them instead (`padded_layout_rejected`). The summary's `padded_layout`
+  counts padded sets parsed, in scope, kept, dropped as duplicates of a checked set, dropped as duplicates of a later
+  padded set, and rejected.
 
 **Fields.** The 16 of D-087's 18 that TLE text carries, under Space-Track's GP names and the capture's types
 (`KEPT_FIELDS`, imported, not redefined). `GP_ID` and `CREATION_DATE` are NULL. `EPOCH` from the two-digit year (57 to
@@ -548,8 +570,9 @@ differences come from TLE text holding 7 eccentricity digits where GP holds 8, a
 digits) and `MEAN_MOTION_DDOT` by at most 2.6e-7, all from TLE text's shorter fields.
 
 **Grain and duplicates** (owner, 13 Dec 2026). Each element set once. TLE text has no `GP_ID`, so the backfill's key
-is (`NORAD_CAT_ID`, `EPOCH`); within the archive the later set in file order wins (sources in year and part order,
-then line order). Duplicates do cross files: in files 1 to 24 of the stopped full run (checked sets of objects in
+is (`NORAD_CAT_ID`, `EPOCH`); within the archive a checksummed set beats a padded one whatever the file order
+(decision 13), and among sets of the same kind the later in file order wins (sources in year and part order, then
+line order). Duplicates do cross files: in files 1 to 24 of the stopped full run (checked sets of objects in
 orbit today, 79.2 million rows), 978,817 keys were repeated, 13,197 of them across files (14,554 extra rows, mostly in
 neighbouring files, e.g. 8,350 between `tle2008` and `tle2009`), and 673 of those carried different values, so the
 rule matters. Store files are unique on that pair (checked when each file is read back). `_run_id` is the fixed
@@ -570,15 +593,15 @@ wrote the store only at the end; both full runs were stopped (a restart, then Cl
 reading `tle2021`, file 25, and wrote nothing. The run now works in two phases with its state in a work folder
 (`--work-dir`; removed when the run finishes, `--keep-work` keeps it):
 1. **One unit per source file.** Parse to a CSV, stage in a DuckDB file of the unit's own (512 MB cap, 2 threads,
-   spilling to disk), de-duplicate within the file (later line wins), write one zstd Parquet file per epoch month,
+   spilling to disk), de-duplicate within the file (checked first, then the later line), write one zstd Parquet file per epoch month,
    delete the CSV and the DuckDB file, then write the unit's manifest (source SHA-256, the run's settings, counts,
    each file's rows and SHA-256) and rename the folder from `<source>.partial` to `<source>`.
 2. **One store file per epoch month**, once every unit is done: the month's unit files are read together and
-   de-duplicated across files, the later source in (year, part) order winning; the store file is written once, with
+   de-duplicated across files (checked first, then the later source in (year, part) order); the store file is written once, with
    a record (its SHA-256) written before it is moved into place.
-This gives the same rows as one pass over the archive: a key's winner has the greatest (source order, line order), so
-it is the latest line within its own file (phase 1 keeps it) and in the latest file holding the key (phase 2 keeps
-it); tested on fixed and randomised archives. A restart (the same command) skips units whose manifest matches the plan
+This gives the same rows as one pass over the archive: a key's winner has the greatest (checked, source order, line
+order), so no set in its own file beats it on (checked, line order) (phase 1 keeps it) and no other file's winner
+beats it on (checked, source order) (phase 2 keeps it); tested on fixed and randomised archives. A restart (the same command) skips units whose manifest matches the plan
 and whose files match their hashes, deletes an unfinished `.partial` unit and redoes it, and skips store months
 already written and checked. It fails closed, never overwriting, on a changed source, a changed scope or checksum
 rule, a damaged unit file, a store file without a record, or a work folder it did not create. Until the first store
@@ -598,7 +621,24 @@ sets, 2,867,816 in scope, 24,143 duplicates within files, 0 across (the two file
 rows, 13,914 objects, 22 store files, 202 MB; 5,912,466 padded sets rejected (4,767,005 of them objects in orbit
 today). Peak memory 603 MB (the process, DuckDB included; 65 MB while parsing; at least 2.9 GB free on the machine
 throughout), against 1,024 MB with the old design. `tle2019` took 234 s. An uninterrupted run of the same sample gave byte-identical store files (all 22 SHA-256s equal).A second start of the
-finished run is refused (its summary exists).The full run has not been started again: the owner
+finished run is refused (its summary exists).
+
+The same sample again after decision 13 (padded sets kept; 13 Dec 2026; killed after the first unit while parsing
+`tle2019`, then resumed): unit 1 (`tle2004_1of8`) 1,816,007 sets, 1,723,238 of them padded; the restart skipped it and
+redid `tle2019` (7,830,173 sets). Totals: 9,646,180 sets parsed, 7,613,518 in scope, 7,471,595 rows written (14,221
+objects, 92 store files, 505 MB). Padded sets: 5,858,931 parsed, 4,745,702 in scope, **4,627,922 kept**, **114,482
+dropped as duplicates of a checked set**, 3,298 dropped for a later padded set, 0 rejected (`--reject-padded` off).
+Checked sets dropped for a later checked set: 24,143. Rejected: 53,535 not in the padded layout (21,303 of them
+objects in orbit today, all numbered 80000 to 89999), 1,472 checksum mismatches, 41 too long. Rows by epoch year:
+2001 1,371,805, 2004 70,059, 2018 7,441, 2019 6,022,169, the rest under 100. Peak memory 639 MB (the process; at
+least 1.9 GB free on the machine, with the test suite running beside it); `tle2019` took 445 s. An uninterrupted run
+gave byte-identical files (all 92 SHA-256s equal).
+
+**Numbers 80000 to 89999 (found 13 Dec 2026, not decided).** Today's GP landing lists 1,775 objects in orbit numbered
+81011 and up, named "TBA - TO BE ASSIGNED" with object id UNKNOWN. In the 2019 archive the same numbers are analyst
+objects (no international designator). The scope matches them by number, so the sample kept 16,734 rows for 199 such
+numbers (16,704 padded). Whether a 2019 analyst number is the same object as today's is not known; put to the
+owner whether to leave 80000 to 89999 out of the backfill's scope.The full run has not been started again: the owner
 starts it.
 
 **Not done.** Nothing uploaded (the store prefix's template change is not deployed). The owner's questions below.
@@ -782,11 +822,14 @@ Relayed to the backfill build through the main session on 13 Dec 2026.
     against GP values; the flag is `flag_from_gp_history`. Validation figures: "Part (b) as built".
 12. **The archive files.** Use only the 29 separately fetched yearly files; `TLEs.zip` is ignored (all its inner zips
     are damaged). Scope: objects in orbit today first.
+13. **Sets without a checksum: the middle option** (owner, 13 Dec 2026, relayed through the main session). Keep the
+    archive's padded layout, recognised strictly by its exact shape; where a padded and a checksummed set share
+    (`NORAD_CAT_ID`, `EPOCH`) keep the checksummed one regardless of file order; `REV_AT_EPOCH` NULL on padded rows;
+    flag them with a new boolean column, `flag_without_checksum`, with a sourced definition; forward rows false; the
+    default, with `--reject-padded` as the opt-out. As built: "Lines without a checksum column" under "Part (b) as
+    built". Revisit if Space-Track publishes the yearly files with checksums: the run is repeatable from a new copy.
 
-**Put to the owner (13 Dec 2026, not decided).** (i) Keep or reject the archive's sets without a checksum column
-(built: rejected and counted). They are a padded second layout with no checksum, not a parsing fault; about half of
-2016 to 2020 and almost all of 2001 is only in that layout; their elements match checked twins but their revolution
-numbers often do not ("Lines without a checksum column" under "Part (b) as built"). (ii) Whether `flag_from_gp_history` is enough to mark computed derived values, or a
+**Put to the owner (13 Dec 2026, not decided).** (i) Decided: decision 13. (ii) Whether `flag_from_gp_history` is enough to mark computed derived values, or a
 separate column is wanted. (iii) The GP landing that defines "in orbit today" for the run that is uploaded.
 
 **Still open.** The design of the app's history file (choice 7: blocks, thinning, format, the route). It remains its
