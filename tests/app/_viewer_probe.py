@@ -17,7 +17,7 @@ tracker = run_app.display_page("/sat_visualisation")
 components = layout_by_id(tracker)
 globe = components.get("globe")
 pages = {}
-for path in ("/", "/sat_visualisation"):
+for path in ("/", "/sat_visualisation", "/passes"):
     resp = client.get(path)
     pages[path] = {"status": resp.status_code, "html": resp.get_data(as_text=True), "headers": dict(resp.headers)}
 vendor = client.get("/static/vendor/cesium-1.147.0/index.js", headers={"Accept-Encoding": "br"})

@@ -185,7 +185,7 @@ class Visit:
 
     def wait(self, expression, timeout_s=120):
         """Poll an expression from Python. (page.wait_for_function evaluates a string in the page, which the
-        report-only CSP reports as an eval: tests/e2e/test_viewer.py does the same.)"""
+        CSP reports as an eval: tests/e2e/test_viewer.py does the same.)"""
         import time
         deadline = time.time() + timeout_s
         while not self.page.evaluate(f"() => !!({expression})"):
