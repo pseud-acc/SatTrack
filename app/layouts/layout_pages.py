@@ -124,7 +124,9 @@ def create_sources_layout():
                                             className="st-home-link"), ". ", text], className="st-home-card-text")],
                             className="st-home-card")
     return _page(
-        "Sources and credits", "SatTrack takes its data only from the original publishers and updates it daily.",
+        "Sources and credits",
+        "SatTrack takes its data only from the original publishers and updates it every six hours (catalogue details "
+        "once a day).",
         html.Div([
             *[source(*entry) for entry in DATA_SOURCES],   # also cited in the list download
             source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",
@@ -231,7 +233,7 @@ def faq_items():
                   dcc.Link("Sources", href="/sources", className="st-home-link"), "."])]),
         ("How accurate are the positions?",
          [html.P("Positions are worked out with the SGP4 model from the latest public element set for each object, "
-                 "updated daily; the tracker shows how old each element set is. They are good for seeing where "
+                 "updated every six hours; the tracker shows how old each element set is. They are good for seeing where "
                  "things are, and must not be used for conjunction (collision) assessment.")]),
     ]
 

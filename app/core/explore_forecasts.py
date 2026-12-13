@@ -39,7 +39,7 @@ TYPE = {"PAYLOAD": "p", "ROCKET BODY": "r", "DEBRIS": "d"}          # Space-Trac
 TYPE_NAME = {"p": "Payload", "r": "Rocket body", "d": "Debris", "u": "Type not given"}
 NARROW_MINUTES = 45        # under this the window is about half an orbit: the path is drawn at full strength
 PATH_ORBITS = 3            # the path covers the window, at most this many orbits either side of the forecast time
-DOWN_DAYS = 2              # "Just came down": final messages of the last 2 days (the data is collected once a day)
+DOWN_DAYS = 2              # "Just came down": final messages of the last 2 days (set when the data was collected once a day; every six hours since 10 Dec 2026)
 OVERVIEW_ROWS = 2          # the overview's list, one fewer when the "came down" line is shown: the Coming down soon panel
                            # then stands as tall as History beside it (owner, 5 Dec 2026)
 NORTH = 84
@@ -376,7 +376,7 @@ def events_links(F, history, at):
 def cite(F):
     stamp = f", data of {f_time(F.generated_at)} UTC" if F.generated_at else ""
     return (f'<p class="srcline" id="fx-cite">{esc(". ".join(F.attribution) or "Re-entry forecasts: USSPACECOM via Space-Track.org (TIP messages)")}'
-            f'{stamp}. SatTrack collects the forecasts once a day, so the newest may be up to a day old. '
+            f'{stamp}. SatTrack collects the forecasts every six hours, so the newest may be up to six hours old. '
             "The band and the path are SatTrack's own drawing from the orbit, not part of Space-Track's forecast.</p>")
 
 

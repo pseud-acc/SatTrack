@@ -1187,7 +1187,8 @@ few km off between samples and exact when paused. Share links carry no time and 
 play-speed measurements in the record.
 
 ## D-066 A release version and a build stamp, shown on every page
-**Status:** Accepted, 2026-11-29 (owner). **Component:** `app/core/version.py`, `app/build_info.txt`, the page footer.
+**Status:** Accepted, 2026-11-29 (owner); superseded in part by [D-089](#d-089-each-pull-request-that-visitors-would-notice-sets-its-own-version-no-unreleased-section)
+(when the version changes). The build stamp and the footer stand. **Component:** `app/core/version.py`, `app/build_info.txt`, the page footer.
 Record: [D-066](decisions/D-066-app-version-and-build-stamp.md).
 
 **Context.** Five deploys in a day, and a last release two weeks behind what was live; nothing on the site said which
@@ -1742,3 +1743,189 @@ and selecting exactly what the tracker's rules keep; timings in the record.
 link parameters, or the mode; never a long list, never the place); visible-only for Worth looking up and All
 satellites, every pass for Choose and Filter up to 5,000; Best order first for the first two, Soonest for the others;
 the Filter starts from the space stations, with quick picks derived from the data.
+
+## D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
+**Status:** Proposed, 2026-12-10; the owner decided its open points on 2026-12-11 (below), the record as a whole is
+not yet accepted. **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
+per-object app dataset; a planned fleet growth Explore tab. Record: [D-086](decisions/D-086-satellite-lifecycle.md).
+Builds on D-064, D-047, D-061.
+
+**Context.** The owner (10 Dec 2026): "a new master dataset of all satellites ever in orbit with launch, inactivity
+and decay date", for counts and mass going into and leaving orbit each month by group, country and operator. The
+master holds only objects in Space-Track's GP feed; the re-entry fact only objects that came down to Earth.
+
+**Decision (proposed).** One row per object of GCAT's standard catalogue (71,886 on 27 Nov 2026), keyed by `jcat` with
+`satcat_id`, built from GCAT alone: launch date, end of operation and of transmission (payloads), descent date, each
+with its precision; how it ended (`orbit_end_kind`: in orbit, came down to Earth with `reentry_status_code`, or
+another end with GCAT's wording); type; owner, operator group and `State` country; `mass_kg` and whether it is
+estimated; GCAT programme and family; GCAT's orbit category `orbit_regime` (added 11 Dec for orbit shells).
+
+**Owner's decisions (11 Dec 2026).** Membership by GCAT family for all of history, shown under the CelesTrak
+constellation name most of the family's in-orbit members carry today ("CelesTrak name by rule": Flock shows as
+PlanetScope; families with nothing in orbit keep GCAT's name; both names stored; mapping tested each run). Dates known
+only to the year go in a "month not known" band. Inactive payloads without an end date: the case does not arise. The
+app gets the per-object file if a phone parse test passes, else a monthly summary. Owner at launch and current owner
+both kept; charts group by the current owner. Country from GCAT's current `State` (follow-up), international bodies
+labelled as organisations; the launch `State` is kept too. Mass charts cover payloads and rocket stages only.
+`flag_earth_orbit` from GCAT's status wording; "in orbit" on charts means Earth orbit. Scope: the standard catalogue,
+as a default the owner can change.
+
+**Follow-up decisions (11 Dec 2026).** Naming: a strict majority of a programme's tracked members picks the CelesTrak
+name, programmes with none tracked take the family's; a family whose programmes resolve to different names is split
+("Split by GCAT programme"). On the 27 Nov files only Iridium splits (Iridium 96 payloads stay "Iridium", Iridium Next
+80 show as "Iridium NEXT"). "Lost" (1,211) is its own `orbit_end_kind` value, neither in Earth orbit nor come down, so
+totals still add up to GCAT's; `flag_earth_orbit` counts "In Earth orbit" and objects docked with or attached to one,
+and a test warns on new wording. Country uses the current `State`. Proposed for the build, not ruled on: keep the last
+good name mapping when CelesTrak's groups are missing for a run.
+
+**Why.** Joining the master and the re-entry fact drops 3,928 standard-catalogue objects (in orbit without public
+elements, lost, beyond Earth orbit, or ended another way), mixes the NORAD number and `jcat` as keys, and takes launch
+date and country from Space-Track for some objects and GCAT for others.
+
+**Rejected.** The join; CelesTrak's names for objects in orbit with GCAT's after (two definitions); operator only;
+widening `fct__satellite_reentry` or `fct__satellite_master` to every object; a monthly aggregate as the only output.
+
+**Evidence.** Read-only queries on the 28 Nov 2026 warehouse copy (GCAT files of 27 Nov): coverage of every column by
+type and end, date precisions, and a draft per-object dataset of 71,886 records is 0.84 MB Brotli, 1.58 MB gzip (42 MB
+of JSON to parse); a monthly aggregate 0.27 MB (in the record).
+
+## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
+**Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day (below); the app's
+history-file design is its own later decision; the record as a whole is not yet accepted.
+**Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
+app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
+Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off).
+
+**Context.** The owner wants a height-over-time chart per satellite and, later, orbit-change alerts, and on 12 Dec
+2026 chose to plan the forward capture and a one-off backfill together. The GP query returns only the newest element
+set per object (about 32,600 rows, every 6 hours, D-078). Each run's raw copy goes to `raw_history/` and expires
+after 90 days. Space-Track's `gp_history` class ("over 138 Million elsets") may be downloaded once: "do not download
+it again".
+
+**Decision (proposed).** (a) From every run, keep each element set not seen before (by `GP_ID`), 18 typed fields, in
+write-once Parquet files under a new S3 prefix with no expiry, outside the versioned warehouse file; a small dbt
+incremental mart holds a rolling recent window with a contract. Keyed by `satcat_id`. (b) Backfill once, by hand,
+from a stored, untouched copy of Space-Track's archive, with a script that can be re-run from that copy; rows carry
+`flag_from_gp_history`; one row per object and epoch, the forward row winning. (a) ships first and alone; (b) waits
+on seeing the archive files.
+
+**Owner's decisions (12 Dec 2026).** Each element set once, keyed by `GP_ID`. The full element set (18 typed fields)
+plus `_run_id` and the source flag. Kept for ever in a new prefix that never expires; `raw_history` stays at 91 days.
+A write-once Parquet store outside dbt plus a small incremental dbt mart for a rolling recent window. Backfill from
+the yearly zip files, objects in orbit today first. Terms: rely on Space-Track's blanket approval for basic SSA data,
+with the citation and the conjunction caution, without asking first; the risk that neither the agreement nor the
+approval mentions historical data is accepted, with a revisit trigger. A design assumption, not an owner decision:
+a later gap-fill is treated as not allowed, so gaps are permanent.
+
+Stopgap: raise the `RawHistoryDays` stack parameter so the oldest raw GP copies do not expire while the store is
+built (applied 12 Dec 2026, 91 to 400), and lower it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
+
+**Still open.** The design of the app's history file: its own later decision.
+
+**Why.** Element sets not kept cannot be fetched again. All history inside the warehouse would be uploaded whole
+every run and kept in about 120 versions (about 250 GB after a year, estimated). Raising the 90-day window keeps
+every column as text at 207 bytes a row against 61 typed.
+
+**Rejected.** Repeating the backfill; snapshots only; `raw_history` as the history; fetching history from
+Space-Track per visitor; CelesTrak's request form and McDowell's TLE archive as sources; one request per object.
+
+**Consequences.** A template change for the owner to apply (prefix, read rule, no expiry); the first incremental
+dbt model; permanent gaps where runs are missed; one recorded exception to "unattended" (the backfill, once);
+backfilled history published on the blanket approval alone.
+
+**Evidence.** Read-only measurements on five local GP landings (25 Oct to 27 Nov 2026): 56% to 92% of objects had a
+new element set in the 6 hours before a run, about 90% in 24 hours; `ELEMENT_SET_NO` is always 999; Parquet bytes a
+row. Space-Track's public pages read 12 Dec 2026. Sizes per year and all costs are estimates. The archive as the
+owner downloaded it on 12 Dec: 29 yearly zips (2004 to 2025) of two-line element text, without `GP_ID`; 14 arrived
+truncated and are being fetched again one at a time. Not verified: S3's price (in the record).
+
+## D-088 Purpose groups: nine broad purposes from GCAT's mission category, for satellites and for fleets
+**Status:** Proposed, 2026-12-12; the owner decided the groups, the rules around them and the choices the record
+first left open the same day (below); nothing is open; the record as a whole is not yet accepted.
+**Component:** pipeline: the macro `helper__classify_purpose_group`, `int__jsr__satellite_status`, a new
+`int__xsrc__satellite_grouping_purpose`, new columns on `dim__satellite_constellation`, `dim__satellite_system` and
+`fct__satellite_master`. No app dataset changes. Record: [D-088](decisions/D-088-fleet-purpose-groups.md).
+Roadmap 3.20. D-047 is not changed.
+
+**Context.** The Fleets menu (3.19) lists fleets (constellations and satellite systems) by purpose. The pipeline had
+no purpose for a fleet, only GCAT's mission category per satellite: "It describes the general purpose of the
+satellite. A satellite may have one or two categories" (25 codes).
+
+**Owner's decisions (12 Dec 2026).** Purpose comes from GCAT's mission category. Nine groups: Communications (COM),
+Navigation (NAV), Earth observation (IMG, IMG-R, EOSCI), Weather (MET, MET-RO), Science (AST, SCI, BIO, MGRAV, GEOD,
+PLAN), Technology (TECH, EDU, CAL), Defence (SIG, EW, WEAPON, TARG), Human spaceflight (SS), Other. Defined in dbt,
+with a warning test for codes in no group. Communications stays one group. Hosted systems (e.g. SARSAT) are listed
+apart and kept out of the groups. The menu lists fleets with 10 or more working satellites; counts are working
+satellites. No hand-kept list of fleets; unknown codes fall to Other. Then, on the record's open choices: "First
+listed decides" (each satellite counts once for its fleet, under the first category GCAT lists); the fleet's group
+is a column on the two dims, `majority_purpose_group`; per satellite "Yes, as a list"; marts only, no app dataset
+change. Not an explicit decision: GCAT's codes INF, MISC, RB and RV are named in the rule as Other (proposed; the
+owner was told and did not object).
+
+**Decision.** One explicit `case` in a macro maps a code to a group. Each satellite gets `purpose_group_names`, a
+list: the group of each of its categories, in GCAT's order, each once (`COM/MET-RO` is Communications and Weather).
+Each constellation and system gets its working and inactive counts, `majority_purpose_group` (the group most working
+satellites are in, each counted once under its first-listed category), a runner-up and a tie flag; a system gets
+`flag_hosted_system` (no member has it as its primary system) and, when hosted, no group. A tie goes to the group
+more satellites name in any category, then by name. "First listed decides" is SatTrack's rule, not GCAT's: GCAT's
+page (Release 1.8.9, read 12 Dec 2026) says only that two categories are "concatenated with a slash between them",
+with nothing on their order.
+
+**Why.** On the measured build every fleet that is not hosted has all its working satellites in one group; only QZSS
+names two (each satellite is `NAV/COM`). Counting every category ties it 6 to 6 and an alphabetical tie-break calls
+it Communications; the first-listed rule calls it Navigation with no tie. GCAT writes `NAV/COM` 38 times and
+`COM/NAV` never. The list keeps what the single value would lose: Weather is 220 working satellites by the list
+against 157 by first-listed category (Spire's 61 `COM/MET-RO` satellites).
+
+**Rejected.** A hand-written purpose per fleet (the seed's `definition_purpose` covers 11 groupings only); a mapping
+model (breaks the bouncer's lineage rules; the master is at its six-parent limit); a split of Communications; ties
+by alphabet, by a fixed order, or left without a group; one group per satellite on the master; an app dataset change
+now.
+
+**Consequences.** Contract changes on three marts (+1, +6, +7 columns); the app exports are unaffected. Counts by
+group from the list add up to more than the number of satellites. A new GCAT code never fails a build: Other, plus
+an emailed warning. Two error-level tests keep the fleet counts equal to the master's. Six of the nine groups have
+no fleet of 10 or more today (Communications 8, Navigation 4, Earth observation 2, plus SARSAT as a hosted system).
+
+**Evidence.** Local build on a copy of the 7 Dec 2026 warehouse (GCAT files of 27 Nov 2026; 16,619 working payloads,
+132 with two categories, 129 in two groups): every new model and test passed; the one error and 15 skips come from a
+table that copy predates. `dbt parse`, dbt-bouncer (3,575 checks) and the pipeline pytest suites passed. Code
+meanings are GCAT's text as landed on 27 Nov, and match the live page read on 12 Dec 2026. Not verified: a build on
+today's warehouse.
+
+## D-089 Each pull request that visitors would notice sets its own version; no "Unreleased" section
+**Status:** Accepted, 2026-12-12 (owner): the rule, and four follow-up points answered the same day (below).
+**Component:** `CHANGELOG.md`, `pyproject.toml`, the PR check `version / version + changelog`
+(`.github/scripts/version_check.py`). Record: [D-089](decisions/D-089-version-per-visible-pr.md). Supersedes D-066
+in part (when the version changes).
+
+**Context.** Every merge of app files deploys at once, but the version was cut by hand per batch (D-066). On 12 Dec
+2026 the Passes feature and more (54 entries) were live yet listed under "Unreleased", and the footer still
+read 2.2.0, cut on 29 Nov. The owner: "What does this even mean in this context considering they're already live on
+the site? I think how changes are documented and assigned to app version needs to be aligned."
+
+**Decision.** The owner chose "Each user-visible PR sets its version": `feature/` sets the next minor number, `fix/`
+the next patch, `major/` the next major, in `pyproject.toml` and `uv.lock`, with its entries under a new dated heading
+at the top of `CHANGELOG.md`. No `[Unreleased]` section. `docs/`, `test/`, `chore/` and `refactor/` PRs set no
+version and add one dated line to a `## Maintenance` list at the end of the changelog. A PR check enforces the
+version rules for PRs whose files reach the app. 2.3.0 is cut from everything that was Unreleased.
+
+**Why.** Merging is releasing, so the version in the footer should be the version that is live, and nothing that is
+live should be called unreleased.
+
+**Rejected.** Dated releases without version numbers (the footer and citations lose a short name for what is live);
+a routine release cut (changes stay "unreleased but live" between cuts).
+
+**Consequences.** Many small version numbers. Two open PRs can pick the same number: the first to merge keeps it,
+and the second, which must be up to date with `main` to merge, fails the check and takes the next. The check is
+required only once the owner adds it to the `protect-main` ruleset.
+
+**Follow-up points, answered by the owner on 12 Dec 2026.** A heading date that is not the merge day: "Warn only"
+(CI fails only on an impossible date). Notes for PRs without a version: "A 'Maintenance' list" in the changelog
+(chosen over the draft's recommendation of none): one section below every version heading, one dated line per PR,
+newest first, no version numbers, never read as a version. A pipeline change visitors notice takes a version:
+"Yes". Automatic tags (`merge.yml` tags `v<version>` after a successful deploy): "Keep". Still open: whether CI
+should require the Maintenance line; it does not.
+
+**Evidence.** `pipeline/ingestion/tests/test_version_check.py`, `test_pr_changes.py`, `tests/app/test_version.py`.
+The workflows have not run: they cannot run locally.

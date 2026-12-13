@@ -108,7 +108,8 @@ Constellations and satellite systems combine these groups with GCAT's programme 
 sourced definitions CelesTrak lacks (`transform/seeds/manual_satellite_grouping.csv`, D-047).
 The stage reports `skipped` with the reason and never fails the run. A refusal that lasts 3 days shows as the
 `celestrak` source's freshness warning (emailed, D-037); a group CelesTrak lists that the config doesn't know is a
-warn-severity dbt check (`assert__stg__celestrak__gp_group_index__groups_in_config`). The shared HTTP rules live in
+warn-severity dbt check (`assert__stg__celestrak__gp_group_index__groups_in_config`); a GCAT mission category code that
+no purpose group names is another (`assert__int__jsr__satellite_status__mission_categories_in_purpose_group`, D-088). The shared HTTP rules live in
 `sattrack_ingest/celestrak.py`, for SupGP (plan 4.2) to reuse. After 3 consecutive failed Space-Track logins,
 runs stop trying to log in, so an unattended job can't get the account locked, and keep the last good tracking
 data until the counter in `audit.login_state` (ops database) is reset by hand.

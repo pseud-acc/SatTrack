@@ -1,5 +1,6 @@
 # Shared job: which checks a pull request needs, from the files it changes. Called by pr.yml, which passes each
-# output to its check workflow's required `run` input (app-build, app-tests, app-e2e, pipeline-checks). A check
+# output to its check workflow's required `run` input (app-build, app-tests, app-e2e, pipeline-checks, and
+# reaches_app to version-check). A check
 # told not to run skips its job, and GitHub counts a skipped job as passing for the protect-main required checks.
 #
 # The rules are in .github/scripts/pr_changes.py (tested by pipeline/ingestion/tests/test_pr_changes.py):
@@ -26,6 +27,9 @@ on:
       pipeline:
         description: "true when the PR needs the pipeline tests and dbt checks"
         value: ${{ jobs.decide.outputs.pipeline }}
+      reaches_app:
+        description: "true when merging the PR would deploy the app (merge.yml's rule): the version check applies"
+        value: ${{ jobs.decide.outputs.reaches_app }}
 
 permissions:
   contents: read
@@ -41,6 +45,7 @@ jobs:
       app_tests: ${{ steps.decide.outputs.app_tests }}
       app_e2e: ${{ steps.decide.outputs.app_e2e }}
       pipeline: ${{ steps.decide.outputs.pipeline }}
+      reaches_app: ${{ steps.decide.outputs.reaches_app }}
     steps:
       - name: Check out the rules
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

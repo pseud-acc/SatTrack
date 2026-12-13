@@ -5,19 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## PR Naming Convention
+## How versions work
 
-When creating pull requests, use the following prefixes to indicate the type of change:
+Every merge of app files to `main` goes live on www.sattrackapp.com at once, so a change is released the moment its
+pull request merges. Each pull request that changes what visitors see or use therefore sets its own version (D-089).
+There is no `[Unreleased]` section: nothing in this file is waiting for a release. Work a visitor would not notice
+is listed by date, without a version, under [Maintenance](#maintenance) at the end of this file.
 
-- **`major/`** - Breaking changes that increment MAJOR version (e.g., `major/python-version-update`)
-- **`feature/`** - New features that increment MINOR version (e.g., `feature/satellite-pass-predictor`)
-- **`fix/`** - Bug fixes that increment PATCH version (e.g., `fix/csv-export-encoding`)
-- **`docs/`** - Documentation updates (no version increment)
-- **`refactor/`** - Code refactoring (no version increment unless bug fixes included)
-- **`test/`** - Test additions or updates (no version increment)
-- **`chore/`** - Maintenance tasks (no version increment)
+**The branch prefix says what the pull request does to the version:**
 
-## [Unreleased]
+| Prefix | Use it for | Version | Example |
+|---|---|---|---|
+| `feature/` | Something new that visitors can see or use | MINOR: 2.3.0 → 2.4.0 | `feature/satellite-pass-predictor` |
+| `fix/` | A correction to something visitors see or use | PATCH: 2.3.0 → 2.3.1 | `fix/csv-export-encoding` |
+| `major/` | A change that breaks links, downloads or data that people rely on | MAJOR: 2.3.0 → 3.0.0 | `major/new-link-format` |
+| `docs/`, `test/`, `chore/`, `refactor/` | Nothing a visitor would notice: documentation, tests, upkeep, dependency updates, tidying code, and pipeline, infrastructure or CI work with no effect on the site | None: one line under Maintenance | `chore/update-ci-pins` |
+
+**A `feature/`, `fix/` or `major/` pull request:**
+
+1. Sets `version` in `pyproject.toml` to the next number for its prefix, counted from the version on `main`, and runs
+   `uv lock` so `uv.lock` carries the same number.
+2. Adds a new heading at the top of the list below, `## [x.y.z] - YYYY-MM-DD`, with its entries under `### Added`,
+   `### Changed`, `### Fixed` or `### Removed`, written for a visitor in plain English.
+3. Is checked by CI (`version / version + changelog` in `pr.yml`, rules in `.github/scripts/version_check.py`): the
+   number is the right step up from `main`, the top heading carries that number and a real date, and there is no
+   `[Unreleased]` heading. The check applies when the pull request changes files that reach the app, which a
+   version number always does.
+
+**The date** is the day the pull request merges, which is the day the change goes live. Write the day you expect to
+merge. If it merges on a later day, change the date in the last push before merging; CI warns (without failing) when
+the date is not today's. A date that was missed is left as it is: the footer's build stamp always gives the exact
+commit and day that is live.
+
+**When two open pull requests pick the same number**, the first to merge keeps it. The second can't merge until its
+branch is up to date with `main`; once it is, the check fails because its number is no longer a step up. It takes the
+next number, moves its heading above the one that just merged, sets the date, and pushes again.
+
+**Pull requests that set no version** (`docs/`, `test/`, `chore/`, `refactor/`, and pipeline, infrastructure or CI
+work that visitors won't notice) add one line at the top of the [Maintenance](#maintenance) list at the end of this
+file: `- YYYY-MM-DD: what was done (#PR number)`, dated the day it merges, newest first. They add no version and no
+`## [x.y.z]` heading, and a Maintenance line never stands in for one. The version headings stay the visitor's list:
+anything that reads this file for "what's new" reads those and stops at Maintenance. Dependabot's own pull requests
+add no line; their commits on `main` are the record. If a pull request without a version turns out to change what
+visitors see, it is a `fix/` or a `feature/`: rename the branch and set a version. The same goes for a pipeline
+change that visitors will notice (new or corrected data on the site): it is a `feature/` or `fix/` and sets a version
+like any other.
+
+The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b7c7b · 12 Dec 2026"). The version is
+the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
+version is deployed.
+
+## [2.3.0] - 2026-12-12
+
+The Passes page, re-entry forecasts and history, the flat map, the time bar, Colour by, a page for every object and the CSV download: everything merged since 2.2.0, all of it already live.
 
 ### Added
 - Passes: in **Look now** and **Replay** the satellite keeps the same teardrop shape for the whole pass, grey while it can't be seen and gold (with its glow) once it can, always pointing the way it is going; the ring where it first appears is labelled "appears here"
@@ -34,31 +74,6 @@ When creating pull requests, use the following prefixes to indicate the type of 
 - Your place stays in your browser: it is rounded to about 1 km, never sent to SatTrack's server, never put in a link, and saved on your device only if you tick "Remember on this device". The FAQ has a new topic, "Seeing satellites pass", with how passes are predicted, why only some are visible, how accurate the times are and what the stars mean
 - Data pipeline (D-082, amended 8 Dec 2026): the Passes page's reference data is app data the pipeline publishes like the satellite data: the IANA Time Zone Database (2026f) for the time-zone guess, Natural Earth's populated places (5.1.2) for place names and big-city chips, and NOAA's World Magnetic Model (2025) for Look now's true north, all public domain. Each publisher's file is pinned by version and SHA-256 in the pipeline's config, downloaded once, checked, kept in the warehouse (a failed download keeps the last good copy) and published as the `zones`, `places` and `wmm` datasets, served at `/data/<name>.json`. Without one the page leaves out what it feeds, and Look now says it is using magnetic north. `vendor/cesium.lock` pins code only
 - Passes: places now have names. A place set on the map, with the dials or from your location is called "near <town>" after the nearest city or town within 100 km, and the location screen offers the biggest cities of your time zone's country as one-tap buttons (for the UK: London, Birmingham, Manchester, Leeds, Sheffield, Glasgow). A "Remind me" calendar entry then reads "<satellite> passes near <town>". The names come from Natural Earth's populated places (v5.1.2, about 7,300 places, public domain). The list loads only when the location screen opens and is looked up in your browser: the place is still never sent anywhere. Credited on the Sources page and in the FAQ
-
-### Changed
-- Data (roadmap 7.1, D-084): the app's objects file now carries each object's size from GCAT (J. McDowell): `length_m`, `diameter_m`, `span_m` and `shape`, and an estimate of how bright it looks from 1,000 km when half lit by the Sun, `estimated_standard_magnitude` (lower is brighter), worked out from its length and width with NASA's Orbital Debris Program Office method (a matt sphere reflecting 17.5% of sunlight). It is a rough guide, used only for the Passes page to rank passes and leave faint objects out of its suggestions, and not shown to users for now; objects GCAT gives no size for (most debris) have none. Where GCAT gives a size as 0 m (no size known), the app's files now leave it blank, so the object details and the download show it as unknown. The objects file moves to schema 5. The List View download gains `length_m`, `diameter_m` and `shape` columns. The FAQ's "Seeing satellites pass" answers two new questions: how "Worth looking up" chooses satellites (the space stations, always first, plus those estimated bright enough to see easily, from their size in GCAT; the number isn't shown) and what "All satellites" shows (every object, visible passes only, tonight or 3 days); the answer on why only some passes are visible no longer says SatTrack doesn't know brightness
-- Tracker (roadmap 3.6, D-080): the old Plotly 2D map and the switch that could turn the globe off are removed; the Cesium globe and flat map are the tracker's only maps. Nothing changes for visitors whose browser shows the globe. A browser that can't draw it (no WebGL, or WebGL switched off) now sees a plain message in the map's place saying so and pointing to the List tab, instead of a loading bar that never finished; the map tools aren't shown then, and the list and filters work as usual. The match count now always reads "N of M objects" (every object type), and the `SATTRACK_CESIUM_VIEWER` setting is gone. The server no longer builds propagators for the 2D map's satellite file at start-up. The Content-Security-Policy is unchanged and still report-only
-- Data pipeline (D-078): set up to run every 6 hours, at 03:17, 09:17, 15:17 and 21:17 UTC, where it ran once a day, so the element sets and Space-Track's re-entry forecasts it publishes are at most 6 hours old. GCAT's catalogue, Space-Track's boxscore and CelesTrak's groups are still downloaded once a day. The change takes effect when the scheduler stack is updated in AWS (`infra/aws/README.md`, step 8). The app still loads data only when it starts, so a visitor sees a new run after the app next restarts or wakes; the app's own wording ("updated daily") is unchanged until that is settled
-- Tracker filter panel (D-072): the match count and the active-filter chips sit at the top, then three tabs: Filter (object type, status, orbit and More filters, with a badge counting what you changed), Colour and Find (the satellite search). On phones the panel's top is a bar over the globe with the count, a colour button and Filters, and the filters open as a sheet over the bottom of the screen so the globe stays in view as you change them; Done closes it
-- Globe time bar (D-070): the controls are now one player row on every device: skip back a day, play/pause and skip forward a day, then the LIVE badge, the clock and Speed. Tap the clock (or a skip) to open a tape marked in clock times and slide it to any time within a day of now; a skip moves exactly a day ("same time tomorrow"). The speeds sit behind the fast-forward button, and UTC / Local beside the tape. Everything starts folded. This replaces the ±1 day slider and the "Time controls" button on phones
-- Orbit classes (D-067): objects are now sorted into five classes by how long one lap of the Earth takes, with the edges and codes of GCAT (J. McDowell) and the names of NASA Earth Observatory: LEO, Low Earth orbit (under 2 h 7 min); MEO, Medium Earth orbit (to 23 h); GSO, Geosynchronous orbit (23 to 25 h, tilted or drifting); GEO, Geostationary orbit (GCAT's rule: a day's period, tilt up to 3°, near-circular); and VHEO, Very high Earth orbit (over 25 h), which replaces HEO. "Highly elliptical" is no longer a class: those orbits swing far out and back, so they now count in the class their period puts them in, and the details card, the satellite page and the List View's new Shape column say "Highly elliptical" when it applies (eccentricity 0.50 or more). It is not a filter. Compared with before, 141 of the 32,631 objects in orbit (60 working) change class (28 Nov 2026 data), 27 of them (2 working) because Low Earth orbit now ends at 2 h 7 min instead of 2 h 8 min
-- The orbit filter's buttons read LEO · MEO · GSO · GEO · VHEO, each with a hover card giving the full name, height and rule; its label is "Orbit". The buttons no longer get cut off or make the control taller than the Status control
-- Downloads: the CSV's `orbit_class` column (and the app data file's `OrbitClass`) keeps the codes, but `HEO` is now `VHEO` and some objects move class under the new edges; the CSV has a new `flag_highly_elliptical` column (1 or 0); a note at the top of the file explains both
-- Tracker links made before the change with `?orbit=HEO` still work: they open VHEO
-- Explore: the Orbits view shows geostationary and geosynchronous satellites as one ring with a caption explaining the difference, and says how many objects fly highly elliptical orbits; the FAQ's orbit question explains the five classes and their sources
-
-### Fixed
-- Phones: choosing a page in the menu (☰) now closes the menu; it used to stay open over the new page, so going anywhere took three taps
-- Tracker: the globe's zoom buttons (+ and −) sat halfway down the left edge, where a long colour key (Colour by System, Constellation, Owner or Operator) covered them. They now sit under the status box, top left, on laptops, phones and in full screen, and the key keeps to the bottom of the same column, so the two can't overlap
-- Re-entries page (D-075): the list now holds every re-entry of the last 12 months, not just the newest 40 (10 on a phone): filter by type and by how they came down (with counts), and "Show more" adds the next 40 (10 on a phone), with a line saying how many are shown of how many match
-- Re-entries page (D-075): GCAT's exact wording for each way of coming down is now printed under its description instead of in a hover card, which phones could not open; each count and its percentage sit together in large text; in the time-in-orbit chart the row names (payloads, rocket bodies, debris) take their colour from the key
-- Plain `http://` addresses now redirect to `https://` (D-074), keeping the page and any link settings, so nobody browses the site over an unencrypted connection; before, `http://www.sattrackapp.com/` was served as is
-- New data shows up without a redeploy (roadmap 4.1, D-069): the site checks for a newly published data run every 5 minutes and switches to it, so new data files (such as the re-entry datasets of 30 Nov 2026, which answered "not found" until the next deploy) and the "Data updated" time in the top bar follow the pipeline. A run that is incomplete or breaks its data contract is ignored and the last good data stays in service. A page already open keeps the data it loaded until it is reloaded
-- The web server runs 8 threads per worker instead of 4 (D-068), so a few slow downloads of the data files can no longer hold up other visitors whose requests reach the same worker
-- Tracker on phones: the open details card now scrolls when swiped from the satellite's name; folded to its name, the card's pill sits beside the colour key instead of over it; and in full screen the time bar and credits keep clear of the screen's rounded corners
-- Share links: the details card's Link and Cite copied the home page's address, so a shared link opened the home page with nothing selected. They now copy the tracker's address, which opens the globe with the object selected. Links copied before the fix are forwarded to the tracker, so they work too
-
-### Added
 - Tracker: the views are now the tabs **Globe | Flat map | List**, each with its icon (roadmap 3.5, D-079). The flat map is the same globe laid flat: the same objects, colours, filters, selection and time. It opens filling the screen from top to bottom, zooms out to the whole world and stops at the poles. On it, the line drawn for an object is its ground track (the path it passes over), and Follow slides the map under the object and leaves the zoom to you. The old 2D View tab is gone
 - Tracker: zoom, Reset view and Full screen are icons at the end of the tabs' row instead of buttons on the globe, so nothing but the colour key covers the map; full screen keeps the row, so switching views is one tap there too. On phones there are no zoom buttons: pinch to zoom
 - Tracker: an **Only this** button on an object's details card hides every other object, on the globe and on the flat map, and draws its ground track; press it again or close the card to bring the others back
@@ -77,10 +92,31 @@ When creating pull requests, use the following prefixes to indicate the type of 
 - The orbit line, the ground track, the details card's height and speed and the age of the orbit data all follow the time shown; Follow switches off above 100× (the camera would circle the Earth in seconds) and says so
 
 ### Changed
+- Wording: the FAQ, the About page and the re-entry forecast pages now say the data is collected every six hours (they said once a day; the schedule has been six-hourly since 10 Dec 2026, D-078). Owners, operators and other catalogue details are still collected once a day, and the FAQ says so
+- Infrastructure: the `sattrack-core` template's `RawHistoryDays` default is 400, matching the live stack since the D-087 stopgap of 12 Dec 2026 (was 91), so a deploy with defaults no longer shortens how long raw copies are kept
+- Data (roadmap 7.1, D-084): the app's objects file now carries each object's size from GCAT (J. McDowell): `length_m`, `diameter_m`, `span_m` and `shape`, and an estimate of how bright it looks from 1,000 km when half lit by the Sun, `estimated_standard_magnitude` (lower is brighter), worked out from its length and width with NASA's Orbital Debris Program Office method (a matt sphere reflecting 17.5% of sunlight). It is a rough guide, used only for the Passes page to rank passes and leave faint objects out of its suggestions, and not shown to users for now; objects GCAT gives no size for (most debris) have none. Where GCAT gives a size as 0 m (no size known), the app's files now leave it blank, so the object details and the download show it as unknown. The objects file moves to schema 5. The List View download gains `length_m`, `diameter_m` and `shape` columns. The FAQ's "Seeing satellites pass" answers two new questions: how "Worth looking up" chooses satellites (the space stations, always first, plus those estimated bright enough to see easily, from their size in GCAT; the number isn't shown) and what "All satellites" shows (every object, visible passes only, tonight or 3 days); the answer on why only some passes are visible no longer says SatTrack doesn't know brightness
+- Tracker (roadmap 3.6, D-080): the old Plotly 2D map and the switch that could turn the globe off are removed; the Cesium globe and flat map are the tracker's only maps. Nothing changes for visitors whose browser shows the globe. A browser that can't draw it (no WebGL, or WebGL switched off) now sees a plain message in the map's place saying so and pointing to the List tab, instead of a loading bar that never finished; the map tools aren't shown then, and the list and filters work as usual. The match count now always reads "N of M objects" (every object type), and the `SATTRACK_CESIUM_VIEWER` setting is gone. The server no longer builds propagators for the 2D map's satellite file at start-up. The Content-Security-Policy is unchanged and still report-only
+- Data pipeline (D-078): set up to run every 6 hours, at 03:17, 09:17, 15:17 and 21:17 UTC, where it ran once a day, so the element sets and Space-Track's re-entry forecasts it publishes are at most 6 hours old. GCAT's catalogue, Space-Track's boxscore and CelesTrak's groups are still downloaded once a day. The change takes effect when the scheduler stack is updated in AWS (`infra/aws/README.md`, step 8). The app still loads data only when it starts, so a visitor sees a new run after the app next restarts or wakes; the app's own wording ("updated daily") is unchanged until that is settled
+- Tracker filter panel (D-072): the match count and the active-filter chips sit at the top, then three tabs: Filter (object type, status, orbit and More filters, with a badge counting what you changed), Colour and Find (the satellite search). On phones the panel's top is a bar over the globe with the count, a colour button and Filters, and the filters open as a sheet over the bottom of the screen so the globe stays in view as you change them; Done closes it
+- Globe time bar (D-070): the controls are now one player row on every device: skip back a day, play/pause and skip forward a day, then the LIVE badge, the clock and Speed. Tap the clock (or a skip) to open a tape marked in clock times and slide it to any time within a day of now; a skip moves exactly a day ("same time tomorrow"). The speeds sit behind the fast-forward button, and UTC / Local beside the tape. Everything starts folded. This replaces the ±1 day slider and the "Time controls" button on phones
+- Orbit classes (D-067): objects are now sorted into five classes by how long one lap of the Earth takes, with the edges and codes of GCAT (J. McDowell) and the names of NASA Earth Observatory: LEO, Low Earth orbit (under 2 h 7 min); MEO, Medium Earth orbit (to 23 h); GSO, Geosynchronous orbit (23 to 25 h, tilted or drifting); GEO, Geostationary orbit (GCAT's rule: a day's period, tilt up to 3°, near-circular); and VHEO, Very high Earth orbit (over 25 h), which replaces HEO. "Highly elliptical" is no longer a class: those orbits swing far out and back, so they now count in the class their period puts them in, and the details card, the satellite page and the List View's new Shape column say "Highly elliptical" when it applies (eccentricity 0.50 or more). It is not a filter. Compared with before, 141 of the 32,631 objects in orbit (60 working) change class (28 Nov 2026 data), 27 of them (2 working) because Low Earth orbit now ends at 2 h 7 min instead of 2 h 8 min
+- The orbit filter's buttons read LEO · MEO · GSO · GEO · VHEO, each with a hover card giving the full name, height and rule; its label is "Orbit". The buttons no longer get cut off or make the control taller than the Status control
+- Downloads: the CSV's `orbit_class` column (and the app data file's `OrbitClass`) keeps the codes, but `HEO` is now `VHEO` and some objects move class under the new edges; the CSV has a new `flag_highly_elliptical` column (1 or 0); a note at the top of the file explains both
+- Tracker links made before the change with `?orbit=HEO` still work: they open VHEO
+- Explore: the Orbits view shows geostationary and geosynchronous satellites as one ring with a caption explaining the difference, and says how many objects fly highly elliptical orbits; the FAQ's orbit question explains the five classes and their sources
 - The globe's status box shows the count only ("16,603 objects shown"); the time moved to the time bar
 - The orbit and ground-track lines are redrawn as the satellite moves along rather than every second, and the orbit line turns with the Earth in between, so it stays on its satellite
 
 ### Fixed
+- Phones: choosing a page in the menu (☰) now closes the menu; it used to stay open over the new page, so going anywhere took three taps
+- Tracker: the globe's zoom buttons (+ and −) sat halfway down the left edge, where a long colour key (Colour by System, Constellation, Owner or Operator) covered them. They now sit under the status box, top left, on laptops, phones and in full screen, and the key keeps to the bottom of the same column, so the two can't overlap
+- Re-entries page (D-075): the list now holds every re-entry of the last 12 months, not just the newest 40 (10 on a phone): filter by type and by how they came down (with counts), and "Show more" adds the next 40 (10 on a phone), with a line saying how many are shown of how many match
+- Re-entries page (D-075): GCAT's exact wording for each way of coming down is now printed under its description instead of in a hover card, which phones could not open; each count and its percentage sit together in large text; in the time-in-orbit chart the row names (payloads, rocket bodies, debris) take their colour from the key
+- Plain `http://` addresses now redirect to `https://` (D-074), keeping the page and any link settings, so nobody browses the site over an unencrypted connection; before, `http://www.sattrackapp.com/` was served as is
+- New data shows up without a redeploy (roadmap 4.1, D-069): the site checks for a newly published data run every 5 minutes and switches to it, so new data files (such as the re-entry datasets of 30 Nov 2026, which answered "not found" until the next deploy) and the "Data updated" time in the top bar follow the pipeline. A run that is incomplete or breaks its data contract is ignored and the last good data stays in service. A page already open keeps the data it loaded until it is reloaded
+- The web server runs 8 threads per worker instead of 4 (D-068), so a few slow downloads of the data files can no longer hold up other visitors whose requests reach the same worker
+- Tracker on phones: the open details card now scrolls when swiped from the satellite's name; folded to its name, the card's pill sits beside the colour key instead of over it; and in full screen the time bar and credits keep clear of the screen's rounded corners
+- Share links: the details card's Link and Cite copied the home page's address, so a shared link opened the home page with nothing selected. They now copy the tracker's address, which opens the globe with the object selected. Links copied before the fix are forwarded to the tracker, so they work too
 - A GCAT date written with a lower-case month (`2026 nov 21 1802`, the re-entry of Starlink 1465) is now read like any other; before, the date was left empty.
 
 ## [2.2.0] - 2026-11-29
@@ -260,3 +296,14 @@ The Cesium globe, the redesigned filter panel, the new home page, Explore pages 
 ### Fixed
 - Filter toggle drop-down functionality
 - Mobile zoom interactions
+
+## Maintenance
+
+Work a visitor would not notice: documentation, tests, upkeep, tidying code, and pipeline, infrastructure and CI
+changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
+numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
+maintenance is in the versions above and in the commits on `main`.
+
+- 2026-12-12: Purpose groups from GCAT's mission category in the pipeline: a list of groups per satellite on the master, and each fleet's majority group, counts and hosted flag on the constellation and system tables; marts only, nothing on the site changes yet (D-088, Proposed) (#154)
+- 2026-12-12: Roadmap records the owner's direction: the look refresh has no fixed date, the close-approach quality bar, a semantic layer and page index before Search or ask, and the move to a Basic dyno (#157)
+- 2026-12-12: Each pull request that visitors would notice now sets its own version, and a check on the pull request confirms it; 2.3.0 was cut from everything that was live but still listed as "Unreleased"; this list started (D-089) (#156)

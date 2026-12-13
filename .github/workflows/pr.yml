@@ -8,6 +8,10 @@
 # GitHub counts a skipped job as passing for the required checks, so the ruleset is unchanged. If the file list
 # can't be read, every check runs. merge.yml always runs every check before a deploy.
 #
+# "version / version + changelog" (D-089, not a required check unless the owner adds it): a feature/, fix/ or major/
+# PR whose files reach the app must set the next version in pyproject.toml and a dated heading for it at the top of
+# CHANGELOG.md, with no [Unreleased] heading. It runs only on PRs: on main there is nothing to compare with.
+#
 # Public-repo rules: `pull_request` only (never pull_request_target), so a fork's PR gets a read-only token
 # and no secrets, and runs only after approval (Settings -> Actions: all external contributors). No secrets,
 # no AWS, no artifacts or caches; actions pinned to full commit SHAs from the repo allow-list.
@@ -60,3 +64,10 @@ jobs:
     uses: ./.github/workflows/pipeline-checks.yml
     with:
       run: ${{ needs.changes.outputs.pipeline == 'true' }}
+
+  version:
+    name: version
+    needs: changes
+    uses: ./.github/workflows/version-check.yml
+    with:
+      run: ${{ needs.changes.outputs.reaches_app == 'true' }}
