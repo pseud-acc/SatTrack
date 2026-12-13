@@ -331,7 +331,7 @@ a.sattrack-select-passes { border-color: var(--st-control); }
    in/out"); Reset view and Full screen stay, at a full touch size */
 @media (hover: none) and (pointer: coarse) {
   #sattrack-zoom-in, #sattrack-zoom-out, .sattrack-tabtools-sep { display: none; }
-  .sattrack-tabtools .sattrack-tabtool { width: 34px; height: 32px; }
+  .sattrack-tabtools .sattrack-tabtool { width: 36px; height: 36px; }   /* finger-sized (tests/e2e/test_zoom_clear_of_key.py) */
 }
 @media (max-width: 600px) {
   .sattrack-tabtools { gap: 2px; padding: 0; }
@@ -377,6 +377,13 @@ body.st-fullwindow .st-credits { display: none; }
 }
 /* The bar floats on the globe (look refresh): the canvas runs under it to the bottom edge. Pointing at the bar never
    points at a satellite: the bar takes the pointer. */
+/* Away from live the line gains "x hours behind" and Go live: the bar widens so that it stays one line on a laptop
+   (D-070), about 790 px; on phones it takes all but 6 px a side, so the player row stays one line at 360 and 390 px
+   with text at 115% (outside full screen, where the corners' room is kept instead) */
+.sattrack-timebar:not([data-state="live"]) { width: min(800px, calc(100% - 2 * var(--st-edge, 10px))); }
+@media (max-width: 600px) {
+  body:not(.st-fullwindow) .sattrack-timebar { width: calc(100% - 12px); }
+}
 .sattrack-timebar-main, .sattrack-timebar-row {
   display: flex; align-items: center; gap: var(--st-2); min-width: 0;
   padding: 3px 6px;

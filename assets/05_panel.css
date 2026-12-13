@@ -123,7 +123,7 @@
   cursor: pointer;
   text-align: center;
 }
-.st-seg .dash-options-list-option:first-child { border-left: 0; }
+.st-seg .dash-options-list-option:first-child { border-left-color: transparent; }   /* kept, unseen: equal widths (Status) */
 /* Labels of different lengths (the orbit control, D-067): each button as wide as its label needs, the rest shared */
 .st-seg-fit .dash-options-list-option { flex: 1 1 auto; }
 .st-seg .dash-options-list-option-wrapper {

@@ -142,6 +142,12 @@
 /* The list sits clear of the rail (left) and the view switch (top) */
 .st-list-pane { --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 124px));
   padding: 58px var(--st-edge) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 10px); }
+/* With the filter drawer open the list moves over beside it, so the drawer never covers the list or its Download
+   button (the drawer floats over the globe, but the list is read and used while filtering). Phones: the drawer is a
+   sheet at the bottom instead. */
+@media (min-width: 768px) {
+  body.st-drawer-open .st-list-pane { padding-left: calc(var(--st-edge) + var(--st-rail-w) + 6px + var(--st-drawer-w) + 10px); }
+}
 
 /* ---- View switch (app/layouts/components/visualization_area.py) ------------------------------------------------ */
 /* Globe | Flat map | List and the map tools (zoom, reset view, full screen: static/viewer/viewer.js puts them at the

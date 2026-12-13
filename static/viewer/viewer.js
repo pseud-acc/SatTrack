@@ -380,7 +380,7 @@ class Viewer {
     scene.imageryLayers.layerAdded.addEventListener(darken);
     this.skies = {};   // the sky boxes made so far, by choice (applyLook)
     try { scene.sun = new Cesium.Sun(); } catch (e) { /* no Sun is not an error: the globe still works */ }
-    this.applyLook();
+    this.applyLook(false);   // day and night and the rim now; the pictures once the first positions are drawn
     S.webgl = (() => { try { const gl = this.widget.scene.context._gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
     S.marks.viewer = performance.now();
@@ -461,6 +461,9 @@ class Viewer {
     this.apply(this.simTime());
     scene.requestRender();
     S.marks.firstPositions = performance.now();
+    // The sky, the city lights and the Moon are pictures (about 0.2 to 3.4 MB): fetched only now, so they never hold
+    // up the first positions or count against the start-up budget (D-042; tests/e2e/test_viewer.py)
+    this.applyLook(true);
     this.stage(4);
     try {
       const mod = await this.selectionModule;
@@ -483,8 +486,9 @@ class Viewer {
 
   simTime() { return this.Cesium.JulianDate.toDate(this.widget.clock.currentTime).getTime(); }
 
-  // Day and night, the sky, the city lights, the Moon and the rim of air (once, when the globe starts)
-  applyLook() {
+  // Day and night and the rim of air (pictures false: when the globe starts), then the sky, the city lights and the
+  // Moon (pictures true: once the first positions are drawn)
+  applyLook(pictures = true) {
     if (!this.widget || this.widget.isDestroyed()) return;
     const scene = this.widget.scene, globe = scene.globe, Cesium = this.Cesium;
     globe.enableLighting = true;
@@ -492,7 +496,7 @@ class Viewer {
     S.nightShade = NIGHT_SHADE;
     globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13;
     globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
-    try {
+    if (pictures) try {
       if (!scene.skyBox || !this.skyFolder) {
         this.skyFolder = narrowScreen() ? "nasa-1k" : "nasa-2k";
         const face = (f) => `${SKY_URL}${this.skyFolder}/${f}.jpg`;
@@ -505,7 +509,7 @@ class Viewer {
     S.skyShown = scene.skyBox ? "nasa" : "off";
     S.skyFolder = scene.skyBox ? this.skyFolder : null;
     // City lights: a layer seen on the night side only
-    try {
+    if (pictures) try {
       if (!this.lightsLayer) {
         const small = narrowScreen() || Cesium.ContextLimits.maximumTextureSize < 5400;
         S.lightsFile = LIGHTS_URL + (small ? "phone" : "wide") + ".png";
@@ -525,7 +529,7 @@ class Viewer {
     // The Moon in its true place (Cesium's own), drawn three times its true size so it can be seen (owner, 12 Dec 2026:
     // "x3 is better"); the unlit part glows faintly, so the disc can be found near new Moon
     try {
-      if (!scene.moon) {
+      if (pictures && !scene.moon) {
         const r = Cesium.Ellipsoid.MOON.radii;
         scene.moon = new Cesium.Moon({ textureUrl: SKY_URL + "moon.jpg", onlySunLighting: true,
                                        ellipsoid: new Cesium.Ellipsoid(r.x * 3, r.y * 3, r.z * 3) });
@@ -539,7 +543,7 @@ class Viewer {
                     "  return material;\n}" } });
         } catch (e) { S.moonError = String(e); }
       }
-      scene.moon.show = true;
+      if (scene.moon) scene.moon.show = true;
       // the soft rim (RIM_SHADER), on the globe only
       if (!this.rimStage) {
         this.rimStage = scene.postProcessStages.add(new Cesium.PostProcessStage({ name: "sattrack_rim", fragmentShader: RIM_SHADER,
@@ -634,7 +638,7 @@ class Viewer {
       box.replaceChildren();
       if (heading) {
         const title = el("button", "st-key-title");
-        title.type = "button"; title.title = "Show or hide the colour key";
+        title.type = "button"; title.id = "sattrack-key-toggle"; title.title = "Show or hide the colour key";
         const words = el("span");
         words.append(el("span", "st-key-by", "Coloured by "), document.createTextNode(COLOUR_BY[mode].title));
         title.append(words);
@@ -1131,6 +1135,7 @@ class Viewer {
       this.keyEl.classList.toggle("is-folded", this.keyFolded);
       const t = this.keyEl.querySelector(".st-key-title");
       if (t) t.setAttribute("aria-expanded", String(!this.keyFolded));
+      S.keyFolded = this.keyFolded;
     });
     // One column down the left edge (status box, zoom, key at the foot): they stack, never overlap (viewer.css)
     const corner = el("div", "sattrack-viewer-corner");
