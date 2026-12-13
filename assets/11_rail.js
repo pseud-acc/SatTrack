@@ -58,8 +58,8 @@
   function sheetNeed() {
     var drawer = document.getElementById("tool-drawer"), tab = body.dataset.drawer;
     if (!drawer || !tab || !drawer.offsetParent) return;
-    var pane = document.getElementById("panel-pane-" + tab), first = tab === "filter" ? document.getElementById("type-filter") : null;
-    if (!first && pane) for (var c = pane.firstElementChild; c; c = c.nextElementSibling) { if (c.offsetHeight) { first = c; break; } }
+    // the first thing to show whole: Filter's Type group, Colour's first choice, Find's search box
+    var first = document.getElementById({ filter: "type-filter", colour: "colour-by-status", find: "sat-search" }[tab]);
     if (!first) return;
     var y = topIn(first, drawer);
     if (y === null) return;

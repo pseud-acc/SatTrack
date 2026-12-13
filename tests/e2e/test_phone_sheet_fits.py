@@ -7,7 +7,7 @@ never taller than the visible screen, its bottom on the visible bottom; More mak
 
 For each phone size (412x915, 390x844, 375x667, 360x800, 360 with 115% text, landscape 740x360), in the page and in
 full screen, and for each pane: the sheet's bottom is at or above the visible bottom, its top is on screen, and the
-pane's first group is wholly visible. The visible screen is then made shorter with the sheet open (as when Android's
+pane's first control is wholly visible (Filter's Type group, Colour's first choice, Find's search box). The visible screen is then made shorter with the sheet open (as when Android's
 URL bar comes back) and the sheet follows.
 """
 import pytest
@@ -17,8 +17,7 @@ from tests.e2e.test_viewer import wait_until
 SIZES = [((412, 915), 1), ((390, 844), 1), ((375, 667), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
 
 FITS = """(tab) => { const s = document.getElementById('tool-drawer'), r = s.getBoundingClientRect(), vv = window.visualViewport;
-  const pane = document.getElementById('panel-pane-' + tab);
-  let first = tab === 'filter' ? document.getElementById('type-filter') : [...pane.children].find((c) => c.offsetHeight);
+  const first = document.getElementById({ filter: 'type-filter', colour: 'colour-by-status', find: 'sat-search' }[tab]);
   const f = first.getBoundingClientRect(), bottom = vv.offsetTop + vv.height;
   return { top: r.top, bottom: r.bottom, vvBottom: bottom, height: r.height, vvh: vv.height,
            first: [first.id || first.className, f.top, f.bottom], scrolled: s.scrollTop }; }"""

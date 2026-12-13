@@ -33,7 +33,7 @@
 /* Sources (owner's pick, round 12, 13 Dec 2026: option B): the (i) tool in the view strip opens the credits. Phones:
    a sheet from the bottom over a dimmed globe; laptops: a popover under the strip at the right. In #globe, so full
    screen keeps it. Closes with its x, Esc or a press outside (viewer.js setSources). */
-.sattrack-sources-scrim { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .45); }
+.sattrack-sources-scrim { position: absolute; inset: 0; z-index: 20; background: var(--st-shadow); }   /* the dim behind the sheet: the shadow token */
 .sattrack-sources {
   position: absolute; z-index: 21; right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px));
   top: calc(var(--st-strip-b, 48px) + var(--st-under, 8px)); width: min(380px, calc(100% - 2 * var(--st-edge, 10px)));
@@ -58,7 +58,7 @@
 @media (min-width: 577px) { .sattrack-sources-scrim { display: none; } }   /* a popover: nothing dimmed */
 @media (max-width: 576px) {
   .sattrack-sources { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 62%;
-    border-width: 1px 0 0; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .45);
+    border-width: 1px 0 0; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px var(--st-shadow);
     padding-bottom: env(safe-area-inset-bottom, 0px); }
   .sattrack-sources-head { padding-top: var(--st-4); }
   .sattrack-sources-grab { display: block; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
