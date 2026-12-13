@@ -80,7 +80,8 @@ wherever it shows Space-Track data, and so must anything built from it.
 Software the app relies on: [Dash](https://dash.plotly.com/) and Dash Bootstrap Components,
 [CesiumJS](https://cesium.com/platform/cesiumjs/) (Apache-2.0) for the globe,
 [satellite.js](https://github.com/shashwatak/satellite-js) (MIT) and [sgp4](https://pypi.org/project/sgp4/) for
-positions, [dbt](https://www.getdbt.com/) on [DuckDB](https://duckdb.org/) for the pipeline.
+positions, [dbt](https://www.getdbt.com/) on [DuckDB](https://duckdb.org/) for the pipeline. Every component's
+licence and credit is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## How it works
 
@@ -199,7 +200,8 @@ helpers. The pipeline's checks (ingestion tests, dbt parse, the dbt style rules)
 
 ## Contributing
 
-Issues and pull requests are welcome.
+Issues and pull requests are welcome. Before your first pull request can merge, sign the
+[Contributor Licence Agreement](CLA.md) with one comment: [CONTRIBUTING.md](CONTRIBUTING.md) explains how and why.
 
 - **Branch names** start with the kind of change: `feature/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`,
   or `major/` for a breaking change. One focused change per pull request.
@@ -225,10 +227,20 @@ Thanks to the publishers whose open data makes the app possible: USSPACECOM and 
 
 ## Licence
 
-There is no licence file yet, so the code is currently "all rights reserved". Choosing an open-source licence and
-adding third-party notices is a planned task (roadmap 3.7). `pyproject.toml` still names MIT from an earlier
-version; treat that as a placeholder, not a grant. Until the licence lands, please open an issue before reusing the
-code.
+```
+Copyright (C) 2026 Francis Obiora Nwobu
+SPDX-License-Identifier: AGPL-3.0-only
+```
 
-The data is not covered by the code's licence: see [Data sources and credits](#data-sources-and-credits) for each
-publisher's terms.
+- **Code:** the [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0-only). If you run a modified
+  version for other people over a network, the licence requires you to offer them its source code. The live site's
+  About page links to the source of the exact build it is running.
+- **Documentation** written for SatTrack (the READMEs, `docs/` and the column definitions): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Data** is not covered by either licence: see [Data sources and credits](#data-sources-and-credits) for each
+  publisher's terms (Space-Track's user agreement and citation, GCAT's CC BY 4.0, CelesTrak's credit).
+- **Third-party software, fonts and images** keep their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Contributions** are made under the [Contributor Licence Agreement](CLA.md), signed with one comment on your first
+  pull request: see [CONTRIBUTING.md](CONTRIBUTING.md). The decision and its reasons are D-036 in
+  [docs/DECISIONS.md](docs/DECISIONS.md).
+
+The notice is also in [NOTICE.md](NOTICE.md).

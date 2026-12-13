@@ -48,6 +48,7 @@ Read the records a feature touches before scoping it.
 | [D-033](#d-033-filterable-fields-are-hand-picked-types-values-and-labels-generated-from-dbt) | Filterable fields are hand-picked; types, values and labels generated from dbt | Accepted | 2026-11-22 | [record](decisions/D-033-filter-spec-allowlist-generated-schema.md) |
 | [D-034](#d-034-one-set-of-conformance-cases-for-every-filter-spec-implementation) | One set of conformance cases for every filter spec implementation | Accepted | 2026-11-22 | [record](decisions/D-034-filter-spec-shared-conformance-cases.md) |
 | [D-035](#d-035-the-servers-sidebar-filters-the-objects-dataset-no-fallback) | The server's sidebar filters the objects dataset; no fallback | Accepted | 2026-11-22 | [record](decisions/D-035-sidebar-filters-the-objects-dataset.md) |
+| [D-036](#d-036-licence-agpl-30-only-with-a-contributor-agreement-signed-through-cla-assistant-lite) | Licence: AGPL-3.0-only, with a contributor agreement signed through CLA Assistant Lite | Accepted | 2026-12-13 | [record](decisions/D-036-licence-agpl-and-cla.md) |
 | [D-037](#d-037-pipeline-warnings-email-a-summary-without-failing-the-run) | Pipeline warnings email a summary without failing the run | Accepted | 2026-11-23 | [record](decisions/D-037-pipeline-warnings-email-without-failing.md) |
 | [D-038](#d-038-fetch-the-self-hosted-viewer-files-in-the-buildpacks-binpost_compile-hook) | Fetch the self-hosted viewer files in the buildpack's `bin/post_compile` hook | Accepted | 2026-11-24 | [record](decisions/D-038-vendor-fetch-in-post-compile-hook.md) |
 | [D-039](#d-039-celestrak-groups-at-most-once-a-day-and-no-request-for-20-hours-after-a-refusal) | CelesTrak groups: at most once a day, and no request for 20 hours after a refusal | Accepted | 2026-11-23 | [record](decisions/D-039-celestrak-group-fetch-cadence.md) |
@@ -567,6 +568,39 @@ At start-up the app builds a filter table from the `objects` dataset and the sid
 `satcat_id`: no name mapping. Measured on the full export: 0.86 s, ~81 MB peak and ~15 MB kept per worker. A missing
 or bad dataset stops start-up with a `FATAL` log line (and fails CI's build check); there is no fallback. Rejected:
 renaming the CSV's columns until 3.6, and falling back to that. Merged only after production published `objects.json`.
+
+## D-036 Licence: AGPL-3.0-only, with a contributor agreement signed through CLA Assistant Lite
+**Status:** Accepted, 2026-12-13 (owner; roadmap 3.7, PR #165). **Component:** `LICENSE`, `NOTICE.md`,
+`THIRD_PARTY_NOTICES.md`, `CLA.md`, `CONTRIBUTING.md`, `.github/workflows/cla.yml`, the About page. Record:
+[D-036](decisions/D-036-licence-agpl-and-cla.md).
+
+**Context.** The repo had no licence, so the code was "all rights reserved"; `pyproject.toml` named MIT from an
+earlier version. The owner wants the code open, hosted forks to share their changes, and the option of other terms
+later (for example a paid tier) without asking every past contributor again.
+
+**Decision.** Code AGPL-3.0-only ("Copyright (C) 2026 Francis Obiora Nwobu", `SPDX-License-Identifier:
+AGPL-3.0-only` in the README and `NOTICE.md`, no per-file headers); the About page links to the source of the
+running commit (section 13). Documentation CC BY 4.0; third-party material and data keep their own terms. Outside
+contributors sign `CLA.md`, the Harmony Individual CLA v1.0 with outbound Option Five ("any licence", while the
+contribution also stays under the licence in use when it was submitted), adapted under CC BY 3.0, governing law
+England and Wales. Signing through CLA Assistant Lite, pinned to v2.6.1's commit
+`ca4a40a7d1004f18d9960b404b97e5f30a505a08`, signatures on the unprotected orphan branch `cla-signatures`. No company
+CLA for now (employer approval under section 3(c)) and the bot's record as the signature: both **revisit before any
+licence sale**, as is a lawyer's review of the agreement.
+
+**Why.** AGPL is the copyleft that reaches a hosted service. Harmony Option Five states the relicensing right in
+words and promises the AGPL version stays; the Apache ICLA is written for the ASF and relicenses only implicitly.
+
+**Rejected.** MIT or Apache-2.0 (closed hosted copies allowed); GPL-3.0 (no hosted-copy obligation); a DCO (no
+relicensing right); cla-assistant.io (third-party app with repo access, signatures outside the repo).
+
+**Consequences.** No outside PR merges until the CLA check passes; the owner makes it required after merge. The
+workflow needs two owner-approved exceptions before it can run: `pull_request_target` (the only trigger that gives
+fork PRs the write token the action needs; the job never checks out PR code) and `contributor-assistant/github-action`
+on the repo's Actions allow-list. The action is archived: if it breaks, fork it or move to cla-assistant.io.
+
+**Evidence.** AGPL text from gnu.org (sha256 in the record); Harmony and Apache texts; CLA Assistant Lite README;
+the repo's Actions settings; PyPI and Cesium licence metadata in `THIRD_PARTY_NOTICES.md`; `tests/app/test_pages.py`.
 
 ## D-037 Pipeline warnings email a summary without failing the run
 **Status:** Accepted, 2026-11-23. **Component:** the run report and the `notify` job in `pipeline.yml`.
