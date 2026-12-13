@@ -1,11 +1,11 @@
 # D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 
 **Status:** Proposed; the owner decided choices 1 to 6 and the sequencing (choice 8) on 12 Dec 2026 and the mart on
-13 Dec 2026 (see "Owner's decisions"); **part (a), the forward capture, is built in PR #TBD** (see "Part (a) as built");
+13 Dec 2026 (see "Owner's decisions"); **part (a), the forward capture, is built in PR #160** (see "Part (a) as built");
 the backfill (b) is not built; the app's history-file design (choice 7) is its own later decision; the record as a
 whole is not yet accepted ·
 **Date:** 2026-12-12, decisions the same day · **PRs:** #151 (record only. The one infrastructure change
-then was the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call); #TBD (part (a):
+then was the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call); #160 (part (a):
 the capture, the state upload, the template change, not deployed, and the mart)
 **Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
 and its access and lifecycle rules (`infra/aws/sattrack-core.yaml`), the state script (`infra/state/sattrack_state.py`),
@@ -364,7 +364,7 @@ history file below is still an outline and remains its own later decision.
    own.
 5. **Alerts come last.** They read the recent-window mart. What counts as an orbit change is its own decision.
 
-## Part (a) as built (13 Dec 2026, PR #TBD)
+## Part (a) as built (13 Dec 2026, PR #160)
 What was built follows choices 1 to 4 and the owner's decision 9. Where it differs from "How C would work" (choice 4),
 the reason is given.
 

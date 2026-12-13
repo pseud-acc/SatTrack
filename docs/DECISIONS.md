@@ -1791,7 +1791,7 @@ of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 **Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day, and the mart on
-13 Dec 2026 (below); part (a), the forward capture, built in PR #TBD; the backfill is not built; the app's
+13 Dec 2026 (below); part (a), the forward capture, built in PR #160; the backfill is not built; the app's
 history-file design is its own later decision; the record as a whole is not yet accepted.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
@@ -1824,7 +1824,7 @@ built (applied 12 Dec 2026, 91 to 400), and lower it again once the store is see
 Mart (owner, 13 Dec 2026): "90 days, full kept columns": `fct__gp_element_history`, one row per kept element set
 (`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`.
 
-**Part (a) as built (PR #TBD).** Each run writes the sets not kept before to
+**Part (a) as built (PR #160).** Each run writes the sets not kept before to
 `orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet` (write-once, folders by the run's UTC month, so a
 finished month is never touched again). "Not kept before" comes from a list of the last stored landing's GP_IDs in
 the warehouse (`ingest_state.orbit_history_seen_gp_id`), replaced only after the file is written and read back, so a
