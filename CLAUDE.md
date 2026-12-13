@@ -59,6 +59,8 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   One roadmap task per PR, small enough for a week of the owner's time (10 to 15 hours) including review.
 - `main` is protected: merge only through a PR with the required checks green ("app / Heroku build",
   "pipeline / tests + dbt checks"). No manual Heroku test apps; the CI build is Heroku-identical.
+- No outside contributor's PR is merged until the CLA check passes (`CLA.md`, `cla.yml`, D-036). The code is
+  AGPL-3.0-only; update `THIRD_PARTY_NOTICES.md` in any PR that adds, removes or upgrades a vendored component.
 - Merging app files to `main` deploys to Heroku automatically (`merge.yml`). Pipeline-, infra-, test-, CI- and
   docs-only merges don't.
 - Versions (D-089, rule in `CHANGELOG.md` "How versions work"): a PR that changes what visitors see or use sets its
@@ -90,7 +92,8 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
 - `infra/` and `.github/workflows/`: propose changes in the PR description. Don't deploy or change AWS
   resources, GitHub settings or Heroku config without the owner's explicit go-ahead.
 - Actions are pinned to full commit SHAs from the repo's allow-list; workflows use `pull_request`, never
-  `pull_request_target`.
+  `pull_request_target`. One named exception (D-036, pending the owner's go-ahead): `cla.yml` (CLA Assistant Lite)
+  runs on `pull_request_target` to comment on fork PRs and record signatures; it must never check out or run PR code.
 - Public outputs carrying Space-Track fields cite "USSPACECOM via Space-Track.org" and keep the caution that
   public TLEs must not be used for conjunction assessment. GCAT (J. McDowell, planet4589.org) is CC-BY: cite it.
   Take data only from its original publishers; never republish another tracker's compiled data. One recorded
