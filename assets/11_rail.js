@@ -118,13 +118,37 @@
       if (rt !== null) row.style.setProperty("--st-rail-b", (rt + rail.offsetHeight) + "px");
     }
   }
+  // The view strip's tabs keep their names where they fit; where they don't (about 360 px, with the tools), they are
+  // icons only, each name kept as the link's text for screen readers and as its tooltip (owner, 13 Dec 2026).
+  // Measured, not guessed from the width: the labelled strip is laid out, and if it is wider than it shows, icons.
+  function fitStrip() {
+    var strip = document.getElementById("sat-viz-tabs");
+    if (!strip || !strip.offsetParent) return;
+    var links = strip.querySelectorAll(".nav-link.st-tab-ico");
+    for (var i = 0; i < links.length; i++) {
+      var name = links[i].textContent.trim();
+      if (name && links[i].title !== name) links[i].title = name;
+    }
+    var was = strip.classList.contains("is-icons");
+    strip.classList.remove("is-icons");
+    var icons = strip.scrollWidth > strip.clientWidth + 1;
+    if (icons) strip.classList.add("is-icons");
+    if (icons !== was) stack();
+  }
+  var fitQueued = false;
+  function queueFit() {
+    if (fitQueued) return;
+    fitQueued = true;
+    requestAnimationFrame(function () { fitQueued = false; fitStrip(); stack(); });
+  }
   var watched = null, ro = window.ResizeObserver ? new ResizeObserver(stack) : null;
   function watch() {
     var strip = document.getElementById("sat-viz-tabs"), rail = document.getElementById("tool-rail");
     if (ro && strip && strip !== watched) { ro.disconnect(); ro.observe(strip); if (rail) ro.observe(rail); watched = strip; }
-    stack();
+    queueFit();
   }
   new MutationObserver(watch).observe(body, { subtree: true, childList: true });
-  window.addEventListener("resize", stack);
+  window.addEventListener("resize", queueFit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
   watch();
 })();

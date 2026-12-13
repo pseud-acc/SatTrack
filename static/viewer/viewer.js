@@ -158,15 +158,18 @@ const ICON = {
   full: { d: ["M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"], cls: "sattrack-ico-full" },
   exit: { d: ["M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"], cls: "sattrack-ico-exit" },
   filter: { d: ["M4 5h16l-6 8v5l-4 2v-7z"] },
+  info: { d: ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 11v6"] , dot: true },
+  close: { d: ["M6 6l12 12M18 6L6 18"] },
 };
 const SVG_NS = "http://www.w3.org/2000/svg";
-function drawIcon({ d, w = 1.8, cls }) {
+function drawIcon({ d, w = 1.8, cls, dot }) {
   const s = document.createElementNS(SVG_NS, "svg");
   for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: "18", height: "18", fill: "none",
     stroke: "currentColor", "stroke-width": String(w), "stroke-linecap": "round", "stroke-linejoin": "round",
     "aria-hidden": "true" })) s.setAttribute(k, v);
   if (cls) s.setAttribute("class", cls);
   for (const path of d) { const e = document.createElementNS(SVG_NS, "path"); e.setAttribute("d", path); s.append(e); }
+  if (dot) { const c = document.createElementNS(SVG_NS, "circle"); for (const [k, v] of [["cx", "12"], ["cy", "7.6"], ["r", "1.2"], ["fill", "currentColor"], ["stroke", "none"]]) c.setAttribute(k, v); s.append(c); }
   return s;
 }
 const KEEP = 600;                            // timings kept per series
@@ -1069,32 +1072,10 @@ class Viewer {
     panel.setAttribute("aria-label", "Globe status");
     this.statusEl = el("div", "sattrack-viewer-status", "Loading…");
     this.hintEl = el("div", "sattrack-viewer-hint");
-    // Sources (look refresh, 11 Dec 2026): the credits fold to one word in a corner and open on a press, so they are
-    // a small panel on the globe, not a strip under it. The same citation and caution are in the page under the globe.
-    const credits = el("details", "sattrack-viewer-credits");
-    credits.id = "sattrack-sources";
-    credits.append(el("summary", null, "Sources"));
-    for (const [before, name, href, after] of CREDITS) {
-      const line = el("div"), link = el("a", null, name);
-      link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer";
-      line.append(document.createTextNode(before), link, document.createTextNode(after));
-      credits.append(line);
-    }
-    const moonNote = el("div", null, "The Moon is drawn three times its true size so it can be seen.");
-    moonNote.id = "sattrack-moon-note";
-    credits.append(moonNote);
-    // the sky's and the city lights' credits
-    const skyNote = el("div"), skyLink = el("a", null, SKY_CREDIT[1]);
-    skyNote.id = "sattrack-sky-credit";
-    skyLink.href = SKY_CREDIT[2]; skyLink.target = "_blank"; skyLink.rel = "noopener noreferrer";
-    skyNote.append(document.createTextNode(SKY_CREDIT[0]), skyLink, document.createTextNode(SKY_CREDIT[3]));
-    credits.append(skyNote);
-    this.lightsNoteEl = el("div");
-    this.lightsNoteEl.id = "sattrack-lights-credit";
-    const lightsLink = el("a", null, LIGHTS_CREDIT[1]);
-    lightsLink.href = LIGHTS_CREDIT[2]; lightsLink.target = "_blank"; lightsLink.rel = "noopener noreferrer";
-    this.lightsNoteEl.append(document.createTextNode(LIGHTS_CREDIT[0]), lightsLink, document.createTextNode(LIGHTS_CREDIT[3]));
-    credits.append(this.lightsNoteEl);
+    // Sources (owner's pick, round 12, 13 Dec 2026: option B): an (i) button in the view strip, beside Reset view and
+    // Full screen, opens the credits; a sheet from the bottom on phones, a popover under the strip on a laptop. The
+    // Space-Track citation and the conjunction caution come first; the page under the globe repeats them.
+    const credits = this.buildSources();
     // The status line shows only when it has something to say (a slow device, a failed load); the count is in the
     // page header and the colour key (owner, 6 Dec 2026, D-079)
     panel.append(this.statusEl, this.hintEl);
@@ -1122,6 +1103,10 @@ class Viewer {
     const full = this.fullEl = tool("sattrack-fullscreen", [ICON.full, ICON.exit], "Full screen",
       () => this.setFullWindow(!document.body.classList.contains("st-fullwindow")));
     full.setAttribute("aria-pressed", "false");
+    const info = this.sourcesBtn = tool("sattrack-sources-btn", [ICON.info], "Sources and credits",
+      () => this.setSources(this.sourcesEl.hidden));
+    info.setAttribute("aria-haspopup", "dialog"); info.setAttribute("aria-expanded", "false");
+    info.setAttribute("aria-controls", "sattrack-sources");
     this.attachTabTools();
     // The colour key (roadmap 3.13): bottom left, above the time bar
     this.keyEl = el("div", "sattrack-viewer-key st-key");
@@ -1140,7 +1125,7 @@ class Viewer {
     // One column down the left edge (status box, zoom, key at the foot): they stack, never overlap (viewer.css)
     const corner = el("div", "sattrack-viewer-corner");
     corner.append(panel, this.keyEl);
-    this.container.append(corner, credits);
+    this.container.append(corner, ...credits);
     this.onKey = (e) => {
       if (e.key !== "Escape" || !document.body.classList.contains("st-fullwindow")) return;
       if (document.body.classList.contains("st-filters-open")) this.setFilterDrawer(false);
@@ -1157,6 +1142,75 @@ class Viewer {
       else if (document.fullscreenElement && !inFull) document.exitFullscreen().catch(() => {});
     };
     document.addEventListener("fullscreenchange", this.onFullscreen);
+  }
+
+  // The Sources sheet (phones) or popover (laptop): the credit lines grouped Data / Globe, sky and software / Note
+  buildSources() {
+    const line = ([before, name, href, after], id) => {
+      const p = el("p");
+      if (id) p.id = id;
+      p.append(document.createTextNode(before));
+      if (name) {
+        const a = el("a", null, name);
+        a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+        p.append(a, document.createTextNode(after));
+      }
+      return p;
+    };
+    const group = (title, lines) => {
+      const g = el("div", "sattrack-sources-group");
+      g.append(el("h3", null, title), ...lines);
+      return g;
+    };
+    const box = this.sourcesEl = el("div", "sattrack-sources");
+    box.id = "sattrack-sources"; box.hidden = true;
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-labelledby", "sattrack-sources-title");
+    const head = el("div", "sattrack-sources-head");
+    const title = el("h2", null, "Sources");
+    title.id = "sattrack-sources-title"; title.tabIndex = -1;
+    const close = el("button", "st-icon-btn st-icon-btn-close");
+    close.type = "button"; close.id = "sattrack-sources-close"; close.title = "Close"; close.setAttribute("aria-label", "Close Sources");
+    close.addEventListener("click", () => this.setSources(false));
+    head.append(el("span", "sattrack-sources-grab"), title, close);
+    const lights = this.lightsNoteEl = line(LIGHTS_CREDIT, "sattrack-lights-credit");
+    const body = el("div", "sattrack-sources-body");
+    body.append(
+      group("Data", [line(CREDITS[0]), line(CREDITS[1])]),
+      group("Globe, sky and software", [line(CREDITS[2]), line(CREDITS[3]), line(CREDITS[4]),
+        line(SKY_CREDIT, "sattrack-sky-credit"), lights]),
+      group("Note", [line(["The Moon is drawn three times its true size so it can be seen.", null, null, ""], "sattrack-moon-note")]));
+    const more = el("p", "sattrack-sources-more", "Every source with its licence and dates: ");
+    const page = el("a", null, "the Sources page");
+    page.href = "/sources";
+    more.append(page, document.createTextNode("."));
+    body.append(more);
+    box.append(head, body);
+    this.sourcesScrim = el("div", "sattrack-sources-scrim");
+    this.sourcesScrim.hidden = true;
+    this.sourcesScrim.addEventListener("click", () => this.setSources(false));
+    // Esc closes it first (before full screen's own Esc); a press anywhere outside closes it
+    this.onSourcesKey = (e) => {
+      if (e.key !== "Escape" || box.hidden) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      this.setSources(false, true);
+    };
+    document.addEventListener("keydown", this.onSourcesKey, true);
+    this.onSourcesDown = (e) => {
+      if (box.hidden || box.contains(e.target) || (this.sourcesBtn && this.sourcesBtn.contains(e.target))) return;
+      this.setSources(false);
+    };
+    document.addEventListener("pointerdown", this.onSourcesDown, true);
+    return [this.sourcesScrim, box];
+  }
+
+  setSources(open, refocus = !open) {
+    const box = this.sourcesEl;
+    if (!box || open === !box.hidden) return;
+    box.hidden = !open; this.sourcesScrim.hidden = !open;
+    if (this.sourcesBtn) this.sourcesBtn.setAttribute("aria-expanded", String(open));
+    S.sourcesOpen = open;
+    if (open) box.querySelector("h2").focus({ preventScroll: true });
+    else if (refocus && this.sourcesBtn && this.sourcesBtn.offsetParent) this.sourcesBtn.focus({ preventScroll: true });
   }
 
   // One press moves the camera 40% of its height in or out, so a step feels the same near and far
@@ -1384,6 +1438,8 @@ class Viewer {
     if (this.selection) this.selection.destroy();
     if (this.timebar) this.timebar.destroy();
     document.removeEventListener("keydown", this.onKey);
+    document.removeEventListener("keydown", this.onSourcesKey, true);
+    document.removeEventListener("pointerdown", this.onSourcesDown, true);
     document.removeEventListener("fullscreenchange", this.onFullscreen);
     document.body.classList.remove("st-fullwindow", "st-filters-open");
     if (this.tabToolsEl) this.tabToolsEl.remove();

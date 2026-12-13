@@ -125,8 +125,15 @@ def test_in_full_screen_on_a_phone_the_bottom_bars_keep_clear_of_the_corners(bro
         wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
         pg.wait_for_timeout(500)
         vp = pg.viewport_size
-        credits = pg.locator(".sattrack-viewer-credits").bounding_box()
-        assert vp["height"] - (credits["y"] + credits["height"]) >= 16
+        # Sources stays one tap away in full screen (the (i) in the strip, round 12), and its sheet opens from the bottom
+        pg.locator("#sattrack-sources-btn").tap()
+        sheet = pg.locator("#sattrack-sources")
+        sheet.wait_for(state="visible")
+        sb = sheet.bounding_box()
+        assert abs(sb["y"] + sb["height"] - vp["height"]) <= 1 and sb["width"] >= vp["width"] - 1, sb
+        pg.locator("#sattrack-sources-close").tap()
+        sheet.wait_for(state="hidden")
+        assert pg.evaluate("window.sattrackViewer.fullWindow") is True                  # closing it left full screen alone
         boxes = pg.evaluate("""() => [...document.querySelectorAll('#sattrack-timebar button')].filter(b => b.offsetParent)
             .map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right, Math.round(r.top)]; })""")
         assert min(b[0] for b in boxes) >= 14 and vp["width"] - max(b[1] for b in boxes) >= 14

@@ -71,10 +71,9 @@ def test_the_bar_is_there_by_default_with_live_utc_time_in_its_own_strip(page, v
     assert "UTC" not in status and re.fullmatch(r"[\d,]+ objects shown", status), status
     # floating along the bottom of the globe, centred, at most 620 px wide, clear of the credits (look refresh, D-090);
     # the canvas runs under it to the bottom edge and the bar takes the pointer
-    b, c, g = bar.bounding_box(), page.locator(".sattrack-viewer-credits").bounding_box(), page.locator("#globe").bounding_box()
+    b, g = bar.bounding_box(), page.locator("#globe").bounding_box()
     assert abs((b["x"] + b["width"] / 2) - (g["x"] + g["width"] / 2)) <= 1 and b["width"] <= 620.5
     assert 0 < (g["y"] + g["height"]) - (b["y"] + b["height"]) <= 24
-    assert not boxes_overlap(b, c)
     assert bar_floats_over_the_canvas(page)
     assert b["height"] <= 44                                         # one slim line on a laptop
     # the drawing buffer follows the smaller canvas (no stretched globe)

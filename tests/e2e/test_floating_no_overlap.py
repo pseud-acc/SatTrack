@@ -1,15 +1,16 @@
 """E2E: the tracker's floating controls never overlap one another, in headless Chromium on the sample.
 
 History: the owner has found overlaps by eye three times. The third (13 Dec 2026, a real Android phone about 369 px
-wide) was the tool rail (Filter / Colour / Find) and Sources sitting on the bottom edge of the view strip (Globe |
-Flat map | List | home | full screen) after the strip's tools grew to 40 px. Since then the rail and Sources are
-placed from the strip's measured bottom edge (--st-strip-b, assets/11_rail.js), 8 px below it.
+wide) was the tool rail (Filter / Colour / Find) and the Sources pill sitting on the bottom edge of the view strip
+(Globe | Flat map | List | home | full screen) after the strip's tools grew to 40 px. Since then the rail is placed
+from the strip's measured bottom edge (--st-strip-b, assets/11_rail.js), 12 px below it on phones, and Sources is an
+(i) tool inside the strip (round 12, option B). On phones the strip runs the view's width.
 
 This check covers every floating control at once, so the next overlap fails here and not on a phone: the view strip,
-the tool rail, Sources, each panel in the bottom-left corner (the colour key / Active chip, the folded selection
-pill), the time bar and the phone's peek card. Any two that are visible keep at least 4 px apart. It runs on the
-Globe and the Flat map, at phone widths (412, 390, 375, 360, and 360 with 115% text), a landscape phone, a tablet and
-laptops. Sources also keeps at least 8 px under the strip, as the rail does on phones.
+the tool rail, each panel in the bottom-left corner (the colour key / Active chip, the folded selection pill), the
+time bar and the phone's peek card. Any two that are visible keep at least 4 px apart. It runs on the Globe and the
+Flat map, at phone widths (412, 390, 375, 360, and 360 with 115% text), a landscape phone, a tablet and laptops, and
+for every colouring with the key open and folded. The strip's own contents (tabs and tools) fit inside it.
 """
 import pytest
 
@@ -27,7 +28,6 @@ BOXES = """() => {
   const add = (name, e) => { if (vis(e)) { const r = e.getBoundingClientRect(); out.push([name, r.left, r.top, r.right, r.bottom]); } };
   add('view strip', document.getElementById('sat-viz-tabs'));
   add('tool rail', document.getElementById('tool-rail'));
-  add('Sources', document.querySelector('.sattrack-viewer-credits'));
   add('time bar', document.getElementById('sattrack-timebar'));
   const card = document.getElementById('sattrack-select');
   if (card && !card.hidden) add('selection card', card);
@@ -72,6 +72,17 @@ SHEET_OVER_BAR = """() => { const c = document.getElementById('sattrack-select')
   return covers && +getComputedStyle(c).zIndex > +getComputedStyle(t).zIndex && c.parentElement === t.parentElement; }"""
 
 
+# The view strip holds its tabs and tools inside itself (labelled where they fit, icons only where they don't), each
+# tab keeps its name for screen readers and as a tooltip, and on phones it runs the view's width
+STRIP_FITS = """() => { const s = document.getElementById('sat-viz-tabs'), r = s.getBoundingClientRect(), bad = [];
+  const g = document.getElementById('globe').getBoundingClientRect();
+  if (s.scrollWidth > s.clientWidth + 1) bad.push(['strip overflows', s.scrollWidth, s.clientWidth]);
+  for (const e of s.querySelectorAll('.nav-link, .sattrack-tabtool')) { if (!e.offsetParent) continue; const q = e.getBoundingClientRect();
+    if (q.left < r.left - 0.5 || q.right > r.right + 0.5) bad.push(['outside the strip', e.id || e.textContent.trim()]);
+    if (e.classList.contains('nav-link') && (!e.textContent.trim() || e.title !== e.textContent.trim())) bad.push(['tab name', e.textContent, e.title]); }
+  return { bad, icons: s.classList.contains('is-icons'), left: r.left - g.left, right: g.right - r.right, vw: innerWidth }; }"""
+
+
 def settled(pg):
     """The boxes once two readings 200 ms apart agree (panels slide when a card opens or the view changes)."""
     last = None
@@ -91,11 +102,13 @@ def check(pg, where):
     assert "view strip" in names and "tool rail" in names and "time bar" in names, (where, names)
     bad = [o for o in overlaps(boxes) if not (sheet and {o[0], o[1]} == {"time bar", "selection card"})]
     assert bad == [], (where, bad, boxes)
-    strip, src = next(b for b in boxes if b[0] == "view strip"), next((b for b in boxes if b[0] == "Sources"), None)
-    rail = next(b for b in boxes if b[0] == "tool rail")
-    for other in (rail, src):   # under the strip (where it is below it at all): 8 px clear
-        if other and other[2] >= strip[2] and other[1] < strip[3] and other[3] > strip[1]:
-            assert other[2] - strip[4] >= 7.5, (where, other[0], other[2] - strip[4])
+    strip, rail = next(b for b in boxes if b[0] == "view strip"), next(b for b in boxes if b[0] == "tool rail")
+    if rail[2] >= strip[2]:   # on phones the rail is under the strip: 12 px clear (owner: 8 was "too small")
+        assert rail[2] - strip[4] >= 11.5, (where, rail[2] - strip[4])
+    fit = pg.evaluate(STRIP_FITS)
+    assert fit["bad"] == [], (where, fit)
+    if fit["vw"] < 768:       # phones: edge to edge, the page's own margins at both ends
+        assert abs(fit["left"] - fit["right"]) <= 1 and fit["left"] <= 12, (where, fit)
 
 
 @pytest.mark.parametrize("view", ["Globe", "Flat map"])
@@ -137,5 +150,38 @@ def test_the_list_never_sits_under_the_rail_or_the_strip(browser, viewer_url, si
     pg.locator(".st-list-pane .dash-spreadsheet-container, .st-list-pane table").first.wait_for(state="visible")
     pg.wait_for_timeout(300)
     assert pg.evaluate(UNDER_FLOATERS) == [], size
+    assert pg.errors == [], pg.errors
+    pg.close()
+
+
+# The colour key against the rail, the time bar and the rest, for every colouring, open and folded (owner, 13 Dec
+# 2026: the rail must never overlap the key, whatever it is coloured by)
+COLOURS = ["status", "type", "orbit", "owner", "operator", "constellation", "system"]
+KEY_SIZES = [((412, 915), 1), ((390, 844), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
+
+
+@pytest.mark.parametrize("size,zoom", KEY_SIZES, ids=[f"{w}x{h}" + ("-text115" if z != 1 else "") for (w, h), z in KEY_SIZES])
+def test_the_colour_key_never_meets_the_rail_open_or_folded(browser, viewer_url, size, zoom):
+    w, h = size
+    touch = min(w, h) < 600
+    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=touch, has_touch=touch)
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    if zoom != 1:
+        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
+    for colour in COLOURS:
+        pg.goto(viewer_url + f"/sat_visualisation?colour={colour}", wait_until="domcontentloaded")
+        wait_until(pg, f"() => window.sattrackViewer && window.sattrackViewer.ready && window.sattrackViewer.legend && window.sattrackViewer.legend.mode === '{colour}'")
+        pg.locator("#sattrack-key").wait_for(state="visible")
+        title = pg.locator("#sattrack-key .st-key-title")
+        states = []
+        for _ in range(2):   # as it opens, then the other way (open <-> folded), when the key has a title to fold it
+            folded = pg.evaluate("document.getElementById('sattrack-key').classList.contains('is-folded')")
+            states.append("folded" if folded else "open")
+            check(pg, (size, zoom, colour, states[-1]))
+            if not title.count() or not title.is_visible():
+                break
+            title.click()
+            pg.wait_for_timeout(250)
     assert pg.errors == [], pg.errors
     pg.close()

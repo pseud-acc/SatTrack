@@ -30,35 +30,46 @@
 .sattrack-viewer-status { margin-top: 4px; color: var(--st-muted); }
 .sattrack-viewer-hint:empty { display: none; }
 .sattrack-viewer-hint { margin-top: 4px; color: var(--st-warn); }
-/* Sources: the credits, folded to one word until opened (a <details>; viewer.js). Space-Track's citation and the
-   conjunction caution are the first lines when open, and always in the page's credits under the globe. */
-.sattrack-viewer-credits {
-  position: absolute; right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px)); bottom: var(--st-above-bar); z-index: 4;
-  max-width: min(340px, calc(100% - 2 * var(--st-edge, 10px)));
-  background: var(--st-overlay); border: 1px solid var(--st-line); border-radius: var(--st-r);
-  color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.4;
+/* Sources (owner's pick, round 12, 13 Dec 2026: option B): the (i) tool in the view strip opens the credits. Phones:
+   a sheet from the bottom over a dimmed globe; laptops: a popover under the strip at the right. In #globe, so full
+   screen keeps it. Closes with its x, Esc or a press outside (viewer.js setSources). */
+.sattrack-sources-scrim { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .45); }
+.sattrack-sources {
+  position: absolute; z-index: 21; right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px));
+  top: calc(var(--st-strip-b, 48px) + var(--st-under, 8px)); width: min(380px, calc(100% - 2 * var(--st-edge, 10px)));
+  max-height: calc(100% - var(--st-strip-b, 48px) - 2 * var(--st-under, 8px));
+  display: flex; flex-direction: column;
+  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r); box-shadow: var(--st-shadow);
+  color: var(--st-fg); font-size: var(--st-fs-sm); line-height: 1.45;
 }
-.sattrack-viewer-credits > summary { list-style: none; cursor: pointer; padding: 3px 9px; white-space: nowrap; text-align: right; }
-.sattrack-viewer-credits > summary::-webkit-details-marker { display: none; }
-.sattrack-viewer-credits > summary::after { content: " \25B8"; }
-.sattrack-viewer-credits[open] > summary::after { content: " \25BE"; }
-.sattrack-viewer-credits > summary:hover { color: var(--st-fg); }
-.sattrack-viewer-credits > summary:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
-.sattrack-viewer-credits[open] { padding-bottom: 6px; z-index: 9; background: var(--st-panel); }   /* over the other panels while open */
-.sattrack-viewer-credits div { padding: 2px 9px; }
-.sattrack-viewer-credits a { color: var(--st-accent-hi); }
+.sattrack-sources[hidden], .sattrack-sources-scrim[hidden] { display: none; }
+.sattrack-sources-head { flex: none; position: relative; display: flex; align-items: center; gap: var(--st-2);
+  padding: var(--st-2) var(--st-2) var(--st-2) var(--st-4); border-bottom: 1px solid var(--st-line); }
+.sattrack-sources-head h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; outline: 0; }
+.sattrack-sources-grab { display: none; }
+.sattrack-sources-body { overflow-y: auto; overscroll-behavior: contain; padding: var(--st-1) var(--st-4) var(--st-3); }
+.sattrack-sources-group { margin-top: var(--st-3); }
+.sattrack-sources-group h3 { margin: 0 0 2px; color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; }
+.sattrack-sources-group p { margin: 0; padding: 7px 0; border-top: 1px solid var(--st-line); font-size: 13px; }
+.sattrack-sources-group h3 + p { border-top: 0; }
+.sattrack-sources a { color: var(--st-accent-hi); }
+.sattrack-sources-more { margin: var(--st-3) 0 0; color: var(--st-muted); font-size: var(--st-fs-xs); }
+@media (min-width: 577px) { .sattrack-sources-scrim { display: none; } }   /* a popover: nothing dimmed */
+@media (max-width: 576px) {
+  .sattrack-sources { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 62%;
+    border-width: 1px 0 0; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .45);
+    padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .sattrack-sources-head { padding-top: var(--st-4); }
+  .sattrack-sources-grab { display: block; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: var(--st-control); }
+}
 @media (min-width: 1100px) {   /* room beside the time bar: Sources and the key sit on the bottom edge */
-  .sattrack-viewer-credits { bottom: var(--st-float-b); }
   .sattrack-viewer-corner { bottom: var(--st-float-b); }
 }
 @media (max-width: 767.98px) {
   .sattrack-viewer-panel { max-width: 75%; font-size: var(--st-fs-xs); }
   /* the corner starts under the rail's column (top: --st-rail-b, above) */
-  /* Sources goes to the top right, beside the rail: the bottom corners are the key's and the selection's */
-  .sattrack-viewer-credits { top: calc(var(--st-strip-b, 52px) + var(--st-under, 8px)); bottom: auto; }
-  .sattrack-viewer-credits > summary { padding: 4px 8px; }
-  /* a sheet is open (the drawer or the record card): Sources steps aside; the card and the page carry the sources */
-  body.st-drawer-open .sattrack-viewer-credits, #globe:has(.sattrack-select.is-card:not([hidden])) .sattrack-viewer-credits { display: none; }
   /* one row: no title to fold, the row itself is the key */
   .sattrack-viewer-key.is-single .st-key-title, .sattrack-viewer-key.is-single .st-key-source-short { display: none; }
 }
@@ -328,6 +339,11 @@
 @media (max-width: 600px) {
   .sattrack-tabtools { gap: 2px; padding: 0; }
   .sattrack-tabtools-sep { display: none; }
+}
+/* Phones: the strip runs the width of the view, tabs at the left and the tools at the right (owner, 13 Dec 2026:
+   "small gap looks weird") */
+@media (max-width: 767.98px) {
+  .sattrack-tabtools { margin-left: auto; }
 }
 
 /* The status line shows only with something to say: the slow-device hint or a failed load (D-079) */

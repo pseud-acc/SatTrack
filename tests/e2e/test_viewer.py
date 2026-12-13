@@ -285,11 +285,38 @@ def test_more_filters_rows_show_their_values(page, viewer_url):
 
 
 def test_credits_replace_cesiums(page, viewer_url):
+    """SatTrack's credits replace Cesium's. Since round 12 (owner's pick B, 13 Dec 2026) they open from the (i) tool
+    in the view strip ("Sources and credits"): a popover on a laptop, grouped Data / Globe, sky and software / Note,
+    the Space-Track citation and the conjunction caution first; focus goes to its heading; x, Esc and a press
+    outside close it and focus goes back to the (i). No floating Sources pill is left on the globe."""
     open_viewer(page, viewer_url)
-    credits = page.locator(".sattrack-viewer-credits")
+    btn, box = page.locator("#sattrack-sources-btn"), page.locator("#sattrack-sources")
+    assert btn.get_attribute("aria-label") == "Sources and credits" and btn.get_attribute("aria-haspopup") == "dialog"
+    assert page.evaluate("document.getElementById('sattrack-sources-btn').closest('#sat-viz-tabs') !== null")   # in the strip
+    assert page.locator(".sattrack-viewer-credits").count() == 0                                             # no pill
+    expect(box).to_be_hidden()
+    btn.click()
+    expect(box).to_be_visible()
+    expect(btn).to_have_attribute("aria-expanded", "true")
+    assert page.evaluate("document.activeElement.id") == "sattrack-sources-title"
     for text in ("USSPACECOM via Space-Track.org", "must not be used for conjunction", "GCAT (J. McDowell",
-                 "CC-BY", "CesiumJS", "Apache-2.0", "satellite.js", "MIT", "Natural Earth"):
-        expect(credits).to_contain_text(text)
+                 "CC-BY", "CesiumJS", "Apache-2.0", "satellite.js", "MIT", "Natural Earth", "Deep Star Maps 2020",
+                 "Black Marble 2016", "three times its true size"):
+        expect(box).to_contain_text(text)
+    assert box.locator("h3").all_text_contents() == ["Data", "Globe, sky and software", "Note"]
+    assert box.locator("p").first.inner_text().startswith("Orbital data: USSPACECOM via Space-Track.org")
+    s, b = btn.bounding_box(), box.bounding_box()
+    assert b["y"] >= s["y"] + s["height"] and b["x"] + b["width"] <= page.viewport_size["width"]   # under the strip
+    page.keyboard.press("Escape")
+    expect(box).to_be_hidden()
+    assert page.evaluate("document.activeElement.id") == "sattrack-sources-btn"
+    btn.click()
+    page.locator("#sattrack-sources-close").click()
+    expect(box).to_be_hidden()
+    btn.click()
+    page.mouse.click(200, 400)                                                                                # outside
+    expect(box).to_be_hidden()
+    expect(btn).to_have_attribute("aria-expanded", "false")
     assert page.locator("#globe .cesium-credit-logoContainer, #globe .cesium-widget-credits").count() == 0
     assert page.errors == []
 
