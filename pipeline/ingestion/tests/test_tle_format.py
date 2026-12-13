@@ -1,0 +1,168 @@
+"""Unit tests: the checked two-line element parser and the derived-field formulas (D-087 backfill).
+
+Expected values are Space-Track's own: the TLE lines and typed GP fields below are copied from one GP landing
+(raw_spacetrack.gp, run of 27 Nov 2026 20:38 UTC), so the parser and the formulas are checked against what
+Space-Track itself published for the same element set, not against this code.
+"""
+from __future__ import annotations
+
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sattrack_ingest import tle_format as tle  # noqa: E402
+
+# (TLE_LINE1, TLE_LINE2, GP fields as Space-Track published them)
+ISS = (
+    "1 25544U 98067A   26331.39543039  .00005227  00000-0  10075-3 0  9993",
+    "2 25544  51.6311 212.4074 0007387  70.5574 289.6212 15.49633135597058",
+    dict(NORAD_CAT_ID=25544, EPOCH="2026-11-27T09:29:25.185696", MEAN_MOTION=15.49633135, ECCENTRICITY=0.0007387,
+         INCLINATION=51.6311, RA_OF_ASC_NODE=212.4074, ARG_OF_PERICENTER=70.5574, MEAN_ANOMALY=289.6212,
+         BSTAR=0.00010075, MEAN_MOTION_DOT=0.00005227, MEAN_MOTION_DDOT=0.0, REV_AT_EPOCH=59705,
+         PERIOD=92.925, SEMIMAJOR_AXIS=6795.935, APOAPSIS=422.821, PERIAPSIS=412.780),
+)
+GALAXY_11 = (   # geostationary; a four-digit revolution number
+    "1 26038U 99071A   26331.60933238 -.00000047  00000-0  00000-0 0  9996",
+    "2 26038   7.1588  68.6326 0006365 306.7062   6.3358  0.99020086 98629",
+    dict(NORAD_CAT_ID=26038, EPOCH="2026-11-27T14:37:26.317632", MEAN_MOTION=0.99020086, MEAN_MOTION_DOT=-0.00000047,
+         REV_AT_EPOCH=9862, PERIOD=1454.250, SEMIMAJOR_AXIS=42519.320, APOAPSIS=36168.250, PERIAPSIS=36114.120),
+)
+DELTA_1_RB = (   # highly elliptical (e = 0.71)
+    "1 00862U 64047B   26331.19781674 -.00000001  00000-0  00000-0 0  9997",
+    "2 00862  16.5453 287.8969 7108876 111.4382 334.0305  2.05098410261509",
+    dict(NORAD_CAT_ID=862, EPOCH="2026-11-27T04:44:51.366336", ECCENTRICITY=0.7108876, REV_AT_EPOCH=26150,
+         PERIOD=702.102, SEMIMAJOR_AXIS=26167.384, APOAPSIS=38391.319, PERIAPSIS=1187.179),
+)
+ECHO_1_DEB = (   # negative B*
+    "1 00051U 60009C   26331.50352803 -.00000131  00000-0 -45140-3 0  9996",
+    "2 00051  47.2140 263.9912 0110043 323.1687  36.1580 12.18386970951088",
+    dict(NORAD_CAT_ID=51, EPOCH="2026-11-27T12:05:04.821792", BSTAR=-0.00045140, REV_AT_EPOCH=95108,
+         PERIOD=118.189, SEMIMAJOR_AXIS=7977.712, APOAPSIS=1687.366, PERIAPSIS=1511.788),
+)
+
+# Space-Track prints the derived values to 3 decimals and holds the eccentricity to 8 digits (TLE text: 7), so the
+# formula on TLE text can differ from its value by the rounding plus a = 26,000 km x 5e-8.
+DERIVED_TOLERANCE = {"PERIOD": 0.002, "SEMIMAJOR_AXIS": 0.002, "APOAPSIS": 0.003, "PERIAPSIS": 0.003}
+
+
+def _checksum(body: str) -> str:
+    """Independent of the module: digits count their value, '-' counts 1, mod 10."""
+    return str(sum(int(c) if c.isdigit() else (1 if c == "-" else 0) for c in body[:68]) % 10)
+
+
+def _with_checksum(body68: str) -> bytes:
+    assert len(body68) == 68
+    return (body68 + _checksum(body68)).encode()
+
+
+@pytest.mark.parametrize("case", [ISS, GALAXY_11, DELTA_1_RB, ECHO_1_DEB], ids=["iss", "geo", "heo", "neg_bstar"])
+def test_parse_matches_space_tracks_own_fields(case):
+    line1, line2, expected = case
+    es, why = tle.parse_pair(line1.encode(), line2.encode())
+    assert why is None
+    for name, value in expected.items():
+        got = getattr(es, name)
+        if name == "EPOCH":
+            assert got == datetime.fromisoformat(value)
+        elif name in DERIVED_TOLERANCE:
+            assert got == pytest.approx(value, abs=DERIVED_TOLERANCE[name]), name
+        elif isinstance(value, int):
+            assert got == value, name
+        else:
+            assert got == pytest.approx(value, rel=1e-12, abs=1e-15), name
+
+
+def test_derived_formulas_on_space_tracks_elements():
+    """The FAQ formulas on GP's own MEAN_MOTION and ECCENTRICITY give GP's printed values (to its 3 decimals)."""
+    period, a, apo, peri = tle.derived_fields(15.49633135, 0.00073872)
+    assert (round(period, 3), round(a, 3), round(apo, 3), round(peri, 3)) == (92.925, 6795.935, 422.821, 412.780)
+    period, a, apo, peri = tle.derived_fields(2.05098410, 0.71088763)
+    assert (round(period, 3), round(a, 3), round(apo, 3), round(peri, 3)) == (702.102, 26167.384, 38391.319, 1187.179)
+
+
+def test_constants_are_space_tracks():
+    assert tle.MU_EARTH_KM3_S2 == 398600.4418
+    assert tle.EARTH_RADIUS_KM == 6378.135
+
+
+def test_checksum_rule():
+    line1 = ISS[0].encode()
+    assert tle.checksum_ok(line1)
+    broken = line1[:20] + b"9" + line1[21:]          # one digit changed, checksum left alone
+    assert not tle.checksum_ok(broken)
+    es, why = tle.parse_pair(broken, ISS[1].encode())
+    assert es is None and why == tle.R_CHECKSUM
+
+
+def test_minus_sign_counts_one():
+    body = "1 00051U 60009C   26331.50352803 -.00000131  00000-0 -45140-3 0  999"
+    assert tle.checksum_ok(_with_checksum(body))
+    assert _checksum(body) == "6"                     # as Space-Track published it (ECHO_1_DEB line 1)
+
+
+def test_alpha5_catalogue_number():
+    l1 = _with_checksum("1 A0001U 98067A   26331.39543039  .00005227  00000-0  10075-3 0  999")
+    l2 = _with_checksum("2 A0001  51.6311 212.4074 0007387  70.5574 289.6212 15.4963313559705")
+    es, why = tle.parse_pair(l1, l2)
+    assert why is None and es.NORAD_CAT_ID == 100001
+    l1 = _with_checksum("1 Z9999U 98067A   26331.39543039  .00005227  00000-0  10075-3 0  999")
+    l2 = _with_checksum("2 Z9999  51.6311 212.4074 0007387  70.5574 289.6212 15.4963313559705")
+    assert tle.parse_pair(l1, l2)[0].NORAD_CAT_ID == 339999
+
+
+@pytest.mark.parametrize("field,year", [(b"57001.00000000", 1957), (b"99365.50000000", 1999), (b"00001.00000000", 2000),
+                                        (b"56001.00000000", 2056)])
+def test_epoch_year_pivot(field, year):
+    assert tle.epoch_from_tle(field).year == year
+
+
+def test_epoch_day_fraction():
+    assert tle.epoch_from_tle(b"04001.50000000") == datetime(2004, 1, 1, 12)
+    assert tle.epoch_from_tle(b"04366.00000000") == datetime(2004, 12, 31)    # 2004 is a leap year
+
+
+@pytest.mark.parametrize("text,value", [(b" 10075-3", 0.10075e-3), (b"-45140-3", -0.45140e-3), (b" 00000-0", 0.0),
+                                        (b"+10000-3", 0.1e-3), (b" 12345+1", 1.2345)])
+def test_implied_decimal(text, value):
+    assert tle.implied_decimal(text) == pytest.approx(value, rel=1e-12, abs=0)
+
+
+def test_archive_line1_backslash_is_stripped():
+    raw = ISS[0].encode() + b"\\\n"
+    assert tle.clean_line(raw) == ISS[0].encode()
+
+
+def test_lines_without_checksum_column_are_rejected_unless_accepted():
+    """The archive has 68-character lines: every field, no checksum (seen in tle2004_1of8 for 2001 epochs)."""
+    l1 = b"1 20550U 90029B   01124.88532790 -.00000001 +00000-0 +10000-3 0 0557"
+    l2 = b"2 20550 073.9754 266.6979 0008388 018.0565 342.0784 12.4907780650529"
+    assert tle.parse_pair(l1, l2) == (None, tle.R_NO_CHECKSUM)
+    es, why = tle.parse_pair(l1, l2, require_checksum=False)
+    assert why is None
+    assert (es.NORAD_CAT_ID, es.INCLINATION, es.MEAN_MOTION, es.REV_AT_EPOCH, es.BSTAR) == (
+        20550, 73.9754, 12.49077806, 50529, pytest.approx(0.1e-3))
+    assert es.EPOCH.date().isoformat() == "2001-05-04"
+
+
+def test_rejections_by_reason():
+    l1, l2 = ISS[0].encode(), ISS[1].encode()
+    assert tle.parse_pair(l1[:60], l2)[1] == tle.R_LENGTH
+    assert tle.parse_pair(l1 + b"12", l2)[1] == tle.R_TOO_LONG
+    assert tle.parse_pair(l2, l1)[1] == tle.R_LINE_NO
+    other = _with_checksum("2 25545  51.6311 212.4074 0007387  70.5574 289.6212 15.4963313559705")
+    assert tle.parse_pair(l1, other)[1] == tle.R_CATNUM_MISMATCH
+    bad_field = _with_checksum("2 25544  51.6311 212.4074 00073x7  70.5574 289.6212 15.4963313559705")
+    assert tle.parse_pair(l1, bad_field)[1] == tle.R_FIELD
+    zero_n = _with_checksum("2 25544  51.6311 212.4074 0007387  70.5574 289.6212  0.0000000059705")
+    assert tle.parse_pair(l1, zero_n)[1] == tle.R_MEAN_MOTION
+
+
+def test_iter_pairs_reports_orphans():
+    l1, l2 = ISS[0].encode() + b"\\\n", ISS[1].encode() + b"\n"
+    lines = [l1, l1, l2, l2, b"\n", b"garbage\n", l1]
+    out = [(n, a is None, b if a is None else None) for n, a, b in tle.iter_pairs(lines)]
+    assert out == [(1, True, tle.R_ORPHAN_LINE1), (2, False, None), (4, True, tle.R_ORPHAN_LINE2),
+                   (6, True, tle.R_LINE_NO), (7, True, tle.R_ORPHAN_LINE1)]
