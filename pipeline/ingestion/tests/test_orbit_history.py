@@ -5,7 +5,7 @@ DuckDB and runs the capture against a store folder under tmp_path. What is check
   * each element set is kept once, by GP_ID: a second run over the same landing keeps nothing and writes no file;
     a new landing keeps only the GP_IDs not kept before;
   * the file: one per run at spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet, the 18 fields D-087 keeps plus
-    _run_id and flag_from_gp_history, typed; values equal Python's own parse of the landed text;
+    _run_id, flag_from_gp_history and flag_without_checksum (both false here), typed; values equal Python's own parse of the landed text;
   * write-once: an existing file is never replaced; a failed write leaves no file and the seen list unchanged, so
     the next run keeps the same sets; a failure after the file is written leaves duplicates, never a gap;
   * rows without a key are left out and values that don't type are counted: both make the stage warn;
@@ -45,7 +45,7 @@ EXPECTED_COLUMNS = [
     ("MEAN_MOTION", "DOUBLE"), ("ECCENTRICITY", "DOUBLE"), ("INCLINATION", "DOUBLE"), ("RA_OF_ASC_NODE", "DOUBLE"),
     ("ARG_OF_PERICENTER", "DOUBLE"), ("MEAN_ANOMALY", "DOUBLE"), ("BSTAR", "DOUBLE"), ("MEAN_MOTION_DOT", "DOUBLE"),
     ("MEAN_MOTION_DDOT", "DOUBLE"), ("REV_AT_EPOCH", "INTEGER"), ("_run_id", "VARCHAR"),
-    ("flag_from_gp_history", "BOOLEAN"),
+    ("flag_from_gp_history", "BOOLEAN"), ("flag_without_checksum", "BOOLEAN"),
 ]
 
 
@@ -94,6 +94,7 @@ def test_first_run_keeps_every_element_set_once_in_one_typed_file(con, tmp_path)
                  "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "MEAN_MOTION_DOT", "MEAN_MOTION_DDOT"):
         assert got[name] == float(ISS[name]), name
     assert got["_run_id"] == RUN1.run_id and got["flag_from_gp_history"] is False
+    assert got["flag_without_checksum"] is False
     # sorted by object, then epoch: Vanguard 1 (5) before the ISS (25544)
     order = con.execute(f"select \"NORAD_CAT_ID\" from read_parquet('{path}')").fetchall()
     assert [r[0] for r in order] == [5, 25544]
@@ -226,3 +227,18 @@ def test_run_log_line():
                       "file": "spacetrack_gp/year=2026/month=12/run_2026-12-13T031700Z.parquet"}}
     assert runlog._detail(stage) == [
         "kept 23,410 new element sets of 32,631; spacetrack_gp/year=2026/month=12/run_2026-12-13T031700Z.parquet"]
+
+
+def test_a_warehouse_made_before_flag_without_checksum_gets_the_column(con, tmp_path):
+    """The recent-rows table of an older warehouse lacks flag_without_checksum: it is added, false on old rows."""
+    cols = ", ".join(f'"{n}" {t}' for n, t in orbit_history.KEPT_FIELDS)
+    con.execute("create schema raw_orbit_history")
+    con.execute(f"create table raw_orbit_history.spacetrack_gp ({cols}, _run_id varchar, flag_from_gp_history boolean, "
+                "_loaded_at varchar)")
+    con.execute("insert into raw_orbit_history.spacetrack_gp (\"GP_ID\", _run_id, flag_from_gp_history, _loaded_at) "
+                f"values (1, 'old', false, '{RUN1.loaded_at}')")
+    land(con, RUN1, [ISS])
+    orbit_history.keep_new_element_sets(con, RUN1, store_dir=tmp_path)
+    got = con.execute("select \"GP_ID\", flag_without_checksum from raw_orbit_history.spacetrack_gp "
+                      "order by 1").fetchall()
+    assert got == [(1, False), (357614374, False)]

@@ -52,5 +52,5 @@ SatTrack's orbit history (D-087 part (a)): every element set Space-Track's **GP 
 {% enddocs %}
 
 {% docs tbl__orbit_history__spacetrack_gp %}
-The element sets the runs of the last 2 days kept in the orbit-history store (`sattrack_ingest.orbit_history`): one row per `GP_ID` not kept before, the 18 GP fields D-087 keeps in Space-Track's names, typed, with `_run_id`, `flag_from_gp_history` (false: seen by a SatTrack run) and `_loaded_at`. Each row is also in that run's file `orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet`.
+The element sets the runs of the last 2 days kept in the orbit-history store (`sattrack_ingest.orbit_history`): one row per `GP_ID` not kept before, the 18 GP fields D-087 keeps in Space-Track's names, typed, with `_run_id`, `flag_from_gp_history` (false: seen by a SatTrack run), `flag_without_checksum` (false: GP sets all carry checksums) and `_loaded_at`. Each row is also in that run's file `orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet`.
 {% enddocs %}
