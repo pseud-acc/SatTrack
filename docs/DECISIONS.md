@@ -1856,8 +1856,8 @@ owner downloaded it on 12 Dec: 29 yearly zips (2004 to 2025) of two-line element
 truncated and are being fetched again one at a time. Not verified: S3's price (in the record).
 
 ## D-088 Purpose groups: nine broad purposes from GCAT's mission category, for satellites and for fleets
-**Status:** Proposed, 2026-12-12; the owner decided the groups, the rules around them and the choices the record
-first left open the same day (below); nothing is open; the record as a whole is not yet accepted.
+**Status:** Accepted (owner, 13 Dec 2026); the owner decided the groups, the rules around them and the choices the
+record first left open on 12 Dec 2026 (below), and accepted the record as a whole on 13 Dec 2026. PR #154.
 **Component:** pipeline: the macro `helper__classify_purpose_group`, `int__jsr__satellite_status`, a new
 `int__xsrc__satellite_grouping_purpose`, new columns on `dim__satellite_constellation`, `dim__satellite_system` and
 `fct__satellite_master`. No app dataset changes. Record: [D-088](decisions/D-088-fleet-purpose-groups.md).
