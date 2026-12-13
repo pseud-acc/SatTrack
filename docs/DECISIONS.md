@@ -570,7 +570,7 @@ or bad dataset stops start-up with a `FATAL` log line (and fails CI's build chec
 renaming the CSV's columns until 3.6, and falling back to that. Merged only after production published `objects.json`.
 
 ## D-036 Licence: AGPL-3.0-only, with a contributor agreement signed through CLA Assistant Lite
-**Status:** Accepted, 2026-12-13 (owner; roadmap 3.7). **Component:** `LICENSE`, `NOTICE.md`,
+**Status:** Accepted, 2026-12-13 (owner; roadmap 3.7, PR #165). **Component:** `LICENSE`, `NOTICE.md`,
 `THIRD_PARTY_NOTICES.md`, `CLA.md`, `CONTRIBUTING.md`, `.github/workflows/cla.yml`, the About page. Record:
 [D-036](decisions/D-036-licence-agpl-and-cla.md).
 

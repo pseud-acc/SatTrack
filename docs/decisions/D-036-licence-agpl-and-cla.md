@@ -1,6 +1,6 @@
 # D-036 Licence: AGPL-3.0-only, with a contributor agreement signed through CLA Assistant Lite
 
-**Status:** Accepted (owner, 13 Dec 2026) · **Date:** 2026-12-13 · **PRs:** this PR (roadmap 3.7)
+**Status:** Accepted (owner, 13 Dec 2026) · **Date:** 2026-12-13 · **PRs:** #165 (roadmap 3.7)
 **Component:** `LICENSE`, `NOTICE.md`, `THIRD_PARTY_NOTICES.md`, `CLA.md`, `CONTRIBUTING.md`,
 `.github/workflows/cla.yml`, the `cla-signatures` branch, `pyproject.toml` (`license`), the About page's licence line
 (`app/layouts/layout_pages.py`) · **Tier:** full (hard to reverse: a licence, once granted, can't be taken back for
