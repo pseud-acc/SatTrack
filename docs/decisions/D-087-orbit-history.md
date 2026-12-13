@@ -635,11 +635,11 @@ objects in orbit today, all numbered 80000 to 89999), 1,472 checksum mismatches,
 least 1.9 GB free on the machine, with the test suite running beside it); `tle2019` took 445 s. An uninterrupted run
 gave byte-identical files (all 92 SHA-256s equal).
 
-**Numbers 80000 to 89999 (found 13 Dec 2026, not decided).** Today's GP landing lists 1,775 objects in orbit numbered
-81011 and up, named "TBA - TO BE ASSIGNED" with object id UNKNOWN. In the 2019 archive the same numbers are analyst
+**Numbers 80000 to 89999 (found 13 Dec 2026; decided: decision 14).** Today's GP landing (27 Nov 2026) lists 209 objects in orbit
+numbered 80000 to 89999, named "TBA - TO BE ASSIGNED" with object id UNKNOWN. In the 2019 archive the same numbers are analyst
 objects (no international designator). The scope matches them by number, so the sample kept 16,734 rows for 199 such
-numbers (16,704 padded). Whether a 2019 analyst number is the same object as today's is not known; put to the
-owner whether to leave 80000 to 89999 out of the backfill's scope.The full run has not been started again: the owner
+numbers (16,704 padded). Whether a 2019 analyst number is the same object as today's is not known. Decided: left out
+(decision 14).The full run has not been started again: the owner
 starts it.
 
 **Not done.** Nothing uploaded (the store prefix's template change is not deployed). The owner's questions below.
@@ -829,6 +829,23 @@ Relayed to the backfill build through the main session on 13 Dec 2026.
     flag them with a new boolean column, `flag_without_checksum`, with a sourced definition; forward rows false; the
     default, with `--reject-padded` as the opt-out. As built: "Lines without a checksum column" under "Part (b) as
     built". Revisit if Space-Track publishes the yearly files with checksums: the run is repeatable from a new copy.
+14. **Analyst objects are out of the backfill's scope** (owner, 13 Dec 2026, relayed through the main session).
+    Element sets numbered 80000 to 89999 are left out, by one named rule (`ANALYST_OBJECT_RANGE` in
+    `orbit_backfill.py`), with `--in-orbit-from` and with `--all-objects`, and counted in the summary as
+    `out_of_scope_analyst_object` (`out_of_scope_by_reason`), apart from the rejects. Why: Space-Track's FAQ ("What are
+    analyst objects?", https://www.space-track.org/documentation, read 13 Dec 2026) describes them as objects
+    "tracked by the U.S. Space Surveillance Network (SSN) with insufficient fidelity for publication in the public
+    satellite catalog (SATCAT)"; "The analyst range, which is denoted by a satellite number from 80,000-89,999, is used
+    like an analytical sandbox"; "analyst numbers can be constantly reused for different objects". And ("How will I
+    know if an object moves from the analyst object range to the SATCAT?"): "USSPACECOM will not typically announce
+    movement of objects from the analyst object range to the SATCAT". So an archived analyst number cannot be linked
+    to today's object (the 27 Nov 2026 GP landing lists 209 in-orbit objects numbered 80000 to 89999, "TBA - TO BE ASSIGNED"). The
+    forward capture (part (a), #160) is unchanged: it keeps whatever GP publishes, analyst objects included. The
+    source archive stays untouched in S3 and on the owner's machine, so the backfill can be re-run with another rule.
+    Measured on `tle2019` alone (13 Dec 2026): 44,278 valid sets left out as analyst objects, none of them in the
+    store; 6,154,331 sets in scope, 6,012,973 rows written (14,017 objects); padded 3,239,389 kept, 114,482 dropped
+    for a checked twin; peak memory 654 MB. Revisit if Space-Track publishes a mapping from analyst numbers to
+    catalogue numbers.
 
 **Put to the owner (13 Dec 2026, not decided).** (i) Decided: decision 13. (ii) Whether `flag_from_gp_history` is enough to mark computed derived values, or a
 separate column is wanted. (iii) The GP landing that defines "in orbit today" for the run that is uploaded.

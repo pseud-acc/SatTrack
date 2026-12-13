@@ -18,7 +18,9 @@ Inputs and checks, in order (any failure stops the run before a store file is wr
      padded layout (68 characters, exact shape, no checksum; owner, 13 Dec 2026) are kept with
      flag_without_checksum = true and REV_AT_EPOCH NULL; --reject-padded rejects them instead.
   4. Scope: objects in orbit today, read from a GP landing (raw_spacetrack.gp in a warehouse file, or a raw_history
-     GP Parquet file), recorded in the summary by count and hash. --all-objects keeps everything.
+     GP Parquet file), recorded in the summary by count and hash. --all-objects keeps everything else. In both,
+     analyst objects (NORAD_CAT_ID 80000-89999, ANALYST_OBJECT_RANGE; their numbers are reused) are left out and
+     counted as out_of_scope_analyst_object, apart from the rejects (D-087 decision 14).
 
 Resumable, in two phases (D-087, "Part (b) as built"). The work folder (--work-dir, default OUT/../_work_<run_id>)
 holds the run's state; stop the run at any time (Ctrl+C, a crash, a restart) and run the same command again.
@@ -92,8 +94,18 @@ REPORTS_SUBDIR = "_reports"
 # element set's EPOCH month, written once from the archive (D-087, "Part (a) as built", and "Part (b) as built").
 BACKFILL_SUBDIR = "spacetrack_gp_history"
 # Bump when a unit's files or manifest change shape: a restart then refuses units written by the older code.
-UNIT_FORMAT = 2
+UNIT_FORMAT = 3
 PLAN_FILE = "plan.json"
+# Analyst objects are out of scope (owner, 13 Dec 2026, D-087 decision 14). Space-Track's FAQ ("What are analyst
+# objects?", https://www.space-track.org/documentation, read 13 Dec 2026): objects "tracked by the U.S. Space
+# Surveillance Network (SSN) with insufficient fidelity for publication in the public satellite catalog"; "The analyst
+# range, which is denoted by a satellite number from 80,000-89,999, is used like an analytical sandbox";
+# "analyst numbers can be constantly reused for different objects". A 2019 analyst number need not be today's object,
+# so its history cannot be linked. Applies with --in-orbit-from and with --all-objects. The forward capture is not
+# affected (it keeps whatever GP publishes).
+ANALYST_OBJECT_RANGE = range(80000, 90000)
+OUT_OF_SCOPE_ANALYST = "out_of_scope_analyst_object"
+SCOPE_RULE = "NORAD_CAT_ID 80000-89999 (analyst objects) left out"
 MANIFEST_FILE = "manifest.json"
 
 
@@ -262,6 +274,7 @@ class SourceStats:
     in_scope: int = 0              # of which kept for the scope
     rejected: Counter = field(default_factory=Counter)
     padded: int = 0                # of element_sets, in the padded layout (no checksum; kept, flagged)
+    out_of_scope: Counter = field(default_factory=Counter)   # valid sets left out by a scope rule, by reason
     padded_in_scope: int = 0       # of in_scope, in the padded layout
     # 68-character sets outside the padded layout (rejected), that would parse if the checksum were not asked for
     no_checksum_valid: int = 0
@@ -297,11 +310,15 @@ def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats,
                             unchecked, _ = tle.parse_pair(a, b, ignore_checksum=True)
                             if unchecked is not None:
                                 stats.no_checksum_valid += 1
-                                if scope is None or unchecked.NORAD_CAT_ID in scope:
+                                if (unchecked.NORAD_CAT_ID not in ANALYST_OBJECT_RANGE
+                                        and (scope is None or unchecked.NORAD_CAT_ID in scope)):
                                     stats.no_checksum_valid_in_scope += 1
                         continue
                     stats.element_sets += 1
                     stats.padded += es.without_checksum
+                    if es.NORAD_CAT_ID in ANALYST_OBJECT_RANGE:
+                        stats.out_of_scope[OUT_OF_SCOPE_ANALYST] += 1
+                        continue
                     if scope is not None and es.NORAD_CAT_ID not in scope:
                         continue
                     stats.in_scope += 1
@@ -475,7 +492,8 @@ def _process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: se
     shutil.rmtree(partial / "duckdb_tmp", ignore_errors=True)
     stats.seconds = round(time.time() - t0, 1)
     rows = sum(f["rows"] for f in files)
-    stats_out = asdict(stats) | {"rejected": dict(sorted(stats.rejected.items()))}
+    stats_out = asdict(stats) | {"rejected": dict(sorted(stats.rejected.items())),
+                                 "out_of_scope": dict(sorted(stats.out_of_scope.items()))}
     manifest = _unit_settings(plan, src, sha256) | {
         "stats": stats_out, "rows_written": rows, "duplicates_within_source": stats.in_scope - rows,
         "dropped_within_source": dropped,
@@ -627,7 +645,9 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
     scope = None if all_objects else load_scope(scope_path)
     scope_info = ({"mode": "all objects"} if scope is None else
                   {"mode": "objects in orbit today", "from": scope_path.name, "objects": len(scope),
-                   "sha256_of_sorted_ids": scope_hash(scope)})
+                   "sha256_of_sorted_ids": scope_hash(scope),
+                   "analyst_objects_in_landing": sum(1 for i in scope if i in ANALYST_OBJECT_RANGE)})
+    scope_info["rule"] = SCOPE_RULE
     plan = _plan(run_id, sources, hashes, scope_info, accept_padded)
     units = work / "units"
     merge_dir = work / "merge"
@@ -688,8 +708,10 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
     objects = _count_objects(out, run_id) if files else 0
     stats = [m["stats"] for m in manifests]
     rejected = Counter()
+    out_of_scope = Counter()
     for s in stats:
         rejected.update(s["rejected"])
+        out_of_scope.update(s["out_of_scope"])
     in_scope = sum(s["in_scope"] for s in stats)
     within = sum(m["duplicates_within_source"] for m in manifests)
     across = sum(f["duplicates_across_sources"] for f in files)
@@ -708,7 +730,7 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
                                     "source": "Space-Track documentation, FAQ on period, apogee, perigee and "
                                               "semi-major axis"},
         "sources": [{k: s[k] for k in ("name", "sha256", "entries", "text_bytes", "element_sets", "in_scope",
-                                       "padded", "padded_in_scope", "rejected", "no_checksum_valid",
+                                       "padded", "padded_in_scope", "rejected", "out_of_scope", "no_checksum_valid",
                                        "no_checksum_valid_in_scope", "epoch_min",
                                        "epoch_max", "seconds")}
                     | {"rows_written": m["rows_written"], "duplicates_within_source": m["duplicates_within_source"],
@@ -725,6 +747,7 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
         "rows_written": rows_written,
         "objects": objects,
         "rejected_by_reason": dict(sorted(rejected.items())),
+        "out_of_scope_by_reason": dict(sorted(out_of_scope.items())),
         "padded_layout": {
             "parsed": sum(s["padded"] for s in stats),
             "in_scope": sum(s["padded_in_scope"] for s in stats),

@@ -1848,7 +1848,8 @@ them, flagged": Space-Track's FAQ formulas (mu 398600.4418, Earth radius 6378.13
 rounding (mean difference 0.00025, at most 0.001 km below 10,000 km semi-major axis, 0.043 km above 50,000 km, on
 358,231 GP rows). Sets in the archive's padded layout (68 characters, no checksum) are kept, flagged
 `flag_without_checksum`, `REV_AT_EPOCH` NULL, a checksummed set winning over a padded one on the same key (owner,
-13 Dec 2026, decision 13; `--reject-padded` opts out). The run is resumable, one unit per source file.
+13 Dec 2026, decision 13; `--reject-padded` opts out). The run is resumable, one unit per source file. Analyst objects
+(NORAD 80000 to 89999, numbers reused by Space-Track) are left out of its scope (owner, 13 Dec 2026, decision 14).
 
 **Still open.** The design of the app's history file: its own later decision.
 

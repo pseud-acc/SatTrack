@@ -495,3 +495,27 @@ def test_per_unit_then_merge_equals_one_pass_with_mixed_kinds(tmp_path):
            for r in store_rows(tmp_path / "out")}
     assert got == {k: (v[1], v[2]) for k, v in best.items()}
     assert summary["padded_layout"]["kept"] == sum(1 for v in best.values() if v[2])
+
+
+# ---------------------------------------------------------------------------------------------------- analyst objects
+
+def test_analyst_objects_are_out_of_scope_and_counted_apart_from_rejects(tmp_path):
+    """Owner, 13 Dec 2026 (decision 14): NORAD 80000-89999 are Space-Track's analyst objects, whose numbers are reused;
+    they are left out even when the GP landing lists the same number, and counted under their own reason."""
+    archive = make_archive(tmp_path / "a", {"tle2019.txt.zip": tle_set(25544, "19010.00000000")
+                                            + tle_set(81036, "19010.00000000") + padded_set(89999, "19011.00000000")
+                                            + tle_set(79999, "19010.00000000") + tle_set(81036, "19010.00000000")
+                                            .replace(" 0  999", " 0  998", 1)})
+    landing = tmp_path / "gp.parquet"
+    duckdb.connect().execute(
+        "copy (select * from (values ('25544', null), ('81036', null), ('89999', null), ('79999', null)) "
+        f"t(NORAD_CAT_ID, DECAY_DATE)) to '{landing.as_posix()}' (format parquet)")
+    summary = run(archive, tmp_path / "out", all_objects=False, scope_path=landing)
+    assert sorted({r[0] for r in store_rows(tmp_path / "out")}) == [25544, 79999]
+    assert summary["out_of_scope_by_reason"] == {"out_of_scope_analyst_object": 2}
+    assert summary["rejected_by_reason"] == {"checksum_mismatch": 1}       # a bad set is a reject, not out of scope
+    assert summary["scope"]["analyst_objects_in_landing"] == 2 and "80000-89999" in summary["scope"]["rule"]
+    assert summary["element_sets_parsed"] == 4 and summary["element_sets_in_scope"] == 2
+    summary = run(archive, tmp_path / "out2")                                # --all-objects: still left out
+    assert summary["out_of_scope_by_reason"] == {"out_of_scope_analyst_object": 2}
+    assert ob.ANALYST_OBJECT_RANGE == range(80000, 90000)
