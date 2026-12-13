@@ -83,9 +83,11 @@ the map fails to load.
   between Cesium's 3D and 2D modes. On the flat map the camera is kept within the map (`keepFlatOnMap`), the lines
   are ground tracks, Follow moves only the camera's centre and the selected name is an HTML element. The map tools
   are icon buttons the viewer adds to the end of the tabs' row.
-- **Headers (every response):** `Content-Security-Policy-Report-Only` (with `'wasm-unsafe-eval'`, never `'unsafe-eval'`) and
+- **Headers (every response):** an enforced `Content-Security-Policy` (with `'wasm-unsafe-eval'`, never `'unsafe-eval'`) and
   `Strict-Transport-Security: max-age=86400` (D-041). Cesium's one `eval` is patched to `globalThis` at vendoring
-  (`[[package.patch]]` in `vendor/cesium.lock`). The policy stays report-only: enforcing it is a separate decision (roadmap 3.6). Plotly's `blob:` workers, its one known report, went with the 2D map (D-080).
+  (`[[package.patch]]` in `vendor/cesium.lock`). The policy is enforced since roadmap 3.6, once Plotly's `blob:` workers went with the 2D map (D-080); inline scripts are
+  allowed by hash only, and `tests/e2e/test_csp_enforced.py` opens every page with no violation allowed. No report endpoint:
+  a blocked resource shows in the browser console.
 
 ### Passes
 

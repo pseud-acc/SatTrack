@@ -91,18 +91,46 @@ def test_viewer_code_loads_only_through_the_bridge(served):
     assert not list((REPO_ROOT / "assets").rglob("*viewer*"))
 
 
-def test_sends_report_only_csp_and_hsts(served):
+# The enforced policy, directive by directive (D-041, roadmap 3.6). script-src also carries the inline scripts' hashes,
+# checked in test_csp_hashes_every_inline_script. A change here is a change to the policy: update D-041 with it.
+EXPECTED_CSP = {
+    "default-src": "'self'",
+    "style-src": "'self' 'unsafe-inline'",   # Dash writes style attributes and <style> elements
+    "img-src": "'self' data: blob: https://www.googletagmanager.com https://*.google-analytics.com",
+    "font-src": "'self' data:",
+    "connect-src": "'self' https://www.googletagmanager.com https://*.google-analytics.com "
+                   "https://*.analytics.google.com",
+    "worker-src": "'self'",
+    "object-src": "'none'",
+    "base-uri": "'self'",
+    "form-action": "'self'",
+    "frame-ancestors": "'self'",
+}
+
+
+def parse_policy(header):
+    return dict(part.strip().split(" ", 1) for part in header.split(";"))
+
+
+def test_sends_enforced_csp_and_hsts(served):
+    """Roadmap 3.6: the policy is enforced (Content-Security-Policy), never only reported, on every page."""
+    for path, page in served["pages"].items():
+        headers = page["headers"]
+        assert "Content-Security-Policy-Report-Only" not in headers, path
+        assert "Content-Security-Policy" in headers, path
     headers = served["pages"]["/sat_visualisation"]["headers"]
-    assert "Content-Security-Policy" not in headers   # report-only first
-    policy = dict(part.strip().split(" ", 1) for part in headers["Content-Security-Policy-Report-Only"].split(";"))
-    assert policy["default-src"] == "'self'"
-    assert policy["worker-src"] == "'self'"
-    assert "'self'" in policy["script-src"].split()
+    policy = parse_policy(headers["Content-Security-Policy"])
+    script_src = policy.pop("script-src").split()
+    assert policy == EXPECTED_CSP
     # D-041 option B: WebAssembly allowed (Cesium's meshoptimizer now, satellite.js's engine in 3.11), string eval never
-    assert "'wasm-unsafe-eval'" in policy["script-src"].split()
-    for banned in ("'unsafe-eval'", "'unsafe-inline'"):
-        assert banned not in policy["script-src"].split()
-    assert policy["object-src"] == "'none'"
+    assert script_src[:3] == ["'self'", "'wasm-unsafe-eval'", "'report-sample'"]
+    assert script_src[-1] == "https://www.googletagmanager.com"
+    others = script_src[3:-1]
+    assert others and all(s.startswith("'sha256-") for s in others)   # inline scripts by hash only
+    for banned in ("'unsafe-eval'", "'unsafe-inline'", "'unsafe-hashes'", "'strict-dynamic'", "blob:", "data:", "*"):
+        assert banned not in script_src
+    # the Plotly 2D map's tile host and blob: workers went with that map (D-080)
+    assert "nationalmap" not in headers["Content-Security-Policy"]
     assert headers["Strict-Transport-Security"] == viewer_mod.HSTS
     assert "includeSubDomains" not in headers["Strict-Transport-Security"]
 
@@ -113,7 +141,7 @@ def test_csp_hashes_every_inline_script(served):
     import base64
     import re
     page = served["pages"]["/sat_visualisation"]
-    allowed = set(page["headers"]["Content-Security-Policy-Report-Only"].split("script-src", 1)[1].split(";")[0].split())
+    allowed = set(parse_policy(page["headers"]["Content-Security-Policy"])["script-src"].split())
     inline = re.findall(r"<script(?![^>]*\bsrc=)(?![^>]*application/json)[^>]*>(.*?)</script>", page["html"], re.S)
     assert inline
     for body in inline:
@@ -139,7 +167,7 @@ def test_without_vendor_files_the_globe_pane_says_the_map_is_unavailable(tmp_pat
     assert box["props"]["className"] == "sattrack-loading is-error" and box["props"]["role"] == "alert"
     assert box["props"]["children"]["props"]["children"] == UNAVAILABLE_TEXT
     page = probe["pages"]["/sat_visualisation"]
-    assert page["status"] == 200 and "Content-Security-Policy-Report-Only" in page["headers"]
+    assert page["status"] == 200 and "Content-Security-Policy" in page["headers"]
     assert probe["vendor"]["status"] == 404
 
 

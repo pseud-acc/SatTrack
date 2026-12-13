@@ -59,7 +59,7 @@ try {
 # CSP reports that are known and recorded, by (directive, blocked, path of the reporting script). Anything else fails.
 # Cesium reports nothing: its WebAssembly is allowed ('wasm-unsafe-eval') and its one eval is patched at vendoring
 # (D-041). The one known report, the Plotly 2D map's blob: workers, went with that map in roadmap 3.6 (D-080), so the
-# page now reports nothing; the policy itself stays report-only until enforcing it is decided.
+# page now reports nothing. The policy is enforced since roadmap 3.6 (D-041): a violation is a blocked resource.
 KNOWN_CSP = set()
 SHELL_HOSTS = {u.split("://", 1)[1].removeprefix("*.") for urls in SHELL_THIRD_PARTIES.values() for u in urls}
 
