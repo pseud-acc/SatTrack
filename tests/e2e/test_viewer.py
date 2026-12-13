@@ -732,3 +732,34 @@ def test_phone_budget(browser, budget_url):
         assert filter_s <= PHONE_FILTER_S
     finally:
         context.close()
+
+
+def test_the_flat_map_fills_the_height_again_when_the_viewer_changes_size(browser, viewer_url):
+    """Owner, 13 Dec 2026 (black bands above and below the flat map after going full screen on a phone): whenever the
+    viewer changes size (full screen in or out, the phone turned round) the flat map is fitted again to fill the
+    height, as when it opens. Zooming out to the whole world still works afterwards (owner, 6 Dec 2026)."""
+    pg = browser.new_page(viewport={"width": 369, "height": 800}, is_mobile=True, has_touch=True)
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    open_viewer(pg, viewer_url)
+    pg.get_by_role("tab", name="Flat map").click()
+    wait_until(pg, "() => window.sattrackViewer.sceneMode === '2d' && window.sattrackViewer.morphing === false")
+    fill = """() => { const f = window.sattrackViewer.flatEdges; return f ? (f.top - f.bottom) / (2 * f.maxY) : null; }"""
+    wait_until(pg, f"() => Math.abs(({fill})() - 1) < 0.01")                      # opens filling the height
+    pg.locator("#sattrack-fullscreen").tap()
+    wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
+    wait_until(pg, f"() => window.sattrackViewer.flatRefits >= 1 && Math.abs(({fill})() - 1) < 0.01")
+    pg.locator("#sattrack-fullscreen").tap()
+    wait_until(pg, "() => window.sattrackViewer.fullWindow === false")
+    wait_until(pg, f"() => window.sattrackViewer.flatRefits >= 2 && Math.abs(({fill})() - 1) < 0.01")
+    pg.set_viewport_size({"width": 800, "height": 369})                             # turned round
+    wait_until(pg, f"() => window.sattrackViewer.flatRefits >= 3 && Math.abs(({fill})() - 1) < 0.01")
+    pg.set_viewport_size({"width": 369, "height": 800})
+    wait_until(pg, f"() => window.sattrackViewer.flatRefits >= 4")
+    pg.mouse.move(180, 400)
+    for _ in range(12):
+        pg.mouse.wheel(0, 800)
+        pg.wait_for_timeout(80)
+    wait_until(pg, f"() => ({fill})() > 2")                                         # still zooms out past the height
+    assert errors == [], errors
+    pg.close()
