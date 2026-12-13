@@ -13,6 +13,7 @@ import re
 
 import pandas as pd
 import pytest
+from plotly.utils import PlotlyJSONEncoder
 
 from _support import APP_DATA_DIR, objects_sample
 from app.callbacks.callback_navbar import page_for
@@ -27,6 +28,11 @@ def text(children):
     if isinstance(children, list):
         return " ".join(text(c) for c in children)
     return text(children.get("props", {}).get("children"))
+
+
+def prose(children):
+    """text() as a reader sees it: single spaces, no space before a full stop."""
+    return re.sub(r"\s+", " ", text(children)).replace(" .", ".").strip()
 
 
 def walk(node):
@@ -161,7 +167,9 @@ def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_source
     assert by_id(tree, "about-issues")["props"]["href"] == "https://github.com/pseud-acc/SatTrack/issues"
     assert by_id(tree, "about-sources")["props"]["href"] == "/sources"
     assert sorted(links(tree)) == sorted(["https://github.com/pseud-acc/SatTrack",
-                                          "https://github.com/pseud-acc/SatTrack/issues", "/sources"])
+                                          "https://github.com/pseud-acc/SatTrack/issues", "/sources",
+                                          "https://github.com/pseud-acc/SatTrack/blob/main/LICENSE",
+                                          "https://github.com/pseud-acc/SatTrack"])
     whole = text(tree)
     for repeated in ("conjunction", "linkedin", "@"):
         assert repeated.lower() not in whole.lower(), repeated
@@ -171,6 +179,28 @@ def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_source
                    "NASA Earth Observatory, Black Marble 2016"):
         assert credit in credits, credit
     assert not [n for n in walk(tree) if n.get("type") == "Img"]
+
+
+def test_about_states_the_licence_and_offers_the_source_of_the_running_build(callbacks):
+    """AGPL-3.0-only, section 13 (D-036, roadmap 3.7): the About page names the licence and links to the source. In a
+    working copy the build is unknown (build_info.txt keeps git's placeholders), so the link is the repo itself."""
+    tree = page(callbacks, "/about")
+    assert by_id(tree, "about-licence")["props"]["href"] == "https://github.com/pseud-acc/SatTrack/blob/main/LICENSE"
+    assert prose(by_id(tree, "about-licence-text")) == (
+        "SatTrack is free software under the GNU Affero General Public License, version 3 only. "
+        "The source code is on the main branch.")
+    assert by_id(tree, "about-source")["props"]["href"] == "https://github.com/pseud-acc/SatTrack"
+
+
+def test_about_source_link_names_the_deployed_commit():
+    """A deployed build (git archive fills build_info.txt, D-066) links to the tree of that exact commit."""
+    from app.layouts.layout_pages import _licence_paragraph
+    commit = "0123456789abcdef0123456789abcdef01234567"
+    tree = _licence_paragraph({"commit": commit, "short": commit[:7], "date": "13 Dec 2026"}).to_plotly_json()
+    tree = json.loads(json.dumps(tree, cls=PlotlyJSONEncoder))
+    assert by_id(tree, "about-source")["props"]["href"] == f"https://github.com/pseud-acc/SatTrack/tree/{commit}"
+    assert prose(by_id(tree, "about-licence-text")).endswith("The source code of the version you are using is "
+                                                            "build 0123456.")
 
 
 @pytest.mark.parametrize("path", ["/", "/sources", "/about"])

@@ -1,8 +1,8 @@
 # D-088 Purpose groups: nine broad purposes from GCAT's mission category, for satellites and for fleets
 
-**Status:** Proposed; the owner decided the groups, the rules around them and the choices this record first left
-open, all on 12 Dec 2026 (see "Owner's decisions"); nothing is open; the record as a whole is not yet accepted ·
-**Date:** 2026-12-12 · **PRs:** none yet (branch `feature/fleet-purpose-groups`, local, not pushed)
+**Status:** Accepted (owner, 13 Dec 2026); the owner decided the groups, the rules around them and the choices this
+record first left open, all on 12 Dec 2026 (see "Owner's decisions"), and accepted the whole record on 13 Dec 2026 ·
+**Date:** 2026-12-12 · **PRs:** #154
 **Component:** pipeline: the macro `helper__classify_purpose_group`, `int__jsr__satellite_status`, a new
 `int__xsrc__satellite_grouping_purpose`, `int__xsrc__satellite_constellation_definition`,
 `int__xsrc__satellite_system_definition`, the marts `dim__satellite_constellation`, `dim__satellite_system` and
@@ -168,7 +168,7 @@ Counting rule against each grouping that names two groups (same build):
 | the other 28 | | one group | the same group | the same | the same |
 
 ## Decision
-The record is Proposed until the owner accepts it as a whole; every rule below is the owner's (12 Dec 2026) except
+The owner accepted the record as a whole on 13 Dec 2026; every rule below is the owner's (12 Dec 2026) except
 the one marked "proposed, not objected to".
 
 **The rule, one place.** The macro `helper__classify_purpose_group(code, unnamed)` holds the owner's nine groups as an

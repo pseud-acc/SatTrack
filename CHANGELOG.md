@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.4.0] - 2026-12-13
+## [2.5.0] - 2026-12-13
 
 A new look for the whole site, a reorganised top bar, and new pages for objects that came back down to Earth.
 
@@ -76,6 +76,17 @@ A new look for the whole site, a reorganised top bar, and new pages for objects 
 
 ### Added
 - Events › **Re-entered objects**: every object that came down in the last 12 months, on a large globe that turns slowly until you touch it, and in a list below. Filter by object type, by how it came down and by Starlink (every button starts on; tap to hide); the globe, the list and every count follow the filters. Colour the marks by type or by how they came down; older marks are fainter. Select a mark or a row to see the object's card (on a phone it opens under the globe); where several objects were recorded at one spot the card steps through them. The list groups by when, by type or by how, newest first
+
+## [2.4.0] - 2026-12-13
+
+SatTrack is now open source under the GNU AGPL-3.0-only licence, with a contributor agreement (roadmap 3.7, D-036).
+
+### Added
+- About: a line saying SatTrack is free software under the GNU Affero General Public License, version 3 only, with links to the licence and to the source code of the exact build the site is running
+
+### Changed
+- The code is licensed AGPL-3.0-only (`LICENSE`, `NOTICE.md`); documentation written for SatTrack is CC BY 4.0; third-party software, fonts, pictures and data keep their own licences, listed in `THIRD_PARTY_NOTICES.md`. `pyproject.toml` no longer names MIT
+- Contributors sign a Contributor Licence Agreement (`CLA.md`, based on the Harmony individual agreement) with one comment on their first pull request; `CONTRIBUTING.md` explains how
 
 ## [2.3.0] - 2026-12-12
 
@@ -326,6 +337,9 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-13: A script run by hand reads a local copy of Space-Track's yearly gp_history archive (file checksums checked) and writes the orbit history store's `spacetrack_gp_history/` folder for objects in orbit today, with period, semi-major axis, apogee and perigee computed by Space-Track's formulas; it can be stopped and restarted, one source file at a time; sets in the archive's padded layout, which has no checksum, are kept and marked `flag_without_checksum` without their revolution number, a checksummed set winning on the same object and epoch; run locally only, nothing uploaded and nothing on the site changes (D-087 part (b), Accepted) (#161)
+- 2026-12-13: Docs: the owner's decisions of 13 Dec 2026: D-088 (purpose groups) Accepted; 3.11's shadow dimming and 3.5's camera presets moved to Phase 7 (7.21, 7.22) with manoeuvre detection added as 7.20, so phases 0–3 can close once the look refresh merges; the licence (3.7) decided as AGPL-3.0-only with a one-click CLA bot (#163)
+- 2026-12-13: The pipeline keeps every Space-Track element set it sees once, by GP_ID, in a write-once store (`orbit_history/`) and a 90-day mart `fct__gp_element_history`; the bucket rule for the new prefix is proposed in the template, not deployed; nothing on the site changes (D-087 part (a), Accepted) (#160)
 - 2026-12-12: Purpose groups from GCAT's mission category in the pipeline: a list of groups per satellite on the master, and each fleet's majority group, counts and hosted flag on the constellation and system tables; marts only, nothing on the site changes yet (D-088, Proposed) (#154)
 - 2026-12-12: Roadmap records the owner's direction: the look refresh has no fixed date, the close-approach quality bar, a semantic layer and page index before Search or ask, and the move to a Basic dyno (#157)
 - 2026-12-12: Each pull request that visitors would notice now sets its own version, and a check on the pull request confirms it; 2.3.0 was cut from everything that was live but still listed as "Unreleased"; this list started (D-089) (#156)

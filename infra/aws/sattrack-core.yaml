@@ -171,6 +171,16 @@ Resources:
             Resource:
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/state/manifest.json"
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/warehouse/*"
+          - Sid: ReadOrbitHistoryAndItsSource
+            # D-087: the kept element sets (orbit_history/, for the export that will build the app's history file)
+            # and the untouched copy of Space-Track's gp_history archive (source_archive/spacetrack_gp_history/,
+            # written only by the admin) for the one-off backfill script. Listing is covered by ListOwnBucket.
+            Effect: Allow
+            Action:
+              - s3:GetObject
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/orbit_history/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/source_archive/spacetrack_gp_history/*"
           - Sid: WriteOwnPrefixesNoDelete
             # No s3:DeleteObject*: retention is done by lifecycle rules, rollback by versioning.
             Effect: Allow
@@ -180,6 +190,7 @@ Resources:
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/state/manifest.json"
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/warehouse/*"
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/raw_history/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/orbit_history/*"
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/reports/*"
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/app/*"
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/logs/*"
@@ -281,6 +292,14 @@ Resources:
             Status: Enabled
             Prefix: raw_history/
             ExpirationInDays: !Ref RawHistoryDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
+          - Id: orbit-history-kept-for-ever
+            # D-087: kept element sets are never expired (owner, 12 Dec 2026). Files are written once (create-only),
+            # so a superseded version can only come from a mistaken overwrite: those go after a day.
+            # source_archive/ (the untouched gp_history download) has no rule at all: nothing there ever expires.
+            Status: Enabled
+            Prefix: orbit_history/
             NoncurrentVersionExpiration:
               NoncurrentDays: 1
           - Id: logs-retention

@@ -212,7 +212,7 @@ Space-Track login.
 - [ ] `aws s3api get-public-access-block --bucket <bucket>` → all four `true`; same at account level (`aws s3control get-public-access-block`).
 - [ ] `aws s3api get-bucket-policy-status --bucket <bucket>` → `IsPublic: false`.
 - [ ] `aws s3api get-bucket-ownership-controls --bucket <bucket>` → `BucketOwnerEnforced`.
-- [ ] `aws s3api get-bucket-versioning --bucket <bucket>` → `Enabled`; `get-bucket-lifecycle-configuration` shows the 8 rules (rollback window 30 days).
+- [ ] `aws s3api get-bucket-versioning --bucket <bucket>` → `Enabled`; `get-bucket-lifecycle-configuration` shows the 9 rules (rollback window 30 days; `orbit-history-kept-for-ever` expires nothing current, D-087).
 - [ ] IAM Access Analyzer: no active findings for the bucket or the role.
 - [ ] `curl -sI http://<bucket>.s3.<region>.amazonaws.com/state/manifest.json` → 403 (no anonymous or non-TLS access).
 - [ ] A manifest PUT without `If-Match`/`If-None-Match` from the admin → `AccessDenied` (enforced CAS).

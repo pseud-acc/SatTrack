@@ -71,6 +71,15 @@ def test_config_value_fail_when_required_but_unset():
           config_path="contract.enforced", expected=True)
 
 
+def test_config_value_required_false_must_be_set():
+    passes("check_bespoke_model_config_value", model=model(config={"full_refresh": False}),
+           config_path="full_refresh", expected=False, required=True)
+    fails("check_bespoke_model_config_value", match="does not set `full_refresh`", model=model(config={}),
+          config_path="full_refresh", expected=False, required=True)
+    fails("check_bespoke_model_config_value", match="full_refresh", model=model(config={"full_refresh": True}),
+          config_path="full_refresh", expected=False, required=True)
+
+
 # ---------------------------------------------------------------- check_bespoke_model_properties_file_name
 def test_properties_file_name_pass():
     passes("check_bespoke_model_properties_file_name",
