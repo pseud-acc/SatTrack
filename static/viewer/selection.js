@@ -52,6 +52,24 @@ const SHARE_HOST = "https://www.sattrackapp.com/sat_visualisation";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
   if (text !== undefined && text !== null) e.textContent = text; return e; };
+// PREVIEW (card A, 13 Dec 2026): the card toolbar's line icons, 24 x 24, drawn in the text colour
+const ICON_PATHS = {
+  follow: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  orbit: '<ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-20 12 12)"/><circle cx="12" cy="12" r="3"/>',
+  ground: '<path d="M2 15c3-6 5-6 8 0s5 6 8 0 3-3 4-3"/><path d="M2 20h20" opacity=".5"/>',
+  solo: '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="1" opacity=".35"/><circle cx="19" cy="7" r="1" opacity=".35"/><circle cx="6" cy="18" r="1" opacity=".35"/><circle cx="18" cy="18" r="1" opacity=".35"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  cite: '<path d="M5 18c2-1 3-3 3-6H5V6h5v6c0 4-2 6-5 7zM14 18c2-1 3-3 3-6h-3V6h5v6c0 4-2 6-5 7z"/>',
+  page: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4M9 12h6M9 16h6"/>',
+  passes: '<path d="M3 18a9 9 0 0 1 18 0"/><circle cx="12" cy="18" r="1.5"/><circle cx="17" cy="11" r="1.6"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+};
+const icon = (key) => {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", "sattrack-select-ico"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = ICON_PATHS[key];   // fixed strings above, never data
+  return s;
+};
 const num = (v, digits = 0) => Number(v).toLocaleString("en-GB", { maximumFractionDigits: digits,
                                                                    minimumFractionDigits: digits });
 
@@ -640,44 +658,67 @@ export class Selection {
     // (the bottom card) every action shows as before. Only in the design preview (the page has the Preview control);
     // otherwise the later actions go straight into the row, as they always have.
     let later = actions;
-    if (document.getElementById("st-preview")) {
-      const more = this.moreEl = el("button", "sattrack-select-copy sattrack-select-more", "More ▾");
+    const preview = !!document.getElementById("st-preview");
+    if (preview) {
+      // PREVIEW (owner's pick A, 13 Dec 2026): one toolbar of five equal cells, icon over label: Follow, Orbit, Ground
+      // track, Only this, More. A switched-on cell shows a tick in its corner; the tick's room is always kept, so no
+      // cell moves or changes width with its state ("the tick was useful"; "buttons stay on one line"). More opens a
+      // list under the toolbar: Link, Cite, Page and Passes over me, each with a short hint. Laptops and phones alike.
+      const tb = el("div", "sattrack-select-tb");
+      tb.setAttribute("role", "toolbar"); tb.setAttribute("aria-label", "Show on the globe");
+      const HINT = { follow: "Keep it in the middle of the view", orbit: "Draw its path around the Earth",
+                     ground: "Draw the line under it on the ground", solo: "Hide every other object" };
+      for (const key of ["follow", "orbit", "ground", "solo"]) {
+        const b = this.buttons[key], label = b.textContent;
+        b.className = "sattrack-select-toggle sattrack-select-cell";
+        b.textContent = "";
+        b.title = HINT[key];
+        const tick = el("span", "sattrack-select-tick", "✓"); tick.setAttribute("aria-hidden", "true");
+        b.append(tick, icon(key), el("span", "sattrack-select-cl", label));
+        tb.append(b);
+      }
+      const more = this.moreEl = el("button", "sattrack-select-cell sattrack-select-more");
       more.type = "button"; more.id = "sattrack-select-more";
       more.setAttribute("aria-expanded", "false"); more.setAttribute("aria-controls", "sattrack-select-later");
-      more.title = "Only this, Link, Cite, Page and Passes over me";
-      later = el("div", "sattrack-select-later");
-      later.id = "sattrack-select-later";
-      later.append(this.buttons.solo);
-      // More shows that something behind it is switched on (Only this hides every other object)
-      new MutationObserver(() => {
-        const on = this.buttons.solo.getAttribute("aria-pressed") === "true";
-        more.classList.toggle("has-on", on);
-        more.title = on ? "Only this is on. Also here: Link, Cite, Page and Passes over me" : "Only this, Link, Cite, Page and Passes over me";
-      }).observe(this.buttons.solo, { attributes: true, attributeFilter: ["aria-pressed"] });
+      more.title = "Link, Cite, Page, Passes over me";
+      more.append(icon("more"), el("span", "sattrack-select-cl", "More"));
+      tb.append(more);
+      later = el("div", "sattrack-select-menu");
+      later.id = "sattrack-select-later"; later.hidden = true;
       more.addEventListener("click", () => {
-        const on = !p.classList.contains("is-more-open");
+        const on = later.hidden;
+        later.hidden = !on;
         p.classList.toggle("is-more-open", on);
         more.setAttribute("aria-expanded", String(on));
-        more.textContent = on ? "Less ▴" : "More ▾";
         this.S.selectionMoreOpen = on;
       });
-      p.classList.add("has-more");
-      actions.append(more, later);
+      actions.replaceChildren(tb, later);
+      actions.classList.add("is-tb");
+      p.classList.add("has-tb");
     }
-    for (const [key, text] of [["link", "Link"], ["cite", "Cite"]]) {
-      const b = el("button", "sattrack-select-copy", text);
+    // In the preview's More list each action is an icon, its label and a short hint (later.dataset is set there)
+    const item = (node, key, label, hint) => {
+      if (!preview) { node.textContent = label; return node; }
+      node.textContent = "";
+      node.classList.add("sattrack-select-mi");
+      node.append(icon(key), el("span", "sattrack-select-al", label), el("small", null, hint));
+      return node;
+    };
+    for (const [key, text, hint] of [["link", "Link", "Copy a link to this view"], ["cite", "Cite", "Copy a one-line citation"]]) {
+      const b = item(el("button", "sattrack-select-copy"), key, text, hint);
       b.type = "button"; b.id = `sattrack-select-${key}`;
       b.addEventListener("click", () => this.copy(key, b));
       this.buttons[key] = b; later.append(b);
     }
     // "Page": the object's own page (/satellite/<SATCAT number>, roadmap 5.4, D-062), with these details at an
     // address that can be shared, cited and found by search engines. A plain link; render() sets its address.
-    const pageLink = this.pageEl = el("a", "sattrack-select-copy sattrack-select-page", "Page");
+    const pageLink = this.pageEl = item(el("a", "sattrack-select-copy sattrack-select-page"), "page", "Page", "Open its own page");
     pageLink.id = "sattrack-select-page"; pageLink.title = "Open this object's page";
     later.append(pageLink);
     // "Passes over me" (roadmap 7.1, D-081; owner, 7 Dec 2026): when this object passes over the visitor's place,
     // on the Passes page. A plain link carrying the SATCAT number only; the place is chosen there and stays there.
-    const passesLink = this.passesEl = el("a", "sattrack-select-copy sattrack-select-page sattrack-select-passes", "Passes over me");
+    const passesLink = this.passesEl = item(el("a", "sattrack-select-copy sattrack-select-page sattrack-select-passes"), "passes",
+                                            "Passes over me", "When it passes over you");
     passesLink.id = "sattrack-select-passes"; passesLink.title = "When it passes over you";
     later.append(passesLink);
     this.sectionsEl = el("div", "sattrack-select-sections");
@@ -745,8 +786,9 @@ export class Selection {
     const ok = await copyText(text);
     this.S.copied = { key, text, ok };
     const label = key === "link" ? "Link" : "Cite";
-    button.textContent = ok ? "Copied" : "Copy failed";
-    setTimeout(() => { button.textContent = label; }, 1500);
+    const target = button.querySelector(".sattrack-select-al") || button;   // the preview's More list: the label only
+    target.textContent = ok ? "Copied" : "Copy failed";
+    setTimeout(() => { target.textContent = label; }, 1500);
   }
 
   // note: shown after the value; kind "info" (where it came from) is muted, anything else is an uncertainty (warning)
