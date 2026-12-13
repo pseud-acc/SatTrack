@@ -304,6 +304,7 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-13: The pipeline keeps every Space-Track element set it sees once, by GP_ID, in a write-once store (`orbit_history/`) and a 90-day mart `fct__gp_element_history`; the bucket rule for the new prefix is proposed in the template, not deployed; nothing on the site changes (D-087 part (a), Proposed) (#160)
 - 2026-12-12: Purpose groups from GCAT's mission category in the pipeline: a list of groups per satellite on the master, and each fleet's majority group, counts and hosted flag on the constellation and system tables; marts only, nothing on the site changes yet (D-088, Proposed) (#154)
 - 2026-12-12: Roadmap records the owner's direction: the look refresh has no fixed date, the close-approach quality bar, a semantic layer and page index before Search or ask, and the move to a Basic dyno (#157)
 - 2026-12-12: Each pull request that visitors would notice now sets its own version, and a check on the pull request confirms it; 2.3.0 was cut from everything that was live but still listed as "Unreleased"; this list started (D-089) (#156)

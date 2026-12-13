@@ -18,6 +18,9 @@ dispatch:
 
 vars:
   min_jsr_match_rate: 0.97
+  # Days of kept element sets fct__gp_element_history holds, by epoch (D-087; owner, 13 Dec 2026: "90 days, full
+  # kept columns"). Shortening it trims the table at the next run; lengthening it cannot bring back trimmed rows.
+  gp_element_history_days: 90
 # Project conventions are checked by dbt-bouncer from the manifest (bouncer/dbt-bouncer.yml), in dev/CI only.
 
 models:
@@ -27,6 +30,8 @@ models:
       +schema: staging
       spacetrack:
         +tags: ["tracking"]
+      orbit_history:
+        +tags: ["tracking"]     # the kept element sets (D-087): built with the tracking unit
       jsr:
         +tags: ["enrichment"]
       pycountry:

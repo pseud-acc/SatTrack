@@ -1,10 +1,12 @@
 # D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 
-**Status:** Proposed; the owner decided choices 1 to 6 and the sequencing (choice 8) on 12 Dec 2026 (see "Owner's
-decisions"); the app's history-file design (choice 7) is its own later decision; the record as a whole is not yet
-accepted ·
-**Date:** 2026-12-12, decisions the same day · **PRs:** #151 (record only; nothing is built. The one
-infrastructure change so far is the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call)
+**Status:** Proposed; the owner decided choices 1 to 6 and the sequencing (choice 8) on 12 Dec 2026 and the mart on
+13 Dec 2026 (see "Owner's decisions"); **part (a), the forward capture, is built in PR #160** (see "Part (a) as built");
+the backfill (b) is not built; the app's history-file design (choice 7) is its own later decision; the record as a
+whole is not yet accepted ·
+**Date:** 2026-12-12, decisions the same day · **PRs:** #151 (record only. The one infrastructure change
+then was the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call); #160 (part (a):
+the capture, the state upload, the template change, not deployed, and the mart)
 **Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
 and its access and lifecycle rules (`infra/aws/sattrack-core.yaml`), the state script (`infra/state/sattrack_state.py`),
 new dbt models in the tracking unit, a new per-object app dataset (`element_history` in `docs/app-data-contract.md`),
@@ -362,6 +364,92 @@ history file below is still an outline and remains its own later decision.
    own.
 5. **Alerts come last.** They read the recent-window mart. What counts as an orbit change is its own decision.
 
+## Part (a) as built (13 Dec 2026, PR #160)
+What was built follows choices 1 to 4 and the owner's decision 9. Where it differs from "How C would work" (choice 4),
+the reason is given.
+
+**The store.** `sattrack_ingest/orbit_history.py`, run as its own stage (`orbit_history`) after ingestion in
+`run_pipeline.py`. Layout, locally and in S3 (same relative path):
+`orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet`, one file per run, zstd Parquet, the 18 fields in
+Space-Track's names and types (INTEGER, BIGINT, TIMESTAMP, DOUBLE; `decimal` fields as DOUBLE, as
+`stg__spacetrack__gp` casts them), `_run_id` and `flag_from_gp_history` (BOOLEAN, false), sorted by `NORAD_CAT_ID`,
+`EPOCH`, `GP_ID`. Why this layout:
+- **One file per run** is the only write-once shape: S3 objects cannot be appended to, and the role cannot delete or
+  overwrite (uploads are create-only). About 1,460 files a year of 1 to 2 MB.
+- **Folders by the run's UTC month (hive style)**, not by epoch month: one run's rows span up to 10 days of epochs, so
+  epoch folders would split a run across two files at month ends and could write into a month already "closed". By
+  run month, a month's folder is never touched again once it ends, and a reader that wants a period lists or reads one
+  folder per month (DuckDB and Arrow read `year` and `month` from the folder names and skip the others). A flat folder
+  (the record's first sketch, `orbit_history/spacetrack_gp/<run_id>.parquet`) would need a list of every file ever
+  written to read any month. The backfill can use its own sibling folder (e.g. `spacetrack_gp_history/`), keyed by
+  epoch year, since it is written once from the archive.
+
+**"Not kept before", without reading S3.** The pipeline role cannot read `raw_history/` and the runner holds no old
+store files, so the store itself cannot be checked. The record's sketch compared with "the previous landing" in the
+working copy. Built: a small list in the warehouse, `ingest_state.orbit_history_seen_gp_id` (the GP_IDs of the last
+landing whose rows are safely written; about 32,600 numbers, under 1 MB). GP returns only the newest set per object,
+so a GP_ID not in the latest landing never returns, and comparing with that list is enough. The difference from "the
+previous landing": the list is replaced only after the run's file is written and read back, in one transaction with
+the warehouse rows below. If the write fails, the list is not moved on, and the next run keeps the same sets (if GP
+still returns them) instead of skipping them as "already landed". The order of events, and what each failure leaves:
+
+| Failure | Store | Seen list | Next run |
+|---|---|---|---|
+| Before or while writing the file | No file (the temporary file is removed) | Unchanged | Keeps the same sets again |
+| After the file, in the warehouse transaction | The file | Unchanged (rolled back) | Writes some of the same GP_IDs again: duplicates, harmless |
+| The run's warehouse is not promoted (pipeline error, crash, upload error) | File uploaded or not | The old list stays in S3 | Same as above |
+| The store upload is refused (`AccessDenied`, the template change not applied) | Skipped with a warning | Moves on | Those sets are not in S3; `raw_history/` (400 days) still holds them for the seed |
+
+A row without `GP_ID`, `NORAD_CAT_ID` or `EPOCH` cannot be keyed: it is left out and counted; a non-empty value that
+does not cast becomes NULL and is counted. Either makes the stage warn; neither stops the rest. A failure of the
+stage is a warning and holds no unit: the app never reads the store.
+
+**The warehouse side and the mart.** Reading the Parquet store from dbt directly does not work on the runner: it holds
+only this run's file, and a run that keeps nothing (or skips GP as fresh) has no file, so the read would fail and
+hold the tracking unit. So the stage also adds the kept rows to `raw_orbit_history.spacetrack_gp`, which keeps the
+last 2 days of kept rows (`ORBIT_HISTORY_RECENT_DAYS`) and is declared as the dbt source `orbit_history`. Two days
+cover up to seven runs in a row whose tracking unit was held: the next good run still merges their rows. Then
+`stg__orbit_history__spacetrack_gp` (renames to the repo's names) → `int__spacetrack__gp_element_recent` (one row
+per `GP_ID`, the first run's; epoch in the window) → `fct__gp_element_history`: `materialized: incremental`,
+`delete+insert` by `gp_id`, `full_refresh: false`, a contract, a post-hook that deletes rows whose epoch has left the
+window. `on_schema_change` is `append_new_columns`: `fail` stopped every incremental run in dbt 2.0.8 because it
+compared type names (`integer` against `INTEGER`) on an unchanged table; the contract still fixes every type. dbt-bouncer:
+marts may now be `incremental` (MAT-02), and MAT-06 requires `full_refresh: false` set on this mart. A held tracking
+unit restores the mart from the live file, so it keeps its last good rows. Tested locally on a copy of the 28 Nov
+warehouse: the first build, a second landing merged (32,631 then 49,000 rows, unique by `gp_id`), a rebuild with
+nothing new (unchanged), and the window shortened by the var (35,525 left, the oldest epoch inside it).
+
+**Sizes (13 Dec 2026).** Measured: one real landing kept whole is 32,631 rows in a 2,141,098-byte file (65.6 bytes a
+row); ten local `raw_history` landings (25 Oct to 15 Nov), one row per `GP_ID`, are 247,924 rows: 60.9 bytes a row in
+Parquet and 58.2 in a DuckDB table with the mart's columns. Estimated from those and choice 1's rates:
+
+| What | Rows | Size |
+|---|---|---|
+| The store, a year | about 34 million (27 to 44) | about 2.1 GB (1.6 to 2.9); about $0.05 a month more for each year kept (S3 price not verified) |
+| A run's file | about 23,500 (16,000 to 30,000) | about 1.5 MB |
+| `raw_orbit_history.spacetrack_gp` (2 days) | about 190,000 | about 11 MB |
+| `fct__gp_element_history` at 90 days | about 8.4 million (6.7 to 10.8) | **about 490 MB (390 to 630)** |
+| the same at 30 / 14 / 7 days | 2.8 M / 1.3 M / 0.66 M | about 165 / 77 / 38 MB |
+
+The 90-day mart would make the warehouse (131 MB, D-078) about 620 MB. Every run downloads and uploads it whole, and
+S3 keeps about 120 superseded versions (30 days at four runs a day): about 74 GB, about $1.70 a month at the
+unverified price, which passes D-078's $1 trigger and this record's "warehouse passes 250 MB because of the window
+mart" trigger. It grows by about 5.4 MB a day, so it reaches 250 MB about 45 days after the first run. **This is put
+to the owner** (the window is one var; shortening it trims the table at the next run).
+
+**The template change (not deployed; the owner applies it after merge).** `infra/aws/sattrack-core.yaml`:
+`orbit_history/*` added to `WriteOwnPrefixesNoDelete`; a new statement `ReadOrbitHistoryAndItsSource` with `GetObject`
+on `orbit_history/*` (the later export) and `source_archive/spacetrack_gp_history/*` (the backfill script; listing is
+already allowed by `ListOwnBucket`, so no new `ListBucket`); a lifecycle rule `orbit-history-kept-for-ever` with only
+`NoncurrentVersionExpiration` of 1 day. `source_archive/` has no rule of its own (the bucket-wide rules that abort
+unfinished multipart uploads and remove expired delete markers apply to it, as to every prefix; neither expires a
+current object). cfn-lint passes. Until the change is deployed, the state script skips `orbit_history/` with a
+warning and the run is otherwise unchanged.
+
+**Not built here.** The seed from `raw_history/` (choice 4: needs the admin identity or a read rule); lowering
+`RawHistoryDays` after it; the backfill (b); the export and the chart (choice 7); `fct__gp_elements` gaining `gp_id`
+and `creation_date` (not needed: the new mart carries both).
+
 ## Evidence
 **Measured, 12 Dec 2026, read-only, on local DuckDB copies of `raw_spacetrack.gp`** (five distinct landings: runs of
 25 Oct, 15 Nov, 20 Nov, 21 Nov and 27 Nov 2026, in `%LOCALAPPDATA%\sattrack_spike`, `sattrack-omm` and
@@ -512,6 +600,11 @@ permanent and the chart shows them as gaps.
    has been seeded from those files. Applied on 12 Dec 2026 with the owner's go: 91 to 400 (see Evidence).
 8. **The height chart waits for the backfill** (choices 7 and 8). It does not launch on snapshot data alone.
    Snapshot-keeping (a) is still built first, so no more element sets are lost and the two sources overlap.
+
+9. **Mart: "90 days, full kept columns"** (owner, 13 Dec 2026; choice 4 had left the mart's window and columns open).
+   `fct__gp_element_history` holds every kept element set (one row per `GP_ID`, not one per object per day) whose
+   epoch is in the last 90 days, with all 18 fields, `_run_id` and `flag_from_gp_history`. The window is the dbt var
+   `gp_element_history_days`. Its size is set out under "Part (a) as built": it passes this record's 250 MB trigger.
 
 **Still open.** The design of the app's history file (choice 7: blocks, thinning, format, the route). It remains its
 own later decision, with its own measurements and a UX discussion and mock-up for the chart.

@@ -67,6 +67,14 @@ def _detail(stage: dict) -> list[str]:
     if name == "orphan_cleanup":
         dropped = stage.get("dropped") or []
         return [f"dropped {len(dropped)}: {', '.join(dropped)}" if dropped else "nothing to drop"]
+    if name == "orbit_history":
+        rows = stage.get("rows") or {}
+        parts = [f"kept {rows.get('kept', 0):,} new element sets" + (f" of {rows['landing_rows']:,}" if "landing_rows" in rows else "")]
+        if rows.get("file"):
+            parts.append(rows["file"])
+        if stage.get("reason"):
+            parts.append(stage["reason"])
+        return ["; ".join(parts)]
     if name == "raw_history_prune":
         return [f"removed {stage.get('removed', 0)} old raw files"]
     return [stage.get("detail") or stage.get("reason") or ""]

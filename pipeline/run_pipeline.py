@@ -30,7 +30,7 @@ import duckdb
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "ingestion"))
 
-from sattrack_ingest import audit, celestrak_groups, extractors, reference_data, runlog  # noqa: E402
+from sattrack_ingest import audit, celestrak_groups, extractors, orbit_history, reference_data, runlog  # noqa: E402
 from sattrack_ingest.config import BUILD_DB, DATA_DIR, LIVE_DB, OPS_DB, WAREHOUSE_DIR, RunContext, connect  # noqa: E402
 from sattrack_ingest.raw_writer import prune_history  # noqa: E402
 
@@ -202,6 +202,20 @@ def main() -> int:
                                "error": audit.scrub(f"{type(exc).__name__}: {exc}")})
                 for u in units:
                     unit_inputs_ok[u] = False
+        # 2a. orbit history (D-087): keep the element sets not kept before, written once, never pruned. A failure is
+        # a warning and holds no unit: the app never reads the store, and the next run keeps the same sets again.
+        t0 = time.time()
+        try:
+            kept = orbit_history.keep_new_element_sets(con, ctx)
+            stage = {"stage": "orbit_history", "status": kept.pop("stage_status", "ok"),
+                     "duration_s": round(time.time() - t0, 1), "rows": kept}
+            if "reason" in kept:
+                stage["reason"] = kept.pop("reason")
+        except Exception as exc:  # noqa: BLE001 - reported, the run carries on
+            stage = {"stage": "orbit_history", "status": "warn", "duration_s": round(time.time() - t0, 1),
+                     "reason": audit.scrub(f"element sets not kept this run ({type(exc).__name__}: {exc}); "
+                                           "the next run keeps them if GP still returns them")}
+        stages.append(stage)
         removed = prune_history()
         stages.append({"stage": "raw_history_prune", "status": "ok", "removed": removed})
 

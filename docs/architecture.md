@@ -20,7 +20,7 @@ flowchart LR
     CW["CloudWatch alarms → SNS<br/>dispatch failed, or none in 8 hours"]
     IAM["IAM<br/>GitHub OIDC provider<br/>pipeline role (repo + env production, 15-min sessions)<br/>app-reader user (GET app/* only)"]
     SM["Secrets Manager<br/>Space-Track login"]
-    S3[("S3 private bucket<br/>state/ · warehouse/ · app/<br/>raw_history/ · reports/ · logs/")]
+    S3[("S3 private bucket<br/>state/ · warehouse/ · app/<br/>raw_history/ · orbit_history/ · reports/ · logs/")]
     BUD["Budgets<br/>monthly cost alert"]
   end
 
