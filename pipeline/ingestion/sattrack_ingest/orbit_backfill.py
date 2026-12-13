@@ -5,7 +5,7 @@ from a local copy of the untouched download (S3 `source_archive/spacetrack_gp_hi
 that copy and gives the same store files.
 
     python scripts/backfill_gp_history.py run --archive DIR --run-id backfill-gp_history-2026-12-13 \
-        --in-orbit-from GP_LANDING --out DIR [--sources 2006 2007 ...] [--work-dir DIR]
+        --in-orbit-from GP_LANDING --out DIR [--sources 2006 2007 ...] [--work-dir DIR] [--keep-work]
 
 Inputs and checks, in order (any failure stops the run before a store file is written):
   1. DIR/SHA256SUMS lists every file the run will read; each file's SHA-256 must match ("fail closed").
@@ -18,6 +18,28 @@ Inputs and checks, in order (any failure stops the run before a store file is wr
   4. Scope: objects in orbit today, read from a GP landing (raw_spacetrack.gp in a warehouse file, or a raw_history
      GP Parquet file), recorded in the summary by count and hash. --all-objects keeps everything.
 
+Resumable, in two phases (D-087, "Part (b) as built"). The work folder (--work-dir, default OUT/../_work_<run_id>)
+holds the run's state; stop the run at any time (Ctrl+C, a crash, a restart) and run the same command again.
+  Phase 1, one unit per source file. The source is parsed into a CSV, staged in a DuckDB file of its own (memory cap
+     DUCKDB_MEMORY_LIMIT, DUCKDB_THREADS threads, spilling to disk), de-duplicated within the file (the later line
+     wins) and written as one Parquet file per EPOCH month in WORK/units/<source>.partial/. The unit's manifest
+     (the source's SHA-256, the run's settings, its counts, and every output file's rows and SHA-256) is written
+     last, and the folder is then renamed to WORK/units/<source>/. The CSV and the DuckDB file are deleted as soon
+     as the unit's files are written. On a restart a unit whose manifest matches the plan and whose files match
+     their hashes is skipped; a .partial folder (an unfinished unit) is deleted and the unit redone; a unit that
+     does not match fails the run ("fail closed").
+  Phase 2, one EPOCH month at a time, once every unit is done. The month's unit files are read together and
+     de-duplicated across source files on (NORAD_CAT_ID, EPOCH), the later source in (year, part) order winning, and
+     the store file is written once. A record per month (WORK/merge/YYYY-MM.json, with the file's SHA-256) is written
+     before the file is moved into place, so a restart skips the months already written and checked.
+  The plan (WORK/plan.json: run id, sources and their hashes, scope hash, checksum rule, unit format) is written at
+  the first start; a restart with different settings fails closed. After the summary is written the work folder is
+  removed (--keep-work keeps it).
+  Why the result is the same as one de-duplication over the whole archive: the winner for a key is the set with the
+  greatest (source order, line order). Within its own source it has the greatest line order, so phase 1 keeps it;
+  across sources it has the greatest source order, so phase 2 keeps it. Duplicates do cross source files (the
+  2004 parts overlap in epoch, and each year's file starts with the last hours of the year before: D-087, Evidence).
+
 Output, the forward capture's schema (sattrack_ingest.orbit_history, KEPT_FIELDS and STORE_COLUMNS) in a sibling folder:
     OUT/spacetrack_gp_history/year=YYYY/month=MM/<run_id>.parquet      YYYY/MM = the element set's EPOCH month
 (OUT mirrors S3 orbit_history/; the forward capture writes OUT/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet by
@@ -29,9 +51,9 @@ in file order wins (sources in year/part order, then line order). Where a forwar
 NORAD_CAT_ID and EPOCH, readers keep the forward row: it carries GP_ID, CREATION_DATE and Space-Track's own derived
 values.
 
-A summary (rows per epoch year, objects, rejected sets by reason, inputs and their hashes, timings, peak memory) is
-written to OUT/_reports/<run_id>.json and printed. `validate-derived` compares the derived-field formulas with
-Space-Track's values on GP landings.
+A summary (rows per epoch year, objects, rejected sets by reason, inputs and their hashes, duplicates within and
+across source files, timings, peak memory) is written to OUT/_reports/<run_id>.json and printed. `validate-derived`
+compares the derived-field formulas with Space-Track's values on GP landings.
 """
 from __future__ import annotations
 
@@ -47,7 +69,7 @@ import time
 import zipfile
 import zlib
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -57,16 +79,21 @@ from .orbit_history import KEPT_FIELDS, STORE_COLUMNS
 SUMS_FILE = "SHA256SUMS"
 RUN_ID_RE = re.compile(r"^backfill-gp_history-\d{4}-\d{2}-\d{2}$")
 SOURCE_RE = re.compile(r"^tle(\d{4})(?:_(\d+)of(\d+))?\.txt\.zip$")
-DUCKDB_MEMORY_LIMIT = "1GB"
+# One unit at a time, each in its own DuckDB file that is deleted afterwards; DuckDB spills to disk past the cap.
+DUCKDB_MEMORY_LIMIT = "512MB"
 DUCKDB_THREADS = 2
 REPORTS_SUBDIR = "_reports"
 # A sibling of the forward capture's spacetrack_gp/ (whose folders are the run's month): the backfill's folders are the
 # element set's EPOCH month, written once from the archive (D-087, "Part (a) as built", and "Part (b) as built").
 BACKFILL_SUBDIR = "spacetrack_gp_history"
+# Bump when a unit's files or manifest change shape: a restart then refuses units written by the older code.
+UNIT_FORMAT = 1
+PLAN_FILE = "plan.json"
+MANIFEST_FILE = "manifest.json"
 
 
 def _duck(path: Path | None = None, *, read_only: bool = False):
-    """A DuckDB connection capped for a laptop shared with other work: 1 GB, 2 threads, no progress bar."""
+    """A DuckDB connection capped for a laptop shared with other work, no progress bar."""
     import duckdb
 
     con = duckdb.connect(str(path) if path else ":memory:", read_only=read_only,
@@ -81,6 +108,10 @@ PARSED_FIELDS = [name for name, _ in KEPT_FIELDS if name not in ("GP_ID", "CREAT
 
 def _q(ident: str) -> str:
     return '"' + ident.replace('"', '""') + '"'
+
+
+def _sql_str(text: str) -> str:
+    return "'" + text.replace("'", "''") + "'"
 
 
 # ---------------------------------------------------------------------------------------------------- checksums
@@ -138,6 +169,10 @@ class SourceError(RuntimeError):
     pass
 
 
+class ResumeError(RuntimeError):
+    """The work folder holds state that does not match this run: fail closed, never overwrite it."""
+
+
 # ---------------------------------------------------------------------------------------------------- sources
 
 @dataclass(frozen=True)
@@ -145,6 +180,15 @@ class Source:
     name: str            # e.g. tle2006.txt.zip
     year: int
     part: int            # 0 for a whole year
+
+    @property
+    def stem(self) -> str:
+        return self.name.removesuffix(".txt.zip")
+
+    @property
+    def order(self) -> int:
+        """File order across the whole archive (year, then part), independent of which sources a run picks."""
+        return self.year * 100 + self.part
 
 
 def _source_key(name: str) -> tuple[int, int] | None:
@@ -220,8 +264,8 @@ class SourceStats:
     seconds: float = 0.0
 
 
-def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats, source_seq: int,
-                        scope: set[int] | None, require_checksum: bool) -> None:
+def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats, scope: set[int] | None,
+                        require_checksum: bool) -> None:
     """Parse every text entry (name order) of a source zip into a CSV of typed values. Reading to the end of each
     entry checks its CRC: a damaged entry raises."""
     entries = [i for i in zf.infolist() if not i.is_dir()]
@@ -230,7 +274,7 @@ def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats,
     epoch_min = epoch_max = None
     with open(csv_path, "w", newline="", encoding="ascii") as out:
         w = csv.writer(out)
-        w.writerow(PARSED_FIELDS + ["_source_seq", "_line_no"])
+        w.writerow(PARSED_FIELDS + ["_line_no"])
         for entry_no, info in enumerate(sorted(entries, key=lambda i: i.filename)):
             stats.entries.append(info.filename)
             stats.text_bytes += info.file_size
@@ -260,32 +304,12 @@ def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats,
                     row = [getattr(es, k) for k in PARSED_FIELDS]
                     row[PARSED_FIELDS.index("EPOCH")] = es.EPOCH.isoformat(sep=" ", timespec="microseconds")
                     # entry_no keeps line numbers unique across entries of one source (file order is preserved)
-                    w.writerow(row + [source_seq, entry_no * 10**10 + line_no])
+                    w.writerow(row + [entry_no * 10**10 + line_no])
     stats.epoch_min = epoch_min.isoformat() if epoch_min else None
     stats.epoch_max = epoch_max.isoformat() if epoch_max else None
 
 
 # ---------------------------------------------------------------------------------------------------- writing
-
-def _connect_work(path: Path):
-    con = _duck(path)
-    con.execute(f"set temp_directory = '{(path.parent / 'duckdb_tmp').as_posix()}'")
-    return con
-
-
-def _create_staged(con) -> None:
-    cols = ", ".join(f"{_q(n)} {_TYPES[n]}" for n in PARSED_FIELDS)
-    con.execute(f"create table staged ({cols}, _source_seq integer, _line_no bigint)")
-
-
-def _load_csv(con, csv_path: Path) -> int:
-    columns = {n: _TYPES[n] for n in PARSED_FIELDS} | {"_source_seq": "INTEGER", "_line_no": "BIGINT"}
-    spec = "{" + ", ".join(f"'{k}': '{v}'" for k, v in columns.items()) + "}"
-    before = con.execute("select count(*) from staged").fetchone()[0]
-    con.execute(f"insert into staged select * from read_csv('{csv_path.as_posix()}', header = true, "
-                f"columns = {spec}, auto_detect = false, timestampformat = '%Y-%m-%d %H:%M:%S.%f')")
-    return con.execute("select count(*) from staged").fetchone()[0] - before
-
 
 def store_file(out: Path, year: int, month: int, run_id: str) -> Path:
     return out / BACKFILL_SUBDIR / f"year={year:04d}" / f"month={month:02d}" / f"{run_id}.parquet"
@@ -298,7 +322,7 @@ def _store_select(run_id: str) -> str:
         if name in ("GP_ID", "CREATION_DATE"):
             parts.append(f"cast(null as {_TYPES[name]}) as {_q(name)}")
         elif name == "_run_id":
-            parts.append(f"cast('{run_id}' as varchar) as _run_id")
+            parts.append(f"cast({_sql_str(run_id)} as varchar) as _run_id")
         elif name == "flag_from_gp_history":
             parts.append("true as flag_from_gp_history")
         else:
@@ -306,42 +330,190 @@ def _store_select(run_id: str) -> str:
     return ", ".join(parts)
 
 
-def write_store(con, out: Path, run_id: str) -> list[dict]:
-    """De-duplicate on (NORAD_CAT_ID, EPOCH), the last set in file order winning, and write one write-once file per
-    EPOCH month. Works one EPOCH year at a time to keep memory down. Returns one entry per file."""
-    years = [r[0] for r in con.execute(
-        "select distinct year(\"EPOCH\") from staged order by 1").fetchall()]
+def _write_checked(con, select_sql: str, path: Path, expected_rows: int) -> dict:
+    """COPY a query (already sorted by NORAD_CAT_ID, EPOCH) to a zstd Parquet file via a .tmp name, read it back
+    (rows, unique keys) and move it into place. Returns rows, objects, bytes and the file's SHA-256."""
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        con.execute(f"copy ({select_sql}) to '{tmp.as_posix()}' (format parquet, compression zstd)")
+        rows, keys, objects = con.execute(
+            f"select count(*), count(distinct (\"NORAD_CAT_ID\", \"EPOCH\")), count(distinct \"NORAD_CAT_ID\") "
+            f"from read_parquet('{tmp.as_posix()}', hive_partitioning = false)").fetchone()
+        if rows != expected_rows or keys != rows:
+            raise RuntimeError(f"{path.name} read back {rows} rows / {keys} keys, expected {expected_rows}")
+        info = {"rows": rows, "objects": objects, "bytes": tmp.stat().st_size, "sha256": sha256_file(tmp)}
+        os.replace(tmp, path)
+        return info
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _write_json(path: Path, data: dict) -> None:
+    """Write JSON through a .tmp name, so a crash never leaves half a file under the real name."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _month_files(con, select: str, where_dedup: str, folder: Path) -> list[dict]:
+    """Write the unit's rows, de-duplicated within the source (the later line wins), one file per EPOCH month.
+    Works one EPOCH year at a time to keep memory down."""
+    years = [r[0] for r in con.execute("select distinct year(\"EPOCH\") from staged order by 1").fetchall()]
     written = []
-    select = _store_select(run_id)
     for year in years:
         con.execute("create or replace temp table year_rows as select * from staged "
                     f"where \"EPOCH\" >= '{year:04d}-01-01' and \"EPOCH\" < '{year + 1:04d}-01-01' "
-                    "qualify row_number() over (partition by \"NORAD_CAT_ID\", \"EPOCH\" "
-                    "order by _source_seq desc, _line_no desc) = 1")
+                    f"qualify {where_dedup}")
         months = [r[0] for r in con.execute("select distinct month(\"EPOCH\") from year_rows order by 1").fetchall()]
         for month in months:
-            path = store_file(out, year, month, run_id)
-            if path.exists():
-                raise FileExistsError(f"{path} exists: store files are written once, never replaced")
+            rel = f"year={year:04d}/month={month:02d}.parquet"
+            path = folder / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_name(path.name + ".tmp")
-            try:
-                con.execute(f"copy (select {select} from year_rows where month(\"EPOCH\") = {month} "
-                            f"order by \"NORAD_CAT_ID\", \"EPOCH\") to '{tmp.as_posix()}' "
-                            "(format parquet, compression zstd)")
-                rows, keys, objects = con.execute(
-                    f"select count(*), count(distinct (\"NORAD_CAT_ID\", \"EPOCH\")), count(distinct \"NORAD_CAT_ID\") "
-                    f"from read_parquet('{tmp.as_posix()}')").fetchone()
-                expected = con.execute(f"select count(*) from year_rows where month(\"EPOCH\") = {month}").fetchone()[0]
-                if rows != expected or keys != rows:
-                    raise RuntimeError(f"{path.name} read back {rows} rows / {keys} keys, expected {expected}")
-                os.replace(tmp, path)
-            finally:
-                tmp.unlink(missing_ok=True)
-            written.append({"year": year, "month": month, "rows": rows, "objects": objects,
-                            "bytes": path.stat().st_size, "file": path.relative_to(out).as_posix()})
+            expected = con.execute(f"select count(*) from year_rows where month(\"EPOCH\") = {month}").fetchone()[0]
+            info = _write_checked(con, f"select {select} from year_rows where month(\"EPOCH\") = {month} "
+                                       "order by \"NORAD_CAT_ID\", \"EPOCH\"", path, expected)
+            written.append({"year": year, "month": month, "file": rel} | info)
         con.execute("drop table year_rows")
     return written
+
+
+# ---------------------------------------------------------------------------------------------------- phase 1: units
+
+def _create_staged(con) -> None:
+    cols = ", ".join(f"{_q(n)} {_TYPES[n]}" for n in PARSED_FIELDS)
+    con.execute(f"create table staged ({cols}, _line_no bigint)")
+
+
+def _load_csv(con, csv_path: Path) -> int:
+    columns = {n: _TYPES[n] for n in PARSED_FIELDS} | {"_line_no": "BIGINT"}
+    spec = "{" + ", ".join(f"'{k}': '{v}'" for k, v in columns.items()) + "}"
+    con.execute(f"insert into staged select * from read_csv('{csv_path.as_posix()}', header = true, "
+                f"columns = {spec}, auto_detect = false, timestampformat = '%Y-%m-%d %H:%M:%S.%f')")
+    return con.execute("select count(*) from staged").fetchone()[0]
+
+
+def _unit_settings(plan: dict, src: Source, sha256: str) -> dict:
+    """What a unit's files depend on; a finished unit is reused only when all of it matches."""
+    return {"unit_format": UNIT_FORMAT, "run_id": plan["run_id"], "source": src.name, "source_sha256": sha256,
+            "source_order": src.order, "scope_sha256": plan["scope"].get("sha256_of_sorted_ids"),
+            "scope_mode": plan["scope"]["mode"], "require_checksum": plan["require_checksum"]}
+
+
+def process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: set[int] | None, units: Path) -> dict:
+    """Phase 1 for one source file. Returns its manifest. Leaves only the unit's Parquet files and manifest."""
+    t0 = time.time()
+    partial = units / f"{src.stem}.partial"
+    if partial.exists():
+        shutil.rmtree(partial)
+    partial.mkdir(parents=True)
+    try:
+        return _process_unit(archive, src, sha256, plan, scope, units, partial, t0)
+    except BaseException:
+        shutil.rmtree(partial, ignore_errors=True)     # an unfinished unit leaves nothing behind (also on Ctrl+C)
+        raise
+
+
+def _process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: set[int] | None, units: Path,
+                  partial: Path, t0: float) -> dict:
+    stats = SourceStats(name=src.name, sha256=sha256)
+    csv_path = partial / "rows.csv"
+    try:
+        with zipfile.ZipFile(archive / src.name) as zf:
+            parse_source_to_csv(zf, csv_path, stats, scope, plan["require_checksum"])
+    except (zipfile.BadZipFile, EOFError, OSError, ValueError, zlib.error) as exc:
+        raise SourceError(f"{src.name} cannot be read to the end ({type(exc).__name__}: {exc}); "
+                          "fetch it whole or leave it out with --sources") from exc
+    con = _duck(partial / "unit.duckdb")
+    con.execute(f"set temp_directory = '{(partial / 'duckdb_tmp').as_posix()}'")
+    try:
+        _create_staged(con)
+        loaded = _load_csv(con, csv_path)
+        csv_path.unlink()
+        if loaded != stats.in_scope:
+            raise RuntimeError(f"{src.name}: staged {loaded} rows, parsed {stats.in_scope}")
+        files = _month_files(con, _store_select(plan["run_id"]),
+                             "row_number() over (partition by \"NORAD_CAT_ID\", \"EPOCH\" "
+                             "order by _line_no desc) = 1", partial)
+    finally:
+        con.close()
+    for scratch in ("unit.duckdb", "unit.duckdb.wal"):
+        (partial / scratch).unlink(missing_ok=True)
+    shutil.rmtree(partial / "duckdb_tmp", ignore_errors=True)
+    stats.seconds = round(time.time() - t0, 1)
+    rows = sum(f["rows"] for f in files)
+    stats_out = asdict(stats) | {"rejected": dict(sorted(stats.rejected.items()))}
+    manifest = _unit_settings(plan, src, sha256) | {
+        "stats": stats_out, "rows_written": rows, "duplicates_within_source": stats.in_scope - rows,
+        "files": files, "peak_memory_mb_so_far": peak_memory_mb(),
+        "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    _write_json(partial / MANIFEST_FILE, manifest)
+    os.replace(partial, units / src.stem)
+    return manifest
+
+
+def check_unit(folder: Path, expected: dict) -> dict:
+    """A finished unit: its manifest must match the run's settings and every file its hash. Raises ResumeError."""
+    path = folder / MANIFEST_FILE
+    if not path.is_file():
+        raise ResumeError(f"{folder} has no {MANIFEST_FILE}; delete the folder to redo the unit")
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    differs = [k for k, v in expected.items() if manifest.get(k) != v]
+    if differs:
+        raise ResumeError(f"{folder.name} was written with different {', '.join(differs)}; delete {folder} to "
+                          "redo it, or use another --work-dir")
+    for f in manifest["files"]:
+        p = folder / f["file"]
+        if not p.is_file() or sha256_file(p) != f["sha256"]:
+            raise ResumeError(f"{p} is missing or does not match its manifest; delete {folder} to redo the unit")
+    return manifest
+
+
+# ---------------------------------------------------------------------------------------------------- phase 2: merge
+
+def merge_month(out: Path, run_id: str, year: int, month: int, inputs: list[tuple[int, Path, int]],
+                merge_dir: Path) -> dict:
+    """Write one store file from the month's unit files: de-duplicate on (NORAD_CAT_ID, EPOCH) across source files,
+    the later source order winning (each unit file is already unique on the key). Resumable through a record per
+    month; the store file itself is written once."""
+    final = store_file(out, year, month, run_id)
+    record_path = merge_dir / f"{year:04d}-{month:02d}.json"
+    if record_path.is_file():
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        if final.is_file():
+            if sha256_file(final) != record["sha256"]:
+                raise ResumeError(f"{final} does not match its merge record {record_path}")
+            return record | {"skipped": True}
+        record_path.unlink()            # stopped after the record, before the file moved into place: redo the month
+    elif final.exists():
+        raise FileExistsError(f"{final} exists without a merge record: store files are written once, never replaced")
+    final.parent.mkdir(parents=True, exist_ok=True)
+    union = " union all ".join(
+        f"select *, {order} as _source_order from read_parquet('{p.as_posix()}', hive_partitioning = false)"
+        for order, p, _ in sorted(inputs))
+    cols = ", ".join(_q(c) for c in STORE_COLUMNS)
+    con = _duck()
+    try:
+        con.execute(f"set temp_directory = '{(merge_dir / 'duckdb_tmp').as_posix()}'")
+        con.execute(f"create temp view month_rows as select {cols} from ({union}) "
+                    "qualify row_number() over (partition by \"NORAD_CAT_ID\", \"EPOCH\" "
+                    "order by _source_order desc) = 1")
+        expected = con.execute("select count(*) from month_rows").fetchone()[0]
+        tmp_final = final.with_name(final.name + ".merge")
+        info = _write_checked(con, f"select {cols} from month_rows order by \"NORAD_CAT_ID\", \"EPOCH\"",
+                              tmp_final, expected)
+    finally:
+        con.close()
+        shutil.rmtree(merge_dir / "duckdb_tmp", ignore_errors=True)
+    rows_in = sum(r for _, _, r in inputs)
+    record = {"year": year, "month": month, "file": final.relative_to(out).as_posix(),
+              "inputs": [p.parent.parent.name for _, p, _ in sorted(inputs)], "rows_in": rows_in,
+              "duplicates_across_sources": rows_in - info["rows"]} | info
+    _write_json(record_path, record)
+    try:
+        os.replace(tmp_final, final)
+    finally:
+        tmp_final.unlink(missing_ok=True)
+    return record
 
 
 # ---------------------------------------------------------------------------------------------------- memory
@@ -378,9 +550,14 @@ def peak_memory_mb() -> float | None:
 
 # ---------------------------------------------------------------------------------------------------- run
 
+def _plan(run_id: str, sources: list[Source], hashes: dict[str, str], scope_info: dict, require_checksum: bool) -> dict:
+    return {"unit_format": UNIT_FORMAT, "run_id": run_id, "require_checksum": require_checksum, "scope": scope_info,
+            "sources": [{"name": s.name, "order": s.order, "sha256": hashes[s.name]} for s in sources]}
+
+
 def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_objects: bool,
         sources_wanted: list[str] | None = None, work_dir: Path | None = None,
-        require_checksum: bool = True, log=print) -> dict:
+        require_checksum: bool = True, keep_work: bool = False, log=print) -> dict:
     started = time.time()
     if not RUN_ID_RE.match(run_id):
         raise ValueError(f"run id must look like backfill-gp_history-YYYY-MM-DD, got {run_id!r}")
@@ -388,8 +565,15 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
         raise ValueError("give exactly one of --in-orbit-from and --all-objects")
     archive = archive.resolve()
     out = out.resolve()
-    if (out / BACKFILL_SUBDIR).exists() and any((out / BACKFILL_SUBDIR).rglob(f"{run_id}.parquet")):
-        raise FileExistsError(f"{out} already holds files of {run_id}: store files are written once")
+    report = out / REPORTS_SUBDIR / f"{run_id}.json"
+    if report.exists():
+        raise FileExistsError(f"{report} exists: {run_id} has finished, and store files are written once")
+    work = (work_dir or out.parent / f"_work_{run_id}").resolve()
+    plan_path = work / PLAN_FILE
+    if not plan_path.is_file() and (out / BACKFILL_SUBDIR).exists() and any(
+            (out / BACKFILL_SUBDIR).rglob(f"{run_id}.parquet")):
+        raise FileExistsError(f"{out} already holds files of {run_id} and {work} has no plan: store files are "
+                              "written once")
 
     sums_path = archive / SUMS_FILE
     if not sums_path.is_file():
@@ -406,41 +590,55 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
     scope_info = ({"mode": "all objects"} if scope is None else
                   {"mode": "objects in orbit today", "from": scope_path.name, "objects": len(scope),
                    "sha256_of_sorted_ids": scope_hash(scope)})
+    plan = _plan(run_id, sources, hashes, scope_info, require_checksum)
+    units = work / "units"
+    merge_dir = work / "merge"
+    if plan_path.is_file():
+        before = json.loads(plan_path.read_text(encoding="utf-8"))
+        differs = sorted(k for k in plan if before.get(k) != plan.get(k))
+        # Until the first store file is written the source list may change (e.g. leaving out a damaged file): each
+        # finished unit is still checked against its own manifest. After that it must stay the same.
+        merging = merge_dir.is_dir() and any(merge_dir.glob("*.json"))
+        if differs == ["sources"] and not merging:
+            log(f"the source list differs from {plan_path}; no store file written yet, so finished units are reused")
+            _write_json(plan_path, plan)
+        elif differs:
+            raise ResumeError(f"{plan_path} was written for a run with different {', '.join(differs)}; run the "
+                              "same command as before, or use another --work-dir")
+        log(f"resuming {run_id} from {work}")
+    else:
+        if work.exists() and any(work.iterdir()):
+            raise ResumeError(f"{work} is not empty and has no {PLAN_FILE}; empty it or use another --work-dir")
+        work.mkdir(parents=True, exist_ok=True)
+        _write_json(plan_path, plan)
+    units.mkdir(exist_ok=True)
+    merge_dir.mkdir(exist_ok=True)
 
-    work = (work_dir or out.parent / f"_work_{run_id}").resolve()
-    if work.exists():
-        shutil.rmtree(work)
-    work.mkdir(parents=True)
-    con = _connect_work(work / "backfill.duckdb")
-    per_source: list[SourceStats] = []
-    try:
-        _create_staged(con)
-        for seq, src in enumerate(sources):
-            t0 = time.time()
-            stats = SourceStats(name=src.name,
-                                sha256=hashes[src.name])
-            log(f"[{seq + 1}/{len(sources)}] {src.name} ...")
-            csv_path = work / f"{src.name}.csv"
-            try:
-                with zipfile.ZipFile(archive / src.name) as zf:
-                    parse_source_to_csv(zf, csv_path, stats, seq, scope, require_checksum)
-            except (zipfile.BadZipFile, EOFError, OSError, ValueError, zlib.error) as exc:
-                raise SourceError(f"{src.name} cannot be read to the end ({type(exc).__name__}: {exc}); "
-                                  "fetch it whole or leave it out with --sources") from exc
-            loaded = _load_csv(con, csv_path)
-            csv_path.unlink()
-            if loaded != stats.in_scope:
-                raise RuntimeError(f"{src.name}: staged {loaded} rows, parsed {stats.in_scope}")
-            stats.seconds = round(time.time() - t0, 1)
-            per_source.append(stats)
-            log(f"    {stats.element_sets:,} sets, {stats.in_scope:,} in scope, rejected {dict(stats.rejected)}, "
-                f"{stats.seconds}s")
-        staged = con.execute("select count(*) from staged").fetchone()[0]
-        log(f"writing the store ({staged:,} staged rows) ...")
-        files = write_store(con, out, run_id)
-    finally:
-        con.close()
-        shutil.rmtree(work, ignore_errors=True)   # staged CSVs and the work database, also after a failure
+    # Phase 1: one unit per source file.
+    manifests: list[dict] = []
+    skipped_units = []
+    for n, src in enumerate(sources, start=1):
+        settings = _unit_settings(plan, src, hashes[src.name])
+        if (units / src.stem).is_dir():
+            manifests.append(check_unit(units / src.stem, settings))
+            skipped_units.append(src.name)
+            log(f"[{n}/{len(sources)}] {src.name}: done before, files checked, skipped")
+            continue
+        log(f"[{n}/{len(sources)}] {src.name} ...")
+        m = process_unit(archive, src, hashes[src.name], plan, scope, units)
+        s = m["stats"]
+        log(f"    {s['element_sets']:,} sets, {s['in_scope']:,} in scope, {m['rows_written']:,} written, "
+            f"rejected {s['rejected']}, {s['seconds']}s, peak {m['peak_memory_mb_so_far']} MB")
+        manifests.append(m)
+
+    # Phase 2: one store file per EPOCH month, de-duplicated across source files.
+    by_month: dict[tuple[int, int], list[tuple[int, Path, int]]] = {}
+    for m, src in zip(manifests, sources):
+        for f in m["files"]:
+            by_month.setdefault((f["year"], f["month"]), []).append((m["source_order"], units / src.stem / f["file"],
+                                                                     f["rows"]))
+    log(f"writing the store: {len(by_month)} month(s) ...")
+    files = [merge_month(out, run_id, y, mo, by_month[(y, mo)], merge_dir) for y, mo in sorted(by_month)]
 
     by_year: dict[int, dict] = {}
     for f in files:
@@ -450,9 +648,13 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
         y["bytes"] += f["bytes"]
     rows_written = sum(f["rows"] for f in files)
     objects = _count_objects(out, run_id) if files else 0
+    stats = [m["stats"] for m in manifests]
     rejected = Counter()
-    for s in per_source:
-        rejected.update(s.rejected)
+    for s in stats:
+        rejected.update(s["rejected"])
+    in_scope = sum(s["in_scope"] for s in stats)
+    within = sum(m["duplicates_within_source"] for m in manifests)
+    across = sum(f["duplicates_across_sources"] for f in files)
     summary = {
         "run_id": run_id,
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -462,29 +664,46 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
         "derived_field_constants": {"mu_km3_s2": tle.MU_EARTH_KM3_S2, "earth_radius_km": tle.EARTH_RADIUS_KM,
                                     "source": "Space-Track documentation, FAQ on period, apogee, perigee and "
                                               "semi-major axis"},
-        "sources": [{"name": s.name, "sha256": s.sha256, "entries": s.entries,
-                     "text_bytes": s.text_bytes, "element_sets": s.element_sets, "in_scope": s.in_scope,
-                     "rejected": dict(sorted(s.rejected.items())),
-                     "no_checksum_valid": s.no_checksum_valid,
-                     "no_checksum_valid_in_scope": s.no_checksum_valid_in_scope, "epoch_min": s.epoch_min,
-                     "epoch_max": s.epoch_max, "seconds": s.seconds} for s in per_source],
-        "element_sets_parsed": sum(s.element_sets for s in per_source),
-        "element_sets_in_scope": staged,
-        "duplicates_removed": staged - rows_written,
+        "sources": [{k: s[k] for k in ("name", "sha256", "entries", "text_bytes", "element_sets", "in_scope",
+                                       "rejected", "no_checksum_valid", "no_checksum_valid_in_scope", "epoch_min",
+                                       "epoch_max", "seconds")}
+                    | {"rows_written": m["rows_written"], "duplicates_within_source": m["duplicates_within_source"],
+                       "unit_finished_at": m["finished_at"], "peak_memory_mb_so_far": m["peak_memory_mb_so_far"]}
+                    for s, m in zip(stats, manifests)],
+        "units_skipped_on_resume": skipped_units,
+        "months_skipped_on_resume": sum(1 for f in files if f.get("skipped")),
+        "element_sets_parsed": sum(s["element_sets"] for s in stats),
+        "element_sets_in_scope": in_scope,
+        "duplicates_removed": in_scope - rows_written,
+        "duplicates_within_source": within,
+        "duplicates_across_sources": across,
         "rows_written": rows_written,
         "objects": objects,
         "rejected_by_reason": dict(sorted(rejected.items())),
-        "no_checksum_valid": sum(s.no_checksum_valid for s in per_source),
-        "no_checksum_valid_in_scope": sum(s.no_checksum_valid_in_scope for s in per_source),
+        "no_checksum_valid": sum(s["no_checksum_valid"] for s in stats),
+        "no_checksum_valid_in_scope": sum(s["no_checksum_valid_in_scope"] for s in stats),
         "rows_by_epoch_year": {str(k): v for k, v in sorted(by_year.items())},
         "files": len(files),
+        "store_files": [{k: f[k] for k in ("file", "rows", "objects", "bytes", "sha256", "inputs",
+                                           "duplicates_across_sources")} for f in files],
         "store_bytes": sum(f["bytes"] for f in files),
-        "seconds": round(time.time() - started, 1),
-        "peak_memory_mb": peak_memory_mb(),
+        "seconds_this_session": round(time.time() - started, 1),
+        "peak_memory_mb_this_session": peak_memory_mb(),
+        "duckdb": {"memory_limit": DUCKDB_MEMORY_LIMIT, "threads": DUCKDB_THREADS},
     }
-    report = out / REPORTS_SUBDIR / f"{run_id}.json"
+    if rows_written != in_scope - within - across:
+        raise RuntimeError(f"row counts do not add up: {in_scope} in scope - {within} within - {across} across "
+                           f"!= {rows_written} written")
     report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    _write_json(report, summary)
+    if not keep_work:
+        for part in (units, merge_dir):
+            shutil.rmtree(part, ignore_errors=True)
+        plan_path.unlink(missing_ok=True)
+        try:
+            work.rmdir()
+        except OSError:
+            pass
     return summary
 
 
@@ -576,7 +795,9 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--in-orbit-from", type=Path, help="GP landing: a warehouse .duckdb or a raw_history GP .parquet")
     g.add_argument("--all-objects", action="store_true", help="keep objects that have come down too")
     r.add_argument("--sources", nargs="+", help="years or file names to read (default: all)")
-    r.add_argument("--work-dir", type=Path, help="scratch folder (default: beside --out; removed afterwards)")
+    r.add_argument("--work-dir", type=Path, help="the run's state, kept between restarts (default: OUT/../_work_<run "
+                                               "id>; removed when the run finishes)")
+    r.add_argument("--keep-work", action="store_true", help="keep the work folder (units, manifests) after the run")
     r.add_argument("--accept-lines-without-checksum", action="store_true",
                    help="also keep 68-character lines that have no checksum column (layout and fields still checked)")
     v = sub.add_parser("validate-derived", help="compare the derived-field formulas with GP landings")
@@ -585,8 +806,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         summary = run(args.archive, args.out, args.run_id, scope_path=args.in_orbit_from,
                       all_objects=args.all_objects, sources_wanted=args.sources, work_dir=args.work_dir,
-                      require_checksum=not args.accept_lines_without_checksum)
-        print(json.dumps({k: v for k, v in summary.items() if k != "sources"}, indent=2))
+                      require_checksum=not args.accept_lines_without_checksum,
+                      keep_work=args.keep_work)
+        print(json.dumps({k: v for k, v in summary.items() if k not in ("sources", "store_files")}, indent=2))
     else:
         print(json.dumps(validate_derived(args.gp), indent=2))
     return 0

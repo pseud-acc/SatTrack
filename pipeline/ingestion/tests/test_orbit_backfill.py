@@ -232,3 +232,178 @@ def test_lines_without_checksum_are_counted_and_kept_only_on_request(tmp_path):
     assert summary["no_checksum_valid"] == 1
     summary = run(archive, tmp_path / "out2", require_checksum=False)
     assert summary["rows_written"] == 2 and summary["rejected_by_reason"] == {}
+
+
+# ---------------------------------------------------------------------------------------------------- resume
+
+def _all_bytes(out: Path) -> dict[str, bytes]:
+    return {p.relative_to(out).as_posix(): p.read_bytes() for p in store_files(out)}
+
+
+def _three_year_archive(tmp_path: Path) -> Path:
+    text = {f"tle{y}.txt.zip": "".join(tle_set(n, f"{y % 100:02d}{d:03d}.25000000") for n in (25544, 26038)
+                                       for d in range(1, 365, 40)) for y in (2005, 2006, 2007)}
+    return make_archive(tmp_path / "a", text)
+
+
+def test_a_stopped_run_resumes_skips_finished_units_and_gives_the_same_bytes(tmp_path, monkeypatch):
+    archive = _three_year_archive(tmp_path)
+    run(archive, tmp_path / "whole")                                  # uninterrupted, for comparison
+
+    real = ob.process_unit
+    calls = []
+
+    def stop_at_the_second(*args, **kw):
+        calls.append(args[1].name)
+        if len(calls) == 2:
+            raise KeyboardInterrupt                                   # as if stopped while reading the 2nd file
+        return real(*args, **kw)
+
+    monkeypatch.setattr(ob, "process_unit", stop_at_the_second)
+    with pytest.raises(KeyboardInterrupt):
+        run(archive, tmp_path / "out")
+    work = tmp_path / "work_out"
+    assert store_files(tmp_path / "out") == []                        # nothing in the store until every unit is done
+    assert sorted(p.name for p in (work / "units").iterdir()) == ["tle2005"]   # the unfinished unit left nothing
+    assert (work / "units" / "tle2005" / "manifest.json").is_file()
+
+    calls.clear()
+    monkeypatch.setattr(ob, "process_unit", lambda *a, **kw: (calls.append(a[1].name), real(*a, **kw))[1])
+    summary = run(archive, tmp_path / "out")
+    assert calls == ["tle2006.txt.zip", "tle2007.txt.zip"]            # tle2005 was skipped
+    assert summary["units_skipped_on_resume"] == ["tle2005.txt.zip"]
+    assert _all_bytes(tmp_path / "out") == _all_bytes(tmp_path / "whole")
+    assert not work.exists()                                          # cleaned up after the summary
+
+
+def test_a_run_stopped_while_writing_the_store_resumes_month_by_month(tmp_path, monkeypatch):
+    archive = _three_year_archive(tmp_path)
+    run(archive, tmp_path / "whole")
+    real = ob.merge_month
+    done = []
+
+    def stop_after_two(*args, **kw):
+        if len(done) == 2:
+            raise KeyboardInterrupt
+        done.append(1)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(ob, "merge_month", stop_after_two)
+    with pytest.raises(KeyboardInterrupt):
+        run(archive, tmp_path / "out")
+    assert len(store_files(tmp_path / "out")) == 2
+    monkeypatch.setattr(ob, "merge_month", real)
+    summary = run(archive, tmp_path / "out")
+    assert summary["months_skipped_on_resume"] == 2 and summary["units_skipped_on_resume"] == [
+        "tle2005.txt.zip", "tle2006.txt.zip", "tle2007.txt.zip"]
+    assert _all_bytes(tmp_path / "out") == _all_bytes(tmp_path / "whole")
+
+
+def test_a_damaged_unit_file_fails_closed_on_resume(tmp_path, monkeypatch):
+    archive = _three_year_archive(tmp_path)
+    real = ob.process_unit
+    calls = []
+
+    def stop_at_the_third(*args, **kw):
+        calls.append(1)
+        if len(calls) == 3:
+            raise KeyboardInterrupt
+        return real(*args, **kw)
+
+    monkeypatch.setattr(ob, "process_unit", stop_at_the_third)
+    with pytest.raises(KeyboardInterrupt):
+        run(archive, tmp_path / "out")
+    monkeypatch.setattr(ob, "process_unit", real)
+    unit_file = next((tmp_path / "work_out" / "units" / "tle2005").rglob("*.parquet"))
+    unit_file.write_bytes(unit_file.read_bytes()[:-10] + b"0123456789")
+    with pytest.raises(ob.ResumeError, match="does not match its manifest"):
+        run(archive, tmp_path / "out")
+    assert store_files(tmp_path / "out") == []
+
+
+def test_a_restart_with_other_settings_fails_closed(tmp_path, monkeypatch):
+    archive = _three_year_archive(tmp_path)
+    monkeypatch.setattr(ob, "merge_month", lambda *a, **kw: (_ for _ in ()).throw(KeyboardInterrupt))
+    with pytest.raises(KeyboardInterrupt):
+        run(archive, tmp_path / "out")
+    with pytest.raises(ob.ResumeError, match="require_checksum"):
+        run(archive, tmp_path / "out", require_checksum=False)
+
+
+def test_a_changed_source_fails_closed_on_resume(tmp_path, monkeypatch):
+    archive = _three_year_archive(tmp_path)
+    real = ob.process_unit
+    calls = []
+
+    def stop_at_the_second(*args, **kw):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return real(*args, **kw)
+
+    monkeypatch.setattr(ob, "process_unit", stop_at_the_second)
+    with pytest.raises(KeyboardInterrupt):
+        run(archive, tmp_path / "out")
+    monkeypatch.setattr(ob, "process_unit", real)
+    # A different tle2005 (re-fetched) listed in SHA256SUMS: the finished unit no longer matches its input.
+    make_archive(archive, {"tle2005.txt.zip": tle_set(25544, "05001.25000000")})
+    with pytest.raises(ob.ResumeError, match="different source_sha256"):
+        run(archive, tmp_path / "out")
+
+
+def test_a_work_folder_with_unknown_contents_is_refused(tmp_path):
+    archive = _three_year_archive(tmp_path)
+    (tmp_path / "work_out").mkdir()
+    (tmp_path / "work_out" / "something.txt").write_text("not ours")
+    with pytest.raises(ob.ResumeError, match="not empty"):
+        run(archive, tmp_path / "out")
+
+
+# ---------------------------------------------------------------------------------------------------- cross-file dedup
+
+def test_duplicates_across_source_files_the_later_file_wins(tmp_path):
+    """The real archive repeats sets across files (each year's file opens with the last hours of the year before,
+    and the 2004 parts overlap). Per-unit de-duplication plus the per-month merge must give the one-pass rule:
+    the set with the greatest (source order, line order) wins."""
+    key_epoch = "04366.90000000"                      # 31 Dec 2004, in four files
+    archive = make_archive(tmp_path / "a", {
+        "tle2004_1of8.txt.zip": tle_set(25544, key_epoch, "001.0000") + tle_set(25544, key_epoch, "002.0000"),
+        "tle2004_2of8.txt.zip": tle_set(25544, key_epoch, "003.0000") + tle_set(26038, key_epoch, "004.0000"),
+        "tle2005.txt.zip": tle_set(25544, key_epoch, "005.0000") + tle_set(25544, key_epoch, "006.0000")
+                           + tle_set(25544, "05001.10000000", "007.0000"),
+        "tle2006.txt.zip": tle_set(26038, key_epoch, "008.0000") + tle_set(25544, "05001.10000000", "009.0000"),
+    })
+    summary = run(archive, tmp_path / "out")
+    rows = [(r["NORAD_CAT_ID"], r["EPOCH"].isoformat(), r["MEAN_ANOMALY"])
+            for r in (dict(zip(STORE_COLUMNS, r)) for r in store_rows(tmp_path / "out"))]
+    assert rows == [(25544, "2004-12-31T21:36:00", 6.0),          # tle2005, its later line
+                    (25544, "2005-01-01T02:24:00", 9.0),          # tle2006 beats tle2005
+                    (26038, "2004-12-31T21:36:00", 8.0)]          # tle2006 beats tle2004_2of8
+    assert summary["element_sets_in_scope"] == 9
+    assert summary["duplicates_within_source"] == 2               # tle2004_1of8 and tle2005, once each
+    assert summary["duplicates_across_sources"] == 4
+    assert summary["duplicates_removed"] == 6 and summary["rows_written"] == 3
+
+
+def test_per_unit_then_merge_equals_one_pass_over_the_archive(tmp_path):
+    """Randomised: many sets over overlapping epochs in five files; the store must equal a one-pass de-duplication
+    computed here with the owner's rule."""
+    import random
+
+    rng = random.Random(87)
+    names = ["tle2004_1of8.txt.zip", "tle2004_2of8.txt.zip", "tle2004_3of8.txt.zip", "tle2005.txt.zip",
+             "tle2006.txt.zip"]
+    texts = {n: [] for n in names}
+    expected = {}
+    for order, name in enumerate(names):
+        for line in range(60):
+            cat = rng.choice((25544, 26038, 862))
+            epoch = f"{rng.choice(('04', '05'))}{rng.choice((1, 2, 366 if True else 1)):03d}.50000000"
+            ma = f"{order * 100 + line:03d}.{line:04d}"[-8:]
+            texts[name].append(tle_set(cat, epoch, ma.rjust(8)))
+            es, _ = ob.tle.parse_pair(*[ob.tle.clean_line(x.encode()) for x in texts[name][-1].splitlines()])
+            expected[(es.NORAD_CAT_ID, es.EPOCH)] = es.MEAN_ANOMALY      # later file, later line: overwrite
+    archive = make_archive(tmp_path / "a", {n: "".join(t) for n, t in texts.items()})
+    run(archive, tmp_path / "out")
+    got = {(r[0], r[2]): dict(zip(STORE_COLUMNS, r))["MEAN_ANOMALY"] for r in store_rows(tmp_path / "out")}
+    assert got == expected

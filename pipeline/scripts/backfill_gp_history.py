@@ -7,6 +7,8 @@ Space-Track and never writes to S3. The logic and its notes are in ingestion/sat
 
 The archive folder is a local copy of S3 source_archive/spacetrack_gp_history/ (TLEs.zip, the re-fetched tle*.txt.zip
 files, SHA256SUMS). The archive is untrusted input: run with `python -I` if the folder is the working directory.
+Resumable: if the run stops (Ctrl+C, a crash, a restart), run the same command again; finished source files are
+checked and skipped (see the module docstring). Give --work-dir a folder of its own.
 """
 from __future__ import annotations
 

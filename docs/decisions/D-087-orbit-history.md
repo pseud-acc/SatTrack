@@ -469,11 +469,45 @@ and match it. Every source is read to the end of each entry, which checks its CR
 column 69), the same catalogue number on both lines (Alpha-5 decoded), and every field parsing at its column. A set
 that fails is counted by reason in the summary and left out, never repaired.
 
-**Lines without a checksum column.** The archive also holds sets whose lines are 68 characters: every field in its
-place but no column 69, mostly with old epochs (`tle2004_1of8` alone has 1,723,290, all with 2001 epochs, 1,371,842 of
-them for objects in orbit today, against 70,059 checksummed sets of those objects in the same file). They cannot be
-checksummed, so by default they are **rejected** (`no_checksum_column`) and counted, with how many would otherwise
-parse. `--accept-lines-without-checksum` keeps them after the layout and field checks. **Put to the owner.**
+**Lines without a checksum column (investigated 13 Dec 2026).** The archive holds element sets in two layouts,
+mixed in blocks within each file (3 blocks in `tle2004_1of8`, 715 in `tle2016`, 1,435 in `tle2019`):
+- the standard layout, 69 characters a line, with the checksum in column 69 and Space-Track's element number;
+- a padded layout, 68 characters a line: every field zero-padded (`034.2512`, `00.96673706`), explicit `+` signs,
+  columns 65 to 68 holding a zero-padded element number (mostly `0001`), and **no column 69**:
+
+      1     5U 58002B   15365.81284519 +.00000112 +00000-0 +11793-3 0 0001
+      2     5 034.2512 207.7451 1847943 219.9986 124.9000 10.8472700002827
+
+It is not a parsing fault. Every field sits at the standard column (a padded set read without the checksum gives its
+checked twin's elements exactly, below); the lines are not cut short, shifted or stripped (lengths are exactly 68
+on both lines, LF endings, no trailing spaces lost: the last character is a digit of the revolution number); and
+their last digit agrees with a checksum of columns 1 to 67 about 1 time in 10, which is chance (`tle2019`: 418,454
+of 4,189,171 line 1s), so no checksum moved one column left. The lines genuinely have no checksum. Space-Track's
+FAQ ("Do all ELSETs have checksums?", https://www.space-track.org/documentation, read 13 Dec 2026) says it "has
+updated its code to include checksums for all current and historical ELSETs", over "8 Million ELSETs that did not
+previously include one"; the yearly zips evidently hold the older rendering. The page says nothing about the zips'
+layout. Counts, full passes over four files (`no checksum` = padded sets; every one also passes every other check
+and has the same catalogue number on both lines, except 1 short line in `tle2020`):
+
+| File | Checked sets | Padded sets | of which objects in orbit today | Padded keys also present checked | Padded epochs |
+|---|---|---|---|---|---|
+| `tle2004_1of8` | 92,769 | 1,723,290 | 1,371,842 | 0 | 2001 (all but 87) |
+| `tle2016` | 3,335,414 | 3,271,716 | 2,759,952 | 144,829 (4.4%) | 2016 (99.7%) |
+| `tle2019` | 3,694,480 | 4,189,171 | 3,395,163 | 153,503 (3.7%) | 2019 (99.8%) |
+| `tle2020` | 4,705,989 | 6,932,921 | 5,444,713 | not measured | 2020 (99.7%) |
+
+In the run's per-file log (files 1 to 24) padded sets are 0 to 31 a file for 2006 to 2014, and large in the 2004
+parts 1 to 5 and 2015 to 2020. Read the other way: for 2016 to 2020 the padded sets are about half the archive's
+element sets, and 96% of their (object, epoch) keys exist only in that layout, so rejecting them removes roughly
+half the history in those years (and almost all of 2001). Where both layouts hold the same key (a sample of 29,944
+keys in `tle2019`), the orbital elements agree on about 99% of keys (each of mean motion, eccentricity, inclination,
+node, perigee, mean anomaly and B* differs on 139 to 306), but **the revolution number differs on 80%** (24,052),
+by more than 50 on 9,000, and the element number is a placeholder. Accepting them means: no transmission check on
+at least 35.3 million sets (files 1 to 24; 2021 to 2025 not yet read) (a corrupted digit would go undetected; field and catalogue checks still apply);
+`REV_AT_EPOCH` on those rows is not trustworthy; and where a padded set and a checked set share a key, "later in
+file order wins" would sometimes keep the padded one. By default they stay **rejected** (`no_checksum_column`) and
+counted (`no_checksum_valid`, `no_checksum_valid_in_scope`); `--accept-lines-without-checksum` keeps them after the
+layout and field checks. **Put to the owner** (below).
 
 **Fields.** The 16 of D-087's 18 that TLE text carries, under Space-Track's GP names and the capture's types
 (`KEPT_FIELDS`, imported, not redefined). `GP_ID` and `CREATION_DATE` are NULL. `EPOCH` from the two-digit year (57 to
@@ -515,7 +549,10 @@ digits) and `MEAN_MOTION_DDOT` by at most 2.6e-7, all from TLE text's shorter fi
 
 **Grain and duplicates** (owner, 13 Dec 2026). Each element set once. TLE text has no `GP_ID`, so the backfill's key
 is (`NORAD_CAT_ID`, `EPOCH`); within the archive the later set in file order wins (sources in year and part order,
-then line order). Store files are unique on that pair (checked when each file is read back). `_run_id` is the fixed
+then line order). Duplicates do cross files: in files 1 to 24 of the stopped full run (checked sets of objects in
+orbit today, 79.2 million rows), 978,817 keys were repeated, 13,197 of them across files (14,554 extra rows, mostly in
+neighbouring files, e.g. 8,350 between `tle2008` and `tle2009`), and 673 of those carried different values, so the
+rule matters. Store files are unique on that pair (checked when each file is read back). `_run_id` is the fixed
 backfill id `backfill-gp_history-<date>`; the run refuses a different shape.
 
 **Where it goes, and the overlap with forward rows.** A sibling of the capture's folder, as "Part (a) as built"
@@ -528,10 +565,41 @@ carries `GP_ID`, `CREATION_DATE` and Space-Track's own derived values. No reader
 mart (`fct__gp_element_history`) reads only the capture's recent rows; the export for the chart (choice 7) will apply
 the rule.
 
-**Runs (13 Dec 2026, laptop, DuckDB 2.0.0, memory limit 1 GB, 2 threads).** Scope: the 27 Nov 2026 landing, 32,631
+**Resumable run (13 Dec 2026, after two stopped full runs).** The first design staged all 29 files in one DuckDB and
+wrote the store only at the end; both full runs were stopped (a restart, then Claude Code's low-memory stop) while
+reading `tle2021`, file 25, and wrote nothing. The run now works in two phases with its state in a work folder
+(`--work-dir`; removed when the run finishes, `--keep-work` keeps it):
+1. **One unit per source file.** Parse to a CSV, stage in a DuckDB file of the unit's own (512 MB cap, 2 threads,
+   spilling to disk), de-duplicate within the file (later line wins), write one zstd Parquet file per epoch month,
+   delete the CSV and the DuckDB file, then write the unit's manifest (source SHA-256, the run's settings, counts,
+   each file's rows and SHA-256) and rename the folder from `<source>.partial` to `<source>`.
+2. **One store file per epoch month**, once every unit is done: the month's unit files are read together and
+   de-duplicated across files, the later source in (year, part) order winning; the store file is written once, with
+   a record (its SHA-256) written before it is moved into place.
+This gives the same rows as one pass over the archive: a key's winner has the greatest (source order, line order), so
+it is the latest line within its own file (phase 1 keeps it) and in the latest file holding the key (phase 2 keeps
+it); tested on fixed and randomised archives. A restart (the same command) skips units whose manifest matches the plan
+and whose files match their hashes, deletes an unfinished `.partial` unit and redoes it, and skips store months
+already written and checked. It fails closed, never overwriting, on a changed source, a changed scope or checksum
+rule, a damaged unit file, a store file without a record, or a work folder it did not create. Until the first store
+file is written the source list may change (to leave out a damaged file), finished units being reused. Same copy in,
+same bytes out, including across a stop and restart (tested). Only one unit is in memory at a time.
+
+**Runs (13 Dec 2026, laptop, DuckDB 2.0.0, memory limit 1 GB, 2 threads; the resumable runs 512 MB).** Scope: the 27 Nov 2026 landing, 32,631
 objects.
 
-The full run (all 29 files) was cut off by a laptop restart while reading `tle2021` and wrote nothing (the store is written only at the end). It was restarted clean on 13 Dec 2026; its figures are added here when it finishes.
+The full run (all 29 files) was cut off by a laptop restart while reading `tle2021` and wrote nothing (the store was
+then written only at the end). Restarted clean on 13 Dec 2026, it was stopped again at the same file for low system
+memory (process peak 1,024 MB; 2.4 to 4.2 GB free on the machine), having parsed files 1 to 24 (figures in its log).
+That led to the resumable design above. A resume test on a sample (`tle2004_1of8` and `tle2019`, scratch output, 13 Dec 2026): the run was killed (process
+stopped by force) while parsing `tle2019`, after the first unit's manifest was written; the restart verified and
+skipped `tle2004_1of8`, deleted the unfinished `tle2019.partial`, redid it and wrote the store: 3,787,249 checked
+sets, 2,867,816 in scope, 24,143 duplicates within files, 0 across (the two files do not overlap in epoch), 2,843,673
+rows, 13,914 objects, 22 store files, 202 MB; 5,912,466 padded sets rejected (4,767,005 of them objects in orbit
+today). Peak memory 603 MB (the process, DuckDB included; 65 MB while parsing; at least 2.9 GB free on the machine
+throughout), against 1,024 MB with the old design. `tle2019` took 234 s. An uninterrupted run of the same sample gave byte-identical store files (all 22 SHA-256s equal).A second start of the
+finished run is refused (its summary exists).The full run has not been started again: the owner
+starts it.
 
 **Not done.** Nothing uploaded (the store prefix's template change is not deployed). The owner's questions below.
 The published archive's own span and completeness were not checked against any other source.
@@ -599,7 +667,7 @@ summarised by the fetch tool), its user agreement, and the `gp_history` field li
   itself is consistent. The owner re-fetched all 29 files separately on 13 Dec 2026; those are whole (every entry
   passes its CRC check) and are what the backfill reads. `TLEs.zip` is kept in the archive prefix untouched, unused.
 - **What the files hold (13 Dec 2026, from the backfill runs).** Two layouts: standard 69-character lines with a
-  checksum, and 68-character lines without one (see "Part (b) as built"). The yearly files are by publication, not
+  checksum, and a padded 68-character layout without one (measured under "Part (b) as built"). The yearly files are by publication, not
   by epoch: `tle2006` holds a set with a 1994 epoch and `tle2007` one from 1963 (9 such sets before 2004 in the
   three-file sample, all with mean motion under 5 revolutions a day). They are kept as published.
 - Not checked: how far back the 2004 parts go, rows per file, and how many sets belong to objects in orbit today.
@@ -716,7 +784,9 @@ Relayed to the backfill build through the main session on 13 Dec 2026.
     are damaged). Scope: objects in orbit today first.
 
 **Put to the owner (13 Dec 2026, not decided).** (i) Keep or reject the archive's sets without a checksum column
-(built: rejected and counted). (ii) Whether `flag_from_gp_history` is enough to mark computed derived values, or a
+(built: rejected and counted). They are a padded second layout with no checksum, not a parsing fault; about half of
+2016 to 2020 and almost all of 2001 is only in that layout; their elements match checked twins but their revolution
+numbers often do not ("Lines without a checksum column" under "Part (b) as built"). (ii) Whether `flag_from_gp_history` is enough to mark computed derived values, or a
 separate column is wanted. (iii) The GP landing that defines "in orbit today" for the run that is uploaded.
 
 **Still open.** The design of the app's history file (choice 7: blocks, thinning, format, the route). It remains its

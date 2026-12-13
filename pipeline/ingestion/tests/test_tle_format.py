@@ -147,6 +147,39 @@ def test_lines_without_checksum_column_are_rejected_unless_accepted():
     assert es.EPOCH.date().isoformat() == "2001-05-04"
 
 
+# Real pairs from tle2016.txt.zip: the same object and epoch in both of the archive's layouts. The second layout pads
+# every field with zeros, prints '+' signs, fills columns 65-68 with a zero-padded element number ("0001") and has no
+# column 69. Checking its last digit as if it were a checksum of columns 1-67 matches about 1 time in 10 (chance), so
+# the column is missing, not shifted (D-087, Evidence).
+TWIN_CHECKED = (b"1 35800U 97051SJ  16157.85186778  .00007735  00000-0  87860-3 0  9521",
+                b"2 35800  86.2681   7.2084 0029572 176.0154 184.1312 14.85842042376531")
+TWIN_UNCHECKED = (b"1 35800U 97051SJ  16157.85186778 +.00007735 +00000-0 +87860-3 0 0001",
+                  b"2 35800 086.2681 007.2084 0029572 176.0154 184.1312 14.8584204237634")
+
+
+def test_the_zero_padded_layout_is_read_at_the_same_columns():
+    """Not a parsing fault: read without the checksum, the padded twin gives the checked set's elements. Only the
+    revolution number differs (37634 against 37653), which is why the owner decides whether to keep such sets."""
+    checked, why = tle.parse_pair(*TWIN_CHECKED)
+    assert why is None
+    assert tle.parse_pair(*TWIN_UNCHECKED) == (None, tle.R_NO_CHECKSUM)
+    unchecked, why = tle.parse_pair(*TWIN_UNCHECKED, require_checksum=False)
+    assert why is None
+    same = ("NORAD_CAT_ID", "EPOCH", "MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
+            "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "MEAN_MOTION_DOT", "MEAN_MOTION_DDOT")
+    assert {k: getattr(unchecked, k) for k in same} == {k: getattr(checked, k) for k in same}
+    assert (checked.REV_AT_EPOCH, unchecked.REV_AT_EPOCH) == (37653, 37634)
+
+
+def test_analyst_objects_in_the_padded_layout():
+    """tle2019: objects numbered 80000-89999 with no international designator, in the padded layout."""
+    l1 = b"1 81036U          19001.36102668 +.00001656 +00000-0 +32623-2 0 0171"
+    l2 = b"2 81036 066.0762 016.2181 2726957 054.2135 328.2724 09.1196989641657"
+    assert tle.parse_pair(l1, l2) == (None, tle.R_NO_CHECKSUM)
+    es, _ = tle.parse_pair(l1, l2, require_checksum=False)
+    assert (es.NORAD_CAT_ID, es.MEAN_MOTION, es.REV_AT_EPOCH, es.ECCENTRICITY) == (81036, 9.11969896, 41657, 0.2726957)
+
+
 def test_rejections_by_reason():
     l1, l2 = ISS[0].encode(), ISS[1].encode()
     assert tle.parse_pair(l1[:60], l2)[1] == tle.R_LENGTH
