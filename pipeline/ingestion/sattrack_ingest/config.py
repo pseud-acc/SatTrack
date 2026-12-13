@@ -99,6 +99,21 @@ CELESTRAK_MIN_HOURS = 20
 CELESTRAK_REFUSAL_COOLDOWN_HOURS = 20
 CELESTRAK_PAUSE_S = 5.0          # between requests, as in the analysis fetch (#62)
 
+# CelesTrak SupGP (plan 4.2, D-091): the SupGP files downloaded, by CelesTrak's FILE= name on its SupGP page
+# (https://celestrak.org/NORAD/elements/supplemental/), each fitted to its operator's own orbit data. One request per
+# file per CelesTrak update: CelesTrak's SupGP directory (jsonDir.php, one small request) is read first and a file
+# whose FILE_MTIME matches the landed copy is not downloaded. The usage policy (2026-11-16) asks for "a 2-hour
+# minimum" between SupGP downloads and the directory "not more than once per hour"; the pipeline runs every 6 hours
+# (D-078). Changing the list is a config change in a PR, decided against D-091.
+CELESTRAK_SUPGP_FILES = ["starlink", "oneweb", "kuiper", "planet", "iridium", "gps"]
+CELESTRAK_SUPGP_MIN_HOURS = 2
+# Retries are for a dropped connection only (no HTTP answer at all): at most CELESTRAK_SUPGP_MAX_ATTEMPTS tries per
+# request, CELESTRAK_SUPGP_RETRY_BACKOFF_S apart, then the stage stops. Any HTTP answer but 200 (a redirect, 403, 404,
+# 429, 5xx) or a body that isn't SupGP CSV is a refusal: never retried, and no CelesTrak request for
+# CELESTRAK_REFUSAL_COOLDOWN_HOURS (shared with the groups download, D-039).
+CELESTRAK_SUPGP_MAX_ATTEMPTS = 2
+CELESTRAK_SUPGP_RETRY_BACKOFF_S = 30.0
+
 
 @dataclass(frozen=True)
 class ReferenceFile:

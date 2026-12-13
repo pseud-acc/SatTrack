@@ -174,6 +174,18 @@ Longitude (east positive) and latitude (north positive) in degrees of `descent_l
 Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
+{% docs col__element_source %}
+Where the object's element set comes from: `spacetrack_gp` for Space-Track's GP set, or `celestrak_supgp:<DATA_SOURCE>` for CelesTrak's SupGP set fitted to that source. E.g. `spacetrack_gp` for the ISS (NORAD 25544); `celestrak_supgp:SpaceX-E` for STARLINK-38128 (NORAD 100001) when precedence is on.
+
+Source: SatTrack-derived: see `int__xsrc__tracking_element_set`, `fct__gp_elements`. Inputs: Space-Track https://www.space-track.org/documentation; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21b).
+{% enddocs %}
+
+{% docs col__element_source_reason %}
+Why `element_source` is what it is: `supgp_newer_and_within_bound` (SupGP used), `supgp_precedence_off` (SupGP would be used but precedence is off), `supgp_beyond_bound`, `supgp_not_newer_than_gp` or `no_supgp_set` (GP used). E.g. `no_supgp_set` for the ISS (NORAD 25544).
+
+Source: SatTrack-derived: see `int__xsrc__tracking_element_set`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 21b).
+{% enddocs %}
+
 {% docs col__end_operation_date_end %}
 Start, end and precision of the GCAT date range of `end_operation_date` (GCAT psatcat `TOp`), by the Vague Date rule of batch 8 #24. `*` ("believed still operating") gives precision `current`. NULL when blank or when the object has no payload-catalog record. E.g. `1960?`: 1959-01-01 to 1962-01-01, `year?`.
 
@@ -268,12 +280,6 @@ Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentr
 1 when SatTrack took the element set from Space-Track's `gp_history` archive ("the complete set of historical ephemerides"), 0 when a SatTrack run saw it in the Space-Track GP feed. E.g. 0 for every ISS (NORAD 25544) element set kept since December 2026.
 
 Source: SatTrack-derived: see `sattrack_ingest.orbit_history`, `stg__orbit_history__spacetrack_gp`, `int__spacetrack__gp_element_recent`, `fct__gp_element_history`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 20).
-{% enddocs %}
-
-{% docs col__flag_without_checksum %}
-1 when the element set came from a line of Space-Track's `gp_history` archive with no checksum digit (its padded layout), so it could not be checked for corruption and its revolution number is left blank. E.g. 1 for the 4 May 2001 set of NORAD 20550 in tle2004_1of8; 0 for every GP set.
-
-Source: SatTrack-derived: see `sattrack_ingest.tle_format`, `sattrack_ingest.orbit_backfill`, `sattrack_ingest.orbit_history`, `stg__orbit_history__spacetrack_gp`. Inputs: Space-Track https://www.space-track.org/documentation, FAQ "Do all ELSETs have checksums?" (D-087).
 {% enddocs %}
 
 {% docs col__flag_gcat_active %}
@@ -450,6 +456,12 @@ Source: SatTrack-derived: see `int__celestrak__space_station`, `fct__satellite_m
 Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
+{% docs col__flag_without_checksum %}
+1 when the element set came from a line of Space-Track's `gp_history` archive with no checksum digit (its padded layout), so it could not be checked for corruption and its revolution number is left blank. E.g. 1 for the 4 May 2001 set of NORAD 20550 in tle2004_1of8; 0 for every GP set.
+
+Source: SatTrack-derived: see `sattrack_ingest.tle_format`, `sattrack_ingest.orbit_backfill`, `sattrack_ingest.orbit_history`, `stg__orbit_history__spacetrack_gp`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 20).
+{% enddocs %}
+
 {% docs col__gcat_launch_date_end %}
 Start, end and precision of the GCAT date range of `gcat_launch_date` (GCAT satcat `LDate`), by the Vague Date rule of batch 8 #24. NULL when blank. E.g. the ISS Zarya module: 1998-11-20 to 1998-11-21, `day`.
 
@@ -472,6 +484,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_catalogue`. Inputs: GCAT http
 GCAT's own update time for the catalog file behind this row (its `# Updated` line); NULL without a GCAT link. Taken by SatTrack. E.g. 2026-11-09 00:53 UTC.
 
 Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__gp_epoch %}
+The epoch of Space-Track's GP element set for the object, whichever set `element_source` names. E.g. equal to `epoch` for the ISS (NORAD 25544); earlier than `epoch` where a newer SupGP set is used.
+
+Source: SatTrack-derived: see `int__xsrc__tracking_element_set`, `fct__gp_elements`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 21b).
 {% enddocs %}
 
 {% docs col__grouping_kind %}
@@ -1138,6 +1156,24 @@ Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`. Inpu
 The launch site's responsible state (`site_state`, from GCAT) and the country it physically lies in (`site_location_country`, from the nearest GeoNames city), with its ISO code; derived by SatTrack. E.g. "USSR"; "At sea".
 
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/; GeoNames https://download.geonames.org/export/dump/readme.txt (Batch 8).
+{% enddocs %}
+
+{% docs col__supgp_epoch %}
+The epoch of the SupGP set the precedence rule picked for the object (CelesTrak SupGP `EPOCH`), whether or not precedence is on; empty when no SupGP set passes. E.g. 2026-12-13 16:56:42 for STARLINK-38128 (NORAD 100001).
+
+Source: SatTrack-derived: see `int__xsrc__tracking_element_set`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21b).
+{% enddocs %}
+
+{% docs col__supgp_position_difference_km %}
+Distance in km between the picked SupGP set's position at its epoch and Space-Track's GP set propagated to the same moment, by SGP4's secular terms. E.g. 13.4 km for STARLINK-38128 (NORAD 100001) on 13 Dec 2026; 0.36 km for IRIDIUM 106 (NORAD 41917).
+
+Source: SatTrack-derived: see `int__xsrc__tracking_element_set`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 21b).
+{% enddocs %}
+
+{% docs col__supgp_set_count %}
+How many complete CelesTrak SupGP element sets the object has in the downloaded files, newer than its GP set or not. E.g. 0 for the ISS (NORAD 25544); 1 for STARLINK-38128 (NORAD 100001).
+
+Source: SatTrack-derived: see `int__xsrc__tracking_element_set`. Inputs: Space-Track https://www.space-track.org/documentation; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21b).
 {% enddocs %}
 
 {% docs col__system_origin %}

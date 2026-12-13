@@ -1,6 +1,6 @@
 models:
   - name: fct__gp_elements
-    description: "One row per on-orbit object in the Space-Track GP feed: orbital elements, TLE lines and the derived orbit class. The app's tracking table."
+    description: "One row per on-orbit object in the Space-Track GP feed: the element set the app propagates (Space-Track's GP set, or CelesTrak's SupGP set where the precedence rule of D-091 allows; element_source says which), TLE lines and the derived orbit class. The app's tracking table."
     config:
       access: public
     data_tests:
@@ -49,9 +49,31 @@ models:
       - name: launch_site
         data_type: varchar
         description: '{{ doc("col__launch_site") }}'
+      - name: element_source
+        data_type: varchar
+        description: '{{ doc("col__element_source") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__gp_elements__element_source
+              arguments:
+                values:
+                  - spacetrack_gp
+                  - celestrak_supgp:SpaceX-E
+                  - celestrak_supgp:OneWeb-E
+                  - celestrak_supgp:Kuiper-E
+                  - celestrak_supgp:Planet-E
+                  - celestrak_supgp:Iridium-E
+                  - celestrak_supgp:GPS-A
+              config:
+                severity: warn   # a new SupGP data source warns (D-091): name it in 4.4's card text, then add it here
       - name: epoch
         data_type: timestamp
         description: '{{ doc("col__epoch") }}'
+      - name: gp_epoch
+        data_type: timestamp
+        description: '{{ doc("col__gp_epoch") }}'
       - name: mean_motion
         data_type: double
         description: '{{ doc("col__mean_motion") }}'
