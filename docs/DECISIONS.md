@@ -1790,10 +1790,10 @@ type and end, date precisions, and a draft per-object dataset of 71,886 records 
 of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
-**Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day, and the mart on
-13 Dec 2026 (below); part (a), the forward capture, built in PR #160; the backfill (b) built and run locally, not
-uploaded, in PR #161; the app's
-history-file design is its own later decision; the record as a whole is not yet accepted.
+**Status:** Accepted (13 Dec 2026, owner). Proposed 2026-12-12; the owner decided choices 1 to 6 and the sequencing
+the same day, and the mart and the backfill choices on 13 Dec 2026 (below). Part (a), the forward capture, is merged
+in PR #160; part (b), the backfill, is PR #161 (run locally on samples; the owner runs the full backfill, and the S3
+upload waits for its summary). The app's history-file design is its own later decision.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
 Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off).

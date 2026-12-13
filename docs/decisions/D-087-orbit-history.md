@@ -1,9 +1,10 @@
 # D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 
-**Status:** Proposed; the owner decided choices 1 to 6 and the sequencing (choice 8) on 12 Dec 2026 and the mart on
-13 Dec 2026 (see "Owner's decisions"); **part (a), the forward capture, is built in PR #160** (see "Part (a) as built");
-**the backfill (b) is built and run locally, not uploaded, in PR #161** (see "Part (b) as built"); the app's history-file design (choice 7) is its own later decision; the record as a
-whole is not yet accepted ·
+**Status:** **Accepted (13 Dec 2026, owner).** The owner decided choices 1 to 6 and the sequencing (choice 8) on
+12 Dec 2026, and the mart and the backfill choices on 13 Dec 2026 (see "Owner's decisions"). **Part (a), the forward
+capture, is merged in PR #160** (see "Part (a) as built"). **Part (b), the backfill, is PR #161**, run locally on
+samples, not uploaded (see "Part (b) as built"): the owner runs the full backfill, and the S3 upload waits until they
+have seen its summary. The app's history-file design (choice 7) is its own later decision ·
 **Date:** 2026-12-12, decisions the same day · **PRs:** #151 (record only. The one infrastructure change
 then was the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call); #160 (part (a):
 the capture, the state upload, the template change, not deployed, and the mart); #161 (part (b): the backfill
@@ -108,7 +109,7 @@ The main choice is whether to do this at all, and in what order. The eight detai
 | D. Raise the 90-day window and read `raw_history/` as the history | One parameter | 207 bytes a row, every column as text, every run in full: about 9.9 GB a year (Evidence); GCAT and the other raw copies are kept too; no contract or tests | A stopgap at most (see choice 8) |
 | E. Fetch history per object from Space-Track when a visitor opens a card | No store | A Space-Track call from the app, per visitor; against "1 / lifetime" and the rate limits; the app has no Space-Track login and must not have one | Rejected outright |
 
-## Decision (proposed)
+## Decision (accepted 13 Dec 2026)
 Option A. Keep, from every run, the element sets not seen before, in a typed, append-only store outside the
 versioned warehouse file, with no expiry. Backfill it once from a stored copy of Space-Track's archive. Each of the
 points below was open when this was written. "Recommended" is the engineer's view, not a decision. The owner has
@@ -773,8 +774,8 @@ If accepted as proposed:
   (D-010).
 
 ## Owner's decisions (12 Dec 2026)
-Given by the owner through the question dialog in the main session. The record stays **Proposed** until the owner
-accepts it as a whole. The option tables above are kept as the record of what was weighed.
+Given by the owner through the question dialog in the main session. The owner accepted the record as a whole on
+13 Dec 2026. The option tables above are kept as the record of what was weighed.
 
 1. **Grain: each element set once, keyed by `GP_ID`** (choice 1). Not thinned in the store. The daily grain remains
    available for what the app is served (choice 7, open).
