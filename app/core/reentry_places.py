@@ -120,3 +120,88 @@ def measure(located, total, topo):
         "sea_at_their_latitudes": sum(land.sea_share_at(r["descent_latitude"]) for r, _, _ in rows) / n if n else None,
         "coast_km": COAST_KM, "speed": SPEED_KM_S,
     }
+
+
+# ---------------------------------------------------------------- land or sea, the owner's pick B3 (13 Dec 2026)
+def classify(located, land):
+    """Each place with its land test and its near-a-coast test: [(record, on_land, near_coast)]."""
+    return [(r, land.is_land(r["descent_longitude"], r["descent_latitude"]), land.near_coast(r["descent_longitude"], r["descent_latitude"]))
+            for r in located]
+
+
+def figures(rows, land):
+    """The land or sea figures for a set of classified places. share: over the sea as recorded; fair: the sea's share
+    along each place's own circle of latitude, averaged (what chance would give at those latitudes); earth: the sea's
+    share of the whole surface; lo and hi: the share if every place near a coast had gone to land, or to sea."""
+    n = len(rows)
+    sea = sum(1 for _, on_land, _ in rows if not on_land)
+    clear_sea = sum(1 for _, on_land, near in rows if not on_land and not near)
+    clear_land = sum(1 for _, on_land, near in rows if on_land and not near)
+    return {"n": n, "sea": sea, "land": n - sea, "near": sum(1 for _, _, near in rows if near),
+            "clear_sea": clear_sea, "clear_land": clear_land,
+            "share": sea / n if n else 0.0, "lo": clear_sea / n if n else 0.0, "hi": (n - clear_land) / n if n else 0.0,
+            "fair": sum(land.sea_share_at(r["descent_latitude"]) for r, _, _ in rows) / n if n else 0.0,
+            "earth": land.sea_share(),
+            "unsure": sum(1 for r, _, _ in rows if r.get("flag_descent_location_uncertain") == 1)}
+
+
+def verdict(F):
+    """The plain-words reading of the figures (round 10 mock-up's rule): beyond chance only if it holds even when every
+    place near a coast had gone the other way; within 2 points counts as the same."""
+    f, lo, hi = (f"{100 * F[k]:.0f}%" for k in ("fair", "lo", "hi"))
+    if F["lo"] >= F["fair"] + 0.02:
+        return f"More often over the sea than chance would give ({f} at these latitudes), even if every place near a coast had gone the other way ({lo})."
+    if F["hi"] <= F["fair"] - 0.02:
+        return f"Less often over the sea than chance would give ({f}), even if every place near a coast had gone the other way ({hi})."
+    if F["share"] > F["fair"]:
+        return (f"As recorded, more than chance would give ({f} at these latitudes), but not certainly: the places near a coast "
+                f"could put it anywhere from {lo} to {hi}.")
+    return f"About what chance would give ({f} at these latitudes); the places near a coast could put it anywhere from {lo} to {hi}."
+
+
+def density(points, width, height, bandwidth_px):
+    """A Gaussian kernel density on a grid of width x height cells; points are (x, y) in cells; cut at 3 bandwidths."""
+    grid = [0.0] * (width * height)
+    rr = int(math.ceil(bandwidth_px * 3))
+    b2 = bandwidth_px * bandwidth_px
+    for cx, cy in points:
+        for y in range(max(0, int(cy - rr)), min(height - 1, int(cy + rr) + 1) + 1):
+            dy2 = (y - cy) ** 2
+            row = y * width
+            for x in range(max(0, int(cx - rr)), min(width - 1, int(cx + rr) + 1) + 1):
+                d2 = ((x - cx) ** 2 + dy2) / b2
+                if d2 < 9:
+                    grid[row + x] += math.exp(-d2 / 2)
+    return grid
+
+
+def png_rgba(width, height, rgba_rows):
+    """A minimal PNG (8-bit RGBA, no filter) from rows of bytes; no image library needed."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + bytes(r) for r in rgba_rows)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def contour_segments(grid, width, height, level):
+    """Marching squares: the line segments where the grid crosses `level`, in cell coordinates."""
+    segs = []
+    for y in range(height - 1):
+        for x in range(width - 1):
+            a, b = grid[y * width + x], grid[y * width + x + 1]
+            c, d = grid[(y + 1) * width + x + 1], grid[(y + 1) * width + x]
+            idx = (a >= level) * 8 + (b >= level) * 4 + (c >= level) * 2 + (d >= level)
+            if idx in (0, 15):
+                continue
+            t = lambda p, q: 0.5 if p == q else (level - p) / (q - p)
+            top, right = (x + t(a, b), y), (x + 1, y + t(b, c))
+            bottom, left = (x + t(d, c), y + 1), (x, y + t(a, d))
+            pairs = {1: [(left, bottom)], 2: [(bottom, right)], 3: [(left, right)], 4: [(top, right)], 5: [(left, top), (bottom, right)],
+                     6: [(top, bottom)], 7: [(left, top)], 8: [(left, top)], 9: [(top, bottom)], 10: [(left, bottom), (top, right)],
+                     11: [(top, right)], 12: [(left, right)], 13: [(bottom, right)], 14: [(left, bottom)]}[idx]
+            segs.extend(pairs)
+    return segs

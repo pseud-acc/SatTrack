@@ -673,7 +673,7 @@ def fragment(F, sub, history_html, history, at=None, numbers_html=None, list_htm
         if numbers_html:
             from app.core.explore_reentries import TIP_SLOT
             return (numbers_html.replace(EVENTS_SLOT, _prefix(events_links(F, history, at)), 1)
-                    .replace(TIP_SLOT, esc(tip_match(F, history)), 1))
+                    .replace(TIP_SLOT, esc(tip_match(F, history))))
         return _prefix(render_overview(F, history, at))
     if sub == "soon":
         return _prefix(render_soon(F, at))

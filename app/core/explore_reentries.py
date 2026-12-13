@@ -12,6 +12,7 @@ type or by how they came down; the most recent re-entries, unlinked (re-entered 
 Every figure is counted from the datasets; the only words not from GCAT are this page's own labels.
 """
 import html
+import json
 import math
 import os
 import re
@@ -134,7 +135,7 @@ def proj(lon, lat):
     return MW / 2 + x * SC, (YTOP - y) * SC
 
 
-def _land(topo):
+def _land(topo, antarctica=False):
     sx, sy = topo["transform"]["scale"]
     tx, ty = topo["transform"]["translate"]
     arcs = []
@@ -147,15 +148,16 @@ def _land(topo):
             pts.append((x * sx + tx, y * sy + ty))
         arcs.append(pts)
 
-    def ring(r):
+    def ring(r, whole=False):
         pts = []
         for i in r:
             a = arcs[i] if i >= 0 else arcs[~i][::-1]
             pts.extend(a if not pts else a[1:])
-        if max(q[0] for q in pts) - min(q[0] for q in pts) > 180:
+        if not whole and max(q[0] for q in pts) - min(q[0] for q in pts) > 180:
             pts = [(180.0 if q[0] < 0 else q[0], q[1]) for q in pts]
         return "M" + "L".join(f"{px:.1f},{py:.1f}" for px, py in (proj(*p) for p in pts)) + "Z"
-    return "".join(ring(r) for g in topo["objects"]["countries"]["geometries"] if g["properties"]["name"] != "Antarctica"
+    # Antarctica's ring runs the whole way round (to 180 degrees on both sides): drawn as it is, clipped by the map
+    return "".join(ring(r, g["properties"]["name"] == "Antarctica") for g in topo["objects"]["countries"]["geometries"] if antarctica or g["properties"]["name"] != "Antarctica"
                    for poly in ([g["arcs"]] if g["type"] == "Polygon" else g["arcs"]) for r in poly)
 
 
@@ -456,39 +458,64 @@ def _table(R, events=False):
 GLOBE_SLOT = 'data-cesium=""'   # explore_forecasts.fragment writes the self-hosted Cesium's address here
 
 
+def _events_rows(R):
+    """The records the Events page's browser code draws from (static/viewer/reentry_globe.js), newest first, one compact
+    array each: [name, COSPAR, SATCAT, type (P/R/D), how (R/D/L, else "?"), GCAT's name for how, descent date, its
+    precision, days in orbit, longitude, latitude, place uncertain (1/0), programme family]. Every value is GCAT's."""
+    out = []
+    for r in R["newest"]:
+        code = r["reentry_status_code"] if r["reentry_status_code"] in ("R", "D", "L") else "?"
+        lon, lat = r["descent_longitude"], r["descent_latitude"]
+        placed = lon is not None and lat is not None
+        out.append([r["gcat_name"], r.get("cospar_id") or "", r.get("satcat_id"), r["sat_type_class"], code, r["reentry_status_name"],
+                    r["descent_date"][:16], r.get("descent_date_precision") or "day", r["days_from_launch_to_descent"],
+                    round(lon, 2) if placed else None, round(lat, 2) if placed else None,
+                    1 if placed and r.get("flag_descent_location_uncertain") == 1 else 0, r.get("satellite_program_family") or ""])
+    return out
+
+
+def _about(R):
+    """The Events page's About panel, folded, straight after the intro (owner, 13 Dec 2026)."""
+    total = R["recent_count"]
+    reent = R["how_recent"].get("R", 0)
+    placed = len(R.get("located") or [])
+    fam = Counter(r.get("satellite_program_family") for r in R.get("located") or [] if r.get("satellite_program_family"))
+    top = fam.most_common(1)[0] if fam else None
+    facts = [(n(total), f"objects came down in the last 12 months, about {total / 365:.1f} a day"),
+             (f"{100 * reent / max(total, 1):.0f}%", 'were destroyed in the atmosphere after their orbits decayed naturally (GCAT: "Reentered")'),
+             (n(placed), "have a place recorded by GCAT" + (f"; {n(top[1])} of those are {esc(top[0])} satellites" if top else ""))]
+    return ('<details class="rx-about" id="rx-about"><summary><b>About re-entries</b>'
+            f'<span>{n(total)} in 12 months, about {total / 365:.1f} a day · what a mark shows · sources</span></summary><div class="rx-in">'
+            '<div class="rx-facts">' + "".join(f'<div class="rx-fact"><b>{v}</b><span>{t}</span></div>' for v, t in facts) + "</div>"
+            "<p><b>What a mark shows.</b> The place GCAT records for an object coming down, to the nearest degree (about 110 km). It is a "
+            "point on the way down, not where any pieces landed. Space-Track's final re-entry messages give a time within a minute or two, "
+            "which is hundreds of kilometres along the object's path.</p>"
+            "<p><b>Colour and fading.</b> Colour shows the object's type or how it came down (the key on the globe switches it). Newer marks "
+            "are solid and older ones fainter, so the last few weeks stand out. Zoom in to separate marks that sit close together. Select a "
+            "mark to see its card; if several were recorded at the same spot, the card steps through them.</p>"
+            "<p><b>What \u201chow\u201d means.</b> GCAT's own classes: re-entered (destroyed in the atmosphere after natural decay), deorbited "
+            "(brought down on purpose), landed (came down intact, such as a capsule).</p>"
+            "<p><b>Coming down soon.</b> Forecasts for objects about to come down are Space-Track's re-entry messages (USSPACECOM via "
+            'Space-Track.org), on the <a href="/explore/reentries/soon">Coming down soon</a> page.</p>'
+            '<p class="srcline">Re-entry records and places: GCAT (J. McDowell, planet4589.org), CC BY 4.0. Globe imagery: Natural Earth '
+            "(public domain).</p></div></details>")
+
+
 def _events_page(R, src):
-    """Events > Re-entered objects: the event records, one mark each on a globe that turns like the tracker's, and the
-    table under it. One filter bar (type, period) outside the globe drives both; the table keeps "how it came down".
-    The globe is drawn in the browser (static/viewer/reentry_globe.js) from the table's own rows."""
+    """Events > Re-entered objects (owner's picks C3 + D1 + P4, 13 Dec 2026): the heading, the About panel folded straight
+    after the intro, then a large globe with its controls on its frame (tools top right, caption top left, the key with
+    Colour by bottom left, the filters as a band along its bottom edge), and the table under it, grouped. Everything
+    after the About panel is drawn in the browser (static/viewer/reentry_globe.js) from the records in the page, so the
+    globe, the table and every count use one filter."""
     if not R.get("newest"):
         return ('<div class="frame"><div class="page">' + LIST_SLOT + '<h1 class="ptitle">Re-entered objects</h1>' + src)
-    t = _table(R, events=True)
-    loc = R.get("located") or []
-    key = "".join(f'<span><i class="sw rx-{k.lower()}"></i>{lab}</span>' for k, lab in TYPES if any(r["sat_type_class"] == k for r in R["recent"]))
-    period = ('<span class="rx-switch rx-eq rx-eq3" role="group" aria-label="Period">'
-              '<button type="button" data-rx-key="period" data-rx-val="all" aria-pressed="true">12 months</button>'
-              '<button type="button" data-rx-key="period" data-rx-val="92" aria-pressed="false">3 months</button>'
-              '<button type="button" data-rx-key="period" data-rx-val="31" aria-pressed="false">30 days</button></span>')
-    last = max(r["descent_date"] for r in R["recent"])[:10]
+    data = json.dumps({"cols": ["name", "cospar", "satcat", "k", "how", "howName", "date", "prec", "days", "lon", "lat", "unsure", "family"],
+                       "recs": _events_rows(R)}, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     return ('<div class="frame"><div class="page">' + LIST_SLOT + '<h1 class="ptitle">Re-entered objects</h1>'
-            '<p class="plede">Every object that came back down from orbit in the last 12 months, from GCAT\'s records: '
-            'where each came down, where GCAT records a place, and the full list.</p>'
-            f'<div class="rx-group rx-list rx-ev" id="rx-ev" data-rx-type="all" data-rx-status="all" data-rx-period="all" data-rx-last="{last}">'
-            '<div class="rx-evbar" id="rx-ev-bar">'
-            f'<div class="rx-field"><span class="rx-flabel">Type</span>{t["type_chips"]}</div>'
-            f'<div class="rx-field"><span class="rx-flabel">Period</span>{period}</div></div>'
-            '<div class="panel" id="rx-ev-globe"><div class="phead"><h2>Where they came down</h2>'
-            '<span class="rx-gtools" role="group" aria-label="Globe tools">'
-            '<button type="button" class="rx-gtool" data-rx-globe="in" title="Zoom in" aria-label="Zoom in">+</button>'
-            '<button type="button" class="rx-gtool" data-rx-globe="out" title="Zoom out" aria-label="Zoom out">&minus;</button>'
-            '<button type="button" class="rx-gtool rx-gtool-text" data-rx-globe="reset">Reset view</button></span></div>'
-            f'<div class="rx-globe" id="rx-globe" {GLOBE_SLOT}><div class="rx-gwait">Loading the globe…</div></div>'
-            '<div class="rx-ginfo" id="rx-ginfo" aria-live="polite"><span class="rx-muted">Turn the globe by dragging it. Select a mark to see the object.</span></div>'
-            f'<div class="legend">{key}<span><i class="rx-kdot"></i>Place as GCAT records it</span><span><i class="rx-kring"></i>Place GCAT marks as uncertain</span></div>'
-            f'<p class="hint" id="rx-gcount">{n(len(loc))} of the {n(R["recent_count"])} objects have a place in GCAT\'s records; the others are in the list only.</p>'
-            '<p class="hint">A place is where GCAT records the object coming down, to the nearest degree. It is a point on the object\'s '
-            'way down, not where any pieces landed. Day and night on the globe are as they are now.</p></div>'
-            + t["table"] + "</div>"
+            '<p class="plede rx-evlede">Every object that came back down from orbit in the last 12 months, from GCAT\'s records, and where it came '
+            "down when GCAT records a place.</p>" + _about(R) +
+            f'<div class="rx-ev2" id="rx-ev2" {GLOBE_SLOT}><div class="rx-gwait">Loading the globe and the list…</div>'
+            f'<script type="application/json" id="rx-ev-data">{data}</script></div>'
             + src.replace("</div></div>", '<p class="srcline">Globe: CesiumJS (Apache-2.0); imagery: Natural Earth (public domain); '
                           'sky: NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020.</p></div></div>', 1))
 
@@ -497,64 +524,112 @@ TIP_SLOT = "<!--rx-tip-match-->"   # explore_forecasts.fragment says here how GC
 CELL = MW / 30                     # the density map's cells: squares on an equal-area map, so each covers the same area
 
 
-def _where(R, topo):
-    """Explore > Re-entries in numbers: do objects come down over land or sea? The split measured against the land
-    outline the maps draw (app/core/reentry_places.py), the sea's share of the Earth's surface from the same outline
-    for comparison, a tilted map of how many came down in each equal-area cell, and what the places can and cannot
-    support, in plain words. No single events here: those are on the Events page's globe."""
-    from app.core.reentry_places import measure
-    M = measure(R["located"], R["recent_count"], topo)
-    pct = lambda v, of: f"{100 * v / max(of, 1):.0f}%"
-    cells = defaultdict(list)
-    for r in R["located"]:
+GLOW_CAP = 0.6       # the glow never covers more than 60% of the map
+GLOW_RADIUS_KM = 500  # hover or tap: the places within this distance
+GLOW_CELL = 4         # map units per cell of the density grid
+
+
+def _glow_map(rows, topo, variant, land_d):
+    """The B3 map: the ocean, the land, a soft density glow of the places (each smoothed over COAST_KM, the along-path
+    uncertainty of a place), three faint level lines, then the coastline on top so the map always shows."""
+    import base64
+    from app.core.reentry_places import COAST_KM, density, png_rgba, contour_segments
+    gw, gh = int(math.ceil(MW / GLOW_CELL)), int(math.ceil(MH / GLOW_CELL))
+    px_per_km = (proj(1, 0)[0] - proj(0, 0)[0]) / 111.2
+    pts = []
+    for r, _, _ in rows:
         x, y = proj(r["descent_longitude"], r["descent_latitude"])
-        cells[(int(x // CELL), int(y // CELL))].append(r)
-    step = lambda c: 1 if c == 1 else 2 if c <= 3 else 3 if c <= 7 else 4
-    rects = []
-    for (i, j), rs in sorted(cells.items()):
-        c = len(rs)
-        lat = sum(r["descent_latitude"] for r in rs) / c
-        ang = [math.radians(r["descent_longitude"]) for r in rs]
-        lon = math.degrees(math.atan2(sum(math.sin(a) for a in ang), sum(math.cos(a) for a in ang)))
-        kinds = Counter(r["sat_type_class"] for r in rs)
-        tip = (f'{n(c)} object{"" if c == 1 else "s"} came down here|Around {abs(lat):.0f}°{"N" if lat >= 0 else "S"} {abs(lon):.0f}°{"E" if lon >= 0 else "W"}|'
-               + " · ".join(f"{n(kinds[k])} {lab.lower() if kinds[k] != 1 else ONE[k].lower()}" for k, lab in TYPES if kinds.get(k)))
-        rects.append(f'<rect class="rx-cell rx-c{step(c)}" x="{i * CELL + 1:.1f}" y="{j * CELL + 1:.1f}" width="{CELL - 2:.1f}" height="{CELL - 2:.1f}" rx="3" data-tip="{esc(tip)}"/>')
+        pts.append((x / GLOW_CELL, y / GLOW_CELL))
+    grid = density(pts, gw, gh, COAST_KM * px_per_km / GLOW_CELL)
+    mx = max(grid) or 1.0
+    rgb = (0x8f, 0xdc, 0xff)
+    img = []
+    for y in range(gh):
+        row = bytearray()
+        for x in range(gw):
+            a = int(round(255 * GLOW_CAP * min(1.0, math.sqrt(grid[y * gw + x] / mx))))
+            row += bytes((rgb[0], rgb[1], rgb[2], a))
+        img.append(row)
+    uri = "data:image/png;base64," + base64.b64encode(png_rgba(gw, gh, img)).decode("ascii")
+    # the lowest line sits above what two lone places overlapping make, so single places get no rings
+    levels = sorted([max(2.2, 0.25 * mx), max(3.0, 0.5 * mx), max(4.0, 0.78 * mx)])
+    lines = "".join(f'<path class="rx-ct" stroke-width="{0.7 + i * 0.3:.1f}" stroke-opacity="{0.35 + i * 0.2:.2f}" d="'
+                    + "".join(f"M{a[0] * GLOW_CELL:.1f},{a[1] * GLOW_CELL:.1f}L{b[0] * GLOW_CELL:.1f},{b[1] * GLOW_CELL:.1f}"
+                              for a, b in contour_segments(grid, gw, gh, lv)) + '"/>'
+                    for i, lv in enumerate(levels) if lv < mx)
     outline = "M" + "L".join(f"{px:.1f},{py:.1f}" for px, py in [proj(-180, a) for a in range(84, SOUTH - 1, -3)] + [proj(180, a) for a in range(SOUTH, 85, 3)]) + "Z"
-    svg = (f'<svg class="rx-dens" viewBox="0 0 {MW:.0f} {MH + 22:.0f}" role="img" aria-label="Map of how many objects came down in each '
-           f'equal-area cell in the last 12 months: {n(M["sea"])} over sea, {n(M["land"])} over land">'
-           f'<defs><path id="rx-landp" d="{_land(topo)}"/><clipPath id="rx-clip"><path d="{outline}"/></clipPath></defs>'
-           f'<path class="rx-slab" d="{outline}" transform="translate(0,16)"/><path class="rx-ocean" d="{outline}"/>'
-           '<use class="rx-dland" href="#rx-landp"/><g clip-path="url(#rx-clip)">' + "".join(rects) + '</g><use class="rx-coast" href="#rx-landp"/></svg>')
-    stats = (f'<div class="stat"><div class="sv">{pct(M["sea"], M["n"])}</div><div class="sl">came down over the sea: {n(M["sea"])} of the {n(M["n"])} objects with a recorded place</div></div>'
-             f'<div class="stat"><div class="sv">{pct(M["land"], M["n"])}</div><div class="sl">came down over land: {n(M["land"])} objects</div></div>'
-             f'<div class="stat rx-ref"><div class="sv">{100 * M["earth_sea"]:.0f}%</div><div class="sl">of the Earth\'s surface is sea, for comparison (measured from the same land outline)</div></div>')
-    fam = M["top_family"]
-    rows = "".join(f'<tr><td data-l="Type"><span><i class="sw rx-{k.lower()}"></i> {lab}</span></td><td data-l="With a place" class="rx-num"><span>{n(v["n"])}</span></td>'
-                   f'<td data-l="Over sea" class="rx-num"><span>{n(v["sea"])} ({pct(v["sea"], v["n"])})</span></td><td data-l="Over land" class="rx-num"><span>{n(v["land"])} ({pct(v["land"], v["n"])})</span></td>'
-                   f'<td data-l="Near a coast" class="rx-num"><span>{n(v["near"])}</span></td></tr>' for k, lab in TYPES for v in [M["by_type"].get(k)] if v)
-    rows += (f'<tr class="rx-total"><td data-l="Type"><span>All</span></td><td data-l="With a place" class="rx-num"><span>{n(M["n"])}</span></td>'
-             f'<td data-l="Over sea" class="rx-num"><span>{n(M["sea"])} ({pct(M["sea"], M["n"])})</span></td><td data-l="Over land" class="rx-num"><span>{n(M["land"])} ({pct(M["land"], M["n"])})</span></td>'
-             f'<td data-l="Near a coast" class="rx-num"><span>{n(M["near"])}</span></td></tr>')
-    km = f'{M["coast_km"]:.0f}'
-    caveats = [
-        f'<li><b>Only {pct(M["n"], M["total"])} have a place.</b> GCAT records where {n(M["n"])} of the {n(M["total"])} objects came down; for the rest it gives none.'
-        + (f' {n(fam[1])} of the {n(M["n"])} are from GCAT\'s {esc(fam[0])} programme, so this is mostly a picture of where those came down.' if fam and fam[1] > M["n"] / 3 else "") + "</li>",
-        '<li><b>A place is a point on the object\'s way down, not where pieces landed.</b> GCAT gives it to the nearest degree. ' + TIP_SLOT
-        + f' An object in a low orbit covers about {M["speed"]:g} km a second, so a minute either way is about {km} km along its path.</li>',
-        f'<li><b>{n(M["near"])} of the {n(M["n"])} places ({pct(M["near"], M["n"])}) are within about {km} km of a coast</b>, so for those land or sea could go either way. '
-        f'Leaving them out, {n(M["clear_sea"])} were clearly over the sea and {n(M["clear_land"])} clearly over land.</li>',
-        f'<li><b>The fair comparison is a little higher than {100 * M["earth_sea"]:.0f}%.</b> Orbits do not pass over every latitude equally. At the latitudes where these objects came down, '
-        f'{100 * M["sea_at_their_latitudes"]:.0f}% of the surface is sea.</li>',
-    ]
-    return ('<div class="panel rx-where" id="rx-where"><div class="phead">'
-            f'<h2>{pct(M["sea"], M["n"])} came down over the sea, where a place is recorded</h2><span class="lt">Last 12 months</span></div>'
-            f'<div class="stats rx-lsstats">{stats}</div>'
-            f'<div class="rx-tilt">{svg}</div>'
-            '<div class="legend rx-dkey"><span>Objects that came down in each cell:</span><span><i class="sw rx-c1"></i>1</span><span><i class="sw rx-c2"></i>2 to 3</span>'
-            '<span><i class="sw rx-c3"></i>4 to 7</span><span><i class="sw rx-c4"></i>8 or more</span><span class="lt">Every cell covers the same area of the Earth. Hover or tap a cell for its figures.</span></div>'
-            '<div class="rx-sure"><h3>How sure is this?</h3><ul>' + "".join(caveats) + "</ul></div>"
-            '<div class="tscroll"><table class="rx-table rx-lstable"><thead><tr><th>Type</th><th class="rx-num">With a place</th><th class="rx-num">Over sea</th>'
-            f'<th class="rx-num">Over land</th><th class="rx-num">Within {km} km of a coast</th></tr></thead><tbody>{rows}</tbody></table></div>'
-            '<p class="hint">Places: GCAT (J. McDowell), satcat Dest. Land outline: Natural Earth, 1:110 million (public domain), Antarctica included. '
-            f'<a href="/explore/reentries/history" id="rx-where-globe">See each of the {n(M["n"])} places on a globe</a></p></div>')
+    places = json.dumps([[round(r["descent_longitude"], 2), round(r["descent_latitude"], 2), 1 if on_land else 0, 1 if near else 0, r["sat_type_class"]]
+                         for r, on_land, near in rows], separators=(",", ":"))
+    sea = sum(1 for _, on_land, _ in rows if not on_land)
+    landdef = f'<path id="rx-landp" d="{land_d}"/>' if variant == "all" else ""   # one copy of the outline, used by both maps
+    return (f'<svg class="rx-glow" viewBox="0 0 {MW:.0f} {MH:.0f}" role="img" data-places="{esc(places)}" data-r="{GLOW_RADIUS_KM}" '
+            f'data-pxkm="{px_per_km:.5f}" aria-label="Map of recorded places as a smoothed glow, brighter where more objects came down: '
+            f'{n(sea)} over sea, {n(len(rows) - sea)} over land">'
+            f'<defs>{landdef}<clipPath id="rx-clip-{variant}"><path d="{outline}"/></clipPath></defs>'
+            f'<path class="rx-goc" d="{outline}"/><g clip-path="url(#rx-clip-{variant})"><use class="rx-gland" href="#rx-landp"/>'
+            f'<image href="{uri}" x="0" y="0" width="{gw * GLOW_CELL}" height="{gh * GLOW_CELL}" preserveAspectRatio="none"/>{lines}'
+            f'<use class="rx-gcoast" href="#rx-landp"/></g><path class="rx-grim" d="{outline}"/>'
+            '<circle class="rx-probe" r="0" cx="-99" cy="-99"/></svg>')
+
+
+def _where(R, topo):
+    """Explore > Re-entries in numbers: do objects come down over land or sea? (owner's pick B3, 13 Dec 2026). The split
+    measured against the land outline the maps draw (app/core/reentry_places.py), compared with what chance would give
+    at the same latitudes and with the sea's share of the whole surface; a soft glow map of where the places gather; a
+    switch that leaves out the largest programme (Starlink in today's data), whose places dominate. Every figure is
+    computed here from the data; the method is stated in "How sure is this?"."""
+    from app.core.reentry_places import COAST_KM, Land, classify, figures, verdict
+    land = Land(topo)
+    rows = classify(R["located"], land)
+    fam = Counter(r.get("satellite_program_family") for r, _, _ in rows if r.get("satellite_program_family"))
+    top = fam.most_common(1)[0] if fam else None
+    land_d = _land(topo, antarctica=True)
+    P = lambda v: f"{100 * v:.0f}%"
+    km = f"{COAST_KM:.0f}"
+    variants = [("all", "All objects", rows)]
+    if top:
+        variants.append(("without", f"Without {esc(top[0])}", [x for x in rows if x[0].get("satellite_program_family") != top[0]]))
+    blocks = []
+    for key, _, rs in variants:
+        if not rs:
+            continue
+        F = figures(rs, land)
+        if key == "all":
+            head = f"{P(F['share'])} of recorded places were over the sea"
+            sub = ((f"Most of these places are {esc(top[0])} satellites: {n(top[1])} of the {n(F['n'])}. " if top and top[1] > F["n"] / 2 else "")
+                   + f"GCAT records a place for {n(F['n'])} of the {n(R['recent_count'])} objects that came down in the last 12 months.")
+        else:
+            head = f"{P(F['share'])} of the {n(F['n'])} places that are not {esc(top[0])} satellites were over the sea"
+            sub = (f"Leaving out {esc(top[0])} ({n(len(rows) - F['n'])} of the {n(len(rows))} places) leaves a much smaller set, so every "
+                   "figure here is less certain.")
+        cmp3 = (f'<div class="rx-cmp3"><div><b>{P(F["share"])}</b><span>over the sea as recorded ({n(F["sea"])} of {n(F["n"])})</span></div>'
+                f'<div><b>{P(F["fair"])}</b><span>would be sea by chance at the latitudes they came down at</span></div>'
+                f'<div><b>{P(F["earth"])}</b><span>of the Earth\'s surface is sea</span></div></div>')
+        sure = ('<details class="rx-lsure"><summary>How sure is this, and how it was measured</summary><ul>'
+                f'<li><b>A place is a point on the way down, to the nearest degree.</b> GCAT gives it in whole degrees (about 110 km); it marks '
+                f'{n(F["unsure"])} of these {n(F["n"])} as uncertain. It is not where any pieces landed. {TIP_SLOT} An object in a low orbit covers '
+                f'about 7.5 km a second, so a minute either way is about {km} km along its path.</li>'
+                f'<li><b>{n(F["near"])} places ({P(F["near"] / max(F["n"], 1))}) are within about {km} km of a coast,</b> so land or sea could go either '
+                f'way for them. Leaving them out: {n(F["clear_sea"])} clearly over the sea, {n(F["clear_land"])} clearly over land. That gives the range '
+                f'{P(F["lo"])} to {P(F["hi"])}.</li>'
+                f'<li><b>The Earth\'s surface is {P(F["earth"])} sea:</b> measured from the Natural Earth 1:110 million land outline the app draws '
+                "(Antarctica included), sampling each whole degree of latitude every half degree of longitude and weighting each latitude by its area.</li>"
+                f'<li><b>{P(F["fair"])} is the fair comparison:</b> orbits do not pass over every latitude equally, so for each place we take the share '
+                "of sea along its circle of latitude (same outline, same sampling) and average them. That is what chance would give at the latitudes "
+                "these objects came down at.</li>"
+                "<li>Places: GCAT (J. McDowell, planet4589.org), satcat Dest, CC BY 4.0. Land outline: Natural Earth (public domain).</li></ul></details>")
+        key_line = ('<div class="legend rx-lkey"><span><span class="rx-grad"></span>Brighter = more places nearby</span>'
+                    "<span>Lines: three levels of the glow, drawn only where several places overlap</span>"
+                    f'<span class="rx-rule">Each place is smoothed over about {km} km, the same as its uncertainty along the path, so the glow shows '
+                    f"where re-entries gather, not exact points. The glow never covers more than {GLOW_CAP * 100:.0f}% of the map. Hover or tap anywhere "
+                    f"for the places within {GLOW_RADIUS_KM} km (the dashed circle).</span></div>")
+        blocks.append(f'<div class="rx-lsv rx-lsv-{key}"><h2 class="rx-lshead">{head}</h2><p class="rx-lssub">{sub}</p>'
+                      + ("@@SWITCH@@" if True else "") + cmp3 + f'<div class="rx-mapwrap">{_glow_map(rs, topo, key, land_d)}</div>'
+                      + key_line + f'<p class="rx-verdict">{esc(verdict(F))}</p>' + sure + "</div>")
+    switch = ""
+    if len(blocks) > 1:
+        switch = ('<span class="rx-switch rx-eq rx-lstog" role="group" aria-label="Which objects">'
+                  + "".join(f'<button type="button" data-rx-key="ls" data-rx-val="{k}" aria-pressed="{"true" if k == "all" else "false"}">{lab}</button>'
+                            for k, lab, _ in variants) + "</span>")
+    return ('<div class="panel rx-where rx-group" id="rx-where" data-rx-ls="all">' + "".join(b.replace("@@SWITCH@@", switch) for b in blocks)
+            + f'<p class="hint"><a href="/explore/reentries/history" id="rx-where-globe">See each of the {n(len(rows))} places on a globe</a></p></div>')
