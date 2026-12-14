@@ -121,10 +121,14 @@ def landed_age_hours(con, clock=time.time) -> float | None:
     return None if latest is None else (clock() - latest) / 3600.0
 
 
+# A refusal of either CelesTrak download (these groups or SupGP, D-091) stops both: same host, same usage policy.
+REFUSAL_SOURCES = (SOURCE, "celestrak_supgp")
+
+
 def last_refusal(ops) -> tuple[float, int | None] | None:
-    """(epoch seconds, HTTP status) of the latest CelesTrak refusal, or None."""
-    row = ops.execute("select refused_at_epoch_s, http_status from audit.source_refusal where source = ? "
-                      "order by refused_at_epoch_s desc limit 1", [SOURCE]).fetchone()
+    """(epoch seconds, HTTP status) of the latest refusal of any CelesTrak download, or None."""
+    row = ops.execute("select refused_at_epoch_s, http_status from audit.source_refusal where source in (?, ?) "
+                      "order by refused_at_epoch_s desc limit 1", list(REFUSAL_SOURCES)).fetchone()
     return (row[0], row[1]) if row else None
 
 
