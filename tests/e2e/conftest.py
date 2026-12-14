@@ -214,6 +214,55 @@ def page(browser):
     context.close()
 
 
+def _record(pg):
+    """The page fixture's recorders on a page: uncaught JS errors, console errors and failed or 4xx/5xx requests to the
+    app (pg.errors), and an empty pg.offsite for the context's off-site listener to fill."""
+    pg.offsite = []
+    pg.errors = []
+    pg.on("pageerror", lambda exc: pg.errors.append(f"JS error: {exc}"))
+    pg.on("console", lambda msg: _console_error(pg, msg))
+    pg.on("requestfailed", lambda req: req.url.startswith(LOCAL) and pg.errors.append(f"request failed: {req.url}"))
+    pg.on("response", lambda resp: resp.url.startswith(LOCAL) and resp.status >= 400
+          and pg.errors.append(f"HTTP {resp.status}: {resp.url}"))
+    return pg
+
+
+# What a page can leave behind for the next one in a shared context. The HTTP cache is not in the list: keeping it is
+# the point. localStorage holds the tracker's remembered choices (selection, time bar, home place).
+ORIGIN_STORAGE = "cookies,local_storage,indexeddb,service_workers,cache_storage,websql,file_systems"
+
+
+@pytest.fixture(scope="module")
+def warm_context(browser):
+    """One desktop-size context per test module, so its HTTP cache is kept between tests: Cesium (~4 MB, served
+    immutable) and the data are fetched and compiled once per module, not once per test (14 Dec 2026). Offline and
+    recording like the page fixture's context (launch_offline). Not for tests that measure a cold start or change the
+    context itself (permissions, routes, init scripts, the clock, localStorage they rely on keeping, as Passes'
+    Remember does): those keep a fresh context."""
+    context = browser.new_context(viewport={"width": 1366, "height": 900})   # offline: see launch_offline
+    context.add_init_script(CSP_RECORDER)
+    context.current = None
+    context.on("request", lambda req: context.current is not None and req.url.startswith(("http:", "https:"))
+               and not req.url.startswith(LOCAL) and context.current.offsite.append(req.url))
+    yield context
+    context.close()
+
+
+@pytest.fixture
+def warm_page(warm_context, base_url):
+    """The page fixture on warm_context: a new page per test with its own recorders (errors and off-site requests
+    start empty), after the app origin's storage and the cookies are cleared, so no test sees another's state."""
+    warm_context.clear_cookies()
+    pg = warm_context.new_page()
+    cdp = warm_context.new_cdp_session(pg)
+    cdp.send("Storage.clearDataForOrigin", {"origin": base_url, "storageTypes": ORIGIN_STORAGE})
+    cdp.detach()
+    warm_context.current = _record(pg)
+    yield pg
+    warm_context.current = None
+    pg.close()
+
+
 @pytest.fixture(scope="session")
 def sample_df():
     return load_sample()

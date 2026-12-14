@@ -30,6 +30,13 @@ from test_viewer import settle, wait_until
 
 CHANGE_TIMEOUT = 20_000   # ms for the view to change after a control is used
 
+
+@pytest.fixture
+def page(warm_page):
+    """This module's pages share one context (conftest warm_context: the HTTP cache is kept, so Cesium is fetched once
+    per module), each a fresh page with its own recorders and cleared storage; none measures a cold start."""
+    return warm_page
+
 # The visible controls: each element a visitor can operate (input, button, slider) mapped to its nearest Dash
 # component id. The panel's own disclosures (collapse, "More filters" rows) open sections and filter nothing.
 VISIBLE_CONTROLS = """() => {
