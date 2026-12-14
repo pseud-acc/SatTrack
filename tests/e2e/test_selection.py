@@ -11,6 +11,7 @@ and object_detail datasets in headless Chromium.
 - Every visible control in the panel does something (no dead controls).
 """
 import gzip
+import importlib
 import json
 import math
 from datetime import datetime, timezone
@@ -21,7 +22,7 @@ from playwright.sync_api import expect
 
 from tests.e2e.test_explore_reentries import LABELS_FIT, VALUES_WRAP_AT_SPACES
 
-from tests.e2e.test_viewer import open_viewer, sample_records, wait_until, check_security
+from tests.e2e.test_viewer import open_viewer, sample_records, settle, wait_until, check_security
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DETAIL = REPO_ROOT / "tests" / "app_data" / "object_detail.json.gz"
@@ -43,10 +44,11 @@ def click_a_shown_object(page, prefer=None):
         if not pos or not (5 < pos["x"] < box["width"] - 5 and 5 < pos["y"] < box["height"] - 5):
             continue
         page.mouse.click(box["x"] + pos["x"], box["y"] + pos["y"])
-        page.wait_for_timeout(300)
-        sel = page.evaluate("window.sattrackViewer.selection")
-        if sel:
-            return sel["satcat_id"]
+        for _ in range(6):   # up to 300 ms for the selection, as the fixed wait was, returning as soon as it is there
+            page.wait_for_timeout(50)
+            sel = page.evaluate("window.sattrackViewer.selection")
+            if sel:
+                return sel["satcat_id"]
     raise AssertionError("no shown object could be clicked")
 
 
@@ -394,19 +396,8 @@ def test_minimise_keeps_the_selection_and_the_pill_brings_it_back(page, viewer_u
     assert page.errors == []
 
 
-def test_orbit_names_match_the_filter_panel_and_the_contract():
-    """The panel's full names are the app's (helper__app_data.ORBIT_NAMES), keyed by the five codes the objects
-    contract allows (D-067); its geostationary code is one of them."""
-    import re
-    from app.helper.helper__app_data import ORBIT_NAMES
-    js = (REPO_ROOT / "static" / "viewer" / "selection.js").read_text(encoding="utf-8")
-    block = js[js.index("export const ORBIT_NAMES"):].split("};", 1)[0]
-    assert dict(re.findall(r'(\w+): "([^"]+)"', block)) == ORBIT_NAMES
-    contract = json.loads((REPO_ROOT / "app" / "contracts" / "objects.schema.json").read_text(encoding="utf-8"))
-    classes = contract["$defs"]["record"]["properties"]["orbit_class"]["anyOf"][0]["enum"]
-    assert list(ORBIT_NAMES) == classes
-    assert re.search(r'export const GEOSTATIONARY = "([^"]+)"', js).group(1) == "GEO"
-    assert "HEO" not in ORBIT_NAMES   # never the bare acronym (owner, 30 Nov 2026)
+# test_orbit_names_match_the_filter_panel_and_the_contract (a file check, no browser) is in tests/app/test_orbit_classes.py
+# since 14 Dec 2026.
 
 
 def test_the_orbit_section_names_the_shape_only_when_it_applies(page, viewer_url):
@@ -610,7 +601,7 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     expect(page.locator("#sattrack-filters-drawer")).to_be_hidden()        # replaced by the rail (look refresh)
     page.locator("#sattrack-fullscreen").click()
     expect(page.locator("#sattrack-fullscreen")).to_have_attribute("aria-pressed", "true")
-    page.wait_for_timeout(500)
+    settle(page, "JSON.stringify(document.getElementById('globe').getBoundingClientRect())", timeout_ms=2000)   # was 500 ms
     globe = page.locator("#globe").bounding_box()
     assert globe["width"] >= vp["width"] - 2 and globe["height"] >= vp["height"] - 60
     expect(page.locator(".st-panel-col")).to_be_hidden()
@@ -704,6 +695,9 @@ GLOBE_CONTROLS = {
     "sattrack-reset-view": "test_reset_view_returns_to_the_whole_earth_and_stops_follow",
     "sattrack-fullscreen": "test_full_screen_fills_the_window_with_a_filter_drawer",
     "sattrack-key-toggle": "test_the_colour_keys_title_folds_it_and_opens_it_again",
+    # the (i) in the view strip (look refresh, owner's sources-placement B): opens Sources and credits; x, Esc and a
+    # press outside close it
+    "sattrack-sources-btn": "test_viewer.test_credits_replace_cesiums",
 }
 
 
@@ -736,7 +730,9 @@ def test_every_globe_control_has_an_effect_check(page, base_url):
                      && e.getBoundingClientRect().width > 0)
         .map(e => e.id)"""))
     assert seen == set(GLOBE_CONTROLS)
-    assert all(name in globals() for name in GLOBE_CONTROLS.values())
+    for name in GLOBE_CONTROLS.values():        # a test here, or "module.test" for one in another file of tests/e2e
+        module, _, test = name.rpartition(".")
+        assert callable(getattr(importlib.import_module(f"tests.e2e.{module}"), test) if module else globals().get(test)), name
 
 
 def point_at_a_shown_object(page):
@@ -1040,14 +1036,25 @@ def test_the_name_is_drawn_whole_beside_the_object_on_the_flat_map(page, viewer_
     assert page.errors == []
 
 
+# 412 x 915 and the 740 x 360 landscape phone came with the More list's checks (from test_floating_no_overlap.py, 14 Dec 2026)
 TOOLBAR_SIZES = [((1366, 768), 1, False), ((1366, 768), 1, True), ((1024, 768), 1, False), ((600, 800), 1, False),
-                 ((390, 844), 1, False), ((360, 800), 1, False), ((360, 800), 1.15, False)]
+                 ((412, 915), 1, False), ((390, 844), 1, False), ((360, 800), 1, False), ((360, 800), 1.15, False),
+                 ((740, 360), 1, False)]
+# The sizes the rows-wrap checks run at (its own test until 14 Dec 2026, now on the footer test's load)
+WRAP_SIZES = [((1366, 768), 1, False), ((390, 844), 1, False), ((360, 800), 1, False), ((360, 800), 1.15, False)]
+
+# Satellites with long hyphenated launch rockets (GCAT), the names that broke at their hyphens; the card shows the first
+# that the tracker shows, else its first satellite
+LONG_ROCKETS = (37847, 38857, 39189, 40079, 4168, 727, 4068, 4510)
 
 
 def open_card(browser, viewer_url, size, zoom, drawer):
-    """The tracker with a satellite's card open (on a phone, unfolded); `drawer` opens the filter drawer beside it."""
+    """The tracker with a satellite's card open (on a phone, unfolded); `drawer` opens the filter drawer beside it.
+    A touch screen when the shorter side is under 600 px, as test_floating_no_overlap.py's open_tracker (so 740 x 360
+    is a landscape phone). The satellite is the first of LONG_ROCKETS the tracker shows, else its lowest number."""
     w, h = size
-    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=w < 600, has_touch=w < 600)
+    touch = min(w, h) < 600
+    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=touch, has_touch=touch)
     pg.errors = []
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
     if zoom != 1:
@@ -1056,37 +1063,23 @@ def open_card(browser, viewer_url, size, zoom, drawer):
     if drawer and not pg.locator("#panel-pane-filter").is_visible():
         pg.locator("#panel-tab-filter").click()
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
-    sid = pg.evaluate("window.sattrackViewer.shownIds()")[0]
-    pg.evaluate(f"window.sattrackViewer.selectSatcat({sid}, {{fly: false}})")
-    expect(pg.locator("#sattrack-select")).to_be_visible()
-    if w < 600:
-        pg.locator("#sattrack-select-expand").click()
-    return pg
-
-
-# Satellites with long hyphenated launch rockets (GCAT), the names that broke at their hyphens; the test takes the first
-# that the tracker shows, else its first satellite
-LONG_ROCKETS = (37847, 38857, 39189, 40079, 4168, 727, 4068, 4510)
-
-
-@pytest.mark.parametrize("size,zoom", [((1366, 768), 1), ((390, 844), 1), ((360, 800), 1), ((360, 800), 1.15)])
-def test_the_card_rows_wrap_only_between_words_and_the_sections_sit_under_more_details(browser, viewer_url, size, zoom):
-    """The card's values wrap only between words, at its 400 px laptop width and on phones (owner, 13 Dec 2026: "on
-    Soyuz-ST-" broke to "B from Kourou"). Launched is short, "day · rocket · site"; the time of day is under Launch.
-    The sections sit apart from the key rows under a "More details" label and a divider in the stronger border."""
-    w, h = size
-    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=w < 600, has_touch=w < 600)
-    errors = []
-    pg.on("pageerror", lambda e: errors.append(str(e)))
-    if zoom != 1:
-        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
-    open_viewer(pg, viewer_url)
     shown = set(pg.evaluate("window.sattrackViewer.shownIds()"))
     sid = next((s for s in LONG_ROCKETS if s in shown), min(shown))
     pg.evaluate(f"window.sattrackViewer.selectSatcat({sid}, {{fly: false}})")
     expect(pg.locator("#sattrack-select")).to_be_visible()
-    if w < 600:
+    if w < 600 or pg.locator("#sattrack-select-expand").is_visible():
         pg.locator("#sattrack-select-expand").click()
+        settle(pg, "JSON.stringify(document.getElementById('sattrack-select').getBoundingClientRect())", timeout_ms=1000)
+    pg.sid = sid
+    return pg
+
+
+def check_rows_wrap(pg):
+    """The card's values wrap only between words, at its 400 px laptop width and on phones (owner, 13 Dec 2026: "on
+    Soyuz-ST-" broke to "B from Kourou"). Launched is short, "day · rocket · site"; the time of day is under Launch.
+    The sections sit apart from the key rows under a "More details" label and a divider in the stronger border.
+    Opens every <details> in the card, so it runs last."""
+    sid = pg.sid
     wait_until(pg, "document.querySelectorAll('#sattrack-select .sattrack-select-section').length > 0")
     launched = pg.evaluate("""(() => { const t = [...document.querySelectorAll('.sattrack-select-facts dt')].find(e => e.textContent === 'Launched');
         return t ? t.nextElementSibling.textContent : null; })()""")
@@ -1108,19 +1101,42 @@ def test_the_card_rows_wrap_only_between_words_and_the_sections_sit_under_more_d
         assert launched.split(" · ")[0] in date, (launched, date)                             # no fact lost
     bad = pg.evaluate(VALUES_WRAP_AT_SPACES, "#sattrack-select dd")
     assert bad == [], (sid, bad)
-    assert errors == [], errors
-    pg.close()
+
+
+# The card's More list opens upwards inside the card, never over its header, scrolling if it needs more room (owner,
+# 13 Dec 2026). On phones it is checked on the open card (the peek has no footer, so no More). From
+# test_floating_no_overlap.py (14 Dec 2026).
+MORE_BOX = """() => { const c = document.getElementById('sattrack-select').getBoundingClientRect(),
+  t = document.querySelector('#sattrack-select .sattrack-select-top').getBoundingClientRect(),
+  m = document.getElementById('sattrack-select-later'), r = m.getBoundingClientRect();
+  return { card: [c.left, c.top, c.right, c.bottom], head: t.bottom, menu: [r.left, r.top, r.right, r.bottom],
+           scrolls: m.scrollHeight > m.clientHeight, overflowY: getComputedStyle(m).overflowY }; }"""
+
+
+def check_more_box(pg):
+    box = pg.evaluate(MORE_BOX)
+    c, m = box["card"], box["menu"]
+    assert m[0] >= c[0] - 0.5 and m[2] <= c[2] + 0.5 and m[3] <= c[3] + 0.5, box   # inside the card
+    assert m[1] >= box["head"] - 0.5, box                                          # never over the header
+    assert box["overflowY"] in ("auto", "scroll"), box                              # scrolls when it is short
+    last = pg.locator("#sattrack-select-later .sattrack-select-mi").last
+    last.scroll_into_view_if_needed()
+    expect_visible = pg.evaluate("""() => { const m = document.getElementById('sattrack-select-later').getBoundingClientRect(),
+        l = [...document.querySelectorAll('#sattrack-select-later .sattrack-select-mi')].pop().getBoundingClientRect();
+        return l.top >= m.top - 0.5 && l.bottom <= m.bottom + 0.5; }""")
+    assert expect_visible, box                                                      # every item reachable
 
 
 @pytest.mark.parametrize("size,zoom,drawer", TOOLBAR_SIZES)
-def test_the_card_footer_keeps_four_equal_cells_inside_the_card_and_more_opens_its_list(browser, viewer_url, size, zoom, drawer):
+def test_the_card_footer_keeps_four_equal_cells_inside_the_card_and_more_opens_its_list(browser, viewer_url, size, zoom, drawer, subtests):
     """Card A, as built (owner's pick, round 11, 13 Dec 2026): the card's footer is four equal cells, Follow, Orbit,
     Ground track and More, flush with the card (no box of its own), at laptop widths (with the filter drawer open too),
     on a tablet and on phones, with 115% text on a phone. Every label is on one line inside its cell, the cells and
     the footer sit inside the card, and switching the three on moves nothing and adds no tick (blue text, a blue icon
     and a short blue bar say it; the label also turns bold, so not colour alone). The default card shows four rows:
     Height, Owner, Launched and the constellation or system when there is one. More opens Only this, Link, Cite, Page
-    and Passes over me, each with a hint, inside the card, and closes on a second tap or Escape."""
+    and Passes over me, each with a hint, inside the card under its header, every item reachable (check_more_box), and
+    closes on a second tap or Escape. At WRAP_SIZES the card's rows then wrap only between words (check_rows_wrap)."""
     pg = open_card(browser, viewer_url, size, zoom, drawer)
     errors = pg.errors
     sel = {"sel": ".sattrack-select-bar > button", "within": "#sattrack-select"}
@@ -1155,13 +1171,23 @@ def test_the_card_footer_keeps_four_equal_cells_inside_the_card_and_more_opens_i
     assert all(menu.locator("small").nth(i).inner_text() for i in range(5))
     m, card = menu.bounding_box(), pg.locator("#sattrack-select").bounding_box()
     assert m["x"] >= card["x"] - 0.5 and m["x"] + m["width"] <= card["x"] + card["width"] + 0.5, (m, card)   # inside the card
-    out = pg.evaluate(LABELS_FIT, {"sel": "#sattrack-select-later > .sattrack-select-mi", "within": "#sattrack-select"})
-    assert out["n"] == 5 and not [b for b in out["bad"] if b[0] != "unequal cells"], out
-    more.click()
-    expect(menu).to_be_hidden()
-    more.click()
-    expect(menu).to_be_visible()
-    pg.keyboard.press("Escape")
-    expect(menu).to_be_hidden()
+    # each check below reported on its own (subtests), so one failing does not hide the others (14 Dec 2026)
+    # On phones the list is shorter than its five items and scrolls (by design: never over the header); LABELS_FIT
+    # takes a scrolling group's whole height, and check_more_box scrolls the last item into view (14 Dec 2026)
+    with subtests.test(check="More items fit"):
+        out = pg.evaluate(LABELS_FIT, {"sel": "#sattrack-select-later > .sattrack-select-mi", "within": "#sattrack-select"})
+        assert out["n"] == 5 and not [b for b in out["bad"] if b[0] != "unequal cells"], out
+    with subtests.test(check="More list inside the card under its header"):
+        check_more_box(pg)
+    with subtests.test(check="More closes on a second tap and Escape"):
+        more.click()
+        expect(menu).to_be_hidden()
+        more.click()
+        expect(menu).to_be_visible()
+        pg.keyboard.press("Escape")
+        expect(menu).to_be_hidden()
+    if (size, zoom, drawer) in WRAP_SIZES:
+        with subtests.test(check="rows wrap only between words"):
+            check_rows_wrap(pg)
     assert errors == []
     pg.close()

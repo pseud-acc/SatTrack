@@ -177,7 +177,7 @@ def test_a_mark_opens_its_card_and_esc_closes_it(page, base_url):
 # into "Deorbited", "Starlink" was cut to "Starlin" and the card's "More" ran off the card's edge). Called with
 # {sel, within, wrapOk}: for the buttons matching `sel`, each text sits on one line (unless it is in `wrapOk`, the known
 # exceptions) inside its own button, and no word is broken; no group (the buttons' parent) is wider than it shows
-# (scrollWidth) or clips them; every button lies inside its group and the group inside its container (`within`, the
+# (scrollWidth) or clips them; every button lies inside its group (in a group that scrolls up and down, inside its scrolled height) and the group inside its container (`within`, the
 # card or the frame, side to side); the cells of a group are equal in width (a row's last cells in the sheet's aligned rows included)
 # and neighbouring buttons don't overlap. Shared with the other pages' segmented controls (test_selection.py).
 LABELS_FIT = """({ sel, within, wrapOk = [] }) => { const bad = [], vis = (e) => !!e.offsetParent && getComputedStyle(e).visibility !== 'hidden';
@@ -209,7 +209,13 @@ LABELS_FIT = """({ sel, within, wrapOk = [] }) => { const bad = [], vis = (e) =>
     for (const g of groups) {
       const gr = g.getBoundingClientRect(), kids = btns.filter((b) => b.parentElement === g), label = g.getAttribute('aria-label') || g.className;
       if (g.scrollWidth > g.clientWidth + 0.5) bad.push(['group wider than it shows', label, g.scrollWidth, g.clientWidth]);
-      for (const b of kids) if (!inside(b.getBoundingClientRect(), gr)) bad.push(['outside its group', b.innerText.trim(), label]);
+      // a group that scrolls up and down (the card's More list) holds its buttons in its whole scrolled height, not only
+      // the part in view; whether every one can be reached is the caller's check (scroll it into view). k: the page's
+      // CSS zoom (115% text), as the rects are zoomed and the scroll sizes are not
+      const sy = /auto|scroll/.test(getComputedStyle(g).overflowY) && g.scrollHeight > g.clientHeight + 0.5,
+        k = g.offsetHeight ? gr.height / g.offsetHeight : 1, top0 = gr.top + (g.clientTop - g.scrollTop) * k,
+        room = sy ? { left: gr.left, right: gr.right, top: top0, bottom: top0 + g.scrollHeight * k } : gr;
+      for (const b of kids) if (!inside(b.getBoundingClientRect(), room)) bad.push(['outside its group', b.innerText.trim(), label]);
       const box = within && g.closest(within);
       const bx = box && box.getBoundingClientRect();   // across: a container may scroll up and down, never sideways
       if (bx && (gr.left < bx.left - 1 || gr.right > bx.right + 1)) bad.push(['group outside its container', label, Math.round(gr.right), Math.round(bx.right)]);
@@ -304,9 +310,16 @@ def test_on_a_phone_the_card_is_a_panel_under_the_globe(browser, base_url):
     expect(wrap).to_be_hidden()                                       # no room kept until something is picked
     pg.locator(".x-rx-row[title='Show it on the globe']").first.click()
     expect(wrap).to_be_visible()
-    pg.wait_for_timeout(400)                                          # the panel slides open in 0.22 s
-    gap = pg.evaluate("""document.querySelector('.x-rx-ppan').getBoundingClientRect().top
-        - document.querySelector('.x-rx-gbox').getBoundingClientRect().bottom""")
+    # the panel slides open in 0.22 s: read the gap once it has stopped moving (two readings 100 ms apart agree;
+    # a fixed 0.4 s wait measured mid-slide on a slow CI runner and read 3 px)
+    gap = pg.evaluate("""() => new Promise(done => {
+        const read = () => document.querySelector('.x-rx-ppan').getBoundingClientRect().top
+            - document.querySelector('.x-rx-gbox').getBoundingClientRect().bottom;
+        let last = read(), t0 = performance.now();
+        const tick = () => { const now = read();
+            if ((now === last && performance.now() - t0 > 250) || performance.now() - t0 > 5000) return done(now);
+            last = now; setTimeout(tick, 100); };
+        setTimeout(tick, 100); })""")
     assert round(gap) == 4
     pg.wait_for_timeout(500)                                          # past the guard against the selecting tap
     pg.locator(".x-rx-peekbtn").click()

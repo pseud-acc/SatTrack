@@ -35,6 +35,7 @@ from startup_stats import REGRESSION_FLOOR_MS, REGRESSION_LIMIT, STARTUP_VISITS,
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = REPO_ROOT / "tests" / "app_data" / "objects.json.gz"
 TIMEOUT_S = 90
+POLL_MS = 50        # wait_until and settle poll this often (was 250 ms: each wait overshot by 125 ms on average)
 PARITY_KM = 0.050   # 50 m (roadmap 3.2); the spike measured 9.5 m at most
 # Start-up checks (D-042). D-027's 1.5 s for first positions is a laptop budget: GitHub's runners render the globe in
 # software (SwiftShader) on the CPUs the propagation worker needs and measured 1.40-1.98 s where the laptop measured
@@ -82,7 +83,33 @@ def wait_until(page, expression, timeout_s=TIMEOUT_S):
         if time.time() > deadline:
             raise AssertionError(f"timed out waiting for {expression}; viewer error: "
                                  f"{page.evaluate('window.sattrackViewer && window.sattrackViewer.error')}")
-        page.wait_for_timeout(250)
+        page.wait_for_timeout(POLL_MS)
+
+
+# Finite CSS transitions and animations still running (an endless one, such as a spinner, never counts)
+ANIMATING = """() => document.getAnimations().some((a) => a.playState === 'running' && a.effect
+  && isFinite(a.effect.getComputedTiming().endTime))"""
+
+
+def settle(page, expression, timeout_ms=3000, arg=None, stable_ms=POLL_MS):
+    """`expression`'s value once the page has stopped moving: no finite CSS transition or animation running, then two
+    readings at least `stable_ms` apart that agree, read every POLL_MS (replaces the fixed "sleep, then measure" waits,
+    14 Dec 2026). Gives up after
+    `timeout_ms`, the old sleep's upper bound or more, and returns the last reading, so a layout that never settles is
+    still measured and still has to pass."""
+    deadline = time.time() + timeout_ms / 1000
+    while page.evaluate(ANIMATING) and time.time() < deadline:
+        page.wait_for_timeout(POLL_MS)
+    read = (lambda: page.evaluate(expression)) if arg is None else (lambda: page.evaluate(expression, arg))
+    last, since = read(), time.time()
+    while time.time() < deadline:
+        page.wait_for_timeout(POLL_MS)
+        now = read()
+        if now != last:
+            last, since = now, time.time()
+        elif (time.time() - since) * 1000 >= stable_ms - 1:
+            return now
+    return last
 
 
 def open_viewer(page, url):
@@ -150,12 +177,29 @@ def objects_requests(page):
 
 def test_globe_opens_with_active_payloads_coloured_by_status(page, viewer_url):
     """The page's starting spec (every active payload, any orbit; owner 26 Nov 2026) masks the globe before its first
-    positions; points take the status tokens and have no outline (owner, 24 Nov 2026)."""
-    m = open_viewer(page, viewer_url)
+    positions; points take the status tokens and have no outline (owner, 24 Nov 2026).
+
+    Also (folded in from test_journeys.py's tracker-opens test, 14 Dec 2026, one cold load instead of two), D-052: the
+    globe is the tracker's view. The loading bar is in the page from the start and hides once the satellites are
+    placed; the panel's start boxes are ticked and the globe shows as many objects as the panel counts."""
+    from tests.e2e.test_journeys import ORBIT_BUTTONS, START_STATUS
+    page.goto(viewer_url + "/sat_visualisation", wait_until="domcontentloaded")
+    expect(page.locator("#globe .sattrack-loading")).to_be_attached(timeout=60_000)
+    wait_until(page, "() => !!(window.sattrackViewer && (window.sattrackViewer.ready || window.sattrackViewer.error))")
+    assert page.evaluate("window.sattrackViewer.error") is None
+    m = page.evaluate("window.sattrackViewer.metrics()")
+    expect(page.locator("#globe .sattrack-loading")).to_have_class(re.compile(r"\bis-done\b"), timeout=60_000)
     records = sample_records()["records"]
     assert m["engine"] == "worker-js" and m["count"] == len(records)
     expect(page.locator("#sat-viz-tabs .nav-link.active")).to_have_text("Globe")
+    assert page.get_by_role("tab", name="3D View").count() == 0   # the Plotly 3D view was removed (D-052)
+    for box, labels in (("#status-filter-checkbox", [START_STATUS]), ("#orbit-filter-checkbox", ORBIT_BUTTONS)):
+        for label in labels:
+            expect(page.locator(box).get_by_label(label, exact=True)).to_be_checked()
     wait_until(page, "() => window.sattrackViewer.shownCount > 0")
+    counted = int(page.locator("#filter-count .st-count-n").inner_text().replace(",", ""))
+    shown = page.evaluate("window.sattrackViewer.shownCount + window.sattrackViewer.hiddenFailed")
+    assert counted > 0 and shown == counted
     want = expected_shown(records, page, {"PAYLOAD"}, {"Active"})
     assert len(want) > 0 and shown_ids(page) == want
     assert page.evaluate("window.sattrackViewer.colours") == {"active": "#e8564a", "inactive": "#7d8aa0"}

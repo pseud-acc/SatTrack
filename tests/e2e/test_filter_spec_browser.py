@@ -65,21 +65,5 @@ def test_invalid_case_is_rejected(results, i):
     assert not r["ok"] and r["invalid"], r
 
 
-def test_module_imports_nothing_and_never_evaluates_code():
-    text = MODULE.read_text(encoding="utf-8")
-    code = re.sub(r"//.*", "", text)
-    assert not re.search(r"^\s*import\b|\bimport\(", code, flags=re.M)
-    assert "eval(" not in code and "new Function" not in code
-
-
-def test_browser_rules_follow_the_schema():
-    """The rules the browser validates against are the generated schema's, field for field and operator for operator."""
-    schema = json.loads((ROOT / "app" / "contracts" / "filter_spec.schema.json").read_text(encoding="utf-8"))
-    rules = browser_rules()
-    assert rules["version"] == schema["properties"]["version"]["const"]
-    assert rules["maxClauses"] == schema["properties"]["clauses"]["maxItems"]
-    assert list(rules["fields"]) == list(schema["$defs"])
-    for name, d in schema["$defs"].items():
-        assert rules["fields"][name]["kind"] == d["x-kind"]
-        assert rules["fields"][name]["ops"] == {b["properties"]["op"]["const"]: b["properties"]["value"]
-                                                for b in d["oneOf"]}
+# The two static checks (the module imports nothing and never evaluates code; its rules follow the schema) need no
+# browser and are in tests/app/test_filter_spec.py since 14 Dec 2026.

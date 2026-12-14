@@ -26,8 +26,16 @@ from playwright.sync_api import expect, TimeoutError as PlaywrightTimeout
 
 from _support import APP_DATA_DIR
 from test_journeys import choose_in_dropdown, open_tracker
+from test_viewer import settle, wait_until
 
 CHANGE_TIMEOUT = 20_000   # ms for the view to change after a control is used
+
+
+@pytest.fixture
+def page(warm_page):
+    """This module's pages share one context (conftest warm_context: the HTTP cache is kept, so Cesium is fetched once
+    per module), each a fresh page with its own recorders and cleared storage; none measures a cold start."""
+    return warm_page
 
 # The visible controls: each element a visitor can operate (input, button, slider) mapped to its nearest Dash
 # component id. The panel's own disclosures (collapse, "More filters" rows) open sections and filter nothing.
@@ -56,7 +64,9 @@ def open_sections(page):
     page.evaluate("document.querySelectorAll('#filter-collapse details').forEach(d => d.open = true)")
     # the panel's tabs (D-072) are sections too: every pane shown, so every control in them counts
     page.evaluate("document.querySelectorAll('#filter-collapse .st-pane').forEach(p => p.hidden = false)")
-    page.wait_for_timeout(500)
+    # the sections have finished opening (was a fixed 500 ms): no Bootstrap collapse still sliding, the panel still
+    wait_until(page, "() => !document.querySelector('#filter-collapse .collapsing')", timeout_s=CHANGE_TIMEOUT / 1000)
+    settle(page, "document.getElementById('filter-collapse').getBoundingClientRect().height", timeout_ms=2000)
 
 
 # ---- what the visitor asked for, from the objects dataset --------------------------------------------------------
@@ -236,6 +246,9 @@ OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-s
 
 def test_every_visible_control_has_an_effect_check(page, base_url):
     open_tracker(page, base_url)
+    # Roadmap 3.3b: filters apply at once, so there's no Update button to press (or to do nothing). Folded in from
+    # test_no_update_button (14 Dec 2026): the same start state, one load fewer.
+    assert page.locator("#time-update-btn").count() == 0
     open_sections(page)
     visible = set(page.evaluate(VISIBLE_CONTROLS))
     assert visible, "found no controls: the selector is out of date"
@@ -284,12 +297,6 @@ def test_each_visible_control_changes_the_view_as_asked(page, base_url, t_ref, c
         f"{control} doesn't do what it offers in production: it asks for {wanted:+d} objects, the globe showed "
         f"{drawn} before and {now} after")
     assert page.errors == []
-
-
-def test_no_update_button(page, base_url):
-    """Roadmap 3.3b: filters apply at once, so there's no Update button to press (or to do nothing)."""
-    open_tracker(page, base_url)
-    assert page.locator("#time-update-btn").count() == 0
 
 
 # ---- the List View's download (roadmap 5.5, D-063) ----------------------------------------------------------------

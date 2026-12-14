@@ -2,10 +2,14 @@
 # sample with a frozen clock. Called by pr.yml (early signal, not a required check) and merge.yml (the deploy
 # waits for it). Third-party requests from the page (analytics, CDN stylesheets, map tiles) are blocked or
 # stubbed by the tests, so no hits leave the runner.
-# On pull requests the target branch is also checked out (baseline/) so the viewer's start-up check can compare
-# this branch with it on the same runner (D-042); the tests start it from there and write the comparison to the
-# job summary.
-# No secrets, no AWS; network only for package and browser downloads.
+# The tests run in 3 parallel jobs ("browser journeys (N/3)"), split by pytest-split from the per-test times in
+# tests/e2e/.test_durations (refresh steps in tests/e2e/split_groups.py). A last job, "browser journeys", checks
+# that every collected test ran exactly once across the groups and carries the overall result under the old name.
+# On pull requests the target branch is also checked out (baseline/) in the group that holds the viewer's start-up
+# check, so it can compare this branch with it on the same runner (D-042); the tests start it from there and write
+# the comparison to the job summary.
+# No secrets, no AWS; network only for package and browser downloads. The last job reads this run's artifacts
+# with the job's own token (actions: read, granted by the callers' app-e2e job).
 
 name: app e2e
 
@@ -27,14 +31,26 @@ defaults:
 
 jobs:
   e2e:
-    name: browser journeys
+    name: browser journeys (${{ matrix.group }}/3)
     if: inputs.run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false   # one group's failure should not hide the others' results
+      matrix:
+        group: [1, 2, 3]
     env:
       DO_NOT_TRACK: "1"
       PYTHONUNBUFFERED: "1"
       PYTHONDONTWRITEBYTECODE: "1"
+      # pytest-split: duration_based_chunks cuts the suite, in collection order, into 3 runs of about equal recorded
+      # time, so each test file stays in one group or two neighbouring ones and its module fixtures and session
+      # servers are built in as few jobs as possible (least_duration balances as well but spreads every file over
+      # all 3 groups).
+      SPLIT_ARGS: >-
+        --splits 3 --group ${{ matrix.group }}
+        --splitting-algorithm duration_based_chunks
+        --durations-path tests/e2e/.test_durations
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -47,7 +63,7 @@ jobs:
           python-version: "3.12.3"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.13.7"
           enable-cache: false
@@ -58,8 +74,23 @@ jobs:
           UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/venv-e2e" uv sync --quiet --locked --group e2e --python "$(command -v python)"
           "$RUNNER_TEMP/venv-e2e/bin/python" -m playwright install --with-deps chromium
 
+      - name: List the whole suite and this group's share
+        id: split
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/e2e"
+          py="$RUNNER_TEMP/venv-e2e/bin/python"
+          # The whole suite, for the last job's check that every test ran exactly once.
+          "$py" -m pytest tests/e2e --collect-only -q -p no:cacheprovider > "$RUNNER_TEMP/e2e/collected.txt"
+          # shellcheck disable=SC2086  # SPLIT_ARGS is a list of arguments
+          "$py" -m pytest tests/e2e --collect-only -q -p no:cacheprovider $SPLIT_ARGS > "$RUNNER_TEMP/e2e/group.txt"
+          echo "This group runs $(grep -c '::' "$RUNNER_TEMP/e2e/group.txt") of $(grep -c '::' "$RUNNER_TEMP/e2e/collected.txt") tests."
+          if grep -q '::test_startup_against_baseline' "$RUNNER_TEMP/e2e/group.txt"; then
+            echo "baseline=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check out the target branch as the start-up baseline (D-042)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.split.outputs.baseline == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.base_ref }}
@@ -68,7 +99,74 @@ jobs:
 
       - name: Browser journeys
         env:
-          SATTRACK_BASELINE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/baseline', github.workspace) || '' }}
+          SATTRACK_BASELINE_DIR: ${{ github.event_name == 'pull_request' && steps.split.outputs.baseline == 'true' && format('{0}/baseline', github.workspace) || '' }}
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/venv-e2e/bin/python" -m pytest tests/e2e -q -ra -p no:cacheprovider -W ignore::DeprecationWarning
+          # --timeout: a test that hangs fails after 300 s (pytest-timeout) and the run goes on to the -ra summary.
+          # 300 s is about three times the longest single wait in the tests (wait_until's 90 s in test_viewer.py)
+          # and leaves room for the first test's share of the session fixtures (vendor fetch, app start-up).
+          # signal, not thread: thread ends the whole run on a timeout, with no summary.
+          # --durations / --junitxml: per-test timings, in the log (tests of 1 s or more) and as an artifact.
+          # shellcheck disable=SC2086  # SPLIT_ARGS is a list of arguments
+          "$RUNNER_TEMP/venv-e2e/bin/python" -m pytest tests/e2e -q -ra -p no:cacheprovider -W ignore::DeprecationWarning \
+            $SPLIT_ARGS \
+            --timeout=300 --timeout-method=signal \
+            --durations=0 --durations-min=1 \
+            --junitxml="$RUNNER_TEMP/e2e/junit.xml"
+
+      - name: Upload per-test timings (JUnit XML) and the collected suite
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: e2e-junit-${{ matrix.group }}
+          path: |
+            ${{ runner.temp }}/e2e/junit.xml
+            ${{ runner.temp }}/e2e/collected.txt
+          retention-days: 14
+          if-no-files-found: warn
+
+  # One result under the job's old name ("app e2e / browser journeys"), and the check that the split neither drops
+  # nor repeats a test. Skipped with the groups when inputs.run is false (a skipped job counts as passing).
+  result:
+    name: browser journeys
+    needs: e2e
+    if: ${{ !cancelled() && inputs.run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # download this run's e2e-junit-N artifacts; the callers' app-e2e job grants it
+    steps:
+      - name: Check out the split check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/e2e/split_groups.py
+          sparse-checkout-cone-mode: false
+
+      - name: Every collected test ran exactly once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GROUPS_RESULT: ${{ needs.e2e.result }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/e2e"
+          mkdir -p "$dir"
+          # This run's artifacts, through the API (the repo's allow-list has no download-artifact action).
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
+          for group in 1 2 3; do
+            id=$(gh api "$api" --jq ".artifacts[] | select(.name == \"e2e-junit-$group\") | .id" | head -n 1)
+            if [ -z "$id" ]; then
+              echo "::error::No e2e-junit-$group artifact: group $group did not report its tests."
+              exit 1
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dir/$group.zip"
+            mkdir -p "$dir/$group"
+            unzip -q "$dir/$group.zip" -d "$dir/$group"
+          done
+          python3 tests/e2e/split_groups.py check \
+            --collected "$dir"/*/collected.txt --junit "$dir"/*/junit.xml
+          if [ "$GROUPS_RESULT" != "success" ]; then
+            echo "::error::A browser test group did not pass ($GROUPS_RESULT); see the browser journeys (N/3) jobs."
+            exit 1
+          fi
