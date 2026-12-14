@@ -2032,3 +2032,44 @@ downloads for the shared cool-down.
 0.25 km of the `sgp4` library's for 99% of them, and gave the same decision at 25 km for 12,492. Tests:
 `pipeline/ingestion/tests/test_celestrak_supgp.py`. Not verified: a build on today's warehouse.
 
+
+## D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
+**Status:** Accepted, 2026-12-14 (owner decided). **Component:** the orbit history store (D-087): new prefix
+`orbit_history/celestrak_snapshots/`, seed files in `orbit_history/spacetrack_gp/`, two hand-run scripts
+(`seed_orbit_history_from_raw.py`, `backfill_celestrak_snapshots.py`). Record:
+[D-095](decisions/D-095-celestrak-snapshots-fill-2026.md). Roadmap 7.3.
+
+**Context.** The store holds Space-Track's yearly files for 1959-2025 and the pipeline's capture from 13 Dec 2026, so
+1 Jan to 13 Dec 2026 is empty. The right long-term source is Space-Track's 2026 yearly file, expected after the year
+closes (not verified); Space-Track's guidance rules out its API for this ("1 / lifetime" for `gp_history`; "For
+queries of many objects or large date ranges, download TLEs bundled as zip files by year"). Two sources need no
+request to anyone: the pipeline's 47 raw GP copies (16 Nov to 13 Dec 2026) and the 136 snapshots of
+`dat/clean/satcat_tle.csv` (CelesTrak two-line element sets) the old pipeline committed to this repo in 2026.
+
+**Decision.** Owner, 14 Dec 2026: "Happy to mix - considering this is for analyst data rather than the tracker".
+(1) Seed `spacetrack_gp/` from the raw copies in the capture's schema, one `seed-raw_history-<run_id>.parquet` per
+copy, each `GP_ID` once. (2) Fill 1 Jan to early Nov 2026 from the snapshots, parsed and checked as the backfill
+parses the archive, objects in orbit today, each object's rows ending where its Space-Track rows begin, one row per
+object and epoch, in their own prefix with `source` = `celestrak_snapshot` and the snapshot's commit. A **third
+recorded exception** to "data only from its original publishers" (after the CelesTrak groups, D-026/D-043/D-047;
+D-091 kept SupGP analysis-only): orbit history for 1 Jan to 15 Nov 2026 only, analyst views only (height chart,
+orbit changes), never the tracker's positions; credited "2026 element sets (Jan–Nov): CelesTrak (Dr T.S. Kelso),
+from SatTrack's saved snapshots" wherever shown. Space-Track wins: once its 2026 yearly file is loaded, every
+CelesTrak 2026 row is excluded from all views.
+
+**Why.** It fills the most recent year for analysts with data SatTrack already holds, at no cost to any publisher,
+and is replaced by the original publisher's record as soon as that exists.
+
+**Rejected.** Leaving the gap (a 10-month hole in the year analysts look at first); Space-Track's API (against its
+guidance); fetching CelesTrak's or another tracker's archives (a network call, and republishing compiled data).
+
+**Consequences.** Snapshot spacing is a median 22.5 h Jan–Mar and 62.5 h Apr–Nov (max 27.8 days); per object, one
+set about every 24 h, then every 87 h, so 2026 orbit-change detection is weaker and must say so. Payloads only:
+18,615 of 32,422 objects in scope (94% of payloads). A 2 Nov to mid-Nov seam (median 15.3 days per object). Readers
+take the source from the prefix or `source`, never from `flag_from_gp_history`. After the seed's upload, lower
+`RawHistoryDays` (D-087). No dbt model reads the store yet; a staging model for these rows waits for the app's
+history file.
+
+**Evidence.** Run locally 14 Dec 2026, nothing uploaded: seed 1,081,583 rows, 45 files, 33,154 objects; fill
+1,713,943 rows, 11 files, 115.7 MB, 1 set rejected, 14,888 same-epoch re-renderings collapsed (140 of them refits).
+Tests: `pipeline/ingestion/tests/test_orbit_seed.py`, `test_celestrak_snapshots.py`.
