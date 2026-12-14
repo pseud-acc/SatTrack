@@ -2,6 +2,7 @@
 
     python pipeline/scripts/celestrak_fetch.py <out dir> [--groups a,b,c] [--pause 5]
     python pipeline/scripts/celestrak_fetch.py <out dir> --pages usage-policy.php     (pages only, no groups)
+    python pipeline/scripts/celestrak_fetch.py <out dir> --pages "NORAD/elements/supplemental/sup-gp.php?FILE=x&FORMAT=json"
 
 Lists the groups linked from CelesTrak's GP index page, then downloads each group once as CSV, in order, with a pause
 between requests. Follows D-008 and CelesTrak's usage policy (updated 2026-11-16): any non-200 response, redirects included, or a
@@ -31,6 +32,52 @@ USER_AGENT = "SatTrack-analysis/1.0 (+https://github.com/pseud-acc/SatTrack)"
 
 def get(url: str, opener=_open) -> str:
     return _get(url, opener, user_agent=USER_AGENT)
+
+
+# A page path: plain characters, or a SupGP download (plan 4.2) with its query string, e.g.
+# NORAD/elements/supplemental/sup-gp.php?FILE=starlink&FORMAT=json . Nothing else may carry a query.
+_PLAIN_PAGE = re.compile(r"[A-Za-z0-9_./-]+")
+_SUPGP_PAGE = re.compile(r"NORAD/elements/supplemental/sup-gp\.php\?[A-Za-z0-9_=&-]+")
+
+
+def _page_ok(page: str) -> bool:
+    return ".." not in page and bool(_PLAIN_PAGE.fullmatch(page) or _SUPGP_PAGE.fullmatch(page))
+
+
+def page_file_name(page: str) -> str:
+    """A file name an artifact upload accepts (no ? or &): NORAD/elements/supplemental/sup-gp.php?FILE=x&FORMAT=json
+    becomes NORAD_elements_supplemental_sup-gp.php__FILE-x_FORMAT-json."""
+    return page.replace("/", "_").replace("?", "__").replace("&", "_").replace("=", "-")
+
+
+class _Counted:
+    """Wraps a response so the bytes on the wire (before gunzip) and two headers are recorded."""
+
+    def __init__(self, response, seen: dict):
+        self._r, self._seen = response, seen
+        self.status = getattr(response, "status", 200)
+        self.headers = getattr(response, "headers", None)
+        if self.headers is not None:
+            seen["content_encoding"] = self.headers.get("Content-Encoding")
+            seen["last_modified"] = self.headers.get("Last-Modified")
+
+    def read(self):
+        body = self._r.read()
+        self._seen["bytes"] = len(body)
+        return body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        close = getattr(self._r, "close", None)
+        if close:
+            close()
+        return False
+
+
+def _counting(opener, seen: dict):
+    return lambda request, timeout: _Counted(opener(request, timeout), seen)
 
 
 def run(out: Path, wanted: list[str] | None, pause: float, opener=_open, sleep=time.sleep) -> dict:
@@ -65,15 +112,19 @@ def save_pages(out: Path, pages: list[str], pause: float, opener=_open, sleep=ti
     manifest = {"pages": [], "stopped": None, "started_at": datetime.now(timezone.utc).isoformat()}
     try:
         for i, page in enumerate(pages):
-            if not re.fullmatch(r"[A-Za-z0-9_./-]+", page) or ".." in page:
+            if not _page_ok(page):
                 raise ValueError(f"bad page path: {page!r}")
             if i:
                 sleep(pause)
             url = SITE + page
-            body = get(url, opener)
-            name = page.replace("/", "_")
+            seen: dict = {}
+            body = get(url, _counting(opener, seen))
+            name = page_file_name(page)
             (out / name).write_text(body, encoding="utf-8")
-            manifest["pages"].append({"page": page, "url": url, "bytes": len(body.encode()),
+            manifest["pages"].append({"page": page, "url": url, "file": name, "bytes": len(body.encode()),
+                                      "bytes_transferred": seen.get("bytes"),
+                                      "content_encoding": seen.get("content_encoding"),
+                                      "last_modified": seen.get("last_modified"),
                                       "fetched_at": datetime.now(timezone.utc).isoformat()})
     except Refused as e:
         manifest["stopped"] = str(e)

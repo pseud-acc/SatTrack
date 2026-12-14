@@ -208,6 +208,117 @@ models:
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+  - name: int__xsrc__tracking_element_set
+    description: "Tracking unit: one row per object in the Space-Track GP feed with the one element set the app propagates (D-091, roadmap 4.3): CelesTrak's SupGP set when precedence is on (var supgp_precedence_enabled), its epoch is later than the GP epoch and its position at its epoch is within var supgp_max_position_difference_km of the GP set propagated there (SGP4 secular terms); else Space-Track's GP set. Among several passing SupGP sets: the latest epoch at or before the download, else the earliest; then lower fit RMS, data source, file. element_source_reason says why."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__tracking_element_set__pk_unique
+          arguments: {check: pk_unique, columns: [satcat_id]}
+      - model_health:
+          name: mh__int__xsrc__tracking_element_set__pk_not_null
+          arguments: {check: pk_not_null, columns: [satcat_id]}
+      - model_health:
+          name: mh__int__xsrc__tracking_element_set__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__spacetrack__satellite_catalogue')"
+            relationship: equal
+    columns:
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+      - name: object_name
+        description: '{{ doc("col__object_name") }}'
+      - name: object_id
+        description: '{{ doc("col__object_id") }}'
+      - name: object_type
+        description: '{{ doc("col__object_type") }}'
+      - name: country_code
+        description: '{{ doc("col__country_code") }}'
+      - name: launch_date
+        description: '{{ doc("col__launch_date") }}'
+      - name: launch_site
+        description: '{{ doc("col__launch_site") }}'
+      - name: element_source
+        description: '{{ doc("col__element_source") }}'
+        data_tests:
+          - not_null:
+              name: not_null__int__xsrc__tracking_element_set__element_source
+      - name: epoch
+        description: '{{ doc("col__epoch") }}'
+      - name: mean_motion
+        description: '{{ doc("col__mean_motion") }}'
+      - name: eccentricity
+        description: '{{ doc("col__eccentricity") }}'
+      - name: inclination
+        description: '{{ doc("col__inclination") }}'
+      - name: ra_of_asc_node
+        description: '{{ doc("col__ra_of_asc_node") }}'
+      - name: arg_of_pericenter
+        description: '{{ doc("col__arg_of_pericenter") }}'
+      - name: mean_anomaly
+        description: '{{ doc("col__mean_anomaly") }}'
+      - name: bstar
+        description: '{{ doc("col__bstar") }}'
+      - name: mean_motion_dot
+        description: '{{ doc("col__mean_motion_dot") }}'
+      - name: mean_motion_ddot
+        description: '{{ doc("col__mean_motion_ddot") }}'
+      - name: rev_at_epoch
+        description: '{{ doc("col__rev_at_epoch") }}'
+      - name: element_set_no
+        description: '{{ doc("col__element_set_no") }}'
+      - name: ephemeris_type
+        description: '{{ doc("col__ephemeris_type") }}'
+      - name: classification_type
+        description: '{{ doc("col__classification_type") }}'
+      - name: orbital_period
+        description: '{{ doc("col__orbital_period") }}'
+      - name: gp_epoch
+        description: '{{ doc("col__gp_epoch") }}'
+      - name: element_source_reason
+        description: '{{ doc("col__element_source_reason") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__tracking_element_set__element_source_reason
+              arguments:
+                values:
+                  - supgp_newer_and_within_bound
+                  - supgp_precedence_off
+                  - supgp_beyond_bound
+                  - supgp_not_newer_than_gp
+                  - no_supgp_set
+      - name: supgp_set_count
+        description: '{{ doc("col__supgp_set_count") }}'
+      - name: supgp_file
+        description: '{{ doc("col__supgp_file") }}'
+      - name: supgp_data_source
+        description: '{{ doc("col__supgp_data_source") }}'
+      - name: supgp_epoch
+        description: '{{ doc("col__supgp_epoch") }}'
+      - name: supgp_position_difference_km
+        description: '{{ doc("col__supgp_position_difference_km") }}'
+      - name: semimajor_axis
+        description: '{{ doc("col__semimajor_axis") }}'
+      - name: apoapsis
+        description: '{{ doc("col__apoapsis") }}'
+      - name: periapsis
+        description: '{{ doc("col__periapsis") }}'
+      - name: rcs_size
+        description: '{{ doc("col__rcs_size") }}'
+      - name: tle_line_1
+        description: '{{ doc("col__tle_line_1") }}'
+      - name: tle_line_2
+        description: '{{ doc("col__tle_line_2") }}'
+      - name: orbit_class
+        description: '{{ doc("col__orbit_class") }}'
+      - name: tle_age_days
+        description: '{{ doc("col__tle_age_days") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
 unit_tests:
   - name: ut__int__spacetrack__satellite_catalogue__orbit_class
     description: "Every edge of the five orbit classes and the highly elliptical flag (D-067; GCAT orbits.html): each boundary value and its neighbour, and NULL inputs."

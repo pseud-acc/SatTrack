@@ -21,6 +21,12 @@ vars:
   # Days of kept element sets fct__gp_element_history holds, by epoch (D-087; owner, 13 Dec 2026: "90 days, full
   # kept columns"). Shortening it trims the table at the next run; lengthening it cannot bring back trimmed rows.
   gp_element_history_days: 90
+  # CelesTrak SupGP precedence (D-091, roadmap 4.3; int__xsrc__tracking_element_set). Off until the app names the
+  # element source wherever it cites the orbital data (roadmap 4.4): while off, every object keeps Space-Track's GP
+  # set and element_source_reason still shows what the rule would choose. The bound is the largest distance, in km,
+  # between the SupGP set's position at its epoch and the GP set's propagated to that epoch; measured 13 Dec 2026.
+  supgp_precedence_enabled: false
+  supgp_max_position_difference_km: 25
 # Project conventions are checked by dbt-bouncer from the manifest (bouncer/dbt-bouncer.yml), in dev/CI only.
 
 models:
@@ -38,8 +44,8 @@ models:
         +tags: ["enrichment"]
       geonames:
         +tags: ["enrichment"]
-      celestrak:
-        +tags: ["enrichment"]   # constellation groups (D-026): built and published with the enrichment unit
+      # celestrak: no folder tag. Its models carry their unit in _celestrak__schema.yml: the group models
+      # (D-026) are built with the enrichment unit, stg__celestrak__supgp (D-091) with the tracking unit
       sattrack:
         +tags: ["enrichment"]   # constellation and system definitions (D-047), read from the seeds below
     intermediate:
