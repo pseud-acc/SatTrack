@@ -938,7 +938,6 @@ after: 32%, 0.2 s, 1.1-1.5 s and 0.8-0.9 s. A Plotly zoom fix was tried and drop
 **Rejected.** Keeping Plotly 3D beside the globe (keeps the slowest view); more Plotly fixes (redraw cost of ~16,600
 points); type-only search (owner rejected in #73); full dropdown lists loaded on first open (still freezes on a phone).
 
-
 ## D-053 Rocket bodies and debris are always Inactive
 **Status:** Accepted, 2026-11-27 (owner). Updates D-049's note. Record:
 [D-053](decisions/D-053-rocket-bodies-and-debris-always-inactive.md).
@@ -2032,3 +2031,46 @@ downloads for the shared cool-down.
 0.25 km of the `sgp4` library's for 99% of them, and gave the same decision at 25 km for 12,492. Tests:
 `pipeline/ingestion/tests/test_celestrak_supgp.py`. Not verified: a build on today's warehouse.
 
+## D-094 Site analytics: a cookieless count served from sattrackapp.com, a server-side baseline, an internal dashboard; Google Analytics kept for a few weeks, then removed
+**Status:** Accepted, 2026-12-14 (owner), decisions 1-6; decision 7 (a privacy-wording review) and where the
+dashboard lives are Open. **Component:** the page shell (`run_app.py`), the satellite pages, the CSP
+(`app/core/viewer.py`), a new Flask page-load hook, a privacy page, a scheduled workflow. Roadmap 7.23. Record:
+[D-094](decisions/D-094-site-analytics.md).
+
+**Context.** The site runs a plain GA4 snippet with default settings, no custom events, no privacy page and no
+opt-out. Blockers hide roughly 20-40% of visitors from GA (an estimate from published surveys; tech audiences block
+more), in-page URL rewrites may count feature use as page views, and every page is titled "SatTrack". Under the Data
+(Use and Access) Act's statistics exception (in force 5 Feb 2026; final ICO guidance 29 Apr 2026) analytics may run
+without consent only with clear information and "a simple means of objecting, free of charge"; the GA set-up has
+neither.
+
+**Decision.** The owner: "happy with your recommendations for tracking". (1) "Keep GA for a few weeks", then remove
+it. (2) "Self-hosted for now - can revisit later, but I want this data being surfaced in a dashboard regularly":
+a self-hosted cookieless tool (Umami or GoatCounter; the build PR chooses, with a decision on hosting and cost) and a
+scheduled workflow that builds an HTML dashboard. (3) Serve analytics from a path on sattrackapp.com: "Yes", so the
+CSP needs no new host. (4) A server-side, cookieless page-load count (daily-salted hash, bot filter, daily aggregates
+only): "Yes". (5) About ten named feature events, no free text or coordinates: "Yes". (6) Public dashboard: "Keep
+internal for now". (7) A privacy-wording review: the owner asked "Is this worthwhile considering other roadmap
+items"; Open, with the recommendation to write the page from the ICO's guidance and the tool's published data policy
+and not pay for a review, revisiting if the site takes money, adds accounts or a watchlist (7.18), or collects
+personal data.
+
+**Open.** A GitHub Pages page on this public repo is public (private Pages needs GitHub Enterprise Cloud), the repo
+has one Pages site (the dbt docs), and public Actions logs must not show the numbers. Options in the record: an
+aggregate-only public page, a passphrase-encrypted page, a page in the private S3 bucket (recommended while the
+numbers stay internal), or the tool's own login-protected dashboard.
+
+**Why.** Cookieless and first-party fixes most of the undercount and the legal gap without a banner; the server
+count is a baseline that measures how much the analytics misses.
+
+**Rejected.** Fixing GA with Consent Mode and a banner (a banner lowers coverage; data to Google); Google server-side
+tagging (cost, consent unchanged); router logs alone (no User-Agent, 1,500 lines kept); Cloudflare Web Analytics (no
+events, blocked by common blockers).
+
+**Consequences.** Five phases, one PR each (roadmap 7.23), then GA removed. The opt-out covers GA during the overlap.
+Writing aggregates needs an infra change (the app's S3 key is read-only). Self-hosting is a server to run and pay
+for. The live app is on Heroku Basic (14 Dec 2026), so Eco cold starts do not apply unless it moves back.
+
+**Evidence.** The repo at #171 (snippet, CSP hosts, titles, no privacy text); `heroku ps` and `gh api`, 14 Dec 2026;
+GitHub Docs on Pages visibility; the research note's sources, listed in the record with its verified and unverified
+marks.
