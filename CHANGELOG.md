@@ -315,6 +315,7 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-14: The browser tests run in 3 parallel CI jobs split by recorded per-test time (pytest-split), with a last job, under the old check name, that fails if any test ran twice or not at all; nothing on the site changes (#176)
 - 2026-12-14: The browser-test job records per-test timings (slowest tests in the log, JUnit XML as an artifact) and fails any single test that runs past 300 s instead of letting it use up the job; nothing on the site changes (#174)
 - 2026-12-13: The pipeline downloads CelesTrak's Supplemental GP sets (fitted to operators' own orbit data: SpaceX, OneWeb, Kuiper, Planet, Iridium, GPS) only when a file has changed, never retrying a refusal, and a dbt model chooses one element set per object (SupGP when newer and within 25 km of the GP set, else GP); precedence is off, so every object keeps Space-Track's set and nothing on the site changes (roadmap 4.2, 4.3; D-091, Proposed)
 - 2026-12-13: A satellite lifecycle mart `fct__satellite_lifecycle`: every standard-catalogue object from launch to its end (in orbit, lost, came down to Earth, other end), with month-precision bands, display names for programmes and State names, from GCAT alone; pipeline only, nothing on the site changes (D-086, Proposed)
