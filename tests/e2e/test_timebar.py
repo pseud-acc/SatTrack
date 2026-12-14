@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import expect
 
 from test_selection import geodetic, phone, python_state
-from test_viewer import check_security, open_viewer, python_positions, report, sample_records, wait_until
+from test_viewer import check_security, open_viewer, python_positions, report, sample_records, settle, wait_until
 
 CLOCK = re.compile(r"^LIVE · \d{1,2} [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d UTC$")
 STATE = "window.sattrackViewer.timeState()"
@@ -614,37 +614,83 @@ PLAYER_ROW = """() => {
 }"""
 
 
-@pytest.mark.parametrize("width,text_scale,state", [
-    (w, t, s) for w in (360, 390, 412) for t in (1.0, 1.15) for s in ("live", "not live") if (w, t, s) != (360, 1.15, "not live")
-] + [pytest.param(360, 1.15, "not live", marks=pytest.mark.xfail(
-    strict=True, reason="known limit (D-070): NOT LIVE at 360 px with 115% text needs ~300 px of the ~275 px there is; "
-                        "Speed wraps to a second line. Fix: a shorter badge or a smaller clock on the narrowest phones"))])
-def test_on_a_phone_the_player_row_is_one_line(browser, viewer_url, width, text_scale, state):
-    """The player row (skip back, play, skip forward, the badge, the clock, Speed) sits on one line at the touch size,
-    live and not live (NOT LIVE is the widest badge): 360, 390 and 412 px at normal text and with text at 115% (the
-    owner's phone is 412 px at ~115%; CSS zoom stands in for Android's font-size setting)."""
+def phone_row_page(browser, viewer_url, width):
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     pg = context.new_page()
     pg.errors = []
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    open_viewer(pg, viewer_url)
+    return context, pg
+
+
+def set_text_scale(pg, text_scale, style=None):
+    """115% text on the bar (CSS zoom stands in for Android's font-size setting), or back to normal; returns the style."""
+    if style is not None:
+        style.evaluate("(e) => e.remove()")
+        style = None
+    if text_scale != 1.0:
+        style = pg.add_style_tag(content=f".sattrack-timebar {{ zoom: {text_scale}; }}")
+    return style
+
+
+def go_not_live(pg):
+    pg.locator("#sattrack-time-back").tap()
+    expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
+
+
+def check_player_row(pg, text_scale):
+    row = settle(pg, PLAYER_ROW, timeout_ms=2000)   # the row has stopped moving (was a fixed 200 ms)
+    assert row["names"][:3] == ["sattrack-time-back", "sattrack-time-play", "sattrack-time-forward"], row["names"]
+    assert row["names"][-1] == "sattrack-time-speed" and len(row["names"]) == 6, row["names"]
+    assert row["bottom"] - row["top"] <= row["tallest"] + 1, row          # one line, not two
+    assert row["right"] <= row["barRight"] + 0.5, row                     # nothing cut off at the edge
+    for sel in ("#sattrack-time-back", "#sattrack-time-play", "#sattrack-time-forward", "#sattrack-time-speed"):
+        assert pg.locator(sel).bounding_box()["height"] >= 32 * text_scale, sel   # still a finger target
+    assert no_sideways_scroll(pg)
+
+
+PHONE_ROW_KNOWN_LIMIT = (360, 1.15, "not live")
+
+
+@pytest.mark.parametrize("width", [360, 390, 412])
+def test_on_a_phone_the_player_row_is_one_line(browser, viewer_url, width, subtests):
+    """The player row (skip back, play, skip forward, the badge, the clock, Speed) sits on one line at the touch size,
+    live and not live (NOT LIVE is the widest badge): 360, 390 and 412 px at normal text and with text at 115% (the
+    owner's phone is 412 px at ~115%; CSS zoom stands in for Android's font-size setting).
+
+    One load per width (14 Dec 2026; was one per width, text size and state): the text size is a style added after
+    load, so live at 100% and 115%, then back to 100%, NOT LIVE, then 115% again; each reported on its own. The known
+    D-070 limit (360 px, 115%, not live) stays its own strict xfail below."""
+    context, pg = phone_row_page(browser, viewer_url, width)
     try:
-        open_viewer(pg, viewer_url)
-        if text_scale != 1.0:
-            pg.add_style_tag(content=f".sattrack-timebar {{ zoom: {text_scale}; }}")
-            pg.wait_for_timeout(200)
-        if state == "not live":
-            pg.locator("#sattrack-time-back").tap()
-            expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
-            pg.wait_for_timeout(200)
-        row = pg.evaluate(PLAYER_ROW)
-        assert row["names"][:3] == ["sattrack-time-back", "sattrack-time-play", "sattrack-time-forward"], row["names"]
-        assert row["names"][-1] == "sattrack-time-speed" and len(row["names"]) == 6, row["names"]
-        assert row["bottom"] - row["top"] <= row["tallest"] + 1, row          # one line, not two
-        assert row["right"] <= row["barRight"] + 0.5, row                     # nothing cut off at the edge
-        for sel in ("#sattrack-time-back", "#sattrack-time-play", "#sattrack-time-forward", "#sattrack-time-speed"):
-            assert pg.locator(sel).bounding_box()["height"] >= 32 * text_scale, sel   # still a finger target
-        assert no_sideways_scroll(pg)
+        style = None
+        for state in ("live", "not live"):
+            for text_scale in (1.0, 1.15):
+                if (width, text_scale, state) == PHONE_ROW_KNOWN_LIMIT:
+                    continue
+                with subtests.test(text_scale=text_scale, state=state):
+                    if state == "not live" and text_scale == 1.0:
+                        style = set_text_scale(pg, 1.0, style)
+                        go_not_live(pg)
+                    style = set_text_scale(pg, text_scale, style)
+                    check_player_row(pg, text_scale)
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+@pytest.mark.xfail(strict=True, reason="known limit (D-070): NOT LIVE at 360 px with 115% text needs ~300 px of the ~275 px "
+                                       "there is; Speed wraps to a second line. Fix: a shorter badge or a smaller clock on "
+                                       "the narrowest phones")
+def test_on_a_phone_the_player_row_is_one_line_not_live_at_360_with_115_text(browser, viewer_url):
+    """The D-070 case of the test above, on its own load as before (it was its 360-1.15-not live parameter)."""
+    width, text_scale, _ = PHONE_ROW_KNOWN_LIMIT
+    context, pg = phone_row_page(browser, viewer_url, width)
+    try:
+        set_text_scale(pg, text_scale)
+        go_not_live(pg)
+        check_player_row(pg, text_scale)
         assert pg.errors == []
     finally:
         context.close()
@@ -666,8 +712,7 @@ def test_on_a_laptop_the_player_row_is_one_line_live_and_not(browser, viewer_url
             if state == "not live":
                 pg.locator("#sattrack-time-back").click()
                 expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
-                pg.wait_for_timeout(300)
-            row = pg.evaluate(PLAYER_ROW)
+            row = settle(pg, PLAYER_ROW, timeout_ms=2000)   # the row has stopped moving (was a fixed 300 ms after the tap)
             assert row["bottom"] - row["top"] <= row["tallest"] + 1, (state, row)   # one line, not two
             assert row["right"] <= row["barRight"] + 0.5, (state, row)              # nothing cut off at the edge
             assert pg.locator("#sattrack-timebar").bounding_box()["width"] <= widest, state
