@@ -1,6 +1,6 @@
 # D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
 
-**Status:** Accepted (owner decided, 14 Dec 2026) · **Date:** 2026-12-14 · **PRs:** this PR
+**Status:** Accepted (owner decided, 14 Dec 2026) · **Date:** 2026-12-14 · **PRs:** #177
 **Component:** the orbit history store (D-087): a new prefix `orbit_history/celestrak_snapshots/`, the seed files in
 `orbit_history/spacetrack_gp/`, `pipeline/scripts/backfill_celestrak_snapshots.py` and
 `seed_orbit_history_from_raw.py` (logic in `sattrack_ingest/celestrak_snapshots.py` and `orbit_seed.py`) ·
