@@ -1823,6 +1823,13 @@ widening `fct__satellite_reentry` or `fct__satellite_master` to every object; a 
 type and end, date precisions, and a draft per-object dataset of 71,886 records is 0.84 MB Brotli, 1.58 MB gzip (42 MB
 of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
+**As built (13 Dec 2026, still Proposed).** `fct__satellite_lifecycle` (public, contract) with the rules in
+`int__jsr__satellite_lifecycle`, the naming rule in `int__xsrc__satellite_program_display_name` and State names in
+`int__xsrc__geo_state_name`; pipeline only, no app dataset yet. On the 27 Nov files: 71,886 rows; in orbit 34,674 (Earth
+orbit 34,392), lost 1,211, came down 35,865, other end 136. Choices left open by the record (tracked members are own
+payload records; no last-good name mapping yet; the operator group of the current owner; State names) are listed in the
+record's "As built" for the owner.
+
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 **Status:** Accepted (13 Dec 2026, owner). Proposed 2026-12-12; the owner decided choices 1 to 6 and the sequencing
 the same day, and the mart and the backfill choices on 13 Dec 2026 (below). Part (a), the forward capture, is merged

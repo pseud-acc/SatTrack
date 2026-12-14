@@ -1182,3 +1182,325 @@ models:
       - name: inserted_by
         data_type: varchar
         description: '{{ doc("col__inserted_by") }}'
+  - name: fct__satellite_lifecycle
+    description: "One row per object of GCAT's standard catalogue (the objects of the US SATCAT), from launch to its end, from GCAT alone: launch, end of operation and transmission, descent, how its time in orbit ended (orbit_end_kind), whether it is in Earth orbit now, owner and current owner with their State, mass at launch, programme and GCAT orbit category. Every catalogued object once, whatever its end. Keyed by jcat. The programme display name is CelesTrak's constellation name by a majority rule; every other column is GCAT's or derived from GCAT. D-086 (Proposed; the owner's decisions of 11 Dec 2026)."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__fct__satellite_lifecycle__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - jcat
+      - model_health:
+          name: mh__fct__satellite_lifecycle__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - jcat
+      - model_health:
+          name: mh__fct__satellite_lifecycle__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__jsr__satellite_lifecycle')"
+            relationship: equal
+    columns:
+      - name: jcat
+        data_type: varchar
+        description: '{{ doc("col__jcat") }}'
+        constraints:
+          - type: not_null
+      - name: satcat_id
+        data_type: integer
+        description: '{{ doc("col__satcat_id") }}'
+        data_tests:
+          - unique:
+              name: unique__fct__satellite_lifecycle__satcat_id
+              config:
+                where: "satcat_id is not null"
+      - name: cospar_id
+        data_type: varchar
+        description: '{{ doc("col__cospar_id") }}'
+      - name: gcat_name
+        data_type: varchar
+        description: '{{ doc("col__gcat_name") }}'
+      - name: sat_type
+        data_type: varchar
+        description: '{{ doc("col__sat_type") }}'
+        constraints:
+          - type: not_null
+      - name: sat_type_class
+        data_type: varchar
+        description: '{{ doc("col__sat_type_class") }}'
+      - name: gcat_launch_date
+        data_type: timestamp
+        description: '{{ doc("col__gcat_launch_date") }}'
+      - name: gcat_launch_date_start
+        data_type: timestamp
+        description: '{{ doc("col__gcat_launch_date_start") }}'
+      - name: gcat_launch_date_end
+        data_type: timestamp
+        description: '{{ doc("col__gcat_launch_date_end") }}'
+      - name: gcat_launch_date_precision
+        data_type: varchar
+        description: '{{ doc("col__gcat_launch_date_precision") }}'
+      - name: gcat_launch_date_month_band
+        data_type: varchar
+        description: '{{ doc("col__gcat_launch_date_month_band") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__gcat_launch_date_month_band
+              arguments:
+                values:
+                  - 'month_known'
+                  - 'month_not_known'
+                  - 'no_date'
+      - name: flag_still_operating
+        data_type: integer
+        description: '{{ doc("col__flag_still_operating") }}'
+      - name: end_operation_date
+        data_type: timestamp
+        description: '{{ doc("col__end_operation_date") }}'
+      - name: end_operation_date_start
+        data_type: timestamp
+        description: '{{ doc("col__end_operation_date_start") }}'
+      - name: end_operation_date_end
+        data_type: timestamp
+        description: '{{ doc("col__end_operation_date_end") }}'
+      - name: end_operation_date_precision
+        data_type: varchar
+        description: '{{ doc("col__end_operation_date_precision") }}'
+      - name: end_operation_date_month_band
+        data_type: varchar
+        description: '{{ doc("col__end_operation_date_month_band") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__end_operation_date_month_band
+              arguments:
+                values:
+                  - 'month_known'
+                  - 'month_not_known'
+                  - 'no_date'
+      - name: flag_still_transmitting
+        data_type: integer
+        description: '{{ doc("col__flag_still_transmitting") }}'
+      - name: end_transmission_date
+        data_type: timestamp
+        description: '{{ doc("col__end_transmission_date") }}'
+      - name: end_transmission_date_start
+        data_type: timestamp
+        description: '{{ doc("col__end_transmission_date_start") }}'
+      - name: end_transmission_date_end
+        data_type: timestamp
+        description: '{{ doc("col__end_transmission_date_end") }}'
+      - name: end_transmission_date_precision
+        data_type: varchar
+        description: '{{ doc("col__end_transmission_date_precision") }}'
+      - name: end_transmission_date_month_band
+        data_type: varchar
+        description: '{{ doc("col__end_transmission_date_month_band") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__end_transmission_date_month_band
+              arguments:
+                values:
+                  - 'month_known'
+                  - 'month_not_known'
+                  - 'no_date'
+      - name: operational_status
+        data_type: varchar
+        description: '{{ doc("col__operational_status") }}'
+      - name: flag_gcat_in_orbit
+        data_type: integer
+        description: '{{ doc("col__flag_gcat_in_orbit") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__flag_gcat_in_orbit
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: descent_date
+        data_type: timestamp
+        description: '{{ doc("col__descent_date") }}'
+      - name: descent_date_start
+        data_type: timestamp
+        description: '{{ doc("col__descent_date_start") }}'
+      - name: descent_date_end
+        data_type: timestamp
+        description: '{{ doc("col__descent_date_end") }}'
+      - name: descent_date_precision
+        data_type: varchar
+        description: '{{ doc("col__descent_date_precision") }}'
+      - name: descent_date_month_band
+        data_type: varchar
+        description: '{{ doc("col__descent_date_month_band") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__descent_date_month_band
+              arguments:
+                values:
+                  - 'month_known'
+                  - 'month_not_known'
+                  - 'no_date'
+      - name: orbit_end_kind
+        data_type: varchar
+        description: '{{ doc("col__orbit_end_kind") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__orbit_end_kind
+              arguments:
+                values:
+                  - 'in_orbit'
+                  - 'lost'
+                  - 'came_down_to_earth'
+                  - 'other_end'
+      - name: flag_earth_orbit
+        data_type: integer
+        description: '{{ doc("col__flag_earth_orbit") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__flag_earth_orbit
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: reentry_status_code
+        data_type: varchar
+        description: '{{ doc("col__reentry_status_code") }}'
+        data_tests:
+          - relationships:
+              name: fk__fct__satellite_lifecycle__reentry_status_code
+              arguments:
+                to: "ref('dim__reentry_status')"
+                field: reentry_status_code
+      - name: current_status
+        data_type: varchar
+        description: '{{ doc("col__current_status") }}'
+        constraints:
+          - type: not_null
+      - name: owner_code
+        data_type: varchar
+        description: '{{ doc("col__owner_code") }}'
+      - name: operator_name
+        data_type: varchar
+        description: '{{ doc("col__operator_name") }}'
+      - name: operator_group_name
+        data_type: varchar
+        description: '{{ doc("col__operator_group_name") }}'
+      - name: owner_state_code
+        data_type: varchar
+        description: '{{ doc("col__owner_state_code") }}'
+      - name: owner_state_name
+        data_type: varchar
+        description: '{{ doc("col__owner_state_name") }}'
+      - name: flag_owner_state_is_org
+        data_type: integer
+        description: '{{ doc("col__flag_owner_state_is_org") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__flag_owner_state_is_org
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: current_owner_code
+        data_type: varchar
+        description: '{{ doc("col__current_owner_code") }}'
+      - name: current_operator_group_name
+        data_type: varchar
+        description: '{{ doc("col__current_operator_group_name") }}'
+      - name: current_owner_state_code
+        data_type: varchar
+        description: '{{ doc("col__current_owner_state_code") }}'
+      - name: current_owner_state_name
+        data_type: varchar
+        description: '{{ doc("col__current_owner_state_name") }}'
+      - name: flag_current_owner_state_is_org
+        data_type: integer
+        description: '{{ doc("col__flag_current_owner_state_is_org") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__flag_current_owner_state_is_org
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: mass_kg
+        data_type: double
+        description: '{{ doc("col__mass_kg") }}'
+      - name: flag_mass_estimated
+        data_type: integer
+        description: '{{ doc("col__flag_mass_estimated") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__flag_mass_estimated
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: satellite_program
+        data_type: varchar
+        description: '{{ doc("col__satellite_program") }}'
+      - name: satellite_program_family
+        data_type: varchar
+        description: '{{ doc("col__satellite_program_family") }}'
+      - name: satellite_program_display_name
+        data_type: varchar
+        description: '{{ doc("col__satellite_program_display_name") }}'
+      - name: satellite_program_display_name_source
+        data_type: varchar
+        description: '{{ doc("col__satellite_program_display_name_source") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__satellite_program_display_name_source
+              arguments:
+                values:
+                  - 'celestrak_program_majority'
+                  - 'celestrak_family_majority'
+                  - 'gcat_family'
+      - name: mission_details_source
+        data_type: varchar
+        description: '{{ doc("col__mission_details_source") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__mission_details_source
+              arguments:
+                values:
+                  - 'own'
+                  - 'inherited_parent'
+                  - 'none'
+      - name: orbit_regime
+        data_type: varchar
+        description: '{{ doc("col__orbit_regime") }}'
+      - name: gcat_updated_at
+        data_type: timestamp
+        description: '{{ doc("col__gcat_updated_at") }}'
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'

@@ -169,3 +169,43 @@ models:
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+  - name: int__xsrc__geo_state_name
+    description: "One row per GCAT Org Code read as a State: the country's ISO name when it resolves to one (int__xsrc__geo_state_country), else GCAT's English name for the organisation (I-ESA: European Space Agency), never a guessed country. D-086, owner's decisions 6 and 12 (11 Dec 2026)."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__geo_state_name__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - state_code
+      - model_health:
+          name: mh__int__xsrc__geo_state_name__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - state_code
+      - model_health:
+          name: mh__int__xsrc__geo_state_name__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__jsr__org_organisations')"
+            relationship: equal
+    columns:
+      - name: state_code
+        description: '{{ doc("col__state_code") }}'
+      - name: state_name
+        description: '{{ doc("col__state_name") }}'
+      - name: flag_state_is_org
+        description: '{{ doc("col__flag_state_is_org") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__geo_state_name__flag_state_is_org
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
