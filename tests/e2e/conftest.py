@@ -135,10 +135,42 @@ def _serve(tmp_path_factory, env, root=REPO_ROOT):
         proc.wait(timeout=10)
 
 
+OFFSITE = re.compile(r"^(?!http://127\.0\.0\.1[:/]).*")
+# Every request that isn't to loopback goes to a proxy nothing listens on, so it fails at the network layer: the
+# page's analytics snippet (run_app.py index_string) can never reach Google, whichever page, worker or service worker
+# makes the request and however a test opened its page. Chromium never proxies loopback, so the app is unaffected.
+OFFLINE_PROXY = {"server": "http://127.0.0.1:9", "bypass": "127.0.0.1,localhost"}
+
+
+def launch_offline(browser_type, args):
+    """A browser that can only reach the local test server: the dead proxy above, plus new_context/new_page wrapped
+    so every context also aborts off-site requests at once (the route below). Use this for any browser a test launches."""
+    b = browser_type.launch(args=args, proxy=OFFLINE_PROXY)
+    new_context = b.new_context
+
+    def offline_context(**kwargs):
+        context = new_context(**kwargs)
+        context.route(OFFSITE, _offline)
+        return context
+
+    def offline_page(**kwargs):
+        # A page from Browser.new_page owns its context: closing the page closes it, as Playwright's own does.
+        context = offline_context(**kwargs)
+        pg = context.new_page()
+        pg.on("close", lambda _: context.close())
+        return pg
+
+    b.new_context = offline_context
+    b.new_page = offline_page
+    return b
+
+
 @pytest.fixture(scope="session")
 def browser():
+    """Headless Chromium for every E2E test. Offline whatever the test does with it (launch_offline): tests that call
+    browser.new_page() or browser.new_context() themselves get the same blocking as the page fixture."""
     with sync_playwright() as p:
-        b = p.chromium.launch(args=CHROMIUM_ARGS)
+        b = launch_offline(p.chromium, CHROMIUM_ARGS)
         yield b
         b.close()
 
@@ -164,8 +196,7 @@ def page(browser):
     """A desktop-size page that records uncaught JS errors, console errors and failed or 4xx/5xx requests to
     the app. Requests to anything but the local app (analytics, icon fonts, map styles and tiles) are blocked,
     so the tests never depend on the internet and never send analytics hits."""
-    context = browser.new_context(viewport={"width": 1366, "height": 900})
-    context.route(re.compile(r"^(?!http://127\.0\.0\.1[:/]).*"), _offline)
+    context = browser.new_context(viewport={"width": 1366, "height": 900})   # offline: see launch_offline
     # Also kept for the viewer tests: every off-site request (from the page or its workers) and every CSP violation
     # the page reports (window.__cspViolations; the policy is enforced since roadmap 3.6, so each one was blocked).
     context.add_init_script(CSP_RECORDER)
