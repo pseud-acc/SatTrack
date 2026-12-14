@@ -54,6 +54,9 @@ jobs:
   app-e2e:
     name: app e2e
     needs: changes
+    permissions:
+      contents: read
+      actions: read   # its last job reads the test groups' JUnit artifacts from this run
     uses: ./.github/workflows/app-e2e.yml
     with:
       run: ${{ needs.changes.outputs.app_e2e == 'true' }}
