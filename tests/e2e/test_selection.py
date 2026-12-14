@@ -11,6 +11,7 @@ and object_detail datasets in headless Chromium.
 - Every visible control in the panel does something (no dead controls).
 """
 import gzip
+import importlib
 import json
 import math
 from datetime import datetime, timezone
@@ -694,6 +695,9 @@ GLOBE_CONTROLS = {
     "sattrack-reset-view": "test_reset_view_returns_to_the_whole_earth_and_stops_follow",
     "sattrack-fullscreen": "test_full_screen_fills_the_window_with_a_filter_drawer",
     "sattrack-key-toggle": "test_the_colour_keys_title_folds_it_and_opens_it_again",
+    # the (i) in the view strip (look refresh, owner's sources-placement B): opens Sources and credits; x, Esc and a
+    # press outside close it
+    "sattrack-sources-btn": "test_viewer.test_credits_replace_cesiums",
 }
 
 
@@ -726,7 +730,9 @@ def test_every_globe_control_has_an_effect_check(page, base_url):
                      && e.getBoundingClientRect().width > 0)
         .map(e => e.id)"""))
     assert seen == set(GLOBE_CONTROLS)
-    assert all(name in globals() for name in GLOBE_CONTROLS.values())
+    for name in GLOBE_CONTROLS.values():        # a test here, or "module.test" for one in another file of tests/e2e
+        module, _, test = name.rpartition(".")
+        assert callable(getattr(importlib.import_module(f"tests.e2e.{module}"), test) if module else globals().get(test)), name
 
 
 def point_at_a_shown_object(page):
@@ -1166,13 +1172,11 @@ def test_the_card_footer_keeps_four_equal_cells_inside_the_card_and_more_opens_i
     m, card = menu.bounding_box(), pg.locator("#sattrack-select").bounding_box()
     assert m["x"] >= card["x"] - 0.5 and m["x"] + m["width"] <= card["x"] + card["width"] + 0.5, (m, card)   # inside the card
     # each check below reported on its own (subtests), so one failing does not hide the others (14 Dec 2026)
-    # Not at the landscape phone added on 14 Dec 2026 for the More list's box: there, as at the 390 and 360 phones
-    # already (failing on feature/look-refresh since before that day), items scrolled out of the short list count as
-    # "outside its group". Left to the PR that fixes the check or the list; its box is still checked there below.
-    if size != (740, 360):
-        with subtests.test(check="More items fit"):
-            out = pg.evaluate(LABELS_FIT, {"sel": "#sattrack-select-later > .sattrack-select-mi", "within": "#sattrack-select"})
-            assert out["n"] == 5 and not [b for b in out["bad"] if b[0] != "unequal cells"], out
+    # On phones the list is shorter than its five items and scrolls (by design: never over the header); LABELS_FIT
+    # takes a scrolling group's whole height, and check_more_box scrolls the last item into view (14 Dec 2026)
+    with subtests.test(check="More items fit"):
+        out = pg.evaluate(LABELS_FIT, {"sel": "#sattrack-select-later > .sattrack-select-mi", "within": "#sattrack-select"})
+        assert out["n"] == 5 and not [b for b in out["bad"] if b[0] != "unequal cells"], out
     with subtests.test(check="More list inside the card under its header"):
         check_more_box(pg)
     with subtests.test(check="More closes on a second tap and Escape"):
