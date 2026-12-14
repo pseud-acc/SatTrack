@@ -141,7 +141,7 @@ Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipel
 │   ├── last_data_update.csv     freshness rows: SpaceTrack_GP, GCAT
 │   ├── objects.json.br / .gz    the browser's objects dataset, pre-compressed (docs/app-data-contract.md); schema 5
 │   │                            adds GCAT's size and an estimated standard magnitude for the Passes page (D-084)
-│   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts, reentry_predictions (.json.br / .gz)
+│   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts, reentry_predictions, groupings (.json.br / .gz)
 │   │                            the other datasets; the three re-entry ones are optional (D-064)
 │   ├── zones, places, wmm (.json.br / .gz)   the Passes page's reference datasets (optional, D-082)
 │   └── manifest.json            rows, SHA-256 and as-of dates of every file above

@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/groupings.schema.json",
+  "title": "SatTrack groupings dataset",
+  "description": "Every constellation and satellite system SatTrack shows (decision D-047, roadmap 3.14b), with its definition and source where its publisher gives one and its member and working counts, for the filter rows' popovers and the Explore pages (docs/app-data-contract.md, decision D-010). One record per (grouping_kind, grouping_name), sorted by them. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names (dim__satellite_grouping); their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Sources: CelesTrak's groups (Dr T.S. Kelso, credited), the publisher named in each record, GCAT (J. McDowell, planet4589.org, CC BY 4.0) for the working status.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "groupings"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the groupings mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": [
+        "grouping_kind",
+        "grouping_name"
+      ],
+      "description": "The fields that identify a record, taken together: a name is unique within its kind."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "CelesTrak's credit, GCAT's citation and a pointer to each record's own definition source."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field is carried, so there is no Space-Track caution."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grouping_kind",
+        "grouping_name",
+        "grouping_origin",
+        "definition_operator",
+        "definition_purpose",
+        "definition_description",
+        "definition_source_name",
+        "definition_source_url",
+        "definition_source_quote",
+        "grouping_source_name",
+        "grouping_source_url",
+        "satellite_count",
+        "active_satellite_count",
+        "flag_hosted_system"
+      ],
+      "properties": {
+        "grouping_kind": {
+          "type": "string",
+          "enum": [
+            "constellation",
+            "system"
+          ],
+          "description": "constellation: near-identical satellites working together; system: non-identical satellites working together (D-047). E.g. constellation for Starlink, system for GPS."
+        },
+        "grouping_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name SatTrack shows: CelesTrak's group title without \"Operational\", or a manual row's name, e.g. Starlink, GPS, Sentinel-2. The same name the objects dataset carries in satellite_constellation_name and satellite_system_names."
+        },
+        "grouping_origin": {
+          "type": "string",
+          "enum": [
+            "celestrak",
+            "manual"
+          ],
+          "description": "celestrak (CelesTrak's groups, the golden source) or manual (the ad-hoc seed for the few CelesTrak lacks, each with its publisher's quote)."
+        },
+        "definition_operator": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Who runs a manual grouping, as its publisher names it, e.g. NOAA for GOES; null for a CelesTrak grouping."
+        },
+        "definition_purpose": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "What a manual grouping is for, in a few words from its publisher, e.g. Weather for GOES; null for a CelesTrak grouping."
+        },
+        "definition_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "About 30 words on a manual grouping, written from its publisher's page with an example satellite; null for a CelesTrak grouping, because CelesTrak publishes a group's title only and SatTrack writes no definition of its own."
+        },
+        "definition_source_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The publisher whose page defines a manual grouping, e.g. European Space Agency (ESA); null for a CelesTrak grouping."
+        },
+        "definition_source_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^https://",
+          "description": "The publisher's page that defines a manual grouping (https); null for a CelesTrak grouping."
+        },
+        "definition_source_quote": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The words on that page that support the grouping, quoted as written; null for a CelesTrak grouping."
+        },
+        "grouping_source_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Who names or lists the grouping, always given: CelesTrak (Dr T.S. Kelso) for a CelesTrak grouping, else definition_source_name."
+        },
+        "grouping_source_url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The page that names or lists the grouping, always given: https://celestrak.org/NORAD/elements/ for a CelesTrak grouping, else definition_source_url."
+        },
+        "satellite_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many objects in the Space-Track GP feed the grouping names (for a system, primary and hosted members together); 0 for a manual row that matches nothing."
+        },
+        "active_satellite_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many of them are working (operational_status Active, from GCAT); never more than satellite_count."
+        },
+        "flag_hosted_system": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 for a system whose satellites only host its payload as a guest (e.g. Search & Rescue (SARSAT), MSAS), else 0; always 0 for a constellation."
+        }
+      }
+    }
+  }
+}
