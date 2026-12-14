@@ -310,9 +310,16 @@ def test_on_a_phone_the_card_is_a_panel_under_the_globe(browser, base_url):
     expect(wrap).to_be_hidden()                                       # no room kept until something is picked
     pg.locator(".x-rx-row[title='Show it on the globe']").first.click()
     expect(wrap).to_be_visible()
-    pg.wait_for_timeout(400)                                          # the panel slides open in 0.22 s
-    gap = pg.evaluate("""document.querySelector('.x-rx-ppan').getBoundingClientRect().top
-        - document.querySelector('.x-rx-gbox').getBoundingClientRect().bottom""")
+    # the panel slides open in 0.22 s: read the gap once it has stopped moving (two readings 100 ms apart agree;
+    # a fixed 0.4 s wait measured mid-slide on a slow CI runner and read 3 px)
+    gap = pg.evaluate("""() => new Promise(done => {
+        const read = () => document.querySelector('.x-rx-ppan').getBoundingClientRect().top
+            - document.querySelector('.x-rx-gbox').getBoundingClientRect().bottom;
+        let last = read(), t0 = performance.now();
+        const tick = () => { const now = read();
+            if ((now === last && performance.now() - t0 > 250) || performance.now() - t0 > 5000) return done(now);
+            last = now; setTimeout(tick, 100); };
+        setTimeout(tick, 100); })""")
     assert round(gap) == 4
     pg.wait_for_timeout(500)                                          # past the guard against the selecting tap
     pg.locator(".x-rx-peekbtn").click()
