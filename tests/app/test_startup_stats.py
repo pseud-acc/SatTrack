@@ -9,10 +9,17 @@ first positions (5/10/25/50/75/90/95%: -17/-10/-5/0/+5/+11/+21%) match CI's (-18
 
 The size of slow-down D-042 is there to catch: a phase over 20% and over 150 ms slower. On CI's ~900 ms to first
 positions that is about +180 ms; the rule must catch +300 ms (+33%) nearly always and +250 ms (+28%) most of the time.
+
+Moved here from tests/e2e on 14 Dec 2026 (no browser: it belongs with the fast tests); the rule itself stays in
+tests/e2e/startup_stats.py, where test_viewer.py's start-up comparison uses it.
 """
 import random
+import sys
+from pathlib import Path
 
-from startup_stats import compare, decide, failed_phases, lower_quartile, regressed
+# appended, not prepended: tests/e2e holds modules named like this folder's tests, which must still be found here first
+sys.path.append(str(Path(__file__).resolve().parents[1] / "e2e"))
+from startup_stats import compare, decide, failed_phases, lower_quartile, regressed  # noqa: E402
 
 PHASES = (("viewer", "Globe created"), ("ready", "Records built + first samples"),
           ("firstPositions", "First positions"))
