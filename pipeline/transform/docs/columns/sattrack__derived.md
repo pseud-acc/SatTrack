@@ -69,13 +69,13 @@ Source: SatTrack-derived: see `int__pycountry__geo_countries`, `dim__country`. I
 {% docs col__current_operator_group_name %}
 The grouped name of the organisation that owns the object now (or owned it when it came down), from GCAT currentcat `Owner`, by the operator-group rule of `operator_group_name`. E.g. "SpaceX" for Starlink 1465 (`SPXS`); "NASA JSC" for the ISS Zarya module.
 
-Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__current_owner_state_name %}
 The country, or international organisation, of the object's current owner (or its last before it came down): GCAT currentcat `State` named by SatTrack, with 1 in the flag for an organisation. E.g. "United States" for INTELSAT IV F2 (now SES); "USSR" for Luna 2.
 
-Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__days_from_launch_to_descent %}
@@ -159,7 +159,7 @@ Source: SatTrack-derived: see `int__jsr__satellite_current`. Inputs: GCAT https:
 {% docs col__descent_date_month_band %}
 Whether a monthly count can place the GCAT date in a month: `month_known`, `month_not_known` (GCAT gives only a quarter, year or decade, so it counts in its year's own band) or `no_date`. E.g. `month_not_known` for Kosmos-87's end of operation, GCAT `1966?`.
 
-Source: SatTrack-derived: see `helper__classify_month_band`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `helper__classify_month_band`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__descent_date_precision %}
@@ -201,7 +201,7 @@ Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_mast
 {% docs col__end_operation_date_month_band %}
 Whether a monthly count can place the GCAT date in a month: `month_known`, `month_not_known` (GCAT gives only a quarter, year or decade, so it counts in its year's own band) or `no_date`. E.g. `month_not_known` for Kosmos-87's end of operation, GCAT `1966?`.
 
-Source: SatTrack-derived: see `helper__classify_month_band`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `helper__classify_month_band`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__end_operation_date_precision %}
@@ -225,7 +225,7 @@ Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_mast
 {% docs col__end_transmission_date_month_band %}
 Whether a monthly count can place the GCAT date in a month: `month_known`, `month_not_known` (GCAT gives only a quarter, year or decade, so it counts in its year's own band) or `no_date`. E.g. `month_not_known` for Kosmos-87's end of operation, GCAT `1966?`.
 
-Source: SatTrack-derived: see `helper__classify_month_band`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `helper__classify_month_band`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__end_transmission_date_precision %}
@@ -285,7 +285,7 @@ Source: SatTrack-derived: see `int__jsr__org_organisations`, `dim__org`. Inputs:
 {% docs col__flag_current_owner_state_is_org %}
 The country, or international organisation, of the object's current owner (or its last before it came down): GCAT currentcat `State` named by SatTrack, with 1 in the flag for an organisation. E.g. "United States" for INTELSAT IV F2 (now SES); "USSR" for Luna 2.
 
-Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__flag_descent_location_uncertain %}
@@ -303,7 +303,7 @@ Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentr
 {% docs col__flag_earth_orbit %}
 1 when the object is in orbit around Earth now, from GCAT currentcat `ExpandedStatus`: "In Earth orbit", or docked with or attached to an object that is. E.g. 1 for the ISS Zarya module (NORAD 25544) and Tianzhou-10 ("Docked with S48274 Tianhe"); 0 for lost objects.
 
-Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__flag_from_gp_history %}
@@ -447,7 +447,7 @@ Source: SatTrack-derived: see `int__xsrc__geo_owner_country`, `int__xsrc__satell
 {% docs col__flag_owner_state_is_org %}
 The country, or international organisation, of the object's owner at launch: GCAT satcat `State` named by SatTrack, with 1 in the flag when it is an organisation, not a country. E.g. "United States" for the ISS Zarya module; "International Telecommunications Satellite Organization" for INTELSAT IV F2.
 
-Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__flag_primary_system %}
@@ -495,7 +495,7 @@ Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_ree
 {% docs col__flag_state_is_org %}
 One GCAT Org Code read as a `State`, with the name SatTrack shows for it: the country's ISO name when it resolves to one, else GCAT's English name for the organisation, never a guessed country (`flag_state_is_org` = 1). E.g. `US` "United States"; `I-ESA` "European Space Agency".
 
-Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/ (Batch 22).
 {% enddocs %}
 
 {% docs col__flag_without_checksum %}
@@ -513,7 +513,7 @@ Source: SatTrack-derived: see `int__jsr__satellite_catalogue`. Inputs: GCAT http
 {% docs col__gcat_launch_date_month_band %}
 Whether a monthly count can place the GCAT date in a month: `month_known`, `month_not_known` (GCAT gives only a quarter, year or decade, so it counts in its year's own band) or `no_date`. E.g. `month_not_known` for Kosmos-87's end of operation, GCAT `1966?`.
 
-Source: SatTrack-derived: see `helper__classify_month_band`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `helper__classify_month_band`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__gcat_launch_date_precision %}
@@ -544,6 +544,24 @@ Source: SatTrack-derived: see `manual_satellite_grouping`, `stg__sattrack__manua
 The name SatTrack shows for a constellation or system: CelesTrak's group title without "Operational", or a manual row's name. E.g. "GPS" for CelesTrak's `gps-ops` ("GPS Operational"); "PlanetScope".
 
 Source: SatTrack-derived: see `manual_satellite_grouping`, `int__celestrak__satellite_group_membership`, `int__xsrc__satellite_grouping_purpose`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
+{% enddocs %}
+
+{% docs col__grouping_origin %}
+Where a constellation or system comes from: `celestrak` (CelesTrak's groups) or `manual` (SatTrack's short seed for ones CelesTrak lacks, each with its publisher's quote). E.g. `celestrak` for Starlink; `manual` for GOES.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+{% enddocs %}
+
+{% docs col__grouping_source_name %}
+Who names or lists the constellation or system: CelesTrak for its groups, else the publisher of the manual row's page. E.g. "CelesTrak (Dr T.S. Kelso)" for Starlink; "European Space Agency (ESA)" for Sentinel-2. Never NULL.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+{% enddocs %}
+
+{% docs col__grouping_source_url %}
+The page that names or lists the constellation or system: CelesTrak's element-set index page for its groups, else the manual row's publisher page. E.g. https://celestrak.org/NORAD/elements/ for GPS; https://www.nesdis.noaa.gov/our-satellites/currently-flying/geostationary-satellites for GOES.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
 {% enddocs %}
 
 {% docs col__in_orbit_count %}
@@ -843,7 +861,7 @@ Source: SatTrack-derived: see `helper__classify_orbit_class`, `int__spacetrack__
 {% docs col__orbit_end_kind %}
 How the object's time in orbit ended, if it has, from GCAT's Current Catalog: `in_orbit`, `lost`, `came_down_to_earth` or `other_end`. E.g. `came_down_to_earth` for Starlink 1465 (NORAD 45731); `other_end` for Luna 2 ("Impacted Luna").
 
-Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__orbit_regime %}
@@ -999,7 +1017,7 @@ Source: SatTrack-derived: see `int__jsr__org_satellite_org_lists`, `fct__satelli
 {% docs col__owner_state_name %}
 The country, or international organisation, of the object's owner at launch: GCAT satcat `State` named by SatTrack, with 1 in the flag when it is an organisation, not a country. E.g. "United States" for the ISS Zarya module; "International Telecommunications Satellite Organization" for INTELSAT IV F2.
 
-Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
 {% docs col__ownership_class_labels %}
@@ -1143,13 +1161,13 @@ Source: SatTrack-derived: see `int__xsrc__satellite_constellation_definition`, `
 {% docs col__satellite_program_display_name %}
 The name shown for the object's GCAT programme across all of history: the CelesTrak constellation name most of the programme's tracked payloads carry, else GCAT's family name. E.g. "PlanetScope" for Flock-3 (none left in orbit); "Iridium" for Iridium 21, "Iridium NEXT" for the new Iridiums.
 
-Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 22).
 {% enddocs %}
 
 {% docs col__satellite_program_display_name_source %}
 Which step of the naming rule gave `satellite_program_display_name`: `celestrak_program_majority`, `celestrak_family_majority` or `gcat_family`. E.g. `celestrak_family_majority` for Flock-3; `gcat_family` for the first Iridiums.
 
-Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`, `fct__satellite_lifecycle` (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`, `fct__satellite_lifecycle` (Batch 22).
 {% enddocs %}
 
 {% docs col__satellite_program_family %}
@@ -1227,13 +1245,13 @@ Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`, `fct
 {% docs col__state_code %}
 One GCAT Org Code read as a `State`, with the name SatTrack shows for it: the country's ISO name when it resolves to one, else GCAT's English name for the organisation, never a guessed country (`flag_state_is_org` = 1). E.g. `US` "United States"; `I-ESA` "European Space Agency".
 
-Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/ (Batch 22).
 {% enddocs %}
 
 {% docs col__state_name %}
 One GCAT Org Code read as a `State`, with the name SatTrack shows for it: the country's ISO name when it resolves to one, else GCAT's English name for the organisation, never a guessed country (`flag_state_is_org` = 1). E.g. `US` "United States"; `I-ESA` "European Space Agency".
 
-Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/ (Batch 22).
 {% enddocs %}
 
 {% docs col__system_origin %}
@@ -1257,6 +1275,6 @@ Source: SatTrack-derived: see `int__spacetrack__satellite_catalogue`. Inputs: Sp
 {% docs col__tracked_member_count %}
 How many of the GCAT programme's payloads (own GCAT payload record) are in the Space-Track GP feed now, the members whose CelesTrak constellation decides the programme's name. E.g. 80 for Iridium Next; 0 for Flock-3.
 
-Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 22).
 {% enddocs %}
 
