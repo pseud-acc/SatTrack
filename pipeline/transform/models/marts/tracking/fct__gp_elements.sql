@@ -1,5 +1,7 @@
--- One row per on-orbit object in the Space-Track GP feed: orbital elements, TLE lines and the derived orbit class. The app's tracking table.
-with cte_int__spacetrack__satellite_catalogue as (
+-- One row per on-orbit object in the Space-Track GP feed: the element set the app propagates (Space-Track's GP set, or
+-- CelesTrak's SupGP set where the precedence rule allows: element_source, D-091), TLE lines and the derived orbit class.
+-- The app's tracking table.
+with cte_int__xsrc__tracking_element_set as (
     select
         satcat_id
         , object_name
@@ -8,7 +10,9 @@ with cte_int__spacetrack__satellite_catalogue as (
         , country_code
         , launch_date
         , launch_site
+        , element_source
         , epoch
+        , gp_epoch
         , mean_motion
         , eccentricity
         , inclination
@@ -32,7 +36,7 @@ with cte_int__spacetrack__satellite_catalogue as (
         , orbit_class
         , tle_age_days
         , _loaded_at
-    from {{ ref('int__spacetrack__satellite_catalogue') }}
+    from {{ ref('int__xsrc__tracking_element_set') }}
 )
 
 , cte_final as (
@@ -44,7 +48,9 @@ with cte_int__spacetrack__satellite_catalogue as (
         , cast(country_code as varchar) as country_code
         , cast(launch_date as date) as launch_date
         , cast(launch_site as varchar) as launch_site
+        , cast(element_source as varchar) as element_source
         , cast(epoch as timestamp) as epoch
+        , cast(gp_epoch as timestamp) as gp_epoch
         , cast(mean_motion as double) as mean_motion
         , cast(eccentricity as double) as eccentricity
         , cast(inclination as double) as inclination
@@ -69,7 +75,7 @@ with cte_int__spacetrack__satellite_catalogue as (
         , cast(tle_age_days as double) as tle_age_days
         , cast(_loaded_at as timestamp) as _loaded_at
         , {{ helper__audit_fields() }}
-    from cte_int__spacetrack__satellite_catalogue
+    from cte_int__xsrc__tracking_element_set
 )
 
 select * from cte_final

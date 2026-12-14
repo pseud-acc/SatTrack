@@ -24,11 +24,15 @@ GCAT payload catalog. Column meanings: [Payload Catalog Column Descriptions](htt
 
 
 {% docs src__celestrak %}
-CelesTrak (Dr T.S. Kelso, [celestrak.org](https://celestrak.org/)). SatTrack takes only its **GP group lists** for the constellation and operator groups named in the pipeline's config (D-026), downloaded by the pipeline on GitHub's runners under CelesTrak's [usage policy](https://celestrak.org/usage-policy.php) (D-008). Credit: "Constellation groups: CelesTrak (Dr T.S. Kelso)".
+CelesTrak (Dr T.S. Kelso, [celestrak.org](https://celestrak.org/)). SatTrack takes its **GP group lists** for the constellation and operator groups named in the pipeline's config (D-026), and its **Supplemental GP (SupGP) element sets** for the files named there (D-091), downloaded by the pipeline on GitHub's runners under CelesTrak's [usage policy](https://celestrak.org/usage-policy.php) (D-008). Credit: "Constellation groups: CelesTrak (Dr T.S. Kelso)"; SupGP's credit is in D-091.
 {% enddocs %}
 
 {% docs tbl__celestrak__gp_group_member %}
 One row per object per configured CelesTrak group: the group's CSV ([GP data formats](https://celestrak.org/NORAD/documentation/gp-data-formats.php), `gp.php?GROUP=<group>&FORMAT=csv`) unchanged, with the group name in front (`GROUP`). Replaced only when every configured group downloads; otherwise the last good copy stays.
+{% enddocs %}
+
+{% docs tbl__celestrak__supgp %}
+One row per CelesTrak Supplemental GP element set in the configured files: the file's CSV ([SupGP queries](https://celestrak.org/NORAD/documentation/sup-gp-queries.php), `sup-gp.php?FILE=<file>&FORMAT=csv`) unchanged, with the file name in front (`FILE`). SupGP sets are "derived directly from owner/operator-supplied orbital data" ([SupGP page](https://celestrak.org/NORAD/elements/supplemental/)). Each file is replaced only by a download that arrived and parsed, and downloaded only when CelesTrak's directory shows it changed; otherwise its last good copy stays (D-091).
 {% enddocs %}
 
 {% docs tbl__celestrak__gp_group_index %}

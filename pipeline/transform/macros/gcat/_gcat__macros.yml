@@ -19,6 +19,15 @@ macros:
       - name: unnamed
         type: string
         description: "SQL expression returned for a code no line names. Default 'Other'; the warn test passes null to find such codes."
+  - name: helper__classify_month_band
+    description: "Returns the monthly band a parsed GCAT vague date counts in (D-086 decision 2): 'month_known' when GCAT gives the month or finer (precision second, minute, hour, centiday, day or month, with or without '?'), 'month_not_known' when it gives only a quarter, year, decade or coarser (counted in its year's band, never in a month), 'no_date' when there is no date. GCAT 'Vague Date' format: https://planet4589.org/space/gcat/web/intro/vague.html."
+    arguments:
+      - name: date_col
+        type: string
+        description: "SQL expression giving the parsed date (the output of helper__parse_vague_date_base), NULL when there is none."
+      - name: precision_col
+        type: string
+        description: "SQL expression giving the date's precision (the output of helper__parse_vague_date_precision), e.g. 'day' or 'year?'."
   - name: helper__clean_gcat_text
     description: "GCAT text cleaning (decision D1): trims, and treats '' and '-' (GCAT's 'no value') as NULL."
     arguments:

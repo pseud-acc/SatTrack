@@ -182,8 +182,9 @@ def phone(browser):
 
 def test_phone_rail_and_sheet(browser, viewer_url):
     """Look refresh (owner, 12 Dec 2026): on a phone the tool rail stays a column at the left edge and replaces the old
-    bar; Filter opens the drawer as a small sheet at the bottom of the screen (the top of the globe stays in view);
-    More makes it taller, Close closes it; Colour opens it on the Colour pane and a choice recolours the globe."""
+    bar; Filter opens the drawer as a sheet at the bottom of the screen, tall enough to show its first group (owner,
+    phone review 13 Dec 2026: at least 55% of the screen, as test_phone_sheet_fits.py asserts at six sizes); More makes
+    it taller (at least 85%), Close closes it; Colour opens it on the Colour pane and a choice recolours the globe."""
     context, pg = phone(browser)
     try:
         open_viewer(pg, viewer_url)
@@ -200,12 +201,12 @@ def test_phone_rail_and_sheet(browser, viewer_url):
         expect(pg.locator("#panel-tab-filter")).to_have_attribute("aria-expanded", "true")
         expect(pg.locator("#filter-count")).to_be_visible()
         small = sheet.bounding_box()
-        assert abs(small["y"] + small["height"] - 844) <= 1 and small["y"] >= 844 * 0.7, small
+        assert abs(small["y"] + small["height"] - 844) <= 1 and small["height"] >= min(0.55 * 844, 844 - 9) - 1, small
         pg.locator("#drawer-size").tap()
         expect(pg.locator("#drawer-size")).to_be_visible()
         pg.wait_for_timeout(300)
         tall = sheet.bounding_box()
-        assert tall["height"] > small["height"] * 2 and tall["y"] >= 844 * 0.42 - 1, tall
+        assert tall["height"] > small["height"] and tall["height"] >= min(0.85 * 844, 844 - 9) - 1, tall
         # Close closes it; Colour opens it on the Colour pane
         pg.locator("#sheet-done").tap()
         expect(sheet).to_be_hidden(timeout=TIMEOUT)
