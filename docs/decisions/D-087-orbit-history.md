@@ -10,7 +10,7 @@ write-once store `orbit_history/` is the only historical record (see "Superseded
 **Date:** 2026-12-12, decisions the same day · **PRs:** #151 (record only. The one infrastructure change
 then was the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call); #160 (part (a):
 the capture, the state upload, the template change, not deployed, and the mart); #161 (part (b): the backfill
-script, run locally only); the PR on branch `chore/drop-gp-element-history-mart` (the mart and its table removed)
+script, run locally only); #181 (the mart and its table removed)
 **Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
 and its access and lifecycle rules (`infra/aws/sattrack-core.yaml`), the state script (`infra/state/sattrack_state.py`),
 new dbt models in the tracking unit, a new per-object app dataset (`element_history` in `docs/app-data-contract.md`),
