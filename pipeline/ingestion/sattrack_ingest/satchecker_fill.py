@@ -220,9 +220,11 @@ def _default_get():
 
 
 def fetch(scope_path: Path, raw: Path, *, get=None, throttle: Throttle | None = None, sleep=time.sleep,
-          workers: int = WORKERS, backoff=BACKOFF_SECONDS, limit: int | None = None, log=print) -> dict:
-    """Fetch every in-scope object not yet saved. Returns the session's stats; raises FetchStopped on persistent
-    errors (the stats are still appended to fetch_sessions.jsonl)."""
+          workers: int = WORKERS, backoff=BACKOFF_SECONDS, limit: int | None = None, order: list[int] | None = None,
+          log=print) -> dict:
+    """Fetch every in-scope object not yet saved, in NORAD order, or with the in-scope objects of `order` first (in
+    that order) and the rest in NORAD order. Returns the session's stats; raises FetchStopped on persistent errors
+    (the stats are still appended to fetch_sessions.jsonl)."""
     raw = raw.resolve()
     (raw / RESPONSES).mkdir(parents=True, exist_ok=True)
     params_doc = {"base_url": BASE_URL, "endpoint": ENDPOINT, "window_start_utc": WINDOW_START.isoformat(),
@@ -237,6 +239,11 @@ def fetch(scope_path: Path, raw: Path, *, get=None, throttle: Throttle | None = 
         _write_json(pp, params_doc | {"created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     objects = scope_objects(scope_path)
     done = completed(raw, read_log(raw))
+    if order:
+        in_scope = set(objects)
+        first = list(dict.fromkeys(n for n in order if n in in_scope))
+        chosen = set(first)
+        objects = first + [n for n in objects if n not in chosen]
     todo = [n for n in objects if n not in done]
     if limit is not None:
         todo = todo[:limit]
@@ -718,6 +725,8 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--in-orbit-from", type=Path, required=True, help="GP landing for the scope (.duckdb or .parquet)")
     f.add_argument("--raw", type=Path, required=True, help="folder for the saved responses (new, empty at first)")
     f.add_argument("--limit", type=int, help="fetch at most this many objects (trials)")
+    f.add_argument("--order-file", type=Path,
+                   help="text file of NORAD IDs (one a line) to fetch first, in that order; the rest follow by NORAD")
     b = sub.add_parser("build", help="parse the saved responses into store files and a report")
     b.add_argument("--in-orbit-from", type=Path, required=True)
     b.add_argument("--raw", type=Path, required=True)
@@ -731,7 +740,8 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if args.cmd == "fetch":
         try:
-            fetch(args.in_orbit_from, args.raw, limit=args.limit, log=lambda m: print(m, flush=True))
+            order = [int(x) for x in args.order_file.read_text(encoding="utf-8").split()] if args.order_file else None
+            fetch(args.in_orbit_from, args.raw, limit=args.limit, order=order, log=lambda m: print(m, flush=True))
         except FetchStopped as e:
             print(f"STOPPED: {e}", flush=True)
             return 2

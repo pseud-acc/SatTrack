@@ -151,6 +151,13 @@ def test_fetch_saves_responses_untouched_and_a_rerun_fetches_nothing(tmp_path):
     assert len((tmp_path / "raw" / sc.FETCH_SESSIONS).read_text().splitlines()) == 2
 
 
+def test_an_order_puts_its_objects_first_and_never_refetches(tmp_path):
+    http = FakeHTTP({n: [(200, body([]))] for n in (5, 11, 20, 30)})
+    run_fetch(tmp_path, [5, 11, 20, 30], http, limit=1)
+    run_fetch(tmp_path, [5, 11, 20, 30], http, order=[30, 99, 5, 20])     # 99 not in scope; 5 already saved
+    assert [c[1]["id"] for c in http.calls] == ["5", "30", "20", "11"]
+
+
 def test_requests_start_at_most_once_a_second():
     clock = FakeClock()
     t = sc.Throttle(1.0, clock=clock.clock, sleep=clock.sleep)
