@@ -43,6 +43,7 @@ ORIGINS = [  # read order = precedence for names defined in several origins
     "spacetrack__code_tables",
     "spacetrack__tip",
     "celestrak__groups",
+    "celestrak__supgp",
     "reference__labels_countries_cities",
     "sattrack__derived",
     "sattrack__metadata",

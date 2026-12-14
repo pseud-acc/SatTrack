@@ -99,6 +99,26 @@ def test_pages_mode_stops_on_refusal_and_rejects_odd_paths(tmp_path):
         cf.save_pages(tmp_path, ["../etc"], 0, opener=fake, sleep=lambda s: None)
 
 
+def test_pages_mode_takes_a_supgp_download_and_counts_its_bytes(tmp_path):
+    page = "NORAD/elements/supplemental/sup-gp.php?FILE=oneweb&FORMAT=json"
+    fake = Fake({cf.SITE + page: "[]"})
+    m = cf.save_pages(tmp_path, [page], 0, opener=fake, sleep=lambda s: None)
+    name = "NORAD_elements_supplemental_sup-gp.php__FILE-oneweb_FORMAT-json"
+    assert fake.calls == [cf.SITE + page]
+    assert (tmp_path / name).read_text() == "[]"
+    assert m["pages"][0]["file"] == name and m["pages"][0]["bytes_transferred"] == 2
+
+
+def test_pages_mode_allows_a_query_only_on_supgp_downloads(tmp_path):
+    import pytest
+    fake = Fake({})
+    for bad in ["usage-policy.php?x=1", "NORAD/elements/gp.php?GROUP=starlink",
+                "NORAD/elements/supplemental/sup-gp.php?FILE=a;rm", "NORAD/elements/supplemental/../x.php"]:
+        with pytest.raises(ValueError):
+            cf.save_pages(tmp_path, [bad], 0, opener=fake, sleep=lambda s: None)
+    assert fake.calls == []
+
+
 def test_a_redirect_is_a_refusal_not_followed():
     """The real opener must not follow a 301: CelesTrak's policy says stop on any non-200."""
     import http.server, threading
