@@ -681,7 +681,7 @@ details.
 **Consequences.** The index title parser is tested on a trimmed copy of the live page (23 Nov 2026, run 45099334610).
 
 ## D-041 Security headers ship with the viewer flag; Cesium needs a decision before the CSP is enforced
-**Status:** Accepted, 2026-11-24 (owner; B chosen after a prototype); headers on every response since D-080. **Component:** response headers
+**Status:** Accepted, 2026-11-24 (owner; B chosen after a prototype); headers on every response since D-080; enforced since roadmap 3.6 (13 Dec 2026; the USGS tile host dropped; see the record). **Component:** response headers
 (`app/core/viewer.py`) and `vendor/cesium.lock`.
 
 **Context.** 3.2 asks for a report-only CSP (`'self'`, `worker-src 'self'`, no `'wasm-unsafe-eval'`) and HSTS. The
@@ -1823,6 +1823,13 @@ widening `fct__satellite_reentry` or `fct__satellite_master` to every object; a 
 type and end, date precisions, and a draft per-object dataset of 71,886 records is 0.84 MB Brotli, 1.58 MB gzip (42 MB
 of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
+**As built (13 Dec 2026, still Proposed).** `fct__satellite_lifecycle` (public, contract) with the rules in
+`int__jsr__satellite_lifecycle`, the naming rule in `int__xsrc__satellite_program_display_name` and State names in
+`int__xsrc__geo_state_name`; pipeline only, no app dataset yet. On the 27 Nov files: 71,886 rows; in orbit 34,674 (Earth
+orbit 34,392), lost 1,211, came down 35,865, other end 136. Choices left open by the record (tracked members are own
+payload records; no last-good name mapping yet; the operator group of the current owner; State names) are listed in the
+record's "As built" for the owner.
+
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
 **Status:** Accepted (13 Dec 2026, owner). Proposed 2026-12-12; the owner decided choices 1 to 6 and the sequencing
 the same day, and the mart and the backfill choices on 13 Dec 2026 (below). Part (a), the forward capture, is merged
@@ -1994,6 +2001,36 @@ should require the Maintenance line; it does not.
 
 **Evidence.** `pipeline/ingestion/tests/test_version_check.py`, `test_pr_changes.py`, `tests/app/test_version.py`.
 The workflows have not run: they cannot run locally.
+
+## D-091 CelesTrak SupGP element sets: land them, choose one set per object, precedence off until the app names the source
+**Status:** Proposed, 2026-12-13; decision 6 decided by the owner on 14 Dec 2026 (analysis only). **Component:** pipeline (`sattrack_ingest/celestrak_supgp.py`, `stg__celestrak__supgp`,
+`int__xsrc__tracking_element_set`, `fct__gp_elements`). Record: [D-091](decisions/D-091-supgp-element-sets.md).
+
+**Context.** Roadmap 4.2–4.3. CelesTrak fits Supplemental GP sets to orbit data that operators publish (SpaceX,
+OneWeb, Amazon Kuiper, Planet, Iridium, GPS). They are often newer than Space-Track's GP sets. CelesTrak blocks IP
+addresses that download too much, and showing positions drawn from a CelesTrak-fitted set would be a second
+exception to "data only from its original publishers".
+
+**Decision (proposed).** Land six SupGP files as CSV, downloading only files whose `FILE_MTIME` changed, never
+retrying a refusal, and keeping each file's last copy. Choose SupGP over GP only when it is newer and its position
+is within 25 km of the GP set's propagated position (SGP4 secular terms in SQL). Several rows: the latest epoch at or
+before the download, then the lower fit RMS. `fct__gp_elements` gains `element_source` and `gp_epoch`. Precedence is
+**off**. **Owner, 14 Dec 2026: analysis only for now** ("Agree - #1 for now. Can revisit later"): no position is drawn
+from SupGP, so the republishing exception is not taken; SupGP feeds analysis such as manoeuvre detection (7.20). With
+precedence on, about 13,000 objects would change, by a median 1-4 km (worst 127 km after manoeuvres); revisit when
+7.20 can measure both sets against operators' ephemerides.
+
+**Why.** Testing the rule on real data costs nothing visible. One var turns it on later.
+
+**Rejected.** GP only (stays behind after manoeuvres); SupGP whenever present (no sanity check); JSON downloads
+(about 3 times the size, by CelesTrak's usage policy).
+
+**Consequences.** One more CelesTrak request per run, plus one per changed file. A refusal stops both CelesTrak
+downloads for the shared cool-down.
+
+**Evidence.** 12,495 real SupGP/GP pairs (13 Dec 2026, fetched on GitHub Actions): the SQL distance was within
+0.25 km of the `sgp4` library's for 99% of them, and gave the same decision at 25 km for 12,492. Tests:
+`pipeline/ingestion/tests/test_celestrak_supgp.py`. Not verified: a build on today's warehouse.
 
 ## D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
 **Status:** Proposed, 2026-12-13 (the owner has not seen it). PR #170 (record and an analysis script only).

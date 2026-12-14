@@ -7,13 +7,13 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__arg_of_pericenter %}
-CCSDS: "Argument of pericenter", in degrees: where in the orbit the lowest point lies. From Space-Track GP `ARG_OF_PERICENTER`. E.g. 6.30° for the ISS.
+CCSDS: "Argument of pericenter", in degrees: where in the orbit the lowest point lies. From Space-Track GP `ARG_OF_PERICENTER`, or CelesTrak SupGP's `ARG_OF_PERICENTER` where `element_source` names SupGP (D-091). E.g. 6.30° for the ISS.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
 
 {% docs col__bstar %}
-CCSDS: "Drag-like ballistic coefficient required by SGP4", in 1/Earth radii; larger means more atmospheric drag. From Space-Track GP `BSTAR`. E.g. 0.000163 for the ISS.
+CCSDS: "Drag-like ballistic coefficient required by SGP4", in 1/Earth radii; larger means more atmospheric drag. From Space-Track GP `BSTAR`, or CelesTrak SupGP's `BSTAR` where `element_source` names SupGP (D-091). E.g. 0.000163 for the ISS.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
@@ -31,7 +31,7 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__classification_type %}
-CCSDS: classification, "default U" (unclassified). From Space-Track GP `CLASSIFICATION_TYPE`. E.g. `U`, every row.
+CCSDS: classification, "default U" (unclassified). From Space-Track GP `CLASSIFICATION_TYPE`, or CelesTrak SupGP's `CLASSIFICATION_TYPE` where `element_source` names SupGP (D-091). E.g. `U` on every Space-Track set; `C` on SupGP sets (CelesTrak: "Supplemental GPEs will have a 'C'").
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
@@ -55,25 +55,25 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__eccentricity %}
-CCSDS: "Eccentricity" (dimensionless): 0 for a circular orbit, near 1 for a very elongated one. From Space-Track GP `ECCENTRICITY`. E.g. 0.0007 for the ISS.
+CCSDS: "Eccentricity" (dimensionless): 0 for a circular orbit, near 1 for a very elongated one. From Space-Track GP `ECCENTRICITY`, or CelesTrak SupGP's `ECCENTRICITY` where `element_source` names SupGP (D-091). E.g. 0.0007 for the ISS.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
 
 {% docs col__element_set_no %}
-CCSDS: "Element set number for this satellite... Used to distinguish different TLEs." From Space-Track GP `ELEMENT_SET_NO`. E.g. 999, every row.
+CCSDS: "Element set number for this satellite... Used to distinguish different TLEs." From Space-Track GP `ELEMENT_SET_NO`, or CelesTrak SupGP's `ELEMENT_SET_NO` where `element_source` names SupGP (D-091). E.g. 999 on Space-Track sets; on SupGP sets CelesTrak's number, set "to allow users to track the SupGPE back to the source data" (347 on 13 Dec 2026).
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
 
 {% docs col__ephemeris_type %}
-CCSDS: TLE ephemeris type, "default 0". From Space-Track GP `EPHEMERIS_TYPE`. E.g. `0`, every row.
+CCSDS: TLE ephemeris type, "default 0". From Space-Track GP `EPHEMERIS_TYPE`, or CelesTrak SupGP's `EPHEMERIS_TYPE` where `element_source` names SupGP (D-091). E.g. `0`, every row.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
 
 {% docs col__epoch %}
-CCSDS: "Epoch of the mean Keplerian elements": the moment the orbit is described for. From Space-Track GP `EPOCH`. E.g. 2026-11-09 11:10:18 UTC for the ISS's current elements.
+CCSDS: "Epoch of the mean Keplerian elements": the moment the orbit is described for. From Space-Track GP `EPOCH`, or CelesTrak SupGP's `EPOCH` where `element_source` names SupGP (D-091). E.g. 2026-11-09 11:10:18 UTC for the ISS's current elements.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
@@ -91,7 +91,7 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__inclination %}
-CCSDS: "Inclination", in degrees: the tilt of the orbit to Earth's equator. From Space-Track GP `INCLINATION`. E.g. 51.63° for the ISS; 53.16° for many Starlinks.
+CCSDS: "Inclination", in degrees: the tilt of the orbit to Earth's equator. From Space-Track GP `INCLINATION`, or CelesTrak SupGP's `INCLINATION` where `element_source` names SupGP (D-091). E.g. 51.63° for the ISS; 53.16° for many Starlinks.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
@@ -109,7 +109,7 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__mean_anomaly %}
-CCSDS: "Mean anomaly", in degrees: the object's position along its orbit at epoch. From Space-Track GP `MEAN_ANOMALY`. E.g. 353.81° for the ISS.
+CCSDS: "Mean anomaly", in degrees: the object's position along its orbit at epoch. From Space-Track GP `MEAN_ANOMALY`, or CelesTrak SupGP's `MEAN_ANOMALY` where `element_source` names SupGP (D-091). E.g. 353.81° for the ISS.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
@@ -121,19 +121,19 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__mean_motion %}
-CCSDS: "Keplerian mean motion" in revolutions per day. From Space-Track GP `MEAN_MOTION`. E.g. 15.49 for the ISS (about 15.5 orbits a day); 1.0027 for geostationary satellites.
+CCSDS: "Keplerian mean motion" in revolutions per day. From Space-Track GP `MEAN_MOTION`, or CelesTrak SupGP's `MEAN_MOTION` where `element_source` names SupGP (D-091). E.g. 15.49 for the ISS (about 15.5 orbits a day); 1.0027 for geostationary satellites.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
 
 {% docs col__mean_motion_ddot %}
-CCSDS: "Second time derivative of the mean motion" (a drag term), in rev/day³. From Space-Track GP `MEAN_MOTION_DDOT`. E.g. 0 for the ISS and almost every object.
+CCSDS: "Second time derivative of the mean motion" (a drag term), in rev/day³. From Space-Track GP `MEAN_MOTION_DDOT`, or CelesTrak SupGP's `MEAN_MOTION_DDOT` where `element_source` names SupGP (D-091). E.g. 0 for the ISS and almost every object.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
 
 {% docs col__mean_motion_dot %}
-CCSDS: "First time derivative of the mean motion" (a drag term), in rev/day². From Space-Track GP `MEAN_MOTION_DOT`. E.g. 0.000086 for the ISS.
+CCSDS: "First time derivative of the mean motion" (a drag term), in rev/day². From Space-Track GP `MEAN_MOTION_DOT`, or CelesTrak SupGP's `MEAN_MOTION_DOT` where `element_source` names SupGP (D-091). E.g. 0.000086 for the ISS.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
@@ -163,7 +163,7 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__orbital_period %}
-Orbital period in minutes, which Space-Track derives as 1,440 divided by the mean motion. From Space-Track GP `PERIOD`. E.g. 92.9 minutes for the ISS.
+Orbital period in minutes, which Space-Track derives as 1,440 divided by the mean motion. From Space-Track GP `PERIOD`; where `element_source` names SupGP, 1,440 divided by the SupGP set's mean motion (D-091). E.g. 92.9 minutes for the ISS.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
@@ -181,7 +181,7 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__ra_of_asc_node %}
-CCSDS: "Right ascension of the ascending node", in degrees: where the orbit crosses the equator heading north. From Space-Track GP `RA_OF_ASC_NODE`. E.g. 301.18° for the ISS.
+CCSDS: "Right ascension of the ascending node", in degrees: where the orbit crosses the equator heading north. From Space-Track GP `RA_OF_ASC_NODE`, or CelesTrak SupGP's `RA_OF_ASC_NODE` where `element_source` names SupGP (D-091). E.g. 301.18° for the ISS.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}
@@ -199,7 +199,7 @@ Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs
 {% enddocs %}
 
 {% docs col__rev_at_epoch %}
-CCSDS: "Revolution number at epoch": how many orbits the object has completed. From Space-Track GP `REV_AT_EPOCH`. E.g. 59,427 for the ISS.
+CCSDS: "Revolution number at epoch": how many orbits the object has completed. From Space-Track GP `REV_AT_EPOCH`, or CelesTrak SupGP's `REV_AT_EPOCH` where `element_source` names SupGP (D-091). E.g. 59,427 for the ISS; 1 on every SupGP set CelesTrak served on 13 Dec 2026.
 
 Source: https://www.space-track.org/documentation; https://public.ccsds.org/Pubs/502x0b3e1.pdf (Batch 6).
 {% enddocs %}

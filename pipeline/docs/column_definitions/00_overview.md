@@ -23,6 +23,7 @@ Rules (user, 2026-10-25):
 | `spacetrack__code_tables.md` | 6b | Space-Track boxscore and launch_site classes |
 | `spacetrack__tip.md` | 16 | Space-Track TIP messages: re-entry forecasts (roadmap 7.5, D-076) |
 | `celestrak__groups.md` | 11c | CelesTrak GP groups (D-026; GP data formats and Current Data pages, 23 Nov 2026) |
+| `celestrak__supgp.md` | 21 (21b in sattrack__derived.md) | CelesTrak Supplemental GP (D-091; SupGP page and SupGP queries page, 13 Dec 2026) |
 | `reference__labels_countries_cities.md` | 7 | GCAT code labels, pycountry (ISO 3166), GeoNames |
 | `sattrack__derived.md` | 8, 9a | SatTrack-derived columns (intermediate and marts) |
 | `sattrack__metadata.md` | 8b | Load metadata (ingestion) and audit fields (dbt) |

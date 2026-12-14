@@ -1,8 +1,8 @@
 # D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
 
 **Status:** Proposed; the owner decided the open points on 11 Dec 2026 (see "Owner's decisions"), the record as a
-whole is not yet accepted · **Date:** 2026-12-10, decisions 2026-12-11 · **PRs:** none
-yet (branch `docs/d-086-satellite-lifecycle`, record only; nothing is built)
+whole is not yet accepted · **Date:** 2026-12-10, decisions 2026-12-11, built 2026-12-13 · **PRs:** #149 (record),
+the mart on branch `chore/lifecycle-mart` (see "As built (13 Dec 2026)")
 **Component:** pipeline: a new mart `fct__satellite_lifecycle` (`pipeline/transform/models/marts/satellite/`), reading
 `int__jsr__satellite_current`, `int__jsr__satellite_catalogue`, `int__jsr__satellite_status`,
 `int__jsr__satellite_reentry`, `int__jsr__org_satellite_org_lists` and `int__xsrc__geo_state_country`; possibly a new
@@ -459,6 +459,69 @@ They settle three of them; the record stays **Proposed**.
   the tracker are built on the owner at launch: 446 payloads changed organisation, so the growth view and the tracker
   will name a different operator for them. The operator group map is keyed by organisation code, so it can be applied
   to the current owner too.
+
+
+## As built (13 Dec 2026)
+Built on branch `chore/lifecycle-mart`, exactly as the decisions above say; the record stays **Proposed** until the
+owner accepts it. Pipeline only: no app dataset and nothing on the site changes.
+
+**Models.**
+- `int__jsr__satellite_lifecycle` (intermediate): one row per standard-catalogue object from
+  `int__jsr__satellite_current`, with the lifecycle rules: `orbit_end_kind` (decision 11's order), `flag_earth_orbit`
+  (decision 11's wording rule, one step through the host's JCAT in the same table), a `<date>_month_band` per date
+  (decision 2) by the new macro `helper__classify_month_band`, and `current_operator_group_name`.
+- `int__xsrc__satellite_program_display_name` (intermediate): one row per GCAT programme with
+  `satellite_program_display_name` and `satellite_program_display_name_source` by decision 10's rule.
+- `int__xsrc__geo_state_name` (intermediate): one row per GCAT Org Code read as a `State`: the country's ISO name,
+  else GCAT's English name for the organisation (decision 6), with `flag_state_is_org`.
+- `fct__satellite_lifecycle` (mart, `access: public`, contract enforced): the columns of the table under "Decision",
+  with names joined and every column cast. Marts only join and cast (dbt-bouncer MRT-01), so the rules sit in the
+  intermediate models rather than in `cte_orbit_end_kind` / `cte_date_bands` inside the mart as first sketched.
+
+**Tests.** Unique and not-null `jcat`; row counts (mart = intermediate, intermediate <= Current Catalog); accepted
+values on `orbit_end_kind`, the four bands, `satellite_program_display_name_source`, `mission_details_source` and the
+flags; `satcat_id` unique where present; `reentry_status_code` against `dim__reentry_status`. Singular tests:
+`assert__fct__satellite_lifecycle__came_down_matches_reentry` (error: "came down to Earth" is exactly the
+standard-catalogue rows of `fct__satellite_reentry`), `assert__int__jsr__satellite_lifecycle__in_orbit_wording_known`
+(warn: decision 11's guard) and `assert__int__xsrc__satellite_program_display_name__one_celestrak_name_per_family`
+(warn: decision 10's revisit trigger, without a hand-kept list: a family whose programmes take two different CelesTrak
+names).
+
+**Trial on the 28 Nov 2026 warehouse copy** (GCAT files of 27 Nov; models rebuilt on a scratch copy, nothing
+fetched): 71,886 rows, 71,247 with a NORAD number. `orbit_end_kind`: in orbit 34,674, lost 1,211, came down to Earth
+35,865, other end 136. `flag_earth_orbit` 34,392: 18 fewer than the 34,410 estimated on 11 Dec, because a docked or
+attached object counts only when its host is itself "In Earth orbit" (hosts given as a deep space number, "/D00992",
+or attached to a third object, don't). Month bands: launch 18 `month_not_known` and 72 `no_date`; end of operation
+1,661 `month_not_known`; end of transmission 1,625; descent 87. Display names: 27 programmes take their own CelesTrak
+majority, 7 their family's (Flock-1 to -3 and Starlink 0 and 0.9), 2,312 keep GCAT's family name; Iridium splits into
+"Iridium" (27 tracked, none named) and "Iridium NEXT" as decision 10's table says, EUHT shows as "Qianfan", Sentinel
+stays "Sentinel". All 49 data tests of the new models passed; dbt-bouncer passed (3,911 checks). Not run locally: the
+`dim__reentry_status` relationship test (the trial copy lacks GCAT's phase-status table) and Elementary's run hooks.
+
+**Choices the build made where the record left a detail open** (each the record's own recommendation or the nearest
+reading of it; listed for the owner's confirmation in the pull request):
+1. *Tracked members* for decision 10 are payloads with their own GCAT payload record (`mission_details_source` =
+   `own`) in the GP feed, as decision 10's table counts them. Debris that inherits a programme does not vote.
+2. *No last-good mapping yet.* Decision 10's build proposal (keep the last good name mapping when CelesTrak's groups
+   are missing for a run) is not built: it needs state kept between runs and was not ruled on. Today a run without
+   CelesTrak's groups shows GCAT's family names for that run.
+3. *Current operator group.* `current_operator_group_name` applies D-061's operator-group map to the first
+   organisation of currentcat `Owner` (the point raised under "Points the decisions leave for the build"), so charts
+   that group by the current owner (decision 5) get a readable name. The owner at launch keeps `operator_name` and
+   `operator_group_name`.
+4. *State names.* `owner_state_name` and `current_owner_state_name` with `flag_owner_state_is_org` and
+   `flag_current_owner_state_is_org`; an organisation is named by GCAT's English full name ("European Space Agency").
+   The names differ from the tracker's `owner_country` on purpose (a different source, decision 6).
+5. *Bands.* Three values: `month_known`, `month_not_known`, `no_date`. A decade date counts in the band of the year
+   GCAT writes it as (its first year), as decision 2 says for "year (or quarter, or decade)".
+6. *Mass as GCAT writes it.* `mass_kg` keeps GCAT's 0 (GCAT's "not known"), the same column as in the master; the mass
+   totals built on this mart treat 0 as unknown and count it (D-093).
+7. *Status.* `operational_status` is GCAT's (`int__jsr__satellite_status`), not the tracker's rule that rocket bodies
+   and debris are always inactive (D-053).
+8. *Spurious objects.* The 5 type `Z` entries stay with their `sat_type`; `sat_type_class` is null for them, as in the
+   other marts.
+9. *App dataset* (decision 4) is not in this build: it belongs with the fleet growth view and needs the phone parse
+   test first. The mart is ready for it.
 
 ## Related
 D-002, D-009 to D-011, D-026, D-047, D-060, D-061, D-064, D-075, D-084; roadmap 7.3, 7.5b; the planned fleet growth

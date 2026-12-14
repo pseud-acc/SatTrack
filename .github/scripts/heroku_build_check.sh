@@ -127,7 +127,7 @@ if [ "$up" = 1 ]; then
     echo "$c $p"; [ "$c" = 200 ] || fail "$p returned $c"
   done
   # The globe is on in production (D-052): the build's vendor files are served pre-compressed with immutable
-  # caching, and pages carry the report-only CSP and HSTS (D-041). Details: tests/app/test_viewer.py, browser tests.
+  # caching, and pages carry the enforced CSP (roadmap 3.6) and HSTS (D-041). Details: tests/app/test_viewer.py, browser tests.
   VURL="http://127.0.0.1:$PORT/static/vendor/cesium-1.147.0/index.js"
   c="$(curl -s -o /dev/null -D "$W/h_vendor" -H 'Accept-Encoding: br' -w '%{http_code}' "$VURL")"
   enc="$(grep -i '^content-encoding:' "$W/h_vendor" | tr -d '' | cut -d' ' -f2)"
@@ -135,7 +135,10 @@ if [ "$up" = 1 ]; then
   [ "$c" = 200 ] && [ "$enc" = br ] || fail "the globe's vendor file was not served pre-compressed ($c $enc)"
   grep -qi '^cache-control:.*immutable' "$W/h_vendor" || fail "the vendor file is not cached as immutable"
   curl -s -o /dev/null -D "$W/h_page" "http://127.0.0.1:$PORT/sat_visualisation"
-  grep -qi '^content-security-policy-report-only:' "$W/h_page" && grep -qi '^strict-transport-security:' "$W/h_page"     || fail "the tracker page lacks the report-only CSP or HSTS (D-041)"
+  grep -qi '^content-security-policy:' "$W/h_page" && grep -qi '^strict-transport-security:' "$W/h_page"     || fail "the tracker page lacks the enforced CSP or HSTS (D-041)"
+  if grep -qi '^content-security-policy-report-only:' "$W/h_page"; then
+    fail "the tracker page sends a report-only CSP; it is enforced since roadmap 3.6 (D-041)"
+  fi
 fi
 sleep 3
 docker logs "$NAME" > "$W/run.log" 2>&1 || true

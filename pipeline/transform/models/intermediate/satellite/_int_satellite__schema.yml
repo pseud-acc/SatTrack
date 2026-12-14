@@ -716,6 +716,57 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
 
+  - name: int__xsrc__satellite_grouping_definition
+    description: "One row per constellation and per satellite system SatTrack shows (roadmap 3.14b): int__xsrc__satellite_constellation_definition and int__xsrc__satellite_system_definition in one list, by kind, with the manual rows' publisher details (null for CelesTrak rows: CelesTrak publishes the group title only), who names or lists the grouping (CelesTrak's GP index page, or the manual row's publisher), and the member and working counts."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__satellite_grouping_definition__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - grouping_kind
+              - grouping_name
+      - model_health:
+          name: mh__int__xsrc__satellite_grouping_definition__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - grouping_kind
+              - grouping_name
+    columns:
+      - name: grouping_kind
+        description: '{{ doc("col__grouping_kind") }}'
+      - name: grouping_name
+        description: '{{ doc("col__grouping_name") }}'
+      - name: grouping_origin
+        description: '{{ doc("col__grouping_origin") }}'
+      - name: definition_operator
+        description: '{{ doc("col__definition_operator") }}'
+      - name: definition_purpose
+        description: '{{ doc("col__definition_purpose") }}'
+      - name: definition_description
+        description: '{{ doc("col__definition_description") }}'
+      - name: definition_source_name
+        description: '{{ doc("col__definition_source_name") }}'
+      - name: definition_source_url
+        description: '{{ doc("col__definition_source_url") }}'
+      - name: definition_source_quote
+        description: '{{ doc("col__definition_source_quote") }}'
+      - name: grouping_source_name
+        description: '{{ doc("col__grouping_source_name") }}'
+      - name: grouping_source_url
+        description: '{{ doc("col__grouping_source_url") }}'
+      - name: satellite_count
+        description: '{{ doc("col__satellite_count") }}'
+      - name: active_satellite_count
+        description: '{{ doc("col__active_satellite_count") }}'
+      - name: flag_hosted_system
+        description: '{{ doc("col__flag_hosted_system") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
   - name: int__xsrc__satellite_grouping_purpose
     description: "One row per constellation or satellite system that names an object in the GP feed (D-088): its working and inactive satellite counts (the master's status rule: GCAT's Active, rocket bodies and debris always Inactive, D-053), whether it is a hosted system (no member has it as its primary system, D-047), and the purpose group most of its working satellites are in, by the first mission category GCAT lists for each. Equal counts are flagged and settled by the group more working satellites name in any category, then by name. Hosted systems get no purpose group."
     data_tests:
@@ -931,6 +982,244 @@ models:
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+  - name: int__jsr__satellite_lifecycle
+    description: "One row per object of GCAT's standard catalogue, from launch to its end, from GCAT alone, with the lifecycle rules of D-086: orbit_end_kind (came down to Earth, lost, in orbit, other end), flag_earth_orbit from GCAT's status wording, a monthly band for each date (a date known only to the year is never placed in a month) and the current owner's operator group. fct__satellite_lifecycle adds names and casts. D-086 (Proposed; the owner's decisions of 11 Dec 2026)."
+    data_tests:
+      - model_health:
+          name: mh__int__jsr__satellite_lifecycle__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - jcat
+      - model_health:
+          name: mh__int__jsr__satellite_lifecycle__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - jcat
+      - model_health:
+          name: mh__int__jsr__satellite_lifecycle__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__jsr__satellite_current')"
+            relationship: lte          # the standard catalogue only (jcat like 'S%')
+    columns:
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+        data_tests:
+          - unique:
+              name: unique__int__jsr__satellite_lifecycle__satcat_id
+              config:
+                where: "satcat_id is not null"
+      - name: cospar_id
+        description: '{{ doc("col__cospar_id") }}'
+      - name: gcat_name
+        description: '{{ doc("col__gcat_name") }}'
+      - name: sat_type
+        description: '{{ doc("col__sat_type") }}'
+      - name: sat_type_class
+        description: '{{ doc("col__sat_type_class") }}'
+      - name: gcat_launch_date
+        description: '{{ doc("col__gcat_launch_date") }}'
+      - name: gcat_launch_date_start
+        description: '{{ doc("col__gcat_launch_date_start") }}'
+      - name: gcat_launch_date_end
+        description: '{{ doc("col__gcat_launch_date_end") }}'
+      - name: gcat_launch_date_precision
+        description: '{{ doc("col__gcat_launch_date_precision") }}'
+      - name: gcat_launch_date_month_band
+        description: '{{ doc("col__gcat_launch_date_month_band") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__gcat_launch_date_month_band
+              arguments:
+                values:
+                  - 'month_known'
+                  - 'month_not_known'
+                  - 'no_date'
+      - name: flag_still_operating
+        description: '{{ doc("col__flag_still_operating") }}'
+      - name: end_operation_date
+        description: '{{ doc("col__end_operation_date") }}'
+      - name: end_operation_date_start
+        description: '{{ doc("col__end_operation_date_start") }}'
+      - name: end_operation_date_end
+        description: '{{ doc("col__end_operation_date_end") }}'
+      - name: end_operation_date_precision
+        description: '{{ doc("col__end_operation_date_precision") }}'
+      - name: end_operation_date_month_band
+        description: '{{ doc("col__end_operation_date_month_band") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__end_operation_date_month_band
+              arguments:
+                values:
+                  - 'month_known'
+                  - 'month_not_known'
+                  - 'no_date'
+      - name: flag_still_transmitting
+        description: '{{ doc("col__flag_still_transmitting") }}'
+      - name: end_transmission_date
+        description: '{{ doc("col__end_transmission_date") }}'
+      - name: end_transmission_date_start
+        description: '{{ doc("col__end_transmission_date_start") }}'
+      - name: end_transmission_date_end
+        description: '{{ doc("col__end_transmission_date_end") }}'
+      - name: end_transmission_date_precision
+        description: '{{ doc("col__end_transmission_date_precision") }}'
+      - name: end_transmission_date_month_band
+        description: '{{ doc("col__end_transmission_date_month_band") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__end_transmission_date_month_band
+              arguments:
+                values:
+                  - 'month_known'
+                  - 'month_not_known'
+                  - 'no_date'
+      - name: operational_status
+        description: '{{ doc("col__operational_status") }}'
+      - name: flag_gcat_in_orbit
+        description: '{{ doc("col__flag_gcat_in_orbit") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__flag_gcat_in_orbit
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: descent_date
+        description: '{{ doc("col__descent_date") }}'
+      - name: descent_date_start
+        description: '{{ doc("col__descent_date_start") }}'
+      - name: descent_date_end
+        description: '{{ doc("col__descent_date_end") }}'
+      - name: descent_date_precision
+        description: '{{ doc("col__descent_date_precision") }}'
+      - name: descent_date_month_band
+        description: '{{ doc("col__descent_date_month_band") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__descent_date_month_band
+              arguments:
+                values:
+                  - 'month_known'
+                  - 'month_not_known'
+                  - 'no_date'
+      - name: orbit_end_kind
+        description: '{{ doc("col__orbit_end_kind") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__orbit_end_kind
+              arguments:
+                values:
+                  - 'in_orbit'
+                  - 'lost'
+                  - 'came_down_to_earth'
+                  - 'other_end'
+      - name: flag_earth_orbit
+        description: '{{ doc("col__flag_earth_orbit") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__flag_earth_orbit
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: reentry_status_code
+        description: '{{ doc("col__reentry_status_code") }}'
+      - name: current_status
+        description: '{{ doc("col__current_status") }}'
+      - name: owner_code
+        description: '{{ doc("col__owner_code") }}'
+      - name: owner_state_code
+        description: '{{ doc("col__owner_state_code") }}'
+      - name: current_owner_code
+        description: '{{ doc("col__current_owner_code") }}'
+      - name: current_operator_group_name
+        description: '{{ doc("col__current_operator_group_name") }}'
+      - name: current_owner_state_code
+        description: '{{ doc("col__current_owner_state_code") }}'
+      - name: mass_kg
+        description: '{{ doc("col__mass_kg") }}'
+      - name: flag_mass_estimated
+        description: '{{ doc("col__flag_mass_estimated") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__flag_mass_estimated
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
+      - name: satellite_program
+        description: '{{ doc("col__satellite_program") }}'
+      - name: satellite_program_family
+        description: '{{ doc("col__satellite_program_family") }}'
+      - name: mission_details_source
+        description: '{{ doc("col__mission_details_source") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__mission_details_source
+              arguments:
+                values:
+                  - 'own'
+                  - 'inherited_parent'
+                  - 'none'
+      - name: orbit_regime
+        description: '{{ doc("col__orbit_regime") }}'
+      - name: gcat_updated_at
+        description: '{{ doc("col__gcat_updated_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+  - name: int__xsrc__satellite_program_display_name
+    description: "One row per GCAT programme (psatcat Program): the name pages show for it across all of history. Membership is GCAT's; the name is the CelesTrak constellation name most of the programme's tracked payloads carry, else its family's majority name, else GCAT's family name, so GCAT's Flock shows as PlanetScope and the Iridium family splits into Iridium and Iridium NEXT. D-086, owner's decisions 1 and 10 (11 Dec 2026)."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__satellite_program_display_name__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - satellite_program
+      - model_health:
+          name: mh__int__xsrc__satellite_program_display_name__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - satellite_program
+    columns:
+      - name: satellite_program
+        description: '{{ doc("col__satellite_program") }}'
+      - name: satellite_program_family
+        description: '{{ doc("col__satellite_program_family") }}'
+      - name: tracked_member_count
+        description: '{{ doc("col__tracked_member_count") }}'
+      - name: satellite_program_display_name
+        description: '{{ doc("col__satellite_program_display_name") }}'
+        data_tests:
+          - not_null:
+              name: not_null__int__xsrc__satellite_program_display_name__satellite_program_display_name
+      - name: satellite_program_display_name_source
+        description: '{{ doc("col__satellite_program_display_name_source") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__satellite_program_display_name__satellite_program_display_name_source
+              arguments:
+                values:
+                  - 'celestrak_program_majority'
+                  - 'celestrak_family_majority'
+                  - 'gcat_family'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
 unit_tests:
   - name: ut__int__jsr__satellite_current__first_row_of_a_repeated_jcat
     description: >-
