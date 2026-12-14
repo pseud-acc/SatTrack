@@ -895,10 +895,10 @@ def test_speeds_on_the_full_size_catalogue(page, budget_url):
 def test_speeds_on_the_full_size_catalogue_with_the_gpu(browser, budget_url):
     """The same measurement drawn by the machine's GPU (ANGLE on D3D11), as the Cesium spike's frame rates were:
     software WebGL draws on the CPU and, drawing every frame at the faster speeds, slows everything else down."""
-    b = browser.browser_type.launch(args=["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"])
+    from conftest import launch_offline   # offline like the session browser: nothing leaves 127.0.0.1
+    b = launch_offline(browser.browser_type, ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"])
     try:
         context = b.new_context(viewport={"width": 1366, "height": 900})
-        context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
         pg = context.new_page()
         pg.errors = []
         measure_speeds(pg, budget_url, "GPU")

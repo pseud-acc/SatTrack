@@ -71,4 +71,21 @@ jobs:
           SATTRACK_BASELINE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/baseline', github.workspace) || '' }}
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/venv-e2e/bin/python" -m pytest tests/e2e -q -ra -p no:cacheprovider -W ignore::DeprecationWarning
+          # --timeout: a test that hangs fails after 300 s (pytest-timeout) and the run goes on to the -ra summary.
+          # 300 s is about three times the longest single wait in the tests (wait_until's 90 s in test_viewer.py)
+          # and leaves room for the first test's share of the session fixtures (vendor fetch, app start-up).
+          # signal, not thread: thread ends the whole run on a timeout, with no summary.
+          # --durations / --junitxml: per-test timings, in the log (tests of 1 s or more) and as an artifact.
+          "$RUNNER_TEMP/venv-e2e/bin/python" -m pytest tests/e2e -q -ra -p no:cacheprovider -W ignore::DeprecationWarning \
+            --timeout=300 --timeout-method=signal \
+            --durations=0 --durations-min=1 \
+            --junitxml="$RUNNER_TEMP/e2e-junit.xml"
+
+      - name: Upload per-test timings (JUnit XML)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: e2e-junit
+          path: ${{ runner.temp }}/e2e-junit.xml
+          retention-days: 14
+          if-no-files-found: warn
