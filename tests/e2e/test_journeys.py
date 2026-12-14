@@ -275,22 +275,9 @@ def test_home_leads_to_the_tracker(page, base_url):
     assert page.errors == []
 
 
-def test_tracker_opens_on_the_globe_showing_what_the_panel_counts(page, base_url):
-    """D-052: the globe is the tracker's view. The loading bar is in the page from the start and hides once the
-    satellites are placed; the globe shows as many objects as the panel counts (exact ids: tests/e2e/test_viewer.py)."""
-    page.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
-    expect(page.locator("#globe .sattrack-loading")).to_be_attached(timeout=TIMEOUT)
-    wait_for_globe(page)
-    expect(page.locator("#globe .sattrack-loading")).to_have_class(re.compile(r"\bis-done\b"), timeout=TIMEOUT)
-    for box, labels in (("#status-filter-checkbox", [START_STATUS]), ("#orbit-filter-checkbox", ORBIT_BUTTONS)):
-        for label in labels:
-            expect(page.locator(box).get_by_label(label, exact=True)).to_be_checked()
-    counted = int(page.locator("#filter-count .st-count-n").inner_text().replace(",", ""))
-    shown = page.evaluate("window.sattrackViewer.shownCount + window.sattrackViewer.hiddenFailed")
-    assert counted > 0 and shown == counted
-    expect(page.locator("#sat-viz-tabs .nav-link.active")).to_have_text("Globe")
-    assert page.get_by_role("tab", name="3D View").count() == 0   # the Plotly 3D view was removed (D-052)
-    assert page.errors == []
+# The tracker opening on the globe with as many objects as the panel counts (D-052) is checked in
+# tests/e2e/test_viewer.py::test_globe_opens_with_active_payloads_coloured_by_status, on the same cold load as its
+# exact ids (folded in 14 Dec 2026).
 
 
 def test_list_view_shows_the_selected_satellites(page, base_url, sample_df, t_ref):
@@ -353,17 +340,21 @@ def test_pages_use_only_the_self_hosted_design(page, base_url, path, ready):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("orbit, name", list(zip(ORBIT_BUTTONS, ORBIT_NAMES)))
-def test_each_orbit_button_has_an_info_card_on_hover(page, base_url, orbit, name):
+def test_each_orbit_button_has_an_info_card_on_hover(page, base_url, subtests):
     """Owner, 26 Nov 2026: hovering an orbit button shows what that orbit class means; the button shows the
-    abbreviation and the card names the class in full with it (D-067, owner's option a, 30 Nov 2026)."""
+    abbreviation and the card names the class in full with it (D-067, owner's option a, 30 Nov 2026). One page for
+    all five buttons (14 Dec 2026), each reported on its own: the pointer leaves and the card hides between them."""
     open_tracker(page, base_url)
     open_panel_tab(page, "filter")
-    page.locator("#orbit-filter-checkbox").get_by_text(orbit, exact=True).hover()
     card = page.get_by_role("tooltip")
-    expect(card).to_be_visible(timeout=TIMEOUT)
-    expect(card).to_contain_text(f"{name} ({orbit})")
-    expect(card).to_contain_text("Height: ")                    # indicative height (owner, 26 Nov 2026)
+    for orbit, name in zip(ORBIT_BUTTONS, ORBIT_NAMES):
+        with subtests.test(orbit=orbit):
+            page.mouse.move(0, 0)
+            expect(card).to_have_count(0, timeout=TIMEOUT)
+            page.locator("#orbit-filter-checkbox").get_by_text(orbit, exact=True).hover()
+            expect(card).to_be_visible(timeout=TIMEOUT)
+            expect(card).to_contain_text(f"{name} ({orbit})")
+            expect(card).to_contain_text("Height: ")                    # indicative height (owner, 26 Nov 2026)
     assert page.errors == []
 
 
