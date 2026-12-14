@@ -32,7 +32,6 @@ manifest_checks:
       - geonames
       - celestrak
       - sattrack
-      - orbit_history   # not a raw_<x> schema by download: raw_orbit_history is filled by SatTrack's own capture (D-087)
 
   - name: check_model_directories
     description: "[NAM-03] Intermediate folders are business domains."
@@ -85,11 +84,6 @@ manifest_checks:
     model_name_pattern: "^stg__sattrack__[a-z0-9_]+$"
 
   - name: check_model_names
-    description: "[NAM-04] Staging models are stg__<source>__<table>."
-    include: "^models/staging/orbit_history/"
-    model_name_pattern: "^stg__orbit_history__[a-z0-9_]+$"
-
-  - name: check_model_names
     description: "[NAM-05] Intermediate models are int__<origin>__<topic>_<model>."
     include: "^models/intermediate/"
     model_name_pattern: "^int__[a-z0-9]+__[a-z0-9]+_[a-z0-9_]+$"
@@ -111,24 +105,10 @@ manifest_checks:
       - view
 
   - name: check_model_materialization_permitted
-    description: "[MAT-02] Intermediate models are tables."
-    include: "^models/intermediate/"
+    description: "[MAT-02] Intermediate models and marts are tables."
+    include: "^models/(intermediate|marts)/"
     permitted_materializations:
       - table
-
-  - name: check_model_materialization_permitted
-    description: "[MAT-02] Marts are tables; a mart that accumulates what no source keeps (D-087) may be incremental."
-    include: "^models/marts/"
-    permitted_materializations:
-      - table
-      - incremental
-
-  - name: check_bespoke_model_config_value
-    description: "[MAT-06] An incremental mart is never fully refreshed: its rows exist nowhere else in the warehouse (D-087)."
-    include: "^models/marts/tracking/fct__gp_element_history\\.sql$"
-    config_path: full_refresh
-    expected: false
-    required: true
 
   - name: check_model_has_contracts_enforced
     description: "[MAT-03] Marts enforce a contract."

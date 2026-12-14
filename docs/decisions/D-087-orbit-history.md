@@ -4,11 +4,13 @@
 12 Dec 2026, and the mart and the backfill choices on 13 Dec 2026 (see "Owner's decisions"). **Part (a), the forward
 capture, is merged in PR #160** (see "Part (a) as built"). **Part (b), the backfill, is PR #161**, run locally on
 samples, not uploaded (see "Part (b) as built"): the owner runs the full backfill, and the S3 upload waits until they
-have seen its summary. The app's history-file design (choice 7) is its own later decision ·
+have seen its summary. The app's history-file design (choice 7) is its own later decision. **Superseded in part
+(14 Dec 2026, owner):** the 90-day mart `fct__gp_element_history` and the 2-day table that fed it are removed; the
+write-once store `orbit_history/` is the only historical record (see "Superseded in part (14 Dec 2026)") ·
 **Date:** 2026-12-12, decisions the same day · **PRs:** #151 (record only. The one infrastructure change
 then was the `RawHistoryDays` stopgap, applied 12 Dec 2026; the pipeline made no extra Space-Track call); #160 (part (a):
 the capture, the state upload, the template change, not deployed, and the mart); #161 (part (b): the backfill
-script, run locally only)
+script, run locally only); the PR on branch `chore/drop-gp-element-history-mart` (the mart and its table removed)
 **Component:** pipeline ingestion (`sattrack_ingest/raw_writer.py`, `extractors.py`, `config.py`), a new S3 prefix
 and its access and lifecycle rules (`infra/aws/sattrack-core.yaml`), the state script (`infra/state/sattrack_state.py`),
 new dbt models in the tracking unit, a new per-object app dataset (`element_history` in `docs/app-data-contract.md`),
@@ -365,6 +367,44 @@ history file below is still an outline and remains its own later decision.
    doing (a) first means the two sources overlap, which checks the backfill's computed heights against Space-Track's
    own.
 5. **Alerts come last.** They read the recent-window mart. What counts as an orbit change is its own decision.
+
+## Superseded in part (14 Dec 2026): the 90-day mart and its 2-day table removed
+The owner, 14 Dec 2026: "Yes, drop the 90 day mart and 2-day table, seems redundant now. Keep upload state push."
+
+This replaces the owner's decision 9 ("90 days, full kept columns", 13 Dec 2026) and the mart of choice 4 (option C,
+"How C would work"). Everything else in part (a) stands.
+
+**Why it is redundant.** The write-once store `orbit_history/` (stage 2a writes one Parquet file a run; `sattrack_state.py
+push` uploads it create-only) already holds every kept element set for good. The tracker reads `fct__gp_elements`,
+which is unchanged. Nothing read `fct__gp_element_history`: the chart's export (choice 7) is still to be designed and
+can read the store, as the record already intended for the backfill. The mart would have made the warehouse about
+620 MB at 90 days (see "Sizes" below), downloaded and uploaded whole every run.
+
+**Removed:** `fct__gp_element_history` (its contract, tests, post-hook and the var `gp_element_history_days`),
+`int__spacetrack__gp_element_recent` (and its unit test), `stg__orbit_history__spacetrack_gp` and the dbt source
+`orbit_history` (so its freshness check goes too), the table `raw_orbit_history.spacetrack_gp` that stage 2a filled
+(`ORBIT_HISTORY_RECENT_DAYS`), the source and table doc blocks, the dbt-bouncer rules added for them (the
+`orbit_history` staging folder and its name pattern; MAT-02 back to "intermediate models and marts are tables";
+MAT-06 removed). The sourced definitions of `flag_from_gp_history` and `flag_without_checksum` (Batch 20) stay: they
+describe columns of the store files.
+
+**Kept unchanged:** stage 2a's store file (layout, columns, `GP_ID` de-duplication, write-once, failure handling),
+the push of `orbit_history/` in the state script, the template change, the backfill (part (b)). "Not kept before"
+never depended on the 2-day table: it comes from the seen-GP_ID list `ingest_state.orbit_history_seen_gp_id`, which
+is still replaced only after the file is written and read back, in one transaction. So the failure table under "Part
+(a) as built" still holds, with "the warehouse transaction" now being the replacement of that list alone.
+
+**The production warehouse.** It still holds the four objects. Stage 4b's orphan cleanup (`run_pipeline.drop_orphans`)
+drops tables and views in the dbt schemas that no current model builds, and tables in `raw_*` schemas that no source
+or seed declares, then any `raw_*` schema left empty. So the first run after merge drops
+`marts_tracking.fct__gp_element_history`, `intermediate.int__spacetrack__gp_element_recent`,
+`staging.stg__orbit_history__spacetrack_gp`, `raw_orbit_history.spacetrack_gp` and the `raw_orbit_history` schema,
+and lists them in the run report's `orphan_cleanup` line; later runs find nothing (tested in `test_drop_orphans.py`).
+A held tracking unit restores the old mart from the live file first, and the same cleanup then drops it.
+`ingest_state` is not a `raw_*` or dbt schema, so the seen list is never touched.
+
+**Revisit when** a feature needs recent element sets in the warehouse (orbit-change alerts, for example): build that
+mart from the store or a small window then, sized for its use, rather than restoring this one.
 
 ## Part (a) as built (13 Dec 2026, PR #160)
 What was built follows choices 1 to 4 and the owner's decision 9. Where it differs from "How C would work" (choice 4),
@@ -764,7 +804,7 @@ If accepted as proposed:
 - The first week of kept runs is in: replace choice 1's stand-in rate with real sets per object per day, and
   re-work the yearly sizes.
 - The store passes 20 GB, or S3 passes $1 a month (D-078's trigger): consider thinning or a cheaper storage class.
-- The warehouse passes 250 MB because of the window mart: shorten the window.
+- ~~The warehouse passes 250 MB because of the window mart: shorten the window.~~ The mart was removed (14 Dec 2026).
 - Runs move again (D-078's trigger: hourly for LEO, a GP-only mode): the rows a year move with them.
 - `catalogue_history` or D-086's lifecycle mart reaches the app: widen the backfill's scope to objects that have
   come down (from the stored copy, no new download).
@@ -807,6 +847,8 @@ permanent and the chart shows them as gaps.
    Snapshot-keeping (a) is still built first, so no more element sets are lost and the two sources overlap.
 
 9. **Mart: "90 days, full kept columns"** (owner, 13 Dec 2026; choice 4 had left the mart's window and columns open).
+   **Superseded 14 Dec 2026** (owner: "Yes, drop the 90 day mart and 2-day table, seems redundant now"): the mart was
+   removed; see "Superseded in part (14 Dec 2026)".
    `fct__gp_element_history` holds every kept element set (one row per `GP_ID`, not one per object per day) whose
    epoch is in the last 90 days, with all 18 fields, `_run_id` and `flag_from_gp_history`. The window is the dbt var
    `gp_element_history_days`. Its size is set out under "Part (a) as built": it passes this record's 250 MB trigger.

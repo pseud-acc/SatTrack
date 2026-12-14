@@ -321,7 +321,7 @@ Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_l
 {% docs col__flag_from_gp_history %}
 1 when SatTrack took the element set from Space-Track's `gp_history` archive ("the complete set of historical ephemerides"), 0 when a SatTrack run saw it in the Space-Track GP feed. E.g. 0 for every ISS (NORAD 25544) element set kept since December 2026.
 
-Source: SatTrack-derived: see `sattrack_ingest.orbit_history`, `stg__orbit_history__spacetrack_gp`, `int__spacetrack__gp_element_recent`, `fct__gp_element_history`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 20).
+Source: SatTrack-derived: see `sattrack_ingest.orbit_history`, `sattrack_ingest.orbit_backfill`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 20).
 {% enddocs %}
 
 {% docs col__flag_gcat_active %}
@@ -513,7 +513,7 @@ Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://
 {% docs col__flag_without_checksum %}
 1 when the element set came from a line of Space-Track's `gp_history` archive with no checksum digit (its padded layout), so it could not be checked for corruption and its revolution number is left blank. E.g. 1 for the 4 May 2001 set of NORAD 20550 in tle2004_1of8; 0 for every GP set.
 
-Source: SatTrack-derived: see `sattrack_ingest.tle_format`, `sattrack_ingest.orbit_backfill`, `sattrack_ingest.orbit_history`, `stg__orbit_history__spacetrack_gp`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 20).
+Source: SatTrack-derived: see `sattrack_ingest.tle_format`, `sattrack_ingest.orbit_backfill`, `sattrack_ingest.orbit_history`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 20).
 {% enddocs %}
 
 {% docs col__gcat_launch_date_end %}
