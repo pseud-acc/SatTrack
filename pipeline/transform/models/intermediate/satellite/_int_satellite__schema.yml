@@ -716,6 +716,57 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
 
+  - name: int__xsrc__satellite_grouping_definition
+    description: "One row per constellation and per satellite system SatTrack shows (roadmap 3.14b): int__xsrc__satellite_constellation_definition and int__xsrc__satellite_system_definition in one list, by kind, with the manual rows' publisher details (null for CelesTrak rows: CelesTrak publishes the group title only), who names or lists the grouping (CelesTrak's GP index page, or the manual row's publisher), and the member and working counts."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__satellite_grouping_definition__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - grouping_kind
+              - grouping_name
+      - model_health:
+          name: mh__int__xsrc__satellite_grouping_definition__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - grouping_kind
+              - grouping_name
+    columns:
+      - name: grouping_kind
+        description: '{{ doc("col__grouping_kind") }}'
+      - name: grouping_name
+        description: '{{ doc("col__grouping_name") }}'
+      - name: grouping_origin
+        description: '{{ doc("col__grouping_origin") }}'
+      - name: definition_operator
+        description: '{{ doc("col__definition_operator") }}'
+      - name: definition_purpose
+        description: '{{ doc("col__definition_purpose") }}'
+      - name: definition_description
+        description: '{{ doc("col__definition_description") }}'
+      - name: definition_source_name
+        description: '{{ doc("col__definition_source_name") }}'
+      - name: definition_source_url
+        description: '{{ doc("col__definition_source_url") }}'
+      - name: definition_source_quote
+        description: '{{ doc("col__definition_source_quote") }}'
+      - name: grouping_source_name
+        description: '{{ doc("col__grouping_source_name") }}'
+      - name: grouping_source_url
+        description: '{{ doc("col__grouping_source_url") }}'
+      - name: satellite_count
+        description: '{{ doc("col__satellite_count") }}'
+      - name: active_satellite_count
+        description: '{{ doc("col__active_satellite_count") }}'
+      - name: flag_hosted_system
+        description: '{{ doc("col__flag_hosted_system") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
   - name: int__xsrc__satellite_grouping_purpose
     description: "One row per constellation or satellite system that names an object in the GP feed (D-088): its working and inactive satellite counts (the master's status rule: GCAT's Active, rocket bodies and debris always Inactive, D-053), whether it is a hosted system (no member has it as its primary system, D-047), and the purpose group most of its working satellites are in, by the first mission category GCAT lists for each. Equal counts are flagged and settled by the group more working satellites name in any category, then by name. Hosted systems get no purpose group."
     data_tests:

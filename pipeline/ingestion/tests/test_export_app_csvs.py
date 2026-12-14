@@ -179,11 +179,54 @@ def add_prediction_mart(con, predictions: list[dict]) -> None:
                     f"values ({', '.join('?' * len(cols))})", [r[c] for c in cols])
 
 
+# The groupings mart (roadmap 3.14b), as the groupings analysis reads it: a CelesTrak constellation (no definition:
+# CelesTrak publishes the group title only) and a manual system with its publisher's details, from the seed.
+GROUPING_COLS = ("grouping_kind, grouping_name, grouping_origin, definition_operator, definition_purpose, "
+                 "definition_description, definition_source_name, definition_source_url, definition_source_quote, "
+                 "grouping_source_name, grouping_source_url, satellite_count, active_satellite_count, flag_hosted_system")
+GOES_URL = "https://www.nesdis.noaa.gov/our-satellites/currently-flying/geostationary-satellites"
+
+
+def grouping_row(grouping_kind="constellation", grouping_name="Starlink", **kw):
+    """A CelesTrak grouping by default; manual=True-style details are passed as keywords."""
+    row = dict(grouping_kind=grouping_kind, grouping_name=grouping_name, grouping_origin="celestrak",
+               definition_operator=None, definition_purpose=None, definition_description=None,
+               definition_source_name=None, definition_source_url=None, definition_source_quote=None,
+               grouping_source_name="CelesTrak (Dr T.S. Kelso)",
+               grouping_source_url="https://celestrak.org/NORAD/elements/", satellite_count=9000,
+               active_satellite_count=8800, flag_hosted_system=0)
+    row.update(kw)
+    return row
+
+
+GOES = grouping_row("system", "GOES", grouping_origin="manual", definition_operator="NOAA",
+                    definition_purpose="Weather", definition_description="NOAA's Geostationary Operational "
+                    "Environmental Satellites, which NASA builds and launches and NOAA operates.",
+                    definition_source_name="NOAA NESDIS; NASA", definition_source_url=GOES_URL,
+                    definition_source_quote="NASA builds and launches the satellites for NOAA, which operates them",
+                    grouping_source_name="NOAA NESDIS; NASA", grouping_source_url=GOES_URL, satellite_count=20,
+                    active_satellite_count=4)
+GROUPINGS = [grouping_row(), GOES]
+
+
+def add_grouping_mart(con, groupings: list[dict]) -> None:
+    con.execute("""create table marts.dim__satellite_grouping (grouping_kind varchar, grouping_name varchar,
+        grouping_origin varchar, definition_operator varchar, definition_purpose varchar,
+        definition_description varchar, definition_source_name varchar, definition_source_url varchar,
+        definition_source_quote varchar, grouping_source_name varchar, grouping_source_url varchar,
+        satellite_count integer, active_satellite_count integer, flag_hosted_system integer)""")
+    cols = [c.strip() for c in GROUPING_COLS.split(",")]
+    for r in groupings:
+        con.execute(f"insert into marts.dim__satellite_grouping ({GROUPING_COLS}) values ({', '.join('?' * len(cols))})",
+                    [r[c] for c in cols])
+
+
 def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None,
-             predictions: list[dict] | None = ()) -> Path:
+             predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
-    there and empty, as on a day without forecasts); None leaves the mart out."""
+    there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
+    (a CelesTrak constellation and a manual system by default); None leaves the mart out."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -211,6 +254,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         add_reentry_marts(con, reentries)
     if predictions is not None:
         add_prediction_mart(con, list(predictions))
+    if groupings is not None:
+        add_grouping_mart(con, list(groupings))
     con.close()
     return path
 
@@ -227,10 +272,11 @@ def run_export(tmp_path, monkeypatch):
         spec = export_app_csvs.DATASETS[name]
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
 
-    def go(master, gp, out=None, reentries=None, predictions=(), reference=None):
+    def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them."""
-        db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions)
+        db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
+                      groupings)
         if reference is None:
             monkeypatch.setattr(export_app_csvs, "REFERENCE_FILES", [])
         else:
@@ -277,7 +323,8 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
     assert m["gcat_updated_at"] == GCAT_UPDATED.isoformat()
     assert {f["file"]: f["rows"] for f in m["files"]} == {"last_data_update.csv": 2, "satcat_tle.csv": 1,
                                                           "objects.json.br": 1, "objects.json.gz": 1,
-                                                          "object_detail.json.br": 1, "object_detail.json.gz": 1}
+                                                          "object_detail.json.br": 1, "object_detail.json.gz": 1,
+                                                          "groupings.json.br": 2, "groupings.json.gz": 2}
 
 
 def test_scope(run_export):
@@ -357,7 +404,7 @@ def test_analyses_follow_the_export_rules():
     """Each analysis is documented, uses only ref() and maps to a file the app reads."""
     assert set(export_app_csvs.load_analyses()) == {"satcat_tle.csv", "last_data_update.csv", "objects",
                                                     "object_detail", "reentries_recent", "reentry_summary",
-                                                    "reentry_launch_cohorts", "reentry_predictions"}
+                                                    "reentry_launch_cohorts", "reentry_predictions", "groupings"}
 
 
 def read_dataset(files, name="objects"):
@@ -523,7 +570,7 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 
 
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
-                                  "reentry_launch_cohorts", "reentry_predictions"])
+                                  "reentry_launch_cohorts", "reentry_predictions", "groupings"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
     same names (the marts' own)."""
@@ -704,7 +751,8 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
     files = run_export(*ISS)                                                    # no re-entry marts in the warehouse
     assert set(files) == {"satcat_tle.csv", "last_data_update.csv", "manifest.json", "objects.json.br",
                           "objects.json.gz", "object_detail.json.br", "object_detail.json.gz",
-                          "reentry_predictions.json.br", "reentry_predictions.json.gz"}   # the tracking unit's
+                          "reentry_predictions.json.br", "reentry_predictions.json.gz",   # the tracking unit's
+                          "groupings.json.br", "groupings.json.gz"}
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
         (name, "marts not built yet") for name in sorted(REENTRY_DATASETS)]
@@ -726,10 +774,10 @@ def test_a_reentry_dataset_that_fails_its_checks_is_left_out_alone(run_export):
 
 
 def test_a_core_dataset_is_never_optional():
-    """Only the re-entry datasets (history and forecasts) may be left out; objects and object_detail still stop the
-    export (tests above)."""
+    """Only the feature datasets (re-entry history and forecasts, groupings) may be left out; objects and
+    object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
-        *REENTRY_DATASETS, "reentry_predictions"}
+        *REENTRY_DATASETS, "reentry_predictions", "groupings"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -896,3 +944,56 @@ def test_a_stored_reference_file_that_breaks_the_contract_is_left_out(run_export
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [("places", "failed its checks")]
     assert "places.json.br" not in files and "objects.json.br" in files
+
+
+# ---- groupings: constellations and satellite systems (roadmap 3.14b)
+
+def test_groupings_carry_the_marts_rows_by_kind_and_name_with_their_credit(run_export):
+    """One record per grouping, the mart's own names and values, sorted by kind then name; a CelesTrak grouping keeps
+    its null definition and names CelesTrak as its source; the envelope credits CelesTrak and GCAT, has no Space-Track
+    caution and carries the enrichment run."""
+    kuiper = grouping_row(grouping_name="Kuiper", satellite_count=150, active_satellite_count=150)
+    sarsat = grouping_row("system", "Search & Rescue (SARSAT)", satellite_count=60, active_satellite_count=40,
+                          flag_hosted_system=1)
+    files = run_export(*ISS, groupings=[sarsat, GOES, grouping_row(), kuiper])
+    doc = read_dataset(files, "groupings")
+    assert (doc["dataset"], doc["schema"], doc["count"]) == ("groupings", 1, 4)
+    assert doc["key"] == ["grouping_kind", "grouping_name"]
+    assert doc["attribution"] == ["Constellation groups: CelesTrak (Dr T.S. Kelso)",
+                                  "Working status: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                                  "Definitions: the publisher named in each record (definition_source_name, "
+                                  "definition_source_url)"]
+    assert doc["caution"] is None and doc["run_id"] == ENRICH_RUN
+    assert [(r["grouping_kind"], r["grouping_name"]) for r in doc["records"]] == [
+        ("constellation", "Kuiper"), ("constellation", "Starlink"), ("system", "GOES"),
+        ("system", "Search & Rescue (SARSAT)")]
+    assert doc["records"][1] == grouping_row()           # every field, the mart's names and values
+    assert doc["records"][2] == GOES
+    assert doc["records"][3]["flag_hosted_system"] == 1
+    listed = {f["file"]: f for f in json.loads(files["manifest.json"].read_text(encoding="utf-8"))["files"]}
+    assert listed["groupings.json.br"]["dataset"] == "groupings" and listed["groupings.json.gz"]["schema"] == 1
+
+
+def test_without_the_groupings_mart_only_that_dataset_is_left_out(run_export, capsys):
+    """The first run after this change, before the enrichment unit has built dim__satellite_grouping."""
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], groupings=None)
+    assert "groupings.json.br" not in files and {"objects.json.br", "object_detail.json.br"} <= set(files)
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("groupings", "marts not built yet")]
+    assert "groupings left out (marts not built yet)" in capsys.readouterr().err
+
+
+def test_a_grouping_that_breaks_the_contract_leaves_only_that_dataset_out(run_export):
+    """A source link that isn't https (the contract allows https only) leaves the groupings out, nothing else."""
+    bad = grouping_row(grouping_source_url="http://celestrak.org/NORAD/elements/")
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], groupings=[bad])
+    assert "groupings.json.gz" not in files and "objects.json.gz" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("groupings", "failed its checks")]
+    assert "contract violations" in skipped[0]["detail"]
+
+
+def test_the_groupings_floor_is_set():
+    """The real floor: CelesTrak alone lists eight constellation groups and more systems, so fewer than 10 records
+    means something upstream broke (the fixture above lowers it to 1)."""
+    assert export_app_csvs.DATASETS["groupings"]["min_records"] == 10

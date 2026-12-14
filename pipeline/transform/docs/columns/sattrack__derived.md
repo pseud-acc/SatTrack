@@ -504,6 +504,24 @@ The name SatTrack shows for a constellation or system: CelesTrak's group title w
 Source: SatTrack-derived: see `manual_satellite_grouping`, `int__celestrak__satellite_group_membership`, `int__xsrc__satellite_grouping_purpose`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
 {% enddocs %}
 
+{% docs col__grouping_origin %}
+Where a constellation or system comes from: `celestrak` (CelesTrak's groups) or `manual` (SatTrack's short seed for ones CelesTrak lacks, each with its publisher's quote). E.g. `celestrak` for Starlink; `manual` for GOES.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+{% enddocs %}
+
+{% docs col__grouping_source_name %}
+Who names or lists the constellation or system: CelesTrak for its groups, else the publisher of the manual row's page. E.g. "CelesTrak (Dr T.S. Kelso)" for Starlink; "European Space Agency (ESA)" for Sentinel-2. Never NULL.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+{% enddocs %}
+
+{% docs col__grouping_source_url %}
+The page that names or lists the constellation or system: CelesTrak's element-set index page for its groups, else the manual row's publisher page. E.g. https://celestrak.org/NORAD/elements/ for GPS; https://www.nesdis.noaa.gov/our-satellites/currently-flying/geostationary-satellites for GOES.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+{% enddocs %}
+
 {% docs col__in_orbit_count %}
 Number of the group's objects GCAT says are still in orbit: currentcat `DDate` blank ("If blank, the object is still in orbit"). E.g. 16,204 of the 19,641 payloads launched in the 2020s, on 29 Nov 2026.
 

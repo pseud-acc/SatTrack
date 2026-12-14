@@ -81,6 +81,19 @@ analyses:
       Space-Track's 10 km sentence as its caution. scripts/export_app_csvs.py validates every record against
       app/contracts/reentry_predictions.schema.json; the dataset is optional (left out, not fatal, if its mart is
       missing or a check fails) and may hold no records.
+  - name: app__groupings
+    description: >-
+      The groupings dataset for the app (groupings.json.br / .gz; docs/app-data-contract.md, decision D-010, roadmap
+      3.14b): one record per constellation and per satellite system SatTrack shows (D-047), keyed by grouping_kind
+      and grouping_name together, with the mart's own column names: where it comes from (celestrak or manual), the
+      publisher's operator, purpose, definition, source name, link and quote where one exists (manual rows only;
+      CelesTrak publishes a group's title only, so its rows leave these null), who names or lists the grouping
+      (CelesTrak's index page, or the manual row's publisher; always given), how many objects in the GP feed it
+      names and how many are working, and whether it is a hosted system. For the filter rows' definition and source
+      popovers and the Explore pages; no page reads it yet. From dim__satellite_grouping. The envelope credits
+      CelesTrak's groups and GCAT (working status) and carries no Space-Track caution (no Space-Track field).
+      Validated against app/contracts/groupings.schema.json; optional (left out, not fatal, if its mart is missing
+      or a check fails).
   - name: app__last_data_update
     description: >-
       last_data_update.csv for the app: Source, Last Download, Last Update (dd/mm/YYYY, HH:MM:SS); rows SpaceTrack_GP
