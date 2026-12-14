@@ -79,11 +79,11 @@ The pipeline is separate from the app: its packages never reach Heroku (`.slugig
 |---|---|---|---|
 | 1 | Working copy | Copies `sattrack.duckdb` to `sattrack_build.duckdb` | — |
 | 2 | Ingest | Space-Track (GP + boxscore, and its TIP re-entry forecasts, appended by message ID: D-076), GCAT (9 TSV files, its code labels and its phase status codes), pycountry, geonames and CelesTrak's constellation groups are landed unchanged into `raw_*` schemas, each with load metadata; every call is logged to `audit.ingestion_call`. A copy of each raw table goes to `raw_history/` (Parquet, 90 days) | The dbt unit that needs the source is **held**; CelesTrak and the reference files never hold a unit (they keep their last copy) |
-| 2a | Orbit history | The GP element sets not kept before (by `GP_ID`) are written once, typed, to `orbit_history/` and added to `raw_orbit_history.spacetrack_gp`, the last 2 days that `fct__gp_element_history` (90 days) reads (D-087 part (a)) | A warning; holds no unit. The next run keeps the same sets again |
+| 2a | Orbit history | The GP element sets not kept before (by `GP_ID`) are written once, typed, to `orbit_history/`, the single historical record; `ingest_state.orbit_history_seen_gp_id` holds the last stored landing's GP_IDs (D-087 part (a); no warehouse copy or mart since 14 Dec 2026) | A warning; holds no unit. The next run keeps the same sets again |
 | 2b | Source freshness | `dbt source freshness`, recorded in `audit.source_freshness` | Warn only |
-| 3 | dbt build | Two **swap units** in order: `tracking` (GP elements and re-entry forecasts → `marts_tracking`), then `enrichment` (GCAT + reference data → `marts`). Each is `dbt build --selector <unit>`, so its models and tests run together | A failing unit is held; enrichment is held whenever tracking fails |
+| 3 | dbt build | Two **swap units** in order: `tracking` (GP elements and re-entry forecasts → `marts_tracking`; the orbit history store is not read by dbt), then `enrichment` (GCAT + reference data → `marts`). Each is `dbt build --selector <unit>`, so its models and tests run together | A failing unit is held; enrichment is held whenever tracking fails |
 | 4 | Publish | A held unit's marts are restored from the live file, so it keeps its last good build | — |
-| 4b | Orphan cleanup | Drops tables of models that were renamed or removed | — |
+| 4b | Orphan cleanup | Drops tables and views of models that were renamed or removed, and `raw_*` tables no source declares (then any empty `raw_*` schema) | — |
 | 5 | Swap | Renames the build file over `sattrack.duckdb`; records row counts and the run in `audit.*` | — |
 | 6–8 | Reports | Health page, data summary, app CSV export. Each one keeps its last good output on error | Never fails the run |
 

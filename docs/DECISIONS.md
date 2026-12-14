@@ -1834,8 +1834,9 @@ record's "As built" for the owner.
 **Status:** Accepted (13 Dec 2026, owner). Proposed 2026-12-12; the owner decided choices 1 to 6 and the sequencing
 the same day, and the mart and the backfill choices on 13 Dec 2026 (below). Part (a), the forward capture, is merged
 in PR #160; part (b), the backfill, is PR #161 (run locally on samples; the owner runs the full backfill, and the S3
-upload waits for its summary). The app's history-file design is its own later decision.
-**Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
+upload waits for its summary). The app's history-file design is its own later decision. **Superseded in part
+(14 Dec 2026, owner):** the 90-day mart and its 2-day table are removed (below).
+**Component:** pipeline ingestion, a new never-expired S3 prefix, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
 Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off).
 
@@ -1864,7 +1865,16 @@ Stopgap: raise the `RawHistoryDays` stack parameter so the oldest raw GP copies 
 built (applied 12 Dec 2026, 91 to 400), and lower it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
 
 Mart (owner, 13 Dec 2026): "90 days, full kept columns": `fct__gp_element_history`, one row per kept element set
-(`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`.
+(`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`. Superseded on
+14 Dec 2026 (next paragraph).
+
+**Superseded in part (14 Dec 2026).** The owner: "Yes, drop the 90 day mart and 2-day table, seems redundant now.
+Keep upload state push." Removed: `fct__gp_element_history`, `int__spacetrack__gp_element_recent`,
+`stg__orbit_history__spacetrack_gp`, the dbt source `orbit_history` (and its freshness check), the table
+`raw_orbit_history.spacetrack_gp` and the var `gp_element_history_days`. The write-once store `orbit_history/` is the
+single historical record; stage 2a and the state script's create-only push are unchanged, and "not kept before"
+still comes from `ingest_state.orbit_history_seen_gp_id` alone. Stage 4b's orphan cleanup drops the old objects
+from the production warehouse on the first run after merge. The tracker reads `fct__gp_elements`, unchanged.
 
 **Part (a) as built (PR #160).** Each run writes the sets not kept before to
 `orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet` (write-once, folders by the run's UTC month, so a
