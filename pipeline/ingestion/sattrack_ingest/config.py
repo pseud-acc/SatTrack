@@ -22,6 +22,12 @@ OPS_DB = WAREHOUSE_DIR / "sattrack_ops.duckdb"       # permanent: Elementary + a
 DUCKDB_STORAGE_VERSION = "v1.4.0"
 
 RAW_HISTORY_RETENTION_DAYS = int(os.environ.get("SATTRACK_RAW_HISTORY_DAYS", "90"))
+# Orbit history (D-087 part (a)): every GP element set once, by GP_ID, as typed Parquet, written once and never pruned.
+# Mirrors the S3 prefix orbit_history/; prune_history() only walks RAW_HISTORY_DIR, so nothing here is ever deleted.
+ORBIT_HISTORY_DIR = DATA_DIR / "orbit_history"
+# How many days of kept rows stay in the warehouse table raw_orbit_history.spacetrack_gp, which feeds the dbt mart
+# fct__gp_element_history. 2 days at 4 runs a day covers up to 7 runs in a row whose tracking unit was held.
+ORBIT_HISTORY_RECENT_DAYS = 2
 SPACETRACK_BASE = "https://www.space-track.org"
 GCAT_BASE = "https://planet4589.org/space/gcat/tsv"
 

@@ -7,6 +7,8 @@ Layout in the private bucket (versioning on):
   warehouse/sattrack.duckdb      live DB, fixed key; the manifest names the exact VersionId that is "good"
   warehouse/sattrack_ops.duckdb  ops DB (Elementary + audit, incl. the Space-Track login backoff counter)
   raw_history/<schema>/<table>/<run_id>.parquet   write-once, expired by a lifecycle rule
+  orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet   write-once, never expired (D-087): each GP
+                                 element set once. Skipped with a warning while the role may not write the prefix
   reports/health/*, reports/data_summary.html      latest pages (versioned)
   app/satcat_tle.csv             what the Heroku app reads (fixed keys, versioned)
   app/last_data_update.csv
@@ -212,6 +214,32 @@ def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
     log("app pointer written (app/current.json)")
 
 
+ORBIT_HISTORY_PREFIX = "orbit_history/"
+
+
+def push_orbit_history(client, store: Path) -> int:
+    """Upload this run's orbit-history files (D-087) create-only. Returns the number uploaded.
+
+    While the bucket rule that lets the pipeline role write orbit_history/ is not deployed (the template change in
+    the PR that built this), S3 answers AccessDenied: the files are skipped with a warning and the run goes on,
+    exactly as before the store existed. Any other error is raised, as for raw_history/."""
+    from botocore.exceptions import ClientError
+    if not store.exists():
+        return 0
+    uploaded = 0
+    for f in sorted(store.rglob("*.parquet")):
+        try:
+            put_file(client, ORBIT_HISTORY_PREFIX + f.relative_to(store).as_posix(), f, create_only=True)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") not in ("AccessDenied", "403"):
+                raise
+            log("WARNING: not allowed to write orbit_history/ (the D-087 bucket rule is not deployed yet) - "
+                "orbit history skipped this run; nothing else is affected")
+            return uploaded
+        uploaded += 1
+    return uploaded
+
+
 # --------------------------------------------------------------------------------------------- commands
 def cmd_pull(args) -> int:
     client, d = s3(), data_dir()
@@ -264,7 +292,7 @@ def cmd_push(args) -> int:
     log(f"pipeline finished={finished} status={status if finished else 'n/a'} exit={args.pipeline_exit} "
         f"-> promote live={promote_live}")
     if args.dry_run:
-        log("dry run: log uploaded; no DB, raw history, manifest, page or app data written (state unchanged)")
+        log("dry run: log uploaded; no DB, raw or orbit history, manifest, page or app data written (state unchanged)")
         return 0 if finished and args.pipeline_exit == 0 else 1
 
     # Raw history is write-once per run: upload whatever this run landed (also on a held build).
@@ -272,6 +300,10 @@ def cmd_push(args) -> int:
     if raw.exists():
         for f in sorted(raw.rglob("*.parquet")):
             put_file(client, "raw_history/" + f.relative_to(raw).as_posix(), f, create_only=True)
+
+    # Orbit history (D-087) is write-once too, and uploaded before the warehouse: if an upload fails, the run's
+    # warehouse (which records the element sets as kept) is not promoted, so the next run keeps them again.
+    push_orbit_history(client, d / "orbit_history")
 
     new = dict(old)
     new["ops"] = put_file(client, OPS_KEY, wh / "sattrack_ops.duckdb")

@@ -161,7 +161,7 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
   - name: int__jsr__satellite_status
-    description: "One row per GCAT object in the Current Catalog or the payload catalogs: operating / transmitting primitives (D9), current-catalog activity, and the GCAT activity signal used by the status rule (decided 2026-10-25): flag_gcat_active = (TOp = '*' OR currentcat Active = 'A') AND TF <> 'Z' (zombie = Inactive), set for payload rows only. Ownership class and mission category codes get GCAT's rule-derived short labels; unlabelled codes show raw. Rocket stages, components and debris without a payload record take mission_category_list / mission_category_labels / satellite_program / satellite_program_family from the payload their GCAT Parent chain leads to (int__jsr__satellite_parent_payload); mission_details_source says which. The raw mission_category stays the object's own."
+    description: "One row per GCAT object in the Current Catalog or the payload catalogs: operating / transmitting primitives (D9), current-catalog activity, and the GCAT activity signal used by the status rule (decided 2026-10-25): flag_gcat_active = (TOp = '*' OR currentcat Active = 'A') AND TF <> 'Z' (zombie = Inactive), set for payload rows only. Ownership class and mission category codes get GCAT's rule-derived short labels; unlabelled codes show raw. Rocket stages, components and debris without a payload record take mission_category_list / mission_category_labels / satellite_program / satellite_program_family from the payload their GCAT Parent chain leads to (int__jsr__satellite_parent_payload); mission_details_source says which. The raw mission_category stays the object's own. purpose_group_names (D-088) is the purpose group of each listed mission category, each once, in GCAT's order (helper__classify_purpose_group); purpose_group is its first element; both are inherited the same way."
     data_tests:
       - model_health:
           name: mh__int__jsr__satellite_status__pk_unique
@@ -224,6 +224,29 @@ models:
         description: '{{ doc("col__mission_category_list") }}'
       - name: mission_category_labels
         description: '{{ doc("col__mission_category_labels") }}'
+      - name: purpose_group_names
+        description: '{{ doc("col__purpose_group_names") }}'
+        data_tests:
+          - dbt_utils.expression_is_true:
+              name: expression_is_true__int__jsr__satellite_status__purpose_group_names
+              arguments:
+                expression: "<@ ['Communications', 'Navigation', 'Earth observation', 'Weather', 'Science', 'Technology', 'Defence', 'Human spaceflight', 'Other']"
+      - name: purpose_group
+        description: '{{ doc("col__purpose_group") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_status__purpose_group
+              arguments:
+                values:
+                - "Communications"
+                - "Navigation"
+                - "Earth observation"
+                - "Weather"
+                - "Science"
+                - "Technology"
+                - "Defence"
+                - "Human spaceflight"
+                - "Other"
       - name: flag_mission_category_uncertain
         description: '{{ doc("col__flag_mission_category_uncertain") }}'
       - name: flag_orbit_data_secret
@@ -582,7 +605,7 @@ models:
         description: '{{ doc("col__inserted_by") }}'
 
   - name: int__xsrc__satellite_constellation_definition
-    description: "One row per constellation SatTrack shows (D-047): every name in int__xsrc__satellite_constellation plus any manual constellation that matches no object, with its origin (celestrak or manual), the seed's publisher details for manual ones, and the number of objects in the GP feed it names."
+    description: "One row per constellation SatTrack shows (D-047): every name in int__xsrc__satellite_constellation plus any manual constellation that matches no object, with its origin (celestrak or manual), the seed's publisher details for manual ones, and the number of objects in the GP feed it names. D-088 adds its working and inactive satellite counts and the purpose group most of its working satellites are in."
     data_tests:
       - model_health:
           name: mh__int__xsrc__satellite_constellation_definition__pk_unique
@@ -618,13 +641,25 @@ models:
               name: expression_is_true__int__xsrc__satellite_constellation_definition__satellite_count
               arguments: {expression: "> 0"}
               config: {severity: warn}
+      - name: active_satellite_count
+        description: '{{ doc("col__active_satellite_count") }}'
+      - name: inactive_satellite_count
+        description: '{{ doc("col__inactive_satellite_count") }}'
+      - name: majority_purpose_group
+        description: '{{ doc("col__majority_purpose_group") }}'
+      - name: majority_purpose_group_satellite_count
+        description: '{{ doc("col__majority_purpose_group_satellite_count") }}'
+      - name: runner_up_purpose_group
+        description: '{{ doc("col__runner_up_purpose_group") }}'
+      - name: flag_purpose_group_tied
+        description: '{{ doc("col__flag_purpose_group_tied") }}'
       - name: inserted_date_time
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
 
   - name: int__xsrc__satellite_system_definition
-    description: "One row per satellite system SatTrack shows (D-047): every name in int__xsrc__satellite_system_membership plus any manual system that matches no object, with its origin (celestrak or manual), the seed's publisher details for manual ones, and the number of objects in the GP feed that belong to it, as their primary system and in all."
+    description: "One row per satellite system SatTrack shows (D-047): every name in int__xsrc__satellite_system_membership plus any manual system that matches no object, with its origin (celestrak or manual), the seed's publisher details for manual ones, and the number of objects in the GP feed that belong to it, as their primary system and in all. D-088 adds its working and inactive satellite counts, whether it is a hosted system, and the purpose group most of its working satellites are in (none for a hosted system)."
     data_tests:
       - model_health:
           name: mh__int__xsrc__satellite_system_definition__pk_unique
@@ -662,6 +697,133 @@ models:
               config: {severity: warn}
       - name: primary_satellite_count
         description: '{{ doc("col__primary_satellite_count") }}'
+      - name: active_satellite_count
+        description: '{{ doc("col__active_satellite_count") }}'
+      - name: inactive_satellite_count
+        description: '{{ doc("col__inactive_satellite_count") }}'
+      - name: flag_hosted_system
+        description: '{{ doc("col__flag_hosted_system") }}'
+      - name: majority_purpose_group
+        description: '{{ doc("col__majority_purpose_group") }}'
+      - name: majority_purpose_group_satellite_count
+        description: '{{ doc("col__majority_purpose_group_satellite_count") }}'
+      - name: runner_up_purpose_group
+        description: '{{ doc("col__runner_up_purpose_group") }}'
+      - name: flag_purpose_group_tied
+        description: '{{ doc("col__flag_purpose_group_tied") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: int__xsrc__satellite_grouping_definition
+    description: "One row per constellation and per satellite system SatTrack shows (roadmap 3.14b): int__xsrc__satellite_constellation_definition and int__xsrc__satellite_system_definition in one list, by kind, with the manual rows' publisher details (null for CelesTrak rows: CelesTrak publishes the group title only), who names or lists the grouping (CelesTrak's GP index page, or the manual row's publisher), and the member and working counts."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__satellite_grouping_definition__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - grouping_kind
+              - grouping_name
+      - model_health:
+          name: mh__int__xsrc__satellite_grouping_definition__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - grouping_kind
+              - grouping_name
+    columns:
+      - name: grouping_kind
+        description: '{{ doc("col__grouping_kind") }}'
+      - name: grouping_name
+        description: '{{ doc("col__grouping_name") }}'
+      - name: grouping_origin
+        description: '{{ doc("col__grouping_origin") }}'
+      - name: definition_operator
+        description: '{{ doc("col__definition_operator") }}'
+      - name: definition_purpose
+        description: '{{ doc("col__definition_purpose") }}'
+      - name: definition_description
+        description: '{{ doc("col__definition_description") }}'
+      - name: definition_source_name
+        description: '{{ doc("col__definition_source_name") }}'
+      - name: definition_source_url
+        description: '{{ doc("col__definition_source_url") }}'
+      - name: definition_source_quote
+        description: '{{ doc("col__definition_source_quote") }}'
+      - name: grouping_source_name
+        description: '{{ doc("col__grouping_source_name") }}'
+      - name: grouping_source_url
+        description: '{{ doc("col__grouping_source_url") }}'
+      - name: satellite_count
+        description: '{{ doc("col__satellite_count") }}'
+      - name: active_satellite_count
+        description: '{{ doc("col__active_satellite_count") }}'
+      - name: flag_hosted_system
+        description: '{{ doc("col__flag_hosted_system") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: int__xsrc__satellite_grouping_purpose
+    description: "One row per constellation or satellite system that names an object in the GP feed (D-088): its working and inactive satellite counts (the master's status rule: GCAT's Active, rocket bodies and debris always Inactive, D-053), whether it is a hosted system (no member has it as its primary system, D-047), and the purpose group most of its working satellites are in, by the first mission category GCAT lists for each. Equal counts are flagged and settled by the group more working satellites name in any category, then by name. Hosted systems get no purpose group."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__satellite_grouping_purpose__pk_unique
+          arguments: {check: pk_unique, columns: [grouping_kind, grouping_name]}
+      - model_health:
+          name: mh__int__xsrc__satellite_grouping_purpose__pk_not_null
+          arguments: {check: pk_not_null, columns: [grouping_kind, grouping_name]}
+    columns:
+      - name: grouping_kind
+        description: '{{ doc("col__grouping_kind") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__satellite_grouping_purpose__grouping_kind
+              arguments: {values: ["constellation", "system"]}
+      - name: grouping_name
+        description: '{{ doc("col__grouping_name") }}'
+      - name: active_satellite_count
+        description: '{{ doc("col__active_satellite_count") }}'
+      - name: inactive_satellite_count
+        description: '{{ doc("col__inactive_satellite_count") }}'
+      - name: flag_hosted_system
+        description: '{{ doc("col__flag_hosted_system") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__satellite_grouping_purpose__flag_hosted_system
+              arguments: {values: [0, 1]}
+      - name: majority_purpose_group
+        description: '{{ doc("col__majority_purpose_group") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__satellite_grouping_purpose__majority_purpose_group
+              arguments:
+                values:
+                - "Communications"
+                - "Navigation"
+                - "Earth observation"
+                - "Weather"
+                - "Science"
+                - "Technology"
+                - "Defence"
+                - "Human spaceflight"
+                - "Other"
+          - dbt_utils.expression_is_true:
+              name: expression_is_true__int__xsrc__satellite_grouping_purpose__majority_purpose_group
+              arguments: {expression: "is null", where: "flag_hosted_system = 1"}
+      - name: majority_purpose_group_satellite_count
+        description: '{{ doc("col__majority_purpose_group_satellite_count") }}'
+      - name: runner_up_purpose_group
+        description: '{{ doc("col__runner_up_purpose_group") }}'
+      - name: flag_purpose_group_tied
+        description: '{{ doc("col__flag_purpose_group_tied") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__satellite_grouping_purpose__flag_purpose_group_tied
+              arguments: {values: [0, 1]}
       - name: inserted_date_time
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
@@ -1053,3 +1215,72 @@ unit_tests:
         - {satcat_id: 100937, satellite_constellation_name: "PlanetScope", constellation_source: gcat_program_family}
         - {satcat_id: 40697, satellite_constellation_name: "Sentinel-2", constellation_source: object_name_regex}
         - {satcat_id: 60989, satellite_constellation_name: "Sentinel-2", constellation_source: object_name_regex}
+
+  - name: ut__int__xsrc__satellite_grouping_purpose__majority_and_ties
+    description: >-
+      D-088: a grouping's purpose group is the one most of its working satellites are in, by the first category GCAT
+      lists. Starlink: three working COM satellites and one inactive; its debris (GCAT says Active) is inactive by
+      D-053 and the object with no GCAT record is inactive. QZSS: both satellites are NAV/COM, so Navigation by the
+      first category, Communications runner-up, no tie. "Tie A": IMG against MET/IMG is 1 to 1 by first category
+      (tied); Earth observation wins because both satellites name it. "Tie B": SCI against TECH is level both ways, so
+      the name decides (Science). SARSAT is hosted (no primary member): counts but no purpose group. A code the rule
+      doesn't name arrives here as Other, like any group. The satellite rows are made up; the names are real.
+    model: int__xsrc__satellite_grouping_purpose
+    given:
+      - input: ref('int__xsrc__satellite_constellation')
+        rows:
+          - {satcat_id: 1, satellite_constellation_name: "Starlink"}
+          - {satcat_id: 2, satellite_constellation_name: "Starlink"}
+          - {satcat_id: 3, satellite_constellation_name: "Starlink"}
+          - {satcat_id: 4, satellite_constellation_name: "Starlink"}
+          - {satcat_id: 5, satellite_constellation_name: "Starlink"}
+          - {satcat_id: 6, satellite_constellation_name: "Starlink"}
+          - {satcat_id: 30, satellite_constellation_name: "New"}
+      - input: ref('int__xsrc__satellite_system_membership')
+        rows:
+          - {satcat_id: 10, satellite_system_name: "QZSS", flag_primary_system: 1}
+          - {satcat_id: 11, satellite_system_name: "QZSS", flag_primary_system: 1}
+          - {satcat_id: 10, satellite_system_name: "Search & Rescue (SARSAT)", flag_primary_system: 0}
+          - {satcat_id: 1, satellite_system_name: "Search & Rescue (SARSAT)", flag_primary_system: 0}
+          - {satcat_id: 20, satellite_system_name: "Tie A", flag_primary_system: 1}
+          - {satcat_id: 21, satellite_system_name: "Tie A", flag_primary_system: 1}
+          - {satcat_id: 22, satellite_system_name: "Tie B", flag_primary_system: 1}
+          - {satcat_id: 23, satellite_system_name: "Tie B", flag_primary_system: 1}
+      - input: ref('int__xsrc__satellite_gcat_matched')
+        rows:
+          - {satcat_id: 1, jcat: S1, object_type: PAYLOAD}
+          - {satcat_id: 2, jcat: S2, object_type: PAYLOAD}
+          - {satcat_id: 3, jcat: S3, object_type: PAYLOAD}
+          - {satcat_id: 4, jcat: S4, object_type: PAYLOAD}
+          - {satcat_id: 5, jcat: S5, object_type: DEBRIS}
+          - {satcat_id: 6, jcat: null, object_type: PAYLOAD}
+          - {satcat_id: 10, jcat: S10, object_type: PAYLOAD}
+          - {satcat_id: 11, jcat: S11, object_type: PAYLOAD}
+          - {satcat_id: 20, jcat: S20, object_type: PAYLOAD}
+          - {satcat_id: 21, jcat: S21, object_type: PAYLOAD}
+          - {satcat_id: 22, jcat: S22, object_type: PAYLOAD}
+          - {satcat_id: 23, jcat: S23, object_type: PAYLOAD}
+          - {satcat_id: 30, jcat: S30, object_type: PAYLOAD}
+      - input: ref('int__jsr__satellite_status')
+        format: sql
+        rows: |
+          select 'S1' as jcat, 'Active' as operational_status, ['Communications'] as purpose_group_names, 'Communications' as purpose_group
+          union all select 'S2', 'Active', ['Communications'], 'Communications'
+          union all select 'S3', 'Active', ['Communications'], 'Communications'
+          union all select 'S4', 'Inactive', ['Communications'], 'Communications'
+          union all select 'S5', 'Active', ['Communications'], 'Communications'
+          union all select 'S10', 'Active', ['Navigation', 'Communications'], 'Navigation'
+          union all select 'S11', 'Active', ['Navigation', 'Communications'], 'Navigation'
+          union all select 'S20', 'Active', ['Earth observation'], 'Earth observation'
+          union all select 'S21', 'Active', ['Weather', 'Earth observation'], 'Weather'
+          union all select 'S22', 'Active', ['Technology'], 'Technology'
+          union all select 'S23', 'Active', ['Science'], 'Science'
+          union all select 'S30', 'Active', ['Other'], 'Other'
+    expect:
+      rows:
+        - {grouping_kind: constellation, grouping_name: "Starlink", active_satellite_count: 3, inactive_satellite_count: 3, flag_hosted_system: 0, majority_purpose_group: "Communications", majority_purpose_group_satellite_count: 3, runner_up_purpose_group: null, flag_purpose_group_tied: 0}
+        - {grouping_kind: constellation, grouping_name: "New", active_satellite_count: 1, inactive_satellite_count: 0, flag_hosted_system: 0, majority_purpose_group: "Other", majority_purpose_group_satellite_count: 1, runner_up_purpose_group: null, flag_purpose_group_tied: 0}
+        - {grouping_kind: system, grouping_name: "QZSS", active_satellite_count: 2, inactive_satellite_count: 0, flag_hosted_system: 0, majority_purpose_group: "Navigation", majority_purpose_group_satellite_count: 2, runner_up_purpose_group: "Communications", flag_purpose_group_tied: 0}
+        - {grouping_kind: system, grouping_name: "Search & Rescue (SARSAT)", active_satellite_count: 2, inactive_satellite_count: 0, flag_hosted_system: 1, majority_purpose_group: null, majority_purpose_group_satellite_count: null, runner_up_purpose_group: null, flag_purpose_group_tied: 0}
+        - {grouping_kind: system, grouping_name: "Tie A", active_satellite_count: 2, inactive_satellite_count: 0, flag_hosted_system: 0, majority_purpose_group: "Earth observation", majority_purpose_group_satellite_count: 1, runner_up_purpose_group: "Weather", flag_purpose_group_tied: 1}
+        - {grouping_kind: system, grouping_name: "Tie B", active_satellite_count: 2, inactive_satellite_count: 0, flag_hosted_system: 0, majority_purpose_group: "Science", majority_purpose_group_satellite_count: 1, runner_up_purpose_group: "Technology", flag_purpose_group_tied: 1}

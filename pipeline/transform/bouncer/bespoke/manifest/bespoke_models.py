@@ -36,11 +36,14 @@ def check_bespoke_model_required_columns(model, *, required_columns: list[str]):
 
 
 @check
-def check_bespoke_model_config_value(model, *, config_path: str, expected: Any):
-    """A model config value (dot path, e.g. `contract.enforced`) equals the expected value; unset counts as None/False."""
+def check_bespoke_model_config_value(model, *, config_path: str, expected: Any, required: bool = False):
+    """A model config value (dot path, e.g. `contract.enforced`) equals the expected value; unset counts as None/False,
+    unless `required`: then the value must be set explicitly (e.g. `full_refresh: false`, whose default is unset)."""
     value: Any = model.config or {}
     for key in config_path.split("."):
         value = value.get(key) if isinstance(value, dict) else getattr(value, key, None)
+    if required and value is None:
+        fail(f"`{model.name}` does not set `{config_path}`, expected {expected!r}.")
     if (value or None) != (expected or None):
         fail(f"`{model.name}` has `{config_path}` = {value!r}, expected {expected!r}.")
 

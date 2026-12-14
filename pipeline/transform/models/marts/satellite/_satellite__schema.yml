@@ -196,6 +196,14 @@ models:
         config:
           meta:
             label: "Purpose"
+      - name: purpose_group_names
+        data_type: varchar[]
+        description: '{{ doc("col__purpose_group_names") }}'
+        data_tests:
+          - dbt_utils.expression_is_true:
+              name: expression_is_true__fct__satellite_master__purpose_group_names
+              arguments:
+                expression: "<@ ['Communications', 'Navigation', 'Earth observation', 'Weather', 'Science', 'Technology', 'Defence', 'Human spaceflight', 'Other']"
       - name: launch_tag
         data_type: varchar
         description: '{{ doc("col__launch_tag") }}'
@@ -448,7 +456,7 @@ models:
         description: '{{ doc("col__inserted_by") }}'
 
   - name: dim__satellite_constellation
-    description: "One row per satellite constellation SatTrack shows (D-047): from CelesTrak (golden source, named by CelesTrak) or from the ad-hoc seed of manual ones with their publisher's details, with how many objects in the GP feed it names."
+    description: "One row per satellite constellation SatTrack shows (D-047): from CelesTrak (golden source, named by CelesTrak) or from the ad-hoc seed of manual ones with their publisher's details, with how many objects in the GP feed it names, how many are working, and the purpose group most of the working ones are in (D-088)."
     config:
       access: public
     data_tests:
@@ -521,6 +529,48 @@ models:
         description: '{{ doc("col__satellite_count") }}'
         constraints:
           - type: not_null
+      - name: active_satellite_count
+        data_type: integer
+        description: '{{ doc("col__active_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: inactive_satellite_count
+        data_type: integer
+        description: '{{ doc("col__inactive_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: majority_purpose_group
+        data_type: varchar
+        description: '{{ doc("col__majority_purpose_group") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_constellation__majority_purpose_group
+              arguments:
+                values:
+                - "Communications"
+                - "Navigation"
+                - "Earth observation"
+                - "Weather"
+                - "Science"
+                - "Technology"
+                - "Defence"
+                - "Human spaceflight"
+                - "Other"
+      - name: majority_purpose_group_satellite_count
+        data_type: integer
+        description: '{{ doc("col__majority_purpose_group_satellite_count") }}'
+      - name: runner_up_purpose_group
+        data_type: varchar
+        description: '{{ doc("col__runner_up_purpose_group") }}'
+      - name: flag_purpose_group_tied
+        data_type: integer
+        description: '{{ doc("col__flag_purpose_group_tied") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_constellation__flag_purpose_group_tied
+              arguments: {values: [0, 1]}
       - name: inserted_date_time
         data_type: timestamp
         description: '{{ doc("col__inserted_date_time") }}'
@@ -529,7 +579,7 @@ models:
         description: '{{ doc("col__inserted_by") }}'
 
   - name: dim__satellite_system
-    description: "One row per satellite system SatTrack shows (D-047): from CelesTrak (golden source, named by CelesTrak) or from the ad-hoc seed of manual ones with their publisher's details, with how many objects in the GP feed it names."
+    description: "One row per satellite system SatTrack shows (D-047): from CelesTrak (golden source, named by CelesTrak) or from the ad-hoc seed of manual ones with their publisher's details, with how many objects in the GP feed it names, how many are working, whether it is a hosted system, and the purpose group most of the working ones are in (D-088; none for a hosted system)."
     config:
       access: public
     data_tests:
@@ -614,6 +664,177 @@ models:
         description: '{{ doc("col__primary_satellite_count") }}'
         constraints:
           - type: not_null
+      - name: active_satellite_count
+        data_type: integer
+        description: '{{ doc("col__active_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: inactive_satellite_count
+        data_type: integer
+        description: '{{ doc("col__inactive_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: flag_hosted_system
+        data_type: integer
+        description: '{{ doc("col__flag_hosted_system") }}'
+        constraints:
+          - type: not_null
+      - name: majority_purpose_group
+        data_type: varchar
+        description: '{{ doc("col__majority_purpose_group") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_system__majority_purpose_group
+              arguments:
+                values:
+                - "Communications"
+                - "Navigation"
+                - "Earth observation"
+                - "Weather"
+                - "Science"
+                - "Technology"
+                - "Defence"
+                - "Human spaceflight"
+                - "Other"
+      - name: majority_purpose_group_satellite_count
+        data_type: integer
+        description: '{{ doc("col__majority_purpose_group_satellite_count") }}'
+      - name: runner_up_purpose_group
+        data_type: varchar
+        description: '{{ doc("col__runner_up_purpose_group") }}'
+      - name: flag_purpose_group_tied
+        data_type: integer
+        description: '{{ doc("col__flag_purpose_group_tied") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_system__flag_purpose_group_tied
+              arguments: {values: [0, 1]}
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: dim__satellite_grouping
+    description: "One row per constellation and per satellite system SatTrack shows (roadmap 3.14b), for the filter rows' definition and source popovers and the Explore pages: kind, name, origin (CelesTrak or the ad-hoc seed, D-047), the publisher's definition with its source and quote where one exists (manual rows only; CelesTrak publishes a group's title only, so its rows leave the definition fields null), who names or lists the grouping (always given), and how many objects in the GP feed it names and how many are working. Published to the app as the groupings dataset."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__dim__satellite_grouping__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - grouping_kind
+              - grouping_name
+      - model_health:
+          name: mh__dim__satellite_grouping__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - grouping_kind
+              - grouping_name
+      - dbt_utils.expression_is_true:
+          name: definition_only_on_manual_rows__dim__satellite_grouping
+          arguments:
+            expression: "(grouping_origin = 'celestrak') = (definition_description is null and definition_source_name is null and definition_source_url is null and definition_source_quote is null)"
+      - dbt_utils.expression_is_true:
+          name: active_within_members__dim__satellite_grouping
+          arguments:
+            expression: "active_satellite_count between 0 and satellite_count"
+      - dbt_utils.expression_is_true:
+          name: no_hosted_constellation__dim__satellite_grouping
+          arguments:
+            expression: "grouping_kind = 'system' or flag_hosted_system = 0"
+    columns:
+      - name: grouping_kind
+        data_type: varchar
+        description: '{{ doc("col__grouping_kind") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_grouping__grouping_kind
+              arguments:
+                values:
+                  - constellation
+                  - system
+      - name: grouping_name
+        data_type: varchar
+        description: '{{ doc("col__grouping_name") }}'
+        constraints:
+          - type: not_null
+      - name: grouping_origin
+        data_type: varchar
+        description: '{{ doc("col__grouping_origin") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_grouping__grouping_origin
+              arguments:
+                values:
+                  - celestrak
+                  - manual
+      - name: definition_operator
+        data_type: varchar
+        description: '{{ doc("col__definition_operator") }}'
+      - name: definition_purpose
+        data_type: varchar
+        description: '{{ doc("col__definition_purpose") }}'
+      - name: definition_description
+        data_type: varchar
+        description: '{{ doc("col__definition_description") }}'
+      - name: definition_source_name
+        data_type: varchar
+        description: '{{ doc("col__definition_source_name") }}'
+      - name: definition_source_url
+        data_type: varchar
+        description: '{{ doc("col__definition_source_url") }}'
+      - name: definition_source_quote
+        data_type: varchar
+        description: '{{ doc("col__definition_source_quote") }}'
+      - name: grouping_source_name
+        data_type: varchar
+        description: '{{ doc("col__grouping_source_name") }}'
+        constraints:
+          - type: not_null
+      - name: grouping_source_url
+        data_type: varchar
+        description: '{{ doc("col__grouping_source_url") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - dbt_utils.expression_is_true:
+              name: https_only__dim__satellite_grouping__grouping_source_url
+              arguments:
+                expression: "like 'https://%'"
+      - name: satellite_count
+        data_type: integer
+        description: '{{ doc("col__satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: active_satellite_count
+        data_type: integer
+        description: '{{ doc("col__active_satellite_count") }}'
+        constraints:
+          - type: not_null
+      - name: flag_hosted_system
+        data_type: integer
+        description: '{{ doc("col__flag_hosted_system") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__satellite_grouping__flag_hosted_system
+              arguments:
+                values:
+                  - 0
+                  - 1
+                quote: false
       - name: inserted_date_time
         data_type: timestamp
         description: '{{ doc("col__inserted_date_time") }}'

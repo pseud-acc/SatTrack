@@ -154,6 +154,60 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
 
+  - name: int__spacetrack__gp_element_recent
+    description: "Tracking unit: the GP element sets the last runs kept in the orbit-history store (D-087 part (a)), one row per GP_ID, with an epoch inside the window fct__gp_element_history holds (var gp_element_history_days, 90 days). A GP_ID kept twice keeps its first run's row."
+    data_tests:
+      - model_health:
+          name: mh__int__spacetrack__gp_element_recent__pk_unique
+          arguments: {check: pk_unique, columns: [gp_id]}
+      - model_health:
+          name: mh__int__spacetrack__gp_element_recent__pk_not_null
+          arguments: {check: pk_not_null, columns: [gp_id]}
+    columns:
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+      - name: gp_id
+        description: '{{ doc("col__gp_id") }}'
+      - name: epoch
+        description: '{{ doc("col__epoch") }}'
+      - name: creation_date
+        description: '{{ doc("col__creation_date") }}'
+      - name: apoapsis
+        description: '{{ doc("col__apoapsis") }}'
+      - name: periapsis
+        description: '{{ doc("col__periapsis") }}'
+      - name: semimajor_axis
+        description: '{{ doc("col__semimajor_axis") }}'
+      - name: orbital_period
+        description: '{{ doc("col__orbital_period") }}'
+      - name: mean_motion
+        description: '{{ doc("col__mean_motion") }}'
+      - name: eccentricity
+        description: '{{ doc("col__eccentricity") }}'
+      - name: inclination
+        description: '{{ doc("col__inclination") }}'
+      - name: ra_of_asc_node
+        description: '{{ doc("col__ra_of_asc_node") }}'
+      - name: arg_of_pericenter
+        description: '{{ doc("col__arg_of_pericenter") }}'
+      - name: mean_anomaly
+        description: '{{ doc("col__mean_anomaly") }}'
+      - name: bstar
+        description: '{{ doc("col__bstar") }}'
+      - name: mean_motion_dot
+        description: '{{ doc("col__mean_motion_dot") }}'
+      - name: mean_motion_ddot
+        description: '{{ doc("col__mean_motion_ddot") }}'
+      - name: rev_at_epoch
+        description: '{{ doc("col__rev_at_epoch") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
+      - name: flag_from_gp_history
+        description: '{{ doc("col__flag_from_gp_history") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
 unit_tests:
   - name: ut__int__spacetrack__satellite_catalogue__orbit_class
     description: "Every edge of the five orbit classes and the highly elliptical flag (D-067; GCAT orbits.html): each boundary value and its neighbour, and NULL inputs."
@@ -229,3 +283,18 @@ unit_tests:
         - {tip_message_id: 7002, satcat_id: 50001, flag_high_interest: 0, flag_latest_message: 1}
         - {tip_message_id: 7003, satcat_id: 50002, flag_high_interest: null, flag_latest_message: 0}
         - {tip_message_id: 7004, satcat_id: 50002, flag_high_interest: null, flag_latest_message: 1}
+  - name: ut__int__spacetrack__gp_element_recent__first_kept_in_window
+    description: "One row per GP_ID: a GP_ID kept by two runs (possible after a failed run, D-087) keeps the first run's row; an element set whose epoch is older than the window, or without a GP_ID, is left out. Epochs far in the past and future keep the test independent of today's date."
+    model: int__spacetrack__gp_element_recent
+    given:
+      - input: ref('stg__orbit_history__spacetrack_gp')
+        rows:
+          - {gp_id: 1001, satcat_id: 25544, epoch: "2999-01-01 00:00:00", apoapsis: 424.2, periapsis: 414.8, _run_id: run_2026-12-13T091700Z, flag_from_gp_history: 0}
+          - {gp_id: 1001, satcat_id: 25544, epoch: "2999-01-01 00:00:00", apoapsis: 424.2, periapsis: 414.8, _run_id: run_2026-12-13T031700Z, flag_from_gp_history: 0}
+          - {gp_id: 1002, satcat_id: 25544, epoch: "2999-01-01 06:00:00", apoapsis: 424.1, periapsis: 414.7, _run_id: run_2026-12-13T091700Z, flag_from_gp_history: 0}
+          - {gp_id: 1003, satcat_id: 5, epoch: "2000-01-01 00:00:00", apoapsis: 3800.0, periapsis: 650.0, _run_id: run_2026-12-13T091700Z, flag_from_gp_history: 0}
+          - {gp_id: null, satcat_id: 5, epoch: "2999-01-01 00:00:00", apoapsis: 3800.0, periapsis: 650.0, _run_id: run_2026-12-13T091700Z, flag_from_gp_history: 0}
+    expect:
+      rows:
+        - {gp_id: 1001, satcat_id: 25544, _run_id: run_2026-12-13T031700Z}
+        - {gp_id: 1002, satcat_id: 25544, _run_id: run_2026-12-13T091700Z}

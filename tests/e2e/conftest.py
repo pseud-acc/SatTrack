@@ -167,7 +167,7 @@ def page(browser):
     context = browser.new_context(viewport={"width": 1366, "height": 900})
     context.route(re.compile(r"^(?!http://127\.0\.0\.1[:/]).*"), _offline)
     # Also kept for the viewer tests: every off-site request (from the page or its workers) and every CSP violation
-    # the page reports (window.__cspViolations; the policy is report-only, so nothing is blocked).
+    # the page reports (window.__cspViolations; the policy is enforced since roadmap 3.6, so each one was blocked).
     context.add_init_script(CSP_RECORDER)
     pg = context.new_page()
     pg.offsite = []

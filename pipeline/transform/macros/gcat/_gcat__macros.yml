@@ -10,6 +10,15 @@ macros:
       - name: type
         type: string
         description: "Target SQL type, e.g. double, integer."
+  - name: helper__classify_purpose_group
+    description: "Maps one GCAT mission category code to SatTrack's purpose group (D-088; the nine groups the owner set on 12 Dec 2026): Communications (COM), Navigation (NAV), Earth observation (IMG, IMG-R, EOSCI), Weather (MET, MET-RO), Science (AST, SCI, BIO, MGRAV, GEOD, PLAN), Technology (TECH, EDU, CAL), Defence (SIG, EW, WEAPON, TARG), Human spaceflight (SS), Other (INF, MISC, RB, RV). A code no line names gets `unnamed`; NULL stays NULL. GCAT's meaning of each code: https://planet4589.org/space/gcat/web/cat/pcols.html."
+    arguments:
+      - name: code
+        type: string
+        description: "SQL expression giving one mission category code, e.g. the lambda variable over mission_category_list."
+      - name: unnamed
+        type: string
+        description: "SQL expression returned for a code no line names. Default 'Other'; the warn test passes null to find such codes."
   - name: helper__clean_gcat_text
     description: "GCAT text cleaning (decision D1): trims, and treats '' and '-' (GCAT's 'no value') as NULL."
     arguments:

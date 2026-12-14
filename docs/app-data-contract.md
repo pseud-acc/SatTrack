@@ -20,6 +20,7 @@ to the same envelope.
 | `reentry_summary` | Feature | Re-entries per year by kind of object and how they came down, with the median time in orbit (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_launch_cohorts` | Feature | Objects by decade of launch: still in orbit, came down, ended another way (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_predictions` | Feature | Space-Track's re-entry forecasts (TIP messages) for objects forecast in the last 10 days | Whole file | **Published** (plan 7.5, D-076); no page reads it yet |
+| `groupings` | Feature | Every constellation and satellite system: kind, definition and source where its publisher gives one, member and working counts (CelesTrak groups and the ad-hoc seed, D-047) | Whole file | **Published** (plan 3.14b); no page reads it yet (the filter popovers and Explore pages follow the look refresh, #164) |
 | `zones` | Feature | Each time zone name with its principal place and coordinates (IANA Time Zone Database) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `places` | Feature | Cities and towns with country and population (Natural Earth's populated places) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `wmm` | Feature | The World Magnetic Model's coefficients (NOAA NCEI) | Whole file, with the Passes page | **Published** (plan 7.1, D-082 amended, D-083) |
@@ -277,6 +278,36 @@ element-set download: all of that object's messages, so a page can show how its 
 | `next_report_hours` | integer | yes | Hours to Space-Track's next report |
 | `flag_high_interest` | integer | yes | 1 when Space-Track marks the re-entry high interest |
 | `flag_latest_message` | integer | no | 1 for the object's latest message |
+
+## `groupings` (published, plan 3.14b)
+
+Every constellation and satellite system SatTrack shows (D-047), for the filter rows' definition and source popovers
+and the Explore pages. Key `["grouping_kind", "grouping_name"]` (a name is unique within its kind), schema 1, optional
+(rules above). Query: `analyses/app_export/app__groupings.sql`, reading the mart `dim__satellite_grouping`; contract:
+`app/contracts/groupings.schema.json`; reader: `app/core/groupings.py` (`load` returns `None` when the file is absent
+or unreadable, so a page leaves the definition out). `run_id` is the enrichment unit's run. Attribution: "Constellation
+groups: CelesTrak (Dr T.S. Kelso)", GCAT's citation (the working status) and a pointer to each record's own definition
+source; `caution` is `null` (no Space-Track field). About 20 to 30 records, sorted by kind, then name.
+
+**Definitions are only ever the publisher's.** A `manual` row (the ad-hoc seed `manual_satellite_grouping`: PlanetScope,
+Sentinel-1/2/3, GOES, JPSS, NavIC, QZSS, Copernicus Sentinels, MSAS, BDSBAS) carries the operator, purpose, a ~30-word
+description written from its publisher's page, and the page's name, link and a quote. A `celestrak` row (Starlink,
+GPS, Galileo and the rest) has all six `definition_*` fields `null`: CelesTrak publishes the group's title only, and
+SatTrack writes no definition of its own (CLAUDE.md; D-047). A dbt test holds this (`definition_only_on_manual_rows`).
+`grouping_source_name` and `grouping_source_url` are never null, so every grouping can say where it comes from.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `grouping_kind` | string | no | `constellation` (near-identical satellites working together) or `system` (non-identical) |
+| `grouping_name` | string | no | The name the objects dataset uses in `satellite_constellation_name` / `satellite_system_names`, e.g. `Starlink`, `GPS` |
+| `grouping_origin` | string | no | `celestrak` or `manual` |
+| `definition_operator`, `definition_purpose` | string | yes | Who runs it and what it is for, from its publisher; null for CelesTrak rows |
+| `definition_description` | string | yes | About 30 words written from the publisher's page; null for CelesTrak rows |
+| `definition_source_name`, `definition_source_url`, `definition_source_quote` | string | yes | The publisher, its https page and the words quoted from it; null for CelesTrak rows |
+| `grouping_source_name`, `grouping_source_url` | string | no | Who names or lists it: "CelesTrak (Dr T.S. Kelso)" and https://celestrak.org/NORAD/elements/ for CelesTrak rows, else the definition's publisher and page |
+| `satellite_count` | integer | no | Objects in the GP feed it names (for a system, primary and hosted together) |
+| `active_satellite_count` | integer | no | How many of those are working (`operational_status` Active, from GCAT) |
+| `flag_hosted_system` | integer | no | 1 for a system carried only as a guest payload (e.g. Search & Rescue (SARSAT), MSAS); 0 for every constellation |
 
 ## The reference datasets: `zones`, `places`, `wmm` (published, plan 7.1, D-082 amended 8 Dec 2026)
 

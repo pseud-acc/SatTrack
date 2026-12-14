@@ -79,6 +79,7 @@ The pipeline is separate from the app: its packages never reach Heroku (`.slugig
 |---|---|---|---|
 | 1 | Working copy | Copies `sattrack.duckdb` to `sattrack_build.duckdb` | — |
 | 2 | Ingest | Space-Track (GP + boxscore, and its TIP re-entry forecasts, appended by message ID: D-076), GCAT (9 TSV files, its code labels and its phase status codes), pycountry, geonames and CelesTrak's constellation groups are landed unchanged into `raw_*` schemas, each with load metadata; every call is logged to `audit.ingestion_call`. A copy of each raw table goes to `raw_history/` (Parquet, 90 days) | The dbt unit that needs the source is **held**; CelesTrak and the reference files never hold a unit (they keep their last copy) |
+| 2a | Orbit history | The GP element sets not kept before (by `GP_ID`) are written once, typed, to `orbit_history/` and added to `raw_orbit_history.spacetrack_gp`, the last 2 days that `fct__gp_element_history` (90 days) reads (D-087 part (a)) | A warning; holds no unit. The next run keeps the same sets again |
 | 2b | Source freshness | `dbt source freshness`, recorded in `audit.source_freshness` | Warn only |
 | 3 | dbt build | Two **swap units** in order: `tracking` (GP elements and re-entry forecasts → `marts_tracking`), then `enrichment` (GCAT + reference data → `marts`). Each is `dbt build --selector <unit>`, so its models and tests run together | A failing unit is held; enrichment is held whenever tracking fails |
 | 4 | Publish | A held unit's marts are restored from the live file, so it keeps its last good build | — |
@@ -108,7 +109,8 @@ Constellations and satellite systems combine these groups with GCAT's programme 
 sourced definitions CelesTrak lacks (`transform/seeds/manual_satellite_grouping.csv`, D-047).
 The stage reports `skipped` with the reason and never fails the run. A refusal that lasts 3 days shows as the
 `celestrak` source's freshness warning (emailed, D-037); a group CelesTrak lists that the config doesn't know is a
-warn-severity dbt check (`assert__stg__celestrak__gp_group_index__groups_in_config`). The shared HTTP rules live in
+warn-severity dbt check (`assert__stg__celestrak__gp_group_index__groups_in_config`); a GCAT mission category code that
+no purpose group names is another (`assert__int__jsr__satellite_status__mission_categories_in_purpose_group`, D-088). The shared HTTP rules live in
 `sattrack_ingest/celestrak.py`, for SupGP (plan 4.2) to reuse. After 3 consecutive failed Space-Track logins,
 runs stop trying to log in, so an unattended job can't get the account locked, and keep the last good tracking
 data until the counter in `audit.login_state` (ops database) is reset by hand.
@@ -133,12 +135,13 @@ Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipel
 │   ├── sattrack_build.duckdb    the run's working copy (renamed over the live file at the end)
 │   └── sattrack_ops.duckdb      permanent: Elementary results + audit.* run history
 ├── raw_history/<schema>/<table>/<run_id>.parquet    raw copies, kept 90 days
+├── orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet   each GP element set once, typed; never pruned (D-087)
 ├── app/
 │   ├── satcat_tle.csv           one row per tracked satellite with its element set (OMM + TLE; what the app plots)
 │   ├── last_data_update.csv     freshness rows: SpaceTrack_GP, GCAT
 │   ├── objects.json.br / .gz    the browser's objects dataset, pre-compressed (docs/app-data-contract.md); schema 5
 │   │                            adds GCAT's size and an estimated standard magnitude for the Passes page (D-084)
-│   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts, reentry_predictions (.json.br / .gz)
+│   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts, reentry_predictions, groupings (.json.br / .gz)
 │   │                            the other datasets; the three re-entry ones are optional (D-064)
 │   ├── zones, places, wmm (.json.br / .gz)   the Passes page's reference datasets (optional, D-082)
 │   └── manifest.json            rows, SHA-256 and as-of dates of every file above
@@ -147,7 +150,7 @@ Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipel
 └── logs/YYYY/MM/DD/<run_id>.log         run summary: command, stage results, mart row changes
 ```
 
-In production the same files are kept in S3 (`warehouse/`, `app/`, `reports/`, `raw_history/`, `logs/`); the
+In production the same files are kept in S3 (`warehouse/`, `app/`, `reports/`, `raw_history/`, `orbit_history/`, `logs/`); the
 run log goes to S3 only, never to the public Actions log. The workflow's last step prints a short public run report
 (result, stage statuses, names of checks not passing, data dates) and fails the job on any problem, so GitHub
 emails the owner: see `.github/scripts/pipeline_report.py`.

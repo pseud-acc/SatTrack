@@ -446,6 +446,69 @@ def test_raw_history_is_uploaded_write_once_even_for_a_held_build(env):
     assert f"raw_history/raw_spacetrack/gp/{run_id}.parquet" in env.s3.objects
 
 
+ORBIT_FILE = "spacetrack_gp/year=2026/month=11/run_2026-11-19T031752Z.parquet"
+
+
+def write_orbit_history(env, rel=ORBIT_FILE):
+    """What run_pipeline.py's orbit_history stage leaves: one write-once file under <data>/orbit_history/."""
+    f = env.data / "orbit_history" / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(b"PAR1 fake orbit history " + rel.encode())
+    return f
+
+
+class DenyOrbitHistory(FakeS3):
+    """The bucket as it is before the D-087 template change: the role may not write orbit_history/."""
+
+    def put_object(self, Bucket, Key, Body, **kw):
+        if Key.startswith("orbit_history/"):
+            raise _err("AccessDenied", "PutObject")
+        return super().put_object(Bucket, Key, Body, **kw)
+
+
+def test_orbit_history_is_uploaded_write_once_before_the_warehouse_even_for_a_held_build(env):
+    pull()
+    run_pipeline(env, status="error")
+    write_orbit_history(env)
+    push(exit_code=1)
+    assert f"orbit_history/{ORBIT_FILE}" in env.s3.objects
+    assert env.s3.writes.index(f"orbit_history/{ORBIT_FILE}") < env.s3.writes.index(state.OPS_KEY)
+
+
+def test_orbit_history_upload_is_create_only(env):
+    pull()
+    run_pipeline(env)
+    write_orbit_history(env)
+    env.s3.put_object(Bucket=BUCKET, Key=f"orbit_history/{ORBIT_FILE}", Body=b"already there")
+    before = env.s3.body(state.MANIFEST_KEY)
+    with pytest.raises(ClientError):
+        push()
+    assert env.s3.body(f"orbit_history/{ORBIT_FILE}") == b"already there"
+    assert env.s3.body(state.MANIFEST_KEY) == before        # nothing promoted: the next run keeps the sets again
+
+
+def test_orbit_history_is_skipped_with_a_warning_while_the_bucket_rule_is_missing(env, monkeypatch, capsys):
+    denying = DenyOrbitHistory()
+    denying.objects, denying._n = env.s3.objects, env.s3._n
+    monkeypatch.setattr(state, "s3", lambda: denying)
+    pull()
+    run_id = run_pipeline(env)
+    write_orbit_history(env)
+    write_orbit_history(env, "spacetrack_gp/year=2026/month=11/run_2026-11-19T091752Z.parquet")
+    assert push() == 0                                          # the run is not failed
+    assert not any(k.startswith("orbit_history/") for k in denying.objects)
+    assert denying.json(state.MANIFEST_KEY)["live"]["run_id"] == run_id   # everything else promoted as usual
+    printed = capsys.readouterr().out
+    assert printed.count("WARNING: not allowed to write orbit_history/") == 1
+
+
+def test_no_orbit_history_folder_uploads_nothing_there(env):
+    pull()
+    run_pipeline(env)
+    push()
+    assert not any(k.startswith("orbit_history/") for k in env.s3.objects)
+
+
 def test_run_metadata_comes_from_the_workflow(env, monkeypatch):
     monkeypatch.setenv("GITHUB_RUN_ID", "44419709887")
     monkeypatch.setenv("GITHUB_SHA", "a730304")

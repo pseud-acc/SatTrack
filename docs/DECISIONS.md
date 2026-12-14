@@ -48,6 +48,7 @@ Read the records a feature touches before scoping it.
 | [D-033](#d-033-filterable-fields-are-hand-picked-types-values-and-labels-generated-from-dbt) | Filterable fields are hand-picked; types, values and labels generated from dbt | Accepted | 2026-11-22 | [record](decisions/D-033-filter-spec-allowlist-generated-schema.md) |
 | [D-034](#d-034-one-set-of-conformance-cases-for-every-filter-spec-implementation) | One set of conformance cases for every filter spec implementation | Accepted | 2026-11-22 | [record](decisions/D-034-filter-spec-shared-conformance-cases.md) |
 | [D-035](#d-035-the-servers-sidebar-filters-the-objects-dataset-no-fallback) | The server's sidebar filters the objects dataset; no fallback | Accepted | 2026-11-22 | [record](decisions/D-035-sidebar-filters-the-objects-dataset.md) |
+| [D-036](#d-036-licence-agpl-30-only-with-a-contributor-agreement-signed-through-cla-assistant-lite) | Licence: AGPL-3.0-only, with a contributor agreement signed through CLA Assistant Lite | Accepted | 2026-12-13 | [record](decisions/D-036-licence-agpl-and-cla.md) |
 | [D-037](#d-037-pipeline-warnings-email-a-summary-without-failing-the-run) | Pipeline warnings email a summary without failing the run | Accepted | 2026-11-23 | [record](decisions/D-037-pipeline-warnings-email-without-failing.md) |
 | [D-038](#d-038-fetch-the-self-hosted-viewer-files-in-the-buildpacks-binpost_compile-hook) | Fetch the self-hosted viewer files in the buildpack's `bin/post_compile` hook | Accepted | 2026-11-24 | [record](decisions/D-038-vendor-fetch-in-post-compile-hook.md) |
 | [D-039](#d-039-celestrak-groups-at-most-once-a-day-and-no-request-for-20-hours-after-a-refusal) | CelesTrak groups: at most once a day, and no request for 20 hours after a refusal | Accepted | 2026-11-23 | [record](decisions/D-039-celestrak-group-fetch-cadence.md) |
@@ -568,6 +569,39 @@ At start-up the app builds a filter table from the `objects` dataset and the sid
 or bad dataset stops start-up with a `FATAL` log line (and fails CI's build check); there is no fallback. Rejected:
 renaming the CSV's columns until 3.6, and falling back to that. Merged only after production published `objects.json`.
 
+## D-036 Licence: AGPL-3.0-only, with a contributor agreement signed through CLA Assistant Lite
+**Status:** Accepted, 2026-12-13 (owner; roadmap 3.7, PR #165). **Component:** `LICENSE`, `NOTICE.md`,
+`THIRD_PARTY_NOTICES.md`, `CLA.md`, `CONTRIBUTING.md`, `.github/workflows/cla.yml`, the About page. Record:
+[D-036](decisions/D-036-licence-agpl-and-cla.md).
+
+**Context.** The repo had no licence, so the code was "all rights reserved"; `pyproject.toml` named MIT from an
+earlier version. The owner wants the code open, hosted forks to share their changes, and the option of other terms
+later (for example a paid tier) without asking every past contributor again.
+
+**Decision.** Code AGPL-3.0-only ("Copyright (C) 2026 Francis Obiora Nwobu", `SPDX-License-Identifier:
+AGPL-3.0-only` in the README and `NOTICE.md`, no per-file headers); the About page links to the source of the
+running commit (section 13). Documentation CC BY 4.0; third-party material and data keep their own terms. Outside
+contributors sign `CLA.md`, the Harmony Individual CLA v1.0 with outbound Option Five ("any licence", while the
+contribution also stays under the licence in use when it was submitted), adapted under CC BY 3.0, governing law
+England and Wales. Signing through CLA Assistant Lite, pinned to v2.6.1's commit
+`ca4a40a7d1004f18d9960b404b97e5f30a505a08`, signatures on the unprotected orphan branch `cla-signatures`. No company
+CLA for now (employer approval under section 3(c)) and the bot's record as the signature: both **revisit before any
+licence sale**, as is a lawyer's review of the agreement.
+
+**Why.** AGPL is the copyleft that reaches a hosted service. Harmony Option Five states the relicensing right in
+words and promises the AGPL version stays; the Apache ICLA is written for the ASF and relicenses only implicitly.
+
+**Rejected.** MIT or Apache-2.0 (closed hosted copies allowed); GPL-3.0 (no hosted-copy obligation); a DCO (no
+relicensing right); cla-assistant.io (third-party app with repo access, signatures outside the repo).
+
+**Consequences.** No outside PR merges until the CLA check passes; the owner makes it required after merge. The
+workflow needs two owner-approved exceptions before it can run: `pull_request_target` (the only trigger that gives
+fork PRs the write token the action needs; the job never checks out PR code) and `contributor-assistant/github-action`
+on the repo's Actions allow-list. The action is archived: if it breaks, fork it or move to cla-assistant.io.
+
+**Evidence.** AGPL text from gnu.org (sha256 in the record); Harmony and Apache texts; CLA Assistant Lite README;
+the repo's Actions settings; PyPI and Cesium licence metadata in `THIRD_PARTY_NOTICES.md`; `tests/app/test_pages.py`.
+
 ## D-037 Pipeline warnings email a summary without failing the run
 **Status:** Accepted, 2026-11-23. **Component:** the run report and the `notify` job in `pipeline.yml`.
 
@@ -647,7 +681,7 @@ details.
 **Consequences.** The index title parser is tested on a trimmed copy of the live page (23 Nov 2026, run 45099334610).
 
 ## D-041 Security headers ship with the viewer flag; Cesium needs a decision before the CSP is enforced
-**Status:** Accepted, 2026-11-24 (owner; B chosen after a prototype); headers on every response since D-080. **Component:** response headers
+**Status:** Accepted, 2026-11-24 (owner; B chosen after a prototype); headers on every response since D-080; enforced since roadmap 3.6 (13 Dec 2026; the USGS tile host dropped; see the record). **Component:** response headers
 (`app/core/viewer.py`) and `vendor/cesium.lock`.
 
 **Context.** 3.2 asks for a report-only CSP (`'self'`, `worker-src 'self'`, no `'wasm-unsafe-eval'`) and HSTS. The
@@ -1790,8 +1824,10 @@ type and end, date precisions, and a draft per-object dataset of 71,886 records 
 of JSON to parse); a monthly aggregate 0.27 MB (in the record).
 
 ## D-087 Orbit history per satellite: keep element sets from every run, and backfill once from Space-Track's gp_history
-**Status:** Proposed, 2026-12-12; the owner decided choices 1 to 6 and the sequencing the same day (below); the app's
-history-file design is its own later decision; the record as a whole is not yet accepted.
+**Status:** Accepted (13 Dec 2026, owner). Proposed 2026-12-12; the owner decided choices 1 to 6 and the sequencing
+the same day, and the mart and the backfill choices on 13 Dec 2026 (below). Part (a), the forward capture, is merged
+in PR #160; part (b), the backfill, is PR #161 (run locally on samples; the owner runs the full backfill, and the S3
+upload waits for its summary). The app's history-file design is its own later decision.
 **Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
 Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off).
@@ -1820,6 +1856,35 @@ a later gap-fill is treated as not allowed, so gaps are permanent.
 Stopgap: raise the `RawHistoryDays` stack parameter so the oldest raw GP copies do not expire while the store is
 built (applied 12 Dec 2026, 91 to 400), and lower it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
 
+Mart (owner, 13 Dec 2026): "90 days, full kept columns": `fct__gp_element_history`, one row per kept element set
+(`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`.
+
+**Part (a) as built (PR #160).** Each run writes the sets not kept before to
+`orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet` (write-once, folders by the run's UTC month, so a
+finished month is never touched again). "Not kept before" comes from a list of the last stored landing's GP_IDs in
+the warehouse (`ingest_state.orbit_history_seen_gp_id`), replaced only after the file is written and read back, so a
+failure repeats sets (harmless, readers de-duplicate on `GP_ID`) and never skips them. The same rows go to
+`raw_orbit_history.spacetrack_gp` (last 2 days), the source of the incremental mart (`delete+insert` by `gp_id`,
+`full_refresh: false`, a post-hook trims the window). The state script uploads the folder create-only before the
+warehouse, and skips it with a warning while the bucket rule is missing. Template change (not deployed): write and
+read on `orbit_history/*`, read on `source_archive/spacetrack_gp_history/*`, a lifecycle rule with only a 1-day
+noncurrent expiry; cfn-lint passes. Sizes (measured 58 to 66 bytes a row): the store about 2.1 GB a year; the 90-day
+mart about 490 MB (estimated), which passes the record's 250 MB warehouse trigger: put to the owner.
+
+**Part (b) as built (PR #161; run locally, nothing uploaded).** `pipeline/scripts/backfill_gp_history.py`, by hand, on
+a local copy of `source_archive/spacetrack_gp_history/`: checks `SHA256SUMS` first, reads the 29 separately fetched
+yearly files (all of `TLEs.zip`'s inner zips are damaged), checksums every TLE line, keeps objects in orbit today (from
+a given GP landing), keys rows by (`NORAD_CAT_ID`, `EPOCH`) with a checksummed set first, then the later set in file
+order, winning, and writes the
+capture's schema to `orbit_history/spacetrack_gp_history/year=YYYY/month=MM/<run_id>.parquet` (epoch month),
+`GP_ID` and `CREATION_DATE` NULL, `flag_from_gp_history` true. Owner, 13 Dec 2026, on the derived fields: "Compute
+them, flagged": Space-Track's FAQ formulas (mu 398600.4418, Earth radius 6378.135 km) match GP's values to its printed
+rounding (mean difference 0.00025, at most 0.001 km below 10,000 km semi-major axis, 0.043 km above 50,000 km, on
+358,231 GP rows). Sets in the archive's padded layout (68 characters, no checksum) are kept, flagged
+`flag_without_checksum`, `REV_AT_EPOCH` NULL, a checksummed set winning over a padded one on the same key (owner,
+13 Dec 2026, decision 13; `--reject-padded` opts out). The run is resumable, one unit per source file. Analyst objects
+(NORAD 80000 to 89999, numbers reused by Space-Track) are left out of its scope (owner, 13 Dec 2026, decision 14).
+
 **Still open.** The design of the app's history file: its own later decision.
 
 **Why.** Element sets not kept cannot be fetched again. All history inside the warehouse would be uploaded whole
@@ -1838,6 +1903,60 @@ new element set in the 6 hours before a run, about 90% in 24 hours; `ELEMENT_SET
 row. Space-Track's public pages read 12 Dec 2026. Sizes per year and all costs are estimates. The archive as the
 owner downloaded it on 12 Dec: 29 yearly zips (2004 to 2025) of two-line element text, without `GP_ID`; 14 arrived
 truncated and are being fetched again one at a time. Not verified: S3's price (in the record).
+
+## D-088 Purpose groups: nine broad purposes from GCAT's mission category, for satellites and for fleets
+**Status:** Accepted (owner, 13 Dec 2026); the owner decided the groups, the rules around them and the choices the
+record first left open on 12 Dec 2026 (below), and accepted the record as a whole on 13 Dec 2026. PR #154.
+**Component:** pipeline: the macro `helper__classify_purpose_group`, `int__jsr__satellite_status`, a new
+`int__xsrc__satellite_grouping_purpose`, new columns on `dim__satellite_constellation`, `dim__satellite_system` and
+`fct__satellite_master`. No app dataset changes. Record: [D-088](decisions/D-088-fleet-purpose-groups.md).
+Roadmap 3.20. D-047 is not changed.
+
+**Context.** The Fleets menu (3.19) lists fleets (constellations and satellite systems) by purpose. The pipeline had
+no purpose for a fleet, only GCAT's mission category per satellite: "It describes the general purpose of the
+satellite. A satellite may have one or two categories" (25 codes).
+
+**Owner's decisions (12 Dec 2026).** Purpose comes from GCAT's mission category. Nine groups: Communications (COM),
+Navigation (NAV), Earth observation (IMG, IMG-R, EOSCI), Weather (MET, MET-RO), Science (AST, SCI, BIO, MGRAV, GEOD,
+PLAN), Technology (TECH, EDU, CAL), Defence (SIG, EW, WEAPON, TARG), Human spaceflight (SS), Other. Defined in dbt,
+with a warning test for codes in no group. Communications stays one group. Hosted systems (e.g. SARSAT) are listed
+apart and kept out of the groups. The menu lists fleets with 10 or more working satellites; counts are working
+satellites. No hand-kept list of fleets; unknown codes fall to Other. Then, on the record's open choices: "First
+listed decides" (each satellite counts once for its fleet, under the first category GCAT lists); the fleet's group
+is a column on the two dims, `majority_purpose_group`; per satellite "Yes, as a list"; marts only, no app dataset
+change. Not an explicit decision: GCAT's codes INF, MISC, RB and RV are named in the rule as Other (proposed; the
+owner was told and did not object).
+
+**Decision.** One explicit `case` in a macro maps a code to a group. Each satellite gets `purpose_group_names`, a
+list: the group of each of its categories, in GCAT's order, each once (`COM/MET-RO` is Communications and Weather).
+Each constellation and system gets its working and inactive counts, `majority_purpose_group` (the group most working
+satellites are in, each counted once under its first-listed category), a runner-up and a tie flag; a system gets
+`flag_hosted_system` (no member has it as its primary system) and, when hosted, no group. A tie goes to the group
+more satellites name in any category, then by name. "First listed decides" is SatTrack's rule, not GCAT's: GCAT's
+page (Release 1.8.9, read 12 Dec 2026) says only that two categories are "concatenated with a slash between them",
+with nothing on their order.
+
+**Why.** On the measured build every fleet that is not hosted has all its working satellites in one group; only QZSS
+names two (each satellite is `NAV/COM`). Counting every category ties it 6 to 6 and an alphabetical tie-break calls
+it Communications; the first-listed rule calls it Navigation with no tie. GCAT writes `NAV/COM` 38 times and
+`COM/NAV` never. The list keeps what the single value would lose: Weather is 220 working satellites by the list
+against 157 by first-listed category (Spire's 61 `COM/MET-RO` satellites).
+
+**Rejected.** A hand-written purpose per fleet (the seed's `definition_purpose` covers 11 groupings only); a mapping
+model (breaks the bouncer's lineage rules; the master is at its six-parent limit); a split of Communications; ties
+by alphabet, by a fixed order, or left without a group; one group per satellite on the master; an app dataset change
+now.
+
+**Consequences.** Contract changes on three marts (+1, +6, +7 columns); the app exports are unaffected. Counts by
+group from the list add up to more than the number of satellites. A new GCAT code never fails a build: Other, plus
+an emailed warning. Two error-level tests keep the fleet counts equal to the master's. Six of the nine groups have
+no fleet of 10 or more today (Communications 8, Navigation 4, Earth observation 2, plus SARSAT as a hosted system).
+
+**Evidence.** Local build on a copy of the 7 Dec 2026 warehouse (GCAT files of 27 Nov 2026; 16,619 working payloads,
+132 with two categories, 129 in two groups): every new model and test passed; the one error and 15 skips come from a
+table that copy predates. `dbt parse`, dbt-bouncer (3,575 checks) and the pipeline pytest suites passed. Code
+meanings are GCAT's text as landed on 27 Nov, and match the live page read on 12 Dec 2026. Not verified: a build on
+today's warehouse.
 
 ## D-089 Each pull request that visitors would notice sets its own version; no "Unreleased" section
 **Status:** Accepted, 2026-12-12 (owner): the rule, and four follow-up points answered the same day (below).
