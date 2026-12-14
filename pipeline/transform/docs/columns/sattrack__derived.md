@@ -270,12 +270,6 @@ Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentr
 Source: SatTrack-derived: see `sattrack_ingest.orbit_history`, `stg__orbit_history__spacetrack_gp`, `int__spacetrack__gp_element_recent`, `fct__gp_element_history`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 20).
 {% enddocs %}
 
-{% docs col__flag_without_checksum %}
-1 when the element set came from a line of Space-Track's `gp_history` archive with no checksum digit (its padded layout), so it could not be checked for corruption and its revolution number is left blank. E.g. 1 for the 4 May 2001 set of NORAD 20550 in tle2004_1of8; 0 for every GP set.
-
-Source: SatTrack-derived: see `sattrack_ingest.tle_format`, `sattrack_ingest.orbit_backfill`, `sattrack_ingest.orbit_history`, `stg__orbit_history__spacetrack_gp`. Inputs: Space-Track https://www.space-track.org/documentation, FAQ "Do all ELSETs have checksums?" (D-087).
-{% enddocs %}
-
 {% docs col__flag_gcat_active %}
 GCAT's view of whether a payload is working: still operating or marked active, and not a zombie. Derived by SatTrack from GCAT psatcat and currentcat. E.g. 1 for the ISS Zarya module.
 
@@ -450,6 +444,12 @@ Source: SatTrack-derived: see `int__celestrak__space_station`, `fct__satellite_m
 Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
+{% docs col__flag_without_checksum %}
+1 when the element set came from a line of Space-Track's `gp_history` archive with no checksum digit (its padded layout), so it could not be checked for corruption and its revolution number is left blank. E.g. 1 for the 4 May 2001 set of NORAD 20550 in tle2004_1of8; 0 for every GP set.
+
+Source: SatTrack-derived: see `sattrack_ingest.tle_format`, `sattrack_ingest.orbit_backfill`, `sattrack_ingest.orbit_history`, `stg__orbit_history__spacetrack_gp`. Inputs: Space-Track https://www.space-track.org/documentation (Batch 20).
+{% enddocs %}
+
 {% docs col__gcat_launch_date_end %}
 Start, end and precision of the GCAT date range of `gcat_launch_date` (GCAT satcat `LDate`), by the Vague Date rule of batch 8 #24. NULL when blank. E.g. the ISS Zarya module: 1998-11-20 to 1998-11-21, `day`.
 
@@ -484,6 +484,24 @@ Source: SatTrack-derived: see `manual_satellite_grouping`, `stg__sattrack__manua
 The name SatTrack shows for a constellation or system: CelesTrak's group title without "Operational", or a manual row's name. E.g. "GPS" for CelesTrak's `gps-ops` ("GPS Operational"); "PlanetScope".
 
 Source: SatTrack-derived: see `manual_satellite_grouping`, `int__celestrak__satellite_group_membership`, `int__xsrc__satellite_grouping_purpose`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
+{% enddocs %}
+
+{% docs col__grouping_origin %}
+Where a constellation or system comes from: `celestrak` (CelesTrak's groups) or `manual` (SatTrack's short seed for ones CelesTrak lacks, each with its publisher's quote). E.g. `celestrak` for Starlink; `manual` for GOES.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+{% enddocs %}
+
+{% docs col__grouping_source_name %}
+Who names or lists the constellation or system: CelesTrak for its groups, else the publisher of the manual row's page. E.g. "CelesTrak (Dr T.S. Kelso)" for Starlink; "European Space Agency (ESA)" for Sentinel-2. Never NULL.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
+{% enddocs %}
+
+{% docs col__grouping_source_url %}
+The page that names or lists the constellation or system: CelesTrak's element-set index page for its groups, else the manual row's publisher page. E.g. https://celestrak.org/NORAD/elements/ for GPS; https://www.nesdis.noaa.gov/our-satellites/currently-flying/geostationary-satellites for GOES.
+
+Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
 {% enddocs %}
 
 {% docs col__in_orbit_count %}

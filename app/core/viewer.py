@@ -8,7 +8,8 @@
   (Brotli or gzip, as for the data files), with year-long immutable caching (the folders are versioned). If the files
   are missing or don't verify, the log says why and the globe's pane says the map is unavailable (viz_globe.py); the
   rest of the site, the filters and the list work as usual (D-080).
-- Security headers (proposed D-038): a report-only Content-Security-Policy and HSTS on every response.
+- Security headers (proposed D-038): an enforced Content-Security-Policy (D-041, roadmap 3.6) and HSTS on every
+  response.
 - HTTPS redirect (every request; proposed D-074): plain HTTP, as Heroku's router reports it in X-Forwarded-Proto, is
   redirected to the same URL over HTTPS.
 """
@@ -42,16 +43,16 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 HSTS = "max-age=86400"
 
 # Third parties the page shell loads: Google Analytics (run_app.py index_string). The USGS tile host
-# (basemap.nationalmap.gov) was the Plotly 2D map's, which roadmap 3.6 removed (D-080); nothing loads from it any more,
-# and it leaves the policy when the policy is enforced (a separate decision, D-041). Styles, fonts and icons are all
+# (basemap.nationalmap.gov), the Plotly 2D map's, left the policy when it was enforced (roadmap 3.6, D-041; the map
+# went in D-080). Styles, fonts and icons are all
 # served by the app since roadmap 3.12 (D-044): no CSS or font host is allowed. The viewer itself needs none of them.
 SHELL_THIRD_PARTIES = {
     "script-src": ["https://www.googletagmanager.com"],
     "style-src": [],
     "font-src": [],
-    "img-src": ["https://www.googletagmanager.com", "https://*.google-analytics.com", "https://basemap.nationalmap.gov"],
+    "img-src": ["https://www.googletagmanager.com", "https://*.google-analytics.com"],
     "connect-src": ["https://www.googletagmanager.com", "https://*.google-analytics.com",
-                    "https://*.analytics.google.com", "https://basemap.nationalmap.gov"],
+                    "https://*.analytics.google.com"],
 }
 
 
@@ -235,12 +236,14 @@ def inline_script_hashes(app):
 
 
 def content_security_policy(app):
-    """The report-only policy (D-041): same origin for everything the viewer uses ('self', worker-src 'self'), plus
+    """The enforced policy (D-041, roadmap 3.6): same origin for everything the viewer uses ('self', worker-src 'self'), plus
     'wasm-unsafe-eval' for the small WebAssembly modules Cesium compiles at load (and satellite.js's WASM engine in
     roadmap 3.11), and no 'unsafe-eval' (vendor/cesium.lock patches Cesium's one eval). Plus the page shell's existing
-    third parties (SHELL_THIRD_PARTIES). Still report-only: enforcing it is a separate decision (roadmap 3.6); the
-    Plotly 2D map and its blob: workers are gone since D-080. Styles allow 'unsafe-inline' because Dash components
-    write style attributes and <style> elements."""
+    third parties (SHELL_THIRD_PARTIES). Enforced since roadmap 3.6, once the Plotly 2D map and its blob: workers
+    went (D-080). Styles allow 'unsafe-inline' because Dash components write style attributes and <style> elements
+    (React's style prop and dcc components' own CSS); scripts never do: inline scripts are allowed by hash only.
+    There is no report endpoint (D-041): a blocked resource shows in the browser console, and the browser tests fail
+    on any violation."""
     third = SHELL_THIRD_PARTIES
     directives = {
         "default-src": ["'self'"],
@@ -260,12 +263,12 @@ def content_security_policy(app):
 
 
 def register_security_headers(app):
-    """Content-Security-Policy-Report-Only and HSTS on every response (proposed D-038)."""
+    """Content-Security-Policy (enforced, D-041) and HSTS on every response (proposed D-038)."""
     policy = content_security_policy(app)
 
     @app.server.after_request
     def add_security_headers(response):
-        response.headers.setdefault("Content-Security-Policy-Report-Only", policy)
+        response.headers.setdefault("Content-Security-Policy", policy)
         response.headers.setdefault("Strict-Transport-Security", HSTS)
         return response
 
