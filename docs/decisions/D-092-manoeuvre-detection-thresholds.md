@@ -1,7 +1,8 @@
 # D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
 
-**Status:** Proposed (13 Dec 2026; the owner has not seen it) · **Date:** 2026-12-13 · **PRs:** #170 (record and
-an analysis script only; no app or pipeline change)
+**Status:** Proposed (13 Dec 2026; re-run on the full backfill 14 Dec 2026, see "Full-backfill re-run"; the owner
+has not seen it) · **Date:** 2026-12-13 · **PRs:** #170 (record and an analysis script only; no app or pipeline
+change)
 **Component:** a future dbt model over the orbit history store of D-087 (`orbit_history/spacetrack_gp_history/` and
 the forward capture), the height chart on the record card, a recent-manoeuvres list under Events, per-fleet
 activity (7.13), the Search or ask metric entries (6.0a) · **Tier:** full (the rule decides what SatTrack publicly
@@ -114,7 +115,9 @@ also fires on an inclination step above its calibrated value.
 | C3 | persistence 3, step > a fixed height per class, calibrated |
 | R | LEO only: the rolling trend in a rises faster than a calibrated rate (continuous low-thrust raising, which a step test cannot see because the trend absorbs it) |
 
-**Calibrated values, 2019** (k and q are multipliers; t3 in metres; ti3 in degrees; rise in m/day):
+**Calibrated values, 2019** (k and q are multipliers; t3 in metres; ti3 in degrees; rise in m/day). *These and the
+event rates below came from an approximate percentile (DuckDB's `approx_quantile`), which the re-run found to be
+wrong at the 99.99th percentile and not repeatable; exact values are under "Full-backfill re-run".*
 
 | Class | Calibration objects | k3 | q3 | t3 | ti3 | rise |
 |---|---|---|---|---|---|---|
@@ -150,6 +153,8 @@ Reading it:
 - **A rough precision** (1 minus false rate over payload rate, assuming payloads are as noisy as debris; in LEO
   they are quieter) for K3: LEO < 650 km 97%, GEO 95%, HEO 93%, LEO 1000-2000 km 81%, LEO 650-1000 km 74%,
   **MEO about 0%** (the payload rate is no higher than the false rate).
+- *The precision figures in this list and the Q3 finding below were measured with the approximate percentile; see
+  "Full-backfill re-run" for the exact ones (650-1000 km 93%, 1000-2000 km 75%; Q3 finds 8 of the ISS's 9).*
 - **Q3 is blind to busy satellites**: an object that manoeuvres often has manoeuvres in its own 99th percentile
   (the ISS's q99 is 224 m), so its threshold rises over them (3 of the ISS's 9 large reboosts found).
 - **C3 misses small manoeuvres on quiet objects**: one height per class (1.7 km at 650-1000 km) is set by the
@@ -186,12 +191,135 @@ a step test (K3: 4 events) and caught by R.
 manoeuvre (ESA's Aeolus avoidance of 2 Sep 2019 is a known case, but Aeolus re-entered in 2023 and is not in the
 store's scope). The 2001 sample has no published dates checked.
 
+## Full-backfill re-run (14 Dec 2026)
+**What was run.** The same script on the finished store (`orbit_history/spacetrack_gp_history/`, run
+`backfill-gp_history-2026-12-13`: 164,546,557 element sets, 28,128 objects, epochs 1959-2025), **every year 1959 to
+2025, every object, no sampling**, DuckDB at 1 GB and 2 threads, object types from the 28 Nov 2026 warehouse.
+Compute: 48 min for the 67 years (no year over 4 min), plus 8 min of reruns after two fixes: exact calibration
+(below), and 2025 (16.2 M sets, 3.3 min), whose per-object medians ran out of memory until done in buckets. 2019 now has 6,016,002 sets (the sample had 6,005,471), so the 2019 changes
+below come from the method fix, not from new data.
+
+**A method fix changes the thresholds.** The calibration took the 99.99th percentile with an approximate
+algorithm (`approx_quantile`). Checked against the exact value (`quantile_cont`) on 2019, it was wrong by up to 47
+times and gave a different answer on each run: 650-1000 km k3 was 3,598 in the sample, then 3,651, 2,077 and 2,083
+on three runs over the same full-store data, and is **78 exactly**. A threshold must be exact and repeatable (the pipeline is deterministic),
+so the script now uses exact percentiles, one orbit class at a time to stay inside the memory limit. Every figure
+in this section is exact.
+
+**2019, earlier (approximate) against now (exact).** Events per object-year under K3; precision as defined above
+(1 minus false rate over payload rate).
+
+| Class | k3 earlier / now | Held-out false, earlier / now | Payload, earlier / now | Precision, earlier / now |
+|---|---|---|---|---|
+| LEO < 650 km | 48 / 36 | 0.053 / 0.099 | 1.78 / 2.08 | 97% / 95% |
+| LEO 650-1000 km | 3,598 / 78 | 0.033 / 0.078 | 0.126 / 1.08 | 74% / **93%** |
+| LEO 1000-2000 km | 150 / 107 | 0.038 / 0.054 | 0.205 / 0.213 | 81% / 75% |
+| MEO | 232,981 / 224,716 | 0.049 / 0.049 | 0.041 / 0.041 | ~0% / below 0 |
+| GEO | 149 / 120 | 0.17 / 0.20 | 3.41 / 4.11 | 95% / 95% |
+| HEO | 8,732 / 999 | 0.063 / 0.089 | 0.89 / 1.10 | 93% / 92% |
+
+The lower 650-1000 km multiplier finds about 8 times as many payload events at a little over twice the false rate,
+so that class passes 90% in 2019. 2001 on the full store (2,592,420 sets, 6,600 objects, 52.9% padded) against the
+sample: K3 held-out false 0.068 (sample 0.025) at 650-1000 km, 0.065 (0.029) at 1000-2000 km, 0.024 (0.012) in GEO,
+0.27 (0.17) in HEO; t3 371 m (654 m) and 702 m (847 m).
+
+**Known cases, re-checked (2019).**
+- ISS: K3 still finds **all five** PIMS reboost days, with the same windows and sizes as the table above; 12 K3
+  events in 2019 (earlier 11; the new one is a 39 m drop on 30 Jun, unexplained, like 22 Apr and 3 Sep). C3 gives
+  24 ISS events, most of the extra ones steps of 30 to 90 m.
+- **Q3 is no longer blind to the ISS:** with exact values it finds 8 of the 9 large reboosts (all but 7-9 Nov),
+  against 3 earlier. The reason given for rejecting option C rested on the approximate threshold.
+- Starlink, November 2019 launch: R still finds all 11 satellites (25 events); K3 finds 8 events on 6 of them
+  (earlier 4 on 4).
+- No other published manoeuvre was checked; 2020-2025 have none checked.
+
+**Across 2004-2025** (the backfill years D-087 targets; 22 years, per-year calibration as proposed):
+
+| Class | Calibration objects (2004 → 2025) | k3, lowest to highest | Years with at least 100 calibration objects | Years at 90% precision or more | Years with held-out false rate above 0.1 |
+|---|---|---|---|---|---|
+| LEO < 650 km | 50 → 336 | 12 to 5,038 | 8 (2018 on) | 14 | 11 |
+| LEO 650-1000 km | 907 → 3,242 | 43 to 119 | 22 | 11 (every year 2015-2025) | 0 |
+| LEO 1000-2000 km | 922 → 1,248 | 49 to 143 | 22 | 5 (2010, 2021-2023, 2025) | 1 |
+| MEO | 52 → 99 | 34 to 347,500 | 1 (2024) | 6 | 8 |
+| GEO | 94 → 198 | 58 to 10,130 | 19 (2007 on) | 21 | 5 |
+| HEO | 302 → 801 | 244 to 1,401 | 22 | 9 | 8 |
+
+Reading it:
+- **The per-class multiplier is stable where the calibration set is large** (650-2000 km: k3 between 43 and 143 in
+  every year) and **jumps by orders of magnitude where it is small** (LEO < 650 km 5,038 in 2018; GEO 10,130 in 2015;
+  MEO up to 347,500): a 99.99th percentile of a few tens of thousands of steps is set by a handful of steps, often
+  one object. In such a year the rule goes nearly blind (LEO < 650 km 2018: 0.28 payload events per payload-year
+  against 2.1 in 2019).
+- **LEO < 650 km** passes 90% precision in most years, but has fewer than 100 calibration objects before 2018 (it
+  fails closed there under item 4 of the Decision), and its held-out false rate is above the record's 0.1 trigger in
+  11 of 22 years, including 2020 (0.14), 2021 (0.18), 2024 (0.11) and 2025 (0.11). That revisit trigger fires.
+- **650-1000 km reaches 90% in every year from 2015 with the per-year multiplier**; before 2015 it never does
+  (29% to 89%).
+- **1000-2000 km** reaches 90% in 5 years only; a higher multiplier helps (next table).
+- **MEO** still cannot be shown: the false rate is above 0.1 in 8 years, and 0.51 to 0.83 per object-year in 2021,
+  2022, 2024 and 2025, at or above the payload rate. Not explained.
+- **GEO** passes in 21 of 22 years and HEO in 9 (most of 2015-2025).
+- The literature's |z| > 5 (rule A) gives **0.9 to 23.6 false events per object-year** on held-out debris across
+  the 22 years and six classes. Still unusable.
+
+**One multiplier for all years (tested, not proposed yet).** Since sigma is per object and already follows the solar
+cycle (LEO < 650 km median sigma: 0.21 m in 2018, 26 m in 2022), a multiplier pooled over 2004-2025 was tried: exact
+99.99th percentile over all even-numbered debris and rocket bodies of the 22 years, per class (k: LEO < 650 km 55,
+650-1000 km 73, 1000-2000 km 97, MEO 351, GEO 315, HEO 577; inclination value pooled the same way). Events per
+object-year, mean over the 22 years:
+
+| Class | k | Mean held-out false | Highest year | Mean payload | Years at 90% or more |
+|---|---|---|---|---|---|
+| LEO < 650 km | pooled 55 | 0.093 | 0.30 | 1.19 | 14 |
+| LEO < 650 km | 200 | 0.072 | 0.28 | 0.71 | 15 |
+| LEO 650-1000 km | pooled 73 | 0.073 | 0.21 | 0.66 | 11 (2015-2025) |
+| LEO 650-1000 km | 200 | 0.049 | 0.20 | 0.35 | 10 |
+| LEO 1000-2000 km | pooled 97 | 0.059 | 0.19 | 0.39 | 7 |
+| LEO 1000-2000 km | 500 | 0.038 | 0.18 | 0.21 | **11 (2015-2025)** |
+| MEO | pooled 351 | 0.111 | 0.44 | 0.33 | 9 |
+| GEO | pooled 315 | 0.053 | 0.36 | 1.15 | 20 |
+| GEO | 500 | 0.034 | 0.13 | 0.75 | 21 |
+| HEO | pooled 577 | 0.093 | 0.24 | 0.49 | 9 |
+
+- A pooled multiplier does as well as yearly ones where the yearly ones are stable, and removes the blind years
+  (GEO 20 years at 90% against 18 with at least 100 calibration objects per year).
+- **The multiplier asked for in the earlier text** (650-2000 km at 90%): 650-1000 km needs none higher than its own
+  (73 pooled, 43-119 yearly), and passes 2015-2025; 1000-2000 km needs about **500**, and then passes every year
+  2015-2025. **No multiplier reaches 90% in either band before 2015**: raising k lowers the payload rate faster
+  than the false rate.
+- **The false rate has a floor that k does not lower** (in LEO about 0.04-0.07 per object-year at k = 20,000): what
+  remains is the inclination test (calibrated separately) or steps beyond 20,000 sigma (cross-tagging, refits); the
+  two were not split.
+
+**New caveats.**
+- **Low-thrust rule R**: the calibrated "rise" below 650 km is negative in 2013-2015 and 2022-2025 (-2.9 m/day in
+  2024: in a solar maximum every debris object decays). R then fires on any satellite that holds its height, so
+  payloads below 650 km get 12.7 to 20.2 R events per payload-year in 2022-2025 (Starlink keeping station against
+  drag), at a held-out false rate of 0 to 0.09. R needs a floor, for example a rise above zero, or above the
+  object's own decay; not yet measured.
+- **Padded sets** (D-087) are only in some years: 41.9% of 2004's sets, none in 2005-2014, 29.9-75.4% in 2015-2020,
+  none in 2021-2025 (and 52.9% of 2001). Padded pairs were not noisier than checked ones where both exist (LEO debris
+  and rocket bodies, 99.9th percentile of the change: 2004 padded 64 m, checked 95 m; 2019 padded 12 m, checked
+  171 m). Same caution as before: the groups are not like for like.
+- **Sets without a checksum that are not in the padded layout** are not in the store: the backfill rejected them
+  (36,118 in scope, run report). Their effect is a few missing sets, not measured here.
+- **Sparse years**: 2013 and 2014 have about 2.2 to 2.4 M sets against 4.0 M in 2012, a median gap of 36 h (90th
+  percentile 71 h) against about 21 h, and per-object sigma 3 to 5 times higher in LEO. Three later sets then span
+  about 4.5 days, not 2.
+- **Early decades**: a class-year first has 100 calibration objects in 1971 (1000-2000 km), 1973 (650-1000 km),
+  1984 (HEO), 2007 (GEO), 2018 (LEO < 650 km) and 2024 (MEO, 100 exactly). Before then, under item 4, nothing is
+  published; with a pooled multiplier the per-object sigma still needs 30 pairs per object. The store holds only
+  objects in orbit today, so early low orbits are almost empty (LEO < 650 km: 1 calibration object in 1970, 20 in
+  1985, 44 in 2001).
+- **Precision still assumes payloads are as noisy as debris.** Before 2015 few payloads in the store manoeuvre (most
+  are dead satellites still in orbit), so a low payload rate there reads as low precision.
+
 ## Options
 | Option | For | Against | Fit with planned features |
 |---|---|---|---|
-| **A. Per-object scale, multiplier calibrated per class and per year on objects that cannot manoeuvre, persistence over 3 later sets; inclination with a calibrated floor; plus a separate low-thrust raising rule (proposed)** | Uses each object's own noise (the roadmap's wording), so a quiet satellite's small burn counts and a noisy one needs a big one; the false-alarm rate is measured, not assumed (0.03-0.05 a year in LEO, held out); finds every published ISS reboost of 2019 with the right size; recalibrates itself as the solar cycle and tracking change; no hand-kept lists | Two rules (steps and raising) to explain; needs at least ~100 calibration objects per class and year, so some classes and early years fail closed; precision is only about 75-80% between 650 and 2000 km and about zero in MEO, so those need a higher bar or stay hidden | Height chart marks, recent list, per-fleet counts with a stated false rate; one metric for Search or ask; MEO and HEO wait |
+| **A. Per-object scale, multiplier calibrated per class and per year on objects that cannot manoeuvre, persistence over 3 later sets; inclination with a calibrated floor; plus a separate low-thrust raising rule (proposed)** | Uses each object's own noise (the roadmap's wording), so a quiet satellite's small burn counts and a noisy one needs a big one; the false-alarm rate is measured, not assumed (0.03-0.05 a year in LEO, held out, on the 2019 sample; 0.05-0.10 exact on the full 2019, 0 to 0.27 in LEO across 2004-2025); finds every published ISS reboost of 2019 with the right size; recalibrates itself as the solar cycle and tracking change; no hand-kept lists | Two rules (steps and raising) to explain; needs at least ~100 calibration objects per class and year, so some classes and early years fail closed; precision on the 2019 sample was only about 75-80% between 650 and 2000 km (exact, full store: 93% at 650-1000 km, 75% at 1000-2000 km) and about zero in MEO, so those need a higher bar or stay hidden | Height chart marks, recent list, per-fleet counts with a stated false rate; one metric for Search or ask; MEO and HEO wait |
 | B. Fixed threshold per class (C3) | Simplest to explain ("a change of more than 1.7 km"); same false rate by construction | Misses small manoeuvres of quiet objects (GEO station keeping: 0.61 against 3.41 events per payload-year); the constants are not constant (650-1000 km: 1,727 m in 2019, 654 m in 2001), so it needs the same yearly calibration anyway | Fewer, larger events; per-fleet activity undercounted in GEO |
-| C. Per-object tail scale (Q3) | Lowest false rate in some classes (GEO 0.058) | Blind to the satellites that manoeuvre most (ISS: 3 of 9 large reboosts), the ones visitors look for | Breaks the "recent manoeuvres" list for busy fleets |
+| C. Per-object tail scale (Q3) | Lowest false rate in some classes (GEO 0.058 approximate, 0.071 exact) | Blind to the satellites that manoeuvre most (ISS: 3 of 9 large reboosts) with the approximate threshold; **with the exact one it finds 8 of 9**, so this objection is weaker than first written and C needs a fresh comparison | Breaks the "recent manoeuvres" list for busy fleets if the blindness holds |
 | D. The literature's 5-sigma (A, B3) | Familiar; one line | 5 to 46 false events per object-year: every object "manoeuvres" monthly | Rejected on the numbers |
 | E. Defer until better data (SupGP, D-091; operator ephemerides) | Better accuracy for the fleets that publish them | Covers only some fleets; the 22-year backfill can only ever use GP; 7.20 waits indefinitely | Option A can switch input per object later; it is not either-or |
 
@@ -236,12 +364,27 @@ Option A, as follows. Values in brackets are proposals to confirm.
    Space-Track.org); in this orbit band about 1 in 30 changes found this way may be noise." A raising event reads
    "Raising its orbit by about N km a day from DATE". No event is shown without its window and its confidence line.
 
+### What the re-run suggests for the decision (the owner decides; nothing above is changed)
+- Calibration percentiles must be **exact** (done in the script); the build must not use an approximate quantile.
+- Consider a **multiplier pooled over all years per class** (per-object sigma still yearly), instead of item 4's
+  per-year multiplier: as good where yearly values are stable, and no blind years. Item 4's "at least 100 calibration
+  objects per class-year" would then apply to the pooled set.
+- Item 8, which classes are shown at 90%: on the exact numbers, LEO < 650 km and 650-1000 km from 2015 (per-year or
+  pooled k); 1000-2000 km from 2015 only with k of about 500; GEO in almost every year from 2004; HEO in most years
+  from 2015; MEO in none reliably. Before 2015 no LEO band above 650 km reaches 90%.
+- LEO < 650 km breaks the 0.1 false-rate trigger in 11 of 22 years (6 to 7 with a pooled k): either show it with a
+  stated "about 1 in 10" confidence or keep it hidden; an owner call.
+- R needs a floor before it is used (see caveats); C (Q3) needs a second look now that it finds the ISS reboosts.
+
 ## Evidence
-All measurements above: `manoeuvre_noise.py` on `sample_padded` (2019 and 2001), 13 Dec 2026; outputs kept in the
+Full-backfill re-run, 14 Dec 2026: `manoeuvre_noise.py` (exact percentiles) on every year 1959-2025 of the finished
+store, plus two one-off queries over its outputs (the cross-year summary and the pooled-multiplier test), outputs in
+the session scratch folder, not committed. Earlier measurements: `manoeuvre_noise.py` on `sample_padded` (2019 and
+2001), 13 Dec 2026; outputs kept in the
 session's scratch folder, not committed (no data in the repo). NASA PIMS handbook PDFs for the five ISS reboosts,
 Spaceflight Now on Starlink, and the papers in the literature table, all read 13 Dec 2026. Not verified: any
-manoeuvre outside the ISS; the full backfill (running); payload noise equal to debris noise (the precision estimate
-assumes it).
+manoeuvre outside the ISS and the November 2019 Starlink launch; any published manoeuvre after 2019; payload noise
+equal to debris noise (the precision estimate assumes it).
 
 ## Consequences
 - A new mart and an app dataset later (7.20 build); this record changes nothing now.
@@ -253,10 +396,13 @@ assumes it).
   calibration objects; those class-years publish nothing.
 
 ## Revisit when
-- The full backfill finishes: rerun the script on every year 2004-2025; replace the 2019 tables; set the
-  LEO 650-2000 km multiplier that reaches 90% precision; check which class-years fail closed.
+- ~~The full backfill finishes~~: done 14 Dec 2026 (see "Full-backfill re-run"). It found the approximate-percentile
+  error and fired the 0.1 false-rate trigger below for LEO < 650 km.
+- The forward capture adds a year, or the store is re-backfilled: rerun the cross-year summary; check the pooled
+  multiplier still holds.
 - D-091 (SupGP) or operator ephemerides arrive for a fleet: compare detections on the same objects; switch input
-  per object if better.
+  per object if better. (SupGP landing merged in #171 on 14 Dec 2026 for analysis only, which is this case: the
+  comparison is now possible for SpaceX, OneWeb, Kuiper, Planet, Iridium and GPS.)
 - A held-out false rate above [0.1] per object-year in any shown class, in any year.
 - A published manoeuvre of a satellite in scope is missed, or a published "no manoeuvre" period has a detection.
 - The forward capture's cadence changes (D-078), since the persistence of 3 sets is then a different time span.

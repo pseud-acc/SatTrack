@@ -7,7 +7,8 @@ scripts/backfill_gp_history.py (D-087 part (b)); never calls Space-Track, never 
 
 --catalogue is a warehouse .duckdb (opened read-only) used only for OBJECT_TYPE and OBJECT_NAME from
 intermediate.int__spacetrack__satellite_catalogue. Results are printed as Markdown tables and written to
-<work>/report_<year>.md. DuckDB runs with memory_limit 512MB and spills to <work>/duckdb_tmp.
+<work>/report_<year>.md. DuckDB runs with --memory-limit (default 512MB) and --threads (default 2) and spills to
+<work>/duckdb_tmp.
 
 Method (all per object, element sets ordered by EPOCH; the quantities are the GP mean elements as published):
 - semi-major axis a (km, the store's SEMIMAJOR_AXIS) is detrended by a rolling median of da/dt over the 21
@@ -47,6 +48,7 @@ K_SIGMA = 5.0
 MIN_PAIRS = 30
 MIN_Q_PAIRS = 100  # a 99th percentile needs about 100 pairs
 GROUP_DAYS = 1.5
+BUCKETS = 8  # holistic aggregates (median, MAD) do not spill: one bucket of objects at a time
 
 CLASS_SQL = """
 case
@@ -60,11 +62,11 @@ end
 """
 
 
-def connect(work: Path) -> duckdb.DuckDBPyConnection:
+def connect(work: Path, memory_limit: str = "512MB", threads: int = 2) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect()
     tmp = work / "duckdb_tmp"
     tmp.mkdir(parents=True, exist_ok=True)
-    con.execute("set memory_limit='512MB'; set threads=2; set preserve_insertion_order=false")
+    con.execute(f"set memory_limit='{memory_limit}'; set threads={int(threads)}; set preserve_insertion_order=false")
     con.execute(f"set temp_directory='{tmp.as_posix()}'")
     return con
 
@@ -72,6 +74,16 @@ def connect(work: Path) -> duckdb.DuckDBPyConnection:
 def build_sets(con, store: Path, catalogue: Path, year: int, work: Path) -> Path:
     out = work / f"sets_{year}.parquet"
     glob = (store / f"year={year}" / "*" / "*.parquet").as_posix()
+    src = (f"select NORAD_CAT_ID as id, SEMIMAJOR_AXIS as a, ECCENTRICITY as e, MEAN_MOTION as n "
+           f"from read_parquet('{glob}') where NORAD_CAT_ID < 80000 or NORAD_CAT_ID > 89999")
+    # Each object's median elements (its orbit class), one bucket of objects at a time: medians do not spill, and a
+    # whole year at once ran out of memory at 1 GB on 2025 (16 M sets).
+    con.execute("create or replace table o (id integer, h_med double, e_med double, n_med double)")
+    for b in range(BUCKETS):
+        con.execute(f"""
+            insert into o
+            select id, median(a) - {RE_KM}, median(e), median(n) from ({src}) s where id % {BUCKETS} = {b} group by id
+        """)
     con.execute(f"attach '{catalogue.as_posix()}' as cat (read_only)")
     con.execute(f"""
         copy (
@@ -82,10 +94,6 @@ def build_sets(con, store: Path, catalogue: Path, year: int, work: Path) -> Path
                    MEAN_MOTION as n, flag_without_checksum as padded
             from read_parquet('{glob}')
             where NORAD_CAT_ID < 80000 or NORAD_CAT_ID > 89999
-          ),
-          o as (
-            select id, median(a) - {RE_KM} as h_med, median(e) as e_med, median(n) as n_med
-            from s group by id
           )
           select s.*, {CLASS_SQL} as orbit_class,
                  coalesce(c.object_type, 'UNKNOWN') as object_type, c.object_name
@@ -138,9 +146,6 @@ def build_pairs(con, sets: Path, work: Path, year: int) -> Path:
         ) to '{out.as_posix()}' (format parquet)
     """)
     return out
-
-
-BUCKETS = 8  # holistic aggregates (median, MAD) do not spill: one bucket of objects at a time
 
 
 def build_noise(con, pairs: Path, work: Path, year: int) -> Path:
@@ -265,21 +270,30 @@ CALIB_Q = 0.9999
 def build_events(con, metrics: Path, work: Path, year: int) -> Path:
     m = metrics.as_posix() + "/*.parquet"
     out = work / f"events_{year}.parquet"
-    con.execute(f"""
-        create or replace table thr as
+    # Exact percentiles (quantile_cont), one orbit class at a time to stay inside the memory limit. An approximate
+    # quantile (approx_quantile, a t-digest) is not deterministic and at the 99.99th percentile was off by up to 25
+    # times on 2019 (650-1000 km: 2,077 against an exact 78), so it must not set a threshold.
+    classes = [r[0] for r in con.execute(f"select distinct orbit_class from read_parquet('{m}') order by 1").fetchall()]
+    con.execute("drop table if exists thr")
+    con.execute("""create table thr (orbit_class varchar, calib_objects bigint, k3 double, k5 double, q3 double,
+        q5 double, t3 double, ti3 double, ti5 double, rise double)""")
+    for cls in classes:
+        con.execute(f"""
+        insert into thr
         select orbit_class, count(distinct id) as calib_objects,
-          approx_quantile(pstep3_m / sa_m, {CALIB_Q}) as k3,
-          approx_quantile(pstep5_m / sa_m, {CALIB_Q}) as k5,
-          approx_quantile(pstep3_m / qa_m, {CALIB_Q}) as q3,
-          approx_quantile(pstep5_m / qa_m, {CALIB_Q}) as q5,
-          approx_quantile(pstep3_m, {CALIB_Q}) as t3,
-          approx_quantile(pstep3_i, {CALIB_Q}) as ti3,
-          approx_quantile(pstep5_i, {CALIB_Q}) as ti5,
-          approx_quantile(trend_m_day, {CALIB_Q}) as rise
+          quantile_cont(pstep3_m / sa_m, {CALIB_Q}) as k3,
+          quantile_cont(pstep5_m / sa_m, {CALIB_Q}) as k5,
+          quantile_cont(pstep3_m / qa_m, {CALIB_Q}) as q3,
+          quantile_cont(pstep5_m / qa_m, {CALIB_Q}) as q5,
+          quantile_cont(pstep3_m, {CALIB_Q}) as t3,
+          quantile_cont(pstep3_i, {CALIB_Q}) as ti3,
+          quantile_cont(pstep5_i, {CALIB_Q}) as ti5,
+          quantile_cont(trend_m_day, {CALIB_Q}) as rise
         from read_parquet('{m}')
         where object_type in ('DEBRIS', 'ROCKET BODY') and id % 2 = 0 and n_pairs >= {MIN_PAIRS}
+          and orbit_class = '{cls}'
         group by orbit_class
-    """)
+        """)
     con.execute(f"copy thr to '{(work / f'thresholds_{year}.parquet').as_posix()}' (format parquet)")
     unions = " union all ".join(
         f"select '{name}' as rule, x.* from read_parquet('{m}') x join thr using (orbit_class) where {cond}"
@@ -319,11 +333,12 @@ def report(con, work: Path, year: int, pairs: Path, noise: Path, metrics: Path, 
     kind = KIND_SQL
     parts = [f"# Manoeuvre-detection noise, element sets with epochs in {year}\n"]
     parts.append(md(con, f"""
+        with d as (select padded, t - lag(t) over (partition by id order by t) as dt, id from read_parquet('{m}'))
         select count(*) as element_sets, count(distinct id) as objects,
           round(100 * avg(padded::int), 1) as pct_padded,
           round(median(dt) * 24, 2) as median_gap_h,
-          round(approx_quantile(dt, 0.9) * 24, 1) as p90_gap_h
-        from read_parquet('{p}')""", "Input"))
+          round(quantile_cont(dt, 0.9) * 24, 1) as p90_gap_h
+        from d""", "Input (read from the metrics files, so the sets and pairs files can be deleted)"))
     parts.append(md(con, f"""
         select orbit_class, count(*) as objects,
           quantile_cont(sigma_a_m, 0.1) as sa_p10_m, median(sigma_a_m) as sa_p50_m,
@@ -341,25 +356,45 @@ def report(con, work: Path, year: int, pairs: Path, noise: Path, metrics: Path, 
           median(sigma_i_deg) as si_p50_deg
         from read_parquet('{n}') where n_pairs >= {MIN_PAIRS}
         group by all order by 1, 2""", "Noise by object kind"))
-    parts.append(md(con, f"""
-        select orbit_class, object_type,
-          approx_quantile(abs(r_a_m), 0.5) as abs_change_p50_m,
-          approx_quantile(abs(r_a_m), 0.99) as p99_m, approx_quantile(abs(r_a_m), 0.999) as p999_m,
-          approx_quantile(abs(r_a_m), 0.9999) as p9999_m,
-          approx_quantile(z1, 0.99) as z_p99, approx_quantile(z1, 0.9999) as z_p9999
-        from read_parquet('{m}') where n_pairs >= {MIN_PAIRS} and r_a_m is not null
-          and object_type in ('PAYLOAD', 'DEBRIS', 'ROCKET BODY')
-        group by all order by 1, 2""",
+    # Exact tail percentiles hold every value in memory: one orbit class (and one pair type) at a time.
+    con.execute("drop table if exists tails")
+    con.execute("drop table if exists padded_pairs")
+    classes = [r[0] for r in con.execute(f"select distinct orbit_class from read_parquet('{m}') order by 1").fetchall()]
+    con.execute("""create table tails (orbit_class varchar, object_type varchar, abs_change_p50_m double,
+        p99_m double, p999_m double, p9999_m double, z_p99 double, z_p9999 double)""")
+    for cls in classes:
+        con.execute(f"""
+        insert into tails
+        with q as (
+          select orbit_class, object_type,
+            quantile_cont(abs(r_a_m), [0.5, 0.99, 0.999, 0.9999]) as qa, quantile_cont(z1, [0.99, 0.9999]) as qz
+          from read_parquet('{m}') where n_pairs >= {MIN_PAIRS} and r_a_m is not null
+            and object_type in ('PAYLOAD', 'DEBRIS', 'ROCKET BODY') and orbit_class = '{cls}'
+          group by all
+        )
+        select orbit_class, object_type, qa[1] as abs_change_p50_m, qa[2] as p99_m, qa[3] as p999_m,
+          qa[4] as p9999_m, qz[1] as z_p99, qz[2] as z_p9999
+        from q
+        """)
+    parts.append(md(con, "select * from tails order by 1, 2",
         "Tails: detrended consecutive change in semi-major axis (heavy-tailed, not Gaussian)"))
-    parts.append(md(con, f"""
-        select case when padded and prev_padded then 'both padded'
-                    when not padded and not prev_padded then 'both checked' else 'mixed' end as pair,
-          count(*) as pairs,
-          approx_quantile(abs(r_a_m), 0.5) as abs_change_p50_m, approx_quantile(abs(r_a_m), 0.999) as p999_m,
-          approx_quantile(pstep3_m, 0.9999) as pstep3_p9999_m
-        from read_parquet('{m}')
-        where orbit_class like '%LEO%' and object_type in ('DEBRIS', 'ROCKET BODY') and r_a_m is not null
-        group by 1 order by 1""", "Padded vs checked pairs (LEO debris and rocket bodies)"))
+    pair_sql = ("case when padded and prev_padded then 'both padded' "
+                "when not padded and not prev_padded then 'both checked' else 'mixed' end")
+    for i, kind_ in enumerate(["both padded", "both checked", "mixed"]):
+        verb = "create table padded_pairs as" if i == 0 else "insert into padded_pairs"
+        con.execute(f"""
+        {verb}
+        with q as (
+          select '{kind_}' as pair, count(*) as pairs, quantile_cont(abs(r_a_m), [0.5, 0.999]) as qa,
+            quantile_cont(pstep3_m, 0.9999) as pstep3_p9999_m
+          from read_parquet('{m}')
+          where orbit_class like '%LEO%' and object_type in ('DEBRIS', 'ROCKET BODY') and r_a_m is not null
+            and {pair_sql} = '{kind_}'
+        )
+        select pair, pairs, qa[1] as abs_change_p50_m, qa[2] as p999_m, pstep3_p9999_m from q
+        """)
+    parts.append(md(con, "select * from padded_pairs order by 1",
+                     "Padded vs checked pairs (LEO debris and rocket bodies)"))
     parts.append(md(con, f"select * from read_parquet('{thr}') order by 1",
                      f"Calibrated thresholds ({CALIB_Q:.2%} of even-numbered debris and rocket bodies)"))
     parts.append(md(con, f"""
@@ -389,7 +424,7 @@ def report(con, work: Path, year: int, pairs: Path, noise: Path, metrics: Path, 
         select rule, count(*) as events, round(100 * avg(touches_padded::int), 1) as pct_touching_padded,
           median(abs(step_a_m)) as median_abs_step_m,
           median(epoch(window_padded) / 3600) as median_window_h,
-          approx_quantile(epoch(window_padded) / 3600, 0.9) as p90_window_h
+          quantile_cont(epoch(window_padded) / 3600, 0.9) as p90_window_h
         from read_parquet('{ev}') group by 1 order by 1""", "Events overall"))
     parts.append(md(con, f"""
         select rule, strftime(window_start_padded, '%Y-%m-%d %H:%M') as window_start,
@@ -406,12 +441,12 @@ def report(con, work: Path, year: int, pairs: Path, noise: Path, metrics: Path, 
           sum((step_a_m > 0)::int) as raising, sum((step_a_m < 0)::int) as lowering,
           strftime(min(jump_to), '%m-%d') as first, strftime(max(jump_to), '%m-%d') as last
         from read_parquet('{ev}') where object_name like 'STARLINK%' group by 1 order by 1""",
-        "Starlink events (Starlink objects in the sample; the November 2019 launch)"))
+        "Starlink events (objects named STARLINK in the year)"))
     parts.append(md(con, f"""
         select rule, orbit_class, count(*) as events,
-          approx_quantile(abs(step_a_m) / sigma_a_m, 0.5) as z_p50,
-          approx_quantile(abs(step_a_m), 0.1) as abs_step_p10_m, approx_quantile(abs(step_a_m), 0.5) as abs_step_p50_m,
-          approx_quantile(epoch(window_padded) / 3600, 0.5) as window_p50_h
+          quantile_cont(abs(step_a_m) / sigma_a_m, 0.5) as z_p50,
+          quantile_cont(abs(step_a_m), 0.1) as abs_step_p10_m, quantile_cont(abs(step_a_m), 0.5) as abs_step_p50_m,
+          quantile_cont(epoch(window_padded) / 3600, 0.5) as window_p50_h
         from read_parquet('{ev}') where object_type = 'PAYLOAD' and rule in ('K3', 'Q3', 'C3')
         group by all order by 1, 2""", "Payload events: size and window (what the UI would state)"))
     text = "\n".join(parts)
@@ -427,9 +462,11 @@ def main() -> int:
     ap.add_argument("--work", type=Path, required=True)
     steps = ["sets", "pairs", "noise", "metrics", "events", "report"]
     ap.add_argument("--from-step", choices=steps, default="sets")
+    ap.add_argument("--memory-limit", default="512MB")
+    ap.add_argument("--threads", type=int, default=2)
     args = ap.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
-    con = connect(args.work)
+    con = connect(args.work, args.memory_limit, args.threads)
     start = steps.index(args.from_step)
     y, w = args.year, args.work
     # sets and pairs are files; noise and metrics are folders of per-bucket files

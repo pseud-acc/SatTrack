@@ -2033,7 +2033,8 @@ downloads for the shared cool-down.
 `pipeline/ingestion/tests/test_celestrak_supgp.py`. Not verified: a build on today's warehouse.
 
 ## D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
-**Status:** Proposed, 2026-12-13 (the owner has not seen it). PR #170 (record and an analysis script only).
+**Status:** Proposed, 2026-12-13; re-run on the full backfill 14 Dec 2026 (the owner has not seen it). PR #170
+(record and an analysis script only).
 **Component:** a future model over the orbit history store (D-087), the height chart, a recent-manoeuvres list
 under Events, per-fleet activity (7.13). Record: [D-092](decisions/D-092-manoeuvre-detection-thresholds.md).
 Roadmap 7.20.
@@ -2064,5 +2065,14 @@ the ISS's 9 large reboosts); the 5-sigma rule; deferring until SupGP (D-091) cov
 multiplier, set on the full backfill. Sizes are changes in mean height between published sets, not delta-v.
 
 **Evidence.** `pipeline/scripts/analysis/manoeuvre_noise.py` on the `sample_padded` store, 13 Dec 2026; NASA PIMS
-handbook records of the 2019 ISS reboosts; the papers listed in the record. Not verified: any non-ISS manoeuvre;
-the full backfill.
+handbook records of the 2019 ISS reboosts; the papers listed in the record. Not verified: any non-ISS manoeuvre.
+
+**Full-backfill re-run (14 Dec 2026).** Every year 1959-2025 of the finished store (164.5 M sets), no sampling. The
+calibration had used an approximate percentile that was wrong by up to 47 times at the 99.99th percentile and not
+repeatable; with exact values the 2019 650-1000 km multiplier is 78 (not 3,598) and that band reaches 93% precision.
+Across 2004-2025 the multiplier is stable at 650-2000 km (43-143) but jumps by orders of magnitude where calibration
+sets are small (LEO below 650 km, GEO, MEO); a multiplier pooled over all years removes those blind years. At 90%:
+LEO below 1000 km from 2015, 1000-2000 km from 2015 only with k of about 500, GEO in almost every year, MEO never.
+LEO below 650 km breaks the 0.1 false-rate trigger in 11 of 22 years. The ISS reboosts are all still found; the
+per-object tail rule (Q3) now finds 8 of 9, weakening its rejection. The low-thrust rule needs a floor (its
+calibrated rate is negative in solar-maximum years). Status stays Proposed; the record lists what the owner decides.
