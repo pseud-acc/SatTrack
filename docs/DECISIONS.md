@@ -1996,7 +1996,7 @@ should require the Maintenance line; it does not.
 The workflows have not run: they cannot run locally.
 
 ## D-091 CelesTrak SupGP element sets: land them, choose one set per object, precedence off until the app names the source
-**Status:** Proposed, 2026-12-13. **Component:** pipeline (`sattrack_ingest/celestrak_supgp.py`, `stg__celestrak__supgp`,
+**Status:** Proposed, 2026-12-13; decision 6 decided by the owner on 14 Dec 2026 (analysis only). **Component:** pipeline (`sattrack_ingest/celestrak_supgp.py`, `stg__celestrak__supgp`,
 `int__xsrc__tracking_element_set`, `fct__gp_elements`). Record: [D-091](decisions/D-091-supgp-element-sets.md).
 
 **Context.** Roadmap 4.2–4.3. CelesTrak fits Supplemental GP sets to orbit data that operators publish (SpaceX,
@@ -2008,7 +2008,10 @@ exception to "data only from its original publishers".
 retrying a refusal, and keeping each file's last copy. Choose SupGP over GP only when it is newer and its position
 is within 25 km of the GP set's propagated position (SGP4 secular terms in SQL). Several rows: the latest epoch at or
 before the download, then the lower fit RMS. `fct__gp_elements` gains `element_source` and `gp_epoch`. Precedence is
-**off** until the owner decides the republishing exception and roadmap 4.4 shows the source.
+**off**. **Owner, 14 Dec 2026: analysis only for now** ("Agree - #1 for now. Can revisit later"): no position is drawn
+from SupGP, so the republishing exception is not taken; SupGP feeds analysis such as manoeuvre detection (7.20). With
+precedence on, about 13,000 objects would change, by a median 1-4 km (worst 127 km after manoeuvres); revisit when
+7.20 can measure both sets against operators' ephemerides.
 
 **Why.** Testing the rule on real data costs nothing visible. One var turns it on later.
 

@@ -1,6 +1,6 @@
 # D-091 CelesTrak SupGP element sets: land them, choose one set per object, precedence off until the app names the source
 
-**Status:** Proposed · **Date:** 2026-12-13 · **PRs:** (this PR)
+**Status:** Proposed; decision 6 decided by the owner on 14 Dec 2026 (analysis only) · **Date:** 2026-12-13 · **PRs:** #171
 **Component:** pipeline (`sattrack_ingest/celestrak_supgp.py`, `config.py`, `run_pipeline.py`, `stg__celestrak__supgp`,
 `int__xsrc__tracking_element_set`, `fct__gp_elements`, dbt vars `supgp_precedence_enabled`,
 `supgp_max_position_difference_km`) · **Tier:** full (it changes which orbit the app draws, and adds a CelesTrak
@@ -51,6 +51,21 @@ Constraints at the time:
    (ii) roadmap 4.4, which names the element source wherever the app cites orbital data. While it is off, the app
    is unchanged.
 
+## Owner's decision (14 Dec 2026)
+**Decision 6: analysis only, for now.** SupGP is landed and the precedence rule runs, but SatTrack draws no position
+from a SupGP set: `supgp_precedence_enabled` stays `false`, so the republishing exception is not taken. SupGP is used
+for analysis, first as an independent signal for manoeuvre detection (roadmap 7.20). The owner: "Agree - #1 for now.
+Can revisit later." Rejected for now: drawing SupGP positions with credit (the exception), and showing the gap between
+the two sets on the card (it republishes a CelesTrak-derived figure, so it needs the exception too).
+
+What the owner weighed (measured 14 Dec 2026 on the 13 Dec 19:21 UTC SupGP fetch against the 21:21 UTC production GP
+export, by `sgp4`): with precedence on, about 13,000 of the 32,647 tracked objects would take SupGP (Starlink 10,700,
+OneWeb 601, Kuiper 425, Planet 103, Iridium 80; GPS not measured, its almanac epochs are in the future). Median data
+age falls from about 15 h to about 6 h. The gap between the two positions at the export time: Starlink median 3.8 km,
+90th percentile 16 km, worst 127 km; OneWeb 0.9 / 1.7 / 15 km; Kuiper 2.5 / 8.4 / 74 km; Planet 3.3 / 26 / 115 km;
+Iridium 0.2 / 0.5 / 4 km. Invisible at normal globe zoom; visible zoomed in for satellites that have just
+manoeuvred; up to about 15 s on a pass time in the worst cases. Which set is nearer the truth was not measured.
+
 ## Evidence
 - 13 Dec 2026, from one pages-mode fetch on GitHub Actions (run 49152669376, archived with the bytes on the wire; no
   local fetch): 12,495 SupGP/GP pairs. The SQL distance was within 0.25 km of the full `sgp4` library's for 99% of
@@ -65,13 +80,13 @@ Constraints at the time:
 - One more CelesTrak request per run (the directory), plus one per changed file. The refusal cool-down is shared with
   the group lists, so a refusal of either stops both.
 - `fct__gp_elements` has two new columns. App CSV headers are unchanged until 4.4.
-- Turning precedence on is a one-line var change in a PR, made after Decision 6 is settled.
+- Turning precedence on is a one-line var change in a PR, and needs the owner to take the republishing exception first (decision 6).
 
 ## Revisit when
 - CelesTrak refuses SupGP on 3 days in a row, or changes its usage policy or the SupGP CSV header.
 - More than 0.1% of pairs disagree with `sgp4` at the bound, or the bound rejects more than 5% of newer SupGP sets
   (re-measure).
-- 4.4 is ready, or the owner decides the republishing exception (switch precedence on, or drop the feature).
+- 7.20 is built and SupGP and GP can be measured against operators' own ephemerides: if SupGP is clearly nearer the truth, put the exception to the owner again (with 4.4 showing the source).
 - 7.20 manoeuvre detection wants operator sets as a separate signal.
 
 ## Related
