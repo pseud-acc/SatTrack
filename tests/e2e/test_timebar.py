@@ -194,11 +194,20 @@ def test_the_tape_moves_the_time_by_drag_and_by_keyboard_and_the_dots_match_pyth
     open_row(page, "tape")
     tape = page.locator("#sattrack-time-tape")
     page.locator("#sattrack-time-play").click()      # pause, so the time shown stands still
+    wait_until(page, f"() => !{STATE}.playing")
+    paused = settled(page)
     tape.focus()
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
     st = settled(page)
-    assert 1_780_000 <= st["offsetMs"] <= 1_800_500 and not st["live"]          # 30 minutes ahead (less the pause)
+    # 30 minutes ahead of the paused time, to a few milliseconds (each Date <-> Cesium JulianDate conversion can round
+    # by a millisecond; seen: 2 ms). Measured from the paused time itself, not from the wall clock: the live time shown
+    # stands a little off the wall clock, by how the main thread's pauses fall against Cesium's clock ticks (-0.25 to
+    # -0.45 s on a laptop; at least +1.3 s on a slow CI runner, PR #164, 14 Dec 2026), so a fixed allowance either way
+    # fails on some machine.
+    assert abs(st["ms"] - paused["ms"] - 1_800_000) <= 5 and not st["live"]
+    # and it stood still meanwhile: the offset from now has only shrunk, by the wall time these steps took (< 20 s)
+    assert paused["offsetMs"] + 1_780_000 <= st["offsetMs"] <= paused["offsetMs"] + 1_800_005
     assert tape.get_attribute("aria-valuetext").startswith("30 min ahead of now, ")
     assert tape.get_attribute("aria-valuenow") == "30"
     for _ in range(5):
