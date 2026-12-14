@@ -135,17 +135,27 @@ export async function mount(root) {
     const btns = {};
     for (const [k, lab] of G.items) {
       btns[k] = h("button", { type: "button", "data-k": k, "aria-pressed": "true", onclick: () => toggleF(G, k) },
-        h("span", { class: "x-rx-fn" }, h("i", { class: "x-rx-fd", "aria-hidden": "true" }), h("span", { class: "x-rx-lb", "data-t": lab, text: lab })), h("span", { class: "x-rx-ct" }));
+        h("span", { class: "x-rx-fn" }, h("span", { class: "x-rx-lb", "data-t": lab, text: lab })),
+        h("span", { class: "x-rx-ct" }, h("i", { class: "x-rx-fd", "aria-hidden": "true" }), h("span", { class: "x-rx-fcn" })));
       seg.append(btns[k]);
     }
     (segs[G.g] = segs[G.g] || []).push({ seg, btns });
     return h("div", { class: "x-rx-fgrp" }, seg);
   }
+  // the largest programme is one on/off choice, not a group: its name and count, then Shown | Hidden as two segmented
+  // buttons, and on phones a line saying why it is there (owner's pick B2, design rounds 14-15, 14 Dec 2026)
   function slEl() {
-    const b = h("button", { type: "button", "data-k": "sl", "aria-pressed": "true", onclick: () => { F.sl = !F.sl; update(); } },
-      h("span", { class: "x-rx-fn" }, h("i", { class: "x-rx-fd x-rx-fdsl", "aria-hidden": "true" }), h("span", { class: "x-rx-lb", "data-t": SL, text: SL })), h("span", { class: "x-rx-ct" }));
-    slSegs.push(b);
-    return h("div", { class: "x-rx-fgrp" }, h("div", { class: "x-rx-seg x-rx-fseg", role: "group", "aria-label": `${SL} satellites: shows or hides them` }, b));
+    const pair = h("div", { class: "x-rx-seg x-rx-fseg x-rx-slpair", role: "group", "aria-label": `${SL} satellites` });
+    for (const [k, lab, on] of [["sl", "Shown", true], ["sl-off", "Hidden", false]]) {
+      const b = h("button", { type: "button", "data-k": k, "aria-pressed": String(on), onclick: () => { if (F.sl !== on) { F.sl = on; update(); } } },
+        h("span", { class: "x-rx-fn" }, h("span", { class: "x-rx-lb", "data-t": lab, text: lab })));
+      pair.append(b);
+    }
+    slSegs.push(pair);
+    return h("div", { class: "x-rx-fgrp x-rx-slrow" },
+      h("span", { class: "x-rx-slname" }, h("span", { class: "x-rx-lb", text: SL }),
+        h("span", { class: "x-rx-ct" }, h("i", { class: "x-rx-fd x-rx-fdsl", "aria-hidden": "true" }), h("span", { class: "x-rx-fcn" }))),
+      pair, h("p", { class: "x-rx-slwhy", text: `Most recorded places are ${SL}. Hide them to see the rest.` }));
   }
   function toggleF(G, k) {
     const set = F[G.g];
@@ -249,13 +259,16 @@ export async function mount(root) {
   function syncF() {
     for (const Gr of FG) for (const { btns } of segs[Gr.g] || []) for (const [k] of Gr.items) {
       const b = btns[k], on = F[Gr.g].has(k), n = RECS.filter((r) => match(r, Gr.g) && Gr.key(r) === k).length;
-      b.setAttribute("aria-pressed", String(on)); b.querySelector(".x-rx-ct").textContent = fmt(n); b.classList.toggle("x-rx-zero", n === 0);
+      b.setAttribute("aria-pressed", String(on)); b.querySelector(".x-rx-fcn").textContent = fmt(n); b.classList.toggle("x-rx-zero", n === 0);
       b.style.setProperty("--dot", F.colour === Gr.mode ? Gr.col(k) : "var(--muted)");
       b.title = `${on ? "Shown" : "Hidden"}: ${fmt(n)} with the other filters. Tap to ${on ? "hide" : "show"}.`;
     }
     const nSL = RECS.filter((r) => match(r, "sl") && r.family === SL).length;
-    for (const b of slSegs) { b.setAttribute("aria-pressed", String(F.sl)); b.querySelector(".x-rx-ct").textContent = fmt(nSL);
-      b.title = `${SL} satellites ${F.sl ? "shown" : "hidden"}: ${fmt(nSL)} with the other filters. Tap to ${F.sl ? "hide" : "show"} them.`; }
+    for (const pair of slSegs) {
+      for (const b of pair.querySelectorAll("button")) b.setAttribute("aria-pressed", String((b.dataset.k === "sl") === F.sl));
+      pair.parentElement.querySelector(".x-rx-fcn").textContent = fmt(nSL);
+      pair.title = `${SL} satellites ${F.sl ? "shown" : "hidden"}: ${fmt(nSL)} with the other filters.`;
+    }
     const off = FG.reduce((a, Gr) => a + Gr.items.length - F[Gr.g].size, 0) + (F.sl ? 0 : 1);
     fchip.querySelector(".x-rx-fcs").textContent = off ? `${off} hidden` : "All shown"; fchip.classList.toggle("x-rx-on", !!off);
     const on = active(); freset.classList.toggle("x-rx-on", on); freset.tabIndex = on ? 0 : -1;

@@ -25,7 +25,7 @@ def test_the_tabs_lead_to_each_part(page, base_url):
     expect(page).to_have_url(re.compile(r"/explore/reentries/history$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
     expect(page.locator(".x-fx-tabs a[aria-current=page]")).to_have_text("Re-entered objects")
-    page.wait_for_function("window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=60_000)
+    page.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=60_000)
     page.locator("#fx-to-numbers").click()
     expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)

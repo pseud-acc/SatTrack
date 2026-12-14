@@ -52,12 +52,16 @@ def test_the_phone_sheet_opens_inside_the_visible_screen(browser, viewer_url, si
         fit = check(pg, tab, (size, zoom, full, tab))
         # about 58% of the visible height where that shows the first group; never a sliver
         assert fit["height"] >= min(0.55 * fit["vvh"], fit["vvh"] - 9) - 1, (tab, fit)
-        pg.locator(f"#panel-tab-{tab}").tap()                                   # closes it
+        # close with the sheet's own Close: on a landscape phone the sheet is tall enough for the first group, so it
+        # covers the rail's tabs (owner, 13 Dec 2026), and Close is the way out there
+        pg.locator("#sheet-done").tap()
         pg.locator("#tool-drawer").wait_for(state="hidden")
     # the visible screen gets shorter with the sheet open (Android's URL bar back): the sheet follows it
     pg.locator("#panel-tab-filter").tap()
     pg.locator("#panel-pane-filter").wait_for(state="visible")
-    pg.set_viewport_size({"width": w, "height": h - 56})
+    # through the device emulation, not the window: headless Chrome refuses to resize a window in full screen
+    cdp = pg.context.new_cdp_session(pg)
+    cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h - 56, "deviceScaleFactor": 1, "mobile": True})
     check(pg, "filter", (size, zoom, full, "shorter"))
     # More: taller, still inside
     pg.locator("#drawer-size").tap()

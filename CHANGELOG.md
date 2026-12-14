@@ -72,6 +72,7 @@ A new look for the whole site, a reorganised top bar, and new pages for objects 
 - About carries a short credits line, and Sources credits NASA for the sky and the city lights
 - Button labels fit inside their buttons at every screen width: the Re-entered objects filters (equal buttons; on a narrow phone they line up in rows of two) and the top bar, which leaves out "Data updated" below 1200 px wide and shows search as an icon below 900 px
 - Re-entered objects: the selected object's name on the globe is a slate label with a blue edge, like a selected row
+- Re-entered objects: each filter button shows its name with its colour dot and count underneath, with more room either side; Starlink is its own row with **Shown | Hidden**, and on phones a line saying why it is there (most recorded places are Starlink)
 - The tracker's map tools on phones are 40 px buttons again
 - The tracker's credits open from an ⓘ button in the view strip ("Sources and credits"): a sheet from the bottom on phones, a panel under the strip on a laptop, with the Space-Track citation and caution first. It is there in full screen too; the floating Sources label is gone
 - On phones the view strip runs the width of the screen, its tabs become icons where the names don't fit (the names stay as tooltips and for screen readers), and Filter, Colour and Find sit clear below it. In the List view the list starts beside the rail, no longer under it

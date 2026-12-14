@@ -176,7 +176,7 @@
 .x-rx-lb { display: inline-grid; }
 .x-rx-fseg button[aria-pressed="true"] .x-rx-lb { font-weight: 600; }
 .x-rx-lb::after { content: attr(data-t); font-weight: 600; height: 0; visibility: hidden; }   /* bold or not, the same width */
-.x-rx-ct { font-size: 11px; color: var(--muted); }
+.x-rx-ct { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .x-rx-fseg button[aria-pressed="true"] .x-rx-ct { color: var(--fg); }
 .x-rx-fseg button.x-rx-zero .x-rx-ct { color: var(--st-faint); }
 .x-rx-fgroups { display: flex; align-items: center; gap: 8px 12px; flex-wrap: nowrap; min-width: 0; }
@@ -184,9 +184,19 @@
 /* in the sheet: equal cells in aligned rows, as many to a row as fit at 100 px or more (the widest label, bold, and its
    padding), so a narrow phone or larger text gives rows of two, never a squeezed or ragged row */
 .x-rx-fgroups.x-rx-in-sheet .x-rx-fseg { display: grid; grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); width: 100%; }
-.x-rx-fgroups.x-rx-in-sheet .x-rx-fseg button { padding: 3px 8px; min-height: 44px; }
+.x-rx-fgroups.x-rx-in-sheet .x-rx-fseg button { padding: 3px 10px; min-height: 44px; }
 .x-rx-fgrp { display: inline-flex; align-items: center; flex: none; }
 .x-rx-fgroups.x-rx-in-sheet .x-rx-fgrp { display: grid; }
+/* the largest programme (B2): its name over its dot and count, then Shown | Hidden; on phones a line saying why */
+.x-rx-slrow { gap: 8px; }
+.x-rx-slname { display: inline-grid; justify-items: start; gap: 1px; font-size: 13px; line-height: 1.15; white-space: nowrap; }
+.x-rx-slname > .x-rx-lb { font-weight: 600; }
+.x-rx-slname > .x-rx-lb::after { content: none; }
+.x-rx-slpair button { min-width: 72px; }
+.x-rx-slwhy { display: none; }
+.x-rx-fgroups.x-rx-in-sheet .x-rx-slrow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 2px 0; margin-top: 2px; border-top: 1px solid var(--line); }
+.x-rx-fgroups.x-rx-in-sheet .x-rx-fseg.x-rx-slpair { width: auto; grid-template-columns: repeat(2, minmax(84px, 1fr)); }
+.x-rx-fgroups.x-rx-in-sheet .x-rx-slwhy { display: block; grid-column: 1 / -1; margin: 0; font-size: var(--st-fs-xs); color: var(--muted); }
 .x-rx-freset { visibility: hidden; flex: none; font-size: var(--st-fs-sm); }
 .x-rx-freset.x-rx-on { visibility: visible; }
 .x-rx-fsum { margin: 0; white-space: nowrap; flex: none; font-size: var(--st-fs-sm); color: var(--muted); }

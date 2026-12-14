@@ -95,13 +95,13 @@ def test_the_numbers_page_fits_a_phone(browser, base_url):
 def open_events(pg, base_url):
     pg.goto(base_url + "/explore/reentries/history", wait_until="domcontentloaded")
     expect(pg.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
-    pg.wait_for_function("window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=GLOBE_TIMEOUT)
+    pg.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=GLOBE_TIMEOUT)
 
 
 def counts(pg, where=".x-rx-gband"):
     return pg.evaluate(f"""Object.fromEntries([...document.querySelectorAll('{where} .x-rx-fseg button')]
         .map(b => [b.closest('[aria-label]').getAttribute('aria-label').split(':')[0] + ':' + b.dataset.k,
-                   [b.getAttribute('aria-pressed'), b.querySelector('.x-rx-ct').textContent]]))""")
+                   [b.getAttribute('aria-pressed'), (b.querySelector('.x-rx-ct') || b.closest('.x-rx-fgrp').querySelector('.x-rx-ct')).textContent]]))""")
 
 
 def test_the_about_panel_comes_straight_after_the_intro_folded(page, base_url):
@@ -268,7 +268,8 @@ def test_every_filter_label_fits_its_button_on_one_line(browser, base_url, width
         expect(pg.locator(".x-rx-fsheet")).to_be_visible()
     out = pg.evaluate(LABELS_FIT, {"sel": ".x-rx-seg button", "within": ".x-rx-gbox, .x-rx-fsheet, .x-rx-band, .x-rx-legend"})
     assert out["n"] >= 9 and out["bad"] == [], out
-    assert pg.locator(".x-rx-fseg button[data-k='sl']").first.inner_text().split()[0] == "Starlink"
+    assert pg.locator(".x-rx-slname").first.inner_text().split()[0] == "Starlink"          # the programme's row
+    assert pg.locator(".x-rx-slpair").first.inner_text().split() == ["Shown", "Hidden"]
     fsum = pg.evaluate("(() => { const e = document.querySelector('.x-rx-fsum'), g = document.querySelector('.x-rx-gband').getBoundingClientRect(), r = e.getBoundingClientRect();"
                        " return [e.scrollWidth <= e.clientWidth + 0.5, r.left >= g.left - 0.5 && r.right <= g.right + 0.5, e.textContent]; })()")
     assert fsum[0] and fsum[1] and "on the globe" in fsum[2], fsum                # the summary stays whole
@@ -341,10 +342,10 @@ def test_the_globe_tools_colour_switch_and_list_controls_all_do_something(page, 
     spin.click()                                                       # paused for the rest
     start = height()
     tools.get_by_role("button", name="Zoom in").click()
-    page.wait_for_function(f"{api}.scene.camera.positionCartographic.height < {start} * 0.95", timeout=TIMEOUT)
+    page.wait_for_function(f"() => {api}.scene.camera.positionCartographic.height < {start} * 0.95", timeout=TIMEOUT)
     zoomed = height()
     tools.get_by_role("button", name="Zoom out").click()
-    page.wait_for_function(f"{api}.scene.camera.positionCartographic.height > {zoomed} * 1.05", timeout=TIMEOUT)
+    page.wait_for_function(f"() => {api}.scene.camera.positionCartographic.height > {zoomed} * 1.05", timeout=TIMEOUT)
     # a row opens its card; the card's "Show in the list" marks the row; Reset view closes the card
     row = page.locator(".x-rx-row[title='Show it on the globe']").first
     row.click()
@@ -363,12 +364,13 @@ def test_the_globe_tools_colour_switch_and_list_controls_all_do_something(page, 
     assert swatch() != by_type
     page.locator(".x-rx-cseg button[data-v='type']").click()
     assert swatch() == by_type
-    # the programme button hides its objects; Reset brings them back
+    # the programme's Hidden button hides its objects; Reset brings them back (Shown | Hidden, owner's pick B2)
     sl = page.locator(".x-rx-gband button[data-k='sl']").first
     family = recent["satellite_program_family"].value_counts().index[0] if "satellite_program_family" in recent else None
     before = page.evaluate(f"{api}.rows()")
-    sl.click()
+    page.locator(".x-rx-gband button[data-k='sl-off']").first.click()
     expect(sl).to_have_attribute("aria-pressed", "false")
+    expect(page.locator(".x-rx-gband button[data-k='sl-off']").first).to_have_attribute("aria-pressed", "true")
     after = page.evaluate(f"{api}.rows()")
     assert after < before
     if family is not None:
