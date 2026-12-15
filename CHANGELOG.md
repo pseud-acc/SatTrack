@@ -55,6 +55,36 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.5.0] - 2026-12-13
+
+A new look for the whole site, a reorganised top bar, and new pages for objects that came back down to Earth.
+
+### Changed
+- A new look: black and slate panels with a blue accent, and a new font, IBM Plex Sans (served by SatTrack itself, like every other file the pages use)
+- The top bar is now Tracker, Fleets, Events, Tools, Explore, Data and Site info, so it no longer grows as tools are added. **Fleets** lists the named fleets by purpose (with how many satellites in each are working), the space stations, and every constellation and satellite system; each opens the tracker showing just that fleet. **Events** holds the dated re-entry pages, **Tools** holds Passes over me, **Data** holds Sources and the data definitions, and **Site info** holds About, the FAQ, the changelog and a way to report a problem. A search box at the end of the bar finds a satellite by name or catalogue number on any page
+- The globe: real stars and the Milky Way behind the Earth (NASA's Deep Star Maps 2020), city lights on the night side (NASA's Black Marble), a slightly darker night side, the Moon in its true place (drawn three times its size so it can be seen), and a soft blue glow of air round the Earth's edge instead of a thin line
+- The globe opens facing your part of the world: a place you saved on the Passes page or a location your browser already shares with SatTrack (it never asks), otherwise your device's time zone
+- A selected satellite's card is one clean surface: its name, one status line ("Active satellite · Communications · OneWeb", with "Still operating" under it) and four rows (height, owner, launch as "10 Feb 2022 · Soyuz-ST-B · Kourou", and constellation); every other detail is in sections below a divider and a "More details" label, each a row with a count (the launch time is under Launch). Values wrap only between words, so a rocket name or ID is never split at its hyphen. Follow, Orbit, Ground track and More are the card's own footer, which stays at the bottom while the details scroll; a switched-on button turns blue, with no tick and nothing moving. More opens Only this, Link, Cite, Page and Passes over me; while Only this is on, a blue line says so, with Show all. The source line says how old the orbit data is
+- The tracker fills the page edge to edge: Filter, Colour and Find open from a narrow rail at the globe's left edge into a drawer (on phones, a sheet from the bottom that More makes taller), the Globe | Flat map | List switch and the map tools float in the top right corner, and the time bar floats along the bottom. The globe's pictures load just after the satellites, so they never slow the first view
+- On wide screens the tracker's filter drawer and a satellite's card can be open together
+- More filters has a **Space stations only** switch (CelesTrak's space station list)
+- Explore › Re-entries is now **Re-entries in numbers**, with large links to the two Events pages. Its map asks "over land or sea?": a soft glow shows where the recorded places gather (hover or tap for the places within 500 km), with the share over the sea as recorded, the share chance would give at those latitudes, and the sea's share of the Earth's surface, all counted from the data, a "Without Starlink" switch, a plain verdict and a folded "How sure is this?"
+- About carries a short credits line, and Sources credits NASA for the sky and the city lights
+- Button labels fit inside their buttons at every screen width: the Re-entered objects filters (equal buttons; on a narrow phone they line up in rows of two) and the top bar, which leaves out "Data updated" below 1200 px wide and shows search as an icon below 900 px
+- Re-entered objects: the selected object's name on the globe is a slate label with a blue edge, like a selected row
+- Re-entered objects: each filter button shows its name with its colour dot and count underneath, with more room either side; Starlink is its own row with **Shown | Hidden**, and on phones a line saying why it is there (most recorded places are Starlink)
+- The tracker's map tools on phones are 40 px buttons again
+- The tracker's credits open from an ⓘ button in the view strip ("Sources and credits"): a sheet from the bottom on phones, a panel under the strip on a laptop, with the Space-Track citation and caution first. It is there in full screen too; the floating Sources label is gone
+- On phones the view strip runs the width of the screen, its tabs become icons where the names don't fit (the names stay as tooltips and for screen readers), and Filter, Colour and Find sit clear below it. In the List view the list starts beside the rail, no longer under it
+- On phones the Filter, Colour and Find sheet opens to just over half of the screen you can see (enough to show its first group whole), never below the bottom of the screen, in full screen too and as the browser's address bar comes and goes; More makes it taller
+- On a phone turned on its side the whole tracker fits the screen, time bar included; a long colour key scrolls under its title, which stays in view
+- The flat map fills the screen's height again after going in or out of full screen or turning the phone; you can still zoom out to the whole world
+- The satellite card's More list opens upwards inside the card, never over the satellite's name, and scrolls where the card is short
+- On a computer that draws 3D graphics without a graphics card (no working graphics driver, or a blocked one), the globe is drawn at a slightly lower resolution and without the glow round the Sun, so the satellites keep up; with a graphics card nothing changes
+
+### Added
+- Events › **Re-entered objects**: every object that came down in the last 12 months, on a large globe that turns slowly until you touch it, and in a list below. Filter by object type, by how it came down and by Starlink (every button starts on; tap to hide); the globe, the list and every count follow the filters. Colour the marks by type or by how they came down; older marks are fainter. Select a mark or a row to see the object's card (on a phone it opens under the globe); where several objects were recorded at one spot the card steps through them. The list groups by when, by type or by how, newest first
+
 ## [2.4.0] - 2026-12-13
 
 SatTrack is now open source under the GNU AGPL-3.0-only licence, with a contributor agreement (roadmap 3.7, D-036).
@@ -315,6 +345,7 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-14: Faster browser (E2E) tests with no coverage lost: tests that loaded the same page in the same state are folded together (their assertions moved, each state still reported on its own), fixed settle sleeps became "wait until the layout stops moving" checks, the viewer waits poll every 50 ms, and the no-browser checks moved to tests/app; adds checks for the Filter drawer, the List in full screen, the folded pill and switching colourings in the page
 - 2026-12-14: The 90-day orbit-history mart `fct__gp_element_history` and the 2-day table that fed it (`raw_orbit_history.spacetrack_gp`, with its staging and intermediate models) are removed; the write-once store `orbit_history/` stays the single historical record and the pipeline's orphan cleanup drops the old tables on the next run; nothing on the site changes (D-087 superseded in part, owner 14 Dec 2026) (#181)
 - 2026-12-14: The browser tests run in 3 parallel CI jobs split by recorded per-test time (pytest-split), with a last job, under the old check name, that fails if any test ran twice or not at all; nothing on the site changes (#176)
 - 2026-12-14: Browser tests can no longer reach any host but the local test server: the session browser sends every other request to a dead proxy and every context it opens aborts them, so tests that open their own pages stop sending page views to the live analytics property; a guard test proves it (#173)

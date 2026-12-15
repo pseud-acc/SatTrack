@@ -17,17 +17,17 @@
   position: sticky; top: var(--st-bar-h); z-index: 2; background: var(--st-panel);   /* below the page's top bar */
   border-radius: var(--st-r) var(--st-r) 0 0;
 }
-.st-panel-title { margin: 0; font-size: var(--st-fs-lg); font-weight: 600; }
+.st-panel-title { margin: 0; font-size: var(--st-fs-md); font-weight: 600; }
 .st-panel-btn {
   --bs-btn-padding-x: 6px;
   --bs-btn-padding-y: 4px;
   color: var(--st-muted);
-  font-size: 18px;
+  font-size: var(--st-fs-lg);
   line-height: 1;
   align-items: center;
 }
 .st-panel-btn:hover, .st-panel-btn:focus-visible { color: var(--st-fg); }
-.st-panel .card-body { padding: var(--st-4); display: grid; gap: var(--st-4); }
+.st-panel .card-body { padding: var(--st-3); display: grid; gap: var(--st-3); }
 .st-panel .card-body > div > .mb-3, .st-panel .card-body > div > .mb-2:last-child { margin-bottom: 0 !important; }
 
 /* Section labels: small uppercase, muted; the (i) icon opens the tooltip */
@@ -37,33 +37,14 @@
   gap: 6px;
   margin-bottom: 6px;
   font-size: var(--st-fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-weight: 400;          /* small, quiet labels (look refresh): no capitals, no tracking */
   color: var(--st-muted);
 }
-.st-lbl .st-icon { font-size: 13px; cursor: pointer; }
+.st-lbl .st-icon { font-size: var(--st-fs-sm); cursor: pointer; }
 .st-lbl .st-icon:hover { color: var(--st-fg); }
 
-/* Filters always shown on desktop; shown or hidden by the chevron on phones */
-@media (min-width: 768px) {
-  #filter-collapse { display: block !important; height: auto !important; }
-}
-@media (max-width: 767.98px) {
-  #filter-collapse:not(.show) { display: none; }
-}
-
-/* ---- Folded to a strip (desktop; tracker-row gets st-panel-folded from callback_filters.toggle_panel_strip) --- */
-@media (min-width: 768px) {
-  .st-tracker-row > .st-panel-col { transition: flex-basis 120ms ease, max-width 120ms ease; }
-  .st-tracker-row.st-panel-folded > .st-panel-col { flex: 0 0 52px; max-width: 52px; }
-  .st-panel-folded .st-panel { height: 100%; margin-bottom: 0 !important; }   /* as tall as the views' card */
-  .st-panel-folded #filter-collapse { display: none !important; }
-  .st-panel-folded .st-panel-head { flex-direction: column; justify-content: flex-start; gap: var(--st-3);
-    padding: var(--st-2) 0; border-bottom: 0; }
-  .st-panel-folded .st-panel-title { order: 2; writing-mode: vertical-rl; transform: rotate(180deg);
-    font-size: var(--st-fs-sm); color: var(--st-muted); }
-}
+/* The panel's fold (#filter-collapse) is always open: the drawer shows or hides as a whole (below) */
+#filter-collapse { display: block !important; height: auto !important; visibility: visible !important; }
 
 /* ---- Dash 4 controls inside the panel ------------------------------------------------------------------------ */
 .dash-checklist { --Dash-Fill-Primary-Hover: transparent; --Dash-Fill-Primary-Active: transparent; }
@@ -101,9 +82,6 @@
 @media (max-width: 767.98px) {
   .custom-range-slider .dash-slider-thumb { width: 24px !important; height: 24px !important; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .st-tracker-row > .st-panel-col { transition: none; }
-}
 
 /* Search and "More filters" dropdowns */
 .st-adv-dropdown { font-size: var(--st-fs-sm); margin-bottom: var(--st-3); }
@@ -125,7 +103,7 @@
 
 /* ---- Live match count (roadmap 3.3b) ---------------------------------------------------------------------------- */
 .st-count { display: flex; align-items: baseline; justify-content: space-between; gap: var(--st-2); }
-.st-count-n { font-size: var(--st-fs-2xl); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-count-n { font-size: var(--st-fs-lg); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .st-count-of { color: var(--st-muted); font-size: var(--st-fs-sm); font-variant-numeric: tabular-nums; }
 
 /* ---- Segmented controls (roadmap 3.3b): status picks one, orbit any combination. Dash 4 renders a label per option
@@ -145,7 +123,7 @@
   cursor: pointer;
   text-align: center;
 }
-.st-seg .dash-options-list-option:first-child { border-left: 0; }
+.st-seg .dash-options-list-option:first-child { border-left-color: transparent; }   /* kept, unseen: equal widths (Status) */
 /* Labels of different lengths (the orbit control, D-067): each button as wide as its label needs, the rest shared */
 .st-seg-fit .dash-options-list-option { flex: 1 1 auto; }
 .st-seg .dash-options-list-option-wrapper {
@@ -153,8 +131,8 @@
 }
 .st-seg .dash-options-list-option-text { color: var(--st-muted) !important; font-size: var(--st-fs-sm); }
 .st-seg .dash-options-list-option:hover { background: var(--st-hover); }
-.st-seg .dash-options-list-option.selected { background: var(--st-accent); }
-.st-seg .dash-options-list-option.selected .dash-options-list-option-text { color: var(--st-on-accent) !important; font-weight: 600 !important; }
+.st-seg .dash-options-list-option.selected { background: var(--st-accent-soft); box-shadow: inset 0 -2px 0 var(--st-accent); }
+.st-seg .dash-options-list-option.selected .dash-options-list-option-text { color: var(--st-fg) !important; font-weight: 600 !important; }
 .st-seg .dash-options-list-option:has(input:focus-visible) { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
 
 /* ---- "More filters" rows (roadmap 3.3b): native <details>; the row shows its value ------------------------------- */
@@ -174,6 +152,7 @@
 .st-row-body .st-adv-dropdown { margin-bottom: 0; }
 .st-row-note { margin: var(--st-1) 0 0; color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.4; }
 .st-system-primary { margin: var(--st-2) 0 0; font-size: var(--st-fs-sm); }
+.st-stations-only { margin: 0 0 var(--st-2); font-size: var(--st-fs-sm); }
 
 /* ---- Active-filter chips and Clear all (roadmap 3.3b) ------------------------------------------------------------ */
 .st-chips-head { display: flex; align-items: center; justify-content: space-between; }
@@ -219,7 +198,7 @@
 }
 .st-type-list input[type="checkbox"]:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .st-type-list input[type="checkbox"] { transition: none; } }
-.st-seg .dash-options-list-option.selected + .dash-options-list-option.selected { border-left-color: var(--st-panel); }
+.st-seg .dash-options-list-option.selected + .dash-options-list-option.selected { border-left-color: var(--st-control); }
 
 /* Long values (an owner like "Arab Satellite Communications Organization") never widen the panel: grid items may
    shrink, and chip and row text is cut with an ellipsis (the full text is in the control itself). */
@@ -344,7 +323,7 @@
   min-width: 18px; padding: 0 5px; border-radius: var(--st-r-pill); background: var(--st-accent); color: var(--st-on-accent);
   font-size: var(--st-fs-xs); line-height: 18px; font-variant-numeric: tabular-nums;
 }
-.st-pane { display: grid; gap: var(--st-4); min-width: 0; }
+.st-pane { display: grid; gap: var(--st-3); min-width: 0; }
 .st-pane > * { min-width: 0; }
 .st-chips .st-clear-all { padding: 2px 4px; }
 
@@ -377,47 +356,60 @@
 .st-key-count { color: var(--st-muted); font-variant-numeric: tabular-nums; }
 .st-key-source { margin-top: 2px; color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.3; white-space: normal; }
 
-/* ---- Phones (D-072): the panel head is a bar over the globe and the panel a sheet from the bottom -------------- */
-.st-bar-count, .st-bar-btn, .st-sheet-head { display: none; }
+/* ---- The drawer (look refresh, 11 Dec 2026): this panel floats over the globe, beside the tool rail ---------------
+   Closed until a rail button opens it (assets/11_rail.js sets st-drawer-open and data-drawer on <body>); one drawer
+   at a time; Close, a second press of the rail button, or Esc closes it. About 300 px wide and only as tall as its
+   content, at most 60% of the view, so with the rail, key and time bar it covers under 1/5 of the view. The old head
+   (the phones' count bar and the desktop fold button) is not shown: the rail replaces both. */
+.st-panel-head { display: none !important; }
+.st-tracker-row > .st-panel-col {
+  display: none; position: absolute; z-index: 8; top: var(--st-edge);
+  left: calc(max(var(--st-edge), env(safe-area-inset-left, 0px)) + var(--st-rail-w) + 6px);
+  flex: none; width: var(--st-drawer-w); max-width: none; padding: 0;
+  max-height: calc(var(--st-viz-h) * 0.6); overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--st-line); border-radius: var(--st-r); background: var(--st-panel);
+}
+body.st-drawer-open .st-tracker-row > .st-panel-col { display: block; }
+.st-panel-col > .st-panel { margin: 0 !important; border: 0; background: transparent; }
+.st-sheet-head {
+  display: flex; align-items: center; gap: var(--st-2); position: sticky; top: 0; z-index: 2;
+  padding: 6px var(--st-2) 6px var(--st-3); background: var(--st-panel); border-bottom: 1px solid var(--st-line);
+}
+.st-sheet-title { flex: 1 1 auto; font-size: var(--st-fs-md); font-weight: 600; }
+body[data-drawer="filter"] .st-sheet-title::after { content: "Filter"; }
+body[data-drawer="colour"] .st-sheet-title::after { content: "Colour"; }
+body[data-drawer="find"] .st-sheet-title::after { content: "Find a satellite"; }
+/* Close is the plain icon button (.st-icon-btn, 04_shell.css), as on the record card; More / Less stays words */
+.st-sheet-size { border: 0; background: none; color: var(--st-accent-hi); font-size: var(--st-fs-sm);
+  min-height: 30px; padding: 0 var(--st-2); border-radius: 4px; }
+.st-sheet-size:hover { background: var(--st-hover); }
+.st-sheet-size:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
+.st-sheet-size, .st-sheet-grip { display: none; }
+.st-chip { border-radius: var(--st-r); }   /* squared chips, as on the record card */
+/* The count and the filter chips belong to the Filter pane: Colour and Find open straight on their own controls */
+body[data-drawer="colour"] .st-panel-top, body[data-drawer="find"] .st-panel-top { display: none; }
+
+/* Phones: the drawer is a sheet from the bottom, sized from the visible screen (--st-vvh, assets/11_rail.js, from
+   window.visualViewport; 100dvh until it is measured), never the layout height that on Android Chrome includes the
+   hidden URL bar. It opens at 58% of the visible height, or taller if that is what it takes to show its first group
+   whole (--st-sheet-need: Filter's Type), and never taller than the visible screen less 8 px; "More" makes it 88%.
+   Its bottom sits on the visible bottom (above an open keyboard: --st-vv-bottom); its content scrolls inside. Full
+   screen is the same. (Owner, 13 Dec 2026: the sheet opened at 15% and showed only its head, count and chips.) The
+   rail stays a column at the left edge (owner, 12 Dec 2026); the colour key may sit under the sheet. */
 @media (max-width: 767.98px) {
-  .st-panel-title { display: none; }
-  .st-panel-head { padding: var(--st-2); }
-  .st-bar-count { display: block; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .st-bar-n { font-size: var(--st-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .st-bar-of { color: var(--st-muted); font-size: var(--st-fs-sm); font-variant-numeric: tabular-nums; }
-  .st-bar-btn {
-    display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-height: 40px; padding: 6px 14px;
-    border-radius: var(--st-r); font-weight: 600; font-size: var(--st-fs-md);
+  .st-tracker-row > .st-panel-col {
+    position: fixed; z-index: 1045; left: 0; right: 0; top: auto; bottom: var(--st-vv-bottom, 0px); width: auto;
+    height: min(calc(var(--st-vvh, 100dvh) - 8px), max(var(--st-sheet-need, 320px), calc(var(--st-vvh, 100dvh) * 0.58)));
+    max-height: none;
+    border-width: 1px 0 0; border-color: var(--st-control); border-radius: 12px 12px 0 0;
+    box-shadow: 0 -8px 24px var(--st-shadow); padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  .st-bar-btn[hidden] { display: none; }
-  .st-bar-colour { border: 1px solid var(--st-control); background: var(--st-raised); color: var(--st-fg); }
-  .st-bar-dot { width: 10px; height: 10px; border-radius: 50%;
-    background: conic-gradient(var(--st-cat-1) 0 25%, var(--st-cat-2) 0 50%, var(--st-cat-4) 0 75%, var(--st-cat-6) 0); }
-  .st-bar-filters { border: 0; background: var(--st-accent); color: var(--st-on-accent); }
-  .st-bar-btn:focus-visible, .st-sheet-done:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
-  /* The sheet: the bottom 58% of the screen at most, so the top of the globe stays in view while filters change */
-  .st-sheet.show, .st-sheet.collapsing {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1045; height: auto !important; max-height: 58dvh;
-    overflow-y: auto; overscroll-behavior: contain; background: var(--st-panel); transition: none !important;
-    border-top: 1px solid var(--st-control); border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px var(--st-shadow);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-  .st-sheet-head {
-    display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2;
-    padding: 14px var(--st-4) var(--st-2); background: var(--st-panel); border-bottom: 1px solid var(--st-line);
-  }
-  .st-sheet-grip { position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+  body.st-drawer-tall .st-tracker-row > .st-panel-col { height: min(calc(var(--st-vvh, 100dvh) - 8px), max(var(--st-sheet-need, 320px), calc(var(--st-vvh, 100dvh) * 0.88))); }
+  .st-sheet-head { min-height: 44px; padding: 8px var(--st-2) 2px var(--st-3); touch-action: none; }
+  .st-sheet-grip { display: block; position: absolute; top: 3px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
     border-radius: 2px; background: var(--st-control); }
-  .st-sheet-title { font-size: var(--st-fs-lg); }
-  .st-sheet-done { border: 0; background: none; color: var(--st-accent-hi); font-weight: 600; font-size: var(--st-fs-md);
-    min-height: 36px; padding: 0 var(--st-1); }
-  .st-sheet .st-count { display: none; }   /* the bar above shows it */
-  /* Full screen keeps its drawer (viewer.css): the panel is not a sheet there */
-  /* ...and the drawer is the one scroll box: the sheet must not hold the swipe (overscroll contain) or a phone can't
-     scroll the drawer (owner, 5 Dec 2026) */
-  body.st-fullwindow .st-sheet.show, body.st-fullwindow .st-sheet.collapsing {
-    position: static; max-height: none; overflow: visible; overscroll-behavior: auto;
-    border: 0; border-radius: 0; box-shadow: none; padding-bottom: 0;
-  }
-  body.st-fullwindow .st-sheet-head { display: none; }
+  .st-sheet-size { display: inline-block; }
+  .st-sheet-size::after { content: "More \25B4"; }
+  body.st-drawer-tall .st-sheet-size::after { content: "Less \25BE"; }
+  .st-sheet-size { min-height: 34px; }
 }

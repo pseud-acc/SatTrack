@@ -7,26 +7,26 @@
   padding-block: var(--st-8);
   padding-left: max(var(--st-4), env(safe-area-inset-left, 0px));
   padding-right: max(var(--st-4), env(safe-area-inset-right, 0px));
-  font-size: var(--st-fs-lg);
+  font-size: var(--st-fs-md);
   display: grid;
   gap: var(--st-8);
 }
 
 /* Hero: left-aligned, one teal action */
 .st-home-hero { display: grid; justify-items: start; gap: var(--st-4); padding-block: var(--st-6); }
-.st-home-title { margin: 0; font-size: clamp(30px, 5vw, 44px); font-weight: 700; line-height: 1.1; text-wrap: balance; }
-.st-home-lede { margin: 0; max-width: 60ch; color: var(--st-muted); font-size: var(--st-fs-xl); line-height: 1.4; }
+.st-home-title { margin: 0; font-size: var(--st-fs-xl); font-weight: 600; line-height: 1.1; text-wrap: balance; }
+.st-home-lede { margin: 0; max-width: 60ch; color: var(--st-muted); font-size: var(--st-fs-lg); line-height: 1.4; }
 .st-home-cta { margin-top: var(--st-2); }
 
 .st-home-stats { display: flex; flex-wrap: wrap; gap: var(--st-8); margin-top: var(--st-4); }
-.st-home-stat-value { font-size: var(--st-fs-2xl); font-weight: 700; color: var(--st-fg); font-variant-numeric: tabular-nums; }
+.st-home-stat-value { font-size: var(--st-fs-xl); font-weight: 600; color: var(--st-fg); font-variant-numeric: tabular-nums; }
 .st-home-stat-label {
   font-size: var(--st-fs-xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--st-muted);
 }
 
 /* Sections */
 .st-home-section { display: grid; gap: var(--st-4); border-top: 1px solid var(--st-line); padding-top: var(--st-6); }
-.st-home-h2 { margin: 0; font-size: var(--st-fs-xl); font-weight: 600; }
+.st-home-h2 { margin: 0; font-size: var(--st-fs-lg); font-weight: 600; }
 .st-home-section p { margin: 0; }
 
 /* Feature cards: panel surface, hairline, no shadow */
@@ -37,7 +37,7 @@
   border: 1px solid var(--st-line);
   border-radius: var(--st-r);
 }
-.st-home-card-title { margin: 0 0 var(--st-2); font-size: var(--st-fs-lg); font-weight: 600; }
+.st-home-card-title { margin: 0 0 var(--st-2); font-size: var(--st-fs-md); font-weight: 600; }
 .st-home-card-text { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: var(--st-lh); }
 
 .st-home-sources { margin: 0; padding-left: 1.2em; display: grid; gap: var(--st-1); color: var(--st-fg); }
@@ -47,7 +47,7 @@
 /* Phones: the three stats stay on one row */
 @media (max-width: 480px) {
   .st-home-stats { gap: var(--st-4); flex-wrap: nowrap; }
-  .st-home-stat-value { font-size: var(--st-fs-xl); }
+  .st-home-stat-value { font-size: var(--st-fs-lg); }
   .st-home-stat-label { letter-spacing: 0.04em; }
 }
 
@@ -71,7 +71,7 @@
   display: flex; flex-direction: column; gap: var(--st-2); min-width: 0; padding: var(--st-4);
   background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r);
 }
-.st-tile-figure { font-size: var(--st-fs-2xl); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-tile-figure { font-size: var(--st-fs-xl); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .st-tile-label { font-size: var(--st-fs-xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--st-muted); }
 .st-tile-top { list-style: none; margin: var(--st-1) 0 0; padding: 0; display: grid; gap: 2px; font-size: var(--st-fs-sm); }
 .st-tile-top li { display: flex; justify-content: space-between; gap: var(--st-3); border-top: 1px solid var(--st-line); padding-top: 2px; }
@@ -88,7 +88,7 @@
 
 /* Pages under the top bar */
 .st-page-head { display: grid; gap: var(--st-2); }
-.st-page-title { margin: 0; font-size: clamp(26px, 4vw, 36px); font-weight: 700; line-height: 1.15; }
+.st-page-title { margin: 0; font-size: clamp(26px, 4vw, 36px); font-weight: 600; line-height: 1.15; }
 .st-subnav { display: flex; flex-wrap: wrap; gap: var(--st-1) var(--st-4); border-bottom: 1px solid var(--st-line); }
 .st-subnav-link { padding: var(--st-2) 0; color: var(--st-muted); text-decoration: none; border-bottom: 2px solid transparent; font-size: var(--st-fs-md); }
 .st-subnav-link:hover { color: var(--st-fg); }
@@ -110,9 +110,8 @@
 .st-faq-a { padding: 0 0 var(--st-4); color: var(--st-muted); max-width: 70ch; }
 .st-faq-a p, .st-faq-a ul { margin: 0 0 var(--st-2); }
 
-/* The Explore menu in the top bar: each item a name and a line saying what it is */
-.st-nav-menu .dropdown-menu { background: var(--st-panel); border: 1px solid var(--st-line); min-width: 280px; padding: var(--st-1); }
-.st-menu-item { display: grid; gap: 0; padding: var(--st-2) var(--st-3); border-radius: var(--st-r); white-space: normal; color: var(--st-fg); }
+/* The top bar's section menus (Events, Explore, Data; look refresh): names only, so a menu stays short */
+.st-nav-menu .dropdown-menu { background: var(--st-panel); border: 1px solid var(--st-line); min-width: 200px; padding: var(--st-1); }
+.st-menu-item { padding: 6px var(--st-3); border-radius: 4px; color: var(--st-fg); font-size: var(--st-fs-sm); }
 .st-menu-item:hover, .st-menu-item:focus { background: var(--st-hover); color: var(--st-fg); }
-.st-menu-title { font-weight: 600; }
-.st-menu-text { color: var(--st-muted); font-size: var(--st-fs-xs); }
+.st-menu-item.active, .st-menu-item:active { background: var(--st-accent-soft); color: var(--st-fg); font-weight: 600; }

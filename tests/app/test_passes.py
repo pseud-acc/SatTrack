@@ -278,9 +278,11 @@ def test_the_filter_screen_offers_the_trackers_own_filters(config):
     options = get_app_data()["filter"]["options"]
     for name in ("constellation", "system", "owner", "launchvehicle", "purpose"):
         assert f["options"][name] == [str(v) for v in options[name]] and f["options"][name], name
-    assert f["defaults"] == {k: v for k, v in default_controls().items() if k not in ("satname", "satcatid")}
+    # Space stations only (look refresh) is the tracker's link from the Fleets menu; Passes always lists the stations
+    # in Worth looking up (D-084), so its filter screen does not offer that switch
+    assert f["defaults"] == {k: v for k, v in default_controls().items() if k not in ("satname", "satcatid", "stations")}
     from app.helper.helper__filter_display import widened_controls
-    assert f["wide"] == {**{k: v for k, v in widened_controls().items() if k not in ("satname", "satcatid")},
+    assert f["wide"] == {**{k: v for k, v in widened_controls().items() if k not in ("satname", "satcatid", "stations")},
                          "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"], "systemprimary": False}
     assert config["specRules"] == filter_spec.browser_rules()
     assert re.fullmatch(r"/static/viewer/filter_spec\.js\?v=[0-9a-f]{12}", config["filterSpec"])

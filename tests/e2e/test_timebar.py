@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import expect
 
 from test_selection import geodetic, phone, python_state
-from test_viewer import check_security, open_viewer, python_positions, report, sample_records, wait_until
+from test_viewer import check_security, open_viewer, python_positions, report, sample_records, settle, wait_until
 
 CLOCK = re.compile(r"^LIVE · \d{1,2} [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d UTC$")
 STATE = "window.sattrackViewer.timeState()"
@@ -69,11 +69,12 @@ def test_the_bar_is_there_by_default_with_live_utc_time_in_its_own_strip(page, v
     # the bar carries the time, so the status line holds the count alone
     status = page.locator(".sattrack-viewer-status").text_content()   # hidden unless it has a warning (D-079)
     assert "UTC" not in status and re.fullmatch(r"[\d,]+ objects shown", status), status
-    # along the bottom of the globe, directly above the credits, and the canvas ends above it
-    b, c, g = bar.bounding_box(), page.locator(".sattrack-viewer-credits").bounding_box(), page.locator("#globe").bounding_box()
-    canvas = page.locator("#globe canvas").first.bounding_box()
-    assert abs(b["y"] + b["height"] - c["y"]) <= 1 and abs(b["width"] - g["width"]) <= 1
-    assert abs(canvas["y"] + canvas["height"] - b["y"]) <= 1
+    # floating along the bottom of the globe, centred, at most 620 px wide, clear of the credits (look refresh, D-090);
+    # the canvas runs under it to the bottom edge and the bar takes the pointer
+    b, g = bar.bounding_box(), page.locator("#globe").bounding_box()
+    assert abs((b["x"] + b["width"] / 2) - (g["x"] + g["width"] / 2)) <= 1 and b["width"] <= 620.5
+    assert 0 < (g["y"] + g["height"]) - (b["y"] + b["height"]) <= 24
+    assert bar_floats_over_the_canvas(page)
     assert b["height"] <= 44                                         # one slim line on a laptop
     # the drawing buffer follows the smaller canvas (no stretched globe)
     ratio = page.evaluate("""() => { const c = document.querySelector('#globe canvas');
@@ -193,11 +194,20 @@ def test_the_tape_moves_the_time_by_drag_and_by_keyboard_and_the_dots_match_pyth
     open_row(page, "tape")
     tape = page.locator("#sattrack-time-tape")
     page.locator("#sattrack-time-play").click()      # pause, so the time shown stands still
+    wait_until(page, f"() => !{STATE}.playing")
+    paused = settled(page)
     tape.focus()
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
     st = settled(page)
-    assert 1_780_000 <= st["offsetMs"] <= 1_800_500 and not st["live"]          # 30 minutes ahead (less the pause)
+    # 30 minutes ahead of the paused time, to a few milliseconds (each Date <-> Cesium JulianDate conversion can round
+    # by a millisecond; seen: 2 ms). Measured from the paused time itself, not from the wall clock: the live time shown
+    # stands a little off the wall clock, by how the main thread's pauses fall against Cesium's clock ticks (-0.25 to
+    # -0.45 s on a laptop; at least +1.3 s on a slow CI runner, PR #164, 14 Dec 2026), so a fixed allowance either way
+    # fails on some machine.
+    assert abs(st["ms"] - paused["ms"] - 1_800_000) <= 5 and not st["live"]
+    # and it stood still meanwhile: the offset from now has only shrunk, by the wall time these steps took (< 20 s)
+    assert paused["offsetMs"] + 1_780_000 <= st["offsetMs"] <= paused["offsetMs"] + 1_800_005
     assert tape.get_attribute("aria-valuetext").startswith("30 min ahead of now, ")
     assert tape.get_attribute("aria-valuenow") == "30"
     for _ in range(5):
@@ -505,6 +515,8 @@ def test_the_cards_values_ground_track_and_share_link_at_a_moved_time(page, view
     page.wait_for_timeout(1500)
     assert nearest_deg(page.evaluate("window.sattrackViewer.groundPoints()")) < 2.5
     assert page.evaluate("location.hash") == hash_live == f"#v=1&sat={sid}"
+    if page.locator("#sattrack-select-later").is_hidden():
+        page.locator("#sattrack-select-more").click()   # card A: Link is in the card's More list
     page.locator("#sattrack-select-link").click()
     wait_until(page, "() => window.sattrackViewer.copied && window.sattrackViewer.copied.key === 'link'")
     assert page.evaluate("window.sattrackViewer.copied.text") == f"https://www.sattrackapp.com/sat_visualisation#v=1&sat={sid}"
@@ -588,10 +600,14 @@ def no_sideways_scroll(pg):
     return pg.evaluate("document.scrollingElement.scrollWidth <= window.innerWidth")
 
 
-def canvas_ends_above_the_bar(pg):
-    boxes = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
-        return {canvas: r('#globe canvas').bottom, bar: r('.sattrack-timebar').top}; }""")
-    return abs(boxes["canvas"] - boxes["bar"]) <= 1.5
+def bar_floats_over_the_canvas(pg):
+    """The look refresh's bar (D-090): it floats on the globe, the canvas running under it to the globe's bottom edge;
+    it lies wholly on the canvas, and pointing at it points at the bar, never at the globe beneath."""
+    return pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+        const c = r('#globe canvas'), g = r('#globe'), b = r('.sattrack-timebar');
+        const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return Math.abs(c.bottom - g.bottom) <= 1.5 && b.left >= c.left - 0.5 && b.right <= c.right + 0.5
+            && b.top >= c.top && b.bottom <= c.bottom - 2 && !!(top && top.closest('.sattrack-timebar')); }""")
 
 
 PLAYER_ROW = """() => {
@@ -607,41 +623,112 @@ PLAYER_ROW = """() => {
 }"""
 
 
-@pytest.mark.parametrize("width,text_scale,state", [
-    (w, t, s) for w in (360, 390, 412) for t in (1.0, 1.15) for s in ("live", "not live") if (w, t, s) != (360, 1.15, "not live")
-] + [pytest.param(360, 1.15, "not live", marks=pytest.mark.xfail(
-    strict=True, reason="known limit (D-070): NOT LIVE at 360 px with 115% text needs ~300 px of the ~275 px there is; "
-                        "Speed wraps to a second line. Fix: a shorter badge or a smaller clock on the narrowest phones"))])
-def test_on_a_phone_the_player_row_is_one_line(browser, viewer_url, width, text_scale, state):
+def phone_row_page(browser, viewer_url, width):
+    context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    pg = context.new_page()
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    open_viewer(pg, viewer_url)
+    return context, pg
+
+
+def set_text_scale(pg, text_scale, style=None):
+    """115% text on the bar (CSS zoom stands in for Android's font-size setting), or back to normal; returns the style."""
+    if style is not None:
+        style.evaluate("(e) => e.remove()")
+        style = None
+    if text_scale != 1.0:
+        style = pg.add_style_tag(content=f".sattrack-timebar {{ zoom: {text_scale}; }}")
+    return style
+
+
+def go_not_live(pg):
+    pg.locator("#sattrack-time-back").tap()
+    expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
+
+
+def check_player_row(pg, text_scale):
+    row = settle(pg, PLAYER_ROW, timeout_ms=2000)   # the row has stopped moving (was a fixed 200 ms)
+    assert row["names"][:3] == ["sattrack-time-back", "sattrack-time-play", "sattrack-time-forward"], row["names"]
+    assert row["names"][-1] == "sattrack-time-speed" and len(row["names"]) == 6, row["names"]
+    assert row["bottom"] - row["top"] <= row["tallest"] + 1, row          # one line, not two
+    assert row["right"] <= row["barRight"] + 0.5, row                     # nothing cut off at the edge
+    for sel in ("#sattrack-time-back", "#sattrack-time-play", "#sattrack-time-forward", "#sattrack-time-speed"):
+        assert pg.locator(sel).bounding_box()["height"] >= 32 * text_scale, sel   # still a finger target
+    assert no_sideways_scroll(pg)
+
+
+PHONE_ROW_KNOWN_LIMIT = (360, 1.15, "not live")
+
+
+@pytest.mark.parametrize("width", [360, 390, 412])
+def test_on_a_phone_the_player_row_is_one_line(browser, viewer_url, width, subtests):
     """The player row (skip back, play, skip forward, the badge, the clock, Speed) sits on one line at the touch size,
     live and not live (NOT LIVE is the widest badge): 360, 390 and 412 px at normal text and with text at 115% (the
-    owner's phone is 412 px at ~115%; CSS zoom stands in for Android's font-size setting)."""
-    context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
+    owner's phone is 412 px at ~115%; CSS zoom stands in for Android's font-size setting).
+
+    One load per width (14 Dec 2026; was one per width, text size and state): the text size is a style added after
+    load, so live at 100% and 115%, then back to 100%, NOT LIVE, then 115% again; each reported on its own. The known
+    D-070 limit (360 px, 115%, not live) stays its own strict xfail below."""
+    context, pg = phone_row_page(browser, viewer_url, width)
+    try:
+        style = None
+        for state in ("live", "not live"):
+            for text_scale in (1.0, 1.15):
+                if (width, text_scale, state) == PHONE_ROW_KNOWN_LIMIT:
+                    continue
+                with subtests.test(text_scale=text_scale, state=state):
+                    if state == "not live" and text_scale == 1.0:
+                        style = set_text_scale(pg, 1.0, style)
+                        go_not_live(pg)
+                    style = set_text_scale(pg, text_scale, style)
+                    check_player_row(pg, text_scale)
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+@pytest.mark.xfail(strict=True, reason="known limit (D-070): NOT LIVE at 360 px with 115% text needs ~300 px of the ~275 px "
+                                       "there is; Speed wraps to a second line. Fix: a shorter badge or a smaller clock on "
+                                       "the narrowest phones")
+def test_on_a_phone_the_player_row_is_one_line_not_live_at_360_with_115_text(browser, viewer_url):
+    """The D-070 case of the test above, on its own load as before (it was its 360-1.15-not live parameter)."""
+    width, text_scale, _ = PHONE_ROW_KNOWN_LIMIT
+    context, pg = phone_row_page(browser, viewer_url, width)
+    try:
+        set_text_scale(pg, text_scale)
+        go_not_live(pg)
+        check_player_row(pg, text_scale)
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+
+@pytest.mark.parametrize("width", [1366, 1280, 1024, 768])
+def test_on_a_laptop_the_player_row_is_one_line_live_and_not(browser, viewer_url, width):
+    """Owner, 13 Dec 2026: keep the bar as it is, one line, at most 620 px wide while live and widening to at most
+    800 px away from live; checked at every laptop and tablet width (phones: the test above)."""
+    context = browser.new_context(viewport={"width": width, "height": 900})
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     pg = context.new_page()
     pg.errors = []
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
     try:
         open_viewer(pg, viewer_url)
-        if text_scale != 1.0:
-            pg.add_style_tag(content=f".sattrack-timebar {{ zoom: {text_scale}; }}")
-            pg.wait_for_timeout(200)
-        if state == "not live":
-            pg.locator("#sattrack-time-back").tap()
-            expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
-            pg.wait_for_timeout(200)
-        row = pg.evaluate(PLAYER_ROW)
-        assert row["names"][:3] == ["sattrack-time-back", "sattrack-time-play", "sattrack-time-forward"], row["names"]
-        assert row["names"][-1] == "sattrack-time-speed" and len(row["names"]) == 6, row["names"]
-        assert row["bottom"] - row["top"] <= row["tallest"] + 1, row          # one line, not two
-        assert row["right"] <= row["barRight"] + 0.5, row                     # nothing cut off at the edge
-        for sel in ("#sattrack-time-back", "#sattrack-time-play", "#sattrack-time-forward", "#sattrack-time-speed"):
-            assert pg.locator(sel).bounding_box()["height"] >= 32 * text_scale, sel   # still a finger target
+        for state, widest in (("live", 620.5), ("not live", 800.5)):
+            if state == "not live":
+                pg.locator("#sattrack-time-back").click()
+                expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
+            row = settle(pg, PLAYER_ROW, timeout_ms=2000)   # the row has stopped moving (was a fixed 300 ms after the tap)
+            assert row["bottom"] - row["top"] <= row["tallest"] + 1, (state, row)   # one line, not two
+            assert row["right"] <= row["barRight"] + 0.5, (state, row)              # nothing cut off at the edge
+            assert pg.locator("#sattrack-timebar").bounding_box()["width"] <= widest, state
         assert no_sideways_scroll(pg)
         assert pg.errors == []
     finally:
         context.close()
-
 
 def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
     context, pg = phone(browser)
@@ -654,7 +741,7 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
         assert no_sideways_scroll(pg)
         folded = bar.bounding_box()
         assert folded["height"] <= 50 and folded["x"] >= 0 and folded["x"] + folded["width"] <= 390
-        assert canvas_ends_above_the_bar(pg)
+        assert bar_floats_over_the_canvas(pg)
         height = pg.evaluate("window.sattrackViewer.cameraHeight()")
         clock.tap()
         expect(clock).to_have_attribute("aria-expanded", "true")
@@ -663,7 +750,7 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
         expect(pg.locator("#sattrack-time-rate-1000")).to_be_visible()
         assert no_sideways_scroll(pg)
         pg.wait_for_timeout(400)
-        assert canvas_ends_above_the_bar(pg)                               # the canvas made room for the open rows
+        assert bar_floats_over_the_canvas(pg)                               # the open rows float on the canvas too
         assert abs(pg.evaluate("window.sattrackViewer.cameraHeight()") - height) < 1   # and the camera stayed put
         for sel in ("#sattrack-time-back", "#sattrack-time-play", "#sattrack-time-forward", "#sattrack-time-speed",
                     "#sattrack-time-rate-1000", "#sattrack-time-tape", "#sattrack-time-zone-utc", "#sattrack-time-zone-local"):
@@ -683,31 +770,47 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
                 expect(pg.locator("#sattrack-time-tape")).to_be_hidden()
             pg.wait_for_timeout(300)
             box = bar.bounding_box()
-            assert canvas_ends_above_the_bar(pg)
+            assert bar_floats_over_the_canvas(pg)
             assert not boxes_overlap(box, pg.locator("#app-footer").bounding_box())
-            # the details card (peek, then expanded) and the minimised pill sit on top of the bar, not over it
+            # Look refresh: on a phone the details card (peek, then expanded) is a sheet at the very bottom that lies over
+            # the bar, whole and on top (so a tap on the card never reaches the bar); minimised to its pill, the bar is
+            # back and the pill keeps clear of it
             select_one(pg)
             card = pg.locator("#sattrack-select")
             expect(card).to_be_visible()
-            pg.wait_for_timeout(200)
-            assert not boxes_overlap(bar.bounding_box(), card.bounding_box())
-            card.locator(".sattrack-select-expand").tap()
-            pg.wait_for_timeout(300)
-            assert not boxes_overlap(bar.bounding_box(), card.bounding_box())
+            for expand in (False, True):
+                if expand:
+                    card.locator(".sattrack-select-expand").tap()
+                pg.wait_for_timeout(300)
+                c = card.bounding_box()
+                assert abs(c["y"] + c["height"] - 844) <= 1 and c["x"] <= 0.5 and c["width"] >= 389, c
+                b = bar.bounding_box()
+                if boxes_overlap(b, c):
+                    assert pg.evaluate(f"!!document.elementFromPoint({b['x'] + b['width'] / 2}, {max(b['y'], c['y']) + 4}).closest('#sattrack-select')")
             card.locator(".sattrack-select-minimise").tap()
             pill = pg.locator("#sattrack-select-pill")
             expect(pill).to_be_visible()
             assert not boxes_overlap(bar.bounding_box(), pill.bounding_box())
             pg.evaluate("window.sattrackViewer.clearSelection()")
-        # full screen: the bar stays at the bottom of the screen, the canvas above it, the filter drawer above both
+        # full screen: the bar stays at the bottom of the screen, the canvas above it. Since the look refresh the rail
+        # opens the filters as a bottom sheet that lies over the bar while it is open (whole, on top, so a tap meant
+        # for the sheet never reaches the bar) and closing it gives the bar back where it was
         pg.locator("#sattrack-fullscreen").tap()
-        pg.locator("#sattrack-filters-drawer").tap()
+        wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
+        pg.wait_for_timeout(500)
+        box = bar.bounding_box()
+        assert bar_floats_over_the_canvas(pg)
+        assert box["y"] + box["height"] <= 844 + 1 and no_sideways_scroll(pg)
+        pg.locator("#panel-tab-filter").tap()
         expect(pg.locator("#type-filter-checkbox")).to_be_visible()
         pg.wait_for_timeout(500)
-        box, drawer = bar.bounding_box(), pg.locator(".st-panel-col").bounding_box()
-        assert not boxes_overlap(box, drawer)
-        assert canvas_ends_above_the_bar(pg)
-        assert box["y"] + box["height"] <= 844 + 1 and no_sideways_scroll(pg)
+        sheet = pg.locator(".st-panel-col").bounding_box()
+        assert abs(sheet["y"] + sheet["height"] - 844) <= 1 and sheet["y"] <= box["y"], (sheet, box)
+        on_top = pg.evaluate(f"!!document.elementFromPoint({box['x'] + box['width'] / 2}, {box['y'] + box['height'] / 2}).closest('.st-panel-col')")
+        assert on_top
+        pg.locator("#sheet-done").tap()
+        expect(pg.locator(".st-panel-col")).to_be_hidden()
+        assert bar.bounding_box() == box and no_sideways_scroll(pg)
         assert pg.errors == []
     finally:
         context.close()
@@ -739,34 +842,35 @@ def test_on_a_laptop_the_bar_keeps_clear_of_the_panel_the_footer_and_full_screen
     page.wait_for_timeout(700)
     box = bar.bounding_box()
     assert box["y"] + box["height"] <= 900 and box["y"] > 750              # at the bottom of the window
-    assert canvas_ends_above_the_bar(page)
+    assert bar_floats_over_the_canvas(page)
     # the footer is behind the full window, not over the bar
     assert page.evaluate("""() => { const r = document.querySelector('#sattrack-timebar').getBoundingClientRect();
         const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return !!e.closest('#sattrack-timebar'); }""")
     page.locator("#sattrack-fullscreen").click()
     page.wait_for_timeout(700)
-    assert canvas_ends_above_the_bar(page)
+    assert bar_floats_over_the_canvas(page)
     assert page.errors == []
 
 
 def test_the_bar_has_its_own_strip_and_ends_any_satellite_hover(page, viewer_url):
     """Owner, 29 Nov 2026: hover text for satellites must never get in the way of the time bar or take priority over
-    it. The globe's canvas ends above the bar (nothing is drawn or hoverable beneath it), and moving the pointer from a
-    satellite onto the bar removes the hover label and the hover orbit."""
+    it. Since the look refresh the bar floats on the globe: it takes the pointer (nothing beneath it is hoverable), a
+    hover label never covers it, and moving the pointer from a satellite onto the bar removes the hover label and the
+    hover orbit."""
     open_viewer(page, viewer_url)
     settled(page)
     boxes = page.evaluate("""() => {
         const r = (s) => document.querySelector(s).getBoundingClientRect();
         return {canvas: r('#globe canvas'), bar: r('.sattrack-timebar')};
     }""")
-    assert boxes["canvas"]["bottom"] <= boxes["bar"]["top"] + 1, boxes
+    assert bar_floats_over_the_canvas(page), boxes
     ids = page.evaluate("window.sattrackViewer.shownIds()")
     canvas = page.locator("#globe canvas").first.bounding_box()
     hovered = None
     for satcat_id in ids[:400]:
         pos = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})")
-        if not pos or not (20 < pos["x"] < canvas["width"] - 240 and 20 < pos["y"] < canvas["height"] - 20):
+        if not pos or not (20 < pos["x"] < canvas["width"] - 240 and 20 < pos["y"] < boxes["bar"]["top"] - canvas["y"] - 60):
             continue
         page.mouse.move(canvas["x"] + pos["x"], canvas["y"] + pos["y"])
         page.mouse.move(canvas["x"] + pos["x"] + 1, canvas["y"] + pos["y"])
@@ -779,7 +883,7 @@ def test_the_bar_has_its_own_strip_and_ends_any_satellite_hover(page, viewer_url
     assert hovered is not None, "no satellite could be hovered"
     label = page.locator(".sattrack-viewer-label")
     expect(label).to_be_visible()
-    assert label.bounding_box()["y"] + label.bounding_box()["height"] <= boxes["bar"]["top"] + 1
+    assert not boxes_overlap(label.bounding_box(), page.locator(".sattrack-timebar").bounding_box())
     bar = page.locator(".sattrack-timebar").bounding_box()
     page.mouse.move(bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2)
     wait_until(page, "() => window.sattrackViewer.label === null && window.sattrackViewer.hoverOrbit === null")

@@ -35,6 +35,7 @@ from startup_stats import REGRESSION_FLOOR_MS, REGRESSION_LIMIT, STARTUP_VISITS,
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = REPO_ROOT / "tests" / "app_data" / "objects.json.gz"
 TIMEOUT_S = 90
+POLL_MS = 50        # wait_until and settle poll this often (was 250 ms: each wait overshot by 125 ms on average)
 PARITY_KM = 0.050   # 50 m (roadmap 3.2); the spike measured 9.5 m at most
 # Start-up checks (D-042). D-027's 1.5 s for first positions is a laptop budget: GitHub's runners render the globe in
 # software (SwiftShader) on the CPUs the propagation worker needs and measured 1.40-1.98 s where the laptop measured
@@ -82,7 +83,33 @@ def wait_until(page, expression, timeout_s=TIMEOUT_S):
         if time.time() > deadline:
             raise AssertionError(f"timed out waiting for {expression}; viewer error: "
                                  f"{page.evaluate('window.sattrackViewer && window.sattrackViewer.error')}")
-        page.wait_for_timeout(250)
+        page.wait_for_timeout(POLL_MS)
+
+
+# Finite CSS transitions and animations still running (an endless one, such as a spinner, never counts)
+ANIMATING = """() => document.getAnimations().some((a) => a.playState === 'running' && a.effect
+  && isFinite(a.effect.getComputedTiming().endTime))"""
+
+
+def settle(page, expression, timeout_ms=3000, arg=None, stable_ms=POLL_MS):
+    """`expression`'s value once the page has stopped moving: no finite CSS transition or animation running, then two
+    readings at least `stable_ms` apart that agree, read every POLL_MS (replaces the fixed "sleep, then measure" waits,
+    14 Dec 2026). Gives up after
+    `timeout_ms`, the old sleep's upper bound or more, and returns the last reading, so a layout that never settles is
+    still measured and still has to pass."""
+    deadline = time.time() + timeout_ms / 1000
+    while page.evaluate(ANIMATING) and time.time() < deadline:
+        page.wait_for_timeout(POLL_MS)
+    read = (lambda: page.evaluate(expression)) if arg is None else (lambda: page.evaluate(expression, arg))
+    last, since = read(), time.time()
+    while time.time() < deadline:
+        page.wait_for_timeout(POLL_MS)
+        now = read()
+        if now != last:
+            last, since = now, time.time()
+        elif (time.time() - since) * 1000 >= stable_ms - 1:
+            return now
+    return last
 
 
 def open_viewer(page, url):
@@ -90,6 +117,14 @@ def open_viewer(page, url):
     wait_until(page, "() => !!(window.sattrackViewer && (window.sattrackViewer.ready || window.sattrackViewer.error))")
     assert page.evaluate("window.sattrackViewer.error") is None
     return page.evaluate("window.sattrackViewer.metrics()")
+
+
+def open_filters(page):
+    """Open the filter drawer as a visitor does since the look refresh: the tool rail's Filter button (assets/11_rail.js).
+    Pressing it again would close the drawer, so it is pressed only when the Filter pane is not showing."""
+    if not page.locator("#panel-pane-filter").is_visible():
+        page.locator("#panel-tab-filter").click()
+    page.locator("#panel-pane-filter").wait_for(state="visible", timeout=20_000)
 
 
 def sample_records():
@@ -142,12 +177,29 @@ def objects_requests(page):
 
 def test_globe_opens_with_active_payloads_coloured_by_status(page, viewer_url):
     """The page's starting spec (every active payload, any orbit; owner 26 Nov 2026) masks the globe before its first
-    positions; points take the status tokens and have no outline (owner, 24 Nov 2026)."""
-    m = open_viewer(page, viewer_url)
+    positions; points take the status tokens and have no outline (owner, 24 Nov 2026).
+
+    Also (folded in from test_journeys.py's tracker-opens test, 14 Dec 2026, one cold load instead of two), D-052: the
+    globe is the tracker's view. The loading bar is in the page from the start and hides once the satellites are
+    placed; the panel's start boxes are ticked and the globe shows as many objects as the panel counts."""
+    from tests.e2e.test_journeys import ORBIT_BUTTONS, START_STATUS
+    page.goto(viewer_url + "/sat_visualisation", wait_until="domcontentloaded")
+    expect(page.locator("#globe .sattrack-loading")).to_be_attached(timeout=60_000)
+    wait_until(page, "() => !!(window.sattrackViewer && (window.sattrackViewer.ready || window.sattrackViewer.error))")
+    assert page.evaluate("window.sattrackViewer.error") is None
+    m = page.evaluate("window.sattrackViewer.metrics()")
+    expect(page.locator("#globe .sattrack-loading")).to_have_class(re.compile(r"\bis-done\b"), timeout=60_000)
     records = sample_records()["records"]
     assert m["engine"] == "worker-js" and m["count"] == len(records)
     expect(page.locator("#sat-viz-tabs .nav-link.active")).to_have_text("Globe")
+    assert page.get_by_role("tab", name="3D View").count() == 0   # the Plotly 3D view was removed (D-052)
+    for box, labels in (("#status-filter-checkbox", [START_STATUS]), ("#orbit-filter-checkbox", ORBIT_BUTTONS)):
+        for label in labels:
+            expect(page.locator(box).get_by_label(label, exact=True)).to_be_checked()
     wait_until(page, "() => window.sattrackViewer.shownCount > 0")
+    counted = int(page.locator("#filter-count .st-count-n").inner_text().replace(",", ""))
+    shown = page.evaluate("window.sattrackViewer.shownCount + window.sattrackViewer.hiddenFailed")
+    assert counted > 0 and shown == counted
     want = expected_shown(records, page, {"PAYLOAD"}, {"Active"})
     assert len(want) > 0 and shown_ids(page) == want
     assert page.evaluate("window.sattrackViewer.colours") == {"active": "#e8564a", "inactive": "#7d8aa0"}
@@ -162,6 +214,7 @@ def test_panel_type_switches_and_space_junk_mode_filter_the_globe_without_reload
     while status is Active (the sample's debris are all Inactive; the note says they always are); junk mode adds rocket bodies, debris and
     Inactive; off restores. The data is fetched once and the canvas and worker survive every change."""
     open_viewer(page, viewer_url)
+    open_filters(page)
     records = sample_records()["records"]
     page.evaluate("window.__canvas = document.querySelector('#globe canvas')")
     types = page.locator("#type-filter-checkbox")
@@ -219,6 +272,7 @@ def test_panel_count_chips_and_clear_all_drive_the_globe(page, viewer_url):
     orbit segments, a chip's remove button and Clear all change the globe at once, with no Update button and no data
     reload."""
     open_viewer(page, viewer_url)
+    open_filters(page)
     records = sample_records()["records"]
     wait_until(page, "() => window.sattrackViewer.shownCount > 0")
     assert panel_count(page) == browser_count(page) > 0                       # server count == browser count (Q4)
@@ -263,6 +317,7 @@ def test_panel_count_chips_and_clear_all_drive_the_globe(page, viewer_url):
 
 def test_more_filters_rows_show_their_values(page, viewer_url):
     open_viewer(page, viewer_url)
+    open_filters(page)
     row = page.locator("#more-owner")
     expect(page.locator("#more-owner-summary")).to_have_text("Any")
     expect(page.locator("#owner-filter-multi-dropdown")).to_be_hidden()      # closed until opened
@@ -274,11 +329,38 @@ def test_more_filters_rows_show_their_values(page, viewer_url):
 
 
 def test_credits_replace_cesiums(page, viewer_url):
+    """SatTrack's credits replace Cesium's. Since round 12 (owner's pick B, 13 Dec 2026) they open from the (i) tool
+    in the view strip ("Sources and credits"): a popover on a laptop, grouped Data / Globe, sky and software / Note,
+    the Space-Track citation and the conjunction caution first; focus goes to its heading; x, Esc and a press
+    outside close it and focus goes back to the (i). No floating Sources pill is left on the globe."""
     open_viewer(page, viewer_url)
-    credits = page.locator(".sattrack-viewer-credits")
+    btn, box = page.locator("#sattrack-sources-btn"), page.locator("#sattrack-sources")
+    assert btn.get_attribute("aria-label") == "Sources and credits" and btn.get_attribute("aria-haspopup") == "dialog"
+    assert page.evaluate("document.getElementById('sattrack-sources-btn').closest('#sat-viz-tabs') !== null")   # in the strip
+    assert page.locator(".sattrack-viewer-credits").count() == 0                                             # no pill
+    expect(box).to_be_hidden()
+    btn.click()
+    expect(box).to_be_visible()
+    expect(btn).to_have_attribute("aria-expanded", "true")
+    assert page.evaluate("document.activeElement.id") == "sattrack-sources-title"
     for text in ("USSPACECOM via Space-Track.org", "must not be used for conjunction", "GCAT (J. McDowell",
-                 "CC-BY", "CesiumJS", "Apache-2.0", "satellite.js", "MIT", "Natural Earth"):
-        expect(credits).to_contain_text(text)
+                 "CC-BY", "CesiumJS", "Apache-2.0", "satellite.js", "MIT", "Natural Earth", "Deep Star Maps 2020",
+                 "Black Marble 2016", "three times its true size"):
+        expect(box).to_contain_text(text)
+    assert box.locator("h3").all_text_contents() == ["Data", "Globe, sky and software", "Note"]
+    assert box.locator("p").first.inner_text().startswith("Orbital data: USSPACECOM via Space-Track.org")
+    s, b = btn.bounding_box(), box.bounding_box()
+    assert b["y"] >= s["y"] + s["height"] and b["x"] + b["width"] <= page.viewport_size["width"]   # under the strip
+    page.keyboard.press("Escape")
+    expect(box).to_be_hidden()
+    assert page.evaluate("document.activeElement.id") == "sattrack-sources-btn"
+    btn.click()
+    page.locator("#sattrack-sources-close").click()
+    expect(box).to_be_hidden()
+    btn.click()
+    page.mouse.click(200, 400)                                                                                # outside
+    expect(box).to_be_hidden()
+    expect(btn).to_have_attribute("aria-expanded", "false")
     assert page.locator("#globe .cesium-credit-logoContainer, #globe .cesium-widget-credits").count() == 0
     assert page.errors == []
 
@@ -496,6 +578,7 @@ def test_budget_full_catalogue(page, browser, budget_url):
     assert built == payloads, "the worker must build only the shown types' records before the first positions"
     assert med["firstPositions"] <= FIRST_POSITIONS_CEILING_MS
     assert heap <= HEAP_MB
+    open_filters(page)
     page.get_by_label("Space junk mode").check()   # the panel's switch (3.3a): all types, Active + Inactive
     wait_until(page, "() => window.sattrackViewer.shownCount > 30000")
     page.evaluate("for (const k of ['frameMs', 'applyMs', 'workerMs']) window.sattrackViewer[k].length = 0")
@@ -519,6 +602,7 @@ def test_filter_change_cost(page, budget_url):
     page.add_init_script(LONG_TASKS)
     open_viewer(page, budget_url)
     wait_until(page, "() => window.sattrackViewer.shownCount > 0")
+    open_filters(page)
     page.wait_for_timeout(1500)
     steps = [
         ("Space junk mode on", lambda: page.get_by_label("Space junk mode").check()),
@@ -640,6 +724,96 @@ def test_idle_globe_draws_only_a_few_times_a_second(page, viewer_url):
     assert page.errors == []
 
 
+# Renderer strings as browsers report them (WEBGL_debug_renderer_info), and whether each is drawing in software
+# (D-090, note of 15 Dec 2026). Hand-written from the strings each renderer reports, not from the viewer's pattern.
+RENDERERS = [
+    ("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)", True),
+    ("Google SwiftShader", True),
+    ("ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)", True),
+    ("Microsoft Basic Render Driver", True),
+    ("ANGLE (Microsoft, WARP Direct3D11 vs_5_0 ps_5_0, D3D11)", True),
+    ("llvmpipe (LLVM 15.0.7, 256 bits)", True),
+    ("ANGLE (Mesa, llvmpipe (LLVM 17.0.6, 256 bits), OpenGL 4.5)", True),
+    ("softpipe", True),
+    ("ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)", False),
+    ("ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002503) Direct3D11 vs_5_0 ps_5_0, D3D11)", False),
+    ("ANGLE (AMD, AMD Radeon RX 6800 XT (0x000073BF) Direct3D11 vs_5_0 ps_5_0, D3D11)", False),
+    ("ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)", False),
+    ("Apple GPU", False),
+    ("Adreno (TM) 640", False),
+    ("Mali-G78", False),
+    ("Mesa Intel(R) Xe Graphics (TGL GT2)", False),
+    ("WebKit WebGL", False),     # masked: no way to tell, so the full look
+    ("", False),
+    (None, False),
+]
+GPU_RENDERER = "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002503) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+SOFTWARE_SCALE = 0.74   # sqrt(1000 x 630 / (1366 x 852)) = 0.736: main's canvas pixels on the look refresh's canvas
+VIEWER_MODULE = """() => performance.getEntriesByType('resource').map((e) => e.name)
+  .find((n) => /\\/static\\/viewer\\/viewer[^/]*\\.js(\\?|$)/.test(n))"""
+
+
+def drawn_size(css, scale):
+    """The canvas size Cesium draws for a CSS size (CesiumWidget: floor(css x resolutionScale x devicePixelRatio))."""
+    return [math.floor(v * scale) for v in css]
+
+
+def test_software_renderers_are_recognised(page, viewer_url):
+    """softwareRenderer (static/viewer/viewer.js) on renderer strings from each kind of software drawing (SwiftShader,
+    WARP, llvmpipe, softpipe) and from graphics cards (ANGLE on Intel, NVIDIA, AMD and Apple; phone GPUs; Mesa on a
+    real GPU; a masked string)."""
+    open_viewer(page, viewer_url)
+    url = page.evaluate(VIEWER_MODULE)
+    assert url, "viewer.js not among the page's resources"
+    got = page.evaluate("async ([url, names]) => { const m = await import(url); return names.map((n) => m.softwareRenderer(n)); }",
+                        [url, [r for r, _ in RENDERERS]])
+    assert got == [want for _, want in RENDERERS]
+    assert page.errors == []
+
+
+def test_software_drawing_draws_fewer_pixels_and_no_sun_bloom(page, viewer_url):
+    """Owner, 15 Dec 2026: "yes build it, detect WARP too". CI draws WebGL with SwiftShader, so the viewer draws 0.74 of
+    each side of the canvas and turns the Sun's bloom off (D-090 note; D-027 budget)."""
+    open_viewer(page, viewer_url)
+    d = page.evaluate("window.sattrackViewer.drawing()")
+    report(f"drawing: {d}")
+    assert "SwiftShader" in d["renderer"]
+    assert d["software"] is True
+    assert d["resolutionScale"] == SOFTWARE_SCALE
+    assert d["sunBloom"] is False
+    assert d["canvas"] == drawn_size(d["css"], SOFTWARE_SCALE)
+    assert page.errors == []
+
+
+def test_a_graphics_card_keeps_the_full_look(browser, viewer_url):
+    """With a graphics card's renderer string (the unmasked renderer reported as an NVIDIA card) nothing changes: the
+    whole canvas is drawn and the Sun keeps its bloom, exactly as before the software-drawing settings."""
+    context = browser.new_context(viewport={"width": 1366, "height": 900})
+    context.route(re.compile(r"^(?!http://127\.0\.0\.1[:/]).*"), lambda route: route.abort())
+    context.add_init_script("""(() => {
+      const fake = %s;
+      for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+        if (!C) continue;
+        const get = C.prototype.getParameter;
+        C.prototype.getParameter = function (p) { return p === 0x9246 ? fake : get.call(this, p); };   // UNMASKED_RENDERER_WEBGL
+      }
+    })();""" % json.dumps(GPU_RENDERER))
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        open_viewer(page, viewer_url)
+        d = page.evaluate("window.sattrackViewer.drawing()")
+        assert d["renderer"] == GPU_RENDERER
+        assert d["software"] is False
+        assert d["resolutionScale"] == 1
+        assert d["sunBloom"] is True
+        assert d["canvas"] == drawn_size(d["css"], 1)
+        assert errors == []
+    finally:
+        context.close()
+
+
 PHONE = {"viewport": {"width": 390, "height": 760}, "is_mobile": True, "has_touch": True, "device_scale_factor": 3}
 PHONE_CPU = 4                     # CPU slowdown (Chrome DevTools throttling): a mid-range phone (D-027's 4x row)
 PHONE_FILTER_S = 3.0              # click to dots updated, per filter change (5.7 s before D-052, 1.5 s after, locally)
@@ -668,8 +842,8 @@ def test_phone_budget(browser, budget_url):
         busy = sum(min(st + d, t1) - max(st, t0) for st, d in page.evaluate("window.__longTasks")
                    if st + d > t0 and st < t1) / (t1 - t0)
         start = time.time()
-        page.locator("#toggle-filters").click()
-        expect(page.locator("#filter-collapse")).to_have_class(re.compile(r"\bshow\b"), timeout=30_000)
+        page.locator("#panel-tab-filter").click()   # the rail's Filter opens the drawer (look refresh)
+        expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=30_000)
         panel_s = time.time() - start
         page.wait_for_timeout(1500)
         changes = page.evaluate("window.sattrackViewer.filterChanges")
@@ -692,3 +866,34 @@ def test_phone_budget(browser, budget_url):
         assert filter_s <= PHONE_FILTER_S
     finally:
         context.close()
+
+
+def test_the_flat_map_fills_the_height_again_when_the_viewer_changes_size(browser, viewer_url):
+    """Owner, 13 Dec 2026 (black bands above and below the flat map after going full screen on a phone): whenever the
+    viewer changes size (full screen in or out, the phone turned round) the flat map is fitted again to fill the
+    height, as when it opens. Zooming out to the whole world still works afterwards (owner, 6 Dec 2026)."""
+    pg = browser.new_page(viewport={"width": 369, "height": 800}, is_mobile=True, has_touch=True)
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    open_viewer(pg, viewer_url)
+    pg.get_by_role("tab", name="Flat map").click()
+    wait_until(pg, "() => window.sattrackViewer.sceneMode === '2d' && window.sattrackViewer.morphing === false")
+    fill = """() => { const f = window.sattrackViewer.flatEdges; return f ? (f.top - f.bottom) / (2 * f.maxY) : null; }"""
+    wait_until(pg, f"() => Math.abs(({fill})() - 1) < 0.01")                      # opens filling the height
+    pg.locator("#sattrack-fullscreen").tap()
+    wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
+    wait_until(pg, f"() => window.sattrackViewer.flatRefits >= 1 && Math.abs(({fill})() - 1) < 0.01")
+    pg.locator("#sattrack-fullscreen").tap()
+    wait_until(pg, "() => window.sattrackViewer.fullWindow === false")
+    wait_until(pg, f"() => window.sattrackViewer.flatRefits >= 2 && Math.abs(({fill})() - 1) < 0.01")
+    pg.set_viewport_size({"width": 800, "height": 369})                             # turned round
+    wait_until(pg, f"() => window.sattrackViewer.flatRefits >= 3 && Math.abs(({fill})() - 1) < 0.01")
+    pg.set_viewport_size({"width": 369, "height": 800})
+    wait_until(pg, f"() => window.sattrackViewer.flatRefits >= 4")
+    pg.mouse.move(180, 400)
+    for _ in range(12):
+        pg.mouse.wheel(0, 800)
+        pg.wait_for_timeout(80)
+    wait_until(pg, f"() => ({fill})() > 2")                                         # still zooms out past the height
+    assert errors == [], errors
+    pg.close()

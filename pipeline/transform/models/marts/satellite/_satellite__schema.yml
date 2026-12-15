@@ -327,6 +327,9 @@ models:
       - name: flag_space_station
         data_type: integer
         description: '{{ doc("col__flag_space_station") }}'
+        config:
+          meta:
+            label: "Space station"
         constraints:
           - type: not_null
         data_tests:

@@ -755,7 +755,7 @@ separate PR (a second contract change).
 
 ## D-044 App design direction: deep navy, left filter panel, own design tokens on plain Bootstrap 5
 **Status:** Accepted, 2026-11-24 (owner, from mock-ups of three looks, three filter layouts and three build
-approaches). **Component:** every app page: the Dash shell, the tracker's filter panel and the viewer's chrome.
+approaches). Superseded in part by [D-090](#d-090-the-look-refresh-theme-b-ibm-plex-sans-and-the-nasa-sky-and-city-lights-as-committed-pictures) (colours and font). **Component:** every app page: the Dash shell, the tracker's filter panel and the viewer's chrome.
 
 **Context.** The viewer (3.2) and its filters (3.3) are about to go into the Dash shell. An audit of the live site on
 24 Nov found two Bootstrap versions on every page (Dash auto-loads `assets/bootstrap.css` and `bootstrap.min.css`, an
@@ -2011,6 +2011,47 @@ should require the Maintenance line; it does not.
 
 **Evidence.** `pipeline/ingestion/tests/test_version_check.py`, `test_pr_changes.py`, `tests/app/test_version.py`.
 The workflows have not run: they cannot run locally.
+
+## D-090 The look refresh: theme B, IBM Plex Sans, and the NASA sky and city lights as committed pictures
+**Status:** Proposed (the owner's choices, 13 Dec 2026, from the design preview and the round 10 options page; to be
+accepted with the pull request). **Supersedes in part:** D-044, on the colours (deep navy and teal become black,
+slate and blue) and the font (Source Sans 3 becomes IBM Plex Sans). D-044's plain Bootstrap 5, own tokens, self-hosted
+files and no third-party styles stand. D-050 (grey for inactive objects) is unchanged.
+**Component:** `assets/03_tokens.css`, `assets/02_ibm-plex-sans.css`, `assets/fonts/`, `static/sky/`, `static/lights/`,
+`static/viewer/viewer.js`. Record: [D-090](decisions/D-090-look-refresh.md).
+
+**Context.** The look refresh was tried in a design preview (`SATTRACK_DESIGN_PREVIEW=1`, a Preview control and
+address switches) from 11 to 13 Dec 2026. The owner: "this PR is for deployment not shipping a beta toggle"; "I was
+happy with the B-theme (slate + blue) and IBM plex Sans"; "Sky and city lights are approved"; city lights "On by
+default, no switch".
+
+**Decision.** One look for everyone, the preview and its switches removed. Theme B's colours are the tokens; the blue
+accent `#2563eb` fills buttons and marks the active state and is never a text colour (3.3:1 on the panel), text in
+that hue uses `#7ab0ff`. IBM Plex Sans (npm `@fontsource-variable/ibm-plex-sans` 5.3.1, OFL 1.1) is self-hosted and
+pinned by SHA-256. The sky (NASA/Goddard SVS Deep Star Maps 2020, 2048 px faces and a 1024 px set for narrow screens,
+3.4 MB with the Moon) and the city lights (NASA Earth Observatory Black Marble 2016, 0.8 MB) are committed under
+`static/`, with the scripts that made them in `vendor/`; credited on Sources, in About and in the globe's Sources panel.
+
+**Why.** The owner chose them after comparing three themes, three fonts and eleven skies on the real app. Committed
+pictures are fixed assets like the fonts, not data that changes (D-014 fetches code at build; the pictures need no
+fetch and add about 4.2 MB to the slug).
+
+**Rejected.** Shipping the Preview control as a visitor setting (owner: no beta toggle); loading the font from Google
+Fonts (a third-party host, against D-044); fetching the sky at build from NASA (an extra build dependency for a file
+that never changes).
+
+**Consequences.** The pictures are fetched after the first positions, outside D-042's 5 MB start-up budget. The
+view tabs' row with D-079's map tools floats in the globe's top right corner, on the map, and the time bar floats along
+the bottom; the canvas runs under both.
+
+**Note, 15 Dec 2026 (software drawing).** Owner: "yes build it, detect WARP too - and show before/after screenshots".
+When the unmasked WebGL renderer names a software renderer (SwiftShader, "Microsoft Basic Render Driver" or WARP,
+llvmpipe, softpipe), the globe is drawn at `resolutionScale` 0.74 (main's pixel count on the edge-to-edge canvas) and
+without the Sun's bloom. With a graphics card nothing changes. The reason: on GitHub's GPU-less runners the 1.85 times
+larger canvas slowed start-up against main, and the D-027 frame budget failed on slower runners. Detail in the record.
+
+**Revisit when.** The slug nears Heroku's limit; a light theme is wanted; NASA publishes a newer star map or night
+lights; GitHub's runners get a GPU.
 
 ## D-091 CelesTrak SupGP element sets: land them, choose one set per object, precedence off until the app names the source
 **Status:** Proposed, 2026-12-13; decision 6 decided by the owner on 14 Dec 2026 (analysis only). **Component:** pipeline (`sattrack_ingest/celestrak_supgp.py`, `stg__celestrak__supgp`,

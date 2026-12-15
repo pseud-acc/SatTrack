@@ -98,7 +98,7 @@ def group_options(filter_table):
 
 
 def sidebar_filter_spec(status, orbit, satname, satcatid, owner, launchvehicle, purpose, year, types=None,
-                        constellation=None, system=None, systemprimary=False):
+                        constellation=None, system=None, systemprimary=False, stations=False):
     '''
     The filter spec (D-031) for the sidebar's values, in the objects dataset's field names (D-030).
 
@@ -113,6 +113,9 @@ def sidebar_filter_spec(status, orbit, satname, satcatid, owner, launchvehicle, 
     of" on `satellite_constellation_name`; system is "any of" on every system the object belongs to
     (`satellite_system_names`, hosted payloads included), or with `systemprimary` only on the system it was built
     for (`primary_satellite_system_name`).
+
+    Space stations (preview, 12 Dec 2026): `stations` keeps only the objects CelesTrak lists as space stations
+    (`flag_space_station` = 1).
 
     Object types (roadmap 3.3a): `types` is the panel's type switches, as an `object_type in [...]` clause in display
     order; None leaves type out (the search dropdowns, which list the app CSV's payloads only).
@@ -146,6 +149,8 @@ def sidebar_filter_spec(status, orbit, satname, satcatid, owner, launchvehicle, 
     if system:
         clauses.append({"field": "primary_satellite_system_name", "op": "in", "value": list(system)} if systemprimary
                        else {"field": "satellite_system_names", "op": "contains_any", "value": list(system)})
+    if stations:
+        clauses.append({"field": "flag_space_station", "op": "eq", "value": 1})
     return {"version": 1, "clauses": clauses}
 
 
