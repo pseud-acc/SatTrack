@@ -724,6 +724,96 @@ def test_idle_globe_draws_only_a_few_times_a_second(page, viewer_url):
     assert page.errors == []
 
 
+# Renderer strings as browsers report them (WEBGL_debug_renderer_info), and whether each is drawing in software
+# (D-090, note of 15 Dec 2026). Hand-written from the strings each renderer reports, not from the viewer's pattern.
+RENDERERS = [
+    ("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)", True),
+    ("Google SwiftShader", True),
+    ("ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)", True),
+    ("Microsoft Basic Render Driver", True),
+    ("ANGLE (Microsoft, WARP Direct3D11 vs_5_0 ps_5_0, D3D11)", True),
+    ("llvmpipe (LLVM 15.0.7, 256 bits)", True),
+    ("ANGLE (Mesa, llvmpipe (LLVM 17.0.6, 256 bits), OpenGL 4.5)", True),
+    ("softpipe", True),
+    ("ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)", False),
+    ("ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002503) Direct3D11 vs_5_0 ps_5_0, D3D11)", False),
+    ("ANGLE (AMD, AMD Radeon RX 6800 XT (0x000073BF) Direct3D11 vs_5_0 ps_5_0, D3D11)", False),
+    ("ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)", False),
+    ("Apple GPU", False),
+    ("Adreno (TM) 640", False),
+    ("Mali-G78", False),
+    ("Mesa Intel(R) Xe Graphics (TGL GT2)", False),
+    ("WebKit WebGL", False),     # masked: no way to tell, so the full look
+    ("", False),
+    (None, False),
+]
+GPU_RENDERER = "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002503) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+SOFTWARE_SCALE = 0.74   # sqrt(1000 x 630 / (1366 x 852)) = 0.736: main's canvas pixels on the look refresh's canvas
+VIEWER_MODULE = """() => performance.getEntriesByType('resource').map((e) => e.name)
+  .find((n) => /\\/static\\/viewer\\/viewer[^/]*\\.js(\\?|$)/.test(n))"""
+
+
+def drawn_size(css, scale):
+    """The canvas size Cesium draws for a CSS size (CesiumWidget: floor(css x resolutionScale x devicePixelRatio))."""
+    return [math.floor(v * scale) for v in css]
+
+
+def test_software_renderers_are_recognised(page, viewer_url):
+    """softwareRenderer (static/viewer/viewer.js) on renderer strings from each kind of software drawing (SwiftShader,
+    WARP, llvmpipe, softpipe) and from graphics cards (ANGLE on Intel, NVIDIA, AMD and Apple; phone GPUs; Mesa on a
+    real GPU; a masked string)."""
+    open_viewer(page, viewer_url)
+    url = page.evaluate(VIEWER_MODULE)
+    assert url, "viewer.js not among the page's resources"
+    got = page.evaluate("async ([url, names]) => { const m = await import(url); return names.map((n) => m.softwareRenderer(n)); }",
+                        [url, [r for r, _ in RENDERERS]])
+    assert got == [want for _, want in RENDERERS]
+    assert page.errors == []
+
+
+def test_software_drawing_draws_fewer_pixels_and_no_sun_bloom(page, viewer_url):
+    """Owner, 15 Dec 2026: "yes build it, detect WARP too". CI draws WebGL with SwiftShader, so the viewer draws 0.74 of
+    each side of the canvas and turns the Sun's bloom off (D-090 note; D-027 budget)."""
+    open_viewer(page, viewer_url)
+    d = page.evaluate("window.sattrackViewer.drawing()")
+    report(f"drawing: {d}")
+    assert "SwiftShader" in d["renderer"]
+    assert d["software"] is True
+    assert d["resolutionScale"] == SOFTWARE_SCALE
+    assert d["sunBloom"] is False
+    assert d["canvas"] == drawn_size(d["css"], SOFTWARE_SCALE)
+    assert page.errors == []
+
+
+def test_a_graphics_card_keeps_the_full_look(browser, viewer_url):
+    """With a graphics card's renderer string (the unmasked renderer reported as an NVIDIA card) nothing changes: the
+    whole canvas is drawn and the Sun keeps its bloom, exactly as before the software-drawing settings."""
+    context = browser.new_context(viewport={"width": 1366, "height": 900})
+    context.route(re.compile(r"^(?!http://127\.0\.0\.1[:/]).*"), lambda route: route.abort())
+    context.add_init_script("""(() => {
+      const fake = %s;
+      for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+        if (!C) continue;
+        const get = C.prototype.getParameter;
+        C.prototype.getParameter = function (p) { return p === 0x9246 ? fake : get.call(this, p); };   // UNMASKED_RENDERER_WEBGL
+      }
+    })();""" % json.dumps(GPU_RENDERER))
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        open_viewer(page, viewer_url)
+        d = page.evaluate("window.sattrackViewer.drawing()")
+        assert d["renderer"] == GPU_RENDERER
+        assert d["software"] is False
+        assert d["resolutionScale"] == 1
+        assert d["sunBloom"] is True
+        assert d["canvas"] == drawn_size(d["css"], 1)
+        assert errors == []
+    finally:
+        context.close()
+
+
 PHONE = {"viewport": {"width": 390, "height": 760}, "is_mobile": True, "has_touch": True, "device_scale_factor": 3}
 PHONE_CPU = 4                     # CPU slowdown (Chrome DevTools throttling): a mid-range phone (D-027's 4x row)
 PHONE_FILTER_S = 3.0              # click to dots updated, per filter change (5.7 s before D-052, 1.5 s after, locally)

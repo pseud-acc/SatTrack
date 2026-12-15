@@ -2034,8 +2034,14 @@ that never changes).
 view tabs' row with D-079's map tools floats in the globe's top right corner, on the map, and the time bar floats along
 the bottom; the canvas runs under both.
 
+**Note, 15 Dec 2026 (software drawing).** Owner: "yes build it, detect WARP too - and show before/after screenshots".
+When the unmasked WebGL renderer names a software renderer (SwiftShader, "Microsoft Basic Render Driver" or WARP,
+llvmpipe, softpipe), the globe is drawn at `resolutionScale` 0.74 (main's pixel count on the edge-to-edge canvas) and
+without the Sun's bloom. With a graphics card nothing changes. The reason: on GitHub's GPU-less runners the 1.85 times
+larger canvas slowed start-up against main, and the D-027 frame budget failed on slower runners. Detail in the record.
+
 **Revisit when.** The slug nears Heroku's limit; a light theme is wanted; NASA publishes a newer star map or night
-lights.
+lights; GitHub's runners get a GPU.
 
 ## D-091 CelesTrak SupGP element sets: land them, choose one set per object, precedence off until the app names the source
 **Status:** Proposed, 2026-12-13; decision 6 decided by the owner on 14 Dec 2026 (analysis only). **Component:** pipeline (`sattrack_ingest/celestrak_supgp.py`, `stg__celestrak__supgp`,

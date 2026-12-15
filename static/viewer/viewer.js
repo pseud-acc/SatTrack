@@ -145,6 +145,12 @@ void main() {
   float room = 1.0 - max(base.r, max(base.g, base.b));
   out_FragColor = vec4(base.rgb + vec3(0.30, 0.56, 1.0) * (strength * glow * room * mix(0.10, 0.55, lit)), base.a);
 }`;
+// The share of each side of the canvas drawn when WebGL is drawn in software (S.softwareDrawing): 0.74 of each side is
+// 0.55 of the pixels, which brings the look refresh's edge-to-edge canvas (1366 x 852 at the tests' 1366 x 900 window)
+// back to the pixel count of the canvas before it (1000 x 630, beside the old filter panel): sqrt(630000 / 1163832) =
+// 0.736. A fixed number rather than one worked out from the window, so every window size is scaled alike and nothing
+// has to be recomputed on a resize (D-090, note of 15 Dec 2026).
+const SOFTWARE_RESOLUTION_SCALE = 0.74;
 const DOT_PX = 3;
 const HOVER_ORBIT_MS = 300;                  // rest the pointer this long on a dot and its orbit is drawn (3.16)
 const BUSY_FRAME_MS = 200;                   // frames closer than this are continuous drawing (a gesture or fast play)
@@ -249,6 +255,16 @@ export function clockOffset(header, sentMs, receivedMs) {
   if (!Number.isFinite(server)) return 0;
   const offset = server + 500 - (sentMs + receivedMs) / 2;
   return Math.abs(offset) > 2000 ? Math.round(offset) : 0;
+}
+
+// Browsers that draw WebGL on the processor instead of a graphics card (D-090, note of 15 Dec 2026): Chrome's
+// SwiftShader (GitHub's runners, and Chrome on a device whose graphics driver is blocklisted), Windows' WARP ("Microsoft
+// Basic Render Driver", a PC without a working graphics driver) and Mesa's llvmpipe and softpipe (Linux without one).
+// Read from the unmasked renderer string (WEBGL_debug_renderer_info, else RENDERER); anything else, or no string at
+// all, counts as a graphics card, so a visitor with one keeps the full look.
+const SOFTWARE_RENDERER = /swiftshader|microsoft basic render driver|\bwarp\b|llvmpipe|softpipe/i;
+export function softwareRenderer(renderer) {
+  return typeof renderer === "string" && SOFTWARE_RENDERER.test(renderer);
 }
 
 // The server's clock, from the Date header of a HEAD request for the data file (no body), timed on this thread.
@@ -383,9 +399,16 @@ class Viewer {
     scene.imageryLayers.layerAdded.addEventListener(darken);
     this.skies = {};   // the sky boxes made so far, by choice (applyLook)
     try { scene.sun = new Cesium.Sun(); } catch (e) { /* no Sun is not an error: the globe still works */ }
-    this.applyLook(false);   // day and night and the rim now; the pictures once the first positions are drawn
     S.webgl = (() => { try { const gl = this.widget.scene.context._gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
+    // Drawn in software (softwareRenderer), the edge-to-edge canvas and the Sun's bloom take the processor the satellite
+    // worker needs: draw fewer pixels and no bloom. With a graphics card neither setting is touched.
+    S.softwareDrawing = softwareRenderer(S.webgl);
+    if (S.softwareDrawing) {
+      this.widget.resolutionScale = SOFTWARE_RESOLUTION_SCALE;
+      scene.sunBloom = false;
+    }
+    this.applyLook(false);   // day and night and the rim now; the pictures once the first positions are drawn
     S.marks.viewer = performance.now();
     this.widget.resize();
     // The visitor's place if this browser already has one, without asking (static/viewer/home_place.js)
@@ -1560,6 +1583,14 @@ S.drawMs = async (frames) => {
   }
   times.sort((a, b) => a - b);
   return { median: times[times.length >> 1], p90: times[Math.floor(times.length * 0.9)], frames: times.length };
+};
+// How the globe is being drawn: the renderer string, whether it counts as software, and the two settings that depend
+// on it (the canvas's drawn share of each side and the Sun's bloom), with the canvas's drawn size
+S.drawing = () => {
+  if (!current || !current.widget || current.widget.isDestroyed()) return null;
+  const w = current.widget, c = w.scene.canvas;
+  return { renderer: S.webgl, software: S.softwareDrawing, resolutionScale: w.resolutionScale,
+           sunBloom: w.scene.sunBloom, canvas: [c.width, c.height], css: [c.clientWidth, c.clientHeight] };
 };
 S.slowWorker = (ms) => current.call({ type: "slow", ms });
 S.orbitGap = () => (current && current.selection ? current.selection.orbitGap() : null);
