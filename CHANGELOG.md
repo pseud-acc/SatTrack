@@ -80,6 +80,7 @@ A new look for the whole site, a reorganised top bar, and new pages for objects 
 - On a phone turned on its side the whole tracker fits the screen, time bar included; a long colour key scrolls under its title, which stays in view
 - The flat map fills the screen's height again after going in or out of full screen or turning the phone; you can still zoom out to the whole world
 - The satellite card's More list opens upwards inside the card, never over the satellite's name, and scrolls where the card is short
+- On a computer that draws 3D graphics without a graphics card (no working graphics driver, or a blocked one), the globe is drawn at a slightly lower resolution and without the glow round the Sun, so the satellites keep up; with a graphics card nothing changes
 
 ### Added
 - Events › **Re-entered objects**: every object that came down in the last 12 months, on a large globe that turns slowly until you touch it, and in a list below. Filter by object type, by how it came down and by Starlink (every button starts on; tap to hide); the globe, the list and every count follow the filters. Colour the marks by type or by how they came down; older marks are fainter. Select a mark or a row to see the object's card (on a phone it opens under the globe); where several objects were recorded at one spot the card steps through them. The list groups by when, by type or by how, newest first

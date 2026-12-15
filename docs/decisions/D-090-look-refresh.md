@@ -49,7 +49,41 @@ are approved - i was happy with the look"; city lights "On by default, no switch
   the canvas running under both. The tests check they keep clear of the key, the rail and each other instead.
 - The inactive-colour trial (sky blue) is not adopted; D-050's grey stands until a record supersedes it.
 
+## Note, 15 Dec 2026: software drawing draws fewer pixels and no Sun bloom
+**Owner, 15 Dec 2026:** "yes build it, detect WARP too - and show before/after screenshots".
+
+**Why.** With no graphics card, Chrome draws WebGL on the processor (SwiftShader; Windows has WARP, Linux Mesa's
+llvmpipe), and that drawing competes with the satellite worker for the same cores. GitHub's runners have no GPU. The
+look refresh's edge-to-edge canvas is 1366 x 852 at the tests' 1366 x 900 window against main's 1000 x 630, 1.85 times
+the pixels. That accounts for the start-up regression on pull request #164 (`test_startup_against_baseline`: "Records
+built + first samples", "First positions"). The full-catalogue frame budget (D-027, 5 ms) also failed on slower
+runners. Software drawing cost per frame, measured switch by switch: rim glow +17 ms, Sun bloom +17 ms (+35 together),
+sky +6, city lights +3.5, lighting +2, Moon about 0.
+
+**Decision.** Only when the unmasked WebGL renderer string (`WEBGL_debug_renderer_info`, else `RENDERER`) names a
+software renderer (`softwareRenderer` in `static/viewer/viewer.js`: SwiftShader, "Microsoft Basic Render Driver" or
+WARP, llvmpipe, softpipe):
+1. the Cesium widget's `resolutionScale` is 0.74, so 0.55 of the pixels are drawn. That is main's pixel count on the
+   new canvas: sqrt(1000 x 630 / (1366 x 852)) = 0.736. It is a fixed number rather than worked out from the window,
+   so every window size is scaled the same way and nothing is recomputed on a resize.
+2. `scene.sunBloom` is off.
+
+Any other string, or none (a masked renderer), counts as a graphics card. Visitors with a GPU keep the look exactly as
+before: neither setting is touched. The other parts of the look (rim, sky, lights, lighting, Moon) stay on everywhere.
+
+**Rejected.** Turning the rim off as well (another 17 ms in software, but it is the look the owner chose and it costs
+little on a GPU); a smaller canvas for everyone (it would change the look on a GPU); a lower budget or looser start-up
+thresholds (the tests stay as strict).
+
+**Evidence.** `tests/e2e/test_viewer.py`: `test_software_renderers_are_recognised` (SwiftShader, WARP, llvmpipe and
+softpipe strings against ANGLE on Intel, NVIDIA, AMD and Apple, phone GPUs and a masked string),
+`test_software_drawing_draws_fewer_pixels_and_no_sun_bloom` (CI's SwiftShader: 0.74, no bloom, a 1010 x 630 canvas) and
+`test_a_graphics_card_keeps_the_full_look` (an NVIDIA string: scale 1, bloom on, the whole canvas). The timings
+(throttled, main against the look refresh against this change) and the before/after screenshots are in the pull
+request.
+
 ## Revisit when
+- GitHub's runners get a GPU, or the share of visitors drawing in software is known and large enough to tune for.
 - The slug nears Heroku's limit.
 - A light theme or a high-contrast theme is wanted.
 - NASA publishes a newer star map or night-lights map.
