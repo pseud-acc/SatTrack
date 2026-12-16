@@ -1,6 +1,6 @@
 models:
   - name: int__jsr__launch_events
-    description: "One row per payload launch (GCAT launch log). Launch_Code is split into the documented category (O, M, T, A, S, D, H, R, X, Y; undocumented letters -> NULL) and the success code. A JCAT that GCAT repeats on several rows keeps its first row in the source file; the rest are dropped (reported by mh__stg__jsr__launchlog__pk_unique)."
+    description: "One row per payload launch (GCAT launch log). Launch_Code is split into the documented category (O, M, T, A, S, D, H, R, X, Y; undocumented letters -> NULL) and the success code. A JCAT that GCAT repeats on several rows keeps its first row in the source file; the rest are dropped (reported by mh__stg__jsr__launchlog__pk_unique). A row with no JCAT (a launch logged before GCAT catalogues its payload) is left out until the JCAT is assigned (reported by mh__stg__jsr__launchlog__pk_not_null)."
     data_tests:
       - model_health:
           name: mh__int__jsr__launch_events__pk_unique
@@ -13,7 +13,7 @@ models:
           arguments:
             check: row_count_match
             compare_to: "ref('stg__jsr__launchlog')"
-            relationship: lte          # later rows of a repeated JCAT are dropped
+            relationship: lte          # later rows of a repeated JCAT, and rows with no JCAT yet, are dropped
             min_ratio: 0.999
     columns:
       - name: jcat
@@ -276,3 +276,22 @@ models:
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+
+unit_tests:
+  - name: ut__int__jsr__launch_events__launch_without_a_jcat_is_left_out
+    description: >-
+      A launch GCAT has logged before cataloguing its payload has JCAT '-' (NULL after cleaning) and is left out, so
+      the jcat key check passes. Rows shaped like launchlog.tsv of 15 Dec 2026: row 32,463 is launch 2026-285 (Electron
+      flight 102, Mahia, 14 Dec) with Piece, Type, Name and JCAT all '-'. A repeated JCAT still keeps its first row.
+    model: int__jsr__launch_events
+    given:
+      - input: ref('stg__jsr__launchlog')
+        rows:
+          - {jcat: S00005, launch_tag: 1958 BET, launch_code: OS, _source_row_number: 5}
+          - {jcat: F01824, launch_tag: 2026-F07, launch_code: OF, _source_row_number: 32400}
+          - {jcat: F01824, launch_tag: 2026-F07, launch_code: OF, _source_row_number: 32401}
+          - {jcat: null, launch_tag: 2026-285, launch_code: OS, _source_row_number: 32463}
+    expect:
+      rows:
+        - {jcat: S00005, launch_tag: 1958 BET}
+        - {jcat: F01824, launch_tag: 2026-F07}
