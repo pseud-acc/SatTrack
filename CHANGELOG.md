@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.5.1] - 2026-12-16
+
+Satellite details from GCAT (owners, launch details, status) update again after a two-day pause.
+
+### Fixed
+
+- A launch that GCAT logs before it catalogues the payload (Electron flight 102 on 14 Dec 2026, with no catalogue
+  number yet) stopped the GCAT part of the data refresh from 15 Dec; positions and re-entries were unaffected. Such a
+  launch is now left out until GCAT gives its payload a number; the run report still lists it. More than 10 at once
+  still stops the refresh, so a broken file can't slip through.
+
 ## [2.5.0] - 2026-12-13
 
 A new look for the whole site, a reorganised top bar, and new pages for objects that came back down to Earth.
