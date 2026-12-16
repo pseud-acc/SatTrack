@@ -3,6 +3,9 @@
 -- A JCAT that GCAT gives to more than one row (a key typo, e.g. F01824 and F01834 on launch 2026-F07 in Nov 2026)
 -- keeps its first row in GCAT's file order; the later rows are dropped. The staging check
 -- mh__stg__jsr__launchlog__pk_unique reports them (warn) and fails the build above 10 such JCATs.
+-- A launch-log row with no JCAT (GCAT's '-', cleaned to NULL) is a launch GCAT has logged before cataloguing its
+-- payload (e.g. launch 2026-285, Electron flight 102 on 14 Dec 2026). It has no payload to give a row, so it is left out
+-- until GCAT assigns the JCAT; mh__stg__jsr__launchlog__pk_not_null reports it (warn) and fails above 10 such rows.
 with cte_stg__jsr__launchlog as (
     select
         jcat
@@ -50,6 +53,7 @@ with cte_stg__jsr__launchlog as (
         , current_owner_state_code
         , _source_updated_at
     from cte_stg__jsr__launchlog
+    where jcat is not null -- a launch logged before its payload is catalogued has no payload row yet
     qualify row_number() over (partition by jcat order by _source_row_number) = 1
 )
 
