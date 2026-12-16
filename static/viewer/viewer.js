@@ -30,6 +30,9 @@
 //   The bar has its own strip under the globe: the canvas ends above it (owner, 29 Nov 2026).
 // - window.sattrackViewer exposes state and timings for the browser tests (parity and the D-027 budget).
 
+import { EARTH_LOOK, NIGHT_SHADE, SKY_URL, narrowScreen, SOFTWARE_RESOLUTION_SCALE, softwareRenderer, webglRenderer,
+         makeSkyBox, addCityLights } from "./globe_look.js";
+
 const TYPES = ["PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"];
 const TYPE_LABEL = { "PAYLOAD": "Payload", "ROCKET BODY": "Rocket body", "DEBRIS": "Debris" };
 // Status colours come from the design tokens (assets/03_tokens.css), read when the points are made; the fallbacks are
@@ -91,25 +94,8 @@ const RAISE_MARGIN = 1.25;                   // a lowered speed goes back up onl
 const STARVED_SHARE = 0.25;                  // share of frames drawn past the newest sample that lowers the speed again
 const TIME_RANGE_MS = 86400000;              // the slider's reach either side of now (D-020)
 const EARTH_RAD_PER_S = 7.292115855e-5;      // the Earth's rotation (sidereal), for lines drawn in the frame of one moment
-const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
 const GLOBE_BASE = ["--st-globe-base", "#0b1324"];
-// Day and night, and the sky (look refresh, 2026). The globe is lit from the Sun's place at the time shown: Cesium
-// works that out from the widget's clock, which is also SatTrack's only clock (simTime, setClock), so the day/night
-// line follows the time bar with nothing to keep in step. NIGHT_SHADE is how much of Cesium's night darkening is
-// applied (1: its full darkening, the night side at 30% of the day side; 0: none). The owner asked for a slightly
-// darker night (12 Dec 2026): 0.9 puts the night side at about 37% of the day side, on the globe and the flat map.
-const NIGHT_SHADE = 0.9;
-const nightLevel = (shade) => 1 - 0.7 * shade;   // the night side's brightness as a share of the day side's
-// The sky behind the globe: NASA's Deep Star Maps 2020 as the six faces of Cesium's sky box (vendor/sky_faces.py
-// builds them), a set of 2048 px faces and, for screens under 768 px wide, a 1024 px set (a quarter of the download).
-const SKY_URL = "/static/sky/";
-const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
-// City lights on the night side (owner, 13 Dec 2026: on, with no switch): NASA's Black Marble 2016 with everything but
-// the lights made clear (vendor/night_lights.py), drawn only where the globe is in night. The globe's night shading darkens
-// every layer, this one included, so it is brightened by as much as the night side is dimmed.
-const LIGHTS_URL = "/static/lights/black-marble-2016-";
-// brightness 2.1 was set against a night shade of 0.75; it is scaled to keep that strength (applyLook)
-const LIGHTS_LOOK = { brightness: 2.1, contrast: 1, saturation: 1, gamma: 1, hue: 0, alpha: 1 };
+// Day and night, the sky, the Sun and the city lights: static/viewer/globe_look.js (shared with Events > Close passes).
 const SKY_CREDIT = ["Sky: ", "NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020",
                     "https://svs.gsfc.nasa.gov/4851", " (Hipparcos-2, Tycho-2 and Gaia DR2 stars)."];
 const LIGHTS_CREDIT = ["City lights: ", "NASA Earth Observatory, Black Marble 2016", "https://science.nasa.gov/earth/earth-observatory/",
@@ -145,12 +131,7 @@ void main() {
   float room = 1.0 - max(base.r, max(base.g, base.b));
   out_FragColor = vec4(base.rgb + vec3(0.30, 0.56, 1.0) * (strength * glow * room * mix(0.10, 0.55, lit)), base.a);
 }`;
-// The share of each side of the canvas drawn when WebGL is drawn in software (S.softwareDrawing): 0.74 of each side is
-// 0.55 of the pixels, which brings the look refresh's edge-to-edge canvas (1366 x 852 at the tests' 1366 x 900 window)
-// back to the pixel count of the canvas before it (1000 x 630, beside the old filter panel): sqrt(630000 / 1163832) =
-// 0.736. A fixed number rather than one worked out from the window, so every window size is scaled alike and nothing
-// has to be recomputed on a resize (D-090, note of 15 Dec 2026).
-const SOFTWARE_RESOLUTION_SCALE = 0.74;
+// SOFTWARE_RESOLUTION_SCALE: static/viewer/globe_look.js
 const DOT_PX = 3;
 const HOVER_ORBIT_MS = 300;                  // rest the pointer this long on a dot and its orbit is drawn (3.16)
 const BUSY_FRAME_MS = 200;                   // frames closer than this are continuous drawing (a gesture or fast play)
@@ -257,15 +238,8 @@ export function clockOffset(header, sentMs, receivedMs) {
   return Math.abs(offset) > 2000 ? Math.round(offset) : 0;
 }
 
-// Browsers that draw WebGL on the processor instead of a graphics card (D-090, note of 15 Dec 2026): Chrome's
-// SwiftShader (GitHub's runners, and Chrome on a device whose graphics driver is blocklisted), Windows' WARP ("Microsoft
-// Basic Render Driver", a PC without a working graphics driver) and Mesa's llvmpipe and softpipe (Linux without one).
-// Read from the unmasked renderer string (WEBGL_debug_renderer_info, else RENDERER); anything else, or no string at
-// all, counts as a graphics card, so a visitor with one keeps the full look.
-const SOFTWARE_RENDERER = /swiftshader|microsoft basic render driver|\bwarp\b|llvmpipe|softpipe/i;
-export function softwareRenderer(renderer) {
-  return typeof renderer === "string" && SOFTWARE_RENDERER.test(renderer);
-}
+// softwareRenderer (static/viewer/globe_look.js) is exported from here too, for the browser tests.
+export { softwareRenderer };
 
 // The server's clock, from the Date header of a HEAD request for the data file (no body), timed on this thread.
 async function serverClock(url) {
@@ -399,8 +373,7 @@ class Viewer {
     scene.imageryLayers.layerAdded.addEventListener(darken);
     this.skies = {};   // the sky boxes made so far, by choice (applyLook)
     try { scene.sun = new Cesium.Sun(); } catch (e) { /* no Sun is not an error: the globe still works */ }
-    S.webgl = (() => { try { const gl = this.widget.scene.context._gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
-      return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
+    S.webgl = webglRenderer(this.widget.scene);
     // Drawn in software (softwareRenderer), the edge-to-edge canvas and the Sun's bloom take the processor the satellite
     // worker needs: draw fewer pixels and no bloom. With a graphics card neither setting is touched.
     S.softwareDrawing = softwareRenderer(S.webgl);
@@ -525,10 +498,7 @@ class Viewer {
     if (pictures) try {
       if (!scene.skyBox || !this.skyFolder) {
         this.skyFolder = narrowScreen() ? "nasa-1k" : "nasa-2k";
-        const face = (f) => `${SKY_URL}${this.skyFolder}/${f}.jpg`;
-        scene.skyBox = new Cesium.SkyBox({ sources: {
-          positiveX: face("px"), negativeX: face("mx"), positiveY: face("py"), negativeY: face("my"),
-          positiveZ: face("pz"), negativeZ: face("mz") } });
+        scene.skyBox = makeSkyBox(Cesium, this.skyFolder);
         scene.skyBox.show = true;
       }
     } catch (e) { scene.skyBox = undefined; S.skyError = String(e); }
@@ -537,17 +507,9 @@ class Viewer {
     // City lights: a layer seen on the night side only
     if (pictures) try {
       if (!this.lightsLayer) {
-        const small = narrowScreen() || Cesium.ContextLimits.maximumTextureSize < 5400;
-        S.lightsFile = LIGHTS_URL + (small ? "phone" : "wide") + ".png";
-        this.lightsLayer = Cesium.ImageryLayer.fromProviderAsync(
-          Cesium.SingleTileImageryProvider.fromUrl(S.lightsFile, { rectangle: Cesium.Rectangle.MAX_VALUE }),
-          { dayAlpha: 0, nightAlpha: 1 });
-        this.lightsLayer.errorEvent.addEventListener((e) => { S.lightsError = String(e); });
-        this.lightsLayer.readyEvent.addEventListener(() => { S.lightsReady = true; scene.requestRender(); });
-        scene.imageryLayers.add(this.lightsLayer);
-        Object.assign(this.lightsLayer, LIGHTS_LOOK);   // after the add: every added layer is given the Earth's look
-        // as bright on the darker night side as they were at a night shade of 0.75 (brightened by as much as it dimmed)
-        this.lightsLayer.brightness = LIGHTS_LOOK.brightness * nightLevel(0.75) / nightLevel(NIGHT_SHADE);
+        const lights = addCityLights(Cesium, scene, () => { S.lightsReady = true; }, (e) => { S.lightsError = String(e); });
+        this.lightsLayer = lights.layer;
+        S.lightsFile = lights.file;
       }
       S.lightsShown = true;
     } catch (e) { S.lightsError = String(e); }

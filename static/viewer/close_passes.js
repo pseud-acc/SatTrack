@@ -5,8 +5,8 @@
 //   until the owner's close-approach decisions are made); the land outline for the replay's fallback from script#cp-land.
 // - The globe fills the picture and nothing is selected at first. It is the tracker's Earth (self-hosted Cesium, the
 //   same imagery and dimming as Events > Re-entered objects). Each pass is two short lines crossing where it happens,
-//   each along one object's direction over the ground at the closest moment, coloured by kind: satellite (--st-glow)
-//   or debris and rocket bodies (--st-fg). Past passes are faded.
+//   each along one object's direction over the ground at the closest moment, coloured by the object's type as on the
+//   tracker (--st-payload, --st-rocket, --st-debris; owner, 16 Dec 2026: option A); the gap is white. Past passes are faded.
 // - A Filter button top left (the tracker's rail) opens a drawer beside it (a sheet from the bottom on phones) with the
 //   groups: when, pair, closest distance and uncertainty. The filters in use show as chips in the band under the
 //   picture; they set the globe, the table and every count. A small key sits bottom right.
@@ -22,8 +22,9 @@
 //   thirds of the passes' uncertainties in the data shown, rounded (PROVISIONAL, for the owner's review).
 // Every data string is written with textContent.
 
-const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
-const NIGHT_SHADE = 0.9;
+// The Earth's look (imagery dimming, day and night, sky, Sun, city lights, software drawing) is the tracker's, shared
+import { EARTH_LOOK, NIGHT_SHADE, nightLevel, SKY_URL, LIGHTS_URL, narrowScreen, SOFTWARE_RESOLUTION_SCALE, softwareRenderer,
+         webglRenderer, makeSkyBox, addCityLights } from "./globe_look.js";
 const RE = 6371, RAD = Math.PI / 180, TAU = Math.PI * 2;
 const MU = 398600.4418, OMEGA = 7.292115e-5;
 const SPAN = 120;                                  // seconds either side of the closest moment held for the replay
@@ -106,6 +107,68 @@ function earthColour(tex, x, y, z, out, o) {
   }
 }
 
+// The replay's sky: the tracker's six NASA faces (globe_look.js, the 1k set) read into pixels once per page, at 512 px
+// a side on narrow screens and 1024 px otherwise (about 6 MB and 25 MB of pixels)
+let skyTexP = null;
+function skyTexture() {
+  if (!skyTexP) skyTexP = new Promise((ok, no) => {
+    const n = narrowScreen() ? 512 : 1024, names = ["px", "mx", "py", "my", "pz", "mz"], faces = new Array(6);
+    let left = 6, failed = false;
+    names.forEach((f, i) => {
+      const im = new Image();
+      im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(im, 0, 0, n, n); faces[i] = g.getImageData(0, 0, n, n).data; if (--left === 0) ok({ n, faces }); };
+      im.onerror = () => { if (!failed) { failed = true; no(new Error(`sky face ${f} did not load`)); } };
+      im.src = `${SKY_URL}nasa-1k/${f}.jpg`;
+    });
+  });
+  return skyTexP;
+}
+// The sky's colour in a direction (unit vector in the equator-and-equinox frame the faces are drawn in), into
+// out[o..o+2]. The faces' rule (vendor/sky_faces.py FACES): column s to the right and row t upwards, both -1 to 1.
+function skyColour(sky, x, y, z, out, o) {
+  const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, s, t;
+  if (ax >= ay && ax >= az) { if (x > 0) { f = 0; s = -z / ax; t = -y / ax; } else { f = 1; s = z / ax; t = -y / ax; } }
+  else if (ay >= az) { if (y > 0) { f = 2; s = x / ay; t = z / ay; } else { f = 3; s = x / ay; t = -z / ay; } }
+  else if (z > 0) { f = 4; s = x / az; t = -y / az; } else { f = 5; s = -x / az; t = -y / az; }
+  const n = sky.n, i = Math.min(n - 1, Math.max(0, Math.floor((s + 1) / 2 * n))), j = Math.min(n - 1, Math.max(0, Math.floor((1 - t) / 2 * n)));
+  const d = sky.faces[f], q = (j * n + i) * 4;
+  out[o] = d[q]; out[o + 1] = d[q + 1]; out[o + 2] = d[q + 2];
+}
+// The replay's city lights: the tracker's Black Marble picture (globe_look.js, the phone-sized one) as 2048 x 1024
+// pixels, lights only (clear elsewhere). Its 20 km a pixel is coarse at the replay's scale: cities show as soft glows.
+let lightsTexP = null;
+function lightsTexture() {
+  if (!lightsTexP) lightsTexP = new Promise((ok, no) => {
+    const im = new Image();
+    im.onload = () => { const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(im, 0, 0, 2048, 1024); ok({ w: 2048, h: 1024, d: g.getImageData(0, 0, 2048, 1024).data }); };
+    im.onerror = () => no(new Error("city lights picture did not load"));
+    im.src = `${LIGHTS_URL}phone.png`;
+  });
+  return lightsTexP;
+}
+// Where the Sun is (unit vector, Earth-centred, equator and equinox of date) and how far the Earth has turned
+// (Greenwich mean sidereal angle, radians) at a time in ms: the Astronomical Almanac's low-precision formulas
+// (about 0.01 degree), as close as a backdrop needs.
+function sunAndTurn(ms) {
+  const n = ms / 86400000 + 2440587.5 - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) * RAD, g = (357.528 + 0.9856003 * n) * RAD;
+  const lam = L + (1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD, eps = (23.439 - 0.0000004 * n) * RAD;
+  const turn = (((280.46061837 + 360.98564736629 * n) % 360) + 360) % 360 * RAD;
+  return { sun: [Math.cos(lam), Math.cos(eps) * Math.sin(lam), Math.sin(eps) * Math.sin(lam)], turn };
+}
+// Does the segment (x1, y1)-(x2, y2) cross the box {x, y, w, h}? (Liang-Barsky clipping)
+function segHitsBox(x1, y1, x2, y2, b) {
+  let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
+  for (const [pp, q] of [[-dx, x1 - b.x], [dx, b.x + b.w - x1], [-dy, y1 - b.y], [dy, b.y + b.h - y1]]) {
+    if (pp === 0) { if (q < 0) return false; continue; }
+    const r = q / pp; if (pp < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+  }
+  return true;
+}
+const boxesMeet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 /* ================================================================ one pass in plain words */
 const niceName = (n) => (n || "Unnamed object").replace(/^STARLINK-/, "Starlink-").replace(/^ISS \(ZARYA\)$/, "ISS (Zarya)");
 const TYPE = { "PAYLOAD": "P", "ROCKET BODY": "R", "DEBRIS": "D" };
@@ -126,6 +189,7 @@ function objOf(r) {
 }
 
 const kindOf = (o) => o.type === "P" ? "sat" : "deb";             // satellite, or debris / rocket body / not known
+const colourOf = (o) => o.type === "P" ? "pay" : o.type === "R" ? "rck" : "deb";   // the object's type colour (COL)
 const GROUPS = [["sat-sat", "Satellite × satellite", "Two satellites"],
   ["sat-deb", "Satellite × debris", "A satellite and a piece of debris or a rocket body"],
   ["deb-deb", "Debris × debris", "Two pieces of debris or rocket bodies"]];
@@ -159,10 +223,13 @@ export async function mount(root) {
   const landHolder = root.querySelector("#cp-land");
   const LAND = landHolder ? JSON.parse(landHolder.textContent) : [];
   let TEX = null;   // the Earth picture, once loaded (earthTexture)
+  let SKY = null, LIGHTS = null;   // the replay's sky and city lights, once loaded (skyTexture, lightsTexture)
   if (wait) wait.remove();
   const NOW = Date.now();
   const THR = doc.threshold_km;
-  const COL = { sat: token("--st-glow", "#8fdcff"), deb: token("--st-fg", "#f1f5f9"), gap: token("--st-warn", "#f2c46b") };
+  // Colours (owner, 16 Dec 2026: option A): the tracker's object-type colours for each object, by its own type (payload,
+  // rocket body, debris; a type not known is drawn as debris, the pair group it falls in), and the gap in white
+  const COL = { pay: token("--st-payload", "#56B4E9"), rck: token("--st-rocket", "#E69F00"), deb: token("--st-debris", "#CC79A7"), gap: token("--st-fg", "#f1f5f9") };
 
   const PASSES = doc.records.map((r, i) => {
     let a = objOf(r.a), b = objOf(r.b);
@@ -171,6 +238,7 @@ export async function mount(root) {
     const p = { i, tca: r.closest_utc, t, miss: r.miss_km, vrel: r.relative_speed_km_s, a, b, ha: a.h, hb: b.h, A: a.nice, B: b.nice, past: t < NOW,
       lat: (a.lat + b.lat) / 2, lon: a.lon, az: [a.az, b.az], ka: kindOf(a), kb: kindOf(b) };
     p.g = `${p.ka}-${p.kb}`;
+    p.ca = colourOf(a); p.cb = colourOf(b);
     if (Math.abs(a.lon - b.lon) < 180) p.lon = (a.lon + b.lon) / 2;
     p.ea = errOf(a, p.ha); p.eb = errOf(b, p.hb);
     p.E = p.ea && p.eb ? Math.hypot(p.ea.m, p.eb.m) : null;       // the two typical errors combined at right angles, km
@@ -238,7 +306,8 @@ export async function mount(root) {
       h("p", { class: "x-cp-dnote", text: `Uncertainty ranges: the thirds of these passes' uncertainties, rounded (provisional).` }));
   }
   const key = h("div", { class: "x-cp-key", role: "group", "aria-label": "Key" },
-    h("span", {}, h("i", { style: `background:${COL.sat}` }), "Satellite"), h("span", {}, h("i", { style: `background:${COL.deb}` }), "Debris or rocket body"));
+    h("span", {}, h("i", { style: `background:${COL.pay}` }), "Satellite"), h("span", {}, h("i", { style: `background:${COL.rck}` }), "Rocket body"),
+    h("span", {}, h("i", { style: `background:${COL.deb}` }), "Debris"));
 
   const card = h("aside", { class: "x-cp-card", hidden: true, "aria-label": "The chosen close pass", tabindex: "-1" });
   const RP = replay();
@@ -267,7 +336,7 @@ export async function mount(root) {
         h("dt", { text: "Status" }), h("dd", { text: statusTxt(o) }),
         h("dt", { text: "Group" }), h("dd", { text: o.constellation || "None" }),
         h("dt", { text: "Catalogue number" }), h("dd", { text: String(o.id) }))] : []));
-    objs.replaceChildren(one(p.a, p.ka), one(p.b, p.kb));
+    objs.replaceChildren(one(p.a, p.ca), one(p.b, p.cb));
     moreB.setAttribute("aria-expanded", String(st.more)); moreB.firstChild.textContent = st.more ? "Less about both" : "More about both";
     sure.textContent = uncLine(p);
     more.hidden = !st.more;
@@ -307,7 +376,7 @@ export async function mount(root) {
       sec.append(h("div", { class: "x-cp-trow x-cp-head", "aria-hidden": "true" }, h("span", { text: "Objects" }), h("span", { class: "x-cp-c-miss", text: "Closest" }), h("span", { class: "x-cp-c-unc", text: "Uncertainty" }), h("span", { class: "x-cp-c-when", text: "When" })));
       for (const p of gr.slice(0, lim)) sec.append(h("button", { type: "button", class: "x-cp-trow x-cp-row" + (p.past ? " x-cp-past" : ""), "data-i": p.i, "aria-current": String(p === st.sel),
         onclick: () => { select(p); stage.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); } },
-        h("span", { class: "x-cp-c-pair" }, h("i", { class: "x-cp-dot", style: `background:${COL[p.ka]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.kb]}` }), h("b", { text: p.B })),
+        h("span", { class: "x-cp-c-pair" }, h("i", { class: "x-cp-dot", style: `background:${COL[p.ca]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.cb]}` }), h("b", { text: p.B })),
         h("span", { class: "x-cp-c-miss", text: kmTxt(p.miss) }), h("span", { class: "x-cp-c-unc", text: uncTxt(p) }),
         h("span", { class: "x-cp-c-when" }, fdt(p.tca), p.past ? h("em", { text: "past" }) : null)));
       if (gr.length > lim) sec.append(h("button", { type: "button", class: "x-cp-btn x-cp-tmore", onclick: () => { st.n[g] = lim + ROWS_MORE; paintTable(); } }, `Show ${Math.min(ROWS_MORE, gr.length - lim)} more of ${n0(gr.length - lim)}`));
@@ -346,6 +415,8 @@ export async function mount(root) {
   root.append(viz, table, live);
   const G = makeGlobe();
   earthTexture(root.dataset.cesium).then((tx) => { TEX = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the Earth picture for the replay did not load; drawing outlines instead", e));
+  skyTexture().then((tx) => { SKY = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the sky for the replay did not load; a plain dark sky instead", e));
+  lightsTexture().then((tx) => { LIGHTS = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the city lights for the replay did not load", e));
   update();
   S0.ready = true;
   Object.assign(S0, { selectIndex: (i) => select(PASSES[i] || null), rows: () => S0.shown, replay: RP,
@@ -401,6 +472,16 @@ export async function mount(root) {
     widget.clock.currentTime = C.JulianDate.fromDate(new Date());
     scene.globe.enableLighting = true;
     scene.globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13; scene.globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
+    // The tracker's sky, Sun and city lights (globe_look.js); drawn in software, fewer pixels and no Sun bloom, as there
+    S0.webgl = webglRenderer(scene); S0.softwareDrawing = softwareRenderer(S0.webgl);
+    if (S0.softwareDrawing) { widget.resolutionScale = SOFTWARE_RESOLUTION_SCALE; scene.sunBloom = false; }
+    try { scene.sun = new C.Sun(); scene.sun.show = true; S0.sunShown = true; } catch (e) { S0.sunShown = false; /* the globe works without it */ }
+    try { scene.skyBox = makeSkyBox(C, narrowScreen() ? "nasa-1k" : "nasa-2k"); scene.skyBox.show = true; S0.skyShown = true; }
+    catch (e) { scene.skyBox = undefined; S0.skyShown = false; S0.skyError = String(e); }
+    try { S0.lightsFile = addCityLights(C, scene, () => { S0.lightsReady = true; }, (e) => { S0.lightsError = String(e); }).file; }
+    catch (e) { S0.lightsError = String(e); }
+    // the sky's pictures arrive after this: draw again a few times so they appear without a nudge
+    [300, 1000, 2500, 5000].forEach((ms) => setTimeout(() => { if (!widget.isDestroyed()) scene.requestRender(); }, ms));
     const ctl2 = scene.screenSpaceCameraController;
     ctl2.enableTilt = false; ctl2.enableLook = false; ctl2.enableTranslate = false;
     ctl2.minimumZoomDistance = 3e5; ctl2.maximumZoomDistance = 6e7;
@@ -408,7 +489,7 @@ export async function mount(root) {
     // two billboards per pass, each one object's line, turned to its direction over the ground (aligned to local north)
     const bbs = scene.primitives.add(new C.BillboardCollection());
     const ring = scene.primitives.add(new C.BillboardCollection());
-    const IMG = { sat: tickImage(COL.sat), deb: tickImage(COL.deb) };
+    const IMG = { pay: tickImage(COL.pay), rck: tickImage(COL.rck), deb: tickImage(COL.deb) };
     const rc = document.createElement("canvas"); rc.width = rc.height = 44; { const g = rc.getContext("2d"); g.setLineDash([4, 3]); g.lineWidth = 1.6; g.strokeStyle = "#ffffff"; g.beginPath(); g.arc(22, 22, 18, 0, TAU); g.stroke(); }
     const selRing = ring.add({ image: rc, show: false, disableDepthTestDistance: 0 });
     const M = new Map();
@@ -417,7 +498,7 @@ export async function mount(root) {
       const up = C.Cartesian3.normalize(pos, new C.Cartesian3());
       const north = C.Cartesian3.normalize(C.Cartesian3.cross(C.Cartesian3.cross(up, C.Cartesian3.UNIT_Z, new C.Cartesian3()), up, new C.Cartesian3()), new C.Cartesian3());
       const mk = (az, k) => bbs.add({ position: pos, image: IMG[k], id: p.i, alignedAxis: north, rotation: -az * RAD, scale: 0.5 });
-      M.set(p.i, { p, pos, ta: mk(p.az[0], p.ka), tb: mk(p.az[1], p.kb) });
+      M.set(p.i, { p, pos, ta: mk(p.az[0], p.ca), tb: mk(p.az[1], p.cb) });
     }
     api.apply = () => {
       const dense = api.shown.size > 300;
@@ -481,7 +562,10 @@ export async function mount(root) {
     const cache = (f) => { const m = new Map(); return (t) => { const k = Math.round(t * 1e5); let v = m.get(k); if (!v) { v = toLocal(f(t)); if (m.size > 4000) m.clear(); m.set(k, v); } return v; }; };
     const pa = cache(ta), pb = cache(tb);
     const d = (t) => vlen(vsub(pb(t), pa(t)));
-    const cg = { pa, pb, d, toLocal, fromLocal, B, C: toLocal([0, 0, 0]), h0: R0 - RE, lat0, lon0 };
+    // the Sun at the closest moment, Earth-fixed (for day and night) and the Earth's turn (for the sky)
+    const st0 = sunAndTurn(p.t), ct = Math.cos(st0.turn), sn = Math.sin(st0.turn), sI = st0.sun;
+    const sunE = [ct * sI[0] + sn * sI[1], -sn * sI[0] + ct * sI[1], sI[2]];
+    const cg = { pa, pb, d, toLocal, fromLocal, B, C: toLocal([0, 0, 0]), h0: R0 - RE, lat0, lon0, sunE, sunI: sI, turn: st0.turn };
     cg.tracks = () => cg._tr || (cg._tr = [pa, pb].map((f) => { const ln = []; for (let t = -SPAN; t <= SPAN; t += 6) ln.push(fromLocal(f(t))); return ln; }));
     cg.land = () => cg._land || (cg._land = LAND.map((rings) => rings.map((r) => r.map((q) => toLocal(ecef(q[1], q[0], RE))))));
     cg.grat = () => { if (cg._grat) return cg._grat; const L = [];
@@ -492,9 +576,9 @@ export async function mount(root) {
   }
   function replay() {
     const cv = h("canvas", { tabindex: 0 }), el = h("div", { class: "x-cp-replay" }, cv);
-    let p = null, cg = null, t = 0, yaw = 0, pitch = 14 * RAD, yaw0 = 0, pitch0 = 14 * RAD, Dnear = 5, W = 0, H = 0, bg = null, tiny = null, bgKey = "", playing = false, raf = 0, last = 0, r0 = 0.01, Tp = 3, slow = true, viewPending = false, drag = null;
+    let lab = null, labKey = "", p = null, cg = null, t = 0, yaw = 0, pitch = 14 * RAD, yaw0 = 0, pitch0 = 14 * RAD, Dnear = 5, W = 0, H = 0, bg = null, tiny = null, bgKey = "", playing = false, raf = 0, last = 0, r0 = 0.01, Tp = 3, slow = true, viewPending = false, drag = null;
     const dprOf = () => Math.min(2, devicePixelRatio || 1);
-    const cl = (k) => k === "a" ? COL[p.ka] : k === "b" ? COL[p.kb] : COL.gap;
+    const cl = (k) => k === "a" ? COL[p.ca] : k === "b" ? COL[p.cb] : COL.gap;
     const pathTs = []; for (let s = -SPAN; s <= SPAN + 1e-9; s += (Math.abs(s) < 10 ? (Math.abs(s) < 2 ? 0.5 : 2) : 5)) pathTs.push(s);
     function camera(yawV = yaw, pitchV = pitch) {
       const dir = [Math.cos(pitchV) * Math.cos(yawV), Math.cos(pitchV) * Math.sin(yawV), Math.sin(pitchV)], pos = vmul(dir, Dnear), f = vmul(dir, -1), r = vunit(vcross(f, [0, 0, 1])), u = vcross(r, f);
@@ -506,6 +590,17 @@ export async function mount(root) {
       g.fillStyle = "#020305"; g.fillRect(0, 0, W, H);
       if (TEX) {   // the Earth picture: each pixel's line of sight met with the Earth (coarser while the view is dragged)
         const stp = drag ? 2 : 1, tw = Math.ceil(W / stp), th = Math.ceil(H / stp), Bq = cg.B;
+        // day and night as on the globe (NIGHT_SHADE: the night side at nightLevel of the day side), the tracker's city
+        // lights on the night side, and the sky (stars, the Milky Way, the Sun) behind, turned with the Earth
+        const sE = cg.sunE, sI = cg.sunI, cT = Math.cos(cg.turn), sT = Math.sin(cg.turn), night = nightLevel(NIGHT_SHADE), SUNR = Math.cos(0.267 * RAD);
+        const sky = (i3, j3, k3, k) => {   // a line of sight (Earth-fixed) that meets nothing
+          const ln = Math.hypot(i3, j3, k3), xI = (cT * i3 - sT * j3) / ln, yI = (sT * i3 + cT * j3) / ln, zI = k3 / ln;
+          if (SKY) skyColour(SKY, xI, yI, zI, px, k); else { px[k] = 2; px[k + 1] = 3; px[k + 2] = 5; }
+          const cs = xI * sI[0] + yI * sI[1] + zI * sI[2];
+          if (cs > 0.995) { const a = cs >= SUNR ? 1 : Math.exp(-Math.acos(Math.min(1, cs)) / 0.012) * 0.85;   // the Sun's disc and a soft glow
+            px[k] += (255 - px[k]) * a; px[k + 1] += (250 - px[k + 1]) * a; px[k + 2] += (235 - px[k + 2]) * a; }
+        };
+        let litPx = 0;
         if (!tiny) tiny = document.createElement("canvas"); if (tiny.width !== tw || tiny.height !== th) { tiny.width = tw; tiny.height = th; }
         const tg = tiny.getContext("2d"), img = tg.createImageData(tw, th), px = img.data;
         for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) {
@@ -513,11 +608,27 @@ export async function mount(root) {
           const d0 = c.f[0] * c.F + c.r[0] * x + c.u[0] * y, d1 = c.f[1] * c.F + c.r[1] * x + c.u[1] * y, d2 = c.f[2] * c.F + c.r[2] * x + c.u[2] * y;
           const a = d0 * d0 + d1 * d1 + d2 * d2, b = 2 * (o[0] * d0 + o[1] * d1 + o[2] * d2), disc = b * b - 4 * a * K;
           px[k + 3] = 255;
-          if (disc < 0) { px[k] = 2; px[k + 1] = 3; px[k + 2] = 5; continue; }
-          const tt = (-b - Math.sqrt(disc)) / (2 * a); if (tt <= 0) { px[k] = 2; px[k + 1] = 3; px[k + 2] = 5; continue; }
+          const tt = disc < 0 ? -1 : (-b - Math.sqrt(disc)) / (2 * a);
+          if (tt <= 0) { sky(Bq.e[0] * d0 + Bq.n[0] * d1 + Bq.u[0] * d2, Bq.e[1] * d0 + Bq.n[1] * d1 + Bq.u[1] * d2, Bq.e[2] * d0 + Bq.n[2] * d1 + Bq.u[2] * d2, k); continue; }
           const q0 = o[0] + d0 * tt, q1 = o[1] + d1 * tt, q2 = o[2] + d2 * tt;
-          earthColour(TEX, (Bq.e[0] * q0 + Bq.n[0] * q1 + Bq.u[0] * q2) / RE, (Bq.e[1] * q0 + Bq.n[1] * q1 + Bq.u[1] * q2) / RE, (Bq.e[2] * q0 + Bq.n[2] * q1 + Bq.u[2] * q2) / RE, px, k);
+          const ex = (Bq.e[0] * q0 + Bq.n[0] * q1 + Bq.u[0] * q2) / RE, ey = (Bq.e[1] * q0 + Bq.n[1] * q1 + Bq.u[1] * q2) / RE, ez = (Bq.e[2] * q0 + Bq.n[2] * q1 + Bq.u[2] * q2) / RE;
+          earthColour(TEX, ex, ey, ez, px, k);
+          const sd = ex * sE[0] + ey * sE[1] + ez * sE[2], day = Math.min(1, Math.max(0, (sd + 0.05) / 0.2)), dark = 1 - day;   // a soft line between day and night
+          const shade = night + (1 - night) * day;
+          px[k] *= shade; px[k + 1] *= shade; px[k + 2] *= shade;
+          if (LIGHTS && dark > 0) {   // city lights, on the night side only (alpha: where there are lights)
+            const lon = Math.atan2(ey, ex), lat = Math.asin(Math.max(-1, Math.min(1, ez)));
+            // bilinear between the picture's pixels (20 km each), so up close a city is a soft glow, not blocks
+            const LW = LIGHTS.w, LH = LIGHTS.h, LD = LIGHTS.d, fx = (lon + Math.PI) / TAU * LW - 0.5, fy = Math.max(0, Math.min(LH - 1.001, (Math.PI / 2 - lat) / Math.PI * LH - 0.5));
+            const x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0, xa = ((x0 % LW) + LW) % LW, xb = (xa + 1) % LW;
+            const q00 = (y0 * LW + xa) * 4, q01 = (y0 * LW + xb) * 4, q10 = ((y0 + 1) * LW + xa) * 4, q11 = ((y0 + 1) * LW + xb) * 4;
+            const w00 = (1 - ax) * (1 - ay) * LD[q00 + 3], w01 = ax * (1 - ay) * LD[q01 + 3], w10 = (1 - ax) * ay * LD[q10 + 3], w11 = ax * ay * LD[q11 + 3];
+            const al = (w00 + w01 + w10 + w11) / 255 * dark;   // premultiplied by each pixel's alpha (where there are lights)
+            if (al > 0.02) { litPx++; const sc = dark / 255;
+              for (let ch = 0; ch < 3; ch++) px[k + ch] = Math.min(255, px[k + ch] + (LD[q00 + ch] * w00 + LD[q01 + ch] * w01 + LD[q10 + ch] * w10 + LD[q11 + ch] * w11) * sc); }
+          }
         }
+        S0.replayLook = { sky: !!SKY, lights: !!LIGHTS, litPixels: litPx, sunHeight: vdot(vunit(vsub([0, 0, 0], cg.C)), [vdot(sE, Bq.e), vdot(sE, Bq.n), vdot(sE, Bq.u)]) };   // sunHeight: the Sun's sine-height over the pass (below 0: night)
         tg.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(tiny, 0, 0, W, H);
       }
       g.fillStyle = "#0b1a2e";   // without the picture, the ocean: for each row, the stretch where the line of sight meets the Earth
@@ -569,7 +680,26 @@ export async function mount(root) {
         return best;
       } finally { W = keepW; H = keepH; }
     }
-    const txt = (g, s, x, y, o = {}) => { g.font = `${o.w || 400} ${o.size || 11}px ${o.mono ? 'ui-monospace, "SFMono-Regular", Consolas, monospace' : token("--st-font", "sans-serif")}`; g.textAlign = o.align || "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = "rgba(2,3,5,.85)"; g.strokeText(s, x, y); g.globalAlpha = o.alpha || 1; g.fillStyle = o.color || "#cbd5e1"; g.fillText(s, x, y); g.globalAlpha = 1; };
+    const txt = (g, s, x, y, o = {}) => { g.font = `${o.w || 400} ${o.size || 11}px ${o.mono ? 'ui-monospace, "SFMono-Regular", Consolas, monospace' : token("--st-font", "sans-serif")}`; g.textAlign = o.align || "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 3; g.globalAlpha = o.haloAlpha || 1; g.strokeStyle = "rgba(2,3,5,.85)"; g.strokeText(s, x, y); g.globalAlpha = o.alpha || 1; g.fillStyle = o.color || "#cbd5e1"; g.fillText(s, x, y); g.globalAlpha = 1; };
+    // Where the distance's label goes: candidates just above the upper path near its closest point (along the path's
+    // direction on screen, then a little higher), the nearest that is inside the picture, clear of the camcorder corner,
+    // the two dots, both paths and the dashed gap (with 2 px to spare), and above the upper path where it runs under it.
+    // Returned with the segments it was checked against, so a test can check the same thing.
+    function placeLabel(g, text, A, B, segA, segB, segG, c) {
+      g.font = `400 12px ${token("--st-font", "sans-serif")}`;
+      const tw = Math.ceil(g.measureText(text).width) + 6, th = 16, upA = A[1] <= B[1], U = upA ? A : B, segU = upA ? segA : segB, fU = upA ? cg.pa : cg.pb;
+      const T1 = prj(c, fU(0.15)), T0 = prj(c, fU(-0.15)); let tx = T1[0] - T0[0], ty = T1[1] - T0[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; if (tx < 0) { tx = -tx; ty = -ty; }
+      const segs = [...segA, ...segB, ...segG], dots = [A, B].map((s) => ({ x: s[0] - 7, y: s[1] - 7, w: 14, h: 14 })), corner = { x: 0, y: 0, w: 140, h: 56 };
+      const yOn = (x) => { let best = null; for (const [x1, y1, x2, y2] of segU) if (x1 !== x2 && (x1 - x) * (x2 - x) <= 0) { const y = y1 + (y2 - y1) * (x - x1) / (x2 - x1); if (best === null || y < best) best = y; } return best; };
+      const ok = (bx) => { if (bx.x < 4 || bx.x + bx.w > W - 4 || bx.y < 4 || bx.y + bx.h > H - 4 || boxesMeet(bx, corner) || dots.some((d) => boxesMeet(bx, d))) return false;
+        const pad = { x: bx.x - 2, y: bx.y - 2, w: bx.w + 4, h: bx.h + 4 }; if (segs.some((s) => segHitsBox(s[0], s[1], s[2], s[3], pad))) return false;
+        const yp = yOn(bx.x + bx.w / 2); return yp === null || bx.y + bx.h <= yp; };
+      const cand = []; for (const along of [0, 24, -24, 48, -48, 80, -80, 120, -120, 170, -170]) for (const lift of [10, 16, 24, 34, 46, 60, 80]) cand.push([Math.abs(along) + lift * 1.2, along, lift]);
+      cand.sort((x, y) => x[0] - y[0]);
+      for (const [, along, lift] of cand) { const bx = { x: U[0] + tx * along - tw / 2, y: U[1] + ty * along - lift - th, w: tw, h: th }; if (ok(bx)) return { box: bx, clear: true, upper: upA ? "a" : "b", segs: { a: segA, b: segB, gap: segG } }; }
+      for (let y = 60; y + th < H - 4; y += 8) for (let x = W - tw - 8; x > 4; x -= 12) { const bx = { x, y, w: tw, h: th }; if (ok(bx)) return { box: bx, clear: true, upper: upA ? "a" : "b", segs: { a: segA, b: segB, gap: segG } }; }
+      return { box: { x: W - tw - 8, y: 8, w: tw, h: th }, clear: false, upper: upA ? "a" : "b", segs: { a: segA, b: segB, gap: segG } };   // nowhere clear: top right
+    }
     function size() {
       const w = Math.round(el.clientWidth), hh = Math.round(el.clientHeight); if (!w || !hh) return false; W = w; H = hh;
       const d = dprOf(); if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); bgKey = ""; }
@@ -584,19 +714,28 @@ export async function mount(root) {
       const g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); g.setTransform(d, 0, 0, d, 0, 0);
       const zn = c.D * 0.03, o = vsub(c.pos, cg.C), K = vdot(o, o) - RE * RE;
       const hid = (q2) => { const dd = vsub(q2, c.pos), L = vlen(dd), b = vdot(o, dd) / L, disc = b * b - K; return b < 0 && disc > 0 && -b - Math.sqrt(disc) < L; };   // behind the Earth
-      const line3 = (pts, style, lw) => { g.strokeStyle = style; g.lineWidth = lw; g.lineCap = "round"; g.beginPath();
+      const line3 = (pts, style, lw, out) => { g.strokeStyle = style; g.lineWidth = lw; g.lineCap = "round"; g.beginPath();
         for (let i = 0; i + 1 < pts.length; i++) { let a = pts[i], b = pts[i + 1]; if (hid(a) || hid(b)) continue; const za = vdot(vsub(a, c.pos), c.f), zb = vdot(vsub(b, c.pos), c.f); if (za < zn && zb < zn) continue;
-          if (za < zn) a = vadd(a, vmul(vsub(b, a), (zn - za) / (zb - za))); else if (zb < zn) b = vadd(b, vmul(vsub(a, b), (zn - zb) / (za - zb))); const s1 = prj(c, a), s2 = prj(c, b); g.moveTo(s1[0], s1[1]); g.lineTo(s2[0], s2[1]); }
+          if (za < zn) a = vadd(a, vmul(vsub(b, a), (zn - za) / (zb - za))); else if (zb < zn) b = vadd(b, vmul(vsub(a, b), (zn - zb) / (za - zb))); const s1 = prj(c, a), s2 = prj(c, b); g.moveTo(s1[0], s1[1]); g.lineTo(s2[0], s2[1]); if (out) out.push([s1[0], s1[1], s2[0], s2[1]]); }
         g.stroke(); g.lineCap = "butt"; };
-      line3(pathTs.map(cg.pa), "rgba(2,3,5,.6)", 4); line3(pathTs.map(cg.pa), cl("a"), 2);
-      line3(pathTs.map(cg.pb), "rgba(2,3,5,.6)", 4); line3(pathTs.map(cg.pb), cl("b"), 2);
+      const segA = [], segB = [], segG = [];
+      line3(pathTs.map(cg.pa), "rgba(2,3,5,.6)", 4, segA); line3(pathTs.map(cg.pa), cl("a"), 2);
+      line3(pathTs.map(cg.pb), "rgba(2,3,5,.6)", 4, segB); line3(pathTs.map(cg.pb), cl("b"), 2);
       const a0 = cg.pa(0), b0 = cg.pb(0), A = prj(c, a0), B = prj(c, b0);
-      g.setLineDash([3, 3]); line3([a0, b0], cl("gap"), 1.4); g.setLineDash([]);
-      const gl2 = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = -(B[1] - A[1]) / gl2, ny = (B[0] - A[0]) / gl2, sg = nx > 0 ? 1 : -1;
-      txt(g, `closest ${kmTxt(p.miss)}`, Math.max(40, Math.min(W - 40, (A[0] + B[0]) / 2 + nx * sg * 14)), Math.max(60, Math.min(H - 12, (A[1] + B[1]) / 2 + ny * sg * 14)), { size: 12, color: cl("gap"), align: sg > 0 ? "left" : "right" });
+      g.setLineDash([3, 3]); line3([a0, b0], cl("gap"), 1.4, segG); g.setLineDash([]);
+      // The closest distance's label (owner, 16 Dec 2026: it "often obscures the dashed line"): just above the upper path
+      // on screen, clear of both paths, the dashed gap and the two dots, placed afresh whenever the view changes (not
+      // while playing, so it stays still), lighter than before and in the gap's colour, not the objects'
+      const labTxt = `closest ${kmTxt(p.miss)}`;
+      if (labKey !== k) { lab = placeLabel(g, labTxt, A, B, segA, segB, segG, c); labKey = k; }
+      txt(g, labTxt, lab.box.x + lab.box.w / 2, lab.box.y + lab.box.h / 2, { size: 12, color: cl("gap"), align: "center", alpha: 0.78, haloAlpha: 0.5 });
       const pos = [[cg.pa, "a", p.A], [cg.pb, "b", p.B]].map(([f, kk, nm]) => { const q2 = f(t); if (hid(q2)) return null; const s = prj(c, q2); return s[2] < zn ? null : { s, k: kk, nm }; }).filter(Boolean);
       for (const { s, k: kk } of pos) { g.beginPath(); g.arc(s[0], s[1], 5, 0, TAU); g.fillStyle = cl(kk); g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#05070c"; g.stroke(); }
-      if (pos.length === 2) { const up = pos[0].s[1] < pos[1].s[1] ? 0 : 1; pos.forEach((qq, i) => txt(g, qq.nm, Math.max(6, Math.min(W - 6, qq.s[0] + 10)), qq.s[1] + (i === up ? -12 : 12), { size: 11, color: cl(qq.k), alpha: 0.72, align: qq.s[0] > W - 90 ? "right" : "left" })); }
+      if (pos.length === 2) { const up = pos[0].s[1] < pos[1].s[1] ? 0 : 1; g.font = `400 11px ${token("--st-font", "sans-serif")}`;
+        pos.forEach((qq, i) => { const right = qq.s[0] > W - 90, x = Math.max(6, Math.min(W - 6, qq.s[0] + 10)), w = g.measureText(qq.nm).width;
+          let y = qq.s[1] + (i === up ? -12 : 12); const bx = (yy) => ({ x: right ? x - w : x, y: yy - 7, w, h: 14 });
+          if (boxesMeet(bx(y), lab.box)) y = qq.s[1] + (i === up ? 12 : -12);   // the object's name gives way to the distance
+          txt(g, qq.nm, x, y, { size: 11, color: cl(qq.k), alpha: 0.72, align: right ? "right" : "left" }); }); }
       // the camcorder corner: state, time from the closest moment, distance
       const gap = Math.abs(t) < 1e-5 ? p.miss : Math.max(cg.d(t), p.miss), at = Math.abs(t);
       txt(g, playing ? (slow ? "▶ SLOW" : "▶ PLAY") : "❚❚ PAUSE", 10, 14, { mono: true, size: 11, color: "#eef2f6", alpha: 0.85 });
@@ -627,6 +766,6 @@ export async function mount(root) {
     return { el, show, play, stop, refresh, setSlow: (v) => { slow = v; redraw(); },
       reset: () => { stop(); yaw = yaw0; pitch = pitch0; set(0); live.textContent = "Replay reset"; },
       get playing() { return playing; },
-      state: () => ({ t, playing, slow, d0: p ? cg.d(0) : null, yaw, pitch, earth: !!TEX, shown: p ? p.i : null }) };
+      state: () => ({ t, playing, slow, d0: p ? cg.d(0) : null, yaw, pitch, earth: !!TEX, shown: p ? p.i : null, label: lab, look: S0.replayLook || null }) };
   }
 }

@@ -3,7 +3,9 @@
 No dead controls: every filter in the drawer changes the band's count as worked out here with pandas from the sample's
 close_passes dataset, and shows as a chip that can be removed; Clear all restores the defaults. A row and a crossing
 on the globe both open the card; the card's controls all change something (More about both, play and pause, slow
-motion and full speed, reset, close). The replay shows the Earth picture and opens the same way each time. The page
+motion and full speed, reset, close). The replay shows the Earth picture and opens the same way each time; its distance
+label sits just above the upper path, clear of both paths and the dashed gap, from any view. Both the globe and the
+replay have the tracker's sky, Sun and city lights, and every object is drawn in its type's colour. The page
 fits a phone (the drawer and the card are sheets). Past and upcoming are worked out against the browser's own clock,
 as the page does. Expected figures come from the dataset and the error table written out here, never from the page.
 """
@@ -17,7 +19,7 @@ import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
-from _support import APP_DATA_DIR
+from _support import APP_DATA_DIR, REPO_ROOT
 
 TIMEOUT = 20_000
 GLOBE_TIMEOUT = 60_000
@@ -258,3 +260,112 @@ def test_a_globe_that_cannot_start_says_why_and_offers_a_retry(page, base_url):
     box.get_by_role("button", name="Try again").click()
     page.wait_for_function("() => window.sattrackClosePasses.globeReady", timeout=GLOBE_TIMEOUT)
     expect(box).to_be_hidden()
+
+
+# the tracker's object-type colours (owner, 16 Dec 2026: option A), read from the design tokens file, and white for the gap
+def _tokens():
+    css = (REPO_ROOT / "assets" / "03_tokens.css").read_text(encoding="utf-8")
+    return {m.group(1): m.group(2) for m in re.finditer(r"(--st-[a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})", css)}
+
+
+def _rgb(hexv):
+    return f"rgb({int(hexv[1:3], 16)}, {int(hexv[3:5], 16)}, {int(hexv[5:7], 16)})"
+
+
+TYPE_TOKEN = {"PAYLOAD": "--st-payload", "ROCKET BODY": "--st-rocket"}   # anything else is drawn as debris
+
+
+def test_every_object_is_drawn_in_its_types_colour(page, base_url):
+    tok = _tokens()
+    d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
+    kind = {o["satcat_id"]: (o["object_type"] or "").upper() for r in d["records"] for o in (r["a"], r["b"])}
+    open_page(page, base_url)
+    key = page.locator(".x-cp-key span")
+    expect(key).to_have_text(["Satellite", "Rocket body", "Debris"])
+    got = [s.locator("i").evaluate("e => getComputedStyle(e).backgroundColor") for s in key.all()]
+    assert got == [_rgb(tok["--st-payload"]), _rgb(tok["--st-rocket"]), _rgb(tok["--st-debris"])]
+    seen = set()
+    rows = page.locator(".x-cp-row")
+    for i in range(min(rows.count(), 12)):
+        rows.nth(i).click()
+        for o in page.locator(".x-cp-card .x-cp-oname").all():
+            sid = int(o.locator("a").get_attribute("href").rsplit("/", 1)[1])
+            want = tok[TYPE_TOKEN.get(kind[sid], "--st-debris")]
+            assert o.locator(".x-cp-dot").evaluate("e => getComputedStyle(e).backgroundColor") == _rgb(want)
+            seen.add(TYPE_TOKEN.get(kind[sid], "--st-debris"))
+    assert "--st-payload" in seen
+    page.wait_for_function("() => window.sattrackClosePasses.replay.state().d0 !== null", timeout=TIMEOUT)
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--st-fg').trim()").lower() == tok["--st-fg"].lower()
+    assert page.errors == []
+
+
+def _seg_hits_box(x1, y1, x2, y2, b):
+    """Whether a segment crosses a box, by sampling it every 0.25 px (independent of the page's clipping test)."""
+    n = max(2, int(math.hypot(x2 - x1, y2 - y1) * 4))
+    return any(b["x"] <= x1 + (x2 - x1) * k / n <= b["x"] + b["w"] and b["y"] <= y1 + (y2 - y1) * k / n <= b["y"] + b["h"] for k in range(n + 1))
+
+
+def _check_label(st):
+    lab = st["label"]
+    assert lab["clear"], lab["box"]
+    b = lab["box"]
+    pad = {"x": b["x"] - 1, "y": b["y"] - 1, "w": b["w"] + 2, "h": b["h"] + 2}
+    for name in ("a", "b", "gap"):
+        for s in lab["segs"][name]:
+            assert not _seg_hits_box(*s, pad), (name, s, b)
+    # above the upper path where that path runs under the label's middle
+    cx = b["x"] + b["w"] / 2
+    ys = [y1 + (y2 - y1) * (cx - x1) / (x2 - x1) for x1, y1, x2, y2 in lab["segs"][lab["upper"]] if x1 != x2 and (x1 - cx) * (x2 - cx) <= 0]
+    if ys:
+        assert b["y"] + b["h"] <= min(ys) + 0.5
+
+
+def test_the_distance_label_sits_above_the_upper_path_clear_of_the_lines(page, base_url):
+    open_page(page, base_url)
+    rows = page.locator(".x-cp-row")
+    for i in range(min(rows.count(), 6)):
+        rows.nth(i).click()
+        page.wait_for_function("() => { const s = window.sattrackClosePasses.replay.state(); return s.d0 !== null && s.label && s.label.segs.gap.length; }", timeout=TIMEOUT)
+        _check_label(page.evaluate("window.sattrackClosePasses.replay.state()"))
+    canvas = page.locator(".x-cp-replay canvas")
+    canvas.focus()
+    for key in ["ArrowLeft"] * 6 + ["ArrowUp"] * 3 + ["ArrowRight"] * 9:   # other views: placed afresh, still clear
+        page.keyboard.press(key)
+        page.wait_for_timeout(120)
+        st = page.evaluate("window.sattrackClosePasses.replay.state()")
+        if st["label"]["segs"]["gap"]:          # the gap can turn edge-on or out of view
+            _check_label(st)
+    assert page.errors == []
+
+
+SOFTWARE = re.compile(r"swiftshader|microsoft basic render driver|\bwarp\b|llvmpipe|softpipe", re.I)
+
+
+def test_the_globe_and_the_replay_have_the_trackers_sky_sun_and_city_lights(page, base_url):
+    requested = []
+    page.on("request", lambda r: requested.append(r.url))
+    open_page(page, base_url)
+    page.wait_for_function("() => window.sattrackClosePasses.globeReady || window.sattrackClosePasses.globeError", timeout=GLOBE_TIMEOUT)
+    page.wait_for_function("() => window.sattrackClosePasses.lightsReady || window.sattrackClosePasses.lightsError", timeout=GLOBE_TIMEOUT)
+    g = page.evaluate("""() => { const S = window.sattrackClosePasses, sc = S.scene;
+        return { sky: S.skyShown, sun: S.sunShown, skyBox: !!(sc.skyBox && sc.skyBox.show), sunOn: !!(sc.sun && sc.sun.show), lights: S.lightsReady || false,
+                 lerr: S.lightsError || null, webgl: S.webgl, software: S.softwareDrawing, bloom: sc.sunBloom }; }""")
+    assert g["sky"] and g["skyBox"] and g["sun"] and g["sunOn"] and g["lights"] and g["lerr"] is None, g
+    assert g["software"] == bool(SOFTWARE.search(g["webgl"] or ""))
+    assert g["bloom"] is (not g["software"])          # drawn in software: no Sun bloom, as on the tracker
+    page.locator(".x-cp-row").first.click()
+    page.wait_for_function("() => { const s = window.sattrackClosePasses.replay.state(); return s.look && s.look.sky && s.look.lights; }", timeout=TIMEOUT)
+    # the same files as the tracker's, all from the app itself
+    names = [u.split("?")[0] for u in requested]
+    assert any("/static/sky/nasa-" in u for u in names) and any("/static/lights/black-marble-2016-" in u for u in names)
+    look = [u for u in names if re.search(r"/(sky|lights)/|black-marble|nasa-[12]k", u)]
+    assert look and all(u.startswith(base_url + "/static/") for u in look), look   # no picture from elsewhere
+    # the night side: a pass in the dark over land somewhere shows city lights in the replay
+    lit = page.evaluate("""async () => { const S = window.sattrackClosePasses; let best = null;
+        for (let i = 0; i < S.passes && i < 80; i++) { S.selectIndex(i); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const L = S.replay.state().look; if (L && L.sunHeight < -0.2 && (!best || L.litPixels > best.lit)) best = { i, lit: L.litPixels }; }
+        return best; }""")
+    if lit is None:
+        pytest.skip("no pass on the night side in the sample")
+    assert lit["lit"] > 0, lit
+    assert page.errors == []
