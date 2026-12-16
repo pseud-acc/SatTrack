@@ -1,14 +1,14 @@
 """E2E: the filter panel's tabs and the phones' sheet (roadmap 3.17), and "Colour by" with its key (roadmap 3.13),
 D-072, in headless Chromium on the sample.
 
-- Filter / Colour / Find show one pane at a time without a server request; the count and chips stay above them; the
-  Filter tab's badge counts the changed filters.
+- Filter / Colour / Find (the tool rail's buttons since the look refresh) show one pane at a time without a server
+  request; the count and chips show on the Filter pane; the Filter tab's badge counts the changed filters.
 - Each "Colour by" choice recolours the dots: every shown object's colour and the key's counts are checked against
   the sample's records with plain pandas (independent of the viewer's code). Owner and constellation colour the six
   largest among the shown objects and grey the rest.
 - A tracker link with ?colour=orbit opens coloured by orbit.
-- Phones: a bar with the count, the colour button and Filters; the panel opens as a sheet over the bottom of the
-  screen, leaving the top of the globe in view; Done closes it; no sideways scroll.
+- Phones: the rail stays at the left edge; the drawer opens as a small sheet over the bottom of the screen, leaving the
+  top of the globe in view; More makes it taller; Close closes it; no sideways scroll.
 """
 import re
 from pathlib import Path
@@ -42,8 +42,16 @@ def shown_records(page):
     return df[df.satcat_id.isin(ids)]
 
 
+def open_tab(page, key):
+    """Open the drawer on one of the panel's panes with the tool rail's button (look refresh): pressing the open pane's
+    button again closes the drawer, so it is pressed only when its pane is not showing."""
+    if not page.locator(f"#panel-pane-{key}").is_visible():
+        page.locator(f"#panel-tab-{key}").click()
+    expect(page.locator(f"#panel-pane-{key}")).to_be_visible(timeout=TIMEOUT)
+
+
 def choose_colour(page, value):
-    page.locator("#panel-tab-colour").click()
+    open_tab(page, "colour")
     page.locator(f"#colour-by-{value}").click()
     wait_until(page, f"() => window.sattrackViewer.legend && window.sattrackViewer.legend.mode === '{value}'")
 
@@ -66,8 +74,12 @@ def test_tabs_switch_in_the_browser_and_keep_the_count_and_chips(page, viewer_ur
         for other in {"filter", "colour", "find"} - {key}:
             expect(page.locator(f"#panel-pane-{other}")).to_be_hidden()
         expect(page.locator(f"#panel-tab-{key}")).to_have_attribute("aria-selected", "true")
-        expect(page.locator("#filter-count")).to_be_visible()
-        expect(page.locator("#chip-status")).to_be_visible()
+        # the count and the chips belong to the Filter pane (look refresh): Colour and Find open on their own controls
+        if key == "filter":
+            expect(page.locator("#filter-count")).to_be_visible()
+            expect(page.locator("#chip-status")).to_be_visible()
+        else:
+            expect(page.locator("#filter-count")).to_be_hidden()
     page.wait_for_timeout(300)
     assert sent == [], f"switching tabs called the server: {sent}"
     # The badge counts what changed: status, then orbit
@@ -91,13 +103,14 @@ def test_status_is_the_default_colouring_with_its_key(page, viewer_url):
     want = [TOKEN["--st-active"] if s == "Active" else TOKEN["--st-inactive"] for s in sample.operational_status]
     assert colours_of(page, sample.satcat_id) == want
     expect(page.locator("#sattrack-key")).to_contain_text("Coloured by status")
-    page.locator("#panel-tab-colour").click()
+    open_tab(page, "colour")
     expect(page.locator("#colour-key")).to_contain_text("Active")
 
 
 @pytest.mark.parametrize("mode", ["type", "orbit"])
 def test_type_and_orbit_colour_every_dot_by_its_value(page, viewer_url, mode):
     open_viewer(page, viewer_url)
+    open_tab(page, "filter")
     page.get_by_label("Space junk mode").check()   # every type and status, so type has three colours
     wait_until(page, "() => window.sattrackViewer.filterChanges > 0")
     choose_colour(page, mode)
@@ -138,7 +151,7 @@ def test_owner_and_constellation_colour_the_six_largest_shown(page, viewer_url, 
     # The six are recounted when the filters change: with LEO only, the key's counts are LEO's
     changes = page.evaluate("window.sattrackViewer.filterChanges")
     for orbit in ("MEO", "GSO", "GEO", "VHEO"):
-        page.locator("#panel-tab-filter").click()
+        open_tab(page, "filter")
         page.locator("#orbit-filter-checkbox").get_by_text(orbit, exact=True).click()
     # quick clicks can be applied as fewer changes (a newer spec replaces one on its way): wait for LEO only
     wait_until(page, f"""() => window.sattrackViewer.filterChanges > {changes} &&
@@ -154,7 +167,7 @@ def test_a_tracker_link_opens_with_its_colour(page, viewer_url):
     page.goto(viewer_url + "/sat_visualisation?colour=orbit", wait_until="domcontentloaded")
     wait_until(page, "() => window.sattrackViewer && window.sattrackViewer.ready")
     wait_until(page, "() => window.sattrackViewer.legend && window.sattrackViewer.legend.mode === 'orbit'")
-    page.locator("#panel-tab-colour").click()
+    open_tab(page, "colour")
     expect(page.locator("#colour-by-orbit")).to_have_attribute("aria-checked", "true")
 
 
@@ -167,35 +180,44 @@ def phone(browser):
     return context, pg
 
 
-def test_phone_bar_and_sheet(browser, viewer_url):
+def test_phone_rail_and_sheet(browser, viewer_url):
+    """Look refresh (owner, 12 Dec 2026): on a phone the tool rail stays a column at the left edge and replaces the old
+    bar; Filter opens the drawer as a sheet at the bottom of the screen, tall enough to show its first group (owner,
+    phone review 13 Dec 2026: at least 55% of the screen, as test_phone_sheet_fits.py asserts at six sizes); More makes
+    it taller (at least 85%), Close closes it; Colour opens it on the Colour pane and a choice recolours the globe."""
     context, pg = phone(browser)
     try:
         open_viewer(pg, viewer_url)
-        bar = pg.locator(".st-panel-head")
-        expect(pg.locator("#filter-count-bar")).to_be_visible()
-        expect(pg.locator("#bar-colour-btn")).to_be_visible()
-        expect(pg.locator("#toggle-filters")).to_have_text("Filters")
-        expect(pg.locator(".st-panel-title")).to_be_hidden()
-        n = pg.locator("#filter-count .st-count-n").text_content()
-        expect(pg.locator("#filter-count-bar .st-bar-n")).to_have_text(n)
-        # Filters opens the sheet over the bottom of the screen; the bar and the top of the globe stay in view
-        pg.locator("#toggle-filters").tap()
-        sheet = pg.locator("#filter-collapse")
-        expect(sheet).to_have_class(re.compile(r"\bshow\b"), timeout=TIMEOUT)
-        box = sheet.bounding_box()
-        assert box["y"] >= 844 * 0.42 - 1 and abs(box["y"] + box["height"] - 844) <= 1, box
-        assert bar.bounding_box()["y"] + bar.bounding_box()["height"] <= box["y"]
-        expect(pg.locator("#toggle-filters")).to_have_attribute("aria-expanded", "true")
+        for key in ("filter", "colour", "find"):
+            tab = pg.locator(f"#panel-tab-{key}")
+            expect(tab).to_be_visible()
+            b = tab.bounding_box()
+            assert b["width"] >= 40 and b["height"] >= 40, (key, b)   # finger-sized, as elsewhere in these tests
+        expect(pg.locator(".st-panel-col")).to_be_hidden()
+        pg.locator("#panel-tab-filter").tap()
+        sheet = pg.locator(".st-panel-col")
+        expect(sheet).to_be_visible(timeout=TIMEOUT)
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
-        # Done closes it; the colour button opens it on the Colour tab
+        expect(pg.locator("#panel-tab-filter")).to_have_attribute("aria-expanded", "true")
+        expect(pg.locator("#filter-count")).to_be_visible()
+        small = sheet.bounding_box()
+        assert abs(small["y"] + small["height"] - 844) <= 1 and small["height"] >= min(0.55 * 844, 844 - 9) - 1, small
+        pg.locator("#drawer-size").tap()
+        expect(pg.locator("#drawer-size")).to_be_visible()
+        pg.wait_for_timeout(300)
+        tall = sheet.bounding_box()
+        assert tall["height"] > small["height"] and tall["height"] >= min(0.85 * 844, 844 - 9) - 1, tall
+        # Close closes it; Colour opens it on the Colour pane
         pg.locator("#sheet-done").tap()
-        expect(sheet).not_to_have_class(re.compile(r"\bshow\b"), timeout=TIMEOUT)
-        pg.locator("#bar-colour-btn").tap()
-        expect(sheet).to_have_class(re.compile(r"\bshow\b"), timeout=TIMEOUT)
-        expect(pg.locator("#panel-pane-colour")).to_be_visible()
+        expect(sheet).to_be_hidden(timeout=TIMEOUT)
+        pg.locator("#panel-tab-colour").tap()
+        expect(pg.locator("#panel-pane-colour")).to_be_visible(timeout=TIMEOUT)
         pg.locator("#colour-by-orbit").tap()
         wait_until(pg, "() => window.sattrackViewer.legend.mode === 'orbit'")
-        expect(pg.locator("#bar-colour-label")).to_have_text("Orbit")
+        expect(pg.locator("#sattrack-key")).to_contain_text("Coloured by orbit")
+        # pressing the open pane's button again closes the drawer
+        pg.locator("#panel-tab-colour").tap()
+        expect(sheet).to_be_hidden(timeout=TIMEOUT)
         assert pg.evaluate("document.documentElement.scrollWidth") <= 390
         assert pg.errors == []
     finally:
@@ -209,8 +231,23 @@ def drag(pg, x, y, dy, steps=12):
     for i in range(1, steps + 1):
         cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + dy * i / steps}]})
         pg.wait_for_timeout(16)
+    # the finger rests before it lifts, so no fling follows: headless Chromium swallows the next tap to stop a fling
+    pg.wait_for_timeout(150)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + dy}]})
+    pg.wait_for_timeout(50)
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     pg.wait_for_timeout(700)
+
+
+def settle_scroll(pg, selector):
+    """Wait until the element has stopped scrolling (its scrollTop the same twice, 150 ms apart)."""
+    last = None
+    for _ in range(20):
+        now = pg.evaluate(f"document.querySelector('{selector}').scrollTop")
+        if now == last:
+            return
+        last = now
+        pg.wait_for_timeout(150)
 
 
 def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url):
@@ -218,21 +255,32 @@ def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url)
     context, pg = phone(browser)
     try:
         open_viewer(pg, viewer_url)
-        pg.locator("#toggle-filters").tap()
-        sheet = pg.locator("#filter-collapse")
-        expect(sheet).to_have_class(re.compile(r"\bshow\b"), timeout=TIMEOUT)
+        # the rail's Filter opens the sheet; More makes it tall enough to have something to scroll (look refresh)
+        pg.locator("#panel-tab-filter").tap()
+        sheet = pg.locator(".st-panel-col")
+        expect(sheet).to_be_visible(timeout=TIMEOUT)
+        pg.locator("#drawer-size").tap()
+        pg.wait_for_timeout(300)
         box = sheet.bounding_box()
         drag(pg, 200, box["y"] + box["height"] * 0.8, -250)
-        assert pg.evaluate("document.getElementById('filter-collapse').scrollTop") > 0
+        assert pg.evaluate("document.querySelector('.st-panel-col').scrollTop") > 0
+        settle_scroll(pg, ".st-panel-col")   # a tap during the fling only stops it (as on a real phone)
         pg.locator("#sheet-done").tap()
+        expect(sheet).to_be_hidden(timeout=TIMEOUT)
         pg.locator("#sattrack-fullscreen").tap()
         wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
-        pg.locator("#sattrack-filters-drawer").tap()
+        pg.locator("#panel-tab-filter").tap()   # the rail opens the drawer in full screen too
         drawer = pg.locator(".st-panel-col")
         expect(drawer).to_be_visible(timeout=TIMEOUT)
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
+        pg.locator("#drawer-size").tap()
+        pg.wait_for_timeout(300)
         r = drawer.bounding_box()
-        drag(pg, r["x"] + 100, min(r["y"] + r["height"] * 0.6, 800), -250)
+        # In real full screen headless Chromium takes touch scrolling only in the top 600 px of the window (its default
+        # 800 x 600 screen; measured 13 Dec 2026: a drag from y 595 scrolls the sheet, from y 605 nothing does), so the
+        # finger starts inside the sheet's body above that line; outside full screen the drag above starts lower.
+        assert r["y"] + 60 < 590, r
+        drag(pg, r["x"] + 100, 590, -150)
         assert pg.evaluate("document.querySelector('.st-panel-col').scrollTop") > 0
         assert pg.errors == []
     finally:

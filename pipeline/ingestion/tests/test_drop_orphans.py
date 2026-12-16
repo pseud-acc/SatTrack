@@ -50,3 +50,35 @@ def test_seed_tables_survive_and_retired_raw_tables_go(tmp_path, monkeypatch):
     with duckdb.connect(str(db)) as con:
         kept = {f"{s}.{t}" for s, t in con.execute("select schema_name, table_name from duckdb_tables()").fetchall()}
     assert "raw_sattrack.manual_satellite_grouping" in kept
+
+
+def test_the_removed_orbit_history_chain_is_dropped_and_dropping_again_finds_nothing(tmp_path, monkeypatch):
+    """The 90-day mart and its 2-day raw table (D-087, removed 14 Dec 2026): a warehouse built before then holds the
+    mart, its int and stg views and raw_orbit_history.spacetrack_gp. No model or source declares them now, so the
+    next run drops all four and the empty raw schema; the capture's own list in ingest_state is never touched; a
+    second run drops nothing (idempotent)."""
+    db = tmp_path / "build.duckdb"
+    with duckdb.connect(str(db)) as con:
+        for ddl in ("create schema raw_sattrack", "create table raw_sattrack.manual_satellite_grouping (x int)",
+                    "create schema raw_celestrak", "create table raw_celestrak.group_config (x int)",
+                    "create schema raw_orbit_history", "create table raw_orbit_history.spacetrack_gp (x int)",
+                    "create schema staging", "create table staging.stg__sattrack__manual_satellite_grouping (x int)",
+                    "create view staging.stg__orbit_history__spacetrack_gp as select * from raw_orbit_history.spacetrack_gp",
+                    "create schema intermediate",
+                    "create table intermediate.int__spacetrack__gp_element_recent (x int)",
+                    "create schema marts_tracking", "create table marts_tracking.fct__gp_element_history (x int)",
+                    "create schema ingest_state", "create table ingest_state.orbit_history_seen_gp_id (gp_id bigint)"):
+            con.execute(ddl)
+    for unit in run_pipeline.UNITS:
+        manifest(tmp_path, unit)
+    monkeypatch.setattr(run_pipeline, "TRANSFORM", tmp_path)
+    monkeypatch.setattr(run_pipeline, "BUILD_DB", db)
+    assert sorted(run_pipeline.drop_orphans()) == [
+        "intermediate.int__spacetrack__gp_element_recent", "marts_tracking.fct__gp_element_history",
+        "raw_orbit_history (schema)", "raw_orbit_history.spacetrack_gp", "staging.stg__orbit_history__spacetrack_gp"]
+    assert run_pipeline.drop_orphans() == []
+    with duckdb.connect(str(db)) as con:
+        kept = {f"{s}.{t}" for s, t in con.execute("select schema_name, table_name from duckdb_tables()").fetchall()}
+        schemas = {r[0] for r in con.execute("select schema_name from duckdb_schemas()").fetchall()}
+    assert "ingest_state.orbit_history_seen_gp_id" in kept
+    assert "raw_orbit_history" not in schemas

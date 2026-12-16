@@ -47,7 +47,7 @@ from app.callbacks.callback_navbar import page_for
 ## >>>>>>>> Initialize App <<<<<<<<<<<<
 
 # Instantiate Dash App
-# No external stylesheets: Bootstrap 5.3.8, the Source Sans 3 font and SatTrack's design tokens are committed under
+# No external stylesheets: Bootstrap 5.3.8, the IBM Plex Sans font and SatTrack's design tokens are committed under
 # assets/ and served by the app (D-044, roadmap 3.12); Dash loads them in filename order on every page.
 app = Dash(__name__, compress=True)  # gzip/brotli (flask-compress)
 
@@ -159,6 +159,11 @@ def explore_fragment(view):
         count = explore_forecasts.soon_count(data.get("forecasts"))
         fragment = fragment.replace(
             "<!--fx-soon-->", f'<span class="x-fx-soon" id="explore-card-forecasts">{count} coming down soon</span>' if count else "")
+        # Look refresh: the card carries the name its page and the menu have, "Re-entries in numbers", when that page
+        # is the one shown (forecasts published)
+        if (data.get("forecasts") is not None
+                and "reentries_numbers" in data.get("explore_html", {})):
+            fragment = fragment.replace('x-ctitle">Re-entries<span', 'x-ctitle">Re-entries in numbers<span', 1)
     return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
 
 
@@ -170,7 +175,9 @@ def reentry_fragment(sub):
     from app.core import explore_forecasts
     data = get_app_data()["data"]
     forecasts, history = data.get("forecasts"), data.get("explore_html", {}).get("reentries")
-    fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"))
+    drawn = data.get("explore_html", {})
+    fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"),
+                                           numbers_html=drawn.get("reentries_numbers"), list_html=drawn.get("reentries_list"))
                 if forecasts is not None and history else None)
     if fragment is None:
         abort(404)

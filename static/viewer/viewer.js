@@ -93,6 +93,64 @@ const TIME_RANGE_MS = 86400000;              // the slider's reach either side o
 const EARTH_RAD_PER_S = 7.292115855e-5;      // the Earth's rotation (sidereal), for lines drawn in the frame of one moment
 const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
 const GLOBE_BASE = ["--st-globe-base", "#0b1324"];
+// Day and night, and the sky (look refresh, 2026). The globe is lit from the Sun's place at the time shown: Cesium
+// works that out from the widget's clock, which is also SatTrack's only clock (simTime, setClock), so the day/night
+// line follows the time bar with nothing to keep in step. NIGHT_SHADE is how much of Cesium's night darkening is
+// applied (1: its full darkening, the night side at 30% of the day side; 0: none). The owner asked for a slightly
+// darker night (12 Dec 2026): 0.9 puts the night side at about 37% of the day side, on the globe and the flat map.
+const NIGHT_SHADE = 0.9;
+const nightLevel = (shade) => 1 - 0.7 * shade;   // the night side's brightness as a share of the day side's
+// The sky behind the globe: NASA's Deep Star Maps 2020 as the six faces of Cesium's sky box (vendor/sky_faces.py
+// builds them), a set of 2048 px faces and, for screens under 768 px wide, a 1024 px set (a quarter of the download).
+const SKY_URL = "/static/sky/";
+const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
+// City lights on the night side (owner, 13 Dec 2026: on, with no switch): NASA's Black Marble 2016 with everything but
+// the lights made clear (vendor/night_lights.py), drawn only where the globe is in night. The globe's night shading darkens
+// every layer, this one included, so it is brightened by as much as the night side is dimmed.
+const LIGHTS_URL = "/static/lights/black-marble-2016-";
+// brightness 2.1 was set against a night shade of 0.75; it is scaled to keep that strength (applyLook)
+const LIGHTS_LOOK = { brightness: 2.1, contrast: 1, saturation: 1, gamma: 1, hue: 0, alpha: 1 };
+const SKY_CREDIT = ["Sky: ", "NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020",
+                    "https://svs.gsfc.nasa.gov/4851", " (Hipparcos-2, Tycho-2 and Gaia DR2 stars)."];
+const LIGHTS_CREDIT = ["City lights: ", "NASA Earth Observatory, Black Marble 2016", "https://science.nasa.gov/earth/earth-observatory/",
+                       " (Suomi NPP VIIRS data; the lights only, recoloured)."];
+// The opening view faces the visitor's part of the world: static/viewer/home_place.js
+// The blue rim of air round the Earth (owner, 12 Dec 2026: Cesium's shell "looks a bit pixilated - can it be made
+// smoother and softer?"). Cesium's own atmosphere shell, seen from this far out, is a bright line one pixel wide with
+// stepped edges. The rim is drawn here instead, as one pass over the finished picture: for each pixel,
+// how far its line of sight passes above the Earth's edge, and a blue glow that falls off smoothly with that height
+// (never thinner than about three screen pixels, so it cannot step), a little of it over the Earth's edge too, as
+// haze. Brightest on the sunlit side, faint on the night side. Globe only: the flat map has no edge.
+const RIM_SHADER = `
+uniform sampler2D colorTexture;
+uniform float strength;
+uniform float metresPerPixel;
+in vec2 v_textureCoordinates;
+void main() {
+  vec4 base = texture(colorTexture, v_textureCoordinates);
+  out_FragColor = base;
+  if (strength <= 0.0) { return; }
+  vec4 eye = czm_inverseProjection * vec4(v_textureCoordinates * 2.0 - 1.0, -1.0, 1.0);
+  vec3 dir = normalize(eye.xyz / eye.w);
+  vec3 centre = (czm_view * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float along = dot(dir, centre);
+  if (along <= 0.0) { return; }
+  vec3 nearest = dir * along - centre;                    // from the Earth's centre to the line of sight
+  float height = length(nearest) - 6371000.0;
+  float outer = max(60000.0, 3.0 * metresPerPixel);
+  float inner = max(15000.0, 1.25 * metresPerPixel);
+  float glow = height >= 0.0 ? exp(-height / outer) : exp(height / inner);
+  float lit = smoothstep(-0.25, 0.35, dot(normalize(nearest), czm_sunDirectionEC));
+  // added only where the picture is dark, so a satellite's dot on the rim keeps its own colour
+  float room = 1.0 - max(base.r, max(base.g, base.b));
+  out_FragColor = vec4(base.rgb + vec3(0.30, 0.56, 1.0) * (strength * glow * room * mix(0.10, 0.55, lit)), base.a);
+}`;
+// The share of each side of the canvas drawn when WebGL is drawn in software (S.softwareDrawing): 0.74 of each side is
+// 0.55 of the pixels, which brings the look refresh's edge-to-edge canvas (1366 x 852 at the tests' 1366 x 900 window)
+// back to the pixel count of the canvas before it (1000 x 630, beside the old filter panel): sqrt(630000 / 1163832) =
+// 0.736. A fixed number rather than one worked out from the window, so every window size is scaled alike and nothing
+// has to be recomputed on a resize (D-090, note of 15 Dec 2026).
+const SOFTWARE_RESOLUTION_SCALE = 0.74;
 const DOT_PX = 3;
 const HOVER_ORBIT_MS = 300;                  // rest the pointer this long on a dot and its orbit is drawn (3.16)
 const BUSY_FRAME_MS = 200;                   // frames closer than this are continuous drawing (a gesture or fast play)
@@ -106,15 +164,18 @@ const ICON = {
   full: { d: ["M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"], cls: "sattrack-ico-full" },
   exit: { d: ["M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"], cls: "sattrack-ico-exit" },
   filter: { d: ["M4 5h16l-6 8v5l-4 2v-7z"] },
+  info: { d: ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 11v6"] , dot: true },
+  close: { d: ["M6 6l12 12M18 6L6 18"] },
 };
 const SVG_NS = "http://www.w3.org/2000/svg";
-function drawIcon({ d, w = 1.8, cls }) {
+function drawIcon({ d, w = 1.8, cls, dot }) {
   const s = document.createElementNS(SVG_NS, "svg");
   for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: "18", height: "18", fill: "none",
     stroke: "currentColor", "stroke-width": String(w), "stroke-linecap": "round", "stroke-linejoin": "round",
     "aria-hidden": "true" })) s.setAttribute(k, v);
   if (cls) s.setAttribute("class", cls);
   for (const path of d) { const e = document.createElementNS(SVG_NS, "path"); e.setAttribute("d", path); s.append(e); }
+  if (dot) { const c = document.createElementNS(SVG_NS, "circle"); for (const [k, v] of [["cx", "12"], ["cy", "7.6"], ["r", "1.2"], ["fill", "currentColor"], ["stroke", "none"]]) c.setAttribute(k, v); s.append(c); }
   return s;
 }
 const KEEP = 600;                            // timings kept per series
@@ -194,6 +255,16 @@ export function clockOffset(header, sentMs, receivedMs) {
   if (!Number.isFinite(server)) return 0;
   const offset = server + 500 - (sentMs + receivedMs) / 2;
   return Math.abs(offset) > 2000 ? Math.round(offset) : 0;
+}
+
+// Browsers that draw WebGL on the processor instead of a graphics card (D-090, note of 15 Dec 2026): Chrome's
+// SwiftShader (GitHub's runners, and Chrome on a device whose graphics driver is blocklisted), Windows' WARP ("Microsoft
+// Basic Render Driver", a PC without a working graphics driver) and Mesa's llvmpipe and softpipe (Linux without one).
+// Read from the unmasked renderer string (WEBGL_debug_renderer_info, else RENDERER); anything else, or no string at
+// all, counts as a graphics card, so a visitor with one keeps the full look.
+const SOFTWARE_RENDERER = /swiftshader|microsoft basic render driver|\bwarp\b|llvmpipe|softpipe/i;
+export function softwareRenderer(renderer) {
+  return typeof renderer === "string" && SOFTWARE_RENDERER.test(renderer);
 }
 
 // The server's clock, from the Date header of a HEAD request for the data file (no body), timed on this thread.
@@ -326,9 +397,41 @@ class Viewer {
     const darken = (layer) => Object.assign(layer, EARTH_LOOK);
     for (let i = 0; i < scene.imageryLayers.length; i++) darken(scene.imageryLayers.get(i));
     scene.imageryLayers.layerAdded.addEventListener(darken);
+    this.skies = {};   // the sky boxes made so far, by choice (applyLook)
+    try { scene.sun = new Cesium.Sun(); } catch (e) { /* no Sun is not an error: the globe still works */ }
     S.webgl = (() => { try { const gl = this.widget.scene.context._gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
+    // Drawn in software (softwareRenderer), the edge-to-edge canvas and the Sun's bloom take the processor the satellite
+    // worker needs: draw fewer pixels and no bloom. With a graphics card neither setting is touched.
+    S.softwareDrawing = softwareRenderer(S.webgl);
+    if (S.softwareDrawing) {
+      this.widget.resolutionScale = SOFTWARE_RESOLUTION_SCALE;
+      scene.sunBloom = false;
+    }
+    this.applyLook(false);   // day and night and the rim now; the pictures once the first positions are drawn
     S.marks.viewer = performance.now();
+    this.widget.resize();
+    // The visitor's place if this browser already has one, without asking (static/viewer/home_place.js)
+    {
+      try {
+        const places = await import(new URL("./home_place.js", import.meta.url).href);
+        this.homePlace = places.placeNow();
+        scene.canvas.addEventListener("pointerdown", () => { this.cameraTouched = true; });
+        scene.canvas.addEventListener("wheel", () => { this.cameraTouched = true; }, { passive: true });
+        if (!this.homePlace || this.homePlace.source !== "saved") {
+          places.grantedPlace().then((place) => {
+            if (!place || this.destroyed) return;
+            this.homePlace = place;   // Reset view uses it from now on
+            // the opening view is turned to it only if the visitor has not moved the globe or opened a satellite
+            if (!this.cameraTouched && !S.viewResets && !(this.selection && this.selection.index !== null)
+                && !/[#&]sat=/.test(location.hash)) this.homeView(0);
+            else S.homePlace = { ...place };
+          });
+        }
+      } catch (e) { S.homePlaceError = String(e); }
+    }
+    if (this.destroyed) return;
+    this.homeView(0);   // the opening view fitted to this view's shape (portrait: homeFactor)
 
     const m = await meta;
     S.marks.data = performance.now();
@@ -384,6 +487,9 @@ class Viewer {
     this.apply(this.simTime());
     scene.requestRender();
     S.marks.firstPositions = performance.now();
+    // The sky, the city lights and the Moon are pictures (about 0.2 to 3.4 MB): fetched only now, so they never hold
+    // up the first positions or count against the start-up budget (D-042; tests/e2e/test_viewer.py)
+    this.applyLook(true);
     this.stage(4);
     try {
       const mod = await this.selectionModule;
@@ -405,6 +511,82 @@ class Viewer {
   }
 
   simTime() { return this.Cesium.JulianDate.toDate(this.widget.clock.currentTime).getTime(); }
+
+  // Day and night and the rim of air (pictures false: when the globe starts), then the sky, the city lights and the
+  // Moon (pictures true: once the first positions are drawn)
+  applyLook(pictures = true) {
+    if (!this.widget || this.widget.isDestroyed()) return;
+    const scene = this.widget.scene, globe = scene.globe, Cesium = this.Cesium;
+    globe.enableLighting = true;
+    // Cesium fades its night shading in with the camera's distance; these two make that fade the constant NIGHT_SHADE
+    S.nightShade = NIGHT_SHADE;
+    globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13;
+    globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
+    if (pictures) try {
+      if (!scene.skyBox || !this.skyFolder) {
+        this.skyFolder = narrowScreen() ? "nasa-1k" : "nasa-2k";
+        const face = (f) => `${SKY_URL}${this.skyFolder}/${f}.jpg`;
+        scene.skyBox = new Cesium.SkyBox({ sources: {
+          positiveX: face("px"), negativeX: face("mx"), positiveY: face("py"), negativeY: face("my"),
+          positiveZ: face("pz"), negativeZ: face("mz") } });
+        scene.skyBox.show = true;
+      }
+    } catch (e) { scene.skyBox = undefined; S.skyError = String(e); }
+    S.skyShown = scene.skyBox ? "nasa" : "off";
+    S.skyFolder = scene.skyBox ? this.skyFolder : null;
+    // City lights: a layer seen on the night side only
+    if (pictures) try {
+      if (!this.lightsLayer) {
+        const small = narrowScreen() || Cesium.ContextLimits.maximumTextureSize < 5400;
+        S.lightsFile = LIGHTS_URL + (small ? "phone" : "wide") + ".png";
+        this.lightsLayer = Cesium.ImageryLayer.fromProviderAsync(
+          Cesium.SingleTileImageryProvider.fromUrl(S.lightsFile, { rectangle: Cesium.Rectangle.MAX_VALUE }),
+          { dayAlpha: 0, nightAlpha: 1 });
+        this.lightsLayer.errorEvent.addEventListener((e) => { S.lightsError = String(e); });
+        this.lightsLayer.readyEvent.addEventListener(() => { S.lightsReady = true; scene.requestRender(); });
+        scene.imageryLayers.add(this.lightsLayer);
+        Object.assign(this.lightsLayer, LIGHTS_LOOK);   // after the add: every added layer is given the Earth's look
+        // as bright on the darker night side as they were at a night shade of 0.75 (brightened by as much as it dimmed)
+        this.lightsLayer.brightness = LIGHTS_LOOK.brightness * nightLevel(0.75) / nightLevel(NIGHT_SHADE);
+      }
+      S.lightsShown = true;
+    } catch (e) { S.lightsError = String(e); }
+    if (scene.sun) scene.sun.show = true;
+    // The Moon in its true place (Cesium's own), drawn three times its true size so it can be seen (owner, 12 Dec 2026:
+    // "x3 is better"); the unlit part glows faintly, so the disc can be found near new Moon
+    try {
+      if (pictures && !scene.moon) {
+        const r = Cesium.Ellipsoid.MOON.radii;
+        scene.moon = new Cesium.Moon({ textureUrl: SKY_URL + "moon.jpg", onlySunLighting: true,
+                                       ellipsoid: new Cesium.Ellipsoid(r.x * 3, r.y * 3, r.z * 3) });
+        try {
+          scene.moon._ellipsoidPrimitive.material = new Cesium.Material({ fabric: {
+            uniforms: { image: SKY_URL + "moon.jpg" },
+            source: "czm_material czm_getMaterial(czm_materialInput materialInput) {\n" +
+                    "  czm_material material = czm_getDefaultMaterial(materialInput);\n" +
+                    "  vec3 c = texture(image, materialInput.st).rgb;\n" +
+                    "  material.diffuse = c; material.emission = c * 0.22; material.alpha = 1.0;\n" +
+                    "  return material;\n}" } });
+        } catch (e) { S.moonError = String(e); }
+      }
+      if (scene.moon) scene.moon.show = true;
+      // the soft rim (RIM_SHADER), on the globe only
+      if (!this.rimStage) {
+        this.rimStage = scene.postProcessStages.add(new Cesium.PostProcessStage({ name: "sattrack_rim", fragmentShader: RIM_SHADER,
+          uniforms: {
+            strength: () => (scene.mode === Cesium.SceneMode.SCENE3D ? 1 : 0),
+            metresPerPixel: () => {
+              const f = scene.camera.frustum, h = scene.canvas.clientHeight || 1;
+              return f.fovy ? 2 * Cesium.Cartesian3.magnitude(scene.camera.positionWC) * Math.tan(f.fovy / 2) / h : 1e9;
+            } } }));
+      }
+      if (scene.skyAtmosphere) scene.skyAtmosphere.show = false;
+      S.rimStyle = "soft";
+    } catch (e) { S.rimError = String(e); /* neither is needed for the globe to work */ }
+    // The sky pictures arrive after this call: draw again a few times so they appear without a nudge
+    [300, 1000, 2500, 5000].forEach((ms) => setTimeout(() => { if (this.widget && !this.widget.isDestroyed()) this.widget.scene.requestRender(); }, ms));
+    scene.requestRender();
+  }
 
   // "Colour by" (roadmap 3.13, D-072): a new choice from the panel recolours every point and redraws the key.
   setColourBy(mode) {
@@ -480,7 +662,14 @@ class Viewer {
     const fill = (box, heading) => {
       if (!box) return;
       box.replaceChildren();
-      if (heading) box.append(el("div", "st-key-title", `Coloured by ${COLOUR_BY[mode].title}`));
+      if (heading) {
+        const title = el("button", "st-key-title");
+        title.type = "button"; title.id = "sattrack-key-toggle"; title.title = "Show or hide the colour key";
+        const words = el("span");
+        words.append(el("span", "st-key-by", "Coloured by "), document.createTextNode(COLOUR_BY[mode].title));
+        title.append(words);
+        box.append(title);
+      }
       for (const e of rows) {
         const row = el("div", "st-key-row"), sw = el("span", "st-key-swatch");
         sw.style.background = e.colour;
@@ -494,6 +683,16 @@ class Viewer {
       if (box && source) box.append(el("div", "st-key-source", source));
       // phones show the globe's key compact (owner, 5 Dec 2026: option A), with the source in a few words
       if (box && short && heading) box.append(el("div", "st-key-source-short", short));
+    }
+    if (this.keyEl) {
+      const phone = window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches;
+      const folded = this.keyFolded === undefined || this.keyMode !== mode ? phone && rows.length > 1 : this.keyFolded;
+      this.keyEl.classList.toggle("is-single", rows.length === 1);
+      this.keyFolded = folded; this.keyMode = mode;
+      this.keyEl.classList.toggle("is-folded", folded);
+      const t = this.keyEl.querySelector(".st-key-title");
+      if (t) t.setAttribute("aria-expanded", String(!folded));
+      S.keyFolded = folded;
     }
   }
 
@@ -896,13 +1095,10 @@ class Viewer {
     panel.setAttribute("aria-label", "Globe status");
     this.statusEl = el("div", "sattrack-viewer-status", "Loading…");
     this.hintEl = el("div", "sattrack-viewer-hint");
-    const credits = el("div", "sattrack-viewer-credits");
-    for (const [before, name, href, after] of CREDITS) {
-      const line = el("div"), link = el("a", null, name);
-      link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer";
-      line.append(document.createTextNode(before), link, document.createTextNode(after));
-      credits.append(line);
-    }
+    // Sources (owner's pick, round 12, 13 Dec 2026: option B): an (i) button in the view strip, beside Reset view and
+    // Full screen, opens the credits; a sheet from the bottom on phones, a popover under the strip on a laptop. The
+    // Space-Track citation and the conjunction caution come first; the page under the globe repeats them.
+    const credits = this.buildSources();
     // The status line shows only when it has something to say (a slow device, a failed load); the count is in the
     // page header and the colour key (owner, 6 Dec 2026, D-079)
     panel.append(this.statusEl, this.hintEl);
@@ -930,15 +1126,29 @@ class Viewer {
     const full = this.fullEl = tool("sattrack-fullscreen", [ICON.full, ICON.exit], "Full screen",
       () => this.setFullWindow(!document.body.classList.contains("st-fullwindow")));
     full.setAttribute("aria-pressed", "false");
+    const info = this.sourcesBtn = tool("sattrack-sources-btn", [ICON.info], "Sources and credits",
+      () => this.setSources(this.sourcesEl.hidden));
+    info.setAttribute("aria-haspopup", "dialog"); info.setAttribute("aria-expanded", "false");
+    info.setAttribute("aria-controls", "sattrack-sources");
     this.attachTabTools();
     // The colour key (roadmap 3.13): bottom left, above the time bar
     this.keyEl = el("div", "sattrack-viewer-key st-key");
     this.keyEl.id = "sattrack-key";
     this.keyEl.setAttribute("aria-label", "Colour key");
+    // The key's title folds it to one line and opens it again (look refresh). Folded to start with on a phone when
+    // it has more than one row (drawKey), so a long key never takes the view.
+    this.keyEl.addEventListener("click", (e) => {
+      if (!e.target.closest(".st-key-title")) return;
+      this.keyFolded = !this.keyEl.classList.contains("is-folded");
+      this.keyEl.classList.toggle("is-folded", this.keyFolded);
+      const t = this.keyEl.querySelector(".st-key-title");
+      if (t) t.setAttribute("aria-expanded", String(!this.keyFolded));
+      S.keyFolded = this.keyFolded;
+    });
     // One column down the left edge (status box, zoom, key at the foot): they stack, never overlap (viewer.css)
     const corner = el("div", "sattrack-viewer-corner");
     corner.append(panel, this.keyEl);
-    this.container.append(corner, credits);
+    this.container.append(corner, ...credits);
     this.onKey = (e) => {
       if (e.key !== "Escape" || !document.body.classList.contains("st-fullwindow")) return;
       if (document.body.classList.contains("st-filters-open")) this.setFilterDrawer(false);
@@ -955,6 +1165,75 @@ class Viewer {
       else if (document.fullscreenElement && !inFull) document.exitFullscreen().catch(() => {});
     };
     document.addEventListener("fullscreenchange", this.onFullscreen);
+  }
+
+  // The Sources sheet (phones) or popover (laptop): the credit lines grouped Data / Globe, sky and software / Note
+  buildSources() {
+    const line = ([before, name, href, after], id) => {
+      const p = el("p");
+      if (id) p.id = id;
+      p.append(document.createTextNode(before));
+      if (name) {
+        const a = el("a", null, name);
+        a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+        p.append(a, document.createTextNode(after));
+      }
+      return p;
+    };
+    const group = (title, lines) => {
+      const g = el("div", "sattrack-sources-group");
+      g.append(el("h3", null, title), ...lines);
+      return g;
+    };
+    const box = this.sourcesEl = el("div", "sattrack-sources");
+    box.id = "sattrack-sources"; box.hidden = true;
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-labelledby", "sattrack-sources-title");
+    const head = el("div", "sattrack-sources-head");
+    const title = el("h2", null, "Sources");
+    title.id = "sattrack-sources-title"; title.tabIndex = -1;
+    const close = el("button", "st-icon-btn st-icon-btn-close");
+    close.type = "button"; close.id = "sattrack-sources-close"; close.title = "Close"; close.setAttribute("aria-label", "Close Sources");
+    close.addEventListener("click", () => this.setSources(false));
+    head.append(el("span", "sattrack-sources-grab"), title, close);
+    const lights = this.lightsNoteEl = line(LIGHTS_CREDIT, "sattrack-lights-credit");
+    const body = el("div", "sattrack-sources-body");
+    body.append(
+      group("Data", [line(CREDITS[0]), line(CREDITS[1])]),
+      group("Globe, sky and software", [line(CREDITS[2]), line(CREDITS[3]), line(CREDITS[4]),
+        line(SKY_CREDIT, "sattrack-sky-credit"), lights]),
+      group("Note", [line(["The Moon is drawn three times its true size so it can be seen.", null, null, ""], "sattrack-moon-note")]));
+    const more = el("p", "sattrack-sources-more", "Every source with its licence and dates: ");
+    const page = el("a", null, "the Sources page");
+    page.href = "/sources";
+    more.append(page, document.createTextNode("."));
+    body.append(more);
+    box.append(head, body);
+    this.sourcesScrim = el("div", "sattrack-sources-scrim");
+    this.sourcesScrim.hidden = true;
+    this.sourcesScrim.addEventListener("click", () => this.setSources(false));
+    // Esc closes it first (before full screen's own Esc); a press anywhere outside closes it
+    this.onSourcesKey = (e) => {
+      if (e.key !== "Escape" || box.hidden) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      this.setSources(false, true);
+    };
+    document.addEventListener("keydown", this.onSourcesKey, true);
+    this.onSourcesDown = (e) => {
+      if (box.hidden || box.contains(e.target) || (this.sourcesBtn && this.sourcesBtn.contains(e.target))) return;
+      this.setSources(false);
+    };
+    document.addEventListener("pointerdown", this.onSourcesDown, true);
+    return [this.sourcesScrim, box];
+  }
+
+  setSources(open, refocus = !open) {
+    const box = this.sourcesEl;
+    if (!box || open === !box.hidden) return;
+    box.hidden = !open; this.sourcesScrim.hidden = !open;
+    if (this.sourcesBtn) this.sourcesBtn.setAttribute("aria-expanded", String(open));
+    S.sourcesOpen = open;
+    if (open) box.querySelector("h2").focus({ preventScroll: true });
+    else if (refocus && this.sourcesBtn && this.sourcesBtn.offsetParent) this.sourcesBtn.focus({ preventScroll: true });
   }
 
   // One press moves the camera 40% of its height in or out, so a step feels the same near and far
@@ -1005,11 +1284,22 @@ class Viewer {
   // phone) and can be zoomed out until the whole world is in view ("you cant zoom out in 2d view", same day). While it
   // is taller than the viewer it can't slide past the top or bottom edge; once shorter, it stays centred. Sideways it
   // scrolls round the world without end.
+  // When the viewer changes size (full screen in or out, a phone turned round) the flat map is fitted again to fill
+  // the height, as when it first opens, staying on the same longitude (owner, 13 Dec 2026: black bands after going
+  // full screen). Zooming out to the whole world afterwards still works (6 Dec).
   keepFlatOnMap() {
-    if (S.sceneMode !== "2d" || S.morphing) return;
+    if (S.sceneMode !== "2d" || S.morphing) { this.flatSize = null; return; }
     const C = this.Cesium, scene = this.widget.scene, cam = scene.camera, f = cam.frustum;
     if (!(f.top > f.bottom) || !(f.right > f.left)) return;
     const proj = scene.mapProjection;
+    const size = `${scene.canvas.clientWidth}x${scene.canvas.clientHeight}`;
+    if (this.flatSize && this.flatSize !== size) {
+      const fill = proj.project(new C.Cartographic(0, Math.PI / 2)).y, k = fill / ((f.top - f.bottom) / 2);
+      f.left *= k; f.right *= k; f.top *= k; f.bottom *= k;
+      cam.position.y = 0;
+      S.flatRefits = (S.flatRefits || 0) + 1;
+    }
+    this.flatSize = size;
     const maxY = this.flatMaxY || (this.flatMaxY = proj.project(new C.Cartographic(0, Math.PI / 2)).y);
     const maxX = this.flatMaxX || (this.flatMaxX = proj.project(new C.Cartographic(Math.PI, 0)).x);
     let half = (f.top - f.bottom) / 2;
@@ -1036,17 +1326,62 @@ class Viewer {
     const maxY = scene.mapProjection.project(new C.Cartographic(0, Math.PI / 2)).y;
     const k = maxY / ((f.top - f.bottom) / 2);
     f.left *= k; f.right *= k; f.top *= k; f.bottom *= k;
-    cam.position.x = 0; cam.position.y = 0;
+    const lon = this.homeLongitude();   // preview round 4: the visitor's longitude in the middle; else 0
+    cam.position.x = lon === null ? 0 : scene.mapProjection.project(C.Cartographic.fromDegrees(lon, 0)).x;
+    cam.position.y = 0;
     scene.requestRender();
     return true;
+  }
+
+  // Portrait views (phones; look refresh, 11 Dec 2026): Cesium's opening view fits the Earth to the view's longer
+  // side, so on a tall, narrow globe the Earth's sides ran off the screen once the globe filled the page. There the
+  // camera stands further back, so the whole disc fits the width with room either side (radius 46% of the width, as
+  // it was in the boxed layout). Wider views keep Cesium's own distance (factor 0.5).
+  homeFactor() {
+    const C = this.Cesium, scene = this.widget.scene, w = scene.canvas.clientWidth, h = scene.canvas.clientHeight;
+    if (!(h > w) || !w) return 0.5;
+    const tanA = ((0.46 * w) / (h / 2)) * Math.tan(Math.PI / 6);   // the 60 degree field of view is across the height
+    const distance = 6378137 / Math.sin(Math.atan(tanA));
+    const usual = C.Cartesian3.magnitude(scene.camera.getRectangleCameraCoordinates(C.Camera.DEFAULT_VIEW_RECTANGLE));
+    return Math.max(distance / usual - 1, 0.5);
+  }
+
+  // The longitude the opening view is centred on (owner, 12 Dec 2026): a place the browser already has for the visitor
+  // (this.homePlace, set in start()), else the device's time zone; null when neither gives one (the opening view is
+  // then Cesium's own, the Americas)
+  homeLongitude() {
+    const place = this.homePlace || null;
+    S.homePlace = place ? { ...place } : null;
+    S.homeLongitude = place ? place.lon : null;
+    return S.homeLongitude;
   }
 
   // The opening view of each mode; the flat map opens on the whole world (filling the height: keepFlatOnMap)
   homeView(seconds) {
     const C = this.Cesium, camera = this.widget.scene.camera;
+    const lon = this.homeLongitude();
+    if (!this.cesiumHome) this.cesiumHome = C.Rectangle.clone(C.Camera.DEFAULT_VIEW_RECTANGLE);
+    const lat = lon !== null && this.homePlace && Number.isFinite(this.homePlace.lat) ? this.homePlace.lat : null;
+    if (lat !== null && S.sceneMode !== "2d") {
+      // round 5: a known place (saved, or a location already allowed): the camera stands over that longitude and
+      // latitude, as far out as the opening view always is, looking straight down with north up
+      C.Camera.DEFAULT_VIEW_FACTOR = this.homeFactor();
+      const far = C.Cartesian3.magnitude(camera.getRectangleCameraCoordinates(this.cesiumHome)) * (1 + C.Camera.DEFAULT_VIEW_FACTOR);
+      const over = C.Cartesian3.normalize(C.Cartesian3.fromDegrees(lon, lat), new C.Cartesian3());
+      camera.cancelFlight();
+      camera.flyTo({ destination: C.Cartesian3.multiplyByScalar(over, far, over), duration: seconds });
+      return;
+    }
+    if (lon !== null) {   // Cesium's own opening rectangle (25 degrees wide, 20 S to 90 N), moved to the visitor's longitude
+      const wrap = (d) => ((d + 540) % 360) - 180;
+      C.Camera.DEFAULT_VIEW_RECTANGLE = C.Rectangle.fromDegrees(wrap(lon - 12.5), -20, wrap(lon + 12.5), 90);
+    }
     if (S.sceneMode === "2d") {
       if (!this.flatHome()) camera.flyTo({ destination: C.Rectangle.fromDegrees(-180, -90, 180, 90), duration: seconds });
-    } else camera.flyHome(seconds);
+    } else {
+      C.Camera.DEFAULT_VIEW_FACTOR = this.homeFactor();
+      camera.flyHome(seconds);
+    }
   }
 
   resetView() {
@@ -1137,6 +1472,8 @@ class Viewer {
     if (this.selection) this.selection.destroy();
     if (this.timebar) this.timebar.destroy();
     document.removeEventListener("keydown", this.onKey);
+    document.removeEventListener("keydown", this.onSourcesKey, true);
+    document.removeEventListener("pointerdown", this.onSourcesDown, true);
     document.removeEventListener("fullscreenchange", this.onFullscreen);
     document.body.classList.remove("st-fullwindow", "st-filters-open");
     if (this.tabToolsEl) this.tabToolsEl.remove();
@@ -1166,6 +1503,14 @@ S.matchedIds = () => {
 };
 // The camera's height above the ellipsoid (m), for the browser tests (Reset view)
 S.cameraHeight = () => (current && current.widget ? current.widget.scene.camera.positionCartographic.height : null);
+// The scene itself, for the browser checks
+Object.defineProperty(S, "scene", { configurable: true, get: () => (current && current.widget ? current.widget.scene : null) });
+// Where the camera is over the Earth ({lon, lat} in degrees), for the browser checks of the opening view
+S.cameraLonLat = () => {
+  if (!current || !current.widget) return null;
+  const c = current.widget.scene.camera.positionCartographic, deg = 180 / Math.PI;
+  return { lon: c.longitude * deg, lat: c.latitude * deg };
+};
 S.shownIds = () => {
   if (!current || !current.handles) return [];
   // the pinned selection counts as shown when it's drawn, though the filters hide it (roadmap 3.4)
@@ -1185,6 +1530,68 @@ S.stateAt = async (satcatId, iso) => {
 // The clock's state (D-065), for the browser tests; slowWorker makes every worker pass take ms longer, to try the
 // keep-up guard; orbitGap is how far (km) the selected object's dot is from its orbit line as both are drawn now
 S.timeState = () => (current && current.widget ? current.timeState() : null);
+S.seek = (ms) => { if (current && current.widget) current.seek(ms); };   // for the browser checks
+// Where the Sun is overhead at the time shown ({lat, lon} in degrees), and the drawing time of the last frames
+S.subsolar = () => {
+  if (!current || !current.widget) return null;
+  const C = current.Cesium, t = current.widget.clock.currentTime;
+  const m = C.Transforms.computeIcrfToFixedMatrix(t) || C.Transforms.computeTemeToPseudoFixedMatrix(t);
+  const sun = C.Matrix3.multiplyByVector(m, C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t), new C.Cartesian3());
+  const c = C.Cartographic.fromCartesian(sun);
+  return { lat: C.Math.toDegrees(c.latitude), lon: C.Math.toDegrees(c.longitude) };
+};
+// Where the Sun and Moon are on screen (pixels; null when behind the camera) and what is switched on: browser checks
+S.skyMarks = () => {
+  if (!current || !current.widget) return null;
+  const C = current.Cesium, scene = current.widget.scene, t = current.widget.clock.currentTime;
+  const m = C.Transforms.computeIcrfToFixedMatrix(t) || C.Transforms.computeTemeToPseudoFixedMatrix(t);
+  const at = (inertial) => {
+    const w = C.SceneTransforms.worldToWindowCoordinates(scene, C.Matrix3.multiplyByVector(m, inertial, new C.Cartesian3()));
+    return w ? { x: Math.round(w.x), y: Math.round(w.y) } : null;
+  };
+  return { sun: at(C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t)),
+           moon: at(C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t)),
+           sunShown: !!(scene.sun && scene.sun.show), moonShown: !!(scene.moon && scene.moon.show),
+           rimShown: !!(scene.skyAtmosphere && scene.skyAtmosphere.show) || !!(current.rimStage && current.rimStage.enabled), sky: S.skyShown };
+};
+// Turns the globe so the Moon sits beside the Earth (for the browser checks and to find it in the preview)
+S.faceMoon = () => {
+  if (!current || !current.widget) return false;
+  const C = current.Cesium, t = current.widget.clock.currentTime;
+  const m = C.Transforms.computeIcrfToFixedMatrix(t) || C.Transforms.computeTemeToPseudoFixedMatrix(t);
+  const moon = C.Cartesian3.normalize(C.Matrix3.multiplyByVector(
+    m, C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t), new C.Cartesian3()), new C.Cartesian3());
+  const side = C.Cartesian3.normalize(C.Cartesian3.cross(moon, C.Cartesian3.UNIT_Z, new C.Cartesian3()), new C.Cartesian3());
+  const a = C.Math.toRadians(20), from = new C.Cartesian3();
+  C.Cartesian3.add(C.Cartesian3.multiplyByScalar(moon, -Math.cos(a), new C.Cartesian3()),
+                   C.Cartesian3.multiplyByScalar(side, Math.sin(a), new C.Cartesian3()), from);
+  C.Cartesian3.multiplyByScalar(from, 4.5e7, from);
+  current.widget.scene.camera.setView({ destination: from,
+    orientation: { direction: C.Cartesian3.negate(C.Cartesian3.normalize(from, new C.Cartesian3()), new C.Cartesian3()), up: C.Cartesian3.UNIT_Z } });
+  current.widget.scene.requestRender();
+  return true;
+};
+S.drawMs = async (frames) => {
+  const scene = current.widget.scene, times = [], px = new Uint8Array(4);
+  for (let i = 0; i < (frames || 60); i++) {
+    const t = performance.now();
+    scene.requestRender();   // request-render mode skips a frame nobody asked for
+    scene.render(current.widget.clock.currentTime);
+    scene.context._gl.readPixels(0, 0, 1, 1, 6408, 5121, px);   // waits until the frame is really drawn
+    times.push(performance.now() - t);
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  times.sort((a, b) => a - b);
+  return { median: times[times.length >> 1], p90: times[Math.floor(times.length * 0.9)], frames: times.length };
+};
+// How the globe is being drawn: the renderer string, whether it counts as software, and the two settings that depend
+// on it (the canvas's drawn share of each side and the Sun's bloom), with the canvas's drawn size
+S.drawing = () => {
+  if (!current || !current.widget || current.widget.isDestroyed()) return null;
+  const w = current.widget, c = w.scene.canvas;
+  return { renderer: S.webgl, software: S.softwareDrawing, resolutionScale: w.resolutionScale,
+           sunBloom: w.scene.sunBloom, canvas: [c.width, c.height], css: [c.clientWidth, c.clientHeight] };
+};
 S.slowWorker = (ms) => current.call({ type: "slow", ms });
 S.orbitGap = () => (current && current.selection ? current.selection.orbitGap() : null);
 S.groundPoints = () => (current && current.selection ? current.selection.groundPoints() : []);

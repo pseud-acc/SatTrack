@@ -300,7 +300,7 @@ def test_clear_all_restores_the_opening_values(callbacks):
                    "owner-filter-multi-dropdown.value": [], "launchvehicle-filter-multi-dropdown.value": [],
                    "purpose-filter-multi-dropdown.value": [], "launchyear-filter-slider.value": [lo, hi],
                    "constellation-filter-multi-dropdown.value": [], "system-filter-multi-dropdown.value": [],
-                   "system-primary-switch.value": False}
+                   "system-primary-switch.value": False, "stations-only-switch.value": False}
 
 
 def test_search_list_follows_the_picked_value_in_the_browser(dependencies):

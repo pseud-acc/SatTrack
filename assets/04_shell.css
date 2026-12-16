@@ -50,16 +50,20 @@
   --bs-navbar-toggler-border-color: var(--st-control);
   --bs-navbar-nav-link-padding-x: 0;
 }
-.st-topbar-inner { min-height: var(--st-bar-h); gap: var(--st-6); padding-left: var(--st-4); padding-right: var(--st-4); flex-wrap: wrap; }
-.st-brand { display: inline-flex; align-items: center; gap: var(--st-2); font-size: var(--st-fs-lg); font-weight: 600;
-  letter-spacing: -0.01em; margin: 0; padding: 0; color: var(--st-fg); text-decoration: none; }
+.st-topbar-inner { min-height: calc(var(--st-bar-h) - 1px); gap: var(--st-6); padding-left: var(--st-4); padding-right: var(--st-4); flex-wrap: wrap; }
+.st-brand { display: inline-flex; align-items: center; gap: var(--st-2); font-size: var(--st-fs-md); font-weight: 600;
+  letter-spacing: 0; margin: 0; padding: 0; color: var(--st-fg); text-decoration: none; }
 .st-mark { position: relative; width: 14px; height: 14px; border: 2px solid var(--st-accent); border-radius: 50%; }
 .st-mark::after { content: ""; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--st-accent);
   top: -4px; right: -4px; }
 .st-nav { gap: var(--st-4); }
-.st-nav .nav-link { font-size: var(--st-fs-md); padding-block: 13px; border-bottom: 2px solid transparent; }
+.st-nav .nav-link { font-size: var(--st-fs-sm); padding-block: 12px; line-height: 21px; border-bottom: 2px solid transparent; }
+.st-nav .dropdown-toggle.active { color: var(--st-fg); border-bottom-color: var(--st-accent); }
 .st-nav .nav-link.active { border-bottom-color: var(--st-accent); }
-.st-fresh { margin-left: auto; align-items: center; gap: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); }
+.st-fresh { margin-left: auto; align-items: center; gap: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; }
+/* One line, never off the edge (owner, 13 Dec 2026: every label on one line, at every width): the bar has room for
+   "Data updated ..." from 1200 px; narrower, it is left out, as it already was on phones */
+@media (max-width: 1199.98px) { .st-topbar-inner .st-fresh { display: none !important; } }
 .st-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st-ok); flex: none; }
 .st-toggler { padding: 4px 8px; }
 .st-toggler:focus { box-shadow: 0 0 0 3px var(--st-accent-soft); }
@@ -67,22 +71,32 @@
   .st-topbar-inner { gap: var(--st-2); }
   .st-nav { gap: 0; padding-bottom: var(--st-2); }
   .st-nav .nav-link { padding-block: 8px; border-bottom: 0; }
-  .st-nav .nav-link.active { color: var(--st-accent-hi); }
+  .st-nav .nav-link.active, .st-nav .dropdown-toggle.active { color: var(--st-fg); font-weight: 600; }
 }
 
-/* ---- Tracker layout (app/layouts/layout_sat_visualisations.py) ----------------------------------------------- */
-/* The views (the globe or flat map, and the list) fill the window under the top bar: the window less the bar, the
-   view tabs and card padding, and the credits footer; never below 420 px. Read by viz_table.py and viewer.css. */
-:root { --st-viz-h: max(420px, calc(100dvh - var(--st-bar-h) - 150px)); }
+/* ---- Tracker layout (app/layouts/layout_sat_visualisations.py; look refresh, 11 Dec 2026) --------------------- */
+/* The globe (or the flat map, or the list) fills the window under the top bar, edge to edge. Everything else is a
+   small panel floating on it: the tool rail and its drawer (left), the view switch and map tools (top right), the
+   colour key, the time bar and Sources (static/viewer/viewer.css). The owner's standard (11 Dec 2026): at rest the
+   panels cover at most 1/8 of the view; with a drawer or the record card open at most 1/5; nothing over the Earth
+   at the opening zoom. --st-viz-h is read by viz_table.py and viewer.css. */
+:root {
+  --st-viz-h: max(280px, calc(100dvh - var(--st-bar-h)));   /* 280: a landscape phone (740 x 360) fits whole (owner, 13 Dec 2026) */
+  --st-edge: 10px;           /* panels' distance from the view's edges */
+  --st-rail-w: 56px;
+  --st-drawer-w: 296px;      /* rail + drawer end left of the Earth's disc at 1366 x 768 */
+}
+.st-tracker { padding: 0; }
+/* --st-strip-b / --st-rail-b: the view strip's and the rail's bottom edges, measured (assets/11_rail.js); the values
+   here are only for the first frame. Panels under them keep 8 px clear (owner, 13 Dec 2026). */
+.st-tracker-row { position: relative; margin: 0; --st-strip-b: 56px; --st-rail-b: 214px; --st-under: 8px; }
+.st-tracker-row > .st-viz-col { position: relative; flex: 0 0 100%; max-width: 100%; min-width: 0; padding: 0; }
+.st-viz-card { border: 0; border-radius: 0; background: transparent; }
 /* The viewer's area is sized here too, not only in static/viewer/viewer.css, which loads with the viewer: the loading
    bar, and the message shown when the map can't load (no WebGL, D-080), need the area before that file arrives */
-#globe { position: relative; width: 100%; height: var(--st-viz-h); min-height: 400px; background: var(--st-globe); }
-@media (min-width: 768px) {
-  .st-tracker-row > .st-panel-col { flex: 0 0 300px; max-width: 300px; }      /* the filter panel: fixed width */
-  .st-tracker-row > .st-viz-col { flex: 1 1 0; max-width: none; min-width: 0; }
-}
+#globe { position: relative; width: 100%; height: var(--st-viz-h); min-height: 280px; background: var(--st-globe); }
 .st-credits {
-  padding: var(--st-2) 2px var(--st-3);
+  padding: var(--st-2) var(--st-4) var(--st-3);
   color: var(--st-muted);
   font-size: var(--st-fs-xs);
   line-height: 1.5;
@@ -90,30 +104,82 @@
 .st-credits a { color: var(--st-accent-hi); text-decoration: none; }
 .st-credits a:hover { text-decoration: underline; }
 
+/* ---- Plain icon buttons (owner, 12 Dec 2026): one treatment for the record card's minimise and clear and the drawer's
+   close, matching the map tools (.sattrack-tabtool, static/viewer/viewer.css): no fill, muted until hovered, 32 px,
+   an 18 px line icon, the same focus ring. On touch screens the hit area reaches 40 px without the button growing. */
+.st-icon-btn {
+  position: relative; flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--st-muted); cursor: pointer;
+}
+.st-icon-btn::before { content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--st-btn-icon) center / contain no-repeat; mask: var(--st-btn-icon) center / contain no-repeat; }
+.st-icon-btn:hover, .st-icon-btn:focus-visible { background: var(--st-hover); color: var(--st-fg); }
+.st-icon-btn:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
+@media (pointer: coarse) { .st-icon-btn::after { content: ""; position: absolute; inset: -4px; } }
+.st-icon-btn-close { --st-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+.st-icon-btn-minimise { --st-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E"); }
+
+/* ---- The tool rail (filter_sidebar.create_tool_rail): Filter, Colour, Find. Small, labelled, top left. ---------- */
+.st-rail-ico { display: block; width: 18px; height: 18px; flex: none; background: currentColor;
+  -webkit-mask: var(--st-rail-icon) center / contain no-repeat; mask: var(--st-rail-icon) center / contain no-repeat; }
+.st-rail-ico-filter { --st-rail-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M7 12h10M10 18h4'/%3E%3C/svg%3E"); }
+.st-rail-ico-colour { --st-rail-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5c3.2 3.6 5.5 6.6 5.5 9.6a5.5 5.5 0 0 1-11 0c0-3 2.3-6 5.5-9.6z'/%3E%3C/svg%3E"); }
+.st-rail-ico-find { --st-rail-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E"); }
+.st-tabs.st-rail {
+  position: absolute; z-index: 7; left: max(var(--st-edge), env(safe-area-inset-left, 0px)); top: var(--st-edge);
+  display: flex; flex-direction: column; gap: 2px; width: auto; max-width: none; margin: 0; padding: 3px;   /* width: a .row child is 100% wide by default */
+  background: var(--st-overlay); border: 1px solid var(--st-line); border-radius: var(--st-r);
+}
+.st-rail .st-tab {
+  position: relative; flex: none; flex-direction: column; gap: 2px; width: calc(var(--st-rail-w) - 8px); min-height: 48px;
+  margin: 0; padding: 4px 0; border: 0; border-radius: 4px;
+  color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 400;
+}
+@media (hover: hover) { .st-rail .st-tab:hover { color: var(--st-fg); background: var(--st-hover); } }
+/* The open drawer's button: the one place the rail uses the accent */
+.st-rail .st-tab[aria-selected="true"] { color: var(--st-muted); border-bottom-color: transparent; }
+.st-rail .st-tab[aria-expanded="true"] { color: var(--st-fg); background: var(--st-accent-soft); box-shadow: inset 2px 0 0 var(--st-accent); }
+.st-rail .st-tab-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; line-height: 16px; }
+
 /* ---- List View: the download control above the table (viz_table.py; roadmap 5.5) ------------------------------- */
 .st-list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-2) var(--st-3); margin: 0 0 var(--st-2); }
 .st-list-note { color: var(--st-muted); font-size: var(--st-fs-xs); }
+/* The list sits clear of the rail (left) and the view switch (top) */
+.st-list-pane { --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 124px));
+  padding: 58px var(--st-edge) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 10px); }
+/* With the filter drawer open the list moves over beside it, so the drawer never covers the list or its Download
+   button (the drawer floats over the globe, but the list is read and used while filtering). Phones: the drawer is a
+   sheet at the bottom instead. */
+@media (min-width: 768px) {
+  body.st-drawer-open .st-list-pane { padding-left: calc(var(--st-edge) + var(--st-rail-w) + 6px + var(--st-drawer-w) + 10px); }
+}
 
-/* ---- View tabs (app/layouts/components/visualization_area.py) ------------------------------------------------- */
-/* Underlined text tabs on the panel colour: the selected view in the accent, the others muted (D-044). */
+/* ---- View switch (app/layouts/components/visualization_area.py) ------------------------------------------------ */
+/* Globe | Flat map | List and the map tools (zoom, reset view, full screen: static/viewer/viewer.js puts them at the
+   end of this row): one small panel floating at the top right. The selected view is bold with an accent underline. */
 .st-viz-tabs.nav-tabs {
   --bs-nav-link-color: var(--st-muted);
   --bs-nav-link-hover-color: var(--st-fg);
-  --bs-nav-link-padding-x: var(--st-3);
-  --bs-nav-link-padding-y: var(--st-2);
+  --bs-nav-link-padding-x: 10px;
+  --bs-nav-link-padding-y: 6px;
   --bs-nav-tabs-border-width: 0;
   --bs-nav-tabs-link-active-bg: transparent;
   --bs-nav-tabs-link-active-color: var(--st-fg);
-  gap: var(--st-2);
-  border-bottom: 1px solid var(--st-line);
-  margin-bottom: var(--st-2);
+  position: absolute; z-index: 6; top: var(--st-edge); right: max(var(--st-edge), env(safe-area-inset-right, 0px));
+  max-width: calc(100% - 2 * var(--st-edge));
+  align-items: center; gap: 2px; margin: 0; padding: 2px 3px;
+  background: var(--st-overlay); border: 1px solid var(--st-line); border-radius: var(--st-r);
   font-size: var(--st-fs-sm);
   flex-wrap: nowrap;
-  overflow-x: auto;
 }
-.st-viz-tabs.nav-tabs .nav-link { border: 0; border-bottom: 2px solid transparent; border-radius: 0; white-space: nowrap; }
-.st-viz-tabs.nav-tabs .nav-link.active { border-bottom-color: var(--st-accent); font-weight: 600; }
+.st-viz-tabs.nav-tabs .nav-link { border: 0; border-radius: 4px; white-space: nowrap; line-height: 20px; }
+@media (hover: hover) { .st-viz-tabs.nav-tabs .nav-link:hover { background: var(--st-hover); } }
+.st-viz-tabs.nav-tabs .nav-link.active { font-weight: 600; box-shadow: inset 0 -2px 0 var(--st-accent); border-radius: 4px 4px 0 0; }
 .st-viz-tabs.nav-tabs .nav-link:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--st-accent-soft); }
+/* Where the labelled tabs don't fit (about 360 px with the tools; assets/11_rail.js measures it), they are icons only;
+   each name stays as the link's text for screen readers and as its tooltip (owner's pick, round 12, 13 Dec 2026) */
+.st-viz-tabs.nav-tabs.is-icons .nav-link.st-tab-ico { font-size: 0; gap: 0; width: 40px; padding-left: 0; padding-right: 0; justify-content: center; }
+.st-viz-tabs.is-icons .st-tab-ico::before { width: 18px; height: 18px; }
 /* Globe | Flat map | List (D-079): each tab with its icon, on phones too (owner, 6 Dec 2026) */
 .st-viz-tabs .st-tab-ico { display: inline-flex; align-items: center; gap: 6px; }
 .st-viz-tabs .st-tab-ico::before {
@@ -125,13 +191,75 @@
 .st-tab-list { --st-tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11'/%3E%3Cpath d='M4 6h.01M4 12h.01M4 18h.01' stroke-width='2.6'/%3E%3C/svg%3E"); }
 /* The Flat map tab has no pane of its own: the globe's pane (the one viewer) stays shown under it */
 .tab-content:has(> .st-flat-pane.active) > .st-viewer-pane { display: block; opacity: 1; }
-@media (max-width: 600px) {
-  .st-viz-tabs.nav-tabs { --bs-nav-link-padding-x: 5px; gap: 0; }
+
+/* ---- Phones: the view switch across the top, the rail under it as a column at the left edge (owner, 12 Dec 2026:
+   the row sat over the globe) ------------------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  :root { --st-edge: 8px; }
+  .st-viz-tabs.nav-tabs { --bs-nav-link-padding-x: 6px; --bs-nav-link-padding-y: 5px; gap: 0; padding: 1px 2px;
+    left: max(var(--st-edge), env(safe-area-inset-left, 0px)); max-width: none; }   /* edge to edge (owner, 13 Dec 2026) */
+  .st-tracker-row { --st-under: 12px; }   /* the rail a little lower under the strip (owner: the gap was "too small") */
   .st-viz-tabs .st-tab-ico { gap: 4px; }
+  .st-tabs.st-rail { top: calc(var(--st-strip-b) + var(--st-under)); gap: 0; padding: 2px; }
+  .st-rail .st-tab { width: 42px; min-height: 40px; gap: 1px; padding: 3px 0; font-size: 11px; line-height: 1.2; }
+  .st-rail .st-rail-ico { width: 16px; height: 16px; }   /* the icons with small words under them, as on the laptop */
+  .st-rail .st-tab-badge { top: 0; right: 0; min-width: 14px; padding: 0 3px; line-height: 14px; font-size: 10px; }
+  /* the list starts under the strip and right of the rail's column, never under either (owner, 13 Dec 2026) */
+  .st-list-pane { padding: calc(var(--st-strip-b) + var(--st-under)) var(--st-edge) var(--st-edge) calc(var(--st-edge) + 48px + var(--st-under)); --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 160px)); }
 }
 
-
 /* Page footer (D-066): the version and build, small and quiet, on every page. */
-.st-footer { padding: var(--st-3) var(--st-4) var(--st-4); text-align: center; font-size: 12px; color: var(--st-muted); }
+.st-footer { padding: var(--st-3) var(--st-4) var(--st-4); text-align: center; font-size: var(--st-fs-xs); color: var(--st-muted); }
 .st-footer a { color: var(--st-muted); text-decoration: none; }
 .st-footer a:hover, .st-footer a:focus-visible { color: var(--st-fg); text-decoration: underline; }
+
+/* The top bar's Fleets menu (look refresh, owner, 12 Dec 2026; app/layouts/layout_navbar.py fleets_menu) */
+/* The Fleets menu: a fold per purpose (a <details>: tap or keyboard, never hover), the fleets and their counts inside */
+.st-nav-menu.st-fleets-menu .dropdown-menu { min-width: 330px; }
+.st-fleet-purpose > span, .st-fleet-n { white-space: nowrap; }
+.st-fleet-off { margin-right: var(--st-2); color: var(--st-faint); font-size: var(--st-fs-xs); }
+a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st-3) + 1.1em); }
+.st-fleet-purpose { display: flex; justify-content: space-between; align-items: center; gap: var(--st-3); list-style: none;
+  cursor: pointer; padding: 8px var(--st-3); border-radius: 4px; color: var(--st-fg); font-size: var(--st-fs-sm); font-weight: 600; }
+.st-fleet-purpose::-webkit-details-marker { display: none; }
+.st-fleet-purpose > span:first-child::before { content: "\25B8"; display: inline-block; width: 1.1em; color: var(--st-muted); }
+.st-fleet-group[open] > .st-fleet-purpose > span:first-child::before { content: "\25BE"; }
+.st-fleet-purpose:hover { background: var(--st-hover); }
+.st-fleet-purpose:focus-visible, .st-fleet:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
+.st-fleet { display: flex; justify-content: space-between; gap: var(--st-3); padding-left: calc(var(--st-3) + 1.1em); text-decoration: none; }
+.st-fleet-n { color: var(--st-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.st-fleet-note { margin: var(--st-1) 0 0; padding: 4px var(--st-3); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.35; white-space: normal; }
+.st-fleet-hosted-note { margin: 0; }   /* round 4: what "hosted" means */
+@media (max-width: 767.98px) { .st-fleet, .st-fleet-purpose { padding-block: 10px; } }
+/* (owner, 12 Dec 2026: "the list should have an indent ... it looks weird to have the list values to the
+   left of the header"): the fleets under a purpose start to the right of the purpose's own text. (The indent above
+   lost to Bootstrap's .dropdown-item padding, so the rows sat under the header's arrow.) */
+.st-fleets-menu .dropdown-menu .st-fleet-group > a.st-fleet.dropdown-item { padding-left: calc(var(--st-3) + 2.2em); }
+.st-fleets-menu .dropdown-menu .st-fleet-group > .st-fleet-hosted-note { padding-left: calc(var(--st-3) + 2.2em * 14 / 12); }
+
+/* The top bar's search box (owner, 12 Dec 2026) (assets/13_topsearch.js). A box on laptops; on phones an
+   icon that opens the box under the bar. */
+.st-topsearch { position: relative; margin-left: auto; flex: none; }
+@media (min-width: 768px) { .st-topsearch { order: 3; } .st-topsearch ~ .st-fresh { order: 4; margin-left: 0; } }
+.st-topsearch-input { width: 190px; height: 30px; padding: 2px 8px 2px 28px; font: inherit; font-size: var(--st-fs-sm); color: var(--st-fg);
+  background: var(--st-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b9ab3' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 7px center / 15px no-repeat;
+  border: 1px solid var(--st-control); border-radius: var(--st-r); }
+.st-topsearch-input::placeholder { color: var(--st-muted); }
+.st-topsearch-input:focus { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
+.st-topsearch .st-topsearch-open { display: none; }
+.st-topsearch-open { --st-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E"); }
+.st-topsearch-list { position: absolute; z-index: 1100; right: 0; top: calc(100% + 8px); width: 300px; max-height: 60vh; overflow-y: auto;
+  background: var(--st-panel); border: 1px solid var(--st-control); border-radius: var(--st-r); }
+.st-topsearch-list[hidden] { display: none; }
+.st-topsearch-list .st-search-row.is-active { background: var(--st-hover); }
+.st-topsearch-note { padding: 6px 10px; color: var(--st-muted); font-size: var(--st-fs-xs); }
+/* the icon that opens the box under the bar: phones, and tablets where the menus leave no room for the box */
+@media (max-width: 899.98px) {
+  .st-topsearch { position: static; }
+  .st-topsearch .st-topsearch-open { display: inline-flex; }
+  .st-topsearch-field { display: none; position: absolute; z-index: 1100; left: 0; right: 0; top: 100%; padding: var(--st-2);
+    background: var(--st-bar); border-bottom: 1px solid var(--st-line); }
+  .st-topsearch.is-open .st-topsearch-field { display: block; }
+  .st-topsearch-input { width: 100%; height: 40px; font-size: 16px; }   /* 16 px: phones don't zoom the page on focus */
+  .st-topsearch-list { position: static; width: auto; margin-top: var(--st-2); max-height: 50vh; }
+}

@@ -8,9 +8,12 @@ from pathlib import Path
 import pytest
 
 from app.core import filter_spec
+from app.core.filter_spec import browser_rules
 
 CASES = json.loads((Path(__file__).resolve().parents[1] / "contracts" / "filter_spec_cases.json")
                    .read_text(encoding="utf-8"))
+ROOT = Path(__file__).resolve().parents[2]
+MODULE = ROOT / "static" / "viewer" / "filter_spec.js"   # the browser's copy (run in Chromium: tests/e2e/test_filter_spec_browser.py)
 
 
 def expand(spec):
@@ -48,7 +51,7 @@ def test_every_field_has_a_readable_label():
     assert set(fields) == {"satcat_id", "object_name", "object_type", "operational_status", "orbit_class",
                            "owner_country", "launch_vehicle_brand", "mission_category_labels", "launch_year",
                            "satellite_constellation_name", "primary_satellite_system_name",
-                           "satellite_system_names"}
+                           "satellite_system_names", "flag_space_station"}
     for name, f in fields.items():
         assert f["label"] and "_" not in f["label"] and f["label"] != name
     assert filter_spec.label("mission_category_labels") == "Purpose"
@@ -58,3 +61,25 @@ def test_threshold_limits_are_the_documented_ones():
     s = filter_spec.schema()
     assert s["properties"]["clauses"]["maxItems"] == 32
     assert s["properties"]["version"] == {"const": 1}
+
+
+# ---- the browser's module, read as a file (moved from tests/e2e/test_filter_spec_browser.py, 14 Dec 2026: no browser) ----
+
+def test_module_imports_nothing_and_never_evaluates_code():
+    text = MODULE.read_text(encoding="utf-8")
+    code = re.sub(r"//.*", "", text)
+    assert not re.search(r"^\s*import\b|\bimport\(", code, flags=re.M)
+    assert "eval(" not in code and "new Function" not in code
+
+
+def test_browser_rules_follow_the_schema():
+    """The rules the browser validates against are the generated schema's, field for field and operator for operator."""
+    schema = json.loads((ROOT / "app" / "contracts" / "filter_spec.schema.json").read_text(encoding="utf-8"))
+    rules = browser_rules()
+    assert rules["version"] == schema["properties"]["version"]["const"]
+    assert rules["maxClauses"] == schema["properties"]["clauses"]["maxItems"]
+    assert list(rules["fields"]) == list(schema["$defs"])
+    for name, d in schema["$defs"].items():
+        assert rules["fields"][name]["kind"] == d["x-kind"]
+        assert rules["fields"][name]["ops"] == {b["properties"]["op"]["const"]: b["properties"]["value"]
+                                                for b in d["oneOf"]}

@@ -18,9 +18,6 @@ dispatch:
 
 vars:
   min_jsr_match_rate: 0.97
-  # Days of kept element sets fct__gp_element_history holds, by epoch (D-087; owner, 13 Dec 2026: "90 days, full
-  # kept columns"). Shortening it trims the table at the next run; lengthening it cannot bring back trimmed rows.
-  gp_element_history_days: 90
   # CelesTrak SupGP precedence (D-091, roadmap 4.3; int__xsrc__tracking_element_set). Off until the app names the
   # element source wherever it cites the orbital data (roadmap 4.4): while off, every object keeps Space-Track's GP
   # set and element_source_reason still shows what the rule would choose. The bound is the largest distance, in km,
@@ -36,8 +33,6 @@ models:
       +schema: staging
       spacetrack:
         +tags: ["tracking"]
-      orbit_history:
-        +tags: ["tracking"]     # the kept element sets (D-087): built with the tracking unit
       jsr:
         +tags: ["enrichment"]
       pycountry:

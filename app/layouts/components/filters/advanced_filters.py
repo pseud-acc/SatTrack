@@ -37,6 +37,8 @@ def create_advanced_filters(options, summary):
     rows = summary["rows"]
     return html.Div([
         html.Label("More filters", className="st-lbl"),
+        # Space stations only (preview, 12 Dec 2026): CelesTrak's space station list (flag_space_station)
+        dbc.Switch(id="stations-only-switch", label="Space stations only", value=False, className="st-stations-only"),
         # Constellations and satellite systems first (roadmap 3.14; owner, 28 Nov 2026: a priority). One line under
         # each says what it is, in D-047's words. A system matches every object that is part of it, hosted payloads
         # included; the switch keeps only the objects built for it.
