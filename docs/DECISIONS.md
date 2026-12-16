@@ -2131,3 +2131,54 @@ upload (code, script and tests removed in #177; no `celestrak_snapshots/` file u
 against D-096's SatChecker fill: only 1,912 of 1,713,943 snapshot rows would still be shown under its precedence; the
 snapshots alone hold 58,886 object-days, 0.7% of SatChecker's 7,975,193, mostly on SatChecker's outage days, left as
 gaps until Space-Track's 2026 yearly file.
+
+## D-096 Fill 2026's orbit history with Space-Track's element sets as kept by the IAU CPS SatChecker
+**Status:** Accepted, 2026-12-14 (owner decided); supersedes D-095's CelesTrak fill (owner, 16 Dec 2026).
+**Component:** the orbit history store (D-087): new prefix `orbit_history/satchecker_spacetrack/` and its reader
+precedence, a hand-run script
+(`backfill_satchecker_2026.py`). Record: [D-096](decisions/D-096-satchecker-spacetrack-fill-2026.md). Roadmap 7.3.
+
+**Context.** When decided, 1 Jan to mid-Nov 2026 had only D-095's fill from SatTrack's saved CelesTrak snapshots: payloads only, one set
+a day per object at best (every 3 to 4 days after March), ending 1 Nov. Space-Track's 2026 yearly file is the right
+source, expected Jan to Mar 2027 (not confirmed); the owner chose not to ask Space-Track for a `gp_history` backfill.
+The IAU CPS SatHub's SatChecker keeps every set it polls from Space-Track with its source label. A 20-object check (late
+Nov to early Dec 2026) matched the store's Space-Track sets on mean motion at TLE precision for 99.2% of 507 shared
+epochs, with valid checksums, Alpha-5 numbers kept and about twice the store's density. COMSPOC Spacebook's terms
+(section 6) forbid copying and distribution to non-licensed users; a Hugging Face mirror is lossy, drops Alpha-5 and is
+gated.
+
+**Decision.** Owner, 14 Dec 2026: "Approve now, credit them"; Spacebook dropped on its terms. Fetch once, by hand, one
+request per object in scope (objects in orbit in the 27 Nov 2026 landing; analyst objects out), at most one request
+starting a second, each response saved untouched with its SHA-256. Keep only `data_source = 'spacetrack'`; check the
+lines as the archive is; each object's rows end where its Space-Track rows in `spacetrack_gp/` begin; one row per
+object and epoch (earliest `date_collected` wins); own prefix with `source` = `satchecker_spacetrack`,
+`date_collected` and `flag_tle_rendered_from_omm` (from 13 Jul 2026 SatChecker returns lines written by sgp4's
+exporter from Space-Track's OMM values). Another recorded exception to "data only from its original publishers":
+analyst views only, never the tracker's positions. Wherever shown, it carries "2026 element sets: USSPACECOM via
+Space-Track.org, retrieved through the IAU CPS SatHub SatChecker" and SatChecker's acknowledgement, copied verbatim
+in the record from https://satchecker.readthedocs.io/en/latest/acknowledgements.html (read 16 Dec 2026); that page
+asks only for the acknowledgement and does not credit upstream sources. Precedence, as a reader rule: Space-Track's
+yearly files, then `spacetrack_gp/`, then SatChecker; once Space-Track's 2026 yearly file is loaded, every SatChecker
+2026 row drops out. **16 Dec 2026**, owner: "yes drop the snapshots and supersede D-095": D-095's CelesTrak rows are
+not uploaded or read; SatChecker's 11 outage days and the 58,886 object-days only the snapshots held are accepted
+gaps until the yearly file.
+
+**Why.** Space-Track's own sets, for every object type, at close to Space-Track's density, with no request to
+Space-Track, replaced by the yearly file when it exists.
+
+**Rejected.** D-095 alone (no 2026 history for debris and rocket bodies; sparse for payloads); asking Space-Track
+(owner's choice; its guidance); Spacebook (terms); the Hugging Face mirror (lossy, no Alpha-5, gated).
+
+**Consequences.** No published data licence: the acknowledgements page asks only for the acknowledgement and states
+no licence, redistribution terms or permission requirement, so no email is planned; the owner chose to proceed. The service may change or vanish: nothing depends on it after the
+fetch, raw responses are kept, files are written once. SatChecker polls about every 8 hours and had outages, so some
+sets are missing; objects decayed before 27 Nov are out of scope.
+
+**Evidence.** Run locally 14 to 16 Dec 2026, nothing uploaded: 32,422 objects fetched in 32,694 calls (272 retries,
+none failed); 16,184,280 `spacetrack`-labelled sets, 39 rejected; **16,119,158 rows**, 11 files, 1.03 GB; 32,319 of
+32,422 objects in scope (99.7%: 19,695 payloads, 2,218 rocket bodies, 10,108 debris); median per-object spacing 11.2 h
+Jan–Mar and 11.1 h Apr–Nov (D-095: 23.9 h and 86.9 h). Against the store's Space-Track rows on 60,622 shared epochs,
+mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,912 of their 1,713,943 rows would
+have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
+on SatChecker's 11 outage days. Tests:
+`pipeline/ingestion/tests/test_satchecker_fill.py`.
