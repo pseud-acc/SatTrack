@@ -146,6 +146,6 @@ to 6 Nov; a few sets carry epochs ahead of the run).
   changes from CelesTrak rows instead of caveating them.
 
 ## Related
-D-087 (the store; the seed is its choice 4), D-026/D-043/D-047 (the first CelesTrak exception), D-091 (SupGP,
+D-087 (the store; the seed is its choice 4), D-096 (SatChecker's Space-Track sets, a tier above these rows), D-026/D-043/D-047 (the first CelesTrak exception), D-091 (SupGP,
 analysis only), D-092 (manoeuvre thresholds, Proposed), D-008 (CelesTrak only from the pipeline: nothing is fetched
 here). Roadmap 7.3, 7.20.

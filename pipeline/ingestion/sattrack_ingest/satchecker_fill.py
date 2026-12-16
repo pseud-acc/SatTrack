@@ -423,6 +423,7 @@ def parse_object(norad: int, doc: dict, cutoff: datetime, counts: dict) -> list[
             counts["rejected"][R_BAD_COLLECTED] += 1
             continue
         counts["parsed"] += 1
+        counts["collected_days"][collected.date()] += 1
         if es.EPOCH < WINDOW_START:
             counts["out_of_window"][OUT_BEFORE_WINDOW] += 1
             continue
@@ -464,7 +465,7 @@ def parse_object(norad: int, doc: dict, cutoff: datetime, counts: dict) -> list[
 def _new_counts() -> dict:
     return {"labels": Counter(), "dropped_label": Counter(), "rejected": Counter(), "out_of_window": Counter(),
             "parsed": 0, "in_window": 0, "dup_same_text": 0, "dup_same_epoch_other_text": 0,
-            "variant_identical_values": 0, "variant_beyond_last_digit": 0, "field_diffs": {}}
+            "variant_identical_values": 0, "variant_beyond_last_digit": 0, "field_diffs": {}, "collected_days": Counter()}
 
 
 def reader_union_sql(satchecker: str, celestrak: str) -> str:
@@ -477,6 +478,17 @@ def reader_union_sql(satchecker: str, celestrak: str) -> str:
         "select * from sc union all by name "
         "select ct.* from ct left join span on ct.\"NORAD_CAT_ID\" = span.\"NORAD_CAT_ID\" "
         "where span.\"NORAD_CAT_ID\" is null or ct.\"EPOCH\" < span.first_epoch or ct.\"EPOCH\" > span.last_epoch")
+
+
+def _missing_days(collected: Counter) -> list[str]:
+    """Days from WINDOW_START to the earliest run's start (16 Nov) on which SatChecker collected no Space-Track set
+    for any object in scope: its outages."""
+    out, d = [], WINDOW_START.date()
+    while d < datetime(2026, 11, 17).date():
+        if not collected.get(d):
+            out.append(d.isoformat())
+        d += timedelta(days=1)
+    return out
 
 
 def _files_rel(files: list[Path]) -> str:
@@ -628,6 +640,7 @@ def build(raw: Path, scope_path: Path, spacetrack_store: list[Path], out: Path, 
         "same_epoch_other_text_beyond_last_digit": counts["variant_beyond_last_digit"],
         "same_epoch_other_text_field_differences": {k: {"later_texts_differing": n, "max_abs_diff": d}
                                                     for k, (n, d) in sorted(counts["field_diffs"].items())},
+        "days_without_any_spacetrack_collection": _missing_days(counts["collected_days"]),
         "rows_written": rows_total,
         "rows_by_month": {f"{f['year']:04d}-{f['month']:02d}": f["rows"] for f in files},
         "files": len(files),
