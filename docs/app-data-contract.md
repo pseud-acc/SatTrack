@@ -24,6 +24,7 @@ to the same envelope.
 | `zones` | Feature | Each time zone name with its principal place and coordinates (IANA Time Zone Database) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `places` | Feature | Cities and towns with country and population (Natural Earth's populated places) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `wmm` | Feature | The World Magnetic Model's coefficients (NOAA NCEI) | Whole file, with the Passes page | **Published** (plan 7.1, D-082 amended, D-083) |
+| `close_passes` | Feature | Pairs predicted to pass within a cut-off of each other in the next 72 hours, from SatTrack's own SGP4 screen of the `objects` dataset: time, distance, speed, each object's facts, place, direction and Earth-fixed motion at the closest moment | Whole file, with Events > Close passes | **Provisional** (design round 19, D-097 Proposed): `pipeline/scripts/screen_close_passes.py`, not in the scheduled run until the owner's close-approach decisions; contract `app/contracts/close_passes.schema.json` |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Radio frequencies (SatNOGS DB, CC BY-SA, so its own file) | One object or whole file | With plan 7 |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |

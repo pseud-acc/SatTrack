@@ -2182,3 +2182,20 @@ mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,
 have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
+
+## D-097 Close passes from SatTrack's own SGP4 screen of the objects dataset (PROPOSED)
+**Status:** Proposed, 2026-12-16 (draft PR; nothing decided). **Component:** `pipeline/scripts/screen_close_passes.py`,
+the `close_passes` dataset, Events > Close passes. Full record: [D-097](decisions/D-097-close-passes-screen.md).
+
+**Context.** Design round 19 picked the close-pass view (K3 crossing ticks, V1 close-up); the close-approach review of
+15 Dec 2026 holds eleven open decisions, decision 1 being whether a list from public element sets is shown at all.
+
+**Proposal.** SGP4 screen of every LEO object every 5 s over 72 h (3D grid, SGP4 refinement), cut-off 1 km (Space-Track's
+own operator-notification distance), at least one working payload, no same-constellation pairs, relative speed at least
+1 km/s, each pass with both objects' facts, place, ground direction and Earth-fixed position and velocity. "Meaningful
+distance": combined typical error at most half the gap (unconfirmed). Not in the scheduled run; the page exists only when
+the dataset is published.
+
+**Why.** Original publisher's data only, deterministic, and the geometry the chosen view needs.
+
+**Rejected (for now).** SOCRATES (compiled tracker data, no velocities); operator ephemerides only (later tier).

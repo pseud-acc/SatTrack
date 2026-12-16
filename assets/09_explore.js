@@ -8,7 +8,7 @@
     el.dataset.stLoaded = "1";
     fetch(el.dataset.stFragment, { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-rx-ev2").forEach(rxGlobe); el.querySelectorAll(".x-rx-glow").forEach(rxGlow); })
+      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-rx-ev2").forEach(rxGlobe); el.querySelectorAll(".x-rx-glow").forEach(rxGlow); el.querySelectorAll(".x-cp-ev").forEach(cpPage); })
       .catch(function () { el.textContent = "This view could not be loaded."; });
   }
 
@@ -61,6 +61,14 @@
     box.dataset.stGlobe = "1";
     import("/static/viewer/reentry_globe.js").then(function (m) { return m.mount(box); })
       .catch(function (e) { window.sattrackReentryGlobe = { error: String(e) }; var w = box.querySelector(".x-rx-gwait"); if (w) w.textContent = "The page could not load its globe and list."; });
+  }
+
+  // Events > Close passes (design round 19): its module is loaded here, on demand; it reads /data/close_passes.json
+  function cpPage(box) {
+    if (box.dataset.stGlobe) return;
+    box.dataset.stGlobe = "1";
+    import("/static/viewer/close_passes.js").then(function (m) { return m.mount(box); })
+      .catch(function (e) { window.sattrackClosePasses = { error: String(e) }; var w = box.querySelector(".x-cp-wait"); if (w) w.textContent = "The page could not load its globe and list."; });
   }
 
   // Re-entries in numbers, over land or sea (B3): hover or tap the glow map for the places within data-r km. The map is

@@ -1,4 +1,8 @@
 {
+ "tests/e2e/test_close_passes.py::test_a_row_selects_its_pass_and_the_close_up_works": 16.739,
+ "tests/e2e/test_close_passes.py::test_the_filters_drive_the_table": 11.57,
+ "tests/e2e/test_close_passes.py::test_the_globe_draws_and_its_tools_work": 29.948,
+ "tests/e2e/test_close_passes.py::test_the_page_fits_a_phone": 7.016,
  "tests/e2e/test_csp_enforced.py::test_page_loads_with_no_csp_violation[/]": 23.49,
  "tests/e2e/test_csp_enforced.py::test_page_loads_with_no_csp_violation[/about]": 2.234,
  "tests/e2e/test_csp_enforced.py::test_page_loads_with_no_csp_violation[/explore/constellations]": 2.244,

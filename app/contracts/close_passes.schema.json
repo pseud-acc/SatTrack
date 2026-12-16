@@ -1,0 +1,375 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/close_passes.schema.json",
+  "title": "SatTrack close_passes dataset",
+  "description": "PROVISIONAL (not in the scheduled pipeline run until the owner's close-approach decisions are made). Pairs of objects in low Earth orbit predicted by SatTrack's own SGP4 screening of the public element sets to pass within threshold_km of each other in the window: when, how close, how fast, and each object's facts, place and motion at the closest moment. Written by pipeline/scripts/screen_close_passes.py from the objects dataset. Screening only: public element sets must not be used for conjunction assessment. Sources: USSPACECOM via Space-Track.org; GCAT (J. McDowell, planet4589.org), CC BY 4.0; CelesTrak groups.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "window_start",
+    "window_hours",
+    "threshold_km",
+    "step_s",
+    "min_relative_speed_km_s",
+    "objects_screened",
+    "status",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "close_passes"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "key": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "window_start": {
+      "type": "string"
+    },
+    "window_hours": {
+      "type": "number"
+    },
+    "threshold_km": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "step_s": {
+      "type": "number"
+    },
+    "min_relative_speed_km_s": {
+      "type": "number"
+    },
+    "objects_screened": {
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "provisional"
+      ]
+    },
+    "attribution": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "caution": {
+      "type": "string"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "closest_utc",
+          "miss_km",
+          "relative_speed_km_s",
+          "a",
+          "b"
+        ],
+        "properties": {
+          "closest_utc": {
+            "type": "string",
+            "description": "The closest moment (UTC, millisecond)."
+          },
+          "miss_km": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Distance between the two at the closest moment, km."
+          },
+          "relative_speed_km_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "a": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "satcat_id",
+              "object_name",
+              "object_type",
+              "operational_status",
+              "owner_country",
+              "operator_group_name",
+              "satellite_constellation_name",
+              "flag_space_station",
+              "launch_year",
+              "epoch",
+              "set_age_h",
+              "height_km",
+              "latitude",
+              "longitude",
+              "ground_heading_deg",
+              "position_ecef_km",
+              "velocity_ecef_km_s"
+            ],
+            "properties": {
+              "satcat_id": {
+                "type": "integer",
+                "description": "NORAD catalogue number (Space-Track NORAD_CAT_ID), e.g. 25544 for the ISS."
+              },
+              "object_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Space-Track OBJECT_NAME, as in the objects dataset."
+              },
+              "object_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Space-Track OBJECT_TYPE: PAYLOAD, ROCKET BODY, DEBRIS or UNKNOWN."
+              },
+              "operational_status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Active or Inactive, as in the objects dataset."
+              },
+              "owner_country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As in the objects dataset (GCAT)."
+              },
+              "operator_group_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As in the objects dataset."
+              },
+              "satellite_constellation_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "CelesTrak's constellation group, as in the objects dataset."
+              },
+              "flag_space_station": {
+                "enum": [
+                  0,
+                  1
+                ],
+                "description": "1 for a crewed space station (CelesTrak's stations group), as in the objects dataset."
+              },
+              "launch_year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "epoch": {
+                "type": "string",
+                "description": "Epoch of the element set used (UTC, Space-Track EPOCH)."
+              },
+              "set_age_h": {
+                "type": "number",
+                "description": "Hours from the element set's epoch to the closest moment."
+              },
+              "height_km": {
+                "type": "number",
+                "description": "Height above a 6,371 km sphere at the closest moment."
+              },
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "ground_heading_deg": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 360,
+                "description": "Direction of travel over the ground at the closest moment, degrees clockwise from north."
+              },
+              "position_ecef_km": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Earth-fixed position (km) at the closest moment, from SGP4's TEME frame turned by the Greenwich sidereal angle."
+              },
+              "velocity_ecef_km_s": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Earth-fixed velocity (km/s) at the closest moment."
+              }
+            }
+          },
+          "b": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "satcat_id",
+              "object_name",
+              "object_type",
+              "operational_status",
+              "owner_country",
+              "operator_group_name",
+              "satellite_constellation_name",
+              "flag_space_station",
+              "launch_year",
+              "epoch",
+              "set_age_h",
+              "height_km",
+              "latitude",
+              "longitude",
+              "ground_heading_deg",
+              "position_ecef_km",
+              "velocity_ecef_km_s"
+            ],
+            "properties": {
+              "satcat_id": {
+                "type": "integer",
+                "description": "NORAD catalogue number (Space-Track NORAD_CAT_ID), e.g. 25544 for the ISS."
+              },
+              "object_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Space-Track OBJECT_NAME, as in the objects dataset."
+              },
+              "object_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Space-Track OBJECT_TYPE: PAYLOAD, ROCKET BODY, DEBRIS or UNKNOWN."
+              },
+              "operational_status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Active or Inactive, as in the objects dataset."
+              },
+              "owner_country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As in the objects dataset (GCAT)."
+              },
+              "operator_group_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As in the objects dataset."
+              },
+              "satellite_constellation_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "CelesTrak's constellation group, as in the objects dataset."
+              },
+              "flag_space_station": {
+                "enum": [
+                  0,
+                  1
+                ],
+                "description": "1 for a crewed space station (CelesTrak's stations group), as in the objects dataset."
+              },
+              "launch_year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "epoch": {
+                "type": "string",
+                "description": "Epoch of the element set used (UTC, Space-Track EPOCH)."
+              },
+              "set_age_h": {
+                "type": "number",
+                "description": "Hours from the element set's epoch to the closest moment."
+              },
+              "height_km": {
+                "type": "number",
+                "description": "Height above a 6,371 km sphere at the closest moment."
+              },
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "ground_heading_deg": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 360,
+                "description": "Direction of travel over the ground at the closest moment, degrees clockwise from north."
+              },
+              "position_ecef_km": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Earth-fixed position (km) at the closest moment, from SGP4's TEME frame turned by the Greenwich sidereal angle."
+              },
+              "velocity_ecef_km_s": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Earth-fixed velocity (km/s) at the closest moment."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
