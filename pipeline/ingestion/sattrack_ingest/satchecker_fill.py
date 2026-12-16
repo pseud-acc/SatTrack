@@ -3,12 +3,11 @@
 to S3.
 
 The store's Space-Track history (D-087) ends with the 2025 yearly file and restarts with the pipeline's own GP copies
-on 16 Nov 2026 (orbit_seed.py). D-095 filled the gap from SatTrack's saved CelesTrak snapshots (payloads only, about
-one set a day per object Jan to Mar, one every 3 to 4 days after). SatChecker (https://satchecker.cps.iau.org, run by
+on 16 Nov 2026 (orbit_seed.py). SatChecker (https://satchecker.cps.iau.org, run by
 the IAU Centre for the Protection of the Dark and Quiet Sky from Satellite Constellation Interference, hosted at NSF
 NOIRLab) polls Space-Track and CelesTrak and keeps every set it collects with its source label. The owner approved
 (14 Dec 2026, D-096) its Space-Track-labelled sets as a recorded exception for analyst views only: "Approve now,
-credit them".
+credit them". This fill replaced D-095's CelesTrak-snapshot fill (owner, 16 Dec 2026); no other source fills 2026.
 
 Two steps, each its own subcommand:
 
@@ -36,21 +35,20 @@ Two steps, each its own subcommand:
          and the capture), or for an object with none there, before the earliest of those runs' start. So no object
          has two Space-Track-derived sources at once. De-duplication on (NORAD_CAT_ID, EPOCH), the store's grain: the
          earliest date_collected wins (then the lines' text, for a stable order); later texts of the same set are
-         counted, by field, as in D-095.
+         counted, by field.
 
 SatChecker keeps sets with an EPOCH from 13 Jul 2026 (ORBITAL_ELEMENTS_CUTOFF in its orbital_data_utils.py) as OMM
 values and returns them as TLE lines written by the sgp4 library's exporter.export_tle (tools_service._tle_lines),
 not as the text Space-Track sent. Those rows carry flag_tle_rendered_from_omm true; their values are Space-Track's,
 printed at TLE precision.
 
-Output (OUT mirrors S3 orbit_history/; a prefix of its own, never spacetrack_gp_history/, spacetrack_gp/ or
-celestrak_snapshots/):
+Output (OUT mirrors S3 orbit_history/; a prefix of its own, never spacetrack_gp_history/ or spacetrack_gp/):
     OUT/satchecker_spacetrack/year=YYYY/month=MM/<run_id>.parquet        YYYY/MM = the element set's EPOCH month
 Columns: STORE_COLUMNS (GP_ID and CREATION_DATE NULL; _run_id = the run id; flag_from_gp_history and
 flag_without_checksum false), then `source` ('satchecker_spacetrack'), `date_collected` (SatChecker's collection time,
 UTC) and `flag_tle_rendered_from_omm`. Sorted by NORAD_CAT_ID, EPOCH. The report is OUT/_reports/<run_id>.json.
 
-Reader precedence (D-096; the CelesTrak files are not rewritten): see PRECEDENCE_RULE and reader_union_sql().
+Reader precedence (D-096): see PRECEDENCE_RULE.
 """
 from __future__ import annotations
 
@@ -120,13 +118,10 @@ LAST_DIGIT = {"ECCENTRICITY": 1e-7, "INCLINATION": 1e-4, "RA_OF_ASC_NODE": 1e-4,
 
 PRECEDENCE_RULE = (
     "Per object, the first source in this order that holds a row for an epoch range wins: (1) "
-    "spacetrack_gp_history/ (Space-Track's yearly files; once a 2026 file is loaded, every satchecker_spacetrack and "
-    "celestrak_snapshot row with a 2026 EPOCH is dropped); (2) spacetrack_gp/ (the capture and the raw-copy seed: "
-    "both fills already end before each object's first row there); (3) satchecker_spacetrack/; (4) "
-    "celestrak_snapshots/. Between (3) and (4): a celestrak_snapshot row is dropped when its object has "
-    "satchecker_spacetrack rows and its EPOCH lies between that object's first and last satchecker_spacetrack EPOCH, "
-    "inclusive. CelesTrak rows before an object's first or after its last SatChecker row are kept, so an object "
-    "switches source at most twice and never has two sources for the same stretch of time.")
+    "spacetrack_gp_history/ (Space-Track's yearly files; once a 2026 file is loaded, every satchecker_spacetrack row "
+    "with a 2026 EPOCH is dropped); (2) spacetrack_gp/ (the capture and the raw-copy seed: this fill already ends "
+    "before each object's first row there, so the two never overlap); (3) satchecker_spacetrack/. No other source "
+    "fills 2026; gaps (SatChecker's outages) stay gaps until Space-Track's 2026 yearly file.")
 
 
 def jd(dt: datetime) -> float:
@@ -468,18 +463,6 @@ def _new_counts() -> dict:
             "variant_identical_values": 0, "variant_beyond_last_digit": 0, "field_diffs": {}, "collected_days": Counter()}
 
 
-def reader_union_sql(satchecker: str, celestrak: str) -> str:
-    """SQL a reader uses to combine the two 2026 fills (relations with the store columns, `source` among them) under
-    PRECEDENCE_RULE's step (3) over (4). Both relations' columns must match; no Space-Track yearly 2026 file loaded."""
-    return (
-        f"with sc as (select * from {satchecker}), ct as (select * from {celestrak}), "
-        "span as (select \"NORAD_CAT_ID\", min(\"EPOCH\") as first_epoch, max(\"EPOCH\") as last_epoch from sc "
-        "group by 1) "
-        "select * from sc union all by name "
-        "select ct.* from ct left join span on ct.\"NORAD_CAT_ID\" = span.\"NORAD_CAT_ID\" "
-        "where span.\"NORAD_CAT_ID\" is null or ct.\"EPOCH\" < span.first_epoch or ct.\"EPOCH\" > span.last_epoch")
-
-
 def _missing_days(collected: Counter) -> list[str]:
     """Days from WINDOW_START to the earliest run's start (16 Nov) on which SatChecker collected no Space-Track set
     for any object in scope: its outages."""
@@ -500,7 +483,7 @@ def _r(x):
 
 
 def build(raw: Path, scope_path: Path, spacetrack_store: list[Path], out: Path, run_id: str, *,
-          celestrak_files: list[Path] | None = None, work_dir: Path | None = None, log=print) -> dict:
+          work_dir: Path | None = None, log=print) -> dict:
     if not RUN_ID_RE.match(run_id):
         raise ValueError(f"run id must look like backfill-satchecker_spacetrack-YYYY-MM-DD, got {run_id!r}")
     raw, out = raw.resolve(), out.resolve()
@@ -595,7 +578,7 @@ def build(raw: Path, scope_path: Path, spacetrack_store: list[Path], out: Path, 
         if rows_total != counts["in_window"] - counts["dup_same_text"] - counts["dup_same_epoch_other_text"]:
             raise RuntimeError("row counts do not add up")
         written = [out / f["file"] for f in files]
-        stats = _store_stats(con, written, scope_path, celestrak_files or []) if written else {}
+        stats = _store_stats(con, written, scope_path) if written else {}
     finally:
         con.close()
         shutil.rmtree(work, ignore_errors=True)
@@ -657,8 +640,8 @@ def build(raw: Path, scope_path: Path, spacetrack_store: list[Path], out: Path, 
     return report
 
 
-def _store_stats(con, files: list[Path], scope_path: Path, celestrak_files: list[Path]) -> dict:
-    """Coverage, density and the overlap with D-095's CelesTrak rows, from the written files."""
+def _store_stats(con, files: list[Path], scope_path: Path) -> dict:
+    """Coverage and density, from the written files."""
     rel = _files_rel(files)
     con.execute(f"create or replace temp view sc as select \"NORAD_CAT_ID\", \"EPOCH\", flag_tle_rendered_from_omm "
                 f"from {rel}")
@@ -712,20 +695,6 @@ def _store_stats(con, files: list[Path], scope_path: Path, celestrak_files: list
             out["objects_by_type"] = {t: {"in_scope": a, "covered": b} for t, (a, b) in sorted(by_type.items())}
     except Exception as e:  # the breakdown is informational; the landing may lack OBJECT_TYPE
         out["objects_by_type_error"] = type(e).__name__
-    if celestrak_files:
-        crel = _files_rel(celestrak_files)
-        con.execute(f"create or replace temp view ct as select \"NORAD_CAT_ID\", \"EPOCH\" from {crel}")
-        r = con.execute(
-            "with a as (select distinct \"NORAD_CAT_ID\" n from sc), b as (select distinct \"NORAD_CAT_ID\" n from ct) "
-            "select (select count(*) from a join b using (n)), (select count(*) from a anti join b using (n)), "
-            "(select count(*) from b anti join a using (n))").fetchone()
-        kept, total = con.execute(
-            "with span as (select \"NORAD_CAT_ID\", min(\"EPOCH\") f, max(\"EPOCH\") l from sc group by 1) "
-            "select count(*) filter (where span.\"NORAD_CAT_ID\" is null or ct.\"EPOCH\" < span.f "
-            "or ct.\"EPOCH\" > span.l), count(*) from ct left join span using (\"NORAD_CAT_ID\")").fetchone()
-        out["celestrak_snapshots_overlap"] = {
-            "objects_in_both": r[0], "objects_only_satchecker": r[1], "objects_only_celestrak": r[2],
-            "celestrak_rows": total, "celestrak_rows_superseded": total - kept, "celestrak_rows_still_shown": kept}
     return out
 
 
@@ -745,8 +714,6 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--raw", type=Path, required=True)
     b.add_argument("--spacetrack-store", type=Path, nargs="+", required=True,
                    help="the Space-Track store files whose coverage ends the window (seed and capture)")
-    b.add_argument("--celestrak-snapshots", type=Path, nargs="*", default=[],
-                   help="D-095's files, to measure the overlap and the precedence (read only)")
     b.add_argument("--out", type=Path, required=True, help="store folder (mirrors orbit_history/)")
     b.add_argument("--run-id", required=True, help="backfill-satchecker_spacetrack-YYYY-MM-DD")
     b.add_argument("--work-dir", type=Path, help="scratch folder (default OUT/../_work_<run id>; removed afterwards)")
@@ -760,6 +727,6 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return 0
     report = build(args.raw, args.in_orbit_from, args.spacetrack_store, args.out, args.run_id,
-                   celestrak_files=args.celestrak_snapshots, work_dir=args.work_dir)
+                   work_dir=args.work_dir)
     print(json.dumps({k: v for k, v in report.items() if k not in ("store_files",)}, indent=2, default=str))
     return 0

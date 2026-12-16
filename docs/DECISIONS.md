@@ -2034,7 +2034,8 @@ downloads for the shared cool-down.
 
 
 ## D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
-**Status:** Accepted, 2026-12-14 (owner decided). **Component:** the orbit history store (D-087): new prefix
+**Status:** Superseded by D-096 (16 Dec 2026) for the CelesTrak fill; the raw-copy seed stands (D-087 choice 4).
+Accepted 2026-12-14 (owner decided). **Component:** the orbit history store (D-087): new prefix
 `orbit_history/celestrak_snapshots/`, seed files in `orbit_history/spacetrack_gp/`, two hand-run scripts
 (`seed_orbit_history_from_raw.py`, `backfill_celestrak_snapshots.py`). Record:
 [D-095](decisions/D-095-celestrak-snapshots-fill-2026.md). Roadmap 7.3.
@@ -2074,13 +2075,19 @@ history file.
 1,713,943 rows, 11 files, 115.7 MB, 1 set rejected, 14,888 same-epoch re-renderings collapsed (140 of them refits).
 Tests: `pipeline/ingestion/tests/test_orbit_seed.py`, `test_celestrak_snapshots.py`.
 
+**Superseded, 16 Dec 2026.** Owner: "yes drop the snapshots and supersede D-095". The CelesTrak fill is dropped before
+upload (code, script and tests removed in #177; no `celestrak_snapshots/` file uploaded); the seed stays. Measured
+against D-096's SatChecker fill: only 1,912 of 1,713,943 snapshot rows would still be shown under its precedence; the
+snapshots alone hold 58,886 object-days, 0.7% of SatChecker's 7,975,193, mostly on SatChecker's outage days, left as
+gaps until Space-Track's 2026 yearly file.
 
 ## D-096 Fill 2026's orbit history with Space-Track's element sets as kept by the IAU CPS SatChecker
-**Status:** Accepted, 2026-12-14 (owner decided). **Component:** the orbit history store (D-087): new prefix
-`orbit_history/satchecker_spacetrack/`, a reader rule over D-095's `celestrak_snapshots/`, a hand-run script
+**Status:** Accepted, 2026-12-14 (owner decided); supersedes D-095's CelesTrak fill (owner, 16 Dec 2026).
+**Component:** the orbit history store (D-087): new prefix `orbit_history/satchecker_spacetrack/` and its reader
+precedence, a hand-run script
 (`backfill_satchecker_2026.py`). Record: [D-096](decisions/D-096-satchecker-spacetrack-fill-2026.md). Roadmap 7.3.
 
-**Context.** After D-095, 1 Jan to mid-Nov 2026 has only SatTrack's saved CelesTrak snapshots: payloads only, one set
+**Context.** When decided, 1 Jan to mid-Nov 2026 had only D-095's fill from SatTrack's saved CelesTrak snapshots: payloads only, one set
 a day per object at best (every 3 to 4 days after March), ending 1 Nov. Space-Track's 2026 yearly file is the right
 source, expected Jan to Mar 2027 (not confirmed); the owner chose not to ask Space-Track for a `gp_history` backfill.
 The IAU CPS SatHub's SatChecker keeps every set it polls from Space-Track with its source label. A 20-object check (late
@@ -2096,11 +2103,14 @@ lines as the archive is; each object's rows end where its Space-Track rows in `s
 object and epoch (earliest `date_collected` wins); own prefix with `source` = `satchecker_spacetrack`,
 `date_collected` and `flag_tle_rendered_from_omm` (from 13 Jul 2026 SatChecker returns lines written by sgp4's
 exporter from Space-Track's OMM values). Another recorded exception to "data only from its original publishers":
-analyst views only, never the tracker's positions; credited "2026 element sets: USSPACECOM via Space-Track.org,
-retrieved through the IAU CPS SatHub SatChecker" with SatChecker's requested acknowledgement. Precedence, as a reader
-rule: Space-Track's yearly files, then `spacetrack_gp/`, then SatChecker, then CelesTrak; a CelesTrak row is dropped
-when its epoch lies within its object's first-to-last SatChecker span. Once Space-Track's 2026 yearly file is loaded,
-every SatChecker and CelesTrak 2026 row drops out.
+analyst views only, never the tracker's positions. Wherever shown, it carries "2026 element sets: USSPACECOM via
+Space-Track.org, retrieved through the IAU CPS SatHub SatChecker" and SatChecker's acknowledgement, copied verbatim
+in the record from https://satchecker.readthedocs.io/en/latest/acknowledgements.html (read 16 Dec 2026); that page
+asks only for the acknowledgement and does not credit upstream sources. Precedence, as a reader rule: Space-Track's
+yearly files, then `spacetrack_gp/`, then SatChecker; once Space-Track's 2026 yearly file is loaded, every SatChecker
+2026 row drops out. **16 Dec 2026**, owner: "yes drop the snapshots and supersede D-095": D-095's CelesTrak rows are
+not uploaded or read; SatChecker's 11 outage days and the 58,886 object-days only the snapshots held are accepted
+gaps until the yearly file.
 
 **Why.** Space-Track's own sets, for every object type, at close to Space-Track's density, with no request to
 Space-Track, replaced by the yearly file when it exists.
@@ -2108,8 +2118,8 @@ Space-Track, replaced by the yearly file when it exists.
 **Rejected.** D-095 alone (no 2026 history for debris and rocket bodies; sparse for payloads); asking Space-Track
 (owner's choice; its guidance); Spacebook (terms); the Hugging Face mirror (lossy, no Alpha-5, gated).
 
-**Consequences.** No published data licence: silence is not permission; the owner chose to proceed; a courtesy email to
-sathub@cps.iau.org is recommended (owner's call). The service may change or vanish: nothing depends on it after the
+**Consequences.** No published data licence: the acknowledgements page asks only for the acknowledgement and states
+no licence, redistribution terms or permission requirement, so no email is planned; the owner chose to proceed. The service may change or vanish: nothing depends on it after the
 fetch, raw responses are kept, files are written once. SatChecker polls about every 8 hours and had outages, so some
 sets are missing; objects decayed before 27 Nov are out of scope.
 
@@ -2117,6 +2127,7 @@ sets are missing; objects decayed before 27 Nov are out of scope.
 none failed); 16,184,280 `spacetrack`-labelled sets, 39 rejected; **16,119,158 rows**, 11 files, 1.03 GB; 32,319 of
 32,422 objects in scope (99.7%: 19,695 payloads, 2,218 rocket bodies, 10,108 debris); median per-object spacing 11.2 h
 Jan–Mar and 11.1 h Apr–Nov (D-095: 23.9 h and 86.9 h). Against the store's Space-Track rows on 60,622 shared epochs,
-mean motion matched to within 1e-8 in 99.99%. Of D-095's 1,713,943 rows, 1,912 stay under the precedence rule; the
-snapshots alone hold 58,886 object-days (3.9% of theirs), nearly all on SatChecker's 11 outage days. Tests:
+mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,912 of their 1,713,943 rows would
+have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
+on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.

@@ -99,12 +99,11 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   Take data only from its original publishers; never republish another tracker's compiled data. Recorded
   exceptions: first (D-026, D-043, D-047): CelesTrak's constellation, satellite system and space station group lists,
   fetched only by the pipeline (D-008) and credited "Constellation groups: CelesTrak (Dr T.S. Kelso)" wherever shown.
-  Second (D-095): orbit history for 1 Jan–15 Nov 2026 from SatTrack's saved CelesTrak snapshots, in analyst views
-  only (never the tracker's positions), credited "2026 element sets (Jan–Nov): CelesTrak (Dr T.S. Kelso), from
-  SatTrack's saved snapshots", and dropped once Space-Track's 2026 yearly file is loaded. Third (D-096): Space-Track's
-  own 2026 element sets as kept by the IAU CPS SatHub's SatChecker (its `spacetrack`-labelled sets only, fetched once
-  by hand), same scope and end, taking precedence over D-095's rows, credited "2026 element sets: USSPACECOM via
-  Space-Track.org, retrieved through the IAU CPS SatHub SatChecker" with SatChecker's acknowledgement.
+  Second (D-096): orbit history for 1 Jan to mid-Nov 2026 from Space-Track's own element sets as kept by the IAU CPS
+  SatHub's SatChecker (its `spacetrack`-labelled sets only, fetched once by hand), analyst views only (never the
+  tracker's positions), dropped once Space-Track's 2026 yearly file is loaded; wherever shown it carries "2026
+  element sets: USSPACECOM via Space-Track.org, retrieved through the IAU CPS SatHub SatChecker" and SatChecker's
+  acknowledgement, verbatim as in D-096.
   CelesTrak is the golden source for constellations and systems; a hand-written grouping (the ad-hoc seed
   `manual_satellite_grouping`) is allowed only for one CelesTrak lacks, with a clear quote from its publisher.
 

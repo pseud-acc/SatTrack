@@ -7,8 +7,7 @@ in ingestion/sattrack_ingest/satchecker_fill.py.
     uv run python scripts/backfill_satchecker_2026.py build --in-orbit-from /path/to/scope_gp_landing.duckdb \
         --raw /path/to/satchecker_raw \
         --spacetrack-store /path/to/orbit_history/spacetrack_gp/year=*/month=*/*.parquet /path/to/capture.parquet \
-        --celestrak-snapshots /path/to/orbit_history/celestrak_snapshots/year=*/month=*/*.parquet \
-        --out /path/to/orbit_history --run-id backfill-satchecker_spacetrack-2026-12-14
+        --out /path/to/orbit_history --run-id backfill-satchecker_spacetrack-2026-12-16
 
 fetch asks SatChecker (https://satchecker.cps.iau.org) for one object at a time, at most one request a second, and
 saves each response untouched; a rerun skips objects already saved. build reads only the saved responses.

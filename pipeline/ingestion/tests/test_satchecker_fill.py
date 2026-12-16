@@ -232,6 +232,8 @@ def test_keeps_spacetrack_sets_once_with_the_store_schema(tmp_path):
     assert list(rows[0]) == sc.COLUMNS and sc.COLUMNS[:len(STORE_COLUMNS)] == STORE_COLUMNS
     assert rep["records_by_source_label"] == {"celestrak": 1, "generated": 1, "spacetrack": 3}
     assert rep["records_dropped_by_label"] == {"celestrak": 1, "generated": 1}
+    # D-095's CelesTrak snapshots were dropped (16 Dec 2026): no other 2026 source in the rule or the report
+    assert "celestrak" not in rep["precedence_rule"].lower() and "celestrak_snapshots_overlap" not in rep
     assert rep["duplicates_removed_same_lines"] == 1 and rep["rows_written"] == 2
     assert rep["rows_by_month"] == {"2026-01": 1, "2026-07": 1} and rep["objects"] == 1
     paths = sorted(p.relative_to(tmp_path / "out").as_posix() for p in (tmp_path / "out" / sc.SUBDIR).rglob("*.parquet"))
@@ -300,18 +302,3 @@ def test_written_once(tmp_path):
     with pytest.raises(FileExistsError):
         sc.build(tmp_path / "raw", make_scope(tmp_path, [5]), [tmp_path / "st" / "x.parquet"], tmp_path / "out",
                  RUN_ID, log=lambda *_: None)
-
-
-def test_reader_rule_prefers_satchecker_over_celestrak_within_its_span():
-    con = duckdb.connect()
-    con.execute("create table s as select * from (values (5, timestamp '2026-03-01', 'satchecker_spacetrack'), "
-                "(5, timestamp '2026-06-01', 'satchecker_spacetrack')) v(\"NORAD_CAT_ID\", \"EPOCH\", source)")
-    con.execute("create table c as select * from (values (5, timestamp '2026-02-01', 'celestrak_snapshot'), "
-                "(5, timestamp '2026-04-01', 'celestrak_snapshot'), (5, timestamp '2026-06-01', 'celestrak_snapshot'),"
-                " (5, timestamp '2026-07-01', 'celestrak_snapshot'), (9, timestamp '2026-04-01', 'celestrak_snapshot')"
-                ") v(\"NORAD_CAT_ID\", \"EPOCH\", source)")
-    got = con.execute(f"select \"NORAD_CAT_ID\", strftime(\"EPOCH\", '%m-%d'), source from ({sc.reader_union_sql('s', 'c')}) "
-                      "order by 1, 2, 3").fetchall()
-    assert got == [(5, "02-01", "celestrak_snapshot"), (5, "03-01", "satchecker_spacetrack"),
-                   (5, "06-01", "satchecker_spacetrack"), (5, "07-01", "celestrak_snapshot"),
-                   (9, "04-01", "celestrak_snapshot")]
