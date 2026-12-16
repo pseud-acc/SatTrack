@@ -162,3 +162,43 @@ def test_the_page_fits_a_phone(browser, base_url):
             assert bb["height"] >= 32 and bb["x"] >= 0 and bb["x"] + bb["width"] <= 361
     finally:
         ctx.close()
+
+
+def test_the_close_up_shows_the_earth_picture_and_opens_the_same_way(page, base_url):
+    open_page(page, base_url)
+    page.wait_for_function("() => window.sattrackClosePasses.close.state().earth && window.sattrackClosePasses.close.state().fly === 1", timeout=TIMEOUT)
+    rows = page.locator(".x-cp-row")
+    rows.nth(0).click()
+    page.wait_for_function("() => window.sattrackClosePasses.close.state().fly === 1", timeout=TIMEOUT)
+    first = page.evaluate("window.sattrackClosePasses.close.state()")
+    if rows.count() > 1:
+        rows.nth(1).click()
+        page.wait_for_function("() => window.sattrackClosePasses.close.state().fly === 1", timeout=TIMEOUT)
+        rows.nth(0).click()
+        page.wait_for_function("() => window.sattrackClosePasses.close.state().fly === 1", timeout=TIMEOUT)
+        again = page.evaluate("window.sattrackClosePasses.close.state()")
+        assert (again["yaw"], again["pitch"]) == (first["yaw"], first["pitch"])   # worked out from the pass alone
+    # the picture, not the outline drawing: the outline drawing's Earth is its two flat fills (ocean #0b1a2e, land
+    # #2c3a4c) on black, so nearly every pixel there is close to one of them (on the preview data 6% are not; with the picture, 97%)
+    assert page.evaluate("window.sattrackClosePasses.close.state().earth")
+    off = page.evaluate("""() => { const c = document.querySelector('.x-cp-cvmain canvas'), d = c.getContext('2d').getImageData(0, c.height * 0.7, c.width, c.height * 0.3).data;
+        const F = [[11, 26, 46], [44, 58, 76], [2, 3, 5]]; let off = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) { n++; if (F.every((f) => Math.hypot(d[i] - f[0], d[i + 1] - f[1], d[i + 2] - f[2]) > 14)) off++; } return off / n; }""")
+    assert off > 0.5
+    assert page.errors == []
+
+
+def test_a_globe_that_cannot_start_says_why_and_offers_a_retry(page, base_url):
+    failing = {"on": True}
+    page.route("**/cesium-*/index.js", lambda route: route.fulfill(status=500, body="") if failing["on"] else route.continue_())
+    messages = []
+    page.on("console", lambda m: messages.append(m.text) if m.type == "error" else None)
+    open_page(page, base_url)
+    box = page.locator(".x-cp-gwait")
+    expect(box).to_contain_text("The globe could not load", timeout=GLOBE_TIMEOUT)
+    expect(box).to_contain_text("What went wrong:")
+    assert any("the globe could not start" in m for m in messages)
+    failing["on"] = False
+    box.get_by_role("button", name="Try again").click()
+    page.wait_for_function("() => window.sattrackClosePasses.globeReady", timeout=GLOBE_TIMEOUT)
+    expect(box).to_be_hidden()

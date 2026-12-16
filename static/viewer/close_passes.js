@@ -66,7 +66,42 @@ const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], vlen = (a) => Ma
 const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lerp = (a, b, u) => a + (b - a) * u;
 const ecef = (lat, lon, r) => { const la = lat * RAD, lo = lon * RAD; return [r * Math.cos(la) * Math.cos(lo), r * Math.cos(la) * Math.sin(lo), r * Math.sin(la)]; };
 
-function hasWebGL() { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; } }
+// Which WebGL the browser gives: 2, 1 or 0. The test contexts are given back at once (a page may hold only a few).
+function webglLevel() {
+  const tryCtx = (kind) => { try { const c = document.createElement("canvas"), g = c.getContext(kind); if (!g) return false; const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); return true; } catch (e) { return false; } };
+  return tryCtx("webgl2") ? 2 : tryCtx("webgl") ? 1 : 0;
+}
+
+// Natural Earth II (bundled with Cesium: level 2 is 8 x 4 tiles of 256 px, the southern row first) joined into one
+// equirectangular picture, for the close-up's Earth and its small globe. Loaded once per page.
+let earthTexP = null;
+function earthTexture(base) {
+  if (!earthTexP) earthTexP = new Promise((ok, no) => {
+    if (!base) { no(new Error("no Cesium address")); return; }
+    const cv = document.createElement("canvas"); cv.width = 2048; cv.height = 1024;
+    const g = cv.getContext("2d", { willReadFrequently: true }); let left = 32, failed = false;
+    for (let x = 0; x < 8; x++) for (let y = 0; y < 4; y++) {
+      const im = new Image();
+      im.onload = () => { g.drawImage(im, x * 256, (3 - y) * 256); if (--left === 0) ok({ w: 2048, h: 1024, d: g.getImageData(0, 0, 2048, 1024).data }); };
+      im.onerror = () => { if (!failed) { failed = true; no(new Error(`Earth picture tile ${x}/${y} did not load`)); } };
+      im.src = `${base}Assets/Textures/NaturalEarthII/2/${x}/${y}.jpg`;
+    }
+  });
+  return earthTexP;
+}
+// The picture's colour at a direction from the Earth's centre (Earth-fixed unit vector), bilinear, dimmed as the globe
+// is (EARTH_LOOK), into out[o..o+2]
+const EARTH_DIM = 0.62;
+function earthColour(tex, x, y, z, out, o) {
+  const lon = Math.atan2(y, x), lat = Math.asin(Math.max(-1, Math.min(1, z)));
+  const fx = (lon + Math.PI) / TAU * tex.w - 0.5, fy = (Math.PI / 2 - lat) / Math.PI * tex.h - 0.5;
+  const x0 = Math.floor(fx), y0 = Math.max(0, Math.min(tex.h - 2, Math.floor(fy))), ax = fx - x0, ay = Math.max(0, Math.min(1, fy - y0));
+  const xa = ((x0 % tex.w) + tex.w) % tex.w, xb = (xa + 1) % tex.w, d = tex.d;
+  for (let k = 0; k < 3; k++) {
+    const v = (d[(y0 * tex.w + xa) * 4 + k] * (1 - ax) + d[(y0 * tex.w + xb) * 4 + k] * ax) * (1 - ay) + (d[((y0 + 1) * tex.w + xa) * 4 + k] * (1 - ax) + d[((y0 + 1) * tex.w + xb) * 4 + k] * ax) * ay;
+    out[o + k] = 255 * Math.pow(v / 255, 1.1) * EARTH_DIM;
+  }
+}
 
 /* ================================================================ one pass in plain words */
 const niceName = (n) => (n || "Unnamed object").replace(/^STARLINK-/, "Starlink-").replace(/^ISS \(ZARYA\)$/, "ISS (Zarya)");
@@ -98,6 +133,7 @@ export async function mount(root) {
   } catch (e) { S0.error = String(e); if (wait) wait.textContent = "The close passes could not be loaded."; return; }
   const landHolder = root.querySelector("#cp-land");
   const LAND = landHolder ? JSON.parse(landHolder.textContent) : [];
+  let TEX = null;   // the Earth picture, once loaded (earthTexture)
   if (wait) wait.remove();
   const NOW = Date.now();
   const THR = doc.threshold_km;
@@ -196,6 +232,7 @@ export async function mount(root) {
   /* ---------------------------------------------------------------- the card and the close-up */
   const cardHost = h("div", { class: "x-cp-cardhost", tabindex: "-1" });
   const close = closeView();
+  earthTexture(root.dataset.cesium).then((tx) => { TEX = tx; close.refresh(); }).catch((e) => console.warn("SatTrack close passes: the Earth picture for the close-up did not load; drawing outlines instead", e));
   function objBox(o, hgt, col) {
     return h("div", { class: "x-cp-obj", style: `--oc:${col}` }, h("b", { text: o.nice }),
       h("p", { class: "x-cp-objt", text: `${typeTxt(o)} · ${o.owner || "owner not known"}` }),
@@ -291,8 +328,18 @@ export async function mount(root) {
     const api = { shown: new Set(), sel: null,
       select(p, fly) { api.sel = p; api.apply && api.apply(); if (p && fly && api.fly) api.fly(p); },
       setShown(set) { api.shown = set; api.apply && api.apply(); }, zoom(d) { api.zoomBy && api.zoomBy(d); }, home(s) { api.goHome && api.goHome(s); } };
-    if (!hasWebGL()) { gwait.textContent = "This browser can't draw the globe (it needs WebGL). The table below has the same passes."; S0.globeError = "no WebGL"; return api; }
-    startCesium(api).catch((e) => { S0.globeError = String(e); gwait.textContent = "The globe could not load. The table below has the same passes."; gwait.hidden = false; });
+    const level = webglLevel();
+    if (!level) { gwait.textContent = "This browser can't draw the globe (it needs WebGL). The table below has the same passes."; S0.globeError = "no WebGL"; console.error("SatTrack close passes: no WebGL in this browser"); return api; }
+    const start = () => startCesium(api, level).catch((e) => {
+      S0.globeError = String(e && e.message || e);
+      console.error("SatTrack close passes: the globe could not start", e);
+      gl.replaceChildren();
+      gwait.replaceChildren(h("p", { text: "The globe could not load. The table below has the same passes." }),
+        h("p", { class: "x-cp-why", text: `What went wrong: ${S0.globeError}` }),
+        h("button", { type: "button", class: "x-cp-btn", onclick: () => { gwait.replaceChildren(h("p", { text: "Loading the globe…" })); S0.globeError = null; start(); } }, "Try again"));
+      gwait.hidden = false;
+    });
+    start();
     return api;
   }
   function tickImage(col, thick) {
@@ -302,16 +349,19 @@ export async function mount(root) {
     draw((thick ? 5.6 : 2.6) + 3, "rgba(5,7,12,0.9)"); draw(thick ? 5.6 : 2.6, col);
     return c;
   }
-  async function startCesium(api) {
+  async function startCesium(api, level) {
     const base = root.dataset.cesium;
     if (!base) throw new Error("no Cesium address");
     window.CESIUM_BASE_URL = base;
     if (!document.getElementById("sattrack-cesium-css")) document.head.append(Object.assign(document.createElement("link"), { id: "sattrack-cesium-css", rel: "stylesheet", href: `${base}Widgets/CesiumWidget/CesiumWidget.css` }));
-    const C = await import(`${base}index.js`);
+    const n = api.tries || 0; api.tries = n + 1;
+    const C = await import(`${base}index.js${n ? `?retry=${n}` : ""}`);   // a failed module fetch stays failed for its address
     if (!root.isConnected) return;
     const widget = new C.CesiumWidget(gl, {
       baseLayer: C.ImageryLayer.fromProviderAsync(C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl("Assets/Textures/NaturalEarthII"))),
-      skyBox: false, creditContainer: document.createElement("div"), shouldAnimate: false, showRenderLoopErrors: false, msaaSamples: 1 });
+      skyBox: false, creditContainer: document.createElement("div"), shouldAnimate: false, showRenderLoopErrors: false, msaaSamples: 1,
+      contextOptions: { requestWebgl1: level < 2 } });
+    widget.scene.renderError.addEventListener((sc, err) => console.error("SatTrack close passes: the globe stopped drawing", err));
     const scene = widget.scene, camera = scene.camera;
     scene.requestRenderMode = true; scene.maximumRenderTimeChange = Infinity;
     scene.globe.baseColor = C.Color.fromCssColorString(token("--st-globe-base", "#0c1016"));
@@ -405,7 +455,7 @@ export async function mount(root) {
     const cache = (f) => { const m = new Map(); return (t) => { const k = Math.round(t * 1e5); let v = m.get(k); if (!v) { v = toLocal(f(t)); if (m.size > 4000) m.clear(); m.set(k, v); } return v; }; };
     const pa = cache(ta), pb = cache(tb);
     const d = (t) => vlen(vsub(pb(t), pa(t)));
-    const cg = { pa, pb, d, toLocal, fromLocal, C: toLocal([0, 0, 0]), h0: R0 - RE, lat0, lon0 };
+    const cg = { pa, pb, d, toLocal, fromLocal, B, C: toLocal([0, 0, 0]), h0: R0 - RE, lat0, lon0 };
     cg.tracks = () => cg._tr || (cg._tr = [pa, pb].map((f) => { const ln = []; for (let t = -SPAN; t <= SPAN; t += 6) ln.push(fromLocal(f(t))); return ln; }));
     cg.land = () => cg._land || (cg._land = LAND.map((rings) => rings.map((r) => r.map((q) => toLocal(ecef(q[1], q[0], RE))))));
     cg.grat = () => { if (cg._grat) return cg._grat; const L = [];
@@ -424,9 +474,18 @@ export async function mount(root) {
     const l0 = cg.lon0 * RAD, p0 = cg.lat0 * 0.75 * RAD, R = size / 2 - 2, cx = size / 2, cy = size / 2;
     const proj = (lon, lat) => { const l = lon * RAD - l0, f = lat * RAD, cosc = Math.sin(p0) * Math.sin(f) + Math.cos(p0) * Math.cos(f) * Math.cos(l);
       return [cx + R * Math.cos(f) * Math.sin(l), cy - R * (Math.cos(p0) * Math.sin(f) - Math.sin(p0) * Math.cos(f) * Math.cos(l)), cosc >= 0]; };
-    g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fillStyle = "#0b1a2e"; g.fill();
+    if (TEX) {   // the Earth picture, orthographic, centred on the pass
+      const n = Math.round(size * dpr), img = g.createImageData(n, n), px = img.data, Rp = R * dpr, c0 = n / 2, sp = Math.sin(p0), cp = Math.cos(p0), col = [0, 0, 0];
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const xx = (i + 0.5 - c0) / Rp, yy = -(j + 0.5 - c0) / Rp, rr = xx * xx + yy * yy; if (rr > 1) continue;
+        const zz = Math.sqrt(1 - rr), lat = Math.asin(zz * sp + yy * cp), lon = l0 + Math.atan2(xx, zz * cp - yy * sp);
+        earthColour(TEX, Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat), col, 0);
+        const o = (j * n + i) * 4; px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2]; px[o + 3] = 255;
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(img, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } else { g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fillStyle = "#0b1a2e"; g.fill(); }
     g.fillStyle = "#2c3a4c";
-    for (const rings of LAND) for (const ring of rings) { const pts = ring.map((q) => proj(q[0], q[1])); if (!pts.some((q) => q[2])) continue;
+    if (!TEX) for (const rings of LAND) for (const ring of rings) { const pts = ring.map((q) => proj(q[0], q[1])); if (!pts.some((q) => q[2])) continue;
       g.beginPath(); pts.forEach((q, i) => { const s = q[2] ? q : [cx + (q[0] - cx) / (Math.hypot(q[0] - cx, q[1] - cy) || 1) * R, cy + (q[1] - cy) / (Math.hypot(q[0] - cx, q[1] - cy) || 1) * R]; if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); g.fill(); }
     g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.strokeStyle = "rgba(120,170,255,.6)"; g.lineWidth = 1; g.stroke();
     cg.tracks().forEach((ln, i) => { g.beginPath(); let on = false; for (const q of ln) { const s = proj(q[0], q[1]); if (s[2]) { if (on) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); } on = s[2]; } g.strokeStyle = i ? COLB : COLA; g.lineWidth = 1.8; g.stroke(); });
@@ -451,7 +510,7 @@ export async function mount(root) {
       h("label", { class: "x-cp-tslider" }, h("span", { class: "x-cp-sr", text: "Time" }), sLo, slider, sHi),
       h("div", { class: "x-cp-spdrow" }, h("p", { class: "x-cp-fl", text: "Playback speed" }), spdSeg), legend);
     const el = h("div", { class: "x-cp-a3" }, view, strip, lv, scale, h("h3", { class: "x-cp-seph", text: "The distance between them" }), chart, sepNote, more);
-    let p = null, cg = null, t = 0, yaw = 0, pitch = 0, yaw0 = 0, fly = 1, flyRaf = 0, playing = false, raf = 0, lastNow = 0, Tp = 3, Tc = 1, Ts = 3, r0 = 0.01, stepDt = 0.02, Dnear = 10, bg = null, bgKey = "", W = 0, H = 0;
+    let p = null, cg = null, t = 0, yaw = 0, pitch = 0, yaw0 = 0, fly = 1, flyRaf = 0, playing = false, raf = 0, lastNow = 0, Tp = 3, Tc = 1, Ts = 3, r0 = 0.01, stepDt = 0.02, Dnear = 10, bg = null, tiny = null, bgKey = "", W = 0, H = 0, viewPending = false, pitch0 = 13 * RAD;
     const PITCH0 = 13 * RAD, dprOf = () => Math.min(2, devicePixelRatio || 1);
     const tOf = (u) => Tp * Math.sign(u) * Math.abs(u / 1000) ** 3, uOf = (s) => Math.sign(s) * Math.cbrt(Math.abs(s) / Tp) * 1000;
     const rate = (s) => speed === "auto" ? Math.min(1, r0 * cg.d(s) / p.miss) : Number(speed);
@@ -461,9 +520,9 @@ export async function mount(root) {
     const halo = (g, s, x, y, o = {}) => { g.font = `${o.bold ? "700 " : ""}${o.size || 11}px ${font()}`; g.textAlign = o.align || "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 4; g.strokeStyle = "rgba(2,3,5,.9)"; g.strokeText(s, x, y); g.fillStyle = o.color || "#cbd5e1"; g.fillText(s, x, y); };
     const pathTs = []; for (let s = -SPAN; s <= SPAN + 1e-9; s += (Math.abs(s) < 10 ? (Math.abs(s) < 2 ? 0.5 : 2) : 5)) pathTs.push(s);
 
-    function camera() {
-      const e = fly * fly * (3 - 2 * fly), D = Math.exp(lerp(Math.log(3.3 * (RE + cg.h0)), Math.log(Dnear), e)), pt = lerp(78 * RAD, pitch, e);
-      const yf = -Math.PI / 2, yw = yf + ((yaw - yf + Math.PI * 3) % TAU - Math.PI) * e;   // from far away north is up, as on the globe; it turns to the chosen angle on the way down
+    function camera(yawV = yaw, pitchV = pitch, flyV = fly) {
+      const e = flyV * flyV * (3 - 2 * flyV), D = Math.exp(lerp(Math.log(3.3 * (RE + cg.h0)), Math.log(Dnear), e)), pt = lerp(78 * RAD, pitchV, e);
+      const yf = -Math.PI / 2, yw = yf + ((yawV - yf + Math.PI * 3) % TAU - Math.PI) * e;   // from far away north is up, as on the globe; it turns to the chosen angle on the way down
       const dir = [Math.cos(pt) * Math.cos(yw), Math.cos(pt) * Math.sin(yw), Math.sin(pt)], pos = vmul(dir, D), f = vmul(dir, -1), r = vunit(vcross(f, [0, 0, 1])), u = vcross(r, f);
       return { pos, f, r, u, D, e, F: (H / 2) / Math.tan(25 * RAD), cx: W / 2, cy: H * lerp(0.5, 0.4, e) };
     }
@@ -471,8 +530,24 @@ export async function mount(root) {
     function earthBg(g, c) {
       const Cc = cg.C, o = vsub(c.pos, Cc), dc = vlen(o), nrm = vmul(o, 1 / dc), hp = RE * RE / dc, K = dc * dc - RE * RE, orr = vdot(o, c.r), near = 1;
       g.fillStyle = "#020305"; g.fillRect(0, 0, W, H);
-      g.fillStyle = "#0b1a2e";   // the ocean: for each row of the picture, the stretch where the line of sight meets the Earth
-      for (let y = 0; y < H; y++) { const A = vadd(vmul(c.f, c.F), vmul(c.u, c.cy - y - 0.5)), oA = vdot(o, A), AA = vdot(A, A), a = orr * orr - K, b = 2 * oA * orr, cc = oA * oA - AA * K, xs = [-c.cx, W - c.cx];
+      if (TEX) {   // the Earth picture: each pixel's line of sight met with the Earth (coarser while the camera moves)
+        const st = fly < 1 || drag ? 2 : 1, tw = Math.ceil(W / st), th = Math.ceil(H / st), Bq = cg.B;
+        if (!tiny) tiny = document.createElement("canvas"); if (tiny.width !== tw || tiny.height !== th) { tiny.width = tw; tiny.height = th; }
+        const tg = tiny.getContext("2d"), img = tg.createImageData(tw, th), px = img.data, col = [0, 0, 0];
+        for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) {
+          const x = (i + 0.5) * st - c.cx, y = c.cy - (j + 0.5) * st, k = (j * tw + i) * 4;
+          const d0 = c.f[0] * c.F + c.r[0] * x + c.u[0] * y, d1 = c.f[1] * c.F + c.r[1] * x + c.u[1] * y, d2 = c.f[2] * c.F + c.r[2] * x + c.u[2] * y;
+          const a = d0 * d0 + d1 * d1 + d2 * d2, b = 2 * (o[0] * d0 + o[1] * d1 + o[2] * d2), disc = b * b - 4 * a * K;
+          px[k + 3] = 255;
+          if (disc < 0) { px[k] = 2; px[k + 1] = 3; px[k + 2] = 5; continue; }
+          const tt = (-b - Math.sqrt(disc)) / (2 * a); if (tt <= 0) { px[k] = 2; px[k + 1] = 3; px[k + 2] = 5; continue; }
+          const q0 = o[0] + d0 * tt, q1 = o[1] + d1 * tt, q2 = o[2] + d2 * tt;
+          earthColour(TEX, (Bq.e[0] * q0 + Bq.n[0] * q1 + Bq.u[0] * q2) / RE, (Bq.e[1] * q0 + Bq.n[1] * q1 + Bq.u[1] * q2) / RE, (Bq.e[2] * q0 + Bq.n[2] * q1 + Bq.u[2] * q2) / RE, px, k);
+        }
+        tg.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(tiny, 0, 0, W, H);
+      }
+      g.fillStyle = "#0b1a2e";   // without the picture, the ocean: for each row of the picture, the stretch where the line of sight meets the Earth
+      if (!TEX) for (let y = 0; y < H; y++) { const A = vadd(vmul(c.f, c.F), vmul(c.u, c.cy - y - 0.5)), oA = vdot(o, A), AA = vdot(A, A), a = orr * orr - K, b = 2 * oA * orr, cc = oA * oA - AA * K, xs = [-c.cx, W - c.cx];
         if (Math.abs(a) > 1e-9) { const disc = b * b - 4 * a * cc; if (disc > 0) { const s = Math.sqrt(disc); xs.push((-b - s) / (2 * a), (-b + s) / (2 * a)); } } else if (Math.abs(b) > 1e-12) xs.push(-cc / b);
         const pts = xs.filter((x) => x >= -c.cx && x <= W - c.cx).sort((x, y2) => x - y2);
         for (let i = 0; i + 1 < pts.length; i++) { const xm = (pts[i] + pts[i + 1]) / 2; if (a * xm * xm + b * xm + cc >= 0 && oA + xm * orr < 0) g.fillRect(c.cx + pts[i], y, pts[i + 1] - pts[i], 1.05); } }
@@ -485,18 +560,46 @@ export async function mount(root) {
         return out; };
       const nearClip = (poly) => { const out = [], zf = (q) => vdot(vsub(q, c.pos), c.f) - near; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], za = zf(a), zb = zf(b); if (za >= 0) out.push(a); if ((za >= 0) !== (zb >= 0)) out.push(vadd(a, vmul(vsub(b, a), za / (za - zb)))); } return out; };
       g.fillStyle = "#2c3a4c"; g.strokeStyle = "rgba(160,180,205,.45)"; g.lineWidth = 0.7;
-      for (const rings of cg.land()) { g.beginPath(); let any = false;
+      if (!TEX) for (const rings of cg.land()) { g.beginPath(); let any = false;
         for (const rr of rings) { let poly = cap(rr); if (!poly || poly.length < 3) continue; poly = nearClip(poly); if (poly.length < 3) continue; any = true; poly.forEach((q, i) => { const s = prj(c, q); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); g.closePath(); }
         if (any) { g.fill("evenodd"); g.stroke(); } }
       const lines = (set, style, lw) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); for (const ln of set) { let on = false; for (const q of ln) { const ok = seen(q) && vdot(vsub(q, c.pos), c.f) > near; if (ok) { const s = prj(c, q); if (on) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); } on = ok; } } g.stroke(); };
-      lines(cg.grat(), "rgba(160,180,205,.13)", 0.6);
+      if (!TEX) lines(cg.grat(), "rgba(160,180,205,.13)", 0.6);
       const b1 = vunit(vcross(nrm, Math.abs(nrm[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), b2 = vcross(nrm, b1), limb = []; for (let i = 0; i <= 180; i++) { const a = i / 180 * TAU; limb.push(vadd(Hc, vadd(vmul(b1, Rh * Math.cos(a)), vmul(b2, Rh * Math.sin(a))))); }
       g.strokeStyle = "rgba(120,170,255,.7)"; g.lineWidth = 1.6; g.beginPath(); let on = false; for (const q of limb) { const ok = vdot(vsub(q, c.pos), c.f) > near; if (ok) { const s = prj(c, q); if (on) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); } on = ok; } g.stroke();
       [cg.pa, cg.pb].forEach((f, i) => lines([pathTs.map((s) => vadd(Cc, vmul(vunit(vsub(f(s), Cc)), RE)))], i ? "rgba(242,196,107,.35)" : "rgba(60,201,184,.35)", 1.2));
     }
     const horizonY = (c) => { const o = vsub(c.pos, cg.C), dip = Math.acos(Math.min(1, RE / vlen(o))), look = Math.asin(Math.max(-1, Math.min(1, -c.f[2]))); return Math.max(12, Math.min(H - 30, c.cy + c.F * Math.tan(dip - look) - 9)); };
+    // The opening view, worked out from the two objects' positions and motion alone (no randomness): the gap between
+    // them close to upright on screen but leaning (about 15 degrees off vertical), seen nearly side-on, the two paths
+    // clearly apart on screen, and the Earth in the lower part of the picture.
+    function bestView() {
+      const keepW = W, keepH = H; W = 400; H = 280;   // judged on a fixed frame, so the answer depends on the pass alone
+      try { return bestViewIn(); } finally { W = keepW; H = keepH; }
+    }
+    function bestViewIn() {
+      const a0 = cg.pa(0), b0 = cg.pb(0), g3 = vsub(b0, a0), gl3 = vlen(g3) || 1e-9;
+      const da = vunit(vsub(cg.pa(0.05), cg.pa(-0.05))), db = vunit(vsub(cg.pb(0.05), cg.pb(-0.05))), arm = Math.max(gl3, 0.05);
+      const sang = (c, q, dir) => { const A = prj(c, q), B2 = prj(c, vadd(q, vmul(dir, arm))); return Math.atan2(B2[1] - A[1], B2[0] - A[0]); };
+      const apart = (x, y) => { let d = Math.abs(x - y) % Math.PI; return Math.min(d, Math.PI - d) / RAD; };   // angle between two screen lines, 0 to 90
+      let best = null;
+      for (let pd = 8; pd <= 72; pd += 4) for (let yd = 0; yd < 360; yd += 4) {
+        const c = camera(yd * RAD, pd * RAD, 1), A = prj(c, a0), Bp = prj(c, b0);
+        if (A[2] <= 0 || Bp[2] <= 0) continue;
+        const gx = Bp[0] - A[0], gy = Bp[1] - A[1], tilt = Math.atan2(Math.abs(gx), Math.abs(gy)) / RAD;   // 0 = upright
+        const side = Math.hypot(gx, gy) / (c.F * gl3 / ((A[2] + Bp[2]) / 2));                                   // 1 = side-on
+        const ga = Math.atan2(gy, gx), pa = sang(c, a0, da), pb = sang(c, b0, db);
+        const hz = c.cy + c.F * Math.tan(Math.acos(Math.min(1, RE / vlen(vsub(c.pos, cg.C)))) - Math.asin(Math.max(-1, Math.min(1, -c.f[2]))));
+        let score = Math.abs(tilt - 15) + Math.max(0, 0.75 - side) * 120 + Math.max(0, 25 - apart(pa, pb)) * 1.5 + Math.max(0, 30 - Math.min(apart(pa, ga), apart(pb, ga))) * 1.5;
+        if (hz < 0.12 * H || hz > 0.62 * H) score += 40;   // the horizon in the upper half, Earth below
+        score += Math.abs(pd - 24) * 0.05;
+        if (!best || score < best.score - 1e-9) best = { score, yaw: yd * RAD, pitch: pd * RAD };
+      }
+      return best;
+    }
     function draw() {
       if (!p || !size()) return; view._w = W;
+      if (viewPending) { viewPending = false; const b = bestView(); if (b) { yaw0 = yaw = b.yaw; pitch0 = pitch = b.pitch; } }
       const c = camera(), dpr = dprOf(), key = [W, H, c.D.toFixed(3), yaw.toFixed(4), pitch.toFixed(4), fly.toFixed(4), p.i].join("|");
       if (key !== bgKey || !bg) { if (!bg) bg = document.createElement("canvas"); if (bg.width !== cvMain.width || bg.height !== cvMain.height) { bg.width = cvMain.width; bg.height = cvMain.height; }   // resize only when the size changes: a new backing store every frame of a flight piles up GPU work
         const bgc = bg.getContext("2d"); bgc.setTransform(dpr, 0, 0, dpr, 0, 0); earthBg(bgc, c); bgKey = key; }
@@ -570,17 +673,17 @@ export async function mount(root) {
       if (reduced()) { fly = target; redraw(); return; }
       const from = fly, T0 = performance.now(), dur = 2600 * Math.abs(target - from) + 1; const stepF = (now) => { if (!el.isConnected) return; const u = Math.min(1, (now - T0) / dur); fly = from + (target - from) * u; draw(); if (u < 1) flyRaf = requestAnimationFrame(stepF); }; flyRaf = requestAnimationFrame(stepF); }
     flyB.addEventListener("click", () => flyTo(fly > 0.5 ? 0 : 1));
-    resetB.addEventListener("click", () => { yaw = yaw0; pitch = PITCH0; if (fly < 1) flyTo(1); redraw(); say("View reset"); });
+    resetB.addEventListener("click", () => { yaw = yaw0; pitch = pitch0; if (fly < 1) flyTo(1); redraw(); say("View reset"); });
     let drag = null;
     cvMain.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; cvMain.setPointerCapture(e.pointerId); });
     cvMain.addEventListener("pointermove", (e) => { if (!drag) return; yaw = drag.yaw - (e.clientX - drag.x) * 0.01; pitch = Math.max(-4 * RAD, Math.min(86 * RAD, drag.pitch + (e.clientY - drag.y) * 0.008)); redraw(); });
-    const endDrag = () => { drag = null; }; cvMain.addEventListener("pointerup", endDrag); cvMain.addEventListener("pointercancel", endDrag);
+    const endDrag = () => { if (!drag) return; drag = null; bgKey = ""; redraw(); };   // the full-detail Earth once the view settles cvMain.addEventListener("pointerup", endDrag); cvMain.addEventListener("pointercancel", endDrag);
     cvMain.addEventListener("keydown", (e) => { const mv = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[e.key]; if (!mv) return; e.preventDefault(); yaw += mv[0]; pitch = Math.max(-4 * RAD, Math.min(86 * RAD, pitch + mv[1])); redraw(); });
     new ResizeObserver(() => { if (Math.round(mainBox.clientWidth) !== view._w) { draw(); drawSep(); place(); } }).observe(view);
     const show = (p2) => { stop(); cancelAnimationFrame(flyRaf); p = p2; cg = encounter(p); t = 0; slider.value = "0"; bgKey = "";
       const r = vsub(cg.pb(0), cg.pa(0)), rh = Math.hypot(r[0], r[1]);
-      yaw0 = yaw = (rh > 1e-6 ? Math.atan2(r[1], r[0]) + Math.PI / 2 : 0) + 22 * RAD; Dnear = Math.max(0.25, Math.min(70, p.miss * 5.5));   // opens with the gap lying across the view, turned a little
-      pitch = PITCH0;
+      yaw0 = yaw = (rh > 1e-6 ? Math.atan2(r[1], r[0]) + Math.PI / 2 : 0) + 22 * RAD; Dnear = Math.max(0.25, Math.min(70, p.miss * 5.5));
+      pitch0 = pitch = PITCH0; viewPending = true;   // replaced by bestView() at the first draw with a size
       const far = Math.min(8 * p.miss, 60); Tc = Math.max(0.05, Math.min(SPAN, Math.sqrt(Math.max(far * far - p.miss * p.miss, 1e-4)) / Math.max(p.vrel, 0.05))); Tp = Math.max(Tc, Math.min(SPAN, 3)); Ts = Tp;
       let acc = 0; const n = 400; for (let i = 0; i < n; i++) acc += p.miss / cg.d(-Tp + 2 * Tp * (i + 0.5) / n) * (2 * Tp / n); r0 = Math.min(1, acc / 10);   // Auto: the whole pass takes about 10 seconds, slowest at the closest moment
       stepDt = Number(Math.max(0.0001, 0.05 * p.miss / Math.max(p.vrel, 0.05)).toPrecision(1));
@@ -597,6 +700,7 @@ export async function mount(root) {
       fly = 1; flyB.textContent = "Back out to the globe";
       if (!reduced() && el.isConnected) { fly = 0; flyTo(1); }
       draw(); drawSep(); place(); };
-    return { el, show, stop, state: () => ({ t, fly, playing, speed, d0: p ? cg.d(0) : null }) };
+    const refresh = () => { bgKey = ""; if (p) { redraw(); miniGlobe(cvGlobe, 76, cg); } };
+    return { el, show, stop, refresh, state: () => ({ t, fly, playing, speed, d0: p ? cg.d(0) : null, yaw, pitch, earth: !!TEX }) };
   }
 }

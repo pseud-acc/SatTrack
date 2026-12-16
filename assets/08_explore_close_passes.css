@@ -30,6 +30,9 @@
 .x-cp-gl .cesium-widget, .x-cp-gl canvas { width: 100%; height: 100%; display: block; }
 .x-cp-gwait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: var(--muted); font-size: var(--st-fs-sm); padding: 20px; text-align: center; }
 .x-cp-gwait[hidden] { display: none; }
+.x-cp-gwait { flex-direction: column; gap: 8px; }
+.x-cp-gwait p { margin: 0; max-width: 46ch; }
+.x-cp-gwait .x-cp-btn { pointer-events: auto; }
 .x-cp-gov { position: absolute; z-index: 3; color: var(--st-fg); background: var(--st-glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   border: 1px solid var(--st-glass-line); border-radius: 8px;
   --fg: var(--st-fg); --muted: var(--st-glass-muted); --line: var(--st-glass-line); --control: var(--st-glass-control); --hover: var(--st-glass-hover); }
