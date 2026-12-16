@@ -50,11 +50,3 @@ SatTrack's ad-hoc seed (`pipeline/transform/seeds/manual_satellite_grouping.csv`
 {% docs tbl__sattrack__manual_operator_group %}
 SatTrack's ad-hoc operator seed (`pipeline/transform/seeds/manual_operator_group.csv`, D-061): one row per GCAT `UCode` that SatTrack regroups or names. GCAT's `UCode` (the "unified Org Code for all phases for this organization") stays the golden source for operator groups; the seed only joins one organisation's sites that GCAT lists apart (SpaceX/Seattle and SpaceX/McGregor into SpaceX) and gives a group its name where GCAT's current phase name is not the operator's own (OneWeb).
 {% enddocs %}
-
-{% docs src__orbit_history %}
-SatTrack's orbit history (D-087 part (a)): every element set Space-Track's **GP class** returns to a SatTrack run, kept once by `GP_ID`. GP lists only "the newest SGP4 keplerian element set for each man-made earth-orbiting object" ([Space-Track documentation](https://www.space-track.org/documentation)), so a set replaced between two runs is never seen. The permanent copy is the write-once Parquet store `orbit_history/` (S3); the warehouse holds its newest rows. Source: USSPACECOM via Space-Track.org.
-{% enddocs %}
-
-{% docs tbl__orbit_history__spacetrack_gp %}
-The element sets the runs of the last 2 days kept in the orbit-history store (`sattrack_ingest.orbit_history`): one row per `GP_ID` not kept before, the 18 GP fields D-087 keeps in Space-Track's names, typed, with `_run_id`, `flag_from_gp_history` (false: seen by a SatTrack run), `flag_without_checksum` (false: GP sets all carry checksums) and `_loaded_at`. Each row is also in that run's file `orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet`.
-{% enddocs %}

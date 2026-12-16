@@ -62,7 +62,7 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     for key, heading in (("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("operators", "Satellite operators"), ("countries", "Ownership by country"),
                          ("missions", "Satellites by mission"), ("orbits", "Orbits and altitudes"),
-                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries"),
+                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers"),
                          ("summary", "Explore the catalogue")):
         page.locator("#nav-explore").click()
         page.locator(f"#nav-explore-{key}").click()
@@ -76,6 +76,7 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     expect(page).to_have_url(re.compile(r"/explore/systems$"))
     expect(page.locator(".x-scard").first).to_be_visible(timeout=TIMEOUT)
     expect(page.locator(".x-pagefaq .x-qa").first).to_be_visible()
+    page.locator("#nav-site").click()                                 # FAQ and About are under Site info (look refresh)
     page.locator("#nav-faq").click()
     expect(page.locator(".x-thead")).to_have_count(8, timeout=TIMEOUT)   # eight topics since "Seeing satellites pass" (D-081)
     expect(page.locator(".x-qa:visible")).to_have_count(0)            # every topic starts closed
@@ -88,14 +89,53 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     assert page.locator(".x-ans:visible").count() == page.locator(".x-qa").count() > 20
     page.locator(".x-openall").click()
     expect(page.locator(".x-qa:visible")).to_have_count(0)
+    page.locator("#nav-data").click()                                 # Sources is under Data
     page.locator("#nav-sources").click()
     expect(page.locator("#sources-caution")).to_be_visible()
+    page.locator("#nav-site").click()
     page.locator("#nav-about").click()
     expect(page.locator("#about-creator")).to_contain_text("Francis Nwobu", timeout=TIMEOUT)
     expect(page.locator("#nav-about")).to_have_class(re.compile(r"\bactive\b"))
     page.locator("#about-sources").click()
     expect(page.locator("#sources-caution")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
+
+
+def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
+    """The look refresh's menus (owner's menu B, 12 Dec 2026), so none of their entries is a dead end: Fleets opens with
+    its first purpose unfolded, another purpose unfolds on a tap, a fleet opens the tracker filtered to it (the Filter
+    tab's badge counts the change) and the two "All ..." entries open their Explore views; Events opens both re-entry
+    pages; Tools opens Passes over me."""
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
+    page.locator("#nav-fleets").click()
+    first = page.locator("#nav-fleet-0-0")
+    expect(first).to_be_visible()
+    groups = page.locator(".st-fleet-group")
+    if groups.count() > 1:   # a folded purpose opens on a tap and shows its fleets
+        second = groups.nth(1)
+        expect(second.locator(".st-fleet").first).to_be_hidden()
+        second.locator("summary").click()
+        expect(second.locator(".st-fleet").first).to_be_visible()
+    href = first.get_attribute("href")
+    assert re.fullmatch(r"/sat_visualisation\?(constellation|system)=.+", href), href
+    first.click()
+    expect(page).to_have_url(re.compile(re.escape(href) + "$"))
+    wait_for_globe(page)
+    expect(page.locator("#panel-tab-badge")).to_be_visible(timeout=TIMEOUT)
+    for key, heading in (("fleets-constellations", "Satellite constellations"), ("fleets-systems", "Satellite systems")):
+        page.locator("#nav-fleets").click()
+        page.locator(f"#nav-{key}").click()
+        expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
+    for key, heading in (("events-soon", "forecasts"), ("events-history", "Re-entered objects")):
+        page.locator("#nav-events").click()
+        page.locator(f"#nav-{key}").click()
+        expect(page.locator(".x-ptitle")).to_contain_text(heading, timeout=TIMEOUT)
+    page.locator("#nav-tools").click()
+    page.locator("#nav-passes").click()
+    expect(page).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
+    # leaving the re-entered objects page can cut its globe's requests short: not a failure of the app
+    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
 
 
 def test_a_summary_link_opens_the_tracker_filtered(page, base_url):
@@ -108,6 +148,7 @@ def test_a_summary_link_opens_the_tracker_filtered(page, base_url):
     card.click()
     expect(page).to_have_url(re.compile(r"/sat_visualisation\?constellation="))
     wait_for_globe(page)
+    open_panel_tab(page, "filter")   # the chips are in the filter drawer (look refresh)
     expect(page.locator("#chip-constellation")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator("#chip-constellation-text")).to_contain_text(name)
     assert page.errors == []
@@ -197,8 +238,11 @@ def test_constellation_card_axis_labels_do_not_run_together_on_a_phone(browser, 
 
 
 def open_panel_tab(page, key):
-    """Show one of the panel's tabs (D-072): "filter", "colour" or "find" (the search)."""
-    page.locator(f"#panel-tab-{key}").click()
+    """Show one of the panel's tabs (D-072): "filter", "colour" or "find" (the search). Since the look refresh the tabs
+    are the tool rail's buttons and open the drawer; pressing the open tab's button again closes it, so it is pressed
+    only when its pane is not showing."""
+    if not page.locator(f"#panel-pane-{key}").is_visible():
+        page.locator(f"#panel-tab-{key}").click()
     expect(page.locator(f"#panel-pane-{key}")).to_be_visible(timeout=TIMEOUT)
 
 
@@ -210,6 +254,9 @@ def pick_satellite(page, satcat_id):
     row = page.locator(f'.st-search-row[data-id="{satcat_id}"]')
     expect(row).to_be_visible(timeout=TIMEOUT)
     row.click()
+    expect(page.locator("#sat-search-list")).to_be_hidden(timeout=TIMEOUT)   # picking closes the list
+    # the chips show on the Filter pane (look refresh): Find opens straight on the search
+    open_panel_tab(page, "filter")
     expect(page.locator("#chip-satcatid")).to_be_visible(timeout=TIMEOUT)
 
 
@@ -228,26 +275,14 @@ def test_home_leads_to_the_tracker(page, base_url):
     assert page.errors == []
 
 
-def test_tracker_opens_on_the_globe_showing_what_the_panel_counts(page, base_url):
-    """D-052: the globe is the tracker's view. The loading bar is in the page from the start and hides once the
-    satellites are placed; the globe shows as many objects as the panel counts (exact ids: tests/e2e/test_viewer.py)."""
-    page.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
-    expect(page.locator("#globe .sattrack-loading")).to_be_attached(timeout=TIMEOUT)
-    wait_for_globe(page)
-    expect(page.locator("#globe .sattrack-loading")).to_have_class(re.compile(r"\bis-done\b"), timeout=TIMEOUT)
-    for box, labels in (("#status-filter-checkbox", [START_STATUS]), ("#orbit-filter-checkbox", ORBIT_BUTTONS)):
-        for label in labels:
-            expect(page.locator(box).get_by_label(label, exact=True)).to_be_checked()
-    counted = int(page.locator("#filter-count .st-count-n").inner_text().replace(",", ""))
-    shown = page.evaluate("window.sattrackViewer.shownCount + window.sattrackViewer.hiddenFailed")
-    assert counted > 0 and shown == counted
-    expect(page.locator("#sat-viz-tabs .nav-link.active")).to_have_text("Globe")
-    assert page.get_by_role("tab", name="3D View").count() == 0   # the Plotly 3D view was removed (D-052)
-    assert page.errors == []
+# The tracker opening on the globe with as many objects as the panel counts (D-052) is checked in
+# tests/e2e/test_viewer.py::test_globe_opens_with_active_payloads_coloured_by_status, on the same cold load as its
+# exact ids (folded in 14 Dec 2026).
 
 
 def test_list_view_shows_the_selected_satellites(page, base_url, sample_df, t_ref):
     open_tracker(page, base_url)
+    open_panel_tab(page, "filter")
     page.get_by_role("tab", name="List", exact=True).click()
     rows = page.locator("#satellite-list tbody tr:has(td)")
     expect(rows.first).to_be_visible(timeout=TIMEOUT)
@@ -280,7 +315,7 @@ STYLE_PROBE = """() => ({
     font: getComputedStyle(document.body).fontFamily,
     bg: getComputedStyle(document.body).backgroundColor,
     bsVersion: getComputedStyle(document.documentElement).getPropertyValue('--bs-breakpoint-xxl').trim(),
-    fontLoaded: document.fonts.check('16px "Source Sans 3"'),
+    fontLoaded: document.fonts.check('16px "IBM Plex Sans"'),
 })"""
 
 
@@ -288,7 +323,7 @@ STYLE_PROBE = """() => ({
 def test_pages_use_only_the_self_hosted_design(page, base_url, path, ready):
     """3.12 (D-044): every stylesheet comes from the app itself (no CDN, no Google Fonts, no Font Awesome), Bootstrap 4
     and the Cyborg theme are gone (Bootstrap 5 defines --bs-breakpoint-xxl; 4 doesn't), and the page body uses the
-    tokens: Source Sans 3 on the navy page colour (--st-bg #0a1220)."""
+    tokens: IBM Plex Sans on the page colour (--st-bg #05070c; look refresh, D-090)."""
     page.goto(base_url + path, wait_until="domcontentloaded")
     if ready:
         expect(page.get_by_text(ready)).to_be_visible(timeout=TIMEOUT)
@@ -299,22 +334,27 @@ def test_pages_use_only_the_self_hosted_design(page, base_url, path, ready):
     assert probe["sheets"] and all(h.startswith(base_url) for h in probe["sheets"]), probe["sheets"]
     assert not [h for h in probe["sheets"] if "cyborg" in h.lower() or "font-awesome" in h.lower()]
     assert probe["bsVersion"] == "1400px"
-    assert probe["font"].startswith('"Source Sans 3"') and probe["fontLoaded"]
-    assert probe["bg"] == "rgb(10, 18, 32)"
+    assert probe["font"].startswith('"IBM Plex Sans"') and probe["fontLoaded"]
+    assert probe["bg"] == "rgb(5, 7, 12)"
     assert not [u for u in page.offsite if "fonts.g" in u or "cdnjs" in u or "jsdelivr" in u or "bootstrapcdn" in u]
     assert page.errors == []
 
 
-@pytest.mark.parametrize("orbit, name", list(zip(ORBIT_BUTTONS, ORBIT_NAMES)))
-def test_each_orbit_button_has_an_info_card_on_hover(page, base_url, orbit, name):
+def test_each_orbit_button_has_an_info_card_on_hover(page, base_url, subtests):
     """Owner, 26 Nov 2026: hovering an orbit button shows what that orbit class means; the button shows the
-    abbreviation and the card names the class in full with it (D-067, owner's option a, 30 Nov 2026)."""
+    abbreviation and the card names the class in full with it (D-067, owner's option a, 30 Nov 2026). One page for
+    all five buttons (14 Dec 2026), each reported on its own: the pointer leaves and the card hides between them."""
     open_tracker(page, base_url)
-    page.locator("#orbit-filter-checkbox").get_by_text(orbit, exact=True).hover()
+    open_panel_tab(page, "filter")
     card = page.get_by_role("tooltip")
-    expect(card).to_be_visible(timeout=TIMEOUT)
-    expect(card).to_contain_text(f"{name} ({orbit})")
-    expect(card).to_contain_text("Height: ")                    # indicative height (owner, 26 Nov 2026)
+    for orbit, name in zip(ORBIT_BUTTONS, ORBIT_NAMES):
+        with subtests.test(orbit=orbit):
+            page.mouse.move(0, 0)
+            expect(card).to_have_count(0, timeout=TIMEOUT)
+            page.locator("#orbit-filter-checkbox").get_by_text(orbit, exact=True).hover()
+            expect(card).to_be_visible(timeout=TIMEOUT)
+            expect(card).to_contain_text(f"{name} ({orbit})")
+            expect(card).to_contain_text("Height: ")                    # indicative height (owner, 26 Nov 2026)
     assert page.errors == []
 
 
@@ -342,9 +382,7 @@ def test_orbit_control_is_one_row_as_tall_as_status_with_no_label_cut(browser, b
         pg = context.new_page()
         pg.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
         wait_for_globe(pg)
-        if phone:
-            pg.locator("#toggle-filters").click()
-            expect(pg.locator("#filter-collapse")).to_have_class(re.compile(r"(^|\s)show(\s|$)"), timeout=TIMEOUT)
+        open_panel_tab(pg, "filter")   # the tool rail's Filter opens the drawer (look refresh), on a phone too
         expect(pg.locator("#orbit-filter-checkbox")).to_be_visible(timeout=TIMEOUT)
         status, orbit = pg.evaluate(SEGMENT_PROBE)
         assert status["id"] == "status-filter-checkbox" and orbit["id"] == "orbit-filter-checkbox"
@@ -364,6 +402,7 @@ def test_open_owner_list_stays_inside_the_panel(page, base_url, sample_df):
     now as wide as its dropdown and long names wrap, so even the longest owner in the data fits."""
     longest = max(sample_df.Owner.dropna().unique(), key=len)
     open_tracker(page, base_url)
+    open_panel_tab(page, "filter")
     page.locator("#more-owner summary").click()
     page.locator("#owner-filter-multi-dropdown").click()
     search = page.locator(".dash-dropdown-content .dash-dropdown-search")
@@ -491,9 +530,10 @@ def test_filters_open_on_a_phone_without_a_server_request(browser, base_url):
         open_tracker(page, base_url)
         sent = []
         page.on("request", lambda r: sent.append(r.url) if "_dash-update-component" in r.url else None)
-        expect(page.locator("#filter-collapse")).not_to_have_class(re.compile(r"\bshow\b"))
-        page.locator("#toggle-filters").click()
-        expect(page.locator("#filter-collapse")).to_have_class(re.compile(r"\bshow\b"), timeout=TIMEOUT)
+        # since the look refresh the tool rail's Filter button opens the drawer (assets/11_rail.js, in the browser)
+        expect(page.locator("#panel-pane-filter")).to_be_hidden()
+        page.locator("#panel-tab-filter").click()
+        expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=TIMEOUT)
         page.wait_for_timeout(500)
         assert sent == [], f"opening Filters called the server: {sent}"
     finally:
@@ -504,6 +544,7 @@ def test_orbit_info_icon_is_a_short_explainer(page, base_url):
     """Owner, 27 Nov 2026: the (i) card repeated the buttons' definitions. It explains orbit types in a line and
     points to the buttons' own cards."""
     open_tracker(page, base_url)
+    open_panel_tab(page, "filter")
     page.locator("#orbit-info-icon").hover()
     card = page.get_by_role("tooltip")
     expect(card).to_be_visible(timeout=TIMEOUT)

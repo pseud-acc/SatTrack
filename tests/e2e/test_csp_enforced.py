@@ -79,8 +79,5 @@ def test_passes_page_with_no_csp_violation(page, base_url):
     assert_clean(page, response)
 
 
-def test_satellite_page_with_no_csp_violation(page, base_url):
-    rec, _ = with_details("PAYLOAD")
-    response = open_page(page, base_url, f"/satellite/{rec['satcat_id']}")
-    settle(page)
-    assert_clean(page, response)
+# The satellite page's CSP check runs in tests/e2e/test_satellite_page.py::test_copy_link_and_copy_citation, on the
+# same URL after it has pressed both copy buttons (folded in 14 Dec 2026).

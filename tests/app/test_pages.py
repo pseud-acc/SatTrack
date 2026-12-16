@@ -159,7 +159,8 @@ def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
 
 def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_sources(callbacks):
     """D-071 (owner, 1 Dec 2026): the creator's name and role only (no picture, no LinkedIn or email); the repo and
-    its issues; one line pointing to Sources instead of repeating the credits and the caution."""
+    its issues. Look refresh (owner, 12 Dec 2026): a short credits line, the publishers' own attribution lines, that
+    links to Sources for the full credits, licences and the caution (the caution itself stays on Sources)."""
     tree = page(callbacks, "/about")
     assert text(by_id(tree, "about-creator")) == "Francis Nwobu Creator and maintainer"
     assert by_id(tree, "about-repo")["props"]["href"] == "https://github.com/pseud-acc/SatTrack"
@@ -170,8 +171,13 @@ def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_source
                                           "https://github.com/pseud-acc/SatTrack/blob/main/LICENSE",
                                           "https://github.com/pseud-acc/SatTrack"])
     whole = text(tree)
-    for repeated in ("USSPACECOM", "CC BY", "conjunction", "linkedin", "@"):
+    for repeated in ("conjunction", "linkedin", "@"):
         assert repeated.lower() not in whole.lower(), repeated
+    credits = text(by_id(tree, "about-credits"))
+    for credit in ("USSPACECOM via Space-Track.org", "GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                   "CelesTrak (Dr T.S. Kelso)", "NASA/Goddard Space Flight Center Scientific Visualization Studio",
+                   "NASA Earth Observatory, Black Marble 2016"):
+        assert credit in credits, credit
     assert not [n for n in walk(tree) if n.get("type") == "Img"]
 
 

@@ -11,6 +11,7 @@ and object_detail datasets in headless Chromium.
 - Every visible control in the panel does something (no dead controls).
 """
 import gzip
+import importlib
 import json
 import math
 from datetime import datetime, timezone
@@ -19,7 +20,9 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.test_viewer import open_viewer, sample_records, wait_until, check_security
+from tests.e2e.test_explore_reentries import LABELS_FIT, VALUES_WRAP_AT_SPACES
+
+from tests.e2e.test_viewer import open_viewer, sample_records, settle, wait_until, check_security
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DETAIL = REPO_ROOT / "tests" / "app_data" / "object_detail.json.gz"
@@ -41,15 +44,24 @@ def click_a_shown_object(page, prefer=None):
         if not pos or not (5 < pos["x"] < box["width"] - 5 and 5 < pos["y"] < box["height"] - 5):
             continue
         page.mouse.click(box["x"] + pos["x"], box["y"] + pos["y"])
-        page.wait_for_timeout(300)
-        sel = page.evaluate("window.sattrackViewer.selection")
-        if sel:
-            return sel["satcat_id"]
+        for _ in range(6):   # up to 300 ms for the selection, as the fixed wait was, returning as soon as it is there
+            page.wait_for_timeout(50)
+            sel = page.evaluate("window.sattrackViewer.selection")
+            if sel:
+                return sel["satcat_id"]
     raise AssertionError("no shown object could be clicked")
 
 
 def wait_detail(page):
     wait_until(page, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.detail")
+
+
+def open_more(page):
+    """Card A (owner's pick, 13 Dec 2026): Only this, Link, Cite, Page and Passes over me sit in the list the card's
+    More cell opens. Opens it unless it is open already (More toggles)."""
+    if page.locator("#sattrack-select-later").is_hidden():
+        page.locator("#sattrack-select-more").click()
+    expect(page.locator("#sattrack-select-later")).to_be_visible()
 
 
 def test_click_selects_and_the_panel_shows_the_headline_and_sources(page, viewer_url):
@@ -111,9 +123,12 @@ def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
     wait_detail(page)
     panel = page.locator("#sattrack-select")
     expect(panel.locator(".sattrack-select-desc")).to_contain_text(det["operator_group_name"])
-    facts = panel.locator(".sattrack-select-facts")
-    expect(facts).to_contain_text(det["operator_group_name"])       # Operator: grouped
-    expect(facts).to_contain_text(det["owner_org_names"][0])        # Owner: GCAT's own name
+    expect(panel.locator(".sattrack-select-facts")).to_contain_text(det["owner_org_names"][0])   # Owner: GCAT's own name
+    # card A: the Operator line is in Organisations (the default card shows four rows)
+    orgs = panel.locator("#sattrack-select-sec-organisations")
+    if orgs.get_attribute("open") is None:
+        orgs.locator("summary").click()
+    expect(orgs.locator("dl")).to_contain_text(det["operator_group_name"])   # Operator: grouped
     assert page.errors == []
 
 
@@ -174,7 +189,10 @@ def test_live_height_speed_and_longitude_match_python_sgp4(page, viewer_url):
     if picks[1]["orbit_class"] == "GEO":   # the geostationary object's panel says where it sits
         page.evaluate(f"window.sattrackViewer.selectSatcat({picks[1]['satcat_id']})")
         wait_until(page, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
-        expect(page.locator("#sattrack-select .sattrack-select-facts")).to_contain_text("Over")
+        orbit = page.locator("#sattrack-select-sec-orbit")   # card A: under Orbit, with the speed
+        if orbit.get_attribute("open") is None:
+            orbit.locator("summary").click()
+        expect(orbit.locator("dl")).to_contain_text("Over")
     assert page.errors == []
 
 
@@ -226,6 +244,7 @@ def test_link_and_cite_copy_text(page, viewer_url):
     open_viewer(page, viewer_url)
     satcat_id = click_a_shown_object(page)
     wait_detail(page)
+    open_more(page)
     page.locator("#sattrack-select-link").click()
     wait_until(page, "() => window.sattrackViewer.copied && window.sattrackViewer.copied.key === 'link'")
     copied = page.evaluate("window.sattrackViewer.copied")
@@ -245,6 +264,7 @@ def test_a_copied_link_opens_the_tracker_with_that_object_selected(page, viewer_
     open_viewer(page, viewer_url)
     satcat_id = click_a_shown_object(page)
     wait_detail(page)
+    open_more(page)
     page.locator("#sattrack-select-link").click()
     wait_until(page, "() => window.sattrackViewer.copied && window.sattrackViewer.copied.key === 'link'")
     link = page.evaluate("window.sattrackViewer.copied.text")
@@ -324,6 +344,7 @@ def test_the_search_list_follows_the_filters_and_typing_finds_the_rest(page, vie
 def test_browsing_shows_groups_and_jumps_to_debris(page, viewer_url):
     """Owner's option A: headings with counts in the list's order, and links that jump to each group."""
     open_viewer(page, viewer_url)
+    page.locator("#panel-tab-filter").click()                         # the rail opens the filters (look refresh)
     page.locator(".st-junk-switch input").click()                     # payloads, rocket bodies and debris
     wait_until(page, "() => window.sattrackViewer.filterChanges > 0")
     matched = set(page.evaluate("[...window.sattrackViewer.matchedIds()]"))
@@ -375,19 +396,8 @@ def test_minimise_keeps_the_selection_and_the_pill_brings_it_back(page, viewer_u
     assert page.errors == []
 
 
-def test_orbit_names_match_the_filter_panel_and_the_contract():
-    """The panel's full names are the app's (helper__app_data.ORBIT_NAMES), keyed by the five codes the objects
-    contract allows (D-067); its geostationary code is one of them."""
-    import re
-    from app.helper.helper__app_data import ORBIT_NAMES
-    js = (REPO_ROOT / "static" / "viewer" / "selection.js").read_text(encoding="utf-8")
-    block = js[js.index("export const ORBIT_NAMES"):].split("};", 1)[0]
-    assert dict(re.findall(r'(\w+): "([^"]+)"', block)) == ORBIT_NAMES
-    contract = json.loads((REPO_ROOT / "app" / "contracts" / "objects.schema.json").read_text(encoding="utf-8"))
-    classes = contract["$defs"]["record"]["properties"]["orbit_class"]["anyOf"][0]["enum"]
-    assert list(ORBIT_NAMES) == classes
-    assert re.search(r'export const GEOSTATIONARY = "([^"]+)"', js).group(1) == "GEO"
-    assert "HEO" not in ORBIT_NAMES   # never the bare acronym (owner, 30 Nov 2026)
+# test_orbit_names_match_the_filter_panel_and_the_contract (a file check, no browser) is in tests/app/test_orbit_classes.py
+# since 14 Dec 2026.
 
 
 def test_the_orbit_section_names_the_shape_only_when_it_applies(page, viewer_url):
@@ -442,10 +452,9 @@ def test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view(bro
         wait_until(pg, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
         panel = pg.locator("#sattrack-select")
         globe, box = pg.locator("#globe").bounding_box(), panel.bounding_box()
-        # at the bottom of the globe's canvas: since D-065 the time bar has its own strip under the canvas (inside
-        # #globe), and the card sits on top of the bar, never over it
-        bar = pg.locator("#sattrack-timebar").bounding_box()
-        assert box["width"] >= globe["width"] - 2 and bar["y"] - 40 < box["y"] + box["height"] <= bar["y"] + 1
+        # a sheet at the very bottom of the screen, the full width (look refresh: it lies over the time bar while open;
+        # the pill gives the bar back, tests/e2e/test_timebar.py)
+        assert box["width"] >= globe["width"] - 2 and abs(box["y"] + box["height"] - 844) <= 1
         assert box["height"] < globe["height"] * 0.3                    # small: the globe stays visible
         expect(pg.locator(".sattrack-select-peek-live")).to_contain_text(" km · LEO · ")
         expect(pg.locator(".sattrack-select-facts")).to_be_hidden()
@@ -453,9 +462,12 @@ def test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view(bro
         expect(pg.locator(".sattrack-select-facts")).to_be_visible()
         expect(pg.locator(".sattrack-select-facts")).to_contain_text("Low Earth orbit (LEO)")
         pg.locator("#sattrack-select-sec-orbit summary").tap()
-        pg.evaluate("const p = document.getElementById('sattrack-select'); p.scrollTop = p.scrollHeight")
+        # card A: the details scroll between the header and the footer, which both stay in place
+        pg.evaluate("const b = document.querySelector('.sattrack-select-body'); b.scrollTop = b.scrollHeight")
         assert abs(pg.locator(".sattrack-select-top").bounding_box()["y"] - panel.bounding_box()["y"]) < 3
-        pg.evaluate("document.getElementById('sattrack-select').scrollTop = 0")
+        foot, pb = pg.locator(".sattrack-select-foot").bounding_box(), panel.bounding_box()
+        assert abs(foot["y"] + foot["height"] - (pb["y"] + pb["height"])) < 3
+        pg.evaluate("document.querySelector('.sattrack-select-body').scrollTop = 0")
         drag(pg, 120)                                                  # expanded -> small
         assert pg.evaluate("window.sattrackViewer.selectionExpanded") is False
         drag(pg, -120)                                                 # small -> expanded
@@ -493,13 +505,14 @@ def test_on_phones_the_open_card_scrolls_from_its_name_too(browser, viewer_url):
         pg.locator("#sattrack-select-expand").tap()
         wait_until(pg, "() => window.sattrackViewer.selectionExpanded === true")
         pg.wait_for_timeout(300)
-        room = pg.evaluate("(p => p.scrollHeight - p.clientHeight)(document.getElementById('sattrack-select'))")
+        # card A: the details scroll between the fixed header and footer (.sattrack-select-body)
+        room = pg.evaluate("(p => p.scrollHeight - p.clientHeight)(document.querySelector('.sattrack-select-body'))")
         assert room > 40                                                       # there is more to scroll to
         head = pg.locator("#sattrack-select .sattrack-select-head").bounding_box()
         swipe(pg, head["x"] + 60, head["y"] + head["height"] / 2, head["y"] - 200)
-        assert pg.evaluate("document.getElementById('sattrack-select').scrollTop") > 40
+        assert pg.evaluate("document.querySelector('.sattrack-select-body').scrollTop") > 40
         assert pg.evaluate("window.sattrackViewer.selectionExpanded") is True
-        pg.evaluate("document.getElementById('sattrack-select').scrollTop = 0")
+        pg.evaluate("document.querySelector('.sattrack-select-body').scrollTop = 0")
         bar = pg.locator("#sattrack-select .sattrack-select-handle").bounding_box()
         swipe(pg, bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2, bar["y"] + 160)
         assert pg.evaluate("window.sattrackViewer.selectionExpanded") is False
@@ -514,6 +527,7 @@ def test_the_page_link_opens_the_selected_objects_page(page, viewer_url):
     sid = page.evaluate("window.sattrackViewer.shownIds()[0]")
     rec = next(r for r in sample_records()["records"] if r["satcat_id"] == sid)
     page.evaluate(f"window.sattrackViewer.selectSatcat({sid})")
+    open_more(page)
     link = page.locator("#sattrack-select-page")
     expect(link).to_be_visible()
     expect(link).to_have_attribute("href", f"/satellite/{sid}")
@@ -532,9 +546,10 @@ def test_passes_over_me_links_to_the_passes_page_with_the_satellite_only(page, v
     open_viewer(page, viewer_url)
     first, second = page.evaluate("window.sattrackViewer.shownIds().slice(0, 2)")
     page.evaluate(f"window.sattrackViewer.selectSatcat({first})")
+    open_more(page)
     link = page.locator("#sattrack-select-passes")
     expect(link).to_be_visible()
-    assert link.inner_text() == "Passes over me" and link.get_attribute("href") == f"/passes?sat={first}"
+    assert link.locator(".sattrack-select-al").inner_text() == "Passes over me" and link.get_attribute("href") == f"/passes?sat={first}"
     page.evaluate(f"window.sattrackViewer.selectSatcat({second})")
     expect(link).to_have_attribute("href", f"/passes?sat={second}")   # it follows the selection
 
@@ -548,6 +563,7 @@ PANEL_CONTROLS = {
     "sattrack-select-ground": "test_toggles_draw_the_orbit_and_ground_track_and_follow_moves_the_camera",
     "sattrack-select-follow": "test_toggles_draw_the_orbit_and_ground_track_and_follow_moves_the_camera",
     "sattrack-select-solo": "test_only_this_hides_every_other_object_until_it_is_switched_off",
+    "sattrack-select-more": "test_the_card_footer_keeps_four_equal_cells_inside_the_card_and_more_opens_its_list",
     "sattrack-select-link": "test_link_and_cite_copy_text",
     "sattrack-select-cite": "test_link_and_cite_copy_text",
     "sattrack-select-page": "test_the_page_link_opens_the_selected_objects_page",
@@ -557,6 +573,7 @@ PANEL_CONTROLS = {
 OTHER_CONTROLS = {
     "sattrack-select-pill": "test_minimise_keeps_the_selection_and_the_pill_brings_it_back",
     "sattrack-select-expand": "test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view",
+    "sattrack-select-showall": "test_only_this_hides_every_other_object_until_it_is_switched_off",   # only while Only this is on
 }
 
 
@@ -567,6 +584,7 @@ def test_every_panel_control_has_an_effect_check(page, base_url):
     sid = page.evaluate("window.sattrackViewer.shownIds()[0]")
     page.evaluate(f"window.sattrackViewer.selectSatcat({sid})")
     expect(page.locator("#sattrack-select")).to_be_visible()
+    open_more(page)   # the four actions in the More list count as visible controls too (card A)
     seen = set(page.evaluate("""() => [...document.querySelectorAll('#sattrack-select button, #sattrack-select details, #sattrack-select a')]
         .filter(e => e.getBoundingClientRect().width > 0)
         .map(e => e.id.startsWith('sattrack-select-sec-') ? 'sattrack-select-sections' : e.id)"""))
@@ -575,23 +593,26 @@ def test_every_panel_control_has_an_effect_check(page, base_url):
 
 
 def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
-    """Owner, 28 Nov 2026: Full screen makes the tracker fill the window; Filters opens the panel as a drawer below the
-    map tools (in the view tabs' row since D-079), and its controls still drive the globe; Esc closes the drawer, then
-    leaves full screen."""
+    """Owner, 28 Nov 2026: Full screen makes the tracker fill the window; the filters open as a drawer whose controls
+    still drive the globe; Esc closes the drawer, then leaves full screen. Since the look refresh the tool rail opens the
+    drawer in full screen too (no separate Filters button), and the drawer sits beside the rail, clear of the map tools."""
     open_viewer(page, viewer_url)
     vp = page.viewport_size
-    expect(page.locator("#sattrack-filters-drawer")).to_be_hidden()        # only offered in full screen
+    expect(page.locator("#sattrack-filters-drawer")).to_be_hidden()        # replaced by the rail (look refresh)
     page.locator("#sattrack-fullscreen").click()
     expect(page.locator("#sattrack-fullscreen")).to_have_attribute("aria-pressed", "true")
-    page.wait_for_timeout(500)
+    settle(page, "JSON.stringify(document.getElementById('globe').getBoundingClientRect())", timeout_ms=2000)   # was 500 ms
     globe = page.locator("#globe").bounding_box()
     assert globe["width"] >= vp["width"] - 2 and globe["height"] >= vp["height"] - 60
     expect(page.locator(".st-panel-col")).to_be_hidden()
-    page.locator("#sattrack-filters-drawer").click()
+    expect(page.locator("#sattrack-filters-drawer")).to_be_hidden()
+    page.locator("#panel-tab-filter").click()
     drawer = page.locator(".st-panel-col")
     expect(drawer).to_be_visible()
-    tools = page.locator("#sattrack-fullscreen").bounding_box()
-    assert drawer.bounding_box()["y"] >= tools["y"] + tools["height"]     # the tools row stays reachable above it
+    d, tools = drawer.bounding_box(), page.locator("#sattrack-fullscreen").bounding_box()
+    overlap = not (d["x"] + d["width"] <= tools["x"] or tools["x"] + tools["width"] <= d["x"]
+                   or d["y"] + d["height"] <= tools["y"] or tools["y"] + tools["height"] <= d["y"])
+    assert not overlap, (d, tools)                                         # the map tools stay reachable
     changes = page.evaluate("window.sattrackViewer.filterChanges")
     drawer.locator("#type-filter-checkbox").get_by_text("Debris", exact=True).click()
     wait_until(page, f"() => window.sattrackViewer.filterChanges > {changes}")
@@ -600,7 +621,7 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     assert page.evaluate("window.sattrackViewer.fullWindow") is True
     page.keyboard.press("Escape")
     assert page.evaluate("window.sattrackViewer.fullWindow") is False
-    expect(page.locator(".st-panel-col")).to_be_visible()
+    expect(page.locator("#tool-rail")).to_be_visible()                     # back on the page, the rail still there
     page.locator("#sattrack-fullscreen").click()
     wait_until(page, "() => window.sattrackViewer.fullWindow === true")
     page.wait_for_timeout(500)                                             # the browser's own full screen settles
@@ -612,20 +633,23 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
 
 
 def test_full_screen_on_a_phone_opens_the_drawer_unfolded(browser, viewer_url):
+    """In full screen on a phone the rail's Filter opens the bottom sheet with the filters showing (no fold to open);
+    one box only, and the sheet's head (its name, More and Close) stays at the top while the sheet scrolls."""
     context, pg = phone(browser)
     try:
         open_viewer(pg, viewer_url)
         pg.locator("#sattrack-fullscreen").tap()
-        pg.locator("#sattrack-filters-drawer").tap()
-        expect(pg.locator("#type-filter-checkbox")).to_be_visible()     # the panel's own fold opened for it
-        # one box only (no second border, no gap under the card), and "Filters" with its fold button stays at the
-        # top while the drawer scrolls (owner, 28 Nov 2026)
-        assert pg.evaluate("getComputedStyle(document.querySelector('.st-panel-col')).borderTopWidth") == "0px"
+        wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
+        pg.locator("#panel-tab-filter").tap()
+        expect(pg.locator("#type-filter-checkbox")).to_be_visible()
         assert pg.evaluate("getComputedStyle(document.querySelector('.st-panel')).marginBottom") == "0px"
+        pg.locator("#drawer-size").tap()
         pg.evaluate("document.querySelector('.st-panel-col').scrollTop = 400")
-        head, col = pg.locator(".st-panel-head").bounding_box(), pg.locator(".st-panel-col").bounding_box()
+        pg.wait_for_timeout(200)
+        assert pg.evaluate("document.querySelector('.st-panel-col').scrollTop") > 0
+        head, col = pg.locator("#drawer-head").bounding_box(), pg.locator(".st-panel-col").bounding_box()
         assert abs(head["y"] - col["y"]) < 3
-        expect(pg.locator("#toggle-filters")).to_be_visible()
+        expect(pg.locator("#sheet-done")).to_be_visible()
         assert pg.errors == []
     finally:
         context.close()
@@ -670,7 +694,30 @@ GLOBE_CONTROLS = {
     "sattrack-zoom-out": "test_zoom_buttons_move_the_camera_in_and_out",
     "sattrack-reset-view": "test_reset_view_returns_to_the_whole_earth_and_stops_follow",
     "sattrack-fullscreen": "test_full_screen_fills_the_window_with_a_filter_drawer",
+    "sattrack-key-toggle": "test_the_colour_keys_title_folds_it_and_opens_it_again",
+    # the (i) in the view strip (look refresh, owner's sources-placement B): opens Sources and credits; x, Esc and a
+    # press outside close it
+    "sattrack-sources-btn": "test_viewer.test_credits_replace_cesiums",
 }
+
+
+def test_the_colour_keys_title_folds_it_and_opens_it_again(page, viewer_url):
+    """Look refresh: the colour key's title is a button that folds the key to its one line and opens it again; its
+    state is announced (aria-expanded). Coloured by type, so the key has several rows to hide."""
+    page.goto(viewer_url + "/sat_visualisation?colour=type", wait_until="domcontentloaded")
+    wait_until(page, "() => window.sattrackViewer && window.sattrackViewer.ready")
+    wait_until(page, "() => window.sattrackViewer.legend && window.sattrackViewer.legend.mode === 'type'")
+    toggle, rows = page.locator("#sattrack-key-toggle"), page.locator("#sattrack-key .st-key-row")
+    expect(toggle).to_have_attribute("aria-expanded", "true")              # open to start with on a laptop
+    expect(rows.first).to_be_visible()
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(rows.first).to_be_hidden()
+    expect(toggle).to_be_visible()                                         # the title stays, to open it again
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(rows.first).to_be_visible()
+    assert page.errors == []
 
 
 def test_every_globe_control_has_an_effect_check(page, base_url):
@@ -683,7 +730,9 @@ def test_every_globe_control_has_an_effect_check(page, base_url):
                      && e.getBoundingClientRect().width > 0)
         .map(e => e.id)"""))
     assert seen == set(GLOBE_CONTROLS)
-    assert all(name in globals() for name in GLOBE_CONTROLS.values())
+    for name in GLOBE_CONTROLS.values():        # a test here, or "module.test" for one in another file of tests/e2e
+        module, _, test = name.rpartition(".")
+        assert callable(getattr(importlib.import_module(f"tests.e2e.{module}"), test) if module else globals().get(test)), name
 
 
 def point_at_a_shown_object(page):
@@ -910,30 +959,49 @@ def test_on_a_phone_the_flat_map_fills_the_viewer_and_stops_at_the_poles(browser
 
 def test_only_this_hides_every_other_object_until_it_is_switched_off(page, viewer_url):
     """Owner, 6 Dec 2026: one satellite "without all the noise". Only this hides the rest and shows the ground track;
-    picking another object shows only that one; switching it off, or closing the card, brings the others back."""
+    picking another object shows only that one; switching it off, or closing the card, brings the others back. Card A
+    (13 Dec 2026): Only this is a checkable item in More (aria-checked), and while it is on a line above the footer
+    says so, whose Show all switches it off."""
     open_viewer(page, viewer_url)
     shown = page.evaluate("window.sattrackViewer.shownIds()")
     first, second = shown[0], shown[1]
+    solo, strip = page.locator("#sattrack-select-solo"), page.locator("#sattrack-select-solostrip")
+
+    def tap_solo():
+        open_more(page)
+        solo.click()
+
     for mode in ("3d", "2d"):
         if mode == "2d":
             to_view(page, "2d")
         select(page, first)
-        page.locator("#sattrack-select-solo").click()
-        expect(page.locator("#sattrack-select-solo")).to_have_attribute("aria-pressed", "true")
+        expect(strip).to_be_hidden()
+        tap_solo()
+        expect(solo).to_have_attribute("aria-checked", "true")
+        expect(strip).to_be_visible()
+        expect(strip).to_contain_text("Only this object is shown on the globe")
         wait_until(page, f"() => JSON.stringify(window.sattrackViewer.shownIds()) === '[{first}]'")
         expect(page.locator("#sattrack-select-ground")).to_have_attribute("aria-pressed", "true")
         wait_until(page, "() => (window.sattrackViewer.selectionLines || []).some(l => l.kind === 'ground')")
         assert page.evaluate("window.sattrackViewer.shownCount") == 1
+        page.keyboard.press("Escape") if not page.locator("#sattrack-select-later").is_hidden() else None
         select(page, second)
         wait_until(page, f"() => JSON.stringify(window.sattrackViewer.shownIds()) === '[{second}]'")
-        page.locator("#sattrack-select-solo").click()
+        page.locator("#sattrack-select-showall").click()                          # the strip's way back
         wait_until(page, f"() => window.sattrackViewer.shownIds().length === {len(shown)}")
-        page.locator("#sattrack-select-solo").click()
+        expect(strip).to_be_hidden()
+        expect(solo).to_have_attribute("aria-checked", "false")
+        tap_solo()
+        wait_until(page, "() => window.sattrackViewer.shownIds().length === 1")
+        tap_solo()                                                                 # off again from More
+        wait_until(page, f"() => window.sattrackViewer.shownIds().length === {len(shown)}")
+        tap_solo()
         wait_until(page, "() => window.sattrackViewer.shownIds().length === 1")
         page.locator("#sattrack-select-close").click()
         wait_until(page, f"() => window.sattrackViewer.shownIds().length === {len(shown)}")
         select(page, first)
-        expect(page.locator("#sattrack-select-solo")).to_have_attribute("aria-pressed", "false")
+        expect(solo).to_have_attribute("aria-checked", "false")
+        expect(strip).to_be_hidden()
         expect(page.locator("#sattrack-select-ground")).to_have_attribute("aria-pressed", "false")
         assert page.evaluate("window.sattrackViewer.selectionLines || []") == []
         page.locator("#sattrack-select-close").click()
@@ -966,3 +1034,160 @@ def test_the_name_is_drawn_whole_beside_the_object_on_the_flat_map(page, viewer_
     to_view(page, "3d")
     expect(name).to_be_hidden()
     assert page.errors == []
+
+
+# 412 x 915 and the 740 x 360 landscape phone came with the More list's checks (from test_floating_no_overlap.py, 14 Dec 2026)
+TOOLBAR_SIZES = [((1366, 768), 1, False), ((1366, 768), 1, True), ((1024, 768), 1, False), ((600, 800), 1, False),
+                 ((412, 915), 1, False), ((390, 844), 1, False), ((360, 800), 1, False), ((360, 800), 1.15, False),
+                 ((740, 360), 1, False)]
+# The sizes the rows-wrap checks run at (its own test until 14 Dec 2026, now on the footer test's load)
+WRAP_SIZES = [((1366, 768), 1, False), ((390, 844), 1, False), ((360, 800), 1, False), ((360, 800), 1.15, False)]
+
+# Satellites with long hyphenated launch rockets (GCAT), the names that broke at their hyphens; the card shows the first
+# that the tracker shows, else its first satellite
+LONG_ROCKETS = (37847, 38857, 39189, 40079, 4168, 727, 4068, 4510)
+
+
+def open_card(browser, viewer_url, size, zoom, drawer):
+    """The tracker with a satellite's card open (on a phone, unfolded); `drawer` opens the filter drawer beside it.
+    A touch screen when the shorter side is under 600 px, as test_floating_no_overlap.py's open_tracker (so 740 x 360
+    is a landscape phone). The satellite is the first of LONG_ROCKETS the tracker shows, else its lowest number."""
+    w, h = size
+    touch = min(w, h) < 600
+    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=touch, has_touch=touch)
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    if zoom != 1:
+        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
+    open_viewer(pg, viewer_url)
+    if drawer and not pg.locator("#panel-pane-filter").is_visible():
+        pg.locator("#panel-tab-filter").click()
+        expect(pg.locator("#panel-pane-filter")).to_be_visible()
+    shown = set(pg.evaluate("window.sattrackViewer.shownIds()"))
+    sid = next((s for s in LONG_ROCKETS if s in shown), min(shown))
+    pg.evaluate(f"window.sattrackViewer.selectSatcat({sid}, {{fly: false}})")
+    expect(pg.locator("#sattrack-select")).to_be_visible()
+    if w < 600 or pg.locator("#sattrack-select-expand").is_visible():
+        pg.locator("#sattrack-select-expand").click()
+        settle(pg, "JSON.stringify(document.getElementById('sattrack-select').getBoundingClientRect())", timeout_ms=1000)
+    pg.sid = sid
+    return pg
+
+
+def check_rows_wrap(pg):
+    """The card's values wrap only between words, at its 400 px laptop width and on phones (owner, 13 Dec 2026: "on
+    Soyuz-ST-" broke to "B from Kourou"). Launched is short, "day · rocket · site"; the time of day is under Launch.
+    The sections sit apart from the key rows under a "More details" label and a divider in the stronger border.
+    Opens every <details> in the card, so it runs last."""
+    sid = pg.sid
+    wait_until(pg, "document.querySelectorAll('#sattrack-select .sattrack-select-section').length > 0")
+    launched = pg.evaluate("""(() => { const t = [...document.querySelectorAll('.sattrack-select-facts dt')].find(e => e.textContent === 'Launched');
+        return t ? t.nextElementSibling.textContent : null; })()""")
+    assert launched and "UTC" not in launched and " on " not in launched and " from " not in launched, launched
+    over = pg.locator("#sattrack-select .sattrack-select-overline")
+    expect(over).to_have_text("More details")
+    look = pg.evaluate("""(() => { const s = getComputedStyle(document.querySelector('.sattrack-select-sections')),
+        f = document.querySelector('.sattrack-select-facts').getBoundingClientRect(), g = document.querySelector('.sattrack-select-sections').getBoundingClientRect(),
+        c = document.querySelector('#sattrack-select').getBoundingClientRect();
+        return [s.borderTopWidth, s.borderTopColor, Math.round(g.top - f.bottom), Math.round(g.left - c.left), Math.round(c.right - g.right)]; })()""")
+    line = pg.evaluate("""(() => { const p = document.createElement('i'); p.style.color = 'var(--st-control)'; document.body.append(p);
+        const c = getComputedStyle(p).color; p.remove(); return c; })()""")
+    assert 0.5 < float(look[0][:-2]) <= 1 and look[1] == line, (look, line)                # a hairline in the stronger border
+    assert look[2] >= 12 and look[3] <= 1 and look[4] <= 1, look                           # full width, 12 px+ below the rows
+    pg.evaluate("document.querySelectorAll('#sattrack-select details').forEach(d => d.open = true)")
+    if pg.locator("#sattrack-select-sec-launch").count():
+        date = pg.evaluate("""(() => { const t = [...document.querySelectorAll('#sattrack-select-sec-launch dt')].find(e => e.textContent === 'Date');
+            return t ? t.nextElementSibling.textContent : ''; })()""")
+        assert launched.split(" · ")[0] in date, (launched, date)                             # no fact lost
+    bad = pg.evaluate(VALUES_WRAP_AT_SPACES, "#sattrack-select dd")
+    assert bad == [], (sid, bad)
+
+
+# The card's More list opens upwards inside the card, never over its header, scrolling if it needs more room (owner,
+# 13 Dec 2026). On phones it is checked on the open card (the peek has no footer, so no More). From
+# test_floating_no_overlap.py (14 Dec 2026).
+MORE_BOX = """() => { const c = document.getElementById('sattrack-select').getBoundingClientRect(),
+  t = document.querySelector('#sattrack-select .sattrack-select-top').getBoundingClientRect(),
+  m = document.getElementById('sattrack-select-later'), r = m.getBoundingClientRect();
+  return { card: [c.left, c.top, c.right, c.bottom], head: t.bottom, menu: [r.left, r.top, r.right, r.bottom],
+           scrolls: m.scrollHeight > m.clientHeight, overflowY: getComputedStyle(m).overflowY }; }"""
+
+
+def check_more_box(pg):
+    box = pg.evaluate(MORE_BOX)
+    c, m = box["card"], box["menu"]
+    assert m[0] >= c[0] - 0.5 and m[2] <= c[2] + 0.5 and m[3] <= c[3] + 0.5, box   # inside the card
+    assert m[1] >= box["head"] - 0.5, box                                          # never over the header
+    assert box["overflowY"] in ("auto", "scroll"), box                              # scrolls when it is short
+    last = pg.locator("#sattrack-select-later .sattrack-select-mi").last
+    last.scroll_into_view_if_needed()
+    expect_visible = pg.evaluate("""() => { const m = document.getElementById('sattrack-select-later').getBoundingClientRect(),
+        l = [...document.querySelectorAll('#sattrack-select-later .sattrack-select-mi')].pop().getBoundingClientRect();
+        return l.top >= m.top - 0.5 && l.bottom <= m.bottom + 0.5; }""")
+    assert expect_visible, box                                                      # every item reachable
+
+
+@pytest.mark.parametrize("size,zoom,drawer", TOOLBAR_SIZES)
+def test_the_card_footer_keeps_four_equal_cells_inside_the_card_and_more_opens_its_list(browser, viewer_url, size, zoom, drawer, subtests):
+    """Card A, as built (owner's pick, round 11, 13 Dec 2026): the card's footer is four equal cells, Follow, Orbit,
+    Ground track and More, flush with the card (no box of its own), at laptop widths (with the filter drawer open too),
+    on a tablet and on phones, with 115% text on a phone. Every label is on one line inside its cell, the cells and
+    the footer sit inside the card, and switching the three on moves nothing and adds no tick (blue text, a blue icon
+    and a short blue bar say it; the label also turns bold, so not colour alone). The default card shows four rows:
+    Height, Owner, Launched and the constellation or system when there is one. More opens Only this, Link, Cite, Page
+    and Passes over me, each with a hint, inside the card under its header, every item reachable (check_more_box), and
+    closes on a second tap or Escape. At WRAP_SIZES the card's rows then wrap only between words (check_rows_wrap)."""
+    pg = open_card(browser, viewer_url, size, zoom, drawer)
+    errors = pg.errors
+    sel = {"sel": ".sattrack-select-bar > button", "within": "#sattrack-select"}
+    cells = """[...document.querySelectorAll('.sattrack-select-bar > button')].map(b => { const r = b.getBoundingClientRect();
+        return [Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })"""
+    out = pg.evaluate(LABELS_FIT, sel)
+    assert out["n"] == 4 and out["bad"] == [], ("off", out)
+    before = pg.evaluate(cells)
+    assert len({c[0] for c in before}) == 1, before                                       # one row
+    assert pg.evaluate("[...document.querySelectorAll('.sattrack-select-bar > button .sattrack-select-cl')].map(e => e.textContent)") == \
+        ["Follow", "Orbit", "Ground track", "More"]
+    assert pg.evaluate("getComputedStyle(document.querySelector('.sattrack-select-bar')).borderTopWidth") == "0px"   # no box
+    terms = pg.evaluate("[...document.querySelectorAll('.sattrack-select-facts dt')].map(e => e.textContent)")
+    assert terms[:3] == ["Height", "Owner", "Launched"] and len(terms) <= 4 and set(terms[3:]) <= {"Constellation", "System"}, terms
+    for key in ("follow", "orbit", "ground"):
+        pg.locator(f"#sattrack-select-{key}").click()
+        expect(pg.locator(f"#sattrack-select-{key}")).to_have_attribute("aria-pressed", "true")
+    out = pg.evaluate(LABELS_FIT, sel)
+    assert out["bad"] == [], ("on", out)
+    after = pg.evaluate(cells)
+    assert [c[1:] for c in after] == [c[1:] for c in before] and len({c[0] for c in after}) == 1, (before, after)
+    assert pg.locator("#sattrack-select .sattrack-select-tick").count() == 0              # no ticks
+    look = pg.evaluate("""(() => { const s = getComputedStyle(document.querySelector('#sattrack-select-orbit')), a = getComputedStyle(document.querySelector('#sattrack-select-orbit'), '::after');
+        return [s.fontWeight, a.content !== 'none' && parseFloat(a.height) > 1]; })()""")
+    assert look == ["600", True], look                                                     # bold, and the blue bar
+    more, menu = pg.locator("#sattrack-select-more"), pg.locator("#sattrack-select-later")
+    expect(menu).to_be_hidden()
+    more.click()
+    expect(menu).to_be_visible()
+    expect(more).to_have_attribute("aria-expanded", "true")
+    assert [menu.locator(".sattrack-select-al").nth(i).inner_text() for i in range(5)] == ["Only this", "Link", "Cite", "Page", "Passes over me"]
+    assert all(menu.locator("small").nth(i).inner_text() for i in range(5))
+    m, card = menu.bounding_box(), pg.locator("#sattrack-select").bounding_box()
+    assert m["x"] >= card["x"] - 0.5 and m["x"] + m["width"] <= card["x"] + card["width"] + 0.5, (m, card)   # inside the card
+    # each check below reported on its own (subtests), so one failing does not hide the others (14 Dec 2026)
+    # On phones the list is shorter than its five items and scrolls (by design: never over the header); LABELS_FIT
+    # takes a scrolling group's whole height, and check_more_box scrolls the last item into view (14 Dec 2026)
+    with subtests.test(check="More items fit"):
+        out = pg.evaluate(LABELS_FIT, {"sel": "#sattrack-select-later > .sattrack-select-mi", "within": "#sattrack-select"})
+        assert out["n"] == 5 and not [b for b in out["bad"] if b[0] != "unequal cells"], out
+    with subtests.test(check="More list inside the card under its header"):
+        check_more_box(pg)
+    with subtests.test(check="More closes on a second tap and Escape"):
+        more.click()
+        expect(menu).to_be_hidden()
+        more.click()
+        expect(menu).to_be_visible()
+        pg.keyboard.press("Escape")
+        expect(menu).to_be_hidden()
+    if (size, zoom, drawer) in WRAP_SIZES:
+        with subtests.test(check="rows wrap only between words"):
+            check_rows_wrap(pg)
+    assert errors == []
+    pg.close()
