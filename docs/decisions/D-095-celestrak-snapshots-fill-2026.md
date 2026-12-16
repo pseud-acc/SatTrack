@@ -1,10 +1,29 @@
 # D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
 
-**Status:** Accepted (owner decided, 14 Dec 2026) · **Date:** 2026-12-14 · **PRs:** #177
+**Status:** Superseded by D-096 (16 Dec 2026; the CelesTrak fill; the raw-copy seed stands, under D-087 choice 4) · **Date:** 2026-12-14 · **PRs:** #177, #180
 **Component:** the orbit history store (D-087): a new prefix `orbit_history/celestrak_snapshots/`, the seed files in
 `orbit_history/spacetrack_gp/`, `pipeline/scripts/backfill_celestrak_snapshots.py` and
 `seed_orbit_history_from_raw.py` (logic in `sattrack_ingest/celestrak_snapshots.py` and `orbit_seed.py`) ·
 **Tier:** full (a recorded exception to "data only from its original publishers")
+
+## Superseded, 16 Dec 2026
+**Owner, 16 Dec 2026**, answering "Shall I drop the CelesTrak snapshots from #177 and mark D-095 as superseded?":
+"yes drop the snapshots and supersede D-095". The CelesTrak fill below is dropped: its code, script and tests are
+removed from #177 before merge, no `celestrak_snapshots/` file is uploaded, and `CLAUDE.md` does not list it as an
+exception. **The raw-copy seed (16 Nov to 13 Dec 2026, Space-Track) is unchanged** and stays in #177; it never
+needed this record's exception (D-087 choice 4).
+
+Why, measured on 16 Dec 2026 against D-096's fill (Space-Track's own sets as kept by the IAU CPS SatChecker,
+16,119,158 rows, 32,319 of 32,422 objects in scope):
+- Under D-096's precedence rule only **1,912 of the 1,713,943** snapshot rows would still be shown.
+- The snapshots alone hold **58,886 object-days** (1 Jan to 16 Nov 2026), 0.7% of SatChecker's 7,975,193 and 3.9% of
+  their own 1,509,814, nearly all on SatChecker's 11 days without a Space-Track collection (Mar 34,997, Jun 14,473,
+  May 6,876, Aug 1,474, Apr 993). They stay gaps, to be filled by Space-Track's 2026 yearly file.
+- Every object with snapshot rows also has SatChecker rows, at about twice the snapshots' density in Jan to Mar and
+  eight times in Apr to Nov, and from the original publisher's sets rather than a third copy.
+
+The files already built locally stay on disk, unused (records and data are not deleted); the owner decides what to
+do with them. The text below is the decision as accepted on 14 Dec 2026, kept unchanged.
 
 ## Context
 The orbit history store (D-087) holds Space-Track's yearly gp_history archive files for 1959 to 2025 (164.5 million
@@ -146,6 +165,6 @@ to 6 Nov; a few sets carry epochs ahead of the run).
   changes from CelesTrak rows instead of caveating them.
 
 ## Related
-D-087 (the store; the seed is its choice 4), D-026/D-043/D-047 (the first CelesTrak exception), D-091 (SupGP,
+D-096 (supersedes the CelesTrak fill), D-087 (the store; the seed is its choice 4), D-026/D-043/D-047 (the first CelesTrak exception), D-091 (SupGP,
 analysis only), D-092 (manoeuvre thresholds, Proposed), D-008 (CelesTrak only from the pipeline: nothing is fetched
 here). Roadmap 7.3, 7.20.

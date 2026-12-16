@@ -2034,7 +2034,8 @@ downloads for the shared cool-down.
 
 
 ## D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
-**Status:** Accepted, 2026-12-14 (owner decided). **Component:** the orbit history store (D-087): new prefix
+**Status:** Superseded by D-096 (16 Dec 2026) for the CelesTrak fill; the raw-copy seed stands (D-087 choice 4).
+Accepted 2026-12-14 (owner decided). **Component:** the orbit history store (D-087): new prefix
 `orbit_history/celestrak_snapshots/`, seed files in `orbit_history/spacetrack_gp/`, two hand-run scripts
 (`seed_orbit_history_from_raw.py`, `backfill_celestrak_snapshots.py`). Record:
 [D-095](decisions/D-095-celestrak-snapshots-fill-2026.md). Roadmap 7.3.
@@ -2073,3 +2074,9 @@ history file.
 **Evidence.** Run locally 14 Dec 2026, nothing uploaded: seed 1,081,583 rows, 45 files, 33,154 objects; fill
 1,713,943 rows, 11 files, 115.7 MB, 1 set rejected, 14,888 same-epoch re-renderings collapsed (140 of them refits).
 Tests: `pipeline/ingestion/tests/test_orbit_seed.py`, `test_celestrak_snapshots.py`.
+
+**Superseded, 16 Dec 2026.** Owner: "yes drop the snapshots and supersede D-095". The CelesTrak fill is dropped before
+upload (code, script and tests removed in #177; no `celestrak_snapshots/` file uploaded); the seed stays. Measured
+against D-096's SatChecker fill: only 1,912 of 1,713,943 snapshot rows would still be shown under its precedence; the
+snapshots alone hold 58,886 object-days, 0.7% of SatChecker's 7,975,193, mostly on SatChecker's outage days, left as
+gaps until Space-Track's 2026 yearly file.
