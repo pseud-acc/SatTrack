@@ -68,6 +68,14 @@
     "objects_screened": {
       "type": "integer"
     },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "working",
+        "all"
+      ],
+      "description": "Which pairs were kept: 'working' = at least one working payload (the provisional default); 'all' = any two objects (local preview of the debris x debris group). Missing means 'working'."
+    },
     "status": {
       "enum": [
         "provisional"

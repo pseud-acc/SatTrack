@@ -2193,8 +2193,10 @@ the `close_passes` dataset, Events > Close passes. Full record: [D-097](decision
 **Proposal.** SGP4 screen of every LEO object every 5 s over 72 h (3D grid, SGP4 refinement), cut-off 1 km (Space-Track's
 own operator-notification distance), at least one working payload, no same-constellation pairs, relative speed at least
 1 km/s, each pass with both objects' facts, place, ground direction and Earth-fixed position and velocity. "Meaningful
-distance": combined typical error at most half the gap (unconfirmed). Not in the scheduled run; the page exists only when
-the dataset is published.
+distance" (round 19) is replaced in round 22 by the uncertainty itself: the two measured typical errors combined (e.g.
+±290 m), on the card, in the table and as a filter whose ranges are the thirds of the passes' uncertainties (provisional).
+A preview-only `--scope all` screens every pair for the debris x debris group. Not in the scheduled run; the page exists
+only when the dataset is published.
 
 **Why.** Original publisher's data only, deterministic, and the geometry the chosen view needs.
 

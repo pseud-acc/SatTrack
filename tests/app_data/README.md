@@ -89,9 +89,11 @@ in GB, IE, DE, AU, JP, KE, IS and FJ (the countries the browser journeys visit, 
 included) and every place of a million people or more elsewhere; the records are unchanged. All three are public
 domain (IANA, Natural Earth, NOAA NCEI).
 
-`close_passes.json.br`, `close_passes.json.gz` (design round 19, D-097 proposed): one hour (15 Dec 2026 00:00 to 01:00
-UTC) of `pipeline/scripts/screen_close_passes.py` run on the whole catalogue: each object's newest Space-Track element
-set as of SatTrack's 13 Dec 2026 15:18 UTC pull (run `run_2026-12-13T151806Z`, from the orbit history store) with the
-26 Nov 2026 export's facts. 38 passes under 1 km (24 between two payloads, 10 with debris, 4 with a rocket body; 20
-involving Starlink), unchanged from the script's output. The objects are not in the objects sample: the page reads
-each pass's own facts. USSPACECOM via Space-Track.org; GCAT (J. McDowell, planet4589.org), CC BY 4.0.
+`close_passes.json.br`, `close_passes.json.gz` (design rounds 19 and 22, D-097 proposed): one hour (15 Dec 2026 00:00
+to 01:00 UTC) of `pipeline/scripts/screen_close_passes.py --scope all` (every pair, so the round-22 table's debris x
+debris group has rows) run on the whole catalogue: each object's newest Space-Track element set as of SatTrack's 13 Dec
+2026 15:18 UTC pull (from the orbit history store) with the 26 Nov 2026 export's facts. 59 passes under 1 km: 25
+satellite x satellite, 18 satellite x debris or rocket body, 16 debris x debris (objects: 68 payloads, 44 debris, 6
+rocket bodies), unchanged from the script's output apart from keeping the first hour. The objects are not in the
+objects sample: the page reads each pass's own facts. USSPACECOM via Space-Track.org; GCAT (J. McDowell,
+planet4589.org), CC BY 4.0.

@@ -134,6 +134,16 @@ def test_pair_scope():
     assert screen_mod.keep_pair(sat, deb) and screen_mod.keep_pair(deb, sl) and screen_mod.keep_pair(sl, sat)
     assert not screen_mod.keep_pair(sl, dict(sl))          # same constellation
     assert not screen_mod.keep_pair(deb, dead)             # no working payload
+    # scope "all" (the round-22 preview's debris x debris group): any two objects, still never one constellation
+    assert screen_mod.keep_pair(deb, dead, "all") and screen_mod.keep_pair(deb, dict(deb), "all")
+    assert not screen_mod.keep_pair(sl, dict(sl), "all")
+
+
+def test_the_document_says_which_pairs_were_kept():
+    from datetime import datetime, timezone
+    start = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    assert screen_mod.document([], 0, start, 1.0, "r", "g")["scope"] == "working"
+    assert screen_mod.document([], 0, start, 1.0, "r", "g", "all")["scope"] == "all"
 
 
 def test_a_heading_just_under_north_is_written_as_0_not_360():
@@ -143,3 +153,9 @@ def test_a_heading_just_under_north_is_written_as_0_not_360():
            "operator_group_name": None, "satellite_constellation_name": None, "flag_space_station": 0, "launch_year": 2020,
            "epoch": "2026-12-14T00:00:00"}
     assert screen_mod._obj(rec, r, v, datetime(2026, 12, 15, tzinfo=timezone.utc))["ground_heading_deg"] == 0.0
+
+
+def test_a_window_with_no_usable_element_sets_gives_no_passes():
+    from datetime import datetime, timezone
+    old = {"satcat_id": 1, "epoch": "2000-01-01T00:00:00", "mean_motion": 15.5, "eccentricity": 0.001}
+    assert screen_mod.screen([old, dict(old, satcat_id=2)], datetime(2026, 12, 15, tzinfo=timezone.utc), 0.01, log=lambda *a: None) == ([], 0)

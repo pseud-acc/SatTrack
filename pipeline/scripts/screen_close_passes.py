@@ -25,7 +25,7 @@ Positions are SGP4's TEME frame turned into Earth-fixed coordinates with the Gre
 left out: metres). Heights use a sphere of 6,371 km, as the app's globe and the round 19 mock do.
 
 Run (needs numpy and sgp4; the app's environment has both):
-    python pipeline/scripts/screen_close_passes.py OBJECTS.json(.gz|.br) OUT_DIR --start 2026-12-15T00:00:00Z [--hours 72]
+    python pipeline/scripts/screen_close_passes.py OBJECTS.json(.gz|.br) OUT_DIR --start 2026-12-15T00:00:00Z [--hours 72] [--scope all]
 Writes OUT_DIR/close_passes.json.gz (and .json.br when the brotli package is installed).
 """
 import argparse
@@ -179,16 +179,20 @@ def is_working(r):
     return (r.get("operational_status") or "") == "Active"
 
 
-def keep_pair(a, b):
-    """PROVISIONAL scope (decision 10, recommended answer): at least one working payload; never two members of the same
+SCOPES = ("working", "all")
+
+
+def keep_pair(a, b, scope="working"):
+    """PROVISIONAL scope (decision 10, recommended answer): at least one working payload ("working"), or any two objects
+    ("all": the preview of the round-22 table's debris x debris group, owner 16 Dec 2026); never two members of the same
     constellation (CelesTrak's group name, as the app shows it)."""
-    if not ((is_payload(a) and is_working(a)) or (is_payload(b) and is_working(b))):
+    if scope == "working" and not ((is_payload(a) and is_working(a)) or (is_payload(b) and is_working(b))):
         return False
     ca, cb = a.get("satellite_constellation_name"), b.get("satellite_constellation_name")
     return not (ca and ca == cb)
 
 
-def screen(records, start, hours, threshold_km=THRESHOLD_KM, step_s=STEP_S, log=print):
+def screen(records, start, hours, threshold_km=THRESHOLD_KM, step_s=STEP_S, log=print, scope="working"):
     """Close passes among `records` (objects-dataset records) between `start` (aware datetime) and `hours` later."""
     t_run = time.time()
     rows = []
@@ -206,6 +210,8 @@ def screen(records, start, hours, threshold_km=THRESHOLD_KM, step_s=STEP_S, log=
             continue
         rows.append((r, per, apo))
     log(f"objects screened: {len(rows):,} in LEO with element sets at most {MAX_SET_AGE_DAYS:g} days old")
+    if len(rows) < 2:
+        return [], len(rows)
     recs = [r for r, _, _ in rows]
     sats = [satrec_from_omm(r) for r in recs]
     arr = SatrecArray(sats)
@@ -221,6 +227,8 @@ def screen(records, start, hours, threshold_km=THRESHOLD_KM, step_s=STEP_S, log=
         for kk, k in enumerate(ks):
             ok = e[:, kk] == 0
             idx = np.nonzero(ok)[0]
+            if len(idx) < 2:   # nothing to pair (e.g. every element set too old for this window)
+                continue
             pos, vel = r[idx, kk], v[idx, kk]
             i, j = neighbour_pairs(pos, cell)
             if not len(i):
@@ -243,7 +251,7 @@ def screen(records, start, hours, threshold_km=THRESHOLD_KM, step_s=STEP_S, log=
     passes = []
     for (ia, ib), times in found.items():
         a, b = recs[ia], recs[ib]
-        if not keep_pair(a, b):
+        if not keep_pair(a, b, scope):
             continue
         for t0 in times:
             got = refine(sats[ia], sats[ib], jd0, t0)
@@ -285,12 +293,12 @@ def _record(a, b, start, jd0, t, miss, vrel, ra, va, rb, vb):
             "a": _obj(a, rea, vea, when), "b": _obj(b, reb, veb, when)}
 
 
-def document(passes, screened, start, hours, run_id, generated_at):
+def document(passes, screened, start, hours, run_id, generated_at, scope="working"):
     return {"dataset": "close_passes", "schema": SCHEMA, "count": len(passes), "generated_at": generated_at,
             "run_id": run_id, "key": ["closest_utc", "a.satcat_id", "b.satcat_id"],
             "window_start": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "window_hours": hours,
             "threshold_km": THRESHOLD_KM, "step_s": STEP_S, "min_relative_speed_km_s": MIN_RELATIVE_SPEED,
-            "objects_screened": screened, "status": "provisional",
+            "objects_screened": screened, "scope": scope, "status": "provisional",
             "attribution": ATTRIBUTION, "caution": CAUTION, "records": passes}
 
 
@@ -311,12 +319,14 @@ def main(argv=None):
     ap.add_argument("--start", required=True, help="window start, UTC, e.g. 2026-12-15T00:00:00Z")
     ap.add_argument("--hours", type=float, default=72.0)
     ap.add_argument("--run-id", default=None)
+    ap.add_argument("--scope", choices=SCOPES, default="working",
+                    help="working: at least one working payload (default); all: any two objects (preview only)")
     a = ap.parse_args(argv)
     start = datetime.fromisoformat(a.start.replace("Z", "+00:00"))
     doc = _read(a.objects)
-    passes, screened = screen(doc["records"], start, a.hours)
+    passes, screened = screen(doc["records"], start, a.hours, scope=a.scope)
     out = document(passes, screened, start, a.hours, a.run_id or doc.get("run_id"),
-                   datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00"))
+                   datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00"), a.scope)
     body = json.dumps(out, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     import os
     os.makedirs(a.out_dir, exist_ok=True)

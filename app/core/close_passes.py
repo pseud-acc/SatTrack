@@ -1,10 +1,11 @@
-"""Events > Close passes (design round 19, the owner's picks of 16 Dec 2026: K3 crossing ticks, V1 close-up).
+"""Events > Close passes (design rounds 19 and 22, the owner's picks of 16 Dec 2026: crossing lines, the to-scale replay, D1).
 
 page(doc) -> the page's HTML (class names already carry the "x-" prefix the Explore fragments use), or None when the
-close_passes dataset is not published or holds no passes. The page is a heading, a folded About panel and a slot that
-static/viewer/close_passes.js fills from /data/close_passes.json: the globe, the filters, the card and the table. The
-land outline the close-up draws behind the two objects comes with the page (script#cp-land, Natural Earth 1:110m, the
-same file the Explore maps use).
+close_passes dataset is not published or holds no passes. The page is a heading, a one-line lede, a slot that
+static/viewer/close_passes.js fills from /data/close_passes.json (design round 22: the globe with its filter rail,
+key and card, the band, the table) and a folded "How this is worked out" panel. The land outline the replay draws
+when the Earth picture can't load comes with the page (script#cp-land, Natural Earth 1:110m, the same file the
+Explore maps use).
 
 PROVISIONAL: the dataset is built by pipeline/scripts/screen_close_passes.py, which is not in the scheduled run until
 the owner's close-approach decisions are made; without the dataset the page and its menu entry do not exist.
@@ -68,36 +69,38 @@ def page(doc, topo=None):
     n = len(doc["records"])
     thr = doc.get("threshold_km", 1.0)
     thr_txt = f"{thr * 1000:.0f} m" if thr < 1 else f"{thr:g} km"
+    hours = doc.get("window_hours", 72)
+    every = doc.get("scope", "working") == "all"
     land = json.dumps(land_rings(topo), separators=(",", ":")).replace("</", "<\\/")
     cite = " · ".join(esc(a) for a in doc.get("attribution") or [])
     return ('<div class="x-frame"><div class="x-page x-cp-page">'
             '<div class="x-crumbs">Events <span>/</span> Close passes</div>'
             '<h1 class="x-ptitle">Close passes</h1>'
-            '<p class="x-plede x-cp-lede">Where two objects in orbit are predicted to pass within '
-            f'{esc(thr_txt)} of each other in the {doc.get("window_hours", 72):g} hour{"" if doc.get("window_hours", 72) == 1 else "s"} from {esc(_when(doc["window_start"]))}: '
-            "SatTrack's own check of the public element sets. Each pass is two short ticks crossing where it happens, one along "
-            "each object's direction of travel.</p>"
-            '<details class="x-cp-about" id="cp-about"><summary><b>About close passes</b>'
-            f'<span>{n:,} passes · what the ticks show · how sure this is · sources</span></summary><div class="x-cp-in">'
+            f'<p class="x-plede x-cp-lede">{n:,} passes within {esc(thr_txt)} in the {hours:g} hour{"" if hours == 1 else "s"} from '
+            f"{esc(_when(doc['window_start']))}. Screening of public element sets, not collision predictions.</p>"
+            f'<div class="x-cp-ev" id="cp-ev" {SLOT}><div class="x-cp-wait">Loading the close passes…</div>'
+            f'<script type="application/json" id="cp-land">{land}</script></div>'
+            '<details class="x-cp-about" id="cp-about"><summary><b>How this is worked out, and the sources</b></summary><div class="x-cp-in">'
             '<p class="x-cp-warn"><b>Screening only, not collision predictions.</b> Public element sets must not be used for '
             "conjunction (collision) assessment. A day or two ahead, a position predicted from one is typically off by "
             "hundreds of metres to tens of kilometres, depending on the object, so a predicted distance under a kilometre "
             "can really be much larger, or smaller. Satellite operators get better data and can move their satellites.</p>"
-            "<p><b>What the ticks show.</b> Each tick lies along one object's direction of travel over the ground at the "
-            "closest moment. A wide cross is a near head-on meeting; a narrow one is one object catching the other up. "
-            "Thick ticks: the gap is bigger than the likely error. Thin ticks: the likely error is bigger than the gap. "
-            "Past passes are faded: they are our last prediction before the moment, not a measurement.</p>"
+            "<p><b>The crossing lines.</b> Each line lies along one object's direction of travel over the ground at the "
+            "closest moment: blue for a satellite, white for debris or a rocket body. A wide cross is a near head-on "
+            "meeting; a narrow one is one object catching the other up. Past passes are faded: they are our last "
+            "prediction before the moment, not a measurement.</p>"
             "<p><b>How it is worked out.</b> Every object in low Earth orbit is moved forward with SGP4, the model its element "
             f"set is made for, every {doc.get('step_s', 5):g} seconds; pairs that come within {esc(thr_txt)} are refined to "
             "their closest moment. Pairs passing slower than 1 km/s (docked or flying in formation) are left out, as are "
-            "two members of the same constellation, and passes need at least one working satellite.</p>"
-            "<p><b>How sure is the distance?</b> Each card gives the likely error of the two predictions, from SatTrack's own "
-            "measurement of how far 2025's public element sets were out a day or two ahead, by kind of object and height. "
-            "Where the combined error is at most half the gap, the distance is called meaningful.</p>"
-            '<p class="x-cp-prov"><b>Provisional.</b> The distance cut-off, which pairs are screened and the meaningful-distance '
-            "rule are being decided; this page may change.</p>"
+            "two members of the same constellation"
+            + (". Every kind of object is screened, debris against debris too." if every else ", and passes need at least one working satellite.")
+            + "</p>"
+            "<p><b>Uncertainty.</b> Each pass gives the two predictions' typical errors combined at right angles, from "
+            "SatTrack's own measurement of how far 2025's public element sets were out a day or two ahead, by kind of "
+            "object and height. It is a typical value, not a limit, and not a chance of a collision. The filter's ranges "
+            "are the thirds of the passes' uncertainties, rounded.</p>"
+            '<p class="x-cp-prov"><b>Provisional.</b> The distance cut-off, which pairs are screened and the uncertainty '
+            "ranges are being decided; this page may change.</p>"
             f'<p class="x-srcline">{cite}. Positions: python-sgp4 (Brandon Rhodes, MIT). Globe: CesiumJS (Apache-2.0); imagery '
-            "and land outline: Natural Earth (public domain); ISS length: NASA.</p></div></details>"
-            f'<div class="x-cp-ev" id="cp-ev" {SLOT}><div class="x-cp-wait">Loading the close passes…</div>'
-            f'<script type="application/json" id="cp-land">{land}</script></div>'
+            "and land outline: Natural Earth (public domain).</p></div></details>"
             "</div></div>")

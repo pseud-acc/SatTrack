@@ -58,13 +58,15 @@ version is deployed.
 ## [2.6.0] - 2026-12-16
 
 ### Added
-- Events > Close passes (design round 19, draft): where two objects in low orbit are predicted to pass within 1 km of
-  each other in the next three days, from SatTrack's own check of the public element sets. Each pass is two short
-  ticks crossing on the globe, one along each object's direction of travel. A pass's card shows the two objects, the
-  predicted distance with how sure it is, and the closest approach drawn to scale, flying down from the globe, with a
-  slow-motion playback and the distance between them against time. Screening only, not collision predictions. The page
-  appears only when the pipeline publishes the close-pass data, which waits for the owner's close-approach decisions
-  (D-097, proposed).
+- Events > Close passes (design rounds 19 and 22, draft): where two objects in low orbit are predicted to pass within
+  1 km of each other in the next three days, from SatTrack's own check of the public element sets. The globe fills the
+  picture; each pass is two short lines crossing, one along each object's direction of travel, blue for a satellite
+  and white for debris or a rocket body. A Filter button opens the filters (when, pair, closest distance,
+  uncertainty), and the filters in use show under the picture. Tapping a pass opens one card: the distance and the
+  full date and time, both objects side by side, the uncertainty in metres or kilometres, and a to-scale replay of the
+  closest approach with slow motion. The table below is split into satellite × satellite, satellite × debris and
+  debris × debris. Screening only, not collision predictions. The page appears only when the pipeline publishes the
+  close-pass data, which waits for the owner's close-approach decisions (D-097, proposed).
 
 ## [2.5.1] - 2026-12-16
 
