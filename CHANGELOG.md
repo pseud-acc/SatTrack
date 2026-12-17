@@ -55,6 +55,19 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.6.0] - 2026-12-17
+
+The data behind the coming Events > Close passes page is now worked out in every pipeline run. Nothing on the site
+changes yet: the page arrives with its own pull request (#185).
+
+### Added
+- Close passes in every 6-hourly pipeline run (D-098, building on D-097): SatTrack's own SGP4 screen of the next 24
+  hours finds every pair of objects in low orbit predicted to pass within 1 km of each other, debris pairs included,
+  from the element sets the run already has (no new download). It is published as the `close_passes` data file, marked
+  provisional, with the Space-Track citation and the caution that public element sets are not for collision
+  assessment. If a run's screen fails or takes more than 20 minutes, the last good screen stays published and the run
+  warns.
+
 ## [2.5.1] - 2026-12-16
 
 Satellite details from GCAT (owners, launch details, status) update again after a two-day pause.

@@ -28,7 +28,8 @@ and SHA-256.
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
-wmm.json.{br,gz}, manifest.json.
+wmm.json.{br,gz}, close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
+optional), manifest.json.
 
 Why read the analyses directly rather than `dbt compile`: the only Jinja allowed is ref(), which resolves to a
 table in the live DB, so no dbt run (and no project-wide parse) is needed at export time. `dbt parse` still sees
@@ -117,6 +118,13 @@ DATASETS = {
                   "attribution": GROUPINGS_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
 }
 
+
+# The close-pass screen (D-097): stored in the warehouse by scripts/screen_close_passes.py --stage (run_pipeline.py
+# stage 4a), published here as an optional dataset: left out, alone, when there is no stored screen yet or it fails its
+# contract. An old stored screen (the stage failed since) is still published: the app refuses a reload that drops a
+# dataset it serves.
+CLOSE_PASSES = "close_passes"
+PUBLISH_CLOSE_PASSES = True   # tests of the other datasets switch it off, as they leave REFERENCE_FILES empty
 
 # The reference datasets (D-082, amended): dataset -> the envelope's schema version and the credit line's label
 REFERENCE = {"zones": {"schema": 1, "label": "Time zones"}, "places": {"schema": 1, "label": "Place names"},
@@ -260,6 +268,44 @@ def build_reference(con, name: str, generated_at: str) -> tuple[bytes, int, dict
     return check_envelope(name, envelope, key, 1), len(records), source
 
 
+def _screen_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("screen_close_passes", Path(__file__).with_name("screen_close_passes.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def build_close_passes(con, generated_at: str) -> tuple[bytes, int, int]:
+    """The close_passes dataset from the stored screen: (envelope JSON, records, schema version). Raises MissingMart
+    when no screen is stored yet, ExportError when it fails its checks: the contract
+    (app/contracts/close_passes.schema.json), the count, and the key (closest_utc, a.satcat_id, b.satcat_id) unique
+    and sorted."""
+    try:
+        mod = _screen_module()
+    except Exception as exc:  # noqa: BLE001 - e.g. numpy or sgp4 missing: the dataset alone is left out
+        raise ExportError(f"{CLOSE_PASSES}: screen module not loadable: {type(exc).__name__}: {exc}") from None
+    try:
+        envelope = mod.stored_document(con, generated_at)
+    except LookupError as exc:
+        raise ExportError(f"{CLOSE_PASSES}: {exc}") from None
+    if envelope is None:
+        raise MissingMart(f"{CLOSE_PASSES}: no stored screen (the screen stage has not run yet)")
+    schema = json.loads((CONTRACTS_DIR / f"{CLOSE_PASSES}.schema.json").read_text(encoding="utf-8"))
+    errors = sorted(Draft202012Validator(schema).iter_errors(envelope), key=lambda e: list(e.absolute_path))
+    if errors:
+        shown = [f"{'/'.join(map(str, e.absolute_path)) or '(envelope)'}: {e.message}" for e in errors[:5]]
+        raise ExportError(f"{CLOSE_PASSES}: {len(errors)} contract violations, e.g.\n    " + "\n    ".join(shown))
+    records = envelope["records"]
+    keys = [(r["closest_utc"], r["a"]["satcat_id"], r["b"]["satcat_id"]) for r in records]
+    if keys != sorted(set(keys)):
+        raise ExportError(f"{CLOSE_PASSES}: (closest_utc, a.satcat_id, b.satcat_id) is not unique and sorted")
+    if envelope["count"] != len(records):
+        raise ExportError(f"{CLOSE_PASSES}: count {envelope['count']} but {len(records)} records")
+    body = json.dumps(envelope, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return body, len(records), envelope["schema"]
+
+
 def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: str) -> tuple[bytes, int]:
     """Run a dataset analysis and return (the envelope as UTF-8 JSON, record count) after checking it against the
     contract: every record valid under app/contracts/<name>.schema.json, the key (one field, or several taken
@@ -373,6 +419,25 @@ def export(out_dir: Path, db: Path) -> Path:
                     files.append({"file": file_name, "rows": rows, "sha256": sha256(tmp), "dataset": name,
                                   "schema": REFERENCE[name]["schema"], "source_version": source["version"],
                                   "source_sha256": source["sha256"], "source_url": source["url"]})
+            # the close-pass screen (D-097): optional, from the screen the pipeline stored in the warehouse
+            close = None
+            if PUBLISH_CLOSE_PASSES:
+                try:
+                    close = build_close_passes(con, generated_at)
+                except ExportError as exc:
+                    reason = "no stored screen" if isinstance(exc, MissingMart) else "failed its checks"
+                    skipped.append({"dataset": CLOSE_PASSES, "reason": reason, "detail": str(exc)[:500]})
+                    print(f"app export: {CLOSE_PASSES} left out ({reason}): {exc}", file=sys.stderr)
+            if close is not None:
+                body, rows, schema_version = close
+                encoded = {f"{CLOSE_PASSES}.json.br": brotli.compress(body, quality=11, lgwin=24),
+                           f"{CLOSE_PASSES}.json.gz": gzip.compress(body, compresslevel=9, mtime=0)}
+                for file_name, data in encoded.items():
+                    tmp = out_dir / f".{file_name}.tmp"
+                    temps[file_name] = tmp
+                    tmp.write_bytes(data)
+                    files.append({"file": file_name, "rows": rows, "sha256": sha256(tmp), "dataset": CLOSE_PASSES,
+                                  "schema": schema_version, "source": "scripts/screen_close_passes.py"})
         manifest = {
             "generated_at": generated_at,
             "source_db": db.name,
