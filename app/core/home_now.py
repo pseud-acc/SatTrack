@@ -1,0 +1,127 @@
+"""The home page's "Right now" cards (front-page refresh, the owner's pick B · Balanced with the split hero L1,
+17 Dec 2026).
+
+Each card is one Events feature: a date, one big figure, a plain one-line headline, a link to the feature's page and
+its source and method one tap away. A card exists only when the app holds the feature's data AND draws its page, so a
+card never shows a made-up figure or leads nowhere (the no-dead-controls rule):
+
+- Re-entries: with the Re-entries view (D-075). The figure is the objects forecast to come down soon (Space-Track's
+  decay messages, D-077) when there are any, else the objects that came down in the last 12 months (GCAT).
+- Close passes: with the close_passes dataset (the pipeline's screen, D-097/D-098) AND the Close passes page drawn
+  from it (explore_html["close-passes"], PR #185). The figure is the passes still to come in the screened window,
+  split by pair type as the Close passes page splits them (a rocket body counts with debris).
+
+Orbit changes (manoeuvres) get a card the same way once their dataset and page exist; nothing is drawn for them before.
+"""
+from datetime import datetime
+
+MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def day(value):
+    """'15 Nov 2026' from a datetime, an ISO string ('2026-11-15T12:49:39Z') or the app's 'dd/mm/yyyy, HH:MM:SS'
+    stamp; None when it can't be read."""
+    if isinstance(value, datetime):
+        d = value
+    else:
+        text = str(value or "").strip()
+        try:
+            if "/" in text:
+                d = datetime.strptime(text.split(",")[0].strip(), "%d/%m/%Y")
+            else:
+                d = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return f"{d.day} {MON[d.month - 1]} {d.year}"
+
+
+def utc(text):
+    """A naive UTC datetime from an ISO string with or without 'Z' or an offset; None when it can't be read."""
+    try:
+        d = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return (d - d.utcoffset()).replace(tzinfo=None) if d.tzinfo is not None else d
+
+
+def pair_kind(a_type, b_type):
+    """'sat-sat', 'sat-debris' or 'debris-debris': a payload is a satellite; a rocket body, debris or an unknown type
+    counts with debris (the Close passes page's three table sections)."""
+    sats = (a_type == "PAYLOAD") + (b_type == "PAYLOAD")
+    return ("debris-debris", "sat-debris", "sat-sat")[sats]
+
+
+def close_pass_summary(doc):
+    """What the home card needs from the close_passes document, worked out once at start-up: each pass's closest
+    moment and pair type, the window and the run's date. None without a usable document."""
+    if not doc or not isinstance(doc.get("records"), list):
+        return None
+    passes = []
+    for r in doc["records"]:
+        t = utc(r.get("closest_utc"))
+        try:
+            kind = pair_kind((r.get("a") or {}).get("object_type"), (r.get("b") or {}).get("object_type"))
+        except AttributeError:
+            continue
+        if t is not None:
+            passes.append((t, kind))
+    passes.sort()
+    try:
+        km = float(doc.get("threshold_km"))
+    except (TypeError, ValueError):
+        km = None
+    return {"passes": passes, "threshold_km": km, "window_hours": doc.get("window_hours"),
+            "run": day(doc.get("generated_at") or doc.get("window_start"))}
+
+
+def _km(km):
+    if km is None:
+        return "the threshold"
+    return f"{int(km * 1000):,} m" if km < 1 else f"{km:g} km"
+
+
+def reentry_card(data, at, soon):
+    """The Re-entries card, or None without the Re-entries view."""
+    if "reentries" not in data.get("explore_html", {}) or not data.get("reentry_recent_count"):
+        return None
+    recent = int(data["reentry_recent_count"])
+    when = day(data.get("tle_metadata"))
+    src = ("Forecasts: Space-Track's decay and re-entry messages (TIP), via Space-Track.org. History: GCAT "
+           "(J. McDowell, planet4589.org), CC BY 4.0. A forecast is a window, not a moment, and most objects burn up "
+           "on the way down.")
+    if soon:
+        return {"key": "reentries", "pic": "reentry", "kicker": "Re-entries" + (f" · {when}" if when else ""),
+                "figure": soon, "headline": ("object" if soon == 1 else "objects") + " forecast to come down soon",
+                "sub": f"{recent:,} objects came down in the last 12 months.",
+                "go": "See re-entries", "href": "/explore/reentries/soon", "src": src}
+    return {"key": "reentries", "pic": "reentry", "kicker": "Re-entries" + (f" · {when}" if when else ""),
+            "figure": recent, "headline": "objects came down in the last 12 months",
+            "sub": "See how, when and where they came back down.",
+            "go": "See re-entries", "href": "/explore/reentries", "src": src}
+
+
+def close_pass_card(data, at):
+    """The Close passes card, or None unless the dataset is held and its page is drawn."""
+    summary = data.get("close_pass_summary")
+    if not summary or "close-passes" not in data.get("explore_html", {}):
+        return None
+    ahead = [kind for t, kind in summary["passes"] if t >= at]
+    if not ahead:
+        return None
+    n = {k: ahead.count(k) for k in ("sat-sat", "sat-debris", "debris-debris")}
+    hours = summary.get("window_hours")
+    span = f"in the next {hours:g} hours" if isinstance(hours, (int, float)) else "in the screened window"
+    return {"key": "close-passes", "pic": "pass", "kicker": "Close passes" + (f" · {summary['run']}" if summary["run"] else ""),
+            "figure": len(ahead), "headline": f"passes under {_km(summary['threshold_km'])} still to come",
+            "sub": f"{n['sat-sat']:,} satellite × satellite, {n['sat-debris']:,} with debris or a rocket body, "
+                   f"{n['debris-debris']:,} debris × debris, {span} of SatTrack's latest screen.",
+            "go": "See close passes", "href": "/explore/close-passes",
+            "src": ("SatTrack's own screen of Space-Track's public element sets (SGP4), every pair of objects. Public "
+                    "orbit data is typically off by 600 m to 3 km in low orbit (NASA Conjunction Assessment Handbook, "
+                    "Vol. 2), so this is a screening, not a collision prediction. Orbits: USSPACECOM via Space-Track.org; "
+                    "public element sets must not be used for conjunction assessment.")}
+
+
+def cards(data, at, soon):
+    """The cards to show, in the menu's order (Re-entries, Close passes); empty when the app has none."""
+    return [c for c in (reentry_card(data, at, soon), close_pass_card(data, at)) if c]

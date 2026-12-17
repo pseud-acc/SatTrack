@@ -55,6 +55,19 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.6.0] - 2026-12-17
+
+A new front page: the live globe beside a plain headline, with what is happening right now.
+
+### Changed
+
+- The home page now opens with a headline, a satellite search, "Open the tracker" and "See today's events", beside a
+  live globe showing the working satellites where they are now. Click the globe to open the tracker. On a phone the
+  globe sits above the headline.
+- A "Right now" section shows one card per event feed with a fresh figure and a link: re-entries forecast to come
+  down soon, or those that came down in the last 12 months. Each card's source and method is one tap away.
+- "Four ways in" (track, follow events, explore, plan a sighting) and the sources and credits close the page.
+
 ## [2.5.1] - 2026-12-16
 
 Satellite details from GCAT (owners, launch details, status) update again after a two-day pause.

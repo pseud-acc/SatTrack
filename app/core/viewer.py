@@ -110,6 +110,20 @@ def viewer_config(manifest):
             "specRules": filter_spec.browser_rules()}
 
 
+def home_globe_config(manifest, spec):
+    """What the home page's globe needs (front-page refresh; static/viewer/home_globe.js): same-origin URLs only. It is
+    the tracker's Earth and the tracker's worker, showing the objects the tracker opens with (`spec`: the filter spec
+    of the panel's starting values, D-049), so the home globe and the tracker agree on what is up there."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+
+    def own(name):
+        return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+    return {"module": own("home_globe.js"), "worker": own("worker.js"), "filterSpec": own("filter_spec.js"),
+            "cesium": f"{VENDOR_URL}{dest['cesium']}/", "satellite": f"{VENDOR_URL}{dest['satellite.js']}/",
+            "data": "/data/objects.json", "specRules": filter_spec.browser_rules(), "spec": spec}
+
+
 def passes_filters(options):
     """The Passes page's Filter screen (D-085; owner, 7 Dec 2026: every filter the tracker has, with the same labels,
     options and matching rules): the tracker panel's choices and defaults, its "More filters" rows' labels (from the

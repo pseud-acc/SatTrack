@@ -1,0 +1,200 @@
+"""The home page: the front-page refresh (owner's pick B · Balanced, split hero L1, 17 Dec 2026; D-103), through the
+router callback, on the sample data.
+
+Scope: the hero's figures are the sample's own, worked out here with plain pandas; the quick links, the search box and
+the globe's host; "Right now" shows a card only for an Events feature the app can show (the Re-entries card's figures
+from the sample's own forecasts and history, worked out with pandas in test_explore_forecasts.py's fixtures; the Close
+passes card only with its dataset AND its page, its figures counted here from the document itself); the four doors;
+the audience bands; the credits and the conjunction caution. The globe's drawing is checked in a browser
+(tests/e2e/test_home.py).
+"""
+import json
+from datetime import datetime, timedelta
+
+import pytest
+
+from _support import forecast_time
+from app.core import home_now
+from tests.app.test_explore_forecasts import latest, soon   # noqa: F401  (fixtures: pandas over the forecasts)
+from tests.app.test_explore_reentries import records
+from tests.app.test_pages import by_id, links, page, prose, text, walk
+
+
+@pytest.fixture(scope="module")
+def working(objects):
+    return objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
+
+
+@pytest.fixture(scope="module")
+def objects():
+    from _support import objects_sample
+    return objects_sample()
+
+
+def ids(tree):
+    return {n.get("props", {}).get("id") for n in walk(tree)} - {None}
+
+
+def test_hero_is_the_tagline_the_samples_own_numbers_and_the_two_ways_in(callbacks, objects, working):
+    home = page(callbacks, "/")
+    assert text(by_id(home, "home-title")) == "See what’s up there, and what it’s doing."
+    assert prose(by_id(home, "home-lede")) == (
+        f"{len(objects):,} objects in Earth orbit, {len(working):,} of them working satellites, followed live on one "
+        "globe. See which are coming down. Free and open source, with every figure sourced.")
+    assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
+    # no Close passes page in the sample, so "today's events" is the Events menu's first page: Re-entries
+    assert by_id(home, "home-events")["props"]["href"] == "/explore/reentries"
+
+
+def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):
+    """assets/13_topsearch.js fills #home-search as it fills the top bar's box, from the same search list."""
+    box = by_id(page(callbacks, "/"), "home-search")
+    assert box["props"]["data-src"] == "/data/search.json"
+    assert "st-topsearch" in box["props"]["className"].split()
+    js = (__import__("_support").REPO_ROOT / "assets" / "13_topsearch.js").read_text(encoding="utf-8")
+    assert '["top-search", "home-search"]' in js and 'input.id = pre + "-input"' in js
+
+
+def test_quick_links_are_only_objects_and_groups_the_sample_holds(callbacks, objects):
+    chips = by_id(page(callbacks, "/"), "home-quick")
+    hrefs = [h for h in links(chips)]
+    present = set(objects["satcat_id"])
+    expect = [f"/sat_visualisation#v=1&sat={i}" for i in (25544, 20580, 48274) if i in present]
+    working = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
+    if "Starlink" in set(working["satellite_constellation_name"].dropna()):
+        expect.append("/sat_visualisation?constellation=Starlink")
+    assert hrefs == expect and expect
+
+
+def test_the_globe_host_carries_the_trackers_starting_filters_and_same_origin_files(callbacks):
+    """The home globe shows what the tracker opens with: the filter panel's starting values (D-049), so the spec in
+    its config is the tracker's starting spec; every file it loads is the app's own."""
+    from app.core import filter_spec
+    from app.helper.helper__app_data import sidebar_filter_spec
+    from app.helper.helper__filter_display import default_controls
+    host = by_id(page(callbacks, "/"), "home-globe")
+    assert host["props"]["href"] == "/sat_visualisation"
+    config = json.loads(host["props"]["data-config"])
+    assert config["spec"] == json.loads(json.dumps(filter_spec.validate(sidebar_filter_spec(**default_controls()))))
+    assert config["data"] == "/data/objects.json"
+    for key in ("module", "worker", "filterSpec", "cesium", "satellite"):
+        assert config[key].startswith("/static/"), key
+    assert config["module"].startswith("/static/viewer/home_globe.js?v=")
+
+
+def test_right_now_has_the_reentries_card_with_the_samples_own_figures(callbacks, soon):
+    card = by_id(page(callbacks, "/"), "home-now-reentries")
+    words = prose(card)
+    assert f"{len(soon):,} objects forecast to come down soon" in words
+    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months." in words
+    assert "Re-entries · 15 Nov 2026" in words                     # the element sets' date (last_data_update.csv)
+    assert links(card) == ["/explore/reentries/soon"]
+    assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in words
+
+
+def test_no_close_passes_card_door_or_words_without_the_feature(callbacks):
+    """The sample has no close_passes dataset and no Close passes page: nothing on the home page mentions them or
+    links to them (no made-up figures, no dead links)."""
+    home = page(callbacks, "/")
+    assert "home-now-close-passes" not in ids(home)
+    assert not [h for h in links(home) if "close-passes" in h]
+    assert "close" not in prose(by_id(home, "home-lede")).lower()
+    assert "close passes" not in prose(by_id(home, "home-ways")).lower()
+
+
+def test_four_doors_match_the_menu(callbacks):
+    doors = by_id(page(callbacks, "/"), "home-ways")
+    assert text(doors["props"]["children"][0]) == "Four ways in"
+    assert [links(by_id(doors, f"home-door-{k}"))[0] for k in ("tracker", "events", "explore", "tools")] == [
+        "/sat_visualisation", "/explore/reentries", "/explore", "/passes"]
+
+
+def test_credits_carry_every_publisher_and_the_conjunction_caution(callbacks):
+    words = prose(by_id(page(callbacks, "/"), "home-sources"))
+    assert "USSPACECOM via Space-Track.org" in words
+    assert "Public element sets must not be used for conjunction assessment." in words
+    assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in words
+    assert "Constellation groups: CelesTrak (Dr T.S. Kelso)" in words
+    assert "AGPL-3.0" in words
+
+
+def test_no_bar_chart_and_no_plotly_figure_on_the_home_page(callbacks):
+    home = page(callbacks, "/")
+    assert not [n for n in walk(home) if n.get("type") in ("Graph", "DataTable")]
+
+
+# ---- the Close passes card: lit by the dataset and its page (PR #185 / #186) --------------------------------------
+
+def close_doc(at):
+    """A close_passes document as the pipeline writes it (app/contracts/close_passes.schema.json on #186): three
+    passes still to come and one already past."""
+    def rec(minutes, a, b):
+        return {"closest_utc": (at + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ"), "miss_km": 0.4,
+                "relative_speed_km_s": 10.2, "a": {"satcat_id": 1, "object_type": a}, "b": {"satcat_id": 2, "object_type": b}}
+    return {"dataset": "close_passes", "schema": 1, "generated_at": "2026-12-05T06:00:00Z", "window_hours": 24,
+            "threshold_km": 1.0, "records": [rec(-30, "PAYLOAD", "PAYLOAD"), rec(10, "PAYLOAD", "PAYLOAD"),
+                                             rec(60, "PAYLOAD", "DEBRIS"), rec(90, "ROCKET BODY", "DEBRIS")]}
+
+
+@pytest.fixture
+def with_close_passes(monkeypatch):
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    at = forecast_time()
+    monkeypatch.setitem(data, "close_pass_summary", home_now.close_pass_summary(close_doc(at)))
+    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "close-passes": "<div></div>"})
+    return close_doc(at)
+
+
+def test_the_close_passes_card_counts_the_passes_still_to_come_by_pair(callbacks, with_close_passes):
+    at = forecast_time()
+    ahead = [r for r in with_close_passes["records"]
+             if datetime.strptime(r["closest_utc"], "%Y-%m-%dT%H:%M:%SZ") >= at]
+    sats = [sum(x["object_type"] == "PAYLOAD" for x in (r["a"], r["b"])) for r in ahead]
+    home = page(callbacks, "/")
+    words = prose(by_id(home, "home-now-close-passes"))
+    assert f"Close passes · 5 Dec 2026 {len(ahead)} passes under 1 km still to come" in words
+    assert (f"{sats.count(2)} satellite × satellite, {sats.count(1)} with debris or a rocket body, "
+            f"{sats.count(0)} debris × debris, in the next 24 hours") in words
+    assert "600 m to 3 km" in words and "not a collision prediction" in words
+    assert links(by_id(home, "home-now-close-passes")) == ["/explore/close-passes"]
+    assert by_id(home, "home-events")["props"]["href"] == "/explore/close-passes"
+    assert "which pass close to each other" in prose(by_id(home, "home-lede"))
+    assert "debris" in prose(by_id(home, "home-now"))              # the colour key for the pair types
+
+
+def test_no_close_passes_card_with_the_dataset_but_without_its_page(callbacks, monkeypatch):
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "close_pass_summary", home_now.close_pass_summary(close_doc(forecast_time())))
+    assert "home-now-close-passes" not in ids(page(callbacks, "/"))
+
+
+@pytest.mark.parametrize("a,b,kind", [("PAYLOAD", "PAYLOAD", "sat-sat"), ("PAYLOAD", "DEBRIS", "sat-debris"),
+                                      ("ROCKET BODY", "PAYLOAD", "sat-debris"), ("DEBRIS", "ROCKET BODY", "debris-debris"),
+                                      (None, "DEBRIS", "debris-debris")])
+def test_pair_kind(a, b, kind):
+    assert home_now.pair_kind(a, b) == kind
+
+
+@pytest.mark.parametrize("value,day", [("15/11/2026, 12:49:39", "15 Nov 2026"), ("2026-12-05T06:00:00Z", "5 Dec 2026"),
+                                       (datetime(2027, 1, 2), "2 Jan 2027"), ("nonsense", None), (None, None)])
+def test_day(value, day):
+    assert home_now.day(value) == day
+
+
+def test_close_pass_summary_ignores_unreadable_documents_and_rows():
+    assert home_now.close_pass_summary(None) is None
+    assert home_now.close_pass_summary({"records": "x"}) is None
+    s = home_now.close_pass_summary({"records": [{"closest_utc": "bad"}, {"closest_utc": "2026-12-05T01:00:00+01:00",
+                                                                         "a": None, "b": {}}]})
+    assert s["passes"] == [(datetime(2026, 12, 5, 0, 0), "debris-debris")] and s["threshold_km"] is None
+
+
+def test_no_right_now_section_without_any_card(callbacks, monkeypatch):
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "reentry_recent_count", None)
+    home = page(callbacks, "/")
+    assert "home-now" not in ids(home)
+    assert "coming down" not in prose(by_id(home, "home-lede"))

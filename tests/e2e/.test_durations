@@ -118,7 +118,7 @@
  "tests/e2e/test_journeys.py::test_orbit_control_is_one_row_as_tall_as_status_with_no_label_cut[desktop sidebar]": 4.306,
  "tests/e2e/test_journeys.py::test_orbit_control_is_one_row_as_tall_as_status_with_no_label_cut[phone 390 px]": 2.626,
  "tests/e2e/test_journeys.py::test_orbit_info_icon_is_a_short_explainer": 2.87,
- "tests/e2e/test_journeys.py::test_pages_use_only_the_self_hosted_design[/-tracked objects in Earth orbit.]": 1.463,
+ "tests/e2e/test_journeys.py::test_pages_use_only_the_self_hosted_design[/-See what’s up there, and what it’s doing.]": 1.463,
  "tests/e2e/test_journeys.py::test_pages_use_only_the_self_hosted_design[/sat_visualisation-None]": 0.857,
  "tests/e2e/test_journeys.py::test_search_list_browses_narrows_and_picks": 5.084,
  "tests/e2e/test_journeys.py::test_without_webgl_the_viewer_area_says_so_and_the_list_works": 6.162,

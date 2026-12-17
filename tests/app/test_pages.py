@@ -1,8 +1,7 @@
 """Page tests: the home page and the Explore, Sources and FAQ pages (D-059), through the router callback
 (/_dash-update-component), on the sample data.
 
-Scope: the hero's figures are the sample's own, worked out here with plain pandas (never with the app's summary
-code), in the agreed wording; the home page is the hero, the quick links and one way into Explore; every link on the
+Scope (the home page itself: tests/app/test_home.py): every link on the
 pages leads to a page the router knows, the tracker, or an external publisher; each Explore page and the FAQ fetches
 its server-drawn view (the views themselves: tests/app/test_explore.py); the credits and the conjunction caution; no
 claim the app can't back ("open source" waits for the licence task, 3.7).
@@ -15,7 +14,7 @@ import pandas as pd
 import pytest
 from plotly.utils import PlotlyJSONEncoder
 
-from _support import APP_DATA_DIR, objects_sample
+from _support import APP_DATA_DIR, REPO_ROOT, objects_sample
 from app.callbacks.callback_navbar import page_for
 from app.core.catalogue_summary import VIEWS
 
@@ -74,15 +73,6 @@ def working(objects):
     return objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
 
 
-def test_hero_states_the_samples_own_numbers_in_the_agreed_words(callbacks, objects, working):
-    home = page(callbacks, "/")
-    assert text(by_id(home, "home-title")) == f"{len(objects):,} tracked objects in Earth orbit."
-    assert text(by_id(home, "home-lede")) == (
-        f"{len(working):,} working satellites, alongside inactive satellites, rocket bodies and debris. "
-        "Explore them live on one globe, by owner, mission, constellation and orbit.")
-    assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
-
-
 @pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq", "/about"] + [f"/explore/{k}" for k in VIEWS])
 def test_every_link_leads_somewhere(callbacks, path):
     """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
@@ -90,28 +80,18 @@ def test_every_link_leads_somewhere(callbacks, path):
     for href in links(page(callbacks, path)):
         if href.startswith("https://"):
             continue
-        target = href.split("#")[0]
+        target = href.split("#")[0].split("?")[0]
         assert target == "/" or page_for(target) != "home", href
         if target.startswith("/explore/"):
             from app.core.state import get_app_data
             drawn = get_app_data()["data"].get("explore_html", {})
-            assert target.split("/explore/")[1] in set(VIEWS) | set(drawn) - {"quick", "faq"}, href
+            view = target.split("/explore/")[1]
+            if view.startswith("reentries/"):   # the Events pages under Re-entries (D-077): only with the forecasts
+                assert get_app_data()["data"].get("forecasts") is not None and view in ("reentries/soon", "reentries/history"), href
+                view = "reentries"
+            assert view in set(VIEWS) | set(drawn) - {"quick", "faq"}, href
         if "#" in href:
             assert re.fullmatch(r"/sat_visualisation#v=1&sat=[1-9][0-9]*", href), href
-
-
-def test_home_is_the_hero_the_quick_links_and_one_way_into_explore(callbacks):
-    """Owner, 29 Nov: a minimal home page. No tiles, records strip or second button; the quick links are drawn by
-    the server (tests/app/test_explore.py) and fetched into #home-quick. While the Re-entries view is new it is
-    flagged on its own row above the way into Explore (owner, 5 Dec 2026; D-075), with the last 12 months' count."""
-    home = page(callbacks, "/")
-    assert by_id(home, "home-quick")["props"]["data-st-fragment"] == "/explore/fragment/quick"
-    assert by_id(home, "home-explore")["props"]["href"] == "/explore"
-    ids = {n.get("props", {}).get("id") for n in walk(home)}
-    assert not {i for i in ids if isinstance(i, str) and (i.startswith("tile-") or i == "home-records")}
-    assert [h for h in links(home) if h.startswith("/")] == ["/sat_visualisation", "/explore/reentries", "/explore", "/sources"]
-    from tests.app.test_explore_reentries import records
-    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months" in text(by_id(home, "home-reentries"))
 
 
 def test_quick_links_offer_only_what_the_data_holds(client, objects):
@@ -206,5 +186,9 @@ def test_about_source_link_names_the_deployed_commit():
 @pytest.mark.parametrize("path", ["/", "/sources", "/about"])
 def test_no_claim_the_app_cannot_back(callbacks, path):
     whole = text(page(callbacks, path)).lower()
-    for claim in ("open source", "open-source", "pass overhead", "15,000+"):
+    for claim in ("open-source", "pass overhead", "15,000+"):
         assert claim not in whole
+    # "open source" is backed since the licence task (3.7, D-036: AGPL-3.0, LICENSE): only ever said with the licence
+    if "open source" in whole:
+        assert "agpl-3.0" in whole and (REPO_ROOT / "LICENSE").read_text(encoding="utf-8").lstrip().startswith(
+            "GNU AFFERO GENERAL PUBLIC LICENSE")
