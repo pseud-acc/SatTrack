@@ -2182,3 +2182,11 @@ mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,
 have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
+
+## D-100 Debris colour: violet across the site, and what re-entered takes instead
+**Status:** Proposed, 2026-12-17. **Component:** data colours (`assets/03_tokens.css`), tracker, re-entry views, close
+passes. Record: [D-100](decisions/D-100-debris-colour-violet.md).
+
+The owner chose violet `#A78BFA` for debris (17 Dec 2026), which is already re-entered's colour (`--st-how-re`, D-075,
+whose owner rule keeps ways of coming down clear of type colours). Recommended: swap, so debris takes violet and
+re-entered takes pink `#CC79A7`. Awaiting the owner's pick; no colours change in this PR yet.
