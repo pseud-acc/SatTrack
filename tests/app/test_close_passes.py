@@ -36,8 +36,12 @@ def test_the_page_says_it_is_screening_and_cites_its_sources(client):
     assert "Screening only, not collision predictions." in text
     assert "must not be used for conjunction (collision) assessment" in text
     assert "USSPACECOM via Space-Track.org" in text and "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in text
-    assert "Provisional." in text
+    assert "Decided (owner, 17 Dec 2026):" in text
+    # the range's method, level and NASA's published figure (D-099), and the table it came from
+    assert "68% level" in text and "not a chance of a collision" in text
+    assert "NASA's Conjunction Assessment Handbook gives 600 m to 3 km" in text
     d = doc()
+    assert f"Error table: {d['error_table']}." in text
     assert f"{len(d['records']):,} passes" in text
 
 
@@ -84,3 +88,17 @@ def test_every_object_in_the_sample_has_an_orbit_class_key():
     for r in doc()["records"]:
         for o in (r["a"], r["b"]):
             assert "orbit_class" in o and o["orbit_class"] in (None, "LEO", "MEO", "GSO", "GEO", "VHEO", "HEO")
+
+
+def test_every_pass_in_the_sample_carries_its_68_percent_range_or_none():
+    d = doc()
+    assert d["error_table"]
+    for r in d["records"]:
+        lo, hi = r["distance_min_p68_km"], r["distance_max_p68_km"]
+        assert (lo is None) == (hi is None)
+        if lo is not None:
+            assert 0 <= lo <= r["miss_km"] <= hi        # the predicted distance sits inside its own range
+        for o in (r["a"], r["b"]):
+            assert ("error_p50_km" in o) and ("error_p95_km" in o)
+            if o["error_p50_km"] is not None:
+                assert 0 <= o["error_p50_km"] <= o["error_p95_km"]

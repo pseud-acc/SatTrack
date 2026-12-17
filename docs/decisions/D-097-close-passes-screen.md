@@ -34,10 +34,16 @@ proposed.
 - **No probability of collision, ever.** Public element sets carry no covariance, so a probability would be invented.
 - **Every pair, including debris x debris** (the screen's scope "all"): the working-payload rule below is dropped for the
   published dataset, and the table keeps its three groups.
+- **The range on each pass is the 68% level** of D-099's error bar, worded "usually between A and B" (never a
+  probability). Passes with an object D-099 has not measured show "not measured".
+- **The uncertainty filter opens at a 5 km range**, and visitors can narrow it (1 km) or widen it (25 km, or any range,
+  which also shows the not measured ones).
+- **SOCRATES is an internal check only**: never shown on the page. Showing "also listed by CelesTrak" stays an option
+  for later (owner: it "adds some level of credibility so shouldn't be excluded as an option outright"); it would need
+  a recorded exception.
 
 ### Still proposed
-The confidence level for the uncertainty range comes from the error-bar PR. The items below that the four decisions
-don't settle stay open.
+The items below that the decisions above don't settle stay open.
 - Screen: every object with perigee below 2,000 km and an element set at most 10 days old, SGP4 every 5 s over 72 h,
   candidates from a 3D grid whose cell guarantees nothing inside the cut-off is missed, closest moment refined with
   SGP4 by Newton steps. Checked against brute force (every pair, every second) in `tests/app/test_close_pass_screen.py`.
@@ -47,15 +53,12 @@ don't settle stay open.
 - **Scope:** every pair (decided above; `--scope all`); still proposed: not two members of the same constellation, and
   a relative speed of at least 1 km/s. The working-payload rule (`--scope working`, the script's default) stays only
   as an option; the published run would pass `--scope all`.
-- **Uncertainty** (round 22, owner 16 Dec 2026: "Need to add actual uncertainty - might be useful as a filter"): each
-  pass shows the two objects' typical prediction errors combined at right angles, e.g. "±290 m", from SatTrack's own
-  measurement of how far 2025's public element sets were out a day or two ahead, by kind of object and height (the
-  close-approach review's table; not a published figure). It replaces round 19's "how sure" wording and the
-  "meaningful distance" rule. A typical value, not a limit, and not a probability.
-- **Uncertainty filter ranges (provisional):** the thirds (33rd and 67th percentiles) of the shown passes'
-  uncertainties, rounded to one significant figure (two if one would merge them), plus "Not measured". Worked out in
-  the page from the published dataset, so a given dataset always gives the same ranges. Alternative for the owner:
-  fixed ranges written into the record once the owner picks them.
+- **Range and uncertainty** (round 22, owner 16 Dec 2026: "Need to add actual uncertainty - might be useful as a
+  filter"; level and default decided 17 Dec 2026): the dataset's `distance_min_p68_km` and `distance_max_p68_km` from
+  D-099 (each object's measured error for its kind, height and element-set age, combined on the encounter plane). The
+  card says "Usually between A and B apart at their closest"; the table's column is "Usually between"; "More about
+  both" gives each object's own typical error (`error_p50_km`, 1 in 20 above `error_p95_km`). The filter keeps passes
+  whose range is no wider than the choice. This replaces the page's own error table and the thirds of round 22.
 - Wording: "screening only, not collision predictions", the Space-Track citation and the caution on the page and in
   every card (decided 17 Dec 2026); no probability, ever (decided 17 Dec 2026; decision 4).
 - Not wired into `run_pipeline.py`. If accepted, it would run after the app export in each 6-hourly run, from the

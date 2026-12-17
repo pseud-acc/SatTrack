@@ -23,47 +23,17 @@ from _support import APP_DATA_DIR, REPO_ROOT
 
 TIMEOUT = 20_000
 GLOBE_TIMEOUT = 60_000
-# the close-approach review's typical errors (km, 2025 public element sets), as the page's ERR table
-ERR_M = {"lowA": 40.8, "lowI": 1.45, "slA": 5.1, "midA": 7.77, "midI": 0.70, "hiA": 0.24, "hiI": 0.16, "debMid": 1.2, "debHi": 0.54}
-
-
-def err(o):
-    """The typical error of one object, km, or None (written out independently from the review's table)."""
-    h, t, act = o["height_km"], {"PAYLOAD": "P", "ROCKET BODY": "R", "DEBRIS": "D"}.get((o["object_type"] or "").upper(), "?"), o["operational_status"] == "Active"
-    sl = o["satellite_constellation_name"] == "Starlink" or (o["object_name"] or "").startswith("STARLINK")
-    if o["flag_space_station"] == 1:
-        return None
-    if t == "D":
-        return ERR_M["lowI"] if h < 450 else ERR_M["debMid"] if h < 650 else ERR_M["debHi"] if h < 1000 else None
-    if t == "P" and act:
-        return ERR_M["lowA"] if h < 450 else (ERR_M["slA"] if sl else ERR_M["midA"]) if h < 650 else ERR_M["hiA"] if h < 1000 else None
-    if t in ("P", "R"):
-        return ERR_M["lowI"] if h < 450 else ERR_M["midI"] if h < 650 else ERR_M["hiI"] if h < 2000 else None
-    return None
-
-
-def sig(v, n):
-    p = 10 ** (math.floor(math.log10(v)) - n + 1)
-    return round(v / p) * p
-
-
 @pytest.fixture(scope="module")
 def passes():
     d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
     rows = []
     for r in d["records"]:
-        ea, eb = err(r["a"]), err(r["b"])
         kinds = sorted("sat" if (o["object_type"] or "").upper() == "PAYLOAD" else "deb" for o in (r["a"], r["b"]))
+        lo, hi = r.get("distance_min_p68_km"), r.get("distance_max_p68_km")
         rows.append({"t": datetime.fromisoformat(r["closest_utc"].replace("Z", "+00:00")), "miss": r["miss_km"],
-                     "E": math.hypot(ea, eb) if ea is not None and eb is not None else None,
+                     "lo": lo, "hi": hi, "E": (hi - lo) if lo is not None and hi is not None else math.nan,
                      "g": "-".join(sorted(kinds, key=lambda k: k != "sat"))})
-    df = pd.DataFrame(rows)
-    es = df.E.dropna().sort_values().to_list()
-    q = lambda f: es[min(len(es) - 1, math.floor(f * len(es)))]
-    cut = [sig(q(1 / 3), 1), sig(q(2 / 3), 1)]
-    if cut[0] >= cut[1]:
-        cut = [sig(q(1 / 3), 2), sig(q(2 / 3), 2)]
-    return df, d["threshold_km"], cut
+    return pd.DataFrame(rows), d["threshold_km"], 5.0      # the uncertainty filter opens at a 5 km range (owner, 17 Dec 2026)
 
 
 def open_page(page, base_url):
@@ -86,32 +56,40 @@ def test_the_sample_has_every_pair_group(passes):
 
 
 def test_the_drawer_filters_drive_the_band_and_the_table(page, base_url, passes):
-    df, thr, cut = passes
+    df, thr, default_km = passes
     open_page(page, base_url)
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     df = df.assign(past=df.t < now)
-    base = df[~df.past] if (~df.past).any() else df            # upcoming by default, when there are any
+    allwhen = df[~df.past] if (~df.past).any() else df         # upcoming by default, when there are any
+    base = allwhen[allwhen.E <= default_km]                    # and a range no wider than 5 km
     assert count(page) == len(base)
-    assert page.evaluate("window.sattrackClosePasses.uncCuts") == pytest.approx(cut)
+    assert page.evaluate("window.sattrackClosePasses.uncDefault") == "u5"
+    expect(page.locator('.x-cp-chip[data-g="unc"]')).to_contain_text("Range up to 5 km")   # the default range filter always shows
     rail = page.locator(".x-cp-railbtn")
     rail.click()
     expect(page.locator("#cp-drawer")).to_be_visible()
     expect(rail).to_have_attribute("aria-expanded", "true")
     # each group's rows narrow the count as pandas says, and show as a chip in the band
     checks = [("grp", "sat-sat", base.g != "sat-sat"), ("grp", "deb-deb", base.g != "deb-deb"),
-              ("dist", "d1", base.miss >= thr / 5), ("dist", "d3", base.miss < thr / 2),
-              ("unc", "u1", ~(base.E.notna() & (base.E < cut[0]))), ("unc", "un", base.E.notna())]
+              ("dist", "d1", base.miss >= thr / 5), ("dist", "d3", base.miss < thr / 2)]
     for g, k, keep in checks:
         drawer_box(page, g, k).uncheck()
         assert count(page) == int(keep.sum()), (g, k)
         expect(page.locator(f'.x-cp-chip[data-g="{g}"]')).to_have_count(1)
         drawer_box(page, g, k).check()
         assert count(page) == len(base)
+    # the uncertainty choice is one at a time: narrower, wider, any (not measured too), back to the 5 km default
+    for k, keep in (("u1", allwhen.E <= 1), ("u25", allwhen.E <= 25), ("uany", allwhen.E.notna() | allwhen.E.isna())):
+        drawer_box(page, "unc", k).check()
+        assert count(page) == int(keep.sum()), k
+        expect(page.locator("#cp-drawer input[name=cp-unc]:checked")).to_have_count(1)
+    drawer_box(page, "unc", "u5").check()
+    assert count(page) == len(base)
     if df.past.any() and (~df.past).any():
         drawer_box(page, "when", "past").check()
         assert count(page) == len(df)
         drawer_box(page, "when", "past").uncheck()
-    # a chip's ✕ takes its filter off; Clear all takes them all off
+    # a chip's ✕ takes its filter off; Clear all goes back to the defaults; the default range chip's ✕ shows every range
     drawer_box(page, "dist", "d1").uncheck()
     drawer_box(page, "grp", "sat-deb").uncheck()
     expect(page.locator(".x-cp-badge")).to_have_text("2")
@@ -120,27 +98,30 @@ def test_the_drawer_filters_drive_the_band_and_the_table(page, base_url, passes)
     page.get_by_role("button", name="Clear all").click()
     assert count(page) == len(base)
     expect(page.locator(".x-cp-badge")).to_be_hidden()
+    page.locator('.x-cp-chip[data-g="unc"] .x-cp-chipx').click()
+    assert count(page) == len(allwhen)
+    page.get_by_role("button", name="Clear all").click()
+    assert count(page) == len(base)
     page.keyboard.press("Escape")
     expect(page.locator("#cp-drawer")).to_be_hidden()
     assert page.errors == []
 
 
 def test_the_table_has_three_sections_with_full_date_times_and_uncertainty(page, base_url, passes):
-    df, _, _ = passes
+    df, _, default_km = passes
     open_page(page, base_url)
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     base = df[df.t >= now] if (df.t >= now).any() else df
+    base = base[base.E <= default_km]
     for g in ("sat-sat", "sat-deb", "deb-deb"):
         expect(page.locator(f'.x-cp-tsec[data-g="{g}"] .x-cp-tct')).to_have_text(str(int((base.g == g).sum())))
     first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row').first   # closest first
     best = base[base.g == "sat-sat"].sort_values("miss").iloc[0]
     assert re.fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}:\d{2} UTC(past)?", first.locator(".x-cp-c-when").inner_text().replace("\n", ""))
-    unc = first.locator(".x-cp-c-unc").inner_text()
-    if best.E is None or pd.isna(best.E):
-        assert unc == "not measured"
-    else:
-        shown = float(re.sub(r"[^\d.]", "", unc)) / (1000 if unc.endswith(" m") else 1)
-        assert abs(shown - best.E) <= max(0.006, 0.06 * best.E)
+    rng = first.locator(".x-cp-c-unc").inner_text()
+    km = lambda t: float(re.sub(r"[^\d.]", "", t)) / (1000 if t.strip().endswith(" m") else 1)
+    lo_txt, hi_txt = rng.split(" to ")
+    assert abs(km(lo_txt) - best.lo) <= max(0.006, 0.06 * best.lo) and abs(km(hi_txt) - best.hi) <= max(0.006, 0.06 * best.hi)
     assert page.errors == []
 
 
@@ -154,7 +135,7 @@ def test_a_row_opens_the_card_and_its_controls_work(page, base_url):
     expect(card).to_be_visible()
     expect(row).to_have_attribute("aria-current", "true")
     expect(card.locator(".x-cp-oname a")).to_have_text(names)
-    expect(card.locator(".x-cp-unc")).to_contain_text("Uncertainty")
+    expect(card.locator(".x-cp-unc")).to_contain_text(re.compile(r"^(Usually between .+ and .+ apart at their closest\.|Range not measured)"))
     st = lambda: page.evaluate("window.sattrackClosePasses.replay.state()")
     page.wait_for_function("() => window.sattrackClosePasses.replay.state().d0 !== null", timeout=TIMEOUT)
     card.get_by_role("button", name="More about both").click()

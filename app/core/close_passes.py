@@ -75,6 +75,7 @@ def page(doc, topo=None):
     every = doc.get("scope", "working") == "all"
     land = json.dumps(land_rings(topo), separators=(",", ":")).replace("</", "<\\/")
     cite = " · ".join(esc(a) for a in doc.get("attribution") or [])
+    table = doc.get("error_table")
     # the orbit classes' full names, as the tracker's orbit filter shows them (NASA Earth Observatory's names, GCAT's
     # classes; app/helper/helper__app_data.py), with the code from before D-067 read as its new one
     orbits = json.dumps({"names": ORBIT_NAMES, "old": OLD_ORBIT_CODES}, separators=(",", ":")).replace("</", "<\\/")
@@ -105,12 +106,22 @@ def page(doc, topo=None):
             "closest moment. Each object's speed is its speed in space at that moment (its Earth-fixed velocity with the "
             "Earth's turning added back). Its orbit class is the tracker's: SatTrack sets it from the Space-Track period, "
             "inclination and eccentricity with GCAT's boundaries, named as NASA Earth Observatory names them.</p>"
-            "<p><b>Uncertainty.</b> Each pass gives the two predictions' typical errors combined at right angles, from "
-            "SatTrack's own measurement of how far 2025's public element sets were out a day or two ahead, by kind of "
-            "object and height. It is a typical value, not a limit, and not a chance of a collision. The filter's ranges "
-            "are the thirds of the passes' uncertainties, rounded.</p>"
-            '<p class="x-cp-prov"><b>Provisional.</b> The distance cut-off, which pairs are screened and the uncertainty '
-            "ranges are being decided; this page may change.</p>"
+            "<p><b>Usually between.</b> Each pass shows how close the two objects usually come, as a range around the "
+            "predicted distance. SatTrack measured how far 2025's public element sets were out when moved forward with SGP4 "
+            "to the time of a later element set for the same object, by kind of object, height and how old the element set "
+            "is (over 1.2 million comparisons). Each object's error at the pass is looked up in that table, and the two are "
+            "combined in the directions that change the distance, not the timing. The range is the 68% level: a typical "
+            "spread, not a limit and not a chance of a collision. Passes with an object of a kind or height not measured "
+            "show “not measured”.</p>"
+            "<p><b>How far off public element sets are.</b> NASA's Conjunction Assessment Handbook gives 600 m to 3 km for "
+            "low Earth orbit above 500 km, up to three days ahead; SatTrack's measurement agrees at one to three days. "
+            "Under a day ahead SatTrack's figures are smaller than NASA's: the later element set it compares against shares "
+            "part of the earlier one's error, so the shortest ranges are likely too narrow.</p>"
+            "<p><b>The uncertainty filter</b> keeps passes whose range is no wider than the choice. It opens at 5 km; "
+            "“Any range” shows every pass, the not measured ones too.</p>"
+            + (f'<p class="x-cp-prov">Error table: {esc(table)}.</p>' if table else "")
+            + '<p class="x-cp-prov"><b>Decided (owner, 17 Dec 2026):</b> screening only, 1 km cut-off, every pair, no '
+            "chance of a collision ever shown. The table and the method may be updated as better sources are measured.</p>"
             f'<p class="x-srcline">{cite}. Positions: python-sgp4 (Brandon Rhodes, MIT). Globe: CesiumJS (Apache-2.0); imagery '
             "and land outline: Natural Earth (public domain).</p></div></details>"
             "</div></div>")

@@ -17,9 +17,11 @@
 //   closest moment, moved forward and back under gravity and the Earth's turning (RK4), so the gap at the closest
 //   moment is exactly the screen's figure. Play or pause, slow motion or full speed, reset; time and distance in the
 //   top corner like a camcorder.
-// - Uncertainty (owner, 16 Dec 2026: "Need to add actual uncertainty"): the two objects' typical prediction errors
-//   combined, from SatTrack's own measurement on 2025 public element sets (ERR below). The filter's ranges are the
-//   thirds of the passes' uncertainties in the data shown, rounded (PROVISIONAL, for the owner's review).
+// - Range (owner, 17 Dec 2026: the 68% level, "usually between A and B", never a probability): the dataset's
+//   distance_min_p68_km and distance_max_p68_km (D-099: each object's measured prediction error for its kind, height
+//   and element-set age, combined on the encounter plane). The uncertainty filter uses the range's width; it opens at
+//   5 km (owner, 17 Dec 2026) and visitors can narrow or widen it. Each object's own measured error (error_p50_km,
+//   error_p95_km) shows in "More about both".
 // Every data string is written with textContent.
 
 // The Earth's look (imagery dimming, day and night, sky, Sun, city lights, software drawing) is the tracker's, shared
@@ -31,20 +33,6 @@ const SPAN = 120;                                  // seconds either side of the
 const ROWS0 = 8, ROWS_MORE = 10;                   // rows shown per table section, and how many more per press
 
 const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-// How far out a predicted position typically is a day or two ahead: SatTrack's own measurement on 2025 public element
-// sets (close-approach review, 15 Dec 2026: total 3D error, median / 95th percentile, km). Not measured: stations, and
-// anything above the bands below.
-const ERR = {
-  lowA: { m: 40.8, p95: 574, txt: "working satellites below 450 km (almost all Starlinks climbing or coming down)" },
-  lowI: { m: 1.45, p95: 14, txt: "dead satellites below 450 km" },
-  slA: { m: 5.1, p95: 32, txt: "Starlinks on station at 450 to 650 km" },
-  midA: { m: 7.77, p95: 87.3, txt: "working satellites at 450 to 650 km" },
-  midI: { m: 0.70, p95: 5.39, txt: "dead satellites and rocket bodies at 450 to 650 km" },
-  hiA: { m: 0.24, p95: 2.0, txt: "working satellites at 650 to 1,000 km" },
-  hiI: { m: 0.16, p95: 1.0, txt: "dead satellites and rocket bodies at 650 to 2,000 km" },
-  debMid: { m: 1.2, p95: 9.3, txt: "debris at 450 to 650 km" },
-  debHi: { m: 0.54, p95: 4.9, txt: "debris at 650 to 1,000 km" },
-};
 const S0 = window.sattrackClosePasses = { ready: false, error: null, passes: 0, shown: 0, selected: null };
 
 const h = (tag, attrs = {}, ...kids) => {
@@ -174,25 +162,20 @@ const boxesMeet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.
 const niceName = (n) => (n || "Unnamed object").replace(/^STARLINK-/, "Starlink-").replace(/^ISS \(ZARYA\)$/, "ISS (Zarya)");
 const TYPE = { "PAYLOAD": "P", "ROCKET BODY": "R", "DEBRIS": "D" };
 const typeTxt = (o) => o.station ? "Payload (space station)" : o.type === "P" ? "Payload" : o.type === "R" ? "Rocket body" : o.type === "D" ? "Debris" : "Type not known";
-function errOf(o, hgt) {
-  if (o.station) return null;
-  if (o.type === "D") return hgt < 450 ? ERR.lowI : hgt < 650 ? ERR.debMid : hgt < 1000 ? ERR.debHi : null;
-  if (o.type === "P" && o.active) return hgt < 450 ? ERR.lowA : hgt < 650 ? (o.starlink ? ERR.slA : ERR.midA) : hgt < 1000 ? ERR.hiA : null;
-  if (o.type === "P" || o.type === "R") return hgt < 450 ? ERR.lowI : hgt < 650 ? ERR.midI : hgt < 2000 ? ERR.hiI : null;
-  return null;
-}
 // Orbital speed (km/s) at the closest moment: the speed in space, not over the turning ground, so the Earth's turning
 // is added back to the Earth-fixed velocity (v + omega x r)
 function orbitalSpeed(r, v) {
   if (!r || !v) return null;
   return Math.hypot(v[0] - OMEGA * r[1], v[1] + OMEGA * r[0], v[2]);
 }
+const num = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
 function objOf(r) {
   const name = r.object_name || `NORAD ${r.satcat_id}`;
   return { id: r.satcat_id, name, nice: niceName(name), type: TYPE[(r.object_type || "").toUpperCase()] || "?", active: r.operational_status === "Active",
     status: r.operational_status, owner: r.owner_country, operator: r.operator_group_name, constellation: r.satellite_constellation_name,
     station: r.flag_space_station === 1, launch: r.launch_year, orbit: r.orbit_class || null, speed: orbitalSpeed(r.position_ecef_km, r.velocity_ecef_km_s), starlink: r.satellite_constellation_name === "Starlink" || /^STARLINK/.test(name),
-    h: r.height_km, lat: r.latitude, lon: r.longitude, az: r.ground_heading_deg, age: r.set_age_h, pos: r.position_ecef_km, vel: r.velocity_ecef_km_s };
+    h: r.height_km, lat: r.latitude, lon: r.longitude, az: r.ground_heading_deg, age: r.set_age_h, pos: r.position_ecef_km, vel: r.velocity_ecef_km_s,
+    e50: num(r.error_p50_km), e95: num(r.error_p95_km) };
 }
 
 const kindOf = (o) => o.type === "P" ? "sat" : "deb";             // satellite, or debris / rocket body / not known
@@ -202,7 +185,6 @@ const GROUPS = [["sat-sat", "Satellite × satellite", "Two satellites"],
   ["deb-deb", "Debris × debris", "Two pieces of debris or rocket bodies"]];
 const statusTxt = (o) => o.type !== "P" ? "Not working (no power or control)" : o.active ? "Working" : "Not working";
 // a figure in metres or kilometres for a cut point: one significant figure, or two when one would merge the cuts
-const sig = (v, n) => { const p = 10 ** (Math.floor(Math.log10(v)) - n + 1); return Math.round(v / p) * p; };
 const cutTxt = (v) => v < 1 ? `${n0(v * 1000)} m` : `${Number(v.toFixed(1))} km`;   // a range's end: "300 m", "8 km", "1.5 km"
 
 /* ---------------------------------------------------------------- icons (stroke icons, as the tracker's rail) */
@@ -252,41 +234,37 @@ export async function mount(root) {
     p.g = `${p.ka}-${p.kb}`;
     p.ca = colourOf(a); p.cb = colourOf(b);
     if (Math.abs(a.lon - b.lon) < 180) p.lon = (a.lon + b.lon) / 2;
-    p.ea = errOf(a, p.ha); p.eb = errOf(b, p.hb);
-    p.E = p.ea && p.eb ? Math.hypot(p.ea.m, p.eb.m) : null;       // the two typical errors combined at right angles, km
+    p.lo = num(r.distance_min_p68_km); p.hi = num(r.distance_max_p68_km);   // the 68% range (D-099), km
+    p.E = p.lo !== null && p.hi !== null ? p.hi - p.lo : null;       // its width: the uncertainty the filter uses
     return p;
   });
   S0.passes = PASSES.length;
 
-  // the uncertainty filter's ranges: the thirds of the passes' uncertainties, rounded (PROVISIONAL)
-  const Es = PASSES.filter((p) => p.E !== null).map((p) => p.E).sort((x, y) => x - y);
-  const q = (f) => Es[Math.min(Es.length - 1, Math.floor(f * Es.length))];
-  let CUT = Es.length >= 3 ? [sig(q(1 / 3), 1), sig(q(2 / 3), 1)] : [];
-  if (CUT.length && CUT[0] >= CUT[1]) CUT = [sig(q(1 / 3), 2), sig(q(2 / 3), 2)];
-  if (CUT.length && CUT[0] >= CUT[1]) CUT = [];
-  const UNC = CUT.length ? [["u1", `Under ±${cutTxt(CUT[0])}`, (p) => p.E !== null && p.E < CUT[0]], ["u2", `±${cutTxt(CUT[0])} to ±${cutTxt(CUT[1])}`, (p) => p.E !== null && p.E >= CUT[0] && p.E < CUT[1]],
-    ["u3", `Over ±${cutTxt(CUT[1])}`, (p) => p.E !== null && p.E >= CUT[1]], ["un", "Not measured", (p) => p.E === null]]
-    : [["u1", "Measured", (p) => p.E !== null], ["un", "Not measured", (p) => p.E === null]];
+  // the uncertainty filter: the most the 68% range may span (owner, 17 Dec 2026: opens at 5 km; visitors narrow or widen
+  // it). One choice at a time; "Any" also keeps passes whose range is not measured.
+  const UNC = [["u1", "Range up to 1 km", (p) => p.E !== null && p.E <= 1], ["u5", "Range up to 5 km", (p) => p.E !== null && p.E <= 5],
+    ["u25", "Range up to 25 km", (p) => p.E !== null && p.E <= 25], ["uany", "Any range, or not measured", () => true]];
+  const UNC_DEFAULT = "u5";
   const DIST = [["d1", `Under ${cutTxt(THR / 5)}`, (p) => p.miss < THR / 5], ["d2", `${cutTxt(THR / 5)} to ${cutTxt(THR / 2)}`, (p) => p.miss >= THR / 5 && p.miss < THR / 2],
     ["d3", `${cutTxt(THR / 2)} to ${cutTxt(THR)}`, (p) => p.miss >= THR / 2]];
   const WHEN = [["up", "Upcoming", (p) => !p.past], ["past", "Past (faded)", (p) => p.past]];
   const FG = { when: WHEN, grp: GROUPS.map(([g, t]) => [g, t, (p) => p.g === g]), dist: DIST, unc: UNC };
   const FG_TITLE = { when: "When", grp: "Pair", dist: "Closest distance", unc: "Uncertainty" };
   const GROUP_COUNT = Object.fromEntries(GROUPS.map(([g]) => [g, PASSES.filter((p) => p.g === g).length]));
-  S0.groups = GROUP_COUNT; S0.uncCuts = CUT;
+  S0.groups = GROUP_COUNT; S0.uncDefault = UNC_DEFAULT;
 
   const allOf = (k) => new Set(FG[k].map((x) => x[0]));
-  const DEF = { when: PASSES.some((p) => !p.past) ? new Set(["up"]) : allOf("when"), grp: allOf("grp"), dist: allOf("dist"), unc: allOf("unc") };
+  const DEF = { when: PASSES.some((p) => !p.past) ? new Set(["up"]) : allOf("when"), grp: allOf("grp"), dist: allOf("dist"), unc: new Set([UNC_DEFAULT]) };
   const st = { f: Object.fromEntries(Object.keys(FG).map((k) => [k, new Set(DEF[k])])), sel: null, more: false, n: {} };
   const inGroup = (p, k) => FG[k].some(([key, , fn]) => st.f[k].has(key) && fn(p));
   const match = (p, skip) => Object.keys(FG).every((k) => k === skip || inGroup(p, k));
   const rows = (skip) => PASSES.filter((p) => match(p, skip));
   const changed = (k) => st.f[k].size !== DEF[k].size || [...DEF[k]].some((x) => !st.f[k].has(x));
 
-  const uncTxt = (p) => p.E === null ? "not measured" : `±${kmTxt(p.E)}`;
-  const uncLine = (p) => p.E === null ? "Uncertainty: not measured for one of these objects (space stations, and objects above the measured heights)."
-    : `Uncertainty about ±${kmTxt(p.E)}: ${p.E < p.miss ? "smaller than the gap" : "bigger than the gap, so they could pass much closer or farther apart"}.`;
-  const errLine = (o, e) => e ? `${o.nice}: ${e.m} km typical (1 in 20 more than ${e.p95} km), for ${e.txt}.` : `${o.nice}: not measured for this kind of object or height.`;
+  const rangeTxt = (p) => p.E === null ? "not measured" : `${kmTxt(p.lo)} to ${kmTxt(p.hi)}`;
+  const uncLine = (p) => p.E === null ? "Range not measured: one of these objects is of a kind or height SatTrack has not measured."
+    : `Usually between ${kmTxt(p.lo)} and ${kmTxt(p.hi)} apart at their closest.`;
+  const errLine = (o) => o.e50 !== null ? `${o.nice}: ${kmTxt(o.e50)} typical error (1 in 20 more than ${kmTxt(o.e95)}), element set ${(o.age / 24).toFixed(1)} days old.` : `${o.nice}: not measured for this kind of object, height or element-set age.`;
   const relTxt = (t) => { const m = Math.round(Math.abs(t - NOW) / 60000), s = m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.floor(m / 60)} h ${pad2(m % 60)} min` : `${Math.round(m / 1440)} days`; return t >= NOW ? `in ${s}` : `${s} ago`; };
 
   /* ---------------------------------------------------------------- the picture: globe, rail, drawer, key, card */
@@ -306,8 +284,9 @@ export async function mount(root) {
       const base = rows(k);
       return h("fieldset", { class: "x-cp-fg", "data-g": k }, h("legend", { text: FG_TITLE[k] }),
         ...FG[k].map(([key, label, fn]) => {
-          const inp = h("input", { type: "checkbox", "data-k": key }); inp.checked = st.f[k].has(key);
-          inp.addEventListener("change", () => { if (inp.checked) st.f[k].add(key); else st.f[k].delete(key); update(); });
+          const radio = k === "unc";       // one choice at a time: the most the range may span
+          const inp = h("input", radio ? { type: "radio", name: "cp-unc", "data-k": key } : { type: "checkbox", "data-k": key }); inp.checked = st.f[k].has(key);
+          inp.addEventListener("change", () => { if (radio) st.f[k] = new Set([key]); else if (inp.checked) st.f[k].add(key); else st.f[k].delete(key); update(); });
           return h("label", { class: "x-cp-frow" }, inp, k === "grp" ? h("span", { class: "x-cp-fico" }, pairIcon(key)) : null, h("span", { class: "x-cp-fname", text: label }), h("span", { class: "x-cp-fct", text: n0(base.filter(fn).length) }));
         }));
     };
@@ -315,7 +294,7 @@ export async function mount(root) {
       h("div", { class: "x-cp-dhead" }, h("b", { text: "Filter" }), h("span", { class: "x-cp-dcount", text: `${n0(rows().length)} of ${n0(PASSES.length)}` }),
         h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the filter", onclick: () => { setDrawer(false); railBtn.focus(); } }, ICON.close())),
       ...Object.keys(FG).filter((k) => k !== "when" || PASSES.some((p) => p.past) && PASSES.some((p) => !p.past)).map(fieldset),
-      h("p", { class: "x-cp-dnote", text: `Uncertainty ranges: the thirds of these passes' uncertainties, rounded (provisional).` }));
+      h("p", { class: "x-cp-dnote", text: "Uncertainty: how wide the “usually between” range is. It opens at 5 km; passes whose range is not measured show only with “Any range”." }));
   }
   const key = h("div", { class: "x-cp-key", role: "group", "aria-label": "Key" },
     h("span", {}, h("i", { style: `background:${COL.pay}` }), "Satellite"), h("span", {}, h("i", { style: `background:${COL.rck}` }), "Rocket body"),
@@ -354,7 +333,7 @@ export async function mount(root) {
     moreB.setAttribute("aria-expanded", String(st.more)); moreB.firstChild.textContent = st.more ? "Less about both" : "More about both";
     sure.textContent = uncLine(p);
     more.hidden = !st.more;
-    more.textContent = `How far out a prediction a day or two ahead typically is, from SatTrack's own measurement on 2025 public element sets: ${errLine(p.a, p.ea)} ${errLine(p.b, p.eb)} Combined at right angles. A typical value, not a limit. These element sets were ${(p.a.age / 24).toFixed(1)} and ${(p.b.age / 24).toFixed(1)} days old at the pass${Math.max(p.a.age, p.b.age) > 48 ? ", older than the figures are for, so the real error is likely larger" : ""}. Relative speed ${p.vrel.toFixed(1)} km/s.`;
+    more.textContent = `How far out each prediction typically is, from SatTrack's own measurement of 2025's public element sets for this kind of object, height and element-set age: ${errLine(p.a)} ${errLine(p.b)} The range combines the two where they change the distance; it is a typical spread (68% level), not a limit and not a chance of a collision.`;
   }
   stage.append(gl, gwait, rail, drawer, key, card);
 
@@ -363,10 +342,11 @@ export async function mount(root) {
   function paintBand() {
     const chips = [];
     for (const k of Object.keys(FG)) {
-      if (!changed(k)) continue;
+      if (!changed(k) && k !== "unc") continue;
       const on = FG[k].filter((x) => st.f[k].has(x[0])).map((x) => x[1].replace("Satellite", "Sat").replace(" (faded)", ""));
       const label = `${FG_TITLE[k]}: ${on.join(", ") || "none"}`;
-      chips.push(h("span", { class: "x-cp-chip", "data-g": k }, label, h("button", { type: "button", class: "x-cp-chipx", "aria-label": `Remove filter: ${label}`, onclick: () => { st.f[k] = new Set(DEF[k]); update(); } }, ICON.close())));
+      const off = k === "unc" && !changed(k) ? new Set(["uany"]) : new Set(DEF[k]);   // the default range filter's ✕ shows every range
+      chips.push(h("span", { class: "x-cp-chip", "data-g": k }, label, h("button", { type: "button", class: "x-cp-chipx", "aria-label": `Remove filter: ${label}`, onclick: () => { st.f[k] = off; update(); } }, ICON.close())));
     }
     const n = rows().length;
     band.replaceChildren(
@@ -374,7 +354,8 @@ export async function mount(root) {
       chips.length ? h("span", { class: "x-cp-bchips" }, h("span", { class: "x-cp-blab", text: "Filtered by" }), ...chips,
         h("button", { type: "button", class: "x-cp-clear", onclick: () => { for (const k of Object.keys(FG)) st.f[k] = new Set(DEF[k]); update(); } }, "Clear all"))
         : h("span", { class: "x-cp-bhint", text: st.sel ? "Close the card to see every pass again." : "Tap a crossing on the globe, or a row below." }));
-    badge.hidden = !chips.length; badge.textContent = String(chips.length);
+    const nOn = Object.keys(FG).filter((k) => changed(k)).length;   // the badge counts filters changed from the defaults
+    badge.hidden = !nOn; badge.textContent = String(nOn);
   }
 
   /* ---------------------------------------------------------------- the table: three clearly split sections */
@@ -387,11 +368,11 @@ export async function mount(root) {
         h("header", { class: "x-cp-tsh" }, pairIcon(g, true), h("div", {}, h("h3", { text: title }), h("p", { text: sub })), h("span", { class: "x-cp-tct", text: on ? n0(gr.length) : "hidden" })));
       if (!on) { sec.append(h("p", { class: "x-cp-none", text: "Hidden by the filter." })); out.push(sec); continue; }
       if (!gr.length) { sec.append(h("p", { class: "x-cp-none", text: GROUP_COUNT[g] ? "None with these filters." : "None in this window." })); out.push(sec); continue; }
-      sec.append(h("div", { class: "x-cp-trow x-cp-head", "aria-hidden": "true" }, h("span", { text: "Objects" }), h("span", { class: "x-cp-c-miss", text: "Closest" }), h("span", { class: "x-cp-c-unc", text: "Uncertainty" }), h("span", { class: "x-cp-c-when", text: "When" })));
+      sec.append(h("div", { class: "x-cp-trow x-cp-head", "aria-hidden": "true" }, h("span", { text: "Objects" }), h("span", { class: "x-cp-c-miss", text: "Closest" }), h("span", { class: "x-cp-c-unc", text: "Usually between" }), h("span", { class: "x-cp-c-when", text: "When" })));
       for (const p of gr.slice(0, lim)) sec.append(h("button", { type: "button", class: "x-cp-trow x-cp-row" + (p.past ? " x-cp-past" : ""), "data-i": p.i, "aria-current": String(p === st.sel),
         onclick: () => { select(p); stage.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); } },
         h("span", { class: "x-cp-c-pair" }, h("i", { class: "x-cp-dot", style: `background:${COL[p.ca]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.cb]}` }), h("b", { text: p.B })),
-        h("span", { class: "x-cp-c-miss", text: kmTxt(p.miss) }), h("span", { class: "x-cp-c-unc", text: uncTxt(p) }),
+        h("span", { class: "x-cp-c-miss", text: kmTxt(p.miss) }), h("span", { class: "x-cp-c-unc", text: rangeTxt(p) }),
         h("span", { class: "x-cp-c-when" }, fdt(p.tca), p.past ? h("em", { text: "past" }) : null)));
       if (gr.length > lim) sec.append(h("button", { type: "button", class: "x-cp-btn x-cp-tmore", onclick: () => { st.n[g] = lim + ROWS_MORE; paintTable(); } }, `Show ${Math.min(ROWS_MORE, gr.length - lim)} more of ${n0(gr.length - lim)}`));
       out.push(sec);

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.sattrackapp.com/contracts/close_passes.schema.json",
   "title": "SatTrack close_passes dataset",
-  "description": "PROVISIONAL (not in the scheduled pipeline run until the owner's close-approach decisions are made). Pairs of objects in low Earth orbit predicted by SatTrack's own SGP4 screening of the public element sets to pass within threshold_km of each other in the window: when, how close, how fast, and each object's facts, place and motion at the closest moment. Written by pipeline/scripts/screen_close_passes.py from the objects dataset. Screening only: public element sets must not be used for conjunction assessment. Sources: USSPACECOM via Space-Track.org; GCAT (J. McDowell, planet4589.org), CC BY 4.0; CelesTrak groups.",
+  "description": "PROVISIONAL (D-097 Proposed: the owner's close-approach decisions are open). Pairs of objects in low Earth orbit predicted by SatTrack's own SGP4 screening of the public element sets to pass within threshold_km of each other in the window: when, how close, how fast, and each object's facts, place and motion at the closest moment. Screened in each scheduled pipeline run (the next 24 hours, every pair) by pipeline/scripts/screen_close_passes.py from the objects dataset's records, stored in the warehouse and published by pipeline/scripts/export_app_csvs.py. Screening only: public element sets must not be used for conjunction assessment. Sources: USSPACECOM via Space-Track.org; GCAT (J. McDowell, planet4589.org), CC BY 4.0; CelesTrak groups.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -74,7 +74,11 @@
         "working",
         "all"
       ],
-      "description": "Which pairs were kept: 'working' = at least one working payload (the provisional default); 'all' = any two objects (local preview of the debris x debris group). Missing means 'working'."
+      "description": "Which pairs were kept: 'all' = any two objects (the scheduled run's, owner 16 Dec 2026); 'working' = at least one working payload. Missing means 'working'."
+    },
+    "element_source": {
+      "type": "string",
+      "description": "Where every object's element set came from: 'spacetrack_gp' (Space-Track's GP sets, through the objects dataset). Missing means 'spacetrack_gp'. A more accurate source for some objects would be named here."
     },
     "status": {
       "enum": [
@@ -129,7 +133,6 @@
               "satellite_constellation_name",
               "flag_space_station",
               "launch_year",
-              "orbit_class",
               "epoch",
               "set_age_h",
               "height_km",
@@ -204,7 +207,7 @@
                   "string",
                   "null"
                 ],
-                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries."
+                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries. Optional: missing in screens stored by the pipeline step before it carried the field."
               },
               "epoch": {
                 "type": "string",
@@ -251,6 +254,43 @@
                 "minItems": 3,
                 "maxItems": 3,
                 "description": "Earth-fixed velocity (km/s) at the closest moment."
+              },
+              "error_class": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Class the object's measured error is looked up by (D-099): starlink, payload_active, payload_inactive, rocket_body, debris or unknown, from today's catalogue type and status."
+              },
+              "error_height_band": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Height band of the object's element set for the error lookup (D-099): lt450, 450_650, 650_1000, 1000_2000 (km, mean height) or eccentric (perigee under 2,000 km, apogee at or above). Null above low Earth orbit."
+              },
+              "error_age_bucket": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+              },
+              "error_p50_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Median of SatTrack's measured total prediction error for the object's class, height band and element-set age, km (D-099). Null when not measured (too few comparisons)."
+              },
+              "error_p95_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "95th percentile of the same measured total prediction error, km (D-099). Null when not measured."
               }
             }
           },
@@ -267,7 +307,6 @@
               "satellite_constellation_name",
               "flag_space_station",
               "launch_year",
-              "orbit_class",
               "epoch",
               "set_age_h",
               "height_km",
@@ -342,7 +381,7 @@
                   "string",
                   "null"
                 ],
-                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries."
+                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries. Optional: missing in screens stored by the pipeline step before it carried the field."
               },
               "epoch": {
                 "type": "string",
@@ -389,11 +428,87 @@
                 "minItems": 3,
                 "maxItems": 3,
                 "description": "Earth-fixed velocity (km/s) at the closest moment."
+              },
+              "error_class": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Class the object's measured error is looked up by (D-099): starlink, payload_active, payload_inactive, rocket_body, debris or unknown, from today's catalogue type and status."
+              },
+              "error_height_band": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Height band of the object's element set for the error lookup (D-099): lt450, 450_650, 650_1000, 1000_2000 (km, mean height) or eccentric (perigee under 2,000 km, apogee at or above). Null above low Earth orbit."
+              },
+              "error_age_bucket": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+              },
+              "error_p50_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Median of SatTrack's measured total prediction error for the object's class, height band and element-set age, km (D-099). Null when not measured (too few comparisons)."
+              },
+              "error_p95_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "95th percentile of the same measured total prediction error, km (D-099). Null when not measured."
               }
             }
+          },
+          "distance_min_p68_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Nearest the two could be at the closest moment, km: the nearest point of the two objects' combined prediction error on the encounter plane, each axis's error sized at the 68th percentile of SatTrack's measured errors (D-099). 0 when the error reaches the other object. Null when either object's error is not measured. Not a probability."
+          },
+          "distance_max_p68_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p68_km (D-099). Null when either object's error is not measured."
+          },
+          "distance_min_p95_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Nearest the two could be at the closest moment, km: the nearest point of the two objects' combined prediction error on the encounter plane, each axis's error sized at the 95th percentile of SatTrack's measured errors (D-099). 0 when the error reaches the other object. Null when either object's error is not measured. Not a probability."
+          },
+          "distance_max_p95_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p95_km (D-099). Null when either object's error is not measured."
           }
         }
       }
+    },
+    "error_table": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Version of the measured prediction-error table the ranges and per-object errors come from (D-099; pipeline/reference/prediction_error.csv), e.g. 'm1-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60'. Null when the run had none; missing in screens stored before D-099."
     }
   }
 }
