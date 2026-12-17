@@ -1,6 +1,6 @@
 # D-099 A measured error bar for each close pass, from a re-runnable test bench
 
-**Status:** Proposed · **Date:** 2026-12-17 · **PRs:** this draft PR (stacked on #186; the page is #185)
+**Status:** Proposed · **Date:** 2026-12-17 · **PRs:** #190 (stacked on #186; the page is #185)
 **Component:** `pipeline/scripts/analysis/prediction_error.py` (the test bench), `pipeline/reference/prediction_error.csv`
 (its table), `pipeline/scripts/close_pass_error.py` (lookup and range), `pipeline/scripts/screen_close_passes.py`,
 `app/contracts/close_passes.schema.json` · **Tier:** light (a table and fields beside the screen, easy to change)

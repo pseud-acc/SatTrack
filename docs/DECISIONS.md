@@ -2207,7 +2207,7 @@ app would refuse the whole run); a dbt unit over the stored table (more models, 
 192 KB gzip. Not yet measured on a GitHub runner. Tests: `pipeline/ingestion/tests/test_close_pass_screen.py`.
 
 ## D-099 A measured error bar for each close pass, from a re-runnable test bench (PROPOSED)
-**Status:** Proposed, 2026-12-17 (draft PR, stacked on #186). **Component:** `pipeline/scripts/analysis/prediction_error.py`,
+**Status:** Proposed, 2026-12-17 (#190, stacked on #186). **Component:** `pipeline/scripts/analysis/prediction_error.py`,
 `pipeline/reference/prediction_error.csv`, `pipeline/scripts/close_pass_error.py`, the `close_passes` dataset.
 Full record: [D-099](decisions/D-099-close-pass-error-bar-and-test-bench.md). Builds on D-097 and D-098.
 
