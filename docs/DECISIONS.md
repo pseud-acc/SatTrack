@@ -2184,14 +2184,15 @@ on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
 ## D-101 Capture every element set: an hourly GP capture beside the 6-hourly run, and raw history back to 91 days
-**Status:** Proposed, 2026-12-17 (write-up only; nothing changes until the owner approves).
+**Status:** Accepted, 2026-12-17 (owner: option (a) and `RawHistoryDays` = 91; (b) revisited after the test bench).
+Not implemented or deployed: a separate implementation PR and the owner's go for each AWS step.
 **Component:** the GP fetch and its guard, the orbit history capture (D-087), the scheduler stack, `pipeline.yml`, the
 `raw-history-retention` rule. Record: [D-101](decisions/D-101-capture-every-element-set.md). Roadmap 7.3, 7.20, 7.6.
 
 **Context.** GP returns only the newest set per object, so sets replaced between fetches are lost until Space-Track's
 yearly file. The "misses about 40%" figure came from a window that was mostly the old daily schedule.
 
-**Decision (proposed).** (a): a GP-only capture job at :17 of the 20 hours the 6-hourly run does not use, appending
+**Decision.** (a): a GP-only capture job at :17 of the 20 hours the 6-hourly run does not use, appending
 new sets to `orbit_history/spacetrack_gp/` and the raw copy, with one GP guard shared by both jobs (never two GP
 queries in an hour), failing closed. The 6-hourly run, the close-pass screen and the app are unchanged.
 `RawHistoryDays` back to 91 (the D-087 trigger has fired; nothing in the pipeline reads `raw_history/`).

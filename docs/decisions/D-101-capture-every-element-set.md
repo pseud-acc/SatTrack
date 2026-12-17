@@ -1,7 +1,8 @@
 # D-101 Capture every element set: an hourly GP capture beside the 6-hourly run, and raw history back to 91 days
 
-**Status:** Proposed (write-up only; owner, 17 Dec 2026: "Yes, write it up"; nothing changes in the pipeline,
-workflows or AWS until the owner approves this record) · **Date:** 2026-12-17 · **PRs:** #188
+**Status:** Accepted for option (a) and `RawHistoryDays` = 91 (owner, 17 Dec 2026); (b) is to be revisited after
+the per-pass error measurement (the test bench). **Not implemented or deployed:** the workflow, the EventBridge rule
+and the stack parameter come in a separate implementation PR, and each AWS step needs the owner's go · **Date:** 2026-12-17 · **PRs:** #188
 **Component:** the GP fetch (`sattrack_ingest.extractors`, its 55-minute guard), the orbit history capture (D-087),
 the scheduler stack (`infra/aws/sattrack-scheduler.yaml`), `pipeline.yml`, the `raw-history-retention` rule
 (`RawHistoryDays`, `infra/aws/sattrack-core.yaml`) · **Tier:** full (the Space-Track quota, a new scheduled job and an
@@ -44,7 +45,7 @@ $0.30 a month; the recent views cannot wait for the yearly file. **Why (a) and n
 passes about 2.5 h fresher on average (11%), for about six times the runner time and every other cost; whether 2.5 h
 is worth it is for the per-pass error measurement (the test bench) to say, not this record.
 
-## Decision (proposed)
+## Decision
 1. **Option (a).** A capture job runs at minute 17 of every hour except the pipeline's own hours (03, 09, 15, 21 UTC),
    20 times a day. It logs in, runs the same GP query (`extractors.GP_QUERY`), logs out, and appends the sets whose
    `GP_ID` it has not kept to `orbit_history/spacetrack_gp/` with the capture's schema and `_run_id`, plus the raw
@@ -58,8 +59,61 @@ is worth it is for the per-pass error measurement (the test bench) to say, not t
 4. **`RawHistoryDays` back to 91** (separate section below). The local `SATTRACK_RAW_HISTORY_DAYS` stays 90.
 5. **Not changed:** the 6-hourly run and its schedule, the 3-hour gate, the close-pass screen (it still runs in the
    6-hourly run on that run's fetch), GCAT, boxscore, CelesTrak and TIP fetches, the app.
-6. **Nothing is built in this PR.** The job, the EventBridge rule, the workflow and the template change are proposed
-   here and need the owner's go before a PR changes them.
+6. **Nothing is built in this PR.** The job, the EventBridge rule, the workflow and the template change come in the
+   implementation PR below, and the AWS steps need the owner's go.
+
+## Implementation PR (to come; not this PR)
+A pipeline and infra PR (`chore/gp-hourly-capture`), no visitor-visible change, so a Maintenance line
+and no version:
+1. **Capture entry point:** `run_pipeline.py --capture-only` (or a small `scripts/capture_gp.py`). It runs login → GP
+   query (`extractors.GP_QUERY`) → logout, the raw landing (`raw_writer`, so the raw copy goes to `raw_history/`), and
+   the D-087 capture append to `orbit_history/spacetrack_gp/` with its `GP_ID` list. No dbt, no export, no app files.
+2. **Shared GP guard:** the 55-minute rule reads and writes the last GP fetch time in the S3 state (the run log), read
+   by both the 6-hourly run and the capture job; a fetch is refused if the last one is under 55 minutes old.
+3. **Workflow:** `.github/workflows/gp-capture.yml`, `workflow_dispatch` only, the same OIDC role and `production`
+   environment as `pipeline.yml`, its own concurrency group, `timeout-minutes: 10`, pinned actions. It joins
+   `pipeline.yml`'s concurrency group so the two never run at once.
+4. **Report and alarm:** the capture's result goes in the run log; the pipeline report warns after three failed
+   captures in a row.
+5. **Template changes (proposed in that PR, applied by the owner):**
+   - `infra/aws/sattrack-scheduler.yaml`: a second `AWS::Events::Rule`, `sattrack-gp-capture-dispatch`, parameter
+     `CaptureScheduleExpression` default `cron(17 0-2,4-8,10-14,16-20,22-23 * * ? *)` (20 a day, never the run's
+     hours, minute 17), targeting the same API destination with `gp-capture.yml`; a "no successful capture" alarm
+     over 4 hours.
+   - `infra/aws/sattrack-core.yaml`: `RawHistoryDays` default 91 (description updated).
+6. **Tests:**
+   - The schedule test (`test_run_cadence.py`) proves the two crons never share an hour, at most one GP query an
+     hour over two simulated weeks with late dispatches, and under 300 requests an hour.
+   - The guard refuses a second GP fetch within 55 minutes across both jobs.
+   - A failed capture writes nothing.
+   - The state script's raw-history upload is unchanged.
+
+**AWS steps the owner would approve and run** (after the implementation PR merges; the SSO session first:
+`aws sso login --profile admin`):
+1. **Core stack, raw history to 91 days.** Review a change set first, then apply it:
+   ```bash
+   aws cloudformation deploy --profile admin --region eu-west-1 --stack-name sattrack-core \
+     --template-file infra/aws/sattrack-core.yaml --capabilities CAPABILITY_NAMED_IAM \
+     --parameter-overrides RawHistoryDays=91 --no-execute-changeset
+   aws cloudformation describe-change-set --profile admin --region eu-west-1 --stack-name sattrack-core \
+     --change-set-name <name from the output>     # expect only the raw-history-retention rule to change
+   aws cloudformation execute-change-set --profile admin --region eu-west-1 --stack-name sattrack-core \
+     --change-set-name <name>
+   ```
+   Unnamed parameters keep their deployed values. S3 then expires `raw_history/` objects older than 91 days (copies
+   from 16 Nov 2026 are about 31 days old, so nothing is removed until mid-February 2027; the seed is already in the
+   store).
+2. **Scheduler stack, the capture rule.** The deployed stack keeps its own `ScheduleExpression`, so pass both:
+   ```bash
+   aws cloudformation deploy --profile admin --region eu-west-1 --stack-name sattrack-scheduler \
+     --template-file infra/aws/sattrack-scheduler.yaml --capabilities CAPABILITY_NAMED_IAM \
+     --parameter-overrides "ScheduleExpression=cron(17 3,9,15,21 * * ? *)" \
+       "CaptureScheduleExpression=cron(17 0-2,4-8,10-14,16-20,22-23 * * ? *)" --no-execute-changeset
+   ```
+   Review the change set (expect one new rule, its target and one alarm; the existing rule unchanged), then execute it.
+   Expect one "no successful capture" alarm email until the first capture succeeds.
+3. **Check:** after a day, `gh run list --workflow gp-capture.yml` shows about 20 runs, and the report shows no
+   guard refusals.
 
 ## Evidence
 All measured 17 Dec 2026, read-only, on the local copy of the store
