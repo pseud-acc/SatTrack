@@ -1,6 +1,6 @@
 # D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to those that came down in 2026
 
-**Status:** Accepted (owner decided, 17 Dec 2026) · **Date:** 2026-12-17 · **PRs:** #PR
+**Status:** Accepted (owner decided, 17 Dec 2026) · **Date:** 2026-12-17 · **PRs:** #192
 **Component:** the orbit history store (D-087): `orbit_history/spacetrack_gp_history/` (a second backfill run) and
 `orbit_history/satchecker_spacetrack/` (a second fill run); `pipeline/ingestion/sattrack_ingest/orbit_backfill.py`
 (`--complement-of`) and `satchecker_fill.py` (a NORAD ID list as scope) · **Tier:** full (widens D-096's recorded
