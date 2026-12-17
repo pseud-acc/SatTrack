@@ -2218,7 +2218,8 @@ potentially get"; approved a per-pass error bar and a test bench, with no new da
 differencing) by object class x height band x element-set age, from the orbit-history store; its table is committed and
 refreshed by hand (yearly, or when a source is assessed). Each pass gets a distance range at the 68th and 95th
 percentile levels: the two objects' per-axis errors added as covariances and projected onto the encounter plane, then
-the nearest and farthest the closest point can be. Which level the page shows is the owner's choice.
+the nearest and farthest the closest point can be. The page shows the 68% range, worded as "typical" ("usually
+between A and B"), with a default uncertainty filter of 5 km range width (owner, 17 Dec 2026).
 
 **Why.** Measured, repeatable, and geometry-aware: a head-on pass's along-path errors move the moment, not the distance.
 The bench is the yardstick for every later source (SupGP, operator ephemerides, TraCSS).

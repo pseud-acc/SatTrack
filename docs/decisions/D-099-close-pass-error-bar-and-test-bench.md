@@ -1,6 +1,6 @@
 # D-099 A measured error bar for each close pass, from a re-runnable test bench
 
-**Status:** Proposed · **Date:** 2026-12-17 · **PRs:** #190 (stacked on #186; the page is #185)
+**Status:** Proposed (the level shown decided by the owner, 17 Dec 2026) · **Date:** 2026-12-17 · **PRs:** #190 (stacked on #186; the page is #185)
 **Component:** `pipeline/scripts/analysis/prediction_error.py` (the test bench), `pipeline/reference/prediction_error.csv`
 (its table), `pipeline/scripts/close_pass_error.py` (lookup and range), `pipeline/scripts/screen_close_passes.py`,
 `app/contracts/close_passes.schema.json` · **Tier:** light (a table and fields beside the screen, easy to change)
@@ -62,7 +62,13 @@ Alternative for the owner: run it monthly on GitHub Actions from S3 and store th
 - Per object: `error_class`, `error_height_band`, `error_age_bucket`, `error_p50_km`, `error_p95_km`; per dataset:
   `error_table` (the table's version). All optional in the contract and null when not measured, so a screen stored
   before this change is still published (tested).
-- **The level shown is the owner's decision** (below). Neither level is a probability.
+- **The level shown: decided by the owner, 17 Dec 2026: the 68% range, worded as "typical"** ("usually between A
+  and B"). The 95% fields stay in the dataset for analysts and later use. Neither level is a probability.
+- **The page's default uncertainty filter: 5 km** of 68% range width (owner, 17 Dec 2026). In the 24-hour run below,
+  769 of the 1,159 measured passes (66.4%; 64.7% of all 1,188) have a 68% range no wider than 5 km, and 390 (33.6%;
+  32.8% of all) no wider than 1 km.
+- **Still as proposed, unless the owner says otherwise:** the bench is run by hand with its table committed, and the
+  page states that figures for element sets under a day old may understate the error.
 - **The "meaningful distance" rule** (round 19: error at most half the gap) is not in the pipeline; #185 already
   replaced it with the uncertainty figure. With a range per pass it has no remaining use, and nothing is removed here.
 
@@ -127,7 +133,7 @@ Alternative for the owner: run it monthly on GitHub Actions from S3 and store th
 - Operator ephemerides become usable as a reference (accuracy research, steps 4-5): re-measure the satellites they
   cover against them, and compare with this table to size the differencing bias.
 - A year passes (errors follow the solar cycle; 2025 was near its maximum) or the screen's window or age limit changes.
-- The owner chooses the level (68% or 95%) or asks for a different convention.
+- The owner asks for a different level or convention (68% "typical" chosen 17 Dec 2026).
 - More than about 10% of passes come out "not measured" (a class or band without enough comparisons).
 
 ## Related
