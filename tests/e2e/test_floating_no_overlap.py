@@ -117,8 +117,8 @@ def check(pg, where):
 
 def open_list(pg):
     pg.get_by_role("tab", name="List").click()
-    pg.locator(".st-list-tools").wait_for(state="visible")
-    pg.locator(".st-list-pane .dash-spreadsheet-container, .st-list-pane table").first.wait_for(state="visible")
+    pg.locator(".st-lg-tb").wait_for(state="visible")
+    pg.locator(".st-list-pane .ag-root-wrapper").first.wait_for(state="visible")
 
 
 def to_scene(pg, tab, mode):

@@ -394,7 +394,7 @@ def test_response_is_a_named_streamed_csv(client, callbacks):
     response = post(client, callbacks.spec_for({}))
     assert response.status_code == 200 and response.is_streamed
     assert response.mimetype == "text/csv" and response.mimetype_params.get("charset") == "utf-8"
-    assert response.headers["Content-Disposition"] == 'attachment; filename="sattrack-objects-2026-11-29.csv"'
+    assert response.headers["Content-Disposition"] == 'attachment; filename="sattrack-objects-2026-11-29-1432utc.csv"'
     assert response.headers["Cache-Control"] == "no-store"
     assert "Content-Encoding" not in response.headers                 # the test client sends no Accept-Encoding
 
@@ -470,3 +470,119 @@ def test_rows_come_back_whole_from_any_blocks(monkeypatch, rows, picks):
         _, _, got = parse(b"".join(list_download.csv_chunks(table, pick, ["note"])))
         assert [int(r["satcat_id"]) for r in got] == [i + 1 for i in pick]
         assert all(len(r) == len(list_download.COLUMNS) for r in got)
+
+
+# ---- the List tab's export sheet (roadmap 2.4, D-105) ---------------------------------------------------------------
+# The sheet posts the list's state (its search, column filters, shown columns, and "As filtered" or "Whole list") and
+# the time the list placed its objects at. "As filtered" must hold exactly the list's rows; the list's rows come from
+# the List tab's own callback (what the grid shows), the panel's selection from plain pandas.
+
+PREVIEW = "/download/objects-preview"
+ALL_TYPES = {TYPES: EVERY_TYPE, STATUS: "All"}
+
+
+def list_rows(callbacks, values):
+    status, out = callbacks.call("satellite-list", TYPES, **{"sat-viz-tabs.active_tab": "tbl-viz", **values})
+    assert status == 200
+    return out["satellite-list.rowData"], out["list-download-time.value"], out["list-download-spec.value"]
+
+
+def post_list(client, spec_json, state, when, url=URL):
+    return client.post(url, data={"spec": spec_json, "list": json.dumps(state), "position_time": when})
+
+
+def test_as_filtered_with_every_field_holds_the_lists_rows(client, callbacks):
+    rows, when, spec = list_rows(callbacks, ALL_TYPES)
+    state = {"search": "", "filters": {"orbit": {"filterType": "anyOf", "values": ["GSO", "GEO"]}}, "columns": None,
+             "rows": "filtered"}
+    want = sorted(r["id"] for r in rows if r["orbit"] in ("GSO", "GEO"))
+    assert 0 < len(want) < len(rows)
+    response = post_list(client, spec, state, when)
+    assert response.status_code == 200
+    notes, header, got = parse(response.data)
+    assert header == list(list_download.COLUMNS)
+    assert [int(r["satcat_id"]) for r in got] == want                   # SATCAT order, the list's rows
+    assert f"Rows: {len(want)} of" in "\n".join(notes)
+    assert "  List tab: Orbit class is one of: GSO; GEO" in notes
+
+
+def test_as_filtered_as_shown_holds_the_shown_columns_as_the_list_shows_them(client, callbacks, objects, details):
+    rows, when, spec = list_rows(callbacks, ALL_TYPES)
+    shown = ["name", "id", "type", "alt", "lat", "lon", "time", "launch", "shape", "cons"]
+    state = {"search": "  DEB ", "filters": {}, "columns": shown, "rows": "filtered"}
+    want = {r["id"]: r for r in rows if "deb" in r["name"].lower() or "deb" in str(r["id"])
+            or "deb" in (r["owner"] or "").lower() or "deb" in (r["cons"] or "").lower()}
+    assert want
+    response = post_list(client, spec, state, when)
+    assert response.status_code == 200
+    notes, header, got = parse(response.data)
+    assert header == ["object_name", "satcat_id", "object_type", "alt_km", "lat_deg", "lon_deg", "position_time_utc",
+                      "launch_date", "flag_highly_elliptical", "satellite_constellation_name"]
+    assert sorted(int(r["satcat_id"]) for r in got) == sorted(want) == [int(r["satcat_id"]) for r in got]
+    by_id = objects.set_index("satcat_id")
+    for row in got:
+        i = int(row["satcat_id"])
+        rec, shown_row = by_id.loc[i], want[i]
+        assert row["object_name"] == rec["object_name"] and row["object_type"] == rec["object_type"]   # contract values
+        assert int(row["alt_km"]) == shown_row["alt"]                   # as the list shows them, at its time
+        assert float(row["lat_deg"]) == shown_row["lat"] and float(row["lon_deg"]) == shown_row["lon"]
+        assert row["position_time_utc"] == when
+        assert row["launch_date"] == (shown_row["launch"] or "")
+        assert row["flag_highly_elliptical"] == str(int(rec["flag_highly_elliptical"]))
+    text = "\n".join(notes)
+    assert "List tab: Search (name, NORAD id, owner or constellation) contains 'DEB'" in text   # note_line: " to '
+    assert "alt_km, lat_deg, lon_deg: computed by SatTrack (SGP4" in text and "launch_date: the day of GCAT" in text
+    assert "USSPACECOM via Space-Track.org" in text and list_download.CAUTION in text
+
+
+def test_whole_list_is_the_panels_selection(client, callbacks, objects):
+    _, when, spec = list_rows(callbacks, ALL_TYPES)
+    state = {"search": "zzz-nothing", "filters": {"alt": {"filterType": "range", "from": 1, "to": 2}},
+             "columns": ["name", "id", "alt"], "rows": "all"}              # the list's own filters don't apply
+    want = expected_ids(objects, status="All", types=EVERY_TYPE)
+    response = post_list(client, spec, state, when)
+    notes, header, got = parse(response.data)
+    assert [int(r["satcat_id"]) for r in got] == want                   # SGP4 or not: the panel's count (D-063)
+    assert not any(n.strip().startswith("List tab:") for n in notes)
+    every = post_list(client, spec, {**state, "columns": None}, when)
+    assert every.data.split(b"\r\n")[-5:] == post(client, json.loads(spec)).data.split(b"\r\n")[-5:]
+
+
+def test_the_preview_is_the_files_first_lines(client, callbacks):
+    rows, when, spec = list_rows(callbacks, ALL_TYPES)
+    state = {"search": "", "filters": {}, "columns": ["name", "id"], "rows": "filtered"}
+    preview = post_list(client, spec, state, when, url=PREVIEW)
+    assert preview.status_code == 200 and preview.mimetype == "application/json"
+    assert preview.headers["Cache-Control"] == "no-store"
+    doc = json.loads(preview.data)
+    assert doc["rows"] == len(rows) and doc["columns"] == 2
+    assert doc["file_name"] == "sattrack-objects-2026-11-29-1432utc.csv"
+    whole = post_list(client, spec, state, when).data.decode("utf-8-sig").split("\r\n")
+    assert doc["lines"] == whole[:len(doc["lines"])]
+    assert doc["lines"][-4] == "object_name,satcat_id" and len(doc["lines"]) == whole.index("object_name,satcat_id") + 4
+
+
+@pytest.mark.parametrize("field, value", [
+    ("list", "not json"), ("list", json.dumps({"rows": "some"})), ("list", json.dumps({"columns": ["nope"]})),
+    ("position_time", "yesterday"), ("position_time", "1900-01-01T00:00:00Z"), ("position_time", "x" * 41),
+])
+def test_a_bad_list_post_is_refused(client, callbacks, field, value):
+    _, when, spec = list_rows(callbacks, {})
+    data = {"spec": spec, "list": json.dumps({"rows": "filtered"}), "position_time": when, field: value}
+    for url in (URL, PREVIEW):
+        assert client.post(url, data=data).status_code == 400
+
+
+def test_the_preview_refuses_get(client):
+    assert client.get(PREVIEW).status_code == 405
+
+
+def test_a_hostile_search_cannot_run_from_the_notes(client, callbacks):
+    _, when, spec = list_rows(callbacks, {})
+    state = {"search": "x,=HYPERLINK(1);+1\t@2", "filters": {"owner": {"filterType": "contains", "text": ";=3+3"}},
+             "columns": None, "rows": "filtered"}
+    response = post_list(client, spec, state, when)
+    assert response.status_code == 200
+    for delimiter in (",", ";", "\t"):
+        for c in spreadsheet_cells(response.data, delimiter):
+            assert not c.lstrip(" ").startswith(TRIGGERS), f"a spreadsheet would run {c!r}"

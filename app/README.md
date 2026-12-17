@@ -146,11 +146,12 @@ still runs, with the "map isn't available" message in place of the globe.
 | `../run_app.py` | Production entry point: creates the Dash app (`server` for gunicorn), page template with analytics, URL routing (with a `validation_layout` covering both pages), registers callbacks |
 | `../run_app_dev.py` | Local development server with hot reload |
 | `core/state.py` | Loads the data (S3 or local folder), builds filters and the list's rows, caches them (`get_app_data`) |
+| `core/list_view.py` | The List tab's columns, rows and its own rules (search, column filters), shared with the download (D-105); the browser half is `assets/14_list.js` |
 | `layouts/` | Page layouts: `layout_home.py` (landing page, data sources), `layout_sat_visualisations.py` (tracker), `layout_passes.py` (the Passes page's host element), `layout_navbar.py` |
 | `../static/passes/` | The pass predictor (roadmap 7.1, D-081): `passes.js` (the page), `passes_core.js` (the calculations), `passes_worker.js` (the Web Worker), `passes.css`; `look.js` and `wmm.js` (Look now, D-083); loaded by `../assets/10_passes.js` |
 | `layouts/components/` | Tracker building blocks: `header.py` (title, credits, data age), `filter_sidebar.py` + `filters/`, `visualization_area.py` + `visualizations/` (Globe, Flat map and List tabs) |
 | `callbacks/` | One module per area (`callback_table.py`, `callback_filters.py`, `callback_navbar.py`, `callback_viewer.py`), registered by `callback_registry.py` |
-| `helper/` | `helper__app_data.py` (filter options, the filter spec, the list's objects), `helper__satellite_position.py` (`Satrec`s from OMM with TLE fallback, cached; SGP4; TEME → WGS 84 lat/lon/alt; xyz), `helper__table_display.py`, `helper__filter_display.py`, `helper__constants.py` |
+| `helper/` | `helper__app_data.py` (filter options, the filter spec, the list's objects), `helper__satellite_position.py` (`Satrec`s from OMM with TLE fallback, cached; SGP4; TEME → WGS 84 lat/lon/alt; xyz), `helper__filter_display.py`, `helper__constants.py` |
 | `layouts/Archive/` | Earlier layouts, not used |
 | `../assets/` | CSS (Bootstrap 5, the font, tokens `03_tokens.css`, shell `04_shell.css`, filter panel `05_panel.css`) and the Earth map image, served by Dash |
 
@@ -166,7 +167,7 @@ still runs, with the "map isn't available" message in place of the globe.
 
 | Callback module | Inputs | Updates |
 |---|---|---|
-| `callback_table` | the `filter-spec` store, tab | table rows (20 per page, **Export** to CSV) |
+| `callback_table` | the `filter-spec` store, tab | the List tab's grid rows (AG Grid, D-105), the export sheet's spec, position time and whole-list count, the credits line |
 | `callback_filters` | every panel control, chip remove buttons, Clear all, junk switch, toggles | the `filter-spec` store; the live count, type counts, hints, chips and "More filters" summaries (D-051); junk mode, chip removal and Clear all |
 | `callback_navbar` | URL, menu toggler | active link, collapsed menu |
 | `callback_viewer` | the `viewer-config` and `filter-spec` stores, the view tab | loads the viewer and hands it the spec; Globe or Flat map (clientside) |
@@ -232,8 +233,14 @@ stops with an error naming both.
 
 ## List download
 
-The List View's "Download CSV" button posts the page's filter spec to `POST /download/objects.csv`
-(`app/core/list_download.py`, D-063). The response is a CSV of the objects the spec selects, in SATCAT order:
+The List tab's Export sheet (D-105) posts the page's filter spec to `POST /download/objects.csv`
+(`app/core/list_download.py`, D-063). The response is a CSV of the objects the spec selects, in SATCAT order. The
+sheet also posts the list's state (`list`: its search, column filters, shown columns, and rows "filtered" or "all")
+and the time the list placed its objects at (`position_time`): "As filtered" keeps only the rows the list shows
+(`app/core/list_view.py` applies the browser's rules), and "As shown" writes only the shown columns, under the
+contract's names, heights and positions as the list shows them. `POST /download/objects-preview` returns the file's
+first lines as JSON for the sheet's preview. The file is named `sattrack-objects-YYYY-MM-DD-HHMMutc.csv`. Without a
+`list` field:
 
 - **Notes** first, in lines beginning with `#`: download time (UTC), rows of total, the filters in words, the as-of
   dates of the element sets and of the GCAT details, the credits and licence (the Sources page's wording, from

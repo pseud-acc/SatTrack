@@ -55,6 +55,28 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.6.0] - 2026-12-17
+
+The tracker's List tab is rebuilt: the whole list scrolls in one go, every column can be filtered, and the download
+lets you choose exactly what goes in the file.
+
+### Added
+
+- Column filters on the List tab: pick types, statuses or orbit classes; type part of an owner's or constellation's
+  name; or set a range of heights, latitudes, longitudes or launch years. Active filters show as chips above the list,
+  each with a remove button, and Clear all.
+- A search box for the list (name, NORAD id, owner or constellation), and a menu with Columns… (latitude and longitude
+  can be shown), Row height and Copy the citation.
+- An Export sheet: download the rows as filtered or the whole list, with the columns shown or every field, after a
+  preview of the file's first lines and its notes.
+- Clicking a row (or tapping a card on a phone) opens that object on the globe with its card.
+- On phones, the list shows one card per object, with Sort… in the menu, so nothing scrolls sideways.
+
+### Changed
+
+- The list scrolls through every object instead of 20 per page, with the constellation and launch date as columns.
+- Downloaded files are named with the time as well as the date, e.g. `sattrack-objects-2026-12-17-1432utc.csv`.
+
 ## [2.5.1] - 2026-12-16
 
 Satellite details from GCAT (owners, launch details, status) update again after a two-day pause.
