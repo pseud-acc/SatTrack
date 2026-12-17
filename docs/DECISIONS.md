@@ -2184,7 +2184,7 @@ on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
 ## D-102 Orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
-**Status:** Proposed, 2026-12-17. **Component:** pipeline export and a manoeuvre step after the capture, `app/history/`,
+**Status:** Proposed, 2026-12-17; the delivery layout (frozen per-object files plus recent blocks) decided by the owner on 17 Dec 2026, the rest still Proposed. **Component:** pipeline export and a manoeuvre step after the capture, `app/history/`,
 the app's data routes. Record: [D-102](decisions/D-102-orbit-history-delivery.md). Roadmap 7.3, 7.20. Settles D-087
 choice 7.
 

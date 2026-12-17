@@ -1,6 +1,6 @@
 # D-102 How orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
 
-**Status:** Proposed · **Date:** 2026-12-17 · **PRs:** #189
+**Status:** Proposed; decision 1 (frozen per-object files plus recent blocks, option A (ii)) decided by the owner on 17 Dec 2026; decisions 2 to 5 still Proposed · **Date:** 2026-12-17 · **PRs:** #189
 **Component:** pipeline export (a new history export step and a manoeuvre step after the run's capture), the private
 bucket's `app/` prefix, the app's data routes (`app/core/data_files.py`) and data loading (`app/core/state.py`)
 · **Tier:** full (hard to reverse: a new published file layout under `app/`, a new contract, and how the app's memory
@@ -137,7 +137,7 @@ payloads only, under real field names, with `attribution` and `caution`. The app
 Each event is also appended to a write-once event store under `orbit_history/` so the per-object files can carry
 their whole event list.
 
-**Product 2, per-object history:** option **A (ii)**:
+**Product 2, per-object history:** option **A (ii)**, **decided by the owner on 17 Dec 2026** (frozen per-object files plus recent blocks, the recommendation):
 
 - `app/history/frozen/<satcat_id>.json.br`: the object's whole daily summary up to the end of the last full month,
   plus its manoeuvre events, at full daily detail (no thinning: 17.8 KB on average, 48 KB at most). Written once at
@@ -181,8 +181,8 @@ their whole event list.
 - A move to a larger dyno or a CDN (D-012) for other reasons: compare option E.
 
 ## For the owner to decide
-1. **A (ii) frozen plus recent (recommended) or A (i) whole file every run.** (i) is simpler code, but costs about
-   4 million PUTs and 70 GB of old versions a month (about $20 a month at unverified prices). (ii) costs cents.
+1. **Decided 17 Dec 2026 (owner):** A (ii), frozen per-object files plus recent blocks. Rejected: A (i), rewriting each
+   object's whole file every run (about 4 million PUTs and 70 GB of old versions a month).
 2. **Full daily detail in each file (recommended) or thinned.** Full detail is lossless, at 17.8 KB on average and
    48 KB at most.
 3. **History only for the backfill's scope** (objects in orbit at 27 Nov 2026, plus new launches as they appear).
