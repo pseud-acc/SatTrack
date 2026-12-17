@@ -11,7 +11,8 @@ credit them". This fill replaced D-095's CelesTrak-snapshot fill (owner, 16 Dec 
 
 Two steps, each its own subcommand:
 
-  fetch  For every object in scope (orbit_backfill.load_scope on the 27 Nov 2026 landing; analyst objects 80000-89999
+  fetch  For every object in scope (orbit_backfill.load_scope on the 27 Nov 2026 landing, or a .txt list of NORAD IDs
+         for the second fetch of objects that came down in 2026 before it, D-104; analyst objects 80000-89999
          out), one GET of /tools/get-tle-data/?id=<NORAD>&id_type=catalog&start_date_jd=..&end_date_jd=.. for the
          whole window (SatChecker filters on EPOCH, start and end inclusive, with no result cap or paging: its
          orbital_data_lookup_mixin._lookup_all_for_date_range_by_satellite_number, read 14 Dec 2026). At most one
@@ -88,6 +89,7 @@ TIMEOUT = (15, 180)
 USER_AGENT = "orbit-history-backfill/1.0 (python-requests; one request a second)"
 
 SUBDIR = "satchecker_spacetrack"
+OBJECT_LIST_SUFFIX = ".txt"
 SOURCE = "satchecker_spacetrack"
 KEEP_LABEL = "spacetrack"
 OMM_CUTOFF = datetime(2026, 7, 13)       # SatChecker's ORBITAL_ELEMENTS_CUTOFF (UTC)
@@ -138,8 +140,28 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def load_objects(scope_path: Path) -> set[int]:
+    """The objects to fetch: a GP landing (.duckdb or .parquet; objects in orbit, orbit_backfill.load_scope), or a
+    text file of NORAD IDs, one a line (OBJECT_LIST_SUFFIX; the second fetch for objects that came down in 2026 before
+    the landing, D-104). Blank lines and lines starting with # are ignored; anything else must be a number."""
+    if scope_path.suffix != OBJECT_LIST_SUFFIX:
+        return load_scope(scope_path)
+    ids = set()
+    for line in scope_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            ids.add(int(line))
+    if not ids:
+        raise ValueError(f"{scope_path.name} lists no objects")
+    return ids
+
+
+def scope_mode(scope_path: Path) -> str:
+    return "objects listed" if scope_path.suffix == OBJECT_LIST_SUFFIX else "objects in orbit today"
+
+
 def scope_objects(scope_path: Path) -> list[int]:
-    return sorted(i for i in load_scope(scope_path) if i not in ANALYST_OBJECT_RANGE)
+    return sorted(i for i in load_objects(scope_path) if i not in ANALYST_OBJECT_RANGE)
 
 
 def validate_body(body: bytes) -> dict | None:
@@ -492,9 +514,9 @@ def build(raw: Path, scope_path: Path, spacetrack_store: list[Path], out: Path, 
         raise FileExistsError(f"{report_path} exists: {run_id} has finished, and store files are written once")
     if (out / SUBDIR).exists() and any((out / SUBDIR).rglob(f"{run_id}.parquet")):
         raise FileExistsError(f"{out / SUBDIR} already holds files of {run_id}: store files are written once")
-    scope_all = load_scope(scope_path)
+    scope_all = load_objects(scope_path)
     objects = sorted(i for i in scope_all if i not in ANALYST_OBJECT_RANGE)
-    scope_info = {"mode": "objects in orbit today", "from": scope_path.name, "objects": len(scope_all),
+    scope_info = {"mode": scope_mode(scope_path), "from": scope_path.name, "objects": len(scope_all),
                   "sha256_of_sorted_ids": scope_hash(scope_all),
                   "analyst_objects_in_landing": len(scope_all) - len(objects), "rule": SCOPE_RULE}
     fetch_log = read_log(raw)
@@ -679,7 +701,8 @@ def _store_stats(con, files: list[Path], scope_path: Path) -> dict:
         import duckdb
 
         sc_ids = {r[0] for r in con.execute("select distinct \"NORAD_CAT_ID\" from sc").fetchall()}
-        land = duckdb.connect(str(scope_path), read_only=True) if scope_path.suffix != ".parquet" else None
+        land = (duckdb.connect(str(scope_path), read_only=True)
+                if scope_path.suffix not in (".parquet", OBJECT_LIST_SUFFIX) else None)
         if land is not None:
             types = land.execute("select try_cast(\"NORAD_CAT_ID\" as integer), any_value(\"OBJECT_TYPE\") from "
                                  "raw_spacetrack.gp where nullif(trim(cast(\"DECAY_DATE\" as varchar)), '') is null "
@@ -704,7 +727,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch", help="save SatChecker's response for every in-scope object (resumable)")
-    f.add_argument("--in-orbit-from", type=Path, required=True, help="GP landing for the scope (.duckdb or .parquet)")
+    f.add_argument("--in-orbit-from", type=Path, required=True,
+                   help="GP landing for the scope (.duckdb or .parquet), or a .txt list of NORAD IDs (one a line)")
     f.add_argument("--raw", type=Path, required=True, help="folder for the saved responses (new, empty at first)")
     f.add_argument("--limit", type=int, help="fetch at most this many objects (trials)")
     f.add_argument("--order-file", type=Path,
