@@ -2084,7 +2084,7 @@ downloads for the shared cool-down.
 `pipeline/ingestion/tests/test_celestrak_supgp.py`. Not verified: a build on today's warehouse.
 
 ## D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
-**Status:** Proposed, 2026-12-13; re-run on the full backfill 14 Dec 2026 and with 2026 added 17 Dec 2026. PR #170
+**Status:** Accepted, 2026-12-17 (owner decided, after the 2026 ISS check); Proposed 2026-12-13; re-run on the full backfill 14 Dec 2026 and with 2026 added 17 Dec 2026. PR #170
 (record and an analysis script only).
 **Component:** a future model over the orbit history store (D-087), the height chart, a recent-manoeuvres list
 under Events, per-fleet activity (7.13). Record: [D-092](decisions/D-092-manoeuvre-detection-thresholds.md).
@@ -2131,7 +2131,11 @@ calibrated rate is negative in solar-maximum years). Status stays Proposed; the 
 multipliers over 2004-2026 barely move except LEO < 650 km (54.6 to 66.9). 2026 passes at 97-99% precision in all
 three LEO bands; GEO's held-out false rate is above 0.1 in 2026 (a cluster on 15 Oct, unexplained) and HEO falls to
 83-88%. Owner's choices: satellites only; LEO < 650 km shown with its confidence stated; slow raising stated as a
-known gap. Thresholds stay Proposed. D-102 (#189) publishes manoeuvre events only once they are accepted.
+known gap.
+**Accepted 17 Dec 2026:** one pooled table (2004 to the latest full year) refreshed when Space-Track's yearly file
+arrives; LEO < 650 km at k = 200 with its confidence stated; GEO hidden until a cluster of false events on 15 Oct 2026
+is explained; MEO hidden. Condition met: all 8 ISS steps found in 2026 match NASA's station-blog reboosts on the day.
+D-102 (#189) uses this table.
 
 ## D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
 **Status:** Superseded by D-096 (16 Dec 2026) for the CelesTrak fill; the raw-copy seed stands (D-087 choice 4).

@@ -1,8 +1,8 @@
 # D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
 
-**Status:** Proposed (13 Dec 2026; re-run on the full backfill 14 Dec 2026, see "Full-backfill re-run"; re-run
-with 2026 added 17 Dec 2026, see "Full history with 2026"; the owner's 17 Dec choices are recorded there; the
-thresholds stay Proposed until the owner accepts them) · **Date:** 2026-12-13 · **PRs:** #170 (record and an
+**Status:** Accepted, 17 Dec 2026 (owner decided; see "Accepted, 17 Dec 2026"). Proposed 13 Dec 2026; re-run on
+the full backfill 14 Dec 2026 and with 2026 added 17 Dec 2026; accepted after the 2026 ISS check against NASA's
+station blog · **Date:** 2026-12-13 · **PRs:** #170 (record and an
 analysis script only; no app or pipeline change)
 **Component:** a future dbt model over the orbit history store of D-087 (`orbit_history/spacetrack_gp_history/` and
 the forward capture), the height chart on the record card, a recent-manoeuvres list under Events, per-fleet
@@ -378,8 +378,8 @@ Reading it:
 - **Known cases, 2026:** K3 finds 8 large ISS steps in 2026 (446 m to 4.3 km, e.g. 23-24 Jan +4,297 m, 27-28 Aug
   +2,187 m). Their dates were **not checked** against NASA's records; no other 2026 manoeuvre was checked.
 
-**The owner's choices, 17 Dec 2026** (on the round-20 to round-24 mock-ups; recorded here, the thresholds stay
-Proposed):
+**The owner's choices, 17 Dec 2026** (on the round-20 to round-24 mock-ups; the thresholds were accepted later the
+same day, see "Accepted, 17 Dec 2026"):
 - **Satellites only**: steps on debris and rocket bodies are never shown (item 8 already says so).
 - **The lowest band (LEO < 650 km) is shown with its confidence stated, not hidden.** Hiding it would remove the
   Starlink satellites and the space stations, which orbit below 650 km: 854 of the 1,124 likely
@@ -395,7 +395,65 @@ each with its window, size and confidence line), plus each object's manoeuvre ev
 file. What D-102 needs from here: the rule (K3, persistence 3, grouping 1.5 days, the 24-hour window lead), a
 threshold table per orbit class (pooled k and inclination value, committed and recalibrated yearly, like D-099's
 error table, or per-year as item 4 says), the list of classes shown, and the false rate per class for the
-confidence wording. Until the owner accepts the thresholds, D-102 publishes no manoeuvre events.
+confidence wording. The thresholds were accepted on 17 Dec 2026: D-102 takes the table in "Accepted, 17 Dec 2026" (GEO, MEO
+and HEO-in-2026 not shown).
+
+## Accepted, 17 Dec 2026
+The owner accepted the thresholds on 17 Dec 2026, on condition that the 8 ISS steps K3 finds in 2026 match NASA's own
+published reboosts. They do (table below), so this record is Accepted with these choices, which replace the
+bracketed proposals in "Decision" where they differ:
+
+1. **One threshold table, refreshed yearly** (replaces item 4's per-year calibration): a single pooled multiplier k
+   and inclination value per orbit class, the exact 99.99th percentile over even-numbered debris and rocket bodies
+   (at least 30 pairs) pooled over 2004 to the latest full year. Recalculated when Space-Track's yearly file arrives
+   and is loaded into the store; committed with the run that uses it. Per-object noise (item 2) stays per object.
+2. **The lowest band, LEO < 650 km, uses k = 200** (stricter than its pooled 66.9) and is shown with its confidence
+   stated: in 2026, 0.062 held-out false events per object against 2.29 payload events, 97% precision.
+3. **GEO is hidden** until the 15 Oct 2026 cluster is explained (investigation note below).
+4. **Thresholds as accepted** (pooled 2004-2026):
+
+| Class | k | Inclination value (deg) | Shown | 2026 held-out false / payload / precision |
+|---|---|---|---|---|
+| LEO < 650 km | **200** (pooled 66.9) | 0.0077 | yes, confidence stated | 0.062 / 2.29 / 97% |
+| LEO 650-1000 km | 75.8 | 0.0154 | yes | 0.072 / 2.40 / 97% |
+| LEO 1000-2000 km | 500 (pooled 96.3; the record's measured value for this band, every year 2015-2026 at 90% or more) | 0.0380 | yes | 0.012 / 1.83 / 99% |
+| MEO | 335 | 0.0571 | no (never reliably 90%) | 0.011 / 0.18 / 94% |
+| GEO | 346 | 0.112 | **no, until the 15 Oct 2026 cluster is explained** | 0.256 / 2.13 / 88% |
+| HEO | 566 | 0.205 | only in years at 90% or more (item 8); 2026 is 88%, so not for 2026 | 0.058 / 0.49 / 88% |
+
+Items 1-3 and 5-9 of "Decision" stand, with these choices: satellites (payloads) only; R (raising) stays off until it
+has a floor, and the page states slow raising as a known gap; the 90% precision gate of item 8 is applied to each
+year at the yearly refresh.
+
+### ISS check, 2026 (NASA's station blog, read 17 Dec 2026)
+K3 windows are in UTC: from 24 hours before the last set still showing the old orbit to the first set showing the new
+one. NASA's posts give the day (and once a time); a burn on that day inside the window counts as a match. Sizes:
+K3's step is the change in mean height; NASA gives apogee and perigee changes in statute miles (1 mile = 1.609 km).
+
+| # | K3 window (UTC) | K3 step | NASA post (date published) | What NASA says | Match |
+|---|---|---|---|---|---|
+| 1 | 23 Jan 09:35 to 24 Jan 19:40 | +4,297 m | [23 Jan 2026](https://www.nasa.gov/blogs/spacestation/2026/01/23/crew-studies-cardiac-research-artificial-intelligence-as-dragon-boosts-stations-orbit/) | Dragon, Friday 23 Jan, 26 min 11 s; +3.1 mi apogee, +2.3 mi perigee (mean about 4.3 km) | yes |
+| 2 | 18 Feb 05:10 to 19 Feb 19:53 | +1,662 m | [19 Feb 2026](https://www.nasa.gov/blogs/spacestation/2026/02/19/thursday-packed-with-human-research-as-stations-orbit-is-boosted/) | Progress 93, "on Wednesday" (18 Feb), 10 min 55 s; +2 mi perigee (apogee not given) | yes |
+| 3 | 12 Mar 19:18 to 16 Mar 20:53 | +1,038 m | [13 Mar 2026](https://www.nasa.gov/blogs/spacestation/2026/03/13/week-wraps-with-space-biology-spacewalk-preps-and-space-station-reboost/) | Progress 93, 11:58 a.m. EDT (15:58 UTC, 13 Mar), 10 min 30 s; +0.5 mi apogee, +0.9 mi perigee (mean about 1.1 km) | yes |
+| 4 | 15 Apr 19:29 to 16 Apr 20:16 | +446 m | [16 Apr 2026](https://www.nasa.gov/blogs/spacestation/2026/04/16/station-orbits-higher-as-crew-runs-new-science-experiments/) | Progress 93, "Wednesday night" (15 Apr), just over 5 min; no size given (the photo caption says 19 Nov 2025, which contradicts the text) | yes (on the text) |
+| 5 | 9 Jun 12:19 to 10 Jun 09:59 | +1,567 m | [10 Jun 2026](https://www.nasa.gov/blogs/spacestation/2026/06/10/expedition-74-works-scientific-installs-suit-prep-ahead-of-canadarm2-repair-spacewalk/) | Progress 95, "early Wednesday" (10 Jun), over 8 min; "raising its altitude by 1.9 miles" (not split) | yes (day; no time given) |
+| 6 | 1 Jul 02:54 to 4 Jul 02:07 | +1,900 m | [2 Jul 2026](https://www.nasa.gov/blogs/spacestation/2026/07/02/cartilage-cardiac-studies-and-cargo-ops-wrap-up-week-aboard-station/) | Progress 95, "on Wednesday" (1 Jul), nine and a half min; no size given | yes |
+| 7 | 27 Aug 03:27 to 28 Aug 15:03 | +2,187 m | [27 Aug 2026](https://www.nasa.gov/blogs/spacestation/2026/08/27/nasa-northrop-grumman-complete-cygnus-xl-space-station-reboost/) | Cygnus XL, "today", 20 min 43 s; +0.2 mi apogee, +2.6 mi perigee (mean about 2.3 km) | yes |
+| 8 | 25 Sep 04:10 to 26 Sep 00:18 | +1,951 m | [25 Sep 2026](https://www.nasa.gov/blogs/spacestation/2026/09/25/nasa-northrop-grumman-complete-cygnus-xl-space-station-reboost-2/) | Cygnus XL, "today", 18 min; +1.5 mi apogee, +0.8 mi perigee (mean about 1.9 km) (the photo caption says 27 Aug) | yes (on the text) |
+
+All 8 match on the day; where NASA gives both apogee and perigee, K3's size is within about 10% of their mean.
+Caveats: weekdays were turned into dates from each post's date; two posts have photo captions that contradict their
+text (rows 4 and 8); NASA's times are mostly not given, so "inside the window" is checked to the day. Not checked:
+whether NASA reported any 2026 reboost that K3 missed (the search found none outside these 8, but the June and later
+archives were not read in full), and any manoeuvre other than the ISS.
+
+### GEO investigation note (open)
+9 of GEO's 2026 held-out false events (per-year k) have their first new set on 15 Oct 2026; no other GEO day in 2026
+has more than one. 15 Oct is not one of SatChecker's outage days (D-096), and it falls in the SatChecker part of 2026
+(the OMM-rendered period from 13 Jul). Possible causes, none checked: a catalogue-wide refit of GEO objects by the
+publisher on that day, a SatChecker collection or rendering artefact, or real events. To check: whether the same
+objects step on 15 Oct in Space-Track's 2026 yearly file once it is loaded (which separates a SatChecker artefact
+from the publisher's data), and whether payloads also step that day. GEO stays hidden until then.
 
 ## Options
 | Option | For | Against | Fit with planned features |
@@ -418,7 +476,7 @@ confidence wording. Until the owner accepts the thresholds, D-102 publishes no m
 | Uncertainty rule | measured per class; classes failing the bar hidden | measured | measured | fails it | met by showing nothing |
 | Maintenance | none day to day; a yearly summary of calibration counts | same | same | n/a | n/a |
 
-## Decision (proposed; the owner decides)
+## Decision (as proposed 13 Dec 2026; accepted with the changes in "Accepted, 17 Dec 2026")
 Option A, as follows. Values in brackets are proposals to confirm.
 
 1. **Input**: GP mean elements from the orbit history store, both layouts (D-087), analyst objects excluded.
@@ -447,7 +505,7 @@ Option A, as follows. Values in brackets are proposals to confirm.
    Space-Track.org); in this orbit band about 1 in 30 changes found this way may be noise." A raising event reads
    "Raising its orbit by about N km a day from DATE". No event is shown without its window and its confidence line.
 
-### What the re-run suggests for the decision (the owner decides; nothing above is changed)
+### What the re-run suggested for the decision (14 and 17 Dec 2026; settled in "Accepted, 17 Dec 2026")
 - Calibration percentiles must be **exact** (done in the script); the build must not use an approximate quantile.
 - Consider a **multiplier pooled over all years per class** (per-object sigma still yearly), instead of item 4's
   per-year multiplier: as good where yearly values are stable, and no blind years. Item 4's "at least 100 calibration
@@ -493,6 +551,11 @@ equal to debris noise (the precision estimate assumes it).
 - A published manoeuvre of a satellite in scope is missed, or a published "no manoeuvre" period has a detection.
 - The forward capture's cadence changes (D-078), since the persistence of 3 sets is then a different time span.
 - A fleet raises or lowers with low thrust in MEO or GEO (all-electric GEO satellites): R is LEO-only today.
+- **GEO is shown again only when the 15 Oct 2026 cluster is explained**: when Space-Track's 2026 yearly file is
+  loaded, rerun 2026 GEO on it; if the cluster is gone (a SatChecker artefact) or explained, apply item 8's 90% gate to
+  GEO as for any class.
+- The yearly refresh: when Space-Track's yearly file arrives, recalculate the pooled table, rerun the year's 90% gate
+  per class, and repeat the ISS check against NASA's posts for that year.
 - GEO precision matters more: a model-based detector (CNES-style longitude and eccentricity vector) is the next
   step, not a looser threshold.
 
