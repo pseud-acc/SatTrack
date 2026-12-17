@@ -6,8 +6,8 @@
 .x-frame .x-sw.x-leo { background: var(--leo); } .x-frame .x-sw.x-meo { background: var(--meo); } .x-frame .x-sw.x-geo { background: var(--geo); }
 .x-frame .x-scards { grid-template-columns: repeat(3, 1fr); margin-top: 0; }
 .x-frame .x-scard .x-cc-art { height: 160px; }
-.x-frame .x-scard .x-cc-name { font-size: 17px; line-height: 1.25; margin-bottom: 4px; }
-.x-frame .x-sfacts { margin: 10px 0 0; font-size: 13.5px; display: grid; gap: 5px; }
+.x-frame .x-scard .x-cc-name { font-size: var(--st-fs-md); line-height: 1.25; margin-bottom: 4px; }
+.x-frame .x-sfacts { margin: 10px 0 0; font-size: var(--st-fs-sm); display: grid; gap: 5px; }
 .x-frame .x-srow { display: grid; grid-template-columns: 68px 1fr; gap: 8px; align-items: start; }
 .x-frame .x-srow dt { color: var(--muted); font-weight: 400; }
 .x-frame .x-srow dd { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; min-width: 0; }
@@ -16,16 +16,16 @@
 .x-frame .x-otag::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--muted); }
 .x-frame .x-otag.x-leo::before { background: var(--leo); } .x-frame .x-otag.x-meo::before { background: var(--meo); } .x-frame .x-otag.x-geo::before { background: var(--geo); }
 .x-frame .x-syshead { display: flex; align-items: center; gap: 10px; }
-.x-frame .x-syshead small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.x-frame .x-syshead small { font-size: var(--st-fs-sm); font-weight: 400; color: var(--muted); }
 .x-frame .x-syshead .x-ico { stroke: var(--w); }
 
 .x-frame .x-ktiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .x-frame .x-ktile { display: flex; gap: 16px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px; min-width: 0; }
 .x-frame .x-ico.x-ki { stroke: var(--i); } .x-frame .x-ico.x-kr { stroke: var(--r); } .x-frame .x-ico.x-kd { stroke: var(--d); }
-.x-frame .x-kshare { font-size: 13px; color: var(--muted); margin-top: 2px; }
-.x-frame .x-kdef { margin: 8px 0 0; font-size: 14px; color: var(--muted); max-width: 34ch; }
+.x-frame .x-kshare { font-size: var(--st-fs-sm); color: var(--muted); margin-top: 2px; }
+.x-frame .x-kdef { margin: 8px 0 0; font-size: var(--st-fs-sm); color: var(--muted); max-width: 34ch; }
 .x-frame .x-dsrc { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.x-frame .x-dsrc li { display: grid; grid-template-columns: 22px 150px 1fr 56px; gap: 12px; align-items: start; padding: 7px 6px; font-size: 15px; }
+.x-frame .x-dsrc li { display: grid; grid-template-columns: 22px 150px 1fr 56px; gap: 12px; align-items: start; padding: 7px 6px; font-size: var(--st-fs-md); }
 .x-frame .x-ds-sq { display: flex; flex-wrap: wrap; gap: 2px; padding-top: 5px; }
 .x-frame .x-ds-sq i { width: 9px; height: 9px; border-radius: 2px; background: var(--d); }
 .x-frame .x-ds-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -46,7 +46,7 @@
 .x-frame .x-junkicons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
 .x-frame .x-junkicons span { display: grid; justify-items: center; gap: 2px; text-align: center; }
 .x-frame .x-junkicons .x-ico { width: 30px; height: 30px; }
-.x-frame .x-junkicons b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.x-frame .x-junkicons b { font-size: var(--st-fs-md); font-variant-numeric: tabular-nums; }
 .x-frame .x-junkicons small { font-size: 11px; color: var(--muted); line-height: 1.2; }
 /* summary cards: the icon is the visual */
 .x-frame .x-card .x-cvis { justify-content: center; }
@@ -67,7 +67,7 @@
 .x-frame .x-junkicons span { min-width: 0; }
 .x-frame .x-junkicons small { max-width: 100%; overflow-wrap: anywhere; }
 @container (max-width: 700px) {
-  .x-frame .x-junkicons { gap: 4px; } .x-frame .x-junkicons b { font-size: 13px; } .x-frame .x-junkicons small { font-size: 10px; }
+  .x-frame .x-junkicons { gap: 4px; } .x-frame .x-junkicons b { font-size: var(--st-fs-sm); } .x-frame .x-junkicons small { font-size: 10px; }
   .x-frame .x-junkicons.x-four { grid-template-columns: 1fr 1fr; gap: 8px 4px; }
   .x-frame .x-junkicons.x-four .x-ico { width: 22px; height: 22px; }
   .x-frame .x-junkicons .x-ico { width: 24px; height: 24px; }
@@ -79,10 +79,10 @@
 @container (max-width: 700px) {
   .x-frame .x-qcard { display: flex; flex-direction: column; }
   .x-frame .x-qcard { padding: 10px 8px; }
-  .x-frame .x-qc-head { font-size: 15px; font-weight: 700; gap: 6px; white-space: nowrap; margin-bottom: 9px; }   /* the title on one line too, a step above the links */
+  .x-frame .x-qc-head { font-size: var(--st-fs-md); font-weight: 600; gap: 6px; white-space: nowrap; margin-bottom: 9px; }   /* the title on one line too, a step above the links */
   .x-frame .x-qc-head .x-ico { width: 18px; height: 18px; flex: none; }
   .x-frame .x-qchips { flex-wrap: nowrap; gap: 6px; margin-top: auto; }   /* links line up across a row even when a heading wraps */
-  .x-frame .x-qchips .x-chip { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 6px; font-size: 13px; white-space: nowrap; }
+  .x-frame .x-qchips .x-chip { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 6px; font-size: var(--st-fs-sm); white-space: nowrap; }
 }
 @container (max-width: 335px) { .x-frame .x-qcards { grid-template-columns: 1fr; } }
 /* constellation cards: the sparkline's caption sits on its own line under the year ticks, so the three never run

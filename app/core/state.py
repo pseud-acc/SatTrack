@@ -289,6 +289,11 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # "Colour by" choices the data can colour by (D-073: Operator needs schema 4's operator_group_name)
     from app.layouts.components.filters.colour_by import offered
     colour_choices = offered(set(objects_doc["records"][0]) if objects_doc["records"] else set())
+    from app.core.fleet_menu import build_fleets   # the top bar's Fleets menu (look refresh)
+    # hosted systems in a group of their own (look refresh round 4)
+    fleets = build_fleets(objects_doc["records"], split_hosted=True)
+    from app.core.fleet_menu import build_stations
+    fleet_stations = build_stations(objects_doc["records"])
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
@@ -309,6 +314,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['tbl_col_map'] = tbl_column_map
     app_data['data']['datasets'] = datasets   # served by app/core/data_files.py
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
+    app_data['data']['fleet_stations'] = fleet_stations
+    app_data['data']['fleets'] = fleets   # PREVIEW ONLY: the top bar's Fleets menu (app/core/fleet_menu.py)
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
     # The home page's "New: Re-entries" row (D-075): the last 12 months' count, only when the view was drawn
     app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])

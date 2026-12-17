@@ -36,11 +36,13 @@ CONTROLS = {
     "constellation": "constellation-filter-multi-dropdown",
     "system": "system-filter-multi-dropdown",
     "systemprimary": "system-primary-switch",
+    # Space stations only (look refresh, 12 Dec 2026): the Fleets menu's "Space stations" link switches it on
+    "stations": "stations-only-switch",
 }
 
 # Chips, in the order they show. The type chip has no remove button: the switches right above it set the types.
 CHIPS = ["types", "status", "orbit", "satname", "satcatid", "owner", "launchvehicle", "purpose", "constellation",
-         "system", "year"]
+         "system", "stations", "year"]
 REMOVABLE_CHIPS = [c for c in CHIPS if c != "types"]
 
 # The "More filters" rows: control -> the filter-spec field whose label (D-030) the row shows.
@@ -52,7 +54,7 @@ def default_controls():
     """The values the tracker opens with (owner, 26 Nov 2026; D-049). "Clear all" goes back to these."""
     return {"status": DEFAULT_STATUS, "orbit": list(DEFAULT_ORBITS), "satname": None, "satcatid": None, "owner": [],
             "launchvehicle": [], "purpose": [], "year": launch_year_bounds(), "types": list(DEFAULT_TYPES),
-            "constellation": [], "system": [], "systemprimary": False}
+            "constellation": [], "system": [], "systemprimary": False, "stations": False}
 
 
 def widened_controls():
@@ -60,7 +62,8 @@ def widened_controls():
     All, every orbit class, the whole year range, nothing selected), not the default, so removing "Active" shows
     Inactive too."""
     return {"status": "All", "orbit": list(DEFAULT_ORBITS), "satname": None, "satcatid": None, "owner": [],
-            "launchvehicle": [], "purpose": [], "year": launch_year_bounds(), "constellation": [], "system": []}
+            "launchvehicle": [], "purpose": [], "year": launch_year_bounds(), "constellation": [], "system": [],
+            "stations": False}
 
 
 def _picked(values):
@@ -101,6 +104,7 @@ def _chips(c, name_of=lambda satcat_id: None):
         # the label says which field filters: every system, or the primary one only
         "system": (f"{lbl('primary_satellite_system_name' if c['systemprimary'] else 'satellite_system_names')}: "
                    f"{_picked(c['system'])}" if c["system"] else None),
+        "stations": "Space stations only" if c.get("stations") else None,
         "year": None if years is None else f"{lbl('launch_year')}: {years}",
     }
 
@@ -171,5 +175,5 @@ def _changes(c):
 
 
 def _normalised(c):
-    return {k: (bool(v) if k == "systemprimary" else sorted(v) if isinstance(v, list) and k != "year" else
+    return {k: (bool(v) if k in ("systemprimary", "stations") else sorted(v) if isinstance(v, list) and k != "year" else
                 [int(y) for y in v] if k == "year" and v is not None else v) for k, v in c.items()}

@@ -28,6 +28,6 @@ def create_visualization_area():
             dbc.CardBody([
                 dbc.Tabs([create_globe_tab(config), create_flat_tab(), create_table_tab()],
                          id="sat-viz-tabs", active_tab="globe", className="st-viz-tabs")
-            ], className="p-2 p-md-3")
-        ], className="shadow-sm")
-    ], xs=12, md=8, lg=9, className="st-viz-col")
+            ], className="p-0")
+        ], className="st-viz-card")   # no box round the views: the globe runs edge to edge (look refresh)
+    ], width=12, className="st-viz-col")

@@ -52,6 +52,25 @@ const SHARE_HOST = "https://www.sattrackapp.com/sat_visualisation";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
   if (text !== undefined && text !== null) e.textContent = text; return e; };
+// Card A (13 Dec 2026): the card toolbar's line icons, 24 x 24, drawn in the text colour
+const ICON_PATHS = {
+  follow: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  orbit: '<ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-20 12 12)"/><circle cx="12" cy="12" r="3"/>',
+  ground: '<path d="M2 15c3-6 5-6 8 0s5 6 8 0 3-3 4-3"/><path d="M2 20h20" opacity=".5"/>',
+  solo: '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="1" opacity=".35"/><circle cx="19" cy="7" r="1" opacity=".35"/><circle cx="6" cy="18" r="1" opacity=".35"/><circle cx="18" cy="18" r="1" opacity=".35"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  cite: '<path d="M5 18c2-1 3-3 3-6H5V6h5v6c0 4-2 6-5 7zM14 18c2-1 3-3 3-6h-3V6h5v6c0 4-2 6-5 7z"/>',
+  page: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4M9 12h6M9 16h6"/>',
+  passes: '<path d="M3 18a9 9 0 0 1 18 0"/><circle cx="12" cy="18" r="1.5"/><circle cx="17" cy="11" r="1.6"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+};
+const icon = (key) => {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", "sattrack-select-ico"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = ICON_PATHS[key];   // fixed strings above, never data
+  return s;
+};
 const num = (v, digits = 0) => Number(v).toLocaleString("en-GB", { maximumFractionDigits: digits,
                                                                    minimumFractionDigits: digits });
 
@@ -184,7 +203,7 @@ export class Selection {
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
     });
     this.labels = scene.primitives.add(new C.LabelCollection());
-    this.nameLabel = this.labels.add({ show: false, text: "", font: "600 13px 'Source Sans 3', sans-serif",
+    this.nameLabel = this.labels.add({ show: false, text: "", font: "600 13px 'IBM Plex Sans', sans-serif",
       fillColor: C.Color.WHITE, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE,
       pixelOffset: new C.Cartesian2(10, -10), disableDepthTestDistance: Number.POSITIVE_INFINITY });
     this.near = [];
@@ -254,7 +273,7 @@ export class Selection {
     if (this.toggles.follow) this.setFollow(false);
     this.toggles = { orbit: false, ground: false, follow: false };
     if (this.v.solo) { this.v.solo = false; this.v.apply(this.v.simTime()); }   // "Only this" ends with the selection
-    for (const b of Object.values(this.buttons || {})) b.setAttribute("aria-pressed", "false");
+    for (const key of ["follow", "orbit", "ground", "solo"]) this.mark(key, false);
     this.clearLines();
     this.ring.show = false; this.nameLabel.show = false;
     if (updateHash) this.setHash("");
@@ -466,7 +485,7 @@ export class Selection {
     this.near.forEach((l) => this.labels.remove(l));
     this.nearIdx = inView;
     this.near = inView.map((i, k) => this.labels.add({ position: handles[i].position, text: names[k],
-      font: "12px 'Source Sans 3', sans-serif", fillColor: C.Color.fromCssColorString(this.token("--st-muted", "#aab4c4")),
+      font: "12px 'IBM Plex Sans', sans-serif", fillColor: C.Color.fromCssColorString(this.token("--st-muted", "#aab4c4")),
       outlineColor: C.Color.BLACK, outlineWidth: 2, style: C.LabelStyle.FILL_AND_OUTLINE,
       pixelOffset: new C.Cartesian2(7, -7) }));
     this.S.nearLabels = names;
@@ -544,16 +563,25 @@ export class Selection {
     this.nameEl = el("h2", "sattrack-select-name");
     // "–" puts the panel away as a pill and keeps the selection; "Clear" ends it (owner's option 2, 28 Nov 2026:
     // an unlabelled x read as "close the card" but dropped the satellite)
-    const minimise = el("button", "sattrack-select-minimise", "–");
+    const minimise = el("button", "sattrack-select-minimise st-icon-btn st-icon-btn-minimise");
     minimise.type = "button"; minimise.id = "sattrack-select-minimise";
     minimise.setAttribute("aria-label", "Minimise"); minimise.title = "Minimise (keeps the satellite selected)";
     minimise.addEventListener("click", (e) => { e.stopPropagation(); this.minimise(true); });
     // "–" and "×" side by side, as on a window (owner, 28 Nov 2026): minimise keeps it, × clears it
-    const close = el("button", "sattrack-select-close", "×");
+    const close = el("button", "sattrack-select-close st-icon-btn st-icon-btn-close");
     close.type = "button"; close.id = "sattrack-select-close";
     close.setAttribute("aria-label", "Clear the selection"); close.title = "Clear the selection";
     close.addEventListener("click", (e) => { e.stopPropagation(); this.clear(); });
     head.append(this.nameEl, minimise, close);
+    // The card's height, for the colour key: on phones the key sits just above the card (viewer.css, --st-card-h)
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => this.v.container.style.setProperty("--st-card-h", `${p.hidden ? 0 : p.offsetHeight}px`)).observe(p);
+    }
+    // The record card (look refresh; card A, 13 Dec 2026): identifiers under the name, one status line (a status dot
+    // and the description, then "Still operating"), four label / value rows, the sections, then one line saying where
+    // the numbers come from and how old the orbit data is; the actions are the card's footer
+    this.idsEl = el("div", "sattrack-select-ids");
+    this.srcEl = el("div", "sattrack-select-src");
     this.descEl = el("div", "sattrack-select-desc");
     // The pill: the selection's name while the panel is minimised; a tap brings the panel back
     const pill = this.pillEl = el("button", "sattrack-select-pill");
@@ -616,37 +644,133 @@ export class Selection {
     });
     this.statusEl = el("div", "sattrack-select-status");
     this.factsEl = el("dl", "sattrack-select-facts");
-    const actions = el("div", "sattrack-select-actions");
     this.buttons = {};
-    for (const [key, text] of [["orbit", "Orbit"], ["ground", "Ground track"], ["follow", "Follow"], ["solo", "Only this"]]) {
-      const b = el("button", "sattrack-select-toggle", text);
-      b.type = "button"; b.id = `sattrack-select-${key}`; b.setAttribute("aria-pressed", "false");
+    // Card A, as built (owner's pick, round 11, 13 Dec 2026): header, details and actions are one card. The actions are
+    // the card's own footer: no box of its own, a hairline above it and a shadow while details scroll under it (and
+    // one under the header once scrolled). Four equal cells: Follow, Orbit, Ground track, More; on = blue text, blue
+    // icon and a short blue bar, never a tick or a change of width. Only this is a checkable item in More; while it is
+    // on, a blue line above the footer says so, with Show all.
+    const HINT = { follow: "Keep it in the middle of the view", orbit: "Draw its path around the Earth",
+                   ground: "Draw the line under it on the ground" };
+    const bar = el("div", "sattrack-select-bar");
+    bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Show on the globe");
+    for (const [key, text] of [["follow", "Follow"], ["orbit", "Orbit"], ["ground", "Ground track"]]) {
+      const b = el("button", "sattrack-select-toggle sattrack-select-cell");
+      b.type = "button"; b.id = `sattrack-select-${key}`; b.setAttribute("aria-pressed", "false"); b.title = HINT[key];
+      const l = el("span", "sattrack-select-cl", text); l.dataset.t = text;   // data-t: the bold width, kept
+      b.append(icon(key), l);
       b.addEventListener("click", () => this.toggle(key));
-      this.buttons[key] = b; actions.append(b);
+      this.buttons[key] = b; bar.append(b);
     }
-    for (const [key, text] of [["link", "Link"], ["cite", "Cite"]]) {
-      const b = el("button", "sattrack-select-copy", text);
+    const later = el("div", "sattrack-select-menu");
+    later.id = "sattrack-select-later"; later.hidden = true; later.setAttribute("role", "menu");
+    later.setAttribute("aria-label", "More");
+    const more = this.moreEl = el("button", "sattrack-select-cell sattrack-select-more");
+    more.type = "button"; more.id = "sattrack-select-more";
+    more.setAttribute("aria-expanded", "false"); more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-controls", later.id);
+    more.title = "Only this, Link, Cite, Page, Passes over me";
+    const ml = el("span", "sattrack-select-cl", "More"); ml.dataset.t = "More";
+    more.append(icon("more"), ml);
+    bar.append(more);
+    // More's list opens upwards inside the card and never over its header (owner, 13 Dec 2026): it may be as tall as
+    // the room between the header and the footer, and scrolls if it needs more (offsets: the card's own pixels)
+    const fitMore = () => {
+      const top = p.querySelector(".sattrack-select-top"), foot = p.querySelector(".sattrack-select-foot");
+      if (!top || !foot) return;
+      const room = foot.offsetTop - (top.offsetTop + top.offsetHeight) - 12;
+      later.style.maxHeight = `${Math.max(room, 40)}px`;   // at least one row, scrolling
+    };
+    const setMore = this.setMore = (on) => {
+      if (on) fitMore();
+      later.hidden = !on; more.setAttribute("aria-expanded", String(on));
+      p.classList.toggle("is-more-open", on); this.S.selectionMoreOpen = on;
+    };
+    more.addEventListener("click", (e) => { e.stopPropagation(); setMore(later.hidden); });
+    document.addEventListener("click", (e) => { if (!later.hidden && !later.contains(e.target) && e.target !== more) setMore(false); });
+    // Escape closes the open list first (before the drawer or the selection hear it), and goes back to More
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || later.hidden) return;
+      e.stopImmediatePropagation(); e.preventDefault(); setMore(false); more.focus();
+    }, true);
+    later.addEventListener("click", (e) => { if (e.target.closest("a")) setMore(false); });
+    // In the More list each action is an icon, its label and a short hint
+    const item = (node, key, label, hint) => {
+      node.textContent = "";
+      node.classList.add("sattrack-select-mi");
+      node.setAttribute("role", "menuitem");
+      node.append(icon(key), el("span", "sattrack-select-al", label), el("small", null, hint));
+      return node;
+    };
+    // Only this (D-079): checkable, first in the list
+    const solo = item(el("button", "sattrack-select-copy sattrack-select-solo"), "solo", "Only this", "Hide every other object");
+    solo.type = "button"; solo.id = "sattrack-select-solo";
+    solo.setAttribute("role", "menuitemcheckbox"); solo.setAttribute("aria-checked", "false");
+    solo.addEventListener("click", () => this.toggle("solo"));
+    this.buttons.solo = solo;
+    const sep = el("hr"); sep.setAttribute("role", "separator");
+    later.append(solo, sep);
+    for (const [key, text, hint] of [["link", "Link", "Copy a link to this view"], ["cite", "Cite", "Copy a one-line citation"]]) {
+      const b = item(el("button", "sattrack-select-copy"), key, text, hint);
       b.type = "button"; b.id = `sattrack-select-${key}`;
       b.addEventListener("click", () => this.copy(key, b));
-      this.buttons[key] = b; actions.append(b);
+      this.buttons[key] = b; later.append(b);
     }
     // "Page": the object's own page (/satellite/<SATCAT number>, roadmap 5.4, D-062), with these details at an
     // address that can be shared, cited and found by search engines. A plain link; render() sets its address.
-    const pageLink = this.pageEl = el("a", "sattrack-select-copy sattrack-select-page", "Page");
+    const pageLink = this.pageEl = item(el("a", "sattrack-select-copy sattrack-select-page"), "page", "Page", "Open its own page");
     pageLink.id = "sattrack-select-page"; pageLink.title = "Open this object's page";
-    actions.append(pageLink);
+    later.append(pageLink);
     // "Passes over me" (roadmap 7.1, D-081; owner, 7 Dec 2026): when this object passes over the visitor's place,
     // on the Passes page. A plain link carrying the SATCAT number only; the place is chosen there and stays there.
-    const passesLink = this.passesEl = el("a", "sattrack-select-copy sattrack-select-page sattrack-select-passes", "Passes over me");
+    const passesLink = this.passesEl = item(el("a", "sattrack-select-copy sattrack-select-page sattrack-select-passes"), "passes",
+                                            "Passes over me", "When it passes over you");
     passesLink.id = "sattrack-select-passes"; passesLink.title = "When it passes over you";
-    actions.append(passesLink);
+    later.append(passesLink);
+    // "Only this" is on: said in words, with the way back
+    const strip = this.soloStripEl = el("div", "sattrack-select-solostrip");
+    strip.id = "sattrack-select-solostrip"; strip.hidden = true; strip.setAttribute("role", "status");
+    const showAll = el("button", "sattrack-select-showall", "Show all");
+    showAll.type = "button"; showAll.id = "sattrack-select-showall";
+    showAll.addEventListener("click", () => { if (this.toggles.solo) this.toggle("solo"); });
+    strip.append(el("span", null, "Only this object is shown on the globe"), showAll);
     this.sectionsEl = el("div", "sattrack-select-sections");
     this.noteEl = el("div", "sattrack-select-note");
     // The drag bar, name, – and × stay in view while the details scroll (owner, 28 Nov 2026)
     const top = el("div", "sattrack-select-top");
-    top.append(this.handleEl, head, this.descEl);
-    p.append(top, this.statusEl, this.peekEl, this.factsEl, actions, this.sectionsEl, this.noteEl);
+    top.append(this.handleEl, head, this.idsEl);
+    const body = this.bodyEl = el("div", "sattrack-select-body");
+    body.append(this.descEl, this.statusEl, this.peekEl, this.factsEl, this.sectionsEl, this.srcEl, this.noteEl);
+    const foot = el("div", "sattrack-select-foot");
+    foot.append(strip, bar, later);
+    p.append(top, body, foot);
+    // the scroll edges: a shadow under the header once scrolled, one above the footer while details are below
+    const edges = () => {
+      p.classList.toggle("is-scrolled", body.scrollTop > 1);
+      p.classList.toggle("is-below", body.scrollTop + body.clientHeight < body.scrollHeight - 1);
+    };
+    body.addEventListener("scroll", edges, { passive: true });
+    // the open phone card: a swipe that starts on the name or the status lines scrolls the details too (owner, 6 Dec
+    // 2026: it "wouldn't scroll up to more satellite details"); the header itself stays put (card A), the bar still drags
+    let swipeY = null, swipeTop = 0;
+    top.addEventListener("touchstart", (e) => {
+      swipeY = p.classList.contains("is-expanded") && !e.target.closest(".sattrack-select-handle, button") ? e.touches[0].clientY : null;
+      swipeTop = body.scrollTop;
+    }, { passive: true });
+    top.addEventListener("touchmove", (e) => { if (swipeY !== null) body.scrollTop = swipeTop + (swipeY - e.touches[0].clientY); }, { passive: true });
+    top.addEventListener("touchend", () => { swipeY = null; }, { passive: true });
+    if (window.ResizeObserver) { const ro = new ResizeObserver(edges); ro.observe(body); ro.observe(this.factsEl); ro.observe(this.sectionsEl); }
+    this.edges = edges;
     this.v.container.append(p, pill);
+  }
+
+  mark(key, on) {
+    const b = this.buttons && this.buttons[key];
+    if (!b) return;
+    if (key === "solo") {
+      b.setAttribute("aria-checked", String(on));
+      b.querySelector("small").textContent = on ? "On" : "Hide every other object";
+      if (this.soloStripEl) this.soloStripEl.hidden = !on;
+    } else b.setAttribute("aria-pressed", String(on));
   }
 
   setExpanded(on) {
@@ -683,7 +807,7 @@ export class Selection {
     else if (key === "solo") {   // "Only this" (D-079): hide every other object; show the ground track so there is a path to read
       this.toggles.solo = this.v.solo = on;
       if (on && !this.toggles.orbit && !this.toggles.ground) {
-        this.toggles.ground = true; this.buttons.ground.setAttribute("aria-pressed", "true");
+        this.toggles.ground = true; this.mark("ground", true);
         this.drawLines(this.v.simTime());
       }
       this.v.apply(this.v.simTime());
@@ -693,7 +817,7 @@ export class Selection {
       if (!this.toggles.orbit && !this.toggles.ground) { this.clearLines(); this.v.widget.scene.requestRender(); }
       else this.drawLines(this.v.simTime());
     }
-    this.buttons[key].setAttribute("aria-pressed", String(on));
+    this.mark(key, on);
     this.publish();
   }
 
@@ -704,14 +828,20 @@ export class Selection {
     const ok = await copyText(text);
     this.S.copied = { key, text, ok };
     const label = key === "link" ? "Link" : "Cite";
-    button.textContent = ok ? "Copied" : "Copy failed";
-    setTimeout(() => { button.textContent = label; }, 1500);
+    const target = button.querySelector(".sattrack-select-al") || button;   // the label only, not the hint
+    target.textContent = ok ? "Copied" : "Copy failed";
+    setTimeout(() => { target.textContent = label; }, 1500);
   }
 
   // note: shown after the value; kind "info" (where it came from) is muted, anything else is an uncertainty (warning)
   fact(dl, term, value, note, kind) {
     if (value === null || value === undefined || value === "") return;
-    const dt = el("dt", null, term), dd = el("dd", null, value);
+    const dt = el("dt", null, term), dd = el("dd");
+    // a value wraps only between words: a hyphenated name ("Soyuz-ST-B", "2022-012AH") is never split at its hyphen
+    // (owner, 13 Dec 2026); the text itself is unchanged, so it copies as written
+    for (const part of String(value).split(/(\s+)/)) {
+      if (/\S-\S/.test(part)) dd.append(el("span", "sattrack-select-nb", part)); else if (part) dd.append(part);
+    }
     if (note) dd.append(el("span", kind === "info" ? "sattrack-select-from" : "sattrack-select-unsure", ` ${note}`));
     dl.append(dt, dd);
     return dd;
@@ -721,34 +851,40 @@ export class Selection {
     const r = this.record, d = this.detail;
     if (!r) return;
     this.nameEl.textContent = displayName(r);
-    this.descEl.textContent = describe(r, d);
+    // the header's status line (card A): the status dot (the globe's status colour) and the one-line description
+    const dot = el("i", `sattrack-select-dot${/^active/i.test(r.operational_status || "") ? " is-active" : ""}`);
+    if (r.operational_status) dot.title = r.operational_status;
+    this.descEl.replaceChildren(dot, el("span", null, describe(r, d)));
     this.pageEl.href = pageFor(r.satcat_id);
     this.passesEl.href = passesFor(r.satcat_id);
     this.statusEl.textContent = statusLine(r, d);
+    this.idsEl.textContent = [`SATCAT ${r.satcat_id}`, r.object_id && r.object_id !== "UNKNOWN" ? r.object_id : null]
+      .filter(Boolean).join(" · ");
     const f = this.factsEl;
     f.textContent = "";
-    this.liveEls = {
-      height: this.fact(f, "Height", "…"),
-      speed: this.fact(f, "Speed", "…"),
-    };
-    if (r.orbit_class === GEOSTATIONARY) this.liveEls.lon = this.fact(f, "Over", "…");
-    if (d) {
-      this.fact(f, "Owner", list(d.owner_org_names) || r.owner_country);
-      this.fact(f, "Operator", operatorOf(d));
-      this.fact(f, "Built by", list(d.manufacturer_org_names));
-    } else this.fact(f, "Owner", r.owner_country);
-    const launched = d ? vagueDate(d.launch_datetime, d.launch_datetime_precision) : (r.launch_year ? String(r.launch_year) : null);
-    const how = d ? [d.launch_vehicle_type ? `on ${d.launch_vehicle_type}` : null, d.site_name ? `from ${d.site_name}` : null].filter(Boolean).join(" ") : "";
-    this.fact(f, "Launched", launched ? `${launched}${how ? ` ${how}` : ""}` : null);
+    // The default card shows four rows only (owner, 13 Dec 2026, picking A: "less detail on the default card"):
+    // Height with the orbit class, Owner, Launched, and the constellation or system when it has one. Every other fact
+    // is in the sections below (speed, orbit data age and period under Orbit, operator and builder under
+    // Organisations); the orbit data's age also shows in the source line.
+    this.liveEls = { height: this.fact(f, "Height", "…") };
+    this.fact(f, "Owner", d ? list(d.owner_org_names) || r.owner_country : r.owner_country);
+    // Launched, short (owner, 13 Dec 2026): the day, the rocket and the site, "10 Feb 2022 · Soyuz-ST-B · Kourou"; the
+    // time of day is under Launch (Date)
+    const dayOnly = (prec) => prec && /^(hour|minute|second)/.test(prec) ? prec.replace(/^[a-z]+/, "day") : prec;
+    const launched = d ? vagueDate(d.launch_datetime, dayOnly(d.launch_datetime_precision)) : (r.launch_year ? String(r.launch_year) : null);
+    this.fact(f, "Launched", launched ? [launched, d && d.launch_vehicle_type, d && d.site_name].filter(Boolean).join(" · ") : null);
     if (this.group && this.group.total > 1) {
+      // "(2 active)" stays in one piece when the value wraps: no bracket left alone on a line (owner, 13 Dec 2026)
       this.fact(f, this.group.kind === "satellite_constellation_name" ? "Constellation" : "System",
-        `One of ${num(this.group.total)} ${this.group.name} (${num(this.group.active)} active)`);
+        `One of ${num(this.group.total)} ${this.group.name} `)
+        .append(el("span", "sattrack-select-nb", `(${num(this.group.active)} active)`));
     } else if (r.satellite_constellation_name || r.primary_satellite_system_name) {
       this.fact(f, r.satellite_constellation_name ? "Constellation" : "System",
                 r.satellite_constellation_name || r.primary_satellite_system_name);
     }
-    this.renderLive();
     this.renderSections();
+    this.renderLive();
+    if (this.edges) requestAnimationFrame(this.edges);
     this.noteEl.textContent = this.detailAvailable === false ? "More details aren't available right now." : "";
   }
 
@@ -770,6 +906,18 @@ export class Selection {
     if (this.elementsEl && this.record) {
       const text = this.elementsText();
       if (this.elementsEl.textContent !== text) this.elementsEl.textContent = text;
+    }
+    if (this.record) {   // the age of the element set at the time shown, and the card's source line
+      const r = this.record, d = this.detail;
+      const hours = r.epoch ? (this.v.simTime() - Date.parse(`${r.epoch.slice(0, 19)}Z`)) / 3600000 : null;
+      const age = hours === null ? "not available" : hours < 0 ? `measured ${num(-hours / 24, 1)} days later`
+        : hours < 48 ? `${num(hours)} h` : `${num(hours / 24, 1)} days`;
+      set(E.age, age);
+      const src = `Orbit: USSPACECOM via Space-Track.org, elements of ${dayText(r.epoch) || "unknown date"}` +
+        (hours === null ? "" : hours < 0 ? ` (${age})` : ` (${age} old)`) +
+        (d && d.gcat_updated_at ? ` · Details: GCAT (J. McDowell), ${dayText(d.gcat_updated_at)}` : "") +
+        ". Not for conjunction assessment.";
+      if (this.srcEl.textContent !== src) this.srcEl.textContent = src;
     }
     if (!L || L.heightKm === null) {
       set(E.height, "not available"); set(E.speed, "not available"); set(E.lon, "not available");
@@ -808,11 +956,14 @@ export class Selection {
     s.id = `sattrack-select-sec-${title.toLowerCase()}`;
     s.open = this.openSections().has(title);
     const summary = el("summary");
-    summary.append(el("h3", null, title));
+    summary.append(el("h3", null, title), el("small", "sattrack-select-count", String(rowsIn.length)), icon("down"));
     s.append(summary);
-    s.addEventListener("toggle", () => this.rememberSection(title, s.open));
+    s.addEventListener("toggle", () => { this.rememberSection(title, s.open); if (this.edges) this.edges(); });
     const dl = el("dl");
-    for (const [term, value, note, kind] of rowsIn) this.fact(dl, term, value, note, kind);
+    for (const [term, value, note, kind, liveKey] of rowsIn) {
+      const dd = this.fact(dl, term, value, note, kind);
+      if (liveKey) this.liveEls[liveKey] = dd;
+    }
     s.append(dl);
     if (source) s.append(el("div", "sattrack-select-source", source));
     this.sectionsEl.append(s);
@@ -821,6 +972,8 @@ export class Selection {
   renderSections() {
     const r = this.record, d = this.detail, S = this.S;
     this.sectionsEl.textContent = "";
+    // the sections are a group of their own under the four key rows: a divider, then a small "More details" label
+    this.sectionsEl.append(el("div", "sattrack-select-overline", "More details"));
     const gcat = d && d.gcat_updated_at ? `Source: GCAT (J. McDowell, planet4589.org), catalogue of ${dayText(d.gcat_updated_at)}` : null;
     this.elementsEl = null;
     this.section("Identity", [
@@ -850,6 +1003,9 @@ export class Selection {
       ], gcat && (d.launch_details_source === "inherited_launch" ? `${gcat}; from its launch's record` : gcat));
     }
     this.section("Orbit", [
+      ["Speed", "…", null, null, "speed"],
+      ["Orbit data age", "…", null, null, "age"],
+      ["Over", r.orbit_class === GEOSTATIONARY ? "…" : null, null, null, "lon"],
       ["Orbit class", r.orbit_class && ORBIT_NAMES[r.orbit_class] ? `${ORBIT_NAMES[r.orbit_class]} (${r.orbit_class})` : r.orbit_class],
       // Shown only when it applies (owner, 30 Nov 2026): eccentricity 0.50 or more, GCAT's MEO/HEO boundary (D-067)
       ["Shape", r.flag_highly_elliptical === 1 ? "Highly elliptical" : null],

@@ -1,8 +1,9 @@
 # D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
 
-**Status:** Proposed (13 Dec 2026; re-run on the full backfill 14 Dec 2026, see "Full-backfill re-run"; the owner
-has not seen it) · **Date:** 2026-12-13 · **PRs:** #170 (record and an analysis script only; no app or pipeline
-change)
+**Status:** Proposed (13 Dec 2026; re-run on the full backfill 14 Dec 2026, see "Full-backfill re-run"; re-run
+with 2026 added 17 Dec 2026, see "Full history with 2026"; the owner's 17 Dec choices are recorded there; the
+thresholds stay Proposed until the owner accepts them) · **Date:** 2026-12-13 · **PRs:** #170 (record and an
+analysis script only; no app or pipeline change)
 **Component:** a future dbt model over the orbit history store of D-087 (`orbit_history/spacetrack_gp_history/` and
 the forward capture), the height chart on the record card, a recent-manoeuvres list under Events, per-fleet
 activity (7.13), the Search or ask metric entries (6.0a) · **Tier:** full (the rule decides what SatTrack publicly
@@ -314,6 +315,88 @@ object-year, mean over the 22 years:
 - **Precision still assumes payloads are as noisy as debris.** Before 2015 few payloads in the store manoeuvre (most
   are dead satellites still in orbit), so a low payload rate there reads as low precision.
 
+## Full history with 2026 (17 Dec 2026)
+**What was run.** The same script (exact percentiles, unchanged) on 2026: SatChecker's Space-Track sets for 1 Jan to
+mid-Nov (D-096; from 13 Jul SatChecker's rendering of Space-Track's OMM values) plus SatTrack's own capture and seed
+from 6 Nov, deduplicated on (object, epoch): **17,150,341 sets, 32,930 objects, median gap 11.0 h** (2025: 16.2 M sets,
+27,894 objects, 9.9 h). Run 16 Dec 2026 for the round-20 mock (4 min at 1.5 GB, 2 threads); the cross-year summary and
+the pooled test were re-run over 2004-2026 on 17 Dec. 2026 covers 1 Jan to about 13 Dec, so its rates are per
+object over 0.96 of a year (not scaled up). Object types from the warehouse as before.
+
+**2026, per-year calibration (item 4 as written), against 2025.** K3 events per object; precision as above.
+
+| Class | Calibration objects 2025 / 2026 | k3 2025 / 2026 | Held-out false 2025 / 2026 | Payload 2025 / 2026 | Precision 2025 / 2026 |
+|---|---|---|---|---|---|
+| LEO < 650 km | 336 / 493 | 44 / 118 | 0.106 / **0.072** | 2.09 / 2.94 | 95% / **98%** |
+| LEO 650-1000 km | 3,242 / 3,235 | 59 / 87 | 0.065 / 0.078 | 1.85 / 2.34 | 96% / 97% |
+| LEO 1000-2000 km | 1,248 / 1,273 | 71 / 70 | 0.050 / 0.089 | 1.77 / 2.68 | 97% / 97% |
+| MEO | 99 / 99 | 68 / 69 | 0.75 / 0.126 | 0.45 / 0.29 | below 0 / 56% |
+| GEO | 198 / 206 | 356 / 757 | 0.032 / **0.128** | 2.42 / 0.90 | 99% / **86%** |
+| HEO | 801 / 830 | 455 / 456 | 0.043 / 0.098 | 0.63 / 0.57 | 93% / 83% |
+
+With 2026 the cross-year counts (2004-2026, 23 years) become: years at 90% or more: LEO < 650 km 15 (was 14 of 22),
+650-1000 km 12 (11), 1000-2000 km 6 (5), MEO 6, GEO 21, HEO 9; years with a held-out false rate above 0.1: LEO
+< 650 km 11 (unchanged; 2026 is below), 650-1000 km 0, 1000-2000 km 1, MEO 9 (8), **GEO 6 (5)**, HEO 8. Years with at
+least 100 calibration objects: LEO < 650 km 9 (8), MEO still 1 (2026 has 99). The k3 ranges are unchanged.
+
+**One multiplier for all years, re-pooled over 2004-2026.** Same method as above, with 2026 in the pool.
+
+| Class | Pooled k 2004-2025 → 2004-2026 | Inclination value → | Mean held-out false (23 years) | Highest year | Mean payload | Years at 90% or more (of 23) | 2026: false / payload / precision |
+|---|---|---|---|---|---|---|---|
+| LEO < 650 km | 54.6 → **66.9** | 0.0078 → 0.0077 | 0.085 | 0.28 | 1.21 | 15 | **0.122** / 3.66 / 97% |
+| LEO < 650 km, k = 200 | | | 0.071 | 0.28 | 0.78 | 16 | 0.062 / 2.29 / 97% |
+| LEO 650-1000 km | 73.2 → 75.8 | 0.0158 → 0.0154 | 0.073 | 0.21 | 0.73 | 12 | 0.072 / 2.40 / 97% |
+| LEO 650-1000 km, k = 200 | | | 0.050 | 0.21 | 0.42 | 11 | 0.009 / 1.88 / 99% |
+| LEO 1000-2000 km | 97.5 → 96.3 | 0.0388 → 0.0380 | 0.060 | 0.20 | 0.48 | 8 | 0.035 / 2.52 / 99% |
+| LEO 1000-2000 km, k = 500 | | | 0.039 | 0.19 | 0.28 | 12 | 0.012 / 1.83 / 99% |
+| MEO | 351 → 335 | 0.0571 → 0.0571 | 0.108 | 0.44 | 0.32 | 10 | 0.011 / 0.18 / 94% |
+| GEO | 315 → 346 | 0.104 → 0.112 | 0.055 | 0.29 | 1.09 | 18 | **0.256** / 2.13 / 88% |
+| GEO, k = 500 | | | 0.036 | 0.17 | 0.77 | 21 | 0.169 / 1.30 / 87% |
+| HEO | 577 → 566 | 0.208 → 0.205 | 0.093 | 0.24 | 0.49 | 9 | 0.058 / 0.49 / 88% |
+
+Reading it:
+- **The pooled multipliers barely move with a 23rd year** (650-2000 km within 4%, HEO 2%), except LEO < 650 km, whose
+  pool gains the most 2026 rows (54.6 → 66.9): the pool is still small there. The pooled table is stable enough to
+  commit and recalibrate once a year.
+- **LEO < 650 km in 2026 passes comfortably** (97-98% precision). Its held-out false rate is 0.072 with the per-year
+  k but **0.122 with the pooled k**, above the record's 0.1 trigger; k = 200 brings it to 0.062 for a third fewer
+  payload events. Across the 23 years it stays above 0.1 in about half of them, so the stated-confidence wording
+  matters (owner's choice below).
+- **650-1000 km and 1000-2000 km pass in 2026** with any of the multipliers (97-99%); 1000-2000 km at k = 500 now
+  passes in 12 of 23 years (every year 2015-2026).
+- **GEO is worse in 2026**: held-out false 0.128 (per-year k), 0.256 (pooled), 0.169 (k = 500), all above the 0.1
+  trigger, and precision 86-88%. 9 of GEO's 2026 held-out false events (per-year k) fall on one day, 15 Oct 2026,
+  which is not one of SatChecker's outage days. Unexplained (a catalogue-wide GEO refit is one possibility; not
+  checked). The revisit trigger fires for GEO in 2026.
+- **MEO** passes in 2026 only with the pooled k (94%, on 0.18 payload events per object); one year is not a pattern,
+  and with the per-year k it is 56%. It stays hidden.
+- **HEO** falls to 83-88% in 2026, below the 90% bar.
+- **No seam at the source change** (SatChecker to SatTrack's capture, 6-16 Nov) stands out: 650-1000 km had 28
+  held-out false events in November 2026 against 25 in November 2025, and month-to-month clusters of that size occur
+  in other years (October 2024: 73; January 2025: 32). The 13 Jul switch to SatChecker's OMM rendering shows no step
+  in the monthly counts either. Neither is tested beyond these counts.
+- **Known cases, 2026:** K3 finds 8 large ISS steps in 2026 (446 m to 4.3 km, e.g. 23-24 Jan +4,297 m, 27-28 Aug
+  +2,187 m). Their dates were **not checked** against NASA's records; no other 2026 manoeuvre was checked.
+
+**The owner's choices, 17 Dec 2026** (on the round-20 to round-24 mock-ups; recorded here, the thresholds stay
+Proposed):
+- **Satellites only**: steps on debris and rocket bodies are never shown (item 8 already says so).
+- **The lowest band (LEO < 650 km) is shown with its confidence stated, not hidden.** Hiding it would remove the
+  Starlink satellites and the space stations, which orbit below 650 km: 854 of the 1,124 likely
+  manoeuvres in the 7 days to 13 Dec 2026 are Starlink. The card states the band's measured rate in words.
+- **Slow raising is stated on the page as a known gap for now.** Rule R stays off until it has a floor (see "New
+  caveats": its calibrated rate is negative in solar-maximum years and it fires on station keeping), so a satellite
+  climbing slowly with electric thrust is mostly not caught; the page's "How satellites manoeuvre" note says so.
+
+**How this record feeds D-102 (PR #189, how orbit history reaches the app).** D-102 proposes a pipeline step
+(`screen:manoeuvres`, the D-098 pattern: a time limit, keep the last good result) that applies this record's rule
+once accepted and publishes a `recent_manoeuvres` dataset (every likely manoeuvre of the last 30 days, payloads only,
+each with its window, size and confidence line), plus each object's manoeuvre events inside its per-object history
+file. What D-102 needs from here: the rule (K3, persistence 3, grouping 1.5 days, the 24-hour window lead), a
+threshold table per orbit class (pooled k and inclination value, committed and recalibrated yearly, like D-099's
+error table, or per-year as item 4 says), the list of classes shown, and the false rate per class for the
+confidence wording. Until the owner accepts the thresholds, D-102 publishes no manoeuvre events.
+
 ## Options
 | Option | For | Against | Fit with planned features |
 |---|---|---|---|
@@ -372,8 +455,11 @@ Option A, as follows. Values in brackets are proposals to confirm.
 - Item 8, which classes are shown at 90%: on the exact numbers, LEO < 650 km and 650-1000 km from 2015 (per-year or
   pooled k); 1000-2000 km from 2015 only with k of about 500; GEO in almost every year from 2004; HEO in most years
   from 2015; MEO in none reliably. Before 2015 no LEO band above 650 km reaches 90%.
-- LEO < 650 km breaks the 0.1 false-rate trigger in 11 of 22 years (6 to 7 with a pooled k): either show it with a
-  stated "about 1 in 10" confidence or keep it hidden; an owner call.
+- LEO < 650 km breaks the 0.1 false-rate trigger in 11 of 23 years (2026 included: 0.072 per-year k, 0.122 pooled).
+  The owner chose (17 Dec 2026) to show it with its confidence stated, not hidden; see "Full history with 2026".
+- GEO breaks the 0.1 trigger in 2026 (0.128 to 0.256 depending on k), with a cluster on 15 Oct 2026 not explained;
+  the revisit trigger fires for GEO.
+- Slow raising: the owner chose (17 Dec 2026) to state it on the page as a known gap while R has no floor.
 - R needs a floor before it is used (see caveats); C (Q3) needs a second look now that it finds the ISS reboosts.
 
 ## Evidence

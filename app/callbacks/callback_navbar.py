@@ -34,6 +34,17 @@ def page_for(pathname):
     return "home"
 
 
+def section_for(pathname):
+    """Which of the top bar's sections a path belongs to (look refresh): the re-entry pages are Events, the other
+    Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
+    page = page_for(pathname)
+    if page == "explore":
+        path = (pathname or "").rstrip("/")
+        # the dated records are Events; the aggregate page, /explore/reentries, is Explore (owner, 12 Dec 2026)
+        return "events" if path.startswith("/explore/reentries/") else "explore"
+    return "data" if page == "sources" else "site" if page in ("faq", "about") else page
+
+
 def register(app):
     '''
     Wrapper function that defines navbar callbacks using app instantiation.
@@ -92,6 +103,10 @@ def register(app):
             Output("nav-faq", "active"),
             Output("nav-about", "active"),
             Output("nav-passes", "active"),
+            Output("nav-events", "toggleClassName"),
+            Output("nav-data", "toggleClassName"),
+            Output("nav-tools", "toggleClassName"),
+            Output("nav-site", "toggleClassName"),
         ],
         [Input("url", "pathname")],
     )
@@ -103,6 +118,10 @@ def register(app):
 
         @return: (tuple) active state for each nav link (home, viz)
         """
-        page = page_for(pathname)
-        return (page == "home", page == "tracker", "active" if page == "explore" else "", page == "sources",
-                page == "faq", page == "about", page == "passes")
+        page, section = page_for(pathname), section_for(pathname)
+        return (page == "home", page == "tracker", "active" if section == "explore" else "", page == "sources",
+                page == "faq", page == "about", page == "passes",
+                "active" if section == "events" else "",
+                "active" if section == "data" else "",
+                "active" if page == "passes" else "",   # Passes over me is under Tools
+                "active" if section == "site" else "")

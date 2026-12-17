@@ -1,5 +1,5 @@
 """The start-up comparison's rule (D-042, amended for issue #136): how this branch's cold visits are compared with the
-baseline's. Plain Python, no browser, so tests/e2e/test_startup_stats.py can check the rule's false-failure rate and
+baseline's. Plain Python, no browser, so tests/app/test_startup_stats.py can check the rule's false-failure rate and
 power on simulated visits in a second.
 
 Why the lower quartile and not the median: on GitHub's shared runners a visit now and then picks up an extra

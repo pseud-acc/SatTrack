@@ -26,8 +26,16 @@ from playwright.sync_api import expect, TimeoutError as PlaywrightTimeout
 
 from _support import APP_DATA_DIR
 from test_journeys import choose_in_dropdown, open_tracker
+from test_viewer import settle, wait_until
 
 CHANGE_TIMEOUT = 20_000   # ms for the view to change after a control is used
+
+
+@pytest.fixture
+def page(warm_page):
+    """This module's pages share one context (conftest warm_context: the HTTP cache is kept, so Cesium is fetched once
+    per module), each a fresh page with its own recorders and cleared storage; none measures a cold start."""
+    return warm_page
 
 # The visible controls: each element a visitor can operate (input, button, slider) mapped to its nearest Dash
 # component id. The panel's own disclosures (collapse, "More filters" rows) open sections and filter nothing.
@@ -46,12 +54,19 @@ VISIBLE_CONTROLS = """() => {
 
 def open_sections(page):
     """Open every collapsed section of the panel, so the controls inside count as visible."""
+    # since the look refresh the panel sits in a drawer the tool rail's Filter button opens (assets/11_rail.js):
+    # a visitor opens it the same way
+    if not page.locator("#panel-pane-filter").is_visible():
+        page.locator("#panel-tab-filter").click()
+    expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=CHANGE_TIMEOUT)
     for button in page.locator("#filter-collapse .accordion-button.collapsed").all():
         button.click()
     page.evaluate("document.querySelectorAll('#filter-collapse details').forEach(d => d.open = true)")
     # the panel's tabs (D-072) are sections too: every pane shown, so every control in them counts
     page.evaluate("document.querySelectorAll('#filter-collapse .st-pane').forEach(p => p.hidden = false)")
-    page.wait_for_timeout(500)
+    # the sections have finished opening (was a fixed 500 ms): no Bootstrap collapse still sliding, the panel still
+    wait_until(page, "() => !document.querySelector('#filter-collapse .collapsing')", timeout_s=CHANGE_TIMEOUT / 1000)
+    settle(page, "document.getElementById('filter-collapse').getBoundingClientRect().height", timeout_ms=2000)
 
 
 # ---- what the visitor asked for, from the objects dataset --------------------------------------------------------
@@ -70,7 +85,7 @@ def start_state():
     """The panel as production opens it: active payloads, every orbit class, the whole launch-year range."""
     return {"types": ["PAYLOAD"], "status": ["Active"], "orbit": ALL_ORBITS,
             "name": None, "satcat": None, "owner": [], "vehicle": [], "purpose": [],
-            "constellation": [], "system": [], "primary": False,
+            "constellation": [], "system": [], "primary": False, "stations": False,
             "year": [1958, datetime.now(timezone.utc).year]}
 
 
@@ -95,6 +110,8 @@ def asked_for(df, s):
     if s["system"]:   # every system the object is part of, or only the one it was built for (roadmap 3.14)
         keep &= (df["primary_satellite_system_name"].isin(s["system"]) if s["primary"]
                  else df["satellite_system_names"].map(lambda v: bool(set(v or []) & set(s["system"]))))
+    if s["stations"]:   # CelesTrak's space station list (flag_space_station)
+        keep &= df["flag_space_station"] == 1
     return int(keep.sum())
 
 
@@ -176,6 +193,10 @@ def effects():
                                  lambda s: {**s, "types": s["types"] + ["DEBRIS"]},
                                  _segment("status-filter-checkbox", "All"),
                                  lambda s: {**s, "status": ["Active", "Inactive"]}),
+        # Space stations only (look refresh, 12 Dec 2026): the objects on CelesTrak's space station list. The sample has
+        # none among the active payloads, so the switch empties the globe; the check is that it asks for exactly that
+        "stations-only-switch": (lambda page: page.get_by_label("Space stations only").check(),
+                                 lambda s: {**s, "stations": True}),
         "junk-mode-switch": (lambda page: page.get_by_label("Space junk mode").check(),
                              lambda s: {**s, "types": ["PAYLOAD", "ROCKET BODY", "DEBRIS"],
                                         "status": ["Active", "Inactive"]}),
@@ -187,7 +208,8 @@ def effects():
 CHIP_CONTROLS = {"status": "status-filter-checkbox", "orbit": "orbit-filter-checkbox",
                  "constellation": "constellation-filter-multi-dropdown", "system": "system-filter-multi-dropdown",
                  "owner": "owner-filter-multi-dropdown", "launchvehicle": "launchvehicle-filter-multi-dropdown",
-                 "purpose": "purpose-filter-multi-dropdown", "year": "launchyear-filter-slider"}
+                 "purpose": "purpose-filter-multi-dropdown", "year": "launchyear-filter-slider",
+                 "stations": "stations-only-switch"}
 
 
 def all_effects():
@@ -213,14 +235,20 @@ def all_effects():
 # pick from the list selects the object and flies to it without changing the filters, and its group links jump
 # through the list (roadmap 3.4; tests/e2e/test_selection.py). Off the globe a pick filters, checked by the journeys.
 # The panel's tabs show one pane or another and "Colour by" recolours the dots without changing which are shown: both
-# are checked in tests/e2e/test_panel_tabs.py (D-072).
+# are checked in tests/e2e/test_panel_tabs.py (D-072), as are the drawer's Close and More / Less (look refresh).
 OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-search",
               "panel-tab-filter", "panel-tab-colour", "panel-tab-find",
+              # the drawer's Close and (phones) More / Less open and close the drawer, filtering nothing: checked in
+              # tests/e2e/test_panel_tabs.py (look refresh)
+              "sheet-done", "drawer-size",
               *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "operator", "constellation", "system"))}
 
 
 def test_every_visible_control_has_an_effect_check(page, base_url):
     open_tracker(page, base_url)
+    # Roadmap 3.3b: filters apply at once, so there's no Update button to press (or to do nothing). Folded in from
+    # test_no_update_button (14 Dec 2026): the same start state, one load fewer.
+    assert page.locator("#time-update-btn").count() == 0
     open_sections(page)
     visible = set(page.evaluate(VISIBLE_CONTROLS))
     assert visible, "found no controls: the selector is out of date"
@@ -269,12 +297,6 @@ def test_each_visible_control_changes_the_view_as_asked(page, base_url, t_ref, c
         f"{control} doesn't do what it offers in production: it asks for {wanted:+d} objects, the globe showed "
         f"{drawn} before and {now} after")
     assert page.errors == []
-
-
-def test_no_update_button(page, base_url):
-    """Roadmap 3.3b: filters apply at once, so there's no Update button to press (or to do nothing)."""
-    open_tracker(page, base_url)
-    assert page.locator("#time-update-btn").count() == 0
 
 
 # ---- the List View's download (roadmap 5.5, D-063) ----------------------------------------------------------------

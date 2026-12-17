@@ -335,10 +335,31 @@ def land_defs():
 
 # ---------------------------------------------------------------- page parts
 def tabs(active):
-    items = (("overview", "Overview", BASE), ("soon", "Coming down soon", BASE + "/soon"), ("history", "History", BASE + "/history"))
-    return ('<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div><nav class="fx-tabs" aria-label="Re-entries">'
+    """The head of the two Events pages (owner, 12 Dec 2026): the dated records, Coming down soon and Re-entered
+    objects, with a plain link to the aggregate page, Explore's Re-entries in numbers."""
+    items = (("soon", "Coming down soon", BASE + "/soon"), ("history", "Re-entered objects", BASE + "/history"))
+    # round 5 (owner, 12 Dec 2026: "on the events page - for reentries, there should be a link to reentries in
+    # numbers"): the two event pages as two equal tabs, and the numbers page as a link of its own, with words
+    # that say what it is, at the right of the same line (under the tabs on a phone)
+    return ('<div class="crumbs">Events <span>/</span> Re-entries</div><div class="fx-head">'
+            '<nav class="fx-tabs fx-tabs2" aria-label="Re-entry events">'
             + "".join(f'<a href="{href}"{" class=\"fx-on\" aria-current=\"page\"" if key == active else ""}>{label}</a>'
-                      for key, label, href in items) + "</nav>")
+                      for key, label, href in items)
+            + f'</nav><a class="fx-numlink" id="fx-to-numbers" href="{BASE}"><span><b>Re-entries in numbers</b>'
+              '<small>Totals, trends, land or sea</small></span><i aria-hidden="true">›</i></a></div>')
+
+
+def events_links(F, history, at):
+    """The numbers page's plain links to the two Events pages, each with its count."""
+    soon = len(F.soon(at))
+    past = f'{history["count"]:,} in the last 12 months' if history else "the last 12 months"
+    # round 5 (owner, 12 Dec 2026: "the links to the events are somewhat hidden, made it easier to select"): two
+    # link cards under the page's opening lines, each the whole width of its column and at least 64 px tall
+    return ('<div class="rx-golinks" id="rx-events"><span class="rx-gohead">The events themselves</span>'
+            f'<a class="rx-golink" id="rx-go-soon" href="{BASE}/soon"><span><b>Coming down soon</b>'
+            f'<small>{soon} forecast{"" if soon == 1 else "s"} open, from Space-Track</small></span><i aria-hidden="true">›</i></a>'
+            f'<a class="rx-golink" id="rx-go-list" href="{BASE}/history"><span><b>Re-entered objects</b>'
+            f'<small>{past}, on a globe and in a list</small></span><i aria-hidden="true">›</i></a></div>')
 
 
 def cite(F):
@@ -366,7 +387,31 @@ def history_figures(recent):
     from collections import Counter
     kinds = Counter("D" if r["sat_type_class"] == "C" else r["sat_type_class"] for r in recent)
     fam = Counter(r.get("satellite_program_family") for r in recent if r.get("satellite_program_family"))
-    return {"count": len(recent), "kinds": dict(kinds), "top": fam.most_common(1)[0] if fam else None}
+    # places (look refresh round 5): GCAT's place for each object that has one, by SATCAT number, for tip_match()
+    places = {r["satcat_id"]: (r["descent_latitude"], r["descent_longitude"]) for r in recent
+              if r.get("satcat_id") and r.get("descent_latitude") is not None and r.get("descent_longitude") is not None}
+    out = {"count": len(recent), "kinds": dict(kinds), "top": fam.most_common(1)[0] if fam else None}
+    out["places"] = places
+    return out
+
+
+def tip_match(F, history):
+    """PREVIEW round 5: one sentence on where GCAT's places come from, measured from the two datasets in use: how many
+    objects are in both GCAT's list and Space-Track's final re-entry messages, how many of those places agree to the
+    degree, and the time windows those messages give. "" when no object is in both."""
+    places = (history or {}).get("places") or {}
+    both = [(o["last"], places[sid]) for sid, o in F.objects.items()
+            if sid in places and o["last"]["issued"] > o["last"]["due"] and o["last"]["lat"] is not None and o["last"]["lon"] is not None]
+    if not both:
+        return ""
+    same = sum(1 for m, (lat, lon) in both if abs(m["lat"] - lat) <= 1 and abs((east_west(m["lon"]) - lon + 180) % 360 - 180) <= 1)
+    windows = sorted(m["window"] for m, _ in both if m["window"] is not None)
+    k = len(both)
+    agree = (("both match" if k == 2 else f"all {k} match") if same == k else f"{same} match") if k > 1 else ("it matches" if same else "it does not match")
+    span = "" if not windows else (f", timed to within {windows[0]} minute{'' if windows[0] == 1 else 's'} either way" if windows[0] == windows[-1]
+                                   else f", timed to within {windows[0]} to {windows[-1]} minutes either way")
+    return (f"For the {k} object{'' if k == 1 else 's'} that {'is' if k == 1 else 'are'} also in the Space-Track re-entry messages SatTrack holds, {agree} "
+            f"the final message's point to the degree: the point above which the object passed 10 km height{span}.")
 
 
 def soon_count(F, at=None):
@@ -601,18 +646,32 @@ def render_unknown(F):
 
 
 # ---------------------------------------------------------------- the fragments and the satellite page's line
-def fragment(F, sub, history_html, history, at=None):
+def fragment(F, sub, history_html, history, at=None, numbers_html=None, list_html=None):
     """The view for /explore/reentries/<sub>, prefixed; None for an address that is not one. history_html: the D-075
     view as drawn at start-up (already prefixed); history: history_figures()."""
     from app.core.explore_reentries import CRUMBS
     from app.core.explore_render import _prefix
     at = at or now()
     sub = (sub or "").strip("/")
+    from app.core.explore_reentries import EVENTS_SLOT, LIST_SLOT
     if sub in ("", "overview"):
+        # Explore: Re-entries in numbers, the aggregate half of the D-075 view (owner, 12 Dec 2026); the old overview
+        # (render_overview) is shown only if that half was not drawn
+        if numbers_html:
+            from app.core.explore_reentries import TIP_SLOT
+            return (numbers_html.replace(EVENTS_SLOT, _prefix(events_links(F, history, at)), 1)
+                    .replace(TIP_SLOT, esc(tip_match(F, history))))
         return _prefix(render_overview(F, history, at))
     if sub == "soon":
         return _prefix(render_soon(F, at))
-    if sub == "history":
+    if sub == "history":   # Events: Re-entered objects, the list half
+        if list_html:
+            from app.core.explore_reentries import GLOBE_SLOT
+            from app.core.viewer import viewer_state, VENDOR_URL
+            manifest = viewer_state()["manifest"]   # the self-hosted Cesium the tracker uses; "" when it is not there
+            cesium = next((f"{VENDOR_URL}{p['dest']}/" for p in (manifest or {}).get("packages", []) if p["name"] == "cesium"), "")
+            return (list_html.replace(LIST_SLOT, _prefix(tabs("history")), 1)
+                    .replace(GLOBE_SLOT, f'data-cesium="{esc(cesium)}"', 1))
         return history_html.replace(_prefix(CRUMBS), _prefix(tabs("history")), 1)
     if sub.startswith("soon/") and sub[5:].isdigit():
         o = F.get(int(sub[5:]))

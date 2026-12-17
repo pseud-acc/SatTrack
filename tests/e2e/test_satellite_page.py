@@ -52,9 +52,16 @@ def test_the_page_reads_in_full_without_javascript(browser, base_url):
 
 
 def test_copy_link_and_copy_citation(page, base_url):
+    """Also the page's enforced-CSP check (folded in from test_csp_enforced.py's satellite-page test, 14 Dec 2026: the
+    same URL in the same fresh context): the policy is sent enforced, not report-only, and after the page has settled
+    (network idle, then the CSP test's SETTLE_MS) nothing was blocked and nothing went off-site."""
+    from tests.e2e.test_csp_enforced import settle as csp_settle
     rec, _ = with_details("PAYLOAD")
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
-    page.goto(f"{base_url}/satellite/{rec['satcat_id']}", wait_until="load")
+    response = page.goto(f"{base_url}/satellite/{rec['satcat_id']}", wait_until="load")
+    assert response.status == 200
+    headers = response.all_headers()
+    assert "content-security-policy" in headers and "content-security-policy-report-only" not in headers
     expect(page.locator("h1")).to_have_text(rec["object_name"])
     link = page.locator("#sat-copy-link")
     expect(link).to_be_visible()
@@ -71,6 +78,7 @@ def test_copy_link_and_copy_citation(page, base_url):
     assert f"SATCAT {rec['satcat_id']}" in cite["text"] and "USSPACECOM via Space-Track.org" in cite["text"]
     # the page's stylesheets are the app's own: the content sits in the Explore pages' frame, dark like the rest
     assert page.evaluate("getComputedStyle(document.querySelector('.x-sat-dl')).display") == "grid"
+    csp_settle(page)   # network idle, then SETTLE_MS: late fetches have had time to be blocked, as in the CSP test
     assert page.errors == []
     check_security(page)
 

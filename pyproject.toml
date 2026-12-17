@@ -5,7 +5,7 @@
 # reach Heroku.
 [project]
 name = "sattrack"
-version = "2.4.0"
+version = "2.5.1"
 description = "An open-source real-time satellite tracking app for visualising active and inactive satellites orbiting the Earth"
 authors = [{ name = "Francis Nwobu" }]
 readme = "README.md"
@@ -46,6 +46,8 @@ dev = [
 ]
 e2e = [
     "playwright>=1.65.3,<2",          # browser tests (tests/e2e); install the browser: playwright install chromium
+    "pytest-split>=0.10.0,<1",        # runs the browser tests in 3 parallel CI jobs by recorded time (app-e2e.yml)
+    "pytest-timeout>=2.4.0,<3",       # per-test time limit for the browser tests (app-e2e.yml)
 ]
 
 [tool.uv]

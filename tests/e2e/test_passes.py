@@ -125,9 +125,10 @@ def test_the_trackers_card_opens_passes_with_the_satellite(visit):
     sid = star()
     page.goto(f"{v.base}/sat_visualisation#v=1&sat={sid}", wait_until="domcontentloaded")
     v.wait("window.sattrackViewer && window.sattrackViewer.ready")
+    page.locator("#sattrack-select-more").click()   # card A: the link is in the card's More list
     link = page.locator("#sattrack-select-passes")
     expect(link).to_be_visible(timeout=TIMEOUT)
-    assert link.inner_text() == "Passes over me" and link.get_attribute("href") == f"/passes?sat={sid}"
+    assert link.locator(".sattrack-select-al").inner_text() == "Passes over me" and link.get_attribute("href") == f"/passes?sat={sid}"
     link.click()
     expect(page.locator("#p-title")).to_have_text("Where will you be watching from?", timeout=TIMEOUT)
     expect(page.locator(".p-satpick b")).to_have_text(records()[sid]["object_name"], timeout=TIMEOUT)
@@ -543,6 +544,7 @@ def test_the_place_is_in_no_request_and_never_in_the_address(visit):
     v.listed()
     urls.append(page.url)
     assert v.state("[S.place.lat, S.place.lon]") == [48.37, 10.9]
+    page.locator("#nav-site").click()   # FAQ is under Site info (look refresh)
     page.locator("#nav-faq").click()
     expect(page.locator(".x-thead").first).to_be_visible(timeout=TIMEOUT)
     assert len(v.requests) > 20

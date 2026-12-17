@@ -755,7 +755,7 @@ separate PR (a second contract change).
 
 ## D-044 App design direction: deep navy, left filter panel, own design tokens on plain Bootstrap 5
 **Status:** Accepted, 2026-11-24 (owner, from mock-ups of three looks, three filter layouts and three build
-approaches). **Component:** every app page: the Dash shell, the tracker's filter panel and the viewer's chrome.
+approaches). Superseded in part by [D-090](#d-090-the-look-refresh-theme-b-ibm-plex-sans-and-the-nasa-sky-and-city-lights-as-committed-pictures) (colours and font). **Component:** every app page: the Dash shell, the tracker's filter panel and the viewer's chrome.
 
 **Context.** The viewer (3.2) and its filters (3.3) are about to go into the Dash shell. An audit of the live site on
 24 Nov found two Bootstrap versions on every page (Dash auto-loads `assets/bootstrap.css` and `bootstrap.min.css`, an
@@ -1834,8 +1834,9 @@ record's "As built" for the owner.
 **Status:** Accepted (13 Dec 2026, owner). Proposed 2026-12-12; the owner decided choices 1 to 6 and the sequencing
 the same day, and the mart and the backfill choices on 13 Dec 2026 (below). Part (a), the forward capture, is merged
 in PR #160; part (b), the backfill, is PR #161 (run locally on samples; the owner runs the full backfill, and the S3
-upload waits for its summary). The app's history-file design is its own later decision.
-**Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
+upload waits for its summary). The app's history-file design is its own later decision. **Superseded in part
+(14 Dec 2026, owner):** the 90-day mart and its 2-day table are removed (below).
+**Component:** pipeline ingestion, a new never-expired S3 prefix, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
 Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off).
 
@@ -1864,7 +1865,16 @@ Stopgap: raise the `RawHistoryDays` stack parameter so the oldest raw GP copies 
 built (applied 12 Dec 2026, 91 to 400), and lower it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
 
 Mart (owner, 13 Dec 2026): "90 days, full kept columns": `fct__gp_element_history`, one row per kept element set
-(`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`.
+(`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`. Superseded on
+14 Dec 2026 (next paragraph).
+
+**Superseded in part (14 Dec 2026).** The owner: "Yes, drop the 90 day mart and 2-day table, seems redundant now.
+Keep upload state push." Removed: `fct__gp_element_history`, `int__spacetrack__gp_element_recent`,
+`stg__orbit_history__spacetrack_gp`, the dbt source `orbit_history` (and its freshness check), the table
+`raw_orbit_history.spacetrack_gp` and the var `gp_element_history_days`. The write-once store `orbit_history/` is the
+single historical record; stage 2a and the state script's create-only push are unchanged, and "not kept before"
+still comes from `ingest_state.orbit_history_seen_gp_id` alone. Stage 4b's orphan cleanup drops the old objects
+from the production warehouse on the first run after merge. The tracker reads `fct__gp_elements`, unchanged.
 
 **Part (a) as built (PR #160).** Each run writes the sets not kept before to
 `orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet` (write-once, folders by the run's UTC month, so a
@@ -2002,6 +2012,47 @@ should require the Maintenance line; it does not.
 **Evidence.** `pipeline/ingestion/tests/test_version_check.py`, `test_pr_changes.py`, `tests/app/test_version.py`.
 The workflows have not run: they cannot run locally.
 
+## D-090 The look refresh: theme B, IBM Plex Sans, and the NASA sky and city lights as committed pictures
+**Status:** Proposed (the owner's choices, 13 Dec 2026, from the design preview and the round 10 options page; to be
+accepted with the pull request). **Supersedes in part:** D-044, on the colours (deep navy and teal become black,
+slate and blue) and the font (Source Sans 3 becomes IBM Plex Sans). D-044's plain Bootstrap 5, own tokens, self-hosted
+files and no third-party styles stand. D-050 (grey for inactive objects) is unchanged.
+**Component:** `assets/03_tokens.css`, `assets/02_ibm-plex-sans.css`, `assets/fonts/`, `static/sky/`, `static/lights/`,
+`static/viewer/viewer.js`. Record: [D-090](decisions/D-090-look-refresh.md).
+
+**Context.** The look refresh was tried in a design preview (`SATTRACK_DESIGN_PREVIEW=1`, a Preview control and
+address switches) from 11 to 13 Dec 2026. The owner: "this PR is for deployment not shipping a beta toggle"; "I was
+happy with the B-theme (slate + blue) and IBM plex Sans"; "Sky and city lights are approved"; city lights "On by
+default, no switch".
+
+**Decision.** One look for everyone, the preview and its switches removed. Theme B's colours are the tokens; the blue
+accent `#2563eb` fills buttons and marks the active state and is never a text colour (3.3:1 on the panel), text in
+that hue uses `#7ab0ff`. IBM Plex Sans (npm `@fontsource-variable/ibm-plex-sans` 5.3.1, OFL 1.1) is self-hosted and
+pinned by SHA-256. The sky (NASA/Goddard SVS Deep Star Maps 2020, 2048 px faces and a 1024 px set for narrow screens,
+3.4 MB with the Moon) and the city lights (NASA Earth Observatory Black Marble 2016, 0.8 MB) are committed under
+`static/`, with the scripts that made them in `vendor/`; credited on Sources, in About and in the globe's Sources panel.
+
+**Why.** The owner chose them after comparing three themes, three fonts and eleven skies on the real app. Committed
+pictures are fixed assets like the fonts, not data that changes (D-014 fetches code at build; the pictures need no
+fetch and add about 4.2 MB to the slug).
+
+**Rejected.** Shipping the Preview control as a visitor setting (owner: no beta toggle); loading the font from Google
+Fonts (a third-party host, against D-044); fetching the sky at build from NASA (an extra build dependency for a file
+that never changes).
+
+**Consequences.** The pictures are fetched after the first positions, outside D-042's 5 MB start-up budget. The
+view tabs' row with D-079's map tools floats in the globe's top right corner, on the map, and the time bar floats along
+the bottom; the canvas runs under both.
+
+**Note, 15 Dec 2026 (software drawing).** Owner: "yes build it, detect WARP too - and show before/after screenshots".
+When the unmasked WebGL renderer names a software renderer (SwiftShader, "Microsoft Basic Render Driver" or WARP,
+llvmpipe, softpipe), the globe is drawn at `resolutionScale` 0.74 (main's pixel count on the edge-to-edge canvas) and
+without the Sun's bloom. With a graphics card nothing changes. The reason: on GitHub's GPU-less runners the 1.85 times
+larger canvas slowed start-up against main, and the D-027 frame budget failed on slower runners. Detail in the record.
+
+**Revisit when.** The slug nears Heroku's limit; a light theme is wanted; NASA publishes a newer star map or night
+lights; GitHub's runners get a GPU.
+
 ## D-091 CelesTrak SupGP element sets: land them, choose one set per object, precedence off until the app names the source
 **Status:** Proposed, 2026-12-13; decision 6 decided by the owner on 14 Dec 2026 (analysis only). **Component:** pipeline (`sattrack_ingest/celestrak_supgp.py`, `stg__celestrak__supgp`,
 `int__xsrc__tracking_element_set`, `fct__gp_elements`). Record: [D-091](decisions/D-091-supgp-element-sets.md).
@@ -2033,7 +2084,7 @@ downloads for the shared cool-down.
 `pipeline/ingestion/tests/test_celestrak_supgp.py`. Not verified: a build on today's warehouse.
 
 ## D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
-**Status:** Proposed, 2026-12-13; re-run on the full backfill 14 Dec 2026 (the owner has not seen it). PR #170
+**Status:** Proposed, 2026-12-13; re-run on the full backfill 14 Dec 2026 and with 2026 added 17 Dec 2026. PR #170
 (record and an analysis script only).
 **Component:** a future model over the orbit history store (D-087), the height chart, a recent-manoeuvres list
 under Events, per-fleet activity (7.13). Record: [D-092](decisions/D-092-manoeuvre-detection-thresholds.md).
@@ -2076,3 +2127,107 @@ LEO below 1000 km from 2015, 1000-2000 km from 2015 only with k of about 500, GE
 LEO below 650 km breaks the 0.1 false-rate trigger in 11 of 22 years. The ISS reboosts are all still found; the
 per-object tail rule (Q3) now finds 8 of 9, weakening its rejection. The low-thrust rule needs a floor (its
 calibrated rate is negative in solar-maximum years). Status stays Proposed; the record lists what the owner decides.
+**With 2026 (17 Dec 2026):** 17.15 M sets, 32,930 objects (D-096 fill plus SatTrack's capture). Pooled
+multipliers over 2004-2026 barely move except LEO < 650 km (54.6 to 66.9). 2026 passes at 97-99% precision in all
+three LEO bands; GEO's held-out false rate is above 0.1 in 2026 (a cluster on 15 Oct, unexplained) and HEO falls to
+83-88%. Owner's choices: satellites only; LEO < 650 km shown with its confidence stated; slow raising stated as a
+known gap. Thresholds stay Proposed. D-102 (#189) publishes manoeuvre events only once they are accepted.
+
+## D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
+**Status:** Superseded by D-096 (16 Dec 2026) for the CelesTrak fill; the raw-copy seed stands (D-087 choice 4).
+Accepted 2026-12-14 (owner decided). **Component:** the orbit history store (D-087): new prefix
+`orbit_history/celestrak_snapshots/`, seed files in `orbit_history/spacetrack_gp/`, two hand-run scripts
+(`seed_orbit_history_from_raw.py`, `backfill_celestrak_snapshots.py`). Record:
+[D-095](decisions/D-095-celestrak-snapshots-fill-2026.md). Roadmap 7.3.
+
+**Context.** The store holds Space-Track's yearly files for 1959-2025 and the pipeline's capture from 13 Dec 2026, so
+1 Jan to 13 Dec 2026 is empty. The right long-term source is Space-Track's 2026 yearly file, expected after the year
+closes (not verified); Space-Track's guidance rules out its API for this ("1 / lifetime" for `gp_history`; "For
+queries of many objects or large date ranges, download TLEs bundled as zip files by year"). Two sources need no
+request to anyone: the pipeline's 47 raw GP copies (16 Nov to 13 Dec 2026) and the 136 snapshots of
+`dat/clean/satcat_tle.csv` (CelesTrak two-line element sets) the old pipeline committed to this repo in 2026.
+
+**Decision.** Owner, 14 Dec 2026: "Happy to mix - considering this is for analyst data rather than the tracker".
+(1) Seed `spacetrack_gp/` from the raw copies in the capture's schema, one `seed-raw_history-<run_id>.parquet` per
+copy, each `GP_ID` once. (2) Fill 1 Jan to early Nov 2026 from the snapshots, parsed and checked as the backfill
+parses the archive, objects in orbit today, each object's rows ending where its Space-Track rows begin, one row per
+object and epoch, in their own prefix with `source` = `celestrak_snapshot` and the snapshot's commit. A **third
+recorded exception** to "data only from its original publishers" (after the CelesTrak groups, D-026/D-043/D-047;
+D-091 kept SupGP analysis-only): orbit history for 1 Jan to 15 Nov 2026 only, analyst views only (height chart,
+orbit changes), never the tracker's positions; credited "2026 element sets (Jan–Nov): CelesTrak (Dr T.S. Kelso),
+from SatTrack's saved snapshots" wherever shown. Space-Track wins: once its 2026 yearly file is loaded, every
+CelesTrak 2026 row is excluded from all views.
+
+**Why.** It fills the most recent year for analysts with data SatTrack already holds, at no cost to any publisher,
+and is replaced by the original publisher's record as soon as that exists.
+
+**Rejected.** Leaving the gap (a 10-month hole in the year analysts look at first); Space-Track's API (against its
+guidance); fetching CelesTrak's or another tracker's archives (a network call, and republishing compiled data).
+
+**Consequences.** Snapshot spacing is a median 22.5 h Jan–Mar and 62.5 h Apr–Nov (max 27.8 days); per object, one
+set about every 24 h, then every 87 h, so 2026 orbit-change detection is weaker and must say so. Payloads only:
+18,615 of 32,422 objects in scope (94% of payloads). A 2 Nov to mid-Nov seam (median 15.3 days per object). Readers
+take the source from the prefix or `source`, never from `flag_from_gp_history`. After the seed's upload, lower
+`RawHistoryDays` (D-087). No dbt model reads the store yet; a staging model for these rows waits for the app's
+history file.
+
+**Evidence.** Run locally 14 Dec 2026, nothing uploaded: seed 1,081,583 rows, 45 files, 33,154 objects; fill
+1,713,943 rows, 11 files, 115.7 MB, 1 set rejected, 14,888 same-epoch re-renderings collapsed (140 of them refits).
+Tests: `pipeline/ingestion/tests/test_orbit_seed.py`, `test_celestrak_snapshots.py`.
+
+**Superseded, 16 Dec 2026.** Owner: "yes drop the snapshots and supersede D-095". The CelesTrak fill is dropped before
+upload (code, script and tests removed in #177; no `celestrak_snapshots/` file uploaded); the seed stays. Measured
+against D-096's SatChecker fill: only 1,912 of 1,713,943 snapshot rows would still be shown under its precedence; the
+snapshots alone hold 58,886 object-days, 0.7% of SatChecker's 7,975,193, mostly on SatChecker's outage days, left as
+gaps until Space-Track's 2026 yearly file.
+
+## D-096 Fill 2026's orbit history with Space-Track's element sets as kept by the IAU CPS SatChecker
+**Status:** Accepted, 2026-12-14 (owner decided); supersedes D-095's CelesTrak fill (owner, 16 Dec 2026).
+**Component:** the orbit history store (D-087): new prefix `orbit_history/satchecker_spacetrack/` and its reader
+precedence, a hand-run script
+(`backfill_satchecker_2026.py`). Record: [D-096](decisions/D-096-satchecker-spacetrack-fill-2026.md). Roadmap 7.3.
+
+**Context.** When decided, 1 Jan to mid-Nov 2026 had only D-095's fill from SatTrack's saved CelesTrak snapshots: payloads only, one set
+a day per object at best (every 3 to 4 days after March), ending 1 Nov. Space-Track's 2026 yearly file is the right
+source, expected Jan to Mar 2027 (not confirmed); the owner chose not to ask Space-Track for a `gp_history` backfill.
+The IAU CPS SatHub's SatChecker keeps every set it polls from Space-Track with its source label. A 20-object check (late
+Nov to early Dec 2026) matched the store's Space-Track sets on mean motion at TLE precision for 99.2% of 507 shared
+epochs, with valid checksums, Alpha-5 numbers kept and about twice the store's density. COMSPOC Spacebook's terms
+(section 6) forbid copying and distribution to non-licensed users; a Hugging Face mirror is lossy, drops Alpha-5 and is
+gated.
+
+**Decision.** Owner, 14 Dec 2026: "Approve now, credit them"; Spacebook dropped on its terms. Fetch once, by hand, one
+request per object in scope (objects in orbit in the 27 Nov 2026 landing; analyst objects out), at most one request
+starting a second, each response saved untouched with its SHA-256. Keep only `data_source = 'spacetrack'`; check the
+lines as the archive is; each object's rows end where its Space-Track rows in `spacetrack_gp/` begin; one row per
+object and epoch (earliest `date_collected` wins); own prefix with `source` = `satchecker_spacetrack`,
+`date_collected` and `flag_tle_rendered_from_omm` (from 13 Jul 2026 SatChecker returns lines written by sgp4's
+exporter from Space-Track's OMM values). Another recorded exception to "data only from its original publishers":
+analyst views only, never the tracker's positions. Wherever shown, it carries "2026 element sets: USSPACECOM via
+Space-Track.org, retrieved through the IAU CPS SatHub SatChecker" and SatChecker's acknowledgement, copied verbatim
+in the record from https://satchecker.readthedocs.io/en/latest/acknowledgements.html (read 16 Dec 2026); that page
+asks only for the acknowledgement and does not credit upstream sources. Precedence, as a reader rule: Space-Track's
+yearly files, then `spacetrack_gp/`, then SatChecker; once Space-Track's 2026 yearly file is loaded, every SatChecker
+2026 row drops out. **16 Dec 2026**, owner: "yes drop the snapshots and supersede D-095": D-095's CelesTrak rows are
+not uploaded or read; SatChecker's 11 outage days and the 58,886 object-days only the snapshots held are accepted
+gaps until the yearly file.
+
+**Why.** Space-Track's own sets, for every object type, at close to Space-Track's density, with no request to
+Space-Track, replaced by the yearly file when it exists.
+
+**Rejected.** D-095 alone (no 2026 history for debris and rocket bodies; sparse for payloads); asking Space-Track
+(owner's choice; its guidance); Spacebook (terms); the Hugging Face mirror (lossy, no Alpha-5, gated).
+
+**Consequences.** No published data licence: the acknowledgements page asks only for the acknowledgement and states
+no licence, redistribution terms or permission requirement, so no email is planned; the owner chose to proceed. The service may change or vanish: nothing depends on it after the
+fetch, raw responses are kept, files are written once. SatChecker polls about every 8 hours and had outages, so some
+sets are missing; objects decayed before 27 Nov are out of scope.
+
+**Evidence.** Run locally 14 to 16 Dec 2026, nothing uploaded: 32,422 objects fetched in 32,694 calls (272 retries,
+none failed); 16,184,280 `spacetrack`-labelled sets, 39 rejected; **16,119,158 rows**, 11 files, 1.03 GB; 32,319 of
+32,422 objects in scope (99.7%: 19,695 payloads, 2,218 rocket bodies, 10,108 debris); median per-object spacing 11.2 h
+Jan–Mar and 11.1 h Apr–Nov (D-095: 23.9 h and 86.9 h). Against the store's Space-Track rows on 60,622 shared epochs,
+mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,912 of their 1,713,943 rows would
+have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
+on SatChecker's 11 outage days. Tests:
+`pipeline/ingestion/tests/test_satchecker_fill.py`.

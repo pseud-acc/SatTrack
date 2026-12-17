@@ -140,37 +140,40 @@ def opened(browser, base_url):
 
 # ---- the model and the sensor arithmetic -----------------------------------------------------------------------------
 
-def test_declination_matches_noaas_published_test_values(browser, base_url):
+@pytest.fixture(scope="module")
+def module_page(browser, base_url):
+    """One Passes page for the tests that only import a module and evaluate it (the declination, the dataset and the
+    device angles): nothing they do changes the page, so they share it (14 Dec 2026; was a fresh visit each)."""
+    v = Visit(browser, base_url)
+    try:
+        yield v.open()
+    finally:
+        v.close()
+
+
+def test_declination_matches_noaas_published_test_values(module_page):
     """wmm.js evaluating the pinned coefficients gives NOAA's own answers to the 0.01 degree they are printed to."""
-    v = Visit(browser, base_url)
-    try:
-        page = v.open()
-        got = page.evaluate("""async (rows) => {
-          const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
-          const wmm = await import(cfg.wmmModule), model = wmm.modelFrom(await (await fetch(cfg.wmm)).json());
-          return { model: [model.model, model.epoch, model.degree, model.coefficients.length],
-                   d: rows.map(([year, km, lat, lon]) => wmm.declination(model, lat, lon, km, year)),
-                   year: wmm.decimalYear(Date.UTC(2026, 6, 2, 12)) }; }""", [list(r[:4]) for r in NOAA_TEST_VALUES])
-        assert got["model"] == ["WMM-2025", 2025.0, 12, 90]
-        for row, d in zip(NOAA_TEST_VALUES, got["d"]):
-            assert abs(d - row[4]) <= 0.0051, (row, d)
-        assert abs(got["year"] - 2026.5) < 0.001
-    finally:
-        v.close()
+    page = module_page
+    got = page.evaluate("""async (rows) => {
+      const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
+      const wmm = await import(cfg.wmmModule), model = wmm.modelFrom(await (await fetch(cfg.wmm)).json());
+      return { model: [model.model, model.epoch, model.degree, model.coefficients.length],
+               d: rows.map(([year, km, lat, lon]) => wmm.declination(model, lat, lon, km, year)),
+               year: wmm.decimalYear(Date.UTC(2026, 6, 2, 12)) }; }""", [list(r[:4]) for r in NOAA_TEST_VALUES])
+    assert got["model"] == ["WMM-2025", 2025.0, 12, 90]
+    for row, d in zip(NOAA_TEST_VALUES, got["d"]):
+        assert abs(d - row[4]) <= 0.0051, (row, d)
+    assert abs(got["year"] - 2026.5) < 0.001
 
 
-def test_the_model_comes_from_the_pipelines_wmm_dataset(browser, base_url):
+def test_the_model_comes_from_the_pipelines_wmm_dataset(module_page):
     """/data/wmm.json is the pipeline's dataset (D-082, amended): NOAA's file, its version and SHA-256 named."""
-    v = Visit(browser, base_url)
-    try:
-        page = v.open()
-        doc = page.evaluate("""async () => { const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
-          return [cfg.wmm, await (await fetch(cfg.wmm)).json()]; }""")
-        assert doc[0] == "/data/wmm.json"
-        assert doc[1]["dataset"] == "wmm" and doc[1]["source"]["publisher"] == "NOAA NCEI"
-        assert doc[1]["source"]["url"].startswith("https://www.ncei.noaa.gov/") and len(doc[1]["records"]) == 90
-    finally:
-        v.close()
+    page = module_page
+    doc = page.evaluate("""async () => { const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
+      return [cfg.wmm, await (await fetch(cfg.wmm)).json()]; }""")
+    assert doc[0] == "/data/wmm.json"
+    assert doc[1]["dataset"] == "wmm" and doc[1]["source"]["publisher"] == "NOAA NCEI"
+    assert doc[1]["source"]["url"].startswith("https://www.ncei.noaa.gov/") and len(doc[1]["records"]) == 90
 
 
 def test_without_the_model_look_now_uses_magnetic_north_and_says_so(browser, base_url):
@@ -197,18 +200,14 @@ def test_with_the_model_there_is_no_magnetic_north_note(opened):
     (270, 120, 0, 90, 30),       # facing east, looking 30 degrees up
     (180, 90, 0, 180, 0),        # facing south
 ])
-def test_heading_and_tilt_from_the_device_angles(browser, base_url, alpha, beta, gamma, heading, pitch):
-    v = Visit(browser, base_url)
-    try:
-        page = v.open()
-        got = page.evaluate("""async (angles) => {
-          const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
-          await window.sattrackPasses.look;
-          return (await import(cfg.look)).headingFrom(...angles); }""", [alpha, beta, gamma])
-        assert near(got["heading"], heading, 0.01)
-        assert got["pitch"] is None if pitch is None else abs(got["pitch"] - pitch) < 0.01
-    finally:
-        v.close()
+def test_heading_and_tilt_from_the_device_angles(module_page, alpha, beta, gamma, heading, pitch):
+    page = module_page
+    got = page.evaluate("""async (angles) => {
+      const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
+      await window.sattrackPasses.look;
+      return (await import(cfg.look)).headingFrom(...angles); }""", [alpha, beta, gamma])
+    assert near(got["heading"], heading, 0.01)
+    assert got["pitch"] is None if pitch is None else abs(got["pitch"] - pitch) < 0.01
 
 
 # ---- the phases of a pass ----------------------------------------------------------------------------------------------

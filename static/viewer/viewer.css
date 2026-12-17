@@ -3,63 +3,118 @@
 #globe {
   position: relative;
   width: 100%;
-  height: var(--st-viz-h, calc(70vh - 100px));   /* the shell's view height (assets/04_shell.css, D-044) */
-  min-height: 400px;
+  height: var(--st-viz-h, calc(100vh - 48px));   /* the shell's view height (assets/04_shell.css) */
+  min-height: 280px;
   background: var(--st-globe);
   overflow: hidden;
 }
 #globe .cesium-widget, #globe .cesium-widget canvas { width: 100%; height: 100%; }
-/* The globe's left column (owner, 5 Dec 2026: the key covered the zoom buttons): the status box, the zoom buttons
-   under it, and the colour key at the bottom, above the time bar. One flex column, so they stack and never overlap
-   whatever the key's length; on a globe too short for all three the key's top is cut off (the Colour tab lists it in
-   full). The column lets taps and drags through to the globe between its boxes. */
+/* Look refresh (11 Dec 2026): the globe fills the view and these float on it, each a small panel in a corner, clear
+   of the Earth at the opening zoom: the colour key (bottom left), the time bar (bottom centre), Sources (bottom
+   right), and the status box, shown only when it has something to say. --st-float-b is how far they sit from the
+   bottom edge (more in full screen on phones with rounded corners). */
+#globe { --st-float-b: var(--st-edge, 10px); --st-above-bar: calc(var(--st-float-b) + var(--st-timebar-h, 40px) + 8px); }
+/* The left column under the rail: the status box and, at its foot, the colour key. One flex column, so they never
+   overlap; it lets taps and drags through to the globe between its boxes. */
 .sattrack-viewer-corner {
-  position: absolute; top: 8px; left: max(8px, env(safe-area-inset-left, 0px)); right: 8px;
-  bottom: calc(var(--st-credits-h, 22px) + 8px); z-index: 3;
+  position: absolute; top: calc(var(--st-rail-b, 182px) + var(--st-under, 8px)); left: max(var(--st-edge, 10px), env(safe-area-inset-left, 0px)); right: var(--st-edge, 10px);
+  bottom: var(--st-above-bar); z-index: 3;
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
 }
-#globe.has-timebar .sattrack-viewer-corner { bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px); }
 .sattrack-viewer-panel { pointer-events: auto; flex: none; }
 .sattrack-viewer-panel {
   max-width: 60%;
-  padding: 6px 10px; border-radius: var(--st-r);
+  padding: 6px 10px; border-radius: var(--st-r); border: 1px solid var(--st-line);
   background: var(--st-overlay); color: var(--st-fg); font-size: var(--st-fs-sm);
 }
 .sattrack-viewer-status { margin-top: 4px; color: var(--st-muted); }
 .sattrack-viewer-hint:empty { display: none; }
 .sattrack-viewer-hint { margin-top: 4px; color: var(--st-warn); }
-.sattrack-viewer-credits {
-  position: absolute; bottom: 0; left: 0; right: 0; z-index: 2; padding: 3px 8px;
-  background: var(--st-overlay-bar); color: var(--st-muted); font-size: 11px; line-height: 1.3;
+/* Sources (owner's pick, round 12, 13 Dec 2026: option B): the (i) tool in the view strip opens the credits. Phones:
+   a sheet from the bottom over a dimmed globe; laptops: a popover under the strip at the right. In #globe, so full
+   screen keeps it. Closes with its x, Esc or a press outside (viewer.js setSources). */
+.sattrack-sources-scrim { position: absolute; inset: 0; z-index: 20; background: var(--st-shadow); }   /* the dim behind the sheet: the shadow token */
+.sattrack-sources {
+  position: absolute; z-index: 21; right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px));
+  top: calc(var(--st-strip-b, 48px) + var(--st-under, 8px)); width: min(380px, calc(100% - 2 * var(--st-edge, 10px)));
+  max-height: calc(100% - var(--st-strip-b, 48px) - 2 * var(--st-under, 8px));
+  display: flex; flex-direction: column;
+  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r); box-shadow: var(--st-shadow);
+  color: var(--st-fg); font-size: var(--st-fs-sm); line-height: 1.45;
 }
-.sattrack-viewer-credits div { display: inline; margin-right: 0.6em; }
-.sattrack-viewer-credits a { color: var(--st-accent-hi); }
+.sattrack-sources[hidden], .sattrack-sources-scrim[hidden] { display: none; }
+.sattrack-sources-head { flex: none; position: relative; display: flex; align-items: center; gap: var(--st-2);
+  padding: var(--st-2) var(--st-2) var(--st-2) var(--st-4); border-bottom: 1px solid var(--st-line); }
+.sattrack-sources-head h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; outline: 0; }
+.sattrack-sources-grab { display: none; }
+.sattrack-sources-body { overflow-y: auto; overscroll-behavior: contain; padding: var(--st-1) var(--st-4) var(--st-3); }
+.sattrack-sources-group { margin-top: var(--st-3); }
+.sattrack-sources-group h3 { margin: 0 0 2px; color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; }
+.sattrack-sources-group p { margin: 0; padding: 7px 0; border-top: 1px solid var(--st-line); font-size: 13px; }
+.sattrack-sources-group h3 + p { border-top: 0; }
+.sattrack-sources a { color: var(--st-accent-hi); }
+.sattrack-sources-more { margin: var(--st-3) 0 0; color: var(--st-muted); font-size: var(--st-fs-xs); }
+@media (min-width: 577px) { .sattrack-sources-scrim { display: none; } }   /* a popover: nothing dimmed */
 @media (max-width: 576px) {
+  .sattrack-sources { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 62%;
+    border-width: 1px 0 0; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px var(--st-shadow);
+    padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .sattrack-sources-head { padding-top: var(--st-4); }
+  .sattrack-sources-grab { display: block; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: var(--st-control); }
+}
+@media (min-width: 1100px) {   /* room beside the time bar: Sources and the key sit on the bottom edge */
+  .sattrack-viewer-corner { bottom: var(--st-float-b); }
+}
+@media (max-width: 767.98px) {
   .sattrack-viewer-panel { max-width: 75%; font-size: var(--st-fs-xs); }
-  .sattrack-viewer-credits { font-size: 0.6rem; }
+  /* the corner starts under the rail's column (top: --st-rail-b, above) */
+  /* one row: no title to fold, the row itself is the key */
+  .sattrack-viewer-key.is-single .st-key-title, .sattrack-viewer-key.is-single .st-key-source-short { display: none; }
 }
 
-/* The colour key (roadmap 3.13, D-072): bottom left, above the time bar and credits (the column's foot); rows styled
-   by 05_panel.css */
+/* The colour key (roadmap 3.13, D-072): bottom left; rows styled by 05_panel.css. Its title folds it to one line
+   and opens it again (viewer.js); on phones it starts folded when it has more than one row. It stays in view while
+   a drawer or the record card is open (owner, 12 Dec 2026: "It should remain visible"): it keeps its state and
+   moves clear of whatever opened (the rules after this block). */
 .sattrack-viewer-key {
-  margin-top: auto; min-height: 0; overflow: hidden; align-content: end;   /* cut from the top if short */
-  min-width: 150px; max-width: min(240px, 60%); padding: 6px 10px; border-radius: var(--st-r); background: var(--st-overlay);
-  font-size: var(--st-fs-xs); pointer-events: none;
+  /* where the room is short (a landscape phone) the rows scroll under the title, which stays in view so the key can
+     always be folded again (13 Dec 2026: it used to be cut from the top, title and all) */
+  margin-top: auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: safe end;
+  min-width: 150px; max-width: min(230px, 60%); padding: 6px 10px; border-radius: var(--st-r); background: var(--st-overlay);
+  border: 1px solid var(--st-line); font-size: var(--st-fs-xs); pointer-events: auto;
 }
+.sattrack-viewer-key .st-key-title { position: sticky; top: -6px; z-index: 1; background: var(--st-overlay); }
 .sattrack-viewer-key:empty { display: none; }
 .sattrack-viewer-key .st-key { font-size: var(--st-fs-xs); }
 .sattrack-viewer-key .st-key-source-short { display: none; }
-/* Phones (owner, 5 Dec 2026, option A of the key mock-ups: the full key covered a third of the globe): the same list,
-   smaller, with no title; the full source line and the counts' context stay in the Colour tab */
+.sattrack-viewer-key .st-key-title { pointer-events: auto; cursor: pointer; display: flex; justify-content: space-between; gap: var(--st-2);
+  width: 100%; margin: 0; padding: 0; border: 0; background: none; text-align: left; font-weight: 400; }
+.sattrack-viewer-key .st-key-title::after { content: "\25BE"; }
+.sattrack-viewer-key .st-key-title:hover { color: var(--st-fg); }
+.sattrack-viewer-key .st-key-title:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
+.sattrack-viewer-key.is-folded .st-key-title::after { content: "\25B8"; }
+.sattrack-viewer-key.is-folded > :not(.st-key-title) { display: none; }
+.sattrack-viewer-key.is-folded { min-width: 0; }
+/* Laptops: the drawer opens at the top left, at most 60% of the view tall; the key keeps to the space under it */
+@media (min-width: 768px) {
+  body.st-drawer-open .sattrack-viewer-corner { top: calc(var(--st-edge, 10px) + var(--st-viz-h) * 0.6 + 8px); }
+}
+/* Phones: the key sits just above the record card (its measured height, --st-card-h, set by selection.js); the
+   filter sheet, over half the screen since 13 Dec 2026, simply covers it while open */
 @media (max-width: 576px) {
-  .sattrack-viewer-key { min-width: 0; max-width: 48%; padding: 3px 7px; }
-  .sattrack-viewer-key.st-key { gap: 0; font-size: 11px; line-height: 1.25; }
-  .sattrack-viewer-key .st-key-title, .sattrack-viewer-key .st-key-source { display: none; }
-  .sattrack-viewer-key .st-key-source-short { display: block; margin-top: 1px; font-size: 10px; color: var(--st-muted); }
+  #globe:has(.sattrack-select.is-card:not([hidden])) .sattrack-viewer-corner { bottom: calc(var(--st-card-h, 100px) + 6px); }
+}
+@media (max-width: 767.98px) {
+  .sattrack-viewer-key { min-width: 0; max-width: 56%; padding: 3px 8px; }
+  .sattrack-viewer-key.st-key { gap: 0; line-height: 1.3; }
+  .sattrack-viewer-key .st-key-source { display: none; }
+  .sattrack-viewer-key .st-key-source-short { display: block; margin-top: 1px; color: var(--st-muted); }
   .sattrack-viewer-key .st-key-row { gap: 5px; }
-  .sattrack-viewer-key .st-key-swatch { width: 7px; height: 7px; }
-  /* the selection card covers the bottom of the globe on phones: the key gives way */
-  #globe:has(.sattrack-select.is-card:not([hidden])) .sattrack-viewer-key { display: none; }
+  .sattrack-viewer-key .st-key-swatch { width: 8px; height: 8px; }
+  .sattrack-viewer-key .st-key-by { display: none; }   /* "Operator", not "Coloured by operator" */
+  .sattrack-viewer-key .st-key-title { text-transform: capitalize; }
 }
 
 /* Hover / tap label (D-052) */
@@ -70,101 +125,162 @@
 }
 .sattrack-viewer-label strong { display: block; color: var(--st-fg); font-size: var(--st-fs-sm); font-weight: 600; }
 
-/* Selection panel (roadmap 3.4): a side panel on wider screens, a card at the bottom on phones */
+/* The record card (roadmap 3.4; look refresh): the selected object. A panel at the top right, under the view switch,
+   only as tall as its content and at most 58% of the view; a sheet at the bottom on phones. */
 .sattrack-select {
-  position: absolute; z-index: 5; top: 8px; right: 8px; bottom: 34px; width: min(340px, 45%);
-  overflow-y: auto; padding: var(--st-3) var(--st-4); border-radius: var(--st-r);
+  position: absolute; z-index: 5; top: calc(var(--st-edge, 10px) + 48px); right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px));
+  width: clamp(320px, 45%, 400px); max-height: 58%;   /* card A's width (owner's pick, round 11: 400 px), 320 at least */
+  border-radius: var(--st-r);
   background: var(--st-panel); color: var(--st-fg); border: 1px solid var(--st-line);
   font-size: var(--st-fs-sm); line-height: 1.4;
 }
 .sattrack-select[hidden] { display: none; }
 /* The top (drag bar, name, - and x) stays in view while the rest scrolls under it (owner, 28 Nov 2026) */
 .sattrack-select { padding-top: 0; }
-.sattrack-select-top {
-  position: sticky; top: 0; z-index: 2; background: var(--st-panel);
-  margin: 0 calc(-1 * var(--st-4)); padding: var(--st-3) var(--st-4) var(--st-1);
-}
 .sattrack-select-head { display: flex; align-items: flex-start; gap: var(--st-2); }
-.sattrack-select-name { flex: 1; margin: 0; font-size: var(--st-fs-lg); font-weight: 600; line-height: 1.25; }
-/* Slim flat oblongs side by side, like a window's controls (owner, 28 Nov 2026): 36 x 24 px drawn, WCAG 2.2's
-   24 px minimum; on touch screens an invisible margin of the hit area takes the target to 36 x 32 px */
-.sattrack-select-close, .sattrack-select-minimise {
-  position: relative; flex: none; width: 36px; height: 24px; padding: 0; border: 1px solid var(--st-line);
-  border-radius: 5px; background: var(--st-control); color: var(--st-fg);
-  font-size: 15px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
-}
-@media (pointer: coarse) {
-  .sattrack-select-close::after, .sattrack-select-minimise::after { content: ""; position: absolute; inset: -4px -2px; }
-}
-.sattrack-select-head { align-items: center; }
+.sattrack-select-name { flex: 1; margin: 0; font-size: var(--st-fs-md); font-weight: 600; line-height: 1.25; }
+/* Minimise and clear (owner, 12 Dec 2026): the same plain icon buttons as the map tools and the drawer's close
+   (.st-icon-btn, assets/04_shell.css), side by side at the end of the name's row */
+.sattrack-select-head { align-items: center; gap: 2px; }
+.sattrack-select-head .sattrack-select-name { margin-right: var(--st-2); }
 .sattrack-select-head .sattrack-select-minimise { margin-left: auto; }
-.sattrack-select-close:hover, .sattrack-select-close:focus-visible,
-.sattrack-select-minimise:hover, .sattrack-select-minimise:focus-visible { background: var(--st-hover); }
+/* The phone's card: drawn 24 px tall so the peek stays as short as it was; the hit area is still 40 px */
+@media (max-width: 576px) {
+  .sattrack-select.is-card .sattrack-select-head .st-icon-btn { height: 24px; }
+  .sattrack-select.is-card .sattrack-select-head .st-icon-btn::after { inset: -8px -4px; }
+}
 /* Minimised (owner's option 2): the selection's name as a pill; a tap brings the panel back */
 .sattrack-select-pill {
-  position: absolute; z-index: 5; right: 8px; bottom: 34px; max-width: min(320px, 70%);
-  min-height: 36px; padding: 4px var(--st-3); border: 1px solid var(--st-accent); border-radius: var(--st-r-pill);
+  position: absolute; z-index: 5; right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px));
+  top: calc(var(--st-edge, 10px) + 48px); max-width: min(320px, 70%);
+  min-height: 32px; padding: 3px var(--st-3); border: 1px solid var(--st-control); border-radius: var(--st-r);
   background: var(--st-panel); color: var(--st-fg); font-size: var(--st-fs-sm); font-weight: 600;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .sattrack-select-pill[hidden] { display: none; }
 .sattrack-select-pill-open { color: var(--st-accent-hi); }
-.sattrack-select-status { margin: var(--st-1) 0 var(--st-2); color: var(--st-muted); }
-.sattrack-select dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--st-3); margin: 0; }
-.sattrack-select dt { color: var(--st-muted); font-weight: 400; }
-.sattrack-select dd { margin: 0; overflow-wrap: anywhere; }
+.sattrack-select-status { margin: 0 0 var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); }
+/* Label on the left, value on the right, a hairline between rows: reads as a record */
+.sattrack-select dl { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 0; margin: 0; }
+.sattrack-select dt { color: var(--st-muted); font-weight: 400; padding: 6px 0; border-top: 1px solid var(--st-line); }
+.sattrack-select dd { margin: 0; padding: 6px 0 6px var(--st-3); border-top: 1px solid var(--st-line); overflow-wrap: anywhere; text-align: right;
+  font-weight: 600; font-variant-numeric: tabular-nums; }
+.sattrack-select dl > dt:first-of-type, .sattrack-select dl > dt:first-of-type + dd { border-top: 0; }
+.sattrack-select dd span { font-weight: 400; }
+.sattrack-select dd .sattrack-select-nb { font-weight: inherit; white-space: nowrap; }
+/* Identifiers under the name; chips for the type, status and orbit */
+.sattrack-select-ids { color: var(--st-muted); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums; }
+.sattrack-select-src { margin: var(--st-3) 0 0; padding-top: var(--st-2); border-top: 1px solid var(--st-line);
+  color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.4; }
 .sattrack-select-unsure { color: var(--st-warn); }
 .sattrack-select-from { color: var(--st-muted); }   /* where a value came from, not a doubt */
-.sattrack-select-actions { display: flex; flex-wrap: wrap; gap: var(--st-1); margin: var(--st-3) 0; }
-.sattrack-select-toggle, .sattrack-select-copy {
-  min-height: 32px; padding: 2px var(--st-3); border: 1px solid var(--st-line); border-radius: var(--st-r-pill);
-  background: var(--st-control); color: var(--st-fg); font-size: var(--st-fs-xs);
-}
-.sattrack-select-toggle[aria-pressed="true"] { background: var(--st-accent-soft); border-color: var(--st-accent); }
-.sattrack-select-toggle:hover, .sattrack-select-copy:hover { background: var(--st-hover); }
-a.sattrack-select-page { display: inline-flex; align-items: center; text-decoration: none; }   /* a link among the buttons (D-062) */
-a.sattrack-select-page:hover { color: var(--st-fg); }
-/* "Passes over me" (roadmap 7.1, D-081): the card's way into the Passes page, marked with the accent */
-a.sattrack-select-passes { border-color: var(--st-accent); background: var(--st-accent-soft); }
+/* Card A, as built (owner's pick, round 11, 13 Dec 2026): one surface. The header stays at the top and the footer at
+   the bottom; the details scroll between them. A hairline above the footer always, a soft shadow only while details are
+   hidden under it (and under the header once scrolled). */
+.sattrack-select { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.sattrack-select-top { flex: none; position: relative; margin: 0; padding: var(--st-3) var(--st-3) var(--st-2); transition: box-shadow .15s; }
+.sattrack-select.is-scrolled .sattrack-select-top { box-shadow: 0 1px 0 var(--st-line), 0 8px 10px -6px var(--st-shadow); }
+.sattrack-select-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--st-3) var(--st-3); }
+.sattrack-select-foot { flex: none; position: relative; z-index: 3; background: var(--st-panel); border-top: 1px solid var(--st-line);
+  border-radius: 0 0 var(--st-r) var(--st-r); transition: box-shadow .15s; }
+.sattrack-select.is-below .sattrack-select-foot { box-shadow: 0 -10px 12px -8px var(--st-shadow); }
+@media (prefers-reduced-motion: reduce) { .sattrack-select-top, .sattrack-select-foot { transition: none; } }
+/* the header's status line: the globe's status colour as a dot, then the description; the status under it */
+.sattrack-select-desc { display: flex; align-items: baseline; gap: var(--st-2); margin: 0; }
+.sattrack-select-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--st-inactive); transform: translateY(-1px); }
+.sattrack-select-dot.is-active { background: var(--st-active); }
+.sattrack-select-body > .sattrack-select-status { margin: 0 0 var(--st-2) 16px; }
+/* the footer: four equal cells, borderless, flush with the card. On: blue text, a blue icon and a short blue bar */
+.sattrack-select-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 var(--st-1); }
+.sattrack-select-bar > .sattrack-select-cell { position: relative; display: grid; grid-template-rows: 20px 18px; justify-items: center; align-items: center;
+  gap: 2px; min-width: 0; min-height: 56px; margin: 0; padding: 8px 2px 6px; border: 0; border-radius: 0; background: transparent;
+  color: var(--st-fg); font-size: var(--st-fs-xs); font-weight: 400; line-height: 1.15; text-align: center; cursor: pointer; }
+.sattrack-select-bar > .sattrack-select-cell[hidden] { display: none; }
+.sattrack-select-bar > .sattrack-select-cell:hover { background: var(--st-hover); }
+.sattrack-select-bar > .sattrack-select-cell:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
+.sattrack-select-bar > .sattrack-select-cell[aria-pressed="true"] { color: var(--st-accent-hi); font-weight: 600; }
+.sattrack-select-bar > .sattrack-select-cell[aria-pressed="true"]::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: 0; height: 2px;
+  border-radius: 2px 2px 0 0; background: var(--st-accent-hi); }
+.sattrack-select-bar > .sattrack-select-cell[aria-expanded="true"] { background: var(--st-hover); }
+.sattrack-select-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sattrack-select-cl { display: inline-grid; white-space: nowrap; }
+.sattrack-select-cl::after { content: attr(data-t); font-weight: 600; height: 0; visibility: hidden; }   /* bold or not, one width */
 /* Follow above 100x (D-065): switched off and not offered until the speed comes down */
-.sattrack-select-toggle:disabled { background: transparent; color: var(--st-faint); border-style: dashed; cursor: not-allowed; }
-.sattrack-select-toggle:disabled:hover { background: transparent; }
+.sattrack-select-bar > .sattrack-select-cell:disabled { color: var(--st-faint); cursor: not-allowed; background: transparent; }
+/* More: an aligned list (icon, label, hint) floating over the details, above the footer */
+.sattrack-select-menu { position: absolute; z-index: 6; right: 6px; bottom: calc(100% + 6px); width: min(320px, calc(100% - 12px)); padding: var(--st-1) 0;
+  overflow-y: auto; overscroll-behavior: contain;   /* max-height: the room under the header (selection.js fitMore) */
+  background: var(--st-raised); border: 1px solid var(--st-control); border-radius: var(--st-r); box-shadow: 0 10px 28px var(--st-shadow); }
+.sattrack-select-menu[hidden] { display: none; }
+.sattrack-select-menu > .sattrack-select-mi { display: grid; grid-template-columns: 18px max-content minmax(0, 1fr); align-items: center; gap: 10px; width: 100%;
+  min-height: 40px; margin: 0; padding: 6px 12px; border: 0; border-radius: 0; background: none; color: var(--st-fg); text-align: left;
+  text-decoration: none; font-size: var(--st-fs-sm); cursor: pointer; }
+.sattrack-select-menu > .sattrack-select-mi:hover { background: var(--st-hover); color: var(--st-fg); }
+.sattrack-select-menu > .sattrack-select-mi:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
+.sattrack-select-menu .sattrack-select-al { white-space: nowrap; }
+.sattrack-select-menu small { min-width: 0; color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.sattrack-select-menu hr { margin: var(--st-1) 0; border: 0; border-top: 1px solid var(--st-line); opacity: 1; }
+.sattrack-select-menu [aria-checked="true"] { background: var(--st-accent-soft); color: var(--st-accent-hi); font-weight: 600; }
+.sattrack-select-menu [aria-checked="true"] small { color: var(--st-accent-hi); font-weight: 600; }
+/* Only this is on: said in words, with the way back */
+.sattrack-select-solostrip { display: flex; align-items: center; gap: var(--st-2); min-height: 32px; padding: var(--st-1) var(--st-3);
+  background: var(--st-accent-soft); color: var(--st-fg); font-size: var(--st-fs-xs); }
+.sattrack-select-solostrip[hidden] { display: none; }
+.sattrack-select-solostrip span { flex: 1; min-width: 0; }
+.sattrack-select-showall { flex: none; min-height: 28px; padding: 0 var(--st-1); border: 0; background: none; color: var(--st-accent-hi) !important;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font-size: var(--st-fs-xs); }
 /* Sections that open on their own (owner's C2) */
 .sattrack-select-section { border-top: 1px solid var(--st-line); }
-.sattrack-select-section summary { cursor: pointer; padding: var(--st-2) 0; list-style: none; display: flex;
+.sattrack-select-section summary { cursor: pointer; min-height: 40px; padding: 0; list-style: none; display: flex;
   align-items: center; gap: var(--st-2); }
+.sattrack-select-section summary h3 { flex: 1; }
+.sattrack-select-section summary:hover h3 { color: var(--st-accent-hi); }
+.sattrack-select-count { color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 400; }
+.sattrack-select-section summary .sattrack-select-ico { width: 16px; height: 16px; color: var(--st-muted); transition: transform .15s; }
+.sattrack-select-section[open] summary .sattrack-select-ico { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .sattrack-select-section summary .sattrack-select-ico { transition: none; } }
+/* the key rows, then a clear break (owner, 13 Dec 2026: it "looks like more of the same rows"): 16 px, a full-width
+   divider in the stronger border, and a small "More details" label over the sections, which are one group of rows */
+.sattrack-select-facts + .sattrack-select-sections { margin: var(--st-4) calc(-1 * var(--st-3)) 0; padding: var(--st-2) var(--st-3) 0;
+  border-top: 1px solid var(--st-control); }
+.sattrack-select-overline { margin: 0 0 var(--st-1); color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; }
+.sattrack-select-overline + .sattrack-select-section { border-top: 0; }
 .sattrack-select-section summary::-webkit-details-marker { display: none; }
-.sattrack-select-section summary::before { content: "▸"; color: var(--st-accent-hi); width: 1em; }
-.sattrack-select-section[open] summary::before { content: "▾"; }
 .sattrack-select-section summary:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
-.sattrack-select-section > dl, .sattrack-select-section > .sattrack-select-source { margin-left: 1.5em; }
 .sattrack-select-section[open] { padding-bottom: var(--st-2); }
-.sattrack-select-desc { margin-top: 2px; color: var(--st-fg); font-size: var(--st-fs-sm); }
 .sattrack-select-status:empty { display: none; }
 .sattrack-select-section h3 { margin: 0; font-size: var(--st-fs-sm); font-weight: 600; }
-.sattrack-select-source { margin-top: var(--st-1); color: var(--st-faint); font-size: var(--st-fs-xs); }
+.sattrack-select-source { margin-top: var(--st-1); color: var(--st-muted); font-size: var(--st-fs-xs); }
 .sattrack-select-note:empty { display: none; }
 .sattrack-select-note { margin-top: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); }
 @media (max-width: 576px) {
-  .sattrack-select { width: auto; left: 8px; top: 8px; }
+  .sattrack-select { width: auto; left: 8px; }
+  /* A sheet at the very bottom, over the time bar (the pill brings the time bar back): with the view switch and the
+     rail it stays under 1/5 of the view when small, and "More" opens it to half the view at most */
   .sattrack-select.is-card {
-    top: auto; bottom: 26px; left: 0; right: 0; max-height: 45%;
-    border-radius: var(--st-r) var(--st-r) 0 0; padding: var(--st-2) var(--st-3);
+    top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 45%; z-index: 6;
+    border-width: 1px 0 0; border-color: var(--st-control); border-radius: 12px 12px 0 0; padding: 0;
   }
   .sattrack-select.is-card .sattrack-select-name { font-size: var(--st-fs-md); }
-  .sattrack-select.is-card { padding-top: 0; }
-  .sattrack-select.is-card .sattrack-select-top { margin: 0 calc(-1 * var(--st-3)); padding: var(--st-1) var(--st-3) var(--st-1); }
-  /* Peek (owner, 28 Nov 2026): name, status, height and speed; Details expands to the full card */
-  .sattrack-select.is-card:not(.is-expanded) { overflow: hidden; }
+  .sattrack-select.is-card .sattrack-select-top { padding: var(--st-1) var(--st-3) var(--st-1); }
+  .sattrack-select.is-card .sattrack-select-foot { border-radius: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  /* Peek (owner, 28 Nov 2026): name, the status line, height and speed; More expands to the full card (card A: its
+     details, then the footer) */
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-facts,
-  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-actions,
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-foot,
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-sections,
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-src,
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-status,
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-ids,
   .sattrack-select.is-card:not(.is-expanded) .sattrack-select-note { display: none; }
-  .sattrack-select.is-card .sattrack-select-status { margin: 0; font-size: var(--st-fs-xs); }
-  /* bottom right, beside the colour key (bottom left, at most 48% wide) rather than over it (owner, 6 Dec 2026: the
-     pill covered the Operator key) */
-  .sattrack-select-pill { left: auto; right: 8px; transform: none; bottom: 30px; max-width: calc(52% - 16px); }
-  .sattrack-select.is-card.is-expanded { max-height: 60%; }
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-body { overflow: hidden; padding-bottom: 4px; }
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-peek { margin-top: 0; }
+  .sattrack-select.is-card:not(.is-expanded) .sattrack-select-expand { min-height: 28px; }
+  .sattrack-select.is-card .sattrack-select-body > .sattrack-select-status { margin: 0 0 var(--st-2) 16px; font-size: var(--st-fs-xs); }
+  /* the pill: bottom right, above the time bar, beside the colour key (bottom left) */
+  .sattrack-select-pill { top: auto; left: auto; right: 8px; transform: none; bottom: var(--st-above-bar); max-width: calc(44% - 16px); }
+  .sattrack-select.is-card.is-expanded { max-height: 43%; }
   .sattrack-select.is-card .sattrack-select-peek { display: flex; }
 }
 /* The peek row is only for the phone card */
@@ -180,7 +296,7 @@ a.sattrack-select-passes { border-color: var(--st-accent); background: var(--st-
 .sattrack-select-handle { display: none; }
 @media (max-width: 576px) {
   .sattrack-select.is-card .sattrack-select-handle {
-    display: block; height: 16px; margin: 0 0 var(--st-1); cursor: pointer;   /* a 16 px tap strip */
+    display: block; height: 12px; margin: 0; cursor: pointer;   /* a 12 px tap strip */
     background: linear-gradient(var(--st-faint), var(--st-faint)) center / 40px 4px no-repeat;
   }
   .sattrack-select.is-card:not(.is-expanded) { cursor: pointer; }
@@ -199,34 +315,35 @@ a.sattrack-select-passes { border-color: var(--st-accent); background: var(--st-
    Only classes on <body> (st-fullwindow, st-filters-open) change; the page keeps its DOM. */
 /* The map tools (D-079; owner, 6 Dec 2026: as little as possible on the map): icon buttons at the end of the view
    tabs' row (Globe | Flat map | List), which full screen keeps. Not shown on the List tab. */
-.sattrack-tabtools { margin-left: auto; display: flex; align-items: center; gap: 4px; padding: 0 2px; flex: none; }
+.sattrack-tabtools { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--st-line); display: flex; align-items: center; gap: 2px; flex: none; }
 /* Plain icons, muted until hovered or pressed (owner, 6 Dec 2026: the boxed buttons looked cluttered) */
 .sattrack-tabtool {
-  width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0;
-  border: 0; border-radius: 8px; background: transparent; color: var(--st-muted);
+  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: var(--st-muted);
 }
 .sattrack-tabtool:hover, .sattrack-tabtool:focus-visible { background: var(--st-hover); color: var(--st-fg); }
 .sattrack-tabtool:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
-.sattrack-tabtool[aria-pressed="true"], .sattrack-tabtool[aria-expanded="true"] { color: var(--st-accent); }
+.sattrack-tabtool[aria-pressed="true"], .sattrack-tabtool[aria-expanded="true"] { color: var(--st-accent-hi); }
 .sattrack-tabtool svg { flex: none; }
 .sattrack-tabtool .sattrack-ico-exit, .sattrack-tabtool[aria-pressed="true"] .sattrack-ico-full { display: none; }
 .sattrack-tabtool[aria-pressed="true"] .sattrack-ico-exit { display: block; }
-.sattrack-tabtools-sep { width: 1px; height: 22px; background: var(--st-line); margin: 0 4px; }
+.sattrack-tabtools-sep { width: 1px; height: 20px; background: var(--st-line); margin: 0 3px; }
 .st-viz-col:has(.st-list-pane.active) .sattrack-tabtools { display: none; }
-.sattrack-viewer-filters { display: none; }
-.sattrack-tabtool.sattrack-viewer-filters { width: auto; padding: 0 10px; font-size: var(--st-fs-xs); margin-right: 4px; }
+.sattrack-viewer-filters { display: none !important; }   /* the rail opens the drawer, in full screen too (look refresh) */
 /* Touch screens: no zoom buttons, pinch zooms (owner, 6 Dec 2026: "intuitive to pinch on a phone for zooming
    in/out"); Reset view and Full screen stay, at a full touch size */
 @media (hover: none) and (pointer: coarse) {
   #sattrack-zoom-in, #sattrack-zoom-out, .sattrack-tabtools-sep { display: none; }
-  .sattrack-tabtools .sattrack-tabtool { width: 40px; height: 40px; }
+  .sattrack-tabtools .sattrack-tabtool { width: 40px; height: 40px; }   /* finger-sized, 40 x 40 (owner, 13 Dec 2026; tests/e2e/test_zoom_clear_of_key.py) */
 }
 @media (max-width: 600px) {
   .sattrack-tabtools { gap: 2px; padding: 0; }
   .sattrack-tabtools-sep { display: none; }
-  .sattrack-tabtool.sattrack-viewer-filters .sattrack-tabtool-text { display: none; }
-  .sattrack-tabtool.sattrack-viewer-filters { padding: 0; margin-right: 0; }
-  body.st-fullwindow .st-viz-tabs.nav-tabs { padding: 0 4px; }
+}
+/* Phones: the strip runs the width of the view, tabs at the left and the tools at the right (owner, 13 Dec 2026:
+   "small gap looks weird") */
+@media (max-width: 767.98px) {
+  .sattrack-tabtools { margin-left: auto; }
 }
 
 /* The status line shows only with something to say: the slow-device hint or a failed load (D-079) */
@@ -238,40 +355,20 @@ a.sattrack-select-passes { border-color: var(--st-accent); background: var(--st-
   color: var(--st-fg); font-size: var(--st-fs-xs); font-weight: 600;
   text-shadow: 0 0 3px var(--st-bg), 0 0 3px var(--st-bg), 0 0 2px var(--st-bg);
 }
-body.st-fullwindow { overflow: hidden; }
-body.st-fullwindow .sattrack-viewer-filters { display: inline-flex; }
-body.st-fullwindow .st-viz-col {
-  position: fixed; inset: 0; z-index: 1040; max-width: none; width: 100%; margin: 0;
+/* Full screen (owner, 28 Nov 2026; look refresh): the same layout with the top bar gone. The tracker fills the window;
+   the rail, the drawer and every panel stay where they are. Only a class on <body> (st-fullwindow) changes. */
+body.st-fullwindow { overflow: hidden; --st-viz-h: 100dvh; }
+body.st-fullwindow .st-tracker {
+  position: fixed; inset: 0; z-index: 1040; background: var(--st-bg);
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
            env(safe-area-inset-left, 0px);
-  background: var(--st-bg);
 }
-body.st-fullwindow .st-viz-col > .card { height: 100%; border: 0; border-radius: 0; box-shadow: none; }
-body.st-fullwindow .st-viz-col > .card > .card-body { padding: 0 !important; height: 100%; }
-body.st-fullwindow .st-viz-tabs.nav-tabs { padding: 0 var(--st-2); }
-body.st-fullwindow #globe {
-  height: calc(100dvh - 44px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: 0;
-}
+body.st-fullwindow .st-credits { display: none; }
 /* Touch screens in full screen fill the whole display, rounded corners and all, and phones don't report their
-   corners as a safe area: keep the time bar and credits clear of them (owner, 6 Dec 2026: the time bar "extends past
-   the phone screens rounded edges") */
+   corners as a safe area: keep the bottom panels clear of them (owner, 6 Dec 2026) */
 @media (pointer: coarse) {
-  body.st-fullwindow { --st-corner-pad: max(env(safe-area-inset-bottom, 0px), 22px); }
-  body.st-fullwindow .st-viz-col { padding-bottom: var(--st-corner-pad); }
-  body.st-fullwindow #globe { height: calc(100dvh - 44px - env(safe-area-inset-top, 0px) - var(--st-corner-pad)); }
-  body.st-fullwindow .sattrack-timebar, body.st-fullwindow .sattrack-viewer-credits {
-    padding-left: max(env(safe-area-inset-left, 0px), 14px); padding-right: max(env(safe-area-inset-right, 0px), 14px);
-  }
+  body.st-fullwindow #globe { --st-float-b: max(env(safe-area-inset-bottom, 0px), 22px); }
 }
-body.st-fullwindow .st-panel-col {
-  display: none; position: fixed; z-index: 1050; top: var(--st-drawer-top, calc(52px + env(safe-area-inset-top, 0px)));
-  left: max(8px, env(safe-area-inset-left, 0px)); width: min(340px, calc(100% - 16px)); max-width: none;
-  max-height: calc(100dvh - var(--st-drawer-top, 120px) - 40px); overflow-y: auto; border-radius: var(--st-r);
-}
-/* the panel's own card is the drawer's only box (owner, 28 Nov 2026: no second border, no gap under it) */
-body.st-fullwindow .st-panel-col > .st-panel { margin-bottom: 0 !important; }
-body.st-fullwindow .st-panel-head { top: 0; }   /* the drawer scrolls on its own: no top bar above it */
-body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 
 
 /* The time bar (roadmap 3.15 and 3.5's time controls, D-065 and D-070; static/viewer/timebar.js): a slim strip of
@@ -280,17 +377,24 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
    (away from live, Speed, the tape) open and fold and push the globe up. Narrow bars (phones) are laid out by the
    bar's own width (a container query), so raised text sizes behave like narrower screens. */
 .sattrack-timebar {
-  position: absolute; left: 0; right: 0; bottom: var(--st-credits-h, 22px); z-index: 3;
-  background: var(--st-panel); border-top: 1px solid var(--st-line);
+  position: absolute; left: 50%; bottom: var(--st-float-b); z-index: 3; transform: translateX(-50%);
+  width: min(620px, calc(100% - 2 * var(--st-edge, 10px)));
+  background: var(--st-overlay); border: 1px solid var(--st-line); border-radius: var(--st-r);
   color: var(--st-fg); font-size: var(--st-fs-sm); line-height: 1.3;
   container-type: inline-size; container-name: timebar;
 }
-/* The bar has its own strip (owner, 29 Nov): the globe's canvas ends above it and the credits, so no dot, hover label
-   or hover orbit can sit under the bar, and pointing at the bar never points at a satellite. */
-#globe.has-timebar .cesium-widget { height: calc(100% - var(--st-credits-h, 22px) - var(--st-timebar-h, 38px)); }
+/* The bar floats on the globe (look refresh): the canvas runs under it to the bottom edge. Pointing at the bar never
+   points at a satellite: the bar takes the pointer. */
+/* Away from live the line gains "x hours behind" and Go live: the bar widens so that it stays one line on a laptop
+   (D-070), about 790 px; on phones it takes all but 6 px a side, so the player row stays one line at 360 and 390 px
+   with text at 115% (outside full screen, where the corners' room is kept instead) */
+.sattrack-timebar:not([data-state="live"]) { width: min(800px, calc(100% - 2 * var(--st-edge, 10px))); }
+@media (max-width: 600px) {
+  body:not(.st-fullwindow) .sattrack-timebar { width: calc(100% - 12px); }
+}
 .sattrack-timebar-main, .sattrack-timebar-row {
   display: flex; align-items: center; gap: var(--st-2); min-width: 0;
-  padding: var(--st-1) var(--st-2); padding-left: max(var(--st-2), env(safe-area-inset-left, 0px));
+  padding: 3px 6px;
 }
 .sattrack-timebar-row { border-top: 1px solid var(--st-line); }
 .sattrack-timebar-row[hidden], .sattrack-timebar-away[hidden] { display: none; }
@@ -298,7 +402,7 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 .sattrack-timebar-toggle { margin-left: auto; }   /* Speed sits at the right end (no spacer: one gap less on a phone) */
 .sattrack-timebar-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--st-2); border: 1px solid var(--st-accent);
-  border-radius: var(--st-r-pill); font-size: var(--st-fs-xs); font-weight: 700; letter-spacing: 0.06em; white-space: nowrap;
+  border-radius: var(--st-r-pill); font-size: var(--st-fs-xs); font-weight: 600; letter-spacing: 0.06em; white-space: nowrap;
 }
 /* Live: a filled mark. Not live: a hollow one, and the words change (never colour alone) */
 .sattrack-timebar-mark { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--st-accent-hi); background: var(--st-accent-hi); }
@@ -314,7 +418,7 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 .sattrack-timebar-btn:disabled { opacity: 0.4; cursor: default; }
 .sattrack-timebar-btn:focus-visible, .sattrack-timebar-tape:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
 .sattrack-timebar-btn[aria-pressed="true"], .sattrack-timebar-btn[aria-expanded="true"] {
-  background: var(--st-accent-soft); border-color: var(--st-accent); font-weight: 700;
+  background: var(--st-accent-soft); border-color: var(--st-accent); font-weight: 600;
 }
 .sattrack-timebar-icon { width: 16px; height: 16px; flex: 0 0 16px; }
 .sattrack-timebar-play, .sattrack-timebar-skip { width: 32px; padding: 0; flex: 0 0 auto; }
@@ -337,7 +441,7 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sattrack-timebar-now { border-color: var(--st-accent); color: var(--st-accent-hi); }
 .sattrack-timebar-toggle { flex: 0 0 auto; }
-.sattrack-timebar-val { font-weight: 700; }
+.sattrack-timebar-val { font-weight: 600; }
 .sattrack-timebar-label { color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; min-width: 5em; }
 .sattrack-timebar-rates { display: flex; flex: 0 1 420px; min-width: 0; border: 1px solid var(--st-control); border-radius: 6px; overflow: hidden; }
 .sattrack-timebar-rates .sattrack-timebar-btn { flex: 1 1 0; min-width: 0; border: 0; border-radius: 0; }
@@ -355,7 +459,7 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 .sattrack-timebar-strip i.sattrack-timebar-nowline { height: 100%; width: 2px; background: var(--st-accent); opacity: 0.7; }
 .sattrack-timebar-strip b { position: absolute; top: 3px; transform: translateX(-50%); font-size: 11px; font-weight: 400;
   color: var(--st-muted); white-space: nowrap; }
-.sattrack-timebar-strip b.sattrack-timebar-midnight { color: var(--st-fg); font-weight: 700; }
+.sattrack-timebar-strip b.sattrack-timebar-midnight { color: var(--st-fg); font-weight: 600; }
 .sattrack-timebar-beyond { position: absolute; top: 0; bottom: 0; width: 4000px;
   background: repeating-linear-gradient(45deg, transparent 0 7px, var(--st-line) 7px 9px); }
 .sattrack-timebar-needle { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px;
@@ -367,22 +471,23 @@ body.st-fullwindow.st-filters-open .st-panel-col { display: block; }
 .sattrack-timebar-zones .sattrack-timebar-btn { min-width: 3.5em; }
 .sattrack-timebar-muted { color: var(--st-muted); font-weight: 400; }
 @media (pointer: coarse) {
-  .sattrack-timebar-btn { min-height: 36px; }
-  .sattrack-timebar-play, .sattrack-timebar-skip { width: 36px; }
+  .sattrack-timebar-btn { min-height: 34px; }
+  .sattrack-timebar-play, .sattrack-timebar-skip { width: 34px; }
   .sattrack-timebar-tape { height: 44px; }
 }
-/* What sits at the bottom of the globe moves up by the bar's height */
-#globe.has-timebar .sattrack-select, #globe.has-timebar .sattrack-select-pill {
-  bottom: calc(var(--st-credits-h, 22px) + var(--st-timebar-h, 38px) + 8px);
+/* Bars a little short of the 800 px (tablets, e.g. 768 px; owner, 13 Dec 2026: the bar stays one line): away from live
+   the year and the word "Speed" go first, as on phones; shorter still, "x behind" and Back to live take their own line
+   under the player row, so Speed never drops to a second line on its own */
+@container timebar (max-width: 790px) {
+  .sattrack-timebar-main:has(> .sattrack-timebar-away:not([hidden])) :is(.sattrack-timebar-year, .sattrack-timebar-word) { display: none; }
 }
-body.st-has-timebar.st-fullwindow .st-panel-col {
-  max-height: calc(100dvh - var(--st-drawer-top, 120px) - var(--st-credits-h, 22px) - var(--st-timebar-h, 38px) - 8px
-                   - var(--st-corner-pad, 0px));   /* the room kept for a phone's rounded corners (above) */
+@container timebar (max-width: 720px) {
+  .sattrack-timebar-away { order: 10; flex: 1 1 100%; justify-content: space-between; }
 }
 /* Narrow bars (phones, or raised text): the player row stays one line (owner's phone: 412 px with ~115% text) */
 @container timebar (max-width: 560px) {
   /* every pixel counts here: NOT LIVE at 390 px with 115% text needs all of these to stay one line */
-  .sattrack-timebar-main, .sattrack-timebar-row { gap: 3px; padding-left: 4px; padding-right: 4px; }
+  .sattrack-timebar-main, .sattrack-timebar-row { gap: 3px; padding: 2px 4px; }
   .sattrack-timebar-badge { gap: 3px; padding: 1px 4px; letter-spacing: 0; }
   .sattrack-timebar-clockwords { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.15; }
   .sattrack-timebar-year, .sattrack-timebar-word, .sattrack-timebar-val { display: none; }
@@ -396,10 +501,8 @@ body.st-has-timebar.st-fullwindow .st-panel-col {
   .sattrack-timebar-zones { flex: 1 1 100%; }
   .sattrack-timebar-zones .sattrack-timebar-btn { flex: 1 1 0; }
 }
+@media (max-width: 767.98px) { .sattrack-timebar { width: calc(100% - 24px); } }
 @container timebar (max-width: 400px) {
   .sattrack-timebar-play, .sattrack-timebar-skip { width: 31px; }
 }
-@media (max-width: 576px) {
-  #globe.has-timebar .sattrack-select.is-card { bottom: calc(var(--st-credits-h, 26px) + var(--st-timebar-h, 38px)); }
-  #globe.has-timebar .sattrack-select-pill { bottom: calc(var(--st-credits-h, 26px) + var(--st-timebar-h, 38px) + 4px); }
-}
+
