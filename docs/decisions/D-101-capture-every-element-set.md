@@ -1,7 +1,7 @@
 # D-101 Capture every element set: an hourly GP capture beside the 6-hourly run, and raw history back to 91 days
 
 **Status:** Proposed (write-up only; owner, 17 Dec 2026: "Yes, write it up"; nothing changes in the pipeline,
-workflows or AWS until the owner approves this record) · **Date:** 2026-12-17 · **PRs:** #PR
+workflows or AWS until the owner approves this record) · **Date:** 2026-12-17 · **PRs:** #188
 **Component:** the GP fetch (`sattrack_ingest.extractors`, its 55-minute guard), the orbit history capture (D-087),
 the scheduler stack (`infra/aws/sattrack-scheduler.yaml`), `pipeline.yml`, the `raw-history-retention` rule
 (`RawHistoryDays`, `infra/aws/sattrack-core.yaml`) · **Tier:** full (the Space-Track quota, a new scheduled job and an
