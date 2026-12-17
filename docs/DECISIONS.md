@@ -2202,4 +2202,6 @@ file for the 2026 re-entries (owner's choice).
 **Consequences.** The store covers every catalogued, non-analyst object in the yearly files. SatChecker holds only what
 it polled, so early-2026 re-entries may have few sets.
 
-**Evidence.** In the record.
+**Evidence.** Run locally 17 Dec 2026, nothing uploaded. Complement backfill: 49,570,992 rows, 36,509 objects, 802
+files, 3.68 GB, none of its objects in the 13 Dec run. SatChecker: 1,147 objects fetched in 1,147 calls (no retries,
+none failed); 318,520 rows for 1,114 objects, 11 files, 23.7 MB, none of its objects in the 16 Dec fill.

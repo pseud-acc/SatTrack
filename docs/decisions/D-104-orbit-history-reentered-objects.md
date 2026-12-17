@@ -61,13 +61,54 @@ So:
    `aws sso login --profile admin`). Not done by this PR.
 
 ## Evidence
-EVIDENCE_PENDING
+Run locally on 17 Dec 2026 (DuckDB 512 MB, 2 threads); nothing fetched from Space-Track, nothing written to S3.
+Reports: `orbit_history/_reports/backfill-gp_history-2026-12-17.json` and
+`backfill-satchecker_spacetrack-2026-12-17.json`.
+
+**Complement backfill** (`backfill-gp_history-2026-12-17`), from the same 29 yearly files and `SHA256SUMS` as the
+13 Dec run (every hash checked):
+
+| Measure | Value |
+|---|---|
+| Element sets parsed | 231,799,298 (the same as the 13 Dec run) |
+| Kept for the complement | 53,952,600 (13 Dec run's 177,722,964 + these + 123,734 analyst sets = every valid set parsed) |
+| Duplicates removed | 4,381,608 |
+| **Rows written** | **49,570,992** in **802 files** (one per epoch month), 3.68 GB |
+| **Objects** | **36,509**; none also in the 13 Dec run (checked on the written files) |
+| Epochs | 11 Jan 1959 to 31 Dec 2025 |
+| Padded sets (no checksum, kept flagged) | 6,036,730 kept; 297,854 dropped for a checked twin, 49,755 for a padded one |
+| Rejected | as in the 13 Dec run (the rejects are counted before scope): 484,399 no checksum outside the padded layout, 48,747 checksum mismatch, 47,686 unparseable field, 423 line too long, 7 other |
+| Time, memory | 5,057 s; peak 627 MB |
+
+D-102 estimated about 50 million rows, 30,000 to 36,000 objects and about 3.4 GB: the run gave 49.6 million, 36,509
+and 3.68 GB.
+
+**Second SatChecker fetch and build** (`backfill-satchecker_spacetrack-2026-12-17`), list SHA-256 of sorted IDs
+`3ba3a53e1614b1f9f60cb2a11ecfb8a8e5bfe04ab2144815b1c8733cefbcd8d3`:
+
+| Measure | Value |
+|---|---|
+| Fetch | 1,147 objects, 1,147 calls, **0 retries, 0 failed**, 22 minutes (17 Dec 02:11 to 02:33 UTC), one request a second, 276 MB of responses |
+| Objects with records / with `spacetrack` records | 1,114 / 1,114 of 1,147 (97.1%) |
+| Records by label | `spacetrack` 318,733; `celestrak` 477,348 and `generated` 47,413 (dropped) |
+| Rejected | 0 |
+| Out of window | 53 at or after the object's first Space-Track set in the store (objects that came down after 16 Nov) |
+| Duplicates removed | 146 the same lines again; 14 the same object and epoch in another text |
+| **Rows written** | **318,520** in **11 files**, 23.7 MB; 58,217 from SatChecker's OMM store (epoch from 13 Jul) |
+| Objects a month | Jan 1,027, Feb 933, Mar 849, Apr 742, May 633, Jun 557, Jul 452, Aug 352, Sep 255, Oct 158, Nov 67 (falling as objects come down) |
+| Overlap with the 16 Dec fill | no object in both (checked on the written files) |
+
+1,039 of the 1,114 objects also have archive history from the complement backfill; the rest have no 2004–2025 sets
+in the yearly files (launched and came down within 2026).
+
+Tests: `pipeline/ingestion/tests/test_orbit_backfill.py` (complement, scope option, restart refusal) and
+`test_satchecker_fill.py` (list scope, empty or bad list).
 
 ## Consequences
 - The store's coverage is every catalogued, non-analyst object in Space-Track's yearly files, not only those in
   orbit on 27 Nov 2026. Readers need no change: the new files sit under the same prefixes with new run ids.
 - Objects that came down between 27 Nov 2026 and the capture are covered by the first fill and the capture already.
-- SatChecker keeps only what it polled: objects that came down early in 2026 may have few or no sets (measured above).
+- SatChecker keeps only what it polled: 33 of the 1,147 listed objects have no Space-Track sets there (above).
 - GCAT's end dates choose who is fetched, not what is kept: every row kept is Space-Track's (through SatChecker), and
   an object GCAT dates wrongly simply returns no sets.
 
