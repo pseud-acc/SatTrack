@@ -144,24 +144,31 @@
 .x-cp-tsh p { margin: 0; font-size: var(--st-fs-xs); color: var(--st-muted); }
 .x-cp-tct { font-size: 13px; font-weight: var(--st-fw-strong); min-width: 28px; padding: 2px 8px; text-align: center; border-radius: 999px; background: var(--st-panel); border: 1px solid var(--st-line); font-variant-numeric: tabular-nums; }
 .x-cp-tsec.x-cp-off .x-cp-tsh { opacity: .6; }
-.x-cp-trow { display: grid; grid-template-columns: minmax(0, 1fr) 76px 96px 230px; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 7px 12px; border: 0; border-top: 1px solid var(--st-line);
-  background: none; cursor: pointer; min-height: 42px; font-size: var(--st-fs-sm); }
-.x-cp-trow.x-cp-head { cursor: default; min-height: 30px; font-size: var(--st-fs-xs); color: var(--st-muted); border-top: 0; background: var(--st-panel); }
-button.x-cp-trow:hover { background: var(--st-hover); }
-.x-cp-trow[aria-current="true"] { background: var(--st-accent-soft); box-shadow: inset 3px 0 0 var(--st-accent); }
-.x-cp-trow.x-cp-past { color: var(--st-muted); }
-.x-cp-c-pair { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.x-cp-tsec .tscroll { overflow-x: auto; }
+/* the table itself is the re-entries table (.x-rx-table: header style, padding, dividers, phone cards); only what a
+   clickable row and the sort buttons add is here */
+/* table.x-cp-tbl: one step more specific than the re-entries rules (that file loads after this one) */
+.x-frame table.x-cp-tbl th, .x-frame table.x-cp-tbl td { padding-inline: 14px; vertical-align: middle; }
+.x-frame table.x-cp-tbl th:first-child, .x-frame table.x-cp-tbl td:first-child { padding-left: 12px; }
+.x-frame table.x-cp-tbl .x-rx-num { text-align: right; width: 9em; }   /* numbers right-aligned, header with them */
+.x-frame table.x-cp-tbl .x-cp-c-when, .x-frame table.x-cp-tbl th:last-child { padding-left: 36px; width: 17em; }   /* a clear gap after the numbers */
+.x-cp-tbl tbody tr { cursor: pointer; }
+.x-cp-tbl tbody tr:hover { background: var(--st-hover); }
+.x-cp-tbl tr[aria-current="true"] { background: var(--st-accent-soft); box-shadow: inset 3px 0 0 var(--st-accent); }
+.x-cp-tbl tr.x-cp-past { color: var(--st-muted); }
+.x-cp-tbl .x-cp-c-miss { font-weight: var(--st-fw-strong); }
+.x-cp-tbl .x-cp-c-unc { color: var(--st-muted); }
+.x-cp-tbl .x-cp-c-when { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.x-cp-rowbtn { display: inline-flex; flex-wrap: wrap; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .x-cp-c-and { color: var(--st-muted); margin: 0 6px; }
-.x-cp-trow .x-cp-c-miss { text-align: right; font-weight: var(--st-fw-strong); font-variant-numeric: tabular-nums; }
-.x-cp-trow.x-cp-head .x-cp-c-miss { font-weight: var(--st-fw); }
-.x-cp-trow .x-cp-c-unc { text-align: right; font-size: 13px; color: var(--st-muted); font-variant-numeric: tabular-nums; }
-.x-cp-trow .x-cp-c-when { font-size: var(--st-fs-xs); color: var(--st-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .x-cp-c-when em { font-style: normal; margin-left: 6px; padding: 0 5px; border: 1px solid var(--st-line); border-radius: 4px; }
-@container cp (max-width: 700px) {
-  .x-cp-trow { grid-template-columns: minmax(0, 1fr) 64px 76px; }
-  .x-cp-trow .x-cp-c-when { grid-column: 1 / -1; }
-  .x-cp-trow.x-cp-head .x-cp-c-when { display: none; }
-}
+/* a sortable header reads exactly like the plain ones (inherits the header's font, weight and colour), plus an arrow */
+.x-cp-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.x-cp-sort::after { content: "\2195"; margin-left: 5px; opacity: .45; }
+th[aria-sort="ascending"] .x-cp-sort, th[aria-sort="descending"] .x-cp-sort { color: var(--st-fg); }
+th[aria-sort="ascending"] .x-cp-sort::after { content: "\2191"; opacity: 1; }
+th[aria-sort="descending"] .x-cp-sort::after { content: "\2193"; opacity: 1; }
+.x-cp-sort:focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; }
 .x-cp-none { margin: 0; padding: 10px 12px; color: var(--st-muted); font-size: 13px; }
 .x-cp-tmore { margin: 8px 12px 10px; }
 
@@ -172,3 +179,8 @@ button.x-cp-trow:hover { background: var(--st-hover); }
 .x-cp-in p { margin: 0 0 8px; }
 .x-cp-warn { border-left: 3px solid var(--st-warn); padding-left: 10px; }
 .x-cp-prov { color: var(--muted); }
+
+@container (max-width: 700px) {
+  .x-frame table.x-cp-tbl td, .x-frame table.x-cp-tbl .x-rx-num, .x-frame table.x-cp-tbl .x-cp-c-when { padding: 2px 0; width: auto; text-align: left; }
+  .x-frame table.x-cp-tbl tr { padding-inline: 12px; }
+}

@@ -34,10 +34,14 @@ proposed.
 - **No probability of collision, ever.** Public element sets carry no covariance, so a probability would be invented.
 - **Every pair, including debris x debris** (the screen's scope "all"): the working-payload rule below is dropped for the
   published dataset, and the table keeps its three groups.
-- **The range on each pass is the 68% level** of D-099's error bar, worded "usually between A and B" (never a
-  probability). Passes with an object D-099 has not measured show "not measured".
-- **The uncertainty filter opens at a 5 km range**, and visitors can narrow it (1 km) or widen it (25 km, or any range,
+- **The uncertainty on each pass is the 68% level** of D-099's error bar, shown as "±X km" beside the closest distance
+  (never a probability). First worded "usually between A and B"; the owner dropped that the same day because the
+  lower end "always goes down to zero". X is `distance_max_p68_km` minus the predicted distance: how much farther apart
+  (or closer) the two could typically be. Passes with an object D-099 has not measured show "not measured".
+- **The uncertainty filter opens at up to ±5 km**, and visitors can narrow it (±1 km) or widen it (±25 km, or any,
   which also shows the not measured ones).
+- **Table** (owner, 17 Dec 2026): Objects, Closest distance, Uncertainty, Time of closest approach (UTC); the last
+  three sort by number or time within each pair section; the re-entries table's header style.
 - **SOCRATES is an internal check only**: never shown on the page. Showing "also listed by CelesTrak" stays an option
   for later (owner: it "adds some level of credibility so shouldn't be excluded as an option outright"); it would need
   a recorded exception.
@@ -53,12 +57,11 @@ The items below that the decisions above don't settle stay open.
 - **Scope:** every pair (decided above; `--scope all`); still proposed: not two members of the same constellation, and
   a relative speed of at least 1 km/s. The working-payload rule (`--scope working`, the script's default) stays only
   as an option; the published run would pass `--scope all`.
-- **Range and uncertainty** (round 22, owner 16 Dec 2026: "Need to add actual uncertainty - might be useful as a
-  filter"; level and default decided 17 Dec 2026): the dataset's `distance_min_p68_km` and `distance_max_p68_km` from
-  D-099 (each object's measured error for its kind, height and element-set age, combined on the encounter plane). The
-  card says "Usually between A and B apart at their closest"; the table's column is "Usually between"; "More about
-  both" gives each object's own typical error (`error_p50_km`, 1 in 20 above `error_p95_km`). The filter keeps passes
-  whose range is no wider than the choice. This replaces the page's own error table and the thirds of round 22.
+- **Uncertainty** (round 22, owner 16 Dec 2026: "Need to add actual uncertainty - might be useful as a filter"; level,
+  wording and default decided 17 Dec 2026): from the dataset's D-099 fields (each object's measured error for its
+  kind, height and element-set age, combined on the encounter plane). The card and the table show "±X km"; "More about
+  both" gives each object's own typical error (`error_p50_km`, 1 in 20 above `error_p95_km`). This replaces the
+  page's own error table and the thirds of round 22.
 - Wording: "screening only, not collision predictions", the Space-Track citation and the caution on the page and in
   every card (decided 17 Dec 2026); no probability, ever (decided 17 Dec 2026; decision 4).
 - Not wired into `run_pipeline.py`. If accepted, it would run after the app export in each 6-hourly run, from the

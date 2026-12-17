@@ -62,14 +62,15 @@ version is deployed.
   1 km of each other in the next three days, from SatTrack's own check of the public element sets. The globe fills the
   picture, with the tracker's sky, Sun, Moon and city lights. Each pass is two short lines crossing, one along each
   object's direction of travel, coloured by type: blue for a satellite, orange for a rocket body, violet for debris. A
-  Filter button opens the filters (when, pair, closest distance, and uncertainty, which opens at ranges up to 5 km), and the filters in use show under the
+  Filter button opens the filters (when, pair, closest distance, and uncertainty, which opens at up to ±5 km), and the filters in use show under the
   picture. Tapping a pass opens one card: the distance and the full date and time, both objects side by side (with
-  each one's orbit class and speed in space), how far apart they usually come ("usually between A and B", from
-  SatTrack's measurement of how far public element sets are out, never a chance of a collision), and a to-scale replay of the
+  each one's orbit class and speed in space), the uncertainty as "±X km" (the typical, 68%, error from SatTrack's
+  measurement of how far public element sets are out; never a chance of a collision), and a to-scale replay of the
   closest approach with slow motion, over the stars and with city lights on the night side. In the replay the
   closest distance is labelled in white just above the upper path, clear of the lines, and the top corner gives how
   fast the two pass each other ("Passing at ... km/s"). The table below is split into satellite × satellite,
-  satellite × debris and debris × debris. Screening only, not collision predictions. The page appears only when the
+  satellite × debris and debris × debris, with columns Objects, Closest distance, Uncertainty and Time of closest
+  approach (UTC); the last three sort. Screening only, not collision predictions. The page appears only when the
   pipeline publishes the close-pass data, which waits for the owner's close-approach decisions (D-097, proposed).
 
 ### Changed

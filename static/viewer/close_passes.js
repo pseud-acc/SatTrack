@@ -17,11 +17,14 @@
 //   closest moment, moved forward and back under gravity and the Earth's turning (RK4), so the gap at the closest
 //   moment is exactly the screen's figure. Play or pause, slow motion or full speed, reset; time and distance in the
 //   top corner like a camcorder.
-// - Range (owner, 17 Dec 2026: the 68% level, "usually between A and B", never a probability): the dataset's
-//   distance_min_p68_km and distance_max_p68_km (D-099: each object's measured prediction error for its kind, height
-//   and element-set age, combined on the encounter plane). The uncertainty filter uses the range's width; it opens at
-//   5 km (owner, 17 Dec 2026) and visitors can narrow or widen it. Each object's own measured error (error_p50_km,
-//   error_p95_km) shows in "More about both".
+// - Uncertainty (owner, 17 Dec 2026: the 68% level, shown as "±X km", never a probability and never "between"
+//   wording, which "always goes down to zero"): X is how much farther apart than predicted the two could be at the 68%
+//   level, distance_max_p68_km minus the predicted distance (D-099: each object's measured prediction error for its
+//   kind, height and element-set age, combined on the encounter plane). The filter uses X; it opens at ±5 km (owner,
+//   17 Dec 2026) and visitors can narrow or widen it. Each object's own measured error (error_p50_km, error_p95_km)
+//   shows in "More about both".
+// - Table (owner, 17 Dec 2026): Objects, Closest distance, Uncertainty, Time of closest approach (UTC); the last three
+//   sort (numbers and time, not text), within each pair section. The re-entries table's header style (x-rx-table).
 // Every data string is written with textContent.
 
 // The Earth's look (imagery dimming, day and night, sky, Sun, city lights, software drawing) is the tracker's, shared
@@ -234,16 +237,16 @@ export async function mount(root) {
     p.g = `${p.ka}-${p.kb}`;
     p.ca = colourOf(a); p.cb = colourOf(b);
     if (Math.abs(a.lon - b.lon) < 180) p.lon = (a.lon + b.lon) / 2;
-    p.lo = num(r.distance_min_p68_km); p.hi = num(r.distance_max_p68_km);   // the 68% range (D-099), km
-    p.E = p.lo !== null && p.hi !== null ? p.hi - p.lo : null;       // its width: the uncertainty the filter uses
+    const hi = num(r.distance_max_p68_km);                          // the 68% level's farthest (D-099), km
+    p.E = hi !== null && num(r.distance_min_p68_km) !== null ? Math.max(0, hi - p.miss) : null;   // "±X": the uncertainty
     return p;
   });
   S0.passes = PASSES.length;
 
   // the uncertainty filter: the most the 68% range may span (owner, 17 Dec 2026: opens at 5 km; visitors narrow or widen
   // it). One choice at a time; "Any" also keeps passes whose range is not measured.
-  const UNC = [["u1", "Range up to 1 km", (p) => p.E !== null && p.E <= 1], ["u5", "Range up to 5 km", (p) => p.E !== null && p.E <= 5],
-    ["u25", "Range up to 25 km", (p) => p.E !== null && p.E <= 25], ["uany", "Any range, or not measured", () => true]];
+  const UNC = [["u1", "Up to ±1 km", (p) => p.E !== null && p.E <= 1], ["u5", "Up to ±5 km", (p) => p.E !== null && p.E <= 5],
+    ["u25", "Up to ±25 km", (p) => p.E !== null && p.E <= 25], ["uany", "Any, or not measured", () => true]];
   const UNC_DEFAULT = "u5";
   const DIST = [["d1", `Under ${cutTxt(THR / 5)}`, (p) => p.miss < THR / 5], ["d2", `${cutTxt(THR / 5)} to ${cutTxt(THR / 2)}`, (p) => p.miss >= THR / 5 && p.miss < THR / 2],
     ["d3", `${cutTxt(THR / 2)} to ${cutTxt(THR)}`, (p) => p.miss >= THR / 2]];
@@ -261,9 +264,9 @@ export async function mount(root) {
   const rows = (skip) => PASSES.filter((p) => match(p, skip));
   const changed = (k) => st.f[k].size !== DEF[k].size || [...DEF[k]].some((x) => !st.f[k].has(x));
 
-  const rangeTxt = (p) => p.E === null ? "not measured" : `${kmTxt(p.lo)} to ${kmTxt(p.hi)}`;
-  const uncLine = (p) => p.E === null ? "Range not measured: one of these objects is of a kind or height SatTrack has not measured."
-    : `Usually between ${kmTxt(p.lo)} and ${kmTxt(p.hi)} apart at their closest.`;
+  const uncTxt = (p) => p.E === null ? "not measured" : `±${kmTxt(p.E)}`;
+  const uncLine = (p) => p.E === null ? "Uncertainty not measured: one of these objects is of a kind or height SatTrack has not measured."
+    : `Uncertainty ±${kmTxt(p.E)} (typical, 68%).`;
   const errLine = (o) => o.e50 !== null ? `${o.nice}: ${kmTxt(o.e50)} typical error (1 in 20 more than ${kmTxt(o.e95)}), element set ${(o.age / 24).toFixed(1)} days old.` : `${o.nice}: not measured for this kind of object, height or element-set age.`;
   const relTxt = (t) => { const m = Math.round(Math.abs(t - NOW) / 60000), s = m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.floor(m / 60)} h ${pad2(m % 60)} min` : `${Math.round(m / 1440)} days`; return t >= NOW ? `in ${s}` : `${s} ago`; };
 
@@ -294,7 +297,7 @@ export async function mount(root) {
       h("div", { class: "x-cp-dhead" }, h("b", { text: "Filter" }), h("span", { class: "x-cp-dcount", text: `${n0(rows().length)} of ${n0(PASSES.length)}` }),
         h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the filter", onclick: () => { setDrawer(false); railBtn.focus(); } }, ICON.close())),
       ...Object.keys(FG).filter((k) => k !== "when" || PASSES.some((p) => p.past) && PASSES.some((p) => !p.past)).map(fieldset),
-      h("p", { class: "x-cp-dnote", text: "Uncertainty: how wide the “usually between” range is. It opens at 5 km; passes whose range is not measured show only with “Any range”." }));
+      h("p", { class: "x-cp-dnote", text: "Uncertainty: the typical (68%) error in the closest distance. It opens at ±5 km; passes not measured show only with “Any”." }));
   }
   const key = h("div", { class: "x-cp-key", role: "group", "aria-label": "Key" },
     h("span", {}, h("i", { style: `background:${COL.pay}` }), "Satellite"), h("span", {}, h("i", { style: `background:${COL.rck}` }), "Rocket body"),
@@ -333,7 +336,7 @@ export async function mount(root) {
     moreB.setAttribute("aria-expanded", String(st.more)); moreB.firstChild.textContent = st.more ? "Less about both" : "More about both";
     sure.textContent = uncLine(p);
     more.hidden = !st.more;
-    more.textContent = `How far out each prediction typically is, from SatTrack's own measurement of 2025's public element sets for this kind of object, height and element-set age: ${errLine(p.a)} ${errLine(p.b)} The range combines the two where they change the distance; it is a typical spread (68% level), not a limit and not a chance of a collision.`;
+    more.textContent = `How far out each prediction typically is, from SatTrack's own measurement of 2025's public element sets for this kind of object, height and element-set age: ${errLine(p.a)} ${errLine(p.b)} The ± combines the two where they change the distance; it is a typical error (68% level), not a limit and not a chance of a collision.`;
   }
   stage.append(gl, gwait, rail, drawer, key, card);
 
@@ -359,25 +362,49 @@ export async function mount(root) {
   }
 
   /* ---------------------------------------------------------------- the table: three clearly split sections */
+  // Each section is the re-entries table (x-rx-table: its header style, padding and dividers). Closest distance,
+  // Uncertainty and Time sort by number or time (press again to reverse); one order for every section.
+  const COLS = [["obj", "Objects", null], ["miss", "Closest distance", (p) => p.miss], ["unc", "Uncertainty", (p) => p.E],
+    ["t", "Time of closest approach (UTC)", (p) => p.t]];
+  st.sort = { k: "miss", dir: 1 };
+  const ordered = (list) => { const f = COLS.find((c) => c[0] === st.sort.k)[2], d = st.sort.dir;
+    return list.slice().sort((x, y) => { const a = f(x), b = f(y); if (a === null && b === null) return x.miss - y.miss; if (a === null) return 1; if (b === null) return -1; return (a - b) * d || x.miss - y.miss; }); };
   const table = h("div", { class: "x-cp-table" });
+  function head() {
+    return h("thead", {}, h("tr", {}, ...COLS.map(([k, label, f]) => {
+      const num = k === "miss" || k === "unc";
+      if (!f) return h("th", { scope: "col", text: label });
+      const on = st.sort.k === k;
+      return h("th", { scope: "col", class: num ? "x-rx-num" : null, "aria-sort": on ? (st.sort.dir > 0 ? "ascending" : "descending") : "none" },
+        h("button", { type: "button", class: "x-cp-sort", "data-k": k, onclick: () => { st.sort = on ? { k, dir: -st.sort.dir } : { k, dir: 1 }; paintTable(); } }, label));
+    })));
+  }
   function paintTable() {
     const R = rows(), out = [];
     for (const [g, title, sub] of GROUPS) {
-      const gr = R.filter((p) => p.g === g).sort((x, y) => x.miss - y.miss), on = st.f.grp.has(g), lim = st.n[g] || ROWS0;
+      const gr = ordered(R.filter((p) => p.g === g)), on = st.f.grp.has(g), lim = st.n[g] || ROWS0;
       const sec = h("section", { class: "x-cp-tsec" + (on ? "" : " x-cp-off"), "data-g": g, "aria-label": title },
         h("header", { class: "x-cp-tsh" }, pairIcon(g, true), h("div", {}, h("h3", { text: title }), h("p", { text: sub })), h("span", { class: "x-cp-tct", text: on ? n0(gr.length) : "hidden" })));
       if (!on) { sec.append(h("p", { class: "x-cp-none", text: "Hidden by the filter." })); out.push(sec); continue; }
       if (!gr.length) { sec.append(h("p", { class: "x-cp-none", text: GROUP_COUNT[g] ? "None with these filters." : "None in this window." })); out.push(sec); continue; }
-      sec.append(h("div", { class: "x-cp-trow x-cp-head", "aria-hidden": "true" }, h("span", { text: "Objects" }), h("span", { class: "x-cp-c-miss", text: "Closest" }), h("span", { class: "x-cp-c-unc", text: "Usually between" }), h("span", { class: "x-cp-c-when", text: "When" })));
-      for (const p of gr.slice(0, lim)) sec.append(h("button", { type: "button", class: "x-cp-trow x-cp-row" + (p.past ? " x-cp-past" : ""), "data-i": p.i, "aria-current": String(p === st.sel),
-        onclick: () => { select(p); stage.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); } },
-        h("span", { class: "x-cp-c-pair" }, h("i", { class: "x-cp-dot", style: `background:${COL[p.ca]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.cb]}` }), h("b", { text: p.B })),
-        h("span", { class: "x-cp-c-miss", text: kmTxt(p.miss) }), h("span", { class: "x-cp-c-unc", text: rangeTxt(p) }),
-        h("span", { class: "x-cp-c-when" }, fdt(p.tca), p.past ? h("em", { text: "past" }) : null)));
+      const body = h("tbody");
+      for (const p of gr.slice(0, lim)) {
+        const open = () => { select(p); stage.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); };
+        body.append(h("tr", { class: "x-cp-row" + (p.past ? " x-cp-past" : ""), "data-i": p.i, "aria-current": String(p === st.sel), onclick: open },
+          h("td", { class: "x-cp-c-pair", "data-l": "Objects" }, h("button", { type: "button", class: "x-cp-rowbtn", "aria-label": `Open ${p.A} and ${p.B}`, onclick: (e) => { e.stopPropagation(); open(); } },
+            h("i", { class: "x-cp-dot", style: `background:${COL[p.ca]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.cb]}` }), h("b", { text: p.B }))),
+          h("td", { class: "x-rx-num x-cp-c-miss", "data-l": "Closest distance", text: kmTxt(p.miss) }),
+          h("td", { class: "x-rx-num x-cp-c-unc", "data-l": "Uncertainty", text: uncTxt(p) }),
+          h("td", { class: "x-cp-c-when", "data-l": "Time (UTC)" }, fdt(p.tca), p.past ? h("em", { text: "past" }) : null)));
+      }
+      sec.append(h("div", { class: "tscroll" }, h("table", { class: "x-rx-table x-cp-tbl" }, h("caption", { class: "x-cp-sr", text: `${title}: close passes` }), head(), body)));
       if (gr.length > lim) sec.append(h("button", { type: "button", class: "x-cp-btn x-cp-tmore", onclick: () => { st.n[g] = lim + ROWS_MORE; paintTable(); } }, `Show ${Math.min(ROWS_MORE, gr.length - lim)} more of ${n0(gr.length - lim)}`));
       out.push(sec);
     }
+    const f = document.activeElement && document.activeElement.classList.contains("x-cp-sort") ? document.activeElement.dataset.k : null;
+    const fs = f ? [...table.querySelectorAll(".x-cp-sort")].indexOf(document.activeElement) : -1;
     table.replaceChildren(...out);
+    if (fs >= 0) { const n = table.querySelectorAll(".x-cp-sort")[fs]; if (n) n.focus(); }   // keep focus on the header pressed
   }
 
   /* ---------------------------------------------------------------- selection and the update */

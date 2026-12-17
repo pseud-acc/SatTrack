@@ -31,9 +31,9 @@ def passes():
         kinds = sorted("sat" if (o["object_type"] or "").upper() == "PAYLOAD" else "deb" for o in (r["a"], r["b"]))
         lo, hi = r.get("distance_min_p68_km"), r.get("distance_max_p68_km")
         rows.append({"t": datetime.fromisoformat(r["closest_utc"].replace("Z", "+00:00")), "miss": r["miss_km"],
-                     "lo": lo, "hi": hi, "E": (hi - lo) if lo is not None and hi is not None else math.nan,
+                     "E": max(0.0, hi - r["miss_km"]) if lo is not None and hi is not None else math.nan,   # "±X" (68%)
                      "g": "-".join(sorted(kinds, key=lambda k: k != "sat"))})
-    return pd.DataFrame(rows), d["threshold_km"], 5.0      # the uncertainty filter opens at a 5 km range (owner, 17 Dec 2026)
+    return pd.DataFrame(rows), d["threshold_km"], 5.0      # the uncertainty filter opens at ±5 km (owner, 17 Dec 2026)
 
 
 def open_page(page, base_url):
@@ -61,10 +61,10 @@ def test_the_drawer_filters_drive_the_band_and_the_table(page, base_url, passes)
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     df = df.assign(past=df.t < now)
     allwhen = df[~df.past] if (~df.past).any() else df         # upcoming by default, when there are any
-    base = allwhen[allwhen.E <= default_km]                    # and a range no wider than 5 km
+    base = allwhen[allwhen.E <= default_km]                    # and an uncertainty up to ±5 km
     assert count(page) == len(base)
     assert page.evaluate("window.sattrackClosePasses.uncDefault") == "u5"
-    expect(page.locator('.x-cp-chip[data-g="unc"]')).to_contain_text("Range up to 5 km")   # the default range filter always shows
+    expect(page.locator('.x-cp-chip[data-g="unc"]')).to_contain_text("Up to ±5 km")   # the default range filter always shows
     rail = page.locator(".x-cp-railbtn")
     rail.click()
     expect(page.locator("#cp-drawer")).to_be_visible()
@@ -108,6 +108,8 @@ def test_the_drawer_filters_drive_the_band_and_the_table(page, base_url, passes)
 
 
 def test_the_table_has_three_sections_with_full_date_times_and_uncertainty(page, base_url, passes):
+    """Owner, 17 Dec 2026: Closest distance and a separate ± Uncertainty column (no "between" wording anywhere), and
+    "Time of closest approach (UTC)", in the re-entries table's header style."""
     df, _, default_km = passes
     open_page(page, base_url)
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
@@ -118,10 +120,14 @@ def test_the_table_has_three_sections_with_full_date_times_and_uncertainty(page,
     first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row').first   # closest first
     best = base[base.g == "sat-sat"].sort_values("miss").iloc[0]
     assert re.fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}:\d{2} UTC(past)?", first.locator(".x-cp-c-when").inner_text().replace("\n", ""))
-    rng = first.locator(".x-cp-c-unc").inner_text()
+    unc = first.locator(".x-cp-c-unc").inner_text()
     km = lambda t: float(re.sub(r"[^\d.]", "", t)) / (1000 if t.strip().endswith(" m") else 1)
-    lo_txt, hi_txt = rng.split(" to ")
-    assert abs(km(lo_txt) - best.lo) <= max(0.006, 0.06 * best.lo) and abs(km(hi_txt) - best.hi) <= max(0.006, 0.06 * best.hi)
+    assert unc.startswith("±") and abs(km(unc) - best.E) <= max(0.006, 0.06 * best.E)
+    heads = page.locator('.x-cp-tsec[data-g="sat-sat"] thead th').all_inner_texts()
+    assert [re.sub(r"[\u2191\u2193\u2195]", "", t).strip() for t in heads] == ["Objects", "Closest distance", "Uncertainty", "Time of closest approach (UTC)"]
+    assert page.locator(".x-cp-table table.x-rx-table").count() == 3          # the re-entries table's classes
+    assert "between" not in page.locator(".x-cp-table").inner_text().lower()
+    assert "between" not in page.locator(".x-cp-about").text_content().lower()
     assert page.errors == []
 
 
@@ -135,7 +141,7 @@ def test_a_row_opens_the_card_and_its_controls_work(page, base_url):
     expect(card).to_be_visible()
     expect(row).to_have_attribute("aria-current", "true")
     expect(card.locator(".x-cp-oname a")).to_have_text(names)
-    expect(card.locator(".x-cp-unc")).to_contain_text(re.compile(r"^(Usually between .+ and .+ apart at their closest\.|Range not measured)"))
+    expect(card.locator(".x-cp-unc")).to_have_text(re.compile(r"^(Uncertainty ±[\d.,]+ k?m \(typical, 68%\)\.|Uncertainty not measured.*)$"))
     st = lambda: page.evaluate("window.sattrackClosePasses.replay.state()")
     page.wait_for_function("() => window.sattrackClosePasses.replay.state().d0 !== null", timeout=TIMEOUT)
     card.get_by_role("button", name="More about both").click()
@@ -397,4 +403,43 @@ def test_the_card_gives_each_objects_orbit_and_speed_and_the_replay_how_fast_the
         assert abs(vrel - want) <= 0.002                  # the stored figure agrees with the state vectors
         assert f"passing each other at {vrel:.2f} km/s" in page.locator(".x-cp-replay canvas").get_attribute("aria-label")
         assert page.evaluate("window.sattrackClosePasses.replay.state().passing") == f"Passing at {vrel:.2f} km/s"   # plain words, no abbreviation
+    assert page.errors == []
+
+
+def test_the_table_sorts_by_distance_uncertainty_and_time_within_each_section(page, base_url, passes):
+    """Each sortable header orders every section by number or time (not text); pressing again reverses it."""
+    df, _, default_km = passes
+    open_page(page, base_url)
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    base = df[df.t >= now] if (df.t >= now).any() else df
+    base = base[base.E <= default_km]
+    g = base.g.value_counts().idxmax()                       # the section with the most rows
+    sec = base[base.g == g]
+    n = min(len(sec), 8)
+    km = lambda t: float(re.sub(r"[^\d.]", "", t)) / (1000 if t.strip().endswith(" m") else 1)
+    cells = lambda col: page.locator(f'.x-cp-tsec[data-g="{g}"] tbody .{col}').all_inner_texts()
+    when = lambda t: datetime.strptime(t.replace("past", "").strip(), "%d %b %Y, %H:%M:%S UTC")
+    th = lambda k: page.locator(f'.x-cp-tsec[data-g="{g}"] th:has(.x-cp-sort[data-k="{k}"])')
+    expect(th("miss")).to_have_attribute("aria-sort", "ascending")              # closest first by default
+    shown = [km(t) for t in cells("x-cp-c-miss")]
+    assert shown == sorted(shown) and len(shown) == n
+    assert shown[0] == pytest.approx(sec.miss.min(), abs=0.006)
+    th("miss").locator("button").click()
+    expect(th("miss")).to_have_attribute("aria-sort", "descending")
+    shown = [km(t) for t in cells("x-cp-c-miss")]
+    assert shown == sorted(shown, reverse=True) and shown[0] == pytest.approx(sec.miss.max(), abs=0.006)
+    th("unc").locator("button").click()
+    expect(th("unc")).to_have_attribute("aria-sort", "ascending")
+    expect(th("miss")).to_have_attribute("aria-sort", "none")
+    shown = [km(t) for t in cells("x-cp-c-unc")]
+    assert shown == sorted(shown) and shown[0] == pytest.approx(sec.E.min(), abs=max(0.006, 0.06 * sec.E.min()))
+    th("t").locator("button").click()
+    times = [when(t) for t in cells("x-cp-c-when")]
+    assert times == sorted(times)                            # chronological, not text order
+    assert abs((times[0] - sec.t.min().replace(tzinfo=None)).total_seconds()) <= 1
+    th("t").locator("button").click()
+    times = [when(t) for t in cells("x-cp-c-when")]
+    assert times == sorted(times, reverse=True)
+    for other in {"sat-sat", "sat-deb", "deb-deb"} - {g}:   # one order for every section
+        expect(page.locator(f'.x-cp-tsec[data-g="{other}"] th:has(.x-cp-sort[data-k="t"])')).to_have_attribute("aria-sort", "descending")
     assert page.errors == []
