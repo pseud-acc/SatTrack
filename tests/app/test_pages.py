@@ -89,24 +89,9 @@ def test_every_link_leads_somewhere(callbacks, path):
             if view.startswith("reentries/"):   # the Events pages under Re-entries (D-077): only with the forecasts
                 assert get_app_data()["data"].get("forecasts") is not None and view in ("reentries/soon", "reentries/history"), href
                 view = "reentries"
-            assert view in set(VIEWS) | set(drawn) - {"quick", "faq"}, href
+            assert view in set(VIEWS) | set(drawn) - {"faq"}, href
         if "#" in href:
             assert re.fullmatch(r"/sat_visualisation#v=1&sat=[1-9][0-9]*", href), href
-
-
-def test_quick_links_offer_only_what_the_data_holds(client, objects):
-    """A quick link is shown only if its object or group is in the data, so none can lead nowhere."""
-    import html as html_lib
-    text = html_lib.unescape(client.get("/explore/fragment/quick").get_data(as_text=True))
-    ids = set(objects["satcat_id"])
-    for satcat_id in (25544, 48274, 20580, 25867):
-        assert (f"#v=1&sat={satcat_id}" in text) == (satcat_id in ids), satcat_id
-    constellations = set(objects["satellite_constellation_name"].dropna())
-    for name in ("Starlink", "OneWeb"):
-        assert (f"?constellation={name}" in text) == (name in constellations), name
-    systems = {s for v in objects["satellite_system_names"] for s in (v or [])}
-    for name in ("GPS", "Galileo"):
-        assert (f"?system={name}" in text) == (name in systems), name
 
 
 DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]

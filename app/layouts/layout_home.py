@@ -56,12 +56,11 @@ def lede(totals, has_reentries, has_close):
             f"followed live on one globe.{events} Free and open source, with every figure sourced.")
 
 
-def globe(totals):
-    """The hero's live globe, or a plain note when the viewer files aren't there (D-080). The whole globe opens the
+def globe(totals, selection=None):
+    """The hero's live globe (no visible caption: owner, 17 Dec 2026), or a plain link when the viewer files aren't
+    there (D-080). The whole globe opens the
     tracker: it takes no wheel, drag or pinch, so it never traps the page's scrolling, and it carries no controls."""
     from app.core.viewer import home_globe_config, viewer_state
-    note = html.P(f"{n(totals['working'])} working satellites, where they are now. Open the tracker to explore them.",
-                  className="st-fp-globe-note", id="home-globe-note")
     state = viewer_state()
     if not state["available"]:
         return html.Div([html.A("Open the tracker to see every object on the globe.", href=TRACKER,
@@ -69,15 +68,17 @@ def globe(totals):
     from app.core import filter_spec
     from app.helper.helper__app_data import sidebar_filter_spec
     from app.helper.helper__filter_display import default_controls
-    spec = filter_spec.validate(sidebar_filter_spec(**default_controls()))
-    config = home_globe_config(state["manifest"], spec)
+    from app.core.home_now import HOME_ORBITS
+    # the tracker's opening objects (D-049), in low Earth orbit and the geosynchronous belt only (D-103)
+    spec = filter_spec.validate(sidebar_filter_spec(**{**default_controls(), "orbit": list(HOME_ORBITS)}))
+    config = home_globe_config(state["manifest"], spec, selection)
     return html.Div([
         html.A([html.Div(className="st-fp-canvas"),
                 html.P("Your browser can't draw the 3D globe. The tracker's list works without it.",
                        className="st-fp-globe-msg", hidden=True)],
                href=TRACKER, className="st-fp-globe", id="home-globe",
-               **{"aria-label": "The live globe: open the tracker", "data-config": json.dumps(config, sort_keys=True)}),
-        note,
+               **{"aria-label": "Live globe of the working satellites in low Earth orbit and the geosynchronous belt, "
+                                "where they are now. Opens the tracker.", "data-config": json.dumps(config, sort_keys=True)}),
     ], className="st-fp-visual")
 
 
@@ -94,13 +95,14 @@ def hero(data, events_href, has_close):
             html.Div([
                 html.A("Open the tracker", href=TRACKER, className="btn btn-primary btn-lg st-fp-cta",
                        id="get-started-button"),
-                dcc.Link("See today’s events", href=events_href, className="btn btn-outline-light btn-lg st-fp-ghost",
-                         id="home-events") if events_href else None,
+                # a plain link (a full page load), as the tracker button: it opens Events whatever the page is doing
+                html.A("See today’s events", href=events_href, className="btn btn-outline-light btn-lg st-fp-ghost",
+                       id="home-events") if events_href else None,
             ], className="st-fp-actions"),
             html.Div([html.Span("Go straight to", className="st-fp-qlab"), *chips], className="st-fp-quick",
                      id="home-quick") if chips else None,
         ], className="st-fp-copy"),
-        globe(t),
+        globe(t, data.get("home_globe")),
     ], className="st-fp-hero")
 
 
@@ -141,6 +143,22 @@ def right_now(cards):
 def _door(icon, title, text, href, key, link=dcc.Link):
     return link([html.Span(className=f"st-fp-ic st-fp-ic-{icon}", **{"aria-hidden": "true"}), html.Strong(title),
                  html.Span(text)], href=href, className="st-fp-door", id=f"home-door-{key}")
+
+
+def kinds(tiles):
+    """The "Explore by kind" row (owner, 17 Dec 2026): a picture tile per group the data holds, each opening the
+    tracker filtered to it (app/core/home_now.py tiles). Drawn icons, no charts."""
+    if not tiles:
+        return None
+    return html.Section([
+        html.H2("Explore by kind", className="st-fp-h2"),
+        html.P("Open the tracker showing just one kind of satellite.", className="st-fp-secsub"),
+        html.Div([html.A([html.Span(className=f"st-fp-tile-pic st-fp-pic-{t['key']}", **{"aria-hidden": "true"}),
+                          html.Strong(t["title"]),
+                          html.Span(f"{t['working']:,} working", className="st-fp-tile-n")],
+                         href=t["href"], className="st-fp-tile", id=f"home-tile-{t['key']}")
+                  for t in tiles], className="st-fp-tiles"),
+    ], className="st-fp-section st-fp-kinds", id="home-kinds")
 
 
 def ways_in(events_href, has_close):
@@ -199,6 +217,7 @@ def create_dash_layout(app):
     return html.Div([
         hero(data, events_href, has_close),
         right_now(now_cards),
+        kinds(data.get("home_tiles")),
         ways_in(events_href, has_close),
         audiences(),
         credits(),

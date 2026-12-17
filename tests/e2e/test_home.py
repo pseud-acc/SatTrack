@@ -53,14 +53,24 @@ def active_payloads():
     return df[(df["object_type"] == "PAYLOAD") & (df["operational_status"] == "Active")]
 
 
+def home_globe_objects():
+    """What the home globe may draw (owner, 17 Dec 2026): working satellites in low Earth orbit or the geosynchronous
+    belt (orbit classes LEO, GSO, GEO, D-067), not highly elliptical. The sample holds fewer than variant A's 2,000, so
+    both variants draw all of them."""
+    w = active_payloads()
+    return w[w["orbit_class"].isin(["LEO", "GSO", "GEO"]) & (w["flag_highly_elliptical"] != 1)]
+
+
 def test_the_globe_draws_the_trackers_opening_objects_and_opens_the_tracker(page, base_url):
     page.goto(base_url + "/", wait_until="domcontentloaded")
     state = wait_globe(page)
     assert state["error"] is None, state
-    # every active payload the worker could place (a failed propagation is NaN and not drawn): at most the count, and
-    # most of them (the sample's element sets are recent)
-    n = len(active_payloads())
+    # every object it may draw that the worker could place (a failed propagation is NaN and not drawn): at most the
+    # count, and most of them (the sample's element sets are recent); no MEO, no dot with a ring
+    n = len(home_globe_objects())
+    assert len(active_payloads()) > n, "the sample has MEO satellites to leave out"
     assert 0.8 * n <= state["points"] <= n, (state["points"], n)
+    assert state["outlined"] == 0 and state["variant"] == "a"
     page.wait_for_timeout(500)
     assert page.evaluate("window.sattrackHomeGlobe.frames") > 0
     # no input: a wheel over the globe scrolls the page instead of zooming
@@ -139,6 +149,57 @@ def test_the_home_page_fits_each_width(browser, base_url, width, height):
             assert geo["globeTop"] < geo["titleTop"] and geo["globeH"] <= 300, geo
         else:
             assert len(set(geo["depth"])) <= 1, geo
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_variant_b_draws_the_same_orbits_with_no_rings(page, base_url):
+    page.goto(base_url + "/?home=b", wait_until="domcontentloaded")
+    state = wait_globe(page)
+    n = len(home_globe_objects())
+    assert state["error"] is None and state["variant"] == "b" and 0.8 * n <= state["points"] <= n, state
+    assert state["outlined"] == 0
+    globe_settled(page)
+    assert page.errors == []
+
+
+def test_the_opening_moves_from_the_first_frame_and_the_lights_are_mipmappable(page, base_url):
+    """Owner, 17 Dec 2026: the view reveals the Milky Way, the Sun and the Moon early, closer and slower, and "should
+    start slowly zooming in straight away". The first view has the Sun and the Earth in frame and the camera is already
+    moving in; it ends on the turning view. The city lights are resampled to a power of two (2048 x 1024) so Cesium
+    mipmaps them and they don't flash."""
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    assert wait_globe(page)["error"] is None
+    first = page.evaluate("window.sattrackHomeGlobe.onScreen()")
+    assert first["sun"] is not None and first["earth"] is not None, first
+    assert page.evaluate("window.sattrackHomeGlobe.phase") == "moving"
+    r = lambda c: sum(x * x for x in c[:3]) ** 0.5
+    start = r(page.evaluate("window.sattrackHomeGlobe.camera()"))
+    page.wait_for_timeout(1500)
+    assert r(page.evaluate("window.sattrackHomeGlobe.camera()")) < start, "the camera is moving in within 1.5 s"
+    for _ in range(100):
+        if page.evaluate("window.sattrackHomeGlobe.phase") == "turning":
+            break
+        page.wait_for_timeout(250)
+    assert page.evaluate("window.sattrackHomeGlobe.phase") == "turning"
+    assert page.evaluate("window.sattrackHomeGlobe.lights") == "2048x1024"
+    assert page.errors == []
+
+
+def test_reduced_motion_keeps_the_first_view_still(browser, base_url):
+    context = browser.new_context(viewport={"width": 1366, "height": 900}, reduced_motion="reduce")
+    try:
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(base_url + "/", wait_until="domcontentloaded")
+        assert wait_globe(pg)["error"] is None
+        before = pg.evaluate("window.sattrackHomeGlobe.camera()")
+        pg.wait_for_timeout(4000)
+        assert pg.evaluate("window.sattrackHomeGlobe.phase") == "still"
+        assert pg.evaluate("window.sattrackHomeGlobe.camera()") == before
+        assert pg.evaluate("window.sattrackHomeGlobe.onScreen()")["sun"] is not None
         assert errors == []
     finally:
         context.close()

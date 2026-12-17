@@ -277,8 +277,9 @@ def initialise_app_data(raw=None, source=None, origin=None):
             forecasts = None
     # The home page's Close passes card (front-page refresh): each pass's closest moment and pair type, read once from
     # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
-    from app.core.home_now import close_pass_summary
+    from app.core.home_now import close_pass_summary, globe_selection
     close_summary = close_pass_summary(_dataset_doc(datasets.get("close_passes"), "close_passes"))
+    home_globe = globe_selection(objects_doc["records"])   # the home globe's points (two variants, D-103)
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -298,6 +299,9 @@ def initialise_app_data(raw=None, source=None, origin=None):
     fleets = build_fleets(objects_doc["records"], split_hosted=True)
     from app.core.fleet_menu import build_stations
     fleet_stations = build_stations(objects_doc["records"])
+    from app.core.home_now import tiles   # the home page's picture tiles (D-103)
+    purpose_options = sorted(set(sum([a.split("/") for a in df.Purpose.unique()], [])))   # as the panel offers them
+    home_tiles = tiles(objects_doc["records"], fleets, fleet_stations, purpose_options)
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
@@ -325,6 +329,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['close_pass_summary'] = close_summary   # app/core/home_now.py (None: not published)
+    app_data['data']['home_globe'] = home_globe
+    app_data['data']['home_tiles'] = home_tiles   # app/core/home_now.py tiles   # app/core/home_now.py globe_selection
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['reentry_history_figures'] = history_figures
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>

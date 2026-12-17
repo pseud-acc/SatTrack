@@ -67,17 +67,26 @@ def test_quick_links_are_only_objects_and_groups_the_sample_holds(callbacks, obj
 
 
 def test_the_globe_host_carries_the_trackers_starting_filters_and_same_origin_files(callbacks):
-    """The home globe shows what the tracker opens with: the filter panel's starting values (D-049), so the spec in
-    its config is the tracker's starting spec; every file it loads is the app's own."""
+    """The home globe shows what the tracker opens with (the filter panel's starting values, D-049), in low Earth
+    orbit and the geosynchronous belt only (owner, 17 Dec 2026); it has an accessible label and no visible caption;
+    every file it loads is the app's own."""
     from app.core import filter_spec
     from app.helper.helper__app_data import sidebar_filter_spec
     from app.helper.helper__filter_display import default_controls
-    host = by_id(page(callbacks, "/"), "home-globe")
+    home = page(callbacks, "/")
+    host = by_id(home, "home-globe")
     assert host["props"]["href"] == "/sat_visualisation"
+    assert "Live globe" in host["props"]["aria-label"]
+    assert "home-globe-note" not in ids(home)
+    visual = next(n for n in walk(home) if "st-fp-visual" in (n.get("props", {}).get("className") or ""))
+    texts = [n for n in walk(visual) if n.get("type") == "P" and not n["props"].get("hidden")]
+    assert texts == [], "no visible caption on the globe"
     config = json.loads(host["props"]["data-config"])
-    assert config["spec"] == json.loads(json.dumps(filter_spec.validate(sidebar_filter_spec(**default_controls()))))
+    expected = filter_spec.validate(sidebar_filter_spec(**{**default_controls(), "orbit": ["LEO", "GSO", "GEO"]}))
+    assert config["spec"] == json.loads(json.dumps(expected))
+    assert '{"field": "orbit_class", "op": "in", "value": ["LEO", "GSO", "GEO"]}' in json.dumps(config["spec"])
     assert config["data"] == "/data/objects.json"
-    for key in ("module", "worker", "filterSpec", "cesium", "satellite"):
+    for key in ("module", "worker", "filterSpec", "cesium", "satellite", "sky", "lights"):
         assert config[key].startswith("/static/"), key
     assert config["module"].startswith("/static/viewer/home_globe.js?v=")
 
@@ -198,3 +207,67 @@ def test_no_right_now_section_without_any_card(callbacks, monkeypatch):
     home = page(callbacks, "/")
     assert "home-now" not in ids(home)
     assert "coming down" not in prose(by_id(home, "home-lede"))
+
+
+# ---- the globe's points and the kind tiles (owner's feedback, 17 Dec 2026) -----------------------------------------
+
+def objects_records():
+    import gzip
+    from _support import APP_DATA_DIR
+    return json.loads(gzip.decompress((APP_DATA_DIR / "objects.json.gz").read_bytes()))["records"]
+
+
+def test_globe_selection_is_the_notable_satellites_and_a_stable_sample(objects):
+    """Worked out here with pandas: working satellites in low Earth orbit or the geosynchronous belt (the data's
+    orbit classes LEO, GSO, GEO, D-067; owner, 17 Dec 2026: no MEO), not highly elliptical; notable = space stations (flag_space_station) or a satellite
+    system's members; the sample = the others ranked by the catalogue number's multiplicative hash, to the total."""
+    w = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")
+                & objects["orbit_class"].isin(["LEO", "GSO", "GEO"]) & (objects["flag_highly_elliptical"] != 1)].copy()
+    systems = w["satellite_system_names"].apply(lambda v: v is not None and len(v) > 0)
+    notable = sorted(w.loc[(w["flag_space_station"] == 1) | systems, "satcat_id"].astype(int))
+    rest = w.loc[~w["satcat_id"].isin(notable), "satcat_id"].astype(int)
+    ranked = sorted(rest, key=lambda i: ((i * 2654435761) % 2**32, i))
+    for points in (50, len(notable) + 10, 10_000):
+        got = home_now.globe_selection(objects_records(), points)
+        assert got["notable"] == notable
+        assert got["sample"] == ranked[:max(0, points - len(notable))]
+        assert not set(got["sample"]) & set(got["notable"])
+    assert notable, "the sample has no notable satellites to check"
+
+
+def test_the_globe_config_carries_the_selection_and_the_sky(callbacks):
+    from app.core.state import get_app_data
+    config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
+    sel = get_app_data()["data"]["home_globe"]
+    assert config["notable"] == sel["notable"] and config["sample"] == sel["sample"]
+    assert len(sel["notable"]) + len(sel["sample"]) <= home_now.HOME_POINTS
+    assert config["sky"] == "/static/sky/" and config["lights"].startswith("/static/lights/")
+
+
+def test_the_kind_tiles_open_the_tracker_filtered_to_the_data_groups(callbacks, objects):
+    """Owner, 17 Dec 2026 (in place of "Browse all satellites"): picture tiles from the app's own groups. Worked out
+    here with pandas: CelesTrak's space stations (flag_space_station), the largest CelesTrak constellation, and GCAT
+    mission categories; each count is the working payloads the tracker opens on for the tile's link."""
+    from urllib.parse import parse_qsl, urlsplit
+    from app.core.state import get_app_data
+    w = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
+    home = page(callbacks, "/")
+    tiles = {t["key"]: t for t in get_app_data()["data"]["home_tiles"]}
+    # a tile only when the data has its group: the sample has no working space station (no ISS)
+    assert ("stations" in tiles) == bool((w["flag_space_station"] == 1).any())
+    assert {"constellation", "navigation"} <= set(tiles), tiles.keys()
+    for key, t in tiles.items():
+        assert by_id(home, f"home-tile-{key}")["props"]["href"] == t["href"]
+        query = urlsplit(t["href"]).query
+        if key == "stations":
+            assert query == "stations=1" and t["working"] == int((w["flag_space_station"] == 1).sum())
+        elif key == "constellation":
+            sizes = w["satellite_constellation_name"].dropna().value_counts()
+            assert t["title"] == sizes.index[0] and t["working"] == int(sizes.iloc[0])
+        else:
+            labels = {v for k, v in parse_qsl(query) if k == "purpose"}
+            assert labels and t["working"] == int(w["mission_category_labels"].map(
+                lambda ls: ls is not None and bool(set(ls) & labels)).sum())
+        assert t["working"] > 0
+    assert "home-browse" not in ids(home)
+

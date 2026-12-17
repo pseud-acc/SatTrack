@@ -31,6 +31,35 @@ menu, and a dated "right now" reason to come back.
   they are now, refreshed every 2 s while on screen. It takes no input (the picture ignores pointer events, so a wheel
   or swipe scrolls the page) and carries no controls; the whole globe is a link to the tracker. On phones it sits above
   the headline, at most 300 px tall.
+- **The globe after the owner's preview (17 Dec 2026):**
+  - *What it shows:* working satellites in low Earth orbit and the geosynchronous belt only (the data's `orbit_class`
+    LEO, GSO, GEO, D-067, and not `flag_highly_elliptical`): "MEO makes it look messy". Two thinning variants, chosen
+    with `?home=a` (the default) or `?home=b`: A draws the notable satellites (CelesTrak's space stations and the
+    members of CelesTrak satellite systems, from the data) plus a stable sample of the rest, 2,000 in all (ranked by a
+    hash of the catalogue number, so the same satellites every run); B draws all of them small and faint, with the
+    notable ones a little larger. No point has an outline: the earlier white ring on notable points meant nothing a
+    visitor could learn from the page.
+  - *Loading:* the globe starts after the page's `load` event, when the browser is idle, and fades in when ready, so
+    the text, search and "Right now" come first.
+  - *Opening:* from the first frame, one slow 10 s move (eased in and out) from a near view (the camera 35,000 km from
+    the Earth's centre, the Earth a quarter of the frame, an 80° lens) to the sunlit side, then the slow turn. The Sun
+    and the Moon are shown by where the camera looks, not by pulling far back: the first look frames the Earth and the
+    Sun against the Milky Way; when the Moon can't share that frame the look passes to the Earth and the Moon during the
+    move. Near full Moon (the Moon more than about 95° round from the Sun) the Moon is left out. With reduced motion
+    the globe stays on the first view, still.
+  - *City lights:* the lights picture is resampled in the browser to 2048 x 1024 (a power of two) before it reaches
+    Cesium, because Cesium mipmaps only power-of-two imagery; drawn unmipmapped, the 2700 x 1350 picture's tiny bright
+    points sparkled as the globe moved. The tracker's copy has the same cause when its globe moves (not changed here).
+  - *No visible caption* under the globe; the region keeps its accessible label.
+- **"Explore by kind" tiles** (in place of a "Browse all satellites" link the owner rejected): a picture tile per
+  group the data holds, each opening the tracker on an existing filter link (`preset_from`): Space stations
+  (`?stations=1`, CelesTrak's list), the largest CelesTrak constellation (`?constellation=`, today Starlink), and four
+  purpose tiles over GCAT mission categories (`?purpose=`, the roadmap 3.20 purpose groups): Navigation (Navigation),
+  Weather (Meteorology (imaging), Meteorology (radio occultation)), Earth pictures (Imaging (optical), Imaging
+  (radar)), Science (Scientific studies, Earth observing science, Astronomy). The tile names are plain words for
+  casual visitors; which GCAT categories each gathers is written in `app/core/home_now.py`. A tile shows only when the
+  data has working satellites in its group and the tracker offers its filter value. Drawn icons, no charts.
+- **"See today's events"** is a plain link (a full page load), like "Open the tracker".
 - **"Right now":** one card per Events feature whose data AND page the app has, never a sample or made-up figure and
   never a link to a page that doesn't exist (no-dead-controls rule). Re-entries: the objects forecast to come down soon
   (Space-Track TIP) when there are any, else the last 12 months' count (GCAT). Close passes: drawn only when the
@@ -49,18 +78,24 @@ placed 16,583 of 16,615 working satellites at 1366, 390 and 360 px, with drawn f
 screenshot; no sideways scrolling; no browser errors. Tests: `tests/app/test_home.py` (figures against plain pandas
 and the forecasts' own fixtures; the Close passes card from a contract-shaped document), `tests/e2e/test_home.py`
 (globe draws the sample's active payloads, wheel scrolls the page, click opens the tracker, hero search, every control
-leads somewhere, three widths).
+leads somewhere, three widths). After the owner's preview: headless screenshots at 0, 1, 2, 3, 6, 10 and 14 s at 1366,
+390 and 360 px for both variants (camera already moving at 0 s: 34.9 then 34.5, 33.6, 32.5, 28.5 thousand km; the Sun
+in frame at 0 to 2 s, the Moon at 6 s on 17 Dec; turning by 10 s; lights resampled; no errors, no sideways
+scrolling); A draws 1,998 points, B 16,375. `tests/e2e/test_production_controls.py` clicks every tile and "See
+today's events" in the production configuration.
 
 ## Consequences
 - Every home visit loads Cesium and the objects dataset (the tracker's own files, cached by the browser for the
   tracker). Leaving the page stops the worker and destroys the globe.
 - The home page's figures depend on the date: the forecast count is drawn per request, as before.
 - Browser tests that leave the home page wait for its globe to settle first, so its requests are never aborted.
-- The quick-link cards fragment (`/explore/fragment/quick`, D-059) is no longer shown on the home page; it is still
-  drawn and served, and can be removed in a later tidy-up.
+- The quick-link cards fragment (`/explore/fragment/quick`, D-059) and its CSS are removed (no dead code).
+- The opening can't always show the Moon: near full Moon it is left out of the move.
 
 ## Revisit when
-- PR #185 merges: switch the globe's look to its shared `globe_look.js`; check the Close passes card on real data.
+- PR #185 merges: switch the globe's Moon, rim and city lights to its shared `globe_look.js` (keeping the 2048 x 1024
+  resample, and offering it to `globe_look.js` so the tracker and Close passes stop flickering too); check the Close
+  passes card on real data.
 - Orbit changes ship: add its card and name it in the lede and the Events door.
 - The home page's load time or the 512 MB dyno's memory moves noticeably after merge (measure before acting).
 

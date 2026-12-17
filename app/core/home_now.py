@@ -125,3 +125,74 @@ def close_pass_card(data, at):
 def cards(data, at, soon):
     """The cards to show, in the menu's order (Re-entries, Close passes); empty when the app has none."""
     return [c for c in (reentry_card(data, at, soon), close_pass_card(data, at)) if c]
+
+
+# ---- the home globe's points (owner, 17 Dec 2026: "Too many satellites so it obscures the earth") ----------------
+# Two variants for the owner to compare in the preview (?home=a, ?home=b; static/viewer/home_globe.js):
+#   A: the notable satellites, then a stable sample of the other working satellites, HOME_POINTS in all
+#   B: every working satellite, small and faint, with the notable ones a little larger and brighter (no ring: owner,
+#      17 Dec 2026, "why do some satellite dots have a white ring?")
+# "Notable" comes from the data's own groupings, never a hand-made list: the space stations (CelesTrak's stations
+# group, D-047: flag_space_station) and the members of a satellite system (CelesTrak's system groups, D-043:
+# satellite_system_names, e.g. GPS, Galileo, Copernicus Sentinels).
+HOME_POINTS = 2000
+# Low Earth orbit and the geosynchronous belt only (owner, 17 Dec 2026: "show only LEO and GEO/GSO -> MEO makes it
+# look messy"): the data's own orbit classes (D-067: by period, GCAT's edges and codes), and nothing highly elliptical.
+HOME_ORBITS = ["LEO", "GSO", "GEO"]
+
+
+def sample_rank(satcat_id):
+    """A stable pseudo-random rank for an object (Knuth's multiplicative hash of its catalogue number, mod 2^32): the
+    same objects are sampled every run and on every machine, spread across constellations in proportion to their size."""
+    return (int(satcat_id) * 2654435761) % 2**32
+
+
+def globe_selection(records, points=HOME_POINTS):
+    """{"notable": [ids], "sample": [ids], "points": points} for the home globe, over the working satellites (payloads
+    with status Active, as the tracker opens with) in HOME_ORBITS and not highly elliptical. notable: space stations and satellite-system
+    members, by catalogue number; sample: the others in sample_rank order, as many as fill `points` with the notable."""
+    working = [r for r in records if r.get("object_type") == "PAYLOAD" and r.get("operational_status") == "Active"
+               and r.get("orbit_class") in HOME_ORBITS and r.get("flag_highly_elliptical") != 1]
+    notable = sorted(r["satcat_id"] for r in working
+                     if r.get("flag_space_station") == 1 or r.get("satellite_system_names"))
+    chosen = set(notable)
+    rest = sorted((r["satcat_id"] for r in working if r["satcat_id"] not in chosen), key=lambda i: (sample_rank(i), i))
+    return {"notable": notable, "sample": rest[:max(0, points - len(notable))], "points": points}
+
+
+# ---- the "Explore by kind" picture tiles (owner, 17 Dec 2026, in place of "Browse all satellites") -----------------
+# Each opens the tracker on an existing filter link (layout_sat_visualisations.preset_from): ?stations=1 (CelesTrak's
+# space stations, flag_space_station), ?constellation= (the largest CelesTrak constellation, from the Fleets menu,
+# D-088) and ?purpose= (GCAT's mission categories, mission_category_labels, the purpose groups of roadmap 3.20). The
+# purpose tiles name which GCAT categories they gather; the names on the tiles are plain words for casual visitors.
+PURPOSE_TILES = (
+    ("navigation", "Navigation", ("Navigation",)),
+    ("weather", "Weather", ("Meteorology (imaging)", "Meteorology (radio occultation)")),
+    ("imaging", "Earth pictures", ("Imaging (optical)", "Imaging (radar)")),
+    ("science", "Science", ("Scientific studies", "Earth observing science", "Astronomy")),
+)
+
+
+def tiles(records, fleets, stations, purpose_options):
+    """[{"key", "title", "href", "working"}]: the tiles the data can fill, each with the working satellites the tracker
+    shows when it is opened (the tracker opens on working payloads in every orbit). A tile with none, or whose filter
+    value the tracker doesn't offer, is left out, so none can lead to an empty or unfiltered tracker."""
+    from urllib.parse import urlencode
+    working = [r for r in records if r.get("object_type") == "PAYLOAD" and r.get("operational_status") == "Active"]
+    out = []
+    if stations and stations.get("working"):
+        out.append({"key": "stations", "title": "Space stations", "href": stations["href"],
+                    "working": stations["working"]})
+    named = [f for g in fleets or [] if not g.get("hosted") for f in g["fleets"] if f["field"] == "constellation"]
+    if named:
+        big = max(named, key=lambda f: (f["working"], f["name"]))
+        out.append({"key": "constellation", "title": big["name"], "href": big["href"], "working": big["working"]})
+    offered = set(purpose_options or [])
+    for key, title, labels in PURPOSE_TILES:
+        labels = [label for label in labels if label in offered]
+        n = sum(1 for r in working if set(r.get("mission_category_labels") or []) & set(labels))
+        if labels and n:
+            out.append({"key": key, "title": title, "working": n,
+                        "href": "/sat_visualisation?" + urlencode([("purpose", label) for label in labels])})
+    return out
+

@@ -110,7 +110,7 @@ def viewer_config(manifest):
             "specRules": filter_spec.browser_rules()}
 
 
-def home_globe_config(manifest, spec):
+def home_globe_config(manifest, spec, selection=None):
     """What the home page's globe needs (front-page refresh; static/viewer/home_globe.js): same-origin URLs only. It is
     the tracker's Earth and the tracker's worker, showing the objects the tracker opens with (`spec`: the filter spec
     of the panel's starting values, D-049), so the home globe and the tracker agree on what is up there."""
@@ -121,7 +121,9 @@ def home_globe_config(manifest, spec):
 
     return {"module": own("home_globe.js"), "worker": own("worker.js"), "filterSpec": own("filter_spec.js"),
             "cesium": f"{VENDOR_URL}{dest['cesium']}/", "satellite": f"{VENDOR_URL}{dest['satellite.js']}/",
-            "data": "/data/objects.json", "specRules": filter_spec.browser_rules(), "spec": spec}
+            "data": "/data/objects.json", "specRules": filter_spec.browser_rules(), "spec": spec,
+            "sky": "/static/sky/", "lights": "/static/lights/black-marble-2016-",
+            "notable": (selection or {}).get("notable", []), "sample": (selection or {}).get("sample", [])}
 
 
 def passes_filters(options):

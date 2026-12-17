@@ -1,21 +1,42 @@
-// The home page's live globe (front-page refresh, the owner's pick B · Balanced, split hero L1; 17 Dec 2026).
+// The home page's live globe (front-page refresh, the owner's pick B · Balanced, split hero L1; D-103).
 //
-// The tracker's Earth (the same imagery, night shade, sky, Sun and rim glow as the re-entry globe and the tracker,
-// D-090) with the objects the tracker opens with, where they are now: the tracker's own worker (worker.js) works the
-// positions out from the same objects dataset and the same starting filters, so the two pages agree. The globe takes
-// no input (no wheel, drag or pinch: it never traps the page's scrolling) and has no controls on it; the link around
-// it opens the tracker. It turns slowly unless the visitor asks for reduced motion, refreshes the positions every few
-// seconds while it is on screen and the tab is visible, and stops (worker ended, Cesium destroyed) once the page goes.
+// The tracker's Earth (imagery, night shade, city lights, sky, Sun, the Moon at three times its size, rim glow, D-090)
+// and the tracker's own worker (worker.js), working positions out from the same objects dataset and the same starting
+// filters as the tracker. The page loads it last (assets/14_home.js), and it fades in once its sky pictures and first
+// positions are in.
 //
-// After PR #185 merges, the Earth's look can come from its shared globe_look.js instead of the copy below.
+// Opening (owner, 17 Dec 2026: "Should start on a view that reveals the milkyway, sun and moon early on (within
+// 2-3s)", then "the initial zoom out is too far - move it closer and slower"): it appears on a still view from a little
+// beyond the Earth (the Earth a quarter of the frame) that frames the Earth and the Sun against the Milky Way, and at
+// once begins one slow move in towards the sunlit side, the view passing the Moon on the way (one view holds all three
+// when they fit; revealPlan), then turns slowly. With reduced motion asked for, it stays on the first view, still.
+//
+// Points (owner, 17 Dec 2026: "Too many satellites so it obscures the earth"): two variants to compare, by URL
+// (?home=a, the default, or ?home=b). A: the notable satellites (space stations and satellite-system members, from the
+// data's CelesTrak groupings) and a stable sample of the others, 2,000 in all (app/core/home_now.py). B: every working
+// satellite, small and faint, the notable ones a little larger. Both show low Earth orbit and the geosynchronous belt
+// only (the spec in the config; owner, 17 Dec 2026: "MEO makes it look messy").
+//
+// It takes no input and has no controls: the link around it opens the tracker. It refreshes the positions every 2 s
+// while on screen and the tab is visible, and stops (worker ended, Cesium destroyed) once the page goes.
+// After PR #185 merges, the Moon, rim and city lights come from its shared globe_look.js instead of the copy below.
 import { softwareRenderer } from "./viewer.js";
 
 const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
 const NIGHT_SHADE = 0.9;
-const SKY_URL = "/static/sky/";
+const nightLevel = (shade) => 1 - 0.7 * shade;
+const LIGHTS_LOOK = { brightness: 2.1, contrast: 1, saturation: 1, gamma: 1, hue: 0, alpha: 1 };
 const SOFTWARE_RESOLUTION_SCALE = 0.74;   // as on the tracker (D-090)
 const REFRESH_MS = 2000;                   // positions every 2 s; a satellite in low orbit moves ~15 km in that time
-const SPIN = 0.00006;                      // radians per frame-ms ÷ 1000: about one turn every 3 minutes
+const SPIN = 0.00004;                      // radians per ms: about one turn every 4 minutes at the lit view's distance
+// The opening, slower and closer (owner, 17 Dec 2026: "the initial zoom out is too far - move it closer and slower")
+// and "Pause before zoom in is too long. It should start slowly zooming in straight away": one slow, continuous move
+// from the first frame, easing in and out
+const MOVE_S = 10;
+const REVEAL_FOV = 80, VIEW_FOV = 60;      // degrees across the wider side of the frame
+const REVEAL_DISTANCE = 3.5e7;             // m from the Earth's centre: the Earth about 21° across, a quarter of the frame
+const LIT_HEIGHT = 2.0e7;                  // m above the ground for the turning view
+const DEG = Math.PI / 180;
 const RIM_SHADER = `
 uniform sampler2D colorTexture;
 uniform float metresPerPixel;
@@ -39,7 +60,7 @@ void main() {
 }`;
 
 const token = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || fallback;
-const S = window.sattrackHomeGlobe = { ready: false, error: null, points: 0, frames: 0, software: false, renderer: null };
+const S = window.sattrackHomeGlobe = {};
 
 function hasWebGL() {
   try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; }
@@ -52,36 +73,107 @@ function fail(root, error) {
   root.classList.add("is-off");
 }
 
+// The city lights picture resampled to 2048 x 1024 (a power of two, so Cesium mipmaps it), as a data: URL (decoded in
+// memory: no request)
+async function resampledLights(src) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = 2048; c.height = 1024;
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+  x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/png");
+}
+
+const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
+
+// The six sky faces, fetched and decoded before the globe is shown, so the Milky Way is there when it fades in
+function loadSky(base) {
+  const folder = narrowScreen() ? "nasa-1k" : "nasa-2k";
+  const faces = { positiveX: "px", negativeX: "mx", positiveY: "py", negativeY: "my", positiveZ: "pz", negativeZ: "mz" };
+  return Promise.all(Object.entries(faces).map(([k, f]) => {
+    const img = new Image();
+    img.src = `${base}${folder}/${f}.jpg`;
+    return img.decode().then(() => [k, img]);
+  })).then((pairs) => ({ folder, sources: Object.fromEntries(pairs) }));
+}
+
+// The opening views, from one place beyond the Earth: the Sun and the Moon are shown by where the camera looks, not by
+// pulling far back. s, m: unit vectors from the Earth to the Sun
+// and the Moon (Earth-fixed). When the Earth, the Sun and the Moon fit one frame (the Moon within about 55° of the Sun
+// in the sky) there is one view; otherwise the first view frames the Earth and the Sun and a second the Earth and the
+// Moon, which the move passes through; near full Moon (the Moon more than about 95° round) the Moon is left out.
+// Returns {position, fov (radians), views: [{direction, up, sun, moon}]} (sun, moon: in that frame).
+const MOON_KM = 384400;
+function revealPlan(C, s, m, wide) {
+  const V = C.Cartesian3, unit = (v) => V.normalize(v, new V());
+  const add = (a, b) => V.add(a, b, new V()), scale = (a, k) => V.multiplyByScalar(a, k, new V());
+  const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, V.dot(a, b))));
+  const fov = REVEAL_FOV * DEG, reach = fov / 2 - 6 * DEG, earthR = Math.asin(6.371e6 / REVEAL_DISTANCE);
+  const moonAt = scale(m, MOON_KM * 1000);
+  const seen = (e) => unit(V.subtract(moonAt, scale(e, -REVEAL_DISTANCE), new V()));   // the Moon from the camera
+  let e = unit(add(s, m));                                        // the Earth half-way between them, as the camera sees
+  for (let k = 0; k < 3; k++) e = unit(add(s, seen(e)));
+  // the Earth and the Sun share the first view when the Sun is at most `limit` from the Earth as the camera sees them;
+  // with the Moon too far round for that (near full Moon), keep the Earth that far from the Sun and leave the Moon out
+  const limit = 2 * (reach - earthR);
+  if (angle(e, s) > limit) {
+    let toward = V.subtract(m, scale(s, V.dot(s, m)), new V());
+    toward = V.magnitude(toward) < 1e-6 ? unit(V.cross(s, V.UNIT_Z, new V())) : unit(toward);
+    const a = limit;
+    e = unit(add(scale(s, Math.cos(a)), scale(toward, Math.sin(a))));
+  }
+  const position = scale(e, -REVEAL_DISTANCE), moon = seen(e);
+  const view = (v, target) => {
+    let axis = V.subtract(target, scale(v, V.dot(target, v)), new V());   // the Earth-to-target line across the frame
+    axis = V.magnitude(axis) < 1e-6 ? V.UNIT_Z : unit(axis);
+    const up = wide ? unit(V.cross(axis, v, new V())) : axis;      // along the wider side of the frame
+    return { direction: v, up, sun: angle(s, v) <= reach, moon: angle(moon, v) <= reach };
+  };
+  const both = view(unit(add(add(s, moon), scale(e, 1))), s);     // all three, if they fit
+  if (both.sun && both.moon && angle(e, both.direction) <= reach - earthR) return { position, fov, views: [both] };
+  const sunView = view(unit(add(e, s)), s);
+  const moonView = view(unit(add(e, moon)), moon);
+  return { position, fov, views: moonView.moon && angle(e, moonView.direction) <= reach - earthR ? [sunView, moonView] : [sunView] };
+}
+
 export async function mount(root, config) {
-  Object.assign(S, { ready: false, error: null, points: 0, frames: 0 });   // a fresh globe each time the page opens
+  Object.assign(S, { ready: false, error: null, points: 0, notable: 0, frames: 0, software: false, renderer: null,
+                     variant: null, phase: "loading", shownAt: null, moonFramed: null, sunFramed: null, sky: null });
   if (!hasWebGL()) { fail(root, "no WebGL"); return; }
+  const variant = new URLSearchParams(location.search).get("home") === "b" ? "b" : "a";
+  S.variant = variant;
+  const still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const holder = root.querySelector(".st-fp-canvas");
   const worker = new Worker(config.worker, { type: "module" });
-  let widget = null, timer = null, stopped = false, frame = 0, last = 0, seq = 0;
+  let widget = null, timer = null, hold = null, stopped = false, frame = 0, last = 0, seq = 0, onPositions = null;
   const stop = () => {
     if (stopped) return;
     stopped = true;
-    clearInterval(timer); cancelAnimationFrame(frame);
+    clearInterval(timer); clearTimeout(hold); cancelAnimationFrame(frame);
     worker.terminate();
     if (widget && !widget.isDestroyed()) widget.destroy();
   };
-  // the page goes (Dash swaps page-content): stop everything
   const gone = new MutationObserver(() => { if (!root.isConnected) { gone.disconnect(); stop(); } });
   gone.observe(document.body, { childList: true, subtree: true });
 
+  let ids = null;
   const ready = new Promise((resolve, reject) => {
     worker.onerror = (e) => reject(new Error(e.message || "worker error"));
     worker.onmessage = (e) => {
       const d = e.data;
-      if (d.type === "ready") resolve(d);
+      if (d.type === "meta") ids = d.ids;
+      else if (d.type === "ready") resolve(d);
       else if (d.type === "error") reject(new Error(d.error || "worker error"));
       else if (d.type === "positions" && d.id === seq && onPositions) onPositions(d.positions[0]);
     };
   });
-  let onPositions = null;
   const t0 = Date.now();
   worker.postMessage({ type: "init", data: config.data, satellite: config.satellite, filterSpec: config.filterSpec,
                        rules: config.specRules, spec: config.spec, first: { dates: [t0] } });
+  const sky = loadSky(config.sky).catch((e) => { S.skyError = String(e); return null; });
 
   try {
     const base = config.cesium;
@@ -94,7 +186,6 @@ export async function mount(root, config) {
     widget = new C.CesiumWidget(holder, {
       baseLayer: C.ImageryLayer.fromProviderAsync(C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl("Assets/Textures/NaturalEarthII"))),
       skyBox: false, creditContainer: document.createElement("div"), shouldAnimate: false, showRenderLoopErrors: false, msaaSamples: 1,
-      useBrowserRecommendedResolution: true,
     });
     const scene = widget.scene, camera = scene.camera;
     scene.requestRenderMode = true;
@@ -105,56 +196,124 @@ export async function mount(root, config) {
     const darken = (layer) => Object.assign(layer, EARTH_LOOK);
     for (let i = 0; i < scene.imageryLayers.length; i++) darken(scene.imageryLayers.get(i));
     scene.imageryLayers.layerAdded.addEventListener(darken);
-    widget.clock.currentTime = C.JulianDate.fromDate(new Date());
+    const when = C.JulianDate.fromDate(new Date());
+    widget.clock.currentTime = when;
     scene.globe.enableLighting = true;
     scene.globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13;
     scene.globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
-    try {
-      const small = Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
-      const face = (f) => `${SKY_URL}${small ? "nasa-1k" : "nasa-2k"}/${f}.jpg`;
-      scene.skyBox = new C.SkyBox({ sources: { positiveX: face("px"), negativeX: face("mx"), positiveY: face("py"), negativeY: face("my"), positiveZ: face("pz"), negativeZ: face("mz") } });
-      scene.sun = new C.Sun();
-      scene.postProcessStages.add(new C.PostProcessStage({ name: "sattrack_rim", fragmentShader: RIM_SHADER, uniforms: {
-        metresPerPixel: () => 2 * C.Cartesian3.magnitude(camera.positionWC) * Math.tan((camera.frustum.fovy || 1) / 2) / (scene.canvas.clientHeight || 1) } }));
-    } catch (e) { S.lookError = String(e); }
     S.renderer = (() => { try { const gl = scene.context._gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return null; } })();
     if (softwareRenderer(S.renderer)) { S.software = true; widget.resolutionScale = SOFTWARE_RESOLUTION_SCALE; scene.sunBloom = false; }
-    // no input at all: the globe is a picture of now that opens the tracker
-    const ctl = scene.screenSpaceCameraController;
-    ctl.enableInputs = false;
-    // the opening view: over the sunlit side (the longitude under the Sun now, so the Earth is lit, not night),
-    // far enough out to see the whole Earth with the ring of geostationary satellites at the edges
-    const now = new Date(), hours = now.getUTCHours() + now.getUTCMinutes() / 60;
-    const sunLon = ((((12 - hours) * 15) + 540) % 360) - 180;
-    camera.setView({ destination: C.Cartesian3.fromDegrees(sunLon - 25, 15, 2.0e7) });
+    try {
+      scene.sun = new C.Sun();
+      // the Moon in its true place, three times its true size so it can be seen (as on the tracker, owner 12 Dec 2026)
+      const r = C.Ellipsoid.MOON.radii;
+      scene.moon = new C.Moon({ textureUrl: config.sky + "moon.jpg", onlySunLighting: true, ellipsoid: new C.Ellipsoid(r.x * 3, r.y * 3, r.z * 3) });
+      try {
+        scene.moon._ellipsoidPrimitive.material = new C.Material({ fabric: {
+          uniforms: { image: config.sky + "moon.jpg" },
+          source: "czm_material czm_getMaterial(czm_materialInput materialInput) {\n" +
+                  "  czm_material material = czm_getDefaultMaterial(materialInput);\n" +
+                  "  vec3 c = texture(image, materialInput.st).rgb;\n" +
+                  "  material.diffuse = c; material.emission = c * 0.22; material.alpha = 1.0;\n" +
+                  "  return material;\n}" } });
+      } catch (e) { S.moonError = String(e); }
+      scene.moon.show = true;
+      scene.postProcessStages.add(new C.PostProcessStage({ name: "sattrack_rim", fragmentShader: RIM_SHADER, uniforms: {
+        metresPerPixel: () => 2 * C.Cartesian3.magnitude(camera.positionWC) * Math.tan((camera.frustum.fovy || 1) / 2) / (scene.canvas.clientHeight || 1) } }));
+      // City lights on the night side (the wide view looks at the night side). They flashed as the globe turned (owner,
+      // 17 Dec 2026): the lights picture is 2700 x 1350, not a power of two, so Cesium draws it without mipmaps
+      // (ImageryLayer._finalizeReprojectTexture mipmaps power-of-two textures only) and thousands of tiny bright points
+      // squeezed onto a globe a few hundred pixels wide sparkle on and off as it moves. Resampled here to 2048 x 1024,
+      // Cesium mipmaps it and the lights hold steady. (The tracker's copy has the same cause when its globe moves.)
+      resampledLights(config.lights + "phone.png").then((url) => {
+        if (stopped) return;
+        const lights = C.ImageryLayer.fromProviderAsync(C.SingleTileImageryProvider.fromUrl(url, { rectangle: C.Rectangle.MAX_VALUE }),
+                                                        { dayAlpha: 0, nightAlpha: 1 });
+        lights.readyEvent.addEventListener(() => { S.lights = "2048x1024"; scene.requestRender(); });
+        lights.errorEvent.addEventListener((e) => { S.lightsError = String(e); });
+        scene.imageryLayers.add(lights);
+        Object.assign(lights, LIGHTS_LOOK);
+        lights.brightness = LIGHTS_LOOK.brightness * nightLevel(0.75) / nightLevel(NIGHT_SHADE);
+      }, (e) => { S.lightsError = String(e); });
+    } catch (e) { S.lookError = String(e); }
+    scene.screenSpaceCameraController.enableInputs = false;   // a picture of now that opens the tracker
+
+    // ---- the opening view: the Sun's and Moon's places now, as Cesium draws them
+    const M = C.Transforms.computeIcrfToFixedMatrix(when) || C.Transforms.computeTemeToPseudoFixedMatrix(when);
+    const toFixed = (p) => C.Matrix3.multiplyByVector(M, p, new C.Cartesian3());
+    const sunF = toFixed(C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(when));
+    const moonF = toFixed(C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(when));
+    const unit = (v) => C.Cartesian3.normalize(v, new C.Cartesian3());
+    const frameWide = () => (holder.clientWidth || 1) >= (holder.clientHeight || 1);
+    const plan = revealPlan(C, unit(sunF), unit(moonF), frameWide());
+    camera.frustum.fov = plan.fov;
+    const revealFov = plan.fov / DEG;
+    const look = (v) => camera.setView({ destination: plan.position, orientation: { direction: v.direction, up: v.up } });
+    look(plan.views[0]);
+    S.views = plan.views.map((v) => ({ sun: v.sun, moon: v.moon }));
+    S.moonFramed = plan.views.some((v) => v.moon);
+    S.phiDeg = Math.acos(C.Cartesian3.dot(unit(sunF), unit(moonF))) / DEG;
+    // where the Sun and the Moon are on screen (pixels; null off screen or behind): for the browser checks
+    S.onScreen = () => {
+      const at = (p) => { const w = C.SceneTransforms.worldToWindowCoordinates(scene, p);
+        return w && w.x >= 0 && w.y >= 0 && w.x <= scene.canvas.clientWidth && w.y <= scene.canvas.clientHeight ? [Math.round(w.x), Math.round(w.y)] : null; };
+      const t = widget.clock.currentTime;
+      const m3 = C.Transforms.computeIcrfToFixedMatrix(t) || C.Transforms.computeTemeToPseudoFixedMatrix(t);
+      const f = (p) => C.Matrix3.multiplyByVector(m3, p, new C.Cartesian3());
+      return { sun: at(f(C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t))),
+               moon: at(f(C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t))),
+               earth: at(C.Cartesian3.ZERO), fovDeg: camera.frustum.fov / DEG };
+    };
     scene.postRender.addEventListener(() => { S.frames++; });
 
+    // ---- the points
     const points = scene.primitives.add(new C.PointPrimitiveCollection());
     const colour = C.Color.fromCssColorString(token("--st-payload", "#56B4E9"));
-    const edge = C.Color.fromCssColorString("#05070c").withAlpha(0.5);
+    const first = await ready;
+    if (stopped) return;
+    const notable = new Set(config.notable || []), sample = new Set(config.sample || []);
+    // smaller from the wide opening view, so the Earth itself shows among them
+    const shrink = new C.NearFarScalar(2.5e7, 1.0, 4.0e7, 0.7);
+    const drawn = [];   // [index in the dataset, point]
+    for (let i = 0; i < ids.length; i++) {
+      const isNotable = notable.has(ids[i]);
+      if (variant === "a" && !isNotable && !sample.has(ids[i])) continue;
+      // no outline ring on any point (owner, 17 Dec 2026: "why do some satellite dots have a white ring?"): in A every
+      // point is drawn alike; in B the notable ones are only a little larger and fully opaque among the faint rest
+      const style = variant === "a" ? { pixelSize: 2.5, color: colour.withAlpha(0.85), outlineWidth: 0 }
+        : isNotable ? { pixelSize: 3, color: colour, outlineWidth: 0 }
+        : { pixelSize: 1.5, color: colour.withAlpha(0.35), outlineWidth: 0 };
+      drawn.push([i, points.add({ show: false, scaleByDistance: shrink, ...style }), isNotable]);
+    }
     const place = (positions) => {
-      const n = positions.length / 3;
-      while (points.length < n) points.add({ pixelSize: 2.5, color: colour.withAlpha(0.85), outlineColor: edge, outlineWidth: 0 });
-      let shown = 0;
-      for (let i = 0; i < n; i++) {
-        const p = points.get(i), x = positions[3 * i];
-        if (Number.isNaN(x)) { p.show = false; continue; }
-        p.show = true; shown++;
+      let shown = 0, shownNotable = 0;
+      for (const [i, p, isNotable] of drawn) {
+        const x = positions[3 * i];
+        if (Number.isNaN(x) || x === undefined) { p.show = false; continue; }
+        p.show = true; shown++; if (isNotable) shownNotable++;
         p.position = new C.Cartesian3(x * 1000, positions[3 * i + 1] * 1000, positions[3 * i + 2] * 1000);
       }
-      S.points = shown;
+      S.points = shown; S.notable = shownNotable;
+      S.outlined = drawn.filter(([, q]) => q.show && q.outlineWidth > 0).length;   // 0: no ringed dots
       scene.requestRender();
     };
     onPositions = place;
-
-    const first = await ready;
-    if (stopped) return;
     place(first.first.positions[0]);
-    S.ready = true;
+
+    // ---- the sky, then show it
+    const loaded = await sky;
+    if (stopped) return;
+    try {
+      if (loaded) { scene.skyBox = new C.SkyBox({ sources: loaded.sources }); S.sky = loaded.folder; }
+    } catch (e) { S.skyError = String(e); }
+    scene.requestRender();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (stopped) return;
+    S.ready = true; S.phase = "reveal"; S.shownAt = performance.now();
+    S.camera = () => { const p = camera.positionWC, d = camera.directionWC; return [p.x, p.y, p.z, d.x, d.y, d.z]; };
     root.classList.add("is-ready");
 
-    // refresh while on screen and the tab is visible; turn slowly unless reduced motion is asked for
     let onScreen = true;
     new IntersectionObserver((es) => { onScreen = es.some((e) => e.isIntersecting); }).observe(root);
     timer = setInterval(() => {
@@ -162,16 +321,46 @@ export async function mount(root, config) {
       seq++;
       worker.postMessage({ type: "compute", id: seq, dates: [Date.now()] });
     }, REFRESH_MS);
-    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!still) {
-      const turn = (t) => {
-        if (stopped) return;
-        if (last && onScreen && !document.hidden) { camera.rotate(C.Cartesian3.UNIT_Z, -SPIN * Math.min(t - last, 100)); scene.requestRender(); }
-        last = t;
-        frame = requestAnimationFrame(turn);
-      };
+    if (still) { S.phase = "still"; return; }
+
+    // ---- after the wide view: a calm move to the sunlit side, the lens back to normal, then the slow turn
+    const now = new Date(), hours = now.getUTCHours() + now.getUTCMinutes() / 60;
+    const sunLon = ((((12 - hours) * 15) + 540) % 360) - 180;
+    const turn = (t) => {
+      if (stopped) return;
+      if (last && onScreen && !document.hidden) { camera.rotate(C.Cartesian3.UNIT_Z, -SPIN * Math.min(t - last, 100)); scene.requestRender(); }
+      last = t;
       frame = requestAnimationFrame(turn);
-    }
+    };
+    // ---- one slow move from the first frame: in towards the sunlit side, the view passing from the Sun to the Moon (when
+    // it is planned) on the way, the lens easing back to normal; then the slow turn
+    const V = C.Cartesian3, ease = (k) => 0.5 - 0.5 * Math.cos(Math.PI * k);   // slow start, slow end
+    const endPos = C.Cartesian3.fromDegrees(sunLon - 25, 15, LIT_HEIGHT);
+    const endDir = V.normalize(V.negate(endPos, new V()), new V());
+    const endUp = V.normalize(V.subtract(V.UNIT_Z, V.multiplyByScalar(endDir, V.dot(V.UNIT_Z, endDir), new V()), new V()), new V());
+    const end = { direction: endDir, up: endUp };
+    const views = [...plan.views, end];
+    const r0 = V.magnitude(plan.position), r1 = V.magnitude(endPos);
+    const p0 = V.normalize(plan.position, new V()), p1 = V.normalize(endPos, new V());
+    const blend = (a, b, k) => V.normalize(V.lerp(a, b, k, new V()), new V());
+    const start = performance.now();
+    S.phase = "moving";
+    const step = () => {
+      if (stopped) return;
+      const k = ease(Math.min(1, (performance.now() - start) / (MOVE_S * 1000)));
+      const pos = V.multiplyByScalar(blend(p0, p1, k), r0 + (r1 - r0) * k, new V());
+      // the look direction passes through each planned view in turn, evenly over the move
+      const span = k * (views.length - 1), i = Math.min(views.length - 2, Math.floor(span)), f = span - i;
+      const dir = blend(views[i].direction, views[i + 1].direction, f);
+      let up = blend(views[i].up, views[i + 1].up, f);
+      up = V.normalize(V.subtract(up, V.multiplyByScalar(dir, V.dot(up, dir), new V()), new V()), new V());
+      camera.frustum.fov = (revealFov + (VIEW_FOV - revealFov) * k) * DEG;
+      camera.setView({ destination: pos, orientation: { direction: dir, up } });
+      scene.requestRender();
+      if (k < 1) frame = requestAnimationFrame(step);
+      else { camera.frustum.fov = VIEW_FOV * DEG; S.phase = "turning"; frame = requestAnimationFrame(turn); }
+    };
+    frame = requestAnimationFrame(step);
   } catch (e) {
     stop();
     fail(root, e);

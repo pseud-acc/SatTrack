@@ -66,6 +66,12 @@ A new front page: the live globe beside a plain headline, with what is happening
   globe sits above the headline.
 - A "Right now" section shows one card per event feed with a fresh figure and a link: re-entries forecast to come
   down soon, or those that came down in the last 12 months. Each card's source and method is one tap away.
+- The globe shows working satellites in low Earth orbit and the geostationary belt, thinned so the Earth stays
+  visible. It opens close to the Earth, framing the Sun (and the Moon when it can) against the Milky Way, and moves
+  slowly in to the sunlit side from the first moment; with reduced motion turned on it stays still. It loads after the
+  rest of the page, so the text comes first.
+- "Explore by kind": picture tiles for space stations, Starlink, navigation, weather, Earth pictures and science
+  satellites, each opening the tracker showing just that kind.
 - "Four ways in" (track, follow events, explore, plan a sighting) and the sources and credits close the page.
 
 ## [2.5.1] - 2026-12-16
