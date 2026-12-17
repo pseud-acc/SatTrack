@@ -98,8 +98,9 @@ and 3.68 GB.
 | Objects a month | Jan 1,027, Feb 933, Mar 849, Apr 742, May 633, Jun 557, Jul 452, Aug 352, Sep 255, Oct 158, Nov 67 (falling as objects come down) |
 | Overlap with the 16 Dec fill | no object in both (checked on the written files) |
 
-1,039 of the 1,114 objects also have archive history from the complement backfill; the rest have no 2004–2025 sets
-in the yearly files (launched and came down within 2026).
+1,039 of the 1,114 objects also have archive history from the complement backfill; the other 75 have no sets in the yearly
+files: by GCAT's launch dates 61 were launched in 2026, 12 in 2025 (catalogued too late for the 2025 file, presumably;
+not checked), 1 in 2024 and 1 in 2023 (not investigated).
 
 Tests: `pipeline/ingestion/tests/test_orbit_backfill.py` (complement, scope option, restart refusal) and
 `test_satchecker_fill.py` (list scope, empty or bad list).
