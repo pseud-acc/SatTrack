@@ -46,7 +46,7 @@ const COLOUR_BY = {
   status: { title: "status" },
   type: { title: "type", values: [["PAYLOAD", "Payloads", ["--st-payload", "#56b4e9"]],
                                   ["ROCKET BODY", "Rocket bodies", ["--st-rocket", "#e69f00"]],
-                                  ["DEBRIS", "Debris", ["--st-debris", "#cc79a7"]]] },
+                                  ["DEBRIS", "Debris", ["--st-debris", "#a78bfa"]]] },
   orbit: { title: "orbit", field: "orbit_class", values: [["LEO", "LEO", CAT[0]], ["MEO", "MEO", CAT[1]],
            ["GSO", "GSO", CAT[5]], ["GEO", "GEO", CAT[2]], ["VHEO", "VHEO", CAT[4]]], missing: "No orbit class" },
   owner: { title: "owner", field: "owner_country", ranked: true, other: "Other owners",

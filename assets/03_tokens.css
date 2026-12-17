@@ -68,10 +68,10 @@
   --st-warn: #f2c46b;
   --st-error: #ff7a7a;
 
-  /* Data colours (D-017, Okabe-Ito): the same in every theme */
+  /* Data colours (D-017, Okabe-Ito; debris violet since D-100, owner 17 Dec 2026): the same in every theme */
   --st-payload: #56B4E9;
   --st-rocket: #E69F00;
-  --st-debris: #CC79A7;
+  --st-debris: #A78BFA;
 
   /* Status colouring, the globe's default (owner, 24 Nov 2026; roadmap 3.3): soft red / grey, no teal on the globe,
      points drawn without a dark outline */
@@ -88,7 +88,7 @@
   --st-cat-6: #CC79A7;       /* pink */
   --st-cat-other: #5B6B85;   /* the rest */
   /* How objects came down (Re-entries, D-075): a palette of its own, clear of the type colours (owner, 5 Dec 2026) */
-  --st-how-re: #A78BFA;      /* violet: re-entered */
+  --st-how-re: #CC79A7;      /* pink: re-entered (violet until D-100 gave violet to debris) */
   --st-how-la: #4CC38A;      /* green: landed */
   --st-how-de: #E6D55C;      /* yellow: deorbited */
   --st-how-fl: #E8564A;      /* red: failed landing */
