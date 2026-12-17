@@ -127,8 +127,15 @@ def test_how_colours_are_not_type_colours():
 
 
 def test_data_colours_are_d017s():
+    """D-017's Okabe-Ito payload and rocket colours; debris violet since D-100 (owner, 17 Dec 2026)."""
     t = tokens()
-    assert (t["--st-payload"], t["--st-rocket"], t["--st-debris"]) == ("#56B4E9", "#E69F00", "#CC79A7")
+    assert (t["--st-payload"], t["--st-rocket"], t["--st-debris"]) == ("#56B4E9", "#E69F00", "#A78BFA")
+
+
+def test_reentered_took_pink_when_debris_took_violet():
+    """D-100: the owner's swap keeps the ways of coming down clear of the type colours (D-075's rule)."""
+    t = tokens()
+    assert t["--st-how-re"] == "#CC79A7" and t["--st-how-re"] != t["--st-debris"]
 
 
 # ---- step 4: the app's own code takes colours from the tokens ----------------------------------------------------

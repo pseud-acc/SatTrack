@@ -1,6 +1,6 @@
 # D-017 Colour by object type, with a "Colour by" menu
 
-**Status:** Accepted · **Date:** 2026-11-22 · **PRs:** #68 · **Default superseded by D-050** (colour by status)
+**Status:** Accepted · **Date:** 2026-11-22 · **PRs:** #68 · **Default superseded by D-050** (colour by status) · **Debris colour superseded by D-100** (violet `#A78BFA`, 17 Dec 2026)
 **Component:** the viewer · **Tier:** light
 
 ## Context

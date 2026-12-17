@@ -372,7 +372,7 @@ junk mode" switch turns both on. UNKNOWN stays hidden (D-011).
 first view. It also lightens first render on phones.
 
 ## D-017 Colour by object type, with a "Colour by" menu
-**Status:** Accepted, 2026-11-22 (plan 3.1). **Component:** the viewer.
+**Status:** Accepted, 2026-11-22 (plan 3.1); debris colour superseded by D-100 (17 Dec 2026). **Component:** the viewer.
 
 **Decision.** Points are coloured by type by default, matching the D-016 toggles. A menu switches to orbit class,
 status, owner or constellation (D-026), with a legend that follows it.
@@ -2184,9 +2184,9 @@ on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
 ## D-100 Debris colour: violet across the site, and what re-entered takes instead
-**Status:** Proposed, 2026-12-17. **Component:** data colours (`assets/03_tokens.css`), tracker, re-entry views, close
+**Status:** Accepted, 2026-12-17 (owner chose option 1, the swap); supersedes D-017's debris colour and D-075's re-entered colour. **Component:** data colours (`assets/03_tokens.css`), tracker, re-entry views, close
 passes. Record: [D-100](decisions/D-100-debris-colour-violet.md).
 
 The owner chose violet `#A78BFA` for debris (17 Dec 2026), which is already re-entered's colour (`--st-how-re`, D-075,
 whose owner rule keeps ways of coming down clear of type colours). Recommended: swap, so debris takes violet and
-re-entered takes pink `#CC79A7`. Awaiting the owner's pick; no colours change in this PR yet.
+re-entered takes pink `#CC79A7`. The owner chose the swap on 17 Dec 2026; this PR makes it.

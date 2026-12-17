@@ -67,7 +67,7 @@ const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAY = 864e5;
 const TYPE = { P: ["Payload", "Payloads", "--st-payload", "#56B4E9"], R: ["Rocket body", "Rocket bodies", "--st-rocket", "#E69F00"],
-               D: ["Debris", "Debris", "--st-debris", "#CC79A7"] };
+               D: ["Debris", "Debris", "--st-debris", "#A78BFA"] };
 const HOW = { R: ["Re-entered", "#b9c6d6"], D: ["Deorbited", "#E69F00"], L: ["Landed", "#F0E442"] };
 const S0 = window.sattrackReentryGlobe = { ready: false, error: null, marks: 0, shown: 0, selected: null };
 
