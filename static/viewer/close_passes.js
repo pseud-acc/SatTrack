@@ -180,11 +180,17 @@ function errOf(o, hgt) {
   if (o.type === "P" || o.type === "R") return hgt < 450 ? ERR.lowI : hgt < 650 ? ERR.midI : hgt < 2000 ? ERR.hiI : null;
   return null;
 }
+// Orbital speed (km/s) at the closest moment: the speed in space, not over the turning ground, so the Earth's turning
+// is added back to the Earth-fixed velocity (v + omega x r)
+function orbitalSpeed(r, v) {
+  if (!r || !v) return null;
+  return Math.hypot(v[0] - OMEGA * r[1], v[1] + OMEGA * r[0], v[2]);
+}
 function objOf(r) {
   const name = r.object_name || `NORAD ${r.satcat_id}`;
   return { id: r.satcat_id, name, nice: niceName(name), type: TYPE[(r.object_type || "").toUpperCase()] || "?", active: r.operational_status === "Active",
     status: r.operational_status, owner: r.owner_country, operator: r.operator_group_name, constellation: r.satellite_constellation_name,
-    station: r.flag_space_station === 1, launch: r.launch_year, starlink: r.satellite_constellation_name === "Starlink" || /^STARLINK/.test(name),
+    station: r.flag_space_station === 1, launch: r.launch_year, orbit: r.orbit_class || null, speed: orbitalSpeed(r.position_ecef_km, r.velocity_ecef_km_s), starlink: r.satellite_constellation_name === "Starlink" || /^STARLINK/.test(name),
     h: r.height_km, lat: r.latitude, lon: r.longitude, az: r.ground_heading_deg, age: r.set_age_h, pos: r.position_ecef_km, vel: r.velocity_ecef_km_s };
 }
 
@@ -222,6 +228,9 @@ export async function mount(root) {
   } catch (e) { S0.error = String(e); if (wait) wait.textContent = "The close passes could not be loaded."; return; }
   const landHolder = root.querySelector("#cp-land");
   const LAND = landHolder ? JSON.parse(landHolder.textContent) : [];
+  const orbitsHolder = root.querySelector("#cp-orbits");   // the orbit classes' full names, as the tracker shows them
+  const ORBITS = orbitsHolder ? JSON.parse(orbitsHolder.textContent) : { names: {}, old: {} };
+  const orbitTxt = (code) => { if (!code) return "Orbit not known"; const c = ORBITS.old[code] || code, n = ORBITS.names[c]; return n ? `${n} (${c})` : c; };
   let TEX = null;   // the Earth picture, once loaded (earthTexture)
   let SKY = null, LIGHTS = null;   // the replay's sky and city lights, once loaded (skyTexture, lightsTexture)
   if (wait) wait.remove();
@@ -331,6 +340,7 @@ export async function mount(root) {
     const one = (o, k) => h("div", { class: "x-cp-obj" },
       h("p", { class: "x-cp-oname" }, h("i", { class: "x-cp-dot", style: `background:${COL[k]}` }), h("a", { href: `/satellite/${o.id}`, text: o.nice })),
       h("p", { class: "x-cp-obasic", text: `${typeTxt(o)} · ${n0(o.h)} km up` }),
+      h("p", { class: "x-cp-oorbit", text: `${orbitTxt(o.orbit)}${o.speed ? ` · ${o.speed.toFixed(2)} km/s` : ""}` }),
       ...(st.more ? [h("dl", { class: "x-cp-odl" },
         h("dt", { text: "Owner or operator" }), h("dd", { text: o.operator || o.owner || "Not known" }),
         h("dt", { text: "Status" }), h("dd", { text: statusTxt(o) }),
@@ -419,7 +429,7 @@ export async function mount(root) {
   lightsTexture().then((tx) => { LIGHTS = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the city lights for the replay did not load", e));
   update();
   S0.ready = true;
-  Object.assign(S0, { selectIndex: (i) => select(PASSES[i] || null), rows: () => S0.shown, replay: RP,
+  Object.assign(S0, { selectIndex: (i) => select(PASSES[i] || null), passInfo: (i) => (PASSES[i] ? { tca: PASSES[i].tca, vrel: PASSES[i].vrel } : null), rows: () => S0.shown, replay: RP,
     setFilter: (g, k, on) => { const inp = drawer.hidden ? null : drawer.querySelector(`fieldset[data-g="${g}"] input[data-k="${k}"]`); if (on === undefined) on = !st.f[g].has(k); if (on) st.f[g].add(k); else st.f[g].delete(k); update(); return !!inp; } });
 
   /* ================================================================ the Cesium globe with the crossing lines */
@@ -689,7 +699,7 @@ export async function mount(root) {
       g.font = `400 12px ${token("--st-font", "sans-serif")}`;
       const tw = Math.ceil(g.measureText(text).width) + 6, th = 16, upA = A[1] <= B[1], U = upA ? A : B, segU = upA ? segA : segB, fU = upA ? cg.pa : cg.pb;
       const T1 = prj(c, fU(0.15)), T0 = prj(c, fU(-0.15)); let tx = T1[0] - T0[0], ty = T1[1] - T0[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; if (tx < 0) { tx = -tx; ty = -ty; }
-      const segs = [...segA, ...segB, ...segG], dots = [A, B].map((s) => ({ x: s[0] - 7, y: s[1] - 7, w: 14, h: 14 })), corner = { x: 0, y: 0, w: 140, h: 56 };
+      const segs = [...segA, ...segB, ...segG], dots = [A, B].map((s) => ({ x: s[0] - 7, y: s[1] - 7, w: 14, h: 14 })), corner = { x: 0, y: 0, w: 150, h: 74 };
       const yOn = (x) => { let best = null; for (const [x1, y1, x2, y2] of segU) if (x1 !== x2 && (x1 - x) * (x2 - x) <= 0) { const y = y1 + (y2 - y1) * (x - x1) / (x2 - x1); if (best === null || y < best) best = y; } return best; };
       const ok = (bx) => { if (bx.x < 4 || bx.x + bx.w > W - 4 || bx.y < 4 || bx.y + bx.h > H - 4 || boxesMeet(bx, corner) || dots.some((d) => boxesMeet(bx, d))) return false;
         const pad = { x: bx.x - 2, y: bx.y - 2, w: bx.w + 4, h: bx.h + 4 }; if (segs.some((s) => segHitsBox(s[0], s[1], s[2], s[3], pad))) return false;
@@ -741,6 +751,8 @@ export async function mount(root) {
       txt(g, playing ? (slow ? "▶ SLOW" : "▶ PLAY") : "❚❚ PAUSE", 10, 14, { mono: true, size: 11, color: "#eef2f6", alpha: 0.85 });
       txt(g, `T${t < 0 ? "−" : "+"}${at.toFixed(3)} s`, 10, 30, { mono: true, size: 12, color: "#eef2f6" });
       txt(g, `D ${kmTxt(gap)}`, 10, 46, { mono: true, size: 12, color: cl("gap") });
+      // how fast they meet (owner, 16 Dec 2026: "the relative velocity of the objects should be a prominent detail")
+      if (p.vrel) txt(g, `Vrel ${p.vrel.toFixed(2)} km/s`, 10, 64, { mono: true, size: 13, w: 600, color: "#eef2f6" });
       el.dispatchEvent(new CustomEvent("cptick"));
     }
     let dq = 0; const redraw = () => { if (!dq) dq = requestAnimationFrame(() => { dq = 0; draw(); }); };
@@ -760,12 +772,12 @@ export async function mount(root) {
     const show = (p2) => { stop(); p = p2; cg = encounter(p); t = 0; bgKey = "";
       Dnear = Math.max(0.25, Math.min(70, p.miss * 5.5)); viewPending = true;
       Tp = 3; let acc = 0; const n = 300; for (let i = 0; i < n; i++) acc += p.miss / cg.d(-Tp + 2 * Tp * (i + 0.5) / n) * (2 * Tp / n); r0 = Math.min(1, acc / 9);   // slow motion: the whole pass takes about 9 s, slowest at the closest moment
-      cv.setAttribute("aria-label", `Replay: ${p.A} and ${p.B} at their closest approach, ${kmTxt(p.miss)} apart, to scale with the Earth and its horizon behind. Drag or use the arrow keys to turn the view; Space plays or pauses.`);
+      cv.setAttribute("aria-label", `Replay: ${p.A} and ${p.B} at their closest approach, ${kmTxt(p.miss)} apart, meeting at ${p.vrel ? p.vrel.toFixed(2) : "?"} km/s, to scale with the Earth and its horizon behind. Drag or use the arrow keys to turn the view; Space plays or pauses.`);
       redraw(); };
     const refresh = () => { bgKey = ""; if (p) redraw(); };
     return { el, show, play, stop, refresh, setSlow: (v) => { slow = v; redraw(); },
       reset: () => { stop(); yaw = yaw0; pitch = pitch0; set(0); live.textContent = "Replay reset"; },
       get playing() { return playing; },
-      state: () => ({ t, playing, slow, d0: p ? cg.d(0) : null, yaw, pitch, earth: !!TEX, shown: p ? p.i : null, label: lab, look: S0.replayLook || null }) };
+      state: () => ({ t, playing, slow, d0: p ? cg.d(0) : null, yaw, pitch, earth: !!TEX, shown: p ? p.i : null, vrel: p ? p.vrel : null, label: lab, look: S0.replayLook || null }) };
   }
 }

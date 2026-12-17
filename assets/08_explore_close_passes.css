@@ -103,7 +103,7 @@
 .x-cp-oname a { color: var(--st-fg); text-decoration: underline; text-decoration-color: var(--st-control); text-underline-offset: 3px; overflow-wrap: anywhere; }
 .x-cp-oname a:hover { color: var(--st-link-hover); }
 .x-cp-dot { display: inline-block; width: 9px; height: 9px; border-radius: 999px; margin-right: 6px; flex: none; box-shadow: 0 0 0 1px var(--st-swatch-ring); }
-.x-cp-obasic { color: var(--st-muted); font-size: 13px; }
+.x-cp-obasic, .x-cp-oorbit { color: var(--st-muted); font-size: 13px; }
 .x-cp-odl { margin: 4px 0 0; display: grid; font-size: var(--st-fs-xs); }
 .x-cp-odl dt { color: var(--st-muted); font-weight: var(--st-fw); margin-top: 3px; }
 .x-cp-odl dd { margin: 0; }

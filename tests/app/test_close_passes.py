@@ -69,3 +69,18 @@ def test_the_land_outline_comes_from_the_world_file():
     topo = {"transform": {"scale": [1, 1], "translate": [0, 0]}, "arcs": [[[0, 0], [10, 0], [0, 10], [-10, 0], [0, -10]]],
             "objects": {"countries": {"geometries": [{"type": "Polygon", "arcs": [[0]]}]}}}
     assert land_rings(topo) == [[[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]]]
+
+
+def test_the_page_names_the_orbit_classes_and_explains_the_speeds(client):
+    text = client.get("/explore/fragment/close-passes").get_data(as_text=True)
+    orbits = json.loads(re.search(r'<script type="application/json" id="cp-orbits">(.*?)</script>', text, re.S).group(1))
+    assert orbits["names"] == {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+                               "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
+    assert orbits["old"] == {"HEO": "VHEO"}
+    assert "Speeds and orbits." in text and "Vrel" in text
+
+
+def test_every_object_in_the_sample_has_an_orbit_class_key():
+    for r in doc()["records"]:
+        for o in (r["a"], r["b"]):
+            assert "orbit_class" in o and o["orbit_class"] in (None, "LEO", "MEO", "GSO", "GEO", "VHEO", "HEO")

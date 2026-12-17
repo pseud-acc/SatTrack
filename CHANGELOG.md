@@ -65,7 +65,9 @@ version is deployed.
   uncertainty), and the filters in use show under the picture. Tapping a pass opens one card: the distance and the
   full date and time, both objects side by side, the uncertainty in metres or kilometres, and a to-scale replay of the
   closest approach with slow motion, over the stars and with city lights on the night side; the closest distance is
-  labelled in white just above the upper path, clear of the lines. The table below is split into satellite × satellite, satellite × debris and
+  labelled in white just above the upper path, clear of the lines, and the speed at which they pass each other (Vrel)
+  is shown in the replay's corner. Each object's details give its orbit class (the tracker's) and its speed in space.
+  The table below is split into satellite × satellite, satellite × debris and
   debris × debris. Screening only, not collision predictions. The page appears only when the pipeline publishes the
   close-pass data, which waits for the owner's close-approach decisions (D-097, proposed).
 

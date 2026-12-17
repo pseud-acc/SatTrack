@@ -369,3 +369,42 @@ def test_the_globe_and_the_replay_have_the_trackers_sky_sun_and_city_lights(page
         pytest.skip("no pass on the night side in the sample")
     assert lit["lit"] > 0, lit
     assert page.errors == []
+
+
+ORBIT_NAME = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+              "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
+EARTH_TURN = 7.292115e-5          # rad/s
+
+
+def test_the_card_gives_each_objects_orbit_and_speed_and_the_replay_how_fast_they_meet(page, base_url):
+    """Orbital speed |v + omega x r| and the relative speed |v_a - v_b| at the closest moment, worked out here with numpy
+    from the dataset's state vectors; the orbit class's name written out here as the tracker shows it."""
+    import numpy as np
+    d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
+    objs = {}
+    for r in d["records"]:
+        for o in (r["a"], r["b"]):
+            rr, vv = np.array(o["position_ecef_km"]), np.array(o["velocity_ecef_km_s"])
+            objs[(r["closest_utc"], o["satcat_id"])] = (o["orbit_class"], float(np.linalg.norm(vv + np.cross([0, 0, EARTH_TURN], rr))))
+    rel = {(r["closest_utc"], frozenset((r["a"]["satcat_id"], r["b"]["satcat_id"]))):
+           float(np.linalg.norm(np.array(r["a"]["velocity_ecef_km_s"]) - np.array(r["b"]["velocity_ecef_km_s"]))) for r in d["records"]}
+    open_page(page, base_url)
+    rows = page.locator(".x-cp-row")
+    for i in range(min(rows.count(), 6)):
+        rows.nth(i).click()
+        page.wait_for_function("() => { const S = window.sattrackClosePasses, s = S.replay.state(); return s.d0 !== null && s.shown === S.selected; }", timeout=TIMEOUT)
+        sel = page.evaluate("() => { const S = window.sattrackClosePasses, i = S.selected; return S.passInfo ? S.passInfo(i) : null; }")
+        tca, ids = sel["tca"], []
+        for o in page.locator(".x-cp-card .x-cp-obj").all():
+            sid = int(o.locator(".x-cp-oname a").get_attribute("href").rsplit("/", 1)[1]); ids.append(sid)
+            cls, speed = objs[(tca, sid)]
+            line = o.locator(".x-cp-oorbit").inner_text()
+            name, shown = line.split(" · ")
+            assert name == f"{ORBIT_NAME[cls]} ({cls})"
+            assert abs(float(shown.replace(" km/s", "")) - speed) <= 0.006
+            assert 6.5 < speed < 8.2                      # low Earth orbit speeds, as a sanity check of the frame
+        want = rel[(tca, frozenset(ids))]
+        vrel = page.evaluate("window.sattrackClosePasses.replay.state().vrel")
+        assert abs(vrel - want) <= 0.002                  # the stored figure agrees with the state vectors
+        assert f"meeting at {vrel:.2f} km/s" in page.locator(".x-cp-replay canvas").get_attribute("aria-label")
+    assert page.errors == []

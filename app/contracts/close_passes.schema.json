@@ -129,6 +129,7 @@
               "satellite_constellation_name",
               "flag_space_station",
               "launch_year",
+              "orbit_class",
               "epoch",
               "set_age_h",
               "height_km",
@@ -197,6 +198,13 @@
                   "integer",
                   "null"
                 ]
+              },
+              "orbit_class": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries."
               },
               "epoch": {
                 "type": "string",
@@ -259,6 +267,7 @@
               "satellite_constellation_name",
               "flag_space_station",
               "launch_year",
+              "orbit_class",
               "epoch",
               "set_age_h",
               "height_km",
@@ -327,6 +336,13 @@
                   "integer",
                   "null"
                 ]
+              },
+              "orbit_class": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries."
               },
               "epoch": {
                 "type": "string",

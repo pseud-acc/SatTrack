@@ -15,6 +15,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from app.helper.helper__app_data import OLD_ORBIT_CODES, ORBIT_NAMES
+
 esc = html.escape
 SLOT = 'data-cesium=""'          # filled per request with the self-hosted Cesium's address (run_app.py)
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
@@ -73,20 +75,24 @@ def page(doc, topo=None):
     every = doc.get("scope", "working") == "all"
     land = json.dumps(land_rings(topo), separators=(",", ":")).replace("</", "<\\/")
     cite = " · ".join(esc(a) for a in doc.get("attribution") or [])
+    # the orbit classes' full names, as the tracker's orbit filter shows them (NASA Earth Observatory's names, GCAT's
+    # classes; app/helper/helper__app_data.py), with the code from before D-067 read as its new one
+    orbits = json.dumps({"names": ORBIT_NAMES, "old": OLD_ORBIT_CODES}, separators=(",", ":")).replace("</", "<\\/")
     return ('<div class="x-frame"><div class="x-page x-cp-page">'
             '<div class="x-crumbs">Events <span>/</span> Close passes</div>'
             '<h1 class="x-ptitle">Close passes</h1>'
             f'<p class="x-plede x-cp-lede">{n:,} passes within {esc(thr_txt)} in the {hours:g} hour{"" if hours == 1 else "s"} from '
             f"{esc(_when(doc['window_start']))}. Screening of public element sets, not collision predictions.</p>"
             f'<div class="x-cp-ev" id="cp-ev" {SLOT}><div class="x-cp-wait">Loading the close passes…</div>'
-            f'<script type="application/json" id="cp-land">{land}</script></div>'
+            f'<script type="application/json" id="cp-land">{land}</script>'
+            f'<script type="application/json" id="cp-orbits">{orbits}</script></div>'
             '<details class="x-cp-about" id="cp-about"><summary><b>How this is worked out, and the sources</b></summary><div class="x-cp-in">'
             '<p class="x-cp-warn"><b>Screening only, not collision predictions.</b> Public element sets must not be used for '
             "conjunction (collision) assessment. A day or two ahead, a position predicted from one is typically off by "
             "hundreds of metres to tens of kilometres, depending on the object, so a predicted distance under a kilometre "
             "can really be much larger, or smaller. Satellite operators get better data and can move their satellites.</p>"
             "<p><b>The crossing lines.</b> Each line lies along one object's direction of travel over the ground at the "
-            "closest moment: blue for a satellite, white for debris or a rocket body. A wide cross is a near head-on "
+            "closest moment, in the tracker's colours for its type (satellite, rocket body, debris). A wide cross is a near head-on "
             "meeting; a narrow one is one object catching the other up. Past passes are faded: they are our last "
             "prediction before the moment, not a measurement.</p>"
             "<p><b>How it is worked out.</b> Every object in low Earth orbit is moved forward with SGP4, the model its element "
@@ -95,6 +101,10 @@ def page(doc, topo=None):
             "two members of the same constellation"
             + (". Every kind of object is screened, debris against debris too." if every else ", and passes need at least one working satellite.")
             + "</p>"
+            "<p><b>Speeds and orbits.</b> Vrel, in the replay's corner, is how fast the two objects pass each other at the "
+            "closest moment. Each object's speed is its speed in space at that moment (its Earth-fixed velocity with the "
+            "Earth's turning added back). Its orbit class is the tracker's: SatTrack sets it from the Space-Track period, "
+            "inclination and eccentricity with GCAT's boundaries, named as NASA Earth Observatory names them.</p>"
             "<p><b>Uncertainty.</b> Each pass gives the two predictions' typical errors combined at right angles, from "
             "SatTrack's own measurement of how far 2025's public element sets were out a day or two ahead, by kind of "
             "object and height. It is a typical value, not a limit, and not a chance of a collision. The filter's ranges "

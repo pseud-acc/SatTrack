@@ -159,3 +159,13 @@ def test_a_window_with_no_usable_element_sets_gives_no_passes():
     from datetime import datetime, timezone
     old = {"satcat_id": 1, "epoch": "2000-01-01T00:00:00", "mean_motion": 15.5, "eccentricity": 0.001}
     assert screen_mod.screen([old, dict(old, satcat_id=2)], datetime(2026, 12, 15, tzinfo=timezone.utc), 0.01, log=lambda *a: None) == ([], 0)
+
+
+def test_each_object_carries_its_orbit_class_from_the_objects_dataset():
+    r, v = np.array([6771.0, 0.0, 0.0]), np.array([0.0, 1.0, 7.5])
+    rec = {"satcat_id": 1, "object_name": "X", "object_type": "PAYLOAD", "operational_status": "Active", "owner_country": None,
+           "operator_group_name": None, "satellite_constellation_name": None, "flag_space_station": 0, "launch_year": 2020,
+           "orbit_class": "LEO", "epoch": "2026-12-14T00:00:00"}
+    when = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    assert screen_mod._obj(rec, r, v, when)["orbit_class"] == "LEO"
+    assert screen_mod._obj({**rec, "orbit_class": None}, r, v, when)["orbit_class"] is None

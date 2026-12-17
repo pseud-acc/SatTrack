@@ -278,6 +278,7 @@ def _obj(r, re, ve, when):
             "operator_group_name": r.get("operator_group_name"),
             "satellite_constellation_name": r.get("satellite_constellation_name"),
             "flag_space_station": int(r.get("flag_space_station") or 0), "launch_year": r.get("launch_year"),
+            "orbit_class": r.get("orbit_class"),
             "epoch": r["epoch"][:19] + "Z", "set_age_h": round(age_h, 1), "height_km": round(hgt, 2),
             "latitude": round(lat, 3), "longitude": round(lon, 3), "ground_heading_deg": round(heading, 1) % 360.0,
             "position_ecef_km": [round(float(x), 4) for x in re], "velocity_ecef_km_s": [round(float(x), 6) for x in ve]}
