@@ -1,6 +1,6 @@
 # D-102 How orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
 
-**Status:** Proposed; decision 1 (frozen per-object files plus recent blocks, option A (ii)) decided by the owner on 17 Dec 2026; decisions 2 to 5 still Proposed · **Date:** 2026-12-17 · **PRs:** #189
+**Status:** Accepted (owner, 17 Dec 2026: decisions 1 to 5 below). The widened backfill it needs (decision 3) is planned below and waits on the owner's approvals · **Date:** 2026-12-17 · **PRs:** #189
 **Component:** pipeline export (a new history export step and a manoeuvre step after the run's capture), the private
 bucket's `app/` prefix, the app's data routes (`app/core/data_files.py`) and data loading (`app/core/state.py`)
 · **Tier:** full (hard to reverse: a new published file layout under `app/`, a new contract, and how the app's memory
@@ -180,17 +180,73 @@ their whole event list.
 - History is wanted for objects that re-entered before the backfill's scope date: widen the backfill first (D-087).
 - A move to a larger dyno or a CDN (D-012) for other reasons: compare option E.
 
-## For the owner to decide
-1. **Decided 17 Dec 2026 (owner):** A (ii), frozen per-object files plus recent blocks. Rejected: A (i), rewriting each
-   object's whole file every run (about 4 million PUTs and 70 GB of old versions a month).
-2. **Full daily detail in each file (recommended) or thinned.** Full detail is lossless, at 17.8 KB on average and
-   48 KB at most.
-3. **History only for the backfill's scope** (objects in orbit at 27 Nov 2026, plus new launches as they appear).
-   Re-entered objects get no history page unless the backfill is widened.
-4. **Cache cap:** 8 MB per worker (recommended), which leaves about 45 MB of headroom.
-5. **Manoeuvre events:** the step uses D-092 as accepted after the #170 re-run; nothing is published until the
-   thresholds are accepted.
+## Owner's decisions (17 Dec 2026)
+1. **Frozen per-object files plus recent blocks** (option A (ii)). Rejected: A (i), rewriting each object's whole file
+   every run (about 4 million PUTs and 70 GB of old versions a month).
+2. **Full daily detail in each file**, not thinned. The browser thins for drawing.
+3. **Widen coverage before launch: re-entered objects get history too.** The store's scope today is objects in orbit
+   at the 27 Nov 2026 landing. The plan is below.
+4. **An 8 MB cache per worker.**
+5. **Manoeuvres publish only once D-092 is accepted.** The owner has accepted it, pending an ISS sanity check in #170.
+   The step stays off until #170 merges.
+
+## Plan: widen the store to re-entered objects (decision 3)
+**Feasibility: yes, with no new download and no Space-Track request.**
+
+- **The archive is still here.** Space-Track's yearly `gp_history` files that the owner downloaded on 12 to 13 Dec
+  2026 are still on the laptop at `Development/SatTrack_dev/space-track_gp-history/`: `TLEs.zip` (5.2 GB, the years
+  up to 2003), `tle2004_1of8` to `8of8`, and `tle2005` to `tle2025`. That's 17 GB with its `SHA256SUMS`, the copy
+  the 13 Dec run read.
+  - The untouched copy should also be in S3 at `source_archive/spacetrack_gp_history/` (D-087). That wasn't checked
+    on 17 Dec, because the admin SSO session had expired.
+- **Space-Track's rules.** The API class `gp_history` allows "1 / lifetime" per object, and "once you download an
+  object's history, you need to store it on your own" (quoted in D-087). The stored copy is what that asks for.
+  - D-087 chose the yearly files partly because "one stored copy covers every scope below, so scope can be widened
+    later without downloading again".
+  - Re-reading the stored copy is not a new download. **No re-download is needed or planned**, and none should be
+    made without the owner.
+- **How the 13 Dec run scoped objects** (`pipeline/ingestion/sattrack_ingest/orbit_backfill.py`, PR #161):
+  - `--in-orbit-from` read the 27 Nov 2026 GP landing: 32,631 objects without a decay date.
+  - Analyst objects, NORAD 80000 to 89999, were always left out (D-087 decision 14: their numbers are reused).
+  - The script also has `--all-objects`.
+  - The run's report (`_reports/backfill-gp_history-2026-12-13.json`): 231,799,298 element sets parsed; 177,722,964
+    in scope; 123,734 analyst sets left out; 164,546,557 rows written after de-duplication; 28,128 objects; 11.17 GB
+    in 801 files; 6,044 s in its last session at a 691 MB peak (two DuckDB threads, 512 MB limit).
+- **What widening adds (estimates from that report and GCAT's catalogue in the same landing file):**
+  - **Element sets:** about 54 million more parsed (231.8M − 177.7M − 0.12M). At the run's de-duplication ratio (0.926)
+    that's about 50 million rows.
+  - **Objects:** GCAT lists 33,228 numbered, non-analyst objects with status re-entered (36,426 with any end date),
+    so roughly 30,000 to 36,000 more objects.
+  - **Size:** about 3.4 GB at the run's 68 bytes a row; the store would grow from 12.3 GB to about 15.7 GB in S3.
+  - **Run time:** two to three hours on the laptop, because every source file is parsed again (scope is applied while
+    parsing). Peak memory as before, about 0.7 GB.
+- **Script change needed (small, in a PR):** a complement scope, `--exclude-scope-from <landing>`. It keeps every
+  non-analyst object **not** in the 27 Nov scope, so the new run writes only the objects the store lacks. Re-running
+  with `--all-objects` would duplicate the 164.5 million rows already kept.
+  - New files go under the same prefix with a new run id (`backfill-gp_history-<date>-reentered`). The store stays
+    write-once.
+  - Tests: the scope hash, the complement, and that no key in the new run is already in the store.
+- **Credit and provenance:** unchanged. These are the same Space-Track files under the same terms (basic SSA data,
+  redistributable with "USSPACECOM via Space-Track.org" and the conjunction caution). No new exception, and no change
+  to D-096.
+- **A gap that remains:** 1,152 objects (GCAT) came down in 2026. The SatChecker fill (D-096) fetched only the objects
+  in orbit at 27 Nov, so these objects' 2026 sets before re-entry are missing; their history ends at 31 Dec 2025.
+  - Space-Track's 2026 yearly file, expected Jan to Mar 2027 (not confirmed), covers them with no new exception.
+  - A second SatChecker fetch would cover them sooner, but extends D-096's exception.
+- **After the run:** build the daily summary again, about 7 minutes plus a third more for the new objects
+  (estimate). The per-object frozen files then grow by about 30,000 to 36,000 files that never change, written once.
+- **Upload:** create-only with SHA-256, the same script as the 13 Dec upload, after a summary to the owner (the
+  summary-first rule).
+
+**Approvals needed from the owner (in order):**
+1. Re-read the stored local archive with the complement scope. This is a local run of two to three hours, with no
+   download and no Space-Track request. It runs after the script change PR.
+2. Upload the new files to `orbit_history/spacetrack_gp_history/`: create-only, about 800 files and about 3.4 GB
+   (estimate). A summary comes first; the owner signs in with `aws sso login --profile admin`.
+3. The 2026 re-entries (1,152 objects): wait for Space-Track's 2026 yearly file (recommended), or a second SatChecker
+   fetch for those objects (one request a second, about 20 minutes, extending D-096's exception).
 
 ## Related
+
 D-087 (store, choice 7), D-092 and PR #170 (thresholds), D-096 (credit text), D-098 and PR #186 (step pattern), D-069
 (memory and reload), D-012 (no CDN account), D-062 (on-demand blocks), D-010 (envelope), roadmap 7.3 and 7.20.
