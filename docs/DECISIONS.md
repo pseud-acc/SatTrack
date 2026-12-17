@@ -2182,3 +2182,28 @@ mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,
 have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
+
+## D-102 Orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
+**Status:** Proposed, 2026-12-17. **Component:** pipeline export and a manoeuvre step after the capture, `app/history/`,
+the app's data routes. Record: [D-102](decisions/D-102-orbit-history-delivery.md). Roadmap 7.3, 7.20. Settles D-087
+choice 7.
+
+**Context.** The decided Orbit changes designs (options rounds 23 to 25) need a catalogue-wide list of recent
+manoeuvres and each satellite's whole-life height history. The owner's constraint (17 Dec 2026) is to stay within
+Heroku's 512 MB, about 63 MB of headroom (D-069). The store holds 116.6 million object-days for 33,154 objects
+(measured).
+
+**Decision (proposed).** Recent manoeuvres become a feature dataset built each run by a pipeline step (D-098 pattern)
+and held in memory: 161 KB Brotli, 1.8 MB in memory. Per-object history is served on demand:
+- a frozen file per object under `app/history/frozen/`, full daily detail, 17.8 KB on average and 48 KB at most,
+  rebuilt monthly;
+- 128 recent blocks under `app/history/recent/`, rewritten every run;
+- a route `/data/history/<id>.json` that joins the two, with an 8 MB per-worker cache.
+
+No infra change, and no DuckDB in the app. The D-096 credit and the Space-Track citation and caution go in every
+envelope.
+
+**Rejected.** Whole-file rewrites every run (about 4 million PUTs a month); blocks with byte ranges (more parts for
+little gain); downloading to dyno disk at boot (slows D-069's restarts); DuckDB over the store at request time
+(excluded from the app, and the reader key covers only `app/*`); a public CDN path (D-012, infra); holding history
+in memory (beyond the headroom).
