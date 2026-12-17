@@ -262,7 +262,9 @@ def test_a_globe_that_cannot_start_says_why_and_offers_a_retry(page, base_url):
     expect(box).to_be_hidden()
 
 
-# the tracker's object-type colours (owner, 16 Dec 2026: option A), read from the design tokens file, and white for the gap
+# the type colours (owner, 16-17 Dec 2026: option A, debris in violet, option C): satellite --st-payload and rocket body
+# --st-rocket read from the design tokens file, debris violet #A78BFA as the owner chose it (the page's --st-cp-debris,
+# until PR #187 makes the site's --st-debris that colour), a type not known --st-cat-other, and white for the gap
 def _tokens():
     css = (REPO_ROOT / "assets" / "03_tokens.css").read_text(encoding="utf-8")
     return {m.group(1): m.group(2) for m in re.finditer(r"(--st-[a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})", css)}
@@ -272,27 +274,31 @@ def _rgb(hexv):
     return f"rgb({int(hexv[1:3], 16)}, {int(hexv[3:5], 16)}, {int(hexv[5:7], 16)})"
 
 
-TYPE_TOKEN = {"PAYLOAD": "--st-payload", "ROCKET BODY": "--st-rocket"}   # anything else is drawn as debris
+DEBRIS_VIOLET = "#A78BFA"
+TYPE_TOKEN = {"PAYLOAD": "--st-payload", "ROCKET BODY": "--st-rocket", "DEBRIS": "debris"}   # anything else: --st-cat-other
 
 
 def test_every_object_is_drawn_in_its_types_colour(page, base_url):
-    tok = _tokens()
+    tok = {**_tokens(), "debris": DEBRIS_VIOLET}
     d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
     kind = {o["satcat_id"]: (o["object_type"] or "").upper() for r in d["records"] for o in (r["a"], r["b"])}
     open_page(page, base_url)
     key = page.locator(".x-cp-key span")
-    expect(key).to_have_text(["Satellite", "Rocket body", "Debris"])
+    unknown = any(kind[o["satcat_id"]] not in TYPE_TOKEN for r in d["records"] for o in (r["a"], r["b"]))
+    expect(key).to_have_text(["Satellite", "Rocket body", "Debris"] + (["Type not known"] if unknown else []))
     got = [s.locator("i").evaluate("e => getComputedStyle(e).backgroundColor") for s in key.all()]
-    assert got == [_rgb(tok["--st-payload"]), _rgb(tok["--st-rocket"]), _rgb(tok["--st-debris"])]
+    assert got == [_rgb(tok[t]) for t in ["--st-payload", "--st-rocket", "debris"] + (["--st-cat-other"] if unknown else [])]
+    icon = page.locator(".x-cp-tsh .x-cp-k-deb").first.evaluate("e => getComputedStyle(e).color")
+    assert icon == _rgb(DEBRIS_VIOLET)
     seen = set()
     rows = page.locator(".x-cp-row")
     for i in range(min(rows.count(), 12)):
         rows.nth(i).click()
         for o in page.locator(".x-cp-card .x-cp-oname").all():
             sid = int(o.locator("a").get_attribute("href").rsplit("/", 1)[1])
-            want = tok[TYPE_TOKEN.get(kind[sid], "--st-debris")]
+            want = tok[TYPE_TOKEN.get(kind[sid], "--st-cat-other")]
             assert o.locator(".x-cp-dot").evaluate("e => getComputedStyle(e).backgroundColor") == _rgb(want)
-            seen.add(TYPE_TOKEN.get(kind[sid], "--st-debris"))
+            seen.add(TYPE_TOKEN.get(kind[sid], "--st-cat-other"))
     assert "--st-payload" in seen
     page.wait_for_function("() => window.sattrackClosePasses.replay.state().d0 !== null", timeout=TIMEOUT)
     assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--st-fg').trim()").lower() == tok["--st-fg"].lower()
@@ -341,7 +347,7 @@ def test_the_distance_label_sits_above_the_upper_path_clear_of_the_lines(page, b
 SOFTWARE = re.compile(r"swiftshader|microsoft basic render driver|\bwarp\b|llvmpipe|softpipe", re.I)
 
 
-def test_the_globe_and_the_replay_have_the_trackers_sky_sun_and_city_lights(page, base_url):
+def test_the_globe_and_the_replay_have_the_trackers_sky_sun_moon_rim_and_city_lights(page, base_url):
     requested = []
     page.on("request", lambda r: requested.append(r.url))
     open_page(page, base_url)
@@ -349,8 +355,10 @@ def test_the_globe_and_the_replay_have_the_trackers_sky_sun_and_city_lights(page
     page.wait_for_function("() => window.sattrackClosePasses.lightsReady || window.sattrackClosePasses.lightsError", timeout=GLOBE_TIMEOUT)
     g = page.evaluate("""() => { const S = window.sattrackClosePasses, sc = S.scene;
         return { sky: S.skyShown, sun: S.sunShown, skyBox: !!(sc.skyBox && sc.skyBox.show), sunOn: !!(sc.sun && sc.sun.show), lights: S.lightsReady || false,
+                 moon: !!(sc.moon && sc.moon.show), moonErr: S.moonError || null, rim: !!(S.rimStage && S.rimStage.enabled),
                  lerr: S.lightsError || null, webgl: S.webgl, software: S.softwareDrawing, bloom: sc.sunBloom }; }""")
     assert g["sky"] and g["skyBox"] and g["sun"] and g["sunOn"] and g["lights"] and g["lerr"] is None, g
+    assert g["moon"] and g["moonErr"] is None and g["rim"], g          # the tracker's Moon and soft rim of air
     assert g["software"] == bool(SOFTWARE.search(g["webgl"] or ""))
     assert g["bloom"] is (not g["software"])          # drawn in software: no Sun bloom, as on the tracker
     page.locator(".x-cp-row").first.click()
@@ -406,5 +414,6 @@ def test_the_card_gives_each_objects_orbit_and_speed_and_the_replay_how_fast_the
         want = rel[(tca, frozenset(ids))]
         vrel = page.evaluate("window.sattrackClosePasses.replay.state().vrel")
         assert abs(vrel - want) <= 0.002                  # the stored figure agrees with the state vectors
-        assert f"meeting at {vrel:.2f} km/s" in page.locator(".x-cp-replay canvas").get_attribute("aria-label")
+        assert f"passing each other at {vrel:.2f} km/s" in page.locator(".x-cp-replay canvas").get_attribute("aria-label")
+        assert page.evaluate("window.sattrackClosePasses.replay.state().passing") == f"Passing at {vrel:.2f} km/s"   # plain words, no abbreviation
     assert page.errors == []

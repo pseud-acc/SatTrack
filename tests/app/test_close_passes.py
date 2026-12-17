@@ -77,7 +77,7 @@ def test_the_page_names_the_orbit_classes_and_explains_the_speeds(client):
     assert orbits["names"] == {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
                                "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
     assert orbits["old"] == {"HEO": "VHEO"}
-    assert "Speeds and orbits." in text and "Vrel" in text
+    assert "Speeds and orbits." in text and "“Passing at”" in text
 
 
 def test_every_object_in_the_sample_has_an_orbit_class_key():

@@ -92,7 +92,7 @@ def page(doc, topo=None):
             "hundreds of metres to tens of kilometres, depending on the object, so a predicted distance under a kilometre "
             "can really be much larger, or smaller. Satellite operators get better data and can move their satellites.</p>"
             "<p><b>The crossing lines.</b> Each line lies along one object's direction of travel over the ground at the "
-            "closest moment, in the tracker's colours for its type (satellite, rocket body, debris). A wide cross is a near head-on "
+            "closest moment, coloured by its type: blue for a satellite, orange for a rocket body, violet for debris (grey if the type is not known). A wide cross is a near head-on "
             "meeting; a narrow one is one object catching the other up. Past passes are faded: they are our last "
             "prediction before the moment, not a measurement.</p>"
             "<p><b>How it is worked out.</b> Every object in low Earth orbit is moved forward with SGP4, the model its element "
@@ -101,7 +101,7 @@ def page(doc, topo=None):
             "two members of the same constellation"
             + (". Every kind of object is screened, debris against debris too." if every else ", and passes need at least one working satellite.")
             + "</p>"
-            "<p><b>Speeds and orbits.</b> Vrel, in the replay's corner, is how fast the two objects pass each other at the "
+            "<p><b>Speeds and orbits.</b> “Passing at”, in the replay's top corner, is how fast the two objects pass each other at the "
             "closest moment. Each object's speed is its speed in space at that moment (its Earth-fixed velocity with the "
             "Earth's turning added back). Its orbit class is the tracker's: SatTrack sets it from the Space-Track period, "
             "inclination and eccentricity with GCAT's boundaries, named as NASA Earth Observatory names them.</p>"

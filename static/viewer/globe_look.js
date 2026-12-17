@@ -66,3 +66,67 @@ export function addCityLights(Cesium, scene, onReady, onError) {
   layer.brightness = LIGHTS_LOOK.brightness * nightLevel(0.75) / nightLevel(NIGHT_SHADE);
   return { layer, file };
 }
+
+// The blue rim of air round the Earth (owner, 12 Dec 2026: Cesium's shell "looks a bit pixilated - can it be made
+// smoother and softer?"). Cesium's own atmosphere shell, seen from this far out, is a bright line one pixel wide with
+// stepped edges. The rim is drawn here instead, as one pass over the finished picture: for each pixel,
+// how far its line of sight passes above the Earth's edge, and a blue glow that falls off smoothly with that height
+// (never thinner than about three screen pixels, so it cannot step), a little of it over the Earth's edge too, as
+// haze. Brightest on the sunlit side, faint on the night side. Globe only: the flat map has no edge.
+export const RIM_SHADER = `
+uniform sampler2D colorTexture;
+uniform float strength;
+uniform float metresPerPixel;
+in vec2 v_textureCoordinates;
+void main() {
+  vec4 base = texture(colorTexture, v_textureCoordinates);
+  out_FragColor = base;
+  if (strength <= 0.0) { return; }
+  vec4 eye = czm_inverseProjection * vec4(v_textureCoordinates * 2.0 - 1.0, -1.0, 1.0);
+  vec3 dir = normalize(eye.xyz / eye.w);
+  vec3 centre = (czm_view * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float along = dot(dir, centre);
+  if (along <= 0.0) { return; }
+  vec3 nearest = dir * along - centre;                    // from the Earth's centre to the line of sight
+  float height = length(nearest) - 6371000.0;
+  float outer = max(60000.0, 3.0 * metresPerPixel);
+  float inner = max(15000.0, 1.25 * metresPerPixel);
+  float glow = height >= 0.0 ? exp(-height / outer) : exp(height / inner);
+  float lit = smoothstep(-0.25, 0.35, dot(normalize(nearest), czm_sunDirectionEC));
+  // added only where the picture is dark, so a satellite's dot on the rim keeps its own colour
+  float room = 1.0 - max(base.r, max(base.g, base.b));
+  out_FragColor = vec4(base.rgb + vec3(0.30, 0.56, 1.0) * (strength * glow * room * mix(0.10, 0.55, lit)), base.a);
+}`;
+
+// The soft rim (RIM_SHADER) as a step over the finished picture, on the globe only. Returns the stage.
+export function addRim(Cesium, scene) {
+  const stage = scene.postProcessStages.add(new Cesium.PostProcessStage({ name: "sattrack_rim", fragmentShader: RIM_SHADER,
+    uniforms: {
+      strength: () => (scene.mode === Cesium.SceneMode.SCENE3D ? 1 : 0),
+      metresPerPixel: () => {
+        const f = scene.camera.frustum, h = scene.canvas.clientHeight || 1;
+        return f.fovy ? 2 * Cesium.Cartesian3.magnitude(scene.camera.positionWC) * Math.tan(f.fovy / 2) / h : 1e9;
+      } } }));
+  if (scene.skyAtmosphere) scene.skyAtmosphere.show = false;
+  return stage;
+}
+
+// The Moon in its true place (Cesium's own), drawn three times its true size so it can be seen (owner, 12 Dec 2026:
+// "x3 is better"); the unlit part glows faintly, so the disc can be found near new Moon. onError: its material failed
+// (the Moon is still drawn, with Cesium's own).
+export function addMoon(Cesium, scene, onError) {
+  const r = Cesium.Ellipsoid.MOON.radii;
+  scene.moon = new Cesium.Moon({ textureUrl: SKY_URL + "moon.jpg", onlySunLighting: true,
+                                 ellipsoid: new Cesium.Ellipsoid(r.x * 3, r.y * 3, r.z * 3) });
+  try {
+    scene.moon._ellipsoidPrimitive.material = new Cesium.Material({ fabric: {
+      uniforms: { image: SKY_URL + "moon.jpg" },
+      source: "czm_material czm_getMaterial(czm_materialInput materialInput) {\n" +
+              "  czm_material material = czm_getDefaultMaterial(materialInput);\n" +
+              "  vec3 c = texture(image, materialInput.st).rgb;\n" +
+              "  material.diffuse = c; material.emission = c * 0.22; material.alpha = 1.0;\n" +
+              "  return material;\n}" } });
+  } catch (e) { if (onError) onError(e); }
+  scene.moon.show = true;
+  return scene.moon;
+}

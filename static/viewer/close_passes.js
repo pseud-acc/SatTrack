@@ -24,7 +24,7 @@
 
 // The Earth's look (imagery dimming, day and night, sky, Sun, city lights, software drawing) is the tracker's, shared
 import { EARTH_LOOK, NIGHT_SHADE, nightLevel, SKY_URL, LIGHTS_URL, narrowScreen, SOFTWARE_RESOLUTION_SCALE, softwareRenderer,
-         webglRenderer, makeSkyBox, addCityLights } from "./globe_look.js";
+         webglRenderer, makeSkyBox, addCityLights, addMoon, addRim } from "./globe_look.js";
 const RE = 6371, RAD = Math.PI / 180, TAU = Math.PI * 2;
 const MU = 398600.4418, OMEGA = 7.292115e-5;
 const SPAN = 120;                                  // seconds either side of the closest moment held for the replay
@@ -61,6 +61,7 @@ const S = (tag, attrs = {}) => { const e = document.createElementNS("http://www.
 const token = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || fallback;
 const n0 = (v) => Math.round(v).toLocaleString("en-GB");
 const pad2 = (v) => String(v).padStart(2, "0");
+const passingTxt = (p) => `Passing at ${p.vrel.toFixed(2)} km/s`;   // how fast the two pass each other at the closest moment
 const kmTxt = (v) => v < 1 ? `${Math.round(v * 1000 / 10) * 10} m` : `${v < 10 ? v.toFixed(1) : n0(v)} km`;
 // the full date and time (owner, 16 Dec 2026: "Table should show full datetime"), e.g. "15 Dec 2026, 14:32:07 UTC"
 const fdt = (iso) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())} UTC`; };
@@ -195,7 +196,7 @@ function objOf(r) {
 }
 
 const kindOf = (o) => o.type === "P" ? "sat" : "deb";             // satellite, or debris / rocket body / not known
-const colourOf = (o) => o.type === "P" ? "pay" : o.type === "R" ? "rck" : "deb";   // the object's type colour (COL)
+const colourOf = (o) => o.type === "P" ? "pay" : o.type === "R" ? "rck" : o.type === "D" ? "deb" : "unk";   // the object's type colour (COL)
 const GROUPS = [["sat-sat", "Satellite × satellite", "Two satellites"],
   ["sat-deb", "Satellite × debris", "A satellite and a piece of debris or a rocket body"],
   ["deb-deb", "Debris × debris", "Two pieces of debris or rocket bodies"]];
@@ -236,9 +237,11 @@ export async function mount(root) {
   if (wait) wait.remove();
   const NOW = Date.now();
   const THR = doc.threshold_km;
-  // Colours (owner, 16 Dec 2026: option A): the tracker's object-type colours for each object, by its own type (payload,
-  // rocket body, debris; a type not known is drawn as debris, the pair group it falls in), and the gap in white
-  const COL = { pay: token("--st-payload", "#56B4E9"), rck: token("--st-rocket", "#E69F00"), deb: token("--st-debris", "#CC79A7"), gap: token("--st-fg", "#f1f5f9") };
+  // Colours (owner, 16-17 Dec 2026: option A, then debris in violet, option C): satellites and rocket bodies in the
+  // tracker's object-type colours, debris in --st-cp-debris (assets/03_tokens.css: violet
+  // until PR #187 makes the site's --st-debris violet too), a type not known in grey (--st-cat-other), the gap in white
+  const COL = { pay: token("--st-payload", "#56B4E9"), rck: token("--st-rocket", "#E69F00"), deb: token("--st-cp-debris", "#A78BFA"),
+    unk: token("--st-cat-other", "#5B6B85"), gap: token("--st-fg", "#f1f5f9") };
 
   const PASSES = doc.records.map((r, i) => {
     let a = objOf(r.a), b = objOf(r.b);
@@ -289,7 +292,7 @@ export async function mount(root) {
   /* ---------------------------------------------------------------- the picture: globe, rail, drawer, key, card */
   const live = h("div", { class: "x-cp-sr", "aria-live": "polite" });
   const stage = h("div", { class: "x-cp-stage" });
-  const gl = h("div", { class: "x-cp-gl", role: "img", tabindex: "0", "aria-label": "Globe: two short crossing lines where each close pass happens, one along each object's direction of travel, blue for a satellite and white for debris or a rocket body. Tap one to open its card. Drag to turn the globe, scroll or pinch to zoom. The table below lists the same passes." });
+  const gl = h("div", { class: "x-cp-gl", role: "img", tabindex: "0", "aria-label": "Globe: two short crossing lines where each close pass happens, one along each object's direction of travel, coloured by type: blue for a satellite, orange for a rocket body, violet for debris. Tap one to open its card. Drag to turn the globe, scroll or pinch to zoom. The table below lists the same passes." });
   const gwait = h("div", { class: "x-cp-gwait", text: "Loading the globe…" });
 
   const badge = h("span", { class: "x-cp-badge", hidden: true });
@@ -316,7 +319,8 @@ export async function mount(root) {
   }
   const key = h("div", { class: "x-cp-key", role: "group", "aria-label": "Key" },
     h("span", {}, h("i", { style: `background:${COL.pay}` }), "Satellite"), h("span", {}, h("i", { style: `background:${COL.rck}` }), "Rocket body"),
-    h("span", {}, h("i", { style: `background:${COL.deb}` }), "Debris"));
+    h("span", {}, h("i", { style: `background:${COL.deb}` }), "Debris"),
+    ...(PASSES.some((p) => p.ca === "unk" || p.cb === "unk") ? [h("span", {}, h("i", { style: `background:${COL.unk}` }), "Type not known")] : []));
 
   const card = h("aside", { class: "x-cp-card", hidden: true, "aria-label": "The chosen close pass", tabindex: "-1" });
   const RP = replay();
@@ -490,6 +494,9 @@ export async function mount(root) {
     catch (e) { scene.skyBox = undefined; S0.skyShown = false; S0.skyError = String(e); }
     try { S0.lightsFile = addCityLights(C, scene, () => { S0.lightsReady = true; }, (e) => { S0.lightsError = String(e); }).file; }
     catch (e) { S0.lightsError = String(e); }
+    // the tracker's Moon (three times its true size) and its soft blue rim of air (owner, 17 Dec 2026)
+    try { addMoon(C, scene, (e) => { S0.moonError = String(e); }); S0.moonShown = true; } catch (e) { S0.moonShown = false; S0.moonError = String(e); }
+    try { S0.rimStage = addRim(C, scene); S0.rimShown = true; } catch (e) { S0.rimShown = false; S0.rimError = String(e); }
     // the sky's pictures arrive after this: draw again a few times so they appear without a nudge
     [300, 1000, 2500, 5000].forEach((ms) => setTimeout(() => { if (!widget.isDestroyed()) scene.requestRender(); }, ms));
     const ctl2 = scene.screenSpaceCameraController;
@@ -499,7 +506,7 @@ export async function mount(root) {
     // two billboards per pass, each one object's line, turned to its direction over the ground (aligned to local north)
     const bbs = scene.primitives.add(new C.BillboardCollection());
     const ring = scene.primitives.add(new C.BillboardCollection());
-    const IMG = { pay: tickImage(COL.pay), rck: tickImage(COL.rck), deb: tickImage(COL.deb) };
+    const IMG = { pay: tickImage(COL.pay), rck: tickImage(COL.rck), deb: tickImage(COL.deb), unk: tickImage(COL.unk) };
     const rc = document.createElement("canvas"); rc.width = rc.height = 44; { const g = rc.getContext("2d"); g.setLineDash([4, 3]); g.lineWidth = 1.6; g.strokeStyle = "#ffffff"; g.beginPath(); g.arc(22, 22, 18, 0, TAU); g.stroke(); }
     const selRing = ring.add({ image: rc, show: false, disableDepthTestDistance: 0 });
     const M = new Map();
@@ -699,9 +706,9 @@ export async function mount(root) {
       g.font = `400 12px ${token("--st-font", "sans-serif")}`;
       const tw = Math.ceil(g.measureText(text).width) + 6, th = 16, upA = A[1] <= B[1], U = upA ? A : B, segU = upA ? segA : segB, fU = upA ? cg.pa : cg.pb;
       const T1 = prj(c, fU(0.15)), T0 = prj(c, fU(-0.15)); let tx = T1[0] - T0[0], ty = T1[1] - T0[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; if (tx < 0) { tx = -tx; ty = -ty; }
-      const segs = [...segA, ...segB, ...segG], dots = [A, B].map((s) => ({ x: s[0] - 7, y: s[1] - 7, w: 14, h: 14 })), corner = { x: 0, y: 0, w: 150, h: 74 };
+      const segs = [...segA, ...segB, ...segG], dots = [A, B].map((s) => ({ x: s[0] - 7, y: s[1] - 7, w: 14, h: 14 })), corner = { x: 0, y: 0, w: 150, h: 56 }, corner2 = { x: W - 190, y: 0, w: 190, h: 28 };
       const yOn = (x) => { let best = null; for (const [x1, y1, x2, y2] of segU) if (x1 !== x2 && (x1 - x) * (x2 - x) <= 0) { const y = y1 + (y2 - y1) * (x - x1) / (x2 - x1); if (best === null || y < best) best = y; } return best; };
-      const ok = (bx) => { if (bx.x < 4 || bx.x + bx.w > W - 4 || bx.y < 4 || bx.y + bx.h > H - 4 || boxesMeet(bx, corner) || dots.some((d) => boxesMeet(bx, d))) return false;
+      const ok = (bx) => { if (bx.x < 4 || bx.x + bx.w > W - 4 || bx.y < 4 || bx.y + bx.h > H - 4 || boxesMeet(bx, corner) || boxesMeet(bx, corner2) || dots.some((d) => boxesMeet(bx, d))) return false;
         const pad = { x: bx.x - 2, y: bx.y - 2, w: bx.w + 4, h: bx.h + 4 }; if (segs.some((s) => segHitsBox(s[0], s[1], s[2], s[3], pad))) return false;
         const yp = yOn(bx.x + bx.w / 2); return yp === null || bx.y + bx.h <= yp; };
       const cand = []; for (const along of [0, 24, -24, 48, -48, 80, -80, 120, -120, 170, -170]) for (const lift of [10, 16, 24, 34, 46, 60, 80]) cand.push([Math.abs(along) + lift * 1.2, along, lift]);
@@ -751,8 +758,8 @@ export async function mount(root) {
       txt(g, playing ? (slow ? "▶ SLOW" : "▶ PLAY") : "❚❚ PAUSE", 10, 14, { mono: true, size: 11, color: "#eef2f6", alpha: 0.85 });
       txt(g, `T${t < 0 ? "−" : "+"}${at.toFixed(3)} s`, 10, 30, { mono: true, size: 12, color: "#eef2f6" });
       txt(g, `D ${kmTxt(gap)}`, 10, 46, { mono: true, size: 12, color: cl("gap") });
-      // how fast they meet (owner, 16 Dec 2026: "the relative velocity of the objects should be a prominent detail")
-      if (p.vrel) txt(g, `Vrel ${p.vrel.toFixed(2)} km/s`, 10, 64, { mono: true, size: 13, w: 600, color: "#eef2f6" });
+      // how fast they pass each other (owner, 16-17 Dec 2026: "a prominent detail", in plain words, top right)
+      if (p.vrel) txt(g, passingTxt(p), W - 10, 14, { size: 13, w: 600, color: "#eef2f6", align: "right" });
       el.dispatchEvent(new CustomEvent("cptick"));
     }
     let dq = 0; const redraw = () => { if (!dq) dq = requestAnimationFrame(() => { dq = 0; draw(); }); };
@@ -772,12 +779,12 @@ export async function mount(root) {
     const show = (p2) => { stop(); p = p2; cg = encounter(p); t = 0; bgKey = "";
       Dnear = Math.max(0.25, Math.min(70, p.miss * 5.5)); viewPending = true;
       Tp = 3; let acc = 0; const n = 300; for (let i = 0; i < n; i++) acc += p.miss / cg.d(-Tp + 2 * Tp * (i + 0.5) / n) * (2 * Tp / n); r0 = Math.min(1, acc / 9);   // slow motion: the whole pass takes about 9 s, slowest at the closest moment
-      cv.setAttribute("aria-label", `Replay: ${p.A} and ${p.B} at their closest approach, ${kmTxt(p.miss)} apart, meeting at ${p.vrel ? p.vrel.toFixed(2) : "?"} km/s, to scale with the Earth and its horizon behind. Drag or use the arrow keys to turn the view; Space plays or pauses.`);
+      cv.setAttribute("aria-label", `Replay: ${p.A} and ${p.B} at their closest approach, ${kmTxt(p.miss)} apart, passing each other at ${p.vrel ? p.vrel.toFixed(2) : "?"} km/s, to scale with the Earth and its horizon behind. Drag or use the arrow keys to turn the view; Space plays or pauses.`);
       redraw(); };
     const refresh = () => { bgKey = ""; if (p) redraw(); };
     return { el, show, play, stop, refresh, setSlow: (v) => { slow = v; redraw(); },
       reset: () => { stop(); yaw = yaw0; pitch = pitch0; set(0); live.textContent = "Replay reset"; },
       get playing() { return playing; },
-      state: () => ({ t, playing, slow, d0: p ? cg.d(0) : null, yaw, pitch, earth: !!TEX, shown: p ? p.i : null, vrel: p ? p.vrel : null, label: lab, look: S0.replayLook || null }) };
+      state: () => ({ t, playing, slow, d0: p ? cg.d(0) : null, yaw, pitch, earth: !!TEX, shown: p ? p.i : null, vrel: p ? p.vrel : null, passing: p && p.vrel ? passingTxt(p) : null, label: lab, look: S0.replayLook || null }) };
   }
 }

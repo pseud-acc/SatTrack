@@ -2183,8 +2183,8 @@ have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% 
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
-## D-097 Close passes from SatTrack's own SGP4 screen of the objects dataset (PROPOSED)
-**Status:** Proposed, 2026-12-16 (draft PR; nothing decided). **Component:** `pipeline/scripts/screen_close_passes.py`,
+## D-097 Close passes from SatTrack's own SGP4 screen of the objects dataset (PARTLY DECIDED)
+**Status:** Partly decided, 2026-12-17 (owner: publish as screening; 1 km with 200 m and 500 m bands; no probability of collision, ever; every pair, debris x debris included); the rest Proposed (#185). **Component:** `pipeline/scripts/screen_close_passes.py`,
 the `close_passes` dataset, Events > Close passes. Full record: [D-097](decisions/D-097-close-passes-screen.md).
 
 **Context.** Design round 19 picked the close-pass view (K3 crossing ticks, V1 close-up); the close-approach review of

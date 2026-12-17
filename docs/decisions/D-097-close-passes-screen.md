@@ -1,6 +1,6 @@
-# D-097 Close passes: SatTrack's own SGP4 screen of the objects dataset (PROPOSED)
+# D-097 Close passes: SatTrack's own SGP4 screen of the objects dataset (PARTLY DECIDED)
 
-**Status:** Proposed · **Date:** 2026-12-16 · **PRs:** this draft PR
+**Status:** Partly decided (owner, 17 Dec 2026: the four items under "Decided" below); the rest Proposed · **Date:** 2026-12-16, decisions 2026-12-17 · **PRs:** #185
 **Component:** `pipeline/scripts/screen_close_passes.py`, `close_passes` dataset, Events > Close passes · **Tier:** full (hard to reverse: what the public site says about near-collisions)
 
 ## Context
@@ -12,8 +12,10 @@ the ground) and V1's to-scale close-up (each object's position and motion at the
 
 The close-approach review (15 Dec 2026, "Close approaches: how to calculate them") holds eleven open decisions. The
 most important, decision 1, is whether a list built from public element sets is shown at all, given Space-Track's
-caution: "A TLE AVAILABLE TO THE PUBLIC SHOULD NOT BE USED FOR CONJUNCTION ASSESSMENT PREDICTION." **Nothing in this
-record is decided.** It records how the draft PR builds the data so the owner can judge the view with real data.
+caution: "A TLE AVAILABLE TO THE PUBLIC SHOULD NOT BE USED FOR CONJUNCTION ASSESSMENT PREDICTION." On 17 Dec 2026 the
+owner decided four things (below, "Decided"): publish the list as screening, the 1 km cut-off with its 200 m and 500 m
+bands, no probability of collision ever, and every pair including debris x debris. Everything else here is still
+proposed.
 
 ## Options
 | Option | For | Against | Fit with planned features |
@@ -22,18 +24,29 @@ record is decided.** It records how the draft PR builds the data so the owner ca
 | CelesTrak SOCRATES list | Ready-made | Another tracker's compiled data (needs a new exception); no velocities; same inputs and model, so no more accurate | Internal check only (review decision 6) |
 | No list (T2 only) | Avoids the caution | Starlink and TraCSS pairs only; large downloads | Later |
 
-## Decision (proposed, every item open)
+## Decision
+
+### Decided (owner, 17 Dec 2026)
+- **Publish the close-pass list, as screening.** Shown with Space-Track's caution, the cited error bar (NASA's, from the
+  error-bar PR) and the words "not a collision prediction" on the page and in every card. This answers the review's
+  decision 1.
+- **Cut-off 1 km, with bands under 200 m, 200 to 500 m and 500 m to 1 km** (the Closest distance filter).
+- **No probability of collision, ever.** Public element sets carry no covariance, so a probability would be invented.
+- **Every pair, including debris x debris** (the screen's scope "all"): the working-payload rule below is dropped for the
+  published dataset, and the table keeps its three groups.
+
+### Still proposed
+The confidence level for the uncertainty range comes from the error-bar PR. The items below that the four decisions
+don't settle stay open.
 - Screen: every object with perigee below 2,000 km and an element set at most 10 days old, SGP4 every 5 s over 72 h,
   candidates from a 3D grid whose cell guarantees nothing inside the cut-off is missed, closest moment refined with
   SGP4 by Newton steps. Checked against brute force (every pair, every second) in `tests/app/test_close_pass_screen.py`.
-- **Cut-off 1 km** (review decisions 5 and 11): the distance at which Space-Track itself notifies operators (within
+- **Cut-off 1 km** (decided 17 Dec 2026; review decisions 5 and 11): the distance at which Space-Track itself notifies operators (within
   3 days and 1 km, near-Earth; conjunction handbook 2020, as quoted in the review). The mock's 10 km gave about 3,200
   passes an hour on the whole catalogue (13 Dec 2026 element sets).
-- **Scope** (decision 10, recommended answer): at least one working payload; not two members of the same constellation;
-  relative speed at least 1 km/s.
-- **Scope "all"** (preview only, `--scope all`): any two objects, so the round-22 table's debris x debris group has
-  rows (owner, 16 Dec 2026: groupings "satellite x satellite; satellite x debris; debris x debris"). Whether the
-  published dataset keeps the working-payload rule or screens every object is open (it raises the pass count).
+- **Scope:** every pair (decided above; `--scope all`); still proposed: not two members of the same constellation, and
+  a relative speed of at least 1 km/s. The working-payload rule (`--scope working`, the script's default) stays only
+  as an option; the published run would pass `--scope all`.
 - **Uncertainty** (round 22, owner 16 Dec 2026: "Need to add actual uncertainty - might be useful as a filter"): each
   pass shows the two objects' typical prediction errors combined at right angles, e.g. "±290 m", from SatTrack's own
   measurement of how far 2025's public element sets were out a day or two ahead, by kind of object and height (the
@@ -44,7 +57,7 @@ record is decided.** It records how the draft PR builds the data so the owner ca
   the page from the published dataset, so a given dataset always gives the same ranges. Alternative for the owner:
   fixed ranges written into the record once the owner picks them.
 - Wording: "screening only, not collision predictions", the Space-Track citation and the caution on the page and in
-  every card; no probability (decision 4's recommended answer).
+  every card (decided 17 Dec 2026); no probability, ever (decided 17 Dec 2026; decision 4).
 - Not wired into `run_pipeline.py`. If accepted, it would run after the app export in each 6-hourly run, from the
   objects dataset it has just written: no extra Space-Track request.
 

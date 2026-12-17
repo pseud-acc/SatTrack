@@ -92,6 +92,9 @@
   --st-how-la: #4CC38A;      /* green: landed */
   --st-how-de: #E6D55C;      /* yellow: deorbited */
   --st-how-fl: #E8564A;      /* red: failed landing */
+  /* Debris on Events > Close passes: violet (owner, 17 Dec 2026: option C). PR #187 makes the site's --st-debris this
+     violet; once it merges, close passes can use --st-debris and this token goes, with nothing changing on screen. */
+  --st-cp-debris: #A78BFA;
 
   /* Type (look refresh): IBM Plex Sans; five sizes and two weights. Numbers are tabular everywhere (body, below). */
   --st-font: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
