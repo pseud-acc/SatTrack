@@ -1027,8 +1027,12 @@ def _pass(when, a, b, miss=0.5):
                 "owner_country": "United States", "operator_group_name": None, "satellite_constellation_name": None,
                 "flag_space_station": 0, "launch_year": 1998, "epoch": "2026-11-18T02:07:12Z", "set_age_h": 2.0,
                 "height_km": 420.0, "latitude": 10.0, "longitude": 20.0, "ground_heading_deg": 45.0,
-                "position_ecef_km": [6000.0, 1000.0, 2000.0], "velocity_ecef_km_s": [1.0, 7.0, 0.5]}
-    return {"closest_utc": when, "miss_km": miss, "relative_speed_km_s": 10.0, "a": obj(a), "b": obj(b)}
+                "position_ecef_km": [6000.0, 1000.0, 2000.0], "velocity_ecef_km_s": [1.0, 7.0, 0.5],
+                # the measured prediction error (D-099)
+                "error_class": "payload_active", "error_height_band": "lt450", "error_age_bucket": "0_6",
+                "error_p50_km": 0.07, "error_p95_km": 0.9}
+    return {"closest_utc": when, "miss_km": miss, "relative_speed_km_s": 10.0, "a": obj(a), "b": obj(b),
+            "distance_min_p68_km": 0.3, "distance_max_p68_km": 0.7, "distance_min_p95_km": 0.0, "distance_max_p95_km": 1.4}
 
 
 def test_a_stored_close_pass_screen_is_published_with_its_window(run_export):

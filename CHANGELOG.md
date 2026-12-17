@@ -67,6 +67,11 @@ changes yet: the page arrives with its own pull request (#185).
   provisional, with the Space-Track citation and the caution that public element sets are not for collision
   assessment. If a run's screen fails or takes more than 20 minutes, the last good screen stays published and the run
   warns.
+- Each close pass now carries an honest distance range (D-099): "predicted X m apart, could be as close as A or as far
+  as B", at two levels (the 68th and 95th percentile of SatTrack's own measured prediction errors), and each object its
+  measured error for its kind, height and element-set age. The errors come from a new test bench that measures how far
+  2025's public element sets were out against later ones, published as `pipeline/reference/prediction_error.csv`. Not a
+  collision probability.
 
 ## [2.5.1] - 2026-12-16
 
