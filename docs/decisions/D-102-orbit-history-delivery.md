@@ -1,6 +1,6 @@
 # D-102 How orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
 
-**Status:** Proposed · **Date:** 2026-12-17 · **PRs:** #PR
+**Status:** Proposed · **Date:** 2026-12-17 · **PRs:** #189
 **Component:** pipeline export (a new history export step and a manoeuvre step after the run's capture), the private
 bucket's `app/` prefix, the app's data routes (`app/core/data_files.py`) and data loading (`app/core/state.py`)
 · **Tier:** full (hard to reverse: a new published file layout under `app/`, a new contract, and how the app's memory
