@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.10.0] - 2026-12-18
+## [2.11.0] - 2026-12-18
 
 ### Added
 - Events > Orbit changes, with two tabs (shown once switched on, `SATTRACK_ORBIT_CHANGES`):
@@ -71,6 +71,32 @@ version is deployed.
   - "How satellites manoeuvre": how thrusters work and why satellites move, each fact linked to NASA, ESA or
     Starlink's own pages, and what the method misses.
 - The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.
+
+## [2.10.0] - 2026-12-18
+
+A new front page: the live globe beside a plain headline, with what is happening right now.
+
+### Changed
+
+- The home page now opens with a headline, a satellite search, "Open the tracker" and "See today's events", over a
+  live globe that fills the width of the screen, showing the working satellites where they are now. Click the globe
+  to open the tracker. On a phone the Earth sits above the headline.
+- A "Right now" section shows one card per event feed with a fresh figure and a link: re-entries forecast to come
+  down soon, or those that came down in the last 12 months. Each card's source and method is one tap away.
+- The globe shows every working satellite in low Earth orbit and the geostationary belt, small and faint so the
+  Earth stays visible. It opens close to the Earth, framing the Sun (and the Moon when it can) against the Milky Way, and moves
+  slowly from the first moment to a sunlit view over land, then keeps turning; with reduced motion turned on it stays still. It loads after the
+  rest of the page, so the text comes first.
+- "Explore by kind": picture tiles for space stations, Starlink, navigation, weather, Earth imaging and science
+  satellites, each opening the tracker showing just that kind.
+- "Four ways in" (track, follow events, explore, plan a sighting) and the sources and credits close the page.
+
+## [2.9.1] - 2026-12-18
+
+### Fixed
+- Events > Close passes opened on an empty globe and table when the data had no measured uncertainty: the live file
+  came from a pipeline run before the uncertainty was added (D-099), and the filter opens at ±5 km, which hid every
+  pass. When no pass is within ±5 km the page now opens on "Any" and shows every upcoming pass; the drawer says why.
 
 ## [2.9.0] - 2026-12-18
 

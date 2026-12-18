@@ -82,7 +82,7 @@ def create_explore_layout(view_key=None):
                             **{"data-st-fragment": f"/explore/fragment/reentries/{part or 'overview'}"})
     if view_key and view_key.startswith("orbit-history/") and view_key[14:].isdigit() and "orbit-history" in drawn:
         view_key = "orbit-history"   # one satellite's history: the page reads the number from the address
-    key = view_key if view_key in drawn and view_key not in ("quick", "faq") else ("summary" if view_key not in VIEWS else None)
+    key = view_key if view_key in drawn and view_key != "faq" else ("summary" if view_key not in VIEWS else None)
     if key in drawn:
         return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host",
                         id="page-explore" if key == "summary" else f"page-explore-{key}",

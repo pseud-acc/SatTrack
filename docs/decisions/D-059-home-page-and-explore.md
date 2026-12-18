@@ -1,5 +1,7 @@
 # D-059 The home page, the Explore pages, Sources and FAQ
 
+> The home-page part is superseded by [D-103](D-103-front-page-refresh.md) (front-page refresh, 17 Dec 2026).
+
 **Status:** Accepted in two steps (owner). 28 Nov 2026: the top bar, the hero wording and the page structure. 29 Nov
 2026: the redesign of the home page, the Explore pages and the FAQ, chosen over four rounds of mockups and a local
 preview build; the same day, after the PR was up, the wording of the FAQ answers and the Explore pages ("wording is

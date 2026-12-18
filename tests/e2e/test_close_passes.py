@@ -544,3 +544,21 @@ def test_the_table_sorts_by_distance_uncertainty_and_time_within_each_section(pa
     for other in {"sat-sat", "sat-deb", "deb-deb"} - {g}:   # one order for every section
         expect(page.locator(f'.x-cp-tsec[data-g="{other}"] th:has(.x-cp-sort[data-k="t"])')).to_have_attribute("aria-sort", "descending")
     assert page.errors == []
+
+
+def test_a_run_without_measured_uncertainty_still_opens_with_every_pass(page, base_url):
+    """Fix, 18 Dec 2026: the live data came from a run before the uncertainty was measured (D-099), so no pass had a
+    range; the filter opened at ±5 km and the globe and table were empty. With no pass within ±5 km the page opens on
+    "Any" and shows every upcoming pass."""
+    d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
+    for r in d["records"]:
+        for f in ("distance_min_p68_km", "distance_max_p68_km", "distance_min_p95_km", "distance_max_p95_km"):
+            r.pop(f, None)
+    body = json.dumps(d)
+    page.route("**/data/close_passes.json*", lambda route: route.fulfill(status=200, content_type="application/json", body=body))
+    open_page(page, base_url)
+    assert page.evaluate("window.sattrackClosePasses.uncDefault") == "uany"
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    upcoming = sum(1 for r in d["records"] if datetime.fromisoformat(r["closest_utc"].replace("Z", "+00:00")) >= now)
+    assert count(page) == (upcoming or len(d["records"])) > 0
+    expect(page.locator(".x-cp-chip[data-g=\"unc\"]")).to_have_count(0)    # "Any" is no filter: no range chip

@@ -247,7 +247,9 @@ export async function mount(root) {
   // it). One choice at a time; "Any" also keeps passes whose range is not measured.
   const UNC = [["u1", "Up to ±1 km", (p) => p.E !== null && p.E <= 1], ["u5", "Up to ±5 km", (p) => p.E !== null && p.E <= 5],
     ["u25", "Up to ±25 km", (p) => p.E !== null && p.E <= 25], ["uany", "Any, or not measured", () => true]];
-  const UNC_DEFAULT = "u5";
+  // opens at ±5 km, but never on an empty globe: when no pass is within ±5 km (e.g. a data file from before the
+  // uncertainty was measured, where every pass is "not measured"), it opens on "Any" instead (fix, 18 Dec 2026)
+  const UNC_DEFAULT = PASSES.some(UNC[1][2]) ? "u5" : "uany";
   const DIST = [["d1", `Under ${cutTxt(THR / 5)}`, (p) => p.miss < THR / 5], ["d2", `${cutTxt(THR / 5)} to ${cutTxt(THR / 2)}`, (p) => p.miss >= THR / 5 && p.miss < THR / 2],
     ["d3", `${cutTxt(THR / 2)} to ${cutTxt(THR)}`, (p) => p.miss >= THR / 2]];
   const WHEN = [["up", "Upcoming", (p) => !p.past], ["past", "Past (faded)", (p) => p.past]];
@@ -297,7 +299,7 @@ export async function mount(root) {
       h("div", { class: "x-cp-dhead" }, h("b", { text: "Filter" }), h("span", { class: "x-cp-dcount", text: `${n0(rows().length)} of ${n0(PASSES.length)}` }),
         h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the filter", onclick: () => { setDrawer(false); railBtn.focus(); } }, ICON.close())),
       ...Object.keys(FG).filter((k) => k !== "when" || PASSES.some((p) => p.past) && PASSES.some((p) => !p.past)).map(fieldset),
-      h("p", { class: "x-cp-dnote", text: "Uncertainty: the typical (68%) error in the closest distance. It opens at ±5 km; passes not measured show only with “Any”." }));
+      h("p", { class: "x-cp-dnote", text: UNC_DEFAULT === "u5" ? "Uncertainty: the typical (68%) error in the closest distance. It opens at ±5 km; passes not measured show only with “Any”." : "Uncertainty: the typical (68%) error in the closest distance. No pass in this run is measured within ±5 km, so it opens on “Any”." }));
   }
   const key = h("div", { class: "x-cp-key", role: "group", "aria-label": "Key" },
     h("span", {}, h("i", { style: `background:${COL.pay}` }), "Satellite"), h("span", {}, h("i", { style: `background:${COL.rck}` }), "Rocket body"),
@@ -347,7 +349,7 @@ export async function mount(root) {
   function paintBand() {
     const chips = [];
     for (const k of Object.keys(FG)) {
-      if (!changed(k) && k !== "unc") continue;
+      if (!changed(k) && (k !== "unc" || st.f.unc.has("uany"))) continue;   // "Any" filters nothing: no chip (no dead ✕)
       const on = FG[k].filter((x) => st.f[k].has(x[0])).map((x) => x[1].replace("Satellite", "Sat").replace(" (faded)", ""));
       const label = `${FG_TITLE[k]}: ${on.join(", ") || "none"}`;
       const off = k === "unc" && !changed(k) ? new Set(["uany"]) : new Set(DEF[k]);   // the default range filter's ✕ shows every range
