@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/recent_manoeuvres.schema.json",
+  "title": "SatTrack recent_manoeuvres dataset",
+  "description": "Likely manoeuvres of payloads whose window ended in the last 30 days, in the orbit bands D-092 shows, newest first (decisions D-092, D-102, D-106). Written by pipeline/ingestion/sattrack_ingest/orbit_history_products.py; found by comparing public element sets, so each band carries its measured false-alarm rate for the confidence line. Source: USSPACECOM via Space-Track.org (and, for 2026 sets from the fill, the IAU CPS SatHub SatChecker credit, D-096).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "window_days",
+    "thresholds_version",
+    "bands",
+    "method",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "recent_manoeuvres"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "key": {
+      "const": [
+        "satcat_id",
+        "window_end"
+      ]
+    },
+    "window_days": {
+      "const": 30
+    },
+    "thresholds_version": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
+    "bands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orbit_class",
+          "false_per_object_year",
+          "payload_per_object_year",
+          "precision"
+        ],
+        "properties": {
+          "orbit_class": {
+            "enum": [
+              "LEO < 650 km",
+              "LEO 650-1000 km",
+              "LEO 1000-2000 km",
+              "MEO",
+              "GEO",
+              "HEO"
+            ],
+            "description": "D-092's orbit band, from the object's median elements."
+          },
+          "false_per_object_year": {
+            "type": "number",
+            "minimum": 0
+          },
+          "payload_per_object_year": {
+            "type": "number",
+            "minimum": 0
+          },
+          "precision": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "method": {
+      "type": "string"
+    },
+    "attribution": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "contains": {
+        "const": "Orbital data: USSPACECOM via Space-Track.org"
+      }
+    },
+    "caution": {
+      "const": "Public element sets must not be used for conjunction (collision) assessment."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "satcat_id",
+          "object_name",
+          "operator_group_name",
+          "owner_country",
+          "window_start",
+          "window_end",
+          "orbit_class",
+          "height_change_km",
+          "size_uncertainty_km",
+          "inclination_change_deg",
+          "height_before_km",
+          "height_after_km",
+          "trigger"
+        ],
+        "properties": {
+          "satcat_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "NORAD catalogue number (Space-Track NORAD_CAT_ID), e.g. 25544 for the ISS."
+          },
+          "object_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator_group_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "window_start": {
+            "type": "string",
+            "description": "UTC: 24 hours before the epoch of the last element set still showing the old orbit (D-092 item 6)."
+          },
+          "window_end": {
+            "type": "string",
+            "description": "UTC: the epoch of the first element set showing the new orbit."
+          },
+          "orbit_class": {
+            "enum": [
+              "LEO < 650 km",
+              "LEO 650-1000 km",
+              "LEO 1000-2000 km",
+              "MEO",
+              "GEO",
+              "HEO"
+            ],
+            "description": "D-092's orbit band, from the object's median elements."
+          },
+          "height_change_km": {
+            "type": "number",
+            "description": "Median semi-major axis of the 3 sets after minus the 3 before, decay removed: the change in mean height, km (D-092 item 7)."
+          },
+          "size_uncertainty_km": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Three times the object's own noise (sigma of the detrended change in semi-major axis), km."
+          },
+          "inclination_change_deg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Median inclination of the 3 sets after minus the 3 before, degrees."
+          },
+          "height_before_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Median mean height ((apogee + perigee) / 2) of the 3 sets before, km."
+          },
+          "height_after_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Median mean height of the 3 sets after, km."
+          },
+          "trigger": {
+            "enum": [
+              "height",
+              "inclination",
+              "height and inclination"
+            ],
+            "description": "Which test flagged the change."
+          }
+        }
+      }
+    }
+  }
+}

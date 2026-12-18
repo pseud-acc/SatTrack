@@ -14,6 +14,9 @@ Layout in the private bucket (versioning on):
   app/last_data_update.csv
   app/manifest.json              the export's own manifest (rows, sha256, as-of dates)
   app/current.json               pointer, written LAST: names the exact VersionId + SHA-256 of each CSV
+  app/history/...                orbit history for the app (D-106): frozen/<id>.json.br, recent/<n>.json.br,
+                                 recent_manoeuvres.json.{br,gz}, then index.json LAST. Only when the run made them
+  orbit_history/_derived/...     daily summary, noise and manoeuvre events per closed month: write-once (D-106)
   logs/YYYY/MM/DD/<run_id>.log   the run's summary log (command, stage results; never printed to the
                                  public Actions log). <run_tag>_console.log only if the pipeline wrote none.
 
@@ -123,13 +126,14 @@ def read_manifest(client):
     return json.loads(obj["Body"].read()), obj["ETag"]
 
 
-def put_file(client, key: str, path: Path, *, create_only: bool = False) -> dict:
+def put_file(client, key: str, path: Path, *, create_only: bool = False, quiet: bool = False) -> dict:
     digest = sha256_file(path)
     extra = {"IfNoneMatch": "*"} if create_only else {}
     with path.open("rb") as body:
         resp = client.put_object(Bucket=bucket(), Key=key, Body=body,
                                  ChecksumSHA256=base64.b64encode(bytes.fromhex(digest)).decode(), **extra)
-    log(f"uploaded {key} ({path.stat().st_size:,} bytes)")
+    if not quiet:
+        log(f"uploaded {key} ({path.stat().st_size:,} bytes)")
     return {"key": key, "version_id": resp.get("VersionId"), "sha256": digest}
 
 
@@ -240,6 +244,46 @@ def push_orbit_history(client, store: Path) -> int:
     return uploaded
 
 
+HISTORY_PREFIX = "app/history/"
+DERIVED_NEW_LIST = "_new_this_run.txt"   # written by sattrack_ingest.orbit_history_products (D-106)
+
+
+def publish_history(client, d: Path) -> dict:
+    """Publish this run's orbit-history products (D-102, D-106), if the run made any (the stage is off by default).
+
+    1. New derived store files (`orbit_history/_derived/...`, listed in `_new_this_run.txt`) are uploaded
+       create-only, like the rest of orbit_history/.
+    2. The app files under `app/history/` (frozen files in the month after a month closes, the 128 recent blocks,
+       recent_manoeuvres.json.br/.gz), then `app/history/index.json` LAST, so the app never sees an index naming a
+       build whose files are not all there. A failure leaves the previous index (and so the previous build) in use.
+    Returns counts."""
+    from botocore.exceptions import ClientError
+    out = {"derived": 0, "app_files": 0}
+    derived = d / "orbit_history_cache" / "_derived"
+    listed = derived / DERIVED_NEW_LIST
+    if listed.exists():
+        for rel in sorted(set(listed.read_text(encoding="utf-8").split())):
+            try:
+                put_file(client, ORBIT_HISTORY_PREFIX + "_derived/" + rel, derived / rel, create_only=True)
+                out["derived"] += 1
+            except ClientError as exc:
+                if exc.response.get("Error", {}).get("Code") not in ("PreconditionFailed", "412"):
+                    raise
+    app = d / "app_history"
+    index = app / "index.json"
+    if not index.exists():
+        return out
+    from concurrent.futures import ThreadPoolExecutor
+    files = sorted(p for p in app.rglob("*") if p.is_file() and p != index)
+    with ThreadPoolExecutor(8) as pool:   # tens of thousands of small files in the month after a month closes
+        for _ in pool.map(lambda f: put_file(client, HISTORY_PREFIX + f.relative_to(app).as_posix(), f, quiet=True),
+                          files):
+            out["app_files"] += 1
+    put_file(client, HISTORY_PREFIX + "index.json", index)
+    log(f"orbit history published: {out['app_files']} app files, {out['derived']} derived files, index last")
+    return out
+
+
 # --------------------------------------------------------------------------------------------- commands
 def cmd_pull(args) -> int:
     client, d = s3(), data_dir()
@@ -336,6 +380,7 @@ def cmd_push(args) -> int:
             if page.exists():
                 put_file(client, key, page)
         publish_app(client, d / "app", run_id, now)
+        publish_history(client, d)
     return 0 if finished and args.pipeline_exit == 0 else 1
 
 

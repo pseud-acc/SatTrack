@@ -2205,3 +2205,28 @@ it polled, so early-2026 re-entries may have few sets.
 **Evidence.** Run locally 17 Dec 2026, nothing uploaded. Complement backfill: 49,570,992 rows, 36,509 objects, 802
 files, 3.68 GB, none of its objects in the 13 Dec run. SatChecker: 1,147 objects fetched in 1,147 calls (no retries,
 none failed); 318,520 rows for 1,114 objects, 11 files, 23.7 MB, none of its objects in the 16 Dec fill.
+
+## D-106 Orbit history and manoeuvres, as built: monthly derived products, a gated pipeline stage, held-back routes
+**Status:** Proposed, 2026-12-18. Builds D-102 (Accepted) with D-092's accepted thresholds; supersedes nothing.
+Record: [D-106](decisions/D-106-orbit-history-data-build.md). Roadmap 7.3, 7.20.
+
+**Decision (proposed).** (1) Write-once monthly products under `orbit_history/_derived/`: daily summary, per-object
+noise over the trailing 365 days, the month's payload manoeuvre events. (2) Each run rebuilds the 128 recent blocks
+and the recent-manoeuvres file; the first run after a month closes rebuilds every frozen file. (3) The state script
+publishes `app/history/` with `index.json` last; the app keys its 8 MB cache by the index's build stamps.
+(4) Recent manoeuvres live beside the history files, not in `app/current.json`. (5) The stage is off
+(`SATTRACK_ORBIT_HISTORY_PRODUCTS`) and the routes answer 404 (`SATTRACK_ORBIT_CHANGES`) until the pages ship.
+(6) No events before 2004; HEO hidden in every year until per-year gating is built.
+
+**Why.** D-102's design within 512 MB, without a twelve-month read every 6 hours, and nothing public before the pages.
+
+**Rejected.** Recent manoeuvres in the app pointer (would load held-back data at start-up); per-run noise from two
+months of sets (departs from D-092's 365 days).
+
+**Consequences.** A one-off bootstrap must write every month's derived files before the stage publishes anything
+(it reports "skipped" until then). Turning the stage on is a workflow change; turning the routes on a Heroku config
+change.
+
+**Evidence.** Measured 18 Dec 2026 on the local store: a run's recent products in about 16 s at 466 MB peak; the
+monthly noise table in 138 s at 548 MB. Details in the record.
+

@@ -546,3 +546,58 @@ def test_seed_refuses_a_build_that_fails_the_integrity_check(env):
     with pytest.raises(SystemExit, match="integrity check"):
         state.cmd_seed(argparse.Namespace())
     assert state.MANIFEST_KEY not in env.s3.objects
+
+
+# ---- orbit history products (D-106) ------------------------------------------------------------------------------
+
+def _history_run(data: Path, *, with_index=True, new_derived=("daily/year=2026/month=11/daily.parquet",)):
+    app = data / "app_history"
+    (app / "frozen").mkdir(parents=True)
+    (app / "recent").mkdir(parents=True)
+    (app / "frozen" / "25544.json.br").write_bytes(b"frozen")
+    (app / "recent" / "0.json.br").write_bytes(b"recent")
+    (app / "recent_manoeuvres.json.br").write_bytes(b"rm")
+    if with_index:
+        (app / "index.json").write_bytes(b'{"frozen_through": "2026-11-30"}')
+    derived = data / "orbit_history_cache" / "_derived"
+    derived.mkdir(parents=True, exist_ok=True)
+    for rel in new_derived:
+        (derived / rel).parent.mkdir(parents=True, exist_ok=True)
+        (derived / rel).write_bytes(b"parquet:" + rel.encode())
+    (derived / "_new_this_run.txt").write_text("\n".join(new_derived) + "\n", encoding="utf-8")
+
+
+def test_history_publish_writes_index_last_and_derived_create_only(env):
+    data = Path(state.data_dir())
+    _history_run(data)
+    s3 = FakeS3()
+    got = state.publish_history(s3, data)
+    assert got == {"derived": 1, "app_files": 3}
+    assert s3.writes[0] == "orbit_history/_derived/daily/year=2026/month=11/daily.parquet"
+    assert s3.writes[-1] == "app/history/index.json"   # last: the app never sees an index ahead of its files
+    assert set(s3.writes[1:-1]) == {"app/history/frozen/25544.json.br", "app/history/recent/0.json.br",
+                                    "app/history/recent_manoeuvres.json.br"}
+
+
+def test_history_publish_keeps_existing_derived_files(env):
+    data = Path(state.data_dir())
+    _history_run(data)
+    s3 = FakeS3()
+    s3.put_object(Bucket=BUCKET, Key="orbit_history/_derived/daily/year=2026/month=11/daily.parquet", Body=b"older")
+    got = state.publish_history(s3, data)
+    assert got["derived"] == 0   # write-once: the existing file is kept, not an error
+    assert s3.body("orbit_history/_derived/daily/year=2026/month=11/daily.parquet") == b"older"
+
+
+def test_history_publish_without_an_index_publishes_no_app_files(env):
+    data = Path(state.data_dir())
+    _history_run(data, with_index=False, new_derived=())
+    s3 = FakeS3()
+    assert state.publish_history(s3, data) == {"derived": 0, "app_files": 0}
+    assert s3.writes == []
+
+
+def test_history_publish_does_nothing_when_the_stage_did_not_run(env):
+    s3 = FakeS3()
+    assert state.publish_history(s3, Path(state.data_dir())) == {"derived": 0, "app_files": 0}
+    assert s3.writes == []
