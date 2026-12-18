@@ -1034,7 +1034,7 @@ muted line until the pointer leaves or the camera moves. Phones keep tap-to-sele
 **Status:** Accepted in two steps (owner): the top bar, hero wording and structure on 2026-11-28; the redesign of the
 home page, Explore pages and FAQ on 2026-11-29, over four rounds of mockups and a local preview, then their wording
 and the blue used for working satellites. Builds on D-044, D-047, D-053, D-054, D-056.
-Record: [D-059](decisions/D-059-home-page-and-explore.md).
+Record: [D-059](decisions/D-059-home-page-and-explore.md). The home-page part is superseded by D-103 (17 Dec 2026).
 
 **Decision.** The top bar is Overview, Tracker, an Explore menu, Sources and FAQ. The home page is minimal: "<N>
 tracked objects in Earth orbit." and the agreed sub-line (both numbers read from the data), one button, carded quick
@@ -2184,6 +2184,29 @@ mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,
 have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
+
+## D-103 The front-page refresh: split hero with the live globe, "Right now" from live data only
+**Status:** Proposed (design accepted on the options page, 17 Dec 2026: B · Balanced, layout L1); supersedes the
+home-page part of D-059. Record: [D-103](decisions/D-103-front-page-refresh.md).
+
+**Context.** D-059's minimal home page said what SatTrack holds, not what it does. Its triggers have fired (the AGPL
+licence, a site-wide search), and Events now exist.
+
+**Decision.** A split hero (headline, data-built line, the satellite search, "Open the tracker", "See today's events",
+quick links) beside the live globe: the tracker's Earth and worker, the tracker's opening objects where they are now,
+no input and no controls, the whole globe a link to the tracker. "Right now": one card per Events feature whose data
+and page the app has (Re-entries now; Close passes when its dataset and page exist), never a sample figure or dead
+link. Then four doors matching the menu, two audience bands and the credits.
+
+**Why.** Shows the product working first, gives a dated reason to return, and grows by one card per Events feature.
+
+**Rejected.** A · Minimal (says least about Events); C · Maximal (most upkeep, heaviest on phones).
+
+**Consequences.** Each home visit loads Cesium and the objects dataset; leaving stops the worker. The quick-link cards
+fragment is no longer shown on the home page.
+
+**Evidence.** Local preview (17 Dec 2026): 16,583 of 16,615 working satellites placed at 1366, 390 and 360 px on a
+graphics card, no errors. Tests: `tests/app/test_home.py`, `tests/e2e/test_home.py`.
 
 ## D-097 Close passes from SatTrack's own SGP4 screen of the objects dataset (PARTLY DECIDED)
 **Status:** Partly decided, 2026-12-17 (owner: publish as screening; 1 km with 200 m and 500 m bands; no probability of collision, ever; every pair, debris x debris included); the rest Proposed (#185). **Component:** `pipeline/scripts/screen_close_passes.py`,

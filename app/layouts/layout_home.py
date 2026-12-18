@@ -1,137 +1,226 @@
 # layout_home.py
 """
-The home page ("Overview"; D-059, owner's choices of 28 Nov 2026 from the home page mockups).
+The home page: the front-page refresh, the owner's pick B · Balanced with the split hero L1 (17 Dec 2026, design
+options page rounds 1 and 2; D-103). Replaces the minimal page of D-059 (29 Nov 2026).
 
-- Hero: the number of tracked objects as the headline and the agreed sub-line, both figures read from the data
-  (app/core/catalogue_summary.py), one action (open the tracker) and quick links to well-known objects present in
-  the data (they open the tracker with the object selected, D-024).
-- The catalogue at a glance (S1): six index tiles, each with one headline figure, its top three entries as plain
-  numbers and a link to its Explore page.
-- "From SatTrack's records": figures only this catalogue's status, ownership and data-quality fields can give
-  (shown only when object_detail is published).
-- What sets SatTrack apart, in six short points; then where the data comes from.
+- Split hero: the headline, one line on what SatTrack is (its figures read from the data), a satellite search, the
+  tracker button, a way into today's events and quick links; on the right the live globe: the tracker's Earth and the
+  objects the tracker opens with, where they are now (static/viewer/home_globe.js, loaded by assets/14_home.js). On a
+  phone the globe sits on top, smaller.
+- "Right now": one card per Events feature whose data and page the app has (app/core/home_now.py): a date, one big
+  figure, a plain headline, a link, and the source and method one tap away. No card is drawn for a feature the app
+  can't show, so no figure is made up and no link leads nowhere.
+- "Four ways in": the menu's own doors (Tracker, Events, Explore, Tools); then one band for curious visitors and one
+  for analysts; then the sources and credits line (CLAUDE.md "Security and data").
 No figure on this page is typed in.
 """
+import json
+
 from dash import html, dcc
 
 from app.core.state import get_app_data
-from app.core.catalogue_summary import VIEWS
 
 TRACKER = "/sat_visualisation"
+QUICK_SATS = ((25544, "ISS", "stations"), (20580, "Hubble", "science"), (48274, "Tiangong", "module"))
+QUICK_GROUPS = (("constellation", "Starlink", "constellation"),)   # (filter, name, icon)
+TAGLINE = "See what’s up there, and what it’s doing."
 
 
 def n(value):
     return f"{int(value):,}"
 
 
-def _top(view, count=3):
-    return [html.Li([html.Span(e["name"], className="st-tile-name"), html.Span(n(e["count"]), className="st-tile-n")])
-            for e in view["entries"][:count]]
+def quick_links(summary):
+    """The hero's "Jump to" row: well-known objects and groups, each an icon and its name, each only if the data holds
+    it, so none can lead nowhere. Objects open the tracker with the object selected (D-024); a group opens it filtered.
+    A labelled row with icons, not loose pills (owner's pick Q3, 18 Dec 2026)."""
+    def chip(label, href, icon):
+        return html.A([html.Span(className=f"st-fp-qic st-fp-pic-{icon}", **{"aria-hidden": "true"}), label],
+                      href=href, className="st-fp-chip")
+    present = {o["satcat_id"] for o in summary.get("well_known", [])}
+    chips = [chip(label, f"{TRACKER}#v=1&sat={sid}", icon) for sid, label, icon in QUICK_SATS if sid in present]
+    views = summary.get("views", {})
+    for key, name, icon in QUICK_GROUPS:
+        names = {e["name"] for e in views.get(key + "s", {}).get("entries", [])}
+        if name in names:
+            chips.append(chip(name, f"{TRACKER}?{key}={name}", icon))
+    return chips
 
 
-def _tile(key, figure, label, view=None, note=None):
-    """One index tile: a headline figure, what it counts, the top three (or a note) and a link to its page."""
-    body = [html.Div(n(figure), className="st-tile-figure"), html.Div(label, className="st-tile-label")]
-    if view is not None:
-        body.append(html.Ul(_top(view), className="st-tile-top"))
-    if note:
-        body.append(html.P(note, className="st-tile-note"))
-    if key in VIEWS:
-        body.append(dcc.Link(f"Explore {VIEWS[key][0].lower()}", href=f"/explore/{key}", className="st-tile-link"))
-    else:   # the junk tile: the tracker is where they show
-        body.append(html.A("Open the tracker", href=TRACKER, className="st-tile-link"))
-    return html.Article(body, className="st-tile", id=f"tile-{key}")
+def lede(totals):
+    """One sentence on what SatTrack is, from the data's own counts, each figure bold with its noun (owner, 18 Dec
+    2026, hero text option 4)."""
+    return [html.Strong(f"{n(totals['tracked'])} objects"), " in Earth orbit, ", html.Strong(n(totals['working'])),
+            " of them ", html.Strong("working satellites"), ", followed live on one globe."]
 
 
-def _point(title, text):
-    return html.Div([html.H3(title, className="st-home-card-title"), html.P(text, className="st-home-card-text")],
-                    className="st-home-card")
+def globe(totals):
+    """The hero's live globe (no visible caption: owner, 17 Dec 2026), or a plain link when the viewer files aren't
+    there (D-080). The whole globe opens the
+    tracker: it takes no wheel, drag or pinch, so it never traps the page's scrolling, and it carries no controls."""
+    from app.core.viewer import home_globe_config, viewer_state
+    state = viewer_state()
+    if not state["available"]:
+        return html.Div([html.A("Open the tracker to see every object on the globe.", href=TRACKER,
+                                className="st-fp-globe st-fp-globe-off", id="home-globe")], className="st-fp-visual")
+    from app.core import filter_spec
+    from app.helper.helper__app_data import sidebar_filter_spec
+    from app.helper.helper__filter_display import default_controls
+    from app.core.home_now import HOME_ORBITS
+    # the tracker's opening objects (D-049), in low Earth orbit and the geosynchronous belt only (D-103)
+    spec = filter_spec.validate(sidebar_filter_spec(**{**default_controls(), "orbit": list(HOME_ORBITS)}))
+    config = home_globe_config(state["manifest"], spec)
+    return html.Div([
+        html.A([html.Div(className="st-fp-canvas"),
+                html.P("Your browser can't draw the 3D globe. The tracker's list works without it.",
+                       className="st-fp-globe-msg", hidden=True)],
+               href=TRACKER, className="st-fp-globe", id="home-globe",
+               **{"aria-label": "Live globe of the working satellites in low Earth orbit and the geosynchronous belt, "
+                                "where they are now. Opens the tracker.", "data-config": json.dumps(config, sort_keys=True)}),
+    ], className="st-fp-visual")
 
 
-def hero(summary):
+def hero(data, events_href):
+    summary = data["summary"]
     t = summary["totals"]
-    quick = [html.A(o["name"], href=f"{TRACKER}#v=1&sat={o['satcat_id']}", className="st-chip-link")
-             for o in summary["well_known"]]
+    chips = quick_links(summary)
     return html.Section([
-        html.H1(f"{n(t['tracked'])} tracked objects in Earth orbit.", className="st-home-title", id="home-title"),
-        html.P(f"{n(t['working'])} working satellites, alongside inactive satellites, rocket bodies and debris. "
-               "Explore them live on one globe, by owner, mission, constellation and orbit.",
-               className="st-home-lede", id="home-lede"),
         html.Div([
-            html.A("Open the tracker", href=TRACKER, className="btn btn-primary btn-lg st-home-cta",
-                   id="get-started-button"),
-            dcc.Link("Explore the catalogue", href="/explore", className="st-home-second"),
-        ], className="st-home-actions"),
-        html.Div([html.Span("Go straight to:", className="st-quick-label"), *quick], className="st-quick",
-                 id="home-quick") if quick else None,
-    ], className="st-home-hero")
+            html.H1(TAGLINE, id="home-title"),
+            html.P(lede(t), className="st-fp-lede", id="home-lede"),
+            html.Div(id="home-search", className="st-topsearch st-homesearch",
+                     **{"data-src": "/data/search.json", "data-placeholder": "Search satellites by name or number"}),
+            html.Div([
+                html.A("Open the tracker", href=TRACKER, className="btn btn-primary btn-lg st-fp-cta",
+                       id="get-started-button"),
+                # a plain link (a full page load), as the tracker button: it opens Events whatever the page is doing
+                html.A("See today’s events", href=events_href, className="btn btn-outline-light btn-lg st-fp-ghost",
+                       id="home-events") if events_href else None,
+            ], className="st-fp-actions"),
+            # the promises, quietly (owner, 18 Dec 2026, option 4); "Open source" opens the licence on the About page
+            html.P(["Free · ", html.A("Open source", href="/about", className="st-fp-promise-link"), " · Every figure sourced"],
+                   className="st-fp-promise", id="home-promise"),
+            html.Nav([html.P("Jump to", className="st-fp-qlab", id="home-quick-label"),
+                      html.Div(chips, className="st-fp-qrow")], className="st-fp-quick", id="home-quick",
+                     **{"aria-labelledby": "home-quick-label"}) if chips else None,
+        ], className="st-fp-copy"),
+        globe(t),
+    ], className="st-fp-hero")
 
 
-def tiles(summary):
-    t, v = summary["totals"], summary["views"]
-    return html.Section([
-        html.H2("The catalogue at a glance", className="st-home-h2"),
-        html.Div([
-            _tile("orbits", t["working"], "working satellites", v["orbits"]),
-            _tile("constellations", v["constellations"]["groups"], "constellations", v["constellations"]),
-            _tile("systems", v["systems"]["groups"], "satellite systems", v["systems"]),
-            _tile("operators", v["operators"]["groups"], "operators", v["operators"]) if v["operators"]["groups"]
-            else _tile("countries", v["countries"]["groups"], "owner countries", v["countries"]),
-            _tile("missions", v["missions"]["groups"], "kinds of mission", v["missions"]),
-            _tile("junk", t["rocket_bodies"] + t["debris"], "rocket bodies and pieces of debris",
-                  note=f"{n(t['rocket_bodies'])} rocket bodies and {n(t['debris'])} pieces of debris, "
-                       f"with {n(t['inactive'])} inactive satellites. Space junk mode shows them all."),
-        ], className="st-tiles"),
-    ], className="st-home-section", id="home-tiles")
+def _pic(kind):
+    """A small drawn picture for a card (CSS shapes in the design tokens; no chart): the re-entry arc, crossing paths."""
+    parts = {"reentry": ["st-fp-p-earth", "st-fp-p-arc", "st-fp-p-dot"],
+             "pass": ["st-fp-p-earth", "st-fp-p-a", "st-fp-p-b"]}[kind]
+    return html.Div([html.Span(className=p) for p in parts], className=f"st-fp-pic st-fp-pic-{kind}",
+                    **{"aria-hidden": "true"})
 
 
-def records_strip(summary):
-    r = summary["records"]
-    if not r:
+def now_card(c):
+    return html.Article([
+        html.Div([_pic(c["pic"]),
+                  html.Div([html.Div(c["kicker"], className="st-fp-kicker"), html.Div(n(c["figure"]), className="st-fp-big"),
+                            html.Div(c["headline"], className="st-fp-headline")])], className="st-fp-ctop"),
+        html.P(c["sub"], className="st-fp-sub"),
+        dcc.Link(f"{c['go']} →", href=c["href"], className="st-fp-go"),
+        html.Details([html.Summary("Source and method"), html.P(c["src"])], className="st-fp-depth"),
+    ], className="st-fp-card", id=f"home-now-{c['key']}")
+
+
+def right_now(cards):
+    if not cards:
         return None
-
-    def item(value, text):
-        return html.Li([html.Strong(n(value)), f" {text}"])
+    legend = None
+    if any(c["key"] == "close-passes" for c in cards):
+        legend = html.Span([html.Span("Colours:"), html.Span("satellite", className="st-fp-key st-fp-key-sat"),
+                            html.Span("rocket body", className="st-fp-key st-fp-key-rocket"),
+                            html.Span("debris", className="st-fp-key st-fp-key-debris")], className="st-fp-legend")
     return html.Section([
-        html.H2("From SatTrack's records", className="st-home-h2"),
-        html.Ul([
-            item(r["still_transmitting"], "satellites have stopped operating but still transmit"),
-            item(r["several_owners"], "objects have more than one owner on record"),
-            item(r["estimated_mass"], "masses are marked as estimates"),
-            item(r["uncertain_match"], "catalogue matches are marked as uncertain"),
-        ], className="st-records"),
-    ], className="st-home-section", id="home-records")
+        html.H2("Right now", className="st-fp-h2"),
+        html.P(["Updated every 6 hours from Space-Track’s latest element sets. ", legend], className="st-fp-secsub"),
+        html.Div([now_card(c) for c in cards], className="st-fp-now"),
+    ], className="st-fp-section", id="home-now")
+
+
+def _door(icon, title, text, href, key, link=dcc.Link):
+    return link([html.Span(className=f"st-fp-ic st-fp-ic-{icon}", **{"aria-hidden": "true"}), html.Strong(title),
+                 html.Span(text)], href=href, className="st-fp-door", id=f"home-door-{key}")
+
+
+def kinds(tiles):
+    """The "Explore by kind" row (owner, 17 Dec 2026): a picture tile per group the data holds, each opening the
+    tracker filtered to it (app/core/home_now.py tiles). Drawn icons, no charts."""
+    if not tiles:
+        return None
+    return html.Section([
+        html.H2("Explore by kind", className="st-fp-h2"),
+        html.P("Open the tracker showing just one kind of satellite.", className="st-fp-secsub"),
+        html.Div([html.A([html.Span(className=f"st-fp-tile-pic st-fp-pic-{t['key']}", **{"aria-hidden": "true"}),
+                          html.Strong(t["title"]),
+                          html.Span(f"{t['working']:,} working", className="st-fp-tile-n")],
+                         href=t["href"], className="st-fp-tile", id=f"home-tile-{t['key']}")
+                  for t in tiles], className="st-fp-tiles"),
+    ], className="st-fp-section st-fp-kinds", id="home-kinds")
+
+
+def ways_in(events_href, has_close):
+    doors = [_door("track", "Track anything", "Search or browse, follow an object, see its orbit, owner and launch.",
+                   TRACKER, "tracker", html.A)]
+    if events_href:
+        doors.append(_door("events", "Follow events", "Re-entries and close passes, each on the globe." if has_close
+                           else "What has come down from orbit, and what is forecast to come down next.",
+                           events_href, "events"))
+    doors += [_door("explore", "Explore the catalogue", "Who owns what, what it is for, how orbits are filling up.",
+                    "/explore", "explore"),
+              _door("tools", "Plan a sighting", "When the ISS or a satellite passes over you, and how bright.",
+                    "/passes", "tools", html.A)]
+    return html.Section([
+        html.H2("Four ways in" if len(doors) == 4 else "Ways in", className="st-fp-h2"),
+        html.P("The same doors as the menu.", className="st-fp-secsub"),
+        html.Div(doors, className="st-fp-doors"),
+    ], className="st-fp-section", id="home-ways")
+
+
+def audiences():
+    return html.Section([
+        html.Div([html.Strong("Curious? Start with the globe."),
+                  html.P("Open the tracker and tap any dot to see what it is, who owns it and when it passes over you.")],
+                 className="st-fp-aud"),
+        html.Div([html.Strong("Need the detail? It’s all sourced."),
+                  html.P(["Every figure comes from a named publisher, with the method beside it and the list to "
+                          "download. ", dcc.Link("Sources and method", href="/sources", className="st-home-link")])],
+                 className="st-fp-aud"),
+    ], className="st-fp-section st-fp-auds", id="home-audiences")
+
+
+def credits():
+    return html.Footer([
+        html.P("Orbits: USSPACECOM via Space-Track.org. Public element sets must not be used for conjunction assessment.",
+               id="home-caution"),
+        html.P(["Satellite details and re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0 · Constellation "
+                "groups: CelesTrak (Dr T.S. Kelso) · Free and open source (AGPL-3.0) · ",
+                dcc.Link("Sources", href="/sources", className="st-home-link")]),
+    ], className="st-fp-credits", id="home-sources")
 
 
 def create_dash_layout(app):
-    """The home page (D-059, owner's choices of 29 Nov 2026): the agreed headline and sub-line, one button,
-    quick links in four cards (drawn by app/core/explore_render.py), one way into Explore, the sources line."""
+    """The home page (front-page refresh, D-103)."""
+    from app.core.explore_forecasts import now, soon_count
+    from app.core.home_now import cards
+    from app.layouts.layout_navbar import events_links
     data = get_app_data()["data"]
-    t = data["summary"]["totals"]
-    quick = "quick" in data.get("explore_html", {})
-    from app.core.explore_forecasts import soon_count
-    soon = soon_count(data.get("forecasts"))   # objects with a re-entry forecast open now (D-077)
+    events = events_links()
+    events_href = events[0][2] if events else None
+    if "close-passes" in data.get("explore_html", {}):
+        events_href = "/explore/close-passes"
+    at = now()
+    now_cards = cards(data, at, soon_count(data.get("forecasts"), at))
+    has_close = any(c["key"] == "close-passes" for c in now_cards)
     return html.Div([
-        html.Section([
-            html.H1(f"{n(t['tracked'])} tracked objects in Earth orbit.", id="home-title"),
-            html.P(f"{n(t['working'])} working satellites, alongside inactive satellites, rocket bodies and debris. "
-                   "Explore them live on one globe, by owner, mission, constellation and orbit.",
-                   className="st-lede2", id="home-lede"),
-            html.A("Open the tracker", href=TRACKER, className="btn btn-primary btn-lg st-home-cta", id="get-started-button"),
-            html.Div("Go straight to", className="st-qhead") if quick else None,
-            html.Div(id="home-quick", **{"data-st-fragment": "/explore/fragment/quick"}) if quick else None,
-        ], className="st-hero2"),
-        # New (D-075): the Re-entries view, flagged on the home page while it is new (owner, 5 Dec 2026)
-        dcc.Link([html.Span([html.Strong([html.Span("New", className="st-new"), "Re-entries"]),
-                             html.Span(f"{n(data['reentry_recent_count'])} objects came down in the last 12 months"
-                                       + (f", and {soon} {'is' if soon == 1 else 'are'} forecast to come down soon. "
-                                          if soon else ". ")
-                                       + "See how, when and where they came down.")]),
-                  html.Span("→", className="st-arrow")], href="/explore/reentries", className="st-explore-row",
-                 id="home-reentries") if data.get("reentry_recent_count") else None,
-        dcc.Link([html.Span([html.Strong("Explore the catalogue"),
-                             html.Span("Ownership, missions, orbits and launches, summarised from the catalogue.")]),
-                  html.Span("→", className="st-arrow")], href="/explore", className="st-explore-row", id="home-explore"),
-        html.P(["Orbits from USSPACECOM via Space-Track.org, details from GCAT, groupings from CelesTrak. ",
-                dcc.Link("Sources", href="/sources", className="st-home-link")], className="st-srcline", id="home-sources"),
-    ], className="st-home st-home2")
+        hero(data, events_href),
+        right_now(now_cards),
+        kinds(data.get("home_tiles")),
+        ways_in(events_href, has_close),
+        audiences(),
+        credits(),
+    ], className="st-home st-fp")
