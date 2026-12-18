@@ -335,6 +335,7 @@ def _obj(r, re, ve, when):
             "operator_group_name": r.get("operator_group_name"),
             "satellite_constellation_name": r.get("satellite_constellation_name"),
             "flag_space_station": int(r.get("flag_space_station") or 0), "launch_year": r.get("launch_year"),
+            "orbit_class": r.get("orbit_class"),
             "epoch": r["epoch"][:19] + "Z", "set_age_h": round(age_h, 1), "height_km": round(hgt, 2),
             "latitude": round(lat, 3), "longitude": round(lon, 3), "ground_heading_deg": round(heading, 1) % 360.0,
             "position_ecef_km": [round(float(x), 4) for x in re], "velocity_ecef_km_s": [round(float(x), 6) for x in ve],
@@ -438,7 +439,7 @@ PASS_COLUMNS = {   # screen.close_pass: one row per pass, the dataset's record w
 }
 OBJECT_STRUCT = ("STRUCT(satcat_id INTEGER, object_name VARCHAR, object_type VARCHAR, operational_status VARCHAR, "
                  "owner_country VARCHAR, operator_group_name VARCHAR, satellite_constellation_name VARCHAR, "
-                 "flag_space_station INTEGER, launch_year INTEGER, epoch VARCHAR, set_age_h DOUBLE, height_km DOUBLE, "
+                 "flag_space_station INTEGER, launch_year INTEGER, orbit_class VARCHAR, epoch VARCHAR, set_age_h DOUBLE, height_km DOUBLE, "
                  "latitude DOUBLE, longitude DOUBLE, ground_heading_deg DOUBLE, position_ecef_km DOUBLE[], "
                  "velocity_ecef_km_s DOUBLE[], error_class VARCHAR, error_height_band VARCHAR, error_age_bucket VARCHAR, "
                  "error_p50_km DOUBLE, error_p95_km DOUBLE)")

@@ -202,6 +202,13 @@
                   "null"
                 ]
               },
+              "orbit_class": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries. Optional: missing in screens stored by the pipeline step before it carried the field."
+              },
               "epoch": {
                 "type": "string",
                 "description": "Epoch of the element set used (UTC, Space-Track EPOCH)."
@@ -368,6 +375,13 @@
                   "integer",
                   "null"
                 ]
+              },
+              "orbit_class": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries. Optional: missing in screens stored by the pipeline step before it carried the field."
               },
               "epoch": {
                 "type": "string",
