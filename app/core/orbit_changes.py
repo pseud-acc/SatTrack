@@ -10,7 +10,7 @@ packaged with manoeuvres, not in Explore):
   how recent (G2) or by operator, in sections that fold.
 * page_history() -> /explore/orbit-history[/<SATCAT number>], "Orbit history": pick one satellite (search or a
   browsable list) and see its whole life: the height chart with its manoeuvres as labelled steps, where it flies
-  among the busy shells (S1: a zoomed band drawn to scale with the whole range beside it), its manoeuvres and its
+  among the busy shells (S1: a zoomed band drawn to scale above the Earth's edge), its manoeuvres and its
   close passes.
 
 Both are HTML fragments (the "x-" classes of the Explore fragments) with a slot that static/viewer/orbit_changes.js

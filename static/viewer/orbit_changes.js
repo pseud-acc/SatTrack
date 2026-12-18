@@ -100,41 +100,47 @@ function referenceShells(objs, own) {
 
 /* ================================================================ shared: the shells view (S1) */
 // A zoomed band of at least 60 km around the heights, drawn to scale inside as curved shells, with the busy heights
-// that fall in it; beside it a strip with the whole range from the ground to beyond geostationary (linear to 2,000 km,
-// then logarithmic) with the band boxed. Owner, 17 Dec 2026: "I did like the orbital shells".
+// that fall in it, above a curved strip of the Earth's surface; a break mark says the space between the ground and the
+// band isn't drawn. Owner, 17 Dec 2026: "I did like the orbital shells"; round 26 (18 Dec 2026) picked A, the Earth's edge.
 function shellsView(before, now, refs, label) {
-  const W = 320, H = 150, cx = 124, cy = 330, sw = 34, sx = W - sw - 4, ANG = 0.5;
+  const W = 320, H = 180, cx = W / 2, cy = 520, ANG = 0.29, RE = 380, EANG = 0.62;
   const lo0 = Math.min(before ?? now, now), hi0 = Math.max(before ?? now, now), mid = (lo0 + hi0) / 2;
   const half = Math.max(30, (hi0 - lo0) / 2 * 1.6 + 8), lo = mid - half, hi = mid + half;
-  const R0 = 210, R1 = 316;   // radii of the band's bottom and top edges
+  const R0 = RE + 30, R1 = RE + 128;   // radii of the band's bottom and top edges
   const r = (v) => R0 + (v - lo) / (hi - lo) * (R1 - R0);
-  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "x-oc-shells", role: "img", "aria-label": `${label}: ${before !== null && before !== undefined ? `from ${n0(before)} km to ` : ""}${n0(now)} km up, zoomed to ${n0(lo)} to ${n0(hi)} km, with the busy heights nearby` });
-  const arc = (rad, cls, extra = {}) => S("path", { d: `M ${cx - Math.sin(ANG) * rad} ${cy - Math.cos(ANG) * rad} A ${rad} ${rad} 0 0 1 ${cx + Math.sin(ANG) * rad} ${cy - Math.cos(ANG) * rad}`, class: cls, fill: "none", ...extra });
+  const pt = (rad, ang) => [cx + Math.sin(ang) * rad, cy - Math.cos(ang) * rad];
+  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "x-oc-shells", role: "img", "aria-label": `${label}: ${before !== null && before !== undefined ? `from ${n0(before)} km to ` : ""}${n0(now)} km up, zoomed to ${n0(lo)} to ${n0(hi)} km above the Earth, with the busy heights nearby` });
+  const arc = (rad, cls, extra = {}, ang = ANG) => { const [x0, y0] = pt(rad, -ang), [x1, y1] = pt(rad, ang); return S("path", { d: `M ${x0} ${y0} A ${rad} ${rad} 0 0 1 ${x1} ${y1}`, class: cls, fill: "none", ...extra }); };
+  // the Earth: a curved strip of its surface with a soft edge of air
+  const defs = S("defs"), g = S("linearGradient", { id: "x-oc-earth", x1: "0", x2: "0", y1: "0", y2: "1" });
+  g.append(S("stop", { offset: "0", "stop-color": "#2a6aa0" }), S("stop", { offset: "1", "stop-color": "#0b1a2c" }));
+  defs.append(g); svg.append(defs);
+  { const [x0, y0] = pt(RE, -EANG), [x1, y1] = pt(RE, EANG);
+    svg.append(S("path", { d: `M ${x0} ${y0} A ${RE} ${RE} 0 0 1 ${x1} ${y1} L ${W} ${H} L 0 ${H} Z`, class: "x-oc-earth", fill: "url(#x-oc-earth)" })); }
+  svg.append(arc(RE + 4, "x-oc-air", {}, EANG));
+  svg.append(S("text", { x: 14, y: H - 8, class: "x-oc-eartht", text: "Earth's surface" }));
+  { const bx = W - 26, by = cy - RE - 18;   // the break: two short zigzags between the surface and the band
+    for (const dy of [0, 6]) svg.append(S("path", { d: `M ${bx} ${by + dy} l 5 -4 l 5 8 l 5 -4`, class: "x-oc-break" }));
+    svg.append(S("text", { x: bx - 4, y: by - 6, "text-anchor": "end", class: "x-oc-gridt", text: `0–${n0(lo)} km not drawn` })); }
   const step = [5, 10, 20, 50, 100, 200, 500, 1000].find((s) => (hi - lo) / s <= 6) || 1000;
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
     svg.append(arc(r(v), "x-oc-grid"));
-    svg.append(S("text", { x: cx + Math.sin(ANG) * r(v) - 2, y: cy - Math.cos(ANG) * r(v) - 3, "text-anchor": "end", class: "x-oc-gridt", text: `${n0(v)} km` }));
+    const [gx, gy] = pt(r(v), ANG * 0.8);
+    svg.append(S("text", { x: gx, y: gy - 3, "text-anchor": "middle", class: "x-oc-gridt", text: `${n0(v)} km` }));
   }
   for (const s of refs) {
     if (s.h1 < lo || s.h0 > hi) continue;
-    const a = r(Math.max(lo, s.h0)), b = r(Math.min(hi, s.h1));
-    svg.append(arc((a + b) / 2, "x-oc-ref", { "stroke-width": Math.max(2, b - a) }));
-    { const rm = (a + b) / 2, lx = 6, dx = cx - lx, ly = cy - Math.sqrt(Math.max(0, rm * rm - dx * dx));   // where the band crosses x = 6
-      svg.append(S("text", { x: lx, y: ly - 4, class: "x-oc-reft", text: s.label })); }
+    const a = r(Math.max(lo, s.h0)), b = r(Math.min(hi, s.h1)), rm = (a + b) / 2;
+    svg.append(arc(rm, "x-oc-ref", { "stroke-width": Math.max(2, b - a) }));
+    const [lx, ly] = pt(rm, -ANG * 0.6);
+    svg.append(S("text", { x: lx, y: ly + (rm < r(now) ? 12 : -5), "text-anchor": "middle", class: "x-oc-reft", text: s.label }));
   }
   if (before !== null && before !== undefined && Math.abs(before - now) > 0.01) svg.append(arc(r(before), "x-oc-before"));
   svg.append(arc(r(now), "x-oc-now"));
   svg.append(S("circle", { cx, cy: cy - r(now), r: 4, class: "x-oc-satdot" }));
   svg.append(S("text", { x: cx, y: cy - r(now) - 8, "text-anchor": "middle", class: "x-oc-satt", text: `${n0(now)} km` }));
-  // the whole range
-  const top = 8, bot = H - 8, sy = (v) => { const f = v <= 2000 ? v / 2000 * 0.5 : 0.5 + 0.5 * Math.log10(v / 2000) / Math.log10(42000 / 2000); return bot - clamp01(f) * (bot - top); };
-  svg.append(S("rect", { x: sx, y: top, width: sw, height: bot - top, class: "x-oc-strip" }));
-  for (const s of refs) svg.append(S("rect", { x: sx + 2, y: sy(s.h1) - 1, width: sw - 4, height: Math.max(2, sy(s.h0) - sy(s.h1)), class: "x-oc-stripref" }));
-  svg.append(S("rect", { x: sx - 2, y: sy(hi) - 2, width: sw + 4, height: Math.max(4, sy(lo) - sy(hi) + 4), class: "x-oc-stripbox" }));
-  svg.append(S("text", { x: sx + sw / 2, y: H - 1, "text-anchor": "middle", class: "x-oc-gridt", text: "whole range" }));
-  const box = h("figure", { class: "x-oc-shellfig" }, svg,
-    h("figcaption", { text: "Zoomed to the band around it, to scale inside; the strip at the right is the whole range from the ground to beyond geostationary." }));
-  return box;
+  return h("figure", { class: "x-oc-shellfig" }, svg,
+    h("figcaption", { text: `Zoomed to the heights around it, to scale inside the band; the space between the ground and ${n0(lo)} km is left out (the break).` }));
 }
 
 /* ================================================================ shared: the height chart */
@@ -457,6 +463,7 @@ async function startCesium(root, gl, gwait, api, level, opt) {
   scene.globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13; scene.globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
   S0.webgl = webglRenderer(scene); S0.softwareDrawing = softwareRenderer(S0.webgl);
   if (S0.softwareDrawing) { widget.resolutionScale = SOFTWARE_RESOLUTION_SCALE; scene.sunBloom = false; }
+  else widget.useBrowserRecommendedResolution = false;   // the screen's own pixels, so thin trails aren't jagged (owner, 18 Dec 2026)
   try { scene.sun = new C.Sun(); scene.sun.show = true; } catch (e) { /* works without it */ }
   try { scene.skyBox = makeSkyBox(C, narrowScreen() ? "nasa-1k" : "nasa-2k"); scene.skyBox.show = true; S0.skyShown = true; } catch (e) { scene.skyBox = undefined; S0.skyShown = false; }
   try { addCityLights(C, scene, () => { S0.lightsReady = true; }, (e) => { S0.lightsError = String(e); }); } catch (e) { S0.lightsError = String(e); }
@@ -479,7 +486,7 @@ async function startCesium(root, gl, gwait, api, level, opt) {
     let pts = null;
     if (s) {
       pts = [];
-      for (let sec = -minutes * 60; sec <= 0; sec += 20) {
+      for (let sec = -minutes * 60; sec <= 0; sec += 10) {
         const d = new Date(opt.now + sec * 1000), pv = prop.propagate(s, d);
         if (!pv || !pv.position || typeof pv.position === "boolean" || !isFinite(pv.position.x)) { pts = null; break; }
         const f = tf.eciToEcf(pv.position, prop.gstime(d));
@@ -489,20 +496,22 @@ async function startCesium(root, gl, gwait, api, level, opt) {
     }
     track.set(k, pts); return pts;
   }
+  // trails: 1 to 5 minutes of track (owner, 18 Dec 2026: shorter), fading out over 8 pieces
+  const PIECES = 8, fade = (s) => 0.1 + 0.9 * ((s + 1) / PIECES) ** 1.5, trailMinutes = (L) => 1 + Math.round(4 * L);
   const lines = scene.primitives.add(new C.PolylineCollection()), dots = scene.primitives.add(new C.PointPrimitiveCollection());
   const BG = C.Color.fromCssColorString("#02030a");
   let M = new Map();
   api.rebuild = () => {
     lines.removeAll(); dots.removeAll(); M = new Map();
     for (const m of api.shown.values()) {
-      const L = lenOf(m.mag), minutes = 2 + Math.round(10 * L), pts = trackOf(m.satcat_id, minutes);
+      const L = lenOf(m.mag), minutes = trailMinutes(L), pts = trackOf(m.satcat_id, minutes);
       if (!pts) continue;
       const col = C.Color.fromCssColorString(opt.colourOf(m)), a = alphaOf(opt.dataNow - m.t);
       // the trail in four pieces, fading out behind the satellite, over a dark underlay so it reads on the day side
-      const q = Math.max(1, Math.floor((pts.length - 1) / 4)), segs = [];
-      const under = lines.add({ positions: pts, width: 4.5, material: C.Material.fromType("Color", { color: BG.withAlpha(0.55 * a) }), id: m.satcat_id });
-      for (let s = 0; s < 4; s++) { const p = pts.slice(s * q, s === 3 ? pts.length : (s + 1) * q + 1); if (p.length < 2) continue;
-        segs.push(lines.add({ positions: p, width: 2.4, material: C.Material.fromType("Color", { color: col.withAlpha(a * (0.15 + 0.85 * (s + 1) / 4)) }), id: m.satcat_id })); }
+      const q = Math.max(1, Math.floor((pts.length - 1) / PIECES)), segs = [];
+      const under = lines.add({ positions: pts, width: 3.5, material: C.Material.fromType("Color", { color: BG.withAlpha(0.45 * a) }), id: m.satcat_id });
+      for (let s = 0; s < PIECES; s++) { const p = pts.slice(s * q, s === PIECES - 1 ? pts.length : (s + 1) * q + 1); if (p.length < 2) continue;
+        segs.push(lines.add({ positions: p, width: 2, material: C.Material.fromType("Color", { color: col.withAlpha(a * fade(s)) }), id: m.satcat_id })); }
       const dot = dots.add({ position: pts[pts.length - 1], pixelSize: 5, color: col.withAlpha(Math.max(0.55, a)), outlineColor: BG, outlineWidth: 1, id: m.satcat_id });
       M.set(m.satcat_id, { m, under, segs, dot, col, a });
     }
@@ -512,12 +521,12 @@ async function startCesium(root, gl, gwait, api, level, opt) {
   api.apply = () => {
     if (!M.size && api.shown.size) return api.rebuild();
     const ids = new Set([...api.shown.keys()]);
-    if ([...M.keys()].some((k) => !ids.has(k)) || [...ids].some((k) => !M.has(k) && trackOf(k, 2 + Math.round(10 * lenOf(api.shown.get(k).mag))))) return api.rebuild();
+    if ([...M.keys()].some((k) => !ids.has(k)) || [...ids].some((k) => !M.has(k) && trackOf(k, trailMinutes(lenOf(api.shown.get(k).mag))))) return api.rebuild();
     for (const [id, e] of M) {
       const sel = api.sel && api.sel.satcat_id === id, dim = api.sel && !sel, k = dim ? 0.35 : 1;
       e.under.show = !dim; e.dot.pixelSize = sel ? 9 : 5; e.dot.color = e.col.withAlpha(Math.max(0.55, e.a) * k);
       e.dot.outlineColor = sel ? C.Color.WHITE : BG; e.dot.outlineWidth = sel ? 2 : 1;
-      e.segs.forEach((s, j) => { s.width = sel ? 3.6 : 2.4; s.material.uniforms.color = e.col.withAlpha(e.a * (0.15 + 0.85 * (j + 1) / 4) * k); });
+      e.segs.forEach((s, j) => { s.width = sel ? 3 : 2; s.material.uniforms.color = e.col.withAlpha(e.a * fade(j) * k); });
     }
     scene.requestRender();
   };

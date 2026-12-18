@@ -27,6 +27,8 @@
   .x-cp-stage.x-cp-open .x-oc-keybtn { bottom: calc(60% + 10px); }
   .x-cp-stage.x-cp-open .x-oc-key { bottom: calc(60% + 52px); }
 }
+.x-oc-chipwhen { padding-right: 10px; }
+.x-oc-card { padding-top: 16px; }
 .x-oc-asof { color: var(--st-muted); font-weight: normal; }
 
 /* the card */
@@ -54,9 +56,9 @@
 .x-oc-now { stroke: var(--accent-hi); stroke-width: 2; }
 .x-oc-satdot { fill: var(--accent-hi); stroke: var(--st-panel); stroke-width: 1.5; }
 .x-oc-satt { fill: var(--st-fg); font-size: 10px; font-weight: 600; }
-.x-oc-strip { fill: var(--st-bg); stroke: var(--st-line); }
-.x-oc-stripref { fill: var(--st-cat-other); opacity: .6; }
-.x-oc-stripbox { fill: none; stroke: var(--accent-hi); stroke-width: 1.5; }
+.x-oc-air { stroke: #7fd0ff; stroke-opacity: .3; stroke-width: 6; }
+.x-oc-eartht { fill: #cfe6ff; font-size: 9px; }
+.x-oc-break { fill: none; stroke: var(--st-muted); stroke-width: 1.2; }
 .x-oc-line { fill: none; stroke: var(--st-payload); stroke-width: 1.6; stroke-linejoin: round; }
 .x-oc-recent { fill: var(--st-hover, rgba(255, 255, 255, .05)); }
 .x-oc-step { stroke: var(--st-fg); stroke-width: 1.6; }

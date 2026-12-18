@@ -22,6 +22,11 @@ sets** (the ISS, the typical, median, height of working Starlink and GPS satelli
 satellite's own constellation, and the geostationary height from the Earth's sidereal day), each a thin band of
 ±1.5 km so the satellite's own line stands out (owner, 18 Dec 2026), rather than figures typed into the page, because no published source for those bands was verified.
 
+The shells band sits above a curved strip of the Earth's surface, with a break mark for the space between the ground
+and the band that isn't drawn (round 26, owner, 18 Dec 2026: option A, "Earth's edge", over B, a small globe with a
+lens). It replaces the earlier whole-range strip. Trails on the globe are 1 to 5 minutes of track (owner, 18 Dec
+2026: shorter and less pixelated), drawn at the screen's own resolution.
+
 ## Decision
 - Option A. Each satellite with a likely manoeuvre in the chosen window is a dot where it is at page load with a trail
   behind it along its track: length from the size of the change (2 to 12 minutes of track, log scale, 50 m to 200 km),
