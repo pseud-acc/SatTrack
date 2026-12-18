@@ -55,6 +55,13 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 from sgp4.api import WGS72, Satrec, SatrecArray, jday
 
+# close_pass_error.py sits beside this file; the export loads this module from its file path, so put the folder on
+# sys.path before importing it.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+import close_pass_error as cpe  # noqa: E402
+
 # PROVISIONAL (decisions 5, 10 and 11): 1 km, the distance at which Space-Track itself sends operators a conjunction
 # message for near-Earth objects (within 3 days and 1 km; NASA CARA / Space-Track conjunction handbook 2020, as quoted in
 # the close-approach review of 15 Dec 2026). The mock's 10 km gave about 3,200 passes an hour on the whole catalogue
@@ -71,6 +78,16 @@ MU = 398600.8                  # WGS72, as SGP4
 OMEGA_E = 7.292115146706979e-5 # rad/s
 CHUNK = 60                     # time steps per SGP4 call
 SCHEMA = 1
+DISTANCE_RANGE_FIELDS = ("distance_min_p68_km", "distance_max_p68_km", "distance_min_p95_km", "distance_max_p95_km")
+_ERROR_TABLE = None
+
+
+def error_table():
+    """The measured prediction-error table (D-099), loaded once per process: ({cell: row}, version)."""
+    global _ERROR_TABLE
+    if _ERROR_TABLE is None:
+        _ERROR_TABLE = cpe.load_table()
+    return _ERROR_TABLE
 # The scheduled run's step (owner, 16 Dec 2026: "a - every run": the next 24 hours, each run replacing the last; every
 # pair, debris x debris included).
 WINDOW_HOURS = 24.0
@@ -300,9 +317,19 @@ def screen(records, start, hours, threshold_km=THRESHOLD_KM, step_s=STEP_S, log=
     return passes, len(rows)
 
 
+def _obj_error(r, age_h):
+    """The object's measured prediction error at the pass (D-099): its cell's keys and row, or a None row."""
+    try:
+        per, apo = cpe.perigee_apogee(r["mean_motion"], r["eccentricity"])
+    except (TypeError, ValueError, ZeroDivisionError, KeyError):
+        per = apo = None
+    return cpe.object_error(error_table()[0], r, per, apo, age_h)
+
+
 def _obj(r, re, ve, when):
     lat, lon, hgt, heading = ground_facts(re, ve)
     age_h = (when - parse_epoch(r["epoch"])).total_seconds() / 3600.0
+    (cls, band, bucket), err = _obj_error(r, age_h)
     return {"satcat_id": int(r["satcat_id"]), "object_name": r.get("object_name"), "object_type": r.get("object_type"),
             "operational_status": r.get("operational_status"), "owner_country": r.get("owner_country"),
             "operator_group_name": r.get("operator_group_name"),
@@ -310,7 +337,9 @@ def _obj(r, re, ve, when):
             "flag_space_station": int(r.get("flag_space_station") or 0), "launch_year": r.get("launch_year"),
             "epoch": r["epoch"][:19] + "Z", "set_age_h": round(age_h, 1), "height_km": round(hgt, 2),
             "latitude": round(lat, 3), "longitude": round(lon, 3), "ground_heading_deg": round(heading, 1) % 360.0,
-            "position_ecef_km": [round(float(x), 4) for x in re], "velocity_ecef_km_s": [round(float(x), 6) for x in ve]}
+            "position_ecef_km": [round(float(x), 4) for x in re], "velocity_ecef_km_s": [round(float(x), 6) for x in ve],
+            "error_class": cls, "error_height_band": band, "error_age_bucket": bucket,
+            "error_p50_km": err["total_p50_km"] if err else None, "error_p95_km": err["total_p95_km"] if err else None}
 
 
 def _record(a, b, start, jd0, t, miss, vrel, ra, va, rb, vb):
@@ -318,17 +347,35 @@ def _record(a, b, start, jd0, t, miss, vrel, ra, va, rb, vb):
     jd = jd0 + t / 86400.0
     rea, vea = teme_to_ecef(ra, va, jd)
     reb, veb = teme_to_ecef(rb, vb, jd)
-    return {"closest_utc": when.strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z",
-            "miss_km": round(miss, 4), "relative_speed_km_s": round(vrel, 4),
-            "a": _obj(a, rea, vea, when), "b": _obj(b, reb, veb, when)}
+    rec = {"closest_utc": when.strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z",
+           "miss_km": round(miss, 4), "relative_speed_km_s": round(vrel, 4),
+           "a": _obj(a, rea, vea, when), "b": _obj(b, reb, veb, when)}
+    rec.update(_distance_range(a, b, when, ra, va, rb, vb))
+    return rec
 
 
-def document(passes, screened, start, hours, run_id, generated_at, scope="working", element_source=ELEMENT_SOURCE):
+def _distance_range(a, b, when, ra, va, rb, vb):
+    """The pass's distance range at the 68th and 95th percentile levels (D-099), in SGP4's inertial frame; None
+    values when either object is not measured."""
+    _, ea = _obj_error(a, (when - parse_epoch(a["epoch"])).total_seconds() / 3600.0)
+    _, eb = _obj_error(b, (when - parse_epoch(b["epoch"])).total_seconds() / 3600.0)
+    out = dict.fromkeys(DISTANCE_RANGE_FIELDS)
+    for level in cpe.LEVELS:
+        got = cpe.distance_range(np.subtract(rb, ra), ra, va, rb, vb, ea, eb, level)
+        if got is not None:
+            out[f"distance_min_{level}_km"], out[f"distance_max_{level}_km"] = round(got[0], 4), round(got[1], 4)
+    return out
+
+
+def document(passes, screened, start, hours, run_id, generated_at, scope="working", element_source=ELEMENT_SOURCE,
+             error_table_version=...):
     return {"dataset": "close_passes", "schema": SCHEMA, "count": len(passes), "generated_at": generated_at,
             "run_id": run_id, "key": ["closest_utc", "a.satcat_id", "b.satcat_id"],
             "window_start": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "window_hours": hours,
             "threshold_km": THRESHOLD_KM, "step_s": STEP_S, "min_relative_speed_km_s": MIN_RELATIVE_SPEED,
             "objects_screened": screened, "scope": scope, "element_source": element_source, "status": "provisional",
+            # the measured error table the ranges come from (D-099); None when there was none
+            "error_table": error_table()[1] if error_table_version is ... else error_table_version,
             "attribution": ATTRIBUTION, "caution": CAUTION, "records": passes}
 
 
@@ -387,15 +434,17 @@ def screen_parallel(records, start, hours, workers=DEFAULT_WORKERS, threshold_km
 PASS_COLUMNS = {   # screen.close_pass: one row per pass, the dataset's record with its own field names (D-097)
     "closest_utc": "VARCHAR", "miss_km": "DOUBLE", "relative_speed_km_s": "DOUBLE",
     "a": None, "b": None,   # the object struct below
+    **{k: "DOUBLE" for k in DISTANCE_RANGE_FIELDS},
 }
 OBJECT_STRUCT = ("STRUCT(satcat_id INTEGER, object_name VARCHAR, object_type VARCHAR, operational_status VARCHAR, "
                  "owner_country VARCHAR, operator_group_name VARCHAR, satellite_constellation_name VARCHAR, "
                  "flag_space_station INTEGER, launch_year INTEGER, epoch VARCHAR, set_age_h DOUBLE, height_km DOUBLE, "
                  "latitude DOUBLE, longitude DOUBLE, ground_heading_deg DOUBLE, position_ecef_km DOUBLE[], "
-                 "velocity_ecef_km_s DOUBLE[])")
+                 "velocity_ecef_km_s DOUBLE[], error_class VARCHAR, error_height_band VARCHAR, error_age_bucket VARCHAR, "
+                 "error_p50_km DOUBLE, error_p95_km DOUBLE)")
 RUN_FIELDS = ("run_id", "screened_at", "window_start", "window_hours", "threshold_km", "step_s",
               "min_relative_speed_km_s", "objects_screened", "scope", "element_source", "pass_count", "workers",
-              "duration_s")
+              "duration_s", "error_table_version")
 
 
 def _pipeline_imports():
@@ -444,7 +493,7 @@ def store(con, passes, run):
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
                     for p in passes:
-                        fh.write(json.dumps({k: p[k] for k in PASS_COLUMNS}, ensure_ascii=False, allow_nan=False) + "\n")
+                        fh.write(json.dumps({k: p.get(k) for k in PASS_COLUMNS}, ensure_ascii=False, allow_nan=False) + "\n")
                 spec = "{" + ", ".join(f"'{k}': '{OBJECT_STRUCT if v is None else v}'" for k, v in PASS_COLUMNS.items()) + "}"
                 con.execute(f"insert into {DB_SCHEMA}.close_pass select * from read_json(?, format = 'newline_delimited', "
                             f"columns = {spec})", [path.replace(chr(92), "/")])
@@ -454,9 +503,9 @@ def store(con, passes, run):
         con.execute(f"create or replace table {DB_SCHEMA}.close_pass_run (run_id VARCHAR, screened_at TIMESTAMP, "
                     "window_start TIMESTAMP, window_hours DOUBLE, threshold_km DOUBLE, step_s DOUBLE, "
                     "min_relative_speed_km_s DOUBLE, objects_screened INTEGER, scope VARCHAR, element_source VARCHAR, "
-                    "pass_count INTEGER, workers INTEGER, duration_s DOUBLE)")
+                    "pass_count INTEGER, workers INTEGER, duration_s DOUBLE, error_table_version VARCHAR)")
         con.execute(f"insert into {DB_SCHEMA}.close_pass_run values ({', '.join('?' * len(RUN_FIELDS))})",
-                    [_utc_naive(run[k]) if k in ("screened_at", "window_start") else run[k] for k in RUN_FIELDS])
+                    [_utc_naive(run[k]) if k in ("screened_at", "window_start") else run.get(k) for k in RUN_FIELDS])
         n = con.execute(f"select count(*) from {DB_SCHEMA}.close_pass").fetchone()[0]
         if n != len(passes):
             raise RuntimeError(f"stored {n} passes, expected {len(passes)}")
@@ -477,10 +526,14 @@ def stored_document(con, generated_at):
                        f"and schema_name = '{DB_SCHEMA}' and table_name in ('close_pass', 'close_pass_run')").fetchone()[0]
     if have != 2:
         return None
-    row = con.execute(f"select {', '.join(RUN_FIELDS)} from {DB_SCHEMA}.close_pass_run").fetchall()
+    # a screen stored before D-099 has no error-table column (and its passes no range fields): read what is there
+    have_cols = {r[0] for r in con.execute(f"describe {DB_SCHEMA}.close_pass_run").fetchall()}
+    fields = [f for f in RUN_FIELDS if f in have_cols]
+    row = con.execute(f"select {', '.join(fields)} from {DB_SCHEMA}.close_pass_run").fetchall()
     if len(row) != 1:
         raise LookupError(f"{DB_SCHEMA}.close_pass_run holds {len(row)} rows, expected 1")
-    run = dict(zip(RUN_FIELDS, row[0]))
+    run = dict.fromkeys(RUN_FIELDS)
+    run.update(zip(fields, row[0]))
     start = run["window_start"].replace(tzinfo=timezone.utc)
     cur = con.execute(f"select * from {DB_SCHEMA}.close_pass order by closest_utc, a.satcat_id, b.satcat_id")
     cols = [d[0] for d in cur.description]
@@ -488,7 +541,7 @@ def stored_document(con, generated_at):
     if len(passes) != run["pass_count"]:
         raise LookupError(f"{DB_SCHEMA}.close_pass holds {len(passes)} passes, the run recorded {run['pass_count']}")
     doc = document(passes, run["objects_screened"], start, run["window_hours"], run["run_id"], generated_at,
-                   run["scope"], run["element_source"])
+                   run["scope"], run["element_source"], error_table_version=run["error_table_version"])
     doc["threshold_km"], doc["step_s"] = run["threshold_km"], run["step_s"]
     doc["min_relative_speed_km_s"] = run["min_relative_speed_km_s"]
     return doc
@@ -512,7 +565,8 @@ def run_stage(db, run_id, now=None, hours=WINDOW_HOURS, workers=None, budget_s=S
         run = {"run_id": run_id, "screened_at": now, "window_start": start, "window_hours": hours,
                "threshold_km": THRESHOLD_KM, "step_s": STEP_S, "min_relative_speed_km_s": MIN_RELATIVE_SPEED,
                "objects_screened": screened, "scope": scope, "element_source": ELEMENT_SOURCE,
-               "pass_count": len(passes), "workers": workers, "duration_s": round(time.time() - t0, 1)}
+               "pass_count": len(passes), "workers": workers, "duration_s": round(time.time() - t0, 1),
+               "error_table_version": error_table()[1]}
         with connect(db) as con:
             store(con, passes, run)
         stage.update(passes=len(passes), objects_screened=screened, window_start=start.isoformat(),
