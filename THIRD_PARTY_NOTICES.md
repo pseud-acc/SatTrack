@@ -22,6 +22,7 @@ Checked 13 Dec 2026 against `vendor/cesium.lock`, `vendor/shell/`, `assets/`, `p
 | NASA Deep Star Maps 2020 (the sky, `static/sky/nasa-1k`, `nasa-2k`) | 2020 | Public domain (NASA media, see note 1) | NASA/Goddard Space Flight Center Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4851 | None needed; credit kept on the Sources page |
 | NASA Black Marble 2016 (city lights, `static/lights/`) | 2016 | Public domain (NASA media, see note 1) | NASA Earth Observatory, Black Marble 2016 (image record 144898) | None needed; credit kept on the Sources page |
 | Moon texture (`static/sky/moon.jpg`) | from CesiumJS | Apache-2.0 | CesiumJS's `moonSmall.jpg`, CesiumJS Contributors | Covered by Cesium's `LICENSE.md` |
+| [AG Grid Community](https://www.ag-grid.com/) (inside `dash-ag-grid`'s bundles; the Enterprise chunk the package also carries is never loaded, D-105) | 34.3.1 (ag-grid-community, as bundled by dash-ag-grid 34.3.0) | MIT | AG GRID LTD (the dash-ag-grid wrapper: Plotly Technologies Inc.) | Inside the installed `dash-ag-grid` package (see note 2) |
 | Dash's own front-end bundles (React, React DOM and Dash's components, served by the installed `dash` and `dash-bootstrap-components` packages) | per `uv.lock` | MIT (Dash, React), Apache-2.0 (Dash Bootstrap Components) | Plotly, Inc.; Meta Platforms, Inc. and affiliates; Faculty Science Ltd | Inside each installed package (see note 2) |
 
 ## Python packages (installed from PyPI, not vendored)
@@ -35,6 +36,7 @@ Installed at build time by `uv sync --locked`; nothing is copied into the repo. 
 | boto3 | Apache-2.0 |
 | brotli | MIT |
 | dash | MIT |
+| dash-ag-grid | MIT |
 | dash-bootstrap-components | Apache-2.0 |
 | flask-compress | MIT |
 | gunicorn | MIT |

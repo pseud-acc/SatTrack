@@ -117,11 +117,3 @@ def create_dash_layout(app, search=None):
                 component.value = wanted[component.id]
     return layout
 
-
-def lazy_tab_contents():
-    """What the list tab holds once opened (callback_table builds it on demand), for app.validation_layout: Dash
-    checks callbacks against it, and these components are not in the page until the tab opens."""
-    from dash import html
-    from app.layouts.components.visualizations.viz_table import create_table_body
-    app_data = get_app_data()
-    return html.Div(create_table_body(app_data['data']['tbl_col_map'], []))

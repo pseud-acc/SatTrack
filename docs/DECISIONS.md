@@ -1146,7 +1146,9 @@ browser (a second implementation; `object_detail` is not loaded there until a se
 per request; notes after the data, in a second file, or as columns.
 
 **Consequences.** ~3.5 MB kept per worker and 1.5 to 2.7 s more start-up on the laptop; the file layout is now a
-public format; a contract field must be added to the column list (a test fails until it is).
+public format; a contract field must be added to the column list (a test fails until it is). **Amended by D-105**
+(17 Dec 2026): the List tab's export sheet adds optional "As filtered" rows and "As shown" columns; the file name
+gains the minute.
 
 **Evidence.** Full 28 Nov 2026 snapshot (32,631 objects): 20.7 MB plain, 3.22 MB gzip, 0.45 to 1.2 s CPU compressed,
 under 2 MB of allocations per request; row counts equal plain pandas counts. Not measured on the dyno; Excel not run.
@@ -2271,3 +2273,36 @@ it polled, so early-2026 re-entries may have few sets.
 **Evidence.** Run locally 17 Dec 2026, nothing uploaded. Complement backfill: 49,570,992 rows, 36,509 objects, 802
 files, 3.68 GB, none of its objects in the 13 Dec run. SatChecker: 1,147 objects fetched in 1,147 calls (no retries,
 none failed); 318,520 rows for 1,114 objects, 11 files, 23.7 MB, none of its objects in the 16 Dec fill.
+
+## D-105 The List tab on AG Grid Community, with an export sheet and phone cards
+**Status:** Proposed, 2026-12-17 (built in roadmap 2.4 to the owner's 13 Dec 2026 picks: export B "as a sheet", phone
+cards). Amends D-063. **Component:** the tracker's List tab (`viz_table.py`, `callback_table.py`,
+`app/core/list_view.py`, `assets/14_list.js`, `14_list.css`), `app/core/list_download.py`. Record:
+[D-105](decisions/D-105-list-tab-ag-grid.md).
+
+**Context.** `dash_table.DataTable` is deprecated (Dash 3.3), paged in 20s, with no column filters. The CSP is
+enforced without `unsafe-eval` (D-041); 512 MB per dyno (D-069); AGPL-3.0.
+
+**Decision.** AG Grid Community only (`dash-ag-grid` 34.3.0): virtual scroll, sorting, pinned Name; the filters
+("Show (any of)", "Contains", "From / To") and the Columns panel are our own components. Named grid functions and the
+theming API with the site's tokens, so the CSP holds. Search (name, NORAD id, owner, constellation) and column filters
+run in the browser; `list_view` applies the same written rules on the server, so the export's "As filtered" holds
+exactly the rows shown. The export sheet posts the panel's spec, the list's state and the list's position time to
+D-063's route: rows "As filtered" or "Whole list" (D-063's rows), columns "As shown" (contract names; heights and
+positions as shown, at the list's time) or "Every field"; a preview route shows the file's first lines. File name
+`sattrack-objects-YYYY-MM-DD-HHMMutc.csv`. Phones: a card per object, Sort… in the menu. A row opens the object on the
+globe.
+
+**Rejected.** Enterprise (licence); keeping DataTable; a hand-written list; the grid's browser CSV export (a second
+format without the notes).
+
+**Consequences.** D-063's format gains two optional layouts and a new file name; the rules live in Python and
+JavaScript (an E2E test compares the file with the grid); 0.41 MB more per worker; `dash_table` is no longer used.
+**18 Dec 2026, owner:** the operator is searched too; yes to the file name with the time and to "As shown"; "Whole
+list" keeps the objects without a position and the sheet says how many; the grid's script loads only when the List
+tab opens (`app/core/lazy_grid.py`: taken out of every page, added by a clientside callback; rows through a store, so
+no callback names the grid), about 323 KB less script on the home and Events pages, CSP unchanged.
+
+**Evidence.** 17 Dec 2026 snapshot (32,648 objects): 16,583 rows in the grid; headless Chromium at 1366/390/360 px
+with no console or CSP errors; bundle 1,174 KB (315 KB gzip), Enterprise chunk never requested. Not measured on the
+dyno.
