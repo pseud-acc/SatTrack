@@ -55,6 +55,13 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.9.1] - 2026-12-18
+
+### Fixed
+- Events > Close passes opened on an empty globe and table when the data had no measured uncertainty: the live file
+  came from a pipeline run before the uncertainty was added (D-099), and the filter opens at ±5 km, which hid every
+  pass. When no pass is within ±5 km the page now opens on "Any" and shows every upcoming pass; the drawer says why.
+
 ## [2.9.0] - 2026-12-18
 
 Events > Close passes is on the site.
