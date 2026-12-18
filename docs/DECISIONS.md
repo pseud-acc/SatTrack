@@ -2208,6 +2208,30 @@ app would refuse the whole run); a dbt unit over the stored table (more models, 
 **Evidence.** Laptop, 4 workers, full catalogue (29,130 objects), 24 hours: 301 s, 1,171 passes, 137 KB Brotli and
 192 KB gzip. Not yet measured on a GitHub runner. Tests: `pipeline/ingestion/tests/test_close_pass_screen.py`.
 
+## D-099 A measured error bar for each close pass, from a re-runnable test bench (PROPOSED)
+**Status:** Proposed, 2026-12-17 (#190, stacked on #186). **Component:** `pipeline/scripts/analysis/prediction_error.py`,
+`pipeline/reference/prediction_error.csv`, `pipeline/scripts/close_pass_error.py`, the `close_passes` dataset.
+Full record: [D-099](decisions/D-099-close-pass-error-bar-and-test-bench.md). Builds on D-097 and D-098.
+
+**Context.** The owner, 16 Dec 2026: no collision probability, "just provide an evaluation of how close two objects will
+potentially get"; approved a per-pass error bar and a test bench, with no new data source.
+
+**Decision.** A deterministic test bench measures SGP4-on-GP prediction error against later GP sets (pairwise
+differencing) by object class x height band x element-set age, from the orbit-history store; its table is committed and
+refreshed by hand (yearly, or when a source is assessed). Each pass gets a distance range at the 68th and 95th
+percentile levels: the two objects' per-axis errors added as covariances and projected onto the encounter plane, then
+the nearest and farthest the closest point can be. The page shows the 68% range, worded as "typical" ("usually
+between A and B"), with a default uncertainty filter of 5 km range width (owner, 17 Dec 2026).
+
+**Why.** Measured, repeatable, and geometry-aware: a head-on pass's along-path errors move the moment, not the distance.
+The bench is the yardstick for every later source (SupGP, operator ephemerides, TraCSS).
+
+**Rejected.** Root-sum-square of total errors (ignores geometry); operator ephemerides as the reference now (terms and
+volume open; next step); running the bench every run (errors change over months, not hours).
+
+**Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
+one table to refresh yearly.
+
 ## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
 **Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
 superseded. Record: [D-104](decisions/D-104-orbit-history-reentered-objects.md). Roadmap 7.3; D-102 decision 3.
