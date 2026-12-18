@@ -1025,7 +1025,7 @@ def _pass(when, a, b, miss=0.5):
     def obj(i):
         return {"satcat_id": i, "object_name": f"SAT {i}", "object_type": "PAYLOAD", "operational_status": "Active",
                 "owner_country": "United States", "operator_group_name": None, "satellite_constellation_name": None,
-                "flag_space_station": 0, "launch_year": 1998, "epoch": "2026-11-18T02:07:12Z", "set_age_h": 2.0,
+                "flag_space_station": 0, "launch_year": 1998, "orbit_class": "LEO", "epoch": "2026-11-18T02:07:12Z", "set_age_h": 2.0,
                 "height_km": 420.0, "latitude": 10.0, "longitude": 20.0, "ground_heading_deg": 45.0,
                 "position_ecef_km": [6000.0, 1000.0, 2000.0], "velocity_ecef_km_s": [1.0, 7.0, 0.5],
                 # the measured prediction error (D-099)

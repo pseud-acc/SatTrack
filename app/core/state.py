@@ -266,6 +266,17 @@ def initialise_app_data(raw=None, source=None, origin=None):
     reentry = {name: _detail_records(datasets.get(name), name)
                for name in ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")}
     explore_html = draw_explore(objects_doc["records"], detail_records, reentry)
+    # Events > Close passes (design round 19; PROVISIONAL dataset, pipeline/scripts/screen_close_passes.py): drawn only
+    # when the close_passes dataset is published with passes in it; the browser reads the passes from /data/close_passes.json
+    from app.core import close_passes
+    try:
+        close_doc = _dataset_doc(datasets.get("close_passes"), "close_passes")
+        close_html = close_passes.page(close_doc)
+        if close_html:
+            explore_html["close-passes"] = close_html
+            print(f" - Close passes: {len(close_doc['records']):,} passes from {close_doc.get('window_start')}")
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Close passes not shown ({type(error).__name__}: {error})")
     # Re-entry forecasts (D-076, D-077): Space-Track's TIP messages by object, with the element set of each object
     # still tracked. Optional, and only with the Re-entries view they sit beside; drawn per request (they depend on
     # the time). A dataset that cannot be read leaves the Re-entries view as it was.

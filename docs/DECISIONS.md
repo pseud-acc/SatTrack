@@ -2185,6 +2185,25 @@ have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% 
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
+## D-097 Close passes from SatTrack's own SGP4 screen of the objects dataset (PARTLY DECIDED)
+**Status:** Partly decided, 2026-12-17 (owner: publish as screening; 1 km with 200 m and 500 m bands; no probability of collision, ever; every pair, debris x debris included); the rest Proposed (#185). **Component:** `pipeline/scripts/screen_close_passes.py`,
+the `close_passes` dataset, Events > Close passes. Full record: [D-097](decisions/D-097-close-passes-screen.md).
+
+**Context.** Design round 19 picked the close-pass view (K3 crossing ticks, V1 close-up); the close-approach review of
+15 Dec 2026 holds eleven open decisions, decision 1 being whether a list from public element sets is shown at all.
+
+**Proposal.** SGP4 screen of every LEO object every 5 s over 72 h (3D grid, SGP4 refinement), cut-off 1 km (Space-Track's
+own operator-notification distance), at least one working payload, no same-constellation pairs, relative speed at least
+1 km/s, each pass with both objects' facts, place, ground direction and Earth-fixed position and velocity. "Meaningful
+distance" (round 19) is replaced in round 22 by the uncertainty itself: the two measured typical errors combined (e.g.
+±290 m), on the card, in the table and as a filter whose ranges are the thirds of the passes' uncertainties (provisional).
+A preview-only `--scope all` screens every pair for the debris x debris group. Not in the scheduled run; the page exists
+only when the dataset is published.
+
+**Why.** Original publisher's data only, deterministic, and the geometry the chosen view needs.
+
+**Rejected (for now).** SOCRATES (compiled tracker data, no velocities); operator ephemerides only (later tier).
+
 ## D-098 The close-pass screen runs in every pipeline run, stored in the warehouse, last good kept (PROPOSED)
 **Status:** Proposed, 2026-12-17 (draft PR). **Component:** `pipeline/run_pipeline.py` stage 4a,
 `pipeline/scripts/screen_close_passes.py`, `screen.close_pass`/`screen.close_pass_run`, the `close_passes` dataset.

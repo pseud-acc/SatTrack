@@ -55,6 +55,30 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.9.0] - 2026-12-18
+
+Events > Close passes is on the site.
+
+### Added
+- Events > Close passes (design rounds 19 and 22): where two objects in low orbit are predicted to pass within
+  1 km of each other in the next 24 hours, from SatTrack's own check of the public element sets. The globe fills the
+  picture, with the tracker's sky, Sun, Moon and city lights. Each pass is two short lines crossing, one along each
+  object's direction of travel, coloured by type: blue for a satellite, orange for a rocket body, violet for debris. A
+  Filter button opens the filters (when, pair, closest distance, and uncertainty, which opens at up to ±5 km), and the filters in use show under the
+  picture. Tapping a pass opens one card: the distance and the full date and time, both objects side by side (with
+  each one's orbit class and speed in space; the data file now carries each object's orbit class), the uncertainty as "±X km" (the typical, 68%, error from SatTrack's
+  measurement of how far public element sets are out; never a chance of a collision), and a to-scale replay of the
+  closest approach with slow motion, over the stars and with city lights on the night side. In the replay the
+  closest distance is labelled in white just above the upper path, clear of the lines, and the top corner gives how
+  fast the two pass each other ("Passing at ... km/s"). The table below is split into satellite × satellite,
+  satellite × debris and debris × debris, with columns Objects, Closest distance, Uncertainty and Time of closest
+  approach (UTC); the last three sort. Screening only, not collision predictions
+  (D-097). The page and its Events menu entry appear whenever the pipeline has published the close-pass data (D-098).
+
+### Changed
+- The tracker's sky, Sun, Moon, soft rim of air, city lights and software-drawing settings now come from one shared
+  file (`static/viewer/globe_look.js`), used by the tracker and Events > Close passes; the tracker looks the same.
+
 ## [2.8.0] - 2026-12-18
 
 The tracker's List tab is rebuilt: the whole list scrolls in one go, every column can be filtered, and the download

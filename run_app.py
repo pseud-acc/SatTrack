@@ -154,6 +154,12 @@ def explore_fragment(view):
     fragment = data.get("explore_html", {}).get(view)
     if fragment is None:
         abort(404)
+    if view == "close-passes":   # Events > Close passes: the self-hosted Cesium the tracker uses ("" when it is not there)
+        from app.core.close_passes import SLOT
+        from app.core.viewer import viewer_state, VENDOR_URL
+        manifest = viewer_state()["manifest"]
+        cesium = next((f"{VENDOR_URL}{p['dest']}/" for p in (manifest or {}).get("packages", []) if p["name"] == "cesium"), "")
+        fragment = fragment.replace(SLOT, f'data-cesium="{cesium}"', 1)
     if view == "summary":   # the Re-entries card's "N coming down soon" line depends on the time (D-077)
         from app.core import explore_forecasts
         count = explore_forecasts.soon_count(data.get("forecasts"))
