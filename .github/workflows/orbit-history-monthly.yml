@@ -53,7 +53,8 @@ jobs:
     if: github.repository == 'pseud-acc/SatTrack'
     runs-on: ubuntu-24.04
     environment: production
-    # Measured locally (D-106): see the PR. Headroom over the measured build for a slower runner.
+    # Measured locally (D-106): the build took 56 min as first run, about 41 min with the index fix. 180 min is
+    # over four times that, for a slower runner, 3.6 GB of downloads and 69,085 uploads.
     timeout-minutes: 180
     permissions:
       contents: read

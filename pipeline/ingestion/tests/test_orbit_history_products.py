@@ -365,6 +365,27 @@ def test_calibration_counts_held_out_debris_and_payloads(tmp_path):
     assert n == 1 and lines[1] == "LEO < 650 km,2026,3,1,2,1,0.5000,0.3333,-0.5000"   # 1 - 0.5 / (1/3)
 
 
+def test_frozen_from_partitioned_daily_files_is_identical(store, tmp_path):
+    """The monthly build streams the daily files through bucket partitions (partition_daily); the files it writes are
+    byte for byte the ones written from an in-memory table."""
+    con = duckdb.connect()
+    ohp.load_sets(con, store, [(2026, 9), (2026, 10), (2026, 11)])
+    ohp.build_daily(con)
+    for m in (9, 10, 11):
+        con.execute(f"create or replace temp table _d as select * from daily where month(day) = {m}")
+        ohp.write_parquet(con, "_d", ohp.derived_path(tmp_path / "d", "daily", 2026, m))
+    bands = ohp.load_thresholds()[0]
+    ohp.write_frozen(con, tmp_path / "a", through=date(2026, 10, 31), generated_at="g", thresholds_version="v",
+                     bands=bands, events=None, buckets=4)
+    files = sorted((tmp_path / "d" / "daily").glob("year=*/month=*/daily.parquet"))
+    parts = ohp.partition_daily(con, files, tmp_path / "p", through=date(2026, 10, 31), buckets=4)
+    ohp.write_frozen(con, tmp_path / "b", through=date(2026, 10, 31), generated_at="g", thresholds_version="v",
+                     bands=bands, events=None, buckets=4, daily_dir=parts)
+    a = {p.name: p.read_bytes() for p in (tmp_path / "a" / "frozen").iterdir()}
+    assert a == {p.name: p.read_bytes() for p in (tmp_path / "b" / "frozen").iterdir()} and len(a) == 4
+    assert _unbr(tmp_path / "b" / "frozen" / "1001.json.br")["days"]["day"][-1] == "2026-10-31"
+
+
 # --------------------------------------------------------------------------------------------- the stage
 def test_stage_is_skipped_until_the_bootstrap_wrote_every_month(store, tmp_path):
     con = duckdb.connect()
@@ -398,6 +419,8 @@ def test_stage_after_bootstrap_builds_derived_frozen_recent_and_index(store, tmp
     index = json.loads((out / "index.json").read_text(encoding="utf-8"))
     assert index["frozen_through"] == "2026-11-30" and index["frozen_rebuilt"] is True
     assert "recent_manoeuvres.json.br" in index["files_this_run"]
+    assert not any(f.startswith("frozen/") for f in index["files_this_run"])   # kept small for the app
+    assert (index["frozen_files"], index["frozen_bytes"]) == (rep["frozen"]["files"], rep["frozen"]["bytes"])
     rm = json.loads(brotli.decompress((out / "recent_manoeuvres.json.br").read_bytes()))
     assert [r["satcat_id"] for r in rm["records"]] == [1001]
 

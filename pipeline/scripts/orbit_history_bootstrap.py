@@ -60,6 +60,7 @@ def main() -> int:
     ap.add_argument("--last", type=month, required=True)
     ap.add_argument("--memory-limit", default="512MB")
     ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--buckets", type=int, default=32, help="object buckets for noise and detection (memory)")
     args = ap.parse_args()
     con = duckdb.connect()
     tmp = args.derived.parent / "duckdb_tmp"
@@ -68,7 +69,7 @@ def main() -> int:
                 f"set preserve_insertion_order=false; set temp_directory='{tmp.as_posix()}'")
     con.execute(f"attach '{args.catalogue.as_posix()}' as sattrack (read_only)")   # its views name "sattrack"
     out = ohp.bootstrap(con, ohp.LocalStore(args.store, args.derived), args.first, args.last,
-                        catalogue_sql=CATALOGUE_SQL)
+                        catalogue_sql=CATALOGUE_SQL, buckets=args.buckets)
     print(out)
     return 0
 

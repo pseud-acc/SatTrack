@@ -33,6 +33,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import brotli
+import duckdb
 
 RE_KM = 6378.135  # WGS-72, as SGP4 and Space-Track's derived fields use (D-092)
 GROUP_DAYS = 1.5  # D-092 item 6: flags less than 1.5 days apart are one event
@@ -497,23 +498,62 @@ def _event_dict(r: tuple) -> dict:
             "height_after_km": r[7], "trigger": r[8]}
 
 
+def partition_daily(con, files: list[Path], tmp: Path, *, through: date, buckets: int = 256,
+                    per_pass: int = 32) -> Path:
+    """Streaming passes over the daily files (days up to `through`) into `tmp/pass=K/bucket=N/` by
+    satcat_id % buckets, so the frozen writer reads one bucket's small files at a time instead of holding the whole
+    history (3.6 GB of parquet for 1959-2026) in memory or scanning it once per bucket. Each pass writes `per_pass`
+    buckets with a small flush threshold, which bounds the writer's buffers (256 open partitions at once ran out of
+    memory at a 350 MB cap)."""
+    import shutil
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    try:
+        con.execute("set partitioned_write_flush_threshold = 32768")
+    except duckdb.Error:   # an older DuckDB without the setting: the per-pass split still bounds memory
+        pass
+    for k, lo in enumerate(range(0, buckets, per_pass)):
+        hi = min(lo + per_pass, buckets)
+        con.execute(f"""
+            copy (select *, satcat_id % {buckets} as bucket from read_parquet({_paths_sql(files)})
+                  where day <= '{through.isoformat()}' and satcat_id % {buckets} >= {lo}
+                    and satcat_id % {buckets} < {hi})
+            to '{(tmp / f"pass={k}").as_posix()}' (format parquet, partition_by (bucket), compression zstd)
+        """)
+    return tmp
+
+
 def write_frozen(con, out_dir: Path, *, through: date, generated_at: str, thresholds_version: str,
                  bands: dict[str, Band], daily: str = "daily", events: str | None = "events", buckets: int = 256,
-                 only_ids: set[int] | None = None) -> dict:
+                 only_ids: set[int] | None = None, daily_dir: Path | None = None) -> dict:
     """One `frozen/<satcat_id>.json.br` per object with days up to `through`, plus its manoeuvres up to `through` in
     shown bands and years only (`shown_sql`): a hidden band's events stay in the derived files, never in app files.
 
-    One bucket of objects at a time (satcat_id % buckets), so memory holds one bucket's rows. `only_ids` limits the
-    objects (tests, samples). Returns {"files", "bytes"}."""
+    One bucket of objects at a time (satcat_id % buckets). Days come from the table `daily`, or from `daily_dir`
+    (`partition_daily`'s output, same `buckets`). Each object's column arrays are built in DuckDB (values rounded
+    there: heights to 0.01 km, inclination to 0.0001 deg), so Python only assembles one document per object.
+    `only_ids` limits the objects (tests, samples). Returns {"files", "bytes"}."""
     folder = out_dir / "frozen"
     folder.mkdir(parents=True, exist_ok=True)
     n_files = n_bytes = 0
     for b in range(buckets):
+        if daily_dir is not None:
+            if not any(daily_dir.glob(f"pass=*/bucket={b}/*.parquet")):
+                continue
+            rel, cond = f"read_parquet('{daily_dir.as_posix()}/pass=*/bucket={b}/*.parquet')", "true"
+        else:
+            rel, cond = daily, f"satcat_id % {buckets} = {b}"
         rows = con.execute(f"""
-            select satcat_id, day, mean_height_km, min_perigee_km, max_apogee_km, mean_inclination_deg, sets,
-                   from_satchecker
-            from {daily} where satcat_id % {buckets} = {b} and day <= ?
-            order by satcat_id, day
+            select satcat_id,
+                   list(strftime(day, '%Y-%m-%d') order by day),
+                   list(round(mean_height_km, 2) order by day),
+                   list(round(min_perigee_km, 2) order by day),
+                   list(round(max_apogee_km, 2) order by day),
+                   list(round(mean_inclination_deg, 4) order by day),
+                   list(sets::integer order by day),
+                   coalesce(bool_or(from_satchecker), false)
+            from {rel} where {cond} and day <= ?
+            group by satcat_id order by satcat_id
         """, [through]).fetchall()
         evs: dict[int, list[dict]] = {}
         if events:
@@ -524,24 +564,18 @@ def write_frozen(con, out_dir: Path, *, through: date, generated_at: str, thresh
                       and {shown_sql(bands)}
                     order by satcat_id, window_end""", [through]).fetchall():
                 evs.setdefault(r[0], []).append(_event_dict(r[1:]))
-        start = 0
-        while start < len(rows):
-            sid = rows[start][0]
-            end = start
-            while end < len(rows) and rows[end][0] == sid:
-                end += 1
-            if only_ids is None or sid in only_ids:
-                chunk = rows[start:end]
-                doc = {"dataset": "orbit_history_frozen", "schema": SCHEMA, "satcat_id": sid,
-                       "through": through.isoformat(), "generated_at": generated_at,
-                       "thresholds_version": thresholds_version,
-                       "attribution": _attribution(any(r[7] for r in chunk)), "caution": CAUTION,
-                       "days": _columns([r[1:7] for r in chunk]), "manoeuvres": evs.get(sid, [])}
-                body = _br(_json(doc), FILE_QUALITY)
-                (folder / f"{sid}.json.br").write_bytes(body)
-                n_files += 1
-                n_bytes += len(body)
-            start = end
+        for sid, *cols, sc in rows:
+            if only_ids is not None and sid not in only_ids:
+                continue
+            doc = {"dataset": "orbit_history_frozen", "schema": SCHEMA, "satcat_id": sid,
+                   "through": through.isoformat(), "generated_at": generated_at,
+                   "thresholds_version": thresholds_version,
+                   "attribution": _attribution(bool(sc)), "caution": CAUTION,
+                   "days": dict(zip(DAY_FIELDS, cols)), "manoeuvres": evs.get(sid, [])}
+            body = _br(_json(doc), FILE_QUALITY)
+            (folder / f"{sid}.json.br").write_bytes(body)
+            n_files += 1
+            n_bytes += len(body)
     return {"files": n_files, "bytes": n_bytes}
 
 
@@ -613,14 +647,19 @@ def write_dataset(doc: dict, out_dir: Path, name: str) -> dict:
 
 
 def write_index(out_dir: Path, *, generated_at: str, run_id: str | None, through: date, thresholds_version: str,
-                frozen_rebuilt: bool) -> None:
-    """`index.json`: what this build holds. Written last; the app reads it to know which files go together."""
+                frozen_rebuilt: bool, frozen: dict | None = None) -> None:
+    """`index.json`: what this build holds. Written last; the app reads it (every 5 minutes) to know which files go
+    together, so it stays small: SHA-256s for the recent blocks and the datasets only. A frozen rebuild is described
+    by its file count and bytes (`frozen`), not one entry per object (69,085 entries would make the index about
+    6 MB and hashing them took minutes)."""
     files = sorted(p.relative_to(out_dir).as_posix() for p in out_dir.rglob("*") if p.is_file()
-                   and p.name != "index.json")
+                   and p.name != "index.json" and not p.relative_to(out_dir).as_posix().startswith("frozen/"))
     doc = {"schema": SCHEMA, "generated_at": generated_at, "run_id": run_id, "frozen_through": through.isoformat(),
            "recent_after": through.isoformat(), "recent_blocks": RECENT_BLOCKS,
            "thresholds_version": thresholds_version, "frozen_rebuilt": frozen_rebuilt,
            "files_this_run": {f: hashlib.sha256((out_dir / f).read_bytes()).hexdigest() for f in files}}
+    if frozen_rebuilt and frozen is not None:
+        doc["frozen_files"], doc["frozen_bytes"] = frozen["files"], frozen["bytes"]
     (out_dir / "index.json").write_bytes(json.dumps(doc, indent=1, sort_keys=True).encode("utf-8"))
 
 
@@ -827,10 +866,11 @@ def precision_table(con, derived: Path, out_csv: Path) -> int:
 
 
 def bootstrap(con, src: LocalStore, first: tuple[int, int], last: tuple[int, int], *, catalogue_sql: str,
-              thresholds: Path | None = None, log=print) -> dict:
+              thresholds: Path | None = None, log=print, buckets: int = 8) -> dict:
     """Write every missing derived file from `first` to `last` (inclusive): the daily product for every month, and
     manoeuvre events for every month from 2004 (D-092's calibration span), each calendar year detected with that
-    year's own per-object noise, as D-092 measured it. Write-once: existing files are kept. Returns counts."""
+    year's own per-object noise, as D-092 measured it. Write-once: existing files are kept. `buckets` splits the
+    objects for noise and detection (more buckets, less memory; the results do not depend on it). Returns counts."""
     import time
     bands, _ = load_thresholds(thresholds, require_years=False)   # detection needs k only; this run writes the
     con.execute(f"create or replace temp table catalogue as {catalogue_sql}")   # per-year table
@@ -854,10 +894,10 @@ def bootstrap(con, src: LocalStore, first: tuple[int, int], last: tuple[int, int
             continue
         t0 = time.time()
         load_sets(con, src.store, [(year, mm) for mm in range(1, 13)], table="sets")
-        build_noise(con)
+        build_noise(con, buckets=buckets)
         prev_dec = [(year - 1, 12)] if (year - 1, 12) >= first else []
         load_sets(con, src.store, prev_dec + [(year, mm) for mm in range(1, 13)])
-        n = detect(con, bands, catalogue="catalogue", detect_from=datetime(year, 1, 1))
+        n = detect(con, bands, catalogue="catalogue", detect_from=datetime(year, 1, 1), buckets=buckets)
         for _, mm in months:
             path = derived_path(src.derived, "manoeuvre_events", year, mm)
             if path.exists():
@@ -870,7 +910,7 @@ def bootstrap(con, src: LocalStore, first: tuple[int, int], last: tuple[int, int
         if not cal_path.exists():   # only months up to `last`: a part year is calibrated on what is closed
             con.execute(f"delete from events where window_end >= '{month_end(*last).isoformat()} 23:59:59.999999'")
             detect(con, bands, catalogue="catalogue", detect_from=datetime(year, 1, 1), table="events_heldout",
-                   population="heldout")
+                   population="heldout", buckets=buckets)
             con.execute(f"delete from events_heldout where window_end >= "
                         f"'{month_end(*last).isoformat()} 23:59:59.999999'")
             calibrate_year(con, year)
@@ -992,11 +1032,15 @@ def run_stage(con, src: LocalStore, out: Path, *, catalogue_sql: str, now: datet
         t0 = time.time()
         src.ensure_derived("daily")
         src.ensure_derived("manoeuvre_events")
-        _load_derived(con, derived, "daily", "daily")
+        files = sorted((derived / "daily").glob("year=*/month=*/daily.parquet"))
+        parts = partition_daily(con, files, derived.parent / "_frozen_tmp", through=through)
+        report["partition_s"] = round(time.time() - t0, 1)
         if _load_derived(con, derived, "manoeuvre_events", "events") < 0:
             create_events_table(con, "events")
         report["frozen"] = write_frozen(con, out, through=through, generated_at=generated_at,
-                                        thresholds_version=version, bands=bands)
+                                        thresholds_version=version, bands=bands, daily_dir=parts)
+        import shutil
+        shutil.rmtree(parts, ignore_errors=True)
         report["frozen_s"] = round(time.time() - t0, 1)
         frozen_through = through
 
@@ -1029,7 +1073,7 @@ def _recent_part(con, src: LocalStore, out: Path, *, bands, version: str, now: d
     report["recent_manoeuvres"] = write_dataset(doc, out, "recent_manoeuvres")
     report["recent_s"] = round(time.time() - t0, 1)
     write_index(out, generated_at=generated_at, run_id=run_id, through=frozen_through, thresholds_version=version,
-                frozen_rebuilt=frozen_through != published_through)
+                frozen_rebuilt=frozen_through != published_through, frozen=report.get("frozen"))
     report["frozen_through"] = frozen_through.isoformat()
     report["stage_status"] = "ok"
     return report
