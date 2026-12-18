@@ -55,6 +55,34 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.8.0] - 2026-12-18
+
+The tracker's List tab is rebuilt: the whole list scrolls in one go, every column can be filtered, and the download
+lets you choose exactly what goes in the file.
+
+### Added
+
+- Column filters on the List tab: pick types, statuses or orbit classes; type part of an owner's or constellation's
+  name; or set a range of heights, latitudes, longitudes or launch years. Active filters show as chips above the list,
+  each with a remove button, and Clear all.
+- A search box for the list (name, NORAD id, owner, operator or constellation), and a menu with Columns… (operator,
+  latitude and longitude can be shown), Row height and Copy the citation.
+- An Export sheet: download the rows as filtered or the whole list, with the columns shown or every field, after a
+  preview of the file's first lines and its notes. "As shown" files hold the list's columns as you see them, heights
+  and positions included, at the time the list placed the objects. "Whole list" also holds the few objects whose
+  position can't be worked out right now, and the sheet says how many.
+- Clicking a row (or tapping a card on a phone) opens that object on the globe with its card.
+- On phones, the list shows one card per object, with Sort… in the menu, so nothing scrolls sideways.
+
+### Changed
+
+- The list scrolls through every object instead of 20 per page, with the constellation and launch date as columns.
+- Downloaded files are named with the time as well as the date, e.g. `sattrack-objects-2026-12-17-1432utc.csv`, so
+  two downloads on the same day no longer share a name. Scripts that expect the old name need updating.
+- The list's table software loads only when you open the List tab, so the home page and the other pages load about
+  320 KB less than they would with it on every page. The first time, the list shows the globe's loading bars for a
+  second or two, with its count, search and Export already in place.
+
 ## [2.7.0] - 2026-12-18
 
 The close passes data file now says how far off each predicted distance could typically be. Nothing on the site

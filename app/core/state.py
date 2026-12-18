@@ -32,7 +32,7 @@ import threading
 sys.path.append("../../")
 # user config
 # helper scripts
-from app.helper.helper__table_display import create_table_mapping
+from app.core.list_view import launch_dates, operator_names
 from app.helper.helper__app_data import create_data_filters, group_options
 from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
@@ -57,7 +57,7 @@ DATASET_ENCODINGS = {"br": ".json.br", "gzip": ".json.gz"}
 # The list view's columns from the objects dataset: what it shows, plus the element set it places objects with
 LIST_COLUMNS = list(dict.fromkeys(["satcat_id", "object_name", "object_id", "object_type", "operational_status",
                                    "orbit_class", "flag_highly_elliptical", "launch_year", "owner_country",
-                                   *OMM_FIELDS_OBJECTS.values()]))
+                                   "satellite_constellation_name", *OMM_FIELDS_OBJECTS.values()]))
 
 
 def _detail_records(dataset, name="object_detail"):
@@ -253,6 +253,12 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The catalogue at a glance (home page and Explore pages, D-059): counted once, here, from the datasets
     # themselves. object_detail (operators, the records strip) is parsed for the count and dropped again.
     detail_records = _detail_records(datasets.get("object_detail"))
+    # The list's Launch date column (D-105): the day of GCAT's launch_datetime, kept as a category (a few thousand
+    # launches among ~33k objects), so it costs well under a megabyte per worker
+    objects_df["launch_date"] = launch_dates(objects_df["satcat_id"], detail_records)
+    # ... and its Operator column, searched too (owner, 18 Dec 2026): GCAT's operator_name, also a category
+    objects_df["operator_name"] = operator_names(objects_df["satcat_id"], detail_records)
+    objects_df["satellite_constellation_name"] = objects_df["satellite_constellation_name"].astype("category")
     summary = build_summary(objects_doc["records"], detail_records)
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
     # the catalogue is too thin to draw (a cut-down data set): the pages then fall back to their plain tables.
@@ -299,9 +305,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
           f"{missing} app CSV satellites not in it (these can't be shown)")
 
-    # Define table column mapping
-    tbl_column_map = create_table_mapping()
-
     # Store app data in dictionary
     app_data = dict()
     app_data['origin'] = origin   # data_reload.Origin: the published run this copy holds (None: read directly)
@@ -311,7 +314,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['satcat_df'] = df   # the app CSV: the panel's owner, vehicle, purpose and year options
     app_data['data']['tle_metadata'] = tle_metadata
     app_data['data']['data_source'] = data_source  # 's3' or 'local'; both are the pipeline's Space-Track + GCAT files
-    app_data['data']['tbl_col_map'] = tbl_column_map
     app_data['data']['datasets'] = datasets   # served by app/core/data_files.py
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
     app_data['data']['fleet_stations'] = fleet_stations

@@ -38,7 +38,6 @@ from app.callbacks.callback_registry import register_all_callbacks
 from app.layouts.layout_navbar import create_navbar
 from app.layouts.layout_home import create_dash_layout as create_dash_layout_home
 from app.layouts.layout_sat_visualisations import create_dash_layout as create_dash_layout_sat_visualisations
-from app.layouts.layout_sat_visualisations import lazy_tab_contents
 from app.layouts.layout_pages import create_about_layout, create_explore_layout, create_faq_layout, create_sources_layout
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
@@ -112,7 +111,6 @@ app.validation_layout = html.Div([
     create_explore_layout(), create_sources_layout(), create_faq_layout(), create_about_layout(),
     create_passes_layout(),
     create_dash_layout_sat_visualisations(app),
-    lazy_tab_contents(),   # the list tab's contents, built when opened (callback_table)
 ])
 
 ## >>>>>>>> Register Callbacks <<<<<<<<<<<<
@@ -138,6 +136,8 @@ register_download_route(server, get_app_data)
 # After every callback is registered: the CSP hashes cover the clientside callbacks' inline scripts.
 from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
+from app.core.lazy_grid import install as load_grid_on_demand  # noqa: E402
+load_grid_on_demand(app)   # the List tab's grid script only when the tab opens (D-105)
 
 # A page per object (roadmap 5.4, D-062): GET /satellite/<SATCAT number>, written in full by the server so search
 # engines and link previews can read it; plus /sitemap.xml and /robots.txt
