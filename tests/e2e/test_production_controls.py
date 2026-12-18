@@ -378,3 +378,32 @@ def test_the_lists_controls_are_all_checked_and_there_is_no_other_export(page, b
     page.locator("#list-export-open").click()
     expect(page.locator("#list-sheet")).to_be_visible()
     assert page.evaluate(LIST_CONTROLS) == TOOLBAR + SHEET
+
+
+def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url):
+    """Events > Orbit changes (owner, 18 Dec 2026): on a phone the colour key folds into a "Key" button that opens and
+    closes it; on a laptop the key shows and the button does not. Checked with the page switched on (orbit_url), as it
+    will run once it ships."""
+    for width, height, phone in ((390, 844, True), (360, 780, True), (1366, 900, False)):
+        context = browser.new_context(viewport={"width": width, "height": height})
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda exc: errors.append(str(exc)))
+        pg.goto(orbit_url + "/explore/orbit-changes", wait_until="domcontentloaded")
+        expect(pg.locator(".x-oc-key")).to_have_count(1, timeout=CHANGE_TIMEOUT)
+        key, btn = pg.locator(".x-oc-key"), pg.locator(".x-oc-keybtn")
+        if phone:
+            expect(btn).to_be_visible()
+            expect(key).to_be_hidden()
+            btn.click()
+            expect(key).to_be_visible()
+            expect(btn).to_have_attribute("aria-expanded", "true")
+            btn.click()
+            expect(key).to_be_hidden()
+            expect(btn).to_have_attribute("aria-expanded", "false")
+        else:
+            expect(key).to_be_visible()
+            expect(btn).to_be_hidden()
+        assert errors == [], (width, errors)
+        context.close()
+

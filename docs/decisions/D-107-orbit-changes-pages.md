@@ -18,8 +18,9 @@ recent-manoeuvres file and a per-satellite history route, both held back behind 
 | C. Trails drawn at the manoeuvre's place in the past | Shows where it moved | Needs the old element set per event; the owner asked for "when and how much", not where | Could come later from the history files |
 
 For the reference shells in S1 (the busy heights beside an orbit): **computed from the tracker's current element
-sets** (the ISS, the middle 80% of working Starlink satellites, GPS, and the geostationary height from the Earth's
-sidereal day), rather than figures typed into the page, because no published source for those bands was verified.
+sets** (the ISS, the typical, median, height of working Starlink and GPS satellites and of the
+satellite's own constellation, and the geostationary height from the Earth's sidereal day), each a thin band of
+±1.5 km so the satellite's own line stands out (owner, 18 Dec 2026), rather than figures typed into the page, because no published source for those bands was verified.
 
 ## Decision
 - Option A. Each satellite with a likely manoeuvre in the chosen window is a dot where it is at page load with a trail

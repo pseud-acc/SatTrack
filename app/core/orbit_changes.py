@@ -91,7 +91,8 @@ def about_html():
         "the model element sets use). Each day's point is the mean of that day's sets.</p>"
         '<p class="x-srcline x-oc-credits">' + esc(SPACE_TRACK) + ". " + esc(CAUTION)
         + " Globe: CesiumJS (Apache-2.0); imagery: Natural Earth (public domain). The busy heights beside each orbit (the ISS, "
-        "Starlink, GPS, the geostationary belt) are worked out from the tracker's current element sets.</p>"
+        "the typical height of Starlink, GPS and the satellite's own constellation, the geostationary height) are worked "
+        "out from the tracker's current element sets.</p>"
         '<p class="x-srcline x-oc-extra" hidden></p>'   # the 2026 SatChecker credit, filled from the data when it applies
         "</div></details>")
 

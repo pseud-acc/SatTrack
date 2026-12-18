@@ -12,7 +12,6 @@ sample file read here, never from the page.
 """
 import gzip
 import json
-import os
 from datetime import datetime, timedelta
 
 import pytest
@@ -22,13 +21,6 @@ from _support import APP_DATA_DIR
 
 TIMEOUT = 20_000
 GLOBE_TIMEOUT = 60_000
-
-
-@pytest.fixture(scope="module")
-def orbit_url(tmp_path_factory, vendor_dir):
-    from conftest import _serve
-    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_ORBIT_CHANGES="1")
-    yield from _serve(tmp_path_factory, env)
 
 
 @pytest.fixture(scope="module")

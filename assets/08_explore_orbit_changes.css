@@ -16,6 +16,17 @@
 
 /* the key: colour swatches, then what a trail means */
 .x-oc-key .x-oc-keynote { display: inline-flex; align-items: center; gap: 6px; color: var(--st-muted); }
+/* phones: the key folds into a Key button in its corner; on wider screens the button is hidden */
+.x-oc-keybtn { display: none; }
+@container cp (max-width: 600px) {
+  .x-oc-key { display: none; bottom: 52px; }
+  .x-oc-key.x-oc-keyopen { display: grid; }
+  .x-oc-keybtn { display: inline-flex; align-items: center; position: absolute; z-index: 3; right: 10px; bottom: 10px; min-height: 36px; padding: 0 14px;
+    border: 1px solid var(--st-control); border-radius: 6px; background: var(--st-overlay); color: var(--st-fg); cursor: pointer; font-size: 13px; }
+  .x-oc-keybtn[aria-expanded="true"] { background: var(--st-raised); }
+  .x-cp-stage.x-cp-open .x-oc-keybtn { bottom: calc(60% + 10px); }
+  .x-cp-stage.x-cp-open .x-oc-key { bottom: calc(60% + 52px); }
+}
 .x-oc-asof { color: var(--st-muted); font-weight: normal; }
 
 /* the card */

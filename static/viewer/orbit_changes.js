@@ -79,19 +79,22 @@ let OBJECTS = null;
 function objects() { return OBJECTS || (OBJECTS = getJSON("/data/objects.json").then((d) => new Map(d.records.map((r) => [r.satcat_id, r])))); }
 
 // The busy heights the shells view draws beside an orbit, worked out from the tracker's current element sets (no
-// figures typed in): the ISS, the middle 80% of Starlink, GPS, and the geostationary height (from the Earth's turning).
-function referenceShells(objs) {
+// figures typed in): the ISS, the typical (median) height of working Starlink and GPS satellites and of the
+// satellite's own constellation, and the geostationary height (from the Earth's turning). Each is a thin band
+// (owner, 18 Dec 2026: narrow, so the satellite's own line stands out).
+const BAND_HALF_KM = 1.5;
+function referenceShells(objs, own) {
   const out = [];
   const iss = objs.get(25544);
-  if (iss && heightOf(iss)) { const v = heightOf(iss); out.push({ h0: v - 2, h1: v + 2, label: "ISS now" }); }
-  const q = (arr, p) => arr[Math.min(arr.length - 1, Math.max(0, Math.floor(p * (arr.length - 1))))];
-  const group = (test) => [...objs.values()].filter((r) => r.object_type === "PAYLOAD" && r.operational_status === "Active" && test(r)).map(heightOf).filter((v) => v !== null).sort((a, b) => a - b);
-  const sl = group((r) => r.satellite_constellation_name === "Starlink");
-  if (sl.length > 20) out.push({ h0: q(sl, 0.1), h1: q(sl, 0.9), label: "Most Starlink satellites" });
-  const gps = group((r) => (r.satellite_system_names || "").includes("GPS"));
-  if (gps.length > 5) out.push({ h0: q(gps, 0.1), h1: q(gps, 0.9), label: "GPS" });
+  if (iss && heightOf(iss)) { const v = heightOf(iss); out.push({ h0: v - BAND_HALF_KM, h1: v + BAND_HALF_KM, label: "ISS now" }); }
+  const median = (test) => { const a = [...objs.values()].filter((r) => r.object_type === "PAYLOAD" && r.operational_status === "Active" && test(r)).map(heightOf).filter((v) => v !== null).sort((x, y) => x - y);
+    return a.length >= 5 ? a[Math.floor((a.length - 1) / 2)] : null; };
+  const typical = (name, test) => { const v = median(test); if (v !== null) out.push({ h0: v - BAND_HALF_KM, h1: v + BAND_HALF_KM, label: `Typical ${name} height` }); };
+  typical("Starlink", (r) => r.satellite_constellation_name === "Starlink");
+  if (own && own !== "Starlink") typical(own, (r) => r.satellite_constellation_name === own);
+  typical("GPS", (r) => (r.satellite_system_names || "").includes("GPS"));
   const sidereal = 86164.0905, geo = Math.cbrt(MU * (sidereal / (2 * Math.PI)) ** 2) - RE;   // 35,786 km
-  out.push({ h0: geo - 10, h1: geo + 10, label: "Geostationary belt" });
+  out.push({ h0: geo - BAND_HALF_KM, h1: geo + BAND_HALF_KM, label: "Geostationary height" });
   return out;
 }
 
@@ -116,7 +119,8 @@ function shellsView(before, now, refs, label) {
     if (s.h1 < lo || s.h0 > hi) continue;
     const a = r(Math.max(lo, s.h0)), b = r(Math.min(hi, s.h1));
     svg.append(arc((a + b) / 2, "x-oc-ref", { "stroke-width": Math.max(2, b - a) }));
-    svg.append(S("text", { x: cx - Math.sin(ANG) * ((a + b) / 2) + 2, y: cy - Math.cos(ANG) * ((a + b) / 2) - 4, class: "x-oc-reft", text: s.label }));
+    { const rm = (a + b) / 2, lx = 6, dx = cx - lx, ly = cy - Math.sqrt(Math.max(0, rm * rm - dx * dx));   // where the band crosses x = 6
+      svg.append(S("text", { x: lx, y: ly - 4, class: "x-oc-reft", text: s.label })); }
   }
   if (before !== null && before !== undefined && Math.abs(before - now) > 0.01) svg.append(arc(r(before), "x-oc-before"));
   svg.append(arc(r(now), "x-oc-now"));
@@ -221,7 +225,8 @@ async function mountRecent(root) {
   credits(root, doc);
   const NOW = Date.parse(doc.generated_at) || Date.now();
   const BAND = Object.fromEntries((doc.bands || []).map((b) => [b.orbit_class, b]));
-  const REFS = referenceShells(objs);
+  const REFS = new Map();   // per constellation: the busy heights beside a satellite's orbit
+  const refsFor = (con) => { if (!REFS.has(con)) REFS.set(con, referenceShells(objs, con)); return REFS.get(con); };
   // one entry per manoeuvre; the satellite's latest manoeuvre is the one its trail shows
   const ALL = doc.records.map((r, i) => {
     const o = objs.get(r.satcat_id) || {};
@@ -282,7 +287,10 @@ async function mountRecent(root) {
       boxes("How much the height changed", "mag", MAG.map(([k, t, f]) => [k, t, bMag.filter((m) => f(m.mag)).length]), st.mag),
       h("p", { class: "x-cp-dnote", text: `Satellites only. This view goes back ${doc.window_days || 30} days; older changes are in each satellite's orbit history.` }));
   }
-  const key = h("div", { class: "x-cp-key x-oc-key", role: "group", "aria-label": "Key" });
+  const key = h("div", { class: "x-cp-key x-oc-key", id: "oc-key", role: "group", "aria-label": "Key" });
+  // phones: the key folds into a Key button (owner, 18 Dec 2026); on wider screens the button is hidden, the key shown
+  const keyBtn = h("button", { type: "button", class: "x-oc-keybtn", "aria-expanded": "false", "aria-controls": "oc-key" }, "Key");
+  keyBtn.addEventListener("click", () => { const open = !key.classList.contains("x-oc-keyopen"); key.classList.toggle("x-oc-keyopen", open); keyBtn.setAttribute("aria-expanded", String(open)); });
   function paintKey() {
     key.replaceChildren(...GROUPS.map((g) => h("span", {}, h("i", { style: `background:${g.col}` }), g.label)),
       h("span", { class: "x-oc-keynote" }, ICON.trail(WHITE), "longer = moved more · fainter = longer ago"));
@@ -290,7 +298,7 @@ async function mountRecent(root) {
   paintKey();
 
   const card = h("aside", { class: "x-cp-card x-oc-card", hidden: true, "aria-label": "The chosen satellite", tabindex: "-1" });
-  stage.append(gl, gwait, rail, drawer, key, card);
+  stage.append(gl, gwait, rail, drawer, key, keyBtn, card);
   let histTok = 0;
   function paintCard() {
     const m = st.sel; if (!m) return;
@@ -303,7 +311,7 @@ async function mountRecent(root) {
         h("p", { class: "x-cp-when", text: g.label })),
         h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the card", onclick: () => select(null) }, ICON.close())),
       h("p", { class: "x-oc-latest" }, h("b", { text: chgTxt(m) }), ` between ${fdt(m.window_start)} and ${fdt(m.window_end)} (${ago(m.t)}).`),
-      shellsView(m.height_before_km, hNow, REFS, m.name),
+      shellsView(m.height_before_km, hNow, refsFor(m.con), m.name),
       h("dl", { class: "x-oc-facts" },
         h("dt", { text: "Height now" }), h("dd", { text: `${n0(hNow)} km` }),
         h("dt", { text: "Operator" }), h("dd", { text: m.op || "Not known" }),
@@ -534,7 +542,6 @@ async function mountHistory(root) {
   const wait = root.querySelector(".x-cp-wait");
   const [search, objs, recent] = await Promise.all([getJSON("/data/search.json"), objects(), getJSON("/data/recent_manoeuvres.json").catch(() => null)]);
   const NOW = recent ? Date.parse(recent.generated_at) : Date.now();
-  const REFS = referenceShells(objs);
   const SATS = search.records.filter((r) => r.object_type === "PAYLOAD");
   if (wait) wait.remove();
   const live = h("div", { class: "x-cp-sr", "aria-live": "polite" });
@@ -615,7 +622,7 @@ async function mountHistory(root) {
         h("p", { class: "x-oc-hsub", text: `${n0(ev.length)} likely manoeuvre${ev.length === 1 ? "" : "s"} found${first ? ` since ${fday(first)}` : ""}.` })),
       h("section", { class: "x-oc-hsec" }, h("div", { class: "x-oc-hsh" }, h("h3", { text: "Height over its life" }), seg), chartBox,
         h("p", { class: "x-oc-note", text: "Each day's mean height ((perigee + apogee) / 2); each upright step is a likely manoeuvre, the five biggest labelled. Manoeuvres are found from 2004 onwards." })),
-      hNow !== null ? h("section", { class: "x-oc-hsec" }, h("h3", { text: "Where it flies" }), shellsView(before, hNow, REFS, name)) : null,
+      hNow !== null ? h("section", { class: "x-oc-hsec" }, h("h3", { text: "Where it flies" }), shellsView(before, hNow, referenceShells(objs, r.satellite_constellation_name), name)) : null,
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Its manoeuvres" }), listBox),
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Close passes involving it" }), cpBox),
       h("div", { class: "x-oc-links" }, h("a", { class: "x-oc-link", href: `/sat_visualisation#v=1&sat=${id}`, text: "Show in the tracker" }), h("a", { class: "x-oc-link", href: `/satellite/${id}`, text: "Its own page" })));
