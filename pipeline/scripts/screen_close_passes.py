@@ -439,7 +439,7 @@ PASS_COLUMNS = {   # screen.close_pass: one row per pass, the dataset's record w
 }
 OBJECT_STRUCT = ("STRUCT(satcat_id INTEGER, object_name VARCHAR, object_type VARCHAR, operational_status VARCHAR, "
                  "owner_country VARCHAR, operator_group_name VARCHAR, satellite_constellation_name VARCHAR, "
-                 "flag_space_station INTEGER, launch_year INTEGER, epoch VARCHAR, set_age_h DOUBLE, height_km DOUBLE, "
+                 "flag_space_station INTEGER, launch_year INTEGER, orbit_class VARCHAR, epoch VARCHAR, set_age_h DOUBLE, height_km DOUBLE, "
                  "latitude DOUBLE, longitude DOUBLE, ground_heading_deg DOUBLE, position_ecef_km DOUBLE[], "
                  "velocity_ecef_km_s DOUBLE[], error_class VARCHAR, error_height_band VARCHAR, error_age_bucket VARCHAR, "
                  "error_p50_km DOUBLE, error_p95_km DOUBLE)")

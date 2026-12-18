@@ -14,7 +14,7 @@ import hashlib
 import importlib.util
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import brotli
@@ -272,11 +272,16 @@ def run_export(tmp_path, monkeypatch):
         spec = export_app_csvs.DATASETS[name]
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
 
-    def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS):
+    def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
-        reference datasets out of the export altogether, as most tests here don't concern them."""
+        reference datasets out of the export altogether, as most tests here don't concern them.
+        close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
+        close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
                       groupings)
+        monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
+        if close_passes is not None:
+            close_passes(db)
         if reference is None:
             monkeypatch.setattr(export_app_csvs, "REFERENCE_FILES", [])
         else:
@@ -997,3 +1002,64 @@ def test_the_groupings_floor_is_set():
     """The real floor: CelesTrak alone lists eight constellation groups and more systems, so fewer than 10 records
     means something upstream broke (the fixture above lowers it to 1)."""
     assert export_app_csvs.DATASETS["groupings"]["min_records"] == 10
+
+
+# ---- close passes: the screen the pipeline stored in the warehouse (D-097)
+
+def _store_screen(passes, pass_count=None):
+    """A function that stores a close-pass screen in a warehouse (scripts/screen_close_passes.py's own store())."""
+    mod = export_app_csvs._screen_module()
+    start = datetime(2026, 11, 18, 4, 0, tzinfo=timezone.utc)
+
+    def go(db):
+        run = {"run_id": "run_screen", "screened_at": start, "window_start": start, "window_hours": 24.0,
+               "threshold_km": 1.0, "step_s": 5.0, "min_relative_speed_km_s": 1.0, "objects_screened": 2,
+               "scope": "all", "element_source": "spacetrack_gp",
+               "pass_count": len(passes) if pass_count is None else pass_count, "workers": 4, "duration_s": 1.0}
+        with duckdb.connect(str(db)) as con:
+            mod.store(con, passes, run)
+    return go
+
+
+def _pass(when, a, b, miss=0.5):
+    def obj(i):
+        return {"satcat_id": i, "object_name": f"SAT {i}", "object_type": "PAYLOAD", "operational_status": "Active",
+                "owner_country": "United States", "operator_group_name": None, "satellite_constellation_name": None,
+                "flag_space_station": 0, "launch_year": 1998, "epoch": "2026-11-18T02:07:12Z", "set_age_h": 2.0,
+                "height_km": 420.0, "latitude": 10.0, "longitude": 20.0, "ground_heading_deg": 45.0,
+                "position_ecef_km": [6000.0, 1000.0, 2000.0], "velocity_ecef_km_s": [1.0, 7.0, 0.5],
+                # the measured prediction error (D-099)
+                "error_class": "payload_active", "error_height_band": "lt450", "error_age_bucket": "0_6",
+                "error_p50_km": 0.07, "error_p95_km": 0.9}
+    return {"closest_utc": when, "miss_km": miss, "relative_speed_km_s": 10.0, "a": obj(a), "b": obj(b),
+            "distance_min_p68_km": 0.3, "distance_max_p68_km": 0.7, "distance_min_p95_km": 0.0, "distance_max_p95_km": 1.4}
+
+
+def test_a_stored_close_pass_screen_is_published_with_its_window(run_export):
+    passes = [_pass("2026-11-18T05:00:00.000Z", 25544, 20580), _pass("2026-11-18T06:00:00.000Z", 20580, 25544, 0.2)]
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=_store_screen(passes))
+    doc = json.loads(gzip.decompress(files["close_passes.json.gz"].read_bytes()))
+    assert json.loads(brotli.decompress(files["close_passes.json.br"].read_bytes())) == doc
+    assert (doc["dataset"], doc["count"], doc["run_id"], doc["window_start"], doc["window_hours"], doc["scope"]) == \
+        ("close_passes", 2, "run_screen", "2026-11-18T04:00:00Z", 24.0, "all")
+    assert doc["records"] == passes
+    assert doc["attribution"][0] == "Orbital data: USSPACECOM via Space-Track.org" and "conjunction" in doc["caution"]
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    entry = {f["file"]: f for f in manifest["files"]}["close_passes.json.gz"]
+    assert (entry["dataset"], entry["schema"], entry["rows"]) == ("close_passes", 1, 2)
+    assert manifest["skipped_datasets"] == []
+
+
+def test_without_a_stored_screen_only_close_passes_is_left_out(run_export, capsys):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=lambda db: None)
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [("close_passes", "no stored screen")]
+    assert "close_passes.json.br" not in files and "objects.json.br" in files and "satcat_tle.csv" in files
+
+
+def test_a_stored_screen_that_breaks_its_checks_is_left_out_alone(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")],
+                       close_passes=_store_screen([_pass("2026-11-18T05:00:00.000Z", 25544, 20580)], pass_count=2))
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [("close_passes", "failed its checks")]
+    assert "close_passes.json.br" not in files and "objects.json.br" in files

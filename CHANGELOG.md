@@ -55,27 +55,54 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.6.0] - 2026-12-16
+## [2.8.0] - 2026-12-18
+
+Events > Close passes is on the site.
 
 ### Added
-- Events > Close passes (design rounds 19 and 22, draft): where two objects in low orbit are predicted to pass within
-  1 km of each other in the next three days, from SatTrack's own check of the public element sets. The globe fills the
+- Events > Close passes (design rounds 19 and 22): where two objects in low orbit are predicted to pass within
+  1 km of each other in the next 24 hours, from SatTrack's own check of the public element sets. The globe fills the
   picture, with the tracker's sky, Sun, Moon and city lights. Each pass is two short lines crossing, one along each
   object's direction of travel, coloured by type: blue for a satellite, orange for a rocket body, violet for debris. A
   Filter button opens the filters (when, pair, closest distance, and uncertainty, which opens at up to ±5 km), and the filters in use show under the
   picture. Tapping a pass opens one card: the distance and the full date and time, both objects side by side (with
-  each one's orbit class and speed in space), the uncertainty as "±X km" (the typical, 68%, error from SatTrack's
+  each one's orbit class and speed in space; the data file now carries each object's orbit class), the uncertainty as "±X km" (the typical, 68%, error from SatTrack's
   measurement of how far public element sets are out; never a chance of a collision), and a to-scale replay of the
   closest approach with slow motion, over the stars and with city lights on the night side. In the replay the
   closest distance is labelled in white just above the upper path, clear of the lines, and the top corner gives how
   fast the two pass each other ("Passing at ... km/s"). The table below is split into satellite × satellite,
   satellite × debris and debris × debris, with columns Objects, Closest distance, Uncertainty and Time of closest
-  approach (UTC); the last three sort. Screening only, not collision predictions. The page appears only when the
-  pipeline publishes the close-pass data, which waits for the owner's close-approach decisions (D-097, proposed).
+  approach (UTC); the last three sort. Screening only, not collision predictions
+  (D-097). The page and its Events menu entry appear whenever the pipeline has published the close-pass data (D-098).
 
 ### Changed
 - The tracker's sky, Sun, Moon, soft rim of air, city lights and software-drawing settings now come from one shared
   file (`static/viewer/globe_look.js`), used by the tracker and Events > Close passes; the tracker looks the same.
+
+## [2.7.0] - 2026-12-18
+
+The close passes data file now says how far off each predicted distance could typically be. Nothing on the site
+changes yet: the page arrives with its own pull request (#185).
+
+### Added
+- Each close pass in the `close_passes` data file now carries a measured uncertainty (D-099): the predicted distance
+  plus how much farther apart the two objects could typically be, at two levels (the 68th and 95th percentile of
+  SatTrack's own measured prediction errors), and each object its measured error for its kind, height and element-set
+  age. The errors come from a new test bench that measures how far 2025's public element sets were out against later
+  ones, published as `pipeline/reference/prediction_error.csv`. Not a collision probability.
+
+## [2.6.0] - 2026-12-17
+
+The data behind the coming Events > Close passes page is now worked out in every pipeline run. Nothing on the site
+changes yet: the page arrives with its own pull request (#185).
+
+### Added
+- Close passes in every 6-hourly pipeline run (D-098, building on D-097): SatTrack's own SGP4 screen of the next 24
+  hours finds every pair of objects in low orbit predicted to pass within 1 km of each other, debris pairs included,
+  from the element sets the run already has (no new download). It is published as the `close_passes` data file, marked
+  provisional, with the Space-Track citation and the caution that public element sets are not for collision
+  assessment. If a run's screen fails or takes more than 20 minutes, the last good screen stays published and the run
+  warns.
 
 ## [2.5.1] - 2026-12-16
 
@@ -378,6 +405,7 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-17: orbit history widened to objects that have come down (complement backfill, second SatChecker fetch for 2026 re-entries; D-104) (#192)
 - 2026-12-14: A script run by hand fills the orbit history store's 1 Jan to mid-Nov 2026 gap with Space-Track's own element sets as kept by the IAU CPS SatHub's SatChecker (one request a second, once; its `spacetrack`-labelled sets only, checked as the archive is, each object's rows ending where its Space-Track rows begin) in a new prefix `satchecker_spacetrack/`, replacing the CelesTrak-snapshot fill (D-095, superseded); analyst views only, credited to USSPACECOM via Space-Track.org with SatChecker's acknowledgement, dropped once Space-Track's 2026 yearly file is loaded; run locally only, nothing uploaded and nothing on the site changes (D-096, Accepted) (#180)
 - 2026-12-14: A script run by hand seeds the orbit history store's `spacetrack_gp/` from the pipeline's raw GP copies (16 Nov to 13 Dec 2026, Space-Track, each `GP_ID` once); run locally only, nothing uploaded and nothing on the site changes. The CelesTrak-snapshot fill first built here (D-095) was dropped before merge, superseded by D-096 (#177)
 - 2026-12-14: Faster browser (E2E) tests with no coverage lost: tests that loaded the same page in the same state are folded together (their assertions moved, each state still reported on its own), fixed settle sleeps became "wait until the layout stops moving" checks, the viewer waits poll every 50 ms, and the no-browser checks moved to tests/app; adds checks for the Filter drawer, the List in full screen, the folded pill and switching colourings in the page

@@ -2201,3 +2201,73 @@ only when the dataset is published.
 **Why.** Original publisher's data only, deterministic, and the geometry the chosen view needs.
 
 **Rejected (for now).** SOCRATES (compiled tracker data, no velocities); operator ephemerides only (later tier).
+
+## D-098 The close-pass screen runs in every pipeline run, stored in the warehouse, last good kept (PROPOSED)
+**Status:** Proposed, 2026-12-17 (draft PR). **Component:** `pipeline/run_pipeline.py` stage 4a,
+`pipeline/scripts/screen_close_passes.py`, `screen.close_pass`/`screen.close_pass_run`, the `close_passes` dataset.
+Full record: [D-098](decisions/D-098-close-pass-screen-in-the-pipeline-run.md). Builds on D-097 (#185).
+
+**Context.** The owner chose, 16 Dec 2026: "a - every run" (the next 24 hours each 6-hourly run, each run replacing
+the last) and "Keep every pair, including debris x debris". The app refuses a run whose datasets lack a contract, and
+a reload that drops a dataset it serves.
+
+**Decision.** A stage after the units' publish step and before the swap screens the objects dataset's records (read
+through the export's own analysis, no new download), 24 hours, every pair, in 4 parallel worker processes, and stores
+the passes in the warehouse in one transaction. Any failure, or the 20-minute budget running out, keeps the stored
+screen copied from the live DB (the last good one) and warns. The export publishes the stored screen as the optional
+`close_passes` dataset, even when old, so the app never sees it dropped.
+
+**Why.** The swap's fail-closed rule gives the last good screen for free; one export, one manifest, one publish.
+
+**Rejected.** Screening inside the export or after it (no last good copy, so a failure would drop the dataset and the
+app would refuse the whole run); a dbt unit over the stored table (more models, no extra check).
+
+**Evidence.** Laptop, 4 workers, full catalogue (29,130 objects), 24 hours: 301 s, 1,171 passes, 137 KB Brotli and
+192 KB gzip. Not yet measured on a GitHub runner. Tests: `pipeline/ingestion/tests/test_close_pass_screen.py`.
+
+## D-099 A measured error bar for each close pass, from a re-runnable test bench (PROPOSED)
+**Status:** Proposed, 2026-12-17 (#190, stacked on #186). **Component:** `pipeline/scripts/analysis/prediction_error.py`,
+`pipeline/reference/prediction_error.csv`, `pipeline/scripts/close_pass_error.py`, the `close_passes` dataset.
+Full record: [D-099](decisions/D-099-close-pass-error-bar-and-test-bench.md). Builds on D-097 and D-098.
+
+**Context.** The owner, 16 Dec 2026: no collision probability, "just provide an evaluation of how close two objects will
+potentially get"; approved a per-pass error bar and a test bench, with no new data source.
+
+**Decision.** A deterministic test bench measures SGP4-on-GP prediction error against later GP sets (pairwise
+differencing) by object class x height band x element-set age, from the orbit-history store; its table is committed and
+refreshed by hand (yearly, or when a source is assessed). Each pass gets a distance range at the 68th and 95th
+percentile levels: the two objects' per-axis errors added as covariances and projected onto the encounter plane, then
+the nearest and farthest the closest point can be. The page shows the 68% range, worded as "typical" ("usually
+between A and B"), with a default uncertainty filter of 5 km range width (owner, 17 Dec 2026).
+
+**Why.** Measured, repeatable, and geometry-aware: a head-on pass's along-path errors move the moment, not the distance.
+The bench is the yardstick for every later source (SupGP, operator ephemerides, TraCSS).
+
+**Rejected.** Root-sum-square of total errors (ignores geometry); operator ephemerides as the reference now (terms and
+volume open; next step); running the bench every run (errors change over months, not hours).
+
+**Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
+one table to refresh yearly.
+
+## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
+**Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
+superseded. Record: [D-104](decisions/D-104-orbit-history-reentered-objects.md). Roadmap 7.3; D-102 decision 3.
+
+**Decision.** Owner, 17 Dec 2026: "Yes, PR + local run", "Yes, after I see the summary" (upload), "Second SatChecker
+fetch now". (1) A second backfill run re-reads the stored copy of Space-Track's yearly files with
+`--complement-of` the 27 Nov 2026 landing: every non-analyst object not in orbit then. No download, no Space-Track
+request; same checks, terms and credit as D-087. (2) A second SatChecker fetch, D-096's rules unchanged, for the 1,147
+objects GCAT dates as ending in 2026 that were not in the first fetch. D-096's credit and its "dropped once
+Space-Track's 2026 yearly file is loaded" stand. (3) Upload create-only after the owner sees the summary.
+
+**Why.** Orbit history (D-102) is wanted for re-entered objects at launch; the stored copy already holds them.
+
+**Rejected.** `--all-objects` (would write the 164.5 million rows already kept again); waiting for Space-Track's 2026
+file for the 2026 re-entries (owner's choice).
+
+**Consequences.** The store covers every catalogued, non-analyst object in the yearly files. SatChecker holds only what
+it polled, so early-2026 re-entries may have few sets.
+
+**Evidence.** Run locally 17 Dec 2026, nothing uploaded. Complement backfill: 49,570,992 rows, 36,509 objects, 802
+files, 3.68 GB, none of its objects in the 13 Dec run. SatChecker: 1,147 objects fetched in 1,147 calls (no retries,
+none failed); 318,520 rows for 1,114 objects, 11 files, 23.7 MB, none of its objects in the 16 Dec fill.
