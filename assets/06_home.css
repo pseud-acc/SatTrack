@@ -83,9 +83,18 @@
 .st-menu-item.active, .st-menu-item:active { background: var(--st-accent-soft); color: var(--st-fg); font-weight: 600; }
 
 /* ---- Front-page refresh (owner's pick B · Balanced, split hero L1, 17 Dec 2026; D-103) ---- */
-.st-fp { gap: var(--st-8); padding-block: var(--st-6) var(--st-8); }
-.st-fp-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: var(--st-8); align-items: center; }
-.st-fp-copy { display: grid; justify-items: start; gap: var(--st-4); min-width: 0; }
+/* Full-bleed hero (owner, 18 Dec 2026: "text and hero overlayed on the globe ... fully across the screen", no colour
+   border between the picture and the page): the globe fills the hero edge to edge behind the text; soft scrims, not
+   edges, keep the text readable and blend the picture into the page below. The rest of the page keeps its 1120 px
+   column. */
+.st-home.st-fp { max-width: none; padding-inline: 0; gap: var(--st-8); padding-block: 0 var(--st-8); }
+.st-fp > * { width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; }
+.st-fp > .st-fp-hero { width: 100%; }
+.st-fp-hero { position: relative; display: grid; align-items: center; min-height: min(calc(100svh - 56px), 820px); isolation: isolate; }
+.st-fp-copy { position: relative; z-index: 2; display: grid; justify-items: start; align-content: center; gap: var(--st-4); min-width: 0;
+  width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; padding-block: var(--st-8);
+  pointer-events: none; }   /* clicks between the text's own controls reach the globe (a link to the tracker) */
+.st-fp-copy > * { pointer-events: auto; max-width: min(100%, 560px); }
 .st-fp #home-title { margin: 0; font-size: clamp(30px, 4vw, 44px); font-weight: 600; line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; max-width: 18ch; }
 .st-fp-lede { margin: 0; max-width: 52ch; color: var(--st-muted); font-size: var(--st-fs-lg); line-height: 1.45; }
 .st-fp-actions { display: flex; flex-wrap: wrap; gap: var(--st-3); }
@@ -104,11 +113,14 @@
 .st-homesearch .st-topsearch-list { position: absolute; left: 0; right: 0; width: auto; margin-top: 0; max-height: 50vh; }
 
 
-/* the live globe: a picture of now that opens the tracker; nothing on top of it */
-.st-fp-visual { display: grid; gap: var(--st-2); min-width: 0; }
-.st-fp-globe { position: relative; display: block; aspect-ratio: 1 / 1; max-height: 560px; width: 100%; border-radius: var(--st-r);
-  background: var(--st-globe); overflow: hidden; color: var(--st-muted); text-decoration: none; }
-.st-fp-globe:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 3px; }
+/* the live globe: a picture of now behind the hero, opening the tracker. --st-fp-earth-x/-y: where the Earth sits once
+   the opening move ends, as a fraction of the half-width/half-height from the centre (read by home_globe.js) */
+.st-fp-visual { position: absolute; inset: 0; z-index: 0; min-width: 0; }
+.st-fp-visual::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--st-fp-scrim-side), var(--st-fp-scrim-foot); }
+.st-fp-globe { position: absolute; inset: 0; display: block; --st-fp-earth-x: 0.42; --st-fp-earth-y: 0;
+  background: var(--st-bg); overflow: hidden; color: var(--st-muted); text-decoration: none; }
+.st-fp-globe:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -4px; }
 .st-fp-canvas, .st-fp-canvas .cesium-widget, .st-fp-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the picture takes no pointer events: a wheel or a swipe over it scrolls the page, a click or tap follows the link */
 .st-fp-canvas { pointer-events: none; opacity: 0; transition: opacity .6s ease-out; }
@@ -117,7 +129,6 @@
 .st-fp-globe-msg, .st-fp-globe-off { display: grid; place-items: center; padding: var(--st-6); text-align: center; }
 .st-fp-globe-msg { position: absolute; inset: 0; margin: 0; }
 .st-fp-globe-msg[hidden] { display: none; }
-.st-fp-globe-note { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); text-align: center; }
 
 /* sections */
 .st-fp-section { display: grid; gap: var(--st-3); border-top: 1px solid var(--st-line); padding-top: var(--st-6); }
@@ -176,10 +187,13 @@
 
 /* phones and narrow windows: one column, the globe on top and smaller */
 @media (max-width: 760px) {
-  .st-fp { gap: var(--st-6); padding-top: var(--st-3); }
-  .st-fp-hero { grid-template-columns: 1fr; gap: var(--st-4); }
-  .st-fp-visual { order: -1; }
-  .st-fp-globe { aspect-ratio: auto; height: min(300px, 78vw); }
+  .st-home.st-fp { gap: var(--st-6); }
+  /* phones: the globe across the top, the Earth in its upper part, the text rising over its faded lower part */
+  .st-fp-hero { min-height: 0; align-items: start; }
+  .st-fp-visual { bottom: auto; height: min(78svh, 620px); }
+  .st-fp-visual::after { background: var(--st-fp-scrim-phone); }
+  .st-fp-globe { --st-fp-earth-x: 0; --st-fp-earth-y: 0.42; }
+  .st-fp-copy { padding-top: min(44svh, 360px); padding-bottom: 0; }
   .st-fp-auds { grid-template-columns: 1fr; }
   .st-fp-actions .btn { flex: 1 1 auto; }
   .st-fp-card { grid-row: auto; grid-template-rows: auto; }

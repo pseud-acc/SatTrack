@@ -45,6 +45,10 @@
 
   /* Panels floating on the globe: the panel and bar colours, nearly opaque */
   --st-overlay: rgba(22, 29, 43, 0.92);      /* --st-panel */
+  /* the home hero's scrims over the full-bleed globe (D-103): the page's own colour, fading, never an edge */
+  --st-fp-scrim-side: linear-gradient(90deg, rgba(var(--st-bg-rgb), 0.82) 0%, rgba(var(--st-bg-rgb), 0.55) 30%, rgba(var(--st-bg-rgb), 0) 58%);
+  --st-fp-scrim-foot: linear-gradient(180deg, rgba(var(--st-bg-rgb), 0) 70%, rgba(var(--st-bg-rgb), 1) 100%);
+  --st-fp-scrim-phone: linear-gradient(180deg, rgba(var(--st-bg-rgb), 0) 38%, rgba(var(--st-bg-rgb), 0.75) 66%, rgba(var(--st-bg-rgb), 1) 100%);
   --st-overlay-bar: rgba(10, 14, 21, 0.85);  /* --st-bar */
   --st-shadow: rgba(0, 0, 0, 0.5);           /* under the phones' sheet (D-072) */
   /* Controls drawn on a globe's frame (Events > Re-entered objects): translucent, so the Earth shows through */

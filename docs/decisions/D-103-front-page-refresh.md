@@ -31,6 +31,13 @@ menu, and a dated "right now" reason to come back.
   they are now, refreshed every 2 s while on screen. It takes no input (the picture ignores pointer events, so a wheel
   or swipe scrolls the page) and carries no controls; the whole globe is a link to the tracker. On phones it sits above
   the headline, at most 300 px tall.
+- **Full-bleed hero (owner, 18 Dec 2026):** "text and hero overlayed on the globe ... fully across the screen"; the
+  boxed globe beside the text made a hard colour edge between the picture and the page. The globe now fills the hero
+  edge to edge behind the text (the rest of the page keeps its 1120 px column). Soft scrims of the page's own colour,
+  not edges, keep the text readable (darkest behind the text, clear by 58% across) and fade the picture into the page
+  at the bottom. The Earth is placed beside the text on desktop and above it on a phone (`--st-fp-earth-x/-y` in the
+  CSS, which the globe reads); the opening views are planned for the part of the frame the text leaves clear. Clicks
+  between the text's controls reach the globe, which still opens the tracker.
 - **The globe after the owner's preview (17 Dec 2026):**
   - *What it shows:* working satellites in low Earth orbit and the geosynchronous belt only (the data's `orbit_class`
     LEO, GSO, GEO, D-067, and not `flag_highly_elliptical`): "MEO makes it look messy". Every one of them is drawn, small and faint (1.5 px at 35% opacity), with the
@@ -44,7 +51,7 @@ menu, and a dated "right now" reason to come back.
     the Earth's centre, the Earth a quarter of the frame, an 80° lens) to the sunlit side, then the slow turn. The Sun
     and the Moon are shown by where the camera looks, not by pulling far back: the first look frames the Earth and the
     Sun against the Milky Way; when the Moon can't share that frame the look passes to the Earth and the Moon during the
-    move. Near full Moon (the Moon more than about 95° round from the Sun) the Moon is left out. With reduced motion
+    move. When the Moon is too far round from the Sun to fit the clear part of the frame, it is left out. With reduced motion
     the globe stays on the first view, still.
   - *City lights:* the lights picture is resampled in the browser to 2048 x 1024 (a power of two) before it reaches
     Cesium, because Cesium mipmaps only power-of-two imagery; drawn unmipmapped, the 2700 x 1350 picture's tiny bright
@@ -89,7 +96,9 @@ today's events" in the production configuration.
 - The home page's figures depend on the date: the forecast count is drawn per request, as before.
 - Browser tests that leave the home page wait for its globe to settle first, so its requests are never aborted.
 - The quick-link cards fragment (`/explore/fragment/quick`, D-059) and its CSS are removed (no dead code).
-- The opening can't always show the Moon: near full Moon it is left out of the move.
+- The opening can't always show the Moon: with the views fitted to the part of the frame the text leaves clear, the
+  Moon is shown only when it is near enough to the Sun in the sky to fit beside the Earth (on 18 Dec it is left out;
+  on 17 Dec, with the boxed globe, it was shown).
 
 ## Revisit when
 - PR #185 merges: switch the globe's Moon, rim and city lights to its shared `globe_look.js` (keeping the 2048 x 1024

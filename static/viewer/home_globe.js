@@ -101,16 +101,18 @@ function loadSky(base) {
 
 // The opening views, from one place beyond the Earth: the Sun and the Moon are shown by where the camera looks, not by
 // pulling far back. s, m: unit vectors from the Earth to the Sun
-// and the Moon (Earth-fixed). When the Earth, the Sun and the Moon fit one frame (the Moon within about 55° of the Sun
+// and the Moon (Earth-fixed). When the Earth, the Sun and the Moon fit one frame (the Moon near the Sun
 // in the sky) there is one view; otherwise the first view frames the Earth and the Sun and a second the Earth and the
-// Moon, which the move passes through; near full Moon (the Moon more than about 95° round) the Moon is left out.
+// Moon, which the move passes through; when the Moon is too far round to fit (near full Moon, and more often the
+// smaller `stage` is) it is left out.
 // Returns {position, fov (radians), views: [{direction, up, sun, moon}]} (sun, moon: in that frame).
 const MOON_KM = 384400;
-function revealPlan(C, s, m, wide) {
+function revealPlan(C, s, m, wide, stage = 1) {
   const V = C.Cartesian3, unit = (v) => V.normalize(v, new V());
   const add = (a, b) => V.add(a, b, new V()), scale = (a, k) => V.multiplyByScalar(a, k, new V());
   const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, V.dot(a, b))));
-  const fov = REVEAL_FOV * DEG, reach = fov / 2 - 6 * DEG, earthR = Math.asin(6.371e6 / REVEAL_DISTANCE);
+  // stage: the share of the half-frame left clear of the page's text (1: all of it), so the views fit what shows
+  const fov = REVEAL_FOV * DEG, reach = Math.atan(stage * Math.tan(fov / 2)) - 5 * DEG, earthR = Math.asin(6.371e6 / REVEAL_DISTANCE);
   const moonAt = scale(m, MOON_KM * 1000);
   const seen = (e) => unit(V.subtract(moonAt, scale(e, -REVEAL_DISTANCE), new V()));   // the Moon from the camera
   let e = unit(add(s, m));                                        // the Earth half-way between them, as the camera sees
@@ -243,10 +245,28 @@ export async function mount(root, config) {
     const moonF = toFixed(C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(when));
     const unit = (v) => C.Cartesian3.normalize(v, new C.Cartesian3());
     const frameWide = () => (holder.clientWidth || 1) >= (holder.clientHeight || 1);
-    const plan = revealPlan(C, unit(sunF), unit(moonF), frameWide());
+    // where the page wants the Earth (fractions of the half-width/half-height right of and above the centre): from
+    // the page's CSS (--st-fp-earth-x/-y on the globe), beside the hero's text on desktop and above it on a phone; the
+    // opening views are planned for the part of the frame the text leaves clear and centred on that spot
+    const css = getComputedStyle(root);
+    const earthAt = { x: parseFloat(css.getPropertyValue("--st-fp-earth-x")) || 0,
+                      y: parseFloat(css.getPropertyValue("--st-fp-earth-y")) || 0 };
+    S.earthAt = earthAt;
+    const offsetLook = (dir, up, fov, ex, ey) => {
+      const V = C.Cartesian3;
+      const w = holder.clientWidth || 1, h = holder.clientHeight || 1;
+      const tanX = w >= h ? Math.tan(fov / 2) : Math.tan(fov / 2) * w / h;   // Cesium's fov spans the wider side
+      const tanY = w >= h ? Math.tan(fov / 2) * h / w : Math.tan(fov / 2);
+      const right = V.normalize(V.cross(dir, up, new V()), new V());
+      const d = V.normalize(V.subtract(V.subtract(dir, V.multiplyByScalar(right, ex * tanX, new V()), new V()),
+                                       V.multiplyByScalar(up, ey * tanY, new V()), new V()), new V());
+      const u = V.normalize(V.subtract(up, V.multiplyByScalar(d, V.dot(up, d), new V()), new V()), new V());
+      return { direction: d, up: u };
+    };
+    const plan = revealPlan(C, unit(sunF), unit(moonF), frameWide(), 1 - Math.max(Math.abs(earthAt.x), Math.abs(earthAt.y)));
     camera.frustum.fov = plan.fov;
     const revealFov = plan.fov / DEG;
-    const look = (v) => camera.setView({ destination: plan.position, orientation: { direction: v.direction, up: v.up } });
+    const look = (v) => camera.setView({ destination: plan.position, orientation: offsetLook(v.direction, v.up, plan.fov, earthAt.x, earthAt.y) });
     look(plan.views[0]);
     S.views = plan.views.map((v) => ({ sun: v.sun, moon: v.moon }));
     S.moonFramed = plan.views.some((v) => v.moon);
@@ -349,8 +369,12 @@ export async function mount(root, config) {
       const dir = blend(views[i].direction, views[i + 1].direction, f);
       let up = blend(views[i].up, views[i + 1].up, f);
       up = V.normalize(V.subtract(up, V.multiplyByScalar(dir, V.dot(up, dir), new V()), new V()), new V());
-      camera.frustum.fov = (revealFov + (VIEW_FOV - revealFov) * k) * DEG;
-      camera.setView({ destination: pos, orientation: { direction: dir, up } });
+      const fov = (revealFov + (VIEW_FOV - revealFov) * k) * DEG;
+      camera.frustum.fov = fov;
+      // the view's centre sits where the page wants the Earth (beside the hero's text): the look turns away from it
+      // by the angle that puts it there on screen
+      const off = offsetLook(dir, up, fov, earthAt.x, earthAt.y);
+      camera.setView({ destination: pos, orientation: off });
       scene.requestRender();
       if (k < 1) frame = requestAnimationFrame(step);
       else { camera.frustum.fov = VIEW_FOV * DEG; S.phase = "turning"; frame = requestAnimationFrame(turn); }

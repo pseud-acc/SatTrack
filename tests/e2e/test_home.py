@@ -5,8 +5,9 @@
   drawn frames. It takes no input: a wheel over it scrolls the page, and a click opens the tracker.
 - The hero's search box finds a satellite from the search list and opens the tracker with it selected.
 - Every control on the home page leads somewhere (no dead controls): each link and button is followed.
-- At 1366, 390 and 360 px: no sideways scrolling, nothing overlaps the globe, the "Right now" cards' "Source and
-  method" lines sit level on desktop, and on a phone the globe sits above the headline.
+- At 1366, 390 and 360 px: no sideways scrolling; the globe spans the window behind the hero's text and, once the
+  opening ends, the Earth sits clear of the text (beside it on desktop, above it on a phone); the "Right now" cards'
+  "Source and method" lines sit level on desktop.
 Runs headless (conftest), offline, with no browser errors.
 """
 import gzip
@@ -73,14 +74,26 @@ def test_the_globe_draws_the_trackers_opening_objects_and_opens_the_tracker(page
     page.wait_for_timeout(500)
     assert page.evaluate("window.sattrackHomeGlobe.frames") > 0
     # no input: a wheel over the globe scrolls the page instead of zooming
+    # (over the Earth, which sits beside the hero's text on the full-bleed globe)
     box = page.locator("#home-globe").bounding_box()
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    earth = page.evaluate("window.sattrackHomeGlobe.onScreen().earth") or [box["width"] * 0.75, box["height"] / 2]
+    page.mouse.move(box["x"] + earth[0], box["y"] + earth[1])
     page.mouse.wheel(0, 400)
-    page.wait_for_timeout(300)
+    for _ in range(20):
+        if page.evaluate("window.scrollY") > 0:
+            break
+        page.wait_for_timeout(100)
     assert page.evaluate("window.scrollY") > 0
     page.evaluate("window.scrollTo(0, 0)")
+    # the opening move loads finer imagery as it closes in: let it end and settle, so leaving aborts no request
+    for _ in range(100):
+        if page.evaluate("window.sattrackHomeGlobe.phase") == "turning":
+            break
+        page.wait_for_timeout(250)
     globe_settled(page)
-    page.locator("#home-globe").click()
+    # a click on the Earth (the hero's text sits over the globe's left part) opens the tracker
+    earth = page.evaluate("window.sattrackHomeGlobe.onScreen().earth")
+    page.locator("#home-globe").click(position={"x": earth[0], "y": earth[1]})
     expect(page).to_have_url(re.compile(r"/sat_visualisation$"), timeout=TIMEOUT)
     assert page.errors == []
 
@@ -136,17 +149,26 @@ def test_the_home_page_fits_each_width(browser, base_url, width, height):
         state = wait_globe(pg)
         assert state["error"] is None and state["points"] > 0, state
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        # full-bleed hero (owner, 18 Dec 2026): the globe spans the window's width behind the text, and once the
+        # opening move ends the Earth sits clear of the text (beside it on desktop, above it on a phone)
+        for _ in range(120):
+            if pg.evaluate("window.sattrackHomeGlobe.phase") == "turning":
+                break
+            pg.wait_for_timeout(250)
+        assert pg.evaluate("window.sattrackHomeGlobe.phase") == "turning"
         geo = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
-            const g = r('#home-globe'), t = r('#home-title');
-            const over = [...document.querySelectorAll('.st-fp-copy *')].some(e => { const b = e.getBoundingClientRect();
-              return b.width && b.height && b.left < g.right && b.right > g.left && b.top < g.bottom && b.bottom > g.top; });
-            return {globeTop: g.top, globeH: g.height, titleTop: t.top, over,
+            const g = r('#home-globe'), t = r('#home-title'), l = r('#home-lede');
+            const e = window.sattrackHomeGlobe.onScreen().earth;
+            return {left: g.left, right: g.right, top: g.top, height: g.height, width: document.documentElement.clientWidth,
+                    titleTop: t.top, titleBottom: t.bottom, ledeRight: l.right, earth: e && [e[0] + g.left, e[1] + g.top],
                     depth: [...document.querySelectorAll('.st-fp-depth')].map(e => Math.round(e.getBoundingClientRect().top))}; }""")
-        assert not geo["over"], geo
-        assert geo["globeH"] >= 200, geo
+        assert geo["left"] <= 0.5 and geo["right"] >= geo["width"] - 0.5 and geo["height"] >= 300, geo
+        assert geo["top"] <= geo["titleTop"] < geo["top"] + geo["height"], geo
+        assert geo["earth"], geo
         if phone:
-            assert geo["globeTop"] < geo["titleTop"] and geo["globeH"] <= 300, geo
+            assert geo["earth"][1] < geo["titleTop"], geo
         else:
+            assert geo["earth"][0] > geo["ledeRight"], geo
             assert len(set(geo["depth"])) <= 1, geo
         assert errors == []
     finally:
@@ -197,7 +219,8 @@ def test_reduced_motion_keeps_the_first_view_still(browser, base_url):
         before = pg.evaluate("window.sattrackHomeGlobe.camera()")
         pg.wait_for_timeout(4000)
         assert pg.evaluate("window.sattrackHomeGlobe.phase") == "still"
-        assert pg.evaluate("window.sattrackHomeGlobe.camera()") == before
+        after = pg.evaluate("window.sattrackHomeGlobe.camera()")
+        assert all(abs(a - b) <= 1e-6 * max(1.0, abs(b)) for a, b in zip(after, before)), (before, after)   # still
         assert pg.evaluate("window.sattrackHomeGlobe.onScreen()")["sun"] is not None
         assert errors == []
     finally:

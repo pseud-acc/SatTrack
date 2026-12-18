@@ -61,9 +61,9 @@ A new front page: the live globe beside a plain headline, with what is happening
 
 ### Changed
 
-- The home page now opens with a headline, a satellite search, "Open the tracker" and "See today's events", beside a
-  live globe showing the working satellites where they are now. Click the globe to open the tracker. On a phone the
-  globe sits above the headline.
+- The home page now opens with a headline, a satellite search, "Open the tracker" and "See today's events", over a
+  live globe that fills the width of the screen, showing the working satellites where they are now. Click the globe
+  to open the tracker. On a phone the Earth sits above the headline.
 - A "Right now" section shows one card per event feed with a fresh figure and a link: re-entries forecast to come
   down soon, or those that came down in the last 12 months. Each card's source and method is one tap away.
 - The globe shows every working satellite in low Earth orbit and the geostationary belt, small and faint so the
