@@ -2331,3 +2331,24 @@ change.
 **Evidence.** Measured 18 Dec 2026 on the local store: a run's recent products in about 16 s at 466 MB peak; the
 monthly noise table in 138 s at 548 MB. Details in the record.
 
+## D-107 Events > Orbit changes pages: trails from the tracker's element sets, history on demand
+**Status:** Proposed, 2026-12-18. Builds the owner's round 23-24 designs on D-102 and D-106.
+Record: [D-107](decisions/D-107-orbit-changes-pages.md). Roadmap 7.3, 7.20.
+
+**Decision (proposed).** Recent manoeuvres draws each satellite's trail in the browser from the tracker's own element
+sets (`/data/objects.json`, satellite.js): a dot where it is now, a trail behind it whose length shows the size of
+the change and whose opacity shows its age. "How long ago" counts from the file's `generated_at`. Orbit history
+fetches one satellite's history when opened, at `/explore/orbit-history/<id>`. The shells' busy heights are computed
+from the current element sets, not typed in. Pages and menu entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
+
+**Why.** No new data or server memory; the same positions as the tracker; nothing unverified on the page.
+
+**Rejected.** Positions in the recent-manoeuvres file (stale between runs, a contract change); trails at the place of
+the manoeuvre (needs old element sets; the owner asked for when and how much).
+
+**Consequences.** A cold visit fetches the objects file (about 2.2 MB). Satellites no longer in the catalogue get no
+trail but stay in the table.
+
+**Evidence.** Local preview on real data, 18 Dec 2026: 790 manoeuvres in the last 7 days, 697 trails drawn, no
+console errors at desktop and phone sizes.
+

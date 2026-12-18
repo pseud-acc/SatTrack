@@ -1,0 +1,98 @@
+/* Events > Orbit changes (design rounds 23 and 24): app/core/orbit_changes.py writes the pages,
+   static/viewer/orbit_changes.js fills them. Recent manoeuvres reuses the Close passes picture (assets/08_explore_close_passes.css:
+   .x-cp-stage, rail, drawer, key, card, band, table sections); this file adds the tabs, the trail key, the card's
+   shells and chart, the folding sections and the Orbit history view. Colours are tokens only. */
+.x-oc-ev { position: relative; container: cp / inline-size; }
+.x-oc-ev button { font: inherit; color: inherit; }
+.x-oc-ev :focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-oc-lede { margin: 0 0 12px; color: var(--muted); font-size: var(--st-fs-sm); max-width: 90ch; }
+
+/* the two tabs */
+.x-oc-tabs { display: flex; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--st-line); }
+.x-oc-tab { padding: 8px 14px; min-height: 40px; display: inline-flex; align-items: center; color: var(--st-muted); text-decoration: none;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: var(--st-fs-sm); }
+.x-oc-tab:hover { color: var(--st-fg); }
+.x-oc-tab[aria-selected="true"] { color: var(--st-fg); border-bottom-color: var(--accent-hi); font-weight: var(--st-fw-strong); }
+
+/* the key: colour swatches, then what a trail means */
+.x-oc-key .x-oc-keynote { display: inline-flex; align-items: center; gap: 6px; color: var(--st-muted); }
+.x-oc-asof { color: var(--st-muted); font-weight: normal; }
+
+/* the card */
+.x-oc-cname { margin: 0; font-size: 16px; font-weight: var(--st-fw-strong); display: flex; align-items: center; gap: 8px; }
+.x-oc-cname a { color: var(--st-fg); }
+.x-oc-latest { margin: 0; font-size: var(--st-fs-sm); }
+.x-oc-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; font-size: var(--st-fs-sm); }
+.x-oc-facts dt { color: var(--st-muted); font-weight: normal; }
+.x-oc-facts dd { margin: 0; }
+.x-oc-clab { margin: 0 0 2px; font-size: var(--st-fs-xs); color: var(--st-muted); }
+.x-oc-wait2, .x-oc-note, .x-oc-conf { margin: 0; font-size: var(--st-fs-xs); color: var(--st-muted); }
+.x-oc-links { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 4px; }
+.x-oc-link { font-size: var(--st-fs-sm); }
+.x-cp-ohist { font-size: var(--st-fs-xs); }
+
+/* the shells (S1) and the height chart */
+.x-oc-shellfig { margin: 0; }
+.x-oc-shellfig figcaption { font-size: var(--st-fs-xs); color: var(--st-muted); }
+.x-oc-shells, .x-oc-chart { width: 100%; height: auto; display: block; }
+.x-oc-grid { stroke: var(--st-line); stroke-width: 1; fill: none; }
+.x-oc-gridt { fill: var(--st-muted); font-size: 9px; }
+.x-oc-ref { stroke: var(--st-cat-other); stroke-opacity: .55; }
+.x-oc-reft { fill: var(--st-muted); font-size: 9px; }
+.x-oc-before { stroke: var(--st-fg); stroke-width: 1.4; stroke-dasharray: 4 3; opacity: .7; }
+.x-oc-now { stroke: var(--accent-hi); stroke-width: 2; }
+.x-oc-satdot { fill: var(--accent-hi); stroke: var(--st-panel); stroke-width: 1.5; }
+.x-oc-satt { fill: var(--st-fg); font-size: 10px; font-weight: 600; }
+.x-oc-strip { fill: var(--st-bg); stroke: var(--st-line); }
+.x-oc-stripref { fill: var(--st-cat-other); opacity: .6; }
+.x-oc-stripbox { fill: none; stroke: var(--accent-hi); stroke-width: 1.5; }
+.x-oc-line { fill: none; stroke: var(--st-payload); stroke-width: 1.6; stroke-linejoin: round; }
+.x-oc-recent { fill: var(--st-hover, rgba(255, 255, 255, .05)); }
+.x-oc-step { stroke: var(--st-fg); stroke-width: 1.6; }
+.x-oc-step2 { stroke-opacity: .55; stroke-width: 1.2; }
+.x-oc-stepdot { fill: var(--st-fg); }
+.x-oc-stept { fill: var(--st-fg); font-size: 10px; font-weight: 600; }
+
+/* grouped tables: Group by, folding sections */
+.x-oc-table { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; }
+.x-oc-gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.x-oc-glab { font-size: var(--st-fs-sm); color: var(--st-muted); }
+.x-oc-seg { display: inline-flex; border: 1px solid var(--st-control); border-radius: 6px; overflow: hidden; }
+.x-oc-seg button { border: 0; background: transparent; padding: 6px 12px; min-height: 36px; cursor: pointer; font-size: 13px; color: var(--st-muted); }
+.x-oc-seg button + button { border-left: 1px solid var(--st-control); }
+.x-oc-seg button[aria-pressed="true"] { background: var(--st-raised); color: var(--st-fg); font-weight: var(--st-fw-strong); }
+.x-oc-tsh { padding: 0; }
+.x-oc-fold { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; min-height: 44px; border: 0; background: transparent; cursor: pointer; text-align: left; }
+.x-oc-fold h3 { flex: 1; margin: 0; font-size: 16px; font-weight: var(--st-fw-strong); }
+.x-oc-chev { transition: transform .2s; flex: none; }
+.x-oc-shut .x-oc-chev { transform: rotate(-90deg); }
+.x-oc-shut .x-oc-tsh { border-bottom: 0; }
+.x-oc-tbody { padding: 0 0 8px; }
+.x-oc-tbody .x-cp-tmore { margin: 8px 12px 0; }
+
+/* Orbit history */
+.x-oc-picker { display: grid; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--st-line); border-radius: 8px; background: var(--st-panel); }
+.x-oc-qlab { display: flex; flex-direction: column; gap: 4px; font-size: var(--st-fs-sm); color: var(--st-muted); max-width: 520px; }
+.x-oc-q { min-height: 40px; padding: 6px 10px; border: 1px solid var(--st-control); border-radius: 6px; background: var(--st-bg); color: var(--st-fg); font: inherit; width: 100%; }
+.x-oc-hits, .x-oc-blist ul, .x-oc-evlist { list-style: none; margin: 0; padding: 0; }
+.x-oc-hits { max-width: 520px; display: flex; flex-direction: column; }
+.x-oc-browse { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+.x-oc-blist h3 { margin: 0 0 4px; font-size: var(--st-fs-sm); color: var(--st-muted); font-weight: normal; }
+.x-oc-pick { display: flex; gap: 6px; align-items: baseline; width: 100%; min-height: 36px; padding: 4px 6px; border: 0; border-radius: 4px; background: transparent; cursor: pointer; text-align: left; font-size: var(--st-fs-sm); }
+.x-oc-pick:hover { background: var(--st-hover, rgba(255, 255, 255, .05)); }
+.x-oc-pick span { color: var(--st-muted); font-size: var(--st-fs-xs); }
+.x-oc-hist { display: flex; flex-direction: column; gap: 14px; margin: 0 0 16px; }
+.x-oc-hhead h2 { margin: 0; font-size: 22px; }
+.x-oc-hhead h2 a { color: var(--st-fg); }
+.x-oc-hsub { margin: 2px 0 0; color: var(--st-muted); font-size: var(--st-fs-sm); }
+.x-oc-hsec { border: 1px solid var(--st-line); border-radius: 8px; background: var(--st-panel); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.x-oc-hsec > h3, .x-oc-hsh h3 { margin: 0; font-size: 16px; font-weight: var(--st-fw-strong); }
+.x-oc-hsh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.x-oc-hsec .x-oc-shellfig { max-width: 520px; }
+.x-oc-evlist li { padding: 6px 0; border-top: 1px solid var(--st-line); font-size: var(--st-fs-sm); }
+.x-oc-evlist li:first-child { border-top: 0; }
+.x-oc-evlist span { color: var(--st-muted); }
+.x-oc-mlist { display: flex; flex-direction: column; gap: 8px; }
+.x-oc-mlist .x-oc-tbody { padding: 0 12px 8px; }
+.x-oc-empty { padding: 20px; color: var(--st-muted); text-align: center; }
+.x-oc-hownote { font-style: italic; }

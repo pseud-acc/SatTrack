@@ -55,6 +55,23 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.10.0] - 2026-12-18
+
+### Added
+- Events > Orbit changes, with two tabs (shown once switched on, `SATTRACK_ORBIT_CHANGES`):
+  - **Recent manoeuvres:** satellites that changed their orbit in the last 30 days, found by comparing public
+    element sets. Each is a dot on the globe where it is now, with a short trail behind it: a longer trail means it
+    moved more, a fainter one longer ago. Colour by operator, constellation or height band; filter by when and by how
+    much the height changed. Tap a trail or a row for a card with the change, where it flies among the busy heights,
+    its height over the past year and how sure the method is in its band. The table groups by how recent (or by
+    operator) in sections that fold.
+  - **Orbit history:** pick a satellite (search, or browse space stations and recent movers) to see its height over
+    its whole life with each likely manoeuvre as a step, where it flies, its manoeuvres and its close passes. Each
+    satellite has its own address, `/explore/orbit-history/<NORAD number>`.
+  - "How satellites manoeuvre": how thrusters work and why satellites move, each fact linked to NASA, ESA or
+    Starlink's own pages, and what the method misses.
+- The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.
+
 ## [2.9.0] - 2026-12-18
 
 Events > Close passes is on the site.

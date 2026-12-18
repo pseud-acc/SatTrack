@@ -41,7 +41,9 @@ def section_for(pathname):
     if page == "explore":
         path = (pathname or "").rstrip("/")
         # the dated records are Events; the aggregate page, /explore/reentries, is Explore (owner, 12 Dec 2026)
-        return "events" if path.startswith("/explore/reentries/") or path == "/explore/close-passes" else "explore"
+        return "events" if (path.startswith("/explore/reentries/") or path == "/explore/close-passes"
+                           or path in ("/explore/orbit-changes", "/explore/orbit-history")
+                           or path.startswith("/explore/orbit-history/")) else "explore"
     return "data" if page == "sources" else "site" if page in ("faq", "about") else page
 
 

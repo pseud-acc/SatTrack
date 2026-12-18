@@ -1,0 +1,190 @@
+"""Events > Orbit changes in the browser (design rounds 23-24: M2 trails, S1 shells, G2 recency grouping).
+
+The pages exist only with SATTRACK_ORBIT_CHANGES=1, so this module starts its own server with the flag on, serving the
+committed sample (tests/app_data/history: 7 satellites' frozen files and 4 recent manoeuvres, as of 30 Nov 2026).
+
+No dead controls: every filter in the drawer changes the band's count as worked out here from the sample file; a
+filter shows as a chip that can be removed; Clear all restores the defaults; Colour by changes the key; a row opens
+the card and the card's close button closes it; Group by changes the sections; each section folds and "Open or close
+all" folds them all. Orbit history: the address opens a satellite, the span buttons and Group by change what is shown,
+search finds a sample satellite and opens it, an object with no history says so. Expected figures come from the
+sample file read here, never from the page.
+"""
+import gzip
+import json
+import os
+from datetime import datetime, timedelta
+
+import pytest
+from playwright.sync_api import expect
+
+from _support import APP_DATA_DIR
+
+TIMEOUT = 20_000
+GLOBE_TIMEOUT = 60_000
+
+
+@pytest.fixture(scope="module")
+def orbit_url(tmp_path_factory, vendor_dir):
+    from conftest import _serve
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_ORBIT_CHANGES="1")
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="module")
+def recent():
+    d = json.loads(gzip.decompress((APP_DATA_DIR / "history" / "recent_manoeuvres.json.gz").read_bytes()))
+    now = datetime.fromisoformat(d["generated_at"].replace("Z", "+00:00"))
+    for r in d["records"]:
+        r["age"] = now - datetime.fromisoformat(r["window_end"].replace("Z", "+00:00"))
+    return d
+
+
+def within(recs, days):
+    return [r for r in recs if r["age"] <= timedelta(days=days)]
+
+
+def count(page):
+    return int(page.locator(".x-cp-total").inner_text().replace(",", ""))
+
+
+def open_recent(page, url):
+    page.goto(url + "/explore/orbit-changes", wait_until="domcontentloaded")
+    expect(page.locator(".x-ptitle")).to_have_text("Orbit changes", timeout=TIMEOUT)
+    page.wait_for_function("() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.ready", timeout=TIMEOUT)
+
+
+def test_recent_manoeuvres_load_with_the_globe_and_the_menu(page, orbit_url, recent):
+    open_recent(page, orbit_url)
+    assert count(page) == len(within(recent["records"], 7))          # opens on the last 7 days
+    page.wait_for_function("() => window.sattrackOrbitChanges.globeReady || window.sattrackOrbitChanges.globeError", timeout=GLOBE_TIMEOUT)
+    assert page.evaluate("window.sattrackOrbitChanges.globeError") is None
+    assert page.evaluate("window.sattrackOrbitChanges.trails") >= 1
+    expect(page.locator('.x-oc-tab[aria-selected="true"]')).to_have_text("Recent manoeuvres")
+    # the menu entry under Events
+    page.locator("#nav-events").click()
+    expect(page.locator('a[href="/explore/orbit-changes"]').first).to_be_visible()
+    assert not page.errors, page.errors
+
+
+def test_every_filter_changes_the_count_and_shows_a_chip(page, orbit_url, recent):
+    recs = recent["records"]
+    open_recent(page, orbit_url)
+    rail = page.locator("#oc-ev .x-cp-railbtn")
+    rail.click()
+    expect(page.locator("#oc-drawer")).to_be_visible()
+    # When: each choice gives the records within that many days
+    for k, days in (("d30", 30), ("d1", 1), ("d7", 7)):
+        page.locator(f'#oc-drawer fieldset[data-g="when"] input[data-k="{k}"]').check()
+        assert count(page) == len(within(recs, days)), k
+    page.locator('#oc-drawer fieldset[data-g="when"] input[data-k="d30"]').check()
+    month = within(recs, 30)
+    # How much: unticking a bucket drops its records and adds a chip; the chip's ✕ restores
+    buckets = {"m1": lambda a: a < 1, "m2": lambda a: 1 <= a < 10, "m3": lambda a: 10 <= a < 100, "m4": lambda a: a >= 100}
+    for k, f in buckets.items():
+        page.locator(f'#oc-drawer fieldset[data-g="mag"] input[data-k="{k}"]').uncheck()
+        assert count(page) == len([r for r in month if not f(abs(r["height_change_km"]))]), k
+        page.locator(f'#oc-drawer fieldset[data-g="mag"] input[data-k="{k}"]').check()
+    page.locator('#oc-drawer fieldset[data-g="mag"] input[data-k="m2"]').uncheck()
+    chip = page.locator(".x-cp-chip", has_text="Change:")
+    expect(chip).to_have_count(1)
+    chip.locator(".x-cp-chipx").click()
+    assert count(page) == len(month)
+    # Show: unticking the SpaceX group drops its records
+    spacex = page.locator('#oc-drawer fieldset[data-g="show"] input[data-k="SpaceX"]')
+    spacex.uncheck()
+    assert count(page) == len([r for r in month if r["operator_group_name"] != "SpaceX"])
+    # Clear all: back to the defaults (last 7 days, everything shown)
+    page.locator(".x-cp-clear").click()
+    assert count(page) == len(within(recs, 7))
+    # Colour by: the key's groups follow the choice
+    page.locator('#oc-drawer fieldset[data-g="scheme"] input[data-k="band"]').check()
+    expect(page.locator(".x-oc-key")).to_contain_text("LEO < 650 km")
+    page.locator('#oc-drawer fieldset[data-g="scheme"] input[data-k="op"]').check()
+    expect(page.locator(".x-oc-key")).to_contain_text("SpaceX")
+    # the drawer's close button, and Escape
+    page.locator('#oc-drawer [aria-label="Close the filter"]').click()
+    expect(page.locator("#oc-drawer")).to_be_hidden()
+    rail.click()
+    page.keyboard.press("Escape")
+    expect(page.locator("#oc-drawer")).to_be_hidden()
+    assert not page.errors, page.errors
+
+
+def test_a_row_opens_the_card_and_the_card_links_on(page, orbit_url, recent):
+    open_recent(page, orbit_url)
+    first = sorted(within(recent["records"], 7), key=lambda r: r["age"])[0]
+    page.locator(".x-oc-table .x-cp-rowbtn").first.click()
+    card = page.locator(".x-oc-card")
+    expect(card).to_be_visible()
+    expect(card.locator(".x-oc-cname")).to_contain_text(first["object_name"])
+    expect(card.locator(f'a[href="/explore/orbit-history/{first["satcat_id"]}"]')).to_have_text("See its whole orbit history →")
+    expect(card.locator(f'a[href="/sat_visualisation#v=1&sat={first["satcat_id"]}"]')).to_be_visible()
+    expect(card.locator(".x-oc-shells")).to_be_visible()
+    expect(card.locator(".x-oc-chart")).to_be_visible(timeout=TIMEOUT)   # its height over the past year
+    card.locator('[aria-label="Close the card"]').click()
+    expect(card).to_be_hidden()
+    assert not page.errors, page.errors
+
+
+def test_group_by_and_folding(page, orbit_url, recent):
+    open_recent(page, orbit_url)
+    page.evaluate("localStorage.clear()")
+    table = page.locator(".x-oc-table")
+    expect(table.locator('.x-oc-seg button[data-g="recent"]')).to_have_attribute("aria-pressed", "true")   # G2: by recency
+    expect(table.locator(".x-oc-fold h3").first).to_have_text("Last 24 hours")
+    table.locator('.x-oc-seg button[data-g="op"]').click()
+    expect(table.locator(".x-oc-fold h3", has_text="SpaceX")).to_have_count(1)
+    table.locator('.x-oc-seg button[data-g="recent"]').click()
+    sec = table.locator(".x-oc-tsec").nth(1)
+    fold = sec.locator(".x-oc-fold")
+    expect(fold).to_have_attribute("aria-expanded", "true")
+    fold.click()
+    expect(fold).to_have_attribute("aria-expanded", "false")
+    fold.click()
+    expect(fold).to_have_attribute("aria-expanded", "true")
+    table.locator(".x-oc-all").click()
+    expect(table.locator('.x-oc-fold[aria-expanded="true"]')).to_have_count(0)
+    table.locator(".x-oc-all").click()
+    expect(table.locator('.x-oc-fold[aria-expanded="false"]')).to_have_count(0)
+    assert not page.errors, page.errors
+
+
+def test_orbit_history_by_address_spans_grouping_and_search(page, orbit_url, recent):
+    sid = recent["records"][0]["satcat_id"]
+    page.goto(orbit_url + f"/explore/orbit-history/{sid}", wait_until="domcontentloaded")
+    page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
+    expect(page.locator('.x-oc-tab[aria-selected="true"]')).to_have_text("Orbit history")
+    expect(page.locator(".x-oc-hhead h2")).to_contain_text(recent["records"][0]["object_name"])
+    # the span buttons each redraw the chart and show which is on
+    for s in ("year", "five", "life"):
+        b = page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{s}"]')
+        b.click()
+        expect(b).to_have_attribute("aria-pressed", "true")
+        expect(page.locator(".x-oc-hchart svg")).to_have_count(1)
+    # Group by: how much
+    page.locator('.x-oc-mlist .x-oc-seg button[data-g="size"]').click()
+    expect(page.locator(".x-oc-mlist .x-oc-fold h3").first).to_have_text("100 km or more")
+    expect(page.locator(".x-oc-shells")).to_be_visible()
+    # search: a sample satellite by name opens it and the address follows
+    other = next(r for r in recent["records"] if r["satcat_id"] != sid)
+    page.locator(".x-oc-q").fill(other["object_name"])
+    page.locator(f'.x-oc-hits .x-oc-pick[data-id="{other["satcat_id"]}"]').click()
+    page.wait_for_function(f"() => window.sattrackOrbitChanges.loaded === {other['satcat_id']}", timeout=TIMEOUT)
+    assert page.url.endswith(f"/explore/orbit-history/{other['satcat_id']}")
+    assert not page.errors, page.errors
+
+
+def test_an_object_without_history_says_so(page, orbit_url):
+    page.goto(orbit_url + "/explore/orbit-history/5", wait_until="domcontentloaded")
+    expect(page.locator(".x-oc-empty")).to_contain_text("No orbit history", timeout=TIMEOUT)
+
+
+def test_the_close_pass_card_links_to_orbit_history(page, orbit_url):
+    page.goto(orbit_url + "/explore/close-passes", wait_until="domcontentloaded")
+    page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
+    page.locator(".x-cp-rowbtn").first.click()
+    links = page.locator(".x-cp-card a.x-cp-ohist")
+    expect(links.first).to_be_visible()
+    href = links.first.get_attribute("href")
+    assert href.startswith("/explore/orbit-history/") and href.split("/")[-1].isdigit()

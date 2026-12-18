@@ -277,6 +277,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
             print(f" - Close passes: {len(close_doc['records']):,} passes from {close_doc.get('window_start')}")
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Close passes not shown ({type(error).__name__}: {error})")
+    # Events > Orbit changes (design rounds 23-24; D-102, D-106): only while SATTRACK_ORBIT_CHANGES is "1". The pages'
+    # data is read by the browser from /data/recent_manoeuvres.json and /data/history/<id>.json (app/core/orbit_history.py)
+    from app.core import orbit_changes
+    explore_html.update(orbit_changes.pages())
     # Re-entry forecasts (D-076, D-077): Space-Track's TIP messages by object, with the element set of each object
     # still tracked. Optional, and only with the Re-entries view they sit beside; drawn per request (they depend on
     # the time). A dataset that cannot be read leaves the Re-entries view as it was.
