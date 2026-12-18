@@ -55,6 +55,18 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.7.0] - 2026-12-18
+
+The close passes data file now says how far off each predicted distance could typically be. Nothing on the site
+changes yet: the page arrives with its own pull request (#185).
+
+### Added
+- Each close pass in the `close_passes` data file now carries a measured uncertainty (D-099): the predicted distance
+  plus how much farther apart the two objects could typically be, at two levels (the 68th and 95th percentile of
+  SatTrack's own measured prediction errors), and each object its measured error for its kind, height and element-set
+  age. The errors come from a new test bench that measures how far 2025's public element sets were out against later
+  ones, published as `pipeline/reference/prediction_error.csv`. Not a collision probability.
+
 ## [2.6.0] - 2026-12-17
 
 The data behind the coming Events > Close passes page is now worked out in every pipeline run. Nothing on the site
@@ -67,11 +79,6 @@ changes yet: the page arrives with its own pull request (#185).
   provisional, with the Space-Track citation and the caution that public element sets are not for collision
   assessment. If a run's screen fails or takes more than 20 minutes, the last good screen stays published and the run
   warns.
-- Each close pass now carries an honest distance range (D-099): "predicted X m apart, could be as close as A or as far
-  as B", at two levels (the 68th and 95th percentile of SatTrack's own measured prediction errors), and each object its
-  measured error for its kind, height and element-set age. The errors come from a new test bench that measures how far
-  2025's public element sets were out against later ones, published as `pipeline/reference/prediction_error.csv`. Not a
-  collision probability.
 
 ## [2.5.1] - 2026-12-16
 
