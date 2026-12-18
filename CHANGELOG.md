@@ -74,6 +74,13 @@ A new front page: the live globe beside a plain headline, with what is happening
   satellites, each opening the tracker showing just that kind.
 - "Four ways in" (track, follow events, explore, plan a sighting) and the sources and credits close the page.
 
+## [2.9.1] - 2026-12-18
+
+### Fixed
+- Events > Close passes opened on an empty globe and table when the data had no measured uncertainty: the live file
+  came from a pipeline run before the uncertainty was added (D-099), and the filter opens at ±5 km, which hid every
+  pass. When no pass is within ±5 km the page now opens on "Any" and shows every upcoming pass; the drawer says why.
+
 ## [2.9.0] - 2026-12-18
 
 Events > Close passes is on the site.
