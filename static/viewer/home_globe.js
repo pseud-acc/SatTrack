@@ -374,8 +374,8 @@ export async function mount(root, config) {
     const V = C.Cartesian3, M3 = C.Matrix3, ease = (k) => 0.5 - 0.5 * Math.cos(Math.PI * k);   // slow start, slow end
     // The end view: centred on a land-rich, recognisable region, the one whose centre is nearest the Sun's longitude now,
     // so it is the most sunlit (owner, 18 Dec 2026: "the zoom stops on empty sea"). Deterministic from the browser's
-    // clock only. The three are about 100 to 140 degrees apart, so the chosen one is never more than about 70 degrees
-    // from noon. The camera already drifts east with the slow turn during the move (SPIN ramping up, on average half
+    // clock only. Their centres are 85, 95 and 180 degrees apart, so the chosen one is at most 90 degrees from noon
+    // (the worst case: noon over the mid-Pacific). The camera already drifts east with the slow turn during the move (SPIN ramping up, on average half
     // of it, so 0.5 x SPIN x the move's length), so it aims that much west of the centre.
     const now = new Date(), hours = now.getUTCHours() + now.getUTCMinutes() / 60;
     const sunLon = ((((12 - hours) * 15) + 540) % 360) - 180;

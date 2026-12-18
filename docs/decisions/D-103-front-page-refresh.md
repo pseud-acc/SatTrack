@@ -39,8 +39,8 @@ menu, and a dated "right now" reason to come back.
   builds up as it settles, so there is no stop at the handover.
 - **The end view is over land:** of three land-rich regions (Europe and Africa, centred 15°E 20°N; South and East
   Asia, 100°E 25°N; the Americas, 80°W 10°N), the one whose centre is nearest the Sun's longitude at the moment, from
-  the browser's clock only, so it is the most sunlit; the three are 95 to 165° apart, so the chosen one is never more
-  than about 83° from noon. No location lookups.
+  the browser's clock only, so it is the most sunlit. Their centres are 85°, 95° and 180° apart, so the chosen one is
+  at most 90° from noon (the worst case is noon over the mid-Pacific, when the edge of the land is in daylight). No location lookups.
 - **Hero text (owner's option 4, 18 Dec 2026):** the lede is one sentence, "**32,648 objects** in Earth orbit,
   **16,615** of them **working satellites**, followed live on one globe.", no wider than the search box (440 px), so
   the text column keeps clear of the Earth (a browser test checks the column against the Earth's projected disc at
