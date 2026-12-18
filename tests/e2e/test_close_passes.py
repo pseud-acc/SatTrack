@@ -390,6 +390,31 @@ def test_the_replay_paths_have_no_sharp_turns_from_any_view(page, base_url):
     assert page.errors == []
 
 
+def test_the_object_names_keep_one_place_beside_their_dots_while_the_replay_plays(page, base_url):
+    """Owner, 18 Dec 2026: the names "keep on jumping and switching sides". While the replay plays in one view, each
+    name keeps the same offset from its dot on every frame, and shows whenever its dot does."""
+    open_page(page, base_url)
+    rows = page.locator(".x-cp-row")
+    for i in range(min(rows.count(), 3)):
+        rows.nth(i).click()
+        page.wait_for_function("() => { const s = window.sattrackClosePasses.replay.state(); return s.d0 !== null && s.earth && window.sattrackClosePasses.replayNames; }", timeout=GLOBE_TIMEOUT)   # the Earth picture loaded first
+        page.locator(".x-cp-play").click()                     # slow motion: the whole pass takes about 9 s
+        seen, anchors = set(), None
+        for _ in range(45):
+            page.wait_for_timeout(200)
+            n = page.evaluate("window.sattrackClosePasses.replayNames")
+            if anchors is None:
+                anchors = n["anchors"]
+            assert n["anchors"] == anchors                       # one offset per name for the whole replay
+            for d in n["shown"]:
+                assert d["k"] in n["anchors"]                    # every dot on screen has its name
+                seen.add(d["k"])
+        assert seen, "no dot was on screen while playing"
+        if page.evaluate("window.sattrackClosePasses.replay.playing"):
+            page.locator(".x-cp-play").click()
+    assert page.errors == []
+
+
 def test_the_replay_labels_have_no_outline(page, base_url):
     """Owner, 18 Dec 2026: the black outline on the object labels made them hard to read. The replay draws no text
     outline (no strokeText at all); each label sits on a soft translucent pill instead."""

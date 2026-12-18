@@ -601,7 +601,7 @@ export async function mount(root) {
   }
   function replay() {
     const cv = h("canvas", { tabindex: 0 }), el = h("div", { class: "x-cp-replay" }, cv);
-    let lab = null, labKey = "", p = null, cg = null, t = 0, yaw = 0, pitch = 14 * RAD, yaw0 = 0, pitch0 = 14 * RAD, Dnear = 5, W = 0, H = 0, bg = null, tiny = null, bgKey = "", playing = false, raf = 0, last = 0, r0 = 0.01, Tp = 3, slow = true, viewPending = false, drag = null;
+    let names = {}, namesKey = "", lab = null, labKey = "", p = null, cg = null, t = 0, yaw = 0, pitch = 14 * RAD, yaw0 = 0, pitch0 = 14 * RAD, Dnear = 5, W = 0, H = 0, bg = null, tiny = null, bgKey = "", playing = false, raf = 0, last = 0, r0 = 0.01, Tp = 3, slow = true, viewPending = false, drag = null;
     const dprOf = () => Math.min(2, devicePixelRatio || 1);
     const cl = (k) => k === "a" ? COL[p.ca] : k === "b" ? COL[p.cb] : COL.gap;
     // How much of each path is drawn (owner, 18 Dec 2026: "why is there a right angle in the orbit paths?"). The paths
@@ -733,6 +733,28 @@ export async function mount(root) {
     // direction on screen, then a little higher), the nearest that is inside the picture, clear of the camcorder corner,
     // the two dots, both paths and the dashed gap (with 2 px to spare), and above the upper path where it runs under it.
     // Returned with the segments it was checked against, so a test can check the same thing.
+    // One offset per object name for the whole replay (see draw): 14 px off the dot at right angles to its path on
+    // screen, away from the other object; flipped to the other side only if that keeps it on the picture over the
+    // replay's ±Tp and clear of the distance label where the first side would not
+    function nameAnchors(c, g) {
+      const out = {}, size = (nm) => g.measureText(nm).width;
+      g.font = `400 11px ${token("--st-font", "sans-serif")}`;
+      [["a", cg.pa, cg.pb, p.A], ["b", cg.pb, cg.pa, p.B]].forEach(([kk, f, other, nm]) => {
+        const s0 = prj(c, f(0)), s1 = prj(c, f(0.5)), o0 = prj(c, other(0));
+        let tx = s1[0] - s0[0], ty = s1[1] - s0[1]; const tl = Math.hypot(tx, ty);
+        if (!(tl > 1e-6)) { tx = 1; ty = 0; } else { tx /= tl; ty /= tl; }
+        let nx = -ty, ny = tx; if (nx * (o0[0] - s0[0]) + ny * (o0[1] - s0[1]) > 0) { nx = -nx; ny = -ny; }   // away from the other object
+        const w = size(nm), track = [-Tp, -Tp / 2, 0, Tp / 2, Tp].map((tt) => prj(c, f(tt))).filter((q) => q[2] > 0);
+        const anchor = (sx, sy) => { const dx = sx * 14, dy = sy * 14, align = Math.abs(sx) < 0.35 ? "center" : sx > 0 ? "left" : "right"; return { dx, dy, align }; };
+        const box = (a, q) => { const x0 = a.align === "left" ? q[0] + a.dx : a.align === "right" ? q[0] + a.dx - w : q[0] + a.dx - w / 2; return { x: x0 - 3, y: q[1] + a.dy - 8, w: w + 6, h: 16 }; };
+        const fits = (a) => track.every((q) => { const b = box(a, q); return b.x >= 2 && b.x + b.w <= W - 2 && b.y >= 2 && b.y + b.h <= H - 2; });
+        const clear = (a) => !lab || !boxesMeet(box(a, s0), lab.box);
+        const first = anchor(nx, ny), second = anchor(-nx, -ny);
+        const score = (a) => (fits(a) ? 0 : 2) + (clear(a) ? 0 : 1);
+        out[kk] = score(second) < score(first) ? second : first;
+      });
+      return out;
+    }
     function placeLabel(g, text, A, B, segA, segB, segG, c) {
       g.font = `400 12px ${token("--st-font", "sans-serif")}`;
       const tw = Math.ceil(g.measureText(text).width) + 6, th = 16, upA = A[1] <= B[1], U = upA ? A : B, segU = upA ? segA : segB, fU = upA ? cg.pa : cg.pb;
@@ -780,11 +802,16 @@ export async function mount(root) {
       txt(g, labTxt, lab.box.x + lab.box.w / 2, lab.box.y + lab.box.h / 2, { size: 12, color: cl("gap"), align: "center" });
       const pos = [[cg.pa, "a", p.A], [cg.pb, "b", p.B]].map(([f, kk, nm]) => { const q2 = f(t); if (hid(q2)) return null; const s = prj(c, q2); return s[2] < zn ? null : { s, k: kk, nm }; }).filter(Boolean);
       for (const { s, k: kk } of pos) { g.beginPath(); g.arc(s[0], s[1], 5, 0, TAU); g.fillStyle = cl(kk); g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#05070c"; g.stroke(); }
-      if (pos.length === 2) { const up = pos[0].s[1] < pos[1].s[1] ? 0 : 1; g.font = `400 11px ${token("--st-font", "sans-serif")}`;
-        pos.forEach((qq, i) => { const right = qq.s[0] > W - 90, x = Math.max(6, Math.min(W - 6, qq.s[0] + 10)), w = g.measureText(qq.nm).width;
-          let y = qq.s[1] + (i === up ? -12 : 12); const bx = (yy) => ({ x: right ? x - w : x, y: yy - 7, w, h: 14 });
-          if (boxesMeet(bx(y), lab.box)) y = qq.s[1] + (i === up ? 12 : -12);   // the object's name gives way to the distance
-          txt(g, qq.nm, x, y, { size: 11, color: cl(qq.k), align: right ? "right" : "left" }); }); }
+      // Object names (owner, 18 Dec 2026: they "keep on jumping and switching sides ... can they not be in a fixed
+      // relative position to the indicator as it moves?"): each name keeps one offset from its dot for the whole replay.
+      // The offset is chosen once per view (names[] is rebuilt only when the view changes, like the distance label): at
+      // right angles to the object's path on screen, on the side away from the other object, flipped once at that time
+      // if it would leave the picture anywhere in the replay or cover the distance label. Each name shows whenever its
+      // own dot does.
+      if (namesKey !== k) { names = nameAnchors(c, g); namesKey = k; }
+      g.font = `400 11px ${token("--st-font", "sans-serif")}`;
+      for (const qq of pos) { const nmA = names[qq.k]; if (nmA) txt(g, qq.nm, qq.s[0] + nmA.dx, qq.s[1] + nmA.dy, { size: 11, color: cl(qq.k), align: nmA.align }); }
+      S0.replayNames = { anchors: names, shown: pos.map((qq) => ({ k: qq.k, x: qq.s[0], y: qq.s[1] })) };
       // the camcorder corner: state, time from the closest moment, distance
       const gap = Math.abs(t) < 1e-5 ? p.miss : Math.max(cg.d(t), p.miss), at = Math.abs(t);
       txt(g, playing ? (slow ? "▶ SLOW" : "▶ PLAY") : "❚❚ PAUSE", 10, 14, { mono: true, size: 11, color: "#eef2f6" });
