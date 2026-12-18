@@ -322,19 +322,20 @@ export async function mount(root, config) {
       const style = { pixelSize: narrowScreen() ? 1.6 : 2, color: colour.withAlpha(0.45), outlineWidth: 0 };   // a little smaller on phones (owner, 18 Dec 2026)
       drawn.push([i, points.add({ show: false, scaleByDistance: shrink, ...style })]);
     }
+    const at = new C.Cartesian3();   // reused: a point copies the position it is given
     const place = (positions) => {
       let shown = 0;
       for (const [i, p] of drawn) {
         const x = positions[3 * i];
         if (Number.isNaN(x) || x === undefined) { p.show = false; continue; }
         p.show = true; shown++;
-        p.position = new C.Cartesian3(x * 1000, positions[3 * i + 1] * 1000, positions[3 * i + 2] * 1000);
+        p.position = C.Cartesian3.fromElements(x * 1000, positions[3 * i + 1] * 1000, positions[3 * i + 2] * 1000, at);
       }
       S.points = shown;
-      S.outlined = drawn.filter(([, q]) => q.show && q.outlineWidth > 0).length;   // 0: no ringed dots
-      S.sizes = [...new Set(drawn.filter(([, q]) => q.show).map(([, q]) => q.pixelSize))];   // one size: [2]
       scene.requestRender();
     };
+    S.outlined = drawn.filter(([, q]) => q.outlineWidth > 0).length;   // 0: no ringed dots
+    S.sizes = [...new Set(drawn.map(([, q]) => q.pixelSize))];        // one size: [2], [1.6] on a phone
     onPositions = place;
     place(first.first.positions[0]);
 
@@ -354,7 +355,9 @@ export async function mount(root, config) {
     let onScreen = true;
     new IntersectionObserver((es) => { onScreen = es.some((e) => e.isIntersecting); }).observe(root);
     timer = setInterval(() => {
-      if (stopped || !onScreen || document.hidden) return;
+      // not during the opening move: moving 16,000 points stalls a frame (measured 50 to 470 ms on a laptop, owner,
+      // 18 Dec 2026: "the zoom isn't smooth"), and a satellite moves ~75 km in the 10 s, too little to see from there
+      if (stopped || !onScreen || document.hidden || S.phase === "moving") return;
       seq++;
       worker.postMessage({ type: "compute", id: seq, dates: [Date.now()] });
     }, REFRESH_MS);
