@@ -1,7 +1,7 @@
-orbit_class,k,inclination_deg,shown,false_per_object_year,payload_per_object_year,precision,calibrated_from,calibrated_to,basis
-LEO < 650 km,200,0.0077,true,0.062,2.29,0.97,2004,2026,"D-092 Accepted 17 Dec 2026: k = 200 by the owner (pooled 66.9); shown with its confidence stated"
-LEO 650-1000 km,75.8,0.0154,true,0.072,2.40,0.97,2004,2026,"D-092 Accepted 17 Dec 2026: pooled 2004-2026"
-LEO 1000-2000 km,500,0.0380,true,0.012,1.83,0.99,2004,2026,"D-092 Accepted 17 Dec 2026: k = 500, the record's measured value for this band (pooled 96.3)"
-MEO,335,0.0571,false,0.011,0.18,0.94,2004,2026,"D-092 Accepted 17 Dec 2026: hidden, never reliably 90% precision"
-GEO,346,0.112,false,0.256,2.13,0.88,2004,2026,"D-092 Accepted 17 Dec 2026: hidden until the 15 Oct 2026 cluster is explained"
-HEO,566,0.205,false,0.058,0.49,0.88,2004,2026,"D-092 Accepted 17 Dec 2026: shown only in years at 90% precision or more; 2026 is 88%"
+orbit_class,k,inclination_deg,shown,min_precision,false_per_object_year,payload_per_object_year,precision,calibrated_from,calibrated_to,basis
+LEO < 650 km,200,0.0077,true,0.90,0.062,2.29,0.97,2004,2026,D-092 Accepted 17 Dec 2026: k = 200 by the owner (pooled 66.9); shown with its confidence stated
+LEO 650-1000 km,75.8,0.0154,true,0.90,0.072,2.40,0.97,2004,2026,D-092 Accepted 17 Dec 2026: pooled 2004-2026
+LEO 1000-2000 km,500,0.0380,true,0.90,0.012,1.83,0.99,2004,2026,"D-092 Accepted 17 Dec 2026: k = 500, the record's measured value for this band (pooled 96.3)"
+MEO,335,0.0571,false,0.90,0.011,0.18,0.94,2004,2026,"D-092 Accepted 17 Dec 2026: hidden, never reliably 90% precision"
+GEO,346,0.112,false,0.90,0.256,2.13,0.88,2004,2026,D-092 Accepted 17 Dec 2026: hidden until the 15 Oct 2026 cluster is explained
+HEO,566,0.205,by_year,0.90,0.058,0.49,0.88,2004,2026,"D-092 Accepted 17 Dec 2026, item 8: shown only in years whose measured precision reaches 90% (manoeuvre_precision_by_year.csv); owner 18 Dec 2026"

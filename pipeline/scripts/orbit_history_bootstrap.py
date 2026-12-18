@@ -6,7 +6,9 @@ owner's go, or by the proposed bootstrap job in the PR description).
     python -I scripts/orbit_history_bootstrap.py --store /path/to/orbit_history --derived /path/to/_derived \
         --catalogue /path/to/sattrack.duckdb --first 1959-04 --last 2026-11
 
---catalogue is a warehouse .duckdb opened read-only, for each object's type (payloads only are kept as manoeuvres).
+--catalogue is a warehouse .duckdb opened read-only, for each object's type (payloads are kept as manoeuvres;
+held-out debris and rocket bodies measure the false-alarm rate per class and year, written to
+<derived>/manoeuvre_precision_by_year.csv for pipeline/reference/).
 Write-once and resumable: months already written are kept. DuckDB runs at --memory-limit (default 512MB).
 """
 from __future__ import annotations
@@ -19,6 +21,29 @@ import duckdb
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ingestion"))
 from sattrack_ingest import orbit_history_products as ohp  # noqa: E402
+
+
+# Object type for every object the store holds, re-entered ones included: Space-Track's catalogue where it has the
+# object (D-092 used it), otherwise GCAT's type (first letter: P payload, R rocket stage, D debris; anything else,
+# such as C for components, is UNKNOWN and so neither a payload nor a held-out object). The warehouse's Space-Track
+# catalogue holds objects in orbit only; GCAT's satcat lists every object since 1957.
+CATALOGUE_SQL = """
+    with st as (
+      select satcat_id, any_value(object_type) as object_type, any_value(object_name) as object_name
+      from sattrack.intermediate.int__spacetrack__satellite_catalogue group by satcat_id
+    ),
+    g as (
+      select try_cast(trim(satcat_ref) as integer) as satcat_id,
+             any_value(case left(trim(sat_type), 1) when 'P' then 'PAYLOAD' when 'R' then 'ROCKET BODY'
+                                                     when 'D' then 'DEBRIS' else 'UNKNOWN' end) as object_type,
+             any_value(gcat_name) as object_name
+      from sattrack.staging.stg__jsr__satcat where try_cast(trim(satcat_ref) as integer) is not null group by 1
+    )
+    select coalesce(st.satcat_id, g.satcat_id) as satcat_id, coalesce(st.object_type, g.object_type) as object_type,
+           coalesce(st.object_name, g.object_name) as object_name, null::varchar as operator_group_name,
+           null::varchar as owner_country
+    from st full join g on st.satcat_id = g.satcat_id
+"""
 
 
 def month(text: str) -> tuple[int, int]:
@@ -41,10 +66,9 @@ def main() -> int:
     tmp.mkdir(parents=True, exist_ok=True)
     con.execute(f"set memory_limit='{args.memory_limit}'; set threads={int(args.threads)}; "
                 f"set preserve_insertion_order=false; set temp_directory='{tmp.as_posix()}'")
-    con.execute(f"attach '{args.catalogue.as_posix()}' as live (read_only)")
+    con.execute(f"attach '{args.catalogue.as_posix()}' as sattrack (read_only)")   # its views name "sattrack"
     out = ohp.bootstrap(con, ohp.LocalStore(args.store, args.derived), args.first, args.last,
-                        catalogue_sql="select satcat_id, object_type, object_name, operator_group_name, owner_country "
-                                      "from live.marts.fct__satellite_master")
+                        catalogue_sql=CATALOGUE_SQL)
     print(out)
     return 0
 

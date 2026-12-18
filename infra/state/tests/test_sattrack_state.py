@@ -601,3 +601,37 @@ def test_history_publish_does_nothing_when_the_stage_did_not_run(env):
     s3 = FakeS3()
     assert state.publish_history(s3, Path(state.data_dir())) == {"derived": 0, "app_files": 0}
     assert s3.writes == []
+
+
+def _push_history(env, *, status="ok", dry_run=False, log=True):
+    data = Path(state.data_dir())
+    _history_run(data)
+    if status is not None:
+        (data / "app_history_report.json").write_text(json.dumps({"status": status}), encoding="utf-8")
+    log_file = data / "run.log"
+    log_file.write_text("private", encoding="utf-8")
+    return state.cmd_push_history(argparse.Namespace(log_file=str(log_file) if log else None, dry_run=dry_run))
+
+
+def test_push_history_publishes_index_last_and_never_touches_the_manifest(env):
+    before = env.s3.body(state.MANIFEST_KEY)
+    env.s3.writes.clear()
+    assert _push_history(env) == 0
+    assert env.s3.writes[0].startswith("logs/") and env.s3.writes[0].endswith("_orbit_history_monthly.log")
+    assert env.s3.writes[-1] == "app/history/index.json"
+    assert "orbit_history/_derived/daily/year=2026/month=11/daily.parquet" in env.s3.writes
+    assert env.s3.body(state.MANIFEST_KEY) == before
+    assert not any(w.startswith(("state/", "app/") ) and not w.startswith("app/history/") for w in env.s3.writes)
+
+
+@pytest.mark.parametrize("status", ["warn", None])
+def test_push_history_publishes_nothing_after_a_failed_or_skipped_build(env, status):
+    env.s3.writes.clear()
+    assert _push_history(env, status=status) == 1
+    assert all(w.startswith("logs/") for w in env.s3.writes)   # the private log only
+
+
+def test_push_history_dry_run_uploads_only_the_log(env):
+    env.s3.writes.clear()
+    assert _push_history(env, dry_run=True) == 0
+    assert all(w.startswith("logs/") for w in env.s3.writes) and len(env.s3.writes) == 1

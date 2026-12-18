@@ -54,6 +54,7 @@ SOURCES = ("spacetrack_gp_history", "spacetrack_gp", "satchecker_spacetrack")
 SATCHECKER = "satchecker_spacetrack"
 
 THRESHOLDS_CSV = Path(__file__).resolve().parents[2] / "reference" / "manoeuvre_thresholds.csv"
+PRECISION_BY_YEAR_CSV = "manoeuvre_precision_by_year.csv"   # beside the thresholds table
 
 ATTRIBUTION = ["Orbital data: USSPACECOM via Space-Track.org"]
 CAUTION = "Public element sets must not be used for conjunction (collision) assessment."
@@ -88,31 +89,91 @@ class Band:
     orbit_class: str
     k: float
     inclination_deg: float
-    shown: bool
-    false_per_object_year: float
+    show: str                      # "always", "never" or "by_year" (D-092 item 8: only years at min_precision)
+    min_precision: float
+    false_per_object_year: float   # pooled 2004-present figures, for the record
     payload_per_object_year: float
     precision: float
+    years: tuple = ()              # (year, false, payload, precision) rows from the per-year table, for by_year
+
+    def year_row(self, year: int):
+        return next((r for r in self.years if r[0] == year), None)
+
+    def shown_in(self, year: int) -> bool:
+        """Whether this band's manoeuvres are shown for `year`. A by_year band is shown only in a year whose measured
+        precision reaches min_precision; a year missing from the table (e.g. the new year before the yearly refresh)
+        is not shown: fail closed."""
+        if self.show == "always":
+            return True
+        if self.show == "never":
+            return False
+        row = self.year_row(year)
+        return row is not None and row[3] >= self.min_precision
+
+    def figures_for(self, year: int) -> tuple[float, float, float]:
+        """(false per object-year, payload per object-year, precision) to state on the page for `year`."""
+        row = self.year_row(year) if self.show == "by_year" else None
+        return (row[1], row[2], row[3]) if row else (self.false_per_object_year, self.payload_per_object_year,
+                                                     self.precision)
 
 
-def load_thresholds(path: Path = THRESHOLDS_CSV) -> tuple[dict[str, Band], str]:
-    """The accepted threshold table (D-092) and its version (the SHA-256 of the file's bytes, first 12 hex digits).
+SHOW_VALUES = {"true": "always", "false": "never", "by_year": "by_year"}
 
-    Fails (ValueError) unless every class is present exactly once with sensible values: no table, no manoeuvres."""
+
+def load_thresholds(path: Path | None = None, by_year: Path | None = None,
+                    require_years: bool = True) -> tuple[dict[str, Band], str]:
+    """The accepted threshold table (D-092), with the per-class, per-year precision table beside it, and their version
+    (the SHA-256 of both files' bytes, first 12 hex digits).
+
+    Fails (ValueError) unless every class is present exactly once with sensible values, and every by_year class has
+    rows in the per-year table: no table, no manoeuvres. `require_years=False` (the bootstrap, which writes that
+    table) accepts a missing per-year table; nothing is shown by year then."""
+    path = path or THRESHOLDS_CSV
+    by_year = by_year or path.with_name(PRECISION_BY_YEAR_CSV)
     raw = path.read_bytes()
+    raw_years = by_year.read_bytes() if by_year.exists() or require_years else b""
+    years: dict[str, list[tuple]] = {}
+    for row in csv.DictReader(raw_years.decode("utf-8").splitlines()):
+        if row["orbit_class"] not in CLASSES:
+            raise ValueError(f"precision table: unexpected class {row['orbit_class']!r}")
+        prec = float(row["precision"]) if row["precision"] not in ("", None) else float("nan")
+        years.setdefault(row["orbit_class"], []).append(
+            (int(row["year"]), float(row["false_per_object_year"]), float(row["payload_per_object_year"]), prec))
     bands: dict[str, Band] = {}
     for row in csv.DictReader(raw.decode("utf-8").splitlines()):
         cls = row["orbit_class"]
         if cls not in CLASSES or cls in bands:
             raise ValueError(f"threshold table: unexpected or repeated class {cls!r}")
-        band = Band(cls, float(row["k"]), float(row["inclination_deg"]), row["shown"].strip().lower() == "true",
+        show = SHOW_VALUES.get(row["shown"].strip().lower())
+        if show is None:
+            raise ValueError(f"threshold table: shown must be true, false or by_year for {cls}")
+        band = Band(cls, float(row["k"]), float(row["inclination_deg"]), show, float(row["min_precision"]),
                     float(row["false_per_object_year"]), float(row["payload_per_object_year"]),
-                    float(row["precision"]))
-        if band.k <= 0 or band.inclination_deg <= 0 or not 0 <= band.precision <= 1:
+                    float(row["precision"]), tuple(sorted(years.get(cls, []))))
+        if band.k <= 0 or band.inclination_deg <= 0 or not 0 <= band.precision <= 1 \
+                or not 0 < band.min_precision <= 1:
             raise ValueError(f"threshold table: bad values for {cls}")
+        if show == "by_year" and not band.years and require_years:
+            raise ValueError(f"precision table: no rows for {cls}, which is shown by year")
         bands[cls] = band
     if set(bands) != set(CLASSES):
         raise ValueError("threshold table: missing classes " + ", ".join(sorted(set(CLASSES) - set(bands))))
-    return bands, hashlib.sha256(raw).hexdigest()[:12]
+    return bands, hashlib.sha256(raw + b"\n" + raw_years).hexdigest()[:12]
+
+
+def shown_sql(bands: dict[str, Band], cls: str = "orbit_class", ts: str = "window_end") -> str:
+    """A SQL condition keeping only manoeuvres in a shown band and year (D-092 items 8 and 9). Deterministic: built
+    from the tables, nothing hard-coded."""
+    parts = []
+    always = [b.orbit_class for b in bands.values() if b.show == "always"]
+    if always:
+        parts.append(f"{cls} in ({', '.join(repr(c) for c in sorted(always))})")
+    for b in bands.values():
+        if b.show == "by_year":
+            ok = sorted(y for y, *_ in b.years if b.shown_in(y))
+            if ok:
+                parts.append(f"({cls} = {b.orbit_class!r} and year({ts}) in ({', '.join(map(str, ok))}))")
+    return "(" + " or ".join(parts) + ")" if parts else "false"
 
 
 # --------------------------------------------------------------------------------------------- months and files
@@ -280,7 +341,8 @@ def create_events_table(con, table: str = "events") -> None:
 
 
 def detect(con, bands: dict[str, Band], *, sets: str = "sets", noise: str = "noise", catalogue: str | None = None,
-           detect_from: datetime | None = None, table: str = "events", buckets: int = 8) -> int:
+           detect_from: datetime | None = None, table: str = "events", buckets: int = 8,
+           population: str = "payload") -> int:
     """Likely manoeuvres in `sets` by D-092's K3 rule with the accepted per-class k and inclination value.
 
     A set is flagged when it and the next 2 sets all sit beyond the median of the 3 sets before, on one side, by more
@@ -294,7 +356,9 @@ def detect(con, bands: dict[str, Band], *, sets: str = "sets", noise: str = "noi
     with fewer than 30 pairs, or missing from `noise`, takes its class median (and its class from `sets`).
 
     `catalogue` (optional) is a table (satcat_id, object_type, object_name, operator_group_name, owner_country):
-    when given, only payloads are kept (a step on debris or a rocket body is never a manoeuvre, D-092 item 8).
+    when given, only payloads are kept (a step on debris or a rocket body is never a manoeuvre, D-092 item 8);
+    with population="heldout", only debris and rocket bodies with odd NORAD numbers instead: D-092's held-out
+    objects that cannot manoeuvre, whose "events" measure the false-alarm rate (calibration only, never published).
     `detect_from`: keep only events whose window ends at or after it. Returns the number of events."""
     con.execute(f"""
         create or replace temp table _bands as select * from (values {', '.join(
@@ -308,8 +372,11 @@ def detect(con, bands: dict[str, Band], *, sets: str = "sets", noise: str = "noi
     """)
     create_events_table(con, table)
     keep_from = f"and window_end >= '{detect_from.strftime('%Y-%m-%d %H:%M:%S')}'" if detect_from else ""
-    payloads = (f"and satcat_id in (select satcat_id from {catalogue} where object_type = 'PAYLOAD')"
-                if catalogue else "")
+    if population not in ("payload", "heldout"):
+        raise ValueError(f"unknown population {population!r}")
+    who = ("object_type = 'PAYLOAD'" if population == "payload"
+           else "object_type in ('DEBRIS', 'ROCKET BODY') and satcat_id % 2 = 1")
+    payloads = f"and satcat_id in (select satcat_id from {catalogue} where {who})" if catalogue else ""
     for b in range(buckets):
         con.execute(f"""
             insert into {table}
@@ -431,9 +498,10 @@ def _event_dict(r: tuple) -> dict:
 
 
 def write_frozen(con, out_dir: Path, *, through: date, generated_at: str, thresholds_version: str,
-                 daily: str = "daily", events: str | None = "events", buckets: int = 256,
+                 bands: dict[str, Band], daily: str = "daily", events: str | None = "events", buckets: int = 256,
                  only_ids: set[int] | None = None) -> dict:
-    """One `frozen/<satcat_id>.json.br` per object with days up to `through`, plus its manoeuvres up to `through`.
+    """One `frozen/<satcat_id>.json.br` per object with days up to `through`, plus its manoeuvres up to `through` in
+    shown bands and years only (`shown_sql`): a hidden band's events stay in the derived files, never in app files.
 
     One bucket of objects at a time (satcat_id % buckets), so memory holds one bucket's rows. `only_ids` limits the
     objects (tests, samples). Returns {"files", "bytes"}."""
@@ -453,6 +521,7 @@ def write_frozen(con, out_dir: Path, *, through: date, generated_at: str, thresh
                     select satcat_id, window_start, window_end, orbit_class, height_change_km, size_uncertainty_km,
                            inclination_change_deg, height_before_km, height_after_km, trigger
                     from {events} where satcat_id % {buckets} = {b} and cast(window_end as date) <= ?
+                      and {shown_sql(bands)}
                     order by satcat_id, window_end""", [through]).fetchall():
                 evs.setdefault(r[0], []).append(_event_dict(r[1:]))
         start = 0
@@ -508,25 +577,26 @@ def recent_manoeuvres_doc(con, bands: dict[str, Band], *, now: datetime, generat
     """Likely manoeuvres whose window ended in the last 30 days: payloads only, shown classes only, newest first
     (D-102 product 1, D-092 items 8 and 9). The envelope carries each shown band's measured false-alarm rate and
     precision for the page's confidence line."""
-    shown = [b.orbit_class for b in bands.values() if b.shown]
     since = now - timedelta(days=RECENT_MANOEUVRE_DAYS)
+    years = range(since.year, now.year + 1)
+    shown = [b for b in bands.values() if any(b.shown_in(y) for y in years)]
     rows = con.execute(f"""
         select e.satcat_id, c.object_name, c.operator_group_name, c.owner_country, e.window_start, e.window_end,
                e.orbit_class, e.height_change_km, e.size_uncertainty_km, e.inclination_change_deg,
                e.height_before_km, e.height_after_km, e.trigger
         from {events} e join {catalogue} c using (satcat_id)
-        where c.object_type = 'PAYLOAD' and e.orbit_class in (select unnest(?::varchar[]))
+        where c.object_type = 'PAYLOAD' and {shown_sql(bands, "e.orbit_class", "e.window_end")}
           and e.window_end >= ? and e.window_end <= ?
         order by e.window_end desc, e.satcat_id
-    """, [shown, since.replace(tzinfo=None), now.replace(tzinfo=None)]).fetchall()
+    """, [since.replace(tzinfo=None), now.replace(tzinfo=None)]).fetchall()
     records = [{"satcat_id": r[0], "object_name": r[1], "operator_group_name": r[2], "owner_country": r[3],
                 **_event_dict(r[4:])} for r in rows]
     return {"dataset": "recent_manoeuvres", "schema": SCHEMA, "count": len(records), "generated_at": generated_at,
             "run_id": run_id, "key": ["satcat_id", "window_end"], "window_days": RECENT_MANOEUVRE_DAYS,
             "thresholds_version": thresholds_version,
-            "bands": [{"orbit_class": b.orbit_class, "false_per_object_year": b.false_per_object_year,
-                       "payload_per_object_year": b.payload_per_object_year, "precision": b.precision}
-                      for b in bands.values() if b.shown],
+            "bands": [dict(zip(("orbit_class", "false_per_object_year", "payload_per_object_year", "precision"),
+                               (b.orbit_class, *b.figures_for(max(y for y in years if b.shown_in(y))))))
+                      for b in shown],
             "method": ("Found by comparing public element sets: the next three sets all differ from the three before "
                        "by more than the band's threshold (D-092). Slow, continuous orbit raising is not detected."),
             "attribution": _attribution(from_satchecker), "caution": CAUTION, "records": records}
@@ -563,6 +633,8 @@ def write_parquet(con, table: str, path: Path) -> None:
 
 
 def derived_path(derived: Path, kind: str, y: int, m: int) -> Path:
+    if kind == "calibration":   # one file a year (m ignored)
+        return derived / "calibration" / f"year={y}" / "calibration.parquet"
     if kind == "noise":
         return derived / "noise" / f"{y}-{m:02d}.parquet"
     name = "events" if kind == "manoeuvre_events" else kind
@@ -670,20 +742,98 @@ class S3Store(LocalStore):
             self._get(key, size, self.derived / rel)
 
 
+def prefetch(src: LocalStore, *, now: datetime, published_through: date | None, mode: str) -> dict:
+    """Download everything `run_stage(mode=...)` reads, so the build itself needs no AWS access (the monthly job's
+    credentials last 15 minutes; its build runs longer). A LocalStore makes this a no-op. Returns counts."""
+    y, m = last_closed_month(now.date())
+    through = month_end(y, m)
+    prev = date(y, m, 1) - timedelta(days=1)
+    frozen_through = through if mode == "monthly" else published_through
+    months: set[tuple[int, int]] = set()
+    if frozen_through is not None:
+        months |= set(months_between(frozen_through + timedelta(days=1), now.date()))
+    months |= set(months_between((now - timedelta(days=RECENT_MANOEUVRE_DAYS + 3)).date(), now.date()))
+    if mode == "monthly":
+        months |= set(months_between(through - timedelta(days=NOISE_DAYS - 1), through))
+        months |= {(prev.year, prev.month), (y, m)}
+        src.ensure_derived("daily")
+        src.ensure_derived("manoeuvre_events")
+        src.ensure_derived("noise", [(y, m)])
+    else:
+        src.ensure_derived("noise", [(y, m), (prev.year, prev.month)])
+    src.ensure_store(sorted(months))
+    return {"store_months": len(months)}
+
+
 def _note_new(derived: Path, path: Path) -> None:
     with open(derived / NEW_DERIVED_LIST, "a", encoding="utf-8") as fh:
         fh.write(path.relative_to(derived).as_posix() + "\n")
 
 
 # --------------------------------------------------------------------------------------------- one-off bootstrap
+def calibrate_year(con, year: int, *, noise: str = "noise", events: str = "events",
+                   heldout: str = "events_heldout", catalogue: str = "catalogue", table: str = "calibration") -> int:
+    """One calendar year's false-alarm and payload rates per class, as D-092 measured them: events per object-year
+    on payloads, and on held-out debris and rocket bodies (odd NORAD numbers), counting objects with at least 30
+    pairs in the year. Precision is derived later (`precision_table`). Returns the number of rows."""
+    con.execute(f"""
+        create or replace temp table {table} as
+        with obj as (
+          select n.orbit_class,
+                 count(*) filter (where c.object_type = 'PAYLOAD') as payload_objects,
+                 count(*) filter (where c.object_type in ('DEBRIS', 'ROCKET BODY') and n.satcat_id % 2 = 1)
+                   as heldout_objects
+          from {noise} n join {catalogue} c using (satcat_id) where n.n_pairs >= {MIN_PAIRS} group by 1
+        ),
+        ev as (
+          select e.orbit_class, count(*) as n, 'payload' as kind
+          from {events} e join {noise} n using (satcat_id) where n.n_pairs >= {MIN_PAIRS} group by 1
+          union all
+          select e.orbit_class, count(*) as n, 'heldout' as kind
+          from {heldout} e join {noise} n using (satcat_id) where n.n_pairs >= {MIN_PAIRS} group by 1
+        )
+        select obj.orbit_class, {int(year)}::integer as year, obj.payload_objects::bigint as payload_objects,
+               coalesce(sum(ev.n) filter (where ev.kind = 'payload'), 0)::bigint as payload_events,
+               obj.heldout_objects::bigint as heldout_objects,
+               coalesce(sum(ev.n) filter (where ev.kind = 'heldout'), 0)::bigint as heldout_events
+        from obj left join ev using (orbit_class)
+        group by obj.orbit_class, obj.payload_objects, obj.heldout_objects
+    """)
+    return con.execute(f"select count(*) from {table}").fetchone()[0]
+
+
+def precision_table(con, derived: Path, out_csv: Path) -> int:
+    """`manoeuvre_precision_by_year.csv` from every yearly calibration file: per class and year, the held-out false
+    rate, the payload rate and precision = 1 - false / payload (D-092's measure). A class-year without held-out
+    objects or without payload events has no row (so a by_year band is not shown then). Returns the row count."""
+    files = sorted((derived / "calibration").glob("year=*/calibration.parquet"))
+    if not files:
+        raise ValueError("no calibration files: run the bootstrap first")
+    rows = con.execute(f"""
+        select orbit_class, year, payload_objects, payload_events, heldout_objects, heldout_events,
+               heldout_events / heldout_objects as false_rate, payload_events / payload_objects as payload_rate
+        from read_parquet({_paths_sql(files)})
+        where heldout_objects > 0 and payload_objects > 0 and payload_events > 0
+        order by year, orbit_class
+    """).fetchall()
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_csv, "w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["orbit_class", "year", "payload_objects", "payload_events", "heldout_objects", "heldout_events",
+                    "false_per_object_year", "payload_per_object_year", "precision"])
+        for cls, y, po, pe, ho, he, fr, pr in rows:
+            w.writerow([cls, y, po, pe, ho, he, f"{fr:.4f}", f"{pr:.4f}", f"{1 - fr / pr:.4f}"])
+    return len(rows)
+
+
 def bootstrap(con, src: LocalStore, first: tuple[int, int], last: tuple[int, int], *, catalogue_sql: str,
-              thresholds: Path = THRESHOLDS_CSV, log=print) -> dict:
+              thresholds: Path | None = None, log=print) -> dict:
     """Write every missing derived file from `first` to `last` (inclusive): the daily product for every month, and
     manoeuvre events for every month from 2004 (D-092's calibration span), each calendar year detected with that
     year's own per-object noise, as D-092 measured it. Write-once: existing files are kept. Returns counts."""
     import time
-    bands, _ = load_thresholds(thresholds)
-    con.execute(f"create or replace temp table catalogue as {catalogue_sql}")
+    bands, _ = load_thresholds(thresholds, require_years=False)   # detection needs k only; this run writes the
+    con.execute(f"create or replace temp table catalogue as {catalogue_sql}")   # per-year table
     out = {"daily_months": 0, "event_months": 0, "daily_rows": 0, "events": 0}
     for y, m in months_between(date(*first, 1), date(*last, 1)):
         path = derived_path(src.derived, "daily", y, m)
@@ -698,7 +848,9 @@ def bootstrap(con, src: LocalStore, first: tuple[int, int], last: tuple[int, int
         log(f"daily {y}-{m:02d}: {n:,} sets, {rows:,} object-days, {time.time() - t0:.1f} s")
     for year in range(max(first[0], EVENTS_FROM_YEAR), last[0] + 1):
         months = [(year, mm) for mm in range(1, 13) if (year, mm) >= first and (year, mm) <= last]
-        if all(derived_path(src.derived, "manoeuvre_events", year, mm).exists() for _, mm in months):
+        cal_path = derived_path(src.derived, "calibration", year, 1)
+        if cal_path.exists() and all(derived_path(src.derived, "manoeuvre_events", year, mm).exists()
+                                     for _, mm in months):
             continue
         t0 = time.time()
         load_sets(con, src.store, [(year, mm) for mm in range(1, 13)], table="sets")
@@ -715,7 +867,16 @@ def bootstrap(con, src: LocalStore, first: tuple[int, int], last: tuple[int, int
             write_parquet(con, "_m", path)
             out["event_months"] += 1
         out["events"] += n
+        if not cal_path.exists():   # only months up to `last`: a part year is calibrated on what is closed
+            con.execute(f"delete from events where window_end >= '{month_end(*last).isoformat()} 23:59:59.999999'")
+            detect(con, bands, catalogue="catalogue", detect_from=datetime(year, 1, 1), table="events_heldout",
+                   population="heldout")
+            con.execute(f"delete from events_heldout where window_end >= "
+                        f"'{month_end(*last).isoformat()} 23:59:59.999999'")
+            calibrate_year(con, year)
+            write_parquet(con, "calibration", cal_path)
         log(f"events {year}: {n:,} payload events, {time.time() - t0:.1f} s")
+    out["precision_rows"] = precision_table(con, src.derived, src.derived / PRECISION_BY_YEAR_CSV)
     return out
 
 
@@ -731,34 +892,63 @@ def _load_derived(con, derived: Path, kind: str, table: str) -> int:
 
 
 def run_stage(con, src: LocalStore, out: Path, *, catalogue_sql: str, now: datetime, run_id: str | None,
-              published_through: date | None, first_month: tuple[int, int], thresholds: Path = THRESHOLDS_CSV) -> dict:
-    """One pipeline run's products. Fails closed: any error raises, and the caller keeps the last published files.
+              published_through: date | None, first_month: tuple[int, int], thresholds: Path | None = None,
+              mode: str = "recent") -> dict:
+    """One build of the orbit-history app files. Fails closed: any error raises, and the caller keeps the last
+    published files.
 
+    mode="recent" (every 6-hourly pipeline run, about 20 s): the 128 recent blocks after the published
+    `frozen_through` and the recent-manoeuvres dataset, with the noise table of the last closed month (or the month
+    before, until the monthly job has built it). Skipped until the monthly job has published once.
+
+    mode="monthly" (its own monthly workflow, D-106):
     * The last closed month's derived products (daily, noise over the trailing 365 days, manoeuvre events) are built
       when missing; they are write-once files the state script uploads create-only.
     * The frozen files are rebuilt for every object when a month has closed since `published_through` (the
       `frozen_through` of the published `app/history/index.json`), and only if the daily product is complete from
-      `first_month` (the store's first month) to that month: until the one-off bootstrap has written every month,
-      nothing is published (stage status "skipped").
-    * The 128 recent blocks and the recent-manoeuvres dataset are rebuilt every run.
+      `first_month` (the store's first month) to the month before: until the one-off bootstrap's files are in the
+      store, nothing is published (stage status "skipped").
+    * Then the recent part, so the index it writes describes one consistent build.
 
     `catalogue_sql` selects (satcat_id, object_type, object_name, operator_group_name, owner_country) from the run's
     warehouse. Returns the stage's report (counts, bytes, durations)."""
     import time
+    if mode not in ("recent", "monthly"):
+        raise ValueError(f"unknown mode {mode!r}")
     bands, version = load_thresholds(thresholds)
     generated_at = now.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    report: dict = {"thresholds_version": version}
+    report: dict = {"thresholds_version": version, "mode": mode}
     y, m = last_closed_month(now.date())
     through = month_end(y, m)
     derived, store = src.derived, src.store
     derived.mkdir(parents=True, exist_ok=True)
     con.execute(f"create or replace temp table catalogue as {catalogue_sql}")
+    out.mkdir(parents=True, exist_ok=True)
+
+    if mode == "recent":
+        if published_through is None:
+            report.update(stage_status="skipped", reason="no published build yet (the monthly job has not run)")
+            return report
+        prev = date(y, m, 1) - timedelta(days=1)
+        noise_month = next(((yy, mm) for yy, mm in ((y, m), (prev.year, prev.month))
+                            if src.has_derived("noise", yy, mm)), None)
+        if noise_month is None:
+            report.update(stage_status="skipped", reason="no noise table for the last two closed months")
+            return report
+        src.ensure_derived("noise", [noise_month])
+        noise_file = derived_path(derived, "noise", *noise_month)
+        con.execute(f"create or replace temp table noise as select * from read_parquet('{noise_file.as_posix()}')")
+        report["noise_month"] = f"{noise_month[0]}-{noise_month[1]:02d}"
+        frozen_through = published_through
+        return _recent_part(con, src, out, bands=bands, version=version, now=now, generated_at=generated_at,
+                            run_id=run_id, frozen_through=frozen_through, published_through=published_through,
+                            report=report)
 
     needed = set(months_between(date(*first_month, 1), through)) - {(y, m)}
     missing = needed - src.daily_months()
     if missing:
         report.update(stage_status="skipped", reason=f"daily product incomplete: {len(missing)} month(s) missing "
-                      "(the one-off bootstrap has not run)")
+                      "(the one-off bootstrap's files are not in the store)")
         return report
 
     t0 = time.time()
@@ -797,7 +987,6 @@ def run_stage(con, src: LocalStore, out: Path, *, catalogue_sql: str, now: datet
     report["derived_s"] = round(time.time() - t0, 1)
 
     # 2. frozen files, when a month has closed since the published build
-    out.mkdir(parents=True, exist_ok=True)
     frozen_through = published_through
     if published_through is None or published_through < through:
         t0 = time.time()
@@ -807,10 +996,21 @@ def run_stage(con, src: LocalStore, out: Path, *, catalogue_sql: str, now: datet
         if _load_derived(con, derived, "manoeuvre_events", "events") < 0:
             create_events_table(con, "events")
         report["frozen"] = write_frozen(con, out, through=through, generated_at=generated_at,
-                                        thresholds_version=version)
+                                        thresholds_version=version, bands=bands)
         report["frozen_s"] = round(time.time() - t0, 1)
         frozen_through = through
 
+    return _recent_part(con, src, out, bands=bands, version=version, now=now, generated_at=generated_at,
+                        run_id=run_id, frozen_through=frozen_through, published_through=published_through,
+                        report=report)
+
+
+def _recent_part(con, src: LocalStore, out: Path, *, bands, version: str, now: datetime, generated_at: str,
+                 run_id: str | None, frozen_through: date, published_through: date | None, report: dict) -> dict:
+    """The recent blocks after `frozen_through` and the recent-manoeuvres dataset (the `noise` table must exist),
+    then the index, written last."""
+    import time
+    store = src.store
     # 3. recent blocks and recent manoeuvres, every run
     t0 = time.time()
     recent_months = months_between(frozen_through + timedelta(days=1), now.date())

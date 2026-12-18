@@ -3,6 +3,10 @@
 No network and no S3: a tiny store is written under tmp_path. Expected values come from plain Python over the same
 synthetic element sets, never from the module's own helpers. What is checked:
   * the threshold table: every class once, the accepted values (D-092 "Accepted, 17 Dec 2026"), a stable version;
+    HEO shown only in years whose measured precision reaches 90% (per-year table, owner 18 Dec 2026); a year
+    missing from the table is hidden; the visibility condition and the frozen files follow the tables;
+  * calibration: held-out debris and rocket bodies (odd NORAD numbers) give the false rate, payloads the payload
+    rate, precision = 1 - false / payload, counted by hand;
   * D-096 precedence: a SatChecker row is dropped for an object-year the yearly files hold; one row per epoch;
     analyst objects (80000-89999) left out;
   * the daily summary: mean height ((apogee + perigee) / 2), lowest perigee, highest apogee, mean inclination, sets;
@@ -11,7 +15,9 @@ synthetic element sets, never from the module's own helpers. What is checked:
   * the app files: frozen per object (days to `through`, its manoeuvres, credits), the 128 recent blocks (every
     block written), recent manoeuvres (payloads, shown classes, last 30 days, bands' false rates), index last;
   * determinism: the same inputs give the same bytes;
-  * the stage: skipped until the daily product is complete; then derived files are listed for create-only upload.
+  * the stage: monthly mode skipped until the daily product is complete, then derived files are listed for
+    create-only upload and the frozen files built; recent mode (every pipeline run) skipped until a build is
+    published, then only the recent part.
 """
 from __future__ import annotations
 
@@ -83,6 +89,28 @@ def catalogue(con) -> str:
 START = datetime(2026, 9, 1)
 STEP_DAY = 70  # 10 Nov 2026
 
+# A synthetic per-year precision table for the tests (the real one is measured by the bootstrap): HEO reaches 90% in
+# 2025 only; 2026 is 88%, so HEO is hidden in 2026; 2027 is not in the table (hidden: fail closed).
+PRECISION_ROWS = """orbit_class,year,payload_objects,payload_events,heldout_objects,heldout_events,false_per_object_year,payload_per_object_year,precision
+HEO,2025,100,50,200,8,0.0400,0.5000,0.9200
+HEO,2026,100,49,200,11.76,0.0588,0.4900,0.8800
+MEO,2025,100,20,100,1,0.0100,0.2000,0.9500
+"""
+
+
+@pytest.fixture(autouse=True)
+def tables(tmp_path, monkeypatch):
+    """Tests read the real threshold table with the synthetic per-year table beside it."""
+    d = tmp_path / "reference"
+    d.mkdir()
+    (d / "manoeuvre_thresholds.csv").write_bytes(REAL_THRESHOLDS.read_bytes())
+    (d / ohp.PRECISION_BY_YEAR_CSV).write_text(PRECISION_ROWS, encoding="utf-8")
+    monkeypatch.setattr(ohp, "THRESHOLDS_CSV", d / "manoeuvre_thresholds.csv")
+    return d
+
+
+REAL_THRESHOLDS = ohp.THRESHOLDS_CSV
+
 
 @pytest.fixture
 def store(tmp_path):
@@ -97,17 +125,62 @@ def test_threshold_table_holds_the_accepted_values():
     bands, version = ohp.load_thresholds()
     assert set(bands) == set(ohp.CLASSES)
     assert (bands["LEO < 650 km"].k, bands["LEO 650-1000 km"].k, bands["LEO 1000-2000 km"].k) == (200, 75.8, 500)
-    assert [c for c, b in bands.items() if b.shown] == ["LEO < 650 km", "LEO 650-1000 km", "LEO 1000-2000 km"]
-    assert bands["GEO"].shown is False and bands["MEO"].shown is False and bands["HEO"].shown is False
+    assert {c: b.show for c, b in bands.items()} == {
+        "LEO < 650 km": "always", "LEO 650-1000 km": "always", "LEO 1000-2000 km": "always",
+        "MEO": "never", "GEO": "never", "HEO": "by_year"}
+    assert all(b.min_precision == 0.90 for b in bands.values())
     assert len(version) == 12 and version == ohp.load_thresholds()[1]
 
 
-def test_threshold_table_fails_closed(tmp_path):
-    bad = tmp_path / "t.csv"
-    text = ohp.THRESHOLDS_CSV.read_text(encoding="utf-8").splitlines()
+def test_heo_is_shown_only_in_years_at_90_percent():
+    bands, _ = ohp.load_thresholds()
+    heo, meo, leo = bands["HEO"], bands["MEO"], bands["LEO < 650 km"]
+    assert (heo.shown_in(2025), heo.shown_in(2026), heo.shown_in(2027)) == (True, False, False)
+    assert not meo.shown_in(2025)        # "never" wins over a good year
+    assert leo.shown_in(1990)            # "always"
+    assert heo.figures_for(2025) == (0.04, 0.5, 0.92) and heo.figures_for(2027) == (0.058, 0.49, 0.88)
+
+
+def test_the_version_changes_with_the_per_year_table(tables):
+    v1 = ohp.load_thresholds()[1]
+    (tables / ohp.PRECISION_BY_YEAR_CSV).write_text(PRECISION_ROWS.replace("0.8800", "0.9100"), encoding="utf-8")
+    bands, v2 = ohp.load_thresholds()
+    assert v1 != v2 and bands["HEO"].shown_in(2026)
+
+
+def test_shown_condition_follows_the_tables():
+    bands, _ = ohp.load_thresholds()
+    con = duckdb.connect()
+    con.execute("create table e as select * from (values ('HEO', TIMESTAMP '2025-06-01'), "
+                "('HEO', TIMESTAMP '2026-06-01'), ('MEO', TIMESTAMP '2025-06-01'), ('GEO', TIMESTAMP '2025-06-01'), "
+                "('LEO 650-1000 km', TIMESTAMP '2026-06-01')) as v(orbit_class, window_end)")
+    got = con.execute(f"select orbit_class, year(window_end) from e where {ohp.shown_sql(bands)} order by all").fetchall()
+    assert got == [("HEO", 2025), ("LEO 650-1000 km", 2026)]
+
+
+def test_threshold_table_fails_closed(tmp_path, tables):
+    bad = tables / "t.csv"
+    text = (tables / "manoeuvre_thresholds.csv").read_text(encoding="utf-8").splitlines()
     bad.write_text("\n".join(text[:-1]) + "\n", encoding="utf-8")   # HEO missing
     with pytest.raises(ValueError, match="missing classes HEO"):
         ohp.load_thresholds(bad)
+    (tables / ohp.PRECISION_BY_YEAR_CSV).write_text(PRECISION_ROWS.splitlines()[0] + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no rows for HEO"):   # by_year with no measured years
+        ohp.load_thresholds()
+    (tables / ohp.PRECISION_BY_YEAR_CSV).unlink()
+    with pytest.raises(FileNotFoundError):
+        ohp.load_thresholds()
+    assert ohp.load_thresholds(require_years=False)[0]["HEO"].shown_in(2025) is False   # the bootstrap's view
+
+
+def test_real_reference_tables_follow_d092():
+    """The committed per-year table (measured by the bootstrap) exists, and HEO is shown exactly in its years at 90%."""
+    bands, _ = ohp.load_thresholds(REAL_THRESHOLDS)
+    heo = bands["HEO"]
+    assert heo.years, "pipeline/reference/manoeuvre_precision_by_year.csv has no HEO rows"
+    assert {y for y, *_ in heo.years if heo.shown_in(y)} == {y for y, _, _, p in heo.years if p >= 0.90}
+    for y, false, payload, prec in heo.years:
+        assert prec == pytest.approx(1 - false / payload, abs=2e-4)
 
 
 # --------------------------------------------------------------------------------------------- precedence, daily
@@ -181,7 +254,7 @@ def test_frozen_file_has_days_to_through_and_its_manoeuvres(store, tmp_path):
     ohp.build_daily(con)
     out = tmp_path / "out"
     res = ohp.write_frozen(con, out, through=date(2026, 11, 30), generated_at="2026-12-18T00:00:00Z",
-                           thresholds_version="abc", buckets=4)
+                           thresholds_version="abc", bands=ohp.load_thresholds()[0], buckets=4)
     assert res["files"] == 4
     doc = _unbr(out / "frozen" / "1001.json.br")
     days = doc["days"]["day"]
@@ -191,6 +264,21 @@ def test_frozen_file_has_days_to_through_and_its_manoeuvres(store, tmp_path):
     assert doc["attribution"] == ["Orbital data: USSPACECOM via Space-Track.org"]   # no SatChecker rows here
     assert doc["caution"] == ohp.CAUTION and doc["through"] == "2026-11-30"
     assert _unbr(out / "frozen" / "1003.json.br")["manoeuvres"] == []
+
+
+def test_frozen_files_leave_out_hidden_bands_and_years(store, tmp_path):
+    con = duckdb.connect()
+    ohp.load_sets(con, store, [(2026, 9)])
+    ohp.build_daily(con)
+    ohp.create_events_table(con, "ev")
+    for cls, when in [("HEO", "2025-03-01"), ("HEO", "2026-09-05"), ("GEO", "2026-09-05"), ("MEO", "2025-03-01")]:
+        con.execute(f"insert into ev (satcat_id, orbit_class, window_start, window_end) values "
+                    f"(1001, '{cls}', TIMESTAMP '{when}' - interval 1 day, TIMESTAMP '{when}')")
+    out = tmp_path / "out"
+    ohp.write_frozen(con, out, through=date(2026, 9, 30), generated_at="g", thresholds_version="v",
+                     bands=ohp.load_thresholds()[0], events="ev", buckets=2)
+    got = [(m["orbit_class"], m["window_end"]) for m in _unbr(out / "frozen" / "1001.json.br")["manoeuvres"]]
+    assert got == [("HEO", "2025-03-01T00:00:00Z")]   # HEO 2025 at 92%; HEO 2026 (88%), GEO and MEO hidden
 
 
 def test_recent_blocks_are_all_written_and_hold_days_after(store, tmp_path):
@@ -243,9 +331,38 @@ def test_files_are_byte_for_byte_repeatable(store, tmp_path):
         ohp.build_daily(con)
         out = tmp_path / f"o{n}"
         ohp.write_frozen(con, out, through=date(2026, 11, 30), generated_at="g", thresholds_version="v",
-                         events=None, buckets=2)
+                         bands=ohp.load_thresholds()[0], events=None, buckets=2)
         outs.append({p.name: p.read_bytes() for p in (out / "frozen").iterdir()})
     assert outs[0] == outs[1]
+
+
+# --------------------------------------------------------------------------------------------- calibration
+def test_calibration_counts_held_out_debris_and_payloads(tmp_path):
+    """Held-out = debris or rocket bodies with odd NORAD numbers. 1005 (odd debris) has the same 2 km step as payload
+    1001: a false alarm. 1007 (odd debris) is quiet; 1002 (even debris) is calibration, not held out."""
+    rows = (sets_for(1001, START, 100, STEP_DAY, 2.0) + sets_for(1002, START, 100, STEP_DAY, 2.0)
+            + sets_for(1003, START, 100, None, 0.0) + sets_for(1004, START, 100, STEP_DAY, 0.05)
+            + sets_for(1005, START, 100, STEP_DAY, 2.0) + sets_for(1007, START, 100, None, 0.0))
+    write_store(tmp_path / "cal", "spacetrack_gp", rows)
+    con = duckdb.connect()
+    con.execute("create table catalogue as select * from (values (1001, 'PAYLOAD'), (1002, 'DEBRIS'), "
+                "(1003, 'PAYLOAD'), (1004, 'PAYLOAD'), (1005, 'DEBRIS'), (1007, 'ROCKET BODY')) as v(satcat_id, "
+                "object_type)")
+    months = [(2026, 9), (2026, 10), (2026, 11), (2026, 12)]
+    bands, _ = ohp.load_thresholds()
+    ohp.load_sets(con, tmp_path / "cal", months)
+    ohp.build_noise(con)
+    ohp.detect(con, bands, catalogue="catalogue")
+    ohp.detect(con, bands, catalogue="catalogue", table="events_heldout", population="heldout")
+    assert [r[0] for r in con.execute("select satcat_id from events_heldout").fetchall()] == [1005]
+    ohp.calibrate_year(con, 2026)
+    got = con.execute("select orbit_class, year, payload_objects, payload_events, heldout_objects, heldout_events "
+                      "from calibration").fetchall()
+    assert got == [("LEO < 650 km", 2026, 3, 1, 2, 1)]   # payloads 1001/1003/1004; held out 1005/1007
+    ohp.write_parquet(con, "calibration", ohp.derived_path(tmp_path / "d", "calibration", 2026, 1))
+    n = ohp.precision_table(con, tmp_path / "d", tmp_path / "d" / "p.csv")
+    lines = (tmp_path / "d" / "p.csv").read_text(encoding="utf-8").splitlines()
+    assert n == 1 and lines[1] == "LEO < 650 km,2026,3,1,2,1,0.5000,0.3333,-0.5000"   # 1 - 0.5 / (1/3)
 
 
 # --------------------------------------------------------------------------------------------- the stage
@@ -254,9 +371,13 @@ def test_stage_is_skipped_until_the_bootstrap_wrote_every_month(store, tmp_path)
     src = ohp.LocalStore(store, tmp_path / "derived")
     rep = ohp.run_stage(con, src, tmp_path / "out", catalogue_sql=catalogue(con),
                         now=datetime(2026, 12, 9, 6, tzinfo=timezone.utc), run_id="r", published_through=None,
-                        first_month=(2026, 9))
+                        first_month=(2026, 9), mode="monthly")
     assert rep["stage_status"] == "skipped" and "bootstrap" in rep["reason"]
-    assert not (tmp_path / "out").exists()
+    assert not (tmp_path / "out" / "index.json").exists()
+    rep = ohp.run_stage(con, src, tmp_path / "out", catalogue_sql=catalogue(con),
+                        now=datetime(2026, 12, 9, 6, tzinfo=timezone.utc), run_id="r", published_through=None,
+                        first_month=(2026, 9))
+    assert rep["stage_status"] == "skipped" and "monthly job" in rep["reason"]   # recent mode needs a build
 
 
 def test_stage_after_bootstrap_builds_derived_frozen_recent_and_index(store, tmp_path):
@@ -266,7 +387,7 @@ def test_stage_after_bootstrap_builds_derived_frozen_recent_and_index(store, tmp
     ohp.bootstrap(con, src, (2026, 9), (2026, 10), catalogue_sql=cat, log=lambda *_: None)
     out = tmp_path / "out"
     rep = ohp.run_stage(con, src, out, catalogue_sql=cat, now=datetime(2026, 12, 9, 6, tzinfo=timezone.utc),
-                        run_id="r1", published_through=None, first_month=(2026, 9))
+                        run_id="r1", published_through=None, first_month=(2026, 9), mode="monthly")
     assert rep["stage_status"] == "ok" and rep["frozen_through"] == "2026-11-30"
     assert rep["daily_month_built"] == rep["noise_built"] == rep["events_month_built"] == "2026-11"
     new = (tmp_path / "derived" / ohp.NEW_DERIVED_LIST).read_text(encoding="utf-8").split()
@@ -280,7 +401,9 @@ def test_stage_after_bootstrap_builds_derived_frozen_recent_and_index(store, tmp
     rm = json.loads(brotli.decompress((out / "recent_manoeuvres.json.br").read_bytes()))
     assert [r["satcat_id"] for r in rm["records"]] == [1001]
 
-    # the next run in the same month: nothing derived is rebuilt, no frozen files, recent files again
+    assert (tmp_path / "derived" / ohp.PRECISION_BY_YEAR_CSV).exists()   # the bootstrap wrote its per-year table
+
+    # a 6-hourly run in the same month (recent mode): nothing derived, no frozen files, recent files again
     out2 = tmp_path / "out2"
     rep2 = ohp.run_stage(con, src, out2, catalogue_sql=cat, now=datetime(2026, 12, 9, 12, tzinfo=timezone.utc),
                          run_id="r2", published_through=date(2026, 11, 30), first_month=(2026, 9))
@@ -315,9 +438,11 @@ def test_pipeline_stage_warns_and_publishes_nothing_until_the_bootstrap(store, t
     monkeypatch.setattr(config, "ORBIT_HISTORY_DIR", store)
     _live_db(tmp_path / "live.duckdb")
     monkeypatch.setattr(rp, "LIVE_DB", tmp_path / "live.duckdb")
-    stage = rp.orbit_history_products_stage("run_x")
+    stage = rp.orbit_history_products_stage("run_x", mode="monthly")
     assert stage["stage"] == "orbit_history_products" and stage["status"] == "warn"
     assert "bootstrap" in stage["reason"] and not (tmp_path / "data" / "app_history" / "index.json").exists()
+    stage = rp.orbit_history_products_stage("run_x")   # the 6-hourly default: recent mode
+    assert stage["status"] == "warn" and "monthly job" in stage["reason"]
 
 
 def test_pipeline_stage_runs_after_the_bootstrap(store, tmp_path, monkeypatch):
@@ -338,7 +463,43 @@ def test_pipeline_stage_runs_after_the_bootstrap(store, tmp_path, monkeypatch):
     con = duckdb.connect()
     ohp.bootstrap(con, ohp.LocalStore(store, tmp_path / "data" / "orbit_history_derived"), (2026, 9), (2026, 10),
                   catalogue_sql=catalogue(con), log=lambda *_: None)
-    stage = rp.orbit_history_products_stage("run_x")
+    stage = rp.orbit_history_products_stage("run_x", mode="monthly")
     assert stage["status"] == "ok", stage
-    assert stage["rows"]["frozen_through"] == "2026-11-30"
+    assert stage["rows"]["frozen_through"] == "2026-11-30" and stage["rows"]["frozen"]["files"] == 4
     assert (tmp_path / "data" / "app_history" / "index.json").exists()
+
+    # what was published is what the next 6-hourly run (recent mode) builds on: recent part only
+    import shutil
+    shutil.copytree(tmp_path / "data" / "app_history", tmp_path / "data" / "app_history_published")
+    stage = rp.orbit_history_products_stage("run_y")
+    assert stage["status"] == "ok", stage
+    assert stage["rows"]["mode"] == "recent" and "frozen" not in stage["rows"]
+    assert not (tmp_path / "data" / "app_history" / "frozen").exists()
+    assert json.loads((tmp_path / "data" / "app_history" / "index.json").read_text())["frozen_through"] == "2026-11-30"
+
+
+def test_monthly_script_builds_from_the_fetched_cache(store, tmp_path, monkeypatch, capsys):
+    """scripts/orbit_history_monthly.py build: works only from the cache `fetch` filled (no AWS), prints one summary
+    line without object ids, and exits 0 only for an ok build."""
+    import shutil
+    rp = _run_pipeline_module()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import orbit_history_monthly as monthly
+    data = tmp_path / "data"
+    monkeypatch.setattr(rp, "DATA_DIR", data)
+    monkeypatch.setattr(rp, "ORBIT_HISTORY_FIRST_MONTH", (2026, 9))
+    _live_db(tmp_path / "live.duckdb")
+    monkeypatch.setattr(rp, "LIVE_DB", tmp_path / "live.duckdb")
+    cache = data / "orbit_history_cache"
+    shutil.copytree(store, cache / "store")
+    (cache / monthly.PLAN).write_text(json.dumps({"now": "2026-12-09T06:00:00+00:00", "published_through": None}))
+    assert monthly.build() == 1   # the bootstrap's files are not there: skipped, so the workflow fails
+    assert "not in the store" in capsys.readouterr().out
+    con = duckdb.connect()
+    ohp.bootstrap(con, ohp.LocalStore(cache / "store", cache / "_derived"), (2026, 9), (2026, 10),
+                  catalogue_sql=catalogue(con), log=lambda *_: None)
+    assert monthly.build() == 0
+    line = capsys.readouterr().out.strip()
+    assert line.startswith("orbit history monthly build: ok") and "frozen files=4" in line and "1001" not in line
+    assert json.loads((data / "app_history_report.json").read_text())["status"] == "ok"
+    assert (data / "app_history" / "index.json").exists()

@@ -39,6 +39,9 @@ Commands:
   push  --pipeline-exit N [--log-file P] [--dry-run]
         --dry-run: upload the run's private log and report what would be promoted, but write nothing else
         (no DBs, raw history, manifest, pages or app data): the committed state is left exactly as it was.
+  push-history [--log-file P] [--dry-run]
+        the monthly orbit-history workflow (D-106): private log, then publish_history if the build reported ok;
+        no manifest, warehouse or app CSV is touched
   seed                                one-time, run by the admin from the laptop (phase 1 cutover)
 """
 from __future__ import annotations
@@ -384,6 +387,27 @@ def cmd_push(args) -> int:
     return 0 if finished and args.pipeline_exit == 0 else 1
 
 
+def cmd_push_history(args) -> int:
+    """The monthly orbit-history workflow's publish step (D-106): the private log, then publish_history (new derived
+    files create-only, app files, index last). Touches no manifest, warehouse or app CSV. Exit 1 unless the build
+    reported ok (nothing is published then; the last published build stays)."""
+    client, d = s3(), data_dir()
+    now = utcnow()
+    run_tag = os.environ.get("GITHUB_RUN_ID", now.strftime("%Y%m%dT%H%M%SZ"))
+    if args.log_file and Path(args.log_file).exists():
+        put_file(client, f"logs/{now:%Y/%m/%d}/{run_tag}_orbit_history_monthly.log", Path(args.log_file))
+    report = d / "app_history_report.json"
+    status = json.loads(report.read_text(encoding="utf-8")).get("status") if report.exists() else None
+    if status != "ok":
+        log(f"orbit history build status={status or 'missing'} - nothing published (the last build stays)")
+        return 1
+    if args.dry_run:
+        log("dry run: log uploaded; no orbit history published")
+        return 0
+    publish_history(client, d)
+    return 0
+
+
 def cmd_seed(args) -> int:
     """One-time cutover from the laptop, run with the admin's own AWS credentials."""
     client, d = s3(), data_dir()
@@ -416,9 +440,12 @@ def main() -> int:
     ps.add_argument("--pipeline-exit", type=int, required=True)
     ps.add_argument("--log-file")
     ps.add_argument("--dry-run", action="store_true", default=os.environ.get("SATTRACK_DRY_RUN") == "true")
+    ph = sub.add_parser("push-history")
+    ph.add_argument("--log-file")
+    ph.add_argument("--dry-run", action="store_true", default=os.environ.get("SATTRACK_DRY_RUN") == "true")
     sub.add_parser("seed")
     args = p.parse_args()
-    return {"pull": cmd_pull, "push": cmd_push, "seed": cmd_seed}[args.cmd](args)
+    return {"pull": cmd_pull, "push": cmd_push, "push-history": cmd_push_history, "seed": cmd_seed}[args.cmd](args)
 
 
 if __name__ == "__main__":
