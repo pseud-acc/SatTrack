@@ -2185,6 +2185,29 @@ have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% 
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
+## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
+**Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
+superseded. Record: [D-104](decisions/D-104-orbit-history-reentered-objects.md). Roadmap 7.3; D-102 decision 3.
+
+**Decision.** Owner, 17 Dec 2026: "Yes, PR + local run", "Yes, after I see the summary" (upload), "Second SatChecker
+fetch now". (1) A second backfill run re-reads the stored copy of Space-Track's yearly files with
+`--complement-of` the 27 Nov 2026 landing: every non-analyst object not in orbit then. No download, no Space-Track
+request; same checks, terms and credit as D-087. (2) A second SatChecker fetch, D-096's rules unchanged, for the 1,147
+objects GCAT dates as ending in 2026 that were not in the first fetch. D-096's credit and its "dropped once
+Space-Track's 2026 yearly file is loaded" stand. (3) Upload create-only after the owner sees the summary.
+
+**Why.** Orbit history (D-102) is wanted for re-entered objects at launch; the stored copy already holds them.
+
+**Rejected.** `--all-objects` (would write the 164.5 million rows already kept again); waiting for Space-Track's 2026
+file for the 2026 re-entries (owner's choice).
+
+**Consequences.** The store covers every catalogued, non-analyst object in the yearly files. SatChecker holds only what
+it polled, so early-2026 re-entries may have few sets.
+
+**Evidence.** Run locally 17 Dec 2026, nothing uploaded. Complement backfill: 49,570,992 rows, 36,509 objects, 802
+files, 3.68 GB, none of its objects in the 13 Dec run. SatChecker: 1,147 objects fetched in 1,147 calls (no retries,
+none failed); 318,520 rows for 1,114 objects, 11 files, 23.7 MB, none of its objects in the 16 Dec fill.
+
 ## D-105 The List tab on AG Grid Community, with an export sheet and phone cards
 **Status:** Proposed, 2026-12-17 (built in roadmap 2.4 to the owner's 13 Dec 2026 picks: export B "as a sheet", phone
 cards). Amends D-063. **Component:** the tracker's List tab (`viz_table.py`, `callback_table.py`,
