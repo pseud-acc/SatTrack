@@ -136,6 +136,8 @@ register_download_route(server, get_app_data)
 # After every callback is registered: the CSP hashes cover the clientside callbacks' inline scripts.
 from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
+from app.core.lazy_grid import install as load_grid_on_demand  # noqa: E402
+load_grid_on_demand(app)   # the List tab's grid script only when the tab opens (D-105)
 
 # A page per object (roadmap 5.4, D-062): GET /satellite/<SATCAT number>, written in full by the server so search
 # engines and link previews can read it; plus /sitemap.xml and /robots.txt

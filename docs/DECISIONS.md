@@ -2208,8 +2208,11 @@ globe.
 format without the notes).
 
 **Consequences.** D-063's format gains two optional layouts and a new file name; the rules live in Python and
-JavaScript (an E2E test compares the file with the grid); every page loads ~315 KB more gzip script; 0.41 MB more per
-worker; `dash_table` is no longer used.
+JavaScript (an E2E test compares the file with the grid); 0.41 MB more per worker; `dash_table` is no longer used.
+**18 Dec 2026, owner:** the operator is searched too; yes to the file name with the time and to "As shown"; "Whole
+list" keeps the objects without a position and the sheet says how many; the grid's script loads only when the List
+tab opens (`app/core/lazy_grid.py`: taken out of every page, added by a clientside callback; rows through a store, so
+no callback names the grid), about 323 KB less script on the home and Events pages, CSP unchanged.
 
 **Evidence.** 17 Dec 2026 snapshot (32,648 objects): 16,583 rows in the grid; headless Chromium at 1366/390/360 px
 with no console or CSP errors; bundle 1,174 KB (315 KB gzip), Enterprise chunk never requested. Not measured on the

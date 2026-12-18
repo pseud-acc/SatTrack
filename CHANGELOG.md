@@ -65,17 +65,22 @@ lets you choose exactly what goes in the file.
 - Column filters on the List tab: pick types, statuses or orbit classes; type part of an owner's or constellation's
   name; or set a range of heights, latitudes, longitudes or launch years. Active filters show as chips above the list,
   each with a remove button, and Clear all.
-- A search box for the list (name, NORAD id, owner or constellation), and a menu with Columns… (latitude and longitude
-  can be shown), Row height and Copy the citation.
+- A search box for the list (name, NORAD id, owner, operator or constellation), and a menu with Columns… (operator,
+  latitude and longitude can be shown), Row height and Copy the citation.
 - An Export sheet: download the rows as filtered or the whole list, with the columns shown or every field, after a
-  preview of the file's first lines and its notes.
+  preview of the file's first lines and its notes. "As shown" files hold the list's columns as you see them, heights
+  and positions included, at the time the list placed the objects. "Whole list" also holds the few objects whose
+  position can't be worked out right now, and the sheet says how many.
 - Clicking a row (or tapping a card on a phone) opens that object on the globe with its card.
 - On phones, the list shows one card per object, with Sort… in the menu, so nothing scrolls sideways.
 
 ### Changed
 
 - The list scrolls through every object instead of 20 per page, with the constellation and launch date as columns.
-- Downloaded files are named with the time as well as the date, e.g. `sattrack-objects-2026-12-17-1432utc.csv`.
+- Downloaded files are named with the time as well as the date, e.g. `sattrack-objects-2026-12-17-1432utc.csv`, so
+  two downloads on the same day no longer share a name. Scripts that expect the old name need updating.
+- The list's table software loads only when you open the List tab, so the home page and the other pages load about
+  320 KB less than they would with it on every page.
 
 ## [2.5.1] - 2026-12-16
 

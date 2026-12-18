@@ -13,22 +13,22 @@ import pytest
 from app.core import list_view
 
 ROWS = [
-    # id, name, type, status, orbit, alt, owner, cons, launch, lat, lon, shape
-    (25544, "ISS (ZARYA)", "Payload", "Active", "LEO", 418, "Multinational (ISS partners)", None, "1998-11-20", 51.32, -12.41, None),
-    (59102, "STARLINK-31094", "Payload", "Active", "LEO", 478, "United States", "Starlink", "2024-03-10", -33.87, 151.21, None),
-    (56208, "ONEWEB-0612", "Payload", "Active", "LEO", 1198, "United Kingdom", "OneWeb", "2023-03-09", 72.05, -179.62, None),
-    (28163, "MOLNIYA 1-93", "Payload", "Inactive", "MEO", 20480, "Russia", None, "2004", 63.1, 61.7, "Highly elliptical"),
-    (31141, "FENGYUN 1C DEB", "Debris", None, "LEO", 846, "China", None, None, -5.9, 179.88, None),
-    (61720, "INTELSAT 33E DEB", "Debris", None, "GEO", None, "United States", None, "2016-08", math.nan, math.nan, None),
+    # id, name, type, status, orbit, alt, owner, cons, op, launch, lat, lon, shape
+    (25544, "ISS (ZARYA)", "Payload", "Active", "LEO", 418, "Multinational (ISS partners)", None, "NASA/Roscosmos", "1998-11-20", 51.32, -12.41, None),
+    (59102, "STARLINK-31094", "Payload", "Active", "LEO", 478, "United States", "Starlink", "SpaceX", "2024-03-10", -33.87, 151.21, None),
+    (56208, "ONEWEB-0612", "Payload", "Active", "LEO", 1198, "United Kingdom", "OneWeb", "OneWeb Ltd", "2023-03-09", 72.05, -179.62, None),
+    (28163, "MOLNIYA 1-93", "Payload", "Inactive", "MEO", 20480, "Russia", None, None, "2004", 63.1, 61.7, "Highly elliptical"),
+    (31141, "FENGYUN 1C DEB", "Debris", None, "LEO", 846, "China", None, None, None, -5.9, 179.88, None),
+    (61720, "INTELSAT 33E DEB", "Debris", None, "GEO", None, "United States", None, "Intelsat SA", "2016-08", math.nan, math.nan, None),
 ]
-COLS = ["id", "name", "type", "status", "orbit", "alt", "owner", "cons", "launch", "lat", "lon", "shape"]
+COLS = ["id", "name", "type", "status", "orbit", "alt", "owner", "cons", "op", "launch", "lat", "lon", "shape"]
 
 
 @pytest.fixture
 def frame():
     f = pd.DataFrame(ROWS, columns=COLS)
     f["alt"] = f["alt"].astype(object).where(f["alt"].notna(), None)
-    for c in ("status", "cons", "launch", "shape"):
+    for c in ("status", "cons", "op", "launch", "shape"):
         f[c] = f[c].astype(object).where(f[c].notna(), None)
     return f
 
@@ -43,6 +43,8 @@ def ids(frame, **state):
     ("2554", [25544]),                   # part of the NORAD id
     ("united", [59102, 56208, 61720]),   # the owner
     ("oneweb", [56208]),
+    ("spacex", [59102]),                 # the operator (owner, 18 Dec 2026)
+    ("intelsat sa", [61720]),            # the operator only: not in the name ("INTELSAT 33E DEB" has no " sa")
     ("zzz", []),
 ])
 def test_search(frame, q, want):
@@ -107,7 +109,7 @@ def test_the_filters_in_words():
         "cons": {"filterType": "contains", "text": " "},                 # blank: not described
     }}
     assert list_view.describe_state(state) == [
-        'Search (name, NORAD id, owner or constellation) contains "iss"',
+        'Search (name, NORAD id, owner, operator or constellation) contains "iss"',
         "Orbit class is one of: LEO; – (none)",
         "Height (km) from 400",
         'Owner contains "France"',
@@ -128,10 +130,17 @@ def test_launch_day_follows_gcats_precision():
     assert all(isinstance(v, float) and math.isnan(v) for v in list(list_view.launch_dates([1], None)))
 
 
+def test_operator_names_come_from_object_detail():
+    details = [{"satcat_id": 1, "operator_name": "SpaceX"}, {"satcat_id": 2, "operator_name": ""},
+               {"satcat_id": 3}]
+    got = list(list_view.operator_names([3, 1, 2, 4], details))
+    assert [None if isinstance(v, float) else v for v in got] == [None, "SpaceX", None, None]
+
+
 def test_the_columns_match_the_owners_default_list():
     """Owner, 13 Dec 2026: Name, NORAD id, Type, Status, Orbit class, Height, Owner, Constellation, Launch date shown;
     latitude and longitude offered but hidden; Shape and the position time hidden."""
     assert [list_view.LABELS[k] for k in list_view.DEFAULT_SHOWN] == [
         "Name", "NORAD id", "Type", "Status", "Orbit class", "Height (km)", "Owner", "Constellation", "Launch date"]
     hidden = [k for k in list_view.KEYS if k not in list_view.DEFAULT_SHOWN]
-    assert hidden == ["lat", "lon", "shape", "time"]
+    assert hidden == ["op", "lat", "lon", "shape", "time"]   # Operator: offered and searched, hidden at first

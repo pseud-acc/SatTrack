@@ -482,9 +482,9 @@ ALL_TYPES = {TYPES: EVERY_TYPE, STATUS: "All"}
 
 
 def list_rows(callbacks, values):
-    status, out = callbacks.call("satellite-list", TYPES, **{"sat-viz-tabs.active_tab": "tbl-viz", **values})
+    status, out = callbacks.call("list-rows", TYPES, **{"sat-viz-tabs.active_tab": "tbl-viz", **values})
     assert status == 200
-    return out["satellite-list.rowData"], out["list-download-time.value"], out["list-download-spec.value"]
+    return out["list-rows.data"], out["list-download-time.value"], out["list-download-spec.value"]
 
 
 def post_list(client, spec_json, state, when, url=URL):
@@ -511,7 +511,8 @@ def test_as_filtered_as_shown_holds_the_shown_columns_as_the_list_shows_them(cli
     shown = ["name", "id", "type", "alt", "lat", "lon", "time", "launch", "shape", "cons"]
     state = {"search": "  DEB ", "filters": {}, "columns": shown, "rows": "filtered"}
     want = {r["id"]: r for r in rows if "deb" in r["name"].lower() or "deb" in str(r["id"])
-            or "deb" in (r["owner"] or "").lower() or "deb" in (r["cons"] or "").lower()}
+            or "deb" in (r["owner"] or "").lower() or "deb" in (r["op"] or "").lower()
+            or "deb" in (r["cons"] or "").lower()}
     assert want
     response = post_list(client, spec, state, when)
     assert response.status_code == 200
@@ -530,7 +531,7 @@ def test_as_filtered_as_shown_holds_the_shown_columns_as_the_list_shows_them(cli
         assert row["launch_date"] == (shown_row["launch"] or "")
         assert row["flag_highly_elliptical"] == str(int(rec["flag_highly_elliptical"]))
     text = "\n".join(notes)
-    assert "List tab: Search (name, NORAD id, owner or constellation) contains 'DEB'" in text   # note_line: " to '
+    assert "List tab: Search (name, NORAD id, owner, operator or constellation) contains 'DEB'" in text   # note_line: " to '
     assert "alt_km, lat_deg, lon_deg: computed by SatTrack (SGP4" in text and "launch_date: the day of GCAT" in text
     assert "USSPACECOM via Space-Track.org" in text and list_download.CAUTION in text
 

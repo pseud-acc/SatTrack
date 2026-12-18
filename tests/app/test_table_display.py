@@ -103,7 +103,8 @@ def test_list_objects_places_at_a_given_time_and_can_keep_the_unplaceable(object
 def frame(**overrides):
     row = {"object_name": "ALPHA", "object_id": "2020-001A", "object_type": "PAYLOAD", "satcat_id": 45001,
            "operational_status": "Active", "orbit_class": "LEO", "flag_highly_elliptical": 0, "launch_year": 2020,
-           "owner_country": "France", "satellite_constellation_name": "Starlink", "launch_date": "2020-01-07",
+           "owner_country": "France", "satellite_constellation_name": "Starlink", "operator_name": "SpaceX",
+           "launch_date": "2020-01-07",
            "lat": 12.3456, "lon": -45.6789, "alt": 549.6}
     return {**row, **overrides}
 
@@ -112,14 +113,14 @@ def test_list_rows_fields_labels_and_rounding():
     rows = row_data(frame_from(pd.DataFrame([
         frame(),
         frame(object_name="ZETA DEB", object_type="DEBRIS", satcat_id=45003, operational_status=None, launch_year=None,
-              owner_country=None, satellite_constellation_name=None, launch_date=None),
+              owner_country=None, satellite_constellation_name=None, operator_name=None, launch_date=None),
         frame(object_name="TBA - TO BE ASSIGNED", object_id="2026-090C", object_type="ROCKET BODY", satcat_id=45002),
         frame(object_name="TBA - TO BE ASSIGNED", object_id=None, object_type="UNKNOWN", satcat_id=45004,
               orbit_class="MEO", flag_highly_elliptical=1),
     ])))
     assert [list(r) for r in rows] == [list(ROW_KEYS)] * 4
-    assert list(ROW_KEYS) == ["name", "id", "type", "status", "orbit", "alt", "owner", "cons", "launch", "lat", "lon",
-                              "shape"]
+    assert list(ROW_KEYS) == ["name", "id", "type", "status", "orbit", "alt", "owner", "cons", "op", "launch", "lat",
+                              "lon", "shape"]
     assert [r["name"] for r in rows] == ["ALPHA", "Not yet named (2026-090C)", "Not yet named (?)", "ZETA DEB"]   # sorted
     assert [r["type"] for r in rows] == ["Payload", "Rocket body", "UNKNOWN", "Debris"]
     # the shape only when it applies (D-067; owner, 30 Nov 2026: "Show only when it applies")
@@ -128,4 +129,5 @@ def test_list_rows_fields_labels_and_rounding():
     first, debris = rows[0], rows[3]
     assert (first["lat"], first["lon"], first["alt"]) == (12.35, -45.68, 550)
     assert first["id"] == 45001 and first["cons"] == "Starlink" and first["launch"] == "2020-01-07"
+    assert first["op"] == "SpaceX" and debris["op"] is None
     assert debris["status"] is None and debris["owner"] is None and debris["cons"] is None and debris["launch"] is None

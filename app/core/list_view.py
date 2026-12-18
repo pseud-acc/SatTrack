@@ -4,8 +4,8 @@ The grid (AG Grid Community, `viz_table.py`) and the download (`list_download.py
 and the browser (`assets/14_list.js`) and this module filter them by the same rules, so "As filtered" in the export
 sheet writes exactly the rows the list shows:
 
-- Search: the text, trimmed and in lower case, is part of the name (as shown), the NORAD id, the owner or the
-  constellation.
+- Search: the text, trimmed and in lower case, is part of the name (as shown), the NORAD id, the owner, the operator
+  or the constellation (owner, 18 Dec 2026: add the operator).
 - A text column filter ("Contains"): the text, trimmed and in lower case, is part of the cell's text.
 - A category column filter ("Show (any of)"): the cell's value is one of those picked; null is a value ("–").
 - A number column filter (From / To): the cell's value as shown (height in whole km, latitude and longitude to two
@@ -31,8 +31,8 @@ SHAPE_LABEL = "Highly elliptical"   # D-067: named only when it applies
 
 # The columns, in the grid's order: key (the row field), label, the field name in the file, kind, shown at first.
 # Owner's default columns (13 Dec 2026): Name, NORAD id, Type, Status, Orbit class, Height, Owner, Constellation,
-# Launch date. Latitude and longitude are offered but hidden (the owner's list wins over the mock); Shape and the
-# position time are hidden.
+# Launch date. Latitude and longitude are offered but hidden (the owner's list wins over the mock); Operator (searched,
+# owner 18 Dec 2026), Shape and the position time are hidden.
 COLUMNS = (
     ("name", "Name", "object_name", "text", True),
     ("id", "NORAD id", "satcat_id", "num", True),
@@ -42,6 +42,7 @@ COLUMNS = (
     ("alt", "Height (km)", "alt_km", "num", True),
     ("owner", "Owner", "owner_country", "text", True),
     ("cons", "Constellation", "satellite_constellation_name", "text", True),
+    ("op", "Operator", "operator_name", "text", False),
     ("launch", "Launch date", "launch_date", "date", True),
     ("lat", "Latitude", "lat_deg", "num", False),
     ("lon", "Longitude", "lon_deg", "num", False),
@@ -85,6 +86,13 @@ def launch_dates(satcat_ids, detail_records):
     return pd.Categorical([days.get(int(i)) for i in satcat_ids])
 
 
+def operator_names(satcat_ids, detail_records):
+    """Each object's operator (GCAT's operator_name, from object_detail), in the order of `satcat_ids`, as a category;
+    all empty without object_detail."""
+    names = {r["satcat_id"]: r.get("operator_name") or None for r in detail_records or []}
+    return pd.Categorical([names.get(int(i)) for i in satcat_ids])
+
+
 def _none(series):
     return series.astype(object).where(series.notna(), None)
 
@@ -115,6 +123,7 @@ def frame_from(dff):
         "owner": dff["owner_country"],
         "cons": dff["satellite_constellation_name"].astype(object) if "satellite_constellation_name" in dff else None,
         "launch": dff["launch_date"].astype(object) if "launch_date" in dff else None,
+        "op": dff["operator_name"].astype(object) if "operator_name" in dff else None,
         "lat": dff["lat"].round(2),
         "lon": dff["lon"].round(2),
         "shape": dff["flag_highly_elliptical"].eq(1).map({True: SHAPE_LABEL, False: None}),
@@ -202,6 +211,7 @@ def apply_state(frame, state):
         keep &= (_lower(frame["name"]).str.contains(q, regex=False)
                  | frame["id"].astype(str).str.contains(q, regex=False)
                  | _lower(frame["owner"]).str.contains(q, regex=False)
+                 | _lower(frame["op"]).str.contains(q, regex=False)
                  | _lower(frame["cons"]).str.contains(q, regex=False))
     for key, model in state.get("filters", {}).items():
         if not _active(key, model):
@@ -225,7 +235,7 @@ def describe_state(state):
     """The list's search and filters in words, one line each (for the file's notes); [] when none is active."""
     lines = []
     if state.get("search", "").strip():
-        lines.append(f'Search (name, NORAD id, owner or constellation) contains "{state["search"].strip()}"')
+        lines.append(f'Search (name, NORAD id, owner, operator or constellation) contains "{state["search"].strip()}"')
     for key in KEYS:
         model = state.get("filters", {}).get(key)
         if not model or not _active(key, model):

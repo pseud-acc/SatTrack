@@ -47,7 +47,8 @@ def low(v):
 
 
 def search_pass(r, q):
-    return q in low(r["name"]) or q in str(r["id"]) or q in low(r["owner"]) or q in low(r["cons"])
+    return (q in low(r["name"]) or q in str(r["id"]) or q in low(r["owner"]) or q in low(r["op"])
+            or q in low(r["cons"]))
 
 
 def open_filter(page, col):
@@ -70,7 +71,7 @@ def test_search_column_filters_chips_and_clear_all(page, base_url):
     rows = page.evaluate(ALL_ROWS)
     total = len(rows)
     expect(page.locator(COUNT)).to_have_text(f"{total:,} of {total:,} objects")
-    # the search: name, NORAD id, owner or constellation, trimmed, any case
+    # the search: name, NORAD id, owner, operator or constellation, trimmed, any case
     page.locator("#list-search").fill("  DEB ")
     step = [r for r in rows if search_pass(r, "deb")]
     assert 0 < len(step) < total
@@ -324,3 +325,122 @@ def test_phone_cards_sort_and_bottom_sheet(browser, base_url, width):
         assert errors == []
     finally:
         context.close()
+
+
+def test_the_search_finds_an_operator(page, base_url):
+    """Owner, 18 Dec 2026: the operator is searched too. A word found only in some object's operator (not in its name,
+    NORAD id, owner or constellation) brings that object up."""
+    tracker_list(page, base_url)
+    rows = page.evaluate(ALL_ROWS)
+    word = None
+    for r in rows:
+        for w in low(r["op"]).replace("/", " ").split():
+            if len(w) >= 4 and not (w in low(r["name"]) or w in low(r["owner"]) or w in low(r["cons"])):
+                word = w
+                break
+        if word:
+            break
+    assert word, "the sample has an operator word found nowhere else in its row"
+    page.locator("#list-search").fill(word.upper())
+    want = [r["id"] for r in rows if search_pass(r, word)]
+    assert any(word in low(r["op"]) and word not in low(r["name"]) for r in rows if r["id"] in want)
+    expect_shown(page, want)
+    assert page.errors == []
+
+
+HINTS = ["Name, NORAD id, owner, operator", "Name, ID, owner, operator", "Search the list"]
+FITS = """() => {
+    const i = document.getElementById('list-search'), cs = getComputedStyle(i);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const room = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return {placeholder: ctx.measureText(i.placeholder).width, typed: ctx.measureText(i.value).width, room,
+            text: i.placeholder};
+}"""
+
+
+@pytest.mark.parametrize("width", [1366, 390, 360])
+def test_the_search_box_shows_its_words_whole(browser, base_url, width):
+    """Owner, 18 Dec 2026: no cut-off words in the search box. Its placeholder, and a typical search, fit inside the
+    box (beside the search icon and the clear button) at a laptop and two phone widths."""
+    context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=width < 700,
+                                  is_mobile=width < 700)
+    page = context.new_page()
+    try:
+        open_tracker(page, base_url)
+        open_list(page)
+        page.evaluate("document.fonts.ready")
+        got = page.evaluate(FITS)
+        # the longest hint that fits whole: every field on a laptop, a shorter one where the box is narrower
+        assert got["text"] in HINTS and got["placeholder"] <= got["room"], got
+        if width >= 1000:
+            assert got["text"] == HINTS[0]
+        longer = HINTS[:HINTS.index(got["text"])]
+        assert all(page.evaluate(f"t => {{ const c = document.createElement('canvas').getContext('2d'); "
+                                 f"const s = getComputedStyle(document.getElementById('list-search')); "
+                                 f"c.font = `${{s.fontStyle}} ${{s.fontWeight}} ${{s.fontSize}} ${{s.fontFamily}}`; "
+                                 f"return c.measureText(t).width; }}", t) > got["room"] for t in longer)
+        page.locator("#list-search").fill("INTELSAT 33E DEB")
+        got = page.evaluate(FITS)
+        assert got["typed"] <= got["room"], got
+        assert page.locator(".st-lg-search").get_attribute("title") == \
+            "Searches the name, NORAD id, owner, operator and constellation"
+    finally:
+        context.close()
+
+
+def test_whole_list_says_how_many_objects_have_no_position(page, base_url):
+    """Owner, 18 Dec 2026: "Whole list" keeps the objects SGP4 can't place now, and the sheet says how many: the
+    panel's count less the grid's rows, from the data."""
+    tracker_list(page, base_url)
+    total = len(page.evaluate(ALL_ROWS))
+    page.locator("#list-export-open").click()
+    whole = int(page.locator("#list-whole").input_value())
+    unplaced = int(page.locator("#list-unplaced").input_value())
+    assert unplaced == whole - total
+    note = page.locator("#list-unplaced-note")
+    if unplaced:
+        expect(note).to_be_visible()
+        word = "object" if unplaced == 1 else "objects"
+        expect(note).to_have_text(re.compile(rf"^Whole list includes {unplaced:,} {word} without a current position"))
+    else:
+        expect(note).to_be_hidden()
+    page.evaluate("v => { document.getElementById('list-unplaced').value = v; }", "32")   # the wording for many
+    page.locator('#list-sheet [data-seg="rows"][data-v="all"]').click()
+    expect(note).to_have_text("Whole list includes 32 objects without a current position (not in the list; their "
+                              "position columns are empty).")
+    page.evaluate("v => { document.getElementById('list-unplaced').value = v; }", "1")
+    page.locator('#list-sheet [data-seg="rows"][data-v="filtered"]').click()
+    expect(note).to_have_text("Whole list includes 1 object without a current position (not in the list; its "
+                              "position columns are empty).")
+    assert page.errors == []
+
+
+GRID_REQUESTS = "() => performance.getEntriesByType('resource').filter(e => e.name.includes('dash_ag_grid')).length"
+
+
+def test_the_grid_loads_only_when_the_list_opens(page, base_url):
+    """Owner, 18 Dec 2026: the grid's script only on the tracker, not on every page. The home page and the Events
+    page don't fetch it; the tracker fetches it only when the List tab opens; moving between pages (no reload) and
+    back still shows the list, and the CSP blocks nothing."""
+    for path in ("/", "/explore/reentries"):
+        page.goto(base_url + path, wait_until="networkidle")
+        assert page.evaluate(GRID_REQUESTS) == 0 and page.evaluate("typeof window.dash_ag_grid") == "undefined"
+        assert page.locator("meta[name='st-grid-script']").count() == 1
+    page.locator("#nav-viz").click()                           # to the tracker without a reload
+    page.wait_for_function("() => window.sattrackViewer && window.sattrackViewer.ready", timeout=TIMEOUT)
+    assert page.evaluate(GRID_REQUESTS) == 0                   # the globe: still no grid
+    open_list(page)
+    assert page.evaluate("typeof window.dash_ag_grid") == "object"
+    assert page.evaluate("performance.getEntriesByType('resource').filter(e => /dash_ag_grid\\.v.*\\.js/.test(e.name)).length") == 1
+    first = page.locator(COUNT).inner_text()
+    page.locator("#nav-home").click()                          # away and back, still without a reload
+    expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
+    page.locator("#nav-viz").click()
+    page.wait_for_function("() => window.sattrackViewer && window.sattrackViewer.ready", timeout=TIMEOUT)
+    open_list(page)
+    expect(page.locator(COUNT)).to_have_text(first)
+    page.locator("#list-search").fill("a")                    # the new grid is the one the list's tools drive
+    expect(page.locator(COUNT)).not_to_have_text(first, timeout=TIMEOUT)
+    assert page.evaluate("window.__cspViolations") == []
+    assert page.errors == []

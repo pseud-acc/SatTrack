@@ -18,6 +18,8 @@ from app.core import list_view
 from app.core.list_download import PREVIEW_ROUTE, ROUTE as DOWNLOAD_ROUTE
 from app.core.sources import CAUTION
 
+SEARCH_PLACEHOLDER = "Name, NORAD id, owner, operator"
+SEARCH_TITLE = "Searches the name, NORAD id, owner, operator and constellation"
 GRID_ID = "satellite-list"
 
 # The citation "Copy the citation" puts on the clipboard (the Sources page's credits, shortened, and the caution)
@@ -64,7 +66,7 @@ def column_defs():
         if key == "name":
             d.update(pinned="left", lockPinned=True, lockVisible=True, cellRenderer="StListName", initialSort="asc",
                      minWidth=200, flex=2, tooltipField="name")
-        elif key in ("owner", "cons"):
+        elif key in ("owner", "cons", "op"):
             d.update(tooltipField=key, flex=1.4, minWidth=130, cellClass="st-lg-trunc")
         elif key == "id":
             d.update(headerTooltip="NORAD id: the SATCAT number Space-Track gives each object", minWidth=100)
@@ -125,7 +127,9 @@ def create_export_sheet():
             dcc.Input(type="hidden", name="position_time", id="list-download-time", value=""),
             html.Div([
                 html.Div([html.P("Rows", className="st-lg-lab"),
-                          _seg("rows", [("filtered", "As filtered"), ("all", "Whole list")])]),
+                          _seg("rows", [("filtered", "As filtered"), ("all", "Whole list")]),
+                          # owner, 18 Dec 2026: keep them, and say so (the count comes from the data)
+                          html.P(id="list-unplaced-note", className="st-lg-fname", hidden=True)]),
                 html.Div([html.P("Columns", className="st-lg-lab"),
                           _seg("cols", [("shown", "As shown"), ("all", "Every field")])]),
                 html.P("“Whole list” is everything the Filter panel selects; “As filtered” also applies the list's "
@@ -154,12 +158,15 @@ def create_list_body():
             html.Span(className="st-lg-sp"),
             html.Label([
                 _icon("search"),
-                html.Span("Search this list", className="visually-hidden"),
-                dcc.Input(type="search", id="list-search", placeholder="Search name, NORAD id, owner",
+                html.Span("Search this list by name, NORAD id, owner, operator or constellation",
+                          className="visually-hidden"),
+                # short enough to show whole at 360 px (owner, 18 Dec 2026: no cut-off words); the label and the
+                # label's title name every field searched
+                dcc.Input(type="search", id="list-search", placeholder=SEARCH_PLACEHOLDER,
                           autoComplete="off", maxLength=100, debounce=False),
                 html.Button(_icon("x"), type="button", id="list-search-clear", className="clr", hidden=True,
                             **{"aria-label": "Clear search"}),
-            ], className="st-lg-search"),
+            ], className="st-lg-search", title=SEARCH_TITLE),
             html.Button([_icon("down"), "Export"], type="button", id="list-export-open", className="st-lg-btn",
                         **{"aria-haspopup": "dialog"}),
             html.Button(_icon("more"), type="button", id="list-more", className="st-lg-btn icon",
@@ -167,9 +174,16 @@ def create_list_body():
                         **{"aria-label": "More list options", "aria-expanded": "false", "data-cite": CITATION}),
         ], className="st-lg-tb", role="toolbar", **{"aria-label": "List tools"}),
         html.Div(id="list-chips", className="st-lg-chips", hidden=True, **{"aria-live": "polite"}),
-        html.Div(create_grid(), className="st-lg-gw"),
+        # the grid arrives once its script is loaded, the first time the tab opens (app/core/lazy_grid.py)
+        html.Div(html.Div(id="list-grid-slot", className="st-lg-slot",
+                          children=html.P("Loading the list…", className="st-lg-wait", role="status")),
+                 className="st-lg-gw"),
+        dcc.Store(id="list-grid-ready"),
+        dcc.Store(id="list-rows"),           # the grid's rows (assets/14_list.js puts them in the grid)
+        dcc.Store(id="list-rows-applied"),   # the browser's acknowledgement (a callback needs an output)
         html.Div(id="list-foot", className="st-lg-foot"),
         dcc.Input(type="hidden", id="list-whole", value=""),
+        dcc.Input(type="hidden", id="list-unplaced", value=""),
         html.Div(id="list-pop", className="st-lg-pop", hidden=True, role="dialog"),
         html.Div(id="list-scrim", className="st-lg-scrim", hidden=True),
         create_export_sheet(),

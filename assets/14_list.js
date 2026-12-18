@@ -22,7 +22,7 @@
   var ORBIT_ORDER = ["LEO", "MEO", "GSO", "GEO", "VHEO"];
   var TYPE_TOKEN = { "Payload": "--st-payload", "Rocket body": "--st-rocket", "Debris": "--st-debris" };
   // the columns the list can show, in order (app/core/list_view.py COLUMNS); Name is always shown
-  var DATA_COLS = ["name", "id", "type", "status", "orbit", "alt", "owner", "cons", "launch", "lat", "lon", "shape", "time"];
+  var DATA_COLS = ["name", "id", "type", "status", "orbit", "alt", "owner", "cons", "op", "launch", "lat", "lon", "shape", "time"];
   var DEFAULT_SHOWN = ["name", "id", "type", "status", "orbit", "alt", "owner", "cons", "launch"];
   var ICONS = {
     search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -68,7 +68,7 @@
   // ---- the list's rules (the same as app/core/list_view.py) -------------------------------------------------------
   function searchPass(d, q) {
     return lower(d.name).indexOf(q) >= 0 || String(d.id).indexOf(q) >= 0 || lower(d.owner).indexOf(q) >= 0 ||
-      lower(d.cons).indexOf(q) >= 0;
+      lower(d.op).indexOf(q) >= 0 || lower(d.cons).indexOf(q) >= 0;   // the operator too (owner, 18 Dec 2026)
   }
   function rangeValue(key, v) {
     if (v === null || v === undefined || v === "") return null;
@@ -234,8 +234,23 @@
       else inp.value = text;
     }
     var clr = $("list-search-clear"); if (clr) clr.hidden = !text;
+    var box = inp && inp.closest(".st-lg-search"); if (box) box.classList.toggle("has-text", !!text);
     if (S.api) S.api.onFilterChanged();
   }
+  // The search box's hint: the longest that fits whole in the box as it is now (owner, 18 Dec 2026: no cut-off
+  // words); the box's title and label always name every field searched.
+  var HINTS = ["Name, NORAD id, owner, operator", "Name, ID, owner, operator", "Search the list"];
+  function fitHint() {
+    var inp = $("list-search"); if (!inp || !inp.clientWidth) return;
+    var cs = getComputedStyle(inp), ctx = fitHint.ctx || (fitHint.ctx = document.createElement("canvas").getContext("2d"));
+    ctx.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    var room = inp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var hint = HINTS.find(function (t) { return ctx.measureText(t).width <= room; }) || HINTS[HINTS.length - 1];
+    if (inp.placeholder !== hint) inp.placeholder = hint;
+  }
+  S.fitHint = fitHint;
+  window.addEventListener("resize", fitHint);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHint);
   function refresh() {
     var api = S.api; if (!api) return;
     var n = api.getDisplayedRowCount(), count = $("list-count");
@@ -360,6 +375,14 @@
     var set = function (id, t) { var e = $(id); if (e) e.textContent = t; };
     set("list-rows-filtered-n", shown.toLocaleString("en-GB") + " rows");
     set("list-rows-all-n", whole.toLocaleString("en-GB") + " rows");
+    var unplaced = Number(($("list-unplaced") || {}).value || 0), note = $("list-unplaced-note");
+    if (note) {   // owner, 18 Dec 2026: "Whole list" keeps the objects without a position, and says so
+      var one = unplaced === 1;
+      note.textContent = unplaced > 0 ? "Whole list includes " + unplaced.toLocaleString("en-GB") +
+        (one ? " object" : " objects") + " without a current position (not in the list; " +
+        (one ? "its" : "their") + " position columns are empty)." : "";
+      note.hidden = !(unplaced > 0);
+    }
     set("list-cols-shown-n", S.vis.length + " columns");
     set("list-cols-all-n", "every field");
     document.querySelectorAll("#list-sheet [data-seg]").forEach(function (b) {
@@ -448,14 +471,26 @@
     });
     var mq = window.matchMedia(PHONE);
     setPhone(mq.matches);
-    mq.addEventListener("change", function (e) { setPhone(e.matches); });
-    count(); refresh();
+    if (!S.mqBound) { S.mqBound = true; mq.addEventListener("change", function (e) { setPhone(e.matches); }); }
+    if (S.rows_ !== undefined) api.setGridOption("rowData", S.rows_);
+    count(); refresh(); fitHint();
   }
+  // The rows come from the server through a store (list-rows), not as a grid prop, so the page's callbacks never
+  // name the grid, which only exists once its script has loaded (app/core/lazy_grid.py). Kept for a grid placed later.
+  S.setRows = function (rows) {
+    S.rows_ = rows || [];
+    if (S.api && !S.api.isDestroyed()) S.api.setGridOption("rowData", S.rows_);
+  };
   function connect() {
-    if (S.connecting) return true;
-    if (!$(GRID) || !window.dash_ag_grid || !window.dash_ag_grid.getApiAsync) return false;
+    var el = $(GRID);
+    if (!el || !window.dash_ag_grid || !window.dash_ag_grid.getApiAsync) return false;
+    if (S.connecting && S.gridEl === el) return true;
+    S.gridEl = el;   // a new grid (the tracker drawn again after another page): connect to it
     S.connecting = true;
-    window.dash_ag_grid.getApiAsync(GRID).then(setup, function () { S.connecting = false; setTimeout(connect, 500); });
+    var retry = function (ms) { S.connecting = false; S.gridEl = null; setTimeout(connect, ms); };
+    window.dash_ag_grid.getApiAsync(GRID).then(function (api) {
+      if (api.isDestroyed()) retry(200); else setup(api);   // the old grid's, not yet forgotten
+    }, function () { retry(500); });
     return true;
   }
 
@@ -499,7 +534,11 @@
   // Dash draws the page after this file runs: wait for the grid, draw the icons
   var obs = new MutationObserver(function () {
     icons();
-    if (!S.api && $(GRID) && connect()) { /* connecting */ }
+    // a grid not yet connected, or a new one (the tracker drawn again after another page, without a reload)
+    var el = $(GRID);
+    if (el && (!S.api || S.gridEl !== el)) connect();
+    var inp = $("list-search");
+    if (inp && inp !== S.searchEl && inp.clientWidth) { S.searchEl = inp; fitHint(); }
   });
   function start() { obs.observe(document.body, { childList: true, subtree: true }); icons(); connect(); }
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);

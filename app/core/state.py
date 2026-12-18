@@ -32,7 +32,7 @@ import threading
 sys.path.append("../../")
 # user config
 # helper scripts
-from app.core.list_view import launch_dates
+from app.core.list_view import launch_dates, operator_names
 from app.helper.helper__app_data import create_data_filters, group_options
 from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
@@ -256,6 +256,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The list's Launch date column (D-105): the day of GCAT's launch_datetime, kept as a category (a few thousand
     # launches among ~33k objects), so it costs well under a megabyte per worker
     objects_df["launch_date"] = launch_dates(objects_df["satcat_id"], detail_records)
+    # ... and its Operator column, searched too (owner, 18 Dec 2026): GCAT's operator_name, also a category
+    objects_df["operator_name"] = operator_names(objects_df["satcat_id"], detail_records)
     objects_df["satellite_constellation_name"] = objects_df["satellite_constellation_name"].astype("category")
     summary = build_summary(objects_doc["records"], detail_records)
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if

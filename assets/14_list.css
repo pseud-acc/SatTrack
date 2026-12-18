@@ -13,11 +13,12 @@
 .st-lg-sp { flex: 1 1 0; }
 .st-lg-count { color: var(--st-muted); white-space: nowrap; }
 .st-lg-count b { color: var(--st-fg); font-weight: 600; }
-.st-lg-search { position: relative; display: flex; align-items: center; flex: 0 1 290px; min-width: 0; margin: 0; }
+.st-lg-search { position: relative; display: flex; align-items: center; flex: 0 1 320px; min-width: 0; margin: 0; }
 .st-lg-search > .st-lg-ico { position: absolute; z-index: 2; left: 9px; color: var(--st-muted); pointer-events: none; }
 .st-lg-search .dash-input-container { flex: 1; min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
-.st-lg-search input { width: 100%; height: 34px; padding: 0 30px 0 32px; background: var(--st-raised); border: 1px solid var(--st-control); border-radius: var(--st-r); }
+.st-lg-search input { width: 100%; height: 34px; padding: 0 8px 0 32px; background: var(--st-raised); border: 1px solid var(--st-control); border-radius: var(--st-r); }
 .st-lg-search input::placeholder { color: var(--st-muted); }
+.st-lg-search.has-text input { padding-right: 30px; }   /* room for the clear button only when it shows */
 .st-lg-search input::-webkit-search-cancel-button { display: none; }
 .st-lg-search .clr { position: absolute; z-index: 2; right: 2px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: none; color: var(--st-muted); cursor: pointer; border-radius: 4px; }
 .st-lg-search .clr[hidden] { display: none; }
@@ -39,6 +40,8 @@
 
 /* the grid */
 .st-lg-gw { flex: 1; min-height: 0; }
+.st-lg-slot { height: 100%; }
+.st-lg-wait { margin: 0; padding: 24px 16px; color: var(--st-muted); }
 .st-lg-grid .ag-row { cursor: pointer; }
 .st-lg-name { font-weight: 600; }
 .st-lg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }

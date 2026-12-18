@@ -112,6 +112,8 @@ register_download_route(server, get_app_data)
 # Cesium viewer (roadmap 3.2), as in run_app.py
 from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
+from app.core.lazy_grid import install as load_grid_on_demand  # noqa: E402
+load_grid_on_demand(app)   # the List tab's grid script only when the tab opens (D-105)
 
 ## >>>>>>>> Define Page Routing <<<<<<<<<<<<
 

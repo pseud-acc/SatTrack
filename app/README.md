@@ -147,6 +147,7 @@ still runs, with the "map isn't available" message in place of the globe.
 | `../run_app_dev.py` | Local development server with hot reload |
 | `core/state.py` | Loads the data (S3 or local folder), builds filters and the list's rows, caches them (`get_app_data`) |
 | `core/list_view.py` | The List tab's columns, rows and its own rules (search, column filters), shared with the download (D-105); the browser half is `assets/14_list.js` |
+| `core/lazy_grid.py` | Takes dash-ag-grid's script out of every page; the List tab loads it when first opened (D-105) |
 | `layouts/` | Page layouts: `layout_home.py` (landing page, data sources), `layout_sat_visualisations.py` (tracker), `layout_passes.py` (the Passes page's host element), `layout_navbar.py` |
 | `../static/passes/` | The pass predictor (roadmap 7.1, D-081): `passes.js` (the page), `passes_core.js` (the calculations), `passes_worker.js` (the Web Worker), `passes.css`; `look.js` and `wmm.js` (Look now, D-083); loaded by `../assets/10_passes.js` |
 | `layouts/components/` | Tracker building blocks: `header.py` (title, credits, data age), `filter_sidebar.py` + `filters/`, `visualization_area.py` + `visualizations/` (Globe, Flat map and List tabs) |
@@ -167,7 +168,7 @@ still runs, with the "map isn't available" message in place of the globe.
 
 | Callback module | Inputs | Updates |
 |---|---|---|
-| `callback_table` | the `filter-spec` store, tab | the List tab's grid rows (AG Grid, D-105), the export sheet's spec, position time and whole-list count, the credits line |
+| `callback_table` | the `filter-spec` store, tab | the List tab's rows (a store the browser puts into the AG Grid, D-105), the export sheet's spec, position time, whole-list count and how many of those have no position, the credits line; loads the grid's script and places the grid when the tab first opens |
 | `callback_filters` | every panel control, chip remove buttons, Clear all, junk switch, toggles | the `filter-spec` store; the live count, type counts, hints, chips and "More filters" summaries (D-051); junk mode, chip removal and Clear all |
 | `callback_navbar` | URL, menu toggler | active link, collapsed menu |
 | `callback_viewer` | the `viewer-config` and `filter-spec` stores, the view tab | loads the viewer and hands it the spec; Globe or Flat map (clientside) |
