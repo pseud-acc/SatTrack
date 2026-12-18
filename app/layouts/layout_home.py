@@ -21,8 +21,8 @@ from dash import html, dcc
 from app.core.state import get_app_data
 
 TRACKER = "/sat_visualisation"
-QUICK_SATS = ((25544, "ISS"), (20580, "Hubble"), (48274, "Tiangong"))
-QUICK_GROUPS = (("constellation", "Starlink"),)
+QUICK_SATS = ((25544, "ISS", "stations"), (20580, "Hubble", "science"), (48274, "Tiangong", "module"))
+QUICK_GROUPS = (("constellation", "Starlink", "constellation"),)   # (filter, name, icon)
 TAGLINE = "See what’s up there, and what it’s doing."
 
 
@@ -31,16 +31,19 @@ def n(value):
 
 
 def quick_links(summary):
-    """The hero's "Go straight to" chips: well-known objects and groups, each only if the data holds it, so none can
-    lead nowhere. Objects open the tracker with the object selected (D-024); a group opens it filtered."""
+    """The hero's "Jump to" row: well-known objects and groups, each an icon and its name, each only if the data holds
+    it, so none can lead nowhere. Objects open the tracker with the object selected (D-024); a group opens it filtered.
+    A labelled row with icons, not loose pills (owner's pick Q3, 18 Dec 2026)."""
+    def chip(label, href, icon):
+        return html.A([html.Span(className=f"st-fp-qic st-fp-pic-{icon}", **{"aria-hidden": "true"}), label],
+                      href=href, className="st-fp-chip")
     present = {o["satcat_id"] for o in summary.get("well_known", [])}
-    chips = [html.A(label, href=f"{TRACKER}#v=1&sat={sid}", className="st-fp-chip") for sid, label in QUICK_SATS
-             if sid in present]
+    chips = [chip(label, f"{TRACKER}#v=1&sat={sid}", icon) for sid, label, icon in QUICK_SATS if sid in present]
     views = summary.get("views", {})
-    for key, name in QUICK_GROUPS:
+    for key, name, icon in QUICK_GROUPS:
         names = {e["name"] for e in views.get(key + "s", {}).get("entries", [])}
         if name in names:
-            chips.append(html.A(name, href=f"{TRACKER}?{key}={name}", className="st-fp-chip"))
+            chips.append(chip(name, f"{TRACKER}?{key}={name}", icon))
     return chips
 
 
@@ -97,8 +100,9 @@ def hero(data, events_href):
             # the promises, quietly (owner, 18 Dec 2026, option 4); "Open source" opens the licence on the About page
             html.P(["Free · ", html.A("Open source", href="/about", className="st-fp-promise-link"), " · Every figure sourced"],
                    className="st-fp-promise", id="home-promise"),
-            html.Div([html.Span("Go straight to", className="st-fp-qlab"), *chips], className="st-fp-quick",
-                     id="home-quick") if chips else None,
+            html.Nav([html.P("Jump to", className="st-fp-qlab", id="home-quick-label"),
+                      html.Div(chips, className="st-fp-qrow")], className="st-fp-quick", id="home-quick",
+                     **{"aria-labelledby": "home-quick-label"}) if chips else None,
         ], className="st-fp-copy"),
         globe(t),
     ], className="st-fp-hero")

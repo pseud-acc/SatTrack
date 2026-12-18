@@ -45,7 +45,9 @@ menu, and a dated "right now" reason to come back.
   **16,615** of them **working satellites**, followed live on one globe.", no wider than the search box (440 px), so
   the text column keeps clear of the Earth (a browser test checks the column against the Earth's projected disc at
   1366 and 1600 px). Under the buttons, quietly: "Free · Open source · Every figure sourced", "Open source" linking
-  to the licence on the About page. All dots one size: 2 px on a laptop, 1.6 px on a phone.
+  to the licence on the About page. Under it, "Jump to": a small label over a hairline, then ISS, Hubble, Tiangong
+  and Starlink as icon and name, close together (owner's pick Q3 of the quick-link options, 18 Dec 2026, replacing
+  the outlined pills, which read as loose buttons belonging to nothing). Each still shows only if the data holds it. All dots one size: 2 px on a laptop, 1.6 px on a phone.
 - **Full-bleed hero (owner, 18 Dec 2026):** "text and hero overlayed on the globe ... fully across the screen"; the
   boxed globe beside the text made a hard colour edge between the picture and the page. The globe now fills the hero
   edge to edge behind the text (the rest of the page keeps its 1120 px column). Soft scrims of the page's own colour,

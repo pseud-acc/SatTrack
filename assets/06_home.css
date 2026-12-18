@@ -105,10 +105,14 @@
 .st-fp-actions { display: flex; flex-wrap: wrap; gap: var(--st-3); }
 .st-fp-ghost { border-color: var(--st-control); color: var(--st-fg); }
 .st-fp-ghost:hover { background: var(--st-hover); border-color: var(--st-accent-hi); color: var(--st-fg); }
-.st-fp-quick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-2); font-size: var(--st-fs-sm); }
-.st-fp-qlab { color: var(--st-muted); margin-right: var(--st-1); }
-.st-fp-chip { padding: 3px 12px; border: 1px solid var(--st-control); border-radius: var(--st-r-pill); color: var(--st-fg); text-decoration: none; }
-.st-fp-chip:hover { border-color: var(--st-accent-hi); color: var(--st-fg); }
+/* "Jump to": a small label over a hairline, then icon and name for each, close together (owner's pick Q3, 18 Dec
+   2026: a labelled row, not loose pills; tighter than the mock) */
+.st-fp-quick { margin-top: var(--st-1); }
+.st-fp-qlab { margin: 0 0 6px; color: var(--st-muted); font-size: var(--st-fs-xs); letter-spacing: 0.08em; text-transform: uppercase; }
+.st-fp-qrow { display: flex; flex-wrap: wrap; column-gap: var(--st-4); row-gap: 2px; border-top: 1px solid var(--st-line); padding-top: 4px; }
+.st-fp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--st-fg); font-size: var(--st-fs-sm); text-decoration: none; }
+.st-fp-chip:hover { color: var(--st-accent-hi); }
+.st-fp-qic { flex: none; width: 18px; height: 18px; background: var(--st-accent-hi); -webkit-mask: var(--st-fp-pic) center / contain no-repeat; mask: var(--st-fp-pic) center / contain no-repeat; }
 
 /* the hero's search: the top bar's box (assets/13_topsearch.js), full width and always open */
 .st-homesearch.st-topsearch { position: relative; margin: 0; width: min(100%, 440px); order: 0; }
@@ -216,3 +220,4 @@
 .st-fp-pic-weather { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='17' r='6'/%3E%3Cpath d='M17 5v3M5 17h3M8.5 8.5l2 2M25.5 8.5l-2 2'/%3E%3Cpath d='M15 38h20a7 7 0 0 0 0-14 10 10 0 0 0-19 3 5.5 5.5 0 0 0-1 11z'/%3E%3C/svg%3E"); }
 .st-fp-pic-imaging { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='14' width='36' height='24' rx='4'/%3E%3Cpath d='M17 14l3-5h8l3 5'/%3E%3Ccircle cx='24' cy='26' r='7'/%3E%3C/svg%3E"); }
 .st-fp-pic-science { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 22l22-10 4 9-22 10z'/%3E%3Cpath d='M31 12l5-2 4 9-5 2'/%3E%3Cpath d='M20 28l-7 14M22 27l7 15'/%3E%3C/svg%3E"); }
+.st-fp-pic-module { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='16' y='16' width='16' height='16' rx='2'/%3E%3Cpath d='M6 20h10v8H6zM32 20h10v8H32zM24 6v10M24 32v10'/%3E%3C/svg%3E"); }
