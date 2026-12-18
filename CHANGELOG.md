@@ -43,7 +43,7 @@ next number, moves its heading above the one that just merged, sets the date, an
 
 **Pull requests that set no version** (`docs/`, `test/`, `chore/`, `refactor/`, and pipeline, infrastructure or CI
 work that visitors won't notice) add one line at the top of the [Maintenance](#maintenance) list at the end of this
-file: `- YYYY-MM-DD: what was done (#195 number)`, dated the day it merges, newest first. They add no version and no
+file: `- YYYY-MM-DD: what was done (#PR number)`, dated the day it merges, newest first. They add no version and no
 `## [x.y.z]` heading, and a Maintenance line never stands in for one. The version headings stay the visitor's list:
 anything that reads this file for "what's new" reads those and stops at Maintenance. Dependabot's own pull requests
 add no line; their commits on `main` are the record. If a pull request without a version turns out to change what
