@@ -302,3 +302,36 @@ def test_written_once(tmp_path):
     with pytest.raises(FileExistsError):
         sc.build(tmp_path / "raw", make_scope(tmp_path, [5]), [tmp_path / "st" / "x.parquet"], tmp_path / "out",
                  RUN_ID, log=lambda *_: None)
+
+
+# ------------------------------------------------------------------------------------------------- listed objects
+
+def test_a_list_of_norad_ids_scopes_the_fetch_and_the_build(tmp_path):
+    """D-104 (owner, 17 Dec 2026): the second fetch, for objects that came down in 2026 before the 27 Nov landing, takes
+    its objects from a text file. Blank lines and # comments are skipped; analyst objects stay out."""
+    ids = tmp_path / "reentered_2026.txt"
+    ids.write_text("# came down in 2026\n11\n\n5\n81036\n", encoding="utf-8")
+    assert sc.scope_objects(ids) == [5, 11]
+    clock = FakeClock()
+    http = FakeHTTP({5: [(200, body([]))], 11: [(200, body([]))]})
+    sc.fetch(ids, tmp_path / "raw", get=http, workers=1, throttle=sc.Throttle(1.0, clock=clock.clock,
+             sleep=clock.sleep), sleep=clock.sleep, log=lambda *_: None)
+    assert sorted(int(c[1]["id"]) for c in http.calls) == [5, 11]
+    raw = tmp_path / "raw2"
+    write_raw(raw, {5: body([rec(5, "100.50000000", "2026-04-10 12:00:00", "2026-04-10 16:00:00")]), 11: body([])})
+    rep = sc.build(raw, ids, [make_store(tmp_path, [(999, "2026-11-17 00:00:00")])], tmp_path / "out", RUN_ID,
+                   log=lambda *_: None)
+    assert rep["scope"]["mode"] == "objects listed" and rep["scope"]["objects"] == 3
+    assert rep["scope"]["analyst_objects_in_landing"] == 1 and rep["objects_in_scope_excluding_analyst"] == 2
+    assert [(r["NORAD_CAT_ID"], r["EPOCH"]) for r in read_all(tmp_path / "out")] == [(5, datetime(2026, 4, 10, 12))]
+
+
+def test_an_empty_or_bad_list_refuses(tmp_path):
+    empty = tmp_path / "empty.txt"
+    empty.write_text("# nothing\n\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no objects"):
+        sc.scope_objects(empty)
+    bad = tmp_path / "bad.txt"
+    bad.write_text("5\nISS\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        sc.scope_objects(bad)
