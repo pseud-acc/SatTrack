@@ -127,37 +127,24 @@ def cards(data, at, soon):
     return [c for c in (reentry_card(data, at, soon), close_pass_card(data, at)) if c]
 
 
-# ---- the home globe's points (owner, 17 Dec 2026: "Too many satellites so it obscures the earth") ----------------
-# Two variants for the owner to compare in the preview (?home=a, ?home=b; static/viewer/home_globe.js):
-#   A: the notable satellites, then a stable sample of the other working satellites, HOME_POINTS in all
-#   B: every working satellite, small and faint, with the notable ones a little larger and brighter (no ring: owner,
-#      17 Dec 2026, "why do some satellite dots have a white ring?")
-# "Notable" comes from the data's own groupings, never a hand-made list: the space stations (CelesTrak's stations
-# group, D-047: flag_space_station) and the members of a satellite system (CelesTrak's system groups, D-043:
-# satellite_system_names, e.g. GPS, Galileo, Copernicus Sentinels).
-HOME_POINTS = 2000
+# ---- the home globe's points (owner, 17 Dec 2026: "Too many satellites so it obscures the earth"; then, of the two
+# variants tried, "B": every working satellite, small and faint, with the notable ones a little larger and brighter;
+# no outline ring on any point, static/viewer/home_globe.js). "Notable" comes from the data's own groupings, never a
+# hand-made list: the space stations (CelesTrak's stations group, D-047: flag_space_station) and the members of a
+# satellite system (CelesTrak's system groups, D-043: satellite_system_names, e.g. GPS, Galileo, Copernicus Sentinels).
 # Low Earth orbit and the geosynchronous belt only (owner, 17 Dec 2026: "show only LEO and GEO/GSO -> MEO makes it
 # look messy"): the data's own orbit classes (D-067: by period, GCAT's edges and codes), and nothing highly elliptical.
 HOME_ORBITS = ["LEO", "GSO", "GEO"]
 
 
-def sample_rank(satcat_id):
-    """A stable pseudo-random rank for an object (Knuth's multiplicative hash of its catalogue number, mod 2^32): the
-    same objects are sampled every run and on every machine, spread across constellations in proportion to their size."""
-    return (int(satcat_id) * 2654435761) % 2**32
-
-
-def globe_selection(records, points=HOME_POINTS):
-    """{"notable": [ids], "sample": [ids], "points": points} for the home globe, over the working satellites (payloads
-    with status Active, as the tracker opens with) in HOME_ORBITS and not highly elliptical. notable: space stations and satellite-system
-    members, by catalogue number; sample: the others in sample_rank order, as many as fill `points` with the notable."""
-    working = [r for r in records if r.get("object_type") == "PAYLOAD" and r.get("operational_status") == "Active"
-               and r.get("orbit_class") in HOME_ORBITS and r.get("flag_highly_elliptical") != 1]
-    notable = sorted(r["satcat_id"] for r in working
-                     if r.get("flag_space_station") == 1 or r.get("satellite_system_names"))
-    chosen = set(notable)
-    rest = sorted((r["satcat_id"] for r in working if r["satcat_id"] not in chosen), key=lambda i: (sample_rank(i), i))
-    return {"notable": notable, "sample": rest[:max(0, points - len(notable))], "points": points}
+def globe_notable(records):
+    """The catalogue numbers, ascending, of the home globe's notable satellites: working satellites (payloads with
+    status Active, as the tracker opens with) in HOME_ORBITS, not highly elliptical, that are space stations or
+    members of a satellite system."""
+    return sorted(r["satcat_id"] for r in records
+                  if r.get("object_type") == "PAYLOAD" and r.get("operational_status") == "Active"
+                  and r.get("orbit_class") in HOME_ORBITS and r.get("flag_highly_elliptical") != 1
+                  and (r.get("flag_space_station") == 1 or r.get("satellite_system_names")))
 
 
 # ---- the "Explore by kind" picture tiles (owner, 17 Dec 2026, in place of "Browse all satellites") -----------------
@@ -168,7 +155,7 @@ def globe_selection(records, points=HOME_POINTS):
 PURPOSE_TILES = (
     ("navigation", "Navigation", ("Navigation",)),
     ("weather", "Weather", ("Meteorology (imaging)", "Meteorology (radio occultation)")),
-    ("imaging", "Earth pictures", ("Imaging (optical)", "Imaging (radar)")),
+    ("imaging", "Earth imaging", ("Imaging (optical)", "Imaging (radar)")),
     ("science", "Science", ("Scientific studies", "Earth observing science", "Astronomy")),
 )
 

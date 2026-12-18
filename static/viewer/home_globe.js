@@ -11,11 +11,10 @@
 // once begins one slow move in towards the sunlit side, the view passing the Moon on the way (one view holds all three
 // when they fit; revealPlan), then turns slowly. With reduced motion asked for, it stays on the first view, still.
 //
-// Points (owner, 17 Dec 2026: "Too many satellites so it obscures the earth"): two variants to compare, by URL
-// (?home=a, the default, or ?home=b). A: the notable satellites (space stations and satellite-system members, from the
-// data's CelesTrak groupings) and a stable sample of the others, 2,000 in all (app/core/home_now.py). B: every working
-// satellite, small and faint, the notable ones a little larger. Both show low Earth orbit and the geosynchronous belt
-// only (the spec in the config; owner, 17 Dec 2026: "MEO makes it look messy").
+// Points (owner, 17 Dec 2026: "Too many satellites so it obscures the earth", then variant "B" of the two tried): every
+// working satellite, small and faint, with the notable ones (space stations and satellite-system members, from the
+// data's CelesTrak groupings, app/core/home_now.py) a little larger and opaque; no outline ring on any point. Low Earth
+// orbit and the geosynchronous belt only (the spec in the config; owner, 17 Dec 2026: "MEO makes it look messy").
 //
 // It takes no input and has no controls: the link around it opens the tracker. It refreshes the positions every 2 s
 // while on screen and the tab is visible, and stops (worker ended, Cesium destroyed) once the page goes.
@@ -141,10 +140,8 @@ function revealPlan(C, s, m, wide) {
 
 export async function mount(root, config) {
   Object.assign(S, { ready: false, error: null, points: 0, notable: 0, frames: 0, software: false, renderer: null,
-                     variant: null, phase: "loading", shownAt: null, moonFramed: null, sunFramed: null, sky: null });
+                     phase: "loading", shownAt: null, moonFramed: null, sunFramed: null, sky: null });
   if (!hasWebGL()) { fail(root, "no WebGL"); return; }
-  const variant = new URLSearchParams(location.search).get("home") === "b" ? "b" : "a";
-  S.variant = variant;
   const still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const holder = root.querySelector(".st-fp-canvas");
   const worker = new Worker(config.worker, { type: "module" });
@@ -272,17 +269,15 @@ export async function mount(root, config) {
     const colour = C.Color.fromCssColorString(token("--st-payload", "#56B4E9"));
     const first = await ready;
     if (stopped) return;
-    const notable = new Set(config.notable || []), sample = new Set(config.sample || []);
+    const notable = new Set(config.notable || []);
     // smaller from the wide opening view, so the Earth itself shows among them
     const shrink = new C.NearFarScalar(2.5e7, 1.0, 4.0e7, 0.7);
     const drawn = [];   // [index in the dataset, point]
     for (let i = 0; i < ids.length; i++) {
       const isNotable = notable.has(ids[i]);
-      if (variant === "a" && !isNotable && !sample.has(ids[i])) continue;
-      // no outline ring on any point (owner, 17 Dec 2026: "why do some satellite dots have a white ring?"): in A every
-      // point is drawn alike; in B the notable ones are only a little larger and fully opaque among the faint rest
-      const style = variant === "a" ? { pixelSize: 2.5, color: colour.withAlpha(0.85), outlineWidth: 0 }
-        : isNotable ? { pixelSize: 3, color: colour, outlineWidth: 0 }
+      // no outline ring on any point (owner, 17 Dec 2026: "why do some satellite dots have a white ring?"): the notable
+      // ones are only a little larger and fully opaque among the faint rest
+      const style = isNotable ? { pixelSize: 3, color: colour, outlineWidth: 0 }
         : { pixelSize: 1.5, color: colour.withAlpha(0.35), outlineWidth: 0 };
       drawn.push([i, points.add({ show: false, scaleByDistance: shrink, ...style }), isNotable]);
     }

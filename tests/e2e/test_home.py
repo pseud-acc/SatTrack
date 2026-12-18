@@ -55,8 +55,7 @@ def active_payloads():
 
 def home_globe_objects():
     """What the home globe may draw (owner, 17 Dec 2026): working satellites in low Earth orbit or the geosynchronous
-    belt (orbit classes LEO, GSO, GEO, D-067), not highly elliptical. The sample holds fewer than variant A's 2,000, so
-    both variants draw all of them."""
+    belt (orbit classes LEO, GSO, GEO, D-067), not highly elliptical; all of them (owner's pick B, 18 Dec 2026)."""
     w = active_payloads()
     return w[w["orbit_class"].isin(["LEO", "GSO", "GEO"]) & (w["flag_highly_elliptical"] != 1)]
 
@@ -70,7 +69,7 @@ def test_the_globe_draws_the_trackers_opening_objects_and_opens_the_tracker(page
     n = len(home_globe_objects())
     assert len(active_payloads()) > n, "the sample has MEO satellites to leave out"
     assert 0.8 * n <= state["points"] <= n, (state["points"], n)
-    assert state["outlined"] == 0 and state["variant"] == "a"
+    assert state["outlined"] == 0
     page.wait_for_timeout(500)
     assert page.evaluate("window.sattrackHomeGlobe.frames") > 0
     # no input: a wheel over the globe scrolls the page instead of zooming
@@ -154,12 +153,12 @@ def test_the_home_page_fits_each_width(browser, base_url, width, height):
         context.close()
 
 
-def test_variant_b_draws_the_same_orbits_with_no_rings(page, base_url):
-    page.goto(base_url + "/?home=b", wait_until="domcontentloaded")
+def test_a_home_flag_in_the_link_changes_nothing(page, base_url):
+    """The ?home= variants were removed (owner's pick B, 18 Dec 2026): the old link draws the one globe."""
+    page.goto(base_url + "/?home=a", wait_until="domcontentloaded")
     state = wait_globe(page)
     n = len(home_globe_objects())
-    assert state["error"] is None and state["variant"] == "b" and 0.8 * n <= state["points"] <= n, state
-    assert state["outlined"] == 0
+    assert state["error"] is None and 0.8 * n <= state["points"] <= n and "variant" not in state, state
     globe_settled(page)
     assert page.errors == []
 

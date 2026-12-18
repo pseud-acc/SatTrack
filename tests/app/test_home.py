@@ -217,30 +217,24 @@ def objects_records():
     return json.loads(gzip.decompress((APP_DATA_DIR / "objects.json.gz").read_bytes()))["records"]
 
 
-def test_globe_selection_is_the_notable_satellites_and_a_stable_sample(objects):
+def test_the_globe_s_notable_satellites_are_the_data_s_stations_and_system_members(objects):
     """Worked out here with pandas: working satellites in low Earth orbit or the geosynchronous belt (the data's
-    orbit classes LEO, GSO, GEO, D-067; owner, 17 Dec 2026: no MEO), not highly elliptical; notable = space stations (flag_space_station) or a satellite
-    system's members; the sample = the others ranked by the catalogue number's multiplicative hash, to the total."""
+    orbit classes LEO, GSO, GEO, D-067; owner, 17 Dec 2026: no MEO), not highly elliptical, that are space stations
+    (flag_space_station) or a satellite system's members. The globe draws every working satellite (owner's pick B);
+    these are drawn a little larger."""
     w = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")
-                & objects["orbit_class"].isin(["LEO", "GSO", "GEO"]) & (objects["flag_highly_elliptical"] != 1)].copy()
+                & objects["orbit_class"].isin(["LEO", "GSO", "GEO"]) & (objects["flag_highly_elliptical"] != 1)]
     systems = w["satellite_system_names"].apply(lambda v: v is not None and len(v) > 0)
     notable = sorted(w.loc[(w["flag_space_station"] == 1) | systems, "satcat_id"].astype(int))
-    rest = w.loc[~w["satcat_id"].isin(notable), "satcat_id"].astype(int)
-    ranked = sorted(rest, key=lambda i: ((i * 2654435761) % 2**32, i))
-    for points in (50, len(notable) + 10, 10_000):
-        got = home_now.globe_selection(objects_records(), points)
-        assert got["notable"] == notable
-        assert got["sample"] == ranked[:max(0, points - len(notable))]
-        assert not set(got["sample"]) & set(got["notable"])
     assert notable, "the sample has no notable satellites to check"
+    assert home_now.globe_notable(objects_records()) == notable
 
 
-def test_the_globe_config_carries_the_selection_and_the_sky(callbacks):
+def test_the_globe_config_carries_the_notable_satellites_and_the_sky(callbacks):
     from app.core.state import get_app_data
     config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
-    sel = get_app_data()["data"]["home_globe"]
-    assert config["notable"] == sel["notable"] and config["sample"] == sel["sample"]
-    assert len(sel["notable"]) + len(sel["sample"]) <= home_now.HOME_POINTS
+    assert config["notable"] == get_app_data()["data"]["home_globe_notable"]
+    assert "sample" not in config
     assert config["sky"] == "/static/sky/" and config["lights"].startswith("/static/lights/")
 
 

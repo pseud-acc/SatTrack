@@ -56,7 +56,7 @@ def lede(totals, has_reentries, has_close):
             f"followed live on one globe.{events} Free and open source, with every figure sourced.")
 
 
-def globe(totals, selection=None):
+def globe(totals, notable=None):
     """The hero's live globe (no visible caption: owner, 17 Dec 2026), or a plain link when the viewer files aren't
     there (D-080). The whole globe opens the
     tracker: it takes no wheel, drag or pinch, so it never traps the page's scrolling, and it carries no controls."""
@@ -71,7 +71,7 @@ def globe(totals, selection=None):
     from app.core.home_now import HOME_ORBITS
     # the tracker's opening objects (D-049), in low Earth orbit and the geosynchronous belt only (D-103)
     spec = filter_spec.validate(sidebar_filter_spec(**{**default_controls(), "orbit": list(HOME_ORBITS)}))
-    config = home_globe_config(state["manifest"], spec, selection)
+    config = home_globe_config(state["manifest"], spec, notable)
     return html.Div([
         html.A([html.Div(className="st-fp-canvas"),
                 html.P("Your browser can't draw the 3D globe. The tracker's list works without it.",
@@ -102,7 +102,7 @@ def hero(data, events_href, has_close):
             html.Div([html.Span("Go straight to", className="st-fp-qlab"), *chips], className="st-fp-quick",
                      id="home-quick") if chips else None,
         ], className="st-fp-copy"),
-        globe(t, data.get("home_globe")),
+        globe(t, data.get("home_globe_notable")),
     ], className="st-fp-hero")
 
 
