@@ -1,6 +1,6 @@
 # D-106 Orbit history and manoeuvres, as built: monthly derived products, a gated pipeline stage, held-back routes
 
-**Status:** Proposed (the as-built choices below), 18 Dec 2026 · **Date:** 2026-12-18 · **PRs:** #PR
+**Status:** Proposed (the as-built choices below), 18 Dec 2026 · **Date:** 2026-12-18 · **PRs:** #195
 **Component:** `pipeline/ingestion/sattrack_ingest/orbit_history_products.py` (new), `pipeline/run_pipeline.py`
 (stage 9), `infra/state/sattrack_state.py` (`publish_history`), `app/core/orbit_history.py` (routes),
 `app/contracts/orbit_history.schema.json`, `app/contracts/recent_manoeuvres.schema.json`,

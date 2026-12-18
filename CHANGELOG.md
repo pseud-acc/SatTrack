@@ -43,7 +43,7 @@ next number, moves its heading above the one that just merged, sets the date, an
 
 **Pull requests that set no version** (`docs/`, `test/`, `chore/`, `refactor/`, and pipeline, infrastructure or CI
 work that visitors won't notice) add one line at the top of the [Maintenance](#maintenance) list at the end of this
-file: `- YYYY-MM-DD: what was done (#PR number)`, dated the day it merges, newest first. They add no version and no
+file: `- YYYY-MM-DD: what was done (#195 number)`, dated the day it merges, newest first. They add no version and no
 `## [x.y.z]` heading, and a Maintenance line never stands in for one. The version headings stay the visitor's list:
 anything that reads this file for "what's new" reads those and stops at Maintenance. Dependabot's own pull requests
 add no line; their commits on `main` are the record. If a pull request without a version turns out to change what
@@ -356,7 +356,7 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
-- 2026-12-18: orbit history and manoeuvre data layer, held back: a pipeline stage (off unless `SATTRACK_ORBIT_HISTORY_PRODUCTS=1`) builds monthly derived products, per-object frozen files, 128 recent blocks and a recent-manoeuvres file with D-092's accepted thresholds; the state script publishes them under `app/history/` (index last); the app gains `/data/history/<id>.json` and `/data/recent_manoeuvres.json`, which answer 404 until `SATTRACK_ORBIT_CHANGES=1`; nothing on the site changes (D-106) (#PR)
+- 2026-12-18: orbit history and manoeuvre data layer, held back: a pipeline stage (off unless `SATTRACK_ORBIT_HISTORY_PRODUCTS=1`) builds monthly derived products, per-object frozen files, 128 recent blocks and a recent-manoeuvres file with D-092's accepted thresholds; the state script publishes them under `app/history/` (index last); the app gains `/data/history/<id>.json` and `/data/recent_manoeuvres.json`, which answer 404 until `SATTRACK_ORBIT_CHANGES=1`; nothing on the site changes (D-106) (#195)
 - 2026-12-17: orbit history widened to objects that have come down (complement backfill, second SatChecker fetch for 2026 re-entries; D-104) (#192)
 - 2026-12-14: A script run by hand fills the orbit history store's 1 Jan to mid-Nov 2026 gap with Space-Track's own element sets as kept by the IAU CPS SatHub's SatChecker (one request a second, once; its `spacetrack`-labelled sets only, checked as the archive is, each object's rows ending where its Space-Track rows begin) in a new prefix `satchecker_spacetrack/`, replacing the CelesTrak-snapshot fill (D-095, superseded); analyst views only, credited to USSPACECOM via Space-Track.org with SatChecker's acknowledgement, dropped once Space-Track's 2026 yearly file is loaded; run locally only, nothing uploaded and nothing on the site changes (D-096, Accepted) (#180)
 - 2026-12-14: A script run by hand seeds the orbit history store's `spacetrack_gp/` from the pipeline's raw GP copies (16 Nov to 13 Dec 2026, Space-Track, each `GP_ID` once); run locally only, nothing uploaded and nothing on the site changes. The CelesTrak-snapshot fill first built here (D-095) was dropped before merge, superseded by D-096 (#177)
