@@ -331,6 +331,82 @@ def test_the_distance_label_sits_above_the_upper_path_clear_of_the_lines(page, b
     assert page.errors == []
 
 
+def _path_turns(segs, w, h, step=8.0):
+    """Largest turn (degrees) along each drawn path on the canvas, after resampling the joined segments every `step`
+    pixels: far ends crowded into sub-pixel segments still count (written out here, not taken from the page)."""
+    chains, cur = [], []
+    for sg in segs:
+        if cur and abs(cur[-1][0] - sg[0]) < 0.5 and abs(cur[-1][1] - sg[1]) < 0.5:
+            cur.append((sg[2], sg[3]))
+        else:
+            if len(cur) > 1:
+                chains.append(cur)
+            cur = [(sg[0], sg[1]), (sg[2], sg[3])]
+    if len(cur) > 1:
+        chains.append(cur)
+    worst = 0.0
+    for ch in chains:
+        pts, acc, prev = [ch[0]], 0.0, ch[0]
+        for q in ch[1:]:
+            dx, dy = q[0] - prev[0], q[1] - prev[1]
+            ln = math.hypot(dx, dy)
+            while ln and acc + ln >= step:
+                f = (step - acc) / ln
+                prev = (prev[0] + dx * f, prev[1] + dy * f)
+                pts.append(prev)
+                dx, dy = q[0] - prev[0], q[1] - prev[1]
+                ln = math.hypot(dx, dy)
+                acc = 0.0
+            acc += ln
+            prev = q
+        for a, b, c in zip(pts, pts[1:], pts[2:]):
+            if 0 <= b[0] <= w and 0 <= b[1] <= h:
+                v1, v2 = (b[0] - a[0], b[1] - a[1]), (c[0] - b[0], c[1] - b[1])
+                n = math.hypot(*v1) * math.hypot(*v2)
+                if n:
+                    worst = max(worst, math.degrees(math.acos(max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / n)))))
+    return worst
+
+
+def test_the_replay_paths_have_no_sharp_turns_from_any_view(page, base_url):
+    """Owner, 18 Dec 2026: "why is there a right angle in the orbit paths?". With the whole ±120 s drawn, a path seen
+    nearly end-on folded its far end into a hook near its vanishing point. Each path is now drawn only as far as its bend stays small for the view distance (4 to 15 s), so the turn
+    along any path stays small (a few degrees at most) from every view: a full turn of the view at four heights."""
+    open_page(page, base_url)
+    rows = page.locator(".x-cp-row")
+    worst = 0.0
+    for i in range(min(rows.count(), 3)):
+        rows.nth(i).click()
+        page.wait_for_function("() => window.sattrackClosePasses.replay.state().d0 !== null && window.sattrackClosePasses.replaySegs", timeout=TIMEOUT)
+        assert 4 <= page.evaluate("window.sattrackClosePasses.replayPathSpan") <= 15
+        canvas = page.locator(".x-cp-replay canvas")
+        canvas.focus()
+        w, h = page.evaluate("[document.querySelector('.x-cp-replay canvas').clientWidth, document.querySelector('.x-cp-replay canvas').clientHeight]")
+        for key in (["ArrowRight"] * 13 + ["ArrowUp"] * 3) * 4 + ["ArrowDown"] * 12 + ["ArrowRight"] * 26:
+            page.keyboard.press(key)
+            segs = page.evaluate("window.sattrackClosePasses.replaySegs")
+            worst = max(worst, _path_turns(segs["a"], w, h), _path_turns(segs["b"], w, h))
+    assert worst < 10, worst
+    assert page.errors == []
+
+
+def test_the_replay_labels_have_no_outline(page, base_url):
+    """Owner, 18 Dec 2026: the black outline on the object labels made them hard to read. The replay draws no text
+    outline (no strokeText at all); each label sits on a soft translucent pill instead."""
+    page.add_init_script("""(() => { const P = CanvasRenderingContext2D.prototype, st = P.strokeText, ft = P.fillText;
+      window.__cpText = { stroke: 0, fill: 0 };
+      P.strokeText = function (...a) { window.__cpText.stroke++; return st.apply(this, a); };
+      P.fillText = function (...a) { window.__cpText.fill++; return ft.apply(this, a); }; })()""")
+    open_page(page, base_url)
+    page.locator(".x-cp-row").first.click()
+    page.wait_for_function("() => { const s = window.sattrackClosePasses.replay.state(); return s.d0 !== null && s.label; }", timeout=TIMEOUT)
+    page.wait_for_function("() => window.__cpText.fill >= 4", timeout=TIMEOUT)    # names, distance, camcorder lines
+    assert page.evaluate("window.__cpText.stroke") == 0
+    style = page.evaluate("window.sattrackClosePasses.replayLabelStyle")
+    assert style["stroke"] is False and 0.85 <= style["alpha"] < 1 and style["pill"].startswith("rgba(")
+    assert page.errors == []
+
+
 SOFTWARE = re.compile(r"swiftshader|microsoft basic render driver|\bwarp\b|llvmpipe|softpipe", re.I)
 
 

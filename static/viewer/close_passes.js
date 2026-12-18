@@ -604,7 +604,17 @@ export async function mount(root) {
     let lab = null, labKey = "", p = null, cg = null, t = 0, yaw = 0, pitch = 14 * RAD, yaw0 = 0, pitch0 = 14 * RAD, Dnear = 5, W = 0, H = 0, bg = null, tiny = null, bgKey = "", playing = false, raf = 0, last = 0, r0 = 0.01, Tp = 3, slow = true, viewPending = false, drag = null;
     const dprOf = () => Math.min(2, devicePixelRatio || 1);
     const cl = (k) => k === "a" ? COL[p.ca] : k === "b" ? COL[p.cb] : COL.gap;
-    const pathTs = []; for (let s = -SPAN; s <= SPAN + 1e-9; s += (Math.abs(s) < 10 ? (Math.abs(s) < 2 ? 0.5 : 2) : 5)) pathTs.push(s);
+    // How much of each path is drawn (owner, 18 Dec 2026: "why is there a right angle in the orbit paths?"). The paths
+    // used to run the whole ±SPAN (±120 s: about 900 km each way, curving about 60 km down around the Earth) while the
+    // camera sits within a kilometre or so of the closest point (Dnear). Seen nearly end-on, a path's far end lies by
+    // its vanishing point: there its screen length shrinks like Dnear / range while the arc's sideways bend grows like
+    // range / (2 x Earth radius), so beyond a range of about sqrt(2 x Dnear x Earth radius) the far end folds back into
+    // a sharp hook (and a short "tick" past a dot). True perspective, but it reads as a kink. Each path is drawn out to
+    // a fifth of that squared range (sqrt(0.4 x Dnear x Earth radius), as a time at 7.8 km/s), never less than the
+    // replay's own ±3 s plus a second and never more than 15 s; every segment stays on the computed path.
+    let pathTs = [], PATH_SPAN = 0;
+    const setPathSpan = () => { PATH_SPAN = Math.max(Tp + 1, Math.min(15, Math.sqrt(0.4 * Dnear * RE) / 7.8)); pathTs = [];
+      for (let s = -PATH_SPAN; s <= PATH_SPAN + 1e-9; s += PATH_SPAN / 60) pathTs.push(s); S0.replayPathSpan = PATH_SPAN; };
     function camera(yawV = yaw, pitchV = pitch) {
       const dir = [Math.cos(pitchV) * Math.cos(yawV), Math.cos(pitchV) * Math.sin(yawV), Math.sin(pitchV)], pos = vmul(dir, Dnear), f = vmul(dir, -1), r = vunit(vcross(f, [0, 0, 1])), u = vcross(r, f);
       return { pos, f, r, u, D: Dnear, F: (H / 2) / Math.tan(25 * RAD), cx: W / 2, cy: H * 0.4 };
@@ -705,7 +715,20 @@ export async function mount(root) {
         return best;
       } finally { W = keepW; H = keepH; }
     }
-    const txt = (g, s, x, y, o = {}) => { g.font = `${o.w || 400} ${o.size || 11}px ${o.mono ? 'ui-monospace, "SFMono-Regular", Consolas, monospace' : token("--st-font", "sans-serif")}`; g.textAlign = o.align || "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 3; g.globalAlpha = o.haloAlpha || 1; g.strokeStyle = "rgba(2,3,5,.85)"; g.strokeText(s, x, y); g.globalAlpha = o.alpha || 1; g.fillStyle = o.color || "#cbd5e1"; g.fillText(s, x, y); g.globalAlpha = 1; };
+    // Replay text (owner, 18 Dec 2026: the black outline made the labels "hard to read"): no stroke. Each line sits on a
+    // soft translucent dark pill (LABEL_PILL) with a blurred, low-opacity shadow, and the text itself is slightly
+    // transparent (LABEL_ALPHA), so it stays light over space and still reads over the brightest dimmed day-side Earth:
+    // at least 4.5:1 for every label colour over sky, ocean, forest and desert (worked out in the PR; 4.3:1 for violet
+    // over polar ice, the one exception).
+    const LABEL_PILL = "rgba(5,8,14,.72)", LABEL_ALPHA = 0.92;
+    const txt = (g, s, x, y, o = {}) => {
+      const size = o.size || 11;
+      g.font = `${o.w || 400} ${size}px ${o.mono ? 'ui-monospace, "SFMono-Regular", Consolas, monospace' : token("--st-font", "sans-serif")}`; g.textAlign = o.align || "left"; g.textBaseline = "middle";
+      const w = g.measureText(s).width, x0 = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x, ph = size + 5;
+      g.fillStyle = LABEL_PILL; g.beginPath(); if (g.roundRect) g.roundRect(x0 - 3, y - ph / 2, w + 6, ph, 4); else g.rect(x0 - 3, y - ph / 2, w + 6, ph); g.fill();
+      g.save(); g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 4; g.globalAlpha = LABEL_ALPHA; g.fillStyle = o.color || "#cbd5e1"; g.fillText(s, x, y); g.restore();
+    };
+    S0.replayLabelStyle = { pill: LABEL_PILL, alpha: LABEL_ALPHA, stroke: false };
     // Where the distance's label goes: candidates just above the upper path near its closest point (along the path's
     // direction on screen, then a little higher), the nearest that is inside the picture, clear of the camcorder corner,
     // the two dots, both paths and the dashed gap (with 2 px to spare), and above the upper path where it runs under it.
@@ -746,6 +769,7 @@ export async function mount(root) {
       const segA = [], segB = [], segG = [];
       line3(pathTs.map(cg.pa), "rgba(2,3,5,.6)", 4, segA); line3(pathTs.map(cg.pa), cl("a"), 2);
       line3(pathTs.map(cg.pb), "rgba(2,3,5,.6)", 4, segB); line3(pathTs.map(cg.pb), cl("b"), 2);
+      S0.replaySegs = { a: segA, b: segB };   // the paths as drawn, in screen pixels (checked by the tests)
       const a0 = cg.pa(0), b0 = cg.pb(0), A = prj(c, a0), B = prj(c, b0);
       g.setLineDash([3, 3]); line3([a0, b0], cl("gap"), 1.4, segG); g.setLineDash([]);
       // The closest distance's label (owner, 16 Dec 2026: it "often obscures the dashed line"): just above the upper path
@@ -753,17 +777,17 @@ export async function mount(root) {
       // while playing, so it stays still), lighter than before and in the gap's colour, not the objects'
       const labTxt = `closest ${kmTxt(p.miss)}`;
       if (labKey !== k) { lab = placeLabel(g, labTxt, A, B, segA, segB, segG, c); labKey = k; }
-      txt(g, labTxt, lab.box.x + lab.box.w / 2, lab.box.y + lab.box.h / 2, { size: 12, color: cl("gap"), align: "center", alpha: 0.78, haloAlpha: 0.5 });
+      txt(g, labTxt, lab.box.x + lab.box.w / 2, lab.box.y + lab.box.h / 2, { size: 12, color: cl("gap"), align: "center" });
       const pos = [[cg.pa, "a", p.A], [cg.pb, "b", p.B]].map(([f, kk, nm]) => { const q2 = f(t); if (hid(q2)) return null; const s = prj(c, q2); return s[2] < zn ? null : { s, k: kk, nm }; }).filter(Boolean);
       for (const { s, k: kk } of pos) { g.beginPath(); g.arc(s[0], s[1], 5, 0, TAU); g.fillStyle = cl(kk); g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#05070c"; g.stroke(); }
       if (pos.length === 2) { const up = pos[0].s[1] < pos[1].s[1] ? 0 : 1; g.font = `400 11px ${token("--st-font", "sans-serif")}`;
         pos.forEach((qq, i) => { const right = qq.s[0] > W - 90, x = Math.max(6, Math.min(W - 6, qq.s[0] + 10)), w = g.measureText(qq.nm).width;
           let y = qq.s[1] + (i === up ? -12 : 12); const bx = (yy) => ({ x: right ? x - w : x, y: yy - 7, w, h: 14 });
           if (boxesMeet(bx(y), lab.box)) y = qq.s[1] + (i === up ? 12 : -12);   // the object's name gives way to the distance
-          txt(g, qq.nm, x, y, { size: 11, color: cl(qq.k), alpha: 0.72, align: right ? "right" : "left" }); }); }
+          txt(g, qq.nm, x, y, { size: 11, color: cl(qq.k), align: right ? "right" : "left" }); }); }
       // the camcorder corner: state, time from the closest moment, distance
       const gap = Math.abs(t) < 1e-5 ? p.miss : Math.max(cg.d(t), p.miss), at = Math.abs(t);
-      txt(g, playing ? (slow ? "▶ SLOW" : "▶ PLAY") : "❚❚ PAUSE", 10, 14, { mono: true, size: 11, color: "#eef2f6", alpha: 0.85 });
+      txt(g, playing ? (slow ? "▶ SLOW" : "▶ PLAY") : "❚❚ PAUSE", 10, 14, { mono: true, size: 11, color: "#eef2f6" });
       txt(g, `T${t < 0 ? "−" : "+"}${at.toFixed(3)} s`, 10, 30, { mono: true, size: 12, color: "#eef2f6" });
       txt(g, `D ${kmTxt(gap)}`, 10, 46, { mono: true, size: 12, color: cl("gap") });
       // how fast they pass each other (owner, 16-17 Dec 2026: "a prominent detail", in plain words, top right)
@@ -786,7 +810,7 @@ export async function mount(root) {
     new ResizeObserver(() => redraw()).observe(el);
     const show = (p2) => { stop(); p = p2; cg = encounter(p); t = 0; bgKey = "";
       Dnear = Math.max(0.25, Math.min(70, p.miss * 5.5)); viewPending = true;
-      Tp = 3; let acc = 0; const n = 300; for (let i = 0; i < n; i++) acc += p.miss / cg.d(-Tp + 2 * Tp * (i + 0.5) / n) * (2 * Tp / n); r0 = Math.min(1, acc / 9);   // slow motion: the whole pass takes about 9 s, slowest at the closest moment
+      Tp = 3; setPathSpan(); let acc = 0; const n = 300; for (let i = 0; i < n; i++) acc += p.miss / cg.d(-Tp + 2 * Tp * (i + 0.5) / n) * (2 * Tp / n); r0 = Math.min(1, acc / 9);   // slow motion: the whole pass takes about 9 s, slowest at the closest moment
       cv.setAttribute("aria-label", `Replay: ${p.A} and ${p.B} at their closest approach, ${kmTxt(p.miss)} apart, passing each other at ${p.vrel ? p.vrel.toFixed(2) : "?"} km/s, to scale with the Earth and its horizon behind. Drag or use the arrow keys to turn the view; Space plays or pauses.`);
       redraw(); };
     const refresh = () => { bgKey = ""; if (p) redraw(); };
