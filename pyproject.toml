@@ -5,7 +5,7 @@
 # reach Heroku.
 [project]
 name = "sattrack"
-version = "2.5.1"
+version = "2.8.0"
 description = "An open-source real-time satellite tracking app for visualising active and inactive satellites orbiting the Earth"
 authors = [{ name = "Francis Nwobu" }]
 readme = "README.md"
@@ -23,6 +23,7 @@ dependencies = [
     "boto3>=1.44.19,<2",
     "brotli>=1.2,<2",                     # vendor/fetch.py pre-compresses the self-hosted Cesium files at build time
     "dash>=4.5.2,<5",                     # 4.x allows the patched Flask (3.1.3+) and Werkzeug (3.1.9+)
+    "dash-ag-grid>=33,<35",
     "dash-bootstrap-components>=2.0.4,<3",
     "flask-compress>=1.15,<2",            # Dash(compress=True): gzip/brotli responses
     "gunicorn>=22.0.0,<24",               # 22.0.0+: request-smuggling fixes (Dependabot)

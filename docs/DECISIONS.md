@@ -1146,7 +1146,9 @@ browser (a second implementation; `object_detail` is not loaded there until a se
 per request; notes after the data, in a second file, or as columns.
 
 **Consequences.** ~3.5 MB kept per worker and 1.5 to 2.7 s more start-up on the laptop; the file layout is now a
-public format; a contract field must be added to the column list (a test fails until it is).
+public format; a contract field must be added to the column list (a test fails until it is). **Amended by D-105**
+(17 Dec 2026): the List tab's export sheet adds optional "As filtered" rows and "As shown" columns; the file name
+gains the minute.
 
 **Evidence.** Full 28 Nov 2026 snapshot (32,631 objects): 20.7 MB plain, 3.22 MB gzip, 0.45 to 1.2 s CPU compressed,
 under 2 MB of allocations per request; row counts equal plain pandas counts. Not measured on the dyno; Excel not run.
@@ -2183,6 +2185,53 @@ have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% 
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
+## D-098 The close-pass screen runs in every pipeline run, stored in the warehouse, last good kept (PROPOSED)
+**Status:** Proposed, 2026-12-17 (draft PR). **Component:** `pipeline/run_pipeline.py` stage 4a,
+`pipeline/scripts/screen_close_passes.py`, `screen.close_pass`/`screen.close_pass_run`, the `close_passes` dataset.
+Full record: [D-098](decisions/D-098-close-pass-screen-in-the-pipeline-run.md). Builds on D-097 (#185).
+
+**Context.** The owner chose, 16 Dec 2026: "a - every run" (the next 24 hours each 6-hourly run, each run replacing
+the last) and "Keep every pair, including debris x debris". The app refuses a run whose datasets lack a contract, and
+a reload that drops a dataset it serves.
+
+**Decision.** A stage after the units' publish step and before the swap screens the objects dataset's records (read
+through the export's own analysis, no new download), 24 hours, every pair, in 4 parallel worker processes, and stores
+the passes in the warehouse in one transaction. Any failure, or the 20-minute budget running out, keeps the stored
+screen copied from the live DB (the last good one) and warns. The export publishes the stored screen as the optional
+`close_passes` dataset, even when old, so the app never sees it dropped.
+
+**Why.** The swap's fail-closed rule gives the last good screen for free; one export, one manifest, one publish.
+
+**Rejected.** Screening inside the export or after it (no last good copy, so a failure would drop the dataset and the
+app would refuse the whole run); a dbt unit over the stored table (more models, no extra check).
+
+**Evidence.** Laptop, 4 workers, full catalogue (29,130 objects), 24 hours: 301 s, 1,171 passes, 137 KB Brotli and
+192 KB gzip. Not yet measured on a GitHub runner. Tests: `pipeline/ingestion/tests/test_close_pass_screen.py`.
+
+## D-099 A measured error bar for each close pass, from a re-runnable test bench (PROPOSED)
+**Status:** Proposed, 2026-12-17 (#190, stacked on #186). **Component:** `pipeline/scripts/analysis/prediction_error.py`,
+`pipeline/reference/prediction_error.csv`, `pipeline/scripts/close_pass_error.py`, the `close_passes` dataset.
+Full record: [D-099](decisions/D-099-close-pass-error-bar-and-test-bench.md). Builds on D-097 and D-098.
+
+**Context.** The owner, 16 Dec 2026: no collision probability, "just provide an evaluation of how close two objects will
+potentially get"; approved a per-pass error bar and a test bench, with no new data source.
+
+**Decision.** A deterministic test bench measures SGP4-on-GP prediction error against later GP sets (pairwise
+differencing) by object class x height band x element-set age, from the orbit-history store; its table is committed and
+refreshed by hand (yearly, or when a source is assessed). Each pass gets a distance range at the 68th and 95th
+percentile levels: the two objects' per-axis errors added as covariances and projected onto the encounter plane, then
+the nearest and farthest the closest point can be. The page shows the 68% range, worded as "typical" ("usually
+between A and B"), with a default uncertainty filter of 5 km range width (owner, 17 Dec 2026).
+
+**Why.** Measured, repeatable, and geometry-aware: a head-on pass's along-path errors move the moment, not the distance.
+The bench is the yardstick for every later source (SupGP, operator ephemerides, TraCSS).
+
+**Rejected.** Root-sum-square of total errors (ignores geometry); operator ephemerides as the reference now (terms and
+volume open; next step); running the bench every run (errors change over months, not hours).
+
+**Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
+one table to refresh yearly.
+
 ## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
 **Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
 superseded. Record: [D-104](decisions/D-104-orbit-history-reentered-objects.md). Roadmap 7.3; D-102 decision 3.
@@ -2205,6 +2254,39 @@ it polled, so early-2026 re-entries may have few sets.
 **Evidence.** Run locally 17 Dec 2026, nothing uploaded. Complement backfill: 49,570,992 rows, 36,509 objects, 802
 files, 3.68 GB, none of its objects in the 13 Dec run. SatChecker: 1,147 objects fetched in 1,147 calls (no retries,
 none failed); 318,520 rows for 1,114 objects, 11 files, 23.7 MB, none of its objects in the 16 Dec fill.
+
+## D-105 The List tab on AG Grid Community, with an export sheet and phone cards
+**Status:** Proposed, 2026-12-17 (built in roadmap 2.4 to the owner's 13 Dec 2026 picks: export B "as a sheet", phone
+cards). Amends D-063. **Component:** the tracker's List tab (`viz_table.py`, `callback_table.py`,
+`app/core/list_view.py`, `assets/14_list.js`, `14_list.css`), `app/core/list_download.py`. Record:
+[D-105](decisions/D-105-list-tab-ag-grid.md).
+
+**Context.** `dash_table.DataTable` is deprecated (Dash 3.3), paged in 20s, with no column filters. The CSP is
+enforced without `unsafe-eval` (D-041); 512 MB per dyno (D-069); AGPL-3.0.
+
+**Decision.** AG Grid Community only (`dash-ag-grid` 34.3.0): virtual scroll, sorting, pinned Name; the filters
+("Show (any of)", "Contains", "From / To") and the Columns panel are our own components. Named grid functions and the
+theming API with the site's tokens, so the CSP holds. Search (name, NORAD id, owner, constellation) and column filters
+run in the browser; `list_view` applies the same written rules on the server, so the export's "As filtered" holds
+exactly the rows shown. The export sheet posts the panel's spec, the list's state and the list's position time to
+D-063's route: rows "As filtered" or "Whole list" (D-063's rows), columns "As shown" (contract names; heights and
+positions as shown, at the list's time) or "Every field"; a preview route shows the file's first lines. File name
+`sattrack-objects-YYYY-MM-DD-HHMMutc.csv`. Phones: a card per object, Sort… in the menu. A row opens the object on the
+globe.
+
+**Rejected.** Enterprise (licence); keeping DataTable; a hand-written list; the grid's browser CSV export (a second
+format without the notes).
+
+**Consequences.** D-063's format gains two optional layouts and a new file name; the rules live in Python and
+JavaScript (an E2E test compares the file with the grid); 0.41 MB more per worker; `dash_table` is no longer used.
+**18 Dec 2026, owner:** the operator is searched too; yes to the file name with the time and to "As shown"; "Whole
+list" keeps the objects without a position and the sheet says how many; the grid's script loads only when the List
+tab opens (`app/core/lazy_grid.py`: taken out of every page, added by a clientside callback; rows through a store, so
+no callback names the grid), about 323 KB less script on the home and Events pages, CSP unchanged.
+
+**Evidence.** 17 Dec 2026 snapshot (32,648 objects): 16,583 rows in the grid; headless Chromium at 1366/390/360 px
+with no console or CSP errors; bundle 1,174 KB (315 KB gzip), Enterprise chunk never requested. Not measured on the
+dyno.
 
 ## D-106 Orbit history and manoeuvres, as built: monthly derived products, a gated pipeline stage, held-back routes
 **Status:** Proposed, 2026-12-18. Builds D-102 (Accepted) with D-092's accepted thresholds; supersedes nothing.

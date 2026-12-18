@@ -299,10 +299,15 @@ def test_each_visible_control_changes_the_view_as_asked(page, base_url, t_ref, c
     assert page.errors == []
 
 
-# ---- the List View's download (roadmap 5.5, D-063) ----------------------------------------------------------------
+# ---- the List tab's download (roadmap 5.5, D-063; the export sheet since roadmap 2.4, D-105) -------------------------
 
-LIST_FORM_CONTROLS = """() => [...document.querySelectorAll('#tab-list-body form button, #tab-list-body form input')]
-    .filter(e => e.type !== 'hidden' && e.getBoundingClientRect().width > 0).map(e => e.id)"""
+# The List tab's own controls a visitor can operate outside the grid's cells, by id (or data-seg:data-v for the
+# sheet's choices). Each is checked in tests/e2e/test_list_grid.py; a new one without a check there fails here.
+LIST_CONTROLS = """() => [...document.querySelectorAll('#tab-list-body button, #tab-list-body input')]
+    .filter(e => e.type !== 'hidden' && e.getBoundingClientRect().width > 0 && !e.closest('#satellite-list'))
+    .map(e => e.id || `${e.dataset.seg}:${e.dataset.v}`)"""
+TOOLBAR = ["list-search", "list-export-open", "list-more"]
+SHEET = ["list-sheet-close", "rows:filtered", "rows:all", "cols:shown", "cols:all", "list-download"]
 
 
 def asked_ids(df, s):
@@ -314,10 +319,10 @@ def asked_ids(df, s):
 
 
 def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
-    """The download control works in production: with Space junk mode on and LEO switched off, pressing "Download CSV"
-    in the List View saves a dated CSV whose rows are exactly the objects those filters ask for (the number the
-    control itself announces), with the data contract's field names, readable by pandas with comment="#", and with
-    the citation and the conjunction caution in it. The page stays where it was, with no errors."""
+    """The download works in production: with Space junk mode on and LEO switched off, the export sheet's "Whole list"
+    and "Every field" save a dated CSV whose rows are exactly the objects those filters ask for (the number the sheet
+    itself announces), with the data contract's field names, readable by pandas with comment="#", and with the
+    citation and the conjunction caution in it. The page stays where it was, with no errors."""
     df = objects()
     open_tracker(page, base_url)
     open_sections(page)
@@ -328,12 +333,16 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     wanted = asked_ids(df, state)
     assert 0 < len(wanted) < len(df) and len(wanted) == asked_for(df, state)
     page.get_by_role("tab", name="List", exact=True).click()
-    expect(page.locator("#list-download-note")).to_contain_text(f"{len(wanted):,} objects matching the filters",
-                                                               timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=CHANGE_TIMEOUT)
+    page.locator("#list-export-open").click()
+    page.locator('#list-sheet [data-seg="rows"][data-v="all"]').click()
+    page.locator('#list-sheet [data-seg="cols"][data-v="all"]').click()
+    expect(page.locator("#list-rows-all-n")).to_have_text(f"{len(wanted):,} rows", timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#list-download-label")).to_contain_text(f"{len(wanted):,} rows", timeout=CHANGE_TIMEOUT)
     with page.expect_download(timeout=CHANGE_TIMEOUT) as started:
-        page.get_by_role("button", name="Download CSV").click()
+        page.locator("#list-download").click()
     download = started.value
-    assert re.fullmatch(r"sattrack-objects-\d{4}-\d{2}-\d{2}\.csv", download.suggested_filename)
+    assert re.fullmatch(r"sattrack-objects-\d{4}-\d{2}-\d{2}-\d{4}utc\.csv", download.suggested_filename)
     body = Path(download.path()).read_bytes()
     got = pd.read_csv(io.BytesIO(body), comment="#")
     assert got["satcat_id"].tolist() == wanted
@@ -350,18 +359,22 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     assert "CelesTrak (Dr T.S. Kelso)" in notes
     assert "Public element sets must not be used for conjunction (collision) assessment." in notes
     # the page is still the tracker's list, and nothing failed
-    expect(page.locator("#satellite-list tbody tr:has(td)").first).to_be_visible()
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible()
     assert page.url.startswith(base_url + "/sat_visualisation")
     # Chromium reports a form post that turns into a download as an aborted navigation: that one entry is the
     # download itself, which arrived whole (checked above). Nothing else may fail.
     assert [e for e in page.errors if e != f"request failed: {base_url}/download/objects.csv"] == []
 
 
-def test_the_list_offers_one_download_and_no_other_export(page, base_url):
-    """The table's own "Export" button (display labels, no sources) is gone, so the list has one way to download; a
-    new form control in the list tab without a check above fails here."""
+def test_the_lists_controls_are_all_checked_and_there_is_no_other_export(page, base_url):
+    """The DataTable's own "Export" button is gone, so the list has one way to download; every control the List tab
+    shows (its header, and the export sheet once open) is one tests/e2e/test_list_grid.py checks."""
     open_tracker(page, base_url)
     page.get_by_role("tab", name="List", exact=True).click()
-    expect(page.locator("#list-download")).to_be_visible(timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#list-export-open")).to_be_visible(timeout=CHANGE_TIMEOUT)
     assert page.locator("#tab-list-body button.export").count() == 0
-    assert page.evaluate(LIST_FORM_CONTROLS) == ["list-download"]
+    assert page.locator("#tab-list-body form").count() == 1
+    assert page.evaluate(LIST_CONTROLS) == TOOLBAR
+    page.locator("#list-export-open").click()
+    expect(page.locator("#list-sheet")).to_be_visible()
+    assert page.evaluate(LIST_CONTROLS) == TOOLBAR + SHEET
