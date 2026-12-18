@@ -2183,6 +2183,29 @@ have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% 
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
+## D-098 The close-pass screen runs in every pipeline run, stored in the warehouse, last good kept (PROPOSED)
+**Status:** Proposed, 2026-12-17 (draft PR). **Component:** `pipeline/run_pipeline.py` stage 4a,
+`pipeline/scripts/screen_close_passes.py`, `screen.close_pass`/`screen.close_pass_run`, the `close_passes` dataset.
+Full record: [D-098](decisions/D-098-close-pass-screen-in-the-pipeline-run.md). Builds on D-097 (#185).
+
+**Context.** The owner chose, 16 Dec 2026: "a - every run" (the next 24 hours each 6-hourly run, each run replacing
+the last) and "Keep every pair, including debris x debris". The app refuses a run whose datasets lack a contract, and
+a reload that drops a dataset it serves.
+
+**Decision.** A stage after the units' publish step and before the swap screens the objects dataset's records (read
+through the export's own analysis, no new download), 24 hours, every pair, in 4 parallel worker processes, and stores
+the passes in the warehouse in one transaction. Any failure, or the 20-minute budget running out, keeps the stored
+screen copied from the live DB (the last good one) and warns. The export publishes the stored screen as the optional
+`close_passes` dataset, even when old, so the app never sees it dropped.
+
+**Why.** The swap's fail-closed rule gives the last good screen for free; one export, one manifest, one publish.
+
+**Rejected.** Screening inside the export or after it (no last good copy, so a failure would drop the dataset and the
+app would refuse the whole run); a dbt unit over the stored table (more models, no extra check).
+
+**Evidence.** Laptop, 4 workers, full catalogue (29,130 objects), 24 hours: 301 s, 1,171 passes, 137 KB Brotli and
+192 KB gzip. Not yet measured on a GitHub runner. Tests: `pipeline/ingestion/tests/test_close_pass_screen.py`.
+
 ## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
 **Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
 superseded. Record: [D-104](decisions/D-104-orbit-history-reentered-objects.md). Roadmap 7.3; D-102 decision 3.
