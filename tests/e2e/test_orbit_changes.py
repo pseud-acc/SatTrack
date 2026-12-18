@@ -180,3 +180,81 @@ def test_the_close_pass_card_links_to_orbit_history(page, orbit_url):
     expect(links.first).to_be_visible()
     href = links.first.get_attribute("href")
     assert href.startswith("/explore/orbit-history/") and href.split("/")[-1].isdigit()
+
+
+# Owner, 18 Dec 2026: no label in the shells picture may overlap another label or any line. Measured in the page:
+# every text box against every other, and against points along every path (widened by half its stroke).
+LABELS_CLEAR = """(sel) => {
+  const out = [];
+  for (const svg of document.querySelectorAll(sel)) {
+    const texts = [...svg.querySelectorAll('text')].map((t) => ({ t: t.textContent, b: t.getBBox() }));
+    const hit = (a, b) => !(a.x + a.width < b.x || b.x + b.width < a.x || a.y + a.height < b.y || b.y + b.height < a.y);
+    for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++)
+      if (hit(texts[i].b, texts[j].b)) out.push(`${texts[i].t} / ${texts[j].t}`);
+    for (const p of svg.querySelectorAll('path:not(.x-oc-earth)')) {
+      const len = p.getTotalLength(), w = parseFloat(getComputedStyle(p).strokeWidth) || 1;
+      for (let k = 0; k <= 60; k++) { const q = p.getPointAtLength(len * k / 60);
+        for (const { t, b } of texts) if (q.x > b.x - w / 2 && q.x < b.x + b.width + w / 2 && q.y > b.y - w / 2 && q.y < b.y + b.height + w / 2) out.push(`${t} / ${p.getAttribute('class')}`); }
+    }
+  }
+  return [...new Set(out)];
+}"""
+
+
+def sample_ids():
+    return sorted(int(p.name.split(".")[0]) for p in (APP_DATA_DIR / "history" / "frozen").iterdir() if p.name.split(".")[0].isdigit())
+
+
+@pytest.mark.parametrize("width", [1366, 390])
+def test_shells_labels_never_overlap(page, orbit_url, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    for sid in sample_ids():
+        page.goto(orbit_url + f"/explore/orbit-history/{sid}", wait_until="domcontentloaded")
+        page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
+        if page.locator(".x-oc-shells").count():
+            assert page.evaluate(LABELS_CLEAR, ".x-oc-shells") == [], sid
+            expect(page.locator(".x-oc-flies")).to_contain_text("Flies at")
+    assert not page.errors, page.errors
+
+
+@pytest.mark.parametrize("width", [1366, 390])
+def test_opening_a_history_lands_on_it(page, orbit_url, recent, width):
+    """From a manoeuvre card's link, and from a suggestion, the history's heading is on screen without scrolling."""
+    page.set_viewport_size({"width": width, "height": 800 if width > 600 else 844})
+    open_recent(page, orbit_url)
+    first = sorted(within(recent["records"], 7), key=lambda r: r["age"])[0]
+    page.locator(".x-oc-table .x-cp-rowbtn").first.click()
+    expect(page.locator(".x-oc-card .x-oc-shells")).to_be_visible()
+    assert page.evaluate(LABELS_CLEAR, ".x-oc-card .x-oc-shells") == []
+    assert not page.errors, page.errors
+    seen = len(page.errors)
+    page.locator(f'.x-oc-card a[href="/explore/orbit-history/{first["satcat_id"]}"]').click()
+    page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {first['satcat_id']}", timeout=TIMEOUT)
+    expect(page.locator(".x-oc-hhead h2")).to_be_in_viewport()
+    # a suggestion chip opens its satellite (or says it has no history) and lands on it too
+    chips = page.locator(".x-oc-sugg .x-oc-chip")
+    assert 1 <= chips.count() <= 5
+    for i in range(chips.count()):
+        cid = int(chips.nth(i).get_attribute("data-id"))
+        chips.nth(i).click()
+        page.wait_for_function(f"() => window.sattrackOrbitChanges.selected === {cid}", timeout=TIMEOUT)
+        expect(page.locator(".x-oc-hhead h2, .x-oc-empty").first).to_be_in_viewport(timeout=TIMEOUT)
+    # leaving the globe page cancels its unfinished globe requests (tiles, workers, sky); anything else is a real error
+    errs = page.errors[:seen] + [e for e in page.errors[seen:] if not (e.startswith("request failed:") and ("/static/vendor/" in e or "/static/sky/" in e))]
+    assert not errs, errs
+
+
+def test_browse_more_opens_the_short_lists(page, orbit_url):
+    page.goto(orbit_url + "/explore/orbit-history", wait_until="domcontentloaded")
+    page.wait_for_function("() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.ready", timeout=TIMEOUT)
+    lists = page.locator(".x-oc-more .x-oc-blist")
+    expect(lists.first).to_be_hidden()
+    page.locator(".x-oc-more summary").click()
+    expect(lists.first).to_be_visible()
+    for i in range(lists.count()):
+        assert 1 <= lists.nth(i).locator(".x-oc-pick").count() <= 5
+    b = lists.first.locator(".x-oc-pick").first
+    sid = int(b.get_attribute("data-id"))
+    b.click()
+    page.wait_for_function(f"() => window.sattrackOrbitChanges.selected === {sid}", timeout=TIMEOUT)
+    assert not page.errors, page.errors

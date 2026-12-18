@@ -102,45 +102,81 @@ function referenceShells(objs, own) {
 // A zoomed band of at least 60 km around the heights, drawn to scale inside as curved shells, with the busy heights
 // that fall in it, above a curved strip of the Earth's surface; a break mark says the space between the ground and the
 // band isn't drawn. Owner, 17 Dec 2026: "I did like the orbital shells"; round 26 (18 Dec 2026) picked A, the Earth's edge.
+// Labels never overlap each other or a line (owner, 18 Dec 2026): each is placed at the first clear spot from a list of
+// candidates, tested against every line and every label already placed; a height label with no clear spot is left out.
+const SHELL_FONT = { "x-oc-gridt": 9, "x-oc-reft": 9, "x-oc-satt": 10, "x-oc-eartht": 9 };
 function shellsView(before, now, refs, label) {
-  const W = 320, H = 180, cx = W / 2, cy = 520, ANG = 0.29, RE = 380, EANG = 0.62;
+  const W = 320, H = 180, cx = W / 2, cy = 520, ANG = 0.23, RE = 380, EANG = 0.62;
   const lo0 = Math.min(before ?? now, now), hi0 = Math.max(before ?? now, now), mid = (lo0 + hi0) / 2;
   const half = Math.max(30, (hi0 - lo0) / 2 * 1.6 + 8), lo = mid - half, hi = mid + half;
-  const R0 = RE + 30, R1 = RE + 128;   // radii of the band's bottom and top edges
+  const R0 = RE + 34, R1 = RE + 130;   // radii of the band's bottom and top edges
   const r = (v) => R0 + (v - lo) / (hi - lo) * (R1 - R0);
   const pt = (rad, ang) => [cx + Math.sin(ang) * rad, cy - Math.cos(ang) * rad];
-  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "x-oc-shells", role: "img", "aria-label": `${label}: ${before !== null && before !== undefined ? `from ${n0(before)} km to ` : ""}${n0(now)} km up, zoomed to ${n0(lo)} to ${n0(hi)} km above the Earth, with the busy heights nearby` });
-  const arc = (rad, cls, extra = {}, ang = ANG) => { const [x0, y0] = pt(rad, -ang), [x1, y1] = pt(rad, ang); return S("path", { d: `M ${x0} ${y0} A ${rad} ${rad} 0 0 1 ${x1} ${y1}`, class: cls, fill: "none", ...extra }); };
+  const hasBefore = before !== null && before !== undefined && Math.abs(before - now) > 0.01;
+  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "x-oc-shells", role: "img", "aria-label": `${label}: ${hasBefore ? `from ${n0(before)} km to ` : ""}${n0(now)} km up, zoomed to ${n0(lo)} to ${n0(hi)} km above the Earth, with the busy heights nearby` });
+  // every line drawn, as sampled points with a half-thickness, for the label test
+  const ink = [];
+  const arc = (rad, cls, extra = {}, ang = ANG, w = 1.5) => {
+    for (let k = 0; k <= 40; k++) { const [x, y] = pt(rad, -ang + 2 * ang * k / 40); ink.push([x, y, w / 2 + 1]); }
+    const [x0, y0] = pt(rad, -ang), [x1, y1] = pt(rad, ang);
+    return S("path", { d: `M ${x0} ${y0} A ${rad} ${rad} 0 0 1 ${x1} ${y1}`, class: cls, fill: "none", ...extra });
+  };
+  const boxes = [];
+  const boxOf = (x, y, text, cls, anchor) => { const f = SHELL_FONT[cls] || 9, w = text.length * f * 0.6 + 2, x0 = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
+    return [x0 - 1, y - f, x0 + w + 1, y + 2]; };
+  const clear = (bx) => bx[0] >= 0 && bx[2] <= W && bx[1] >= 0 && bx[3] <= H
+    && ink.every(([x, y, d]) => x < bx[0] - d || x > bx[2] + d || y < bx[1] - d || y > bx[3] + d)
+    && boxes.every((o) => o[2] < bx[0] || o[0] > bx[2] || o[3] < bx[1] || o[1] > bx[3]);
+  const place = (cands, text, cls, must) => {   // cands: [x, y, anchor]; the first clear one wins
+    for (const [x, y, anchor] of cands) { const bx = boxOf(x, y, text, cls, anchor); if (clear(bx)) { boxes.push(bx); svg.append(S("text", { x, y, "text-anchor": anchor, class: cls, text })); return true; } }
+    return must ? place([[W / 2, 12, "middle"]], text, cls, false) : false;
+  };
   // the Earth: a curved strip of its surface with a soft edge of air
   const defs = S("defs"), g = S("linearGradient", { id: "x-oc-earth", x1: "0", x2: "0", y1: "0", y2: "1" });
   g.append(S("stop", { offset: "0", "stop-color": "#2a6aa0" }), S("stop", { offset: "1", "stop-color": "#0b1a2c" }));
   defs.append(g); svg.append(defs);
   { const [x0, y0] = pt(RE, -EANG), [x1, y1] = pt(RE, EANG);
     svg.append(S("path", { d: `M ${x0} ${y0} A ${RE} ${RE} 0 0 1 ${x1} ${y1} L ${W} ${H} L 0 ${H} Z`, class: "x-oc-earth", fill: "url(#x-oc-earth)" })); }
-  svg.append(arc(RE + 4, "x-oc-air", {}, EANG));
-  svg.append(S("text", { x: 14, y: H - 8, class: "x-oc-eartht", text: "Earth's surface" }));
-  { const bx = W - 26, by = cy - RE - 18;   // the break: two short zigzags between the surface and the band
-    for (const dy of [0, 6]) svg.append(S("path", { d: `M ${bx} ${by + dy} l 5 -4 l 5 8 l 5 -4`, class: "x-oc-break" }));
-    svg.append(S("text", { x: bx - 4, y: by - 6, "text-anchor": "end", class: "x-oc-gridt", text: `0–${n0(lo)} km not drawn` })); }
+  svg.append(arc(RE + 4, "x-oc-air", {}, EANG, 6));
   const step = [5, 10, 20, 50, 100, 200, 500, 1000].find((s) => (hi - lo) / s <= 6) || 1000;
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    svg.append(arc(r(v), "x-oc-grid"));
-    const [gx, gy] = pt(r(v), ANG * 0.8);
-    svg.append(S("text", { x: gx, y: gy - 3, "text-anchor": "middle", class: "x-oc-gridt", text: `${n0(v)} km` }));
+  const grid = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { grid.push(v); svg.append(arc(r(v), "x-oc-grid", {}, ANG, 1)); }
+  const shown = refs.filter((s) => s.h1 >= lo && s.h0 <= hi).map((s) => { const a = r(Math.max(lo, s.h0)), b = r(Math.min(hi, s.h1)); return { ...s, rm: (a + b) / 2, w: Math.max(2, b - a) }; });
+  for (const s of shown) svg.append(arc(s.rm, "x-oc-ref", { "stroke-width": s.w }, ANG, s.w));
+  if (hasBefore) svg.append(arc(r(before), "x-oc-before"));
+  svg.append(arc(r(now), "x-oc-now", {}, ANG, 2));
+  const sy = cy - r(now);
+  svg.append(S("circle", { cx, cy: sy, r: 4, class: "x-oc-satdot" })); ink.push([cx, sy, 5]);
+  // the break: two short zigzags in the gap between the surface and the band, with its words beside them
+  const gy = cy - (RE + (R0 - RE) / 2) + 2, zx = cx + 70;
+  for (const dy of [-3, 3]) { svg.append(S("path", { d: `M ${zx} ${gy + dy} l 5 -4 l 5 8 l 5 -4`, class: "x-oc-break" })); for (let k = 0; k <= 3; k++) ink.push([zx + 5 * k, gy + dy, 4]); }
+  // labels, most important first
+  const nowTxt = `${n0(now)} km`;
+  place([[cx, sy - 8, "middle"], [cx, sy + 14, "middle"], [cx + 8, sy - 6, "start"], [cx - 8, sy - 6, "end"]], nowTxt, "x-oc-satt", true);
+  place([[zx - 4, gy + 4, "end"], [cx, gy + 4, "middle"]], `0–${n0(lo)} km not drawn`, "x-oc-gridt", true);
+  for (const s of shown) {
+    const c = [];
+    for (const f of [-0.55, 0.55, -0.85, 0.85, -0.25, 0.25, 0]) for (const side of [-1, 1]) { const [x, y] = pt(s.rm + side * (s.w / 2 + 6), f * ANG); c.push([x, side < 0 ? y + 10 : y - 2, "middle"]); }
+    place(c, s.label, "x-oc-reft", true);
   }
-  for (const s of refs) {
-    if (s.h1 < lo || s.h0 > hi) continue;
-    const a = r(Math.max(lo, s.h0)), b = r(Math.min(hi, s.h1)), rm = (a + b) / 2;
-    svg.append(arc(rm, "x-oc-ref", { "stroke-width": Math.max(2, b - a) }));
-    const [lx, ly] = pt(rm, -ANG * 0.6);
-    svg.append(S("text", { x: lx, y: ly + (rm < r(now) ? 12 : -5), "text-anchor": "middle", class: "x-oc-reft", text: s.label }));
+  for (const v of grid) {   // beyond the right end of its line, else the left; left out if neither is clear
+    const [xr, yr] = pt(r(v), ANG), [xl, yl] = pt(r(v), -ANG);
+    place([[xr + 4, yr + 3, "start"], [xl - 4, yl + 3, "end"]], `${n0(v)} km`, "x-oc-gridt", false);
   }
-  if (before !== null && before !== undefined && Math.abs(before - now) > 0.01) svg.append(arc(r(before), "x-oc-before"));
-  svg.append(arc(r(now), "x-oc-now"));
-  svg.append(S("circle", { cx, cy: cy - r(now), r: 4, class: "x-oc-satdot" }));
-  svg.append(S("text", { x: cx, y: cy - r(now) - 8, "text-anchor": "middle", class: "x-oc-satt", text: `${n0(now)} km` }));
+  place([[cx, H - 5, "middle"], [cx - 60, H - 5, "middle"]], "Earth's surface", "x-oc-eartht", false);
   return h("figure", { class: "x-oc-shellfig" }, svg,
-    h("figcaption", { text: `Zoomed to the heights around it, to scale inside the band; the space between the ground and ${n0(lo)} km is left out (the break).` }));
+    h("figcaption", { text: `To scale inside the band; the space between the ground and ${n0(lo)} km is left out (the break).` }));
+}
+
+// One plain sentence from the data: its height now against the nearest busy height (owner, 18 Dec 2026).
+function shellsSentence(hNow, refs, isISS) {
+  if (hNow === null || hNow === undefined) return "";
+  const named = refs.filter((s) => !(isISS && s.label === "ISS now")).map((s) => ({ v: (s.h0 + s.h1) / 2, what: s.label === "ISS now" ? "the ISS" : s.label.replace(/^Typical /, "the typical ").replace(/^Geostationary height$/, "the geostationary height") }));
+  const near = named.sort((a, b) => Math.abs(a.v - hNow) - Math.abs(b.v - hNow))[0];
+  if (!near) return `Flies at ${n0(hNow)} km.`;
+  const d = hNow - near.v;
+  if (Math.abs(d) < 3) return `Flies at ${n0(hNow)} km, at about ${near.what === "the ISS" ? "the same height as the ISS" : near.what}.`;
+  const by = Math.abs(d) < 20 ? n0(Math.abs(d)) : n0(Math.round(Math.abs(d) / 5) * 5);
+  return `Flies at ${n0(hNow)} km, about ${by} km ${d < 0 ? "below" : "above"} ${near.what}.`;
 }
 
 /* ================================================================ shared: the height chart */
@@ -569,15 +605,24 @@ async function mountHistory(root) {
   const recs = recent ? recent.records : [];
   const latest = new Map(); for (const r of recs) { const p = latest.get(r.satcat_id); if (!p || Math.abs(r.height_change_km) > Math.abs(p.height_change_km)) latest.set(r.satcat_id, r); }
   const byName = new Map(SATS.map((r) => [r.satcat_id, r]));
+  const movers = [...latest.values()].filter((r) => byName.has(r.satcat_id)).sort((a, b) => Math.abs(b.height_change_km) - Math.abs(a.height_change_km));
+  // suggestions (owner, 18 Dec 2026: one short row, not a block of lists): the ISS, Hubble and Tiangong when they are in
+  // the data, then the two biggest recent movers
+  const FAMOUS = [[25544, "ISS"], [20580, "Hubble"], [48274, "Tiangong"]];
+  const sugg = FAMOUS.filter(([id]) => byName.has(id)).map(([id, t]) => [id, t]);
+  for (const m of movers) { if (sugg.length >= FAMOUS.length + 2 || sugg.length >= 5) break; if (!sugg.some(([id]) => id === m.satcat_id)) sugg.push([m.satcat_id, byName.get(m.satcat_id).object_name]); }
+  const chips = h("div", { class: "x-oc-sugg", role: "group", "aria-label": "Suggestions" }, h("span", { class: "x-oc-sugglab", text: "Try" }),
+    ...sugg.map(([id, t]) => h("button", { type: "button", class: "x-oc-chip", "data-id": id, onclick: pick(id) }, t)));
   const browse = [
-    ["Space stations", SATS.filter((r) => r.flag_space_station === 1).slice(0, 8).map((r) => item(r))],
-    ["Moved most in the last 30 days", [...latest.values()].sort((a, b) => Math.abs(b.height_change_km) - Math.abs(a.height_change_km)).slice(0, 8).filter((r) => byName.has(r.satcat_id)).map((r) => item(byName.get(r.satcat_id), ` ${chgTxt(r)}`))],
-    ["Recently moved, not Starlink", [...latest.values()].filter((r) => !/^STARLINK/.test(r.object_name || "")).sort((a, b) => Date.parse(b.window_end) - Date.parse(a.window_end)).slice(0, 8).filter((r) => byName.has(r.satcat_id)).map((r) => item(byName.get(r.satcat_id), ` ${fday(r.window_end)}`))],
+    ["Space stations", SATS.filter((r) => r.flag_space_station === 1).slice(0, 5).map((r) => item(r))],
+    ["Moved most in the last 30 days", movers.slice(0, 5).map((r) => item(byName.get(r.satcat_id), ` ${chgTxt(r)}`))],
+    ["Recently moved, not Starlink", movers.filter((r) => !/^STARLINK/.test(r.object_name || "")).sort((a, b) => Date.parse(b.window_end) - Date.parse(a.window_end)).slice(0, 5).map((r) => item(byName.get(r.satcat_id), ` ${fday(r.window_end)}`))],
   ].filter(([, list]) => list.length);
-  const picker = h("div", { class: "x-oc-picker" }, h("label", { class: "x-oc-qlab" }, h("span", { text: "Find a satellite" }), q), hits,
-    h("div", { class: "x-oc-browse" }, ...browse.map(([title, list]) => h("div", { class: "x-oc-blist" }, h("h3", { text: title }), h("ul", {}, ...list)))));
+  const more = browse.length ? h("details", { class: "x-oc-more" }, h("summary", { text: "Browse more" }),
+    h("div", { class: "x-oc-browse" }, ...browse.map(([title, list]) => h("div", { class: "x-oc-blist" }, h("h3", { text: title }), h("ul", {}, ...list))))) : null;
+  const picker = h("div", { class: "x-oc-picker" }, h("label", { class: "x-oc-qlab" }, h("span", { text: "Find a satellite" }), q), hits, sugg.length ? chips : null, more);
   const main = h("div", { class: "x-oc-hist", "aria-live": "polite" });
-  root.append(picker, main, live);
+  root.append(main, picker, live);   // the history comes first: once one is chosen it is what the page is about
 
   let closeDoc;   // Events > Close passes, when that page exists (fetched once, the first time a satellite opens)
   const closePasses = () => closeDoc || (closeDoc = getJSON("/data/close_passes.json").catch(() => null));
@@ -626,16 +671,20 @@ async function mountHistory(root) {
     };
     const cpBox = h("div", { class: "x-oc-cplist" }, h("p", { class: "x-cp-none", text: "Looking for close passes…" }));
     main.replaceChildren(
-      h("header", { class: "x-oc-hhead" }, h("h2", {}, h("a", { href: `/satellite/${id}`, text: name })),
+      h("header", { class: "x-oc-hhead", tabindex: "-1" }, h("h2", {}, h("a", { href: `/satellite/${id}`, text: name })),
         h("p", { class: "x-oc-hsub", text: [r.object_type === "PAYLOAD" ? "Satellite" : (r.object_type || "").toLowerCase(), r.operator_group_name || r.owner_country, r.launch_year ? `launched ${r.launch_year}` : null, hNow !== null ? `${n0(hNow)} km up now` : null].filter(Boolean).join(" · ") }),
         h("p", { class: "x-oc-hsub", text: `${n0(ev.length)} likely manoeuvre${ev.length === 1 ? "" : "s"} found${first ? ` since ${fday(first)}` : ""}.` })),
-      h("section", { class: "x-oc-hsec" }, h("div", { class: "x-oc-hsh" }, h("h3", { text: "Height over its life" }), seg), chartBox,
-        h("p", { class: "x-oc-note", text: "Each day's mean height ((perigee + apogee) / 2); each upright step is a likely manoeuvre, the five biggest labelled. Manoeuvres are found from 2004 onwards." })),
-      hNow !== null ? h("section", { class: "x-oc-hsec" }, h("h3", { text: "Where it flies" }), shellsView(before, hNow, referenceShells(objs, r.satellite_constellation_name), name)) : null,
+      h("div", { class: "x-oc-hrow" },
+        h("section", { class: "x-oc-hsec x-oc-hsec-chart" }, h("div", { class: "x-oc-hsh" }, h("h3", { text: "Height over its life" }), seg), chartBox,
+          h("p", { class: "x-oc-note", text: "Each day's mean height ((perigee + apogee) / 2); each upright step is a likely manoeuvre, the five biggest labelled. Manoeuvres are found from 2004 onwards." })),
+        hNow !== null ? (() => { const refs = referenceShells(objs, r.satellite_constellation_name);
+          return h("section", { class: "x-oc-hsec x-oc-hsec-shells" }, h("h3", { text: "Where it flies" }), h("p", { class: "x-oc-flies", text: shellsSentence(hNow, refs, id === 25544) }), shellsView(before, hNow, refs, name)); })() : null),
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Its manoeuvres" }), listBox),
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Close passes involving it" }), cpBox),
       h("div", { class: "x-oc-links" }, h("a", { class: "x-oc-link", href: `/sat_visualisation#v=1&sat=${id}`, text: "Show in the tracker" }), h("a", { class: "x-oc-link", href: `/satellite/${id}`, text: "Its own page" })));
     paintChart(); paintList();
+    const head = main.querySelector(".x-oc-hhead");   // land on the history, not the picker (owner, 18 Dec 2026)
+    head.scrollIntoView({ block: "start", behavior: "instant" }); head.focus({ preventScroll: true });
     live.textContent = `${name}: orbit history`;
     document.title = `${name}: orbit history | SatTrack`;
     closePasses().then((cp) => {

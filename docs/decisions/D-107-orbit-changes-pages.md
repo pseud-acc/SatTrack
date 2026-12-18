@@ -27,6 +27,13 @@ and the band that isn't drawn (round 26, owner, 18 Dec 2026: option A, "Earth's 
 lens). It replaces the earlier whole-range strip. Trails on the globe are 1 to 5 minutes of track (owner, 18 Dec
 2026: shorter and less pixelated), drawn at the screen's own resolution.
 
+Orbit history (owner, 18 Dec 2026): the picker shows one row of up to five suggestions (the ISS, Hubble and Tiangong
+when they are in the data, then the two biggest recent movers) with "Browse more" opening three short lists of five.
+An opened history comes first on the page and the page lands on it, from any link. "Where it flies" is a panel about
+a third wide beside the height chart on a laptop, with one sentence from the data (its height against the nearest
+busy height), and no label in the shells picture overlaps another label or a line: each label takes the first clear
+spot from a list of candidates, and a browser test measures every label against every other and every line.
+
 ## Decision
 - Option A. Each satellite with a likely manoeuvre in the chosen window is a dot where it is at page load with a trail
   behind it along its track: length from the size of the change (2 to 12 minutes of track, log scale, 50 m to 200 km),

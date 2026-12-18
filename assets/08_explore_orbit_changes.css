@@ -101,7 +101,17 @@
 .x-oc-hsec { border: 1px solid var(--st-line); border-radius: 8px; background: var(--st-panel); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .x-oc-hsec > h3, .x-oc-hsh h3 { margin: 0; font-size: 16px; font-weight: var(--st-fw-strong); }
 .x-oc-hsh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-.x-oc-hsec .x-oc-shellfig { max-width: 520px; }
+.x-oc-hrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 900px) { .x-oc-hrow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
+.x-oc-flies { margin: 0; font-size: var(--st-fs-sm); }
+.x-oc-hhead { scroll-margin-top: 64px; }
+.x-oc-ev .x-oc-hhead:focus { outline: none; }   /* focus is moved here for screen readers, not drawn */
+.x-oc-sugg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.x-oc-sugglab { color: var(--st-muted); font-size: var(--st-fs-sm); }
+.x-oc-chip { min-height: 36px; padding: 0 12px; border: 1px solid var(--st-control); border-radius: 18px; background: transparent; color: var(--st-fg); cursor: pointer; font-size: var(--st-fs-sm); }
+.x-oc-chip:hover { background: var(--st-hover, rgba(255, 255, 255, .05)); }
+.x-oc-more summary { cursor: pointer; color: var(--accent-hi); font-size: var(--st-fs-sm); min-height: 36px; display: inline-flex; align-items: center; }
+.x-oc-more .x-oc-browse { margin-top: 8px; }
 .x-oc-evlist li { padding: 6px 0; border-top: 1px solid var(--st-line); font-size: var(--st-fs-sm); }
 .x-oc-evlist li:first-child { border-top: 0; }
 .x-oc-evlist span { color: var(--st-muted); }
@@ -109,3 +119,4 @@
 .x-oc-mlist .x-oc-tbody { padding: 0 12px 8px; }
 .x-oc-empty { padding: 20px; color: var(--st-muted); text-align: center; }
 .x-oc-hownote { font-style: italic; }
+.x-oc-hist:empty { display: none; }
