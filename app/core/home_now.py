@@ -127,24 +127,10 @@ def cards(data, at, soon):
     return [c for c in (reentry_card(data, at, soon), close_pass_card(data, at)) if c]
 
 
-# ---- the home globe's points (owner, 17 Dec 2026: "Too many satellites so it obscures the earth"; then, of the two
-# variants tried, "B": every working satellite, small and faint, with the notable ones a little larger and brighter;
-# no outline ring on any point, static/viewer/home_globe.js). "Notable" comes from the data's own groupings, never a
-# hand-made list: the space stations (CelesTrak's stations group, D-047: flag_space_station) and the members of a
-# satellite system (CelesTrak's system groups, D-043: satellite_system_names, e.g. GPS, Galileo, Copernicus Sentinels).
-# Low Earth orbit and the geosynchronous belt only (owner, 17 Dec 2026: "show only LEO and GEO/GSO -> MEO makes it
-# look messy"): the data's own orbit classes (D-067: by period, GCAT's edges and codes), and nothing highly elliptical.
+# ---- the home globe's points: every working satellite in low Earth orbit and the geosynchronous belt (owner, 17 Dec
+# 2026: "show only LEO and GEO/GSO -> MEO makes it look messy"), all drawn alike (static/viewer/home_globe.js): the
+# data's own orbit classes (D-067: by period, GCAT's edges and codes), as the tracker's orbit filter applies them.
 HOME_ORBITS = ["LEO", "GSO", "GEO"]
-
-
-def globe_notable(records):
-    """The catalogue numbers, ascending, of the home globe's notable satellites: working satellites (payloads with
-    status Active, as the tracker opens with) in HOME_ORBITS, not highly elliptical, that are space stations or
-    members of a satellite system."""
-    return sorted(r["satcat_id"] for r in records
-                  if r.get("object_type") == "PAYLOAD" and r.get("operational_status") == "Active"
-                  and r.get("orbit_class") in HOME_ORBITS and r.get("flag_highly_elliptical") != 1
-                  and (r.get("flag_space_station") == 1 or r.get("satellite_system_names")))
 
 
 # ---- the "Explore by kind" picture tiles (owner, 17 Dec 2026, in place of "Browse all satellites") -----------------

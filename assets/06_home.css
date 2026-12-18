@@ -94,9 +94,14 @@
 .st-fp-copy { position: relative; z-index: 2; display: grid; justify-items: start; align-content: center; gap: var(--st-4); min-width: 0;
   width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; padding-block: var(--st-8);
   pointer-events: none; }   /* clicks between the text's own controls reach the globe (a link to the tracker) */
-.st-fp-copy > * { pointer-events: auto; max-width: min(100%, 560px); }
+.st-fp-copy > * { pointer-events: auto; max-width: min(100%, 480px); }
 .st-fp #home-title { margin: 0; font-size: clamp(30px, 4vw, 44px); font-weight: 600; line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; max-width: 18ch; }
-.st-fp-lede { margin: 0; max-width: 52ch; color: var(--st-muted); font-size: var(--st-fs-lg); line-height: 1.45; }
+/* the lede no wider than the search box (440 px), so the text column keeps clear of the Earth (owner, 18 Dec 2026) */
+.st-fp-lede { margin: 0; max-width: 440px; color: var(--st-muted); font-size: var(--st-fs-lg); line-height: 1.45; }
+.st-fp-lede strong { color: var(--st-fg); }
+.st-fp-promise { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); letter-spacing: 0.04em; }
+.st-fp-promise-link { color: inherit; text-decoration: underline; text-decoration-color: var(--st-line); text-underline-offset: 2px; }
+.st-fp-promise-link:hover { color: var(--st-fg); }
 .st-fp-actions { display: flex; flex-wrap: wrap; gap: var(--st-3); }
 .st-fp-ghost { border-color: var(--st-control); color: var(--st-fg); }
 .st-fp-ghost:hover { background: var(--st-hover); border-color: var(--st-accent-hi); color: var(--st-fg); }

@@ -56,9 +56,9 @@ def active_payloads():
 
 def home_globe_objects():
     """What the home globe may draw (owner, 17 Dec 2026): working satellites in low Earth orbit or the geosynchronous
-    belt (orbit classes LEO, GSO, GEO, D-067), not highly elliptical; all of them (owner's pick B, 18 Dec 2026)."""
+    belt (orbit classes LEO, GSO, GEO, D-067); all of them (owner's pick B, 18 Dec 2026)."""
     w = active_payloads()
-    return w[w["orbit_class"].isin(["LEO", "GSO", "GEO"]) & (w["flag_highly_elliptical"] != 1)]
+    return w[w["orbit_class"].isin(["LEO", "GSO", "GEO"])]
 
 
 def test_the_globe_draws_the_trackers_opening_objects_and_opens_the_tracker(page, base_url):
@@ -70,7 +70,8 @@ def test_the_globe_draws_the_trackers_opening_objects_and_opens_the_tracker(page
     n = len(home_globe_objects())
     assert len(active_payloads()) > n, "the sample has MEO satellites to leave out"
     assert 0.8 * n <= state["points"] <= n, (state["points"], n)
-    assert state["outlined"] == 0
+    assert state["outlined"] == 0 and state["sizes"] == [2], state   # every dot alike, 2 px on a laptop
+
     page.wait_for_timeout(500)
     assert page.evaluate("window.sattrackHomeGlobe.frames") > 0
     # no input: a wheel over the globe scrolls the page instead of zooming
@@ -223,5 +224,43 @@ def test_reduced_motion_keeps_the_first_view_still(browser, base_url):
         assert all(abs(a - b) <= 1e-6 * max(1.0, abs(b)) for a, b in zip(after, before)), (before, after)   # still
         assert pg.evaluate("window.sattrackHomeGlobe.onScreen()")["sun"] is not None
         assert errors == []
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("width,height", [(1366, 900), (1600, 900)])
+def test_the_hero_text_keeps_clear_of_the_earth(browser, base_url, width, height):
+    """Owner, 18 Dec 2026: the lede ran onto the globe at a laptop width. Once the opening ends, no part of the hero's
+    text column (the union of its children's boxes) meets the Earth's projected disc."""
+    context = browser.new_context(viewport={"width": width, "height": height})
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/", wait_until="domcontentloaded")
+        assert wait_globe(pg)["error"] is None
+        for _ in range(120):
+            if pg.evaluate("window.sattrackHomeGlobe.phase") == "turning":
+                break
+            pg.wait_for_timeout(250)
+        geo = pg.evaluate("""() => { const g = document.querySelector('#home-globe').getBoundingClientRect();
+            const o = window.sattrackHomeGlobe.onScreen();
+            const boxes = [...document.querySelectorAll('.st-fp-copy > *')].map(e => e.getBoundingClientRect()).filter(b => b.width && b.height);
+            return {earth: [o.earth[0] + g.left, o.earth[1] + g.top], r: o.earthPx,
+                    box: [Math.min(...boxes.map(b => b.left)), Math.min(...boxes.map(b => b.top)),
+                          Math.max(...boxes.map(b => b.right)), Math.max(...boxes.map(b => b.bottom))]}; }""")
+        (cx, cy), r, (x0, y0, x1, y1) = geo["earth"], geo["r"], geo["box"]
+        nx, ny = min(max(cx, x0), x1), min(max(cy, y0), y1)   # the box's nearest point to the Earth's centre
+        assert r > 50 and (nx - cx) ** 2 + (ny - cy) ** 2 > r ** 2, geo
+    finally:
+        context.close()
+
+
+def test_the_dots_are_smaller_on_a_phone(browser, base_url):
+    """Owner, 18 Dec 2026: "dots slightly smaller" on a phone; all still alike."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/", wait_until="domcontentloaded")
+        state = wait_globe(pg)
+        assert state["error"] is None and state["outlined"] == 0 and state["sizes"] == [1.6], state
     finally:
         context.close()

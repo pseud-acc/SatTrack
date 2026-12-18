@@ -277,9 +277,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
             forecasts = None
     # The home page's Close passes card (front-page refresh): each pass's closest moment and pair type, read once from
     # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
-    from app.core.home_now import close_pass_summary, globe_notable
+    from app.core.home_now import close_pass_summary
     close_summary = close_pass_summary(_dataset_doc(datasets.get("close_passes"), "close_passes"))
-    home_globe_notable = globe_notable(objects_doc["records"])   # the home globe's larger points (D-103)
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -329,7 +328,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['close_pass_summary'] = close_summary   # app/core/home_now.py (None: not published)
-    app_data['data']['home_globe_notable'] = home_globe_notable   # app/core/home_now.py globe_notable
     app_data['data']['home_tiles'] = home_tiles   # app/core/home_now.py tiles
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['reentry_history_figures'] = history_figures

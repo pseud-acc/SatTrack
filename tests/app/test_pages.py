@@ -31,7 +31,7 @@ def text(children):
 
 def prose(children):
     """text() as a reader sees it: single spaces, no space before a full stop."""
-    return re.sub(r"\s+", " ", text(children)).replace(" .", ".").strip()
+    return re.sub(r"\s+", " ", text(children)).replace(" .", ".").replace(" ,", ",").strip()
 
 
 def walk(node):

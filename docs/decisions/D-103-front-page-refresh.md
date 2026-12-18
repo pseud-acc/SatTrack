@@ -31,6 +31,21 @@ menu, and a dated "right now" reason to come back.
   they are now, refreshed every 2 s while on screen. It takes no input (the picture ignores pointer events, so a wheel
   or swipe scrolls the page) and carries no controls; the whole globe is a link to the tracker. On phones it sits above
   the headline, at most 300 px tall.
+- **The opening move (owner, 18 Dec 2026):** the camera travels in longitude, latitude and distance with its look
+  held in its own east-north-up frame, so north is up from the first frame to the last: no roll and no flip. (Blending
+  two separately chosen up vectors had flipped the picture on phones, measured as a 45° turn of the up vector in one
+  100 ms step; a rigid turn about one axis then needed up to 130° of roll.) It ends with the Earth's disc spanning 60%
+  of the frame's shorter half-side, so the whole Earth stays in view, and the slow turn starts with the move and
+  builds up as it settles, so there is no stop at the handover.
+- **The end view is over land:** of three land-rich regions (Europe and Africa, centred 15°E 20°N; South and East
+  Asia, 100°E 25°N; the Americas, 80°W 10°N), the one whose centre is nearest the Sun's longitude at the moment, from
+  the browser's clock only, so it is the most sunlit; the three are 95 to 165° apart, so the chosen one is never more
+  than about 83° from noon. No location lookups.
+- **Hero text (owner's option 4, 18 Dec 2026):** the lede is one sentence, "**32,648 objects** in Earth orbit,
+  **16,615** of them **working satellites**, followed live on one globe.", no wider than the search box (440 px), so
+  the text column keeps clear of the Earth (a browser test checks the column against the Earth's projected disc at
+  1366 and 1600 px). Under the buttons, quietly: "Free · Open source · Every figure sourced", "Open source" linking
+  to the licence on the About page. All dots one size: 2 px on a laptop, 1.6 px on a phone.
 - **Full-bleed hero (owner, 18 Dec 2026):** "text and hero overlayed on the globe ... fully across the screen"; the
   boxed globe beside the text made a hard colour edge between the picture and the page. The globe now fills the hero
   edge to edge behind the text (the rest of the page keeps its 1120 px column). Soft scrims of the page's own colour,
@@ -40,11 +55,10 @@ menu, and a dated "right now" reason to come back.
   between the text's controls reach the globe, which still opens the tracker.
 - **The globe after the owner's preview (17 Dec 2026):**
   - *What it shows:* working satellites in low Earth orbit and the geosynchronous belt only (the data's `orbit_class`
-    LEO, GSO, GEO, D-067, and not `flag_highly_elliptical`): "MEO makes it look messy". Every one of them is drawn, small and faint (1.5 px at 35% opacity), with the
-    notable ones (CelesTrak's space stations and the members of CelesTrak satellite systems, from the data) a little
-    larger and opaque: the owner's pick (18 Dec 2026) of two variants tried in the preview, over a thinned 2,000-point
-    sample, which was removed with its `?home=` switch. No point has an outline: the earlier white ring on notable
-    points meant nothing a visitor could learn from the page.
+    LEO, GSO, GEO, D-067, through the tracker's orbit filter): "MEO makes it look messy". Every one of them is drawn,
+    all alike: 2 px (1.6 px on phones) at 45% opacity. A thinned 2,000-point variant and its `?home=` switch were tried and removed (owner's
+    pick B, 18 Dec 2026). No point has an outline or a larger size: a white ring and, later, larger dots for space
+    stations and satellite-system members meant nothing a visitor could learn from the page (owner, 18 Dec 2026).
   - *Loading:* the globe starts after the page's `load` event, when the browser is idle, and fades in when ready, so
     the text, search and "Right now" come first.
   - *Opening:* from the first frame, one slow 10 s move (eased in and out) from a near view (the camera 35,000 km from

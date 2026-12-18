@@ -12,9 +12,8 @@
 // when they fit; revealPlan), then turns slowly. With reduced motion asked for, it stays on the first view, still.
 //
 // Points (owner, 17 Dec 2026: "Too many satellites so it obscures the earth", then variant "B" of the two tried): every
-// working satellite, small and faint, with the notable ones (space stations and satellite-system members, from the
-// data's CelesTrak groupings, app/core/home_now.py) a little larger and opaque; no outline ring on any point. Low Earth
-// orbit and the geosynchronous belt only (the spec in the config; owner, 17 Dec 2026: "MEO makes it look messy").
+// working satellite, small and faint, all alike (no ring, no larger dots). Low Earth orbit and the geosynchronous belt
+// only (the spec in the config; owner, 17 Dec 2026: "MEO makes it look messy").
 //
 // It takes no input and has no controls: the link around it opens the tracker. It refreshes the positions every 2 s
 // while on screen and the tab is visible, and stops (worker ended, Cesium destroyed) once the page goes.
@@ -27,6 +26,9 @@ const nightLevel = (shade) => 1 - 0.7 * shade;
 const LIGHTS_LOOK = { brightness: 2.1, contrast: 1, saturation: 1, gamma: 1, hue: 0, alpha: 1 };
 const SOFTWARE_RESOLUTION_SCALE = 0.74;   // as on the tracker (D-090)
 const REFRESH_MS = 2000;                   // positions every 2 s; a satellite in low orbit moves ~15 km in that time
+// End views over land (lon, lat of the view's centre, degrees): Europe and Africa, South and East Asia, the Americas
+const LAND_VIEWS = [{ name: "europe-africa", lon: 15, lat: 20 }, { name: "asia", lon: 100, lat: 25 },
+                    { name: "americas", lon: -80, lat: 10 }];
 const SPIN = 0.00004;                      // radians per ms: about one turn every 4 minutes at the lit view's distance
 // The opening, slower and closer (owner, 17 Dec 2026: "the initial zoom out is too far - move it closer and slower")
 // and "Pause before zoom in is too long. It should start slowly zooming in straight away": one slow, continuous move
@@ -34,7 +36,7 @@ const SPIN = 0.00004;                      // radians per ms: about one turn eve
 const MOVE_S = 10;
 const REVEAL_FOV = 80, VIEW_FOV = 60;      // degrees across the wider side of the frame
 const REVEAL_DISTANCE = 3.5e7;             // m from the Earth's centre: the Earth about 21° across, a quarter of the frame
-const LIT_HEIGHT = 2.0e7;                  // m above the ground for the turning view
+const END_FIT = 0.6;                       // the turning view: the Earth's disc spans this share of the shorter half-side
 const DEG = Math.PI / 180;
 const RIM_SHADER = `
 uniform sampler2D colorTexture;
@@ -75,15 +77,28 @@ function fail(root, error) {
 // The city lights picture resampled to 2048 x 1024 (a power of two, so Cesium mipmaps it), as a data: URL (decoded in
 // memory: no request)
 async function resampledLights(src) {
+  // resized and encoded off the main thread (createImageBitmap, OffscreenCanvas.convertToBlob) where the browser can,
+  // so the opening move doesn't hitch; handed to Cesium as a data: URL, which it decodes without a request (a blob: URL
+  // would need blob: in the page's connect-src)
+  const asData = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result);
+                                                        r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+  const blob = await (await fetch(src)).blob();
+  if (window.createImageBitmap && window.OffscreenCanvas) {
+    const bmp = await createImageBitmap(blob, { resizeWidth: 2048, resizeHeight: 1024, resizeQuality: "high" });
+    const c = new OffscreenCanvas(2048, 1024);
+    c.getContext("2d").drawImage(bmp, 0, 0);
+    bmp.close();
+    return asData(await c.convertToBlob({ type: "image/png" }));
+  }
   const img = new Image();
-  img.src = src;
+  img.src = await asData(blob);
   await img.decode();
   const c = document.createElement("canvas");
   c.width = 2048; c.height = 1024;
   const x = c.getContext("2d");
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
   x.drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL("image/png");
+  return asData(await new Promise((r) => c.toBlob(r, "image/png")));
 }
 
 const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
@@ -141,7 +156,7 @@ function revealPlan(C, s, m, wide, stage = 1) {
 }
 
 export async function mount(root, config) {
-  Object.assign(S, { ready: false, error: null, points: 0, notable: 0, frames: 0, software: false, renderer: null,
+  Object.assign(S, { ready: false, error: null, points: 0, frames: 0, software: false, renderer: null,
                      phase: "loading", shownAt: null, moonFramed: null, sunFramed: null, sky: null });
   if (!hasWebGL()) { fail(root, "no WebGL"); return; }
   const still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -266,7 +281,12 @@ export async function mount(root, config) {
     const plan = revealPlan(C, unit(sunF), unit(moonF), frameWide(), 1 - Math.max(Math.abs(earthAt.x), Math.abs(earthAt.y)));
     camera.frustum.fov = plan.fov;
     const revealFov = plan.fov / DEG;
-    const look = (v) => camera.setView({ destination: plan.position, orientation: offsetLook(v.direction, v.up, plan.fov, earthAt.x, earthAt.y) });
+    // the opening is north-up (the Sun, near the ecliptic, then lies roughly across the frame), as the whole move is
+    const startUp = (v) => {
+      const Z = C.Cartesian3.UNIT_Z, d = v.direction;
+      return C.Cartesian3.normalize(C.Cartesian3.subtract(Z, C.Cartesian3.multiplyByScalar(d, C.Cartesian3.dot(Z, d), new C.Cartesian3()), new C.Cartesian3()), new C.Cartesian3());
+    };
+    const look = (v) => camera.setView({ destination: plan.position, orientation: offsetLook(v.direction, startUp(v), plan.fov, earthAt.x, earthAt.y) });
     look(plan.views[0]);
     S.views = plan.views.map((v) => ({ sun: v.sun, moon: v.moon }));
     S.moonFramed = plan.views.some((v) => v.moon);
@@ -280,7 +300,11 @@ export async function mount(root, config) {
       const f = (p) => C.Matrix3.multiplyByVector(m3, p, new C.Cartesian3());
       return { sun: at(f(C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t))),
                moon: at(f(C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t))),
-               earth: at(C.Cartesian3.ZERO), fovDeg: camera.frustum.fov / DEG };
+               earth: at(C.Cartesian3.ZERO), fovDeg: camera.frustum.fov / DEG,
+               // the Earth's disc radius on screen, px (its angular radius over the half-lens, scaled to the half-width)
+               earthPx: (() => { const cw = scene.canvas.clientWidth, ch = scene.canvas.clientHeight;
+                 const half = Math.tan(camera.frustum.fov / 2) * (cw >= ch ? 1 : cw / ch);
+                 return Math.round(Math.tan(Math.asin(6.371e6 / C.Cartesian3.magnitude(camera.positionWC))) / half * cw / 2); })() };
     };
     scene.postRender.addEventListener(() => { S.frames++; });
 
@@ -289,28 +313,26 @@ export async function mount(root, config) {
     const colour = C.Color.fromCssColorString(token("--st-payload", "#56B4E9"));
     const first = await ready;
     if (stopped) return;
-    const notable = new Set(config.notable || []);
     // smaller from the wide opening view, so the Earth itself shows among them
     const shrink = new C.NearFarScalar(2.5e7, 1.0, 4.0e7, 0.7);
     const drawn = [];   // [index in the dataset, point]
     for (let i = 0; i < ids.length; i++) {
-      const isNotable = notable.has(ids[i]);
-      // no outline ring on any point (owner, 17 Dec 2026: "why do some satellite dots have a white ring?"): the notable
-      // ones are only a little larger and fully opaque among the faint rest
-      const style = isNotable ? { pixelSize: 3, color: colour, outlineWidth: 0 }
-        : { pixelSize: 1.5, color: colour.withAlpha(0.35), outlineWidth: 0 };
-      drawn.push([i, points.add({ show: false, scaleByDistance: shrink, ...style }), isNotable]);
+      // every point alike (owner, 18 Dec 2026: larger dots for stations and system members meant nothing to a
+      // visitor), slightly bigger than the first faint try
+      const style = { pixelSize: narrowScreen() ? 1.6 : 2, color: colour.withAlpha(0.45), outlineWidth: 0 };   // a little smaller on phones (owner, 18 Dec 2026)
+      drawn.push([i, points.add({ show: false, scaleByDistance: shrink, ...style })]);
     }
     const place = (positions) => {
-      let shown = 0, shownNotable = 0;
-      for (const [i, p, isNotable] of drawn) {
+      let shown = 0;
+      for (const [i, p] of drawn) {
         const x = positions[3 * i];
         if (Number.isNaN(x) || x === undefined) { p.show = false; continue; }
-        p.show = true; shown++; if (isNotable) shownNotable++;
+        p.show = true; shown++;
         p.position = new C.Cartesian3(x * 1000, positions[3 * i + 1] * 1000, positions[3 * i + 2] * 1000);
       }
-      S.points = shown; S.notable = shownNotable;
+      S.points = shown;
       S.outlined = drawn.filter(([, q]) => q.show && q.outlineWidth > 0).length;   // 0: no ringed dots
+      S.sizes = [...new Set(drawn.filter(([, q]) => q.show).map(([, q]) => q.pixelSize))];   // one size: [2]
       scene.requestRender();
     };
     onPositions = place;
@@ -326,7 +348,7 @@ export async function mount(root, config) {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (stopped) return;
     S.ready = true; S.phase = "reveal"; S.shownAt = performance.now();
-    S.camera = () => { const p = camera.positionWC, d = camera.directionWC; return [p.x, p.y, p.z, d.x, d.y, d.z]; };
+    S.camera = () => { const p = camera.positionWC, d = camera.directionWC, u = camera.upWC; return [p.x, p.y, p.z, d.x, d.y, d.z, u.x, u.y, u.z]; };
     root.classList.add("is-ready");
 
     let onScreen = true;
@@ -338,46 +360,73 @@ export async function mount(root, config) {
     }, REFRESH_MS);
     if (still) { S.phase = "still"; return; }
 
-    // ---- after the wide view: a calm move to the sunlit side, the lens back to normal, then the slow turn
-    const now = new Date(), hours = now.getUTCHours() + now.getUTCMinutes() / 60;
-    const sunLon = ((((12 - hours) * 15) + 540) % 360) - 180;
     const turn = (t) => {
       if (stopped) return;
       if (last && onScreen && !document.hidden) { camera.rotate(C.Cartesian3.UNIT_Z, -SPIN * Math.min(t - last, 100)); scene.requestRender(); }
       last = t;
       frame = requestAnimationFrame(turn);
     };
-    // ---- one slow move from the first frame: in towards the sunlit side, the view passing from the Sun to the Moon (when
-    // it is planned) on the way, the lens easing back to normal; then the slow turn
-    const V = C.Cartesian3, ease = (k) => 0.5 - 0.5 * Math.cos(Math.PI * k);   // slow start, slow end
-    const endPos = C.Cartesian3.fromDegrees(sunLon - 25, 15, LIT_HEIGHT);
-    const endDir = V.normalize(V.negate(endPos, new V()), new V());
-    const endUp = V.normalize(V.subtract(V.UNIT_Z, V.multiplyByScalar(endDir, V.dot(V.UNIT_Z, endDir), new V()), new V()), new V());
-    const end = { direction: endDir, up: endUp };
-    const views = [...plan.views, end];
-    const r0 = V.magnitude(plan.position), r1 = V.magnitude(endPos);
-    const p0 = V.normalize(plan.position, new V()), p1 = V.normalize(endPos, new V());
-    const blend = (a, b, k) => V.normalize(V.lerp(a, b, k, new V()), new V());
+    // ---- one slow move from the first frame to the view over land, blending into the slow turn. The camera travels in
+    // longitude, latitude and distance, and its look is kept in its own east-north-up frame, so north stays up the whole
+    // way: no roll and no flip. (Blending two separately chosen poses flipped the picture on phones, owner, 18 Dec 2026:
+    // the up vector turned 45 degrees in one 100 ms step; a rigid turn about one axis then needed up to 130 degrees of
+    // roll to end north-up.)
+    const V = C.Cartesian3, M3 = C.Matrix3, ease = (k) => 0.5 - 0.5 * Math.cos(Math.PI * k);   // slow start, slow end
+    // The end view: centred on a land-rich, recognisable region, the one whose centre is nearest the Sun's longitude now,
+    // so it is the most sunlit (owner, 18 Dec 2026: "the zoom stops on empty sea"). Deterministic from the browser's
+    // clock only. The three are about 100 to 140 degrees apart, so the chosen one is never more than about 70 degrees
+    // from noon. The camera already drifts east with the slow turn during the move (SPIN ramping up, on average half
+    // of it, so 0.5 x SPIN x the move's length), so it aims that much west of the centre.
+    const now = new Date(), hours = now.getUTCHours() + now.getUTCMinutes() / 60;
+    const sunLon = ((((12 - hours) * 15) + 540) % 360) - 180;
+    const lonGap = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+    const land = LAND_VIEWS.reduce((best, v) => (lonGap(v.lon, sunLon) < lonGap(best.lon, sunLon) ? v : best));
+    S.land = land.name;
+    const drift = (0.5 * SPIN * MOVE_S * 1000) / DEG;
+    const geo0 = C.Cartographic.fromCartesian(plan.position);
+    const lon0 = geo0.longitude, lat0 = geo0.latitude;
+    let dLon = (land.lon - drift) * DEG - lon0;
+    dLon = Math.atan2(Math.sin(dLon), Math.cos(dLon));                                   // the short way round
+    const dLat = land.lat * DEG - lat0;
+    // the end distance keeps the whole Earth in view with room around it: its disc spans END_FIT of the frame's shorter
+    // half-side (owner, 18 Dec 2026: "zoom in less" on a laptop)
+    const w = holder.clientWidth || 1, h = holder.clientHeight || 1;
+    const tanShort = Math.tan(VIEW_FOV * DEG / 2) * Math.min(w, h) / Math.max(w, h);
+    const r0 = V.magnitude(plan.position), r1 = 6.371e6 / Math.sin(Math.atan(END_FIT * tanShort));
+    const enu = (lon, lat) => {
+      const up = new V(Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat));
+      const east = new V(-Math.sin(lon), Math.cos(lon), 0);
+      return { east, north: V.cross(up, east, new V()), up };
+    };
+    const f0 = enu(lon0, lat0);
+    const local = (d) => [V.dot(d, f0.east), V.dot(d, f0.north), V.dot(d, f0.up)];
+    const looks = [...plan.views.map((v) => local(v.direction)), [0, 0, -1]];   // the last: straight at the Earth's centre
+    const northUp = (d) => V.normalize(V.subtract(V.UNIT_Z, V.multiplyByScalar(d, V.dot(V.UNIT_Z, d), new V()), new V()), new V());
     const start = performance.now();
+    let spun = 0, before = start;
     S.phase = "moving";
     const step = () => {
       if (stopped) return;
-      const k = ease(Math.min(1, (performance.now() - start) / (MOVE_S * 1000)));
-      const pos = V.multiplyByScalar(blend(p0, p1, k), r0 + (r1 - r0) * k, new V());
-      // the look direction passes through each planned view in turn, evenly over the move
-      const span = k * (views.length - 1), i = Math.min(views.length - 2, Math.floor(span)), f = span - i;
-      const dir = blend(views[i].direction, views[i + 1].direction, f);
-      let up = blend(views[i].up, views[i + 1].up, f);
-      up = V.normalize(V.subtract(up, V.multiplyByScalar(dir, V.dot(up, dir), new V()), new V()), new V());
+      const t = performance.now(), u = Math.min(1, (t - start) / (MOVE_S * 1000));
+      const k = ease(u);
+      // the slow turn starts with the move and builds up as the move settles, so there is no stop at the handover
+      // (owner, 18 Dec 2026: "zoom briefly pauses after zoom in")
+      spun += SPIN * (u * u * (3 - 2 * u)) * Math.min(t - before, 100);
+      before = t;
+      const lon = lon0 + dLon * k + spun, lat = lat0 + dLat * k, r = r0 + (r1 - r0) * k;
+      const f = enu(lon, lat);
+      const span = k * (looks.length - 1), i = Math.min(looks.length - 2, Math.floor(span)), g = span - i;
+      const L = looks[i].map((x, n) => x + (looks[i + 1][n] - x) * g);
+      const dir = V.normalize(V.add(V.add(V.multiplyByScalar(f.east, L[0], new V()), V.multiplyByScalar(f.north, L[1], new V()), new V()),
+                                    V.multiplyByScalar(f.up, L[2], new V()), new V()), new V());
       const fov = (revealFov + (VIEW_FOV - revealFov) * k) * DEG;
       camera.frustum.fov = fov;
       // the view's centre sits where the page wants the Earth (beside the hero's text): the look turns away from it
       // by the angle that puts it there on screen
-      const off = offsetLook(dir, up, fov, earthAt.x, earthAt.y);
-      camera.setView({ destination: pos, orientation: off });
+      camera.setView({ destination: V.multiplyByScalar(f.up, r, new V()), orientation: offsetLook(dir, northUp(dir), fov, earthAt.x, earthAt.y) });
       scene.requestRender();
-      if (k < 1) frame = requestAnimationFrame(step);
-      else { camera.frustum.fov = VIEW_FOV * DEG; S.phase = "turning"; frame = requestAnimationFrame(turn); }
+      if (u < 1) frame = requestAnimationFrame(step);
+      else { camera.frustum.fov = VIEW_FOV * DEG; S.phase = "turning"; last = performance.now(); frame = requestAnimationFrame(turn); }
     };
     frame = requestAnimationFrame(step);
   } catch (e) {

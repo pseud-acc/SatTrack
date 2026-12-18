@@ -68,7 +68,7 @@ A new front page: the live globe beside a plain headline, with what is happening
   down soon, or those that came down in the last 12 months. Each card's source and method is one tap away.
 - The globe shows every working satellite in low Earth orbit and the geostationary belt, small and faint so the
   Earth stays visible. It opens close to the Earth, framing the Sun (and the Moon when it can) against the Milky Way, and moves
-  slowly in to the sunlit side from the first moment; with reduced motion turned on it stays still. It loads after the
+  slowly from the first moment to a sunlit view over land, then keeps turning; with reduced motion turned on it stays still. It loads after the
   rest of the page, so the text comes first.
 - "Explore by kind": picture tiles for space stations, Starlink, navigation, weather, Earth imaging and science
   satellites, each opening the tracker showing just that kind.

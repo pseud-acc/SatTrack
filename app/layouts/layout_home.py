@@ -44,19 +44,14 @@ def quick_links(summary):
     return chips
 
 
-def lede(totals, has_reentries, has_close):
-    """One line on what SatTrack is: the data's own counts, and only the Events features the app can show."""
-    seen = []
-    if has_reentries:
-        seen.append("which are coming down")
-    if has_close:
-        seen.append("which pass close to each other")
-    events = (" See " + " and ".join(seen) + ".") if seen else ""
-    return (f"{n(totals['tracked'])} objects in Earth orbit, {n(totals['working'])} of them working satellites, "
-            f"followed live on one globe.{events} Free and open source, with every figure sourced.")
+def lede(totals):
+    """One sentence on what SatTrack is, from the data's own counts, each figure bold with its noun (owner, 18 Dec
+    2026, hero text option 4)."""
+    return [html.Strong(f"{n(totals['tracked'])} objects"), " in Earth orbit, ", html.Strong(n(totals['working'])),
+            " of them ", html.Strong("working satellites"), ", followed live on one globe."]
 
 
-def globe(totals, notable=None):
+def globe(totals):
     """The hero's live globe (no visible caption: owner, 17 Dec 2026), or a plain link when the viewer files aren't
     there (D-080). The whole globe opens the
     tracker: it takes no wheel, drag or pinch, so it never traps the page's scrolling, and it carries no controls."""
@@ -71,7 +66,7 @@ def globe(totals, notable=None):
     from app.core.home_now import HOME_ORBITS
     # the tracker's opening objects (D-049), in low Earth orbit and the geosynchronous belt only (D-103)
     spec = filter_spec.validate(sidebar_filter_spec(**{**default_controls(), "orbit": list(HOME_ORBITS)}))
-    config = home_globe_config(state["manifest"], spec, notable)
+    config = home_globe_config(state["manifest"], spec)
     return html.Div([
         html.A([html.Div(className="st-fp-canvas"),
                 html.P("Your browser can't draw the 3D globe. The tracker's list works without it.",
@@ -82,14 +77,14 @@ def globe(totals, notable=None):
     ], className="st-fp-visual")
 
 
-def hero(data, events_href, has_close):
+def hero(data, events_href):
     summary = data["summary"]
     t = summary["totals"]
     chips = quick_links(summary)
     return html.Section([
         html.Div([
             html.H1(TAGLINE, id="home-title"),
-            html.P(lede(t, bool(data.get("reentry_recent_count")), has_close), className="st-fp-lede", id="home-lede"),
+            html.P(lede(t), className="st-fp-lede", id="home-lede"),
             html.Div(id="home-search", className="st-topsearch st-homesearch",
                      **{"data-src": "/data/search.json", "data-placeholder": "Search satellites by name or number"}),
             html.Div([
@@ -99,10 +94,13 @@ def hero(data, events_href, has_close):
                 html.A("See today’s events", href=events_href, className="btn btn-outline-light btn-lg st-fp-ghost",
                        id="home-events") if events_href else None,
             ], className="st-fp-actions"),
+            # the promises, quietly (owner, 18 Dec 2026, option 4); "Open source" opens the licence on the About page
+            html.P(["Free · ", html.A("Open source", href="/about", className="st-fp-promise-link"), " · Every figure sourced"],
+                   className="st-fp-promise", id="home-promise"),
             html.Div([html.Span("Go straight to", className="st-fp-qlab"), *chips], className="st-fp-quick",
                      id="home-quick") if chips else None,
         ], className="st-fp-copy"),
-        globe(t, data.get("home_globe_notable")),
+        globe(t),
     ], className="st-fp-hero")
 
 
@@ -215,7 +213,7 @@ def create_dash_layout(app):
     now_cards = cards(data, at, soon_count(data.get("forecasts"), at))
     has_close = any(c["key"] == "close-passes" for c in now_cards)
     return html.Div([
-        hero(data, events_href, has_close),
+        hero(data, events_href),
         right_now(now_cards),
         kinds(data.get("home_tiles")),
         ways_in(events_href, has_close),

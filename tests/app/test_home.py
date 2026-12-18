@@ -9,6 +9,7 @@ the audience bands; the credits and the conjunction caution. The globe's drawing
 (tests/e2e/test_home.py).
 """
 import json
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -40,7 +41,10 @@ def test_hero_is_the_tagline_the_samples_own_numbers_and_the_two_ways_in(callbac
     assert text(by_id(home, "home-title")) == "See what’s up there, and what it’s doing."
     assert prose(by_id(home, "home-lede")) == (
         f"{len(objects):,} objects in Earth orbit, {len(working):,} of them working satellites, followed live on one "
-        "globe. See which are coming down. Free and open source, with every figure sourced.")
+        "globe.")
+    # the promises, quietly, under the buttons; "Open source" opens the licence (About), as the open-source rule needs
+    promise = by_id(home, "home-promise")
+    assert prose(promise) == "Free · Open source · Every figure sourced" and links(promise) == ["/about"]
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
     # no Close passes page in the sample, so "today's events" is the Events menu's first page: Re-entries
     assert by_id(home, "home-events")["props"]["href"] == "/explore/reentries"
@@ -168,7 +172,6 @@ def test_the_close_passes_card_counts_the_passes_still_to_come_by_pair(callbacks
     assert "600 m to 3 km" in words and "not a collision prediction" in words
     assert links(by_id(home, "home-now-close-passes")) == ["/explore/close-passes"]
     assert by_id(home, "home-events")["props"]["href"] == "/explore/close-passes"
-    assert "which pass close to each other" in prose(by_id(home, "home-lede"))
     assert "debris" in prose(by_id(home, "home-now"))              # the colour key for the pair types
 
 
@@ -206,7 +209,6 @@ def test_no_right_now_section_without_any_card(callbacks, monkeypatch):
     monkeypatch.setitem(data, "reentry_recent_count", None)
     home = page(callbacks, "/")
     assert "home-now" not in ids(home)
-    assert "coming down" not in prose(by_id(home, "home-lede"))
 
 
 # ---- the globe's points and the kind tiles (owner's feedback, 17 Dec 2026) -----------------------------------------
@@ -217,25 +219,19 @@ def objects_records():
     return json.loads(gzip.decompress((APP_DATA_DIR / "objects.json.gz").read_bytes()))["records"]
 
 
-def test_the_globe_s_notable_satellites_are_the_data_s_stations_and_system_members(objects):
-    """Worked out here with pandas: working satellites in low Earth orbit or the geosynchronous belt (the data's
-    orbit classes LEO, GSO, GEO, D-067; owner, 17 Dec 2026: no MEO), not highly elliptical, that are space stations
-    (flag_space_station) or a satellite system's members. The globe draws every working satellite (owner's pick B);
-    these are drawn a little larger."""
-    w = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")
-                & objects["orbit_class"].isin(["LEO", "GSO", "GEO"]) & (objects["flag_highly_elliptical"] != 1)]
-    systems = w["satellite_system_names"].apply(lambda v: v is not None and len(v) > 0)
-    notable = sorted(w.loc[(w["flag_space_station"] == 1) | systems, "satcat_id"].astype(int))
-    assert notable, "the sample has no notable satellites to check"
-    assert home_now.globe_notable(objects_records()) == notable
-
-
-def test_the_globe_config_carries_the_notable_satellites_and_the_sky(callbacks):
-    from app.core.state import get_app_data
+def test_the_globe_config_carries_the_sky_and_no_point_list(callbacks):
+    """Every working satellite the spec selects is drawn alike (owner, 18 Dec 2026): no list of larger points."""
     config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
-    assert config["notable"] == get_app_data()["data"]["home_globe_notable"]
-    assert "sample" not in config
+    assert "notable" not in config and "sample" not in config
     assert config["sky"] == "/static/sky/" and config["lights"].startswith("/static/lights/")
+
+
+def test_the_hero_figures_are_bold(callbacks):
+    """Owner, 18 Dec 2026: the figures stand out, each with its noun."""
+    lede = by_id(page(callbacks, "/"), "home-lede")
+    bold = [text(n) for n in walk(lede) if isinstance(n, dict) and n.get("type") == "Strong"]
+    assert len(bold) == 3 and bold[0].endswith(" objects") and bold[2] == "working satellites", bold
+    assert all(re.search(r"\d", b) for b in bold[:2]), bold
 
 
 def test_the_kind_tiles_open_the_tracker_filtered_to_the_data_groups(callbacks, objects):
