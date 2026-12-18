@@ -1,4 +1,4 @@
-"""SatTrack pipeline entrypoint: ingest -> dbt (tracking, enrichment) -> publish/swap -> audit -> health page -> data summary -> app csv.
+"""SatTrack pipeline entrypoint: ingest -> dbt (tracking, enrichment) -> publish -> close-pass screen -> swap -> audit -> health page -> data summary -> app csv.
 
 Fail-closed in two swap units (plan section 15.2):
   * the run builds into a copy of the live DuckDB file;
@@ -60,6 +60,36 @@ def run_report(cmd: list[str], quiet: bool, env: dict | None = None) -> int:
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# The close-pass screen's own budget (scripts/screen_close_passes.py STAGE_BUDGET_S) plus room to read and store; past
+# this the process is killed and the stage warns (the stored screen, the last good one, is kept).
+SCREEN_TIMEOUT_S = 1500
+
+
+def screen_close_passes(run_id: str) -> dict:
+    """Stage 4a (D-097): run scripts/screen_close_passes.py --stage on the build DB in its own process (the SGP4 work
+    runs in parallel worker processes; DuckDB allows one writer, and nothing else has the build DB open here).
+    Never fails the run: returns the script's stage dict, or a 'warn' stage when it crashed or ran out of time."""
+    t0 = time.time()
+    cmd = [sys.executable, str(ROOT / "scripts" / "screen_close_passes.py"), "--stage", "--db", str(BUILD_DB),
+           "--run-id", run_id]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=SCREEN_TIMEOUT_S, check=False)
+        last = (proc.stdout.strip().splitlines() or [""])[-1]
+        stage = json.loads(last) if last.startswith("{") else None
+        if not isinstance(stage, dict) or stage.get("stage") != "screen:close_passes":
+            stage = {"stage": "screen:close_passes", "status": "warn",
+                     "reason": f"exit {proc.returncode}: " + audit.scrub(proc.stderr[-300:]),
+                     "detail": "kept the last good screen"}
+    except subprocess.TimeoutExpired:
+        stage = {"stage": "screen:close_passes", "status": "warn",
+                 "reason": f"timed out after {SCREEN_TIMEOUT_S} s", "detail": "kept the last good screen"}
+    except Exception as exc:  # noqa: BLE001
+        stage = {"stage": "screen:close_passes", "status": "warn", "reason": type(exc).__name__,
+                 "detail": "kept the last good screen"}
+    stage["duration_s"] = round(time.time() - t0, 1)
+    return stage
 
 
 def dbt_build(unit: str, run_id: str) -> dict:
@@ -292,6 +322,11 @@ def main() -> int:
                            "detail": "kept last good build" if kept else "no previous build to keep"})
         else:
             stages.append({"stage": f"publish:{unit}", "status": "ok", "detail": "published this run"})
+
+    # 4a. close passes (D-097): screen the next 24 hours of the published marts' objects, in parallel, and store the
+    # result in the build DB (schema screen). Never fails the run: on any problem the stored screen copied from the live
+    # DB, the last good one, is kept and the stage warns.
+    stages.append(screen_close_passes(ctx.run_id))
 
     # 4b. drop orphans: dbt never drops tables of renamed/removed models (phase 0 finding)
     dropped = drop_orphans()

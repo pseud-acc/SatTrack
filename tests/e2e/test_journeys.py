@@ -283,32 +283,54 @@ def test_home_leads_to_the_tracker(page, base_url):
 # exact ids (folded in 14 Dec 2026).
 
 
+GRID_NAMES = """() => { const out = []; window.sattrackList.api.forEachNodeAfterFilterAndSort(n => out.push(n.data.name));
+    return out; }"""
+GRID_TYPES = """() => { const out = new Set(); window.sattrackList.api.forEachNodeAfterFilterAndSort(n => out.add(n.data.type));
+    return [...out]; }"""
+
+
+def shown_names(objects, ids):
+    """The names the list shows for these objects, in its order (by name, then NORAD id): an object Space-Track
+    hasn't named yet shows as "Not yet named (designator)", as in the search list."""
+    rows = objects[objects.satcat_id.isin(ids)]
+    named = [(n if n != "TBA - TO BE ASSIGNED" else f"Not yet named ({d if isinstance(d, str) else '?'})", i)
+             for n, d, i in zip(rows.object_name, rows.object_id, rows.satcat_id)]
+    return [n for n, _ in sorted(named)]
+
+
+def open_list(page):
+    """Open the List tab and wait for its grid to hold the rows the panel asked for (AG Grid, roadmap 2.4, D-105)."""
+    page.get_by_role("tab", name="List", exact=True).click()
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=TIMEOUT)
+    page.wait_for_function("() => window.sattrackList && window.sattrackList.total > 0", timeout=TIMEOUT)
+
+
 def test_list_view_shows_the_selected_satellites(page, base_url, sample_df, t_ref):
     open_tracker(page, base_url)
     open_panel_tab(page, "filter")
-    page.get_by_role("tab", name="List", exact=True).click()
-    rows = page.locator("#satellite-list tbody tr:has(td)")
-    expect(rows.first).to_be_visible(timeout=TIMEOUT)
+    open_list(page)
     # The list is built from the objects dataset (every object type; owner, 27 Nov 2026): at the start, the active
-    # payloads sgp4 can place, sorted by name, with a Type column
+    # payloads sgp4 can place, sorted by name, with a Type column. The grid scrolls (no pages), so its rows are read
+    # from the grid itself, in the order it shows them
     objects = objects_sample()
     expected = expected_object_ids(objects, t_ref)
-    names = sorted(objects[objects.satcat_id.isin(expected)].object_name)
-    page_size = 20   # viz_table.py
-    expect(rows).to_have_count(min(page_size, len(expected)))
-    shown = [rows.nth(i).locator("td").first.inner_text().strip() for i in range(rows.count())]
-    assert shown == names[:page_size]
-    headers = [h.strip() for h in page.locator("#satellite-list .column-header-name").all_inner_texts()]
-    assert headers[:3] == ["Name", "Type", "SATCAT Number"]
-    assert {rows.nth(i).locator("td").nth(1).inner_text().strip() for i in range(rows.count())} == {"Payload"}
+    names = shown_names(objects, expected)
+    assert page.evaluate(GRID_NAMES) == names
+    expect(page.locator("#list-count")).to_have_text(f"{len(names):,} of {len(names):,} objects")
+    first = page.locator("#satellite-list .ag-center-cols-container .ag-row[row-index='0']")
+    expect(page.locator("#satellite-list .ag-pinned-left-cols-container .ag-row[row-index='0']")).to_have_text(names[0])
+    headers = [h.strip() for h in page.locator("#satellite-list .ag-header-cell-text").all_inner_texts()]
+    assert headers == ["Name", "NORAD id", "Type", "Status", "Orbit class", "Height (km)", "Owner", "Constellation",
+                       "Launch date"]   # the owner's default columns (13 Dec 2026)
+    assert first.locator("[col-id='type']").inner_text().strip() == "Payload"
+    assert page.evaluate(GRID_TYPES) == ["Payload"]
     # Space junk mode: rocket bodies and debris join the list (they weren't in it before)
     page.get_by_label("Space junk mode").check()
     junk = expected_object_ids(objects, t_ref, status="All", types=["PAYLOAD", "ROCKET BODY", "DEBRIS"])
-    all_names = sorted(objects[objects.satcat_id.isin(junk)].object_name)
-    changed = next(i for i in range(page_size) if names[i] != all_names[i])   # the first row that must change
-    expect(rows.nth(changed).locator("td").first).to_have_text(all_names[changed], timeout=TIMEOUT)
-    shown = [rows.nth(i).locator("td").first.inner_text().strip() for i in range(rows.count())]
-    assert shown == all_names[:page_size]
+    all_names = shown_names(objects, junk)
+    expect(page.locator("#list-count")).to_have_text(f"{len(all_names):,} of {len(all_names):,} objects", timeout=TIMEOUT)
+    assert page.evaluate(GRID_NAMES) == all_names
+    assert set(page.evaluate(GRID_TYPES)) == {"Payload", "Rocket body", "Debris"}
     assert len(junk) > len(expected)
     assert page.errors == []
 
@@ -518,7 +540,7 @@ def test_without_webgl_the_viewer_area_says_so_and_the_list_works(browser, base_
         assert page.evaluate("window.sattrackViewer.ready") is False
         assert page.locator(".sattrack-tabtools").count() == 0   # no map tools that would do nothing
         page.get_by_role("tab", name="List", exact=True).click()
-        expect(page.locator("#satellite-list tbody tr:has(td)").first).to_be_visible(timeout=TIMEOUT)
+        expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=TIMEOUT)
         assert errors == []
     finally:
         context.close()

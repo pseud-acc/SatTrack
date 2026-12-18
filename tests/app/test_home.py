@@ -46,8 +46,13 @@ def test_hero_is_the_tagline_the_samples_own_numbers_and_the_two_ways_in(callbac
     promise = by_id(home, "home-promise")
     assert prose(promise) == "Free · Open source · Every figure sourced" and links(promise) == ["/about"]
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
-    # no Close passes page in the sample, so "today's events" is the Events menu's first page: Re-entries
-    assert by_id(home, "home-events")["props"]["href"] == "/explore/reentries"
+    # the sample has Close passes (dataset and page), so "today's events" opens it
+    assert by_id(home, "home-events")["props"]["href"] == "/explore/close-passes"
+
+
+def test_without_close_passes_todays_events_is_reentries(callbacks, without_close_passes):
+    """Without the Close passes page, "today's events" is the Events menu's first page: Re-entries."""
+    assert by_id(page(callbacks, "/"), "home-events")["props"]["href"] == "/explore/reentries"
 
 
 def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):
@@ -105,8 +110,8 @@ def test_right_now_has_the_reentries_card_with_the_samples_own_figures(callbacks
     assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in words
 
 
-def test_no_close_passes_card_door_or_words_without_the_feature(callbacks):
-    """The sample has no close_passes dataset and no Close passes page: nothing on the home page mentions them or
+def test_no_close_passes_card_door_or_words_without_the_feature(callbacks, without_close_passes):
+    """Without the close_passes dataset and the Close passes page, nothing on the home page mentions them or
     links to them (no made-up figures, no dead links)."""
     home = page(callbacks, "/")
     assert "home-now-close-passes" not in ids(home)
@@ -119,7 +124,7 @@ def test_four_doors_match_the_menu(callbacks):
     doors = by_id(page(callbacks, "/"), "home-ways")
     assert text(doors["props"]["children"][0]) == "Four ways in"
     assert [links(by_id(doors, f"home-door-{k}"))[0] for k in ("tracker", "events", "explore", "tools")] == [
-        "/sat_visualisation", "/explore/reentries", "/explore", "/passes"]
+        "/sat_visualisation", "/explore/close-passes", "/explore", "/passes"]
 
 
 def test_credits_carry_every_publisher_and_the_conjunction_caution(callbacks):
@@ -147,6 +152,15 @@ def close_doc(at):
     return {"dataset": "close_passes", "schema": 1, "generated_at": "2026-12-05T06:00:00Z", "window_hours": 24,
             "threshold_km": 1.0, "records": [rec(-30, "PAYLOAD", "PAYLOAD"), rec(10, "PAYLOAD", "PAYLOAD"),
                                              rec(60, "PAYLOAD", "DEBRIS"), rec(90, "ROCKET BODY", "DEBRIS")]}
+
+
+@pytest.fixture
+def without_close_passes(monkeypatch):
+    """The sample now has the close_passes dataset and its page (#185); these tests take both away."""
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "close_pass_summary", None)
+    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "close-passes"})
 
 
 @pytest.fixture
@@ -179,6 +193,7 @@ def test_no_close_passes_card_with_the_dataset_but_without_its_page(callbacks, m
     from app.core.state import get_app_data
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "close_pass_summary", home_now.close_pass_summary(close_doc(forecast_time())))
+    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "close-passes"})
     assert "home-now-close-passes" not in ids(page(callbacks, "/"))
 
 
@@ -203,7 +218,7 @@ def test_close_pass_summary_ignores_unreadable_documents_and_rows():
     assert s["passes"] == [(datetime(2026, 12, 5, 0, 0), "debris-debris")] and s["threshold_km"] is None
 
 
-def test_no_right_now_section_without_any_card(callbacks, monkeypatch):
+def test_no_right_now_section_without_any_card(callbacks, monkeypatch, without_close_passes):
     from app.core.state import get_app_data
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "reentry_recent_count", None)
