@@ -40,8 +40,8 @@
 
 /* the grid */
 .st-lg-gw { flex: 1; min-height: 0; }
-.st-lg-slot { height: 100%; }
-.st-lg-wait { margin: 0; padding: 24px 16px; color: var(--st-muted); }
+.st-lg-slot { position: relative; height: 100%; min-height: 160px; }   /* holds the loading box (.sattrack-loading) */
+.st-lg-loading.is-error { pointer-events: auto; }
 .st-lg-grid .ag-row { cursor: pointer; }
 .st-lg-name { font-weight: 600; }
 .st-lg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }

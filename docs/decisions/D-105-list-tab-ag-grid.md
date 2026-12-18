@@ -93,7 +93,11 @@ download carries its own sources (D-063).
 - The rules exist in Python and JavaScript; a change to one must change the other, and the E2E comparison fails
   until it does.
 - Pages don't carry the grid's script; the first opening of the List tab waits for it (about 590 KB compressed,
-  cached after). A failure to load shows a message in the list's place, and opening the tab again retries.
+  cached after). Meanwhile the list's area shows the globe's loading box (`.sattrack-loading`, centred, muted) and
+  the header (count, search, Export) is already there; measured 18 Dec 2026, local server, cold cache, headless:
+  1.5 to 2.1 s from the List tab's click to the rows at 1366, 390 and 360 px; going back to the tab later shows the
+  rows with no loading box. A failure to load shows the globe's error box in the list's place, and opening the tab
+  again retries.
 - `dash_table` is no longer used by the app (only `app/layouts/Archive/`), so a Dash major that removes it won't
   break the list.
 

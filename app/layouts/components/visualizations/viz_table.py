@@ -150,6 +150,22 @@ def create_export_sheet():
         **{"aria-modal": "true", "aria-labelledby": "list-sheet-title"})
 
 
+def list_loading():
+    """The list's place while the grid's script loads (the first opening of the tab): the globe's loading bars and
+    wording (assets/05_panel.css, `.sattrack-loading`), centred in the list's area."""
+    return html.Div([
+        html.Div([html.Span(className="sattrack-loading-bar") for _ in range(3)], className="sattrack-loading-bars"),
+        html.Div("Loading the list…", className="sattrack-loading-text"),
+    ], className="sattrack-loading st-lg-loading", role="status", **{"aria-live": "polite"})
+
+
+def list_unavailable():
+    """The list's place when the grid's script couldn't load: the globe's error box (opening the tab again retries)."""
+    return html.Div(html.Div("The list could not load. Check the connection, then open the List tab again.",
+                             className="sattrack-loading-text"),
+                    className="sattrack-loading is-error st-lg-loading", role="alert")
+
+
 def create_list_body():
     """The List tab's frame: header, filter chips, the grid, the credits line, the menu and the export sheet."""
     return html.Div([
@@ -175,8 +191,7 @@ def create_list_body():
         ], className="st-lg-tb", role="toolbar", **{"aria-label": "List tools"}),
         html.Div(id="list-chips", className="st-lg-chips", hidden=True, **{"aria-live": "polite"}),
         # the grid arrives once its script is loaded, the first time the tab opens (app/core/lazy_grid.py)
-        html.Div(html.Div(id="list-grid-slot", className="st-lg-slot",
-                          children=html.P("Loading the list…", className="st-lg-wait", role="status")),
+        html.Div(html.Div(id="list-grid-slot", className="st-lg-slot", children=list_loading()),
                  className="st-lg-gw"),
         dcc.Store(id="list-grid-ready"),
         dcc.Store(id="list-rows"),           # the grid's rows (assets/14_list.js puts them in the grid)

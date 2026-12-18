@@ -480,6 +480,14 @@
   S.setRows = function (rows) {
     S.rows_ = rows || [];
     if (S.api && !S.api.isDestroyed()) S.api.setGridOption("rowData", S.rows_);
+    else {   // the grid's script is still loading: the header's count shows at once
+      var n = S.rows_.length, c = $("list-count");
+      if (c) {
+        c.textContent = "";
+        c.append(el("b", { text: n.toLocaleString("en-GB") }), " of " + n.toLocaleString("en-GB"),
+          el("span", { class: "w", text: n === 1 ? " object" : " objects" }));
+      }
+    }
   };
   function connect() {
     var el = $(GRID);

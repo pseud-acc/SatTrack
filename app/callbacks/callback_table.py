@@ -36,7 +36,7 @@ sys.path.append("../../")
 
 from app.core.state import get_app_data
 from app.core import list_view
-from app.layouts.components.visualizations.viz_table import create_grid, list_footer
+from app.layouts.components.visualizations.viz_table import create_grid, list_footer, list_unavailable
 from app.core.lazy_grid import META_NAME
 from app.core.list_download import select as select_for_download
 
@@ -112,8 +112,7 @@ def register(app):
         if ready == "ok":
             return create_grid()
         if ready == "failed":
-            return html.P("The list could not load. Check the connection, then open the List tab again.",
-                          className="st-lg-wait", role="alert")
+            return list_unavailable()
         raise PreventUpdate
 
     @app.callback(

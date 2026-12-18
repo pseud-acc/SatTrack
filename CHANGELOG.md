@@ -80,7 +80,8 @@ lets you choose exactly what goes in the file.
 - Downloaded files are named with the time as well as the date, e.g. `sattrack-objects-2026-12-17-1432utc.csv`, so
   two downloads on the same day no longer share a name. Scripts that expect the old name need updating.
 - The list's table software loads only when you open the List tab, so the home page and the other pages load about
-  320 KB less than they would with it on every page.
+  320 KB less than they would with it on every page. The first time, the list shows the globe's loading bars for a
+  second or two, with its count, search and Export already in place.
 
 ## [2.5.1] - 2026-12-16
 

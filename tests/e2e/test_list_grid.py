@@ -444,3 +444,63 @@ def test_the_grid_loads_only_when_the_list_opens(page, base_url):
     expect(page.locator(COUNT)).not_to_have_text(first, timeout=TIMEOUT)
     assert page.evaluate("window.__cspViolations") == []
     assert page.errors == []
+
+
+LOADING = "#list-grid-slot .st-lg-loading"
+CENTRED = """() => { const b = document.querySelector('#list-grid-slot .st-lg-loading'),
+    t = b.querySelector('.sattrack-loading-text'), s = document.getElementById('list-grid-slot').getBoundingClientRect(),
+    r = t.getBoundingClientRect(), cs = getComputedStyle(t),
+    muted = getComputedStyle(document.documentElement).getPropertyValue('--st-muted').trim();
+    const probe = document.createElement('span'); probe.style.color = muted; document.body.append(probe);
+    const want = getComputedStyle(probe).color; probe.remove();
+    const top = b.querySelector('.sattrack-loading-bars').getBoundingClientRect().top;   // the bars and the words together
+    return {dx: Math.abs((r.left + r.right) / 2 - (s.left + s.right) / 2), dy: Math.abs((top + r.bottom) / 2 - (s.top + s.bottom) / 2),
+            color: cs.color, muted: want, bars: b.querySelectorAll('.sattrack-loading-bar').length,
+            left: r.left - s.left}; }"""
+
+
+def test_the_list_shows_a_loading_box_then_the_rows(page, base_url):
+    """Owner, 18 Dec 2026 ("Loading the list..." jammed against the edge in plain text): while the grid's script loads
+    (the first opening of the tab, held back here for 1.5 s), the list's area shows the globe's loading box, centred,
+    in the muted text colour, and the header (count, search, Export) is already there. Then the rows replace it; going
+    to the globe and back shows them at once."""
+    def slow(route):
+        page.wait_for_timeout(1500)
+        route.continue_()
+    page.route("**/dash_ag_grid/dash_ag_grid.*.js", slow)
+    open_tracker(page, base_url)
+    page.get_by_role("tab", name="List", exact=True).click()
+    box = page.locator(LOADING)
+    expect(box).to_be_visible()
+    expect(box).to_have_attribute("role", "status")
+    expect(box).to_contain_text("Loading the list…")
+    got = page.evaluate(CENTRED)
+    assert got["dx"] <= 2 and got["dy"] <= 2 and got["left"] > 16 and got["bars"] == 3, got
+    assert got["color"] == got["muted"], got
+    expect(page.locator("#list-search")).to_be_visible()
+    expect(page.locator("#list-export-open")).to_be_visible()
+    expect(page.locator(COUNT)).to_have_text(re.compile(r"^[\d,]+ of [\d,]+ objects$"))   # before the grid
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=TIMEOUT)
+    expect(box).to_have_count(0)
+    page.get_by_role("tab", name="Globe", exact=True).click()
+    page.get_by_role("tab", name="List", exact=True).click()
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=2_000)
+    expect(page.locator(LOADING)).to_have_count(0)
+    assert page.errors == []
+
+
+def test_a_failed_load_says_so_and_retries(page, base_url):
+    """If the grid's script can't load, the list's area says so (the globe's error box); opening the tab again tries
+    once more and then shows the list."""
+    page.route("**/dash_ag_grid/dash_ag_grid.*.js", lambda route: route.abort())
+    open_tracker(page, base_url)
+    page.get_by_role("tab", name="List", exact=True).click()
+    box = page.locator(LOADING)
+    expect(box).to_have_attribute("role", "alert", timeout=TIMEOUT)
+    expect(box).to_contain_text("The list could not load")
+    page.unroute("**/dash_ag_grid/dash_ag_grid.*.js")
+    page.get_by_role("tab", name="Globe", exact=True).click()
+    page.get_by_role("tab", name="List", exact=True).click()
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=TIMEOUT)
+    # the one failure is the aborted script request itself
+    assert [e for e in page.errors if "dash_ag_grid" not in e] == []
