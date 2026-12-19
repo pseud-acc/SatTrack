@@ -222,7 +222,7 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
     const xa = x(Date.parse(m.window_end)), g = groups[groups.length - 1];
     if (g && xa - g.x0 < 4) { g.list.push(m); g.x = xa; } else groups.push({ x0: xa, x: xa, list: [m] });   // within 4 px of the group's first
   }
-  for (const g of groups) g.km = g.list[g.list.length - 1].height_after_km - g.list[0].height_before_km;
+  for (const g of groups) g.km = g.list.reduce((a, m) => a + m.height_change_km, 0);   // the sizes the lists show, added up
   const taken = [];
   for (const g of groups.slice().sort((a, b) => Math.abs(b.km) - Math.abs(a.km))) {
     if (taken.length >= labels) break;
