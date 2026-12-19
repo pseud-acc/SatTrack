@@ -26,8 +26,10 @@ pipeline = [
     "duckdb==2.0.0",
     "geonamescache==3.0.2",
     "jsonschema>=4.23,<5",                # app data files validated against app/contracts/*.schema.json
+    "numpy>=1.26,<3",                     # the close-pass screen (scripts/screen_close_passes.py, D-097)
     "pycountry==24.6.1",
     "requests==2.34.2",
+    "sgp4==2.27",                         # the close-pass screen: the model the element sets are made for; the app's version
 ]
 charts = [
     "dbt-charts==0.9.1",
@@ -41,7 +43,9 @@ bouncer = [
     "brotli>=1.1,<2",
     "dbt-bouncer==4.5.1",
     "jsonschema>=4.23,<5",
+    "numpy>=1.26,<3",                     # the close-pass screen's tests
     "pytest==9.2.0",
+    "sgp4==2.27",
 ]
 
 [tool.uv]

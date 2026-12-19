@@ -169,7 +169,7 @@ def type_matches(filter_table, base_spec):
     return {t: int(n) for t, n in hit.value_counts().reindex(OBJECT_TYPES, fill_value=0).items()}
 
 
-def list_objects(objects_df, filter_table, spec):
+def list_objects(objects_df, filter_table, spec, at=None, keep_unplaced=False):
     '''
     The list view's rows (owner, 27 Nov 2026: every object type, not just payloads): the objects the spec selects,
     placed now (pure function). Objects SGP4 can't place are left out, as on the globe.
@@ -177,11 +177,15 @@ def list_objects(objects_df, filter_table, spec):
     @param objects_df: (DataFrame) the objects dataset's list columns (app/core/state.py LIST_COLUMNS)
     @param filter_table: (DataFrame) the objects dataset's filterable fields (app.core.filter_spec)
     @param spec: (dict or None) the filter spec; None selects nothing
+    @param at: (datetime, naive UTC, or None) when to place them; None is now. The list's download places them at
+        the time the list was built (D-105), so its rows are exactly the ones the list showed
+    @param keep_unplaced: (bool) keep the objects SGP4 can't place, with empty positions (the download's whole
+        list is the panel's count, D-063)
     @return: (DataFrame) the selected objects with lat, lon, alt; the time used
     '''
     ids = [] if spec is None else filter_table.loc[filter_spec.apply(spec, filter_table), "satcat_id"].to_numpy()
     dff = objects_df[objects_df["satcat_id"].isin(ids)].copy()
-    time_now = datetime.utcnow()
+    time_now = datetime.utcnow() if at is None else at
     dff[["x", "y", "z", "lat", "lon", "alt"]] = compute_satloc(satrecs_for(dff, OMM_FIELDS_OBJECTS), time_now,
                                                                _radius_earth__c, False)
-    return dff.dropna(subset=["lat", "lon", "alt"]), time_now
+    return (dff if keep_unplaced else dff.dropna(subset=["lat", "lon", "alt"])), time_now

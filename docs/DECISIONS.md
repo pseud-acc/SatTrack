@@ -1034,7 +1034,7 @@ muted line until the pointer leaves or the camera moves. Phones keep tap-to-sele
 **Status:** Accepted in two steps (owner): the top bar, hero wording and structure on 2026-11-28; the redesign of the
 home page, Explore pages and FAQ on 2026-11-29, over four rounds of mockups and a local preview, then their wording
 and the blue used for working satellites. Builds on D-044, D-047, D-053, D-054, D-056.
-Record: [D-059](decisions/D-059-home-page-and-explore.md).
+Record: [D-059](decisions/D-059-home-page-and-explore.md). The home-page part is superseded by D-103 (17 Dec 2026).
 
 **Decision.** The top bar is Overview, Tracker, an Explore menu, Sources and FAQ. The home page is minimal: "<N>
 tracked objects in Earth orbit." and the agreed sub-line (both numbers read from the data), one button, carded quick
@@ -1146,7 +1146,9 @@ browser (a second implementation; `object_detail` is not loaded there until a se
 per request; notes after the data, in a second file, or as columns.
 
 **Consequences.** ~3.5 MB kept per worker and 1.5 to 2.7 s more start-up on the laptop; the file layout is now a
-public format; a contract field must be added to the column list (a test fails until it is).
+public format; a contract field must be added to the column list (a test fails until it is). **Amended by D-105**
+(17 Dec 2026): the List tab's export sheet adds optional "As filtered" rows and "As shown" columns; the file name
+gains the minute.
 
 **Evidence.** Full 28 Nov 2026 snapshot (32,631 objects): 20.7 MB plain, 3.22 MB gzip, 0.45 to 1.2 s CPU compressed,
 under 2 MB of allocations per request; row counts equal plain pandas counts. Not measured on the dyno; Excel not run.
@@ -2235,3 +2237,148 @@ mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,
 have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
 on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
+
+## D-103 The front-page refresh: split hero with the live globe, "Right now" from live data only
+**Status:** Proposed (design accepted on the options page, 17 Dec 2026: B · Balanced, layout L1); supersedes the
+home-page part of D-059. Record: [D-103](decisions/D-103-front-page-refresh.md).
+
+**Context.** D-059's minimal home page said what SatTrack holds, not what it does. Its triggers have fired (the AGPL
+licence, a site-wide search), and Events now exist.
+
+**Decision.** A split hero (headline, data-built line, the satellite search, "Open the tracker", "See today's events",
+quick links) beside the live globe: the tracker's Earth and worker, the tracker's opening objects where they are now,
+no input and no controls, the whole globe a link to the tracker. "Right now": one card per Events feature whose data
+and page the app has (Re-entries now; Close passes when its dataset and page exist), never a sample figure or dead
+link. Then four doors matching the menu, two audience bands and the credits.
+
+**Why.** Shows the product working first, gives a dated reason to return, and grows by one card per Events feature.
+
+**Rejected.** A · Minimal (says least about Events); C · Maximal (most upkeep, heaviest on phones).
+
+**Consequences.** Each home visit loads Cesium and the objects dataset; leaving stops the worker. The quick-link cards
+fragment is no longer shown on the home page.
+
+**Evidence.** Local preview (17 Dec 2026): 16,583 of 16,615 working satellites placed at 1366, 390 and 360 px on a
+graphics card, no errors. Tests: `tests/app/test_home.py`, `tests/e2e/test_home.py`.
+
+## D-097 Close passes from SatTrack's own SGP4 screen of the objects dataset (PARTLY DECIDED)
+**Status:** Partly decided, 2026-12-17 (owner: publish as screening; 1 km with 200 m and 500 m bands; no probability of collision, ever; every pair, debris x debris included); the rest Proposed (#185). **Component:** `pipeline/scripts/screen_close_passes.py`,
+the `close_passes` dataset, Events > Close passes. Full record: [D-097](decisions/D-097-close-passes-screen.md).
+
+**Context.** Design round 19 picked the close-pass view (K3 crossing ticks, V1 close-up); the close-approach review of
+15 Dec 2026 holds eleven open decisions, decision 1 being whether a list from public element sets is shown at all.
+
+**Proposal.** SGP4 screen of every LEO object every 5 s over 72 h (3D grid, SGP4 refinement), cut-off 1 km (Space-Track's
+own operator-notification distance), at least one working payload, no same-constellation pairs, relative speed at least
+1 km/s, each pass with both objects' facts, place, ground direction and Earth-fixed position and velocity. "Meaningful
+distance" (round 19) is replaced in round 22 by the uncertainty itself: the two measured typical errors combined (e.g.
+±290 m), on the card, in the table and as a filter whose ranges are the thirds of the passes' uncertainties (provisional).
+A preview-only `--scope all` screens every pair for the debris x debris group. Not in the scheduled run; the page exists
+only when the dataset is published.
+
+**Why.** Original publisher's data only, deterministic, and the geometry the chosen view needs.
+
+**Rejected (for now).** SOCRATES (compiled tracker data, no velocities); operator ephemerides only (later tier).
+
+## D-098 The close-pass screen runs in every pipeline run, stored in the warehouse, last good kept (PROPOSED)
+**Status:** Proposed, 2026-12-17 (draft PR). **Component:** `pipeline/run_pipeline.py` stage 4a,
+`pipeline/scripts/screen_close_passes.py`, `screen.close_pass`/`screen.close_pass_run`, the `close_passes` dataset.
+Full record: [D-098](decisions/D-098-close-pass-screen-in-the-pipeline-run.md). Builds on D-097 (#185).
+
+**Context.** The owner chose, 16 Dec 2026: "a - every run" (the next 24 hours each 6-hourly run, each run replacing
+the last) and "Keep every pair, including debris x debris". The app refuses a run whose datasets lack a contract, and
+a reload that drops a dataset it serves.
+
+**Decision.** A stage after the units' publish step and before the swap screens the objects dataset's records (read
+through the export's own analysis, no new download), 24 hours, every pair, in 4 parallel worker processes, and stores
+the passes in the warehouse in one transaction. Any failure, or the 20-minute budget running out, keeps the stored
+screen copied from the live DB (the last good one) and warns. The export publishes the stored screen as the optional
+`close_passes` dataset, even when old, so the app never sees it dropped.
+
+**Why.** The swap's fail-closed rule gives the last good screen for free; one export, one manifest, one publish.
+
+**Rejected.** Screening inside the export or after it (no last good copy, so a failure would drop the dataset and the
+app would refuse the whole run); a dbt unit over the stored table (more models, no extra check).
+
+**Evidence.** Laptop, 4 workers, full catalogue (29,130 objects), 24 hours: 301 s, 1,171 passes, 137 KB Brotli and
+192 KB gzip. Not yet measured on a GitHub runner. Tests: `pipeline/ingestion/tests/test_close_pass_screen.py`.
+
+## D-099 A measured error bar for each close pass, from a re-runnable test bench (PROPOSED)
+**Status:** Proposed, 2026-12-17 (#190, stacked on #186). **Component:** `pipeline/scripts/analysis/prediction_error.py`,
+`pipeline/reference/prediction_error.csv`, `pipeline/scripts/close_pass_error.py`, the `close_passes` dataset.
+Full record: [D-099](decisions/D-099-close-pass-error-bar-and-test-bench.md). Builds on D-097 and D-098.
+
+**Context.** The owner, 16 Dec 2026: no collision probability, "just provide an evaluation of how close two objects will
+potentially get"; approved a per-pass error bar and a test bench, with no new data source.
+
+**Decision.** A deterministic test bench measures SGP4-on-GP prediction error against later GP sets (pairwise
+differencing) by object class x height band x element-set age, from the orbit-history store; its table is committed and
+refreshed by hand (yearly, or when a source is assessed). Each pass gets a distance range at the 68th and 95th
+percentile levels: the two objects' per-axis errors added as covariances and projected onto the encounter plane, then
+the nearest and farthest the closest point can be. The page shows the 68% range, worded as "typical" ("usually
+between A and B"), with a default uncertainty filter of 5 km range width (owner, 17 Dec 2026).
+
+**Why.** Measured, repeatable, and geometry-aware: a head-on pass's along-path errors move the moment, not the distance.
+The bench is the yardstick for every later source (SupGP, operator ephemerides, TraCSS).
+
+**Rejected.** Root-sum-square of total errors (ignores geometry); operator ephemerides as the reference now (terms and
+volume open; next step); running the bench every run (errors change over months, not hours).
+
+**Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
+one table to refresh yearly.
+
+## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
+**Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
+superseded. Record: [D-104](decisions/D-104-orbit-history-reentered-objects.md). Roadmap 7.3; D-102 decision 3.
+
+**Decision.** Owner, 17 Dec 2026: "Yes, PR + local run", "Yes, after I see the summary" (upload), "Second SatChecker
+fetch now". (1) A second backfill run re-reads the stored copy of Space-Track's yearly files with
+`--complement-of` the 27 Nov 2026 landing: every non-analyst object not in orbit then. No download, no Space-Track
+request; same checks, terms and credit as D-087. (2) A second SatChecker fetch, D-096's rules unchanged, for the 1,147
+objects GCAT dates as ending in 2026 that were not in the first fetch. D-096's credit and its "dropped once
+Space-Track's 2026 yearly file is loaded" stand. (3) Upload create-only after the owner sees the summary.
+
+**Why.** Orbit history (D-102) is wanted for re-entered objects at launch; the stored copy already holds them.
+
+**Rejected.** `--all-objects` (would write the 164.5 million rows already kept again); waiting for Space-Track's 2026
+file for the 2026 re-entries (owner's choice).
+
+**Consequences.** The store covers every catalogued, non-analyst object in the yearly files. SatChecker holds only what
+it polled, so early-2026 re-entries may have few sets.
+
+**Evidence.** Run locally 17 Dec 2026, nothing uploaded. Complement backfill: 49,570,992 rows, 36,509 objects, 802
+files, 3.68 GB, none of its objects in the 13 Dec run. SatChecker: 1,147 objects fetched in 1,147 calls (no retries,
+none failed); 318,520 rows for 1,114 objects, 11 files, 23.7 MB, none of its objects in the 16 Dec fill.
+
+## D-105 The List tab on AG Grid Community, with an export sheet and phone cards
+**Status:** Proposed, 2026-12-17 (built in roadmap 2.4 to the owner's 13 Dec 2026 picks: export B "as a sheet", phone
+cards). Amends D-063. **Component:** the tracker's List tab (`viz_table.py`, `callback_table.py`,
+`app/core/list_view.py`, `assets/14_list.js`, `14_list.css`), `app/core/list_download.py`. Record:
+[D-105](decisions/D-105-list-tab-ag-grid.md).
+
+**Context.** `dash_table.DataTable` is deprecated (Dash 3.3), paged in 20s, with no column filters. The CSP is
+enforced without `unsafe-eval` (D-041); 512 MB per dyno (D-069); AGPL-3.0.
+
+**Decision.** AG Grid Community only (`dash-ag-grid` 34.3.0): virtual scroll, sorting, pinned Name; the filters
+("Show (any of)", "Contains", "From / To") and the Columns panel are our own components. Named grid functions and the
+theming API with the site's tokens, so the CSP holds. Search (name, NORAD id, owner, constellation) and column filters
+run in the browser; `list_view` applies the same written rules on the server, so the export's "As filtered" holds
+exactly the rows shown. The export sheet posts the panel's spec, the list's state and the list's position time to
+D-063's route: rows "As filtered" or "Whole list" (D-063's rows), columns "As shown" (contract names; heights and
+positions as shown, at the list's time) or "Every field"; a preview route shows the file's first lines. File name
+`sattrack-objects-YYYY-MM-DD-HHMMutc.csv`. Phones: a card per object, Sort… in the menu. A row opens the object on the
+globe.
+
+**Rejected.** Enterprise (licence); keeping DataTable; a hand-written list; the grid's browser CSV export (a second
+format without the notes).
+
+**Consequences.** D-063's format gains two optional layouts and a new file name; the rules live in Python and
+JavaScript (an E2E test compares the file with the grid); 0.41 MB more per worker; `dash_table` is no longer used.
+**18 Dec 2026, owner:** the operator is searched too; yes to the file name with the time and to "As shown"; "Whole
+list" keeps the objects without a position and the sheet says how many; the grid's script loads only when the List
+tab opens (`app/core/lazy_grid.py`: taken out of every page, added by a clientside callback; rows through a store, so
+no callback names the grid), about 323 KB less script on the home and Events pages, CSP unchanged.
+
+**Evidence.** 17 Dec 2026 snapshot (32,648 objects): 16,583 rows in the grid; headless Chromium at 1366/390/360 px
+with no console or CSP errors; bundle 1,174 KB (315 KB gzip), Enterprise chunk never requested. Not measured on the
+dyno.

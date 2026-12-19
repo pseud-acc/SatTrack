@@ -65,7 +65,7 @@ versions of a matching pair of CSVs.
 | `ingestion/sattrack_ingest/` | Python package that fetches each source and lands it raw (`extractors.py`, `celestrak_groups.py`, `raw_writer.py`), the shared CelesTrak HTTP client (`celestrak.py`), Space-Track credentials (`credentials.py`), the audit tables (`audit.py`), the run log (`runlog.py`), paths (`config.py`) |
 | `ingestion/tests/` | pytest suites for credentials, audit flags and the run log |
 | `transform/` | The dbt project: models, tests, macros, analyses, docs. See [transform/README.md](transform/README.md) |
-| `scripts/` | Report builders run after dbt: `build_health_page.py`, `build_data_summary.py`, `export_app_csvs.py`; `celestrak_fetch.py` (the on-demand analysis download, `.github/workflows/celestrak-fetch.yml`); docs helpers `build_docs_registry.py`, `codegen_contracts.py`, `erd/` (docs-site diagram) |
+| `scripts/` | Report builders run after dbt: `build_health_page.py`, `build_data_summary.py`, `export_app_csvs.py`; the close-pass screen `screen_close_passes.py` (stage 4a, D-097) and its distance ranges `close_pass_error.py` (D-099, from the measured table `reference/prediction_error.csv`); the prediction-error test bench `analysis/prediction_error.py` (D-099, run by hand); `celestrak_fetch.py` (the on-demand analysis download, `.github/workflows/celestrak-fetch.yml`); docs helpers `build_docs_registry.py`, `codegen_contracts.py`, `erd/` (docs-site diagram) |
 | `docs/column_definitions/` | The sourced column definitions (review copy); `scripts/build_docs_registry.py` turns them into the dbt doc blocks in `transform/docs/columns/` |
 | `pyproject.toml`, `uv.lock` | One uv project, four environments (dependency groups), below |
 
@@ -83,9 +83,10 @@ The pipeline is separate from the app: its packages never reach Heroku (`.slugig
 | 2b | Source freshness | `dbt source freshness`, recorded in `audit.source_freshness` | Warn only |
 | 3 | dbt build | Two **swap units** in order: `tracking` (GP elements and re-entry forecasts → `marts_tracking`; the orbit history store is not read by dbt), then `enrichment` (GCAT + reference data → `marts`). Each is `dbt build --selector <unit>`, so its models and tests run together | A failing unit is held; enrichment is held whenever tracking fails |
 | 4 | Publish | A held unit's marts are restored from the live file, so it keeps its last good build | — |
+| 4a | Close passes | `scripts/screen_close_passes.py --stage` (D-097): SatTrack's own SGP4 screen of the next 24 hours, every pair of low-orbit objects in the objects dataset (read through the export's own objects analysis, so exactly what the app shows), in 4 parallel worker processes, each pass with its distance range from the measured prediction errors (D-099); stored in the warehouse as `screen.close_pass` and `screen.close_pass_run` in one transaction. No new download | A warning; holds no unit. The stored screen copied from the live file (the last good one) is kept; the screen is stopped past its 20-minute budget |
 | 4b | Orphan cleanup | Drops tables and views of models that were renamed or removed, and `raw_*` tables no source declares (then any empty `raw_*` schema) | — |
 | 5 | Swap | Renames the build file over `sattrack.duckdb`; records row counts and the run in `audit.*` | — |
-| 6–8 | Reports | Health page, data summary, app CSV export. Each one keeps its last good output on error | Never fails the run |
+| 6–8 | Reports | Health page, data summary, app CSV export (the CSVs, the browser datasets and the stored close-pass screen). Each one keeps its last good output on error | Never fails the run |
 
 The run's result is `ok` (both units published), `warn` (one unit held, or a stage warned) or `error` (no unit
 published). Exit codes: `0` for ok/warn, `1` for error, `3` when a local run is refused (see the guard below).
@@ -144,6 +145,7 @@ Everything is written under the data folder (`SATTRACK_DATA_DIR`, default `pipel
 │   ├── object_detail.json.br / .gz, reentries_recent, reentry_summary, reentry_launch_cohorts, reentry_predictions, groupings (.json.br / .gz)
 │   │                            the other datasets; the three re-entry ones are optional (D-064)
 │   ├── zones, places, wmm (.json.br / .gz)   the Passes page's reference datasets (optional, D-082)
+│   ├── close_passes (.json.br / .gz)   the stored close-pass screen (optional, D-097; the last good one when a run's screen fails)
 │   └── manifest.json            rows, SHA-256 and as-of dates of every file above
 ├── health/health.html, health.json      pipeline health page
 ├── reports/data_summary.html            data summary dashboard (dbt Charts)

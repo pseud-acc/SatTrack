@@ -163,7 +163,7 @@ Each phase's hours are the sum of its task estimates, done tasks included; the p
 
 2.3 `test/filter-spec` — **Done** in PR #64 (23 Nov 2026). Unit tests: each existing sidebar filter → spec → same result set as before. Runs in CI via 0.3. (~1.5 h)
 
-2.4 `feature/list-view-ag-grid` — **Open** (the List View still uses `dash_table.DataTable`, 6 Dec 2026). Replace the list view's `dash_table.DataTable` (deprecated in Dash 3.3, to be removed in a future major) with AG Grid (`dash[ag-grid]`): virtual scrolling instead of 20-row pages, column filters, built-in CSV export. Keep the export's columns, order, hidden columns and the ±180° longitudes (#41); restyle for the dark theme; update `callback_table.py`, its integration tests and the E2E list journey (which reads table rows). About 3.5 h; independent of 2.1–2.3.
+2.4 `feature/list-view-ag-grid` — **Built** (D-105, 17 Dec 2026; draft PR, owner's round-13 design: export as a sheet, phone cards; AG Grid Community only). Replace the list view's `dash_table.DataTable` (deprecated in Dash 3.3, to be removed in a future major) with AG Grid (`dash[ag-grid]`): virtual scrolling instead of 20-row pages, column filters, built-in CSV export. Keep the export's columns, order, hidden columns and the ±180° longitudes (#41); restyle for the dark theme; update `callback_table.py`, its integration tests and the E2E list journey (which reads table rows). About 3.5 h; independent of 2.1–2.3.
 
 **Order:** run the Cesium spike (3.1) straight after 2.1; it needs only the JSON export, not the filter spec, so the biggest risk is tested early.
 

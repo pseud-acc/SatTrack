@@ -47,6 +47,12 @@ def wait_for_globe(page):
     page.wait_for_function("() => window.sattrackViewer && window.sattrackViewer.ready", timeout=TIMEOUT)
 
 
+def home_globe_ready(page):
+    """The home page's live globe has loaded (D-103): its requests are done, so leaving the page aborts none."""
+    from test_home import globe_settled
+    globe_settled(page)
+
+
 def open_tracker(page, base_url):
     page.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
     wait_for_globe(page)
@@ -58,7 +64,8 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     nothing in the bar is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#home-quick .x-qcard").first).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#home-quick .st-fp-chip").first).to_be_visible(timeout=TIMEOUT)
+    home_globe_ready(page)   # leaving while the globe loads would abort its requests, which the page fixture counts
     for key, heading in (("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("operators", "Satellite operators"), ("countries", "Ownership by country"),
                          ("missions", "Satellites by mission"), ("orbits", "Orbits and altitudes"),
@@ -70,7 +77,8 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
         expect(page.locator("#nav-explore .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
     expect(page.locator(".x-card")).to_have_count(9)                      # with Re-entries (D-075)
     page.locator("#nav-home").click()
-    page.locator("#home-explore").click()
+    home_globe_ready(page)
+    page.locator("#home-door-explore").click()
     expect(page).to_have_url(re.compile(r"/explore$"))
     page.locator('.x-card[href="/explore/systems"]').click()
     expect(page).to_have_url(re.compile(r"/explore/systems$"))
@@ -163,7 +171,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path, ready in (("/", ".x-qcard"), ("/explore", ".x-card"), ("/explore/operators", ".x-ttile"),
+        for path, ready in (("/", "#home-quick .st-fp-chip"), ("/explore", ".x-card"), ("/explore/operators", ".x-ttile"),
                             ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-ktile"),
                             ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
                             ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
@@ -185,29 +193,23 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
 
 
 @pytest.mark.parametrize("width", [320, 360, 390, 430])
-def test_home_quick_links_share_one_line_per_card_on_a_phone(browser, base_url, width):
-    """Owner, 29 Nov 2026: on a phone no quick-link card wraps its links onto a second line while another keeps them
-    on one. Every card's links sit on one line, inside the card, and so does its title, at common phone widths."""
+def test_home_quick_links_fit_a_phone(browser, base_url, width):
+    """Owner, 29 Nov 2026 (then on the quick-link cards; the front-page refresh's chips since D-103): on a phone every
+    quick link sits inside the page, whole (none clipped), on at most two lines, and its label on one line."""
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     try:
         pg = context.new_page()
         pg.goto(base_url + "/", wait_until="domcontentloaded")
-        expect(pg.locator(".x-qcard").first).to_be_visible(timeout=TIMEOUT)
-        cards = pg.evaluate("""() => [...document.querySelectorAll('.x-qcard')].map(card => {
-            const box = card.getBoundingClientRect();
-            const chips = [...card.querySelectorAll('.x-chip')].map(c => c.getBoundingClientRect());
-            const label = card.querySelector('.x-qc-head span');
-            const title = label.getBoundingClientRect();
-            return {titleLines: Math.round(title.height / parseFloat(getComputedStyle(label).lineHeight)),
-                    titleInside: title.right <= box.right - 1, tops: chips.map(r => Math.round(r.top)), inside: chips.every(r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5),
-                    clipped: [...card.querySelectorAll('.x-chip')].some(c => c.scrollWidth > c.clientWidth + 1)};
-        })""")
-        assert cards, "no quick-link cards"
-        for card in cards:
-            assert len(set(card["tops"])) == 1, (width, card)
-            assert card["titleLines"] == 1 and card["titleInside"], (width, card)
-            assert card["inside"] and not card["clipped"], (width, card)
+        expect(pg.locator("#home-quick .st-fp-chip").first).to_be_visible(timeout=TIMEOUT)
+        chips = pg.evaluate("""() => [...document.querySelectorAll('#home-quick .st-fp-chip')].map(c => {
+            const r = c.getBoundingClientRect(), lh = parseFloat(getComputedStyle(c).lineHeight) || 20;
+            return {top: Math.round(r.top), left: r.left, right: r.right, lines: Math.round((r.height - 8) / lh),
+                    clipped: c.scrollWidth > c.clientWidth + 1}; })""")
+        assert chips, "no quick links"
+        for chip in chips:
+            assert chip["left"] >= 0 and chip["right"] <= width and not chip["clipped"] and chip["lines"] == 1, (width, chip)
+        assert len({c["top"] for c in chips}) <= 2, (width, chips)
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
     finally:
         context.close()
@@ -267,7 +269,8 @@ def start_selection(sample_df, t_ref):
 
 def test_home_leads_to_the_tracker(page, base_url):
     page.goto(base_url + "/", wait_until="domcontentloaded")
-    expect(page.locator("#home-title")).to_contain_text("tracked objects in Earth orbit.", timeout=TIMEOUT)
+    expect(page.locator("#home-title")).to_contain_text("See what’s up there", timeout=TIMEOUT)
+    home_globe_ready(page)
     page.locator("#get-started-button").click()
     expect(page).to_have_url(re.compile(r"/sat_visualisation$"))
     wait_for_globe(page)
@@ -280,32 +283,54 @@ def test_home_leads_to_the_tracker(page, base_url):
 # exact ids (folded in 14 Dec 2026).
 
 
+GRID_NAMES = """() => { const out = []; window.sattrackList.api.forEachNodeAfterFilterAndSort(n => out.push(n.data.name));
+    return out; }"""
+GRID_TYPES = """() => { const out = new Set(); window.sattrackList.api.forEachNodeAfterFilterAndSort(n => out.add(n.data.type));
+    return [...out]; }"""
+
+
+def shown_names(objects, ids):
+    """The names the list shows for these objects, in its order (by name, then NORAD id): an object Space-Track
+    hasn't named yet shows as "Not yet named (designator)", as in the search list."""
+    rows = objects[objects.satcat_id.isin(ids)]
+    named = [(n if n != "TBA - TO BE ASSIGNED" else f"Not yet named ({d if isinstance(d, str) else '?'})", i)
+             for n, d, i in zip(rows.object_name, rows.object_id, rows.satcat_id)]
+    return [n for n, _ in sorted(named)]
+
+
+def open_list(page):
+    """Open the List tab and wait for its grid to hold the rows the panel asked for (AG Grid, roadmap 2.4, D-105)."""
+    page.get_by_role("tab", name="List", exact=True).click()
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=TIMEOUT)
+    page.wait_for_function("() => window.sattrackList && window.sattrackList.total > 0", timeout=TIMEOUT)
+
+
 def test_list_view_shows_the_selected_satellites(page, base_url, sample_df, t_ref):
     open_tracker(page, base_url)
     open_panel_tab(page, "filter")
-    page.get_by_role("tab", name="List", exact=True).click()
-    rows = page.locator("#satellite-list tbody tr:has(td)")
-    expect(rows.first).to_be_visible(timeout=TIMEOUT)
+    open_list(page)
     # The list is built from the objects dataset (every object type; owner, 27 Nov 2026): at the start, the active
-    # payloads sgp4 can place, sorted by name, with a Type column
+    # payloads sgp4 can place, sorted by name, with a Type column. The grid scrolls (no pages), so its rows are read
+    # from the grid itself, in the order it shows them
     objects = objects_sample()
     expected = expected_object_ids(objects, t_ref)
-    names = sorted(objects[objects.satcat_id.isin(expected)].object_name)
-    page_size = 20   # viz_table.py
-    expect(rows).to_have_count(min(page_size, len(expected)))
-    shown = [rows.nth(i).locator("td").first.inner_text().strip() for i in range(rows.count())]
-    assert shown == names[:page_size]
-    headers = [h.strip() for h in page.locator("#satellite-list .column-header-name").all_inner_texts()]
-    assert headers[:3] == ["Name", "Type", "SATCAT Number"]
-    assert {rows.nth(i).locator("td").nth(1).inner_text().strip() for i in range(rows.count())} == {"Payload"}
+    names = shown_names(objects, expected)
+    assert page.evaluate(GRID_NAMES) == names
+    expect(page.locator("#list-count")).to_have_text(f"{len(names):,} of {len(names):,} objects")
+    first = page.locator("#satellite-list .ag-center-cols-container .ag-row[row-index='0']")
+    expect(page.locator("#satellite-list .ag-pinned-left-cols-container .ag-row[row-index='0']")).to_have_text(names[0])
+    headers = [h.strip() for h in page.locator("#satellite-list .ag-header-cell-text").all_inner_texts()]
+    assert headers == ["Name", "NORAD id", "Type", "Status", "Orbit class", "Height (km)", "Owner", "Constellation",
+                       "Launch date"]   # the owner's default columns (13 Dec 2026)
+    assert first.locator("[col-id='type']").inner_text().strip() == "Payload"
+    assert page.evaluate(GRID_TYPES) == ["Payload"]
     # Space junk mode: rocket bodies and debris join the list (they weren't in it before)
     page.get_by_label("Space junk mode").check()
     junk = expected_object_ids(objects, t_ref, status="All", types=["PAYLOAD", "ROCKET BODY", "DEBRIS"])
-    all_names = sorted(objects[objects.satcat_id.isin(junk)].object_name)
-    changed = next(i for i in range(page_size) if names[i] != all_names[i])   # the first row that must change
-    expect(rows.nth(changed).locator("td").first).to_have_text(all_names[changed], timeout=TIMEOUT)
-    shown = [rows.nth(i).locator("td").first.inner_text().strip() for i in range(rows.count())]
-    assert shown == all_names[:page_size]
+    all_names = shown_names(objects, junk)
+    expect(page.locator("#list-count")).to_have_text(f"{len(all_names):,} of {len(all_names):,} objects", timeout=TIMEOUT)
+    assert page.evaluate(GRID_NAMES) == all_names
+    assert set(page.evaluate(GRID_TYPES)) == {"Payload", "Rocket body", "Debris"}
     assert len(junk) > len(expected)
     assert page.errors == []
 
@@ -319,7 +344,7 @@ STYLE_PROBE = """() => ({
 })"""
 
 
-@pytest.mark.parametrize("path, ready", [("/", "tracked objects in Earth orbit."), ("/sat_visualisation", None)])
+@pytest.mark.parametrize("path, ready", [("/", "See what’s up there, and what it’s doing."), ("/sat_visualisation", None)])
 def test_pages_use_only_the_self_hosted_design(page, base_url, path, ready):
     """3.12 (D-044): every stylesheet comes from the app itself (no CDN, no Google Fonts, no Font Awesome), Bootstrap 4
     and the Cyborg theme are gone (Bootstrap 5 defines --bs-breakpoint-xxl; 4 doesn't), and the page body uses the
@@ -515,7 +540,7 @@ def test_without_webgl_the_viewer_area_says_so_and_the_list_works(browser, base_
         assert page.evaluate("window.sattrackViewer.ready") is False
         assert page.locator(".sattrack-tabtools").count() == 0   # no map tools that would do nothing
         page.get_by_role("tab", name="List", exact=True).click()
-        expect(page.locator("#satellite-list tbody tr:has(td)").first).to_be_visible(timeout=TIMEOUT)
+        expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=TIMEOUT)
         assert errors == []
     finally:
         context.close()
