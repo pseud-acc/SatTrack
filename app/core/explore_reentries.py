@@ -471,7 +471,7 @@ def _about(R):
             "<p><b>What \u201chow\u201d means.</b> GCAT's own classes: re-entered (destroyed in the atmosphere after natural decay), deorbited "
             "(brought down on purpose), landed (came down intact, such as a capsule).</p>"
             "<p><b>Coming down soon.</b> Forecasts for objects about to come down are Space-Track's re-entry messages (USSPACECOM via "
-            'Space-Track.org), on the <a href="/explore/reentries/soon">Coming down soon</a> page.</p>'
+            'Space-Track.org), on the <a href="/events/reentries/soon">Coming down soon</a> page.</p>'
             '<p class="srcline">Re-entry records and places: GCAT (J. McDowell, planet4589.org), CC BY 4.0. Globe imagery: Natural Earth '
             "(public domain).</p></div></details>")
 
@@ -606,4 +606,4 @@ def _where(R, topo):
                   + "".join(f'<button type="button" data-rx-key="ls" data-rx-val="{k}" aria-pressed="{"true" if k == "all" else "false"}">{lab}</button>'
                             for k, lab, _ in variants) + "</span>")
     return ('<div class="panel rx-where rx-group" id="rx-where" data-rx-ls="all">' + "".join(b.replace("@@SWITCH@@", switch) for b in blocks)
-            + f'<p class="hint"><a href="/explore/reentries/history" id="rx-where-globe">See each of the {n(len(rows))} places on a globe</a></p></div>')
+            + f'<p class="hint"><a href="/events/reentries/history" id="rx-where-globe">See each of the {n(len(rows))} places on a globe</a></p></div>')

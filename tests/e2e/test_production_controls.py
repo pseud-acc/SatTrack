@@ -441,7 +441,7 @@ def test_see_todays_events_opens_an_events_page(page, base_url):
     globe_settled(page)
     resources_quiet(page)   # leaving the home globe mid-request aborts it, which the page fixture counts
     page.locator("#home-events").click()
-    expect(page).to_have_url(re.compile(r"/explore/(reentries|close-passes)$"), timeout=CHANGE_TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events/(reentries|close-passes)$"), timeout=CHANGE_TIMEOUT)
     expect(page.locator("#page-content h1").first).to_be_visible(timeout=CHANGE_TIMEOUT)
     assert page.locator("#page-content").inner_text().strip() != ""
     assert "404" not in page.title()

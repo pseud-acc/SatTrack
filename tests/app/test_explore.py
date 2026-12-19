@@ -239,7 +239,7 @@ def test_summary_has_a_card_for_every_view(client):
     text = fragment(client, "summary")
     cards = re.findall(r'<a class="x-card" href="([^"]+)"', text)
     assert cards == ["/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
-                     "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk", "/explore/reentries"]
+                     "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk", "/events/reentries"]
     assert "x-mrow" not in text   # no bar previews (owner, 29 Nov): each card previews its view with pictures
 
 
