@@ -2363,3 +2363,33 @@ change.
 
 **Evidence.** Measured 18 Dec 2026 on the local store: a run's recent products in about 16 s at 466 MB peak; the
 monthly noise table in 138 s at 548 MB. Details in the record.
+
+## D-108 The Events pages live under /events/; the old /explore/ addresses redirect permanently
+**Status:** Accepted, 2026-12-19 (owner: "Move to /events/, redirect old"). Moves the addresses of D-075, D-077 and
+the close-pass page (design round 19); nothing else in those decisions changes. **Component:** the router
+(`app/callbacks/callback_navbar.py` `EVENT_VIEWS`, `moved_to`, `view_key`, `section_for`; `run_app.py`), the links
+that name these pages. Record: [D-108](decisions/D-108-events-urls.md).
+
+**Context.** Re-entries began as an Explore view (`/explore/reentries`, D-075) and its forecast parts were added under
+it (D-077); Close passes followed the same pattern. The 12 Dec 2026 menu put the dated records in an Events menu, so
+the addresses no longer matched the menus. Orbit changes (#196) is built straight on `/events/`.
+
+**Decision.** `/explore/reentries[/...]` → `/events/reentries[/...]` (overview, `soon`, `soon/<SATCAT number>`,
+`history`) and `/explore/close-passes` → `/events/close-passes`. The old addresses answer, before Dash renders, with a
+permanent redirect: 301 for GET and HEAD, 308 for any other method (as D-074), keeping the rest of the path, a trailing
+slash and the query string as sent; the browser keeps the `#hash`. Plain HTTP goes to HTTPS first. Every in-app link
+(menus, home cards, Explore cards and links, FAQ, sitemap) names the new address. Re-entries in numbers keeps its place
+in the Explore menu (12 Dec 2026) at `/events/reentries`, so that address lights Explore; the others light Events. The
+fragment endpoints (`/explore/fragment/...`) are internal and stay.
+
+**Rejected.** Leave the addresses as they are (menus and addresses disagree, and every new Events page would have to
+choose); only new Events pages under `/events/` (two schemes side by side for the same menu); a client-side redirect
+in Dash (search engines and link previews see a 200 page at the old address, and the page draws twice).
+
+**Consequences.** Old links and search-engine entries keep working through one redirect; a test fails if any rendered
+page, fragment, the sitemap or a shipped source file names an old address. The redirect stays as long as old links
+may be around (no end date). New Events pages go under `/events/` and add their key to `EVENT_VIEWS`.
+
+**Evidence.** 19 Dec 2026, local run on the sample data: each old address 301 to the new one with its sub-path and
+query; each new address 200; headless Chromium lands on the new address with the query and hash
+(`tests/app/test_events_urls.py`, `tests/e2e/test_explore_forecasts.py`, `tests/e2e/test_close_passes.py`).

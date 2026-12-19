@@ -41,7 +41,7 @@ from app.layouts.layout_sat_visualisations import create_dash_layout as create_d
 from app.layouts.layout_pages import create_about_layout, create_explore_layout, create_faq_layout, create_sources_layout
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
-from app.callbacks.callback_navbar import page_for
+from app.callbacks.callback_navbar import moved_to, page_for, view_key
 
 ## >>>>>>>> Initialize App <<<<<<<<<<<<
 
@@ -141,6 +141,17 @@ register_viewer(app)
 from app.core.lazy_grid import install as load_grid_on_demand  # noqa: E402
 load_grid_on_demand(app)   # the List tab's grid script only when the tab opens (D-105)
 
+# The Events pages moved from /explore/ to /events/ (D-108): the old addresses answer with a permanent redirect
+# before Dash renders, keeping the sub-path and the query string (the browser keeps the #hash). Registered after the
+# HTTPS redirect (register_viewer), so plain HTTP goes to HTTPS first. 301 for GET and HEAD; 308 (also permanent,
+# keeps the method) for anything else, as D-074 does.
+@server.before_request
+def redirect_moved_pages():
+    from flask import redirect, request
+    new = moved_to(request.path, request.query_string.decode("latin-1"))
+    return redirect(new, code=301 if request.method in ("GET", "HEAD") else 308) if new else None
+
+
 # A page per object (roadmap 5.4, D-062): GET /satellite/<SATCAT number>, written in full by the server so search
 # engines and link previews can read it; plus /sitemap.xml and /robots.txt
 from app.core.satellite_page import register_satellite_routes  # noqa: E402
@@ -212,6 +223,7 @@ def display_page(pathname, search=None):
         /sat_visualisation - Live satellite tracking (3D/2D/Table)
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
+        /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
     page = page_for(pathname)
@@ -219,8 +231,8 @@ def display_page(pathname, search=None):
         return create_dash_layout_sat_visualisations(app, search)
     if page == "passes":
         return create_passes_layout()
-    if page == "explore":   # /explore is the summary; /explore/<view> one view (an unknown view shows the summary)
-        return create_explore_layout((pathname or "").rstrip("/").split("/explore/")[-1] if "/explore/" in pathname else None)
+    if page == "explore":   # /explore is the summary; /explore/<view> one view, /events/<view> an Events page (D-108)
+        return create_explore_layout(view_key(pathname))   # an unknown view shows the summary
     if page == "sources":
         return create_sources_layout()
     if page == "faq":
