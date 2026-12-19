@@ -111,11 +111,14 @@ class Band:
         row = self.year_row(year)
         return row is not None and row[3] >= self.min_precision
 
-    def figures_for(self, year: int) -> tuple[float, float, float]:
-        """(false per object-year, payload per object-year, precision) to state on the page for `year`."""
-        row = self.year_row(year) if self.show == "by_year" else None
-        return (row[1], row[2], row[3]) if row else (self.false_per_object_year, self.payload_per_object_year,
-                                                     self.precision)
+    def figures_for(self, year: int) -> tuple[float, float, float, int | None]:
+        """(false per object-year, payload per object-year, precision, measured year) to state on the page for
+        `year`: that year's measured row from the per-year table when it has one, for every band (owner, 18 Dec 2026:
+        state the measured rate, e.g. LEO < 650 km 0.120 and 94% in 2026), else the pooled figures of the threshold
+        table, with no year."""
+        row = self.year_row(year)
+        return (row[1], row[2], row[3], row[0]) if row else (self.false_per_object_year,
+                                                             self.payload_per_object_year, self.precision, None)
 
 
 SHOW_VALUES = {"true": "always", "false": "never", "by_year": "by_year"}
@@ -628,7 +631,8 @@ def recent_manoeuvres_doc(con, bands: dict[str, Band], *, now: datetime, generat
     return {"dataset": "recent_manoeuvres", "schema": SCHEMA, "count": len(records), "generated_at": generated_at,
             "run_id": run_id, "key": ["satcat_id", "window_end"], "window_days": RECENT_MANOEUVRE_DAYS,
             "thresholds_version": thresholds_version,
-            "bands": [dict(zip(("orbit_class", "false_per_object_year", "payload_per_object_year", "precision"),
+            "bands": [dict(zip(("orbit_class", "false_per_object_year", "payload_per_object_year", "precision",
+                                "measured_year"),
                                (b.orbit_class, *b.figures_for(max(y for y in years if b.shown_in(y))))))
                       for b in shown],
             "method": ("Found by comparing public element sets: the next three sets all differ from the three before "

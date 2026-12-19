@@ -2242,7 +2242,9 @@ publishes `app/history/` with `index.json` last; the app keys its 8 MB cache by 
 (`SATTRACK_ORBIT_HISTORY_PRODUCTS`) and the routes answer 404 (`SATTRACK_ORBIT_CHANGES`) until the pages ship.
 (6) No events before 2004; which bands show in which years comes from the tables: LEO always, MEO and GEO never,
 HEO only in years whose measured precision reaches 90% (a per-year table the bootstrap measures with D-092's method;
-owner 18 Dec 2026).
+owner 18 Dec 2026). (7) The page states each shown band's measured rate for the year: LEO < 650 km keeps k = 200 and
+states 0.120 false alarms per object-year and 94% precision in 2026 (D-092: 0.062, 97%; the difference is re-entered
+decaying debris now in the held-out sample). D-092 is unchanged.
 
 **Why.** D-102's design within 512 MB, without a twelve-month read every 6 hours, and nothing public before the pages.
 

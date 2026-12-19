@@ -16,7 +16,9 @@ D-010 (envelope), D-069 (memory).
 **Owner decisions, 18 Dec 2026:** (a) the monthly rebuild runs as its own monthly workflow, the 6-hourly run keeps
 only the recent part (choice 13); (b) HEO follows D-092: shown only in years at 90% precision, data-driven from a
 per-class, per-year table (choice 4, replacing "hidden every year"); (c) run the one-off bootstrap locally now and
-prepare a create-only upload summary for the owner's final go (Measurements).
+prepare a create-only upload summary for the owner's final go (Measurements); (d) later the same day: LEO < 650 km
+keeps k = 200 and the page states the measured false-alarm rate instead of re-tuning k (choice 16); the upload is
+approved, run by the coordinator after the owner's AWS sign-in is renewed.
 
 ## Context
 The owner asked on 18 Dec 2026 to "Start pipeline + data route now" (pages after close passes merges). D-102 set the
@@ -84,6 +86,16 @@ shape; building it raised choices D-102 left open, recorded here.
     (odd NORAD numbers), counting objects with at least 30 pairs; precision = 1 - false / payload. It differs from
     D-092's own figures because the store now holds re-entered objects (D-104) and they are typed (choice 14): the
     held-out sample includes decaying debris D-092 could not see. Comparison under Measurements.
+16. **The page states each band's measured rate for the year** (owner, 18 Dec 2026). For LEO < 650 km, k stays 200
+    and the stated figures are the measured 2026 ones: 0.120 false alarms per object-year, 2.17 payload manoeuvres per
+    object-year, precision 94%, not D-092's 0.062 / 2.29 / 97%. The difference is the re-entered, decaying debris now
+    in the held-out sample (choice 15). D-092 stays as accepted: its k and inclination values are unchanged and its
+    pooled figures stay in the threshold table for the record; only the figures stated to visitors come from the
+    per-year table. If a threshold value itself had to change, a new record would supersede D-092's entry. The
+    recent-manoeuvres file carries, for each shown band, `false_per_object_year`, `payload_per_object_year`,
+    `precision` and `measured_year` (the newest shown year in its 30-day window), from that year's row of
+    `manoeuvre_precision_by_year.csv` for every band, else the pooled figures with `measured_year` null; the contract
+    `app/contracts/recent_manoeuvres.schema.json` requires `measured_year`. #196's page states them.
 
 ## Measurements (18 Dec 2026, laptop, local store read-only, DuckDB at 450 MB and 2 threads)
 Script in the PR description; outputs in the session scratch folder only (nothing uploaded).
@@ -115,7 +127,8 @@ bands (false / payload per object-year, precision; D-092's 2026 in brackets): GE
 88%); MEO 0.012 / 0.19, 94% (0.011 / 0.18, 94%); LEO 1000-2000 km 0.013 / 1.83, 99% (0.012 / 1.83, 99%); LEO
 650-1000 km 0.078 / 2.28, 97% (0.072 / 2.40, 97%); LEO < 650 km 0.120 / 2.17, 94% (0.062 / 2.29, 97%). The LEO < 650
 km false rate doubles because decaying re-entered debris is now in the held-out sample (choice 15); its precision
-stays above 90%, and the band is shown regardless (D-092: "shown with its confidence stated"). Committed as
+stays above 90%, and the band is shown regardless (D-092: "shown with its confidence stated"); the owner chose to keep
+k = 200 and state 0.120 and 94% (choice 16). Committed as
 `pipeline/reference/manoeuvre_precision_by_year.csv` (138 rows, 2004-2026, six classes).
 
 ### The monthly build on the full history, measured (18 Dec 2026, same laptop and limits)
@@ -140,7 +153,7 @@ times the measured build, for a slower runner and the downloads (3.6 GB of daily
 **The one-off upload, prepared and not done** (`sattrack-backfill/upload_derived.py summary`, 18 Dec 2026): 1,110
 files, 3.83 GB, to `orbit_history/_derived/`, create-only (`IfNoneMatch: *`), each with its SHA-256 for S3 to check
 on arrival and a HEAD check after: daily 812 files (3.83 GB), manoeuvre events 275 (4.8 MB), calibration 23 (28 KB).
-The per-year CSV goes in the repo, not the bucket. Waits for the owner's go.
+The per-year CSV goes in the repo, not the bucket. Approved by the owner on 18 Dec 2026; the coordinator runs it.
 
 **App memory:** the cache is capped at 8 MB of compressed bytes per worker (tested); recent manoeuvres add about
 50 KB to it. No dataset is added at start-up, so the D-069 reload peak is unchanged.

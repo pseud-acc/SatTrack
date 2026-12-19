@@ -138,7 +138,8 @@ def test_heo_is_shown_only_in_years_at_90_percent():
     assert (heo.shown_in(2025), heo.shown_in(2026), heo.shown_in(2027)) == (True, False, False)
     assert not meo.shown_in(2025)        # "never" wins over a good year
     assert leo.shown_in(1990)            # "always"
-    assert heo.figures_for(2025) == (0.04, 0.5, 0.92) and heo.figures_for(2027) == (0.058, 0.49, 0.88)
+    assert heo.figures_for(2025) == (0.04, 0.5, 0.92, 2025) and heo.figures_for(2027) == (0.058, 0.49, 0.88, None)
+    assert leo.figures_for(2026) == (0.062, 2.29, 0.97, None)   # no measured row in this synthetic table: pooled
 
 
 def test_the_version_changes_with_the_per_year_table(tables):
@@ -173,6 +174,21 @@ def test_threshold_table_fails_closed(tmp_path, tables):
     assert ohp.load_thresholds(require_years=False)[0]["HEO"].shown_in(2025) is False   # the bootstrap's view
 
 
+def test_recent_manoeuvres_state_the_measured_rate_of_the_year(store, tables):
+    """Owner, 18 Dec 2026: LEO < 650 km keeps k = 200 and the page states the measured false-alarm rate. With a
+    measured 2026 row, the recent-manoeuvres file carries that row's figures and year."""
+    (tables / ohp.PRECISION_BY_YEAR_CSV).write_text(
+        PRECISION_ROWS + "LEO < 650 km,2026,15106,32789,591,71,0.1201,2.1706,0.9447\n", encoding="utf-8")
+    con = _detect(store, [(2026, 9), (2026, 10), (2026, 11), (2026, 12)])
+    bands, version = ohp.load_thresholds()
+    doc = ohp.recent_manoeuvres_doc(con, bands, now=datetime(2026, 12, 5, tzinfo=timezone.utc), generated_at="g",
+                                    run_id="r", thresholds_version=version)
+    leo = next(b for b in doc["bands"] if b["orbit_class"] == "LEO < 650 km")
+    assert leo == {"orbit_class": "LEO < 650 km", "false_per_object_year": 0.1201, "payload_per_object_year": 2.1706,
+                   "precision": 0.9447, "measured_year": 2026}
+    assert bands["LEO < 650 km"].k == 200   # k unchanged: the rate is stated, not re-tuned
+
+
 def test_real_reference_tables_follow_d092():
     """The committed per-year table (measured by the bootstrap) exists, and HEO is shown exactly in its years at 90%."""
     bands, _ = ohp.load_thresholds(REAL_THRESHOLDS)
@@ -181,6 +197,8 @@ def test_real_reference_tables_follow_d092():
     assert {y for y, *_ in heo.years if heo.shown_in(y)} == {y for y, _, _, p in heo.years if p >= 0.90}
     for y, false, payload, prec in heo.years:
         assert prec == pytest.approx(1 - false / payload, abs=2e-4)
+    # the figures the page states for LEO < 650 km in 2026 (owner, 18 Dec 2026)
+    assert bands["LEO < 650 km"].figures_for(2026) == (0.1201, 2.1706, 0.9447, 2026)
 
 
 # --------------------------------------------------------------------------------------------- precedence, daily
@@ -302,7 +320,7 @@ def test_recent_manoeuvres_are_payloads_in_shown_classes_in_the_last_30_days(sto
     assert [(r["satcat_id"], r["object_name"], r["operator_group_name"]) for r in doc["records"]] == \
         [(1001, "RAISER", "OPERATOR A")]
     assert [b["orbit_class"] for b in doc["bands"]] == ["LEO < 650 km", "LEO 650-1000 km", "LEO 1000-2000 km"]
-    assert doc["bands"][0]["false_per_object_year"] == 0.062
+    assert doc["bands"][0]["false_per_object_year"] == 0.062 and doc["bands"][0]["measured_year"] is None
     later = ohp.recent_manoeuvres_doc(con, bands, now=now + timedelta(days=30), generated_at="g", run_id="r",
                                       thresholds_version=version)
     assert later["records"] == []   # 10 Nov is more than 30 days before 4 Jan
