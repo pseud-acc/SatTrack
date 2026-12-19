@@ -11,7 +11,10 @@ card never shows a made-up figure or leads nowhere (the no-dead-controls rule):
   from it (explore_html["close-passes"], PR #185). The figure is the passes still to come in the screened window,
   split by pair type as the Close passes page splits them (a rocket body counts with debris).
 
-Orbit changes (manoeuvres) get a card the same way once their dataset and page exist; nothing is drawn for them before.
+- Orbit changes: with the recent-manoeuvres file (the pipeline's D-102 product, read only while SATTRACK_ORBIT_CHANGES
+  is on, app/core/orbit_history.py) AND the Orbit changes page drawn (explore_html["orbit-changes"], PR #196). The
+  figure is the likely manoeuvres whose new orbit was first seen in the 7 days before the file was made, as the page's
+  "Last 7 days" counts them.
 """
 from datetime import datetime
 
@@ -74,6 +77,19 @@ def close_pass_summary(doc):
             "run": day(doc.get("generated_at") or doc.get("window_start"))}
 
 
+def orbit_change_summary(doc):
+    """What the home card needs from the recent-manoeuvres document, worked out once at start-up: each manoeuvre's
+    window end and satellite, the file's time and its run date. None without a usable document."""
+    if not doc or not isinstance(doc.get("records"), list):
+        return None
+    made = utc(doc.get("generated_at"))
+    if made is None:
+        return None
+    events = [(t, r.get("satcat_id")) for r in doc["records"] if isinstance(r, dict)
+              for t in [utc(r.get("window_end"))] if t is not None]
+    return {"events": events, "generated_at": made, "run": day(doc.get("generated_at"))}
+
+
 def _km(km):
     if km is None:
         return "the threshold"
@@ -122,9 +138,30 @@ def close_pass_card(data, at):
                     "public element sets must not be used for conjunction assessment.")}
 
 
+def orbit_change_card(data):
+    """The Orbit changes card, or None unless the recent-manoeuvres file is held and its page is drawn."""
+    from datetime import timedelta
+    summary = data.get("orbit_change_summary")
+    if not summary or "orbit-changes" not in data.get("explore_html", {}):
+        return None
+    since = summary["generated_at"] - timedelta(days=7)
+    week = [sid for t, sid in summary["events"] if since <= t <= summary["generated_at"]]
+    if not week:
+        return None
+    sats = len(set(week))
+    return {"key": "orbit-changes", "pic": "trail", "kicker": "Orbit changes" + (f" · {summary['run']}" if summary["run"] else ""),
+            "figure": len(week), "headline": "likely manoeuvres in the last 7 days",
+            "sub": f"By {sats:,} satellite{'s' if sats != 1 else ''}: when each moved and by how much, on the globe.",
+            "go": "See orbit changes", "href": "/explore/orbit-changes",
+            "src": ("SatTrack's own comparison of Space-Track's public element sets: a change is flagged when the next three "
+                    "sets all differ from the three before by more than the satellite's usual noise times its orbit band's "
+                    "threshold (decision D-092). Satellites only; slow, continuous raising is mostly missed, and each band's "
+                    "measured false-alarm rate is on the page. Orbits: USSPACECOM via Space-Track.org.")}
+
+
 def cards(data, at, soon):
-    """The cards to show, in the menu's order (Re-entries, Close passes); empty when the app has none."""
-    return [c for c in (reentry_card(data, at, soon), close_pass_card(data, at)) if c]
+    """The cards to show, in the menu's order (Re-entries, Close passes, Orbit changes); empty when the app has none."""
+    return [c for c in (reentry_card(data, at, soon), close_pass_card(data, at), orbit_change_card(data)) if c]
 
 
 # ---- the home globe's points: every working satellite in low Earth orbit and the geosynchronous belt (owner, 17 Dec

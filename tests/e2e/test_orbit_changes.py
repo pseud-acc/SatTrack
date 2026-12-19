@@ -244,9 +244,14 @@ def test_opening_a_history_lands_on_it(page, orbit_url, recent, width):
     assert not errs, errs
 
 
-def test_browse_more_opens_the_short_lists(page, orbit_url):
+def test_browse_more_opens_the_short_lists(page, orbit_url, recent):
     page.goto(orbit_url + "/explore/orbit-history", wait_until="domcontentloaded")
     page.wait_for_function("() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.ready", timeout=TIMEOUT)
+    # About states the lowest band's measured figures from the file (owner, 18 Dec 2026: k = 200 kept, rate stated)
+    low = next(b for b in recent["bands"] if b["orbit_class"] == "LEO < 650 km")
+    page.locator("#oc-about summary").first.click()
+    expect(page.locator(".x-oc-lowband")).to_contain_text(
+        f"about {low['false_per_object_year']} false alarms per satellite per year, and {round(low['precision'] * 100)}%")
     lists = page.locator(".x-oc-more .x-oc-blist")
     expect(lists.first).to_be_hidden()
     page.locator(".x-oc-more summary").click()

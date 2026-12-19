@@ -109,9 +109,11 @@ def hero(data, events_href):
 
 
 def _pic(kind):
-    """A small drawn picture for a card (CSS shapes in the design tokens; no chart): the re-entry arc, crossing paths."""
+    """A small drawn picture for a card (CSS shapes in the design tokens; no chart): the re-entry arc, crossing paths,
+    and the orbit-change trail (round 24's M2: a dot with a short fading trail behind it)."""
     parts = {"reentry": ["st-fp-p-earth", "st-fp-p-arc", "st-fp-p-dot"],
-             "pass": ["st-fp-p-earth", "st-fp-p-a", "st-fp-p-b"]}[kind]
+             "pass": ["st-fp-p-earth", "st-fp-p-a", "st-fp-p-b"],
+             "trail": ["st-fp-p-earth", "st-fp-p-trail", "st-fp-p-head"]}[kind]
     return html.Div([html.Span(className=p) for p in parts], className=f"st-fp-pic st-fp-pic-{kind}",
                     **{"aria-hidden": "true"})
 
@@ -163,13 +165,22 @@ def kinds(tiles):
     ], className="st-fp-section st-fp-kinds", id="home-kinds")
 
 
-def ways_in(events_href, has_close):
+def events_text(has_close, has_orbit):
+    """The "Follow events" door's line: what Events holds (owner, 18 Dec 2026: name orbit changes when present)."""
+    if has_close and has_orbit:
+        return "Re-entries, close passes and orbit changes, each on the globe."
+    if has_orbit:
+        return "Re-entries and orbit changes: what has come down, and which satellites moved."
+    if has_close:
+        return "Re-entries and close passes, each on the globe."
+    return "What has come down from orbit, and what is forecast to come down next."
+
+
+def ways_in(events_href, has_close, has_orbit=False):
     doors = [_door("track", "Track anything", "Search or browse, follow an object, see its orbit, owner and launch.",
                    TRACKER, "tracker", html.A)]
     if events_href:
-        doors.append(_door("events", "Follow events", "Re-entries and close passes, each on the globe." if has_close
-                           else "What has come down from orbit, and what is forecast to come down next.",
-                           events_href, "events"))
+        doors.append(_door("events", "Follow events", events_text(has_close, has_orbit), events_href, "events"))
     doors += [_door("explore", "Explore the catalogue", "Who owns what, what it is for, how orbits are filling up.",
                     "/explore", "explore"),
               _door("tools", "Plan a sighting", "When the ISS or a satellite passes over you, and how bright.",
@@ -216,11 +227,12 @@ def create_dash_layout(app):
     at = now()
     now_cards = cards(data, at, soon_count(data.get("forecasts"), at))
     has_close = any(c["key"] == "close-passes" for c in now_cards)
+    has_orbit = "orbit-changes" in data.get("explore_html", {})
     return html.Div([
         hero(data, events_href),
         right_now(now_cards),
         kinds(data.get("home_tiles")),
-        ways_in(events_href, has_close),
+        ways_in(events_href, has_close, has_orbit),
         audiences(),
         credits(),
     ], className="st-home st-fp")

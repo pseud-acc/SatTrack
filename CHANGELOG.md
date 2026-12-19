@@ -71,6 +71,8 @@ version is deployed.
   - "How satellites manoeuvre": how thrusters work and why satellites move, each fact linked to NASA, ESA or
     Starlink's own pages, and what the method misses.
 - The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.
+- The home page's "Right now" gains an Orbit changes card (the likely manoeuvres of the last 7 days, with its source
+  and method), and the "Follow events" door names orbit changes, both only once the Orbit changes page is switched on.
 
 ## [2.10.0] - 2026-12-18
 

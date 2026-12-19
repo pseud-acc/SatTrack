@@ -255,16 +255,26 @@ export async function mount(root) {
 }
 
 function credits(root, doc) {
-  const extra = root.closest(".x-oc-page") && root.closest(".x-oc-page").querySelector(".x-oc-extra");
+  const page = root.closest(".x-oc-page"), extra = page && page.querySelector(".x-oc-extra");
   const lines = (doc && doc.attribution || []).filter((l) => !/^Orbital data: USSPACECOM/.test(l));
   if (extra) { extra.textContent = lines.join(" "); extra.hidden = !lines.length; }
+}
+
+// About: the lowest band's measured figures from the recent-manoeuvres file (owner, 18 Dec 2026: keep k = 200 there and
+// state its measured false-alarm rate); left hidden when the file doesn't carry them.
+function lowBand(root, doc) {
+  const page = root.closest(".x-oc-page"), el = page && page.querySelector(".x-oc-lowband");
+  const b = doc && (doc.bands || []).find((x) => x.orbit_class === "LEO < 650 km");
+  if (!el || !b) return;
+  el.textContent = ` Measured over 2004 to ${new Date(Date.parse(doc.generated_at)).getUTCFullYear()}: about ${b.false_per_object_year} false alarms per satellite per year, and ${Math.round(b.precision * 100)}% of flagged changes are real manoeuvres.`;
+  el.hidden = false;
 }
 
 /* ================================================================ Recent manoeuvres */
 async function mountRecent(root) {
   const wait = root.querySelector(".x-cp-wait");
   const [doc, objs] = await Promise.all([getJSON("/data/recent_manoeuvres.json"), objects()]);
-  credits(root, doc);
+  credits(root, doc); lowBand(root, doc);
   const NOW = Date.parse(doc.generated_at) || Date.now();
   const BAND = Object.fromEntries((doc.bands || []).map((b) => [b.orbit_class, b]));
   const REFS = new Map();   // per constellation: the busy heights beside a satellite's orbit
@@ -587,6 +597,7 @@ async function mountHistory(root) {
   const wait = root.querySelector(".x-cp-wait");
   const [search, objs, recent] = await Promise.all([getJSON("/data/search.json"), objects(), getJSON("/data/recent_manoeuvres.json").catch(() => null)]);
   const NOW = recent ? Date.parse(recent.generated_at) : Date.now();
+  lowBand(root, recent);
   const SATS = search.records.filter((r) => r.object_type === "PAYLOAD");
   if (wait) wait.remove();
   const live = h("div", { class: "x-cp-sr", "aria-live": "polite" });

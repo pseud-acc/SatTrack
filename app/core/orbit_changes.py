@@ -83,9 +83,10 @@ def about_html():
         "time is a window between the last set showing the old orbit and the first showing the new one (decision D-092). "
         "Satellites only: debris and rocket bodies have no engines.</p>"
         "<p><b>What it misses, and how sure it is.</b> Slow, continuous raising, such as a new Starlink climbing to its "
-        "working height over weeks, is mostly not detected. In the band below 650 km the threshold is set strictly, so a "
-        "flagged change is very likely real but small manoeuvres are missed; each band's measured false-alarm rate is on "
-        "every card. Geostationary and medium-orbit satellites are not shown yet (their false alarms are too frequent); "
+        "working height over weeks, is mostly not detected. In the band below 650 km the threshold is set strictly "
+        "(k = 200), so a flagged change is very likely real but small manoeuvres are missed."
+        '<span class="x-oc-lowband" hidden></span>'
+        " Each band's measured false-alarm rate is on every card. Geostationary and medium-orbit satellites are not shown yet (their false alarms are too frequent); "
         "highly elliptical orbits are shown only in years when the method reaches 90% precision.</p>"
         "<p><b>Heights</b> are the average of perigee and apogee above a spherical Earth of radius 6,378.135 km (WGS-72, "
         "the model element sets use). Each day's point is the mean of that day's sets.</p>"
