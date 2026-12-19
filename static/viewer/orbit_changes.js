@@ -199,7 +199,13 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
   const ystep = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find((s) => (y1 - y0) / s <= 5) || 10000;
   for (let v = Math.ceil(y0 / ystep) * ystep; v <= y1; v += ystep) { svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "x-oc-grid" })); svg.append(S("text", { x: L - 4, y: y(v) + 3, "text-anchor": "end", class: "x-oc-gridt", text: `${n0(v)} km` })); }
   const y0d = new Date(from).getUTCFullYear(), y1d = new Date(end).getUTCFullYear(), every = Math.max(1, Math.ceil((y1d - y0d + 1) / (compact ? 3 : 8)));
-  if (span === "year") { for (let k = 0; k < 12; k += compact ? 4 : 2) { const d = new Date(end - (11 - k) * 30.4 * DAY); const m0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); if (m0 >= from) svg.append(S("text", { x: x(m0), y: H - 6, class: "x-oc-gridt", text: `${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` })); } }
+  if (span === "year") {   // the first of every 2nd (or, small, 4th) month in the span, with its whole year
+    const f = new Date(from), every = compact ? 4 : 2;
+    for (let mo = f.getUTCMonth() + 1, yr = f.getUTCFullYear(); ; mo += every) {
+      const m0 = Date.UTC(yr + Math.floor(mo / 12), mo % 12, 1); if (m0 > end) break;
+      if (x(m0) < L + 22 || x(m0) > W - R - 22) continue;   // a label would run off the plot
+      const d = new Date(m0); svg.append(S("text", { x: x(m0), y: H - 6, "text-anchor": "middle", class: "x-oc-gridt", text: `${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` }));
+    } }
   else for (let yr = y0d + 1; yr <= y1d; yr += every) svg.append(S("text", { x: x(Date.UTC(yr, 0, 1)), y: H - 6, "text-anchor": "middle", class: "x-oc-gridt", text: String(yr) }));
   let d = ""; let prev = null;
   for (const [tt, v] of pts) { const gap = prev !== null && tt - prev > 20 * DAY; d += `${d && !gap ? "L" : "M"}${x(tt).toFixed(1)},${y(v).toFixed(1)}`; prev = tt; }
@@ -218,7 +224,7 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
   const groups = [];
   for (const m of evs.slice().sort((a, b) => Date.parse(a.window_end) - Date.parse(b.window_end))) {
     const xa = x(Date.parse(m.window_end)), g = groups[groups.length - 1];
-    if (g && xa - g.x < 4) { g.list.push(m); g.x = xa; } else groups.push({ x: xa, list: [m] });
+    if (g && xa - g.x0 < 4) { g.list.push(m); g.x = xa; } else groups.push({ x0: xa, x: xa, list: [m] });   // within 4 px of the group's first
   }
   for (const g of groups) {
     const first = g.list[0], last = g.list[g.list.length - 1], mark = g.list.find((m) => big.has(m));
@@ -674,7 +680,9 @@ async function mountHistory(root) {
     const spanBtns = [["life", "Whole life"], ["five", "Past 5 years"], ["year", "Past year"]];
     let span = "life";
     const chartBox = h("div", { class: "x-oc-hchart" });
-    const paintChart = () => { chartBox.replaceChildren(heightChart(doc, { span, labels: 5, now: NOW })); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === span))); };
+    // on a narrow screen the small layout, so its text stays readable (owner, 19 Dec 2026); redrawn when that changes
+    let small = null;
+    const paintChart = () => { small = chartBox.clientWidth < 560; chartBox.replaceChildren(heightChart(doc, { span, labels: small ? 3 : 5, now: NOW, compact: small })); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === span))); };
     const seg = h("div", { class: "x-oc-seg", role: "group", "aria-label": "Time span" }, ...spanBtns.map(([k, t]) => h("button", { type: "button", "data-s": k, "aria-pressed": String(k === span), onclick: () => { span = k; paintChart(); } }, t)));
     const before = ev.length ? ev[ev.length - 1].height_before_km : null;
     // the manoeuvres, grouped by how recent (default) or how big, in folding sections
@@ -708,6 +716,7 @@ async function mountHistory(root) {
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Close passes involving it" }), cpBox),
       h("div", { class: "x-oc-links" }, h("a", { class: "x-oc-link", href: `/sat_visualisation#v=1&sat=${id}`, text: "Show in the tracker" }), h("a", { class: "x-oc-link", href: `/satellite/${id}`, text: "Its own page" })));
     paintChart(); paintList();
+    new ResizeObserver(() => { if ((chartBox.clientWidth < 560) !== small) paintChart(); }).observe(chartBox);
     const head = main.querySelector(".x-oc-hhead");   // land on the history, not the picker (owner, 18 Dec 2026)
     head.scrollIntoView({ block: "start", behavior: "instant" }); head.focus({ preventScroll: true });
     live.textContent = `${name}: orbit history`;
