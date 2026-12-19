@@ -278,6 +278,84 @@ def test_the_kind_tiles_open_the_tracker_filtered_to_the_data_groups(callbacks, 
 
 
 
+# ---- the Orbit changes card and the "Follow events" words (owner, 18 Dec 2026; PR #196) ------------------------------
+# The card needs the recent-manoeuvres file AND the Orbit changes page (drawn only with SATTRACK_ORBIT_CHANGES=1); its
+# figures are counted here from the committed sample file (tests/app_data/history).
+
+def recent_doc():
+    import gzip
+    from _support import APP_DATA_DIR
+    return json.loads(gzip.decompress((APP_DATA_DIR / "history" / "recent_manoeuvres.json.gz").read_bytes()))
+
+
+@pytest.fixture
+def with_orbit_changes(monkeypatch):
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "orbit_change_summary", home_now.orbit_change_summary(recent_doc()))
+    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "orbit-changes": "<div></div>"})
+    return recent_doc()
+
+
+def test_the_orbit_changes_card_counts_the_last_7_days(callbacks, with_orbit_changes):
+    made = datetime.strptime(with_orbit_changes["generated_at"], "%Y-%m-%dT%H:%M:%SZ")
+    week = [r for r in with_orbit_changes["records"]
+            if made - timedelta(days=7) <= datetime.strptime(r["window_end"], "%Y-%m-%dT%H:%M:%SZ") <= made]
+    assert week, "the sample needs a manoeuvre in its last 7 days"
+    home = page(callbacks, "/")
+    card = by_id(home, "home-now-orbit-changes")
+    words = prose(card)
+    assert f"{made.day} {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][made.month - 1]} {made.year}" in words
+    assert f"{len(week)} likely manoeuvres in the last 7 days" in words
+    n = len({r["satcat_id"] for r in week})
+    assert f"By {n} satellite{'s' if n != 1 else ''}:" in words
+    assert "Space-Track" in words and "D-092" in words
+    assert links(card) == ["/events/orbit-changes"]
+    assert any("st-fp-pic-trail" in (x.get("props", {}).get("className") or "") for x in walk(card))   # the M2 trail
+    assert not any(x.get("type") == "Graph" for x in walk(card))
+    assert "orbit changes" in prose(by_id(home, "home-door-events")).lower()
+
+
+def test_no_orbit_changes_card_or_words_without_the_page(callbacks, monkeypatch):
+    """The file without the page (the flag off): no card, and the Events door doesn't mention orbit changes."""
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "orbit_change_summary", home_now.orbit_change_summary(recent_doc()))
+    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "orbit-changes"})
+    home = page(callbacks, "/")
+    assert "home-now-orbit-changes" not in ids(home)
+    assert "orbit change" not in prose(by_id(home, "home-ways")).lower()
+    assert not [h for h in links(home) if "orbit-changes" in h]
+
+
+def test_no_orbit_changes_card_without_the_file(callbacks, monkeypatch):
+    """The page without the file (nothing published yet): the door names orbit changes, but no card is made up."""
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "orbit_change_summary", None)
+    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "orbit-changes": "<div></div>"})
+    home = page(callbacks, "/")
+    assert "home-now-orbit-changes" not in ids(home)
+    assert "orbit changes" in prose(by_id(home, "home-door-events")).lower()
+
+
+@pytest.mark.parametrize("close,orbit,words", [
+    (True, True, "Re-entries, close passes and orbit changes"), (False, True, "Re-entries and orbit changes"),
+    (True, False, "Re-entries and close passes"), (False, False, "What has come down from orbit")])
+def test_the_follow_events_words(close, orbit, words):
+    from app.layouts.layout_home import events_text
+    assert events_text(close, orbit).startswith(words)
+
+
+def test_orbit_change_summary_ignores_unreadable_documents_and_rows():
+    assert home_now.orbit_change_summary(None) is None
+    assert home_now.orbit_change_summary({"records": [], "generated_at": "bad"}) is None
+    s = home_now.orbit_change_summary({"generated_at": "2026-11-30T23:59:59Z",
+                                       "records": [{"window_end": "bad", "satcat_id": 1}, "x",
+                                                   {"window_end": "2026-11-29T00:00:00Z", "satcat_id": 2}]})
+    assert s["events"] == [(datetime(2026, 11, 29), 2)] and s["run"] == "30 Nov 2026"
+
+
 # ---- loading speed (D-103 note, 19 Dec 2026) ---------------------------------------------------------------------
 
 def _static_imports(name, seen=None):

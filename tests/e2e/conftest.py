@@ -42,6 +42,14 @@ def base_url(tmp_path_factory, vendor_dir):
 
 
 @pytest.fixture(scope="session")
+def orbit_url(tmp_path_factory, vendor_dir):
+    """The app with Events > Orbit changes switched on (SATTRACK_ORBIT_CHANGES=1, as it will be once it ships), serving
+    the sample's orbit-history files (tests/app_data/history)."""
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_ORBIT_CHANGES="1")
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="session")
 def vendor_dir():
     """The real self-hosted Cesium and satellite.js, fetched and verified by vendor/fetch.py (D-014) into
     SATTRACK_VENDOR_DIR if set (e.g. outside a synced folder), else static/vendor. Downloads only when the folder

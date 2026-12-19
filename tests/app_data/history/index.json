@@ -1,0 +1,21 @@
+{
+ "files_this_run": {
+  "frozen/10019.json.br": "45df16e1c13361685f01f1278b36cfbf64ba676b96fcff7fe7bf9c78f05f234c",
+  "frozen/10095.json.br": "2bce0b7f03d7ed4a41a1dee563d217897248f2a3ec01b02d06b55f59ecaa21ce",
+  "frozen/55781.json.br": "0b41f8cd5918260eaffaee69c916bdf8fd797b4d7f6d9a78abee58114e61b58e",
+  "frozen/55927.json.br": "1479b65c48ac6d66edde10a54a9f040fe4d7e0ec91a4333c3aeb42dc432d1c13",
+  "frozen/62611.json.br": "273633dbafb9cbefe6d1a4ba5ae0716419ab24f0cabe2efebe8cc7f35a055be1",
+  "frozen/67173.json.br": "b87e63a86c0889f7618e1529b669e68fb9f2b4123e124f4e97bef3ced52e5bbd",
+  "frozen/68694.json.br": "155769fb7fa30d7f9f72cdc5235d318034f584b0b2337b67cfdcdaebdfb0c303",
+  "recent_manoeuvres.json.br": "defb5e987deec265f431489ee7c40c1d30a17a1716d60980e6455f1d7c81e53a",
+  "recent_manoeuvres.json.gz": "f9289a6622e8c81d6cdd8db6eb85d47855d7a3f3cd8b610634cad5df85ad831b"
+ },
+ "frozen_rebuilt": true,
+ "frozen_through": "2026-11-30",
+ "generated_at": "2026-11-30T23:59:59Z",
+ "recent_after": "2026-11-30",
+ "recent_blocks": 128,
+ "run_id": "sample",
+ "schema": 1,
+ "thresholds_version": "1f06c4ddb9f3"
+}
