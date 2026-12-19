@@ -12,8 +12,9 @@
 /* Look refresh (11 Dec 2026): the globe fills the view and these float on it, each a small panel in a corner, clear
    of the Earth at the opening zoom: the colour key (bottom left), the time bar (bottom centre), Sources (bottom
    right), and the status box, shown only when it has something to say. --st-float-b is how far they sit from the
-   bottom edge (more in full screen on phones with rounded corners). */
-#globe { --st-float-b: var(--st-edge, 10px); --st-above-bar: calc(var(--st-float-b) + var(--st-timebar-h, 40px) + 8px); }
+   bottom edge (more in full screen on phones with rounded corners), and never less than the bottom safe area (a
+   phone's gesture bar, where the browser reports one). */
+#globe { --st-float-b: max(var(--st-edge, 10px), env(safe-area-inset-bottom, 0px)); --st-above-bar: calc(var(--st-float-b) + var(--st-timebar-h, 40px) + 8px); }
 /* The left column under the rail: the status box and, at its foot, the colour key. One flex column, so they never
    overlap; it lets taps and drags through to the globe between its boxes. */
 .sattrack-viewer-corner {
@@ -356,8 +357,13 @@
   text-shadow: 0 0 3px var(--st-bg), 0 0 3px var(--st-bg), 0 0 2px var(--st-bg);
 }
 /* Full screen (owner, 28 Nov 2026; look refresh): the same layout with the top bar gone. The tracker fills the window;
-   the rail, the drawer and every panel stay where they are. Only a class on <body> (st-fullwindow) changes. */
-body.st-fullwindow { overflow: hidden; --st-viz-h: 100dvh; }
+   the rail, the drawer and every panel stay where they are. Only a class on <body> (st-fullwindow) changes.
+   The view is the window less the safe areas the tracker is padded by (below). In the browser's own full screen an
+   Android phone reports its camera cut-out as a top safe area (about 34 px): the view must give that height up, or it
+   runs off the bottom of the screen by as much and takes the time bar with it (owner, 18 Dec 2026; the look refresh,
+   #164, had dropped this subtraction). tests/e2e/test_bottom_controls_on_screen.py checks it with the insets emulated. */
+body.st-fullwindow { overflow: hidden;
+  --st-viz-h: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 body.st-fullwindow .st-tracker {
   position: fixed; inset: 0; z-index: 1040; background: var(--st-bg);
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
@@ -366,8 +372,8 @@ body.st-fullwindow .st-tracker {
 body.st-fullwindow .st-credits { display: none; }
 /* Touch screens in full screen fill the whole display, rounded corners and all, and phones don't report their
    corners as a safe area: keep the bottom panels clear of them (owner, 6 Dec 2026) */
-@media (pointer: coarse) {
-  body.st-fullwindow #globe { --st-float-b: max(env(safe-area-inset-bottom, 0px), 22px); }
+@media (pointer: coarse) {   /* 22 px from the screen's edge; the view already ends above the bottom safe area */
+  body.st-fullwindow #globe { --st-float-b: max(var(--st-edge, 10px), calc(22px - env(safe-area-inset-bottom, 0px))); }
 }
 
 
@@ -379,6 +385,8 @@ body.st-fullwindow .st-credits { display: none; }
 .sattrack-timebar {
   position: absolute; left: 50%; bottom: var(--st-float-b); z-index: 3; transform: translateX(-50%);
   width: min(620px, calc(100% - 2 * var(--st-edge, 10px)));
+  /* never into a side safe area (a landscape phone's camera cut-out), whichever width rule below applies */
+  max-width: calc(100% - 2 * max(6px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
   background: var(--st-overlay); border: 1px solid var(--st-line); border-radius: var(--st-r);
   color: var(--st-fg); font-size: var(--st-fs-sm); line-height: 1.3;
   container-type: inline-size; container-name: timebar;
