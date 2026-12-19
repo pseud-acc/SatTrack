@@ -2329,3 +2329,67 @@ no callback names the grid), about 323 KB less script on the home and Events pag
 **Evidence.** 17 Dec 2026 snapshot (32,648 objects): 16,583 rows in the grid; headless Chromium at 1366/390/360 px
 with no console or CSP errors; bundle 1,174 KB (315 KB gzip), Enterprise chunk never requested. Not measured on the
 dyno.
+
+## D-106 Orbit history and manoeuvres, as built: monthly derived products, a pipeline stage, held-back routes
+**Status:** Accepted, 2026-12-19 (owner; choice 7 changed, earlier-years calibration and unknown types deferred to
+#200). Builds D-102 (Accepted) with D-092's accepted thresholds; supersedes nothing.
+Record: [D-106](decisions/D-106-orbit-history-data-build.md). Roadmap 7.3, 7.20.
+
+**Decision.** (1) Write-once monthly products under `orbit_history/_derived/`: daily summary, per-object
+noise over the trailing 365 days, the month's payload manoeuvre events. (2) Each 6-hourly run rebuilds the 128
+recent blocks and the recent-manoeuvres file; a separate monthly workflow (`orbit-history-monthly.yml`, owner
+18 Dec 2026; a monthly EventBridge rule approved, applied after merge) builds the closed month's derived files and
+every frozen file. (3) The state script publishes `app/history/` with `index.json` last; the app keys its 8 MB cache
+by the index's build stamps. (4) Recent manoeuvres live beside the history files, not in `app/current.json`. (5) The
+6-hourly stage is on from the merge (owner, 19 Dec 2026; its S3 reads happen before the long run, and it needs
+`s3:GetObject` on `app/history/index.json`), and the routes answer 404 (`SATTRACK_ORBIT_CHANGES`) until the pages
+ship (#196). (6) Which bands show in which years comes from the tables: LEO from 2004, MEO and GEO never, HEO only
+in years whose measured precision reaches 90%; before 2004 a band shows only in a measured year at 90% on at least
+100 held-out objects, and the table has none yet, so no manoeuvre before 2004 is shown (height history is);
+calibrating 1959-2003 and counting unknown types as non-payloads is #200. (7) The page states each shown band's
+measured rate for the year from the committed per-year table: LEO < 650 km keeps k = 200 and states 0.120 false
+alarms per object-year and 94% precision in 2026 (D-092: 0.062, 97%; the difference is re-entered decaying debris now
+in the held-out sample). D-092 is unchanged.
+
+**Why.** D-102's design within 512 MB, without a twelve-month read every 6 hours, and nothing public before the pages.
+
+**Rejected.** Recent manoeuvres in the app pointer (would load held-back data at start-up); per-run noise from two
+months of sets (departs from D-092's 365 days).
+
+**Consequences.** The one-off bootstrap's files (1,110, 3.83 GB) were uploaded create-only on 19 Dec 2026; both
+parts report "skipped" until the monthly workflow has published its first build. Scheduling the monthly workflow is
+an EventBridge change, the index read an IAM change (both proposed in #195), turning the routes on a Heroku config
+change.
+
+**Evidence.** Measured 18 Dec 2026 on the local store: a run's recent products in about 16 s at 466 MB peak; the
+monthly noise table in 138 s at 548 MB. Details in the record.
+
+## D-108 The Events pages live under /events/; the old /explore/ addresses redirect permanently
+**Status:** Accepted, 2026-12-19 (owner: "Move to /events/, redirect old"). Moves the addresses of D-075, D-077 and
+the close-pass page (design round 19); nothing else in those decisions changes. **Component:** the router
+(`app/callbacks/callback_navbar.py` `EVENT_VIEWS`, `moved_to`, `view_key`, `section_for`; `run_app.py`), the links
+that name these pages. Record: [D-108](decisions/D-108-events-urls.md).
+
+**Context.** Re-entries began as an Explore view (`/explore/reentries`, D-075) and its forecast parts were added under
+it (D-077); Close passes followed the same pattern. The 12 Dec 2026 menu put the dated records in an Events menu, so
+the addresses no longer matched the menus. Orbit changes (#196) is built straight on `/events/`.
+
+**Decision.** `/explore/reentries[/...]` → `/events/reentries[/...]` (overview, `soon`, `soon/<SATCAT number>`,
+`history`) and `/explore/close-passes` → `/events/close-passes`. The old addresses answer, before Dash renders, with a
+permanent redirect: 301 for GET and HEAD, 308 for any other method (as D-074), keeping the rest of the path, a trailing
+slash and the query string as sent; the browser keeps the `#hash`. Plain HTTP goes to HTTPS first. Every in-app link
+(menus, home cards, Explore cards and links, FAQ, sitemap) names the new address. Re-entries in numbers keeps its place
+in the Explore menu (12 Dec 2026) at `/events/reentries`, so that address lights Explore; the others light Events. The
+fragment endpoints (`/explore/fragment/...`) are internal and stay.
+
+**Rejected.** Leave the addresses as they are (menus and addresses disagree, and every new Events page would have to
+choose); only new Events pages under `/events/` (two schemes side by side for the same menu); a client-side redirect
+in Dash (search engines and link previews see a 200 page at the old address, and the page draws twice).
+
+**Consequences.** Old links and search-engine entries keep working through one redirect; a test fails if any rendered
+page, fragment, the sitemap or a shipped source file names an old address. The redirect stays as long as old links
+may be around (no end date). New Events pages go under `/events/` and add their key to `EVENT_VIEWS`.
+
+**Evidence.** 19 Dec 2026, local run on the sample data: each old address 301 to the new one with its sub-path and
+query; each new address 200; headless Chromium lands on the new address with the query and hash
+(`tests/app/test_events_urls.py`, `tests/e2e/test_explore_forecasts.py`, `tests/e2e/test_close_passes.py`).

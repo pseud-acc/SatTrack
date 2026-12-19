@@ -57,10 +57,33 @@ version is deployed.
 
 ## [2.10.4] - 2026-12-19
 
+The front page's live globe shows sooner.
+
 ### Changed
+
 - The live globe on the front page shows sooner: the page asks for the globe's files as it arrives, the globe starts
   as soon as the page is drawn instead of waiting for a quiet moment, it makes dots only for the satellites it shows,
   and it fades in over 0.3 s instead of 0.6 s. The globe itself looks just as before.
+
+## [2.10.3] - 2026-12-19
+
+The front page's buttons line up with the search box.
+
+### Fixed
+
+- "Open the tracker" and "See today's events" now fill the search box's width exactly, edge to edge, instead of stopping
+  short of its right edge. On a phone they stack, each the full width.
+
+## [2.10.2] - 2026-12-19
+
+The Events pages have their own addresses.
+
+### Changed
+
+- The Events pages moved from /explore/ to /events/ (D-108): /explore/reentries is now /events/reentries (with
+  /soon, /soon/<SATCAT number> and /history under it) and /explore/close-passes is now /events/close-passes. Old links
+  and bookmarks still work: the old addresses redirect permanently (301) to the new ones, keeping the rest of the
+  address, the query and the #hash. The menus, home cards, Explore links, FAQ and sitemap use the new addresses.
 
 ## [2.10.1] - 2026-12-19
 
@@ -474,6 +497,7 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-18: orbit history and manoeuvre data layer, held back: a 6-hourly pipeline step (on; `SATTRACK_ORBIT_HISTORY_PRODUCTS=0` turns it off; its inputs are downloaded before the long run) builds the recent blocks and a recent-manoeuvres file; a new monthly workflow (`orbit-history-monthly.yml`, run by hand until its schedule is approved) builds the closed month's derived files and every object's frozen file; manoeuvres show by band and year from D-092's tables (HEO only in years at 90% precision, measured per year; no manoeuvres before 2004 until #200 calibrates those years); the state script publishes `app/history/` (index last); the app gains `/data/history/<id>.json` and `/data/recent_manoeuvres.json`, which answer 404 until `SATTRACK_ORBIT_CHANGES=1`; nothing on the site changes (D-106) (#195)
 - 2026-12-17: orbit history widened to objects that have come down (complement backfill, second SatChecker fetch for 2026 re-entries; D-104) (#192)
 - 2026-12-14: A script run by hand fills the orbit history store's 1 Jan to mid-Nov 2026 gap with Space-Track's own element sets as kept by the IAU CPS SatHub's SatChecker (one request a second, once; its `spacetrack`-labelled sets only, checked as the archive is, each object's rows ending where its Space-Track rows begin) in a new prefix `satchecker_spacetrack/`, replacing the CelesTrak-snapshot fill (D-095, superseded); analyst views only, credited to USSPACECOM via Space-Track.org with SatChecker's acknowledgement, dropped once Space-Track's 2026 yearly file is loaded; run locally only, nothing uploaded and nothing on the site changes (D-096, Accepted) (#180)
 - 2026-12-14: A script run by hand seeds the orbit history store's `spacetrack_gp/` from the pipeline's raw GP copies (16 Nov to 13 Dec 2026, Space-Track, each `GP_ID` once); run locally only, nothing uploaded and nothing on the site changes. The CelesTrak-snapshot fill first built here (D-095) was dropped before merge, superseded by D-096 (#177)

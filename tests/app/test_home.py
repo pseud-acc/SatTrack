@@ -47,12 +47,12 @@ def test_hero_is_the_tagline_the_samples_own_numbers_and_the_two_ways_in(callbac
     assert prose(promise) == "Free · Open source · Every figure sourced" and links(promise) == ["/about"]
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
     # the sample has Close passes (dataset and page), so "today's events" opens it
-    assert by_id(home, "home-events")["props"]["href"] == "/explore/close-passes"
+    assert by_id(home, "home-events")["props"]["href"] == "/events/close-passes"
 
 
 def test_without_close_passes_todays_events_is_reentries(callbacks, without_close_passes):
     """Without the Close passes page, "today's events" is the Events menu's first page: Re-entries."""
-    assert by_id(page(callbacks, "/"), "home-events")["props"]["href"] == "/explore/reentries"
+    assert by_id(page(callbacks, "/"), "home-events")["props"]["href"] == "/events/reentries"
 
 
 def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):
@@ -106,7 +106,7 @@ def test_right_now_has_the_reentries_card_with_the_samples_own_figures(callbacks
     assert f"{len(soon):,} objects forecast to come down soon" in words
     assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months." in words
     assert "Re-entries · 15 Nov 2026" in words                     # the element sets' date (last_data_update.csv)
-    assert links(card) == ["/explore/reentries/soon"]
+    assert links(card) == ["/events/reentries/soon"]
     assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in words
 
 
@@ -124,7 +124,7 @@ def test_four_doors_match_the_menu(callbacks):
     doors = by_id(page(callbacks, "/"), "home-ways")
     assert text(doors["props"]["children"][0]) == "Four ways in"
     assert [links(by_id(doors, f"home-door-{k}"))[0] for k in ("tracker", "events", "explore", "tools")] == [
-        "/sat_visualisation", "/explore/close-passes", "/explore", "/passes"]
+        "/sat_visualisation", "/events/close-passes", "/explore", "/passes"]
 
 
 def test_credits_carry_every_publisher_and_the_conjunction_caution(callbacks):
@@ -184,8 +184,8 @@ def test_the_close_passes_card_counts_the_passes_still_to_come_by_pair(callbacks
     assert (f"{sats.count(2)} satellite × satellite, {sats.count(1)} with debris or a rocket body, "
             f"{sats.count(0)} debris × debris, in the next 24 hours") in words
     assert "600 m to 3 km" in words and "not a collision prediction" in words
-    assert links(by_id(home, "home-now-close-passes")) == ["/explore/close-passes"]
-    assert by_id(home, "home-events")["props"]["href"] == "/explore/close-passes"
+    assert links(by_id(home, "home-now-close-passes")) == ["/events/close-passes"]
+    assert by_id(home, "home-events")["props"]["href"] == "/events/close-passes"
     assert "debris" in prose(by_id(home, "home-now"))              # the colour key for the pair types
 
 
