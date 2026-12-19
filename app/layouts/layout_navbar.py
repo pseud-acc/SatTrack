@@ -51,6 +51,13 @@ def events_links():
     return out
 
 
+def close_pass_links():
+    """(key, title, href) for Events > Close passes, when the data in use has close passes (design round 19)."""
+    if "close-passes" not in get_app_data()["data"].get("explore_html", {}):
+        return []
+    return [("events-close-passes", "Close passes", "/explore/close-passes")]
+
+
 def _counts(f):
     """A fleet's working satellites and, quietly before it, how many more are inactive (owner, 12 Dec: true to
     source); nothing extra when none are."""
@@ -150,9 +157,9 @@ def create_navbar():
                                              className="st-nav-menu st-fleets-menu"),
                             # the dated records; hidden, not removed, when the data has no re-entry forecasts
                             dbc.DropdownMenu(
-                                [_item(key, title, href) for key, title, href in events[1:]],
+                                [_item(key, title, href) for key, title, href in events[1:] + close_pass_links()],
                                 label="Events", nav=True, in_navbar=True, id="nav-events",
-                                className="st-nav-menu" + ("" if events[1:] else " d-none")),
+                                className="st-nav-menu" + ("" if events[1:] + close_pass_links() else " d-none")),
                             dbc.DropdownMenu(
                                 # things that take the visitor's input and work out an answer (owner, 12 Dec)
                                 [_item("passes", "Passes over me", "/passes")],

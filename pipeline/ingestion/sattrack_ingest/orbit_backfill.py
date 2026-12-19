@@ -18,7 +18,9 @@ Inputs and checks, in order (any failure stops the run before a store file is wr
      padded layout (68 characters, exact shape, no checksum; owner, 13 Dec 2026) are kept with
      flag_without_checksum = true and REV_AT_EPOCH NULL; --reject-padded rejects them instead.
   4. Scope: objects in orbit today, read from a GP landing (raw_spacetrack.gp in a warehouse file, or a raw_history
-     GP Parquet file), recorded in the summary by count and hash. --all-objects keeps everything else. In both,
+     GP Parquet file), recorded in the summary by count and hash. --all-objects keeps everything else.
+     --complement-of LANDING keeps only the objects NOT in that landing: run with the landing an earlier
+     --in-orbit-from run used, it adds every other object (re-entered ones included) without repeating a row. In all,
      analyst objects (NORAD_CAT_ID 80000-89999, ANALYST_OBJECT_RANGE; their numbers are reused) are left out and
      counted as out_of_scope_analyst_object, apart from the rejects (D-087 decision 14).
 
@@ -258,6 +260,19 @@ def load_scope(path: Path) -> set[int]:
     return ids
 
 
+class ComplementScope:
+    """The objects NOT in a landing's set: --complement-of widens an earlier --in-orbit-from run to every other object
+    (owner, 17 Dec 2026: re-entered objects get history too, D-102). Membership is the opposite of the base set's, so
+    the parser's `in scope` test needs no other change; the two runs' objects never overlap, so their store files
+    never hold the same (NORAD_CAT_ID, EPOCH)."""
+
+    def __init__(self, base: set[int]):
+        self.base = base
+
+    def __contains__(self, norad_cat_id: int) -> bool:
+        return norad_cat_id not in self.base
+
+
 def scope_hash(ids: set[int]) -> str:
     return hashlib.sha256("\n".join(str(i) for i in sorted(ids)).encode()).hexdigest()
 
@@ -284,7 +299,7 @@ class SourceStats:
     seconds: float = 0.0
 
 
-def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats, scope: set[int] | None,
+def parse_source_to_csv(zf: zipfile.ZipFile, csv_path: Path, stats: SourceStats, scope,
                         accept_padded: bool) -> None:
     """Parse every text entry (name order) of a source zip into a CSV of typed values. Reading to the end of each
     entry checks its CRC: a damaged entry raises."""
@@ -452,7 +467,7 @@ def _unit_settings(plan: dict, src: Source, sha256: str) -> dict:
             "scope_mode": plan["scope"]["mode"], "accept_padded": plan["accept_padded"]}
 
 
-def process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: set[int] | None, units: Path) -> dict:
+def process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope, units: Path) -> dict:
     """Phase 1 for one source file. Returns its manifest. Leaves only the unit's Parquet files and manifest."""
     t0 = time.time()
     partial = units / f"{src.stem}.partial"
@@ -466,7 +481,7 @@ def process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: set
         raise
 
 
-def _process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope: set[int] | None, units: Path,
+def _process_unit(archive: Path, src: Source, sha256: str, plan: dict, scope, units: Path,
                   partial: Path, t0: float) -> dict:
     stats = SourceStats(name=src.name, sha256=sha256)
     csv_path = partial / "rows.csv"
@@ -612,13 +627,13 @@ def _plan(run_id: str, sources: list[Source], hashes: dict[str, str], scope_info
 
 
 def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_objects: bool,
-        sources_wanted: list[str] | None = None, work_dir: Path | None = None,
+        complement_path: Path | None = None, sources_wanted: list[str] | None = None, work_dir: Path | None = None,
         accept_padded: bool = True, keep_work: bool = False, log=print) -> dict:
     started = time.time()
     if not RUN_ID_RE.match(run_id):
         raise ValueError(f"run id must look like backfill-gp_history-YYYY-MM-DD, got {run_id!r}")
-    if (scope_path is None) == (not all_objects):
-        raise ValueError("give exactly one of --in-orbit-from and --all-objects")
+    if sum([scope_path is not None, all_objects, complement_path is not None]) != 1:
+        raise ValueError("give exactly one of --in-orbit-from, --complement-of and --all-objects")
     archive = archive.resolve()
     out = out.resolve()
     report = out / REPORTS_SUBDIR / f"{run_id}.json"
@@ -642,11 +657,17 @@ def run(archive: Path, out: Path, run_id: str, *, scope_path: Path | None, all_o
     log(f"verifying {len(needed)} file(s) against {SUMS_FILE} ...")
     hashes = verify_files(archive, needed, sums)
 
-    scope = None if all_objects else load_scope(scope_path)
-    scope_info = ({"mode": "all objects"} if scope is None else
-                  {"mode": "objects in orbit today", "from": scope_path.name, "objects": len(scope),
-                   "sha256_of_sorted_ids": scope_hash(scope),
-                   "analyst_objects_in_landing": sum(1 for i in scope if i in ANALYST_OBJECT_RANGE)})
+    if all_objects:
+        scope = None
+        scope_info = {"mode": "all objects"}
+    else:
+        base = load_scope(complement_path or scope_path)
+        scope = ComplementScope(base) if complement_path else base
+        scope_info = {"mode": ("objects not in orbit in the landing (complement)" if complement_path
+                               else "objects in orbit today"),
+                      "from": (complement_path or scope_path).name, "objects": len(base),
+                      "sha256_of_sorted_ids": scope_hash(base),
+                      "analyst_objects_in_landing": sum(1 for i in base if i in ANALYST_OBJECT_RANGE)}
     scope_info["rule"] = SCOPE_RULE
     plan = _plan(run_id, sources, hashes, scope_info, accept_padded)
     units = work / "units"
@@ -876,6 +897,8 @@ def main(argv: list[str] | None = None) -> int:
     g = r.add_mutually_exclusive_group(required=True)
     g.add_argument("--in-orbit-from", type=Path, help="GP landing: a warehouse .duckdb or a raw_history GP .parquet")
     g.add_argument("--all-objects", action="store_true", help="keep objects that have come down too")
+    g.add_argument("--complement-of", type=Path,
+                   help="GP landing of an earlier --in-orbit-from run: keep only the objects NOT in it (widening)")
     r.add_argument("--sources", nargs="+", help="years or file names to read (default: all)")
     r.add_argument("--work-dir", type=Path, help="the run's state, kept between restarts (default: OUT/../_work_<run "
                                                "id>; removed when the run finishes)")
@@ -887,7 +910,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if args.command == "run":
         summary = run(args.archive, args.out, args.run_id, scope_path=args.in_orbit_from,
-                      all_objects=args.all_objects, sources_wanted=args.sources, work_dir=args.work_dir,
+                      all_objects=args.all_objects, complement_path=args.complement_of, sources_wanted=args.sources, work_dir=args.work_dir,
                       accept_padded=not args.reject_padded,
                       keep_work=args.keep_work)
         print(json.dumps({k: v for k, v in summary.items() if k not in ("sources", "store_files")}, indent=2))
