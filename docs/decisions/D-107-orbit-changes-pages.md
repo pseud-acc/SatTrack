@@ -64,6 +64,19 @@ It matches the design round's script exactly: STARLINK-3560's past year gives 2 
 20 Sep -16 km, 14 Oct to the end +129 km, ongoing). About says the shading shows gradual changes found by this rule, that
 they are not counted as manoeuvres and that the chart doesn't say why a satellite moved.
 
+Note, 19 Dec 2026 (shells round 1, option B, with the owner's changes): "Where it flies" names every line. Each
+label takes the first clear spot as before; a name with no clear spot goes into a small key under the drawing (one
+row per kind of line: "This satellite", "Busy heights") instead of being dropped, and a scale line breaks around a name
+rather than block it. Hover, tap or keyboard focus on a line shows what it is, its height and its date in the gradual
+bands' tooltip. Busy heights (the ISS, GPS, geostationary) are drawn only inside the drawn range; a space station's
+range takes in the ISS. On Orbit history a date slider runs over the height chart's span (Whole life / Past 5 years /
+Past year; changing the span puts it back at "Now"), with Previous / Next manoeuvre buttons that jump to the day after
+each manoeuvre, a tick per manoeuvre and amber marks for the gradual stretches. The range drawn covers every height
+the slider can reach in the span (each day's mean height, the height held at its start and the height now, with room),
+so the satellite's line never leaves the view; a day with no reading holds the last height seen and says when. The
+manoeuvre card keeps a simpler drawing (named lines and tooltips, no slider). The "before" line stays out (#202);
+matching a satellite to its own constellation's typical height is left to #201.
+
 ## Decision
 - Option A. Each satellite with a likely manoeuvre in the chosen window is a dot where it is at page load with a trail
   behind it along its track: length from the size of the change (2 to 12 minutes of track, log scale, 50 m to 200 km),

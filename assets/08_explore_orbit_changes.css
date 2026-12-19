@@ -46,13 +46,11 @@
 
 /* the shells (S1) and the height chart */
 .x-oc-shellfig { margin: 0; }
-.x-oc-shellfig figcaption { font-size: var(--st-fs-xs); color: var(--st-muted); }
 .x-oc-shells, .x-oc-chart { width: 100%; height: auto; display: block; }
 .x-oc-grid { stroke: var(--st-line); stroke-width: 1; fill: none; }
 .x-oc-gridt { fill: var(--st-muted); font-size: 9px; }
 .x-oc-ref { stroke: var(--st-cat-other); stroke-opacity: .55; }
 .x-oc-reft { fill: var(--st-muted); font-size: 9px; }
-.x-oc-before { stroke: var(--st-fg); stroke-width: 1.4; stroke-dasharray: 4 3; opacity: .7; }
 .x-oc-now { stroke: var(--accent-hi); stroke-width: 2; }
 .x-oc-satdot { fill: var(--accent-hi); stroke: var(--st-panel); stroke-width: 1.5; }
 .x-oc-satt { fill: var(--st-fg); font-size: 10px; font-weight: 600; }
@@ -73,6 +71,54 @@
 .x-oc-tip { position: absolute; z-index: 2; padding: 4px 8px; border: 1px solid var(--st-gradual); border-radius: 6px; background: var(--st-bg);
   color: var(--st-fg); font-size: var(--st-fs-xs); line-height: 1.4; white-space: nowrap; pointer-events: none; }
 .x-oc-tip b { color: var(--st-gradual); font-weight: 600; }
+/* Where it flies (owner, 19 Dec 2026): every line named, a key under the drawing, a tooltip on each line, a date slider */
+.x-oc-tip-line { border-color: var(--st-control); white-space: normal; max-width: calc(100% - 8px); width: max-content; }
+.x-oc-tip-line b { color: var(--st-fg); }
+.x-oc-shellpic { position: relative; }
+.x-oc-hit { stroke: var(--st-fg); stroke-opacity: 0; stroke-width: 12; pointer-events: stroke; cursor: pointer; outline: none; }
+.x-oc-hit:hover, .x-oc-hit.x-oc-on { stroke-opacity: .1; }
+.x-oc-hit:focus-visible { stroke: var(--accent-hi); stroke-opacity: .28; }
+.x-oc-satdot, .x-oc-now, .x-oc-ref { pointer-events: none; }
+.x-oc-skey { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; padding: 0; list-style: none; font-size: var(--st-fs-xs); color: var(--st-muted); }
+.x-oc-skey li { display: inline-flex; align-items: center; gap: 6px; }
+.x-oc-skeyx { color: var(--st-fg); }
+.x-oc-sw { display: inline-block; width: 18px; border-radius: 2px; }
+.x-oc-sw-sat { height: 2px; background: var(--accent-hi); }
+.x-oc-sw-ref { height: 4px; background: var(--st-cat-other); opacity: .8; }
+.x-oc-where { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.x-oc-shbox { display: flex; flex-direction: column; flex: 1; }
+.x-oc-slider { --x-oc-th: 18px; display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--st-line); }
+.x-oc-slread { padding: 4px 8px; border: 1px solid var(--st-line); border-radius: 6px; background: var(--st-bg); font-size: var(--st-fs-xs); line-height: 1.4; }
+.x-oc-slread p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-oc-slr1 { color: var(--st-fg); }
+.x-oc-slr2 { color: var(--st-muted); }
+.x-oc-sl { position: relative; height: 32px; }
+.x-oc-sltrack, .x-oc-slfill { position: absolute; top: 14px; height: 4px; border-radius: 2px; pointer-events: none; }
+.x-oc-sltrack { left: calc(var(--x-oc-th) / 2); right: calc(var(--x-oc-th) / 2); background: var(--st-line); }
+.x-oc-slfill { left: calc(var(--x-oc-th) / 2); background: var(--accent-hi); }
+.x-oc-slmarks { position: absolute; inset: 0; pointer-events: none; }
+.x-oc-slm { position: absolute; top: 9px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--st-fg); opacity: .8; }
+.x-oc-slg { position: absolute; top: 21px; height: 3px; margin-left: -1px; border-radius: 2px; background: var(--st-gradual); opacity: .7; }
+.x-oc-slin { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.x-oc-slin:focus { outline: none; }
+.x-oc-slin::-webkit-slider-runnable-track { height: 32px; background: transparent; border: 0; }
+.x-oc-slin::-moz-range-track { height: 32px; background: transparent; border: 0; }
+.x-oc-slin::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--x-oc-th); height: var(--x-oc-th); margin-top: 7px; border-radius: 50%;
+  background: var(--st-fg); border: 3px solid var(--accent-hi); box-shadow: 0 1px 3px var(--st-shadow); }
+.x-oc-slin::-moz-range-thumb { box-sizing: border-box; width: var(--x-oc-th); height: var(--x-oc-th); border-radius: 50%; background: var(--st-fg); border: 3px solid var(--accent-hi); box-shadow: 0 1px 3px var(--st-shadow); }
+.x-oc-slin:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--st-panel), 0 0 0 4px var(--accent-hi); }
+.x-oc-slin:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--st-panel), 0 0 0 4px var(--accent-hi); }
+.x-oc-slends { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 32px; font-size: var(--st-fs-xs); color: var(--st-muted); }
+.x-oc-slends > span:first-child, .x-oc-slnow { white-space: nowrap; }
+.x-oc-slnow { text-align: right; }
+@media (max-width: 420px) { .x-oc-slct { display: none; } }
+.x-oc-slbtns { display: inline-flex; align-items: center; gap: 6px; }
+.x-oc-slct { font-size: var(--st-fs-xs); color: var(--st-muted); white-space: nowrap; }
+.x-oc-slbtn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--st-control); border-radius: 6px;
+  background: transparent; color: var(--st-fg); cursor: pointer; }
+.x-oc-slbtn:hover:not(:disabled) { background: var(--st-raised); }
+.x-oc-slbtn:disabled { color: var(--st-faint); border-color: var(--st-line); cursor: default; }
+.x-oc-slnone { white-space: nowrap; }
 .x-oc-ev .x-oc-hint { margin: 2px 0 0; font-size: var(--st-fs-xs); color: var(--st-muted); }
 .x-oc-hint-off { visibility: hidden; }
 
@@ -112,7 +158,8 @@
 .x-oc-hsec > h3, .x-oc-hsh h3 { margin: 0; font-size: 16px; font-weight: var(--st-fw-strong); }
 .x-oc-hsh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .x-oc-hrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-@media (min-width: 900px) { .x-oc-hrow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; } }
+@media (min-width: 900px) { .x-oc-hrow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; }
+  .x-oc-hsec-shells .x-oc-shells { max-height: 200px; } }   /* side by side, the drawing stays near the chart's height */
 /* the two panels share a height (owner, 19 Dec 2026); the shells picture sits in the middle of whatever is spare */
 .x-oc-hsec-shells .x-oc-shellfig { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .x-oc-flies { margin: 0; font-size: var(--st-fs-sm); }

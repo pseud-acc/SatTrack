@@ -81,55 +81,82 @@ function objects() { return OBJECTS || (OBJECTS = getJSON("/data/objects.json").
 // The busy heights the shells view draws beside an orbit, worked out from the tracker's current element sets (no
 // figures typed in): the ISS, the typical (median) height of working Starlink and GPS satellites and of the
 // satellite's own constellation, and the geostationary height (from the Earth's turning). Each is a thin band
-// (owner, 18 Dec 2026: narrow, so the satellite's own line stands out).
+// (owner, 18 Dec 2026: narrow, so the satellite's own line stands out). Each carries what its tooltip says. The ISS is
+// left out of its own drawing (its line is the satellite's).
 const BAND_HALF_KM = 1.5;
-function referenceShells(objs, own) {
+function referenceShells(objs, own, selfId) {
   const out = [];
+  const add = (v, label, kind, detail) => out.push({ v, h0: v - BAND_HALF_KM, h1: v + BAND_HALF_KM, label, kind, detail });
   const iss = objs.get(25544);
-  if (iss && heightOf(iss)) { const v = heightOf(iss); out.push({ h0: v - BAND_HALF_KM, h1: v + BAND_HALF_KM, label: "ISS now" }); }
+  if (iss && heightOf(iss) && selfId !== 25544) { const v = heightOf(iss); add(v, "ISS now", "iss", `${n0(v)} km, the space station's height today`); }
   const median = (test) => { const a = [...objs.values()].filter((r) => r.object_type === "PAYLOAD" && r.operational_status === "Active" && test(r)).map(heightOf).filter((v) => v !== null).sort((x, y) => x - y);
-    return a.length >= 5 ? a[Math.floor((a.length - 1) / 2)] : null; };
-  const typical = (name, test) => { const v = median(test); if (v !== null) out.push({ h0: v - BAND_HALF_KM, h1: v + BAND_HALF_KM, label: `Typical ${name} height` }); };
+    return a.length >= 5 ? [a[Math.floor((a.length - 1) / 2)], a.length] : null; };
+  const typical = (name, test) => { const m = median(test); if (m !== null) add(m[0], `Typical ${name} height`, "typical", `${n0(m[0])} km (median of ${n0(m[1])} working ${name === "Starlink" ? "Starlinks" : `${name} satellites`})`); };
   typical("Starlink", (r) => r.satellite_constellation_name === "Starlink");
   if (own && own !== "Starlink") typical(own, (r) => r.satellite_constellation_name === own);
   typical("GPS", (r) => (r.satellite_system_names || "").includes("GPS"));
   const sidereal = 86164.0905, geo = Math.cbrt(MU * (sidereal / (2 * Math.PI)) ** 2) - RE;   // 35,786 km
-  out.push({ h0: geo - BAND_HALF_KM, h1: geo + BAND_HALF_KM, label: "Geostationary height" });
+  add(geo, "Geostationary height", "geo", `${n0(geo)} km, where one orbit takes a day`);
   return out;
 }
 
+// The height range the shells view draws: every height it may show (for the slider, every day's mean height in the
+// chosen span and the height now), with room above and below, so the satellite's line never leaves the drawing as the
+// slider moves (owner, 19 Dec 2026: no control may give an empty view). A space station's drawing also takes in the ISS.
+// Busy heights are drawn only when they fall inside this range (the ISS, GPS and geostationary heights are noise for
+// a satellite far from them; owner, 19 Dec 2026).
+function shellsRange(heights, refs, isStation) {
+  let lo0 = Infinity, hi0 = -Infinity;
+  const take = (v) => { if (v !== null && v !== undefined && Number.isFinite(v)) { lo0 = Math.min(lo0, v); hi0 = Math.max(hi0, v); } };
+  heights.forEach(take);
+  if (isStation) { const iss = refs.find((s) => s.kind === "iss"); if (iss) take(iss.v); }
+  if (lo0 === Infinity) return null;
+  const spread = hi0 - lo0, pad = Math.max(30 - spread / 2, 0.15 * spread + 5);   // at least 60 km drawn
+  return { lo: Math.max(0, lo0 - pad), hi: hi0 + pad };
+}
+Object.assign(S0, { shellsRange });   // for the browser tests: the shipped rule itself
+
 /* ================================================================ shared: the shells view (S1) */
-// A zoomed band of at least 60 km around the heights, drawn to scale inside as curved shells, with the busy heights
-// that fall in it, above a curved strip of the Earth's surface; a break mark says the space between the ground and the
-// band isn't drawn. Owner, 17 Dec 2026: "I did like the orbital shells"; round 26 (18 Dec 2026) picked A, the Earth's edge.
-// Labels never overlap each other or a line (owner, 18 Dec 2026): each is placed at the first clear spot from a list of
-// candidates, tested against every line and every label already placed; a height label with no clear spot is left out.
+// A zoomed band around the heights, drawn to scale inside as curved shells, with the busy heights that fall in it,
+// above a curved strip of the Earth's surface; a break mark says the space between the ground and the band isn't
+// drawn. Owner, 17 Dec 2026: "I did like the orbital shells"; round 26 (18 Dec 2026) picked A, the Earth's edge.
+// Every line is named (owner, 19 Dec 2026): labels never overlap each other or a line (owner, 18 Dec 2026), each placed
+// at the first clear spot from a list of candidates, tested against every line and every label already placed; a name
+// with no clear spot goes into the key under the drawing instead. Each named line can be hovered, tapped or focused for
+// what it is, its height and its date, in the gradual bands' tooltip.
 const SHELL_FONT = { "x-oc-gridt": 9, "x-oc-reft": 9, "x-oc-satt": 10, "x-oc-eartht": 9 };
-function shellsView(before, now, refs, label) {
+function shellsSvg(now, lo, hi, refs, label, satWords) {
   const W = 320, H = 180, cx = W / 2, cy = 520, ANG = 0.23, RE = 380, EANG = 0.62;
-  const lo0 = Math.min(before ?? now, now), hi0 = Math.max(before ?? now, now), mid = (lo0 + hi0) / 2;
-  const half = Math.max(30, (hi0 - lo0) / 2 * 1.6 + 8), lo = mid - half, hi = mid + half;
   const R0 = RE + 34, R1 = RE + 130;   // radii of the band's bottom and top edges
   const r = (v) => R0 + (v - lo) / (hi - lo) * (R1 - R0);
   const pt = (rad, ang) => [cx + Math.sin(ang) * rad, cy - Math.cos(ang) * rad];
-  const hasBefore = before !== null && before !== undefined && Math.abs(before - now) > 0.01;
-  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "x-oc-shells", role: "img", "aria-label": `${label}: ${hasBefore ? `from ${n0(before)} km to ` : ""}${n0(now)} km up, zoomed to ${n0(lo)} to ${n0(hi)} km above the Earth, with the busy heights nearby` });
+  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "x-oc-shells", role: "group", "data-lo": lo.toFixed(2), "data-hi": hi.toFixed(2),
+    "aria-label": `${label}: ${n0(now)} km up, drawn from ${n0(lo)} to ${n0(hi)} km above the Earth, with the busy heights nearby` });
+  const missing = { sat: [], ref: [], other: [] };   // names with no clear spot, for the key
   // every line drawn, as sampled points with a half-thickness, for the label test
   const ink = [];
+  const arcD = (rad, ang = ANG) => { const [x0, y0] = pt(rad, -ang), [x1, y1] = pt(rad, ang); return `M ${x0} ${y0} A ${rad} ${rad} 0 0 1 ${x1} ${y1}`; };
   const arc = (rad, cls, extra = {}, ang = ANG, w = 1.5) => {
     for (let k = 0; k <= 40; k++) { const [x, y] = pt(rad, -ang + 2 * ang * k / 40); ink.push([x, y, w / 2 + 1]); }
-    const [x0, y0] = pt(rad, -ang), [x1, y1] = pt(rad, ang);
-    return S("path", { d: `M ${x0} ${y0} A ${rad} ${rad} 0 0 1 ${x1} ${y1}`, class: cls, fill: "none", ...extra });
+    return S("path", { d: arcD(rad, ang), class: cls, fill: "none", ...extra });
   };
+  // a named line's target: a wide, unseen stroke on top that takes hover, taps and focus
+  const hit = (rad, t, w) => S("path", { d: arcD(rad), class: "x-oc-hit", fill: "none", tabindex: "0", role: "button", "aria-label": `${t} · ${w}`, "data-t": t, "data-w": w });
   const boxes = [];
   const boxOf = (x, y, text, cls, anchor) => { const f = SHELL_FONT[cls] || 9, w = text.length * f * 0.6 + 2, x0 = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
-    return [x0 - 1, y - f, x0 + w + 1, y + 2]; };
-  const clear = (bx) => bx[0] >= 0 && bx[2] <= W && bx[1] >= 0 && bx[3] <= H
+    return [x0 - 1.5, y - f - 0.5, x0 + w + 1.5, y + 3]; };   // a little room round the glyphs
+  // the scale's lines (a faint line every `step` km): a name avoids them if it can; if it can't, the line breaks
+  // around it (names matter more than the scale)
+  const step = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find((s) => (hi - lo) / s <= 6) || 10000;
+  const scale = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const p = []; for (let k = 0; k <= 120; k++) p.push(pt(r(v), -ANG + 2 * ANG * k / 120)); scale.push([v, p]); }
+  const off = (pts, bx, d) => pts.every(([x, y]) => x < bx[0] - d || x > bx[2] + d || y < bx[1] - d || y > bx[3] + d);
+  const clear = (bx, avoidScale) => bx[0] >= 0 && bx[2] <= W && bx[1] >= 0 && bx[3] <= H
     && ink.every(([x, y, d]) => x < bx[0] - d || x > bx[2] + d || y < bx[1] - d || y > bx[3] + d)
-    && boxes.every((o) => o[2] < bx[0] || o[0] > bx[2] || o[3] < bx[1] || o[1] > bx[3]);
-  const place = (cands, text, cls, must) => {   // cands: [x, y, anchor]; the first clear one wins
-    for (const [x, y, anchor] of cands) { const bx = boxOf(x, y, text, cls, anchor); if (clear(bx)) { boxes.push(bx); svg.append(S("text", { x, y, "text-anchor": anchor, class: cls, text })); return true; } }
-    return must ? place([[W / 2, 12, "middle"]], text, cls, false) : false;
+    && boxes.every((o) => o[2] < bx[0] || o[0] > bx[2] || o[3] < bx[1] || o[1] > bx[3])
+    && (!avoidScale || scale.every(([, p]) => off(p, bx, 1.5)));
+  const place = (cands, text, cls, tiers = [true, false]) => {   // cands: [x, y, anchor]; the first clear one wins
+    for (const avoidScale of tiers) for (const [x, y, anchor] of cands) { const bx = boxOf(x, y, text, cls, anchor); if (clear(bx, avoidScale)) { boxes.push(bx); svg.append(S("text", { x, y, "text-anchor": anchor, class: cls, text })); return true; } }
+    return false;
   };
   // the Earth: a curved strip of its surface with a soft edge of air
   const defs = S("defs"), g = S("linearGradient", { id: "x-oc-earth", x1: "0", x2: "0", y1: "0", y2: "1" });
@@ -138,33 +165,185 @@ function shellsView(before, now, refs, label) {
   { const [x0, y0] = pt(RE, -EANG), [x1, y1] = pt(RE, EANG);
     svg.append(S("path", { d: `M ${x0} ${y0} A ${RE} ${RE} 0 0 1 ${x1} ${y1} L ${W} ${H} L 0 ${H} Z`, class: "x-oc-earth", fill: "url(#x-oc-earth)" })); }
   svg.append(arc(RE + 4, "x-oc-air", {}, EANG, 6));
-  const step = [5, 10, 20, 50, 100, 200, 500, 1000].find((s) => (hi - lo) / s <= 6) || 1000;
-  const grid = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { grid.push(v); svg.append(arc(r(v), "x-oc-grid", {}, ANG, 1)); }
+  const gridAt = svg.lastChild;   // the scale's lines go in behind the named lines, once the names are placed (below)
   const shown = refs.filter((s) => s.h1 >= lo && s.h0 <= hi).map((s) => { const a = r(Math.max(lo, s.h0)), b = r(Math.min(hi, s.h1)); return { ...s, rm: (a + b) / 2, w: Math.max(2, b - a) }; });
-  for (const s of shown) svg.append(arc(s.rm, "x-oc-ref", { "stroke-width": s.w }, ANG, s.w));
-  if (hasBefore) svg.append(arc(r(before), "x-oc-before"));
+  for (const s of shown) svg.append(arc(s.rm, "x-oc-ref", { "stroke-width": s.w, "data-kind": s.kind }, ANG, s.w));
   svg.append(arc(r(now), "x-oc-now", {}, ANG, 2));
   const sy = cy - r(now);
-  svg.append(S("circle", { cx, cy: sy, r: 4, class: "x-oc-satdot" })); ink.push([cx, sy, 5]);
+  svg.append(S("circle", { cx, cy: sy, r: 4, class: "x-oc-satdot", "data-h": now.toFixed(3) })); ink.push([cx, sy, 5]);
+  for (const s of shown) svg.append(hit(s.rm, s.label, s.detail));
+  svg.append(hit(r(now), satWords[0], satWords[1]));
   // the break: two short zigzags in the gap between the surface and the band, with its words beside them
   const gy = cy - (RE + (R0 - RE) / 2) + 2, zx = cx + 70;
   for (const dy of [-3, 3]) { svg.append(S("path", { d: `M ${zx} ${gy + dy} l 5 -4 l 5 8 l 5 -4`, class: "x-oc-break" })); for (let k = 0; k <= 3; k++) ink.push([zx + 5 * k, gy + dy, 4]); }
   // labels, most important first
   const nowTxt = `${n0(now)} km`;
-  place([[cx, sy - 8, "middle"], [cx, sy + 14, "middle"], [cx + 8, sy - 6, "start"], [cx - 8, sy - 6, "end"]], nowTxt, "x-oc-satt", true);
-  place([[zx - 4, gy + 4, "end"], [cx, gy + 4, "middle"]], `0–${n0(lo)} km not drawn`, "x-oc-gridt", true);
+  { const [xl, yl] = pt(r(now), -ANG), [xr, yr] = pt(r(now), ANG), c = [[cx, sy - 8, "middle"], [cx, sy + 14, "middle"], [xl - 4, yl + 3, "end"], [xr + 4, yr + 3, "start"]];
+    for (const f of [-0.5, 0.5, -0.8, 0.8]) for (const side of [-1, 1]) { const [x, y] = pt(r(now) + side * 7, f * ANG); c.push([x, side < 0 ? y + 11 : y - 2, "middle"]); }
+    if (!place(c, nowTxt, "x-oc-satt")) missing.sat.push(nowTxt); }
+  const brk = `0–${n0(lo)} km not drawn`;
+  if (!place([[zx - 7, gy + 1, "end"], [cx, gy + 1, "middle"], [zx + 22, gy + 1, "start"]], brk, "x-oc-gridt")) missing.other.push(brk);
   for (const s of shown) {
     const c = [];
     for (const f of [-0.55, 0.55, -0.85, 0.85, -0.25, 0.25, 0]) for (const side of [-1, 1]) { const [x, y] = pt(s.rm + side * (s.w / 2 + 6), f * ANG); c.push([x, side < 0 ? y + 10 : y - 2, "middle"]); }
-    place(c, s.label, "x-oc-reft", true);
+    const [xl, yl] = pt(s.rm, -ANG), [xr, yr] = pt(s.rm, ANG);
+    c.push([xl - 4, yl + 3, "end"], [xr + 4, yr + 3, "start"]);
+    if (!place(c, s.label, "x-oc-reft")) missing.ref.push(`${s.label} (${n0(s.v)} km)`);
   }
-  for (const v of grid) {   // beyond the right end of its line, else the left; left out if neither is clear
-    const [xr, yr] = pt(r(v), ANG), [xl, yl] = pt(r(v), -ANG);
-    place([[xr + 4, yr + 3, "start"], [xl - 4, yl + 3, "end"]], `${n0(v)} km`, "x-oc-gridt", false);
+  // the scale, broken where a name sits on it, each line labelled beyond its right end, else its left, else unlabelled
+  for (const [v, p] of scale) {
+    let d = "", run = 0;
+    for (const q of p) { if (boxes.every((b) => off([q], b, 2))) { d += `${run ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`; run++; ink.push([q[0], q[1], 1.5]); } else run = 0; }
+    if (d) gridAt.after(S("path", { d, class: "x-oc-grid", fill: "none", "data-km": String(v) }));
   }
-  place([[cx, H - 5, "middle"], [cx - 60, H - 5, "middle"]], "Earth's surface", "x-oc-eartht", false);
-  return h("figure", { class: "x-oc-shellfig" }, svg,
-    h("figcaption", { text: `To scale inside the band; the space between the ground and ${n0(lo)} km is left out (the break).` }));
+  for (const [v, p] of scale) place([[p[p.length - 1][0] + 4, p[p.length - 1][1] + 3, "start"], [p[0][0] - 4, p[0][1] + 3, "end"]], `${n0(v)} km`, "x-oc-gridt", [false]);
+  place([[cx, H - 5, "middle"], [cx - 60, H - 5, "middle"]], "Earth's surface", "x-oc-eartht", [false]);
+  return { svg, missing, refsShown: shown.length };
+}
+
+// The tooltip the gradual bands use, for any set of targets inside a box: hover, focus, tap or Enter shows the target's
+// data-t (bold) and data-w; Escape, leaving the box or tapping elsewhere closes it. `where`: "inside" puts it at the
+// target's top edge (a band), "above" just above the target, else below it (a line). Targets can be replaced (bind).
+function tipFor(box, where = "inside", extra = "") {
+  const tip = h("div", { class: `x-oc-tip${extra ? ` ${extra}` : ""}`, hidden: true });
+  box.append(tip);
+  let targets = [];
+  const hide = () => { tip.hidden = true; targets.forEach((b) => b.classList.remove("x-oc-on")); };
+  const show = (r) => {
+    targets.forEach((b) => b.classList.toggle("x-oc-on", b === r));
+    tip.replaceChildren(h("b", { text: r.dataset.t }), h("br"), r.dataset.w); tip.hidden = false;
+    const fb = box.getBoundingClientRect(), rb = r.getBoundingClientRect();
+    const left = Math.max(4, Math.min(fb.width - tip.offsetWidth - 4, rb.left + rb.width / 2 - fb.left - tip.offsetWidth / 2));
+    let top = rb.top - fb.top + 4;
+    if (where === "above") { top = rb.top - fb.top - tip.offsetHeight - 4; if (top < 0) top = rb.bottom - fb.top + 4; }
+    tip.style.left = `${left}px`; tip.style.top = `${top}px`;
+  };
+  const bind = (list) => {
+    hide(); targets = list;
+    for (const r of list) {
+      r.addEventListener("mouseenter", () => show(r));
+      r.addEventListener("focus", () => show(r));
+      r.addEventListener("blur", (e) => { if (!targets.includes(e.relatedTarget)) hide(); });
+      r.addEventListener("click", (e) => { e.stopPropagation(); show(r); });
+      r.addEventListener("keydown", (e) => { if (e.key === "Escape") { hide(); } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(r); } });
+    }
+  };
+  box.addEventListener("mouseleave", () => { if (!targets.includes(document.activeElement)) hide(); });
+  box.classList.add("x-oc-tipbox"); box._hide = hide;
+  return { bind, hide, tip };
+}
+// tapping anywhere else closes an open tooltip
+document.addEventListener("click", () => document.querySelectorAll(".x-oc-tipbox").forEach((f) => f._hide && f._hide()));
+
+// The drawing with its key and tooltip. figure.show(height, [tooltip title, tooltip words]) redraws it at another height
+// inside the same range (the slider). The key has one row per kind of line drawn; a name the drawing had no room for
+// is written in its row.
+function shellsFigure({ now, lo, hi, refs, label, satWords }) {
+  const fig = h("figure", { class: "x-oc-shellfig" });
+  const pic = h("div", { class: "x-oc-shellpic" }), key = h("ul", { class: "x-oc-skey" });
+  fig.append(pic, key);
+  const tips = tipFor(pic, "above", "x-oc-tip-line");
+  const row = (cls, name, extra) => h("li", {}, h("i", { class: `x-oc-sw ${cls}`, "aria-hidden": "true" }),
+    h("span", {}, name, extra.length ? h("span", { class: "x-oc-skeyx", text: `: ${extra.join(", ")}` }) : null));
+  fig.show = (v, words) => {
+    const { svg, missing, refsShown } = shellsSvg(v, lo, hi, refs, label, words);
+    const old = pic.querySelector("svg"); if (old) old.replaceWith(svg); else pic.prepend(svg);
+    tips.bind([...svg.querySelectorAll(".x-oc-hit")]);
+    key.replaceChildren(...[row("x-oc-sw-sat", "This satellite", missing.sat), refsShown ? row("x-oc-sw-ref", "Busy heights", missing.ref) : null,
+      missing.other.length ? h("li", { class: "x-oc-skeyx", text: missing.other.join(", ") }) : null].filter(Boolean));
+  };
+  fig.show(now, satWords);
+  return fig;
+}
+
+// "Where it flies" for one satellite's history: the drawing, and a date slider over the span chosen for the height
+// chart (owner, 19 Dec 2026: B, "the slider is a good idea"). The slider runs from the span's first day with data to
+// "Now" (the latest element set); moving it moves the satellite's line to that day's mean height, held from the last
+// day seen when a day has none. The range drawn covers every height it can reach, so the line never leaves the view.
+// Previous / Next manoeuvre jump to the day after each manoeuvre in the span; each is a tick on the track, and the
+// gradual climbs and descents are faint amber stretches under it.
+const SLIDE_PAGE_DAYS = 30;
+function whereItFlies({ doc, span, NOW, hNow, refs, name, isStation }) {
+  const D = doc.days, n = D.day.length;
+  const t = [], v = [];
+  for (let i = 0; i < n; i++) if (D.mean_height_km[i] !== null && D.mean_height_km[i] !== undefined) { t.push(Date.parse(D.day[i] + "T00:00:00Z")); v.push(D.mean_height_km[i]); }
+  const nowDay = Math.floor(NOW / DAY) * DAY;
+  if (!t.length) {   // no history: the drawing at its height now, no slider
+    const rg = shellsRange([hNow], refs, isStation);
+    return h("div", { class: "x-oc-where" }, shellsFigure({ now: hNow, ...rg, refs, label: name, satWords: ["This satellite", `${n0(hNow)} km on ${fday(NOW)}`] }));
+  }
+  // the span, as the height chart works it out (the later of now and the last day, back 365 or 5 x 365 days)
+  const endDay = Math.max(nowDay, t[t.length - 1]);
+  const end = Math.max(NOW, t[t.length - 1] + DAY / 2);
+  const from = span === "year" ? end - 365 * DAY : span === "five" ? end - 5 * 365 * DAY : t[0];
+  const startDay = Math.max(t[0], Math.ceil((from - DAY / 2) / DAY) * DAY);
+  const N = Math.round((endDay - startDay) / DAY);
+  const dayAt = (i) => startDay + i * DAY;
+  // the last day with a height on or before a day (else the first after it)
+  const seenAt = (d) => { let a = 0, b = t.length - 1, k = -1; while (a <= b) { const m = (a + b) >> 1; if (t[m] <= d) { k = m; a = m + 1; } else b = m - 1; } return k < 0 ? 0 : k; };
+  const hNowShown = hNow ?? v[v.length - 1];
+  const inSpan = []; for (let i = 0; i < t.length; i++) if (t[i] >= startDay && t[i] <= endDay) inSpan.push(v[i]);
+  const rg = shellsRange([...inSpan, v[seenAt(startDay)], hNowShown], refs, isStation);
+  // the manoeuvre stops: the day after each one (on or before the last day), one stop a day
+  const stops = new Map();
+  for (const m of doc.manoeuvres) {
+    const d = Math.min(endDay, Math.floor(Date.parse(m.window_end) / DAY) * DAY + DAY);
+    if (d < startDay) continue;
+    const i = Math.round((d - startDay) / DAY); if (!stops.has(i)) stops.set(i, []); stops.get(i).push(m);
+  }
+  const stopIdx = [...stops.keys()].sort((a, b) => a - b);
+  const stopWords = (i) => { const list = stops.get(i); if (!list) return null; const m = list.slice().sort((a, b) => Math.abs(b.height_change_km) - Math.abs(a.height_change_km))[0];
+    return `${chgTxt(m)} · ${fday(m.window_end)}${list.length > 1 ? ` (and ${list.length - 1} more that day)` : ""}`; };
+  // what position i shows: [height, readout line 1 (date, bold), its height, readout line 2, tooltip words]
+  const at = (i) => {
+    const d = dayAt(i), k = seenAt(d);
+    if (i === N) return { h: hNowShown, date: "Now", line2: stopWords(i) || `The latest element set, ${fday(NOW)}`, words: `${n0(hNowShown)} km on ${fday(NOW)}` };
+    const held = t[k] !== d;
+    return { h: v[k], date: fday(d), line2: stopWords(i) || (held ? `No reading that day; last seen ${fday(t[k])}` : "That day's mean height"),
+      words: `${n0(v[k])} km on ${fday(d)}${held ? ` (last seen ${fday(t[k])})` : ""}` };
+  };
+  const p0 = at(N);
+  const fig = shellsFigure({ now: p0.h, ...rg, refs, label: name, satWords: ["This satellite", p0.words] });
+  // the slider
+  const pos = (i) => `calc(var(--x-oc-th) / 2 + (100% - var(--x-oc-th)) * ${N ? i / N : 1})`;
+  const fill = h("span", { class: "x-oc-slfill" });
+  const marks = h("span", { class: "x-oc-slmarks", "aria-hidden": "true" });
+  for (const s of doc._gradual || (doc._gradual = gradualStretches(D.day, D.mean_height_km))) {
+    const a = Math.max(0, Math.round((Date.parse(s.from + "T00:00:00Z") - startDay) / DAY)), b = Math.min(N, Math.round((Date.parse(s.to + "T00:00:00Z") - startDay) / DAY));
+    if (b < 0 || a > N || b < a) continue;
+    const g = h("span", { class: "x-oc-slg" }); g.style.left = pos(a); g.style.width = `calc((100% - var(--x-oc-th)) * ${N ? (b - a) / N : 0} + 2px)`; marks.append(g);
+  }
+  for (const i of stopIdx) { const k = h("span", { class: "x-oc-slm" }); k.style.left = pos(i); marks.append(k); }
+  const inp = h("input", { type: "range", class: "x-oc-slin", min: "0", max: String(N), step: "1", value: String(N), "aria-label": "Date shown in the drawing" });
+  const read1 = h("p", { class: "x-oc-slr1" }), read2 = h("p", { class: "x-oc-slr2" });
+  const readout = h("div", { class: "x-oc-slread", "aria-hidden": "true" }, read1, read2);   // the slider's value text says the same
+  const chev = (d) => { const s = S("svg", { viewBox: "0 0 24 24", width: "16", height: "16", "aria-hidden": "true" }); s.append(S("path", { d, fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round" })); return s; };
+  const prev = h("button", { type: "button", class: "x-oc-slbtn", "aria-label": "Previous manoeuvre", title: "Previous manoeuvre" }, chev("M15 6l-6 6 6 6"));
+  const next = h("button", { type: "button", class: "x-oc-slbtn", "aria-label": "Next manoeuvre", title: "Next manoeuvre" }, chev("M9 6l6 6-6 6"));
+  const set = (i) => {
+    i = Math.max(0, Math.min(N, Math.round(i))); inp.value = String(i);
+    const p = at(i);
+    fig.show(p.h, ["This satellite", p.words]);
+    read1.replaceChildren(h("b", { text: p.date }), ` · ${n0(p.h)} km`); read2.textContent = p.line2;
+    inp.setAttribute("aria-valuetext", `${p.date === "Now" ? `Now, ${fday(NOW)}` : p.date}: ${n0(p.h)} km. ${p.line2}`);
+    fill.style.width = `calc((100% - var(--x-oc-th)) * ${N ? i / N : 1})`;
+    prev.disabled = !stopIdx.some((s) => s < i); next.disabled = !stopIdx.some((s) => s > i);
+  };
+  inp.addEventListener("input", () => set(Number(inp.value)));
+  inp.addEventListener("keydown", (e) => {   // arrows a day and Home/End are the slider's own; Page Up/Down a month
+    if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); set(Number(inp.value) + (e.key === "PageUp" ? SLIDE_PAGE_DAYS : -SLIDE_PAGE_DAYS)); }
+  });
+  prev.addEventListener("click", () => { const i = Number(inp.value), s = stopIdx.filter((x) => x < i); if (s.length) set(s[s.length - 1]); });
+  next.addEventListener("click", () => { const i = Number(inp.value), s = stopIdx.find((x) => x > i); if (s !== undefined) set(s); });
+  const steps = stopIdx.length ? h("div", { class: "x-oc-slbtns", role: "group", "aria-label": "Step through its manoeuvres" }, prev, h("span", { class: "x-oc-slct", text: `${n0(stopIdx.length)} manoeuvre${stopIdx.length === 1 ? "" : "s"}` }), next)
+    : h("span", { class: "x-oc-slnone", text: "No manoeuvres in this span" });
+  const slider = h("div", { class: "x-oc-slider" }, readout,
+    h("div", { class: "x-oc-sl" }, h("span", { class: "x-oc-sltrack" }), fill, marks, inp),
+    h("div", { class: "x-oc-slends" }, h("span", { text: fday(startDay) }), steps, h("span", { class: "x-oc-slnow", text: "Now" })));
+  set(N);
+  const box = h("div", { class: "x-oc-where" }, fig, slider);
+  box.dataset.stops = String(stopIdx.length);
+  return box;
 }
 
 // One plain sentence from the data: its height now against the nearest busy height (owner, 18 Dec 2026).
@@ -303,30 +482,13 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
 // (blank) when there are none, so the card and the panel don't change height from one satellite or span to the next.
 function heightFigure(doc, opts) {
   const svg = heightChart(doc, opts), bands = [...svg.querySelectorAll(".x-oc-band")];
-  const tip = h("div", { class: "x-oc-tip", hidden: true });
   const hint = h("p", { class: `x-oc-hint${bands.length ? "" : " x-oc-hint-off"}`, "aria-hidden": bands.length ? null : "true",
     text: "Shaded: a gradual climb or descent. Tap or hover one for details." });
-  const fig = h("div", { class: "x-oc-chartwrap" }, svg, tip, hint);
-  const hide = () => { tip.hidden = true; bands.forEach((b) => b.classList.remove("x-oc-on")); };
-  const show = (r) => {
-    bands.forEach((b) => b.classList.toggle("x-oc-on", b === r));
-    tip.replaceChildren(h("b", { text: r.dataset.t }), h("br"), r.dataset.w); tip.hidden = false;
-    const fb = fig.getBoundingClientRect(), rb = r.getBoundingClientRect();
-    const left = Math.max(4, Math.min(fb.width - tip.offsetWidth - 4, rb.left + rb.width / 2 - fb.left - tip.offsetWidth / 2));
-    tip.style.left = `${left}px`; tip.style.top = `${rb.top - fb.top + 4}px`;
-  };
-  for (const r of bands) {
-    r.addEventListener("mouseenter", () => show(r));
-    r.addEventListener("focus", () => show(r));
-    r.addEventListener("blur", (e) => { if (!bands.includes(e.relatedTarget)) hide(); });
-    r.addEventListener("click", (e) => { e.stopPropagation(); show(r); });
-    r.addEventListener("keydown", (e) => { if (e.key === "Escape") { hide(); } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(r); } });
-  }
-  if (bands.length) { fig.addEventListener("mouseleave", () => { if (!bands.includes(document.activeElement)) hide(); }); fig._hide = hide; }
+  const fig = h("div", { class: "x-oc-chartwrap" }, svg);
+  tipFor(fig, "inside").bind(bands);
+  fig.append(hint);
   return fig;
 }
-// tapping anywhere else closes an open band's tooltip
-document.addEventListener("click", () => document.querySelectorAll(".x-oc-chartwrap").forEach((f) => f._hide && f._hide()));
 
 /* ================================================================ shared: folding, grouped tables */
 function foldSection(id, title, count, body, openDefault = true) {
@@ -472,7 +634,8 @@ async function mountRecent(root) {
         h("p", { class: "x-cp-when", text: g.label })),
         h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the card", onclick: () => select(null) }, ICON.close())),
       h("p", { class: "x-oc-latest" }, h("b", { text: chgTxt(m) }), ` between ${fdt(m.window_start)} and ${fdt(m.window_end)} (${ago(m.t)}).`),
-      shellsView(null, hNow, refsFor(m.con), m.name),
+      (() => { const refs = refsFor(m.con).filter((x) => !(m.satcat_id === 25544 && x.kind === "iss"));   // the card: its height now, no slider
+        return shellsFigure({ now: hNow, ...shellsRange([hNow], refs, m.station), refs, label: m.name, satWords: ["This satellite", `${n0(hNow)} km on ${fday(NOW)}`] }); })(),
       h("dl", { class: "x-oc-facts" },
         h("dt", { text: "Height now" }), h("dd", { text: `${n0(hNow)} km` }),
         h("dt", { text: "Operator" }), h("dd", { text: m.op || "Not known" }),
@@ -772,10 +935,12 @@ async function mountHistory(root) {
     // on a narrow screen the small layout, so its text stays readable (owner, 19 Dec 2026); redrawn when that changes
     let small = null;
     const paintChart = () => { small = chartBox.clientWidth < 560; chartBox.replaceChildren(heightFigure(doc, { span, labels: small ? 3 : 5, now: NOW, compact: small })); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === span))); };
-    const seg = h("div", { class: "x-oc-seg", role: "group", "aria-label": "Time span" }, ...spanBtns.map(([k, t]) => h("button", { type: "button", "data-s": k, "aria-pressed": String(k === span), onclick: () => { span = k; paintChart(); } }, t)));
-    // No "before" line for now (owner, 19 Dec 2026): before/after are single readings that can disagree with the
-    // step size (#202), and the shells view is being redesigned (#201).
-    const before = null;
+    const seg = h("div", { class: "x-oc-seg", role: "group", "aria-label": "Time span" }, ...spanBtns.map(([k, t]) => h("button", { type: "button", "data-s": k, "aria-pressed": String(k === span), onclick: () => { span = k; paintChart(); paintShells(); } }, t)));
+    // Where it flies: its slider runs over the chart's span and goes back to "Now" when the span changes. No "before"
+    // line (owner, 19 Dec 2026): before/after are single readings that can disagree with the step size (#202); the
+    // slider shows any day's height instead.
+    const refs = referenceShells(objs, r.satellite_constellation_name, id), shellsBox = h("div", { class: "x-oc-shbox" });
+    const paintShells = () => { if (hNow !== null) shellsBox.replaceChildren(whereItFlies({ doc, span, NOW, hNow, refs, name, isStation: r.flag_space_station === 1 })); };
     // the manoeuvres, grouped by how recent (default) or how big, in folding sections
     let grp = "recent";
     const listBox = h("div", { class: "x-oc-mlist" });
@@ -801,12 +966,11 @@ async function mountHistory(root) {
       h("div", { class: "x-oc-hrow" },
         h("section", { class: "x-oc-hsec x-oc-hsec-chart" }, h("div", { class: "x-oc-hsh" }, h("h3", { text: "Height over its life" }), seg), chartBox,
           h("p", { class: "x-oc-note", text: "Each day's mean height ((perigee + apogee) / 2); each upright step is a likely manoeuvre, the five biggest labelled. Manoeuvres are found from 2004 onwards." })),
-        hNow !== null ? (() => { const refs = referenceShells(objs, r.satellite_constellation_name);
-          return h("section", { class: "x-oc-hsec x-oc-hsec-shells" }, h("h3", { text: "Where it flies" }), h("p", { class: "x-oc-flies", text: shellsSentence(hNow, refs, id === 25544) }), shellsView(before, hNow, refs, name)); })() : null),
+        hNow !== null ? h("section", { class: "x-oc-hsec x-oc-hsec-shells" }, h("h3", { text: "Where it flies" }), h("p", { class: "x-oc-flies", text: shellsSentence(hNow, refs, id === 25544) }), shellsBox) : null),
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Its manoeuvres" }), listBox),
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Close passes involving it" }), cpBox),
       h("div", { class: "x-oc-links" }, h("a", { class: "x-oc-link", href: `/sat_visualisation#v=1&sat=${id}`, text: "Show in the tracker" }), h("a", { class: "x-oc-link", href: `/satellite/${id}`, text: "Its own page" })));
-    paintChart(); paintList();
+    paintChart(); paintShells(); paintList();
     new ResizeObserver(() => { if ((chartBox.clientWidth < 560) !== small) paintChart(); }).observe(chartBox);
     const head = main.querySelector(".x-oc-hhead");   // land on the history, not the picker (owner, 18 Dec 2026)
     head.scrollIntoView({ block: "start", behavior: "instant" }); head.focus({ preventScroll: true });

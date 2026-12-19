@@ -72,6 +72,10 @@ version is deployed.
     manoeuvre, such as a satellite climbing to its working height on electric thrusters) with a faint amber band.
     Tap, hover or tab to a band to see how far it moved and when, for example "Climbed 37 km in 2 weeks, 3 Sep to
     18 Sep 2026". About states the rule.
+  - "Where it flies" names every line (this satellite, and the busy heights near it, such as the typical Starlink
+    height), with its height and date on hover, tap or keyboard focus. On Orbit history a date slider moves the
+    satellite to its height on any day in the chart's span, and Previous / Next manoeuvre buttons step through its
+    manoeuvres. The ISS is drawn only when it is near the satellite's heights.
   - "How satellites manoeuvre": how thrusters work and why satellites move, each fact linked to NASA, ESA or
     Starlink's own pages, and what the method misses.
 - The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.

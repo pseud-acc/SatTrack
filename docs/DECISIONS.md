@@ -2362,7 +2362,10 @@ Record: [D-107](decisions/D-107-orbit-changes-pages.md). Roadmap 7.3, 7.20.
 sets (`/data/objects.json`, satellite.js): a dot where it is now, a trail behind it whose length shows the size of
 the change and whose opacity shows its age. "How long ago" counts from the file's `generated_at`. Orbit history
 fetches one satellite's history when opened, at `/events/orbit-history/<id>`. The shells' busy heights are computed
-from the current element sets, not typed in. Pages and menu entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
+from the current element sets, not typed in, and drawn only inside the drawn range; every line is named (a key
+takes any name the drawing has no room for), with a tooltip on each, and Orbit history adds a date slider over the
+chart's span with manoeuvre steps, its range covering every height the slider can reach (19 Dec 2026). Pages and menu
+entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
 Both height charts shade gradual climbs and descents (owner's pick, 19 Dec 2026, round 3 "E") with faint amber bands,
 details on tap, hover or focus, no text on the chart. The rule runs in the browser on the daily mean heights the
 history route returns, separate from manoeuvre detection: over 3 days the height moves at least 0.5 km a day; such days

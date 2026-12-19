@@ -12,6 +12,7 @@ sample file read here, never from the page.
 """
 import gzip
 import json
+import math
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -186,16 +187,19 @@ def test_the_close_pass_card_links_to_orbit_history(page, orbit_url):
     assert href.startswith("/events/orbit-history/") and href.split("/")[-1].isdigit()
 
 
-# Owner, 18 Dec 2026: no label in the shells picture may overlap another label or any line. Measured in the page:
-# every text box against every other, and against points along every path (widened by half its stroke).
+# Owner, 18 Dec 2026: no label in the shells picture may overlap another label or any line, and (19 Dec 2026) none may
+# be cut off. Measured in the page: every text box against every other, against points along every drawn path (widened
+# by half its stroke; the lines' unseen hover targets, .x-oc-hit, are not drawn), and against the picture's edges.
 LABELS_CLEAR = """(sel) => {
   const out = [];
   for (const svg of document.querySelectorAll(sel)) {
     const texts = [...svg.querySelectorAll('text')].map((t) => ({ t: t.textContent, b: t.getBBox() }));
+    const vb = svg.viewBox.baseVal;
+    for (const { t, b } of texts) if (b.x < vb.x - 0.5 || b.y < vb.y - 0.5 || b.x + b.width > vb.x + vb.width + 0.5 || b.y + b.height > vb.y + vb.height + 0.5) out.push(`${t} cut off`);
     const hit = (a, b) => !(a.x + a.width < b.x || b.x + b.width < a.x || a.y + a.height < b.y || b.y + b.height < a.y);
     for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++)
       if (hit(texts[i].b, texts[j].b)) out.push(`${texts[i].t} / ${texts[j].t}`);
-    for (const p of svg.querySelectorAll('path:not(.x-oc-earth)')) {
+    for (const p of svg.querySelectorAll('path:not(.x-oc-earth):not(.x-oc-hit)')) {
       const len = p.getTotalLength(), w = parseFloat(getComputedStyle(p).strokeWidth) || 1;
       for (let k = 0; k <= 60; k++) { const q = p.getPointAtLength(len * k / 60);
         for (const { t, b } of texts) if (q.x > b.x - w / 2 && q.x < b.x + b.width + w / 2 && q.y > b.y - w / 2 && q.y < b.y + b.height + w / 2) out.push(`${t} / ${p.getAttribute('class')}`); }
@@ -209,15 +213,27 @@ def sample_ids():
     return sorted(int(p.name.split(".")[0]) for p in (APP_DATA_DIR / "history" / "frozen").iterdir() if p.name.split(".")[0].isdigit())
 
 
-@pytest.mark.parametrize("width", [1366, 390])
+@pytest.mark.parametrize("width", [1366, 390, 360])
 def test_shells_labels_never_overlap(page, orbit_url, width):
+    """At Now, at the slider's start and at every manoeuvre stop, in every span: no label overlaps or is cut off."""
     page.set_viewport_size({"width": width, "height": 900})
+    seen = 0
     for sid in sample_ids():
         page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
         page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
-        if page.locator(".x-oc-shells").count():
-            assert page.evaluate(LABELS_CLEAR, ".x-oc-shells") == [], sid
-            expect(page.locator(".x-oc-flies")).to_contain_text("Flies at")
+        expect(page.locator(".x-oc-flies")).to_contain_text("Flies at")
+        for span in ("life", "five", "year"):
+            page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
+            assert page.evaluate(LABELS_CLEAR, ".x-oc-hsec-shells .x-oc-shells") == [], (sid, span, "now")
+            page.locator(".x-oc-slin").focus()
+            page.keyboard.press("Home")
+            assert page.evaluate(LABELS_CLEAR, ".x-oc-hsec-shells .x-oc-shells") == [], (sid, span, "start")
+            nxt = page.locator('.x-oc-slbtn[aria-label="Next manoeuvre"]')
+            while nxt.count() and nxt.is_enabled():
+                nxt.click()
+                assert page.evaluate(LABELS_CLEAR, ".x-oc-hsec-shells .x-oc-shells") == [], (sid, span, page.locator(".x-oc-slr1").inner_text())
+                seen += 1
+    assert seen > 0                                                                # the sample has stops to check
     assert not page.errors, page.errors
 
 
@@ -275,9 +291,23 @@ def test_the_chart_and_where_it_flies_panels_share_a_height(page, orbit_url, rec
     sid = recent["records"][0]["satcat_id"]
     page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
     page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
-    a = page.locator(".x-oc-hsec-chart").bounding_box()
-    b = page.locator(".x-oc-hsec-shells").bounding_box()
-    assert abs(a["y"] - b["y"]) < 1 and abs(a["height"] - b["height"]) < 1, (a, b)
+    def same():
+        a = page.locator(".x-oc-hsec-chart").bounding_box()
+        b = page.locator(".x-oc-hsec-shells").bounding_box()
+        assert abs(a["y"] - b["y"]) < 1 and abs(a["height"] - b["height"]) < 1, (a, b)
+    same()
+    # and still when the slider moves, a manoeuvre is stepped to, or the span changes
+    page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
+    page.keyboard.press("Home")
+    same()
+    prev = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Previous manoeuvre"]')
+    page.keyboard.press("End")
+    if prev.count() and prev.is_enabled():
+        prev.click()
+        same()
+    for s in ("year", "five"):
+        page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{s}"]').click()
+        same()
     assert not page.errors, page.errors
 
 
@@ -572,7 +602,7 @@ def test_gradual_band_tooltip_on_tap_in_the_card_and_the_card_keeps_its_height(b
         assert abs(heights[with_bands] - heights[without]) < 0.5, heights
         want = expected_bands(sample_doc(with_bands), "year", now)
         card = pg.locator(".x-oc-card")
-        bands, tip = card.locator(".x-oc-band"), card.locator(".x-oc-tip")
+        bands, tip = card.locator(".x-oc-band"), card.locator(".x-oc-cchart .x-oc-tip")
         expect(bands).to_have_count(len(want))
         expect(card.locator(".x-oc-hint")).to_be_visible()
         bands.last.scroll_into_view_if_needed()
@@ -599,4 +629,337 @@ def test_manoeuvres_show_their_size_and_height_after_only(page, orbit_url):
             seen += 1
         assert page.locator(".x-oc-shells .x-oc-before").count() == 0, sid
     assert seen > 0                                                                # the sample has some to check
+    assert not page.errors, page.errors
+
+
+# "Where it flies" (owner, 19 Dec 2026): every line named, a tooltip on each, a date slider over the chart's span with
+# manoeuvre steps, the ISS only when in range, and no empty view. Expected figures are worked out here, from the
+# sample files and the tracker's element sets, never from the page's helpers.
+MU, RE_KM = 398600.4418, 6378.135
+MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def height_of(r):
+    n = r.get("mean_motion")
+    return (MU / (n * 2 * math.pi / 86400) ** 2) ** (1 / 3) - RE_KM if n and n > 0 else None
+
+
+def n0(v):
+    return f"{math.floor(v + 0.5):,}"
+
+
+def fday(d):
+    return f"{d.day} {MON[d.month - 1]} {d.year}"
+
+
+def km_txt(v):
+    a = abs(v)
+    return f"{math.floor(a * 100 + 0.5) * 10} m" if a < 1 else (f"{a:.1f} km" if a < 10 else f"{n0(a)} km")
+
+
+def chg_txt(m):
+    inc = m.get("inclination_change_deg") or 0
+    return (f"{'Raised' if m['height_change_km'] >= 0 else 'Lowered'} {km_txt(m['height_change_km'])}"
+            + (f", tilt {'+' if inc > 0 else '−'}{abs(inc):.2f}°" if abs(inc) >= 0.01 else ""))
+
+
+@pytest.fixture(scope="module")
+def objs(orbit_url):
+    import urllib.request
+    with urllib.request.urlopen(orbit_url + "/data/objects.json") as r:
+        body = r.read()
+        if r.headers.get("Content-Encoding") == "br":
+            body = brotli.decompress(body)
+        elif r.headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+    return {o["satcat_id"]: o for o in json.loads(body)["records"]}
+
+
+# The sample catalogue has no ISS, so the tests that need one add it to the tracker's element sets in the browser: a
+# space station 15.5 turns a day (about 419 km up), inside a sample Starlink's whole-life heights, outside its past year.
+ISS_REC = {"satcat_id": 25544, "object_name": "ISS (ZARYA)", "object_type": "PAYLOAD", "operational_status": "Active",
+           "mean_motion": 15.5, "flag_space_station": 1}
+
+
+def with_iss(page, objs):
+    def handle(route):
+        d = route.fetch().json()
+        d["records"] = [r for r in d["records"] if r["satcat_id"] != 25544] + [ISS_REC]
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(d))
+    page.route("**/data/objects.json", handle)
+    return {**objs, 25544: ISS_REC}
+
+
+def slider_model(doc, span, now, h_now):
+    """What the slider covers: its first day, its last ("Now"), each day's height (held from the last day seen), the
+    manoeuvre stops (the day after each one, at most the last day) and every height it can reach."""
+    pts = [(date.fromisoformat(d), v) for d, v in zip(doc["days"]["day"], doc["days"]["mean_height_km"]) if v is not None]
+    noon = lambda d: datetime(d.year, d.month, d.day, 12, tzinfo=now.tzinfo)
+    last = pts[-1][0]
+    end_day, end = max(now.date(), last), max(now, noon(last))
+    if span == "life":
+        start_day = pts[0][0]
+    else:
+        frm = end - timedelta(days=365 if span == "year" else 5 * 365)
+        first = frm.date() if noon(frm.date()) >= frm else frm.date() + timedelta(days=1)
+        start_day = max(pts[0][0], first)
+
+    def held(d):
+        before = [p for p in pts if p[0] <= d]
+        return before[-1] if before else pts[0]
+
+    h_now = h_now if h_now is not None else pts[-1][1]
+    reach = [v for d, v in pts if start_day <= d <= end_day] + [held(start_day)[1], h_now]
+    stops = {}
+    for m in doc["manoeuvres"]:
+        d = min(end_day, datetime.fromisoformat(m["window_end"].replace("Z", "+00:00")).date() + timedelta(days=1))
+        if d >= start_day:
+            stops.setdefault(d, []).append(m)
+    return {"start": start_day, "end": end_day, "held": held, "h_now": h_now, "reach": reach, "stops": dict(sorted(stops.items()))}
+
+
+def stop_words(ms):
+    m = sorted(ms, key=lambda x: -abs(x["height_change_km"]))[0]
+    d = datetime.fromisoformat(m["window_end"].replace("Z", "+00:00"))
+    return f"{chg_txt(m)} · {fday(d)}" + (f" (and {len(ms) - 1} more that day)" if len(ms) > 1 else "")
+
+
+def history_now(recent):
+    return datetime.fromisoformat(recent["generated_at"].replace("Z", "+00:00"))
+
+
+READ = "() => [document.querySelector('.x-oc-hsec-shells .x-oc-slr1').textContent, document.querySelector('.x-oc-hsec-shells .x-oc-slr2').textContent]"
+SVG_STATE = """() => { const svg = document.querySelector('.x-oc-hsec-shells .x-oc-shells'), dot = svg.querySelector('.x-oc-satdot');
+  const s = svg.getBoundingClientRect(), d = dot.getBoundingClientRect();
+  return { lo: +svg.dataset.lo, hi: +svg.dataset.hi, h: +dot.dataset.h, inside: d.left >= s.left && d.right <= s.right && d.top >= s.top && d.bottom <= s.bottom }; }"""
+
+
+def test_where_it_flies_names_every_line_with_hover_and_keyboard_tooltips(page, orbit_url, recent, objs):
+    sid = 55781   # STARLINK-5820: over its whole life its heights take in the ISS and the typical Starlink height
+    objs = with_iss(page, objs)
+    open_history(page, orbit_url, sid)
+    sh = page.locator(".x-oc-hsec-shells")
+    starlinks = [h for o in objs.values() if o.get("object_type") == "PAYLOAD" and o.get("operational_status") == "Active"
+                 and o.get("satellite_constellation_name") == "Starlink" and (h := height_of(o)) is not None]
+    starlinks.sort()
+    typ = starlinks[(len(starlinks) - 1) // 2]
+    iss = height_of(objs[25544])
+    h_now = height_of(objs[sid])
+    want = {"This satellite": f"{n0(h_now)} km on {fday(history_now(recent))}",
+            "ISS now": f"{n0(iss)} km, the space station's height today",
+            "Typical Starlink height": f"{n0(typ)} km (median of {n0(len(starlinks))} working Starlinks)"}
+    hits = sh.locator(".x-oc-shells .x-oc-hit")
+    names = [hits.nth(i).get_attribute("data-t") for i in range(hits.count())]
+    assert sorted(names) == sorted(want), names
+    tip = sh.locator(".x-oc-tip")
+    for i in range(hits.count()):
+        hit = hits.nth(i)
+        assert hit.get_attribute("tabindex") == "0" and hit.get_attribute("aria-label") == f"{names[i]} · {want[names[i]]}"
+    # every line's name is in the drawing or in the key's row for its kind
+    words = " ".join(sh.locator(".x-oc-shells text").evaluate_all("els => els.map((e) => e.textContent)")) + " " + sh.locator(".x-oc-skey").inner_text()
+    for n in ("ISS now", "Typical Starlink height", f"{n0(h_now)} km"):
+        assert n in words, (n, words)
+    expect(sh.locator(".x-oc-skey li")).to_have_text([re.compile(r"^This satellite"), re.compile(r"^Busy heights")])
+    # hover: the satellite's line
+    sh.scroll_into_view_if_needed()
+    expect(tip).to_be_hidden()
+    box = sh.locator(".x-oc-satdot").bounding_box()   # the line's middle, where the dot sits on it
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    expect(tip).to_be_visible()
+    assert tip.inner_text().split("\n") == ["This satellite", want["This satellite"]]
+    page.mouse.move(2, 2)
+    expect(tip).to_be_hidden()
+    # keyboard: each line takes focus in turn and shows its own words; Escape closes
+    hits.first.focus()
+    expect(tip).to_be_visible()
+    assert tip.inner_text().split("\n") == [names[0], want[names[0]]]
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.getAttribute('data-t')") == names[1]
+    assert tip.inner_text().split("\n") == [names[1], want[names[1]]]
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    # the tooltip stays inside the panel
+    hits.last.focus()
+    t, w = tip.bounding_box(), sh.bounding_box()
+    assert w["x"] <= t["x"] and t["x"] + t["width"] <= w["x"] + w["width"], (t, w)
+    assert not page.errors, page.errors
+
+
+def test_where_it_flies_tooltips_on_tap_and_in_the_card(browser, orbit_url, recent, objs):
+    """On a phone: tapping a line shows its words and tapping elsewhere closes them, on the Orbit history panel and in
+    the manoeuvre card's simpler drawing (named lines, no slider)."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, device_scale_factor=2)
+    pg = _record(context.new_page())
+    try:
+        open_history(pg, orbit_url, 55781)
+        sh = pg.locator(".x-oc-hsec-shells")
+        sat = sh.locator('.x-oc-shells .x-oc-hit[data-t="This satellite"]')
+        sat.scroll_into_view_if_needed()
+        box = sh.locator(".x-oc-satdot").bounding_box()
+        pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        tip = sh.locator(".x-oc-tip")
+        expect(tip).to_be_visible()
+        assert tip.inner_text().split("\n")[0] == "This satellite"
+        sh.locator(".x-oc-flies").tap()
+        expect(tip).to_be_hidden()
+        open_recent(pg, orbit_url)
+        first = sorted(within(recent["records"], 7), key=lambda r: r["age"])[0]
+        assert pg.evaluate(f"window.sattrackOrbitChanges.selectSat({first['satcat_id']})")
+        card = pg.locator(".x-oc-card")
+        expect(card.locator(".x-oc-shells")).to_be_visible(timeout=TIMEOUT)
+        assert card.locator(".x-oc-slider").count() == 0
+        h_now = height_of(objs[first["satcat_id"]]) or first["height_after_km"]
+        csat = card.locator('.x-oc-shells .x-oc-hit[data-t="This satellite"]')
+        assert csat.get_attribute("aria-label") == f"This satellite · {n0(h_now)} km on {fday(history_now(recent))}"
+        card.locator(".x-oc-shells").scroll_into_view_if_needed()
+        b = card.locator(".x-oc-satdot").bounding_box()
+        pg.touchscreen.tap(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        ctip = card.locator(".x-oc-shellpic .x-oc-tip")
+        expect(ctip).to_be_visible()
+        assert ctip.inner_text().split("\n") == ["This satellite", f"{n0(h_now)} km on {fday(history_now(recent))}"]
+        card.locator(".x-oc-latest").tap()
+        expect(ctip).to_be_hidden()
+        expect(card.locator(".x-oc-skey li").first).to_contain_text("This satellite")
+        assert pg.evaluate(LABELS_CLEAR, ".x-oc-card .x-oc-shells") == []
+        assert not pg.errors, pg.errors
+    finally:
+        context.close()
+
+
+def test_the_slider_steps_by_keyboard_and_reads_out_the_day(page, orbit_url, recent, objs):
+    sid = 55927
+    now = history_now(recent)
+    open_history(page, orbit_url, sid)
+    m = slider_model(sample_doc(sid), "life", now, height_of(objs[sid]))
+    sl = page.locator(".x-oc-hsec-shells .x-oc-slin")
+    ends = page.locator(".x-oc-hsec-shells .x-oc-slends")
+    expect(ends.locator("span").first).to_have_text(fday(m["start"]))
+    expect(ends.locator(".x-oc-slnow")).to_have_text("Now")
+
+    def expect_day(d):
+        if d == m["end"]:
+            assert page.evaluate(READ)[0] == f"Now · {n0(m['h_now'])} km"
+            return
+        dd, v = m["held"](d)
+        r1, r2 = page.evaluate(READ)
+        assert r1 == f"{fday(d)} · {n0(v)} km", (d, r1)
+        if d in m["stops"]:
+            assert r2 == stop_words(m["stops"][d])
+        elif dd != d:
+            assert r2 == f"No reading that day; last seen {fday(dd)}"
+        else:
+            assert r2 == "That day's mean height"
+        assert sl.get_attribute("aria-valuetext") == f"{fday(d)}: {n0(v)} km. {r2}"
+        assert abs(page.evaluate(SVG_STATE)["h"] - v) < 1e-3
+
+    r1, r2 = page.evaluate(READ)
+    assert r1 == f"Now · {n0(m['h_now'])} km" and r2 == f"The latest element set, {fday(now)}"
+    sl.focus()
+    page.keyboard.press("ArrowLeft"); expect_day(m["end"] - timedelta(days=1))
+    page.keyboard.press("PageDown"); expect_day(m["end"] - timedelta(days=31))
+    page.keyboard.press("PageUp"); expect_day(m["end"] - timedelta(days=1))
+    page.keyboard.press("Home"); expect_day(m["start"])
+    page.keyboard.press("ArrowRight"); expect_day(m["start"] + timedelta(days=1))
+    page.keyboard.press("PageDown"); expect_day(m["start"])                        # no further back than the start
+    page.keyboard.press("End"); expect_day(m["end"])
+    page.keyboard.press("PageUp"); expect_day(m["end"])
+    # a day with no reading holds the last height seen, and says when
+    gaps = [d for d in (m["start"] + timedelta(days=i) for i in range((m["end"] - m["start"]).days)) if m["held"](d)[0] != d and d not in m["stops"]]
+    if gaps:
+        page.keyboard.press("Home")
+        for _ in range((gaps[0] - m["start"]).days):
+            page.keyboard.press("ArrowRight")
+        expect_day(gaps[0])
+    # changing the chart's span starts the slider again at Now, over the new span
+    page.keyboard.press("Home")
+    page.locator('.x-oc-hsec .x-oc-seg button[data-s="year"]').click()
+    y = slider_model(sample_doc(sid), "year", now, height_of(objs[sid]))
+    expect(ends.locator("span").first).to_have_text(fday(y["start"]))
+    assert page.evaluate(READ)[0] == f"Now · {n0(y['h_now'])} km"
+    assert sl.input_value() == sl.get_attribute("max") == str((y["end"] - y["start"]).days)
+    # the track is a proper target: at least 24 px tall
+    assert sl.bounding_box()["height"] >= 24
+    assert not page.errors, page.errors
+
+
+def test_manoeuvre_buttons_jump_to_each_manoeuvre_and_stop_at_the_ends(page, orbit_url, recent, objs):
+    now = history_now(recent)
+    checked = 0
+    for sid in sample_ids():
+        open_history(page, orbit_url, sid)
+        for span in ("life", "year"):
+            page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
+            m = slider_model(sample_doc(sid), span, now, height_of(objs.get(sid, {})))
+            sh = page.locator(".x-oc-hsec-shells")
+            prev, nxt = sh.locator('.x-oc-slbtn[aria-label="Previous manoeuvre"]'), sh.locator('.x-oc-slbtn[aria-label="Next manoeuvre"]')
+            stops = list(m["stops"])
+            expect(sh.locator(".x-oc-slm")).to_have_count(len(stops))                 # a tick each
+            if not stops:
+                expect(prev).to_have_count(0)
+                expect(sh.locator(".x-oc-slnone")).to_have_text("No manoeuvres in this span")
+                continue
+            expect(nxt).to_be_disabled()                                             # at Now, nothing after
+            for d in reversed(stops):
+                if d == m["end"]:
+                    continue                                                         # a stop on the last day is Now itself
+                prev.click()
+                r1, r2 = page.evaluate(READ)
+                assert r1.startswith(fday(d) + " · ") and r2 == stop_words(m["stops"][d]), (sid, span, d, r1, r2)
+                checked += 1
+            expect(prev).to_be_disabled()                                            # the first manoeuvre: nothing before
+            expect(nxt).to_be_enabled()
+            for d in stops[1:]:
+                nxt.click()
+                r1, r2 = page.evaluate(READ)
+                assert r1.startswith("Now · " if d == m["end"] else fday(d) + " · ") and r2 == stop_words(m["stops"][d]), (sid, span, d, r1, r2)
+            expect(nxt).to_be_disabled()
+    assert checked > 0
+    assert not page.errors, page.errors
+
+
+def test_where_it_flies_never_shows_an_empty_view(page, orbit_url, recent, objs):
+    """For every sample satellite and span the drawn range covers every height the slider can reach (each day's mean
+    height in the span, the height held at its start and the height now), stays the same as the slider moves, and the
+    satellite's dot stays inside the drawing at the slider's start, its end and every manoeuvre stop."""
+    now = history_now(recent)
+    for sid in sample_ids():
+        open_history(page, orbit_url, sid)
+        for span in ("life", "five", "year"):
+            page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
+            m = slider_model(sample_doc(sid), span, now, height_of(objs.get(sid, {})))
+            s0 = page.evaluate(SVG_STATE)
+            assert s0["lo"] <= min(m["reach"]) and s0["hi"] >= max(m["reach"]), (sid, span, s0, min(m["reach"]), max(m["reach"]))
+            states = [s0]
+            page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
+            page.keyboard.press("Home")
+            states.append(page.evaluate(SVG_STATE))
+            nxt = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Next manoeuvre"]')
+            while nxt.count() and nxt.is_enabled():
+                nxt.click()
+                states.append(page.evaluate(SVG_STATE))
+            for st in states:
+                assert st["inside"] and st["lo"] <= st["h"] <= st["hi"], (sid, span, st)
+                assert (st["lo"], st["hi"]) == (s0["lo"], s0["hi"]), (sid, span, st, s0)
+    assert not page.errors, page.errors
+
+
+def test_the_iss_is_drawn_only_when_in_range(page, orbit_url, recent, objs):
+    iss = height_of(with_iss(page, objs)[25544])
+    seen = {True: 0, False: 0}
+    for sid in sample_ids():
+        open_history(page, orbit_url, sid)
+        for span in ("life", "year"):
+            page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
+            st = page.evaluate(SVG_STATE)
+            inside = st["lo"] <= iss + 1.5 and iss - 1.5 <= st["hi"]
+            assert page.locator('.x-oc-hsec-shells .x-oc-ref[data-kind="iss"]').count() == (1 if inside else 0), (sid, span, st, iss)
+            assert page.locator('.x-oc-hsec-shells .x-oc-hit[data-t="ISS now"]').count() == (1 if inside else 0)
+            for kind in ("geo",):   # far from every sample satellite
+                assert page.locator(f'.x-oc-hsec-shells .x-oc-ref[data-kind="{kind}"]').count() == 0
+            seen[inside] += 1
+    assert seen[True] and seen[False], seen                                       # the sample shows both cases
+    # a space station's drawing takes in the ISS even when its own heights are far from it (the shipped rule)
+    rg = page.evaluate("""() => { const refs = [{ kind: 'iss', v: 418, h0: 416.5, h1: 419.5 }];
+      return [window.sattrackOrbitChanges.shellsRange([300, 310], refs, true), window.sattrackOrbitChanges.shellsRange([300, 310], refs, false)]; }""")
+    assert rg[0]["lo"] <= 300 and rg[0]["hi"] >= 418 and rg[1]["hi"] < 418, rg
     assert not page.errors, page.errors
