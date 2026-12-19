@@ -55,6 +55,15 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.10.3] - 2026-12-19
+
+The front page's buttons line up with the search box.
+
+### Fixed
+
+- "Open the tracker" and "See today's events" now fill the search box's width exactly, edge to edge, instead of stopping
+  short of its right edge. On a phone they stack, each the full width.
+
 ## [2.10.2] - 2026-12-19
 
 The Events pages have their own addresses.
