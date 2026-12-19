@@ -156,7 +156,7 @@ function revealPlan(C, s, m, wide, stage = 1) {
 }
 
 export async function mount(root, config) {
-  Object.assign(S, { ready: false, error: null, points: 0, frames: 0, software: false, renderer: null,
+  Object.assign(S, { ready: false, error: null, points: 0, created: 0, masked: 0, frames: 0, software: false, renderer: null,
                      phase: "loading", shownAt: null, moonFramed: null, sunFramed: null, sky: null });
   if (!hasWebGL()) { fail(root, "no WebGL"); return; }
   const still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -316,7 +316,11 @@ export async function mount(root, config) {
     // smaller from the wide opening view, so the Earth itself shows among them
     const shrink = new C.NearFarScalar(2.5e7, 1.0, 4.0e7, 0.7);
     const drawn = [];   // [index in the dataset, point]
+    // only the satellites the home globe shows (the worker's mask: the tracker's opening objects in LEO and the
+    // geosynchronous belt, D-103), about half the dataset: making a point for every record was a 350-440 ms long task
+    // on a laptop before the globe could show (measured 19 Dec 2026)
     for (let i = 0; i < ids.length; i++) {
+      if (!first.mask[i]) continue;
       // every point alike (owner, 18 Dec 2026: larger dots for stations and system members meant nothing to a
       // visitor), slightly bigger than the first faint try
       const style = { pixelSize: narrowScreen() ? 1.6 : 2, color: colour.withAlpha(0.45), outlineWidth: 0 };   // a little smaller on phones (owner, 18 Dec 2026)
@@ -334,6 +338,8 @@ export async function mount(root, config) {
       S.points = shown;
       scene.requestRender();
     };
+    S.created = drawn.length;                                         // points made: the shown count, for the browser checks
+    S.masked = first.mask.reduce((n, m) => n + (m ? 1 : 0), 0);
     S.outlined = drawn.filter(([, q]) => q.outlineWidth > 0).length;   // 0: no ringed dots
     S.sizes = [...new Set(drawn.map(([, q]) => q.pixelSize))];        // one size: [2], [1.6] on a phone
     onPositions = place;

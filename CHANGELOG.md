@@ -55,6 +55,13 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.10.4] - 2026-12-19
+
+### Changed
+- The live globe on the front page shows sooner: the page asks for the globe's files as it arrives, the globe starts
+  as soon as the page is drawn instead of waiting for a quiet moment, it makes dots only for the satellites it shows,
+  and it fades in over 0.3 s instead of 0.6 s. The globe itself looks just as before.
+
 ## [2.10.1] - 2026-12-19
 
 ### Fixed

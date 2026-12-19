@@ -276,3 +276,54 @@ def test_the_kind_tiles_open_the_tracker_filtered_to_the_data_groups(callbacks, 
         assert t["working"] > 0
     assert "home-browse" not in ids(home)
 
+
+
+# ---- loading speed (D-103 note, 19 Dec 2026) ---------------------------------------------------------------------
+
+def _static_imports(name, seen=None):
+    """The ./x.js modules a viewer file imports statically, and theirs, in the order met (read from the files)."""
+    from _support import REPO_ROOT
+    seen = [] if seen is None else seen
+    text = (REPO_ROOT / "static" / "viewer" / name).read_text(encoding="utf-8")
+    for found in re.findall(r'^import\s[^;]*?from\s+"\./([\w.]+\.js)";', text, flags=re.M | re.S):
+        if found not in seen:
+            seen.append(found)
+            _static_imports(found, seen)
+    return seen
+
+
+def _preloads(headers):
+    links = ", ".join(headers.get_all("Link"))
+    return re.findall(r"<([^>]+)>;\s*rel=modulepreload", links)
+
+
+def test_the_home_page_hints_the_globes_modules_and_no_other_page_does(client, callbacks):
+    """The home page's response asks the browser to fetch the globe's modules while Dash draws the page: the exact
+    home_globe.js URL the loader imports, every module it imports statically, and Cesium's index.js. Not the objects
+    dataset (it made return visits slower). Dash serves the same page for every route, so the hints go by path."""
+    from app.core.viewer import HOME_GLOBE_IMPORTS
+    config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
+    response = client.get("/")
+    assert response.status_code == 200
+    urls = _preloads(response.headers)
+    assert list(HOME_GLOBE_IMPORTS) == _static_imports("home_globe.js"), "the hint list follows home_globe.js's imports"
+    assert urls == ([config["module"]] + [f"/static/viewer/{m}" for m in _static_imports("home_globe.js")]
+                    + [config["cesium"] + "index.js"])
+    assert not any("objects.json" in u for u in urls)
+    for url in urls:   # each is served (the fake vendor holds index.js)
+        assert client.get(url).status_code == 200, url
+    for path in ("/sat_visualisation", "/explore", "/passes", "/faq", "/_dash-layout", "/data/objects.json"):
+        assert _preloads(client.get(path).headers) == [], path
+
+
+def test_the_globe_fades_in_over_three_tenths_of_a_second_and_starts_without_an_idle_wait():
+    """The globe's fade is 0.3 s (was 0.6 s), still none with reduced motion; the loader starts it as soon as its host
+    is in the page, with no wait for the load event or an idle moment."""
+    from _support import REPO_ROOT
+    css = (REPO_ROOT / "assets" / "06_home.css").read_text(encoding="utf-8")
+    rule = re.search(r"^\.st-fp-canvas \{([^}]*)\}", css, flags=re.M).group(1)
+    assert re.search(r"transition:\s*opacity\s+\.3s\b", rule), rule
+    assert re.search(r"prefers-reduced-motion: reduce\)\s*\{\s*\.st-fp-canvas\s*\{\s*transition:\s*none", css)
+    loader = (REPO_ROOT / "assets" / "14_home.js").read_text(encoding="utf-8")
+    code = "\n".join(line for line in loader.splitlines() if not line.lstrip().startswith("//"))
+    assert "requestIdleCallback" not in code and '"load"' not in code and "setTimeout" not in code
