@@ -65,6 +65,17 @@
 .x-oc-step2 { stroke-opacity: .45; stroke-width: 1; }
 .x-oc-stepdot { fill: var(--st-fg); }
 .x-oc-stept { fill: var(--st-fg); font-size: 10px; font-weight: 600; }
+.x-oc-line, .x-oc-step, .x-oc-stepdot, .x-oc-stept, .x-oc-recent { pointer-events: none; }   /* the bands under them take the taps */
+/* gradual climbs and descents (D-107): a faint amber band each, stronger on hover, focus or tap; details in a tooltip */
+.x-oc-chartwrap { position: relative; }
+.x-oc-band { fill: var(--st-gradual); fill-opacity: .13; cursor: pointer; outline: none; }
+.x-oc-band:hover, .x-oc-band:focus, .x-oc-band.x-oc-on { fill-opacity: .32; }
+.x-oc-band:focus-visible { stroke: var(--st-gradual); stroke-width: 1.5; }
+.x-oc-tip { position: absolute; z-index: 2; padding: 4px 8px; border: 1px solid var(--st-gradual); border-radius: 6px; background: var(--st-bg);
+  color: var(--st-fg); font-size: var(--st-fs-xs); line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.x-oc-tip b { color: var(--st-gradual); font-weight: 600; }
+.x-oc-ev .x-oc-hint { margin: 2px 0 0; font-size: var(--st-fs-xs); color: var(--st-muted); }
+.x-oc-hint-off { visibility: hidden; }
 
 /* grouped tables: Group by, folding sections */
 .x-oc-table { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; }

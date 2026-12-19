@@ -68,6 +68,10 @@ version is deployed.
   - **Orbit history:** pick a satellite (search, or browse space stations and recent movers) to see its height over
     its whole life with each likely manoeuvre as a step, where it flies, its manoeuvres and its close passes. Each
     satellite has its own address, `/events/orbit-history/<NORAD number>`.
+  - Both height charts shade each gradual climb or descent (a slow, continuous change that isn't counted as a
+    manoeuvre, such as a satellite climbing to its working height on electric thrusters) with a faint amber band.
+    Tap, hover or tab to a band to see how far it moved and when, for example "Climbed 37 km in 2 weeks, 3 Sep to
+    18 Sep 2026". About states the rule.
   - "How satellites manoeuvre": how thrusters work and why satellites move, each fact linked to NASA, ESA or
     Starlink's own pages, and what the method misses.
 - The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.

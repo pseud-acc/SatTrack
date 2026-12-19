@@ -2363,6 +2363,11 @@ sets (`/data/objects.json`, satellite.js): a dot where it is now, a trail behind
 the change and whose opacity shows its age. "How long ago" counts from the file's `generated_at`. Orbit history
 fetches one satellite's history when opened, at `/events/orbit-history/<id>`. The shells' busy heights are computed
 from the current element sets, not typed in. Pages and menu entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
+Both height charts shade gradual climbs and descents (owner's pick, 19 Dec 2026, round 3 "E") with faint amber bands,
+details on tap, hover or focus, no text on the chart. The rule runs in the browser on the daily mean heights the
+history route returns, separate from manoeuvre detection: over 3 days the height moves at least 0.5 km a day; such days
+at most 3 days apart join; a stretch of at least 5 days and 10 km net is kept; same-direction stretches less than 8
+days apart merge.
 
 **Why.** No new data or server memory; the same positions as the tracker; nothing unverified on the page.
 

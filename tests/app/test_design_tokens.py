@@ -111,6 +111,8 @@ NON_TEXT = 3.0   # WCAG 1.4.11, control borders and icons
     # re-entry forecasts (D-077): the forecast colour (--st-warn) and "came down" (--st-how-re) as text, on the panel
     # and on the page
     ("--st-warn", "--st-bg", TEXT), ("--st-how-re", "--st-panel", TEXT), ("--st-how-re", "--st-bg", TEXT),
+    # gradual climbs and descents (D-107): the amber band's tooltip line on the page background, its band on the panel
+    ("--st-gradual", "--st-bg", TEXT), ("--st-gradual", "--st-panel", NON_TEXT),
 ])
 
 def test_token_contrast(fg, bg, minimum):

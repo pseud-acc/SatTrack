@@ -39,6 +39,31 @@ and `/events/orbit-history[/<SATCAT number>]` from the start, with no /explore/ 
 redirects; an /explore/ address for them shows the Explore summary like any unknown view. Re-entries and Close passes
 move to /events/ in their own pull request, with permanent redirects from their old addresses.
 
+Gradual climbs and descents (owner, 19 Dec 2026: design round 3, option E, "drift-r3=E"): manoeuvre detection
+(D-092) finds steps, so a slow, continuous climb or descent is mostly missed. STARLINK-3560 (NORAD 51859), for example,
+fell about 69 km over 26 Jun to 21 Jul 2026 with only two small steps found. Both height charts (the card's past year
+and the history's whole life, every span) now shade each such stretch with a faint amber band (`--st-gradual`, #E6A23C,
+13% opacity; 32% on hover, focus or tap) the full height of the plot, behind the line and the steps, which are
+unchanged. There is no text on or under the chart for them: a tap, hover or keyboard focus on a band shows a small
+tooltip ("Climbed 37 km in 2 weeks" / "3 Sep to 18 Sep 2026"; "Descending: 31 km in 2 weeks so far" when it runs to the
+last day of data; days when under 2 weeks, rounded weeks otherwise, as in the mock), and one muted line under the chart,
+"Shaded: a gradual climb or descent. Tap or hover one for details.", shows only when the chart has a band (its line is
+kept, blank, otherwise, so the card doesn't change height). Each band is focusable with an accessible name.
+Earlier rounds rejected text on the chart (A, B), text under the chart (C) and a list (D), which grows long for a
+satellite with many changes.
+
+The rule is worked out in the browser (`gradualStretches` in `static/viewer/orbit_changes.js`, named constants
+`GRADUAL_*`) from the daily mean heights the history route already returns, once over the whole life; a span shows the
+stretches that end inside it. No pipeline or data-contract change, and it is separate from manoeuvre detection:
+- Rate: over a window of 3 daily points ahead, the height moves at least 0.5 km a day.
+- Join: such days at most 3 days apart join one stretch (it then runs 3 points past its last such day).
+- Keep: a stretch is kept if it lasts at least 5 days and moves at least 10 km net.
+- Merge: kept stretches in the same direction less than 8 days apart become one.
+It matches the design round's script exactly: STARLINK-3560's past year gives 2 stretches (26 Jun to 21 Jul, -69 km;
+18 Nov to 30 Nov, -31 km, ongoing) and QIANFAN-215 (NORAD 69814) since launch gives 4 (31 Jul +25 km, 3 Sep +37 km,
+20 Sep -16 km, 14 Oct to the end +129 km, ongoing). About says the shading shows gradual changes found by this rule, that
+they are not counted as manoeuvres and that the chart doesn't say why a satellite moved.
+
 ## Decision
 - Option A. Each satellite with a likely manoeuvre in the chosen window is a dot where it is at page load with a trail
   behind it along its track: length from the size of the change (2 to 12 minutes of track, log scale, 50 m to 200 km),
@@ -52,6 +77,8 @@ move to /events/ in their own pull request, with permanent redirects from their 
 - Cross-links: the close-pass card shows "Orbit history →" per satellite only when the page exists (`data-oh`); a
   history page's close passes open Events > Close passes at `#sat-<id>`, which selects that object's soonest pass.
 - Pages and menu entry exist only with `SATTRACK_ORBIT_CHANGES=1`, as the routes (D-106).
+- Gradual climbs and descents: faint amber bands from the browser-side rule above, details in a tooltip, not counted
+  as manoeuvres.
 
 ## Evidence
 Local preview, 18 Dec 2026, real data (local build of the store, manoeuvres to 30 Nov 2026): 2,717 recent
@@ -67,6 +94,8 @@ Globe ready with no console errors in headless Chromium on the laptop GPU at 136
 - The objects file grows past about 5 MB, or the page's first trails take over 3 s on a mid phone.
 - Manoeuvres older than 30 days are wanted on the globe (the file holds 30 days; D-102).
 - A published source for constellation shell heights is verified (then cite it instead of computing).
+- The gradual-change rule is wanted elsewhere (lists, counts, the API) or in the pipeline: then move it there with
+  its constants and tests, so there is one implementation; or visitors read the bands as manoeuvres.
 
 ## Related
 D-092 (thresholds), D-102 (delivery), D-106 (data build), D-097 (close passes), roadmap 7.3, 7.20.

@@ -179,6 +179,53 @@ function shellsSentence(hNow, refs, isISS) {
   return `Flies at ${n0(hNow)} km, about ${by} km ${d < 0 ? "below" : "above"} ${near.what}.`;
 }
 
+/* ================================================================ shared: gradual climbs and descents */
+// Manoeuvre detection (D-092) finds steps; a slow, continuous climb or descent (a new Starlink climbing on electric
+// thrusters, an old one lowering itself) is mostly missed. The height charts shade such stretches faintly in amber, with
+// the detail on tap, hover or focus (owner's pick, round 3 "E", 19 Dec 2026; D-107). Worked out here from the daily mean
+// heights the history route already returns, separately from manoeuvre detection, by this rule:
+const GRADUAL_WINDOW_DAYS = 3;        // rate: the height over a window of this many days (daily points) ahead ...
+const GRADUAL_RATE_KM_DAY = 0.5;      // ... moves at least this fast
+const GRADUAL_JOIN_GAP_DAYS = 3;      // join: such days with gaps up to this long make one stretch
+const GRADUAL_MIN_DAYS = 5;           // keep: a stretch that lasts at least this long ...
+const GRADUAL_MIN_KM = 10;            // ... and moves at least this far, net
+const GRADUAL_MERGE_GAP_DAYS = 8;     // merge: kept stretches in the same direction less than this far apart are one
+// Returns [{from, to, km, days, ongoing}] (from/to: "YYYY-MM-DD"; km: net change, + climbing; ongoing: it runs to the
+// last day of data). Days with no height are skipped.
+function gradualStretches(day, height) {
+  const ds = [], t = [], v = [];
+  for (let i = 0; i < day.length; i++) if (height[i] !== null && height[i] !== undefined) { ds.push(day[i]); t.push(Date.parse(day[i] + "T00:00:00Z")); v.push(height[i]); }
+  const n = v.length, gap = (a, b) => Math.round((t[b] - t[a]) / DAY), W = GRADUAL_WINDOW_DAYS;
+  const runs = []; let cur = null;
+  for (let i = 0; i < n; i++) {
+    const j = Math.min(i + W, n - 1), k = Math.max(j - W, 0), rate = (v[j] - v[k]) / (gap(k, j) || 1);
+    if (Math.abs(rate) < GRADUAL_RATE_KM_DAY) continue;
+    const sign = rate > 0 ? 1 : -1;
+    if (cur && cur.sign === sign && gap(cur.b, i) <= GRADUAL_JOIN_GAP_DAYS) cur.b = i;
+    else { if (cur) runs.push(cur); cur = { a: i, b: i, sign }; }
+  }
+  if (cur) runs.push(cur);
+  const kept = [];
+  for (const r of runs) { const b = Math.min(r.b + W, n - 1); if (gap(r.a, b) >= GRADUAL_MIN_DAYS && Math.abs(v[b] - v[r.a]) >= GRADUAL_MIN_KM) kept.push([r.a, b]); }
+  const merged = [];
+  for (const [a, b] of kept) {
+    const p = merged[merged.length - 1];
+    if (p && (v[b] - v[a] > 0) === (v[p[1]] - v[p[0]] > 0) && gap(p[1], a) < GRADUAL_MERGE_GAP_DAYS) p[1] = b; else merged.push([a, b]);
+  }
+  return merged.map(([a, b]) => ({ from: ds[a], to: ds[b], km: v[b] - v[a], days: gap(a, b), ongoing: b === n - 1 }));
+}
+// "Climbed 37 km in 2 weeks"; "Descending: 31 km in 2 weeks so far" when it runs to the last day; days under 2 weeks
+function gradualText(s) {
+  const wk = Math.round(s.days / 7), len = wk >= 2 ? `${wk} weeks` : `${s.days} days`, km = Math.round(Math.abs(s.km));
+  return s.ongoing ? `${s.km < 0 ? "Descending" : "Climbing"}: ${km} km in ${len} so far` : `${s.km < 0 ? "Descended" : "Climbed"} ${km} km in ${len}`;
+}
+// "3 Sep to 17 Sep 2026" (the first date's year too when the years differ)
+function gradualWhen(s) {
+  const a = new Date(s.from + "T00:00:00Z"), b = new Date(s.to + "T00:00:00Z");
+  return `${a.getUTCDate()} ${MON[a.getUTCMonth()]}${a.getUTCFullYear() !== b.getUTCFullYear() ? ` ${a.getUTCFullYear()}` : ""} to ${b.getUTCDate()} ${MON[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
+}
+Object.assign(S0, { gradualStretches, gradualText, gradualWhen });   // for the browser tests: the shipped rule itself
+
 /* ================================================================ shared: the height chart */
 // Daily mean height (perigee + apogee) / 2 over a span; each manoeuvre as a labelled step (the biggest `labels` of them
 // get their size written), the last 30 days shaded on the short spans.
@@ -209,6 +256,19 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
       const d = new Date(m0); svg.append(S("text", { x: x(m0), y: H - 6, "text-anchor": "middle", class: "x-oc-gridt", text: `${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` }));
     } }
   else for (let yr = y0d + 1; yr <= y1d; yr += every) svg.append(S("text", { x: x(Date.UTC(yr, 0, 1)), y: H - 6, "text-anchor": "middle", class: "x-oc-gridt", text: String(yr) }));
+  // gradual climbs and descents: a faint band each, the full plot height, behind the line and the steps
+  const stretches = doc._gradual || (doc._gradual = gradualStretches(D.day, D.mean_height_km));
+  let bands = 0;
+  for (const s of stretches) {
+    const ta = Date.parse(s.from + "T12:00:00Z"), tb = Date.parse(s.to + "T12:00:00Z");
+    if (tb < from) continue;
+    const xa = x(Math.max(ta, from)), xb = x(tb), text = gradualText(s), when = gradualWhen(s);
+    svg.append(S("rect", { x: xa.toFixed(1), y: T, width: Math.max(xb - xa, 3).toFixed(1), height: H - T - B, class: "x-oc-band", tabindex: "0",
+      role: "button", "aria-label": `${text}, ${when}`, "data-t": text, "data-w": when }));
+    bands++;
+  }
+  if (bands) svg.setAttribute("role", "group");   // its bands can be focused, so the chart is a group with its label
+  svg.dataset.bands = String(bands);
   let d = ""; let prev = null;
   for (const [tt, v] of pts) { const gap = prev !== null && tt - prev > 20 * DAY; d += `${d && !gap ? "L" : "M"}${x(tt).toFixed(1)},${y(v).toFixed(1)}`; prev = tt; }
   svg.append(S("path", { d, class: "x-oc-line" }));
@@ -239,6 +299,35 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
   }
   return svg;
 }
+
+// The chart with its bands' tooltip and, when it has any band, one muted hint line under it. The hint's line is kept
+// (blank) when there are none, so the card and the panel don't change height from one satellite or span to the next.
+function heightFigure(doc, opts) {
+  const svg = heightChart(doc, opts), bands = [...svg.querySelectorAll(".x-oc-band")];
+  const tip = h("div", { class: "x-oc-tip", hidden: true });
+  const hint = h("p", { class: `x-oc-hint${bands.length ? "" : " x-oc-hint-off"}`, "aria-hidden": bands.length ? null : "true",
+    text: "Shaded: a gradual climb or descent. Tap or hover one for details." });
+  const fig = h("div", { class: "x-oc-chartwrap" }, svg, tip, hint);
+  const hide = () => { tip.hidden = true; bands.forEach((b) => b.classList.remove("x-oc-on")); };
+  const show = (r) => {
+    bands.forEach((b) => b.classList.toggle("x-oc-on", b === r));
+    tip.replaceChildren(h("b", { text: r.dataset.t }), h("br"), r.dataset.w); tip.hidden = false;
+    const fb = fig.getBoundingClientRect(), rb = r.getBoundingClientRect();
+    const left = Math.max(4, Math.min(fb.width - tip.offsetWidth - 4, rb.left + rb.width / 2 - fb.left - tip.offsetWidth / 2));
+    tip.style.left = `${left}px`; tip.style.top = `${rb.top - fb.top + 4}px`;
+  };
+  for (const r of bands) {
+    r.addEventListener("mouseenter", () => show(r));
+    r.addEventListener("focus", () => show(r));
+    r.addEventListener("blur", (e) => { if (!bands.includes(e.relatedTarget)) hide(); });
+    r.addEventListener("click", (e) => { e.stopPropagation(); show(r); });
+    r.addEventListener("keydown", (e) => { if (e.key === "Escape") { hide(); } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(r); } });
+  }
+  if (bands.length) { fig.addEventListener("mouseleave", () => { if (!bands.includes(document.activeElement)) hide(); }); fig._hide = hide; }
+  return fig;
+}
+// tapping anywhere else closes an open band's tooltip
+document.addEventListener("click", () => document.querySelectorAll(".x-oc-chartwrap").forEach((f) => f._hide && f._hide()));
 
 /* ================================================================ shared: folding, grouped tables */
 function foldSection(id, title, count, body, openDefault = true) {
@@ -399,7 +488,7 @@ async function mountRecent(root) {
         h("a", { class: "x-oc-link", href: `/sat_visualisation#v=1&sat=${m.satcat_id}`, text: "Show in the tracker" })));
     getJSON(`/data/history/${m.satcat_id}.json`).then((hd) => {
       if (tok !== histTok) return;
-      chartBox.replaceChildren(h("p", { class: "x-oc-clab", text: "Height over the past year" }), heightChart(hd, { span: "year", labels: 3, now: NOW, compact: true }));
+      chartBox.replaceChildren(h("p", { class: "x-oc-clab", text: "Height over the past year" }), heightFigure(hd, { span: "year", labels: 3, now: NOW, compact: true }));
     }).catch((e) => { if (tok === histTok) chartBox.replaceChildren(h("p", { class: "x-oc-wait2", text: e.status === 404 ? "No longer history for this satellite yet." : "Its height history could not be loaded." })); });
   }
 
@@ -683,7 +772,7 @@ async function mountHistory(root) {
     const chartBox = h("div", { class: "x-oc-hchart" });
     // on a narrow screen the small layout, so its text stays readable (owner, 19 Dec 2026); redrawn when that changes
     let small = null;
-    const paintChart = () => { small = chartBox.clientWidth < 560; chartBox.replaceChildren(heightChart(doc, { span, labels: small ? 3 : 5, now: NOW, compact: small })); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === span))); };
+    const paintChart = () => { small = chartBox.clientWidth < 560; chartBox.replaceChildren(heightFigure(doc, { span, labels: small ? 3 : 5, now: NOW, compact: small })); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === span))); };
     const seg = h("div", { class: "x-oc-seg", role: "group", "aria-label": "Time span" }, ...spanBtns.map(([k, t]) => h("button", { type: "button", "data-s": k, "aria-pressed": String(k === span), onclick: () => { span = k; paintChart(); } }, t)));
     const before = ev.length ? ev[ev.length - 1].height_before_km : null;
     // the manoeuvres, grouped by how recent (default) or how big, in folding sections

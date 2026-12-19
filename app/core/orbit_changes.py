@@ -83,7 +83,11 @@ def about_html():
         "time is a window between the last set showing the old orbit and the first showing the new one (decision D-092). "
         "Satellites only: debris and rocket bodies have no engines.</p>"
         "<p><b>What it misses, and how sure it is.</b> Slow, continuous raising, such as a new Starlink climbing to its "
-        "working height over weeks, is mostly not detected. In the band below 650 km the threshold is set strictly "
+        "working height over weeks, is mostly not detected. "
+        "The height charts shade such gradual climbs and descents in faint amber, found by a simple rule: over three "
+        "days the height moves at least 0.5 km a day, such days at most three days apart join up, and a stretch counts "
+        "if it lasts at least five days and moves at least 10 km (stretches in the same direction less than eight days "
+        "apart become one). They are not counted as manoeuvres, and the chart does not say why a satellite moved. In the band below 650 km the threshold is set strictly "
         "(k = 200), so a flagged change is very likely real but small manoeuvres are missed."
         '<span class="x-oc-lowband" hidden></span>'
         " Each band's measured false-alarm rate is on every card. Geostationary and medium-orbit satellites are not shown yet (their false alarms are too frequent); "

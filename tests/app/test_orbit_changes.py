@@ -91,6 +91,24 @@ def test_the_about_section_cites_its_sources_and_states_the_gaps(client, pages_o
     assert 'class="x-srcline x-oc-extra" hidden' in text           # the 2026 SatChecker credit, filled from the data
 
 
+def test_the_about_section_states_the_gradual_change_rule_the_page_uses(client, pages_on):
+    """Gradual climbs and descents (owner's pick, 19 Dec 2026; D-107): About states the rule in words, and the words
+    match the named constants in static/viewer/orbit_changes.js, so the two can't drift apart."""
+    from _support import REPO_ROOT
+    js = (REPO_ROOT / "static" / "viewer" / "orbit_changes.js").read_text(encoding="utf-8")
+    const = {k: float(v) for k, v in re.findall(r"const (GRADUAL_[A-Z_]+) = ([\d.]+);", js)}
+    assert const == {"GRADUAL_WINDOW_DAYS": 3, "GRADUAL_RATE_KM_DAY": 0.5, "GRADUAL_JOIN_GAP_DAYS": 3,
+                     "GRADUAL_MIN_DAYS": 5, "GRADUAL_MIN_KM": 10, "GRADUAL_MERGE_GAP_DAYS": 8}
+    text = " ".join(client.get("/explore/fragment/orbit-changes").get_data(as_text=True).split())
+    words = {3: "three", 5: "five", 8: "eight"}
+    assert f"over {words[const['GRADUAL_WINDOW_DAYS']]} days the height moves at least {const['GRADUAL_RATE_KM_DAY']:g} km a day" in text
+    assert f"at most {words[const['GRADUAL_JOIN_GAP_DAYS']]} days apart join up" in text
+    assert (f"lasts at least {words[const['GRADUAL_MIN_DAYS']]} days and moves at least {const['GRADUAL_MIN_KM']:g} km"
+            in text)
+    assert f"less than {words[const['GRADUAL_MERGE_GAP_DAYS']]} days apart become one" in text
+    assert "They are not counted as manoeuvres, and the chart does not say why a satellite moved." in text
+
+
 def test_the_menu_and_the_section(client, pages_on):
     from app.callbacks.callback_navbar import section_for
     from app.layouts.layout_navbar import orbit_change_links

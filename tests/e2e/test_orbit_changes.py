@@ -13,12 +13,15 @@ sample file read here, never from the page.
 import gzip
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from pathlib import Path
 
+import brotli
 import pytest
 from playwright.sync_api import expect
 
 from _support import APP_DATA_DIR
+from conftest import _record
 
 TIMEOUT = 20_000
 GLOBE_TIMEOUT = 60_000
@@ -357,3 +360,225 @@ def test_height_charts_fit_their_data_and_label_the_biggest_change(page, orbit_u
                 assert f["svgTop"] + f["top"] * f["scale"] - (head["y"] + head["height"]) < 24, (sid, s)
     errs = [e for e in page.errors[seen:] if not (e.startswith("request failed:") and ("/static/vendor/" in e or "/static/sky/" in e))]
     assert not errs, errs
+
+
+# ---- gradual climbs and descents (owner's pick, design round 3 "E", 19 Dec 2026; D-107) ------------------------------
+# A faint amber band behind each gradual climb or descent on every height chart, with its detail in a tooltip on
+# hover, tap or keyboard focus, and one muted hint line under the chart when it has any band. Expected stretches come
+# from gradual_reference below: the design round's own Python (build3.py), independent of the page's JavaScript, and
+# for the two satellites the owner looked at, from the figures the design round showed.
+
+GRADUAL_CHECK = json.loads((Path(__file__).parent / "gradual_check.json").read_text(encoding="utf-8"))["satellites"]
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def gradual_reference(day, height):
+    """The design round's rule, as build3.py wrote it: over a 3-point window ahead the height moves >= 0.5 km a day;
+    such points <= 3 days apart join; keep a stretch of >= 5 days and >= 10 km net; same-direction stretches < 8 days
+    apart merge. Returns (from, to, net km, days, ongoing)."""
+    pairs = [(date.fromisoformat(d), v) for d, v in zip(day, height) if v is not None]
+    days, h = [d for d, _ in pairs], [v for _, v in pairs]
+    n, runs, cur = len(h), [], None
+    for i in range(n):
+        j = min(i + 3, n - 1); k = max(j - 3, 0); r = (h[j] - h[k]) / ((days[j] - days[k]).days or 1)
+        if abs(r) >= 0.5:
+            s = 1 if r > 0 else -1
+            if cur and cur[2] == s and (days[i] - days[cur[1]]).days <= 3:
+                cur[1] = i
+            else:
+                if cur:
+                    runs.append(cur)
+                cur = [i, i, s]
+    if cur:
+        runs.append(cur)
+    out = []
+    for a, b, _ in runs:
+        b = min(b + 3, n - 1)
+        if (days[b] - days[a]).days >= 5 and abs(h[b] - h[a]) >= 10:
+            out.append([a, b])
+    merged = []
+    for a, b in out:
+        if merged and (h[b] - h[a] > 0) == (h[merged[-1][1]] - h[merged[-1][0]] > 0) and (days[a] - days[merged[-1][1]]).days < 8:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b])
+    return [(days[a].isoformat(), days[b].isoformat(), h[b] - h[a], (days[b] - days[a]).days, b == n - 1) for a, b in merged]
+
+
+def gradual_words(s):
+    """The tooltip's two lines for a stretch: "Climbed 37 km in 2 weeks" (days under 2 weeks; "Climbing: ... so far"
+    when it runs to the last day) and "3 Sep to 18 Sep 2026"."""
+    f, t, km, days, ongoing = s
+    wk = round(days / 7)
+    span = f"{wk} weeks" if wk >= 2 else f"{days} days"
+    first = (f"{'Descending' if km < 0 else 'Climbing'}: {abs(km):.0f} km in {span} so far" if ongoing
+             else f"{'Descended' if km < 0 else 'Climbed'} {abs(km):.0f} km in {span}")
+    a, b = date.fromisoformat(f), date.fromisoformat(t)
+    return first, f"{a.day} {MONTHS[a.month - 1]}{f' {a.year}' if a.year != b.year else ''} to {b.day} {MONTHS[b.month - 1]} {b.year}"
+
+
+def sample_doc(sid):
+    return json.loads(brotli.decompress((APP_DATA_DIR / "history" / "frozen" / f"{sid}.json.br").read_bytes()))
+
+
+def expected_bands(doc, span, now):
+    """The stretches a chart over `span` shows: those that end inside it (the page's span rule: the last 365 or 5 x 365
+    days before the later of `now` and the last day, or the whole life)."""
+    day = doc["days"]["day"]
+    noon = lambda d: datetime.fromisoformat(d + "T12:00:00+00:00")
+    end = max(now, noon(day[-1]))
+    start = {"year": end - timedelta(days=365), "five": end - timedelta(days=5 * 365), "life": noon(day[0])}[span]
+    return [s for s in gradual_reference(day, doc["days"]["mean_height_km"]) if noon(s[1]) >= start]
+
+
+def open_history(page, url, sid):
+    page.goto(url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
+    page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
+
+
+def test_the_gradual_rule_finds_the_design_rounds_stretches(page, orbit_url):
+    """The shipped rule (window.sattrackOrbitChanges.gradualStretches, the page's own function) on the two satellites
+    the owner looked at gives the stretches and words the design round showed."""
+    page.goto(orbit_url + "/events/orbit-history", wait_until="domcontentloaded")
+    page.wait_for_function("() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.ready", timeout=TIMEOUT)
+    run = """([day, h]) => window.sattrackOrbitChanges.gradualStretches(day, h).map((s) =>
+               [s.from, s.to, Math.round(s.km * 100) / 100, s.days, s.ongoing,
+                window.sattrackOrbitChanges.gradualText(s), window.sattrackOrbitChanges.gradualWhen(s)])"""
+    # STARLINK-3560 (NORAD 51859): fell about 69 km over 26 Jun-21 Jul 2026 with only two small steps detected
+    sl = GRADUAL_CHECK["51859"]
+    got = page.evaluate(run, [sl["day"], sl["mean_height_km"]])
+    year = [g for g in got if g[1] >= "2025-11-30"]
+    assert year == [["2026-06-26", "2026-07-21", -69.01, 25, False, "Descended 69 km in 4 weeks", "26 Jun to 21 Jul 2026"],
+                    ["2026-11-18", "2026-11-30", -30.77, 12, True, "Descending: 31 km in 2 weeks so far", "18 Nov to 30 Nov 2026"]]
+    # the past year on its own (as the design round cut it) gives the same two
+    cut = [i for i, d in enumerate(sl["day"]) if d >= "2025-11-30"]
+    assert page.evaluate(run, [[sl["day"][i] for i in cut], [sl["mean_height_km"][i] for i in cut]]) == year
+    # QIANFAN-215 (NORAD 69814) since launch: four
+    qf = GRADUAL_CHECK["69814"]
+    assert page.evaluate(run, [qf["day"], qf["mean_height_km"]]) == [
+        ["2026-07-31", "2026-08-06", 24.77, 6, False, "Climbed 25 km in 6 days", "31 Jul to 6 Aug 2026"],
+        ["2026-09-03", "2026-09-18", 37.14, 15, False, "Climbed 37 km in 2 weeks", "3 Sep to 18 Sep 2026"],
+        ["2026-09-20", "2026-09-25", -15.57, 5, False, "Descended 16 km in 5 days", "20 Sep to 25 Sep 2026"],
+        ["2026-10-14", "2026-11-30", 128.66, 47, True, "Climbing: 129 km in 7 weeks so far", "14 Oct to 30 Nov 2026"]]
+    # and the independent reference agrees, on these and on every sample satellite
+    for sat in (sl, qf, *[sample_doc(sid)["days"] for sid in sample_ids()]):
+        ref = [[f, t, round(km, 2), d, o, *gradual_words((f, t, km, d, o))] for f, t, km, d, o in gradual_reference(sat["day"], sat["mean_height_km"])]
+        assert page.evaluate(run, [sat["day"], sat["mean_height_km"]]) == ref
+    # days with no height are skipped; a stretch across new year names both years
+    day = [(date(2025, 12, 20) + timedelta(days=i)).isoformat() for i in range(30)]
+    h = [500.0] * 8 + [500.0 + 2 * i for i in range(1, 13)] + [524.0] * 10
+    h[3] = None
+    assert gradual_reference(day, h) == [("2025-12-25", "2026-01-10", 24.0, 16, False)]
+    assert page.evaluate(run, [day, h]) == [["2025-12-25", "2026-01-10", 24, 16, False, "Climbed 24 km in 2 weeks", "25 Dec 2025 to 10 Jan 2026"]]
+    assert not page.errors, page.errors
+
+
+BAND_FACTS = """(sel) => { const w = document.querySelector(sel), svg = w.querySelector('svg.x-oc-chart');
+  return { bands: [...svg.querySelectorAll('rect.x-oc-band')].map((r) => ({ label: r.getAttribute('aria-label'), tab: r.getAttribute('tabindex'),
+             y: +r.getAttribute('y'), h: +r.getAttribute('height') })),
+           grid: [...svg.querySelectorAll('line.x-oc-grid')].map((l) => +l.getAttribute('y1')),
+           texts: [...svg.querySelectorAll('text')].map((t) => t.getAttribute('class')),
+           kids: [...w.children].map((c) => c.className.baseVal ?? c.className), vb: svg.viewBox.baseVal.height,
+           role: svg.getAttribute('role'), last: svg.lastElementChild.tagName }; }"""
+
+
+@pytest.mark.parametrize("width", [1366, 390, 360])
+def test_gradual_bands_on_every_chart_and_span(page, orbit_url, recent, width):
+    """Each chart shows one band per gradual stretch inside its span, the full plot height, focusable and named, under
+    the line and the steps; no text is added to the plot; the hint line shows only when there is a band."""
+    page.set_viewport_size({"width": width, "height": 900})
+    now = datetime.fromisoformat(recent["generated_at"].replace("Z", "+00:00"))
+    seen_bands = 0
+    for sid in sample_ids():
+        doc = sample_doc(sid)
+        open_history(page, orbit_url, sid)
+        for s in ("life", "five", "year"):
+            page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{s}"]').click()
+            if not page.locator(".x-oc-hchart path.x-oc-line").count():
+                continue
+            want = expected_bands(doc, s, now)
+            f = page.evaluate(BAND_FACTS, ".x-oc-hchart .x-oc-chartwrap")
+            assert [b["label"] for b in f["bands"]] == [", ".join(gradual_words(x)) for x in want], (sid, s)
+            assert all(b["tab"] == "0" and abs(b["y"] - min(f["grid"])) < 0.5 and abs(b["y"] + b["h"] - max(f["grid"])) < 0.5
+                       for b in f["bands"]), (sid, s)                              # the full plot height
+            assert set(f["texts"]) <= {"x-oc-gridt", "x-oc-stept"}, f["texts"]   # no text for them on the chart
+            assert f["kids"] == ["x-oc-chart", "x-oc-tip", "x-oc-hint" + ("" if want else " x-oc-hint-off")], f["kids"]
+            assert f["role"] == ("group" if want else "img") and f["last"] != "rect"   # the line and steps on top
+            hint = page.locator(".x-oc-hchart .x-oc-hint")
+            if want:
+                expect(hint).to_be_visible()
+                expect(hint).to_have_text("Shaded: a gradual climb or descent. Tap or hover one for details.")
+            else:
+                expect(hint).to_be_hidden()
+            seen_bands += len(want)
+    assert seen_bands > 0                                                          # the sample has some to check
+    assert not page.errors, page.errors
+
+
+def test_gradual_band_tooltips_on_hover_and_keyboard(page, orbit_url, recent):
+    sid = 55781   # STARLINK-5820 in the sample: two stretches in the past year, four in its life
+    now = datetime.fromisoformat(recent["generated_at"].replace("Z", "+00:00"))
+    want = expected_bands(sample_doc(sid), "life", now)
+    assert len(want) >= 2
+    open_history(page, orbit_url, sid)
+    tip, bands = page.locator(".x-oc-hchart .x-oc-tip"), page.locator(".x-oc-hchart .x-oc-band")
+    expect(bands).to_have_count(len(want))
+    expect(tip).to_be_hidden()
+    # hover: the first band's words, amber first line; moving off the chart closes it
+    bands.nth(0).hover()
+    expect(tip).to_be_visible()
+    assert tip.inner_text().split("\n") == list(gradual_words(want[0]))
+    expect(tip.locator("b")).to_have_text(gradual_words(want[0])[0])
+    assert "x-oc-on" in bands.nth(0).get_attribute("class")
+    page.mouse.move(2, 2)
+    expect(tip).to_be_hidden()
+    # keyboard: Tab from the last span button reaches the bands in order, each showing its own words; Escape closes
+    page.locator('.x-oc-hsec .x-oc-seg button[data-s="year"]').focus()   # the chart still shows the whole life
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.classList.contains('x-oc-band')")
+    expect(tip).to_be_visible()
+    assert tip.inner_text().split("\n") == list(gradual_words(want[0]))
+    page.keyboard.press("Tab")
+    expect(tip).to_contain_text(gradual_words(want[1])[0])
+    assert page.evaluate("document.activeElement.getAttribute('aria-label')") == ", ".join(gradual_words(want[1]))
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    # the tooltip stays inside the chart's box
+    bands.last.hover()
+    t, w = tip.bounding_box(), page.locator(".x-oc-hchart .x-oc-chartwrap").bounding_box()
+    assert w["x"] - 0.5 <= t["x"] and t["x"] + t["width"] <= w["x"] + w["width"] + 0.5, (t, w)
+    assert not page.errors, page.errors
+
+
+def test_gradual_band_tooltip_on_tap_in_the_card_and_the_card_keeps_its_height(browser, orbit_url, recent):
+    """On a phone (touch): tapping a band in the manoeuvre card's chart shows its words, tapping elsewhere closes them,
+    and the card's chart block is the same height with bands as without (the hint's line is kept, blank)."""
+    now = datetime.fromisoformat(recent["generated_at"].replace("Z", "+00:00"))
+    with_bands, without = 55781, 68694   # in the sample's recent file: two stretches in the past year, and none
+    assert expected_bands(sample_doc(with_bands), "year", now) and not expected_bands(sample_doc(without), "year", now)
+    context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, device_scale_factor=2)
+    pg = _record(context.new_page())
+    try:
+        open_recent(pg, orbit_url)
+        heights = {}
+        for sid in (without, with_bands):
+            assert pg.evaluate(f"window.sattrackOrbitChanges.selectSat({sid})")
+            card = pg.locator(".x-oc-card")
+            expect(card.locator(".x-oc-chart")).to_be_visible(timeout=TIMEOUT)
+            expect(card.locator(".x-oc-cname")).to_contain_text(next(r["object_name"] for r in recent["records"] if r["satcat_id"] == sid))
+            heights[sid] = card.locator(".x-oc-cchart").bounding_box()["height"]
+        assert abs(heights[with_bands] - heights[without]) < 0.5, heights
+        want = expected_bands(sample_doc(with_bands), "year", now)
+        card = pg.locator(".x-oc-card")
+        bands, tip = card.locator(".x-oc-band"), card.locator(".x-oc-tip")
+        expect(bands).to_have_count(len(want))
+        expect(card.locator(".x-oc-hint")).to_be_visible()
+        bands.last.scroll_into_view_if_needed()
+        bands.last.tap()
+        expect(tip).to_be_visible()
+        assert tip.inner_text().split("\n") == list(gradual_words(want[-1]))
+        card.locator(".x-oc-latest").tap()   # elsewhere
+        expect(tip).to_be_hidden()
+        assert not pg.errors, pg.errors
+    finally:
+        context.close()
