@@ -184,20 +184,22 @@ function shellsSentence(hNow, refs, isISS) {
 // get their size written), the last 30 days shaded on the short spans.
 function heightChart(doc, { span = "life", labels = 5, now, compact = false } = {}) {
   const D = doc.days, n = D.day.length;
-  const W = compact ? 320 : 720, H = compact ? 120 : 220, L = 58, R = 10, T = 14, B = 22;
+  const W = compact ? 320 : 720, H = compact ? 112 : 210, L = 58, R = 12, T = 6, B = 22;
   const t = D.day.map((d) => Date.parse(d + "T12:00:00Z"));
-  const end = now || (n ? t[n - 1] : Date.now());
+  const end = Math.max(now || 0, n ? t[n - 1] : Date.now());   // the last day is always inside the plot
   const from = span === "year" ? end - 365 * DAY : span === "five" ? end - 5 * 365 * DAY : (n ? t[0] : end - DAY);
   const pts = []; for (let i = 0; i < n; i++) if (t[i] >= from && D.mean_height_km[i] !== null) pts.push([t[i], D.mean_height_km[i]]);
   const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "x-oc-chart", role: "img" });
   if (pts.length < 2) { svg.setAttribute("aria-label", "Not enough history in this span"); svg.append(S("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "x-oc-gridt", text: "Not enough history in this span" })); return svg; }
-  let y0 = Infinity, y1 = -Infinity; for (const [, v] of pts) { y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
-  const pad = Math.max(2, (y1 - y0) * 0.08); y0 -= pad; y1 += pad;
+  let lo = Infinity, hi = -Infinity; for (const [, v] of pts) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  // the height range runs from a tick below the data to a tick above it, with a little room (owner, 19 Dec 2026)
+  const pad = Math.max(1, (hi - lo) * 0.06);
+  const ystep = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find((s) => (hi - lo + 2 * pad) / s <= 4) || 10000;
+  const y0 = Math.floor((lo - pad) / ystep) * ystep, y1 = Math.ceil((hi + pad) / ystep) * ystep;
   const x = (v) => L + (v - from) / Math.max(1, end - from) * (W - L - R), y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
-  svg.setAttribute("aria-label", `Height from ${fday(new Date(pts[0][0]))} to ${fday(new Date(pts[pts.length - 1][0]))}: between ${n0(y0 + pad)} and ${n0(y1 - pad)} km`);
+  svg.setAttribute("aria-label", `Height from ${fday(new Date(pts[0][0]))} to ${fday(new Date(pts[pts.length - 1][0]))}: between ${n0(lo)} and ${n0(hi)} km`);
   if (span !== "life") svg.append(S("rect", { x: x(end - 30 * DAY), y: T, width: x(end) - x(end - 30 * DAY), height: H - T - B, class: "x-oc-recent" }));
-  const ystep = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find((s) => (y1 - y0) / s <= 5) || 10000;
-  for (let v = Math.ceil(y0 / ystep) * ystep; v <= y1; v += ystep) { svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "x-oc-grid" })); svg.append(S("text", { x: L - 4, y: y(v) + 3, "text-anchor": "end", class: "x-oc-gridt", text: `${n0(v)} km` })); }
+  for (let v = y0; v <= y1 + 1e-9; v += ystep) { svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "x-oc-grid" })); svg.append(S("text", { x: L - 4, y: y(v) + 3, "text-anchor": "end", class: "x-oc-gridt", text: `${n0(v)} km` })); }
   const y0d = new Date(from).getUTCFullYear(), y1d = new Date(end).getUTCFullYear(), every = Math.max(1, Math.ceil((y1d - y0d + 1) / (compact ? 3 : 8)));
   if (span === "year") {   // the first of every 2nd (or, small, 4th) month in the span, with its whole year
     const f = new Date(from), every = compact ? 4 : 2;
@@ -211,29 +213,28 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
   for (const [tt, v] of pts) { const gap = prev !== null && tt - prev > 20 * DAY; d += `${d && !gap ? "L" : "M"}${x(tt).toFixed(1)},${y(v).toFixed(1)}`; prev = tt; }
   svg.append(S("path", { d, class: "x-oc-line" }));
   const evs = doc.manoeuvres.filter((m) => Date.parse(m.window_end) >= from);
-  // the biggest changes get their size written, never two labels within 60 px of each other (biggest first)
-  const big = new Set(), taken = [];
-  for (const m of evs.slice().sort((a, b) => Math.abs(b.height_change_km) - Math.abs(a.height_change_km))) {
-    if (big.size >= labels) break;
-    const xa = x(Date.parse(m.window_end));
-    if (taken.every((v) => Math.abs(v - xa) > 60)) { big.add(m); taken.push(xa); }
-  }
   // Steps closer than 4 px merge into one (from the first one's old height to the last one's new height), so a burst
-  // of changes reads as one step, not a block; steps are faint and only the biggest get a dot and their size (the rule
-  // the owner approved for the ISS chart, 18 Dec 2026, and for the card's chart, 19 Dec 2026).
+  // of changes reads as one step, not a block. Steps are faint; the biggest merged steps (by their whole change) get a
+  // dot and their size, never two labels within 60 px, biggest first (the rule the owner approved for the ISS chart,
+  // 18 Dec 2026, and the card's chart, 19 Dec 2026).
   const groups = [];
   for (const m of evs.slice().sort((a, b) => Date.parse(a.window_end) - Date.parse(b.window_end))) {
     const xa = x(Date.parse(m.window_end)), g = groups[groups.length - 1];
     if (g && xa - g.x0 < 4) { g.list.push(m); g.x = xa; } else groups.push({ x0: xa, x: xa, list: [m] });   // within 4 px of the group's first
   }
+  for (const g of groups) g.km = g.list[g.list.length - 1].height_after_km - g.list[0].height_before_km;
+  const taken = [];
+  for (const g of groups.slice().sort((a, b) => Math.abs(b.km) - Math.abs(a.km))) {
+    if (taken.length >= labels) break;
+    if (taken.every((v) => Math.abs(v - g.x) > 60)) { g.big = true; taken.push(g.x); }
+  }
   for (const g of groups) {
-    const first = g.list[0], last = g.list[g.list.length - 1], mark = g.list.find((m) => big.has(m));
-    const ya = y(first.height_before_km), yb = y(last.height_after_km);
-    svg.append(S("line", { x1: g.x, x2: g.x, y1: ya, y2: yb, class: mark ? "x-oc-step" : "x-oc-step x-oc-step2" }));
-    if (mark) {
+    const ya = y(g.list[0].height_before_km), yb = y(g.list[g.list.length - 1].height_after_km);
+    svg.append(S("line", { x1: g.x, x2: g.x, y1: ya, y2: yb, class: g.big ? "x-oc-step" : "x-oc-step x-oc-step2", "data-km": g.km.toFixed(3) }));
+    if (g.big) {
       svg.append(S("circle", { cx: g.x, cy: yb, r: compact ? 2.5 : 3, class: "x-oc-stepdot" }));
-      const right = g.x > W - R - 50;
-      svg.append(S("text", { x: right ? g.x - 4 : g.x + 4, y: Math.max(T + 8, Math.min(ya, yb) - 3), "text-anchor": right ? "end" : "start", class: "x-oc-stept", text: `${mark.height_change_km >= 0 ? "+" : "−"}${kmTxt(mark.height_change_km)}` }));
+      const right = g.x > W - R - 50, up = Math.min(ya, yb) - 3;
+      svg.append(S("text", { x: right ? g.x - 4 : g.x + 4, y: up < T + 9 ? Math.max(ya, yb) + 11 : up, "text-anchor": right ? "end" : "start", class: "x-oc-stept", text: `${g.km >= 0 ? "+" : "−"}${kmTxt(g.km)}` }));
     }
   }
   return svg;

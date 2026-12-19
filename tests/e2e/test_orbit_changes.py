@@ -308,3 +308,52 @@ def test_height_charts_say_km_and_full_years(page, orbit_url, recent):
     # leaving the globe page cancels its unfinished globe requests; anything else is a real error
     errs = [e for e in page.errors[seen:] if not (e.startswith("request failed:") and ("/static/vendor/" in e or "/static/sky/" in e))]
     assert not errs, errs
+
+
+# Owner, 19 Dec 2026: the title sits just above the plot; the line stays between the bottom and top ticks and inside
+# the plot's width; the biggest (merged) change is always labelled. Measured in the page on each height chart.
+CHART_FACTS = """(sel) => [...document.querySelectorAll(sel)].map((svg) => {
+  const grid = [...svg.querySelectorAll('line.x-oc-grid')].map((l) => +l.getAttribute('y1'));
+  const xs = [...svg.querySelectorAll('line.x-oc-grid')].map((l) => [+l.getAttribute('x1'), +l.getAttribute('x2')])[0];
+  const path = svg.querySelector('path.x-oc-line'), len = path.getTotalLength(), out = [];
+  for (let k = 0; k <= 200; k++) { const p = path.getPointAtLength(len * k / 200); out.push([p.x, p.y]); }
+  const steps = [...svg.querySelectorAll('line.x-oc-step')].map((l) => ({ km: Math.abs(+l.dataset.km), big: !l.classList.contains('x-oc-step2') }));
+  const scale = svg.getBoundingClientRect().height / svg.viewBox.baseVal.height;
+  return { top: Math.min(...grid), bottom: Math.max(...grid), x0: xs[0], x1: xs[1], pts: out, steps, scale,
+           svgTop: svg.getBoundingClientRect().top };
+})"""
+
+
+def check_chart(facts):
+    for f in facts:
+        assert all(f["top"] - 0.5 <= y <= f["bottom"] + 0.5 for _, y in f["pts"]), "the line leaves the height range"
+        assert all(f["x0"] - 0.5 <= x <= f["x1"] + 0.5 for x, _ in f["pts"]), "the line leaves the plot"
+        if f["steps"]:
+            assert max(f["steps"], key=lambda s: s["km"])["big"], f["steps"]
+
+
+@pytest.mark.parametrize("width", [1366, 390, 360])
+def test_height_charts_fit_their_data_and_label_the_biggest_change(page, orbit_url, recent, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    open_recent(page, orbit_url)
+    page.locator(".x-oc-table .x-cp-rowbtn").first.click()
+    expect(page.locator(".x-oc-card .x-oc-chart")).to_be_visible(timeout=TIMEOUT)
+    facts = page.evaluate(CHART_FACTS, ".x-oc-card .x-oc-chart")
+    check_chart(facts)
+    title = page.locator(".x-oc-card .x-oc-clab").bounding_box()
+    plot_top = facts[0]["svgTop"] + facts[0]["top"] * facts[0]["scale"]
+    assert plot_top - (title["y"] + title["height"]) < 16, (title, plot_top)   # the title sits just above the plot
+    assert not page.errors, page.errors
+    seen = len(page.errors)
+    for sid in sample_ids():
+        page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
+        page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
+        for s in ("life", "five", "year"):
+            page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{s}"]').click()
+            if page.locator(".x-oc-hchart path.x-oc-line").count():
+                check_chart(page.evaluate(CHART_FACTS, ".x-oc-hchart svg"))
+                head = page.locator(".x-oc-hsec-chart .x-oc-hsh").bounding_box()
+                f = page.evaluate(CHART_FACTS, ".x-oc-hchart svg")[0]
+                assert f["svgTop"] + f["top"] * f["scale"] - (head["y"] + head["height"]) < 24, (sid, s)
+    errs = [e for e in page.errors[seen:] if not (e.startswith("request failed:") and ("/static/vendor/" in e or "/static/sky/" in e))]
+    assert not errs, errs

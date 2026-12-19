@@ -38,7 +38,7 @@
 .x-oc-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; font-size: var(--st-fs-sm); }
 .x-oc-facts dt { color: var(--st-muted); font-weight: normal; }
 .x-oc-facts dd { margin: 0; }
-.x-oc-clab { margin: 0 0 2px; font-size: var(--st-fs-xs); color: var(--st-muted); }
+.x-oc-ev .x-oc-clab { margin: 0 0 2px; font-size: var(--st-fs-xs); color: var(--st-muted); }
 .x-oc-wait2, .x-oc-note, .x-oc-conf { margin: 0; font-size: var(--st-fs-xs); color: var(--st-muted); }
 .x-oc-links { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 4px; }
 .x-oc-link { font-size: var(--st-fs-sm); }
