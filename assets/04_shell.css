@@ -142,8 +142,6 @@
 .st-rail .st-tab-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; line-height: 16px; }
 
 /* ---- List View: the download control above the table (viz_table.py; roadmap 5.5) ------------------------------- */
-.st-list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-2) var(--st-3); margin: 0 0 var(--st-2); }
-.st-list-note { color: var(--st-muted); font-size: var(--st-fs-xs); }
 /* The list sits clear of the rail (left) and the view switch (top) */
 .st-list-pane { --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 124px));
   padding: 58px var(--st-edge) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 10px); }

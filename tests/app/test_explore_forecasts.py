@@ -22,7 +22,7 @@ import pandas as pd
 import pytest
 
 from _support import APP_DATA_DIR, forecast_time, sgp4_teme_object
-from tests.app.test_pages import by_id, page, text
+from tests.app.test_pages import by_id, links, page, text
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 BASE = "/explore/fragment/reentries/"
@@ -349,8 +349,11 @@ def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypat
         assert by_id(page(callbacks, path), "page-explore-reentries")["props"]["data-st-fragment"] == "/explore/fragment/reentries"
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert "coming down soon" not in summary and "fx-soon" not in summary
-    row = text(by_id(page(callbacks, "/"), "home-reentries"))
-    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months. See how" in row
+    card = by_id(page(callbacks, "/"), "home-now-reentries")   # the home page's "Right now" card (D-103)
+    words = " ".join(text(card).split())
+    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months" in words
+    assert "forecast" not in words.replace("Forecasts: Space-Track", "").replace("A forecast is a window", "")
+    assert links(card) == ["/explore/reentries"]
 
 
 def test_a_dataset_that_cannot_be_read_is_left_out():
@@ -368,8 +371,8 @@ def test_the_explore_card_and_the_home_row_count_the_forecasts(client, callbacks
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert f'<span class="x-fx-soon" id="explore-card-forecasts">{len(soon)} coming down soon</span>' in summary
     assert "<!--fx-soon-->" not in summary
-    row = text(by_id(page(callbacks, "/"), "home-reentries"))
-    assert f"objects came down in the last 12 months, and {len(soon)} are forecast to come down soon." in row
+    words = " ".join(text(by_id(page(callbacks, "/"), "home-now-reentries")).split())   # "Right now" (D-103)
+    assert f"{len(soon)} objects forecast to come down soon" in words
 
 
 def test_the_satellite_page_section(forecasts, latest):

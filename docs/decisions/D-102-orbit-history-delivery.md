@@ -1,16 +1,15 @@
 # D-102 How orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
 
-**Status:** Accepted (owner, 17 Dec 2026: decisions 1 to 5 below). The widened backfill it needs (decision 3) is planned below and waits on the owner's approvals · **Date:** 2026-12-17 · **PRs:** #189
+**Status:** Accepted (owner, 17 to 18 Dec 2026: decisions 1 to 5 below: frozen files plus recent blocks, full daily detail, re-entered objects included, an 8 MB cache per worker, manoeuvres only after D-092). The widened store that decision 3 needs is done: D-104 (#192, merged) · **Date:** 2026-12-17 · **PRs:** #189
 **Component:** pipeline export (a new history export step and a manoeuvre step after the run's capture), the private
 bucket's `app/` prefix, the app's data routes (`app/core/data_files.py`) and data loading (`app/core/state.py`)
 · **Tier:** full (hard to reverse: a new published file layout under `app/`, a new contract, and how the app's memory
 budget is spent)
 **Builds on:** D-087 choice 7 (the outline this record settles), D-010 (feature datasets, one envelope), D-012 (the app
 serves the data files, no CDN account), D-062 (blocks read on demand), D-069 (memory, reload by worker restart),
-D-092 (manoeuvre thresholds, Proposed, PR #170), D-096 (the 2026 fill and its credit), D-098 (a screen step in the run,
+D-092 (manoeuvre thresholds, Accepted 17 Dec 2026, PR #170), D-096 (the 2026 fill and its credit), D-098 (a screen step in the run,
 PR #186).
-**Number:** D-097 to D-100 are taken by open PRs; D-099 and D-101 may be claimed by work in flight, so this is D-102.
-Renumber at merge if needed.
+**Number:** D-102, checked on 19 Dec 2026: no other record or open PR uses it.
 
 ## Context
 The decided designs (options page rounds 23 to 25, 17 Dec 2026) need two kinds of data:
@@ -128,11 +127,11 @@ Within option A, two sub-choices:
   object plus one recent block file for all objects (one GET of a shared recent file per pick, cached). Measured PUT
   counts are below.
 
-## Decision (proposed)
+## Decision
 **Product 1, recent manoeuvres:** a feature dataset `recent_manoeuvres` in the D-010 envelope, built each run by a
 pipeline step after the capture (`screen:manoeuvres`, the D-098 pattern: a time limit, keep the last good result
 on any failure, warn rather than hold a unit). It reads the store's recent months plus the run's own new sets,
-applies D-092's rule once the owner accepts it, and publishes every likely manoeuvre of the last 30 days for
+applies D-092's rule (Accepted 17 Dec 2026, #170), and publishes every likely manoeuvre of the last 30 days for
 payloads only, under real field names, with `attribution` and `caution`. The app holds it in memory (about 2 MB).
 Each event is also appended to a write-once event store under `orbit_history/` so the per-object files can carry
 their whole event list.
@@ -146,7 +145,7 @@ their whole event list.
   file's `through` date. Rewritten every run (128 files).
 - The app adds a route, `GET /data/history/<satcat_id>.json`, which fetches the object's frozen file and its recent
   block from S3 (or from `SATTRACK_APP_DATA_DIR` locally), joins them and returns one envelope. A per-worker LRU
-  cache holds recently used files up to a cap (proposed 8 MB per worker, so 16 MB of the 63 MB headroom with the
+  cache holds recently used files up to a cap (8 MB per worker, decision 4, so 16 MB of the 63 MB headroom with the
   2 MB of product 1). A missing or unreadable file returns a clean "no history for this object" response, never a
   500; the page shows that text.
 - The browser thins the lifetime view for drawing; the file stays lossless.
@@ -184,8 +183,8 @@ their whole event list.
 1. **Frozen per-object files plus recent blocks** (option A (ii)). Rejected: A (i), rewriting each object's whole file
    every run (about 4 million PUTs and 70 GB of old versions a month).
 2. **Full daily detail in each file**, not thinned. The browser thins for drawing.
-3. **Widen coverage before launch: re-entered objects get history too.** The store's scope today is objects in orbit
-   at the 27 Nov 2026 landing. The plan is below.
+3. **Widen coverage before launch: re-entered objects get history too.** The store's scope was objects in orbit
+   at the 27 Nov 2026 landing. The plan is below; it was carried out as D-104 (#192, merged 17 Dec 2026).
 4. **An 8 MB cache per worker.**
 5. **Manoeuvres publish only once D-092 is accepted.** The owner has accepted it, pending an ISS sanity check in #170.
    The step stays off until #170 merges.

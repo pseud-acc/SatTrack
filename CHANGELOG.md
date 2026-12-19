@@ -55,6 +55,117 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.10.1] - 2026-12-19
+
+### Fixed
+- On Android phones in full screen the tracker's time bar ran off the bottom of the screen, with only its top edge
+  showing under the colour key. Full screen gives up the room the phone keeps for its camera cut-out (and its gesture
+  bar), so the Globe and the Flat map, with their time bar, key and controls, fit the screen again. In the page, too,
+  the bottom controls now keep clear of a gesture bar where the browser reports one.
+
+## [2.10.0] - 2026-12-18
+
+A new front page: the live globe beside a plain headline, with what is happening right now.
+
+### Changed
+
+- The home page now opens with a headline, a satellite search, "Open the tracker" and "See today's events", over a
+  live globe that fills the width of the screen, showing the working satellites where they are now. Click the globe
+  to open the tracker. On a phone the Earth sits above the headline.
+- A "Right now" section shows one card per event feed with a fresh figure and a link: re-entries forecast to come
+  down soon, or those that came down in the last 12 months. Each card's source and method is one tap away.
+- The globe shows every working satellite in low Earth orbit and the geostationary belt, small and faint so the
+  Earth stays visible. It opens close to the Earth, framing the Sun (and the Moon when it can) against the Milky Way, and moves
+  slowly from the first moment to a sunlit view over land, then keeps turning; with reduced motion turned on it stays still. It loads after the
+  rest of the page, so the text comes first.
+- "Explore by kind": picture tiles for space stations, Starlink, navigation, weather, Earth imaging and science
+  satellites, each opening the tracker showing just that kind.
+- "Four ways in" (track, follow events, explore, plan a sighting) and the sources and credits close the page.
+
+## [2.9.1] - 2026-12-18
+
+### Fixed
+- Events > Close passes opened on an empty globe and table when the data had no measured uncertainty: the live file
+  came from a pipeline run before the uncertainty was added (D-099), and the filter opens at ±5 km, which hid every
+  pass. When no pass is within ±5 km the page now opens on "Any" and shows every upcoming pass; the drawer says why.
+
+## [2.9.0] - 2026-12-18
+
+Events > Close passes is on the site.
+
+### Added
+- Events > Close passes (design rounds 19 and 22): where two objects in low orbit are predicted to pass within
+  1 km of each other in the next 24 hours, from SatTrack's own check of the public element sets. The globe fills the
+  picture, with the tracker's sky, Sun, Moon and city lights. Each pass is two short lines crossing, one along each
+  object's direction of travel, coloured by type: blue for a satellite, orange for a rocket body, violet for debris. A
+  Filter button opens the filters (when, pair, closest distance, and uncertainty, which opens at up to ±5 km), and the filters in use show under the
+  picture. Tapping a pass opens one card: the distance and the full date and time, both objects side by side (with
+  each one's orbit class and speed in space; the data file now carries each object's orbit class), the uncertainty as "±X km" (the typical, 68%, error from SatTrack's
+  measurement of how far public element sets are out; never a chance of a collision), and a to-scale replay of the
+  closest approach with slow motion, over the stars and with city lights on the night side. In the replay the
+  closest distance is labelled in white just above the upper path, clear of the lines, and the top corner gives how
+  fast the two pass each other ("Passing at ... km/s"). The table below is split into satellite × satellite,
+  satellite × debris and debris × debris, with columns Objects, Closest distance, Uncertainty and Time of closest
+  approach (UTC); the last three sort. Screening only, not collision predictions
+  (D-097). The page and its Events menu entry appear whenever the pipeline has published the close-pass data (D-098).
+
+### Changed
+- The tracker's sky, Sun, Moon, soft rim of air, city lights and software-drawing settings now come from one shared
+  file (`static/viewer/globe_look.js`), used by the tracker and Events > Close passes; the tracker looks the same.
+
+## [2.8.0] - 2026-12-18
+
+The tracker's List tab is rebuilt: the whole list scrolls in one go, every column can be filtered, and the download
+lets you choose exactly what goes in the file.
+
+### Added
+
+- Column filters on the List tab: pick types, statuses or orbit classes; type part of an owner's or constellation's
+  name; or set a range of heights, latitudes, longitudes or launch years. Active filters show as chips above the list,
+  each with a remove button, and Clear all.
+- A search box for the list (name, NORAD id, owner, operator or constellation), and a menu with Columns… (operator,
+  latitude and longitude can be shown), Row height and Copy the citation.
+- An Export sheet: download the rows as filtered or the whole list, with the columns shown or every field, after a
+  preview of the file's first lines and its notes. "As shown" files hold the list's columns as you see them, heights
+  and positions included, at the time the list placed the objects. "Whole list" also holds the few objects whose
+  position can't be worked out right now, and the sheet says how many.
+- Clicking a row (or tapping a card on a phone) opens that object on the globe with its card.
+- On phones, the list shows one card per object, with Sort… in the menu, so nothing scrolls sideways.
+
+### Changed
+
+- The list scrolls through every object instead of 20 per page, with the constellation and launch date as columns.
+- Downloaded files are named with the time as well as the date, e.g. `sattrack-objects-2026-12-17-1432utc.csv`, so
+  two downloads on the same day no longer share a name. Scripts that expect the old name need updating.
+- The list's table software loads only when you open the List tab, so the home page and the other pages load about
+  320 KB less than they would with it on every page. The first time, the list shows the globe's loading bars for a
+  second or two, with its count, search and Export already in place.
+
+## [2.7.0] - 2026-12-18
+
+The close passes data file now says how far off each predicted distance could typically be. Nothing on the site
+changes yet: the page arrives with its own pull request (#185).
+
+### Added
+- Each close pass in the `close_passes` data file now carries a measured uncertainty (D-099): the predicted distance
+  plus how much farther apart the two objects could typically be, at two levels (the 68th and 95th percentile of
+  SatTrack's own measured prediction errors), and each object its measured error for its kind, height and element-set
+  age. The errors come from a new test bench that measures how far 2025's public element sets were out against later
+  ones, published as `pipeline/reference/prediction_error.csv`. Not a collision probability.
+
+## [2.6.0] - 2026-12-17
+
+The data behind the coming Events > Close passes page is now worked out in every pipeline run. Nothing on the site
+changes yet: the page arrives with its own pull request (#185).
+
+### Added
+- Close passes in every 6-hourly pipeline run (D-098, building on D-097): SatTrack's own SGP4 screen of the next 24
+  hours finds every pair of objects in low orbit predicted to pass within 1 km of each other, debris pairs included,
+  from the element sets the run already has (no new download). It is published as the `close_passes` data file, marked
+  provisional, with the Space-Track citation and the caution that public element sets are not for collision
+  assessment. If a run's screen fails or takes more than 20 minutes, the last good screen stays published and the run
+  warns.
+
 ## [2.5.1] - 2026-12-16
 
 Satellite details from GCAT (owners, launch details, status) update again after a two-day pause.
@@ -356,7 +467,8 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
-- 2026-12-17: D-102 proposed: how orbit history and manoeuvres reach the app within 512 MB; docs only, nothing on the site changes (#189)
+- 2026-12-19: D-102 (Accepted, owner 17 to 18 Dec 2026): how orbit history and manoeuvres reach the app within 512 MB: frozen per-object files plus recent blocks, full daily detail, re-entered objects included (D-104), an 8 MB cache per worker; docs only, nothing on the site changes (#189)
+- 2026-12-17: orbit history widened to objects that have come down (complement backfill, second SatChecker fetch for 2026 re-entries; D-104) (#192)
 - 2026-12-14: A script run by hand fills the orbit history store's 1 Jan to mid-Nov 2026 gap with Space-Track's own element sets as kept by the IAU CPS SatHub's SatChecker (one request a second, once; its `spacetrack`-labelled sets only, checked as the archive is, each object's rows ending where its Space-Track rows begin) in a new prefix `satchecker_spacetrack/`, replacing the CelesTrak-snapshot fill (D-095, superseded); analyst views only, credited to USSPACECOM via Space-Track.org with SatChecker's acknowledgement, dropped once Space-Track's 2026 yearly file is loaded; run locally only, nothing uploaded and nothing on the site changes (D-096, Accepted) (#180)
 - 2026-12-14: A script run by hand seeds the orbit history store's `spacetrack_gp/` from the pipeline's raw GP copies (16 Nov to 13 Dec 2026, Space-Track, each `GP_ID` once); run locally only, nothing uploaded and nothing on the site changes. The CelesTrak-snapshot fill first built here (D-095) was dropped before merge, superseded by D-096 (#177)
 - 2026-12-14: Faster browser (E2E) tests with no coverage lost: tests that loaded the same page in the same state are folded together (their assertions moved, each state still reported on its own), fixed settle sleeps became "wait until the layout stops moving" checks, the viewer waits poll every 50 ms, and the no-browser checks moved to tests/app; adds checks for the Filter drawer, the List in full screen, the folded pill and switching colourings in the page
