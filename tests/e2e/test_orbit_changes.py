@@ -209,15 +209,63 @@ LABELS_CLEAR = """(sel) => {
 }"""
 
 
+# Owner, 19 Dec 2026 ("clicking through shows weird captions"): the scale takes one even step with every line labelled
+# on the right; the satellite's height sits next to its dot; every busy-height line drawn is named beyond its left
+# end and lies wholly inside the range; the shells take most of the width (owner: "closer to 2/3"). Read from the drawing; checked in check_shells below.
+SHELL_FACTS = """(sel) => {
+  const svg = document.querySelector(sel), vb = svg.viewBox.baseVal, dot = svg.querySelector('.x-oc-satdot');
+  const dx = +dot.getAttribute('cx'), dy = +dot.getAttribute('cy'), sat = svg.querySelector('text.x-oc-satt');
+  const near = (b) => Math.hypot(Math.max(b.x - dx, 0, dx - b.x - b.width), Math.max(b.y - dy, 0, dy - b.y - b.height));
+  const box = (t) => { const b = t.getBBox(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+  return { lo: +svg.dataset.lo, hi: +svg.dataset.hi, h: +dot.dataset.h, mid: vb.x + vb.width / 2,
+    grid: [...svg.querySelectorAll('path.x-oc-grid')].map((p) => +p.dataset.km),
+    labels: [...svg.querySelectorAll('text.x-oc-gridt[data-km]')].map((t) => ({ km: +t.dataset.km, text: t.textContent, ...box(t) })),
+    sat: sat ? { text: sat.textContent, dist: near(sat.getBBox()) } : null,
+    refs: [...svg.querySelectorAll('path.x-oc-ref')].map((p) => ({ name: p.dataset.name, v: +p.dataset.v, x: +p.dataset.x0, y: +p.dataset.y0 })),
+    names: [...svg.querySelectorAll('text.x-oc-reft')].map((t) => ({ names: t.dataset.names.split('|'), text: t.textContent, ...box(t) })),
+    hits: [...svg.querySelectorAll('.x-oc-hit')].length,
+    span: Math.max(...[...svg.querySelectorAll('.x-oc-hit, path.x-oc-grid')].map((p) => p.getBBox().width)) / vb.width };   // the widest shell
+}"""
+
+
+def check_shells(page, sel, where):
+    f = page.evaluate(SHELL_FACTS, sel)
+    f["fixed"] = sorted((round(n["x"], 2), round(n["y"], 2), n["text"]) for n in f["names"])   # the busy heights' names
+    g = sorted(f["grid"])
+    assert len(g) >= 2, (where, f)
+    step = g[1] - g[0]
+    assert all(abs((b - a) - step) < 1e-6 for a, b in zip(g, g[1:])), (where, g)                  # one even step
+    assert g[0] - step < f["lo"] <= g[0] and g[-1] <= f["hi"] < g[-1] + step + 1e-6, (where, g, f["lo"], f["hi"])   # none missing
+    assert sorted(lab["km"] for lab in f["labels"]) == g, (where, f["labels"])                    # every line labelled
+    assert all(lab["text"] == f"{n0(lab['km'])} km" and lab["x"] > f["mid"] for lab in f["labels"]), (where, f["labels"])   # on the right
+    assert f["sat"] and f["sat"]["text"] == f"{n0(f['h'])} km" and f["sat"]["dist"] <= 12, (where, f["sat"])   # next to its dot
+    for ref in f["refs"]:
+        assert f["lo"] <= ref["v"] - 1.5 and ref["v"] + 1.5 <= f["hi"], (where, ref)            # no part-drawn band
+        lab = [n for n in f["names"] if ref["name"] in n["names"]]
+        assert len(lab) == 1, (where, ref, f["names"])
+        n = lab[0]
+        assert abs(n["x"] + n["w"] - ref["x"]) <= 10 and abs(n["y"] + n["h"] / 2 - ref["y"]) <= 12, (where, ref, n)   # at its left end
+    assert f["hits"] == len(f["refs"]) + 1, (where, f["hits"])                                    # each drawn line has a target
+    assert f["span"] >= 0.6, (where, f["span"])                                                  # the shells fill the width
+    return f
+
+
 def sample_ids():
     return sorted(int(p.name.split(".")[0]) for p in (APP_DATA_DIR / "history" / "frozen").iterdir() if p.name.split(".")[0].isdigit())
 
 
 @pytest.mark.parametrize("width", [1366, 390, 360])
-def test_shells_labels_never_overlap(page, orbit_url, width):
-    """At Now, at the slider's start and at every manoeuvre stop, in every span: no label overlaps or is cut off."""
+def test_shells_labels_never_overlap(page, orbit_url, width, objs):
+    """At Now, at the slider's start and at every stop, in every span: no label overlaps or is cut off, the scale is
+    even and whole, the satellite's label sits by its dot, and the busy heights' names never move."""
     page.set_viewport_size({"width": width, "height": 900})
+    with_iss(page, objs)
     seen = 0
+    heights = {}   # owner, 19 Dec 2026: both panels keep one height at each width, whatever the satellite, span or day
+
+    def measure(where):
+        a, b = page.locator(".x-oc-hsec-chart").bounding_box(), page.locator(".x-oc-hsec-shells").bounding_box()
+        heights[where] = (round(a["height"], 1), round(b["height"], 1))
     for sid in sample_ids():
         page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
         page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
@@ -225,15 +273,25 @@ def test_shells_labels_never_overlap(page, orbit_url, width):
         for span in ("life", "five", "year"):
             page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
             assert page.evaluate(LABELS_CLEAR, ".x-oc-hsec-shells .x-oc-shells") == [], (sid, span, "now")
+            fixed = check_shells(page, ".x-oc-hsec-shells .x-oc-shells", (sid, span, "now"))["fixed"]   # stays put (owner, 19 Dec 2026)
+            measure((sid, span, "now"))
             page.locator(".x-oc-slin").focus()
             page.keyboard.press("Home")
             assert page.evaluate(LABELS_CLEAR, ".x-oc-hsec-shells .x-oc-shells") == [], (sid, span, "start")
-            nxt = page.locator('.x-oc-slbtn[aria-label="Next manoeuvre"]')
+            assert check_shells(page, ".x-oc-hsec-shells .x-oc-shells", (sid, span, "start"))["fixed"] == fixed, (sid, span, "start")
+            measure((sid, span, "start"))
+            nxt = page.locator('.x-oc-slbtn[aria-label="Next stop"]')
             while nxt.count() and nxt.is_enabled():
                 nxt.click()
-                assert page.evaluate(LABELS_CLEAR, ".x-oc-hsec-shells .x-oc-shells") == [], (sid, span, page.locator(".x-oc-slr1").inner_text())
+                where = (sid, span, page.locator(".x-oc-slr1").inner_text())
+                assert page.evaluate(LABELS_CLEAR, ".x-oc-hsec-shells .x-oc-shells") == [], where
+                assert check_shells(page, ".x-oc-hsec-shells .x-oc-shells", where)["fixed"] == fixed, where
+                measure(where)
                 seen += 1
     assert seen > 0                                                                # the sample has stops to check
+    assert len({v[0] for v in heights.values()}) == 1 and len({v[1] for v in heights.values()}) == 1, sorted(set(heights.values()))
+    if width > 900:                                                                # side by side: the two panels equal
+        assert all(abs(a - b) < 1 for a, b in heights.values()), sorted(set(heights.values()))
     assert not page.errors, page.errors
 
 
@@ -295,12 +353,15 @@ def test_the_chart_and_where_it_flies_panels_share_a_height(page, orbit_url, rec
         a = page.locator(".x-oc-hsec-chart").bounding_box()
         b = page.locator(".x-oc-hsec-shells").bounding_box()
         assert abs(a["y"] - b["y"]) < 1 and abs(a["height"] - b["height"]) < 1, (a, b)
+        # and neither has empty space at its foot (owner, 19 Dec 2026): its last item ends at its padding
+        slack = page.evaluate(SLACK)
+        assert all(s < 4 for s in slack), slack
     same()
     # and still when the slider moves, a manoeuvre is stepped to, or the span changes
     page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
     page.keyboard.press("Home")
     same()
-    prev = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Previous manoeuvre"]')
+    prev = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Previous stop"]')
     page.keyboard.press("End")
     if prev.count() and prev.is_enabled():
         prev.click()
@@ -309,6 +370,10 @@ def test_the_chart_and_where_it_flies_panels_share_a_height(page, orbit_url, rec
         page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{s}"]').click()
         same()
     assert not page.errors, page.errors
+
+
+SLACK = """() => ['.x-oc-hsec-chart', '.x-oc-hsec-shells'].map((q) => { const sec = document.querySelector(q), cs = getComputedStyle(sec);
+  return sec.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth) - sec.lastElementChild.getBoundingClientRect().bottom; })"""
 
 
 TICKS = """(sel) => [...document.querySelectorAll(sel + ' text.x-oc-gridt')].map((t) => t.textContent)"""
@@ -710,18 +775,80 @@ def slider_model(doc, span, now, h_now):
 
     h_now = h_now if h_now is not None else pts[-1][1]
     reach = [v for d, v in pts if start_day <= d <= end_day] + [held(start_day)[1], h_now]
-    stops = {}
+    # the stops, in date order: the day after each manoeuvre, and the middle of the part inside the span of each stable
+    # stretch (if that part lasts at least 7 days; evenly spaced stops when it is longer than 30% of the span) and of
+    # each gradual climb or descent
+    stops, holds = {}, []
     for m in doc["manoeuvres"]:
         d = min(end_day, datetime.fromisoformat(m["window_end"].replace("Z", "+00:00")).date() + timedelta(days=1))
         if d >= start_day:
-            stops.setdefault(d, []).append(m)
-    return {"start": start_day, "end": end_day, "held": held, "h_now": h_now, "reach": reach, "stops": dict(sorted(stops.items()))}
+            stops.setdefault(d, []).append(("man", m))
+
+    def part(f, t):
+        a, b = max(start_day, date.fromisoformat(f)), min(end_day, date.fromisoformat(t))
+        return (a, b) if b >= a else None
+
+    def mid(a, b):
+        ia, ib = (a - start_day).days, (b - start_day).days
+        return start_day + timedelta(days=(ia + ib + 1) // 2)   # the page rounds a half day up
+
+    for s in stable_reference(doc["days"]["day"], doc["days"]["mean_height_km"]):
+        ab = part(s[0], s[1])
+        if ab and (ab[1] - ab[0]).days >= 7:
+            holds.append(ab)
+            ia, n = (ab[0] - start_day).days, (ab[1] - ab[0]).days
+            k = max(1, math.ceil(n / (0.3 * (end_day - start_day).days)))   # a spell over 30% of the span: a stop per 30%
+            for q in range(k):
+                stops.setdefault(start_day + timedelta(days=math.floor(ia + n * (q + 0.5) / k + 0.5)), []).append(("hold", s))
+    for s in gradual_reference(doc["days"]["day"], doc["days"]["mean_height_km"]):
+        ab = part(s[0], s[1])
+        if ab:
+            stops.setdefault(mid(*ab), []).append(("gradual", s))
+    return {"start": start_day, "end": end_day, "held": held, "h_now": h_now, "reach": reach, "stops": dict(sorted(stops.items())), "holds": holds}
 
 
-def stop_words(ms):
-    m = sorted(ms, key=lambda x: -abs(x["height_change_km"]))[0]
-    d = datetime.fromisoformat(m["window_end"].replace("Z", "+00:00"))
-    return f"{chg_txt(m)} · {fday(d)}" + (f" (and {len(ms) - 1} more that day)" if len(ms) > 1 else "")
+def stable_reference(day, height):
+    """Steady spells, written out independently: from each day, the run of readings (at most 5 days apart) whose
+    heights all lie within a 4 km band; kept if it lasts at least 7 days (then the next run starts after it).
+    Returns (from, to, median km, days, ongoing)."""
+    pts = [(date.fromisoformat(d), v) for d, v in zip(day, height) if v is not None]
+    out, i, n = [], 0, len(pts)
+    while i < n:
+        lo = hi = pts[i][1]
+        j = i
+        while j + 1 < n and (pts[j + 1][0] - pts[j][0]).days <= 5:
+            a, b = min(lo, pts[j + 1][1]), max(hi, pts[j + 1][1])
+            if b - a > 4:
+                break
+            lo, hi, j = a, b, j + 1
+        days = (pts[j][0] - pts[i][0]).days
+        if days >= 7:
+            vals = sorted(v for _, v in pts[i:j + 1])
+            out.append((pts[i][0].isoformat(), pts[j][0].isoformat(), vals[(len(vals) - 1) // 2], days, j == n - 1))
+            i = j + 1
+        else:
+            i += 1
+    return out
+
+
+def long_words(d):
+    return f"{d} days" if d < 14 else f"{math.floor(d / 7 + 0.5)} weeks" if d < 61 else f"{math.floor(d / 30.44 + 0.5)} months" if d < 730 else f"{math.floor(d / 365.25 + 0.5)} years"
+
+
+def stop_words(entries):
+    ms = [e for k, e in entries if k == "man"]
+    if ms:
+        m = sorted(ms, key=lambda x: -abs(x["height_change_km"]))[0]
+        d = datetime.fromisoformat(m["window_end"].replace("Z", "+00:00"))
+        return f"{chg_txt(m)} · {fday(d)}" + (f" (and {len(ms) - 1} more that day)" if len(ms) > 1 else "")
+    kind, s = next(((k, e) for k, e in entries if k == "gradual"), entries[0])
+    first, when = gradual_words((s[0], s[1], 0, 0, False))
+    if kind == "gradual":
+        first, when = gradual_words(s)
+    else:
+        f, t, km, days, ongoing = s
+        first = f"Holding {n0(km)} km: {long_words(days)} so far" if ongoing else f"Held {n0(km)} km for {long_words(days)}"
+    return f"{first} · {when}"
 
 
 def history_now(recent):
@@ -746,7 +873,7 @@ def test_where_it_flies_names_every_line_with_hover_and_keyboard_tooltips(page, 
     iss = height_of(objs[25544])
     h_now = height_of(objs[sid])
     want = {"This satellite": f"{n0(h_now)} km on {fday(history_now(recent))}",
-            "ISS now": f"{n0(iss)} km, the space station's height today",
+            "ISS": f"{n0(iss)} km, the space station's height today",
             "Typical Starlink height": f"{n0(typ)} km (median of {n0(len(starlinks))} working Starlinks)"}
     hits = sh.locator(".x-oc-shells .x-oc-hit")
     names = [hits.nth(i).get_attribute("data-t") for i in range(hits.count())]
@@ -755,11 +882,12 @@ def test_where_it_flies_names_every_line_with_hover_and_keyboard_tooltips(page, 
     for i in range(hits.count()):
         hit = hits.nth(i)
         assert hit.get_attribute("tabindex") == "0" and hit.get_attribute("aria-label") == f"{names[i]} · {want[names[i]]}"
-    # every line's name is in the drawing or in the key's row for its kind
-    words = " ".join(sh.locator(".x-oc-shells text").evaluate_all("els => els.map((e) => e.textContent)")) + " " + sh.locator(".x-oc-skey").inner_text()
-    for n in ("ISS now", "Typical Starlink height", f"{n0(h_now)} km"):
-        assert n in words, (n, words)
-    expect(sh.locator(".x-oc-skey li")).to_have_text([re.compile(r"^This satellite"), re.compile(r"^Busy heights")])
+    # every line is named on the drawing ("ISS" and "Starlink" at their left ends, the satellite's
+    # height at its dot); the key only says what the colours mean
+    words = sh.locator(".x-oc-shells text").evaluate_all("els => els.map((e) => e.textContent)")
+    assert f"{n0(h_now)} km" in words and ("ISS" in words and "Starlink" in words or "ISS · Starlink" in words), words
+    check_shells(page, ".x-oc-hsec-shells .x-oc-shells", sid)
+    expect(sh.locator(".x-oc-skey li")).to_have_text(["This satellite", "Busy heights"])
     # hover: the satellite's line
     sh.scroll_into_view_if_needed()
     expect(tip).to_be_hidden()
@@ -819,8 +947,15 @@ def test_where_it_flies_tooltips_on_tap_and_in_the_card(browser, orbit_url, rece
         assert ctip.inner_text().split("\n") == ["This satellite", f"{n0(h_now)} km on {fday(history_now(recent))}"]
         card.locator(".x-oc-latest").tap()
         expect(ctip).to_be_hidden()
-        expect(card.locator(".x-oc-skey li").first).to_contain_text("This satellite")
+        expect(card.locator(".x-oc-skey li").first).to_have_text("This satellite")
         assert pg.evaluate(LABELS_CLEAR, ".x-oc-card .x-oc-shells") == []
+        check_shells(pg, ".x-oc-card .x-oc-shells", "card")
+        figs = set()   # the card's drawing and key keep one height whatever the satellite
+        for r in recent["records"]:
+            assert pg.evaluate(f"window.sattrackOrbitChanges.selectSat({r['satcat_id']})")
+            expect(card.locator(".x-oc-shells")).to_be_visible(timeout=TIMEOUT)
+            figs.add(round(card.locator(".x-oc-shellfig").bounding_box()["height"], 1))
+        assert len(figs) == 1, figs
         assert not pg.errors, pg.errors
     finally:
         context.close()
@@ -839,6 +974,7 @@ def test_the_slider_steps_by_keyboard_and_reads_out_the_day(page, orbit_url, rec
     def expect_day(d):
         if d == m["end"]:
             assert page.evaluate(READ)[0] == f"Now · {n0(m['h_now'])} km"
+            assert page.locator(".x-oc-hsec-shells .x-oc-flies").inner_text().startswith(f"Flies at {n0(m['h_now'])} km")
             return
         dd, v = m["held"](d)
         r1, r2 = page.evaluate(READ)
@@ -850,6 +986,9 @@ def test_the_slider_steps_by_keyboard_and_reads_out_the_day(page, orbit_url, rec
         else:
             assert r2 == "That day's mean height"
         assert sl.get_attribute("aria-valuetext") == f"{fday(d)}: {n0(v)} km. {r2}"
+        # the sentence above describes the day shown
+        flies = page.locator(".x-oc-hsec-shells .x-oc-flies").inner_text()
+        assert flies.startswith(f"On {fday(d)} it flew at {n0(v)} km, "), flies
         assert abs(page.evaluate(SVG_STATE)["h"] - v) < 1e-3
 
     r1, r2 = page.evaluate(READ)
@@ -882,7 +1021,9 @@ def test_the_slider_steps_by_keyboard_and_reads_out_the_day(page, orbit_url, rec
     assert not page.errors, page.errors
 
 
-def test_manoeuvre_buttons_jump_to_each_manoeuvre_and_stop_at_the_ends(page, orbit_url, recent, objs):
+def test_stop_buttons_step_through_manoeuvres_steady_spells_and_gradual_changes(page, orbit_url, recent, objs):
+    """Owner, 19 Dec 2026: the ‹ › buttons step, in date order, through each manoeuvre, each steady spell and each gradual
+    change in the span, with plain words for each; disabled at the ends; a tick per manoeuvre, a thin bar per steady spell."""
     now = history_now(recent)
     checked = 0
     for sid in sample_ids():
@@ -891,29 +1032,65 @@ def test_manoeuvre_buttons_jump_to_each_manoeuvre_and_stop_at_the_ends(page, orb
             page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
             m = slider_model(sample_doc(sid), span, now, height_of(objs.get(sid, {})))
             sh = page.locator(".x-oc-hsec-shells")
-            prev, nxt = sh.locator('.x-oc-slbtn[aria-label="Previous manoeuvre"]'), sh.locator('.x-oc-slbtn[aria-label="Next manoeuvre"]')
+            prev, nxt, count = sh.locator('.x-oc-slbtn[aria-label="Previous stop"]'), sh.locator('.x-oc-slbtn[aria-label="Next stop"]'), sh.locator(".x-oc-slct")
             stops = list(m["stops"])
-            expect(sh.locator(".x-oc-slm")).to_have_count(len(stops))                 # a tick each
+            expect(sh.locator(".x-oc-slm")).to_have_count(sum(any(k == "man" for k, _ in m["stops"][d]) for d in stops))
+            expect(sh.locator(".x-oc-slh")).to_have_count(len(m["holds"]))
             if not stops:
                 expect(prev).to_have_count(0)
-                expect(sh.locator(".x-oc-slnone")).to_have_text("No manoeuvres in this span")
+                expect(sh.locator(".x-oc-slnone")).to_have_text("Nothing to step through in this span")
                 continue
             expect(nxt).to_be_disabled()                                             # at Now, nothing after
-            for d in reversed(stops):
+            for k, d in reversed(list(enumerate(stops))):
                 if d == m["end"]:
-                    continue                                                         # a stop on the last day is Now itself
+                    expect(count).to_have_text(f"Stop {k + 1} of {len(stops)}")      # Now is itself a stop
+                    continue
                 prev.click()
                 r1, r2 = page.evaluate(READ)
                 assert r1.startswith(fday(d) + " · ") and r2 == stop_words(m["stops"][d]), (sid, span, d, r1, r2)
+                expect(count).to_have_text(f"Stop {k + 1} of {len(stops)}")
                 checked += 1
-            expect(prev).to_be_disabled()                                            # the first manoeuvre: nothing before
+            expect(prev).to_be_disabled()                                            # the first stop: nothing before
             expect(nxt).to_be_enabled()
-            for d in stops[1:]:
+            for k, d in list(enumerate(stops))[1:]:
                 nxt.click()
                 r1, r2 = page.evaluate(READ)
                 assert r1.startswith("Now · " if d == m["end"] else fday(d) + " · ") and r2 == stop_words(m["stops"][d]), (sid, span, d, r1, r2)
             expect(nxt).to_be_disabled()
+            page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
+            page.keyboard.press("ArrowLeft")
+            if m["end"] - timedelta(days=1) not in m["stops"]:
+                expect(count).to_have_text(f"{len(stops)} stop{'s' if len(stops) != 1 else ''}")
     assert checked > 0
+    assert not page.errors, page.errors
+
+
+def test_stops_cover_the_span(page, orbit_url, recent, objs):
+    """Owner, 19 Dec 2026: clicking through should not cover only a small part of the slider. For every sample satellite
+    and span, no two consecutive stops are more than 40% of the span apart, and a long steady spell is a stop: STARLINK-5820
+    (55781) held about 550 km for over two years. Figures from the sample, worked out here."""
+    now = history_now(recent)
+    worst = {}
+    for sid in sample_ids():
+        for span in ("life", "five", "year"):
+            m = slider_model(sample_doc(sid), span, now, None)
+            total = (m["end"] - m["start"]).days
+            ds = list(m["stops"])
+            gaps = [(b - a).days / total for a, b in zip(ds, ds[1:])]
+            worst[(sid, span)] = max(gaps, default=0)
+            assert worst[(sid, span)] <= 0.4, (sid, span, worst[(sid, span)])
+            assert ds == sorted(ds)
+    long = [s for s in stable_reference(sample_doc(55781)["days"]["day"], sample_doc(55781)["days"]["mean_height_km"]) if s[3] >= 730]
+    assert long, "no long steady spell for 55781"
+    open_history(page, orbit_url, 55781)
+    page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
+    page.keyboard.press("Home")
+    words = []
+    nxt = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Next stop"]')
+    while nxt.is_enabled():
+        nxt.click()
+        words.append(page.evaluate(READ)[1])
+    assert any(w.startswith(f"Held {n0(long[0][2])} km for ") and "years" in w for w in words), words
     assert not page.errors, page.errors
 
 
@@ -933,7 +1110,7 @@ def test_where_it_flies_never_shows_an_empty_view(page, orbit_url, recent, objs)
             page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
             page.keyboard.press("Home")
             states.append(page.evaluate(SVG_STATE))
-            nxt = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Next manoeuvre"]')
+            nxt = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Next stop"]')
             while nxt.count() and nxt.is_enabled():
                 nxt.click()
                 states.append(page.evaluate(SVG_STATE))
@@ -951,9 +1128,9 @@ def test_the_iss_is_drawn_only_when_in_range(page, orbit_url, recent, objs):
         for span in ("life", "year"):
             page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
             st = page.evaluate(SVG_STATE)
-            inside = st["lo"] <= iss + 1.5 and iss - 1.5 <= st["hi"]
+            inside = st["lo"] <= iss - 1.5 and iss + 1.5 <= st["hi"]
             assert page.locator('.x-oc-hsec-shells .x-oc-ref[data-kind="iss"]').count() == (1 if inside else 0), (sid, span, st, iss)
-            assert page.locator('.x-oc-hsec-shells .x-oc-hit[data-t="ISS now"]').count() == (1 if inside else 0)
+            assert page.locator('.x-oc-hsec-shells .x-oc-hit[data-t="ISS"]').count() == (1 if inside else 0)
             for kind in ("geo",):   # far from every sample satellite
                 assert page.locator(f'.x-oc-hsec-shells .x-oc-ref[data-kind="{kind}"]').count() == 0
             seen[inside] += 1

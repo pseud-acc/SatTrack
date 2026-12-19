@@ -87,7 +87,9 @@ def about_html():
         "The height charts shade such gradual climbs and descents in faint amber, found by a simple rule: over three "
         "days the height moves at least 0.5 km a day, such days at most three days apart join up, and a stretch counts "
         "if it lasts at least five days and moves at least 10 km (stretches in the same direction less than eight days "
-        "apart become one). They are not counted as manoeuvres, and the chart does not say why a satellite moved. In the band below 650 km the threshold is set strictly "
+        "apart become one). They are not counted as manoeuvres, and the chart does not say why a satellite moved. "
+        "Where it flies steps through manoeuvres, these gradual changes and steady spells, where the height stays within "
+        "2 km either side of its middle for at least a week. In the band below 650 km the threshold is set strictly "
         "(k = 200), so a flagged change is very likely real but small manoeuvres are missed."
         '<span class="x-oc-lowband" hidden></span>'
         " Each band's measured false-alarm rate is on every card. Geostationary and medium-orbit satellites are not shown yet (their false alarms are too frequent); "

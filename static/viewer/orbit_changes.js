@@ -86,17 +86,19 @@ function objects() { return OBJECTS || (OBJECTS = getJSON("/data/objects.json").
 const BAND_HALF_KM = 1.5;
 function referenceShells(objs, own, selfId) {
   const out = [];
-  const add = (v, label, kind, detail) => out.push({ v, h0: v - BAND_HALF_KM, h1: v + BAND_HALF_KM, label, kind, detail });
+  // label: its name on the drawing, muted, fixed at the left end of its line; short: in a shared label; title: the tooltip's first line; what: in the sentence
+  const add = (v, kind, label, short, title, what, detail) => out.push({ v, h0: v - BAND_HALF_KM, h1: v + BAND_HALF_KM, kind, label, short, title, what, detail });
   const iss = objs.get(25544);
-  if (iss && heightOf(iss) && selfId !== 25544) { const v = heightOf(iss); add(v, "ISS now", "iss", `${n0(v)} km, the space station's height today`); }
+  if (iss && heightOf(iss) && selfId !== 25544) { const v = heightOf(iss); add(v, "iss", "ISS", "ISS", "ISS", "the ISS", `${n0(v)} km, the space station's height today`); }
   const median = (test) => { const a = [...objs.values()].filter((r) => r.object_type === "PAYLOAD" && r.operational_status === "Active" && test(r)).map(heightOf).filter((v) => v !== null).sort((x, y) => x - y);
     return a.length >= 5 ? [a[Math.floor((a.length - 1) / 2)], a.length] : null; };
-  const typical = (name, test) => { const m = median(test); if (m !== null) add(m[0], `Typical ${name} height`, "typical", `${n0(m[0])} km (median of ${n0(m[1])} working ${name === "Starlink" ? "Starlinks" : `${name} satellites`})`); };
+  const typical = (name, test) => { const m = median(test); if (m !== null) add(m[0], "typical", `Typical ${name}`, name, `Typical ${name} height`, `the typical ${name} height`,
+    `${n0(m[0])} km (median of ${n0(m[1])} working ${name === "Starlink" ? "Starlinks" : `${name} satellites`})`); };
   typical("Starlink", (r) => r.satellite_constellation_name === "Starlink");
   if (own && own !== "Starlink") typical(own, (r) => r.satellite_constellation_name === own);
   typical("GPS", (r) => (r.satellite_system_names || "").includes("GPS"));
   const sidereal = 86164.0905, geo = Math.cbrt(MU * (sidereal / (2 * Math.PI)) ** 2) - RE;   // 35,786 km
-  add(geo, "Geostationary height", "geo", `${n0(geo)} km, where one orbit takes a day`);
+  add(geo, "geo", "Geostationary", "Geostationary", "Geostationary height", "the geostationary height", `${n0(geo)} km, where one orbit takes a day`);
   return out;
 }
 
@@ -120,84 +122,114 @@ Object.assign(S0, { shellsRange });   // for the browser tests: the shipped rule
 // A zoomed band around the heights, drawn to scale inside as curved shells, with the busy heights that fall in it,
 // above a curved strip of the Earth's surface; a break mark says the space between the ground and the band isn't
 // drawn. Owner, 17 Dec 2026: "I did like the orbital shells"; round 26 (18 Dec 2026) picked A, the Earth's edge.
-// Every line is named (owner, 19 Dec 2026): labels never overlap each other or a line (owner, 18 Dec 2026), each placed
-// at the first clear spot from a list of candidates, tested against every line and every label already placed; a name
-// with no clear spot goes into the key under the drawing instead. Each named line can be hovered, tapped or focused for
-// what it is, its height and its date, in the gradual bands' tooltip.
+// Every line is named, in three places that never meet (owner, 19 Dec 2026): the busy heights' short names ("ISS",
+// "Starlink"; the tooltip says "Typical Starlink height") beyond the left ends of their lines, the satellite's height next to its dot (it moves with the slider), and the scale beyond the
+// right ends. The scale takes one even step, every line labelled: the step is the smallest that leaves room for every
+// label, never a label skipped. Busy heights closer than a label's height share one label ("ISS · Starlink"); if that
+// is too long for the room, only the one nearer the middle of the range is drawn, so no line is ever left unnamed. The
+// busy heights' names depend only on the range, so they never move with the slider; the satellite's label dodges. A scale or
+// busy-height line breaks under the satellite's label rather than run through it, and no label overlaps another label
+// or a line (owner, 18 Dec 2026). Each named line can be hovered, tapped or focused for what it is, its height and its
+// date, in the gradual bands' tooltip.
 const SHELL_FONT = { "x-oc-gridt": 9, "x-oc-reft": 9, "x-oc-satt": 10, "x-oc-eartht": 9 };
+const SHELL_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+const SHELL_LABEL_PX = 14;   // the least space between two labels' baselines, in the drawing's units
+const SHELL_NAME_MAX = 100;  // the widest busy-height name, in the drawing's units (a wider shared name loses a height)
 function shellsSvg(now, lo, hi, refs, label, satWords) {
-  const W = 320, H = 180, cx = W / 2, cy = 520, ANG = 0.23, RE = 380, EANG = 0.62;
+  const W = 340, H = 172, cy = 740, RE = 600, EANG = 1.0;   // the Earth's top at y = 140
+  let cx = W / 2, ANG = 0.16;   // set below: the shells fill the width the labels leave (owner, 19 Dec 2026: about 2/3)
   const R0 = RE + 34, R1 = RE + 130;   // radii of the band's bottom and top edges
   const r = (v) => R0 + (v - lo) / (hi - lo) * (R1 - R0);
   const pt = (rad, ang) => [cx + Math.sin(ang) * rad, cy - Math.cos(ang) * rad];
+  const along = (rad, ang = ANG, n = 120) => { const p = []; for (let k = 0; k <= n; k++) p.push(pt(rad, -ang + 2 * ang * k / n)); return p; };
+  const arcD = (rad, ang = ANG) => { const [x0, y0] = pt(rad, -ang), [x1, y1] = pt(rad, ang); return `M ${x0} ${y0} A ${rad} ${rad} 0 0 1 ${x1} ${y1}`; };
   const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "x-oc-shells", role: "group", "data-lo": lo.toFixed(2), "data-hi": hi.toFixed(2),
     "aria-label": `${label}: ${n0(now)} km up, drawn from ${n0(lo)} to ${n0(hi)} km above the Earth, with the busy heights nearby` });
-  const missing = { sat: [], ref: [], other: [] };   // names with no clear spot, for the key
-  // every line drawn, as sampled points with a half-thickness, for the label test
-  const ink = [];
-  const arcD = (rad, ang = ANG) => { const [x0, y0] = pt(rad, -ang), [x1, y1] = pt(rad, ang); return `M ${x0} ${y0} A ${rad} ${rad} 0 0 1 ${x1} ${y1}`; };
-  const arc = (rad, cls, extra = {}, ang = ANG, w = 1.5) => {
-    for (let k = 0; k <= 40; k++) { const [x, y] = pt(rad, -ang + 2 * ang * k / 40); ink.push([x, y, w / 2 + 1]); }
-    return S("path", { d: arcD(rad, ang), class: cls, fill: "none", ...extra });
-  };
-  // a named line's target: a wide, unseen stroke on top that takes hover, taps and focus
-  const hit = (rad, t, w) => S("path", { d: arcD(rad), class: "x-oc-hit", fill: "none", tabindex: "0", role: "button", "aria-label": `${t} · ${w}`, "data-t": t, "data-w": w });
-  const boxes = [];
-  const boxOf = (x, y, text, cls, anchor) => { const f = SHELL_FONT[cls] || 9, w = text.length * f * 0.6 + 2, x0 = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
+  const missing = { sat: [], ref: [], other: [] };   // names with no clear spot, for the key (kept as a safety net)
+  const wOf = (text, cls) => text.length * (SHELL_FONT[cls] || 9) * 0.6 + 2;
+  const boxOf = (x, y, text, cls, anchor) => { const f = SHELL_FONT[cls] || 9, w = wOf(text, cls), x0 = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
     return [x0 - 1.5, y - f - 0.5, x0 + w + 1.5, y + 3]; };   // a little room round the glyphs
-  // the scale's lines (a faint line every `step` km): a name avoids them if it can; if it can't, the line breaks
-  // around it (names matter more than the scale)
-  const step = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find((s) => (hi - lo) / s <= 6) || 10000;
-  const scale = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const p = []; for (let k = 0; k <= 120; k++) p.push(pt(r(v), -ANG + 2 * ANG * k / 120)); scale.push([v, p]); }
   const off = (pts, bx, d) => pts.every(([x, y]) => x < bx[0] - d || x > bx[2] + d || y < bx[1] - d || y > bx[3] + d);
-  const clear = (bx, avoidScale) => bx[0] >= 0 && bx[2] <= W && bx[1] >= 0 && bx[3] <= H
-    && ink.every(([x, y, d]) => x < bx[0] - d || x > bx[2] + d || y < bx[1] - d || y > bx[3] + d)
-    && boxes.every((o) => o[2] < bx[0] || o[0] > bx[2] || o[3] < bx[1] || o[1] > bx[3])
-    && (!avoidScale || scale.every(([, p]) => off(p, bx, 1.5)));
-  const place = (cands, text, cls, tiers = [true, false]) => {   // cands: [x, y, anchor]; the first clear one wins
-    for (const avoidScale of tiers) for (const [x, y, anchor] of cands) { const bx = boxOf(x, y, text, cls, anchor); if (clear(bx, avoidScale)) { boxes.push(bx); svg.append(S("text", { x, y, "text-anchor": anchor, class: cls, text })); return true; } }
-    return false;
-  };
-  // the Earth: a curved strip of its surface with a soft edge of air
+  const boxes = [], texts = [];
+  const put = (x, y, anchor, cls, text, extra = {}) => { boxes.push(boxOf(x, y, text, cls, anchor)); texts.push(S("text", { x, y, "text-anchor": anchor, class: cls, text, ...extra })); };
+  const inView = (bx) => bx[0] >= 0 && bx[2] <= W && bx[1] >= 0 && bx[3] <= H;
+  const free = (bx) => boxes.every((o) => o[2] < bx[0] || o[0] > bx[2] || o[3] < bx[1] || o[1] > bx[3]);
+
+  // the scale: one step for the whole drawing, the smallest with room for every label
+  const k = (R1 - R0) / (hi - lo);
+  const step = SHELL_STEPS.find((s) => s * k >= SHELL_LABEL_PX) || SHELL_STEPS[SHELL_STEPS.length - 1];
+  const grid = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) grid.push(v);
+  // the busy heights wholly inside the range, grouped where their labels would meet
+  let shown = refs.filter((s) => s.h0 >= lo && s.h1 <= hi).sort((a, b) => a.v - b.v)
+    .map((s) => ({ ...s, rm: r(s.v), w: Math.max(2, r(s.h1) - r(s.h0)) }));
+  const group = (list) => { const gs = []; for (const s of list) { const g = gs[gs.length - 1]; if (g && s.rm - g[g.length - 1].rm < SHELL_LABEL_PX) g.push(s); else gs.push([s]); } return gs; };
+  const nameOf = (g) => g.map((s) => s.short).join(" · ");   // short names ("ISS", "Starlink"); the tooltip says it in full
+  const midOf = (g) => g.reduce((a, s) => a + s.rm, 0) / g.length;
+  const fits = (g) => wOf(nameOf(g), "x-oc-reft") <= SHELL_NAME_MAX;   // a name under a line stays within its left half
+  // a group that can't be named loses the height farthest from the middle of the range. This depends only on the range,
+  // never on the slider, so the busy heights and their names stay put while the satellite moves (owner, 19 Dec 2026)
+  const middle = (lo + hi) / 2;
+  for (let pass = 0; pass < 8; pass++) {
+    const gs = group(shown), bad = gs.find((g) => g.length > 1 && !fits(g));
+    if (!bad) break;
+    const far = bad.slice().sort((a, b) => Math.abs(b.v - middle) - Math.abs(a.v - middle))[0];
+    shown = shown.filter((s) => s !== far);
+  }
+  const groups = group(shown).filter((g) => fits(g) || (shown = shown.filter((s) => !g.includes(s)), false));
+  // the shells' width: from just right of the widest name to just left of the widest scale label, measured on the top
+  // shell (owner, 19 Dec 2026: about 2/3, no empty space). It depends only on the range, never on the slider.
+  const leftW = Math.max(0, ...groups.map((g) => wOf(nameOf(g), "x-oc-reft") + 7)) || 10;
+  const rightW = Math.max(...grid.map((v) => wOf(`${n0(v)} km`, "x-oc-gridt"))) + 8;
+  // the centre stays where the Earth's surface still fills the drawing's width at its foot
+  const hc = Math.sqrt(RE * RE - (cy - H) ** 2);
+  cx = Math.max(W - hc, Math.min(hc, leftW + (W - leftW - rightW) / 2));
+  const half = Math.min(cx - leftW, W - rightW - cx);
+  ANG = Math.min(0.5, Math.asin(Math.min(1, half / R1)));
+
+  // the satellite's line and dot, and the Earth's edge, as points for the label test
+  const sr = r(now), sy = cy - sr, satPts = along(sr), airPts = along(RE + 4, EANG);
+  const gridPts = grid.map((v) => along(r(v))), refPts = shown.map((s) => along(s.rm));
+  // the break: two short zigzags in the gap between the surface and the band, with its words beside them
+  const gy = cy - (RE + (R0 - RE) / 2) + 2, zx = cx + 40, zigPts = [];
+  for (const dy of [-3, 3]) for (let q = 0; q <= 3; q++) zigPts.push([zx + 5 * q, gy + dy]);
+
+  // 1. the busy heights' names, muted, beyond the left ends of their lines, fixed by the range alone
+  for (const g of groups) { const [x, y] = pt(midOf(g), -ANG); put(x - 5, y + 3, "end", "x-oc-reft", nameOf(g), { "data-names": g.map((s) => s.short).join("|") }); }
+  // 2. the scale's labels, beyond the right ends of its lines
+  grid.forEach((v, i) => { const [x, y] = gridPts[i][gridPts[i].length - 1]; put(x + 5, y + 3, "start", "x-oc-gridt", `${n0(v)} km`, { "data-km": String(v) }); });
+  // 3. the satellite's height, next to its dot: above it, or just right of it; below when there is no room above. It
+  // dodges the names. Best where it crosses nothing; else where it misses only its own line (lines under it break).
+  const nowTxt = `${n0(now)} km`;
+  const cands = [[cx, sy - 8, "middle"], [cx + 8, sy - 6, "start"], [cx, sy + 15, "middle"], [cx + 8, sy + 14, "start"]];
+  const own = (bx) => inView(bx) && free(bx) && off(satPts, bx, 2) && off([[cx, sy]], bx, 5);
+  const all = (bx) => own(bx) && gridPts.every((p) => off(p, bx, 1.5)) && refPts.every((p, i) => off(p, bx, shown[i].w / 2 + 1));
+  const pick = cands.find(([x, y, a]) => all(boxOf(x, y, nowTxt, "x-oc-satt", a))) || cands.find(([x, y, a]) => own(boxOf(x, y, nowTxt, "x-oc-satt", a)));
+  if (pick) put(pick[0], pick[1], pick[2], "x-oc-satt", nowTxt); else missing.sat.push(nowTxt);
+  // 4. the break's words, and the Earth's name
+  const brk = `0–${n0(lo)} km not drawn`;
+  { const c = [[zx - 7, gy + 1, "end"], [cx, gy + 1, "middle"]].find(([x, y, a]) => { const bx = boxOf(x, y, brk, "x-oc-gridt", a); return inView(bx) && free(bx) && off(zigPts, bx, 4) && off(airPts, bx, 4); });
+    if (c) put(c[0], c[1], c[2], "x-oc-gridt", brk); else missing.other.push(brk); }
+  put(cx, H - 5, "middle", "x-oc-eartht", "Earth's surface");
+
+  // drawing: the Earth, the scale and the busy heights (broken under labels), the satellite, the targets, the words
   const defs = S("defs"), g = S("linearGradient", { id: "x-oc-earth", x1: "0", x2: "0", y1: "0", y2: "1" });
   g.append(S("stop", { offset: "0", "stop-color": "#2a6aa0" }), S("stop", { offset: "1", "stop-color": "#0b1a2c" }));
   defs.append(g); svg.append(defs);
   { const [x0, y0] = pt(RE, -EANG), [x1, y1] = pt(RE, EANG);
-    svg.append(S("path", { d: `M ${x0} ${y0} A ${RE} ${RE} 0 0 1 ${x1} ${y1} L ${W} ${H} L 0 ${H} Z`, class: "x-oc-earth", fill: "url(#x-oc-earth)" })); }
-  svg.append(arc(RE + 4, "x-oc-air", {}, EANG, 6));
-  const gridAt = svg.lastChild;   // the scale's lines go in behind the named lines, once the names are placed (below)
-  const shown = refs.filter((s) => s.h1 >= lo && s.h0 <= hi).map((s) => { const a = r(Math.max(lo, s.h0)), b = r(Math.min(hi, s.h1)); return { ...s, rm: (a + b) / 2, w: Math.max(2, b - a) }; });
-  for (const s of shown) svg.append(arc(s.rm, "x-oc-ref", { "stroke-width": s.w, "data-kind": s.kind }, ANG, s.w));
-  svg.append(arc(r(now), "x-oc-now", {}, ANG, 2));
-  const sy = cy - r(now);
-  svg.append(S("circle", { cx, cy: sy, r: 4, class: "x-oc-satdot", "data-h": now.toFixed(3) })); ink.push([cx, sy, 5]);
-  for (const s of shown) svg.append(hit(s.rm, s.label, s.detail));
-  svg.append(hit(r(now), satWords[0], satWords[1]));
-  // the break: two short zigzags in the gap between the surface and the band, with its words beside them
-  const gy = cy - (RE + (R0 - RE) / 2) + 2, zx = cx + 70;
-  for (const dy of [-3, 3]) { svg.append(S("path", { d: `M ${zx} ${gy + dy} l 5 -4 l 5 8 l 5 -4`, class: "x-oc-break" })); for (let k = 0; k <= 3; k++) ink.push([zx + 5 * k, gy + dy, 4]); }
-  // labels, most important first
-  const nowTxt = `${n0(now)} km`;
-  { const [xl, yl] = pt(r(now), -ANG), [xr, yr] = pt(r(now), ANG), c = [[cx, sy - 8, "middle"], [cx, sy + 14, "middle"], [xl - 4, yl + 3, "end"], [xr + 4, yr + 3, "start"]];
-    for (const f of [-0.5, 0.5, -0.8, 0.8]) for (const side of [-1, 1]) { const [x, y] = pt(r(now) + side * 7, f * ANG); c.push([x, side < 0 ? y + 11 : y - 2, "middle"]); }
-    if (!place(c, nowTxt, "x-oc-satt")) missing.sat.push(nowTxt); }
-  const brk = `0–${n0(lo)} km not drawn`;
-  if (!place([[zx - 7, gy + 1, "end"], [cx, gy + 1, "middle"], [zx + 22, gy + 1, "start"]], brk, "x-oc-gridt")) missing.other.push(brk);
-  for (const s of shown) {
-    const c = [];
-    for (const f of [-0.55, 0.55, -0.85, 0.85, -0.25, 0.25, 0]) for (const side of [-1, 1]) { const [x, y] = pt(s.rm + side * (s.w / 2 + 6), f * ANG); c.push([x, side < 0 ? y + 10 : y - 2, "middle"]); }
-    const [xl, yl] = pt(s.rm, -ANG), [xr, yr] = pt(s.rm, ANG);
-    c.push([xl - 4, yl + 3, "end"], [xr + 4, yr + 3, "start"]);
-    if (!place(c, s.label, "x-oc-reft")) missing.ref.push(`${s.label} (${n0(s.v)} km)`);
-  }
-  // the scale, broken where a name sits on it, each line labelled beyond its right end, else its left, else unlabelled
-  for (const [v, p] of scale) {
-    let d = "", run = 0;
-    for (const q of p) { if (boxes.every((b) => off([q], b, 2))) { d += `${run ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`; run++; ink.push([q[0], q[1], 1.5]); } else run = 0; }
-    if (d) gridAt.after(S("path", { d, class: "x-oc-grid", fill: "none", "data-km": String(v) }));
-  }
-  for (const [v, p] of scale) place([[p[p.length - 1][0] + 4, p[p.length - 1][1] + 3, "start"], [p[0][0] - 4, p[0][1] + 3, "end"]], `${n0(v)} km`, "x-oc-gridt", [false]);
-  place([[cx, H - 5, "middle"], [cx - 60, H - 5, "middle"]], "Earth's surface", "x-oc-eartht", [false]);
+    svg.append(S("path", { d: `M ${x0} ${y0} A ${RE} ${RE} 0 0 1 ${x1} ${y1} Z`, class: "x-oc-earth", fill: "url(#x-oc-earth)" })); }   // both ends below the view
+  svg.append(S("path", { d: arcD(RE + 4, EANG), class: "x-oc-air", fill: "none" }));
+  const broken = (pts, d) => { let s = "", run = 0; for (const q of pts) { if (boxes.every((b) => off([q], b, d))) { s += `${run ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`; run++; } else run = 0; } return s; };
+  grid.forEach((v, i) => svg.append(S("path", { d: broken(gridPts[i], 1.5), class: "x-oc-grid", fill: "none", "data-km": String(v) })));
+  shown.forEach((s, i) => svg.append(S("path", { d: broken(refPts[i], s.w / 2 + 1), class: "x-oc-ref", fill: "none", "stroke-width": s.w, "data-kind": s.kind, "data-name": s.short, "data-v": s.v.toFixed(2),
+    "data-x0": refPts[i][0][0].toFixed(1), "data-y0": refPts[i][0][1].toFixed(1) })));
+  svg.append(S("path", { d: broken(satPts, 2), class: "x-oc-now", fill: "none" }));   // breaks only under a busy height's name
+  svg.append(S("circle", { cx, cy: sy, r: 4, class: "x-oc-satdot", "data-h": now.toFixed(3) }));
+  for (const dy of [-3, 3]) svg.append(S("path", { d: `M ${zx} ${gy + dy} l 5 -4 l 5 8 l 5 -4`, class: "x-oc-break" }));
+  // a named line's target: a wide, unseen stroke on top that takes hover, taps and focus
+  const hit = (rad, t, w) => S("path", { d: arcD(rad), class: "x-oc-hit", fill: "none", tabindex: "0", role: "button", "aria-label": `${t} · ${w}`, "data-t": t, "data-w": w });
+  for (const s of shown) svg.append(hit(s.rm, s.title, s.detail));
+  svg.append(hit(sr, satWords[0], satWords[1]));
+  svg.append(...texts);
   return { svg, missing, refsShown: shown.length };
 }
 
@@ -249,7 +281,10 @@ function shellsFigure({ now, lo, hi, refs, label, satWords }) {
     const { svg, missing, refsShown } = shellsSvg(v, lo, hi, refs, label, words);
     const old = pic.querySelector("svg"); if (old) old.replaceWith(svg); else pic.prepend(svg);
     tips.bind([...svg.querySelectorAll(".x-oc-hit")]);
-    key.replaceChildren(...[row("x-oc-sw-sat", "This satellite", missing.sat), refsShown ? row("x-oc-sw-ref", "Busy heights", missing.ref) : null,
+    // always both rows, one line: "Busy heights" is kept, unseen, when none is drawn, so the height never changes
+    const busy = row("x-oc-sw-ref", "Busy heights", missing.ref);
+    if (!refsShown) { busy.classList.add("x-oc-off"); busy.setAttribute("aria-hidden", "true"); }
+    key.replaceChildren(...[row("x-oc-sw-sat", "This satellite", missing.sat), busy,
       missing.other.length ? h("li", { class: "x-oc-skeyx", text: missing.other.join(", ") }) : null].filter(Boolean));
   };
   fig.show(now, satWords);
@@ -270,7 +305,7 @@ function whereItFlies({ doc, span, NOW, hNow, refs, name, isStation }) {
   const nowDay = Math.floor(NOW / DAY) * DAY;
   if (!t.length) {   // no history: the drawing at its height now, no slider
     const rg = shellsRange([hNow], refs, isStation);
-    return h("div", { class: "x-oc-where" }, shellsFigure({ now: hNow, ...rg, refs, label: name, satWords: ["This satellite", `${n0(hNow)} km on ${fday(NOW)}`] }));
+    return h("div", { class: "x-oc-where" }, h("p", { class: "x-oc-flies", text: shellsSentence(hNow, refs) }), shellsFigure({ now: hNow, ...rg, refs, label: name, satWords: ["This satellite", `${n0(hNow)} km on ${fday(NOW)}`] }));
   }
   // the span, as the height chart works it out (the later of now and the last day, back 365 or 5 x 365 days)
   const endDay = Math.max(nowDay, t[t.length - 1]);
@@ -284,25 +319,43 @@ function whereItFlies({ doc, span, NOW, hNow, refs, name, isStation }) {
   const hNowShown = hNow ?? v[v.length - 1];
   const inSpan = []; for (let i = 0; i < t.length; i++) if (t[i] >= startDay && t[i] <= endDay) inSpan.push(v[i]);
   const rg = shellsRange([...inSpan, v[seenAt(startDay)], hNowShown], refs, isStation);
-  // the manoeuvre stops: the day after each one (on or before the last day), one stop a day
-  const stops = new Map();
+  // The stops the Previous / Next buttons step through, in date order: the day after each manoeuvre (on or before the
+  // last day), and the middle of each stable stretch and each gradual climb or descent (the part inside the span; a
+  // stable part shorter than STABLE_MIN_DAYS is left out; a long one gets evenly spaced stops, STABLE_STOP_SHARE). The middle, not the start, so a stop shows the stretch
+  // itself rather than the day the manoeuvre before it ended. One stop a day; a manoeuvre's words come first.
+  const stops = new Map(), add = (i, e) => { if (!stops.has(i)) stops.set(i, []); stops.get(i).push(e); };
   for (const m of doc.manoeuvres) {
     const d = Math.min(endDay, Math.floor(Date.parse(m.window_end) / DAY) * DAY + DAY);
-    if (d < startDay) continue;
-    const i = Math.round((d - startDay) / DAY); if (!stops.has(i)) stops.set(i, []); stops.get(i).push(m);
+    if (d >= startDay) add(Math.round((d - startDay) / DAY), { kind: "man", m });
   }
+  const idxOf = (iso) => Math.round((Date.parse(iso + "T00:00:00Z") - startDay) / DAY);
+  const part = (s) => { const a = Math.max(0, idxOf(s.from)), b = Math.min(N, idxOf(s.to)); return b >= a ? [a, b] : null; };
+  const holds = [];
+  for (const s of doc._stable || (doc._stable = stableStretches(D.day, D.mean_height_km))) {
+    const ab = part(s); if (!ab || ab[1] - ab[0] < STABLE_MIN_DAYS) continue;
+    holds.push(ab);
+    const len = ab[1] - ab[0], k = Math.max(1, Math.ceil(len / (STABLE_STOP_SHARE * N)));   // evenly, so long spells don't leave long gaps
+    for (let q = 0; q < k; q++) add(Math.round(ab[0] + len * (q + 0.5) / k), { kind: "hold", s });
+  }
+  for (const s of doc._gradual || (doc._gradual = gradualStretches(D.day, D.mean_height_km))) { const ab = part(s); if (ab) add(Math.round((ab[0] + ab[1]) / 2), { kind: "gradual", s }); }
   const stopIdx = [...stops.keys()].sort((a, b) => a - b);
-  const stopWords = (i) => { const list = stops.get(i); if (!list) return null; const m = list.slice().sort((a, b) => Math.abs(b.height_change_km) - Math.abs(a.height_change_km))[0];
-    return `${chgTxt(m)} · ${fday(m.window_end)}${list.length > 1 ? ` (and ${list.length - 1} more that day)` : ""}`; };
+  const stopWords = (i) => {
+    const list = stops.get(i); if (!list) return null;
+    const ms = list.filter((e) => e.kind === "man").map((e) => e.m);
+    if (ms.length) { const m = ms.slice().sort((a, b) => Math.abs(b.height_change_km) - Math.abs(a.height_change_km))[0];
+      return `${chgTxt(m)} · ${fday(m.window_end)}${ms.length > 1 ? ` (and ${ms.length - 1} more that day)` : ""}`; }
+    const e = list.find((x) => x.kind === "gradual") || list[0];
+    return `${e.kind === "gradual" ? gradualText(e.s) : stableText(e.s)} · ${gradualWhen(e.s)}`;
+  };
   // what position i shows: [height, readout line 1 (date, bold), its height, readout line 2, tooltip words]
   const at = (i) => {
     const d = dayAt(i), k = seenAt(d);
-    if (i === N) return { h: hNowShown, date: "Now", line2: stopWords(i) || `The latest element set, ${fday(NOW)}`, words: `${n0(hNowShown)} km on ${fday(NOW)}` };
+    if (i === N) return { h: hNowShown, date: "Now", line2: stopWords(i) || `The latest element set, ${fday(NOW)}`, words: `${n0(hNowShown)} km on ${fday(NOW)}`, when: null };
     const held = t[k] !== d;
-    return { h: v[k], date: fday(d), line2: stopWords(i) || (held ? `No reading that day; last seen ${fday(t[k])}` : "That day's mean height"),
+    return { h: v[k], date: fday(d), when: { date: fday(d), seen: held ? fday(t[k]) : null }, line2: stopWords(i) || (held ? `No reading that day; last seen ${fday(t[k])}` : "That day's mean height"),
       words: `${n0(v[k])} km on ${fday(d)}${held ? ` (last seen ${fday(t[k])})` : ""}` };
   };
-  const p0 = at(N);
+  const p0 = at(N), flies = h("p", { class: "x-oc-flies" });
   const fig = shellsFigure({ now: p0.h, ...rg, refs, label: name, satWords: ["This satellite", p0.words] });
   // the slider
   const pos = (i) => `calc(var(--x-oc-th) / 2 + (100% - var(--x-oc-th)) * ${N ? i / N : 1})`;
@@ -313,21 +366,24 @@ function whereItFlies({ doc, span, NOW, hNow, refs, name, isStation }) {
     if (b < 0 || a > N || b < a) continue;
     const g = h("span", { class: "x-oc-slg" }); g.style.left = pos(a); g.style.width = `calc((100% - var(--x-oc-th)) * ${N ? (b - a) / N : 0} + 2px)`; marks.append(g);
   }
-  for (const i of stopIdx) { const k = h("span", { class: "x-oc-slm" }); k.style.left = pos(i); marks.append(k); }
+  for (const [a, b] of holds) { const g = h("span", { class: "x-oc-slh" }); g.style.left = pos(a); g.style.width = `calc((100% - var(--x-oc-th)) * ${N ? (b - a) / N : 0})`; marks.append(g); }
+  for (const i of stopIdx) if (stops.get(i).some((e) => e.kind === "man")) { const k = h("span", { class: "x-oc-slm" }); k.style.left = pos(i); marks.append(k); }
   const inp = h("input", { type: "range", class: "x-oc-slin", min: "0", max: String(N), step: "1", value: String(N), "aria-label": "Date shown in the drawing" });
   const read1 = h("p", { class: "x-oc-slr1" }), read2 = h("p", { class: "x-oc-slr2" });
   const readout = h("div", { class: "x-oc-slread", "aria-hidden": "true" }, read1, read2);   // the slider's value text says the same
   const chev = (d) => { const s = S("svg", { viewBox: "0 0 24 24", width: "16", height: "16", "aria-hidden": "true" }); s.append(S("path", { d, fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round" })); return s; };
-  const prev = h("button", { type: "button", class: "x-oc-slbtn", "aria-label": "Previous manoeuvre", title: "Previous manoeuvre" }, chev("M15 6l-6 6 6 6"));
-  const next = h("button", { type: "button", class: "x-oc-slbtn", "aria-label": "Next manoeuvre", title: "Next manoeuvre" }, chev("M9 6l6 6-6 6"));
+  const prev = h("button", { type: "button", class: "x-oc-slbtn", "aria-label": "Previous stop", title: "Previous stop: a manoeuvre, a steady spell or a gradual change" }, chev("M15 6l-6 6 6 6"));
+  const next = h("button", { type: "button", class: "x-oc-slbtn", "aria-label": "Next stop", title: "Next stop: a manoeuvre, a steady spell or a gradual change" }, chev("M9 6l6 6-6 6"));
+  const count = h("span", { class: "x-oc-slct" });
   const set = (i) => {
     i = Math.max(0, Math.min(N, Math.round(i))); inp.value = String(i);
     const p = at(i);
-    fig.show(p.h, ["This satellite", p.words]);
+    fig.show(p.h, ["This satellite", p.words]); flies.textContent = shellsSentence(p.h, refs, p.when);
     read1.replaceChildren(h("b", { text: p.date }), ` · ${n0(p.h)} km`); read2.textContent = p.line2;
     inp.setAttribute("aria-valuetext", `${p.date === "Now" ? `Now, ${fday(NOW)}` : p.date}: ${n0(p.h)} km. ${p.line2}`);
     fill.style.width = `calc((100% - var(--x-oc-th)) * ${N ? i / N : 1})`;
     prev.disabled = !stopIdx.some((s) => s < i); next.disabled = !stopIdx.some((s) => s > i);
+    const k = stopIdx.indexOf(i); count.textContent = k >= 0 ? `Stop ${k + 1} of ${n0(stopIdx.length)}` : `${n0(stopIdx.length)} stop${stopIdx.length === 1 ? "" : "s"}`;
   };
   inp.addEventListener("input", () => set(Number(inp.value)));
   inp.addEventListener("keydown", (e) => {   // arrows a day and Home/End are the slider's own; Page Up/Down a month
@@ -335,27 +391,30 @@ function whereItFlies({ doc, span, NOW, hNow, refs, name, isStation }) {
   });
   prev.addEventListener("click", () => { const i = Number(inp.value), s = stopIdx.filter((x) => x < i); if (s.length) set(s[s.length - 1]); });
   next.addEventListener("click", () => { const i = Number(inp.value), s = stopIdx.find((x) => x > i); if (s !== undefined) set(s); });
-  const steps = stopIdx.length ? h("div", { class: "x-oc-slbtns", role: "group", "aria-label": "Step through its manoeuvres" }, prev, h("span", { class: "x-oc-slct", text: `${n0(stopIdx.length)} manoeuvre${stopIdx.length === 1 ? "" : "s"}` }), next)
-    : h("span", { class: "x-oc-slnone", text: "No manoeuvres in this span" });
+  const steps = stopIdx.length ? h("div", { class: "x-oc-slbtns", role: "group", "aria-label": "Step through its manoeuvres, steady spells and gradual changes" }, prev, count, next)
+    : h("span", { class: "x-oc-slnone", text: "Nothing to step through in this span" });
   const slider = h("div", { class: "x-oc-slider" }, readout,
     h("div", { class: "x-oc-sl" }, h("span", { class: "x-oc-sltrack" }), fill, marks, inp),
     h("div", { class: "x-oc-slends" }, h("span", { text: fday(startDay) }), steps, h("span", { class: "x-oc-slnow", text: "Now" })));
   set(N);
-  const box = h("div", { class: "x-oc-where" }, fig, slider);
+  const box = h("div", { class: "x-oc-where" }, flies, fig, slider);
   box.dataset.stops = String(stopIdx.length);
   return box;
 }
 
-// One plain sentence from the data: its height now against the nearest busy height (owner, 18 Dec 2026).
-function shellsSentence(hNow, refs, isISS) {
-  if (hNow === null || hNow === undefined) return "";
-  const named = refs.filter((s) => !(isISS && s.label === "ISS now")).map((s) => ({ v: (s.h0 + s.h1) / 2, what: s.label === "ISS now" ? "the ISS" : s.label.replace(/^Typical /, "the typical ").replace(/^Geostationary height$/, "the geostationary height") }));
-  const near = named.sort((a, b) => Math.abs(a.v - hNow) - Math.abs(b.v - hNow))[0];
-  if (!near) return `Flies at ${n0(hNow)} km.`;
-  const d = hNow - near.v;
-  if (Math.abs(d) < 3) return `Flies at ${n0(hNow)} km, at about ${near.what === "the ISS" ? "the same height as the ISS" : near.what}.`;
+// One plain sentence from the data: its height against the nearest busy height (owner, 18 Dec 2026). It describes what
+// the drawing shows (owner, 19 Dec 2026): "Flies at 423 km, ..." at Now; "On 2 Jul 2026 it flew at 520 km, ..." when the
+// slider is on another day (the readout says when a day had no reading, so the sentence stays two lines at most and
+// the panel keeps its height). The busy heights are today's.
+function shellsSentence(hv, refs, when = null) {
+  if (hv === null || hv === undefined) return "";
+  const lead = when ? `On ${when.date} it flew at ${n0(hv)} km` : `Flies at ${n0(hv)} km`;
+  const near = refs.slice().sort((a, b) => Math.abs(a.v - hv) - Math.abs(b.v - hv))[0];
+  if (!near) return `${lead}.`;
+  const d = hv - near.v;
+  if (Math.abs(d) < 3) return `${lead}, at about ${near.kind === "iss" ? "the same height as the ISS" : near.what}.`;
   const by = Math.abs(d) < 20 ? n0(Math.abs(d)) : n0(Math.round(Math.abs(d) / 5) * 5);
-  return `Flies at ${n0(hNow)} km, about ${by} km ${d < 0 ? "below" : "above"} ${near.what}.`;
+  return `${lead}, about ${by} km ${d < 0 ? "below" : "above"} ${near.what}.`;
 }
 
 /* ================================================================ shared: gradual climbs and descents */
@@ -405,12 +464,40 @@ function gradualWhen(s) {
 }
 Object.assign(S0, { gradualStretches, gradualText, gradualWhen });   // for the browser tests: the shipped rule itself
 
+// Stable stretches: where the height holds steady, so the slider's steps also reach the long quiet spells between
+// manoeuvres (owner, 19 Dec 2026: "click through stable heights ... as well as manoeuvres"). The rule, from the same
+// daily mean heights: from each day, the run of days (readings at most STABLE_GAP_DAYS apart) whose heights all stay
+// within a band 2 x STABLE_HALF_KM wide; kept if it lasts at least STABLE_MIN_DAYS, and the next run starts after it.
+const STABLE_HALF_KM = 2;         // the heights stay within +/- this of the band's middle ...
+const STABLE_MIN_DAYS = 7;        // ... for at least this many days ...
+const STABLE_GAP_DAYS = 5;        // ... with no gap in the readings longer than this
+const STABLE_STOP_SHARE = 0.3;    // a steady spell longer than this share of the slider's span gets one stop per share
+// Returns [{from, to, km, days, ongoing}] (km: the median height over the stretch).
+function stableStretches(day, height) {
+  const ds = [], t = [], v = [];
+  for (let i = 0; i < day.length; i++) if (height[i] !== null && height[i] !== undefined) { ds.push(day[i]); t.push(Date.parse(day[i] + "T00:00:00Z")); v.push(height[i]); }
+  const n = v.length, out = [];
+  let i = 0;
+  while (i < n) {
+    let lo = v[i], hi = v[i], j = i;
+    while (j + 1 < n && (t[j + 1] - t[j]) / DAY <= STABLE_GAP_DAYS) { const a = Math.min(lo, v[j + 1]), b = Math.max(hi, v[j + 1]); if (b - a > 2 * STABLE_HALF_KM) break; lo = a; hi = b; j++; }
+    const days = Math.round((t[j] - t[i]) / DAY);
+    if (days >= STABLE_MIN_DAYS) { const s = v.slice(i, j + 1).sort((x, y) => x - y); out.push({ from: ds[i], to: ds[j], km: s[(s.length - 1) >> 1], days, ongoing: j === n - 1 }); i = j + 1; }
+    else i++;
+  }
+  return out;
+}
+// "Held 540 km for 4 years"; "Holding 540 km: 5 months so far" when it runs to the last day
+const longWords = (d) => d < 14 ? `${d} days` : d < 61 ? `${Math.round(d / 7)} weeks` : d < 730 ? `${Math.round(d / 30.44)} months` : `${Math.round(d / 365.25)} years`;
+function stableText(s) { return s.ongoing ? `Holding ${n0(s.km)} km: ${longWords(s.days)} so far` : `Held ${n0(s.km)} km for ${longWords(s.days)}`; }
+Object.assign(S0, { stableStretches, stableText });
+
 /* ================================================================ shared: the height chart */
 // Daily mean height (perigee + apogee) / 2 over a span; each manoeuvre as a labelled step (the biggest `labels` of them
 // get their size written), the last 30 days shaded on the short spans.
-function heightChart(doc, { span = "life", labels = 5, now, compact = false } = {}) {
+function heightChart(doc, { span = "life", labels = 5, now, compact = false, height = null } = {}) {
   const D = doc.days, n = D.day.length;
-  const W = compact ? 320 : 720, H = compact ? 112 : 210, L = 58, R = 12, T = 6, B = 22;
+  const W = compact ? 320 : 720, H = height || (compact ? 112 : 210), L = 58, R = 12, T = 6, B = 22;   // height: taller to fill a panel
   const t = D.day.map((d) => Date.parse(d + "T12:00:00Z"));
   const end = Math.max(now || 0, n ? t[n - 1] : Date.now());   // the last day is always inside the plot
   const from = span === "year" ? end - 365 * DAY : span === "five" ? end - 5 * 365 * DAY : (n ? t[0] : end - DAY);
@@ -934,8 +1021,20 @@ async function mountHistory(root) {
     const chartBox = h("div", { class: "x-oc-hchart" });
     // on a narrow screen the small layout, so its text stays readable (owner, 19 Dec 2026); redrawn when that changes
     let small = null;
-    const paintChart = () => { small = chartBox.clientWidth < 560; chartBox.replaceChildren(heightFigure(doc, { span, labels: small ? 3 : 5, now: NOW, compact: small })); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === span))); };
-    const seg = h("div", { class: "x-oc-seg", role: "group", "aria-label": "Time span" }, ...spanBtns.map(([k, t]) => h("button", { type: "button", "data-s": k, "aria-pressed": String(k === span), onclick: () => { span = k; paintChart(); paintShells(); } }, t)));
+    let chartH = null;   // side by side, the chart grows to fill its panel to the height of "Where it flies" (owner, 19 Dec 2026: no empty space)
+    const paintChart = () => { small = chartBox.clientWidth < 560; chartBox.replaceChildren(heightFigure(doc, { span, labels: small ? 3 : 5, now: NOW, compact: small, height: small ? null : chartH })); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === span))); };
+    const seg = h("div", { class: "x-oc-seg", role: "group", "aria-label": "Time span" }, ...spanBtns.map(([k, t]) => h("button", { type: "button", "data-s": k, "aria-pressed": String(k === span), onclick: () => { span = k; paintChart(); paintShells(); fitChart(); } }, t)));
+    // the height a panel's content needs (its stretched box may be taller)
+    const need = (sec) => { const last = sec.lastElementChild, cs = getComputedStyle(sec); return last.getBoundingClientRect().bottom - sec.getBoundingClientRect().top + parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth); };
+    function fitChart() {
+      const cSec = chartBox.closest(".x-oc-hsec"), sSec = shellsBox.closest(".x-oc-hsec"), svg = chartBox.querySelector("svg");
+      const side = sSec && cSec.getBoundingClientRect().top === sSec.getBoundingClientRect().top;
+      if (!side || small || !svg) { if (chartH !== null) { chartH = null; paintChart(); } return; }
+      const vb = svg.viewBox.baseVal, px = svg.getBoundingClientRect().width;
+      const want = Math.max(210, Math.min(520, vb.height + (need(sSec) - need(cSec)) * vb.width / px));
+      if (Math.abs(want - vb.height) < 0.5) return;
+      chartH = want; paintChart();
+    }
     // Where it flies: its slider runs over the chart's span and goes back to "Now" when the span changes. No "before"
     // line (owner, 19 Dec 2026): before/after are single readings that can disagree with the step size (#202); the
     // slider shows any day's height instead.
@@ -966,12 +1065,15 @@ async function mountHistory(root) {
       h("div", { class: "x-oc-hrow" },
         h("section", { class: "x-oc-hsec x-oc-hsec-chart" }, h("div", { class: "x-oc-hsh" }, h("h3", { text: "Height over its life" }), seg), chartBox,
           h("p", { class: "x-oc-note", text: "Each day's mean height ((perigee + apogee) / 2); each upright step is a likely manoeuvre, the five biggest labelled. Manoeuvres are found from 2004 onwards." })),
-        hNow !== null ? h("section", { class: "x-oc-hsec x-oc-hsec-shells" }, h("h3", { text: "Where it flies" }), h("p", { class: "x-oc-flies", text: shellsSentence(hNow, refs, id === 25544) }), shellsBox) : null),
+        hNow !== null ? h("section", { class: "x-oc-hsec x-oc-hsec-shells" }, h("h3", { text: "Where it flies" }), shellsBox) : null),
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Its manoeuvres" }), listBox),
       h("section", { class: "x-oc-hsec" }, h("h3", { text: "Close passes involving it" }), cpBox),
       h("div", { class: "x-oc-links" }, h("a", { class: "x-oc-link", href: `/sat_visualisation#v=1&sat=${id}`, text: "Show in the tracker" }), h("a", { class: "x-oc-link", href: `/satellite/${id}`, text: "Its own page" })));
-    paintChart(); paintShells(); paintList();
-    new ResizeObserver(() => { if ((chartBox.clientWidth < 560) !== small) paintChart(); }).observe(chartBox);
+    paintChart(); paintShells(); paintList(); fitChart();
+    // refit for a real change of width only: not for a scrollbar coming and going as the chart's own height changes,
+    // which would otherwise redraw it over and over
+    let fitW = null;
+    new ResizeObserver(() => { if ((chartBox.clientWidth < 560) !== small) paintChart(); if (fitW === null || Math.abs(chartBox.clientWidth - fitW) > 24) { fitW = chartBox.clientWidth; fitChart(); } }).observe(chartBox);
     const head = main.querySelector(".x-oc-hhead");   // land on the history, not the picker (owner, 18 Dec 2026)
     head.scrollIntoView({ block: "start", behavior: "instant" }); head.focus({ preventScroll: true });
     live.textContent = `${name}: orbit history`;

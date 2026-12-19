@@ -77,6 +77,25 @@ so the satellite's line never leaves the view; a day with no reading holds the l
 manoeuvre card keeps a simpler drawing (named lines and tooltips, no slider). The "before" line stays out (#202);
 matching a satellite to its own constellation's typical height is left to #201.
 
+Note, later on 19 Dec 2026 (owner, on the first build: "weird captions" while clicking through; stops "only take you
+through 15%"; the Starlink label "moves ... like it's tracking"): the drawing has three label places that never meet.
+The busy heights' short names sit, muted, beyond the left ends of their lines ("ISS", "Starlink"; the tooltip says
+"Typical Starlink height"; neighbours closer than a label share one, "ISS · Starlink", else only the one nearest the
+middle of the range is drawn), placed from
+the span's range alone, so they never move with the slider. The scale takes one even step, the smallest with room for
+every label, all labelled on the right. The satellite's height sits next to its dot and dodges. Scale and busy-height
+lines break under the satellite's label. The sentence above describes the day shown ("On 2 Jul 2026 it flew at 520 km,
+..."; "Flies at ..." at Now). Previous / Next now step through stops in date order: the day after each manoeuvre, the
+middle of each gradual change, and steady spells, where the daily mean height stays within ±2 km of the middle of its
+band for at least 7 days (readings at most 5 days apart; `STABLE_*` in `orbit_changes.js`), one stop at the middle,
+or one per 30% of the span for a longer spell. The middle, not the start, because the start is the day after the
+manoeuvre that began it, which is already a stop. On the sample no two stops are more than 30% of the span apart. The
+shells fill the width the labels leave (about 70 to 85% of the drawing, owner: "closer to 2/3", no empty space), with
+a flatter Earth so its surface always spans the drawing. Side by side on a laptop, the height chart grows to fill its
+panel to the height of "Where it flies", so neither panel has empty space at its foot. Both panels, and the card's drawing, keep one height at each screen
+width whatever the satellite, span or day (owner): the sentence takes two lines, the key one line (an absent row is
+kept, unseen), the readout two lines and the buttons' row a fixed height.
+
 ## Decision
 - Option A. Each satellite with a likely manoeuvre in the chosen window is a dot where it is at page load with a trail
   behind it along its track: length from the size of the change (2 to 12 minutes of track, log scale, 50 m to 200 km),

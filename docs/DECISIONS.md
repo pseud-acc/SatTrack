@@ -2364,7 +2364,8 @@ the change and whose opacity shows its age. "How long ago" counts from the file'
 fetches one satellite's history when opened, at `/events/orbit-history/<id>`. The shells' busy heights are computed
 from the current element sets, not typed in, and drawn only inside the drawn range; every line is named (a key
 takes any name the drawing has no room for), with a tooltip on each, and Orbit history adds a date slider over the
-chart's span with manoeuvre steps, its range covering every height the slider can reach (19 Dec 2026). Pages and menu
+chart's span, its range covering every height the slider can reach; its buttons step through manoeuvres, gradual
+changes and steady spells (within ±2 km for at least 7 days), and the busy heights' names never move (19 Dec 2026). Pages and menu
 entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
 Both height charts shade gradual climbs and descents (owner's pick, 19 Dec 2026, round 3 "E") with faint amber bands,
 details on tap, hover or focus, no text on the chart. The rule runs in the browser on the daily mean heights the
