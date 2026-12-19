@@ -173,8 +173,8 @@
 .st-fp-pic-pass .st-fp-p-a, .st-fp-pic-pass .st-fp-p-b { position: absolute; left: 2px; top: 31px; width: 60px; height: 2px; border-radius: 1px; }
 .st-fp-pic-pass .st-fp-p-a { background: var(--st-payload); transform: rotate(28deg); }
 .st-fp-pic-pass .st-fp-p-b { background: var(--st-debris); transform: rotate(-22deg); }
-.st-fp-pic-trail .st-fp-p-trail { position: absolute; left: 6px; top: 30px; width: 44px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--st-payload)); transform: rotate(-24deg); transform-origin: right center; }
-.st-fp-pic-trail .st-fp-p-head { position: absolute; left: 46px; top: 27px; width: 9px; height: 9px; border-radius: 50%; background: var(--st-payload); }
+.st-fp-pic-trail .st-fp-p-trail { position: absolute; left: 10px; top: 13px; width: 44px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--st-payload)); transform: rotate(-24deg); transform-origin: right center; }
+.st-fp-pic-trail .st-fp-p-head { position: absolute; left: 50px; top: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--st-payload); }
 
 /* "Four ways in": the menu's doors */
 .st-fp-doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--st-3); }
