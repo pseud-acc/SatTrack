@@ -150,6 +150,13 @@ def test_the_home_page_fits_each_width(browser, base_url, width, height):
         state = wait_globe(pg)
         assert state["error"] is None and state["points"] > 0, state
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        # the buttons under the search box fill exactly its width, edge to edge (owner, 19 Dec 2026)
+        row = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+            const s = r('#home-search .st-topsearch-input'), b = [...document.querySelectorAll('.st-fp-actions .btn')].map(e => e.getBoundingClientRect());
+            return {sl: s.left, sr: s.right, bl: Math.min(...b.map(x => x.left)), br: Math.max(...b.map(x => x.right)), n: b.length,
+                    rows: new Set(b.map(x => Math.round(x.top))).size}; }""")
+        assert row["n"] == 2 and abs(row["bl"] - row["sl"]) <= 1 and abs(row["br"] - row["sr"]) <= 1, row
+        assert row["rows"] == (2 if phone else 1), row          # a phone stacks them, each the full width
         # full-bleed hero (owner, 18 Dec 2026): the globe spans the window's width behind the text, and once the
         # opening move ends the Earth sits clear of the text (beside it on desktop, above it on a phone)
         for _ in range(120):
