@@ -18,16 +18,46 @@ from dash import ctx
 from dash.dependencies import Input, Output, State
 
 
+# The Events pages (D-108, owner 19 Dec 2026: "Move to /events/, redirect old"). They began as Explore views, so they
+# lived under /explore/; now under /events/. The old addresses answer with a permanent redirect (moved_to, registered
+# on the server in run_app.py before Dash renders), keeping the rest of the path and the query string; the browser
+# keeps the #hash itself. The pages are still drawn by the Explore layout, under the same view keys.
+EVENT_VIEWS = ("reentries", "close-passes")
+
+
+def _first(rest):
+    return rest.split("/", 1)[0]
+
+
+def moved_to(path, query=""):
+    """The new address for an old /explore/<Events page> address (any sub-path and trailing slash kept, the query
+    string appended), or None for any other path."""
+    if not (path or "").startswith("/explore/") or _first(path[len("/explore/"):]) not in EVENT_VIEWS:
+        return None
+    return "/events/" + path[len("/explore/"):] + (f"?{query}" if query else "")
+
+
+def view_key(pathname):
+    """The Explore layout's view key for a path: "reentries/soon" for /events/reentries/soon, "countries" for
+    /explore/countries, None for /explore itself (the summary) or an /events/ address that is no Events page."""
+    path = (pathname or "").rstrip("/")
+    for prefix in ("/events/", "/explore/"):
+        if path.startswith(prefix):
+            rest = path[len(prefix):]
+            return rest if prefix == "/explore/" or _first(rest) in EVENT_VIEWS else None
+    return None
+
+
 # Callback wrapper function
 def page_for(pathname):
-    """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, explore (the summary
-    and its views), sources, faq, about; anything else is the home page."""
+    """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, explore (the summary,
+    its views and the Events pages under /events/), sources, faq, about; anything else is the home page."""
     path = (pathname or "/").rstrip("/") or "/"
     if path == "/sat_visualisation":
         return "tracker"
     if path == "/passes":
         return "passes"
-    if path == "/explore" or path.startswith("/explore/"):
+    if path == "/explore" or path.startswith("/explore/") or path.startswith("/events/"):
         return "explore"
     if path in ("/sources", "/faq", "/about"):
         return path[1:]
@@ -40,8 +70,9 @@ def section_for(pathname):
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
-        # the dated records are Events; the aggregate page, /explore/reentries, is Explore (owner, 12 Dec 2026)
-        return "events" if path.startswith("/explore/reentries/") or path == "/explore/close-passes" else "explore"
+        # the dated records are Events; the aggregate page, Re-entries in numbers (/events/reentries since D-108), is
+        # in the Explore menu (owner, 12 Dec 2026)
+        return "events" if path.startswith("/events/") and view_key(path) and path != "/events/reentries" else "explore"
     return "data" if page == "sources" else "site" if page in ("faq", "about") else page
 
 

@@ -155,7 +155,7 @@ def test_longitude_is_degrees_east_from_0_to_360(east, expected):
 # ---- the pages ---------------------------------------------------------------------------------------------------
 
 def test_the_overview_is_re_entries_in_numbers_with_a_link_to_each_events_page(client, soon):
-    """Look refresh (owner, 12 Dec 2026: Explore is aggregates, Events is dated records): /explore/reentries is
+    """Look refresh (owner, 12 Dec 2026: Explore is aggregates, Events is dated records): /events/reentries is
     "Re-entries in numbers", and under its opening lines two link cards lead to the two Events pages, each with its
     count: the open forecasts (counted here with pandas) and the last 12 months' re-entries (the sample's dataset)."""
     from tests.app.test_explore_reentries import records
@@ -163,7 +163,7 @@ def test_the_overview_is_re_entries_in_numbers_with_a_link_to_each_events_page(c
     words = visible(html)
     assert "Re-entries in numbers" in words
     cards = dict(re.findall(r'<a class="x-rx-golink" id="(rx-go-[a-z]+)" href="([^"]+)"', html))
-    assert cards == {"rx-go-soon": "/explore/reentries/soon", "rx-go-list": "/explore/reentries/history"}
+    assert cards == {"rx-go-soon": "/events/reentries/soon", "rx-go-list": "/events/reentries/history"}
     assert f"{len(soon)} forecast{'' if len(soon) == 1 else 's'} open, from Space-Track" in words
     assert f"{len(records('reentries_recent')):,} in the last 12 months, on a globe and in a list" in words
 
@@ -184,7 +184,7 @@ def test_no_bar_chart_and_no_dead_buttons_on_the_forecast_pages(client, soon):
                 # opened in a new tab
                 assert 'target="_blank"' in tag and "noopener" in tag, tag
                 continue
-            assert re.fullmatch(r"/explore(/reentries(/soon(/\d+)?|/history)?)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
+            assert re.fullmatch(r"/explore|/events/reentries(/soon(/\d+)?|/history)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
 
 
 def test_an_objects_page_gives_its_latest_forecast_and_every_message(client, latest):
@@ -232,8 +232,8 @@ def test_history_is_the_re_entered_objects_page_under_the_events_tabs(client):
     html = fragment(client, "history")
     tabs = re.findall(r'<a href="([^"]+)"( class="x-fx-on" aria-current="page")?>([^<]+)</a>', html.split("</nav>")[0])
     assert [(href, label, bool(on)) for href, on, label in tabs] == [
-        ("/explore/reentries/soon", "Coming down soon", False), ("/explore/reentries/history", "Re-entered objects", True)]
-    assert 'id="x-fx-to-numbers" href="/explore/reentries"' in html or 'class="x-fx-numlink" id="fx-to-numbers" href="/explore/reentries"' in html
+        ("/events/reentries/soon", "Coming down soon", False), ("/events/reentries/history", "Re-entered objects", True)]
+    assert 'id="x-fx-to-numbers" href="/events/reentries"' in html or 'class="x-fx-numlink" id="fx-to-numbers" href="/events/reentries"' in html
     body = html.split("</nav>", 1)[1]
     assert body.index("Re-entered objects</h1>") < body.index("x-rx-evlede") < body.index('id="rx-about"') < body.index('id="rx-ev2"')
     assert re.search(r'<details class="x-rx-about" id="rx-about">', body)          # folded: no "open"
@@ -251,10 +251,10 @@ def test_history_is_the_re_entered_objects_page_under_the_events_tabs(client):
 
 
 def test_each_address_fetches_its_part(callbacks, soon):
-    for path, cid, part in (("/explore/reentries", "page-explore-reentries", "overview"),
-                            ("/explore/reentries/soon", "page-explore-reentries-soon", "soon"),
-                            ("/explore/reentries/history", "page-explore-reentries-history", "history"),
-                            (f"/explore/reentries/soon/{soon.index[0]}", "page-explore-reentries-forecast", f"soon/{soon.index[0]}")):
+    for path, cid, part in (("/events/reentries", "page-explore-reentries", "overview"),
+                            ("/events/reentries/soon", "page-explore-reentries-soon", "soon"),
+                            ("/events/reentries/history", "page-explore-reentries-history", "history"),
+                            (f"/events/reentries/soon/{soon.index[0]}", "page-explore-reentries-forecast", f"soon/{soon.index[0]}")):
         assert by_id(page(callbacks, path), cid)["props"]["data-st-fragment"] == BASE + part
 
 
@@ -331,7 +331,7 @@ def test_no_forecasts_right_now(client, monkeypatch):
     monkeypatch.setitem(get_app_data()["data"], "forecasts", Forecasts(doc, []))
     html = fragment(client, "soon")
     assert 'id="fx-none"' in html and "No forecasts right now." in visible(html)
-    assert 'href="/explore/reentries/history"' in html and "<button" not in html
+    assert 'href="/events/reentries/history"' in html and "<button" not in html
     # the numbers page's link to the forecasts says there are none open
     assert "0 forecasts open, from Space-Track" in visible(fragment(client, "overview"))
     assert "coming down soon" not in client.get("/explore/fragment/summary").get_data(as_text=True)
@@ -339,13 +339,13 @@ def test_no_forecasts_right_now(client, monkeypatch):
 
 def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypatch):
     """An export without reentry_predictions (or one that cannot be read): the D-075 view at every address under
-    /explore/reentries, no forecast fragments, no line on the card or the home page."""
+    /events/reentries, no forecast fragments, no line on the card or the home page."""
     from app.core.state import get_app_data
     from tests.app.test_explore_reentries import records
     monkeypatch.setitem(get_app_data()["data"], "forecasts", None)
     for part in ("overview", "soon", "history", "soon/38248"):
         fragment(client, part, status=404)
-    for path in ("/explore/reentries", "/explore/reentries/soon", "/explore/reentries/history"):
+    for path in ("/events/reentries", "/events/reentries/soon", "/events/reentries/history"):
         assert by_id(page(callbacks, path), "page-explore-reentries")["props"]["data-st-fragment"] == "/explore/fragment/reentries"
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert "coming down soon" not in summary and "fx-soon" not in summary
@@ -353,7 +353,7 @@ def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypat
     words = " ".join(text(card).split())
     assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months" in words
     assert "forecast" not in words.replace("Forecasts: Space-Track", "").replace("A forecast is a window", "")
-    assert links(card) == ["/explore/reentries"]
+    assert links(card) == ["/events/reentries"]
 
 
 def test_a_dataset_that_cannot_be_read_is_left_out():
@@ -395,7 +395,7 @@ def test_the_satellite_page_section(forecasts, latest):
             w = row["decay_window_minutes"]
             words = f"give or take {round(w / 60)} hours" if w >= 120 else f"give or take {w} minutes"
             assert line == f"Around {when} UTC, {words}"
-        assert f'href="/explore/reentries/soon/{sid}"' in html and "USSPACECOM via Space-Track.org, TIP message" in html
+        assert f'href="/events/reentries/soon/{sid}"' in html and "USSPACECOM via Space-Track.org, TIP message" in html
     assert satellite_section(forecasts, 25544, at) == "" and satellite_section(None, 38248, at) == ""
 
 
@@ -414,5 +414,5 @@ def test_a_satellites_own_page_shows_its_forecast(client, monkeypatch):
     last = max(doc["records"], key=lambda r: r["message_epoch"])
     assert 'id="sat-sec-forecast"' in shown
     assert f"Around {stamp(datetime.fromisoformat(last['predicted_decay_epoch']))} UTC" in shown
-    assert f'href="/explore/reentries/soon/{sid}"' in shown
+    assert f'href="/events/reentries/soon/{sid}"' in shown
     assert shown.index('id="sat-headline"') < shown.index('id="sat-sec-forecast"') < shown.index('id="sat-sec-cite"')

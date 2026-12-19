@@ -93,11 +93,11 @@ def reentry_card(data, at, soon):
         return {"key": "reentries", "pic": "reentry", "kicker": "Re-entries" + (f" · {when}" if when else ""),
                 "figure": soon, "headline": ("object" if soon == 1 else "objects") + " forecast to come down soon",
                 "sub": f"{recent:,} objects came down in the last 12 months.",
-                "go": "See re-entries", "href": "/explore/reentries/soon", "src": src}
+                "go": "See re-entries", "href": "/events/reentries/soon", "src": src}
     return {"key": "reentries", "pic": "reentry", "kicker": "Re-entries" + (f" · {when}" if when else ""),
             "figure": recent, "headline": "objects came down in the last 12 months",
             "sub": "See how, when and where they came back down.",
-            "go": "See re-entries", "href": "/explore/reentries", "src": src}
+            "go": "See re-entries", "href": "/events/reentries", "src": src}
 
 
 def close_pass_card(data, at):
@@ -115,7 +115,7 @@ def close_pass_card(data, at):
             "figure": len(ahead), "headline": f"passes under {_km(summary['threshold_km'])} still to come",
             "sub": f"{n['sat-sat']:,} satellite × satellite, {n['sat-debris']:,} with debris or a rocket body, "
                    f"{n['debris-debris']:,} debris × debris, {span} of SatTrack's latest screen.",
-            "go": "See close passes", "href": "/explore/close-passes",
+            "go": "See close passes", "href": "/events/close-passes",
             "src": ("SatTrack's own screen of Space-Track's public element sets (SGP4), every pair of objects. Public "
                     "orbit data is typically off by 600 m to 3 km in low orbit (NASA Conjunction Assessment Handbook, "
                     "Vol. 2), so this is a screening, not a collision prediction. Orbits: USSPACECOM via Space-Track.org; "
