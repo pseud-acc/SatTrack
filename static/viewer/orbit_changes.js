@@ -184,7 +184,7 @@ function shellsSentence(hNow, refs, isISS) {
 // get their size written), the last 30 days shaded on the short spans.
 function heightChart(doc, { span = "life", labels = 5, now, compact = false } = {}) {
   const D = doc.days, n = D.day.length;
-  const W = compact ? 320 : 720, H = compact ? 120 : 220, L = 46, R = 10, T = 14, B = 22;
+  const W = compact ? 320 : 720, H = compact ? 120 : 220, L = 58, R = 10, T = 14, B = 22;
   const t = D.day.map((d) => Date.parse(d + "T12:00:00Z"));
   const end = now || (n ? t[n - 1] : Date.now());
   const from = span === "year" ? end - 365 * DAY : span === "five" ? end - 5 * 365 * DAY : (n ? t[0] : end - DAY);
@@ -197,9 +197,9 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
   svg.setAttribute("aria-label", `Height from ${fday(new Date(pts[0][0]))} to ${fday(new Date(pts[pts.length - 1][0]))}: between ${n0(y0 + pad)} and ${n0(y1 - pad)} km`);
   if (span !== "life") svg.append(S("rect", { x: x(end - 30 * DAY), y: T, width: x(end) - x(end - 30 * DAY), height: H - T - B, class: "x-oc-recent" }));
   const ystep = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find((s) => (y1 - y0) / s <= 5) || 10000;
-  for (let v = Math.ceil(y0 / ystep) * ystep; v <= y1; v += ystep) { svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "x-oc-grid" })); svg.append(S("text", { x: L - 4, y: y(v) + 3, "text-anchor": "end", class: "x-oc-gridt", text: n0(v) })); }
+  for (let v = Math.ceil(y0 / ystep) * ystep; v <= y1; v += ystep) { svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "x-oc-grid" })); svg.append(S("text", { x: L - 4, y: y(v) + 3, "text-anchor": "end", class: "x-oc-gridt", text: `${n0(v)} km` })); }
   const y0d = new Date(from).getUTCFullYear(), y1d = new Date(end).getUTCFullYear(), every = Math.max(1, Math.ceil((y1d - y0d + 1) / (compact ? 3 : 8)));
-  if (span === "year") { for (let k = 0; k < 12; k += compact ? 4 : 2) { const d = new Date(end - (11 - k) * 30.4 * DAY); const m0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); if (m0 >= from) svg.append(S("text", { x: x(m0), y: H - 6, class: "x-oc-gridt", text: `${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}` })); } }
+  if (span === "year") { for (let k = 0; k < 12; k += compact ? 4 : 2) { const d = new Date(end - (11 - k) * 30.4 * DAY); const m0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); if (m0 >= from) svg.append(S("text", { x: x(m0), y: H - 6, class: "x-oc-gridt", text: `${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` })); } }
   else for (let yr = y0d + 1; yr <= y1d; yr += every) svg.append(S("text", { x: x(Date.UTC(yr, 0, 1)), y: H - 6, "text-anchor": "middle", class: "x-oc-gridt", text: String(yr) }));
   let d = ""; let prev = null;
   for (const [tt, v] of pts) { const gap = prev !== null && tt - prev > 20 * DAY; d += `${d && !gap ? "L" : "M"}${x(tt).toFixed(1)},${y(v).toFixed(1)}`; prev = tt; }
@@ -212,12 +212,23 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
     const xa = x(Date.parse(m.window_end));
     if (taken.every((v) => Math.abs(v - xa) > 60)) { big.add(m); taken.push(xa); }
   }
-  const dotsToo = evs.length <= 40;   // with many steps the dots hide the line: the steps alone show where it moved
-  for (const m of evs) {
-    const te = Date.parse(m.window_end), xa = x(te), ya = y(m.height_before_km), yb = y(m.height_after_km);
-    svg.append(S("line", { x1: xa, x2: xa, y1: ya, y2: yb, class: big.has(m) || dotsToo ? "x-oc-step" : "x-oc-step x-oc-step2" }));
-    if (dotsToo || big.has(m)) svg.append(S("circle", { cx: xa, cy: yb, r: compact ? 2.5 : 3, class: "x-oc-stepdot" }));
-    if (big.has(m)) { const right = xa > W - R - 50; svg.append(S("text", { x: right ? xa - 4 : xa + 4, y: Math.max(T + 8, Math.min(ya, yb) - 3), "text-anchor": right ? "end" : "start", class: "x-oc-stept", text: `${m.height_change_km >= 0 ? "+" : "−"}${kmTxt(m.height_change_km)}` })); }
+  // Steps closer than 4 px merge into one (from the first one's old height to the last one's new height), so a burst
+  // of changes reads as one step, not a block; steps are faint and only the biggest get a dot and their size (the rule
+  // the owner approved for the ISS chart, 18 Dec 2026, and for the card's chart, 19 Dec 2026).
+  const groups = [];
+  for (const m of evs.slice().sort((a, b) => Date.parse(a.window_end) - Date.parse(b.window_end))) {
+    const xa = x(Date.parse(m.window_end)), g = groups[groups.length - 1];
+    if (g && xa - g.x < 4) { g.list.push(m); g.x = xa; } else groups.push({ x: xa, list: [m] });
+  }
+  for (const g of groups) {
+    const first = g.list[0], last = g.list[g.list.length - 1], mark = g.list.find((m) => big.has(m));
+    const ya = y(first.height_before_km), yb = y(last.height_after_km);
+    svg.append(S("line", { x1: g.x, x2: g.x, y1: ya, y2: yb, class: mark ? "x-oc-step" : "x-oc-step x-oc-step2" }));
+    if (mark) {
+      svg.append(S("circle", { cx: g.x, cy: yb, r: compact ? 2.5 : 3, class: "x-oc-stepdot" }));
+      const right = g.x > W - R - 50;
+      svg.append(S("text", { x: right ? g.x - 4 : g.x + 4, y: Math.max(T + 8, Math.min(ya, yb) - 3), "text-anchor": right ? "end" : "start", class: "x-oc-stept", text: `${mark.height_change_km >= 0 ? "+" : "−"}${kmTxt(mark.height_change_km)}` }));
+    }
   }
   return svg;
 }
@@ -291,7 +302,10 @@ async function mountRecent(root) {
 
   // colour groups: space stations white, then the six commonest values, the rest "Other"
   const CAT = [1, 2, 3, 4, 5, 6].map((k) => token(`--st-cat-${k}`, "#56B4E9")), OTHER = token("--st-cat-other", "#5B6B85"), WHITE = token("--st-fg", "#f1f5f9");
-  const SCHEMES = { op: ["Operator", (m) => m.op || "Operator not known"], con: ["Constellation", (m) => m.con || "Not in a constellation"], band: ["Height band", (m) => m.orbit_class] };
+  const BAND_WORDS = { "LEO < 650 km": ["Below 650 km", "flying below 650 km up"], "LEO 650-1000 km": ["650–1,000 km", "flying 650–1,000 km up"],
+    "LEO 1000-2000 km": ["1,000–2,000 km", "flying 1,000–2,000 km up"], MEO: ["Medium orbit", "in medium orbit"], GEO: ["Geostationary", "in geostationary orbit"],
+    HEO: ["Highly elliptical", "in highly elliptical orbits"] };
+  const SCHEMES = { op: ["Operator", (m) => m.op || "Operator not known"], con: ["Constellation", (m) => m.con || "Not in a constellation"], band: ["Height band", (m) => (BAND_WORDS[m.orbit_class] || [m.orbit_class])[0]] };
   function groupsFor(scheme) {
     const f = SCHEMES[scheme][1], count = new Map();
     for (const m of ALL) if (!m.station) count.set(f(m), (count.get(f(m)) || 0) + 1);
@@ -371,7 +385,7 @@ async function mountRecent(root) {
         h("dt", { text: "Launched" }), h("dd", { text: m.launch ? String(m.launch) : "Not known" }),
         h("dt", { text: "Constellation" }), h("dd", { text: m.con || "None" })),
       chartBox,
-      h("p", { class: "x-oc-conf", text: b ? `How sure: in the ${m.orbit_class} band about ${Math.round(b.precision * 100)}% of flagged changes are real manoeuvres; false alarms run at about ${b.false_per_object_year} per satellite per year (measured 2004 onwards, D-092).` : "" }),
+      h("p", { class: "x-oc-conf", text: b ? `How sure: for satellites ${(BAND_WORDS[m.orbit_class] || [0, `in the ${m.orbit_class} band`])[1]}, about ${Math.round(b.precision * 100)}% of flagged changes are real manoeuvres; false alarms run at about ${b.false_per_object_year} per satellite per year (measured 2004 onwards, D-092).` : "" }),
       h("p", { class: "x-oc-note", text: "Estimated from public element sets: we see the orbit before and after, not the engine firing." }),
       h("div", { class: "x-oc-links" },
         h("a", { class: "x-cp-btn", href: `/events/orbit-history/${m.satcat_id}`, text: "See its whole orbit history →" }),

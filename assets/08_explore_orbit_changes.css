@@ -62,7 +62,7 @@
 .x-oc-line { fill: none; stroke: var(--st-payload); stroke-width: 1.6; stroke-linejoin: round; }
 .x-oc-recent { fill: var(--st-hover, rgba(255, 255, 255, .05)); }
 .x-oc-step { stroke: var(--st-fg); stroke-width: 1.6; }
-.x-oc-step2 { stroke-opacity: .55; stroke-width: 1.2; }
+.x-oc-step2 { stroke-opacity: .45; stroke-width: 1; }
 .x-oc-stepdot { fill: var(--st-fg); }
 .x-oc-stept { fill: var(--st-fg); font-size: 10px; font-weight: 600; }
 

@@ -12,6 +12,7 @@ sample file read here, never from the page.
 """
 import gzip
 import json
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -91,7 +92,7 @@ def test_every_filter_changes_the_count_and_shows_a_chip(page, orbit_url, recent
     assert count(page) == len(within(recs, 7))
     # Colour by: the key's groups follow the choice
     page.locator('#oc-drawer fieldset[data-g="scheme"] input[data-k="band"]').check()
-    expect(page.locator(".x-oc-key")).to_contain_text("LEO < 650 km")
+    expect(page.locator(".x-oc-key")).to_contain_text("Below 650 km")   # plain words for the bands (owner, 19 Dec 2026)
     page.locator('#oc-drawer fieldset[data-g="scheme"] input[data-k="op"]').check()
     expect(page.locator(".x-oc-key")).to_contain_text("SpaceX")
     # the drawer's close button, and Escape
@@ -275,3 +276,35 @@ def test_the_chart_and_where_it_flies_panels_share_a_height(page, orbit_url, rec
     b = page.locator(".x-oc-hsec-shells").bounding_box()
     assert abs(a["y"] - b["y"]) < 1 and abs(a["height"] - b["height"]) < 1, (a, b)
     assert not page.errors, page.errors
+
+
+TICKS = """(sel) => [...document.querySelectorAll(sel + ' text.x-oc-gridt')].map((t) => t.textContent)"""
+
+
+def test_height_charts_say_km_and_full_years(page, orbit_url, recent):
+    """Owner, 19 Dec 2026: the height axes carry km, month labels carry the whole year ("Dec 2025", not "Dec 25"),
+    and "How sure" names the band in plain words."""
+    open_recent(page, orbit_url)
+    page.locator(".x-oc-table .x-cp-rowbtn").first.click()
+    expect(page.locator(".x-oc-card .x-oc-chart")).to_be_visible(timeout=TIMEOUT)
+    ticks = page.evaluate(TICKS, ".x-oc-card .x-oc-chart")
+    heights = [t for t in ticks if t.endswith(" km")]
+    months = [t for t in ticks if not t.endswith(" km")]
+    assert heights and all(re.fullmatch(r"[\d,]+ km", t) for t in heights), ticks
+    assert months and all(re.fullmatch(r"[A-Z][a-z]{2} \d{4}", t) for t in months), ticks
+    conf = page.locator(".x-oc-card .x-oc-conf").inner_text()
+    assert conf.startswith("How sure: for satellites ") and "LEO" not in conf and " band " not in conf, conf
+    # the Orbit history tab's charts too, on every span
+    assert not page.errors, page.errors
+    seen = len(page.errors)
+    sid = recent["records"][0]["satcat_id"]
+    page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
+    page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
+    for s in ("life", "five", "year"):
+        page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{s}"]').click()
+        ticks = page.evaluate(TICKS, ".x-oc-hchart")
+        assert [t for t in ticks if t.endswith(" km")], (s, ticks)
+        assert all(t.endswith(" km") or re.fullmatch(r"(\d{4}|[A-Z][a-z]{2} \d{4})", t) for t in ticks), (s, ticks)
+    # leaving the globe page cancels its unfinished globe requests; anything else is a real error
+    errs = [e for e in page.errors[seen:] if not (e.startswith("request failed:") and ("/static/vendor/" in e or "/static/sky/" in e))]
+    assert not errs, errs
