@@ -102,7 +102,9 @@
 .x-oc-hsec > h3, .x-oc-hsh h3 { margin: 0; font-size: 16px; font-weight: var(--st-fw-strong); }
 .x-oc-hsh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .x-oc-hrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-@media (min-width: 900px) { .x-oc-hrow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
+@media (min-width: 900px) { .x-oc-hrow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; } }
+/* the two panels share a height (owner, 19 Dec 2026); the shells picture sits in the middle of whatever is spare */
+.x-oc-hsec-shells .x-oc-shellfig { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .x-oc-flies { margin: 0; font-size: var(--st-fs-sm); }
 .x-oc-hhead { scroll-margin-top: 64px; }
 .x-oc-ev .x-oc-hhead:focus { outline: none; }   /* focus is moved here for screen readers, not drawn */

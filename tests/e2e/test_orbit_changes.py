@@ -263,3 +263,15 @@ def test_browse_more_opens_the_short_lists(page, orbit_url, recent):
     b.click()
     page.wait_for_function(f"() => window.sattrackOrbitChanges.selected === {sid}", timeout=TIMEOUT)
     assert not page.errors, page.errors
+
+
+def test_the_chart_and_where_it_flies_panels_share_a_height(page, orbit_url, recent):
+    """Owner, 19 Dec 2026: on a laptop the height chart and "Where it flies" sit side by side at the same height."""
+    page.set_viewport_size({"width": 1366, "height": 900})
+    sid = recent["records"][0]["satcat_id"]
+    page.goto(orbit_url + f"/explore/orbit-history/{sid}", wait_until="domcontentloaded")
+    page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
+    a = page.locator(".x-oc-hsec-chart").bounding_box()
+    b = page.locator(".x-oc-hsec-shells").bounding_box()
+    assert abs(a["y"] - b["y"]) < 1 and abs(a["height"] - b["height"]) < 1, (a, b)
+    assert not page.errors, page.errors
