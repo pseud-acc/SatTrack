@@ -423,7 +423,7 @@ def test_the_grid_loads_only_when_the_list_opens(page, base_url):
     """Owner, 18 Dec 2026: the grid's script only on the tracker, not on every page. The home page and the Events
     page don't fetch it; the tracker fetches it only when the List tab opens; moving between pages (no reload) and
     back still shows the list, and the CSP blocks nothing."""
-    for path in ("/", "/explore/reentries"):
+    for path in ("/", "/events/reentries"):
         page.goto(base_url + path, wait_until="networkidle")
         assert page.evaluate(GRID_REQUESTS) == 0 and page.evaluate("typeof window.dash_ag_grid") == "undefined"
         assert page.locator("meta[name='st-grid-script']").count() == 1

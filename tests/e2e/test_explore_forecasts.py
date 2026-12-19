@@ -12,7 +12,7 @@ ON = re.compile(r"\bx-fx-on\b")
 
 
 def open_part(page, base_url, part="/soon"):
-    page.goto(base_url + "/explore/reentries" + part, wait_until="domcontentloaded")
+    page.goto(base_url + "/events/reentries" + part, wait_until="domcontentloaded")
     expect(page.locator(".x-fx-tabs")).to_be_visible(timeout=TIMEOUT)
 
 
@@ -22,12 +22,12 @@ def test_the_tabs_lead_to_each_part(page, base_url):
     expect(page.locator(".x-fx-tabs a[aria-current=page]")).to_have_text("Coming down soon")
     expect(page.locator(".x-ptitle")).to_contain_text("forecasts", timeout=TIMEOUT)
     page.locator(".x-fx-tabs").get_by_role("link", name="Re-entered objects").click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries/history$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events/reentries/history$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
     expect(page.locator(".x-fx-tabs a[aria-current=page]")).to_have_text("Re-entered objects")
     page.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=60_000)
     page.locator("#fx-to-numbers").click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events/reentries$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     # leaving the globe page cancels what Cesium was still fetching (its worker chunks load lazily): not a failure of
     # the app, as in test_selection.py's page-link test
@@ -35,14 +35,30 @@ def test_the_tabs_lead_to_each_part(page, base_url):
 
 
 def test_the_numbers_pages_links_open_both_events_pages(page, base_url):
-    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
     page.locator("#rx-go-soon").click()
     expect(page.locator("#fx-timeline")).to_be_visible(timeout=TIMEOUT)
-    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
     page.locator("#rx-go-list").click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries/history$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events/reentries/history$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
     assert page.errors == []
+
+
+def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_url):
+    """D-108: the Events pages moved from /explore/ to /events/. A shared old link answers with a permanent redirect
+    (the server keeps the sub-path and the query string; the browser keeps the #hash) and the page draws."""
+    response = page.goto(base_url + "/explore/reentries/history?from=share#top", wait_until="domcontentloaded")
+    assert response.request.redirected_from is not None
+    assert response.request.redirected_from.redirected_to.url.endswith("/events/reentries/history?from=share")
+    assert (response.request.redirected_from.response().status, page.url) == (
+        301, base_url + "/events/reentries/history?from=share#top")
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
+    expect(page.locator("#nav-events .nav-link.active, #nav-events .dropdown-toggle.active")).to_have_count(1)
+    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    assert page.url == base_url + "/events/reentries"
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
+    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
 
 
 def shown_object(page):
@@ -116,7 +132,7 @@ def test_an_objects_page_opens_from_the_table_and_leads_back(page, base_url):
     link = page.locator("#fx-every a").first
     name = link.inner_text()
     link.click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries/soon/\d+$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events/reentries/soon/\d+$"), timeout=TIMEOUT)
     expect(page.locator("#fx-name")).to_contain_text(name, timeout=TIMEOUT)
     expect(page.locator("#fx-messages tbody tr").first).to_be_visible()
     expect(page.locator(".x-fx-funnel.x-wide")).to_be_visible()
@@ -138,7 +154,7 @@ def test_explore_and_home_lead_to_the_section(page, base_url):
     home_globe_ready(page)
     expect(card).to_contain_text("forecast to come down soon", timeout=TIMEOUT)
     card.locator(".st-fp-go").click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries/soon$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
     expect(page.locator("#fx-timeline")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
@@ -146,10 +162,10 @@ def test_explore_and_home_lead_to_the_section(page, base_url):
 def test_every_part_fits_a_phone(browser, base_url):
     pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     for part in ("", "/soon", "/history"):
-        pg.goto(base_url + "/explore/reentries" + part, wait_until="domcontentloaded")
+        pg.goto(base_url + "/events/reentries" + part, wait_until="domcontentloaded")
         expect(pg.locator(".x-ptitle")).to_be_visible(timeout=TIMEOUT)
         assert pg.evaluate("document.documentElement.scrollWidth") <= 390, part
-    pg.goto(base_url + "/explore/reentries/soon", wait_until="domcontentloaded")
+    pg.goto(base_url + "/events/reentries/soon", wait_until="domcontentloaded")
     row = pg.locator("#fx-timeline button.x-fx-row").nth(1)
     expect(row).to_be_visible(timeout=TIMEOUT)
     assert row.bounding_box()["height"] >= 40                 # finger-sized

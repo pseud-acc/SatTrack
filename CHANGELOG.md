@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.10.1] - 2026-12-19
+
+The Events pages have their own addresses.
+
+### Changed
+
+- The Events pages moved from /explore/ to /events/ (D-108): /explore/reentries is now /events/reentries (with
+  /soon, /soon/<SATCAT number> and /history under it) and /explore/close-passes is now /events/close-passes. Old links
+  and bookmarks still work: the old addresses redirect permanently (301) to the new ones, keeping the rest of the
+  address, the query and the #hash. The menus, home cards, Explore links, FAQ and sitemap use the new addresses.
+
 ## [2.10.0] - 2026-12-18
 
 A new front page: the live globe beside a plain headline, with what is happening right now.

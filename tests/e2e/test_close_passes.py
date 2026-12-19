@@ -37,7 +37,7 @@ def passes():
 
 
 def open_page(page, base_url):
-    page.goto(base_url + "/explore/close-passes", wait_until="domcontentloaded")
+    page.goto(base_url + "/events/close-passes", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle")).to_have_text("Close passes", timeout=TIMEOUT)
     page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
 
@@ -53,6 +53,17 @@ def drawer_box(page, group, key):
 def test_the_sample_has_every_pair_group(passes):
     df, _, _ = passes
     assert set(df.g) == {"sat-sat", "sat-deb", "deb-deb"}   # the table's three sections all have rows to show
+
+
+def test_the_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_url):
+    """D-108: Close passes moved from /explore/close-passes to /events/close-passes. A shared old link answers with a
+    permanent redirect (the query string kept by the server, the #hash by the browser) and the page works."""
+    response = page.goto(base_url + "/explore/close-passes?from=share#cp", wait_until="domcontentloaded")
+    assert response.request.redirected_from.response().status == 301
+    assert page.url == base_url + "/events/close-passes?from=share#cp"
+    expect(page.locator(".x-ptitle")).to_have_text("Close passes", timeout=TIMEOUT)
+    page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
+    assert page.errors == []
 
 
 def test_the_drawer_filters_drive_the_band_and_the_table(page, base_url, passes):
@@ -189,7 +200,7 @@ def test_the_page_fits_a_phone(browser, base_url):
     ctx = browser.new_context(viewport={"width": 360, "height": 780}, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     try:
-        pg.goto(base_url + "/explore/close-passes", wait_until="domcontentloaded")
+        pg.goto(base_url + "/events/close-passes", wait_until="domcontentloaded")
         pg.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
         assert pg.evaluate("document.documentElement.scrollWidth") <= 361
         box = lambda s: pg.locator(s).bounding_box()

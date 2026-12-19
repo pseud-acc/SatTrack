@@ -4,10 +4,10 @@ The data is the `reentry_predictions` dataset (D-076): Space-Track's TIP message
 object forecast in the last 10 days. Forecasts(doc, objects) groups them by object at start-up; the pages are drawn
 per request, because what they say depends on the time ("in 6 h", "due", "came down"):
 
-    /explore/reentries               overview: Coming down soon | History
-    /explore/reentries/soon          every forecast: the map, the timeline, the table, the objects that just came down
-    /explore/reentries/soon/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
-    /explore/reentries/history       the D-075 view (app/core/explore_reentries.py), unchanged
+    /events/reentries               overview: Coming down soon | History
+    /events/reentries/soon          every forecast: the map, the timeline, the table, the objects that just came down
+    /events/reentries/soon/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
+    /events/reentries/history       the D-075 view (app/core/explore_reentries.py), unchanged
 
 Rules, each from the first real messages (5 Dec 2026, 157 messages of 42 objects; D-077):
 - Came down: the object's latest message was generated after its own predicted time (Space-Track's example and every
@@ -34,7 +34,7 @@ from app.core.explore_reentries import MH, MW, SOUTH, _land, proj
 
 esc = html.escape
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-BASE = "/explore/reentries"
+BASE = "/events/reentries"
 TYPE = {"PAYLOAD": "p", "ROCKET BODY": "r", "DEBRIS": "d"}          # Space-Track's object type -> colour class
 TYPE_NAME = {"p": "Payload", "r": "Rocket body", "d": "Debris", "u": "Type not given"}
 NARROW_MINUTES = 45        # under this the window is about half an orbit: the path is drawn at full strength
@@ -647,7 +647,7 @@ def render_unknown(F):
 
 # ---------------------------------------------------------------- the fragments and the satellite page's line
 def fragment(F, sub, history_html, history, at=None, numbers_html=None, list_html=None):
-    """The view for /explore/reentries/<sub>, prefixed; None for an address that is not one. history_html: the D-075
+    """The view for /events/reentries/<sub>, prefixed; None for an address that is not one. history_html: the D-075
     view as drawn at start-up (already prefixed); history: history_figures()."""
     from app.core.explore_reentries import CRUMBS
     from app.core.explore_render import _prefix
