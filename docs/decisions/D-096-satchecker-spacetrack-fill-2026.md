@@ -1,6 +1,7 @@
 # D-096 Fill 2026's orbit history with Space-Track's element sets as kept by the IAU CPS SatChecker, until Space-Track's 2026 yearly file arrives
 
-**Status:** Accepted (owner decided, 14 Dec 2026); supersedes D-095's CelesTrak fill (owner, 16 Dec 2026) · **Date:** 2026-12-14 · **PRs:** #180
+**Status:** Accepted (owner decided, 14 Dec 2026); supersedes D-095's CelesTrak fill (owner, 16 Dec 2026); scope
+widened to objects that came down in 2026 by [D-104](D-104-orbit-history-reentered-objects.md) (owner, 17 Dec 2026) · **Date:** 2026-12-14 · **PRs:** #180
 **Component:** the orbit history store (D-087): a new prefix `orbit_history/satchecker_spacetrack/` and its reader
 precedence, `pipeline/scripts/backfill_satchecker_2026.py` (logic in
 `sattrack_ingest/satchecker_fill.py`) · **Tier:** full (a recorded exception to "data only from its original

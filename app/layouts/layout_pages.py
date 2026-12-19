@@ -80,7 +80,7 @@ def create_explore_layout(view_key=None):
             page_id = "page-explore-reentries" + {"": "", "soon": "-soon", "history": "-history"}.get(part, "-forecast")
             return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id=page_id,
                             **{"data-st-fragment": f"/explore/fragment/reentries/{part or 'overview'}"})
-    key = view_key if view_key in drawn and view_key not in ("quick", "faq") else ("summary" if view_key not in VIEWS else None)
+    key = view_key if view_key in drawn and view_key != "faq" else ("summary" if view_key not in VIEWS else None)
     if key in drawn:
         return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host",
                         id="page-explore" if key == "summary" else f"page-explore-{key}",

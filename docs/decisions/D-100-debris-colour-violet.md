@@ -52,7 +52,9 @@ This PR:
 - updates `test_data_colours_are_d017s` and adds a test that re-entered took pink;
 - marks D-075's re-entered colour as superseded in the token comment;
 - marks D-017 as superseded for debris by this record;
-- takes the next patch version (2.5.2).
+- folds the close-pass page's own `--st-cp-debris` (the same violet, added while this PR was open) into
+  `--st-debris`, as that token's comment planned; nothing changes on screen there;
+- takes the next patch version (2.10.3 when updated to main on 19 Dec 2026; first written as 2.5.2).
 
 The D-044 tables still list pink for debris. They record that decision as it was made and are not rewritten; this
 record supersedes the colour.

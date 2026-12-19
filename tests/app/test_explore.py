@@ -1,4 +1,4 @@
-"""The Explore views, the home page's quick links and the questions and answers (D-059, 29 Nov redesign), on the
+"""The Explore views and the questions and answers (D-059, 29 Nov redesign), on the
 sample data.
 
 Scope: the figures the views draw (app/core/explore_data.py) against plain pandas over the sample's datasets; the
@@ -192,7 +192,7 @@ def test_no_details_means_no_views(agg):
 
 # ---- the fragments ------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("view", VIEWS + ["faq", "quick"])
+@pytest.mark.parametrize("view", VIEWS + ["faq"])
 def test_every_view_is_served(client, view):
     text = fragment(client, view)
     assert 'class="x-frame"' in text
@@ -201,10 +201,11 @@ def test_every_view_is_served(client, view):
 
 def test_unknown_view_is_not_found(client):
     assert client.get("/explore/fragment/nothing").status_code == 404
+    assert client.get("/explore/fragment/quick").status_code == 404   # the old home quick links (gone, D-103)
     assert client.get("/explore/fragment/junk-mockup").status_code == 404
 
 
-@pytest.mark.parametrize("view", VIEWS + ["faq", "quick"])
+@pytest.mark.parametrize("view", VIEWS + ["faq"])
 def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
     """Internal links go to a page the router knows or a view that is drawn; a tracker link sets only filters the
     panel offers (a value the panel does not offer would open the tracker unfiltered: a dead link); outside links are
@@ -299,7 +300,7 @@ def test_a_thin_catalogue_falls_back_instead_of_failing(capsys):
     assert draw_explore(objects[:1], details) == {}
     assert "showing the plain tables instead" in capsys.readouterr().out
     assert draw_explore(objects, None) == {}
-    assert set(draw_explore(objects, details)) == set(VIEWS + ["faq", "quick"])
+    assert set(draw_explore(objects, details)) == set(VIEWS + ["faq"])
 
 
 # ---- questions and answers ------------------------------------------------------------------------------------------

@@ -299,10 +299,15 @@ def test_each_visible_control_changes_the_view_as_asked(page, base_url, t_ref, c
     assert page.errors == []
 
 
-# ---- the List View's download (roadmap 5.5, D-063) ----------------------------------------------------------------
+# ---- the List tab's download (roadmap 5.5, D-063; the export sheet since roadmap 2.4, D-105) -------------------------
 
-LIST_FORM_CONTROLS = """() => [...document.querySelectorAll('#tab-list-body form button, #tab-list-body form input')]
-    .filter(e => e.type !== 'hidden' && e.getBoundingClientRect().width > 0).map(e => e.id)"""
+# The List tab's own controls a visitor can operate outside the grid's cells, by id (or data-seg:data-v for the
+# sheet's choices). Each is checked in tests/e2e/test_list_grid.py; a new one without a check there fails here.
+LIST_CONTROLS = """() => [...document.querySelectorAll('#tab-list-body button, #tab-list-body input')]
+    .filter(e => e.type !== 'hidden' && e.getBoundingClientRect().width > 0 && !e.closest('#satellite-list'))
+    .map(e => e.id || `${e.dataset.seg}:${e.dataset.v}`)"""
+TOOLBAR = ["list-search", "list-export-open", "list-more"]
+SHEET = ["list-sheet-close", "rows:filtered", "rows:all", "cols:shown", "cols:all", "list-download"]
 
 
 def asked_ids(df, s):
@@ -314,10 +319,10 @@ def asked_ids(df, s):
 
 
 def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
-    """The download control works in production: with Space junk mode on and LEO switched off, pressing "Download CSV"
-    in the List View saves a dated CSV whose rows are exactly the objects those filters ask for (the number the
-    control itself announces), with the data contract's field names, readable by pandas with comment="#", and with
-    the citation and the conjunction caution in it. The page stays where it was, with no errors."""
+    """The download works in production: with Space junk mode on and LEO switched off, the export sheet's "Whole list"
+    and "Every field" save a dated CSV whose rows are exactly the objects those filters ask for (the number the sheet
+    itself announces), with the data contract's field names, readable by pandas with comment="#", and with the
+    citation and the conjunction caution in it. The page stays where it was, with no errors."""
     df = objects()
     open_tracker(page, base_url)
     open_sections(page)
@@ -328,12 +333,16 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     wanted = asked_ids(df, state)
     assert 0 < len(wanted) < len(df) and len(wanted) == asked_for(df, state)
     page.get_by_role("tab", name="List", exact=True).click()
-    expect(page.locator("#list-download-note")).to_contain_text(f"{len(wanted):,} objects matching the filters",
-                                                               timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=CHANGE_TIMEOUT)
+    page.locator("#list-export-open").click()
+    page.locator('#list-sheet [data-seg="rows"][data-v="all"]').click()
+    page.locator('#list-sheet [data-seg="cols"][data-v="all"]').click()
+    expect(page.locator("#list-rows-all-n")).to_have_text(f"{len(wanted):,} rows", timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#list-download-label")).to_contain_text(f"{len(wanted):,} rows", timeout=CHANGE_TIMEOUT)
     with page.expect_download(timeout=CHANGE_TIMEOUT) as started:
-        page.get_by_role("button", name="Download CSV").click()
+        page.locator("#list-download").click()
     download = started.value
-    assert re.fullmatch(r"sattrack-objects-\d{4}-\d{2}-\d{2}\.csv", download.suggested_filename)
+    assert re.fullmatch(r"sattrack-objects-\d{4}-\d{2}-\d{2}-\d{4}utc\.csv", download.suggested_filename)
     body = Path(download.path()).read_bytes()
     got = pd.read_csv(io.BytesIO(body), comment="#")
     assert got["satcat_id"].tolist() == wanted
@@ -350,18 +359,90 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     assert "CelesTrak (Dr T.S. Kelso)" in notes
     assert "Public element sets must not be used for conjunction (collision) assessment." in notes
     # the page is still the tracker's list, and nothing failed
-    expect(page.locator("#satellite-list tbody tr:has(td)").first).to_be_visible()
+    expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible()
     assert page.url.startswith(base_url + "/sat_visualisation")
     # Chromium reports a form post that turns into a download as an aborted navigation: that one entry is the
     # download itself, which arrived whole (checked above). Nothing else may fail.
     assert [e for e in page.errors if e != f"request failed: {base_url}/download/objects.csv"] == []
 
 
-def test_the_list_offers_one_download_and_no_other_export(page, base_url):
-    """The table's own "Export" button (display labels, no sources) is gone, so the list has one way to download; a
-    new form control in the list tab without a check above fails here."""
+def test_the_lists_controls_are_all_checked_and_there_is_no_other_export(page, base_url):
+    """The DataTable's own "Export" button is gone, so the list has one way to download; every control the List tab
+    shows (its header, and the export sheet once open) is one tests/e2e/test_list_grid.py checks."""
     open_tracker(page, base_url)
     page.get_by_role("tab", name="List", exact=True).click()
-    expect(page.locator("#list-download")).to_be_visible(timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#list-export-open")).to_be_visible(timeout=CHANGE_TIMEOUT)
     assert page.locator("#tab-list-body button.export").count() == 0
-    assert page.evaluate(LIST_FORM_CONTROLS) == ["list-download"]
+    assert page.locator("#tab-list-body form").count() == 1
+    assert page.evaluate(LIST_CONTROLS) == TOOLBAR
+    page.locator("#list-export-open").click()
+    expect(page.locator("#list-sheet")).to_be_visible()
+    assert page.evaluate(LIST_CONTROLS) == TOOLBAR + SHEET
+
+
+# ---- the home page's links into the tracker and Events (D-103; owner, 17 Dec 2026) --------------------------------
+
+def home_tile_groups(df):
+    """{tile key: satcat_ids the tracker opens on for it}: working payloads (the tracker's opening filter) in each group
+    the home page's "Explore by kind" tiles name, worked out with plain pandas from the groups the data holds."""
+    w = df[(df["object_type"] == "PAYLOAD") & (df["operational_status"] == "Active")]
+    has = lambda labels: w["mission_category_labels"].map(lambda ls: ls is not None and bool(set(ls) & set(labels)))
+    groups = {"stations": w[w["flag_space_station"] == 1]}
+    sizes = w["satellite_constellation_name"].dropna().value_counts()
+    if len(sizes):
+        groups["constellation"] = w[w["satellite_constellation_name"] == sizes.index[0]]
+    for key, labels in {"navigation": ["Navigation"],
+                        "weather": ["Meteorology (imaging)", "Meteorology (radio occultation)"],
+                        "imaging": ["Imaging (optical)", "Imaging (radar)"],
+                        "science": ["Scientific studies", "Earth observing science", "Astronomy"]}.items():
+        groups[key] = w[has(labels)]
+    return {k: set(int(i) for i in g["satcat_id"]) for k, g in groups.items() if len(g)}
+
+
+def resources_quiet(page, quiet_ms=1500, timeout_s=60):
+    """No new resource request for `quiet_ms`, so leaving the page aborts none (the page fixture counts those)."""
+    count, since = -1, 0
+    for _ in range(timeout_s * 10):
+        n = page.evaluate("performance.getEntriesByType('resource').length")
+        count, since = (n, 0) if n != count else (count, since + 100)
+        if since >= quiet_ms:
+            return
+        page.wait_for_timeout(100)
+
+
+def test_each_home_tile_opens_the_tracker_filtered_to_its_group(page, base_url):
+    """Every "Explore by kind" tile offered in production lands on the tracker showing exactly its group: no tile
+    leads to an unfiltered or empty tracker, and no group the data holds is missing a tile."""
+    from test_home import globe_settled
+    expected = home_tile_groups(objects())
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    expect(page.locator("#home-kinds a.st-fp-tile").first).to_be_visible(timeout=CHANGE_TIMEOUT)
+    offered = page.evaluate("() => [...document.querySelectorAll('#home-kinds a.st-fp-tile')].map(a => a.id)")
+    assert sorted(i.removeprefix("home-tile-") for i in offered) == sorted(expected), offered
+    globe_settled(page)
+    for tile in offered:
+        key = tile.removeprefix("home-tile-")
+        page.goto(base_url + "/", wait_until="domcontentloaded")
+        globe_settled(page)
+        page.locator(f"#{tile}").click()
+        expect(page).to_have_url(re.compile(r"/sat_visualisation\?."), timeout=CHANGE_TIMEOUT)
+        wait_until(page, "() => !!(window.sattrackViewer && window.sattrackViewer.ready)")
+        settle(page, "() => window.sattrackViewer.shownCount + window.sattrackViewer.hiddenFailed")
+        assert shown(page) == len(expected[key]), f"{tile}: the tracker shows {shown(page)}, the group has {len(expected[key])}"
+        resources_quiet(page)   # the tracker fetches Cesium workers lazily: leaving mid-fetch would abort them
+    assert page.errors == []
+
+
+def test_see_todays_events_opens_an_events_page(page, base_url):
+    """"See today's events" is not a dead control: in production it opens the Events menu's first page (Close passes
+    once its dataset and page exist, else Re-entries), and that page draws its content."""
+    from test_home import globe_settled
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    globe_settled(page)
+    resources_quiet(page)   # leaving the home globe mid-request aborts it, which the page fixture counts
+    page.locator("#home-events").click()
+    expect(page).to_have_url(re.compile(r"/explore/(reentries|close-passes)$"), timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#page-content h1").first).to_be_visible(timeout=CHANGE_TIMEOUT)
+    assert page.locator("#page-content").inner_text().strip() != ""
+    assert "404" not in page.title()
+    assert page.errors == []

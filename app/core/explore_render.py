@@ -433,9 +433,6 @@ def render(A, topo):
         return text
 
 
-    # ---- home: quick links as cards
-    GICON = {"Space stations": "Spaceship", "Space telescopes": "Astronomy", "Constellations": "Communications", "Navigation systems": "Navigation"}
-
     # ---- rockets: a line-up sized by objects still in orbit (area in proportion)
     STYLE = {"Falcon": "fairing", "Chang Zheng": "boost2", "Kosmos": "plain", "Delta": "strap", "Proton": "flare", "Tsiklon": "plain",
              "Soyuz": "cone", "Ariane": "boost2tall", "Atlas": "fairing strap", "Titan": "boost2tall", "Zenit": "plain"}
@@ -845,18 +842,8 @@ def render(A, topo):
                                          n(RX["how_all"].get(k, 0)), RX["interp"].get(k, (k, ""))[0]) for k in ("R", "L", "D")]) if RX else "")
                .replace("@@OPS@@", trio([(ticon(k), n(own_by.get(k, 0)), TNAME[k].split(" and ")[0]) for k in ("com", "civ", "def", "aca")], "four")))
 
-    QL = []
-    _sat = lambda sid, label: f'<a class="chip" href="{TR}#v=1&amp;sat={sid}">{label}</a>' if sid in A["present"] else ""
-    _grp = lambda key, name, label=None: (f'<a class="chip" href="{flt(**{key: name})}">{label or name}</a>'
-                                          if any(x["name"] == name for x in A["constellations" if key == "constellation" else "systems"]) else "")
-    for g, body in (("Space stations", _sat(25544, "ISS") + _sat(48274, "Tiangong")), ("Space telescopes", _sat(20580, "Hubble") + _sat(25867, "Chandra")),
-                    ("Constellations", _grp("constellation", "Starlink") + _grp("constellation", "OneWeb")),
-                    ("Navigation systems", _grp("system", "GPS") + _grp("system", "Galileo"))):
-        if body:
-            QL.append(f'<div class="qcard"><div class="qc-head">{icon(GICON[g])}<span>{g}</span></div><div class="qchips">{body}</div></div>')
-    quick = '<div class="frame"><div class="qcards">' + "".join(QL) + "</div></div>" if QL else ""
     views = {"summary": summary, "countries": countries, "launches": launches, "orbits": orbits, "missions": missions,
-             "constellations": constellations, "operators": operators, "quick": quick, "systems": systems, "junk": junkpage}
+             "constellations": constellations, "operators": operators, "systems": systems, "junk": junkpage}
     if RX:
         from app.core.explore_reentries import render as render_reentries
         views["reentries"] = render_reentries(RX, topo)
