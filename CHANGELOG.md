@@ -67,6 +67,17 @@ are now pink, so an object type and a way of coming down never share a colour.
   blue and rocket bodies orange. The close-passes page, already violet for debris, now takes it from the same colour
   setting as the rest of the site; it looks the same.
 
+## [2.10.2] - 2026-12-19
+
+The Events pages have their own addresses.
+
+### Changed
+
+- The Events pages moved from /explore/ to /events/ (D-108): /explore/reentries is now /events/reentries (with
+  /soon, /soon/<SATCAT number> and /history under it) and /explore/close-passes is now /events/close-passes. Old links
+  and bookmarks still work: the old addresses redirect permanently (301) to the new ones, keeping the rest of the
+  address, the query and the #hash. The menus, home cards, Explore links, FAQ and sitemap use the new addresses.
+
 ## [2.10.1] - 2026-12-19
 
 ### Fixed
