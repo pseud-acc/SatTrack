@@ -28,7 +28,7 @@ def test_a_page_without_the_grid_script_is_unchanged():
     assert take_grid_script(page) == page
 
 
-@pytest.mark.parametrize("path", ["/", "/sat_visualisation", "/explore/reentries", "/about"])
+@pytest.mark.parametrize("path", ["/", "/sat_visualisation", "/events/reentries", "/about"])
 def test_no_page_loads_the_grid_but_each_names_it(client, path):
     page = client.get(path).get_data(as_text=True)
     assert not re.search(r"<script[^>]*dash_ag_grid", page)

@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.11.0] - 2026-12-18
+## [2.11.0] - 2026-12-19
 
 ### Added
 - Events > Orbit changes, with two tabs (shown once switched on, `SATTRACK_ORBIT_CHANGES`):
@@ -73,6 +73,25 @@ version is deployed.
 - The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.
 - The home page's "Right now" gains an Orbit changes card (the likely manoeuvres of the last 7 days, with its source
   and method), and the "Follow events" door names orbit changes, both only once the Orbit changes page is switched on.
+
+## [2.10.2] - 2026-12-19
+
+The Events pages have their own addresses.
+
+### Changed
+
+- The Events pages moved from /explore/ to /events/ (D-108): /explore/reentries is now /events/reentries (with
+  /soon, /soon/<SATCAT number> and /history under it) and /explore/close-passes is now /events/close-passes. Old links
+  and bookmarks still work: the old addresses redirect permanently (301) to the new ones, keeping the rest of the
+  address, the query and the #hash. The menus, home cards, Explore links, FAQ and sitemap use the new addresses.
+
+## [2.10.1] - 2026-12-19
+
+### Fixed
+- On Android phones in full screen the tracker's time bar ran off the bottom of the screen, with only its top edge
+  showing under the colour key. Full screen gives up the room the phone keeps for its camera cut-out (and its gesture
+  bar), so the Globe and the Flat map, with their time bar, key and controls, fit the screen again. In the page, too,
+  the bottom controls now keep clear of a gesture bar where the browser reports one.
 
 ## [2.10.0] - 2026-12-18
 

@@ -174,7 +174,7 @@ def test_an_object_without_history_says_so(page, orbit_url):
 
 
 def test_the_close_pass_card_links_to_orbit_history(page, orbit_url):
-    page.goto(orbit_url + "/explore/close-passes", wait_until="domcontentloaded")
+    page.goto(orbit_url + "/events/close-passes", wait_until="domcontentloaded")
     page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
     page.locator(".x-cp-rowbtn").first.click()
     links = page.locator(".x-cp-card a.x-cp-ohist")

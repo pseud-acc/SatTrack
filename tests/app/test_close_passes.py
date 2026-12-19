@@ -54,8 +54,8 @@ def test_the_dataset_is_served(client):
 def test_the_page_route_and_the_events_menu(client):
     from app.callbacks.callback_navbar import section_for
     from app.layouts.layout_navbar import close_pass_links
-    assert section_for("/explore/close-passes") == "events"
-    assert close_pass_links() == [("events-close-passes", "Close passes", "/explore/close-passes")]
+    assert section_for("/events/close-passes") == "events"
+    assert close_pass_links() == [("events-close-passes", "Close passes", "/events/close-passes")]
     from app.layouts.layout_pages import create_explore_layout
     page = create_explore_layout("close-passes")
     assert page.id == "page-explore-close-passes" and getattr(page, "data-st-fragment") == "/explore/fragment/close-passes"

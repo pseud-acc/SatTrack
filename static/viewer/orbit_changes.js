@@ -727,7 +727,7 @@ async function mountHistory(root) {
       const list = cp && cp.records ? cp.records.filter((p) => p.a.satcat_id === id || p.b.satcat_id === id) : [];
       if (!cp) { cpBox.replaceChildren(h("p", { class: "x-cp-none", text: "Close passes are not available just now." })); return; }
       cpBox.replaceChildren(list.length ? h("ul", { class: "x-oc-evlist" }, ...list.slice(0, 20).map((p) => { const other = p.a.satcat_id === id ? p.b : p.a;
-        return h("li", {}, h("a", { href: `/explore/close-passes#sat-${id}`, text: `${kmTxt(p.miss_km)} from ${other.object_name || `object ${other.satcat_id}`}` }), h("span", { text: ` · ${fdt(p.closest_utc)}` })); }))
+        return h("li", {}, h("a", { href: `/events/close-passes#sat-${id}`, text: `${kmTxt(p.miss_km)} from ${other.object_name || `object ${other.satcat_id}`}` }), h("span", { text: ` · ${fdt(p.closest_utc)}` })); }))
         : h("p", { class: "x-cp-none", text: "None in the current close-pass window." }));
     });
     S0.loaded = id; S0.manoeuvres = ev.length;

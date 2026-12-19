@@ -223,7 +223,7 @@ def create_dash_layout(app):
     events = events_links()
     events_href = events[0][2] if events else None
     if "close-passes" in data.get("explore_html", {}):
-        events_href = "/explore/close-passes"
+        events_href = "/events/close-passes"
     at = now()
     now_cards = cards(data, at, soon_count(data.get("forecasts"), at))
     has_close = any(c["key"] == "close-passes" for c in now_cards)
