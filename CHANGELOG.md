@@ -55,6 +55,34 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.11.0] - 2026-12-19
+
+### Added
+- Events > Orbit changes, with two tabs (shown once switched on, `SATTRACK_ORBIT_CHANGES`):
+  - **Recent manoeuvres:** satellites that changed their orbit in the last 30 days, found by comparing public
+    element sets. Each is a dot on the globe where it is now, with a short trail behind it: a longer trail means it
+    moved more, a fainter one longer ago. Colour by operator, constellation or height band; filter by when and by how
+    much the height changed. Tap a trail or a row for a card with the change, where it flies among the busy heights,
+    its height over the past year and how sure the method is in its band. The table groups by how recent (or by
+    operator) in sections that fold.
+  - **Orbit history:** pick a satellite (search, or browse space stations and recent movers) to see its height over
+    its whole life with each likely manoeuvre as a step, where it flies, its manoeuvres and its close passes. Each
+    satellite has its own address, `/events/orbit-history/<NORAD number>`.
+  - Both height charts shade each gradual climb or descent (a slow, continuous change that isn't counted as a
+    manoeuvre, such as a satellite climbing to its working height on electric thrusters) with a faint amber band.
+    Tap, hover or tab to a band to see how far it moved and when, for example "Climbed 37 km in 2 weeks, 3 Sep to
+    18 Sep 2026". About states the rule.
+  - "Where it flies" names every line (this satellite, and the busy heights near it, such as the typical Starlink
+    height), with its height and date on hover, tap or keyboard focus. On Orbit history a date slider moves the
+    satellite to its height on any day in the chart's span, and the sentence above says what it shows that day.
+    Previous / Next buttons step through its manoeuvres, gradual climbs and descents, and steady spells (for example
+    "Held 540 km for 3 years"). The ISS is drawn only when it is near the satellite's heights.
+  - "How satellites manoeuvre": how thrusters work and why satellites move, each fact linked to NASA, ESA or
+    Starlink's own pages, and what the method misses.
+- The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.
+- The home page's "Right now" gains an Orbit changes card (the likely manoeuvres of the last 7 days, with its source
+  and method), and the "Follow events" door names orbit changes, both only once the Orbit changes page is switched on.
+
 ## [2.10.3] - 2026-12-19
 
 The front page's buttons line up with the search box.

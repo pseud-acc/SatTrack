@@ -38,7 +38,8 @@ from app.callbacks.callback_registry import register_all_callbacks
 from app.layouts.layout_navbar import create_navbar
 from app.layouts.layout_home import create_dash_layout as create_dash_layout_home
 from app.layouts.layout_sat_visualisations import create_dash_layout as create_dash_layout_sat_visualisations
-from app.layouts.layout_pages import create_about_layout, create_explore_layout, create_faq_layout, create_sources_layout
+from app.layouts.layout_pages import (create_about_layout, create_events_layout, create_explore_layout, create_faq_layout,
+                                      create_sources_layout)
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
 from app.callbacks.callback_navbar import moved_to, page_for, view_key
@@ -167,12 +168,19 @@ def explore_fragment(view):
     fragment = data.get("explore_html", {}).get(view)
     if fragment is None:
         abort(404)
-    if view == "close-passes":   # Events > Close passes: the self-hosted Cesium the tracker uses ("" when it is not there)
+    if view in ("close-passes", "orbit-changes"):   # Events > Close passes, Orbit changes: the tracker's self-hosted Cesium
         from app.core.close_passes import SLOT
         from app.core.viewer import viewer_state, VENDOR_URL
         manifest = viewer_state()["manifest"]
         cesium = next((f"{VENDOR_URL}{p['dest']}/" for p in (manifest or {}).get("packages", []) if p["name"] == "cesium"), "")
         fragment = fragment.replace(SLOT, f'data-cesium="{cesium}"', 1)
+        if view == "orbit-changes":
+            from app.core.orbit_changes import SAT_SLOT
+            satjs = next((f"{VENDOR_URL}{p['dest']}/" for p in (manifest or {}).get("packages", []) if p["name"] == "satellite.js"), "")
+            fragment = fragment.replace(SAT_SLOT, f'data-satjs="{satjs}"', 1)
+    if view == "close-passes" and "orbit-history" in data.get("explore_html", {}):
+        # each object in the close-pass card links to its orbit history, only when that page exists
+        fragment = fragment.replace('id="cp-ev"', 'id="cp-ev" data-oh="1"', 1)
     if view == "summary":   # the Re-entries card's "N coming down soon" line depends on the time (D-077)
         from app.core import explore_forecasts
         count = explore_forecasts.soon_count(data.get("forecasts"))
@@ -224,6 +232,7 @@ def display_page(pathname, search=None):
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
         /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
+        /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
     page = page_for(pathname)
@@ -233,6 +242,8 @@ def display_page(pathname, search=None):
         return create_passes_layout()
     if page == "explore":   # /explore is the summary; /explore/<view> one view, /events/<view> an Events page (D-108)
         return create_explore_layout(view_key(pathname))   # an unknown view shows the summary
+    if page == "events":    # /events/orbit-changes, /events/orbit-history[/<id>]: Events > Orbit changes (D-107)
+        return create_events_layout((pathname or "").rstrip("/").split("/events/", 1)[-1])
     if page == "sources":
         return create_sources_layout()
     if page == "faq":

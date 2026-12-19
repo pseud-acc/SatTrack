@@ -23,6 +23,7 @@ from dash.dependencies import Input, Output, State
 # on the server in run_app.py before Dash renders), keeping the rest of the path and the query string; the browser
 # keeps the #hash itself. The pages are still drawn by the Explore layout, under the same view keys.
 EVENT_VIEWS = ("reentries", "close-passes")
+ORBIT_VIEWS = ("orbit-changes", "orbit-history")   # Events > Orbit changes (D-107): born at /events/, nothing to redirect
 
 
 def _first(rest):
@@ -57,6 +58,8 @@ def page_for(pathname):
         return "tracker"
     if path == "/passes":
         return "passes"
+    if path.startswith("/events/") and _first(path[len("/events/"):]) in ORBIT_VIEWS:
+        return "events"   # Events > Orbit changes (D-107): drawn by create_events_layout, no /explore/ address
     if path == "/explore" or path.startswith("/explore/") or path.startswith("/events/"):
         return "explore"
     if path in ("/sources", "/faq", "/about"):
@@ -73,6 +76,8 @@ def section_for(pathname):
         # the dated records are Events; the aggregate page, Re-entries in numbers (/events/reentries since D-108), is
         # in the Explore menu (owner, 12 Dec 2026)
         return "events" if path.startswith("/events/") and view_key(path) and path != "/events/reentries" else "explore"
+    if page == "events":
+        return "events"
     return "data" if page == "sources" else "site" if page in ("faq", "about") else page
 
 

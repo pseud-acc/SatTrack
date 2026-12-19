@@ -2364,6 +2364,36 @@ change.
 **Evidence.** Measured 18 Dec 2026 on the local store: a run's recent products in about 16 s at 466 MB peak; the
 monthly noise table in 138 s at 548 MB. Details in the record.
 
+## D-107 Events > Orbit changes pages: trails from the tracker's element sets, history on demand
+**Status:** Proposed, 2026-12-18. Builds the owner's round 23-24 designs on D-102 and D-106.
+Record: [D-107](decisions/D-107-orbit-changes-pages.md). Roadmap 7.3, 7.20.
+
+**Decision (proposed).** Recent manoeuvres draws each satellite's trail in the browser from the tracker's own element
+sets (`/data/objects.json`, satellite.js): a dot where it is now, a trail behind it whose length shows the size of
+the change and whose opacity shows its age. "How long ago" counts from the file's `generated_at`. Orbit history
+fetches one satellite's history when opened, at `/events/orbit-history/<id>`. The shells' busy heights are computed
+from the current element sets, not typed in, and drawn only inside the drawn range; every line is named (a key
+takes any name the drawing has no room for), with a tooltip on each, and Orbit history adds a date slider over the
+chart's span, its range covering every height the slider can reach; its buttons step through manoeuvres, gradual
+changes and steady spells (within ±2 km for at least 7 days), and the busy heights' names never move (19 Dec 2026). Pages and menu
+entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
+Both height charts shade gradual climbs and descents (owner's pick, 19 Dec 2026, round 3 "E") with faint amber bands,
+details on tap, hover or focus, no text on the chart. The rule runs in the browser on the daily mean heights the
+history route returns, separate from manoeuvre detection: over 3 days the height moves at least 0.5 km a day; such days
+at most 3 days apart join; a stretch of at least 5 days and 10 km net is kept; same-direction stretches less than 8
+days apart merge.
+
+**Why.** No new data or server memory; the same positions as the tracker; nothing unverified on the page.
+
+**Rejected.** Positions in the recent-manoeuvres file (stale between runs, a contract change); trails at the place of
+the manoeuvre (needs old element sets; the owner asked for when and how much).
+
+**Consequences.** A cold visit fetches the objects file (about 2.2 MB). Satellites no longer in the catalogue get no
+trail but stay in the table.
+
+**Evidence.** Local preview on real data, 18 Dec 2026: 790 manoeuvres in the last 7 days, 697 trails drawn, no
+console errors at desktop and phone sizes.
+
 ## D-108 The Events pages live under /events/; the old /explore/ addresses redirect permanently
 **Status:** Accepted, 2026-12-19 (owner: "Move to /events/, redirect old"). Moves the addresses of D-075, D-077 and
 the close-pass page (design round 19); nothing else in those decisions changes. **Component:** the router
