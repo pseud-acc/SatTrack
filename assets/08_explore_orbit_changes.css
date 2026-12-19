@@ -60,12 +60,11 @@
 .x-oc-eartht { fill: #cfe6ff; font-size: 9px; }
 .x-oc-break { fill: none; stroke: var(--st-muted); stroke-width: 1.2; }
 .x-oc-line { fill: none; stroke: var(--st-payload); stroke-width: 1.6; stroke-linejoin: round; }
-.x-oc-recent { fill: var(--st-hover, rgba(255, 255, 255, .05)); }
 .x-oc-step { stroke: var(--st-fg); stroke-width: 1.6; }
 .x-oc-step2 { stroke-opacity: .45; stroke-width: 1; }
 .x-oc-stepdot { fill: var(--st-fg); }
 .x-oc-stept { fill: var(--st-fg); font-size: 10px; font-weight: 600; }
-.x-oc-line, .x-oc-step, .x-oc-stepdot, .x-oc-stept, .x-oc-recent { pointer-events: none; }   /* the bands under them take the taps */
+.x-oc-line, .x-oc-step, .x-oc-stepdot, .x-oc-stept { pointer-events: none; }   /* the bands under them take the taps */
 /* gradual climbs and descents (D-107): a faint amber band each, stronger on hover, focus or tap; details in a tooltip */
 .x-oc-chartwrap { position: relative; }
 .x-oc-band { fill: var(--st-gradual); fill-opacity: .13; cursor: pointer; outline: none; }

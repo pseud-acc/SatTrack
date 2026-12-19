@@ -245,7 +245,6 @@ function heightChart(doc, { span = "life", labels = 5, now, compact = false } = 
   const y0 = Math.floor((lo - pad) / ystep) * ystep, y1 = Math.ceil((hi + pad) / ystep) * ystep;
   const x = (v) => L + (v - from) / Math.max(1, end - from) * (W - L - R), y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
   svg.setAttribute("aria-label", `Height from ${fday(new Date(pts[0][0]))} to ${fday(new Date(pts[pts.length - 1][0]))}: between ${n0(lo)} and ${n0(hi)} km`);
-  if (span !== "life") svg.append(S("rect", { x: x(end - 30 * DAY), y: T, width: x(end) - x(end - 30 * DAY), height: H - T - B, class: "x-oc-recent" }));
   for (let v = y0; v <= y1 + 1e-9; v += ystep) { svg.append(S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "x-oc-grid" })); svg.append(S("text", { x: L - 4, y: y(v) + 3, "text-anchor": "end", class: "x-oc-gridt", text: `${n0(v)} km` })); }
   const y0d = new Date(from).getUTCFullYear(), y1d = new Date(end).getUTCFullYear(), every = Math.max(1, Math.ceil((y1d - y0d + 1) / (compact ? 3 : 8)));
   if (span === "year") {   // the first of every 2nd (or, small, 4th) month in the span, with its whole year

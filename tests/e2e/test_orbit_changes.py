@@ -504,6 +504,8 @@ def test_gradual_bands_on_every_chart_and_span(page, orbit_url, recent, width):
             assert set(f["texts"]) <= {"x-oc-gridt", "x-oc-stept"}, f["texts"]   # no text for them on the chart
             assert f["kids"] == ["x-oc-chart", "x-oc-tip", "x-oc-hint" + ("" if want else " x-oc-hint-off")], f["kids"]
             assert f["role"] == ("group" if want else "img") and f["last"] != "rect"   # the line and steps on top
+            # the only shading on the chart is the bands: no unlabelled "last 30 days" shade (owner, 19 Dec 2026)
+            assert page.locator(".x-oc-hchart rect:not(.x-oc-band)").count() == 0, (sid, s)
             hint = page.locator(".x-oc-hchart .x-oc-hint")
             if want:
                 expect(hint).to_be_visible()
