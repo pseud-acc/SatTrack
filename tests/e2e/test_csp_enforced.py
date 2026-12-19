@@ -14,7 +14,7 @@ SETTLE_MS = 1500   # after the page is ready: late fetches (fragments, workers, 
 
 EXPLORE = ["/explore", "/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
            "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk"]
-REENTRIES = ["/explore/reentries", "/explore/reentries/soon", "/explore/reentries/history"]
+REENTRIES = ["/events/reentries", "/events/reentries/soon", "/events/reentries/history"]
 OTHER = ["/", "/faq", "/about", "/sources"]
 
 
@@ -62,7 +62,7 @@ def test_tracker_globe_flat_map_and_list_with_no_csp_violation(page, base_url):
 
 def test_reentry_object_page_with_no_csp_violation(page, base_url):
     """One object's forecast page, reached from the table as a visitor does."""
-    response = open_page(page, base_url, "/explore/reentries/soon")
+    response = open_page(page, base_url, "/events/reentries/soon")
     link = page.locator("#fx-every a").first
     expect(link).to_be_visible(timeout=TIMEOUT_S * 1000)
     link.click()

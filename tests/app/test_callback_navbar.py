@@ -29,7 +29,7 @@ def test_choosing_a_page_closes_the_menu(callbacks):
 @pytest.mark.parametrize("path, active", [
     ("/", "home"), ("/sat_visualisation", "viz"), ("/no-such-page", "home"),
     ("/explore", "explore"), ("/explore/constellations", "explore"), ("/explore/", "explore"),
-    ("/explore/reentries", "explore"), ("/explore/reentries/history", "events"), ("/explore/reentries/soon/", "events"),
+    ("/events/reentries", "explore"), ("/events/reentries/history", "events"), ("/events/reentries/soon/", "events"),
     ("/sources", "sources"), ("/faq", "faq"), ("/about", "about"), ("/explorer", "home"),
     ("/passes", "passes"), ("/passes/", "passes"), ("/passes/x", "home")])
 def test_active_link(callbacks, path, active):

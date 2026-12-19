@@ -18,7 +18,7 @@ LOW, MED, GSYN, GSTAT, VHIGH = ORBIT_CLASSES   # the data's orbit_class codes (D
 TR = "/sat_visualisation"
 CARD = {"Countries": "/explore/countries", "Launches": "/explore/launches", "Orbits": "/explore/orbits",
         "Constellations": "/explore/constellations", "Satellite systems": "/explore/systems", "Operators": "/explore/operators",
-        "Missions": "/explore/missions", "Space junk": "/explore/junk", "Re-entries": "/explore/reentries"}
+        "Missions": "/explore/missions", "Space junk": "/explore/junk", "Re-entries": "/events/reentries"}
 
 
 def flt(**kw):
