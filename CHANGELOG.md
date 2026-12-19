@@ -55,6 +55,16 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.11.1] - 2026-12-19
+
+Re-entry forecasts no longer say "20 mago".
+
+### Fixed
+
+- When the next forecast re-entry's predicted time has just passed but its window hasn't, Coming down soon showed
+  "20 mago / to the next". It now reads "20 min ago / since the next was due, ±13 h", and the headline and the
+  Re-entries overview say "the next was due 20 min ago".
+
 ## [2.11.0] - 2026-12-19
 
 ### Added

@@ -416,3 +416,19 @@ def test_a_satellites_own_page_shows_its_forecast(client, monkeypatch):
     assert f"Around {stamp(datetime.fromisoformat(last['predicted_decay_epoch']))} UTC" in shown
     assert f'href="/events/reentries/soon/{sid}"' in shown
     assert shown.index('id="sat-headline"') < shown.index('id="sat-sec-forecast"') < shown.index('id="sat-sec-cite"')
+
+
+@pytest.mark.parametrize("minutes, value, label", [
+    (300, "5 h", "to the next, ±13 h"),
+    (20, "20 min", "to the next, ±13 h"),
+    (-20, "20 min ago", "since the next was due, ±13 h"),
+    (-180, "3 h ago", "since the next was due, ±13 h"),
+])
+def test_the_next_forecast_figure_reads_right_before_and_after_its_predicted_time(minutes, value, label):
+    """'20 mago' on the live site (owner, 19 Dec 2026): stripping "in " out of "20 min ago" ate the "in" of "min"."""
+    from app.core.explore_forecasts import f_next, f_next_stat
+    at = datetime(2026, 12, 19, 12, 0)
+    due = at + timedelta(minutes=minutes)
+    assert f_next_stat(due, at, 13 * 60) == (value, label)
+    assert "mago" not in f_next(due, at) and "mago" not in f_next_stat(due, at, 13 * 60)[0]
+    assert f_next(due, at) == (f"in {value}" if minutes >= 0 else f"was due {value}")
