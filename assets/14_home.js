@@ -21,15 +21,20 @@
       });
   }
 
-  // The globe starts as soon as the router has drawn its host (D-103 note, 19 Dec 2026). It used to wait for the page's
-  // load event and an idle moment (up to 1.5 s more); measured, the headline showed no sooner for the wait, and the
-  // globe showed later. The headline, search and "Right now" are drawn by then (the host comes with them), and the
-  // globe still fades in only once it is ready; its files were hinted with the page (app/core/viewer.py).
+  // The globe starts once the frame with its host has been painted (D-103 note, 19 Dec 2026). It used to wait for the
+  // page's load event and an idle moment (up to 1.5 s more), which showed the globe later. Starting at once, with the
+  // files in the browser's cache, put Cesium's start-up in front of the headline's first paint on a return visit
+  // (measured ~200 ms later), so it waits two animation frames: the headline, search and "Right now" (drawn with the
+  // host) paint first. The globe still fades in only once it is ready; its files were hinted with the page
+  // (app/core/viewer.py).
+  var waiting = null;
+  function afterPaint(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
   function scan() {
     var el = document.getElementById("home-globe");
     if (!el) { mounted = null; return; }
-    if (el === mounted || !el.hasAttribute("data-config")) return;
-    start(el);
+    if (el === mounted || el === waiting || !el.hasAttribute("data-config")) return;
+    waiting = el;
+    afterPaint(function () { waiting = null; if (document.body.contains(el) && el !== mounted) start(el); });
   }
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("DOMContentLoaded", scan);

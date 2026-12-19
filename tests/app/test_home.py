@@ -317,8 +317,8 @@ def test_the_home_page_hints_the_globes_modules_and_no_other_page_does(client, c
 
 
 def test_the_globe_fades_in_over_three_tenths_of_a_second_and_starts_without_an_idle_wait():
-    """The globe's fade is 0.3 s (was 0.6 s), still none with reduced motion; the loader starts it as soon as its host
-    is in the page, with no wait for the load event or an idle moment."""
+    """The globe's fade is 0.3 s (was 0.6 s), still none with reduced motion; the loader starts it once the frame with
+    its host has painted (two animation frames), with no wait for the load event, an idle moment or a timer."""
     from _support import REPO_ROOT
     css = (REPO_ROOT / "assets" / "06_home.css").read_text(encoding="utf-8")
     rule = re.search(r"^\.st-fp-canvas \{([^}]*)\}", css, flags=re.M).group(1)
@@ -327,3 +327,4 @@ def test_the_globe_fades_in_over_three_tenths_of_a_second_and_starts_without_an_
     loader = (REPO_ROOT / "assets" / "14_home.js").read_text(encoding="utf-8")
     code = "\n".join(line for line in loader.splitlines() if not line.lstrip().startswith("//"))
     assert "requestIdleCallback" not in code and '"load"' not in code and "setTimeout" not in code
+    assert re.search(r"requestAnimationFrame\(function \(\) \{ requestAnimationFrame\(fn\); \}\)", code)
