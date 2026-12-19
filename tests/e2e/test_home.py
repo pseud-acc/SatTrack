@@ -70,7 +70,11 @@ def test_the_globe_draws_the_trackers_opening_objects_and_opens_the_tracker(page
     n = len(home_globe_objects())
     assert len(active_payloads()) > n, "the sample has MEO satellites to leave out"
     assert 0.8 * n <= state["points"] <= n, (state["points"], n)
+    # a point is made only for each object it may draw, not for every record in the dataset (D-103 note, 19 Dec 2026)
+    assert state["created"] == state["masked"] == n, (state["created"], state["masked"], n)
     assert state["outlined"] == 0 and state["sizes"] == [2], state   # every dot alike, 2 px on a laptop
+    # it fades in over 0.3 s
+    assert page.evaluate("getComputedStyle(document.querySelector('.st-fp-canvas')).transitionDuration") == "0.3s"
 
     page.wait_for_timeout(500)
     assert page.evaluate("window.sattrackHomeGlobe.frames") > 0

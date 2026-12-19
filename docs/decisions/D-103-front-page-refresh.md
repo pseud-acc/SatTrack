@@ -61,8 +61,12 @@ menu, and a dated "right now" reason to come back.
     all alike: 2 px (1.6 px on phones) at 45% opacity. A thinned 2,000-point variant and its `?home=` switch were tried and removed (owner's
     pick B, 18 Dec 2026). No point has an outline or a larger size: a white ring and, later, larger dots for space
     stations and satellite-system members meant nothing a visitor could learn from the page (owner, 18 Dec 2026).
-  - *Loading:* the globe starts after the page's `load` event, when the browser is idle, and fades in when ready, so
-    the text, search and "Right now" come first.
+  - *Loading:* the globe fades in when ready, so the text, search and "Right now" come first. Speed-up (owner, 19 Dec
+    2026, measured first; 2.11.1): the home page's response carries `Link: rel=modulepreload` hints for the globe's
+    modules and Cesium's `index.js` (on `/` only; not the objects dataset, which measured slower on return visits),
+    the globe starts as soon as the router draws its host (the old wait for `load` and an idle moment showed the
+    headline no sooner), points are made only for the satellites it shows (about half the dataset), and the fade is
+    0.3 s (was 0.6 s).
   - *Opening:* from the first frame, one slow 10 s move (eased in and out) from a near view (the camera 35,000 km from
     the Earth's centre, the Earth a quarter of the frame, an 80° lens) to the sunlit side, then the slow turn. The Sun
     and the Moon are shown by where the camera looks, not by pulling far back: the first look frames the Earth and the

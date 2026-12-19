@@ -125,6 +125,43 @@ def home_globe_config(manifest, spec):
             "sky": "/static/sky/", "lights": "/static/lights/black-marble-2016-"}
 
 
+HOME_PATH = "/"
+# home_globe.js's static imports, in the order the browser meets them (viewer.js imports globe_look.js). Imported by
+# the relative name, so their URLs carry no ?v= (tests/app/test_home.py checks this list against the files' imports)
+HOME_GLOBE_IMPORTS = ("viewer.js", "globe_look.js")
+
+
+def home_preload_urls(manifest):
+    """What the home page's globe loads first, for the browser to fetch while Dash draws the page (D-103 note,
+    19 Dec 2026): home_globe.js (the URL assets/14_home.js imports), its static imports, and Cesium's index.js. Not
+    /data/objects.json: preloading it made return visits slower (measured 19 Dec 2026)."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+    return ([f"/static/viewer/home_globe.js?v={_sha256(VIEWER_DIR / 'home_globe.js')[:12]}"]
+            + [f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS]
+            + [f"{VENDOR_URL}{dest['cesium']}/index.js"])
+
+
+def home_preload_header(manifest):
+    """The `Link` header value: one rel=modulepreload per URL (the modules' default CORS mode, which same-origin
+    import() uses too, so the preloaded copy is the one used)."""
+    return ", ".join(f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest))
+
+
+def register_home_preload(server):
+    """Send the home globe's preload hints with the home page only. Dash serves one index page for every route, so the
+    hints go on by path: another page never fetches the globe's files it won't use. Nothing is sent when the viewer
+    files aren't there (the home page then shows a plain link, D-080)."""
+
+    @server.after_request
+    def add_home_preload(response):
+        if (request.path == HOME_PATH and request.method in ("GET", "HEAD") and response.status_code == 200
+                and response.mimetype == "text/html"):
+            manifest = viewer_state()["manifest"]
+            if manifest:
+                response.headers.add("Link", home_preload_header(manifest))
+        return response
+
+
 def passes_filters(options):
     """The Passes page's Filter screen (D-085; owner, 7 Dec 2026: every filter the tracker has, with the same labels,
     options and matching rules): the tracker panel's choices and defaults, its "More filters" rows' labels (from the
@@ -314,3 +351,4 @@ def register_viewer(app):
     register_vendor_routes(app.server)
     register_https_redirect(app.server)
     register_security_headers(app)
+    register_home_preload(app.server)
