@@ -310,7 +310,7 @@ def test_the_orbit_changes_card_counts_the_last_7_days(callbacks, with_orbit_cha
     n = len({r["satcat_id"] for r in week})
     assert f"By {n} satellite{'s' if n != 1 else ''}:" in words
     assert "Space-Track" in words and "D-092" in words
-    assert links(card) == ["/explore/orbit-changes"]
+    assert links(card) == ["/events/orbit-changes"]
     assert any("st-fp-pic-trail" in (x.get("props", {}).get("className") or "") for x in walk(card))   # the M2 trail
     assert not any(x.get("type") == "Graph" for x in walk(card))
     assert "orbit changes" in prose(by_id(home, "home-door-events")).lower()

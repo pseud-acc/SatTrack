@@ -34,6 +34,11 @@ a third wide beside the height chart on a laptop, with one sentence from the dat
 busy height), and no label in the shells picture overlaps another label or a line: each label takes the first clear
 spot from a list of candidates, and a browser test measures every label against every other and every line.
 
+Addresses (owner, 19 Dec 2026: Events pages move from /explore/ to /events/): the pages ship at `/events/orbit-changes`
+and `/events/orbit-history[/<SATCAT number>]` from the start, with no /explore/ address at all, so they need no
+redirects; an /explore/ address for them shows the Explore summary like any unknown view. Re-entries and Close passes
+move to /events/ in their own pull request, with permanent redirects from their old addresses.
+
 ## Decision
 - Option A. Each satellite with a likely manoeuvre in the chosen window is a dot where it is at page load with a trail
   behind it along its track: length from the size of the change (2 to 12 minutes of track, log scale, 50 m to 200 km),
@@ -41,7 +46,7 @@ spot from a list of candidates, and a browser test measures every label against 
 - "How long ago" counts from the data's own `generated_at` (the pipeline refreshes it every run), so the page and its
   counts agree with the file however old the visitor's cached copy is.
 - Orbit history fetches `/data/history/<id>.json` when a satellite is opened; the address is
-  `/explore/orbit-history/<SATCAT number>` (replaced, not pushed, since Dash's router owns the history stack). The
+  `/events/orbit-history/<SATCAT number>` (replaced, not pushed, since Dash's router owns the history stack). The
   picker uses the tracker's `/data/search.json` (browsable lists: space stations, moved most, recently moved not
   Starlink).
 - Cross-links: the close-pass card shows "Orbit history →" per satellite only when the page exists (`data-oh`); a

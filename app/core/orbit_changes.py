@@ -3,12 +3,12 @@
 Two tabs under one menu entry (owner, 17 Dec 2026: orbit history is per-satellite events, so it lives in Events,
 packaged with manoeuvres, not in Explore):
 
-* page_recent() -> /explore/orbit-changes, "Recent manoeuvres": the round 22 house style (full-screen globe with
+* page_recent() -> /events/orbit-changes, "Recent manoeuvres": the round 22 house style (full-screen globe with
   nothing selected, a Filter rail top left, a small key bottom right, a band of filter chips, a one-third card on
   selection) with each likely manoeuvre drawn as a short trail behind the satellite (M2: longer = moved more,
   fainter = longer ago), coloured by operator or the visitor's choice, never by direction; then a table grouped by
   how recent (G2) or by operator, in sections that fold.
-* page_history() -> /explore/orbit-history[/<SATCAT number>], "Orbit history": pick one satellite (search or a
+* page_history() -> /events/orbit-history[/<SATCAT number>], "Orbit history": pick one satellite (search or a
   browsable list) and see its whole life: the height chart with its manoeuvres as labelled steps, where it flies
   among the busy shells (S1: a zoomed band drawn to scale above the Earth's edge), its manoeuvres and its
   close passes.
@@ -38,8 +38,8 @@ def _src(label, url):
 def _tabs(active):
     """The two tabs, as links (each tab is its own address, so it can be shared and the back button works)."""
     out = []
-    for key, title, href in (("orbit-changes", "Recent manoeuvres", "/explore/orbit-changes"),
-                             ("orbit-history", "Orbit history", "/explore/orbit-history")):
+    for key, title, href in (("orbit-changes", "Recent manoeuvres", "/events/orbit-changes"),
+                             ("orbit-history", "Orbit history", "/events/orbit-history")):
         on = key == active
         out.append(f'<a class="x-oc-tab" href="{href}" role="tab" aria-selected="{"true" if on else "false"}"'
                    f'{" aria-current=\"page\"" if on else ""}>{title}</a>')

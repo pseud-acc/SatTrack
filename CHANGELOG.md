@@ -67,7 +67,7 @@ version is deployed.
     operator) in sections that fold.
   - **Orbit history:** pick a satellite (search, or browse space stations and recent movers) to see its height over
     its whole life with each likely manoeuvre as a step, where it flies, its manoeuvres and its close passes. Each
-    satellite has its own address, `/explore/orbit-history/<NORAD number>`.
+    satellite has its own address, `/events/orbit-history/<NORAD number>`.
   - "How satellites manoeuvre": how thrusters work and why satellites move, each fact linked to NASA, ESA or
     Starlink's own pages, and what the method misses.
 - The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.

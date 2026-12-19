@@ -38,7 +38,8 @@ from app.callbacks.callback_registry import register_all_callbacks
 from app.layouts.layout_navbar import create_navbar
 from app.layouts.layout_home import create_dash_layout as create_dash_layout_home
 from app.layouts.layout_sat_visualisations import create_dash_layout as create_dash_layout_sat_visualisations
-from app.layouts.layout_pages import create_about_layout, create_explore_layout, create_faq_layout, create_sources_layout
+from app.layouts.layout_pages import (create_about_layout, create_events_layout, create_explore_layout, create_faq_layout,
+                                      create_sources_layout)
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
 from app.callbacks.callback_navbar import page_for
@@ -219,6 +220,7 @@ def display_page(pathname, search=None):
         /sat_visualisation - Live satellite tracking (3D/2D/Table)
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
+        /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
     page = page_for(pathname)
@@ -228,6 +230,8 @@ def display_page(pathname, search=None):
         return create_passes_layout()
     if page == "explore":   # /explore is the summary; /explore/<view> one view (an unknown view shows the summary)
         return create_explore_layout((pathname or "").rstrip("/").split("/explore/")[-1] if "/explore/" in pathname else None)
+    if page == "events":    # /events/<view>: Events > Orbit changes (owner, 19 Dec 2026: Events pages under /events/)
+        return create_events_layout((pathname or "").rstrip("/").split("/events/", 1)[-1])
     if page == "sources":
         return create_sources_layout()
     if page == "faq":

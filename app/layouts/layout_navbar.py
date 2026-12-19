@@ -62,7 +62,7 @@ def orbit_change_links():
     """(key, title, href) for Events > Orbit changes, when its pages exist (held back until SATTRACK_ORBIT_CHANGES=1)."""
     if "orbit-changes" not in get_app_data()["data"].get("explore_html", {}):
         return []
-    return [("events-orbit-changes", "Orbit changes", "/explore/orbit-changes")]
+    return [("events-orbit-changes", "Orbit changes", "/events/orbit-changes")]
 
 
 def _counts(f):

@@ -41,7 +41,7 @@ def count(page):
 
 
 def open_recent(page, url):
-    page.goto(url + "/explore/orbit-changes", wait_until="domcontentloaded")
+    page.goto(url + "/events/orbit-changes", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle")).to_have_text("Orbit changes", timeout=TIMEOUT)
     page.wait_for_function("() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.ready", timeout=TIMEOUT)
 
@@ -55,7 +55,7 @@ def test_recent_manoeuvres_load_with_the_globe_and_the_menu(page, orbit_url, rec
     expect(page.locator('.x-oc-tab[aria-selected="true"]')).to_have_text("Recent manoeuvres")
     # the menu entry under Events
     page.locator("#nav-events").click()
-    expect(page.locator('a[href="/explore/orbit-changes"]').first).to_be_visible()
+    expect(page.locator('a[href="/events/orbit-changes"]').first).to_be_visible()
     assert not page.errors, page.errors
 
 
@@ -110,7 +110,7 @@ def test_a_row_opens_the_card_and_the_card_links_on(page, orbit_url, recent):
     card = page.locator(".x-oc-card")
     expect(card).to_be_visible()
     expect(card.locator(".x-oc-cname")).to_contain_text(first["object_name"])
-    expect(card.locator(f'a[href="/explore/orbit-history/{first["satcat_id"]}"]')).to_have_text("See its whole orbit history →")
+    expect(card.locator(f'a[href="/events/orbit-history/{first["satcat_id"]}"]')).to_have_text("See its whole orbit history →")
     expect(card.locator(f'a[href="/sat_visualisation#v=1&sat={first["satcat_id"]}"]')).to_be_visible()
     expect(card.locator(".x-oc-shells")).to_be_visible()
     expect(card.locator(".x-oc-chart")).to_be_visible(timeout=TIMEOUT)   # its height over the past year
@@ -144,7 +144,7 @@ def test_group_by_and_folding(page, orbit_url, recent):
 
 def test_orbit_history_by_address_spans_grouping_and_search(page, orbit_url, recent):
     sid = recent["records"][0]["satcat_id"]
-    page.goto(orbit_url + f"/explore/orbit-history/{sid}", wait_until="domcontentloaded")
+    page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
     page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
     expect(page.locator('.x-oc-tab[aria-selected="true"]')).to_have_text("Orbit history")
     expect(page.locator(".x-oc-hhead h2")).to_contain_text(recent["records"][0]["object_name"])
@@ -163,12 +163,12 @@ def test_orbit_history_by_address_spans_grouping_and_search(page, orbit_url, rec
     page.locator(".x-oc-q").fill(other["object_name"])
     page.locator(f'.x-oc-hits .x-oc-pick[data-id="{other["satcat_id"]}"]').click()
     page.wait_for_function(f"() => window.sattrackOrbitChanges.loaded === {other['satcat_id']}", timeout=TIMEOUT)
-    assert page.url.endswith(f"/explore/orbit-history/{other['satcat_id']}")
+    assert page.url.endswith(f"/events/orbit-history/{other['satcat_id']}")
     assert not page.errors, page.errors
 
 
 def test_an_object_without_history_says_so(page, orbit_url):
-    page.goto(orbit_url + "/explore/orbit-history/5", wait_until="domcontentloaded")
+    page.goto(orbit_url + "/events/orbit-history/5", wait_until="domcontentloaded")
     expect(page.locator(".x-oc-empty")).to_contain_text("No orbit history", timeout=TIMEOUT)
 
 
@@ -179,7 +179,7 @@ def test_the_close_pass_card_links_to_orbit_history(page, orbit_url):
     links = page.locator(".x-cp-card a.x-cp-ohist")
     expect(links.first).to_be_visible()
     href = links.first.get_attribute("href")
-    assert href.startswith("/explore/orbit-history/") and href.split("/")[-1].isdigit()
+    assert href.startswith("/events/orbit-history/") and href.split("/")[-1].isdigit()
 
 
 # Owner, 18 Dec 2026: no label in the shells picture may overlap another label or any line. Measured in the page:
@@ -209,7 +209,7 @@ def sample_ids():
 def test_shells_labels_never_overlap(page, orbit_url, width):
     page.set_viewport_size({"width": width, "height": 900})
     for sid in sample_ids():
-        page.goto(orbit_url + f"/explore/orbit-history/{sid}", wait_until="domcontentloaded")
+        page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
         page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
         if page.locator(".x-oc-shells").count():
             assert page.evaluate(LABELS_CLEAR, ".x-oc-shells") == [], sid
@@ -228,7 +228,7 @@ def test_opening_a_history_lands_on_it(page, orbit_url, recent, width):
     assert page.evaluate(LABELS_CLEAR, ".x-oc-card .x-oc-shells") == []
     assert not page.errors, page.errors
     seen = len(page.errors)
-    page.locator(f'.x-oc-card a[href="/explore/orbit-history/{first["satcat_id"]}"]').click()
+    page.locator(f'.x-oc-card a[href="/events/orbit-history/{first["satcat_id"]}"]').click()
     page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {first['satcat_id']}", timeout=TIMEOUT)
     expect(page.locator(".x-oc-hhead h2")).to_be_in_viewport()
     # a suggestion chip opens its satellite (or says it has no history) and lands on it too
@@ -245,7 +245,7 @@ def test_opening_a_history_lands_on_it(page, orbit_url, recent, width):
 
 
 def test_browse_more_opens_the_short_lists(page, orbit_url, recent):
-    page.goto(orbit_url + "/explore/orbit-history", wait_until="domcontentloaded")
+    page.goto(orbit_url + "/events/orbit-history", wait_until="domcontentloaded")
     page.wait_for_function("() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.ready", timeout=TIMEOUT)
     # About states the lowest band's measured figures from the file (owner, 18 Dec 2026: k = 200 kept, rate stated)
     low = next(b for b in recent["bands"] if b["orbit_class"] == "LEO < 650 km")
@@ -269,7 +269,7 @@ def test_the_chart_and_where_it_flies_panels_share_a_height(page, orbit_url, rec
     """Owner, 19 Dec 2026: on a laptop the height chart and "Where it flies" sit side by side at the same height."""
     page.set_viewport_size({"width": 1366, "height": 900})
     sid = recent["records"][0]["satcat_id"]
-    page.goto(orbit_url + f"/explore/orbit-history/{sid}", wait_until="domcontentloaded")
+    page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
     page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
     a = page.locator(".x-oc-hsec-chart").bounding_box()
     b = page.locator(".x-oc-hsec-shells").bounding_box()

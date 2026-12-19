@@ -152,7 +152,7 @@ def orbit_change_card(data):
     return {"key": "orbit-changes", "pic": "trail", "kicker": "Orbit changes" + (f" · {summary['run']}" if summary["run"] else ""),
             "figure": len(week), "headline": "likely manoeuvres in the last 7 days",
             "sub": f"By {sats:,} satellite{'s' if sats != 1 else ''}: when each moved and by how much, on the globe.",
-            "go": "See orbit changes", "href": "/explore/orbit-changes",
+            "go": "See orbit changes", "href": "/events/orbit-changes",
             "src": ("SatTrack's own comparison of Space-Track's public element sets: a change is flagged when the next three "
                     "sets all differ from the three before by more than the satellite's usual noise times its orbit band's "
                     "threshold (decision D-092). Satellites only; slow, continuous raising is mostly missed, and each band's "

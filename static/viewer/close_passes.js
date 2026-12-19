@@ -330,7 +330,7 @@ export async function mount(root) {
       h("p", { class: "x-cp-obasic", text: `${typeTxt(o)} · ${n0(o.h)} km up` }),
       h("p", { class: "x-cp-oorbit", text: `${orbitTxt(o.orbit)}${o.speed ? ` · ${o.speed.toFixed(2)} km/s` : ""}` }),
       // Events > Orbit changes > Orbit history, when that page exists (run_app.py sets data-oh); satellites only
-      root.dataset.oh === "1" && o.type === "P" ? h("a", { class: "x-cp-ohist", href: `/explore/orbit-history/${o.id}`, text: "Orbit history →" }) : null,
+      root.dataset.oh === "1" && o.type === "P" ? h("a", { class: "x-cp-ohist", href: `/events/orbit-history/${o.id}`, text: "Orbit history →" }) : null,
       ...(st.more ? [h("dl", { class: "x-cp-odl" },
         h("dt", { text: "Owner or operator" }), h("dd", { text: o.operator || o.owner || "Not known" }),
         h("dt", { text: "Status" }), h("dd", { text: statusTxt(o) }),

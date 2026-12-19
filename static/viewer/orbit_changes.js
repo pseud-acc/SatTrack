@@ -18,7 +18,7 @@
 //
 // "history" - Orbit history: pick a satellite (search, or browse lists) and see its whole life: the height chart with
 // its five biggest changes labelled, where it flies (S1), its manoeuvres (grouped by how recent or how big, folding)
-// and its close passes (each opens on Events > Close passes). The address is /explore/orbit-history/<SATCAT number>.
+// and its close passes (each opens on Events > Close passes). The address is /events/orbit-history/<SATCAT number>.
 //
 // Times: "how long ago" counts from the data's own time (generated_at), which the pipeline refreshes every run.
 // Every data string is written with textContent.
@@ -374,7 +374,7 @@ async function mountRecent(root) {
       h("p", { class: "x-oc-conf", text: b ? `How sure: in the ${m.orbit_class} band about ${Math.round(b.precision * 100)}% of flagged changes are real manoeuvres; false alarms run at about ${b.false_per_object_year} per satellite per year (measured 2004 onwards, D-092).` : "" }),
       h("p", { class: "x-oc-note", text: "Estimated from public element sets: we see the orbit before and after, not the engine firing." }),
       h("div", { class: "x-oc-links" },
-        h("a", { class: "x-cp-btn", href: `/explore/orbit-history/${m.satcat_id}`, text: "See its whole orbit history →" }),
+        h("a", { class: "x-cp-btn", href: `/events/orbit-history/${m.satcat_id}`, text: "See its whole orbit history →" }),
         h("a", { class: "x-oc-link", href: `/sat_visualisation#v=1&sat=${m.satcat_id}`, text: "Show in the tracker" })));
     getJSON(`/data/history/${m.satcat_id}.json`).then((hd) => {
       if (tok !== histTok) return;
@@ -641,7 +641,7 @@ async function mountHistory(root) {
   async function open(id, push) {
     const my = ++tok;
     // the address names the satellite, so it can be shared (replaced, not pushed: the app's router owns the history)
-    if (push && location.pathname !== `/explore/orbit-history/${id}`) history.replaceState(history.state, "", `/explore/orbit-history/${id}`);
+    if (push && location.pathname !== `/events/orbit-history/${id}`) history.replaceState(history.state, "", `/events/orbit-history/${id}`);
     S0.selected = id;
     main.replaceChildren(h("p", { class: "x-cp-wait", text: "Loading its orbit history…" }));
     let doc;
@@ -708,7 +708,7 @@ async function mountHistory(root) {
     });
     S0.loaded = id; S0.manoeuvres = ev.length;
   }
-  const fromPath = () => { const m = location.pathname.match(/\/explore\/orbit-history\/(\d+)$/); return m ? Number(m[1]) : null; };
+  const fromPath = () => { const m = location.pathname.match(/\/events\/orbit-history\/(\d+)$/); return m ? Number(m[1]) : null; };
   const id0 = fromPath(); if (id0) open(id0, false);
   S0.ready = true;
   Object.assign(S0, { open: (id) => open(id, true) });

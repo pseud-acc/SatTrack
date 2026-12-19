@@ -2361,7 +2361,7 @@ Record: [D-107](decisions/D-107-orbit-changes-pages.md). Roadmap 7.3, 7.20.
 **Decision (proposed).** Recent manoeuvres draws each satellite's trail in the browser from the tracker's own element
 sets (`/data/objects.json`, satellite.js): a dot where it is now, a trail behind it whose length shows the size of
 the change and whose opacity shows its age. "How long ago" counts from the file's `generated_at`. Orbit history
-fetches one satellite's history when opened, at `/explore/orbit-history/<id>`. The shells' busy heights are computed
+fetches one satellite's history when opened, at `/events/orbit-history/<id>`. The shells' busy heights are computed
 from the current element sets, not typed in. Pages and menu entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
 
 **Why.** No new data or server memory; the same positions as the tracker; nothing unverified on the page.

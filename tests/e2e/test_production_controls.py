@@ -389,7 +389,7 @@ def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda exc: errors.append(str(exc)))
-        pg.goto(orbit_url + "/explore/orbit-changes", wait_until="domcontentloaded")
+        pg.goto(orbit_url + "/events/orbit-changes", wait_until="domcontentloaded")
         expect(pg.locator(".x-oc-key")).to_have_count(1, timeout=CHANGE_TIMEOUT)
         key, btn = pg.locator(".x-oc-key"), pg.locator(".x-oc-keybtn")
         if phone:
