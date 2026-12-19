@@ -38,7 +38,6 @@ from app.callbacks.callback_registry import register_all_callbacks
 from app.layouts.layout_navbar import create_navbar
 from app.layouts.layout_home import create_dash_layout as create_dash_layout_home
 from app.layouts.layout_sat_visualisations import create_dash_layout as create_dash_layout_sat_visualisations
-from app.layouts.layout_sat_visualisations import lazy_tab_contents
 from app.layouts.layout_pages import create_about_layout, create_explore_layout, create_faq_layout, create_sources_layout
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
@@ -112,7 +111,6 @@ app.validation_layout = html.Div([
     create_explore_layout(), create_sources_layout(), create_faq_layout(), create_about_layout(),
     create_passes_layout(),
     create_dash_layout_sat_visualisations(app),
-    lazy_tab_contents(),   # the list tab's contents, built when opened (callback_table)
 ])
 
 ## >>>>>>>> Register Callbacks <<<<<<<<<<<<
@@ -140,6 +138,8 @@ register_download_route(server, get_app_data)
 # After every callback is registered: the CSP hashes cover the clientside callbacks' inline scripts.
 from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
+from app.core.lazy_grid import install as load_grid_on_demand  # noqa: E402
+load_grid_on_demand(app)   # the List tab's grid script only when the tab opens (D-105)
 
 # A page per object (roadmap 5.4, D-062): GET /satellite/<SATCAT number>, written in full by the server so search
 # engines and link previews can read it; plus /sitemap.xml and /robots.txt
@@ -156,6 +156,12 @@ def explore_fragment(view):
     fragment = data.get("explore_html", {}).get(view)
     if fragment is None:
         abort(404)
+    if view == "close-passes":   # Events > Close passes: the self-hosted Cesium the tracker uses ("" when it is not there)
+        from app.core.close_passes import SLOT
+        from app.core.viewer import viewer_state, VENDOR_URL
+        manifest = viewer_state()["manifest"]
+        cesium = next((f"{VENDOR_URL}{p['dest']}/" for p in (manifest or {}).get("packages", []) if p["name"] == "cesium"), "")
+        fragment = fragment.replace(SLOT, f'data-cesium="{cesium}"', 1)
     if view == "summary":   # the Re-entries card's "N coming down soon" line depends on the time (D-077)
         from app.core import explore_forecasts
         count = explore_forecasts.soon_count(data.get("forecasts"))

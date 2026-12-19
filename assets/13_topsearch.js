@@ -44,20 +44,21 @@
     if (location.pathname === "/sat_visualisation") location.reload();   // only the hash changed: load it
   }
 
-  function mount(el) {
+  function mount(el, pre) {
+    pre = pre || "top-search";
     el.textContent = "";
     var src = el.getAttribute("data-src") || "/data/search.json";
     var opener = document.createElement("button");
-    opener.type = "button"; opener.id = "top-search-open"; opener.className = "st-topsearch-open st-icon-btn";
+    opener.type = "button"; opener.id = pre + "-open"; opener.className = "st-topsearch-open st-icon-btn";
     opener.setAttribute("aria-label", "Search"); opener.title = "Search"; opener.setAttribute("aria-expanded", "false");
     var field = document.createElement("div"); field.className = "st-topsearch-field";
     var input = document.createElement("input");
-    input.type = "search"; input.id = "top-search-input"; input.className = "st-topsearch-input";
-    input.placeholder = "Search satellites"; input.autocomplete = "off"; input.setAttribute("aria-label", "Search");
-    input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", "top-search-list");
+    input.type = "search"; input.id = pre + "-input"; input.className = "st-topsearch-input";
+    input.placeholder = el.getAttribute("data-placeholder") || "Search satellites"; input.autocomplete = "off"; input.setAttribute("aria-label", "Search");
+    input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", pre + "-list");
     input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-autocomplete", "list");
     var list = document.createElement("div");
-    list.id = "top-search-list"; list.className = "st-topsearch-list"; list.setAttribute("role", "listbox");
+    list.id = pre + "-list"; list.className = "st-topsearch-list"; list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", "Satellites"); list.hidden = true;
     field.appendChild(input); field.appendChild(list);
     el.appendChild(opener); el.appendChild(field);
@@ -87,7 +88,7 @@
       if (!found.rows.length) { note("No satellite matches. Search by name or catalogue number."); return; }
       found.rows.forEach(function (r, i) {
         var b = document.createElement("button");
-        b.type = "button"; b.className = "st-search-row"; b.id = "top-search-row-" + i; b.setAttribute("role", "option");
+        b.type = "button"; b.className = "st-search-row"; b.id = pre + "-row-" + i; b.setAttribute("role", "option");
         b.dataset.id = String(r.satcat_id); b.tabIndex = -1;
         var n = document.createElement("span"); n.className = "st-search-name"; n.textContent = nameOf(r);
         var parts = ["SATCAT " + r.satcat_id];
@@ -137,10 +138,13 @@
     document.addEventListener("click", function (e) { if (!el.contains(e.target)) close(); });
   }
 
-  // Dash draws the top bar after this file runs, and again on a full page load only
-  var seen = null;
+  // Dash draws the top bar after this file runs, and again on a full page load only. The home page's hero has a second
+  // box (#home-search, front-page refresh) that works the same way, with its own ids.
+  var seen = {};
   new MutationObserver(function () {
-    var el = document.getElementById("top-search");
-    if (el && el !== seen) { seen = el; mount(el); }
+    ["top-search", "home-search"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el !== seen[id]) { seen[id] = el; mount(el, id); }
+    });
   }).observe(document.documentElement, { childList: true, subtree: true });
 })();

@@ -231,7 +231,7 @@ def test_vendor_route_serves_only_manifest_files(vendor_client):
 
 
 def test_viewer_static_files_exist():
-    for name in ("viewer.js", "worker.js", "viewer.css"):
+    for name in ("viewer.js", "worker.js", "viewer.css", "globe_look.js"):
         assert (REPO_ROOT / "static" / "viewer" / name).is_file()
 
 
@@ -239,7 +239,7 @@ def test_viewer_writes_data_strings_with_text_content_only():
     """Every data string reaches the page through textContent (roadmap 3.2): no HTML parsing sinks, no eval, and no
     URL outside the app's own origin in the viewer's code (D-014)."""
     import re
-    for name in ("viewer.js", "worker.js"):
+    for name in ("viewer.js", "worker.js", "globe_look.js"):   # globe_look.js: the Earth's look, shared with close passes
         src = (REPO_ROOT / "static" / "viewer" / name).read_text(encoding="utf-8")
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
             assert sink not in src, f"{name} uses {sink}"
