@@ -102,7 +102,9 @@
 .st-fp-promise { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); letter-spacing: 0.04em; }
 .st-fp-promise-link { color: inherit; text-decoration: underline; text-decoration-color: var(--st-line); text-underline-offset: 2px; }
 .st-fp-promise-link:hover { color: var(--st-fg); }
-.st-fp-actions { display: flex; flex-wrap: wrap; gap: var(--st-3); }
+/* the two buttons fill the search box's width exactly (owner, 19 Dec 2026) */
+.st-fp-actions { display: flex; flex-wrap: wrap; gap: var(--st-3); width: min(100%, 440px); }
+.st-fp-actions .btn { flex: 1 1 auto; }
 .st-fp-ghost { border-color: var(--st-control); color: var(--st-fg); }
 .st-fp-ghost:hover { background: var(--st-hover); border-color: var(--st-accent-hi); color: var(--st-fg); }
 /* "Jump to": a small label over a hairline, then icon and name for each, close together (owner's pick Q3, 18 Dec
@@ -206,7 +208,6 @@
   .st-fp-globe { --st-fp-earth-x: 0; --st-fp-earth-y: 0.42; }
   .st-fp-copy { padding-top: min(44svh, 360px); padding-bottom: 0; }
   .st-fp-auds { grid-template-columns: 1fr; }
-  .st-fp-actions .btn { flex: 1 1 auto; }
   .st-fp-card { grid-row: auto; grid-template-rows: auto; }
 }
 

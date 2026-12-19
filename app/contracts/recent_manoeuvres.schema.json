@@ -62,7 +62,8 @@
           "orbit_class",
           "false_per_object_year",
           "payload_per_object_year",
-          "precision"
+          "precision",
+          "measured_year"
         ],
         "properties": {
           "orbit_class": {
@@ -78,16 +79,25 @@
           },
           "false_per_object_year": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Held-out debris and rocket bodies flagged per object-year (D-092's false-alarm rate): the measured year's figure from pipeline/reference/manoeuvre_precision_by_year.csv, else the pooled figure of the threshold table."
           },
           "payload_per_object_year": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Payload manoeuvres found per object-year, same basis as false_per_object_year."
           },
           "precision": {
             "type": "number",
-            "minimum": 0,
-            "maximum": 1
+            "maximum": 1,
+            "description": "1 - false / payload (D-092's measure), same basis; the page states it with the band, e.g. LEO < 650 km 94% in 2026."
+          },
+          "measured_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The calendar year the figures were measured in (the newest shown year in the 30-day window); null when the pooled figures are given."
           }
         }
       }
