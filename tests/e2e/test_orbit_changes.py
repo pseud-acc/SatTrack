@@ -584,3 +584,19 @@ def test_gradual_band_tooltip_on_tap_in_the_card_and_the_card_keeps_its_height(b
         assert not pg.errors, pg.errors
     finally:
         context.close()
+
+
+def test_manoeuvres_show_their_size_and_height_after_only(page, orbit_url):
+    """Until #202 makes before/after agree with the step size, a history's list shows the size and the height after,
+    never a 'before → after' pair, and the shells view draws no 'before' line (owner, 19 Dec 2026)."""
+    seen = 0
+    for sid in sample_ids():
+        open_history(page, orbit_url, sid)
+        items = page.locator(".x-oc-evlist li")
+        for i in range(items.count()):
+            txt = items.nth(i).inner_text()
+            assert "→" not in txt and " · after: " in txt and txt.rstrip().endswith(" km"), txt
+            seen += 1
+        assert page.locator(".x-oc-shells .x-oc-before").count() == 0, sid
+    assert seen > 0                                                                # the sample has some to check
+    assert not page.errors, page.errors

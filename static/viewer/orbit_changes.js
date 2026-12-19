@@ -472,7 +472,7 @@ async function mountRecent(root) {
         h("p", { class: "x-cp-when", text: g.label })),
         h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the card", onclick: () => select(null) }, ICON.close())),
       h("p", { class: "x-oc-latest" }, h("b", { text: chgTxt(m) }), ` between ${fdt(m.window_start)} and ${fdt(m.window_end)} (${ago(m.t)}).`),
-      shellsView(m.height_before_km, hNow, refsFor(m.con), m.name),
+      shellsView(null, hNow, refsFor(m.con), m.name),
       h("dl", { class: "x-oc-facts" },
         h("dt", { text: "Height now" }), h("dd", { text: `${n0(hNow)} km` }),
         h("dt", { text: "Operator" }), h("dd", { text: m.op || "Not known" }),
@@ -773,7 +773,9 @@ async function mountHistory(root) {
     let small = null;
     const paintChart = () => { small = chartBox.clientWidth < 560; chartBox.replaceChildren(heightFigure(doc, { span, labels: small ? 3 : 5, now: NOW, compact: small })); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === span))); };
     const seg = h("div", { class: "x-oc-seg", role: "group", "aria-label": "Time span" }, ...spanBtns.map(([k, t]) => h("button", { type: "button", "data-s": k, "aria-pressed": String(k === span), onclick: () => { span = k; paintChart(); } }, t)));
-    const before = ev.length ? ev[ev.length - 1].height_before_km : null;
+    // No "before" line for now (owner, 19 Dec 2026): before/after are single readings that can disagree with the
+    // step size (#202), and the shells view is being redesigned (#201).
+    const before = null;
     // the manoeuvres, grouped by how recent (default) or how big, in folding sections
     let grp = "recent";
     const listBox = h("div", { class: "x-oc-mlist" });
@@ -785,7 +787,7 @@ async function mountHistory(root) {
       const out = secs.map(([k, t, f]) => {
         const list = sorted.filter(f), body = h("div", { class: "x-oc-tbody" });
         if (!list.length) body.append(h("p", { class: "x-cp-none", text: "None." }));
-        else { const ul = h("ul", { class: "x-oc-evlist" }, ...list.slice(0, 50).map((m) => h("li", {}, h("b", { text: chgTxt(m) }), h("span", { text: ` · new orbit first seen ${fdt(m.window_end)} · ${n0(m.height_before_km)} → ${n0(m.height_after_km)} km` })))); body.append(ul);
+        else { const ul = h("ul", { class: "x-oc-evlist" }, ...list.slice(0, 50).map((m) => h("li", {}, h("b", { text: chgTxt(m) }), h("span", { text: ` · new orbit first seen ${fdt(m.window_end)} · after: ${n0(m.height_after_km)} km` })))); body.append(ul);
           if (list.length > 50) body.append(h("p", { class: "x-cp-none", text: `And ${n0(list.length - 50)} more.` })); }
         return foldSection(`hist-${grp}-${k}`, t, list.length ? n0(list.length) : "none", body, k !== "old");
       });
