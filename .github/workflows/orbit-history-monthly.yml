@@ -15,8 +15,9 @@
 #     pipeline run (a pipeline run waits for it, and it waits for a pipeline run). Never cancelled mid-run.
 #   * A failed or skipped build fails the job (GitHub emails the owner); the last published files stay.
 #
-# Credentials: the role's sessions last 15 minutes, so AWS is used only in short steps: pull the warehouse and
-# download the inputs, then build with no AWS access, then fresh credentials to publish.
+# Credentials: AWS is used only in two steps, each with its own 1-hour session (the role's MaxSessionDuration,
+# 3600 s in infra/aws/sattrack-core.yaml): pull the warehouse and download the inputs, then build with no AWS
+# access, then fresh credentials to publish.
 
 name: orbit-history-monthly
 run-name: "orbit-history-monthly (${{ inputs.trigger || 'manual' }})${{ inputs.dry_run && ' dry run' || '' }}"
@@ -98,12 +99,13 @@ jobs:
           UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/venv-pipeline" uv sync --quiet --locked --no-build --only-group pipeline --python "$(command -v python)"
           echo "$RUNNER_TEMP/venv-pipeline/bin" >> "$GITHUB_PATH"
 
-      - name: AWS credentials (pull + fetch, 15 min)
+      - name: AWS credentials (pull + fetch, 1 h)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
         with:
           role-to-assume: ${{ secrets.AWS_PIPELINE_ROLE_ARN }}
           role-session-name: sattrack-history-fetch-${{ github.run_id }}
-          role-duration-seconds: 900
+          # 1 h (the role's MaxSessionDuration): the fetch downloads ~3.6 GB of derived files (not yet timed on a runner)
+          role-duration-seconds: 3600
           aws-region: ${{ vars.AWS_REGION }}
           mask-aws-account-id: true
 
@@ -126,13 +128,14 @@ jobs:
           python pipeline/scripts/orbit_history_monthly.py build 2>> "$PRIVATE_LOG" || code=$?
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
 
-      - name: AWS credentials (publish, fresh 15 min)
+      - name: AWS credentials (publish, fresh 1 h)
         if: always()
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
         with:
           role-to-assume: ${{ secrets.AWS_PIPELINE_ROLE_ARN }}
           role-session-name: sattrack-history-push-${{ github.run_id }}
-          role-duration-seconds: 900
+          # 1 h (the role's MaxSessionDuration): the first push is ~69,000 frozen files, 1.14 GB (estimated 6-25 min)
+          role-duration-seconds: 3600
           aws-region: ${{ vars.AWS_REGION }}
           mask-aws-account-id: true
 

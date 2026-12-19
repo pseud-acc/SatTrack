@@ -1,6 +1,6 @@
 # D-106 Orbit history and manoeuvres, as built: monthly derived products, a gated pipeline stage, held-back routes
 
-**Status:** Proposed (the as-built choices below), 18 Dec 2026 · **Date:** 2026-12-18 · **PRs:** #195
+**Status:** Accepted, 19 Dec 2026 (the owner's decisions below; choice 7 changed, choices 3 and 14 follow in #200) · **Date:** 2026-12-18 · **PRs:** #195
 **Component:** `pipeline/ingestion/sattrack_ingest/orbit_history_products.py` (new), `pipeline/run_pipeline.py`
 (stage 9, recent part), `infra/state/sattrack_state.py` (`publish_history`, `push-history`),
 `app/core/orbit_history.py` (routes), `app/contracts/orbit_history.schema.json`,
@@ -19,12 +19,19 @@ per-class, per-year table (choice 4, replacing "hidden every year"); (c) run the
 prepare a create-only upload summary for the owner's final go (Measurements); (d) later the same day: LEO < 650 km
 keeps k = 200 and the page states the measured false-alarm rate instead of re-tuning k (choice 16); the upload is
 approved, run by the coordinator after the owner's AWS sign-in is renewed.
+**Owner decisions, 19 Dec 2026 (accepting this record):** choices 1, 2, 4, 5, 6, 8-13, 15 and 16 accepted as built
+(6, 11 and 15 stay as built for now). **7** changed: the pipeline step is on when #195 merges (the pages stay behind
+`SATTRACK_ORBIT_CHANGES` until #196). **3** and **14**: the owner first asked to calibrate the years before 2004 with
+D-092's method and to count objects of unknown type as non-payloads, then (about 03:00) deferred both to a separate
+PR, issue **#200**, so #195 ships with the calibration as uploaded (2004-2026). Manoeuvres before 2004 are hidden
+(fail closed: no measured year), the height history before 2004 is shown. The one-off derived build was uploaded
+on 19 Dec 2026 (Measurements).
 
 ## Context
 The owner asked on 18 Dec 2026 to "Start pipeline + data route now" (pages after close passes merges). D-102 set the
 shape; building it raised choices D-102 left open, recorded here.
 
-## Choices made while building (each to confirm)
+## Choices (accepted 19 Dec 2026)
 1. **Monthly derived products in the store** (`orbit_history/_derived/`, write-once, one file per closed month):
    the daily summary, each object's noise over the trailing 365 days, and the month's manoeuvre events (payloads).
    D-102 suggested keeping the daily summary as a store product; the noise and events follow the same pattern so a
@@ -32,8 +39,13 @@ shape; building it raised choices D-102 left open, recorded here.
 2. **Per-object noise for forward runs comes from the monthly table** (D-092 item 2: "the surrounding 365 days";
    forward: the trailing 365 days to the end of the last closed month). The historical events (bootstrap) use each
    calendar year's own noise, as D-092 calibrated them.
-3. **No events before 2004.** D-092's thresholds are pooled over 2004 onwards; earlier years show height history
-   only.
+3. **No manoeuvres before 2004, for now** (owner, 19 Dec 2026; calibrating earlier years is #200). D-092's
+   thresholds and the per-year table cover 2004-2026; earlier years show height history only. The mechanism for
+   earlier years is in place and fails closed: a band shown "always" is shown from its `calibrated_from` year (2004),
+   and before it only in a year that `manoeuvre_precision_by_year.csv` measures at 90% precision on at least 100
+   held-out objects (D-092 item 4's minimum), as for HEO. The committed table has no year before 2004, so nothing
+   before 2004 is published (tested). #200 measures 1959-2003 with D-092's method, commits those rows and uploads
+   their event and calibration files; the years that reach the bar then show without a code change.
 4. **Shown bands and years come from the tables, not code** (owner, 18 Dec 2026, following D-092 item 8). The
    threshold table's `shown` is `true` (LEO bands), `false` (MEO; GEO until the 15 Oct 2026 cluster is explained) or
    `by_year` (HEO), with `min_precision` 0.90. A `by_year` class is shown in a year only if
@@ -49,10 +61,17 @@ shape; building it raised choices D-102 left open, recorded here.
    through the same 8 MB cache (re-read when the build changes). This keeps the held-back data out of
    `app/current.json`, so nothing reaches the app's start-up or the export's checks until the pages ship, and costs
    about 50 KB of cache instead of about 2 MB of memory.
-7. **The pipeline stage is off by default** (`SATTRACK_ORBIT_HISTORY_PRODUCTS=1` turns it on). Merging this PR
-   changes no run and writes nothing to S3. Turning it on is a workflow change, proposed in the PR. In the 6-hourly
-   run it builds only the recent part (`mode="recent"`), with the noise table of the last closed month (or the month
-   before, until the monthly job has built it); it reports "skipped" until the monthly job has published a build.
+7. **The pipeline stage is on when this PR merges** (owner, 19 Dec 2026, changing "off by default";
+   `SATTRACK_ORBIT_HISTORY_PRODUCTS=0` turns it off). Nothing becomes public: the routes stay behind
+   `SATTRACK_ORBIT_CHANGES` (choice 8) until #196 merges. In the 6-hourly run it builds only the recent part
+   (`mode="recent"`), with the noise table of the last closed month (or the month before, until the monthly job has
+   built it); it reports "skipped" (not a warning) until the monthly job has published a build. The run's
+   credentials (15 minutes) have expired by step 9, so `pipeline.yml` downloads what the step reads right after the
+   state pull (`orbit_history_monthly.py fetch --mode recent`: the published index's `frozen_through`, the store
+   months since then and the last 33 days, the noise tables; read-only), and step 9 reads only that cache. A failed
+   prefetch, or a failed publish after the manifest commit, is a warning: the run goes on and the last published
+   history files stay. The pipeline role needs one more permission for this: `s3:GetObject` on
+   `app/history/index.json` (in `infra/aws/sattrack-core.yaml` in this PR; to deploy before or with the merge).
 8. **The routes are held back** (`SATTRACK_ORBIT_CHANGES=1` turns them on): until then
    `/data/history/<id>.json` and `/data/recent_manoeuvres.json` answer 404. A Heroku config change, for the pages PR.
 9. **The index is the switch.** `app/history/index.json` is written last; the app keys every cached file by the
@@ -70,8 +89,8 @@ shape; building it raised choices D-102 left open, recorded here.
     never a 500 (D-102).
 13. **The monthly part is its own workflow** (`orbit-history-monthly.yml`, owner 18 Dec 2026): `workflow_dispatch`
     only, with a monthly EventBridge rule proposed (not deployed), the same OIDC role and `production` environment,
-    and pipeline.yml's concurrency group (`sattrack-production`), so the two never overlap. The role's sessions last
-    15 minutes, so AWS is used in short steps: pull the warehouse and download the inputs (`orbit_history_monthly.py
+    and pipeline.yml's concurrency group (`sattrack-production`), so the two never overlap. AWS is used in two
+    steps, each with a fresh 1-hour session (the role's MaxSessionDuration is already 3600 s, so no raise is needed): pull the warehouse and download the inputs (`orbit_history_monthly.py
     fetch`, read-only), build with no AWS access (`build`), then fresh credentials to publish
     (`sattrack_state.py push-history`: private log, new derived files create-only, app files, `index.json` last; no
     manifest). The build writes the recent part too, so its index describes one consistent build. A skipped or
@@ -79,8 +98,10 @@ shape; building it raised choices D-102 left open, recorded here.
 14. **The bootstrap types every object the store holds.** The warehouse's Space-Track catalogue lists objects in
     orbit only, so the 36,000 re-entered objects (D-104) would be neither payloads nor held-out objects. The
     bootstrap takes Space-Track's type where it has one, else GCAT's (first letter of `Type`: P payload, R rocket
-    stage, D debris; anything else, such as C components, is UNKNOWN and left out of both). Forward months use the
-    run's catalogue (`fct__satellite_master`), which holds every object in orbit that month.
+    stage, D debris; anything else, such as C components, is UNKNOWN and left out of both). The owner asked on
+    19 Dec 2026 for unknown types to count as non-payloads (in the noise and held-out sample, never shown); that
+    changes the measured 2004-2026 figures, so it follows with #200, together with a re-measured table. Forward months
+    use the run's catalogue (`fct__satellite_master`), which holds every object in orbit that month.
 15. **The per-year precision table is measured with D-092's method on today's store**: each calendar year's own
     noise, payloads' events per object-year, and false alarms per object-year on held-out debris and rocket bodies
     (odd NORAD numbers), counting objects with at least 30 pairs; precision = 1 - false / payload. It differs from
@@ -150,10 +171,23 @@ Windows). The first frozen writer, which held every day in a table and built row
 this size; the streaming writer above replaced it (same bytes, tested). The workflow allows 180 minutes: over four
 times the measured build, for a slower runner and the downloads (3.6 GB of daily files) and uploads (69,085 files).
 
-**The one-off upload, prepared and not done** (`sattrack-backfill/upload_derived.py summary`, 18 Dec 2026): 1,110
-files, 3.83 GB, to `orbit_history/_derived/`, create-only (`IfNoneMatch: *`), each with its SHA-256 for S3 to check
-on arrival and a HEAD check after: daily 812 files (3.83 GB), manoeuvre events 275 (4.8 MB), calibration 23 (28 KB).
-The per-year CSV goes in the repo, not the bucket. Approved by the owner on 18 Dec 2026; the coordinator runs it.
+**The one-off upload, done 19 Dec 2026** (by the coordinator with the owner's go, `sattrack-backfill/upload_derived.py`):
+1,110 files, 3.83 GB, to `s3://<bucket>/orbit_history/_derived/`, create-only (`IfNoneMatch: *`), each with its
+SHA-256 for S3 to check on arrival and a HEAD check after, 0 problems: daily 812 files (3.83 GB), manoeuvre events
+275 (Jan 2004 to Nov 2026, 4.8 MB), calibration 23 (2004-2026, 28 KB). The per-year CSV is in the repo, not the
+bucket. Nothing uploaded needs regenerating for #195: the code that ships computes the same events and the same
+calibration as these files.
+
+**For #200 (not used by #195; partial, 19 Dec 2026).** A first run of the earlier-years calibration, with unknown types
+counted as non-payloads, measured 1959-2021 before it was stopped by the owner's deferral (same laptop and limits,
+DuckDB 350 MB): 1959-2003 events and calibration in 25.7 min (6-174 s a year); 2004-2021 held-out detection only (the
+payload events reused) in 68.9 min, the slowest years 2019 (16 min), 2020 (10 min) and 2021 (25 min), so 2022-Nov 2026
+would take roughly 1.5-2.5 hours more. Peak memory not recorded (stopped). On those partial figures only one year
+before 2004 reaches 90% precision on at least 100 held-out objects (HEO 1982). Kept on the laptop
+(`sattrack-backfill/orbit_history_derived/calibration/method=2/`, and payload event files for 1959-2003), not
+uploaded and not committed. With unknown types counted, the 2004-2021 per-year results differ from the committed
+table (e.g. LEO < 650 km reaches 90% in none of those years), so #200 re-measures 2004-2026 too and, if it ships,
+adds new calibration files (create-only, a new path) and the 1959-2003 event files; the uploaded files stay.
 
 **App memory:** the cache is capped at 8 MB of compressed bytes per worker (tested); recent manoeuvres add about
 50 KB to it. No dataset is added at start-up, so the D-069 reload peak is unchanged.
@@ -165,11 +199,13 @@ latency from the dyno. Estimates below.
 - **Every 6-hourly run:** about 20-35 s of compute, plus downloading the store months after `frozen_through` and the
   last 33 days (about 200 MB, D-102) and uploading 128 blocks plus 3 small files.
 - **The monthly job:** about 41 minutes of build on this laptop, plus downloading 3.6 GB of daily files and 13 months
-  of the store (about 1.3 GB) in its 15-minute credential window, and uploading 69,085 files (1.14 GB) at 8 in
-  parallel in the next one. If the upload does not fit in 15 minutes, the role's session length is the lever
-  (proposed in the PR), not the build.
+  of the store (about 1.3 GB) in its 1-hour credential window, and uploading 69,085 files (1.14 GB) at 32 in
+  parallel in the next one (not measured from a runner: at about 0.1 s a request, about 4 minutes; with 1.14 GB at
+  20-50 MB/s, under a minute more). The role's MaxSessionDuration is already 1 hour, so no change is needed.
 
 ## Revisit when
+- #200 (calibrate 1959-2003; unknown types as non-payloads): commit the re-measured table, upload the new files,
+  rebuild the app files; restate the figures the page gives if they change.
 - Any of D-102's triggers fire (memory at rest above 480 MB, first-pick latency above 1 s at p90, S3 bill above $5).
 - D-092's yearly refresh: re-measure the per-year table (the bootstrap's calibration for the new year), commit it
   (a new `thresholds_version`) and rebuild the app files; until then the new year's HEO manoeuvres are hidden.

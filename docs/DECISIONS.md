@@ -2330,32 +2330,36 @@ no callback names the grid), about 323 KB less script on the home and Events pag
 with no console or CSP errors; bundle 1,174 KB (315 KB gzip), Enterprise chunk never requested. Not measured on the
 dyno.
 
-## D-106 Orbit history and manoeuvres, as built: monthly derived products, a gated pipeline stage, held-back routes
-**Status:** Proposed, 2026-12-18. Builds D-102 (Accepted) with D-092's accepted thresholds; supersedes nothing.
+## D-106 Orbit history and manoeuvres, as built: monthly derived products, a pipeline stage, held-back routes
+**Status:** Accepted, 2026-12-19 (owner; choice 7 changed, earlier-years calibration and unknown types deferred to
+#200). Builds D-102 (Accepted) with D-092's accepted thresholds; supersedes nothing.
 Record: [D-106](decisions/D-106-orbit-history-data-build.md). Roadmap 7.3, 7.20.
 
-**Decision (proposed).** (1) Write-once monthly products under `orbit_history/_derived/`: daily summary, per-object
+**Decision.** (1) Write-once monthly products under `orbit_history/_derived/`: daily summary, per-object
 noise over the trailing 365 days, the month's payload manoeuvre events. (2) Each 6-hourly run rebuilds the 128
 recent blocks and the recent-manoeuvres file; a separate monthly workflow (`orbit-history-monthly.yml`, owner
-18 Dec 2026; schedule proposed) builds the closed month's derived files and every frozen file. (3) The state script
-publishes `app/history/` with `index.json` last; the app keys its 8 MB cache by the index's build stamps.
-(4) Recent manoeuvres live beside the history files, not in `app/current.json`. (5) The stage is off
-(`SATTRACK_ORBIT_HISTORY_PRODUCTS`) and the routes answer 404 (`SATTRACK_ORBIT_CHANGES`) until the pages ship.
-(6) No events before 2004; which bands show in which years comes from the tables: LEO always, MEO and GEO never,
-HEO only in years whose measured precision reaches 90% (a per-year table the bootstrap measures with D-092's method;
-owner 18 Dec 2026). (7) The page states each shown band's measured rate for the year: LEO < 650 km keeps k = 200 and
-states 0.120 false alarms per object-year and 94% precision in 2026 (D-092: 0.062, 97%; the difference is re-entered
-decaying debris now in the held-out sample). D-092 is unchanged.
+18 Dec 2026; a monthly EventBridge rule approved, applied after merge) builds the closed month's derived files and
+every frozen file. (3) The state script publishes `app/history/` with `index.json` last; the app keys its 8 MB cache
+by the index's build stamps. (4) Recent manoeuvres live beside the history files, not in `app/current.json`. (5) The
+6-hourly stage is on from the merge (owner, 19 Dec 2026; its S3 reads happen before the long run, and it needs
+`s3:GetObject` on `app/history/index.json`), and the routes answer 404 (`SATTRACK_ORBIT_CHANGES`) until the pages
+ship (#196). (6) Which bands show in which years comes from the tables: LEO from 2004, MEO and GEO never, HEO only
+in years whose measured precision reaches 90%; before 2004 a band shows only in a measured year at 90% on at least
+100 held-out objects, and the table has none yet, so no manoeuvre before 2004 is shown (height history is);
+calibrating 1959-2003 and counting unknown types as non-payloads is #200. (7) The page states each shown band's
+measured rate for the year from the committed per-year table: LEO < 650 km keeps k = 200 and states 0.120 false
+alarms per object-year and 94% precision in 2026 (D-092: 0.062, 97%; the difference is re-entered decaying debris now
+in the held-out sample). D-092 is unchanged.
 
 **Why.** D-102's design within 512 MB, without a twelve-month read every 6 hours, and nothing public before the pages.
 
 **Rejected.** Recent manoeuvres in the app pointer (would load held-back data at start-up); per-run noise from two
 months of sets (departs from D-092's 365 days).
 
-**Consequences.** A one-off bootstrap must write every month's derived files before anything is published (both
-parts report "skipped" until then); its files go to the store only after the owner's go. Scheduling the monthly
-workflow is an EventBridge change, turning the 6-hourly part on a workflow change, turning the routes on a Heroku
-config change.
+**Consequences.** The one-off bootstrap's files (1,110, 3.83 GB) were uploaded create-only on 19 Dec 2026; both
+parts report "skipped" until the monthly workflow has published its first build. Scheduling the monthly workflow is
+an EventBridge change, the index read an IAM change (both proposed in #195), turning the routes on a Heroku config
+change.
 
 **Evidence.** Measured 18 Dec 2026 on the local store: a run's recent products in about 16 s at 466 MB peak; the
 monthly noise table in 138 s at 548 MB. Details in the record.

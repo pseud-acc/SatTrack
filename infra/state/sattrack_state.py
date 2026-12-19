@@ -82,9 +82,13 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+HISTORY_UPLOAD_THREADS = 32   # the first monthly push is ~69,000 small frozen files (D-106 measurements)
+
+
 def s3():
     import boto3  # region and credentials come from the environment (configure-aws-credentials)
-    return boto3.client("s3")
+    from botocore.config import Config
+    return boto3.client("s3", config=Config(max_pool_connections=HISTORY_UPLOAD_THREADS))
 
 
 def bucket() -> str:
@@ -252,7 +256,7 @@ DERIVED_NEW_LIST = "_new_this_run.txt"   # written by sattrack_ingest.orbit_hist
 
 
 def publish_history(client, d: Path) -> dict:
-    """Publish this run's orbit-history products (D-102, D-106), if the run made any (the stage is off by default).
+    """Publish this run's orbit-history products (D-102, D-106), if the run made any.
 
     1. New derived store files (`orbit_history/_derived/...`, listed in `_new_this_run.txt`) are uploaded
        create-only, like the rest of orbit_history/.
@@ -278,7 +282,7 @@ def publish_history(client, d: Path) -> dict:
         return out
     from concurrent.futures import ThreadPoolExecutor
     files = sorted(p for p in app.rglob("*") if p.is_file() and p != index)
-    with ThreadPoolExecutor(8) as pool:   # tens of thousands of small files in the month after a month closes
+    with ThreadPoolExecutor(HISTORY_UPLOAD_THREADS) as pool:   # ~69,000 small files after a month closes
         for _ in pool.map(lambda f: put_file(client, HISTORY_PREFIX + f.relative_to(app).as_posix(), f, quiet=True),
                           files):
             out["app_files"] += 1
@@ -383,7 +387,10 @@ def cmd_push(args) -> int:
             if page.exists():
                 put_file(client, key, page)
         publish_app(client, d / "app", run_id, now)
-        publish_history(client, d)
+        try:   # the orbit-history step is on by default (D-106): a failure here never fails a committed run
+            publish_history(client, d)
+        except Exception as exc:  # noqa: BLE001 - the last published history build stays
+            log(f"WARNING: orbit history not published ({type(exc).__name__}) - the last published build stays")
     return 0 if finished and args.pipeline_exit == 0 else 1
 
 

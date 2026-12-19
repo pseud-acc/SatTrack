@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import duckdb
@@ -373,9 +373,10 @@ def main() -> int:
     # good files on error and prints "app export: <dir>" or the error)
     reports["app_csv"] = run_report([sys.executable, str(ROOT / "scripts" / "export_app_csvs.py")], args.quiet)
     # 9. orbit history and manoeuvres for the app (D-102, D-106): the recent part only (about 20 s); the frozen files
-    # come from the monthly workflow. Off unless SATTRACK_ORBIT_HISTORY_PRODUCTS=1, so merging this changes nothing;
-    # never fails the run (the last published files stay).
-    if os.environ.get("SATTRACK_ORBIT_HISTORY_PRODUCTS") == "1" and overall != "error":
+    # come from the monthly workflow. On by default (owner, 19 Dec 2026; SATTRACK_ORBIT_HISTORY_PRODUCTS=0 turns it
+    # off); the pages stay behind SATTRACK_ORBIT_CHANGES. Reads what pipeline.yml prefetched before the run (the
+    # run's credentials have expired by now). Never fails the run (the last published files stay).
+    if os.environ.get("SATTRACK_ORBIT_HISTORY_PRODUCTS", "1") != "0" and overall != "error":
         RUN_STATE["stages"].append(orbit_history_products_stage(ctx.run_id))
     path = write_run_log()
     if args.quiet:
@@ -408,11 +409,32 @@ def orbit_history_source(data_dir: Path):
             published = index.get("frozen_through")
         except client.exceptions.NoSuchKey:
             published = None
+        except client.exceptions.ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in ("AccessDenied", "403"):
+                raise RuntimeError("cannot read app/history/index.json: the pipeline role needs s3:GetObject on it "
+                                   "(D-106, proposed IAM change)") from exc
+            raise
     else:
         src = ohp.LocalStore(ORBIT_HISTORY_DIR, data_dir / "orbit_history_derived")
         prev = data_dir / "app_history_published" / "index.json"
         published = json.loads(prev.read_text(encoding="utf-8")).get("frozen_through") if prev.exists() else None
     return src, (_date.fromisoformat(published) if published else None)
+
+
+def recent_source(now: datetime | None):
+    """(source, published frozen_through, clock) for the recent part: the cache that
+    `scripts/orbit_history_monthly.py fetch --mode recent` filled before the run (pipeline.yml), with its clock;
+    else `orbit_history_source` (a local run, or a run where the prefetch did not happen)."""
+    plan = DATA_DIR / "orbit_history_cache" / "recent_plan.json"
+    if plan.exists():
+        from sattrack_ingest import orbit_history_products as ohp
+        p = json.loads(plan.read_text(encoding="utf-8"))
+        cache = DATA_DIR / "orbit_history_cache"
+        return (ohp.LocalStore(cache / "store", cache / "_derived"),
+                date.fromisoformat(p["published_through"]) if p["published_through"] else None,
+                now or datetime.fromisoformat(p["now"]))
+    src, published = orbit_history_source(DATA_DIR)
+    return src, published, now
 
 
 def orbit_history_products_stage(run_id: str, *, mode: str = "recent", src=None, published=None,
@@ -428,7 +450,7 @@ def orbit_history_products_stage(run_id: str, *, mode: str = "recent", src=None,
     try:
         shutil.rmtree(out, ignore_errors=True)
         if src is None:
-            src, published = orbit_history_source(DATA_DIR)
+            src, published, now = recent_source(now)
         con = duckdb.connect()
         con.execute("set memory_limit='1GB'; set threads=2; set preserve_insertion_order=false")
         con.execute(f"attach '{LIVE_DB.as_posix()}' as live (read_only)")
@@ -437,7 +459,7 @@ def orbit_history_products_stage(run_id: str, *, mode: str = "recent", src=None,
                             mode=mode)
         con.close()
         status = rep.pop("stage_status", "ok")
-        stage = {"stage": "orbit_history_products", "status": "warn" if status == "skipped" else status,
+        stage = {"stage": "orbit_history_products", "status": status,   # ok, or skipped (with the reason)
                  "duration_s": round(time.time() - t0, 1), "rows": rep}
         if "reason" in rep:
             stage["reason"] = rep.pop("reason")

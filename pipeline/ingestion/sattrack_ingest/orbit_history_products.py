@@ -47,7 +47,10 @@ BROTLI_QUALITY = 11   # the small recent-manoeuvres file
 FILE_QUALITY = 5      # frozen files and recent blocks: 1.2 ms a file against 68 ms at 11, for about 1.5 times the
                       # bytes (measured on 300 real frozen files, 18 Dec 2026; D-106)
 SCHEMA = 1
-EVENTS_FROM_YEAR = 2004  # D-092's thresholds are pooled over 2004 onwards: no events are published before 2004
+EVENTS_FROM_YEAR = 2004  # the bootstrap writes events and calibration from 2004 (D-092's span); earlier years are
+                         # not calibrated yet (#200), so they have no per-year row and are not shown (fail closed)
+MIN_HELDOUT_OBJECTS = 100  # D-092 item 4's minimum of 100 objects, applied to the held-out sample (odd NORAD
+                           # numbers) a by-year precision is measured on: fewer, and the year is not shown
 
 # Precedence between the store's sources (D-096): the first one listed wins. Space-Track's yearly files, then our own
 # capture, then the 2026 SatChecker fill; a SatChecker row is dropped for any object-year the yearly files hold.
@@ -92,24 +95,31 @@ class Band:
     inclination_deg: float
     show: str                      # "always", "never" or "by_year" (D-092 item 8: only years at min_precision)
     min_precision: float
-    false_per_object_year: float   # pooled 2004-present figures, for the record
+    false_per_object_year: float   # pooled figures over calibrated_from-present, for the record
     payload_per_object_year: float
     precision: float
-    years: tuple = ()              # (year, false, payload, precision) rows from the per-year table, for by_year
+    calibrated_from: int = 2004    # "always" holds from this year; earlier years go by the per-year table
+    years: tuple = ()              # (year, false, payload, precision, heldout_objects) per-year rows
 
     def year_row(self, year: int):
         return next((r for r in self.years if r[0] == year), None)
 
+    def year_passes(self, year: int) -> bool:
+        """The year's measured precision reaches min_precision on at least MIN_HELDOUT_OBJECTS held-out objects."""
+        row = self.year_row(year)
+        return row is not None and row[4] >= MIN_HELDOUT_OBJECTS and row[3] >= self.min_precision
+
     def shown_in(self, year: int) -> bool:
-        """Whether this band's manoeuvres are shown for `year`. A by_year band is shown only in a year whose measured
-        precision reaches min_precision; a year missing from the table (e.g. the new year before the yearly refresh)
-        is not shown: fail closed."""
-        if self.show == "always":
-            return True
+        """Whether this band's manoeuvres are shown for `year`. "never": no year. "always": every year from
+        calibrated_from (D-092's pooled span); before it, like "by_year": only a year the per-year table measures at
+        min_precision (none yet: earlier years are #200, so manoeuvres before 2004 are hidden). "by_year": only years whose measured precision reaches min_precision on enough held-out objects. A
+        year missing from the table (too little data, or the new year before the yearly refresh) is not shown:
+        fail closed."""
         if self.show == "never":
             return False
-        row = self.year_row(year)
-        return row is not None and row[3] >= self.min_precision
+        if self.show == "always" and year >= self.calibrated_from:
+            return True
+        return self.year_passes(year)
 
     def figures_for(self, year: int) -> tuple[float, float, float, int | None]:
         """(false per object-year, payload per object-year, precision, measured year) to state on the page for
@@ -142,7 +152,8 @@ def load_thresholds(path: Path | None = None, by_year: Path | None = None,
             raise ValueError(f"precision table: unexpected class {row['orbit_class']!r}")
         prec = float(row["precision"]) if row["precision"] not in ("", None) else float("nan")
         years.setdefault(row["orbit_class"], []).append(
-            (int(row["year"]), float(row["false_per_object_year"]), float(row["payload_per_object_year"]), prec))
+            (int(row["year"]), float(row["false_per_object_year"]), float(row["payload_per_object_year"]), prec,
+             int(row["heldout_objects"])))
     bands: dict[str, Band] = {}
     for row in csv.DictReader(raw.decode("utf-8").splitlines()):
         cls = row["orbit_class"]
@@ -153,7 +164,7 @@ def load_thresholds(path: Path | None = None, by_year: Path | None = None,
             raise ValueError(f"threshold table: shown must be true, false or by_year for {cls}")
         band = Band(cls, float(row["k"]), float(row["inclination_deg"]), show, float(row["min_precision"]),
                     float(row["false_per_object_year"]), float(row["payload_per_object_year"]),
-                    float(row["precision"]), tuple(sorted(years.get(cls, []))))
+                    float(row["precision"]), int(row["calibrated_from"]), tuple(sorted(years.get(cls, []))))
         if band.k <= 0 or band.inclination_deg <= 0 or not 0 <= band.precision <= 1 \
                 or not 0 < band.min_precision <= 1:
             raise ValueError(f"threshold table: bad values for {cls}")
@@ -169,14 +180,14 @@ def shown_sql(bands: dict[str, Band], cls: str = "orbit_class", ts: str = "windo
     """A SQL condition keeping only manoeuvres in a shown band and year (D-092 items 8 and 9). Deterministic: built
     from the tables, nothing hard-coded."""
     parts = []
-    always = [b.orbit_class for b in bands.values() if b.show == "always"]
-    if always:
-        parts.append(f"{cls} in ({', '.join(repr(c) for c in sorted(always))})")
-    for b in bands.values():
-        if b.show == "by_year":
-            ok = sorted(y for y, *_ in b.years if b.shown_in(y))
-            if ok:
-                parts.append(f"({cls} = {b.orbit_class!r} and year({ts}) in ({', '.join(map(str, ok))}))")
+    for b in sorted(bands.values(), key=lambda x: x.orbit_class):
+        if b.show == "never":
+            continue
+        ok = sorted(y for y, *_ in b.years if b.shown_in(y) and (b.show == "by_year" or y < b.calibrated_from))
+        conds = ([f"year({ts}) >= {b.calibrated_from}"] if b.show == "always" else []) + \
+                ([f"year({ts}) in ({', '.join(map(str, ok))})"] if ok else [])
+        if conds:
+            parts.append(f"({cls} = {b.orbit_class!r} and ({' or '.join(conds)}))")
     return "(" + " or ".join(parts) + ")" if parts else "false"
 
 
@@ -363,6 +374,7 @@ def detect(con, bands: dict[str, Band], *, sets: str = "sets", noise: str = "noi
     when given, only payloads are kept (a step on debris or a rocket body is never a manoeuvre, D-092 item 8);
     with population="heldout", only debris and rocket bodies with odd NORAD numbers instead: D-092's held-out
     objects that cannot manoeuvre, whose "events" measure the false-alarm rate (calibration only, never published).
+    (Objects of unknown type are in neither population; counting them as non-payloads is #200.)
     `detect_from`: keep only events whose window ends at or after it. Returns the number of events."""
     con.execute(f"""
         create or replace temp table _bands as select * from (values {', '.join(
@@ -872,8 +884,10 @@ def precision_table(con, derived: Path, out_csv: Path) -> int:
 def bootstrap(con, src: LocalStore, first: tuple[int, int], last: tuple[int, int], *, catalogue_sql: str,
               thresholds: Path | None = None, log=print, buckets: int = 8) -> dict:
     """Write every missing derived file from `first` to `last` (inclusive): the daily product for every month, and
-    manoeuvre events for every month from 2004 (D-092's calibration span), each calendar year detected with that
-    year's own per-object noise, as D-092 measured it. Write-once: existing files are kept. `buckets` splits the
+    manoeuvre events and the year's calibration (D-092's method) for every year from 2004 (D-092's span; earlier
+    years are #200), each calendar year detected with that year's own per-object noise, as D-092 measured it.
+    Which years are shown is decided by the per-year table. Write-once: existing files are kept, and a
+    year whose event files exist is calibrated from them without detecting payloads again. `buckets` splits the
     objects for noise and detection (more buckets, less memory; the results do not depend on it). Returns counts."""
     import time
     bands, _ = load_thresholds(thresholds, require_years=False)   # detection needs k only; this run writes the
@@ -901,7 +915,13 @@ def bootstrap(con, src: LocalStore, first: tuple[int, int], last: tuple[int, int
         build_noise(con, buckets=buckets)
         prev_dec = [(year - 1, 12)] if (year - 1, 12) >= first else []
         load_sets(con, src.store, prev_dec + [(year, mm) for mm in range(1, 13)])
-        n = detect(con, bands, catalogue="catalogue", detect_from=datetime(year, 1, 1), buckets=buckets)
+        have = [derived_path(src.derived, "manoeuvre_events", year, mm) for _, mm in months]
+        if all(p.exists() for p in have):   # payload events already written: reuse them for the calibration
+            con.execute("create or replace temp table events as select * from read_parquet("
+                        f"[{', '.join(repr(str(p)) for p in have)}], union_by_name = true)")
+            n = con.execute("select count(*) from events").fetchone()[0]
+        else:
+            n = detect(con, bands, catalogue="catalogue", detect_from=datetime(year, 1, 1), buckets=buckets)
         for _, mm in months:
             path = derived_path(src.derived, "manoeuvre_events", year, mm)
             if path.exists():

@@ -1,7 +1,7 @@
 """One-off bootstrap of the orbit-history derived products (D-106): the daily summary for every month from the store's
 first month, and manoeuvre events for every month from 2004, written once under <derived>/. Reads a local copy of
 the store; never calls Space-Track and never writes to S3 (the files are uploaded create-only afterwards, after the
-owner's go, or by the proposed bootstrap job in the PR description).
+owner's go).
 
     python -I scripts/orbit_history_bootstrap.py --store /path/to/orbit_history --derived /path/to/_derived \
         --catalogue /path/to/sattrack.duckdb --first 1959-04 --last 2026-11
@@ -25,8 +25,9 @@ from sattrack_ingest import orbit_history_products as ohp  # noqa: E402
 
 # Object type for every object the store holds, re-entered ones included: Space-Track's catalogue where it has the
 # object (D-092 used it), otherwise GCAT's type (first letter: P payload, R rocket stage, D debris; anything else,
-# such as C for components, is UNKNOWN and so neither a payload nor a held-out object). The warehouse's Space-Track
-# catalogue holds objects in orbit only; GCAT's satcat lists every object since 1957.
+# such as C for components, is UNKNOWN and so neither a payload nor a held-out object; counting unknown types as
+# non-payloads is #200). The warehouse's Space-Track catalogue holds objects in orbit only; GCAT's satcat
+# lists every object since 1957.
 CATALOGUE_SQL = """
     with st as (
       select satcat_id, any_value(object_type) as object_type, any_value(object_name) as object_name

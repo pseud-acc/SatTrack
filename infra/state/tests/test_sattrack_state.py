@@ -613,6 +613,29 @@ def _push_history(env, *, status="ok", dry_run=False, log=True):
     return state.cmd_push_history(argparse.Namespace(log_file=str(log_file) if log else None, dry_run=dry_run))
 
 
+class DenyAppHistory(FakeS3):
+    """The role without write access to app/history/ (a missing IAM change)."""
+
+    def put_object(self, Bucket, Key, Body, **kw):
+        if Key.startswith("app/history/"):
+            raise _err("AccessDenied", "PutObject")
+        return super().put_object(Bucket, Key, Body, **kw)
+
+
+def test_a_failed_history_publish_never_fails_a_committed_run(env, monkeypatch, capsys):
+    """The 6-hourly step is on by default (D-106): a history publish that fails after the commit only warns."""
+    denying = DenyAppHistory()
+    denying.objects, denying._n = env.s3.objects, env.s3._n
+    monkeypatch.setattr(state, "s3", lambda: denying)
+    pull()
+    run_id = run_pipeline(env)
+    _history_run(Path(state.data_dir()), new_derived=())
+    assert push() == 0
+    assert denying.json(state.MANIFEST_KEY)["live"]["run_id"] == run_id
+    assert "app/current.json" in denying.objects and "app/history/index.json" not in denying.objects
+    assert "WARNING: orbit history not published (ClientError)" in capsys.readouterr().out
+
+
 def test_push_history_publishes_index_last_and_never_touches_the_manifest(env):
     before = env.s3.body(state.MANIFEST_KEY)
     env.s3.writes.clear()
