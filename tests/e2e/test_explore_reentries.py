@@ -1,10 +1,10 @@
 """The re-entry pages in the browser (D-075, D-077; look refresh, owner's picks B3 and C3 + D1 + P4, 13 Dec 2026).
 
-Re-entries in numbers (/explore/reentries): every switch changes what the page shows (no dead controls), the median is
+Re-entries in numbers (/events/reentries): every switch changes what the page shows (no dead controls), the median is
 labelled "median: ..." with a hover card, the land or sea switch shows the other set of figures, hovering the glow
 names the places within 500 km, and the page fits a phone.
 
-Re-entered objects (/explore/reentries/history): the globe starts; the filters are multi-select (every button lit =
+Re-entered objects (/events/reentries/history): the globe starts; the filters are multi-select (every button lit =
 shown, tap to hide) and drive the globe, the list and every count; turning off a group's last button turns the group
 back on with a message; a mark or a row opens the object's card (a corner card on a laptop, a panel under the globe on
 a phone) and Esc or x closes it; the list groups by when, type or how. Expected counts come from the sample's
@@ -33,7 +33,7 @@ def recent():
 # ---- Re-entries in numbers -----------------------------------------------------------------------------------------
 
 def open_numbers(page, base_url):
-    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
 
 
@@ -83,7 +83,7 @@ def test_land_or_sea_switches_its_figures_and_the_glow_names_nearby_places(page,
 
 def test_the_numbers_page_fits_a_phone(browser, base_url):
     pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    pg.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    pg.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
     expect(pg.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     assert pg.evaluate("document.documentElement.scrollWidth") <= 390
     expect(pg.locator(".x-chart.x-narrow").first).to_be_visible()
@@ -93,7 +93,7 @@ def test_the_numbers_page_fits_a_phone(browser, base_url):
 # ---- Re-entered objects --------------------------------------------------------------------------------------------
 
 def open_events(pg, base_url):
-    pg.goto(base_url + "/explore/reentries/history", wait_until="domcontentloaded")
+    pg.goto(base_url + "/events/reentries/history", wait_until="domcontentloaded")
     expect(pg.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
     pg.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=GLOBE_TIMEOUT)
 

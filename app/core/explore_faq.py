@@ -229,7 +229,7 @@ def topics(A):
            "does not survive the heat of re-entry; what does is most likely to fall into an ocean or a sparsely "
            "populated area."],
           ((f"{n(rx['recent_count'])} tracked objects came down in the last 12 months, about {rx['recent_count'] / 365:.1f} a day "
-            "(GCAT).", "See the Re-entries view", "/explore/reentries") if rx and "recent_count" in rx else None),
+            "(GCAT).", "See the Re-entries view", "/events/reentries") if rx and "recent_count" in rx else None),
           [NASA_ODPO, ESA_DEBRIS] + ([GCAT] if rx and "recent_count" in rx else [])),
         q("When is a satellite \"inactive\"?",
           ["A satellite's status comes from GCAT, which records whether it is believed to be still operating. "

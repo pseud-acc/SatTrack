@@ -44,10 +44,10 @@ def events_links():
     data = get_app_data()["data"]
     if "reentries" not in data.get("explore_html", {}):
         return []
-    out = [("explore-reentries", "Re-entries", "/explore/reentries")]
+    out = [("explore-reentries", "Re-entries", "/events/reentries")]
     if data.get("forecasts") is not None:
-        out += [("events-soon", "Coming down soon", "/explore/reentries/soon"),
-                ("events-history", "Re-entered objects", "/explore/reentries/history")]
+        out += [("events-soon", "Coming down soon", "/events/reentries/soon"),
+                ("events-history", "Re-entered objects", "/events/reentries/history")]
     return out
 
 
@@ -55,7 +55,7 @@ def close_pass_links():
     """(key, title, href) for Events > Close passes, when the data in use has close passes (design round 19)."""
     if "close-passes" not in get_app_data()["data"].get("explore_html", {}):
         return []
-    return [("events-close-passes", "Close passes", "/explore/close-passes")]
+    return [("events-close-passes", "Close passes", "/events/close-passes")]
 
 
 def _counts(f):
