@@ -8,7 +8,7 @@
     el.dataset.stLoaded = "1";
     fetch(el.dataset.stFragment, { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-rx-ev2").forEach(rxGlobe); el.querySelectorAll(".x-rx-glow").forEach(rxGlow); el.querySelectorAll(".x-cp-ev").forEach(cpPage); })
+      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-rx-ev2").forEach(rxGlobe); el.querySelectorAll(".x-rx-glow").forEach(rxGlow); el.querySelectorAll(".x-cp-ev").forEach(cpPage); el.querySelectorAll(".x-oc-ev").forEach(ocPage); })
       .catch(function () { el.textContent = "This view could not be loaded."; });
   }
 
@@ -69,6 +69,15 @@
     box.dataset.stGlobe = "1";
     import("/static/viewer/close_passes.js").then(function (m) { return m.mount(box); })
       .catch(function (e) { window.sattrackClosePasses = { error: String(e) }; var w = box.querySelector(".x-cp-wait"); if (w) w.textContent = "The page could not load its globe and list."; });
+  }
+
+  // Events > Orbit changes (design rounds 23-24): its module is loaded here, on demand; it reads
+  // /data/recent_manoeuvres.json or /data/history/<id>.json (app/core/orbit_history.py)
+  function ocPage(box) {
+    if (box.dataset.stGlobe) return;
+    box.dataset.stGlobe = "1";
+    import("/static/viewer/orbit_changes.js").then(function (m) { return m.mount(box); })
+      .catch(function (e) { window.sattrackOrbitChanges = { error: String(e) }; var w = box.querySelector(".x-cp-wait"); if (w) w.textContent = "The page could not load."; });
   }
 
   // Re-entries in numbers, over land or sea (B3): hover or tap the glow map for the places within data-r km. The map is

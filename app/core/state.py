@@ -277,6 +277,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
             print(f" - Close passes: {len(close_doc['records']):,} passes from {close_doc.get('window_start')}")
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Close passes not shown ({type(error).__name__}: {error})")
+    # Events > Orbit changes (design rounds 23-24; D-102, D-106): only while SATTRACK_ORBIT_CHANGES is "1". The pages'
+    # data is read by the browser from /data/recent_manoeuvres.json and /data/history/<id>.json (app/core/orbit_history.py)
+    from app.core import orbit_changes
+    explore_html.update(orbit_changes.pages())
     # Re-entry forecasts (D-076, D-077): Space-Track's TIP messages by object, with the element set of each object
     # still tracked. Optional, and only with the Re-entries view they sit beside; drawn per request (they depend on
     # the time). A dataset that cannot be read leaves the Re-entries view as it was.
@@ -296,6 +300,17 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
     from app.core.home_now import close_pass_summary
     close_summary = close_pass_summary(_dataset_doc(datasets.get("close_passes"), "close_passes"))
+    # ...and its Orbit changes card: the recent-manoeuvres file, read only while the pages are switched on (D-102)
+    import brotli
+    from app.core import orbit_history
+    from app.core.home_now import orbit_change_summary
+    orbit_summary = None
+    if orbit_history.enabled():
+        try:
+            body = orbit_history.recent_manoeuvres_bytes("br")
+            orbit_summary = orbit_change_summary(json.loads(brotli.decompress(body))) if body else None
+        except (orbit_history.Unavailable, brotli.error, ValueError) as error:
+            print(f" - Orbit changes card not shown ({type(error).__name__}: {error})")
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -341,6 +356,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['close_pass_summary'] = close_summary   # app/core/home_now.py (None: not published)
+    app_data['data']['orbit_change_summary'] = orbit_summary   # app/core/home_now.py (None: off or not published)
     app_data['data']['home_tiles'] = home_tiles   # app/core/home_now.py tiles
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['reentry_history_figures'] = history_figures

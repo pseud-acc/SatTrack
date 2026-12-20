@@ -329,6 +329,8 @@ export async function mount(root) {
       h("p", { class: "x-cp-oname" }, h("i", { class: "x-cp-dot", style: `background:${COL[k]}` }), h("a", { href: `/satellite/${o.id}`, text: o.nice })),
       h("p", { class: "x-cp-obasic", text: `${typeTxt(o)} · ${n0(o.h)} km up` }),
       h("p", { class: "x-cp-oorbit", text: `${orbitTxt(o.orbit)}${o.speed ? ` · ${o.speed.toFixed(2)} km/s` : ""}` }),
+      // Events > Orbit changes > Orbit history, when that page exists (run_app.py sets data-oh); satellites only
+      root.dataset.oh === "1" && o.type === "P" ? h("a", { class: "x-cp-ohist", href: `/events/orbit-history/${o.id}`, text: "Orbit history →" }) : null,
       ...(st.more ? [h("dl", { class: "x-cp-odl" },
         h("dt", { text: "Owner or operator" }), h("dd", { text: o.operator || o.owner || "Not known" }),
         h("dt", { text: "Status" }), h("dd", { text: statusTxt(o) }),
@@ -442,6 +444,9 @@ export async function mount(root) {
   skyTexture().then((tx) => { SKY = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the sky for the replay did not load; a plain dark sky instead", e));
   lightsTexture().then((tx) => { LIGHTS = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the city lights for the replay did not load", e));
   update();
+  // a link from Events > Orbit changes > Orbit history (#sat-<SATCAT number>) opens that object's soonest pass
+  { const m = location.hash.match(/^#sat-(\d+)$/); if (m) { const id = Number(m[1]), p = PASSES.filter((x) => x.a.id === id || x.b.id === id).sort((x, y) => x.t - y.t)[0];
+    if (p) { for (const k of Object.keys(FG)) st.f[k] = new Set(FG[k].map((x) => x[0])); update(); select(p); } } }
   S0.ready = true;
   Object.assign(S0, { selectIndex: (i) => select(PASSES[i] || null), passInfo: (i) => (PASSES[i] ? { tca: PASSES[i].tca, vrel: PASSES[i].vrel } : null), rows: () => S0.shown, replay: RP,
     setFilter: (g, k, on) => { const inp = drawer.hidden ? null : drawer.querySelector(`fieldset[data-g="${g}"] input[data-k="${k}"]`); if (on === undefined) on = !st.f[g].has(k); if (on) st.f[g].add(k); else st.f[g].delete(k); update(); return !!inp; } });
