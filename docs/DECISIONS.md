@@ -1781,8 +1781,8 @@ satellites, every pass for Choose and Filter up to 5,000; Best order first for t
 the Filter starts from the space stations, with quick picks derived from the data.
 
 ## D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
-**Status:** Proposed, 2026-12-10; the owner decided its open points on 2026-12-11 (below), the record as a whole is
-not yet accepted. **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
+**Status:** Accepted, 2026-12-20 (owner, with the nine build choices of PR #172); proposed 2026-12-10, open points
+decided 2026-12-11 (below). **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
 per-object app dataset; a planned fleet growth Explore tab. Record: [D-086](decisions/D-086-satellite-lifecycle.md).
 Builds on D-064, D-047, D-061.
 
@@ -2085,6 +2085,59 @@ downloads for the shared cool-down.
 0.25 km of the `sgp4` library's for 99% of them, and gave the same decision at 25 km for 12,492. Tests:
 `pipeline/ingestion/tests/test_celestrak_supgp.py`. Not verified: a build on today's warehouse.
 
+## D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
+**Status:** Accepted, 2026-12-17 (owner decided, after the 2026 ISS check); Proposed 2026-12-13; re-run on the full backfill 14 Dec 2026 and with 2026 added 17 Dec 2026. PR #170
+(record and an analysis script only).
+**Component:** a future model over the orbit history store (D-087), the height chart, a recent-manoeuvres list
+under Events, per-fleet activity (7.13). Record: [D-092](decisions/D-092-manoeuvre-detection-thresholds.md).
+Roadmap 7.20.
+
+**Context.** 7.20 asks for orbit changes beyond decay and each object's own noise, persisting across later sets,
+with a stated confidence; the owner's rule is never to show an event its uncertainty swamps. GP sets carry no
+uncertainty, so it was measured on the backfill's 2019 sample (6.0 M sets, 13,943 objects) and its 2001 sample.
+
+**Proposed.** Per object, sigma = 1.4826 x MAD of the detrended consecutive change in semi-major axis; a step is
+flagged when the next 3 sets all sit more than k x sigma beyond the median of the previous 3 (or the inclination
+moves by more than a class value). k and the inclination value are calibrated per orbit class and per year as the
+99.99th percentile on debris and rocket bodies (objects that cannot manoeuvre); a class-year with fewer than 100
+of them publishes nothing. A separate rule catches continuous low-thrust raising in LEO. Flags within 1.5 days are
+one event; the window starts 24 h before the last set showing the old orbit. Shown for payloads only, in classes
+whose estimated precision is at least 90%, with the class's measured false rate as the confidence line.
+
+**Why.** Consecutive-set noise is heavy-tailed: the literature's |z| > 5 gives 5 to 46 false events per
+object-year on debris. The calibrated rule gives 0.03 to 0.05 a year in LEO on held-out debris, and finds all five
+ISS reboost days of 2019 that NASA's PIMS handbook records, with matching sizes (1.75 km against "about 1.8 km";
+4.70 against "about 4.4 km"). Every burn fell before the epoch of the last old set (by 0.3 to about 3.5 h), hence
+the window's lead. Thresholds moved 2.6-fold between 2001 and 2019, so they cannot be constants.
+
+**Rejected (proposed).** Fixed heights per class (misses small manoeuvres of quiet satellites; GEO station keeping
+0.61 against 3.41 events per payload-year); a per-object 99th-percentile scale (blind to busy satellites: 3 of
+the ISS's 9 large reboosts); the 5-sigma rule; deferring until SupGP (D-091) covers some fleets.
+
+**Consequences.** MEO shows nothing (payload rate no higher than the false rate); LEO 650-2000 km needs a higher
+multiplier, set on the full backfill. Sizes are changes in mean height between published sets, not delta-v.
+
+**Evidence.** `pipeline/scripts/analysis/manoeuvre_noise.py` on the `sample_padded` store, 13 Dec 2026; NASA PIMS
+handbook records of the 2019 ISS reboosts; the papers listed in the record. Not verified: any non-ISS manoeuvre.
+
+**Full-backfill re-run (14 Dec 2026).** Every year 1959-2025 of the finished store (164.5 M sets), no sampling. The
+calibration had used an approximate percentile that was wrong by up to 47 times at the 99.99th percentile and not
+repeatable; with exact values the 2019 650-1000 km multiplier is 78 (not 3,598) and that band reaches 93% precision.
+Across 2004-2025 the multiplier is stable at 650-2000 km (43-143) but jumps by orders of magnitude where calibration
+sets are small (LEO below 650 km, GEO, MEO); a multiplier pooled over all years removes those blind years. At 90%:
+LEO below 1000 km from 2015, 1000-2000 km from 2015 only with k of about 500, GEO in almost every year, MEO never.
+LEO below 650 km breaks the 0.1 false-rate trigger in 11 of 22 years. The ISS reboosts are all still found; the
+per-object tail rule (Q3) now finds 8 of 9, weakening its rejection. The low-thrust rule needs a floor (its
+calibrated rate is negative in solar-maximum years). Status stays Proposed; the record lists what the owner decides.
+**With 2026 (17 Dec 2026):** 17.15 M sets, 32,930 objects (D-096 fill plus SatTrack's capture). Pooled
+multipliers over 2004-2026 barely move except LEO < 650 km (54.6 to 66.9). 2026 passes at 97-99% precision in all
+three LEO bands; GEO's held-out false rate is above 0.1 in 2026 (a cluster on 15 Oct, unexplained) and HEO falls to
+83-88%. Owner's choices: satellites only; LEO < 650 km shown with its confidence stated; slow raising stated as a
+known gap.
+**Accepted 17 Dec 2026:** one pooled table (2004 to the latest full year) refreshed when Space-Track's yearly file
+arrives; LEO < 650 km at k = 200 with its confidence stated; GEO hidden until a cluster of false events on 15 Oct 2026
+is explained; MEO hidden. Condition met: all 8 ISS steps found in 2026 match NASA's station-blog reboosts on the day.
+D-102 (#189) uses this table.
 
 ## D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
 **Status:** Superseded by D-096 (16 Dec 2026) for the CelesTrak fill; the raw-copy seed stands (D-087 choice 4).
@@ -2273,6 +2326,52 @@ volume open; next step); running the bench every run (errors change over months,
 
 **Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
 one table to refresh yearly.
+
+## D-101 Capture every element set: an hourly GP capture beside the 6-hourly run, and raw history back to 91 days
+**Status:** Accepted, 2026-12-17 (owner: option (a) and `RawHistoryDays` = 91; (b) revisited after the test bench).
+Not implemented or deployed: a separate implementation PR and the owner's go for each AWS step.
+**Component:** the GP fetch and its guard, the orbit history capture (D-087), the scheduler stack, `pipeline.yml`, the
+`raw-history-retention` rule. Record: [D-101](decisions/D-101-capture-every-element-set.md). Roadmap 7.3, 7.20, 7.6.
+
+**Context.** GP returns only the newest set per object, so sets replaced between fetches are lost until Space-Track's
+yearly file. The "misses about 40%" figure came from a window that was mostly the old daily schedule.
+
+**Decision.** (a): a GP-only capture job at :17 of the 20 hours the 6-hourly run does not use, appending
+new sets to `orbit_history/spacetrack_gp/` and the raw copy, with one GP guard shared by both jobs (never two GP
+queries in an hour), failing closed. The 6-hourly run, the close-pass screen and the app are unchanged.
+`RawHistoryDays` back to 91 (the D-087 trigger has fired; nothing in the pipeline reads `raw_history/`).
+
+**Why.** Against Space-Track's complete 2025 archive (October, 1 in 10 objects), 6-hourly polling keeps 77.6–78.8% of
+sets and hourly 87.9–96.0%; the recent orbit-change views cannot wait for the yearly file. About 77 Space-Track
+requests a day, at most 5 in an hour; about $0.30 a month more S3.
+
+**Rejected.** (b) the full pipeline hourly: close passes only about 2.5 h fresher on average, for about 6 times the
+runner time and every other cost (revisit with the test bench). (c) `gp_history` deltas: against "1 / lifetime".
+
+## D-102 Orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
+**Status:** Accepted, 17 to 18 Dec 2026 (owner): frozen files plus recent blocks; full daily detail; re-entered objects included (the store was widened by D-104, #192); an 8 MB cache per worker; manoeuvres only after D-092. **Component:** pipeline export and a manoeuvre step after the capture, `app/history/`,
+the app's data routes. Record: [D-102](decisions/D-102-orbit-history-delivery.md). Roadmap 7.3, 7.20. Settles D-087
+choice 7.
+
+**Context.** The decided Orbit changes designs (options rounds 23 to 25) need a catalogue-wide list of recent
+manoeuvres and each satellite's whole-life height history. The owner's constraint (17 Dec 2026) is to stay within
+Heroku's 512 MB, about 63 MB of headroom (D-069). The store holds 116.6 million object-days for 33,154 objects
+(measured).
+
+**Decision.** Recent manoeuvres become a feature dataset built each run by a pipeline step (D-098 pattern)
+and held in memory: 161 KB Brotli, 1.8 MB in memory. Per-object history is served on demand:
+- a frozen file per object under `app/history/frozen/`, full daily detail, 17.8 KB on average and 48 KB at most,
+  rebuilt monthly;
+- 128 recent blocks under `app/history/recent/`, rewritten every run;
+- a route `/data/history/<id>.json` that joins the two, with an 8 MB per-worker cache.
+
+No infra change, and no DuckDB in the app. The D-096 credit and the Space-Track citation and caution go in every
+envelope.
+
+**Rejected.** Whole-file rewrites every run (about 4 million PUTs a month); blocks with byte ranges (more parts for
+little gain); downloading to dyno disk at boot (slows D-069's restarts); DuckDB over the store at request time
+(excluded from the app, and the reader key covers only `app/*`); a public CDN path (D-012, infra); holding history
+in memory (beyond the headroom).
 
 ## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
 **Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
