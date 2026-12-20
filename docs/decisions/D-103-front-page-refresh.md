@@ -75,7 +75,10 @@ menu, and a dated "right now" reason to come back.
     JSON against 32.9 MB). Its URL carries the content's version, so it is served `immutable` and a return visit reads
     the browser's copy; any other `?v=` is revalidated. A small worker (`static/viewer/home_worker.js`) propagates it
     with satellite.js as the tracker's worker does (parity test against sgp4). The page fetches it as the host is
-    drawn, taking the response's `rel=preload as=fetch` (one download), and hands the bytes to the worker. The city
+    drawn, taking the response's `rel=preload as=fetch` (one download), and hands the bytes to the worker. The same
+    response hints the worker's own file and the satellite.js modules it imports (read from the vendored files), the
+    city lights and the Earth's first imagery, so they are in the HTTP cache when the worker and Cesium ask; the worker
+    is let start before Cesium's long start-up task, which would otherwise hold it ~1.9 s on a slowed phone. The city
     lights ship at 2048 x 1024 (`vendor/night_lights.py --home`), no resampling in the browser. One reveal: after the
     dots, the sky, the city lights and the Earth's first tiles (at most 4 s for the lights, 3 s for the tiles), with two
     quiet frames before the opening move.

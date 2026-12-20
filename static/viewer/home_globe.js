@@ -146,11 +146,14 @@ export async function mount(root, config, body = null) {
   const gone = new MutationObserver(() => { if (!root.isConnected) { gone.disconnect(); stop(); } });
   gone.observe(document.body, { childList: true, subtree: true });
 
+  let workerUp = null;
+  const up = new Promise((resolve) => { workerUp = resolve; });
   const ready = new Promise((resolve, reject) => {
-    worker.onerror = (e) => reject(new Error(e.message || "worker error"));
+    worker.onerror = (e) => { workerUp(); reject(new Error(e.message || "worker error")); };
     worker.onmessage = (e) => {
       const d = e.data;
-      if (d.type === "ready") resolve(d);
+      if (d.type === "up") workerUp();
+      else if (d.type === "ready") resolve(d);
       else if (d.type === "error") reject(new Error(d.error || "worker error"));
       else if (d.type === "positions" && d.id === seq && onPositions) onPositions(d.positions[0]);
     };
@@ -168,6 +171,11 @@ export async function mount(root, config, body = null) {
     if (!document.getElementById("sattrack-cesium-css")) {
       document.head.append(Object.assign(document.createElement("link"), { id: "sattrack-cesium-css", rel: "stylesheet", href: `${base}Widgets/CesiumWidget/CesiumWidget.css` }));
     }
+    // Cesium's start-up is one long task on the page (1.5 s on a 4x-slowed phone); a module worker can't start while
+    // it runs (measured 20 Dec 2026: its script waited ~1.9 s). So the worker is let start first (at most 1 s), and
+    // it then reads and propagates the satellites alongside Cesium.
+    await Promise.race([up, new Promise((r) => setTimeout(r, 1000))]);
+    if (stopped) return;
     const C = await import(`${base}index.js`);
     if (stopped || !root.isConnected) { stop(); return; }
     widget = new C.CesiumWidget(holder, {
@@ -286,6 +294,11 @@ export async function mount(root, config, body = null) {
     // made in one pass with their first positions
     const points = scene.primitives.add(new C.PointPrimitiveCollection());
     const colour = C.Color.fromCssColorString(token("--st-payload", "#56B4E9"));
+    // two frames first (hidden): Cesium asks for the Earth's imagery and the city lights as it renders, so they download
+    // while the dots are made, not after (measured 20 Dec 2026: making 16,000 dots holds a slowed phone ~0.8 s)
+    scene.requestRender();
+    await new Promise((r) => requestAnimationFrame(() => { scene.requestRender(); requestAnimationFrame(r); }));
+    if (stopped) return;
     const first = await ready;
     if (stopped) return;
     // smaller from the wide opening view, so the Earth itself shows among them

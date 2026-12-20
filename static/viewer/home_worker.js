@@ -9,7 +9,8 @@
 //        bytes in a "body" message; meanwhile the worker loads satellite.js. Without it the worker fetches `data`.
 //      {type: "body", body: ArrayBuffer}   (transferred)
 //      {type: "compute", id, dates}
-// out: {type: "ready", count, ids: Int32Array, failed, first: {dates, positions: [Float64Array], ms}}
+// out: {type: "up"}                                                 the worker has started
+//      {type: "ready", count, ids: Int32Array, failed, first: {dates, positions: [Float64Array], ms}}
 //      {type: "positions", id, dates, positions: [Float64Array]}      km, Earth-fixed; NaN where propagation failed
 //      {type: "error", id, error}
 
@@ -76,6 +77,8 @@ async function init({ satellite, data, later, first }) {
                      first: { dates: first.dates, positions, ms: performance.now() - t0 } },
                    [ids.buffer, ...positions.map((p) => p.buffer)]);
 }
+
+self.postMessage({ type: "up" });   // the page waits for this before starting Cesium (static/viewer/home_globe.js)
 
 self.onmessage = async ({ data: msg }) => {
   try {

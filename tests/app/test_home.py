@@ -393,14 +393,19 @@ def test_the_home_page_hints_the_globes_modules_and_no_other_page_does(client, c
     assert list(HOME_GLOBE_IMPORTS) == _static_imports("home_globe.js"), "the hint list follows home_globe.js's imports"
     assert urls == ([config["module"]] + [f"/static/viewer/{m}" for m in _static_imports("home_globe.js")]
                     + [config["cesium"] + "index.js"])
-    # the home globe's own dataset, on the exact URL the page fetches, in fetch()'s mode (one download), and the
-    # city lights (D-103 note, 20 Dec 2026); never the tracker's objects dataset
+    # the home globe's own dataset, on the exact URL the page fetches, in fetch()'s mode (one download), then its
+    # worker and the satellite.js modules the worker imports (the fake vendor holds io.js only, so the graph is the
+    # three entry modules), then the first frame's pictures: the city lights and the Earth's first imagery (D-103
+    # note, 20 Dec 2026); never the tracker's objects dataset
     others = _preloads(response.headers, "preload")
-    assert [(u, re.sub(r"\s", "", p)) for u, p in others] == [(config["data"], ";as=fetch;crossorigin=anonymous"),
-                                                               (config["lights"], ";as=image")]
+    assert {re.sub(r"\s", "", p) for _, p in others} == {";as=fetch;crossorigin=anonymous"}
+    sat, earth = config["satellite"], config["cesium"] + "Assets/Textures/NaturalEarthII/"
+    assert [u for u, _ in others] == [config["data"], config["worker"], sat + "dist/io.js", sat + "dist/propagation.js",
+                                      sat + "dist/transforms.js", config["lights"], earth + "tilemapresource.xml",
+                                      earth + "0/0/0.jpg", earth + "0/1/0.jpg"]
     assert not any("objects.json" in u for u in urls + [u for u, _ in others])
-    for url in urls + [u for u, _ in others]:   # each is served (the fake vendor holds index.js)
-        assert client.get(url).status_code == 200, url
+    for url in urls + [config["data"], config["worker"], sat + "dist/io.js", config["lights"], earth + "0/0/0.jpg"]:
+        assert client.get(url).status_code == 200, url   # served (of the vendor files, those the fake vendor has)
     for path in ("/sat_visualisation", "/explore", "/passes", "/faq", "/_dash-layout", "/data/objects.json"):
         assert "Link" not in client.get(path).headers, path
 
@@ -439,3 +444,17 @@ def test_the_globe_is_revealed_once_with_everything_in_and_makes_nothing_in_the_
     from struct import unpack
     png = (REPO_ROOT / "static" / "lights" / "black-marble-2016-home.png").read_bytes()
     assert png[:8] == b"\x89PNG\r\n\x1a\n" and unpack(">II", png[16:24]) == (2048, 1024)
+
+
+def test_the_worker_hints_follow_the_vendored_modules_imports(tmp_path):
+    """module_graph reads the imports from the files: every module reached, once, in the order met."""
+    from app.core.viewer import module_graph
+    files = {"dist/a.js": "import { x } from './b.js';\nexport { y } from './sub/c.js';\n",
+             "dist/b.js": "export const x = 1;\n", "dist/sub/c.js": "import { x } from '../b.js';\nimport { z } from '../e.js';\nexport const y = x;\n",
+             "dist/e.js": "export const z = 2;\n",
+             "dist/d.js": "import { y } from './sub/c.js';\n"}
+    for rel, body in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(body, encoding="utf-8")
+    assert module_graph(tmp_path, ("dist/a.js", "dist/d.js")) == ["dist/a.js", "dist/b.js", "dist/sub/c.js", "dist/e.js",
+                                                              "dist/d.js"]

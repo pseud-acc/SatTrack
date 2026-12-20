@@ -17,6 +17,7 @@ import base64
 import hashlib
 import json
 import os
+import posixpath
 import re
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -152,17 +153,67 @@ def home_preload_urls(manifest):
             + [f"{VENDOR_URL}{dest['cesium']}/index.js"])
 
 
+# what home_worker.js imports from satellite.js (static/viewer/home_worker.js: init)
+HOME_WORKER_SATELLITE = ("dist/io.js", "dist/propagation.js", "dist/transforms.js")
+_IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"]*?from\s+['"](\.\.?/[^'"]+\.js)['"]""", re.M)
+
+
+def module_graph(folder, entries):
+    """Every module the entries import statically, and theirs, as paths under `folder`, in the order met (read from
+    the files themselves, so the list follows the vendored version)."""
+    seen = []
+
+    def visit(rel):
+        if rel in seen:
+            return
+        seen.append(rel)
+        path = folder / rel
+        if not path.is_file():
+            return
+        base = Path(rel).parent
+        for found in _IMPORT.findall(path.read_text(encoding="utf-8")):
+            visit(posixpath.normpath((base / found).as_posix()))
+
+    for entry in entries:
+        visit(entry)
+    return seen
+
+
+def home_worker_preload_urls(manifest):
+    """The home globe's worker and the satellite.js modules it imports. A module worker's own imports can't be
+    modulepreloaded into the page, so they are hinted as fetches: the browser downloads them while Dash draws the page
+    and the worker then finds them in its HTTP cache (the vendor files are cached immutable; the worker's own file is
+    revalidated) instead of loading them one level of imports at a time (measured on a 4x-slowed phone, 20 Dec 2026:
+    the worker and its imports took ~3 s after the globe started)."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+    folder = vendor_dir() / dest["satellite.js"]
+    return ([f"/static/viewer/home_worker.js?v={_sha256(VIEWER_DIR / 'home_worker.js')[:12]}"]
+            + [f"{VENDOR_URL}{dest['satellite.js']}/{rel}" for rel in module_graph(folder, HOME_WORKER_SATELLITE)])
+
+
 def home_preload_header(manifest):
-    """The `Link` header value: one rel=modulepreload per module URL (the modules' default CORS mode, which same-origin
-    import() uses too, so the preloaded copy is the one used); the home globe's dataset as rel=preload as=fetch with
-    crossorigin (the mode and credentials of assets/14_home.js's fetch(), so that fetch takes the preloaded response:
-    one download); and the city lights as an image. Not /data/objects.json (the tracker's, not fetched here)."""
+    """The `Link` header value: one rel=modulepreload per page module URL (the modules' default CORS mode, which
+    same-origin import() uses too, so the preloaded copy is the one used); the home globe's dataset as rel=preload
+    as=fetch with crossorigin (the mode and credentials of assets/14_home.js's fetch(), so that fetch takes the
+    preloaded response: one download); and the worker's files as fetches for the HTTP cache. Not /data/objects.json
+    (the tracker's, not fetched here); the first frame's pictures (home_picture_preload_urls)."""
     links = [f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)]
     data = home_globe_data_url()
     if data:
         links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous")
-    links.append(f"<{HOME_LIGHTS}>; rel=preload; as=image")
+    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous" for url in home_worker_preload_urls(manifest)]
+    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous" for url in home_picture_preload_urls(manifest)]
     return ", ".join(links)
+
+
+def home_picture_preload_urls(manifest):
+    """The pictures the globe's first frame needs, which Cesium asks for only once the page is free between long tasks
+    (measured 20 Dec 2026 on a 4x-slowed phone: after the dots were made, ~1.5 s late): the city lights and the Earth's
+    first imagery (the tile set's description and its two top tiles). Hinted as fetches in the mode of Cesium's own
+    requests (XHR, same origin), so Cesium takes the response or finds it in the HTTP cache."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+    earth = f"{VENDOR_URL}{dest['cesium']}/Assets/Textures/NaturalEarthII/"
+    return [HOME_LIGHTS, earth + "tilemapresource.xml", earth + "0/0/0.jpg", earth + "0/1/0.jpg"]
 
 
 def register_home_preload(server):
