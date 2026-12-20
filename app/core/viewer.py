@@ -17,6 +17,7 @@ import base64
 import hashlib
 import json
 import os
+import posixpath
 import re
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -110,19 +111,126 @@ def viewer_config(manifest):
             "specRules": filter_spec.browser_rules()}
 
 
-def home_globe_config(manifest, spec):
+HOME_LIGHTS = "/static/lights/black-marble-2016-home.png"   # 2048 x 1024, made by vendor/night_lights.py
+
+
+def home_globe_data_url():
+    """The home globe's dataset on its versioned URL (app/core/home_globe_data.py): the version moves with each run's
+    data, so the URL can be cached for good. None when the app holds no version (no objects dataset)."""
+    from app.core.state import get_app_data
+    version = get_app_data()["data"].get("dataset_versions", {}).get("home_globe")
+    return f"/data/home_globe.json?v={version}" if version else None
+
+
+def home_globe_config(manifest):
     """What the home page's globe needs (front-page refresh; static/viewer/home_globe.js): same-origin URLs only. It is
-    the tracker's Earth and the tracker's worker, showing the objects the tracker opens with (`spec`: the filter spec
-    of the panel's starting values, D-049), so the home globe and the tracker agree on what is up there."""
+    the tracker's Earth with its own small worker (static/viewer/home_worker.js) and dataset: the objects the tracker
+    opens with, in LEO and the geosynchronous belt (app/core/home_globe_data.py, chosen by the server's filter spec,
+    so the home globe and the tracker agree on what is up there), and the city lights already at 2048 x 1024."""
     dest = {p["name"]: p["dest"] for p in manifest["packages"]}
 
     def own(name):
         return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
 
-    return {"module": own("home_globe.js"), "worker": own("worker.js"), "filterSpec": own("filter_spec.js"),
+    return {"module": own("home_globe.js"), "worker": own("home_worker.js"),
             "cesium": f"{VENDOR_URL}{dest['cesium']}/", "satellite": f"{VENDOR_URL}{dest['satellite.js']}/",
-            "data": "/data/objects.json", "specRules": filter_spec.browser_rules(), "spec": spec,
-            "sky": "/static/sky/", "lights": "/static/lights/black-marble-2016-"}
+            "data": home_globe_data_url(), "sky": "/static/sky/", "lights": HOME_LIGHTS}
+
+
+HOME_PATH = "/"
+# home_globe.js's static imports, in the order the browser meets them (viewer.js imports globe_look.js). Imported by
+# the relative name, so their URLs carry no ?v= (tests/app/test_home.py checks this list against the files' imports)
+HOME_GLOBE_IMPORTS = ("viewer.js", "globe_look.js")
+
+
+def home_preload_urls(manifest):
+    """What the home page's globe loads first, for the browser to fetch while Dash draws the page (D-103 note,
+    19 Dec 2026): home_globe.js (the URL assets/14_home.js imports), its static imports, and Cesium's index.js. Not
+    /data/objects.json: preloading it made return visits slower (measured 19 Dec 2026)."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+    return ([f"/static/viewer/home_globe.js?v={_sha256(VIEWER_DIR / 'home_globe.js')[:12]}"]
+            + [f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS]
+            + [f"{VENDOR_URL}{dest['cesium']}/index.js"])
+
+
+# what home_worker.js imports from satellite.js (static/viewer/home_worker.js: init)
+HOME_WORKER_SATELLITE = ("dist/io.js", "dist/propagation.js", "dist/transforms.js")
+_IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"]*?from\s+['"](\.\.?/[^'"]+\.js)['"]""", re.M)
+
+
+def module_graph(folder, entries):
+    """Every module the entries import statically, and theirs, as paths under `folder`, in the order met (read from
+    the files themselves, so the list follows the vendored version)."""
+    seen = []
+
+    def visit(rel):
+        if rel in seen:
+            return
+        seen.append(rel)
+        path = folder / rel
+        if not path.is_file():
+            return
+        base = Path(rel).parent
+        for found in _IMPORT.findall(path.read_text(encoding="utf-8")):
+            visit(posixpath.normpath((base / found).as_posix()))
+
+    for entry in entries:
+        visit(entry)
+    return seen
+
+
+def home_worker_preload_urls(manifest):
+    """The home globe's worker and the satellite.js modules it imports. A module worker's own imports can't be
+    modulepreloaded into the page, so they are hinted as fetches: the browser downloads them while Dash draws the page
+    and the worker then finds them in its HTTP cache (the vendor files are cached immutable; the worker's own file is
+    revalidated) instead of loading them one level of imports at a time (measured on a 4x-slowed phone, 20 Dec 2026:
+    the worker and its imports took ~3 s after the globe started)."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+    folder = vendor_dir() / dest["satellite.js"]
+    return ([f"/static/viewer/home_worker.js?v={_sha256(VIEWER_DIR / 'home_worker.js')[:12]}"]
+            + [f"{VENDOR_URL}{dest['satellite.js']}/{rel}" for rel in module_graph(folder, HOME_WORKER_SATELLITE)])
+
+
+def home_preload_header(manifest):
+    """The `Link` header value: one rel=modulepreload per page module URL (the modules' default CORS mode, which
+    same-origin import() uses too, so the preloaded copy is the one used); the home globe's dataset as rel=preload
+    as=fetch with crossorigin (the mode and credentials of assets/14_home.js's fetch(), so that fetch takes the
+    preloaded response: one download); and the worker's files as fetches for the HTTP cache. Not /data/objects.json
+    (the tracker's, not fetched here); the first frame's pictures (home_picture_preload_urls). All the fetch hints
+    are fetchpriority=low, so the page's own code and headline go first (measured 20 Dec 2026 on a slowed phone: at
+    default priority the headline came ~0.8 s later and the globe ~0.9 s later)."""
+    links = [f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)]
+    data = home_globe_data_url()
+    if data:
+        links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low")
+    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_worker_preload_urls(manifest)]
+    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_picture_preload_urls(manifest)]
+    return ", ".join(links)
+
+
+def home_picture_preload_urls(manifest):
+    """The pictures the globe's first frame needs, which Cesium asks for only once the page is free between long tasks
+    (measured 20 Dec 2026 on a 4x-slowed phone: after the dots were made, ~1.5 s late): the city lights and the Earth's
+    first imagery (the tile set's description and its two top tiles). Hinted as fetches in the mode of Cesium's own
+    requests (XHR, same origin), so Cesium takes the response or finds it in the HTTP cache."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+    earth = f"{VENDOR_URL}{dest['cesium']}/Assets/Textures/NaturalEarthII/"
+    return [HOME_LIGHTS, earth + "tilemapresource.xml", earth + "0/0/0.jpg", earth + "0/1/0.jpg"]
+
+
+def register_home_preload(server):
+    """Send the home globe's preload hints with the home page only. Dash serves one index page for every route, so the
+    hints go on by path: another page never fetches the globe's files it won't use. Nothing is sent when the viewer
+    files aren't there (the home page then shows a plain link, D-080)."""
+
+    @server.after_request
+    def add_home_preload(response):
+        if (request.path == HOME_PATH and request.method in ("GET", "HEAD") and response.status_code == 200
+                and response.mimetype == "text/html"):
+            manifest = viewer_state()["manifest"]
+            if manifest:
+                response.headers.add("Link", home_preload_header(manifest))
+        return response
 
 
 def passes_filters(options):
@@ -314,3 +422,4 @@ def register_viewer(app):
     register_vendor_routes(app.server)
     register_https_redirect(app.server)
     register_security_headers(app)
+    register_home_preload(app.server)

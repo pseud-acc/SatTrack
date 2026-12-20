@@ -18,6 +18,12 @@ The download is untrusted: keep it in a folder of its own and run this with -I.
 Run (Python 3.12, needs Pillow and numpy):
   uv run --no-project --python 3.12 --with pillow --with numpy \
       python -I vendor/night_lights.py --src <folder>/BlackMarble_2016_3km.jpg --out static/lights
+
+The home page's globe (D-103 note, 20 Dec 2026) uses a third copy, black-marble-2016-home.png: the phone picture
+resampled to 2048 x 1024 (a power of two, so Cesium mipmaps it and the lights don't sparkle as the globe turns). The page
+used to make it in the browser on every visit; it is made here once, from the committed phone picture:
+  uv run --no-project --python 3.12 --with pillow --with numpy \
+      python -I vendor/night_lights.py --home static/lights
 """
 import argparse
 from pathlib import Path
@@ -33,9 +39,15 @@ SIZES = {"wide": (5400, 2700), "phone": (2700, 1350)}
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", required=True)
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--src")
+    ap.add_argument("--out")
+    ap.add_argument("--home", metavar="LIGHTS_DIR", help="make black-marble-2016-home.png from the phone picture there")
     args = ap.parse_args()
+    if args.home:
+        home(Path(args.home))
+        return
+    if not (args.src and args.out):
+        ap.error("--src and --out are required (or --home)")
     Image.MAX_IMAGE_PIXELS = 100_000_000   # the source is 91 million pixels, by design
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -55,6 +67,18 @@ def main():
         Image.fromarray(rgba, "RGBA").save(target, optimize=True)
         print(f"{target.name}: {size[0]} x {size[1]}, {target.stat().st_size / 1024:.0f} KB, "
               f"{(a8 > 0).mean():.1%} of pixels lit")
+
+
+HOME_SIZE = (2048, 1024)
+
+
+def home(folder):
+    """The home globe's copy: the phone picture resampled (Lanczos, on premultiplied alpha, as a browser resizes)."""
+    im = Image.open(folder / "black-marble-2016-phone.png").convert("RGBA")
+    out = im.convert("RGBa").resize(HOME_SIZE, Image.LANCZOS).convert("RGBA")
+    target = folder / "black-marble-2016-home.png"
+    out.save(target, optimize=True)
+    print(f"{target.name}: {HOME_SIZE[0]} x {HOME_SIZE[1]}, {target.stat().st_size / 1024:.0f} KB")
 
 
 if __name__ == "__main__":

@@ -48,7 +48,8 @@ DEFAULT_CHECK_SECONDS = 300
 SLOT_SECONDS = 300          # a reload slot older than this is stale (its holder died): taken over
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 REQUIRED_FILES = ("satcat_tle.csv", "last_data_update.csv", "objects.json.gz")
-BUILT_BY_APP = {"search"}   # datasets the app derives itself (app/core/search_index.py): no published contract
+BUILT_BY_APP = {"search", "home_globe"}   # datasets the app derives itself (app/core/search_index.py,
+#                                          home_globe_data.py): no published contract
 
 
 def log(message):

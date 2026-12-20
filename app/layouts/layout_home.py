@@ -63,13 +63,9 @@ def globe(totals):
     if not state["available"]:
         return html.Div([html.A("Open the tracker to see every object on the globe.", href=TRACKER,
                                 className="st-fp-globe st-fp-globe-off", id="home-globe")], className="st-fp-visual")
-    from app.core import filter_spec
-    from app.helper.helper__app_data import sidebar_filter_spec
-    from app.helper.helper__filter_display import default_controls
-    from app.core.home_now import HOME_ORBITS
-    # the tracker's opening objects (D-049), in low Earth orbit and the geosynchronous belt only (D-103)
-    spec = filter_spec.validate(sidebar_filter_spec(**{**default_controls(), "orbit": list(HOME_ORBITS)}))
-    config = home_globe_config(state["manifest"], spec)
+    # the tracker's opening objects (D-049), in low Earth orbit and the geosynchronous belt only (D-103), from the
+    # home globe's own dataset (app/core/home_globe_data.py)
+    config = home_globe_config(state["manifest"])
     return html.Div([
         html.A([html.Div(className="st-fp-canvas"),
                 html.P("Your browser can't draw the 3D globe. The tracker's list works without it.",

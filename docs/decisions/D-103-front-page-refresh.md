@@ -61,8 +61,27 @@ menu, and a dated "right now" reason to come back.
     all alike: 2 px (1.6 px on phones) at 45% opacity. A thinned 2,000-point variant and its `?home=` switch were tried and removed (owner's
     pick B, 18 Dec 2026). No point has an outline or a larger size: a white ring and, later, larger dots for space
     stations and satellite-system members meant nothing a visitor could learn from the page (owner, 18 Dec 2026).
-  - *Loading:* the globe starts after the page's `load` event, when the browser is idle, and fades in when ready, so
-    the text, search and "Right now" come first.
+  - *Loading:* the globe fades in when ready, so the text, search and "Right now" come first. Speed-up (owner, 19 Dec
+    2026, measured first; 2.11.2): the home page's response carries `Link: rel=modulepreload` hints for the globe's
+    modules and Cesium's `index.js` (on `/` only; not the objects dataset, which measured slower on return visits),
+    the globe starts as soon as the router draws its host (the old wait for `load` and an idle moment showed the
+    headline no sooner), points are made only for the satellites it shows (about half the dataset), and the fade is
+    0.3 s (was 0.6 s).
+    All at once, sooner (owner, 20 Dec 2026: the staggered "Earth first, dots later" previews "look like a poorly
+    performing app"; 2.11.3): the globe draws from its own dataset, `/data/home_globe.json?v=<version>`
+    (`app/core/home_globe_data.py`, contract `app/contracts/home_globe.schema.json`): built by the app from the objects
+    dataset of the same run (no pipeline change), only the satellites the globe shows (the server's filter spec), one
+    array per field under the objects dataset's own names, the catalogue number and the SGP4 elements only (~1.7 MB of
+    JSON against 32.9 MB). Its URL carries the content's version, so it is served `immutable` and a return visit reads
+    the browser's copy; any other `?v=` is revalidated. A small worker (`static/viewer/home_worker.js`) propagates it
+    with satellite.js as the tracker's worker does (parity test against sgp4). The page fetches it as the host is
+    drawn, taking the response's `rel=preload as=fetch` (one download), and hands the bytes to the worker. The same
+    response hints the worker's own file and the satellite.js modules it imports (read from the vendored files), the
+    city lights and the Earth's first imagery, so they are in the HTTP cache when the worker and Cesium ask; the worker
+    is let start before Cesium's long start-up task, which would otherwise hold it ~1.9 s on a slowed phone. The city
+    lights ship at 2048 x 1024 (`vendor/night_lights.py --home`), no resampling in the browser. One reveal: after the
+    dots, the sky, the city lights and the Earth's first tiles (at most 4 s for the lights, 3 s for the tiles), with two
+    quiet frames before the opening move.
   - *Opening:* from the first frame, one slow 10 s move (eased in and out) from a near view (the camera 35,000 km from
     the Earth's centre, the Earth a quarter of the frame, an 80° lens) to the sunlit side, then the slow turn. The Sun
     and the Moon are shown by where the camera looks, not by pulling far back: the first look frames the Earth and the

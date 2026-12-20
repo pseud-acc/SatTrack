@@ -74,33 +74,6 @@ function fail(root, error) {
   root.classList.add("is-off");
 }
 
-// The city lights picture resampled to 2048 x 1024 (a power of two, so Cesium mipmaps it), as a data: URL (decoded in
-// memory: no request)
-async function resampledLights(src) {
-  // resized and encoded off the main thread (createImageBitmap, OffscreenCanvas.convertToBlob) where the browser can,
-  // so the opening move doesn't hitch; handed to Cesium as a data: URL, which it decodes without a request (a blob: URL
-  // would need blob: in the page's connect-src)
-  const asData = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result);
-                                                        r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
-  const blob = await (await fetch(src)).blob();
-  if (window.createImageBitmap && window.OffscreenCanvas) {
-    const bmp = await createImageBitmap(blob, { resizeWidth: 2048, resizeHeight: 1024, resizeQuality: "high" });
-    const c = new OffscreenCanvas(2048, 1024);
-    c.getContext("2d").drawImage(bmp, 0, 0);
-    bmp.close();
-    return asData(await c.convertToBlob({ type: "image/png" }));
-  }
-  const img = new Image();
-  img.src = await asData(blob);
-  await img.decode();
-  const c = document.createElement("canvas");
-  c.width = 2048; c.height = 1024;
-  const x = c.getContext("2d");
-  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
-  x.drawImage(img, 0, 0, c.width, c.height);
-  return asData(await new Promise((r) => c.toBlob(r, "image/png")));
-}
-
 const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
 
 // The six sky faces, fetched and decoded before the globe is shown, so the Milky Way is there when it fades in
@@ -155,8 +128,8 @@ function revealPlan(C, s, m, wide, stage = 1) {
   return { position, fov, views: moonView.moon && angle(e, moonView.direction) <= reach - earthR ? [sunView, moonView] : [sunView] };
 }
 
-export async function mount(root, config) {
-  Object.assign(S, { ready: false, error: null, points: 0, frames: 0, software: false, renderer: null,
+export async function mount(root, config, body = null) {
+  Object.assign(S, { ready: false, error: null, points: 0, created: 0, masked: 0, frames: 0, software: false, renderer: null,
                      phase: "loading", shownAt: null, moonFramed: null, sunFramed: null, sky: null });
   if (!hasWebGL()) { fail(root, "no WebGL"); return; }
   const still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -173,20 +146,23 @@ export async function mount(root, config) {
   const gone = new MutationObserver(() => { if (!root.isConnected) { gone.disconnect(); stop(); } });
   gone.observe(document.body, { childList: true, subtree: true });
 
-  let ids = null;
+  let workerUp = null;
+  const up = new Promise((resolve) => { workerUp = resolve; });
   const ready = new Promise((resolve, reject) => {
-    worker.onerror = (e) => reject(new Error(e.message || "worker error"));
+    worker.onerror = (e) => { workerUp(); reject(new Error(e.message || "worker error")); };
     worker.onmessage = (e) => {
       const d = e.data;
-      if (d.type === "meta") ids = d.ids;
+      if (d.type === "up") workerUp();
       else if (d.type === "ready") resolve(d);
       else if (d.type === "error") reject(new Error(d.error || "worker error"));
       else if (d.type === "positions" && d.id === seq && onPositions) onPositions(d.positions[0]);
     };
   });
   const t0 = Date.now();
-  worker.postMessage({ type: "init", data: config.data, satellite: config.satellite, filterSpec: config.filterSpec,
-                       rules: config.specRules, spec: config.spec, first: { dates: [t0] } });
+  // the home globe's own dataset (only the satellites it shows, D-103 note, 20 Dec 2026): its bytes come from the
+  // page's early fetch (assets/14_home.js) when there is one, while the worker loads satellite.js
+  worker.postMessage({ type: "init", data: config.data, satellite: config.satellite, later: !!body, first: { dates: [t0] } });
+  if (body) body.then((b) => worker.postMessage({ type: "body", body: b }, b ? [b] : []));
   const sky = loadSky(config.sky).catch((e) => { S.skyError = String(e); return null; });
 
   try {
@@ -195,6 +171,11 @@ export async function mount(root, config) {
     if (!document.getElementById("sattrack-cesium-css")) {
       document.head.append(Object.assign(document.createElement("link"), { id: "sattrack-cesium-css", rel: "stylesheet", href: `${base}Widgets/CesiumWidget/CesiumWidget.css` }));
     }
+    // Cesium's start-up is one long task on the page (1.5 s on a 4x-slowed phone); a module worker can't start while
+    // it runs (measured 20 Dec 2026: its script waited ~1.9 s). So the worker is let start first (at most 1 s), and
+    // it then reads and propagates the satellites alongside Cesium.
+    await Promise.race([up, new Promise((r) => setTimeout(r, 1000))]);
+    if (stopped) return;
     const C = await import(`${base}index.js`);
     if (stopped || !root.isConnected) { stop(); return; }
     widget = new C.CesiumWidget(holder, {
@@ -202,6 +183,7 @@ export async function mount(root, config) {
       skyBox: false, creditContainer: document.createElement("div"), shouldAnimate: false, showRenderLoopErrors: false, msaaSamples: 1,
     });
     const scene = widget.scene, camera = scene.camera;
+    let lightsReady = Promise.resolve();
     scene.requestRenderMode = true;
     scene.maximumRenderTimeChange = Infinity;
     scene.globe.baseColor = C.Color.fromCssColorString(token("--st-globe-base", "#0c1016"));
@@ -236,20 +218,20 @@ export async function mount(root, config) {
       scene.postProcessStages.add(new C.PostProcessStage({ name: "sattrack_rim", fragmentShader: RIM_SHADER, uniforms: {
         metresPerPixel: () => 2 * C.Cartesian3.magnitude(camera.positionWC) * Math.tan((camera.frustum.fovy || 1) / 2) / (scene.canvas.clientHeight || 1) } }));
       // City lights on the night side (the wide view looks at the night side). They flashed as the globe turned (owner,
-      // 17 Dec 2026): the lights picture is 2700 x 1350, not a power of two, so Cesium draws it without mipmaps
-      // (ImageryLayer._finalizeReprojectTexture mipmaps power-of-two textures only) and thousands of tiny bright points
-      // squeezed onto a globe a few hundred pixels wide sparkle on and off as it moves. Resampled here to 2048 x 1024,
-      // Cesium mipmaps it and the lights hold steady. (The tracker's copy has the same cause when its globe moves.)
-      resampledLights(config.lights + "phone.png").then((url) => {
-        if (stopped) return;
-        const lights = C.ImageryLayer.fromProviderAsync(C.SingleTileImageryProvider.fromUrl(url, { rectangle: C.Rectangle.MAX_VALUE }),
-                                                        { dayAlpha: 0, nightAlpha: 1 });
-        lights.readyEvent.addEventListener(() => { S.lights = "2048x1024"; scene.requestRender(); });
-        lights.errorEvent.addEventListener((e) => { S.lightsError = String(e); });
-        scene.imageryLayers.add(lights);
-        Object.assign(lights, LIGHTS_LOOK);
-        lights.brightness = LIGHTS_LOOK.brightness * nightLevel(0.75) / nightLevel(NIGHT_SHADE);
-      }, (e) => { S.lightsError = String(e); });
+      // 17 Dec 2026): a picture that isn't a power of two is drawn without mipmaps (ImageryLayer.
+      // _finalizeReprojectTexture mipmaps power-of-two textures only), and thousands of tiny bright points squeezed
+      // onto a globe a few hundred pixels wide sparkle on and off as it moves. The page used to resample the 2700 x
+      // 1350 phone picture to 2048 x 1024 on every visit (fetch, resize, re-encode, base64); the picture now ships at
+      // that size (vendor/night_lights.py, D-103 note, 20 Dec 2026), so Cesium mipmaps it as it loads.
+      const lights = C.ImageryLayer.fromProviderAsync(C.SingleTileImageryProvider.fromUrl(config.lights, { rectangle: C.Rectangle.MAX_VALUE }),
+                                                      { dayAlpha: 0, nightAlpha: 1 });
+      lightsReady = new Promise((resolve) => {
+        lights.readyEvent.addEventListener(() => { S.lights = "2048x1024"; scene.requestRender(); resolve(); });
+        lights.errorEvent.addEventListener((e) => { S.lightsError = String(e); resolve(); });
+      });
+      scene.imageryLayers.add(lights);
+      Object.assign(lights, LIGHTS_LOOK);
+      lights.brightness = LIGHTS_LOOK.brightness * nightLevel(0.75) / nightLevel(NIGHT_SHADE);
     } catch (e) { S.lookError = String(e); }
     scene.screenSpaceCameraController.enableInputs = false;   // a picture of now that opens the tracker
 
@@ -308,21 +290,33 @@ export async function mount(root, config) {
     };
     scene.postRender.addEventListener(() => { S.frames++; });
 
-    // ---- the points
+    // ---- the points: every satellite of the home globe's dataset (only those it shows, D-103 note, 20 Dec 2026),
+    // made in one pass with their first positions
     const points = scene.primitives.add(new C.PointPrimitiveCollection());
     const colour = C.Color.fromCssColorString(token("--st-payload", "#56B4E9"));
+    // two frames first (hidden): Cesium asks for the Earth's imagery and the city lights as it renders, so they download
+    // while the dots are made, not after (measured 20 Dec 2026: making 16,000 dots holds a slowed phone ~0.8 s)
+    scene.requestRender();
+    await new Promise((r) => requestAnimationFrame(() => { scene.requestRender(); requestAnimationFrame(r); }));
+    if (stopped) return;
     const first = await ready;
     if (stopped) return;
     // smaller from the wide opening view, so the Earth itself shows among them
     const shrink = new C.NearFarScalar(2.5e7, 1.0, 4.0e7, 0.7);
-    const drawn = [];   // [index in the dataset, point]
-    for (let i = 0; i < ids.length; i++) {
-      // every point alike (owner, 18 Dec 2026: larger dots for stations and system members meant nothing to a
-      // visitor), slightly bigger than the first faint try
-      const style = { pixelSize: narrowScreen() ? 1.6 : 2, color: colour.withAlpha(0.45), outlineWidth: 0 };   // a little smaller on phones (owner, 18 Dec 2026)
-      drawn.push([i, points.add({ show: false, scaleByDistance: shrink, ...style })]);
-    }
+    // every point alike (owner, 18 Dec 2026: larger dots for stations and system members meant nothing to a visitor),
+    // a little smaller on phones (owner, 18 Dec 2026)
+    const style = { pixelSize: narrowScreen() ? 1.6 : 2, color: colour.withAlpha(0.45), outlineWidth: 0 };
     const at = new C.Cartesian3();   // reused: a point copies the position it is given
+    const firstPositions = first.first.positions[0];
+    const drawn = [];   // [index in the dataset, point]
+    let shownFirst = 0;
+    for (let i = 0; i < first.count; i++) {
+      const x = firstPositions[3 * i], ok = !Number.isNaN(x);
+      if (ok) shownFirst++;
+      drawn.push([i, points.add({ show: ok, scaleByDistance: shrink, ...style,
+        position: ok ? C.Cartesian3.fromElements(x * 1000, firstPositions[3 * i + 1] * 1000, firstPositions[3 * i + 2] * 1000, at) : undefined })]);
+    }
+    S.points = shownFirst;
     const place = (positions) => {
       let shown = 0;
       for (const [i, p] of drawn) {
@@ -334,21 +328,39 @@ export async function mount(root, config) {
       S.points = shown;
       scene.requestRender();
     };
+    S.created = drawn.length;                                         // points made: one per satellite in the dataset
+    S.masked = first.count;                                           // the dataset's count, for the browser checks
     S.outlined = drawn.filter(([, q]) => q.outlineWidth > 0).length;   // 0: no ringed dots
     S.sizes = [...new Set(drawn.map(([, q]) => q.pixelSize))];        // one size: [2], [1.6] on a phone
     onPositions = place;
-    place(first.first.positions[0]);
 
-    // ---- the sky, then show it
+    // ---- the sky, the city lights and the Earth's first imagery, then show everything at once (owner, 20 Dec 2026:
+    // "all at once is still desirable"): one fade, with the dots, the Sun and the Moon already drawn in the hidden
+    // frames, so their shaders and buffers are built before anything shows and nothing pops in afterwards
     const loaded = await sky;
     if (stopped) return;
     try {
       if (loaded) { scene.skyBox = new C.SkyBox({ sources: loaded.sources }); S.sky = loaded.folder; }
     } catch (e) { S.skyError = String(e); }
-    scene.requestRender();
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await Promise.race([lightsReady, new Promise((r) => setTimeout(r, 4000))]);
+    if (stopped) return;
+    // the globe's first imagery tiles in, and two quiet frames in a row (each under 40 ms), so the opening move starts
+    // smoothly; at most 3 s, so a slow tile server never holds the globe back
+    await new Promise((resolve) => {
+      const until = performance.now() + 3000;
+      let prev = performance.now(), calm = 0;
+      const tick = (t) => {
+        if (stopped) return resolve();
+        calm = scene.globe.tilesLoaded && t - prev < 40 ? calm + 1 : 0; prev = t;
+        if (calm >= 2 || t > until) resolve(); else { scene.requestRender(); requestAnimationFrame(tick); }
+      };
+      scene.requestRender();
+      requestAnimationFrame(tick);
+    });
     if (stopped) return;
     S.ready = true; S.phase = "reveal"; S.shownAt = performance.now();
+    // what the one reveal shows (for the browser checks): the dots, the sky and the lights already in
+    S.atReveal = { points: S.points, sky: S.sky, lights: S.lights || null, tiles: scene.globe.tilesLoaded };
     S.camera = () => { const p = camera.positionWC, d = camera.directionWC, u = camera.upWC; return [p.x, p.y, p.z, d.x, d.y, d.z, u.x, u.y, u.z]; };
     root.classList.add("is-ready");
 
