@@ -2327,6 +2327,31 @@ volume open; next step); running the bench every run (errors change over months,
 **Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
 one table to refresh yearly.
 
+## D-102 Orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
+**Status:** Accepted, 17 to 18 Dec 2026 (owner): frozen files plus recent blocks; full daily detail; re-entered objects included (the store was widened by D-104, #192); an 8 MB cache per worker; manoeuvres only after D-092. **Component:** pipeline export and a manoeuvre step after the capture, `app/history/`,
+the app's data routes. Record: [D-102](decisions/D-102-orbit-history-delivery.md). Roadmap 7.3, 7.20. Settles D-087
+choice 7.
+
+**Context.** The decided Orbit changes designs (options rounds 23 to 25) need a catalogue-wide list of recent
+manoeuvres and each satellite's whole-life height history. The owner's constraint (17 Dec 2026) is to stay within
+Heroku's 512 MB, about 63 MB of headroom (D-069). The store holds 116.6 million object-days for 33,154 objects
+(measured).
+
+**Decision.** Recent manoeuvres become a feature dataset built each run by a pipeline step (D-098 pattern)
+and held in memory: 161 KB Brotli, 1.8 MB in memory. Per-object history is served on demand:
+- a frozen file per object under `app/history/frozen/`, full daily detail, 17.8 KB on average and 48 KB at most,
+  rebuilt monthly;
+- 128 recent blocks under `app/history/recent/`, rewritten every run;
+- a route `/data/history/<id>.json` that joins the two, with an 8 MB per-worker cache.
+
+No infra change, and no DuckDB in the app. The D-096 credit and the Space-Track citation and caution go in every
+envelope.
+
+**Rejected.** Whole-file rewrites every run (about 4 million PUTs a month); blocks with byte ranges (more parts for
+little gain); downloading to dyno disk at boot (slows D-069's restarts); DuckDB over the store at request time
+(excluded from the app, and the reader key covers only `app/*`); a public CDN path (D-012, infra); holding history
+in memory (beyond the headroom).
+
 ## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
 **Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
 superseded. Record: [D-104](decisions/D-104-orbit-history-reentered-objects.md). Roadmap 7.3; D-102 decision 3.
