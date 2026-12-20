@@ -7,7 +7,10 @@ from the same run (app/core/state.py).
 
 - ETag: the SHA-256 of the bytes sent, so a browser that already has this run's file gets 304 Not Modified.
   If-None-Match uses weak comparison and accepts '*' (RFC 9110 13.1.2), via werkzeug's parser.
-- Cache-Control no-cache: the browser always revalidates (a cheap 304), so new data shows up after a run.
+- Cache-Control no-cache: the browser always revalidates (a cheap 304), so new data shows up after a run. A dataset
+  the app versions itself (data["dataset_versions"], e.g. home_globe) asked for with its current version (?v=) is
+  sent "public, max-age=31536000, immutable" instead: that URL's content never changes (a new run gives a new
+  version), so a return visit uses the browser's copy without asking. Any other ?v= gets the current data, no-cache.
 - Vary: Accept-Encoding, because the body depends on it.
 gunicorn runs threaded workers (Procfile): the file is larger than Heroku's 1 MB router buffer, so a slow download
 occupies one thread, not a whole worker.
@@ -62,9 +65,14 @@ def choose_encoding(accept_encoding, available):
     return "identity" if identity_q > 0 else None
 
 
-def dataset_response(name, accept_encoding, if_none_match):
-    """The Response for one dataset request, or None if the dataset isn't loaded."""
-    dataset = get_app_data()["data"].get("datasets", {}).get(name)
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+def dataset_response(name, accept_encoding, if_none_match, version=None):
+    """The Response for one dataset request, or None if the dataset isn't loaded. `version`: the request's ?v=."""
+    data = get_app_data()["data"]
+    dataset = data.get("datasets", {}).get(name)
+    current = data.get("dataset_versions", {}).get(name)
     if not dataset:
         return None
     enc = choose_encoding(accept_encoding, dataset)
@@ -75,7 +83,8 @@ def dataset_response(name, accept_encoding, if_none_match):
     if source is None:
         return None
     etag = source["sha256"] + ("-identity" if enc == "identity" else "")
-    headers = {"ETag": f'"{etag}"', "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+    cache = IMMUTABLE if current is not None and version == current else "no-cache"
+    headers = {"ETag": f'"{etag}"', "Cache-Control": cache, "Vary": "Accept-Encoding"}
     if if_none_match and parse_etags(if_none_match).contains_weak(etag):
         return Response(status=304, headers=headers)   # before any decompression: a 304 costs nothing
     # identity: decompress the gzip copy for this request only (rare; browsers accept br or gzip)
@@ -91,7 +100,7 @@ def register_data_routes(server):
     @server.route("/data/<name>.json")
     def serve_dataset(name):
         response = dataset_response(name, request.headers.get("Accept-Encoding"),
-                                    request.headers.get("If-None-Match"))
+                                    request.headers.get("If-None-Match"), request.args.get("v"))
         if response is None:
             abort(404)
         return response

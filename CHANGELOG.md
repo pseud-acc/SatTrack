@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.11.2] - 2026-12-20
+## [2.11.4] - 2026-12-20
 
 Debris is drawn in violet everywhere, matching the close-passes page, and re-entered objects on the re-entry pages
 are now pink, so an object type and a way of coming down never share a colour.
@@ -66,6 +66,30 @@ are now pink, so an object type and a way of coming down never share a colour.
   re-entries and forecast pages, takes the pink (`#CC79A7`) it gives up (D-100, owner 17 Dec 2026). Payloads stay sky
   blue and rocket bodies orange. The close-passes page, already violet for debris, now takes it from the same colour
   setting as the rest of the site; it looks the same.
+
+## [2.11.3] - 2026-12-20
+
+The front page's globe appears sooner, all at once.
+
+### Changed
+
+- The live globe on the front page loads only what it shows: a small file of the satellites it draws (about half the
+  catalogue, with just their orbits) instead of the tracker's whole catalogue, which was 20 times bigger to read. The
+  file's address changes with each data update, so a return visit uses the copy the browser already has.
+- The city lights picture now comes at the size the globe uses, instead of being resized in the browser on every visit.
+- The globe's data starts downloading as the page arrives, alongside the globe's other files.
+- The Earth, the stars, the Sun, the Moon, the city lights and the satellites appear together in one fade, and the
+  opening move starts once the picture is settled.
+
+## [2.11.2] - 2026-12-20
+
+The front page's live globe shows sooner.
+
+### Changed
+
+- The live globe on the front page shows sooner: the page asks for the globe's files as it arrives, the globe starts
+  once the page is drawn instead of waiting for a quiet moment, it makes dots only for the satellites it shows,
+  and it fades in over 0.3 s instead of 0.6 s. The globe itself looks just as before.
 
 ## [2.11.1] - 2026-12-19
 

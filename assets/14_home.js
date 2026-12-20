@@ -1,18 +1,33 @@
 // The home page's loader (front-page refresh, D-103). Dash loads every assets/ script on every page; this one only
 // acts when the router has put the home globe (#home-globe with data-config, app/layouts/layout_home.py) in the page.
-// It imports static/viewer/home_globe.js, after the rest of the page, which draws the live globe inside it. A globe that can't load shows its
+// It imports static/viewer/home_globe.js, once the router has drawn the page, which draws the live globe inside it. A globe that can't load shows its
 // own one-line note; the link around it still opens the tracker.
 (function () {
   "use strict";
   var loading = null, mounted = null;
+
+  // The globe's dataset is fetched as soon as its host is in the page, not when the globe starts: the response to the
+  // page asked for it already (Link: rel=preload as=fetch, app/core/viewer.py), and this fetch, with the same mode and
+  // credentials, takes that response, so it is downloaded once. Its bytes go to the globe's worker.
+  var early = null;
+  function prefetch(el) {
+    var config;
+    try { config = JSON.parse(el.getAttribute("data-config")); } catch (e) { return; }
+    if (!config || !config.data || (early && early.url === config.data)) return;
+    early = { url: config.data, body: fetch(config.data, { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+      .catch(function () { return null; }) };   // null: the worker fetches it itself
+  }
 
   function start(el) {
     var config;
     try { config = JSON.parse(el.getAttribute("data-config")); } catch (e) { return; }
     if (!config || !config.module) return;
     mounted = el;
+    var body = early && early.url === config.data ? early.body : null;
+    early = null;   // used once: a later visit to the page fetches again (from the browser's cache)
     loading = loading || import(config.module);
-    loading.then(function (mod) { if (document.body.contains(el)) mod.mount(el, config); })
+    loading.then(function (mod) { if (document.body.contains(el)) mod.mount(el, config, body); })
       .catch(function () {
         loading = null;
         var msg = el.querySelector(".st-fp-globe-msg");
@@ -21,19 +36,21 @@
       });
   }
 
-  // The globe loads last (owner, 17 Dec 2026): the headline, search and "Right now" show first; the globe starts once
-  // the page has loaded and the browser is idle (at most 1.5 s later), then fades in when it is ready.
-  function whenIdle(fn) {
-    var go = function () { if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 1500 }); else setTimeout(fn, 200); };
-    if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
-  }
+  // The globe starts once the frame with its host has been painted (D-103 note, 19 Dec 2026). It used to wait for the
+  // page's load event and an idle moment (up to 1.5 s more), which showed the globe later. Starting at once, with the
+  // files in the browser's cache, put Cesium's start-up in front of the headline's first paint on a return visit
+  // (measured ~200 ms later), so it waits two animation frames: the headline, search and "Right now" (drawn with the
+  // host) paint first. The globe still fades in only once it is ready; its files were hinted with the page
+  // (app/core/viewer.py).
   var waiting = null;
+  function afterPaint(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
   function scan() {
     var el = document.getElementById("home-globe");
     if (!el) { mounted = null; return; }
     if (el === mounted || el === waiting || !el.hasAttribute("data-config")) return;
     waiting = el;
-    whenIdle(function () { waiting = null; if (document.body.contains(el) && el !== mounted) start(el); });
+    prefetch(el);
+    afterPaint(function () { waiting = null; if (document.body.contains(el) && el !== mounted) start(el); });
   }
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("DOMContentLoaded", scan);

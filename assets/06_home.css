@@ -134,7 +134,7 @@
 .st-fp-globe:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -4px; }
 .st-fp-canvas, .st-fp-canvas .cesium-widget, .st-fp-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the picture takes no pointer events: a wheel or a swipe over it scrolls the page, a click or tap follows the link */
-.st-fp-canvas { pointer-events: none; opacity: 0; transition: opacity .6s ease-out; }
+.st-fp-canvas { pointer-events: none; opacity: 0; transition: opacity .3s ease-out; }   /* 0.3 s (D-103 note, 19 Dec 2026) */
 .st-fp-globe.is-ready .st-fp-canvas { opacity: 1; }   /* fades in once its sky and first positions are in */
 @media (prefers-reduced-motion: reduce) { .st-fp-canvas { transition: none; } }
 .st-fp-globe-msg, .st-fp-globe-off { display: grid; place-items: center; padding: var(--st-6); text-align: center; }

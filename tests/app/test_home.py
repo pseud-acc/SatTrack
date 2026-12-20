@@ -75,13 +75,12 @@ def test_quick_links_are_only_objects_and_groups_the_sample_holds(callbacks, obj
     assert hrefs == expect and expect
 
 
-def test_the_globe_host_carries_the_trackers_starting_filters_and_same_origin_files(callbacks):
-    """The home globe shows what the tracker opens with (the filter panel's starting values, D-049), in low Earth
-    orbit and the geosynchronous belt only (owner, 17 Dec 2026); it has an accessible label and no visible caption;
-    every file it loads is the app's own."""
-    from app.core import filter_spec
-    from app.helper.helper__app_data import sidebar_filter_spec
-    from app.helper.helper__filter_display import default_controls
+def test_the_globe_host_carries_its_own_dataset_and_same_origin_files(callbacks):
+    """The home globe draws from its own dataset (the tracker's opening objects in LEO and the geosynchronous belt,
+    D-103 note, 20 Dec 2026: tests/app/test_home_globe_data.py checks what it holds), on its versioned URL; it has an
+    accessible label and no visible caption; every file it loads is the app's own, and the tracker's objects dataset
+    is not one of them."""
+    from app.core.state import get_app_data
     home = page(callbacks, "/")
     host = by_id(home, "home-globe")
     assert host["props"]["href"] == "/sat_visualisation"
@@ -91,13 +90,16 @@ def test_the_globe_host_carries_the_trackers_starting_filters_and_same_origin_fi
     texts = [n for n in walk(visual) if n.get("type") == "P" and not n["props"].get("hidden")]
     assert texts == [], "no visible caption on the globe"
     config = json.loads(host["props"]["data-config"])
-    expected = filter_spec.validate(sidebar_filter_spec(**{**default_controls(), "orbit": ["LEO", "GSO", "GEO"]}))
-    assert config["spec"] == json.loads(json.dumps(expected))
-    assert '{"field": "orbit_class", "op": "in", "value": ["LEO", "GSO", "GEO"]}' in json.dumps(config["spec"])
-    assert config["data"] == "/data/objects.json"
-    for key in ("module", "worker", "filterSpec", "cesium", "satellite", "sky", "lights"):
+    version = get_app_data()["data"]["dataset_versions"]["home_globe"]
+    assert re.fullmatch(r"[0-9a-f]{16}", version)
+    assert config["data"] == f"/data/home_globe.json?v={version}"
+    assert "objects.json" not in json.dumps(config)
+    assert not {"spec", "filterSpec", "specRules"} & set(config), "the server chose the satellites already"
+    for key in ("module", "worker", "cesium", "satellite", "sky", "lights"):
         assert config[key].startswith("/static/"), key
     assert config["module"].startswith("/static/viewer/home_globe.js?v=")
+    assert config["worker"].startswith("/static/viewer/home_worker.js?v=")
+    assert config["lights"] == "/static/lights/black-marble-2016-home.png"
 
 
 def test_right_now_has_the_reentries_card_with_the_samples_own_figures(callbacks, soon):
@@ -354,3 +356,106 @@ def test_orbit_change_summary_ignores_unreadable_documents_and_rows():
                                        "records": [{"window_end": "bad", "satcat_id": 1}, "x",
                                                    {"window_end": "2026-11-29T00:00:00Z", "satcat_id": 2}]})
     assert s["events"] == [(datetime(2026, 11, 29), 2)] and s["run"] == "30 Nov 2026"
+
+
+# ---- loading speed (D-103 note, 19 Dec 2026) ---------------------------------------------------------------------
+
+def _static_imports(name, seen=None):
+    """The ./x.js modules a viewer file imports statically, and theirs, in the order met (read from the files)."""
+    from _support import REPO_ROOT
+    seen = [] if seen is None else seen
+    text = (REPO_ROOT / "static" / "viewer" / name).read_text(encoding="utf-8")
+    for found in re.findall(r'^import\s[^;]*?from\s+"\./([\w.]+\.js)";', text, flags=re.M | re.S):
+        if found not in seen:
+            seen.append(found)
+            _static_imports(found, seen)
+    return seen
+
+
+def _preloads(headers, rel="modulepreload"):
+    links = ", ".join(headers.get_all("Link"))
+    return re.findall(r"<([^>]+)>;\s*rel=" + rel + r"\b([^,]*)", links)
+
+
+def _hinted(headers):
+    return [url for url, _ in _preloads(headers)]
+
+
+def test_the_home_page_hints_the_globes_modules_and_no_other_page_does(client, callbacks):
+    """The home page's response asks the browser to fetch the globe's modules while Dash draws the page: the exact
+    home_globe.js URL the loader imports, every module it imports statically, and Cesium's index.js. Not the objects
+    dataset (it made return visits slower). Dash serves the same page for every route, so the hints go by path."""
+    from app.core.viewer import HOME_GLOBE_IMPORTS
+    config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
+    response = client.get("/")
+    assert response.status_code == 200
+    urls = _hinted(response.headers)
+    assert list(HOME_GLOBE_IMPORTS) == _static_imports("home_globe.js"), "the hint list follows home_globe.js's imports"
+    assert urls == ([config["module"]] + [f"/static/viewer/{m}" for m in _static_imports("home_globe.js")]
+                    + [config["cesium"] + "index.js"])
+    # the home globe's own dataset, on the exact URL the page fetches, in fetch()'s mode (one download), then its
+    # worker and the satellite.js modules the worker imports (the fake vendor holds io.js only, so the graph is the
+    # three entry modules), then the first frame's pictures: the city lights and the Earth's first imagery (D-103
+    # note, 20 Dec 2026); never the tracker's objects dataset
+    others = _preloads(response.headers, "preload")
+    # low priority, so they don't hold up the page's own code and the headline (measured 20 Dec 2026)
+    assert {re.sub(r"\s", "", p) for _, p in others} == {";as=fetch;crossorigin=anonymous;fetchpriority=low"}
+    sat, earth = config["satellite"], config["cesium"] + "Assets/Textures/NaturalEarthII/"
+    assert [u for u, _ in others] == [config["data"], config["worker"], sat + "dist/io.js", sat + "dist/propagation.js",
+                                      sat + "dist/transforms.js", config["lights"], earth + "tilemapresource.xml",
+                                      earth + "0/0/0.jpg", earth + "0/1/0.jpg"]
+    assert not any("objects.json" in u for u in urls + [u for u, _ in others])
+    for url in urls + [config["data"], config["worker"], sat + "dist/io.js", config["lights"], earth + "0/0/0.jpg"]:
+        assert client.get(url).status_code == 200, url   # served (of the vendor files, those the fake vendor has)
+    for path in ("/sat_visualisation", "/explore", "/passes", "/faq", "/_dash-layout", "/data/objects.json"):
+        assert "Link" not in client.get(path).headers, path
+
+
+def test_the_globe_fades_in_over_three_tenths_of_a_second_and_starts_without_an_idle_wait():
+    """The globe's fade is 0.3 s (was 0.6 s), still none with reduced motion; the loader starts it once the frame with
+    its host has painted (two animation frames), with no wait for the load event, an idle moment or a timer."""
+    from _support import REPO_ROOT
+    css = (REPO_ROOT / "assets" / "06_home.css").read_text(encoding="utf-8")
+    rule = re.search(r"^\.st-fp-canvas \{([^}]*)\}", css, flags=re.M).group(1)
+    assert re.search(r"transition:\s*opacity\s+\.3s\b", rule), rule
+    assert re.search(r"prefers-reduced-motion: reduce\)\s*\{\s*\.st-fp-canvas\s*\{\s*transition:\s*none", css)
+    loader = (REPO_ROOT / "assets" / "14_home.js").read_text(encoding="utf-8")
+    code = "\n".join(line for line in loader.splitlines() if not line.lstrip().startswith("//"))
+    assert "requestIdleCallback" not in code and '"load"' not in code and "setTimeout" not in code
+    assert re.search(r"requestAnimationFrame\(function \(\) \{ requestAnimationFrame\(fn\); \}\)", code)
+
+
+def test_the_globe_is_revealed_once_with_everything_in_and_makes_nothing_in_the_browser():
+    """One reveal (owner, 20 Dec 2026: "all at once is still desirable"): home_globe.js shows the globe once, after the
+    dots (the worker's first positions), the sky and the city lights; it no longer resamples the lights picture in the
+    browser (it ships at 2048 x 1024), and nothing on the home page asks for the tracker's objects dataset."""
+    from _support import REPO_ROOT
+    viewer = REPO_ROOT / "static" / "viewer"
+    code = "\n".join(l for l in (viewer / "home_globe.js").read_text(encoding="utf-8").splitlines()
+                     if not l.lstrip().startswith("//"))
+    assert code.count('classList.add("is-ready")') == 1
+    reveal = code.index('classList.add("is-ready")')
+    for step in ("await ready", "await sky", "lightsReady", "tilesLoaded"):
+        assert code.index(step) < reveal, step
+    for gone in ("resampledLights", "OffscreenCanvas", "convertToBlob", "toBlob(", "readAsDataURL"):
+        assert gone not in code, gone
+    for name in ("home_globe.js", "home_worker.js"):
+        assert "objects.json" not in (viewer / name).read_text(encoding="utf-8"), name
+    assert "objects.json" not in (REPO_ROOT / "assets" / "14_home.js").read_text(encoding="utf-8")
+    from struct import unpack
+    png = (REPO_ROOT / "static" / "lights" / "black-marble-2016-home.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and unpack(">II", png[16:24]) == (2048, 1024)
+
+
+def test_the_worker_hints_follow_the_vendored_modules_imports(tmp_path):
+    """module_graph reads the imports from the files: every module reached, once, in the order met."""
+    from app.core.viewer import module_graph
+    files = {"dist/a.js": "import { x } from './b.js';\nexport { y } from './sub/c.js';\n",
+             "dist/b.js": "export const x = 1;\n", "dist/sub/c.js": "import { x } from '../b.js';\nimport { z } from '../e.js';\nexport const y = x;\n",
+             "dist/e.js": "export const z = 2;\n",
+             "dist/d.js": "import { y } from './sub/c.js';\n"}
+    for rel, body in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(body, encoding="utf-8")
+    assert module_graph(tmp_path, ("dist/a.js", "dist/d.js")) == ["dist/a.js", "dist/b.js", "dist/sub/c.js", "dist/e.js",
+                                                              "dist/d.js"]
