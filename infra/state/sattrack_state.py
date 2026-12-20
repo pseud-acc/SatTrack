@@ -14,6 +14,9 @@ Layout in the private bucket (versioning on):
   app/last_data_update.csv
   app/manifest.json              the export's own manifest (rows, sha256, as-of dates)
   app/current.json               pointer, written LAST: names the exact VersionId + SHA-256 of each CSV
+  app/history/...                orbit history for the app (D-106): frozen/<id>.json.br, recent/<n>.json.br,
+                                 recent_manoeuvres.json.{br,gz}, then index.json LAST. Only when the run made them
+  orbit_history/_derived/...     daily summary, noise and manoeuvre events per closed month: write-once (D-106)
   logs/YYYY/MM/DD/<run_id>.log   the run's summary log (command, stage results; never printed to the
                                  public Actions log). <run_tag>_console.log only if the pipeline wrote none.
 
@@ -36,6 +39,9 @@ Commands:
   push  --pipeline-exit N [--log-file P] [--dry-run]
         --dry-run: upload the run's private log and report what would be promoted, but write nothing else
         (no DBs, raw history, manifest, pages or app data): the committed state is left exactly as it was.
+  push-history [--log-file P] [--dry-run]
+        the monthly orbit-history workflow (D-106): private log, then publish_history if the build reported ok;
+        no manifest, warehouse or app CSV is touched
   seed                                one-time, run by the admin from the laptop (phase 1 cutover)
 """
 from __future__ import annotations
@@ -76,9 +82,13 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+HISTORY_UPLOAD_THREADS = 32   # the first monthly push is ~69,000 small frozen files (D-106 measurements)
+
+
 def s3():
     import boto3  # region and credentials come from the environment (configure-aws-credentials)
-    return boto3.client("s3")
+    from botocore.config import Config
+    return boto3.client("s3", config=Config(max_pool_connections=HISTORY_UPLOAD_THREADS))
 
 
 def bucket() -> str:
@@ -123,13 +133,14 @@ def read_manifest(client):
     return json.loads(obj["Body"].read()), obj["ETag"]
 
 
-def put_file(client, key: str, path: Path, *, create_only: bool = False) -> dict:
+def put_file(client, key: str, path: Path, *, create_only: bool = False, quiet: bool = False) -> dict:
     digest = sha256_file(path)
     extra = {"IfNoneMatch": "*"} if create_only else {}
     with path.open("rb") as body:
         resp = client.put_object(Bucket=bucket(), Key=key, Body=body,
                                  ChecksumSHA256=base64.b64encode(bytes.fromhex(digest)).decode(), **extra)
-    log(f"uploaded {key} ({path.stat().st_size:,} bytes)")
+    if not quiet:
+        log(f"uploaded {key} ({path.stat().st_size:,} bytes)")
     return {"key": key, "version_id": resp.get("VersionId"), "sha256": digest}
 
 
@@ -240,6 +251,46 @@ def push_orbit_history(client, store: Path) -> int:
     return uploaded
 
 
+HISTORY_PREFIX = "app/history/"
+DERIVED_NEW_LIST = "_new_this_run.txt"   # written by sattrack_ingest.orbit_history_products (D-106)
+
+
+def publish_history(client, d: Path) -> dict:
+    """Publish this run's orbit-history products (D-102, D-106), if the run made any.
+
+    1. New derived store files (`orbit_history/_derived/...`, listed in `_new_this_run.txt`) are uploaded
+       create-only, like the rest of orbit_history/.
+    2. The app files under `app/history/` (frozen files in the month after a month closes, the 128 recent blocks,
+       recent_manoeuvres.json.br/.gz), then `app/history/index.json` LAST, so the app never sees an index naming a
+       build whose files are not all there. A failure leaves the previous index (and so the previous build) in use.
+    Returns counts."""
+    from botocore.exceptions import ClientError
+    out = {"derived": 0, "app_files": 0}
+    derived = d / "orbit_history_cache" / "_derived"
+    listed = derived / DERIVED_NEW_LIST
+    if listed.exists():
+        for rel in sorted(set(listed.read_text(encoding="utf-8").split())):
+            try:
+                put_file(client, ORBIT_HISTORY_PREFIX + "_derived/" + rel, derived / rel, create_only=True)
+                out["derived"] += 1
+            except ClientError as exc:
+                if exc.response.get("Error", {}).get("Code") not in ("PreconditionFailed", "412"):
+                    raise
+    app = d / "app_history"
+    index = app / "index.json"
+    if not index.exists():
+        return out
+    from concurrent.futures import ThreadPoolExecutor
+    files = sorted(p for p in app.rglob("*") if p.is_file() and p != index)
+    with ThreadPoolExecutor(HISTORY_UPLOAD_THREADS) as pool:   # ~69,000 small files after a month closes
+        for _ in pool.map(lambda f: put_file(client, HISTORY_PREFIX + f.relative_to(app).as_posix(), f, quiet=True),
+                          files):
+            out["app_files"] += 1
+    put_file(client, HISTORY_PREFIX + "index.json", index)
+    log(f"orbit history published: {out['app_files']} app files, {out['derived']} derived files, index last")
+    return out
+
+
 # --------------------------------------------------------------------------------------------- commands
 def cmd_pull(args) -> int:
     client, d = s3(), data_dir()
@@ -336,7 +387,32 @@ def cmd_push(args) -> int:
             if page.exists():
                 put_file(client, key, page)
         publish_app(client, d / "app", run_id, now)
+        try:   # the orbit-history step is on by default (D-106): a failure here never fails a committed run
+            publish_history(client, d)
+        except Exception as exc:  # noqa: BLE001 - the last published history build stays
+            log(f"WARNING: orbit history not published ({type(exc).__name__}) - the last published build stays")
     return 0 if finished and args.pipeline_exit == 0 else 1
+
+
+def cmd_push_history(args) -> int:
+    """The monthly orbit-history workflow's publish step (D-106): the private log, then publish_history (new derived
+    files create-only, app files, index last). Touches no manifest, warehouse or app CSV. Exit 1 unless the build
+    reported ok (nothing is published then; the last published build stays)."""
+    client, d = s3(), data_dir()
+    now = utcnow()
+    run_tag = os.environ.get("GITHUB_RUN_ID", now.strftime("%Y%m%dT%H%M%SZ"))
+    if args.log_file and Path(args.log_file).exists():
+        put_file(client, f"logs/{now:%Y/%m/%d}/{run_tag}_orbit_history_monthly.log", Path(args.log_file))
+    report = d / "app_history_report.json"
+    status = json.loads(report.read_text(encoding="utf-8")).get("status") if report.exists() else None
+    if status != "ok":
+        log(f"orbit history build status={status or 'missing'} - nothing published (the last build stays)")
+        return 1
+    if args.dry_run:
+        log("dry run: log uploaded; no orbit history published")
+        return 0
+    publish_history(client, d)
+    return 0
 
 
 def cmd_seed(args) -> int:
@@ -371,9 +447,12 @@ def main() -> int:
     ps.add_argument("--pipeline-exit", type=int, required=True)
     ps.add_argument("--log-file")
     ps.add_argument("--dry-run", action="store_true", default=os.environ.get("SATTRACK_DRY_RUN") == "true")
+    ph = sub.add_parser("push-history")
+    ph.add_argument("--log-file")
+    ph.add_argument("--dry-run", action="store_true", default=os.environ.get("SATTRACK_DRY_RUN") == "true")
     sub.add_parser("seed")
     args = p.parse_args()
-    return {"pull": cmd_pull, "push": cmd_push, "seed": cmd_seed}[args.cmd](args)
+    return {"pull": cmd_pull, "push": cmd_push, "push-history": cmd_push_history, "seed": cmd_seed}[args.cmd](args)
 
 
 if __name__ == "__main__":

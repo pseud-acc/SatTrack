@@ -153,6 +153,17 @@ jobs:
           set -euo pipefail
           python infra/state/sattrack_state.py pull
 
+      # Orbit history (D-106): read-only S3 downloads for run_pipeline.py step 9, done now because these
+      # credentials have expired by the time step 9 runs at the end of the run. Never fails the job: without
+      # the downloads, step 9 reports a warning and the last published history files stay.
+      - name: Prefetch orbit history (read-only)
+        if: steps.gate.outputs.run == 'true'
+        working-directory: pipeline
+        run: |
+          set -uo pipefail
+          python scripts/orbit_history_monthly.py fetch --mode recent >> "$PRIVATE_LOG" 2>&1 \
+            || echo "orbit history prefetch did not finish (details in the private log)"
+
       - name: Run pipeline (output to private log only)
         id: run
         if: steps.gate.outputs.run == 'true'

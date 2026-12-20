@@ -66,6 +66,22 @@ def _table(view, noun, working):
     return html.Div([table, more], className="st-table-wrap")
 
 
+EVENTS_VIEWS = ("orbit-changes", "orbit-history")   # app/core/orbit_changes.py VIEWS: drawn only with the flag on
+
+
+def create_events_layout(view_key):
+    """/events/<view> (owner, 19 Dec 2026: Events pages under /events/): Orbit changes' two tabs, and one satellite's
+    history at /events/orbit-history/<SATCAT number>. An address it doesn't draw shows the Explore summary, as an
+    unknown /explore/ view does."""
+    drawn = get_app_data()["data"].get("explore_html", {})
+    if view_key.startswith("orbit-history/") and view_key[14:].isdigit():
+        view_key = "orbit-history"   # one satellite's history: the page reads the number from the address
+    if view_key in EVENTS_VIEWS and view_key in drawn:
+        return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id=f"page-events-{view_key}",
+                        **{"data-st-fragment": f"/explore/fragment/{view_key}"})
+    return create_explore_layout(None)
+
+
 def create_explore_layout(view_key=None):
     """The Explore summary (view_key None or unknown) or one view's page. A view drawn by app/core/explore_render.py
     is fetched into the page by assets/09_explore.js; any other falls back to the ranked table."""
@@ -80,6 +96,8 @@ def create_explore_layout(view_key=None):
             page_id = "page-explore-reentries" + {"": "", "soon": "-soon", "history": "-history"}.get(part, "-forecast")
             return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id=page_id,
                             **{"data-st-fragment": f"/explore/fragment/reentries/{part or 'overview'}"})
+    if view_key in EVENTS_VIEWS or (view_key or "").startswith("orbit-history/"):
+        view_key = None   # Orbit changes has no /explore/ address (it lives at /events/, D-107): the summary
     key = view_key if view_key in drawn and view_key != "faq" else ("summary" if view_key not in VIEWS else None)
     if key in drawn:
         return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host",

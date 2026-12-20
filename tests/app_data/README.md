@@ -97,3 +97,11 @@ satellite x satellite, 18 satellite x debris or rocket body, 16 debris x debris 
 rocket bodies), unchanged from the script's output apart from keeping the first hour. The objects are not in the
 objects sample: the page reads each pass's own facts. USSPACECOM via Space-Track.org; GCAT (J. McDowell,
 planet4589.org), CC BY 4.0.
+- `history/` (18 Dec 2026, Events > Orbit changes, D-102 and D-106): the orbit-history files the app serves at
+  `/data/history/<id>.json` and `/data/recent_manoeuvres.json` (only with `SATTRACK_ORBIT_CHANGES=1`), in the
+  layout the pipeline publishes under `app/history/`. Cut from a local build of the orbit-history store (Space-Track's
+  yearly files plus our own capture, 1959 to 30 Nov 2026), written by `pipeline/ingestion/sattrack_ingest/
+  orbit_history_products.py`: the frozen files of the 7 sample satellites that have history (10019, 10095, 55781,
+  55927, 62611, 67173, 68694), and the recent-manoeuvres file as of 30 Nov 2026 23:59:59 UTC cut to the 4 records of
+  those satellites; `index.json`'s file list rehashed. No recent blocks (an object without one has no days after the
+  frozen files' date).
