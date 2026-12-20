@@ -72,10 +72,10 @@
   --st-warn: #f2c46b;
   --st-error: #ff7a7a;
 
-  /* Data colours (D-017, Okabe-Ito): the same in every theme */
+  /* Data colours (D-017, Okabe-Ito; debris violet since D-100, owner 17 Dec 2026): the same in every theme */
   --st-payload: #56B4E9;
   --st-rocket: #E69F00;
-  --st-debris: #CC79A7;
+  --st-debris: #A78BFA;
 
   /* Status colouring, the globe's default (owner, 24 Nov 2026; roadmap 3.3): soft red / grey, no teal on the globe,
      points drawn without a dark outline */
@@ -95,13 +95,10 @@
      of this amber and its tooltip's first line */
   --st-gradual: #E6A23C;
   /* How objects came down (Re-entries, D-075): a palette of its own, clear of the type colours (owner, 5 Dec 2026) */
-  --st-how-re: #A78BFA;      /* violet: re-entered */
+  --st-how-re: #CC79A7;      /* pink: re-entered (violet until D-100 gave violet to debris) */
   --st-how-la: #4CC38A;      /* green: landed */
   --st-how-de: #E6D55C;      /* yellow: deorbited */
   --st-how-fl: #E8564A;      /* red: failed landing */
-  /* Debris on Events > Close passes: violet (owner, 17 Dec 2026: option C). PR #187 makes the site's --st-debris this
-     violet; once it merges, close passes can use --st-debris and this token goes, with nothing changing on screen. */
-  --st-cp-debris: #A78BFA;
 
   /* Type (look refresh): IBM Plex Sans; five sizes and two weights. Numbers are tabular everywhere (body, below). */
   --st-font: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;

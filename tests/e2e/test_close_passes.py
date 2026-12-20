@@ -261,8 +261,8 @@ def test_a_globe_that_cannot_start_says_why_and_offers_a_retry(page, base_url):
 
 
 # the type colours (owner, 16-17 Dec 2026: option A, debris in violet, option C): satellite --st-payload and rocket body
-# --st-rocket read from the design tokens file, debris violet #A78BFA as the owner chose it (the page's --st-cp-debris,
-# until PR #187 makes the site's --st-debris that colour), a type not known --st-cat-other, and white for the gap
+# --st-rocket read from the design tokens file, debris --st-debris, violet #A78BFA as the owner chose it (site-wide since
+# D-100), a type not known --st-cat-other, and white for the gap
 def _tokens():
     css = (REPO_ROOT / "assets" / "03_tokens.css").read_text(encoding="utf-8")
     return {m.group(1): m.group(2) for m in re.finditer(r"(--st-[a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})", css)}
@@ -277,7 +277,9 @@ TYPE_TOKEN = {"PAYLOAD": "--st-payload", "ROCKET BODY": "--st-rocket", "DEBRIS":
 
 
 def test_every_object_is_drawn_in_its_types_colour(page, base_url):
-    tok = {**_tokens(), "debris": DEBRIS_VIOLET}
+    tok = {**_tokens()}
+    assert tok["--st-debris"].upper() == DEBRIS_VIOLET
+    tok["debris"] = tok["--st-debris"]
     d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
     kind = {o["satcat_id"]: (o["object_type"] or "").upper() for r in d["records"] for o in (r["a"], r["b"])}
     open_page(page, base_url)

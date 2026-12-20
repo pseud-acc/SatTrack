@@ -1,6 +1,6 @@
 /* Re-entry forecasts in Explore › Re-entries (roadmap 7.5, D-077): app/core/explore_forecasts.py draws them; class
    names carry the x- prefix every Explore view gets. Colours are the design tokens: object types as on the globe
-   (D-017), the forecast colour is the warning amber, "came down" the History view's re-entered violet. The band is a
+   (D-017), the forecast colour is the warning amber, "came down" the History view's re-entered pink (D-100). The band is a
    faint neutral tint with dashed edges, not amber, so it never meets the dot colours (owner, 5 Dec 2026). */
 .x-frame { --fx: var(--st-warn); --fx-down: var(--st-how-re); }
 .x-frame .x-sw.x-fx-p { background: var(--w); }

@@ -372,7 +372,7 @@ junk mode" switch turns both on. UNKNOWN stays hidden (D-011).
 first view. It also lightens first render on phones.
 
 ## D-017 Colour by object type, with a "Colour by" menu
-**Status:** Accepted, 2026-11-22 (plan 3.1). **Component:** the viewer.
+**Status:** Accepted, 2026-11-22 (plan 3.1); debris colour superseded by D-100 (17 Dec 2026). **Component:** the viewer.
 
 **Decision.** Points are coloured by type by default, matching the D-016 toggles. A menu switches to orbit class,
 status, owner or constellation (D-026), with a legend that follows it.
@@ -2326,6 +2326,14 @@ volume open; next step); running the bench every run (errors change over months,
 
 **Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
 one table to refresh yearly.
+
+## D-100 Debris colour: violet across the site, and what re-entered takes instead
+**Status:** Accepted, 2026-12-17 (owner chose option 1, the swap); supersedes D-017's debris colour and D-075's re-entered colour. **Component:** data colours (`assets/03_tokens.css`), tracker, re-entry views, close
+passes. Record: [D-100](decisions/D-100-debris-colour-violet.md).
+
+The owner chose violet `#A78BFA` for debris (17 Dec 2026), which is already re-entered's colour (`--st-how-re`, D-075,
+whose owner rule keeps ways of coming down clear of type colours). Recommended: swap, so debris takes violet and
+re-entered takes pink `#CC79A7`. The owner chose the swap on 17 Dec 2026; this PR makes it.
 
 ## D-101 Capture every element set: an hourly GP capture beside the 6-hourly run, and raw history back to 91 days
 **Status:** Accepted, 2026-12-17 (owner: option (a) and `RawHistoryDays` = 91; (b) revisited after the test bench).

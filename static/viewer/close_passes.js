@@ -223,9 +223,9 @@ export async function mount(root) {
   const NOW = Date.now();
   const THR = doc.threshold_km;
   // Colours (owner, 16-17 Dec 2026: option A, then debris in violet, option C): satellites and rocket bodies in the
-  // tracker's object-type colours, debris in --st-cp-debris (assets/03_tokens.css: violet
-  // until PR #187 makes the site's --st-debris violet too), a type not known in grey (--st-cat-other), the gap in white
-  const COL = { pay: token("--st-payload", "#56B4E9"), rck: token("--st-rocket", "#E69F00"), deb: token("--st-cp-debris", "#A78BFA"),
+  // tracker's object-type colours, debris in --st-debris (violet site-wide since D-100), a type not known in grey
+  // (--st-cat-other), the gap in white
+  const COL = { pay: token("--st-payload", "#56B4E9"), rck: token("--st-rocket", "#E69F00"), deb: token("--st-debris", "#A78BFA"),
     unk: token("--st-cat-other", "#5B6B85"), gap: token("--st-fg", "#f1f5f9") };
 
   const PASSES = doc.records.map((r, i) => {

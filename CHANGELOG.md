@@ -55,6 +55,18 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.11.4] - 2026-12-20
+
+Debris is drawn in violet everywhere, matching the close-passes page, and re-entered objects on the re-entry pages
+are now pink, so an object type and a way of coming down never share a colour.
+
+### Changed
+
+- Debris is violet (`#A78BFA`) on the tracker, its key and the re-entry views; it was pink. Re-entered, on the
+  re-entries and forecast pages, takes the pink (`#CC79A7`) it gives up (D-100, owner 17 Dec 2026). Payloads stay sky
+  blue and rocket bodies orange. The close-passes page, already violet for debris, now takes it from the same colour
+  setting as the rest of the site; it looks the same.
+
 ## [2.11.3] - 2026-12-20
 
 The front page's globe appears sooner, all at once.
