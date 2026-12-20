@@ -82,6 +82,20 @@ def f_rel(t, at):
     return f"in {round(h / 24)} days" if h >= 0 else f"{round(-h / 24)} days ago"
 
 
+def f_next(t, at):
+    """The next forecast's time in words: "in 5 h", or "was due 20 min ago" once its predicted time has passed but
+    its window hasn't (the object is still forecast, not yet due)."""
+    return f_rel(t, at) if t >= at else f"was due {f_rel(t, at)}"
+
+
+def f_next_stat(t, at, window):
+    """The "to the next" figure and its label. Before the predicted time: "5 h" / "to the next, ±13 h". After it,
+    inside the window: "20 min ago" / "since the next was due, ±13 h" (never strip "in " out of "20 min ago")."""
+    if t >= at:
+        return f_rel(t, at).removeprefix("in "), f"to the next, {f_window(window)}"
+    return f_rel(t, at), f"since the next was due, {f_window(window)}"
+
+
 def east_west(lon):
     """Space-Track's longitude (degrees east, 0 to 360) as degrees east or west of Greenwich."""
     return (lon + 180) % 360 - 180
@@ -430,7 +444,7 @@ def render_overview(F, history, at):
         days = max(1, math.ceil(max((o["last"]["due"] - at).total_seconds() for o in soon) / 86400))
         lead = f'<b>{len(soon)} object{"" if len(soon) == 1 else "s"}</b> forecast to come down in the next {days} day{"" if days == 1 else "s"}'
         if nxt:
-            lead += f'; the next {f_rel(nxt["last"]["due"], at)}, {f_window(nxt["last"]["window"])}'
+            lead += f'; the next {f_next(nxt["last"]["due"], at)}, {f_window(nxt["last"]["window"])}'
         left.append(f'<p class="fx-lead">{lead}.</p><ul class="fx-short">')
         for o in soon[:OVERVIEW_ROWS - (1 if downs else 0)]:
             st = F.state(o, at)
@@ -493,14 +507,14 @@ def render_soon(F, at):
         return "".join(out + ['<h1 class="ptitle">Coming down soon</h1>', empty(F), "</div></div>"])
     nxt = next((o for o in soon if F.state(o, at) != "due"), None)
     n = len(soon)
-    title = (f'{n} forecast{"" if n == 1 else "s"}' + (f'; the next {f_rel(nxt["last"]["due"], at)}' if nxt else "")) if soon else "Coming down soon"
+    title = (f'{n} forecast{"" if n == 1 else "s"}' + (f'; the next {f_next(nxt["last"]["due"], at)}' if nxt else "")) if soon else "Coming down soon"
     out.append(f'<h1 class="ptitle">{title}</h1><p class="plede">Objects Space-Track forecasts will re-enter the atmosphere, '
                "from its TIP (Tracking and Impact Prediction) messages.</p>")
     if soon:
         out.append('<div class="stats">'
                    f'<div class="stat"><div class="sv">{n}</div><div class="sl">object{"" if n == 1 else "s"} with a forecast</div></div>'
                    f'<div class="stat"><div class="sv">{sum(1 for o in soon if o["hi"])}</div><div class="sl">marked high interest by Space-Track <span class="fx-hi">●</span></div></div>'
-                   + (f'<div class="stat"><div class="sv">{f_rel(nxt["last"]["due"], at).replace("in ", "")}</div><div class="sl">to the next, {f_window(nxt["last"]["window"])}</div></div>' if nxt else "")
+                   + (('<div class="stat"><div class="sv">{}</div><div class="sl">{}</div></div>'.format(*f_next_stat(nxt["last"]["due"], at, nxt["last"]["window"]))) if nxt else "")
                    + "</div>")
     if downs:
         cards = []
