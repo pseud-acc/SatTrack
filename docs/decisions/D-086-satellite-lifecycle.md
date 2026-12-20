@@ -1,8 +1,8 @@
 # D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
 
-**Status:** Proposed; the owner decided the open points on 11 Dec 2026 (see "Owner's decisions"), the record as a
-whole is not yet accepted · **Date:** 2026-12-10, decisions 2026-12-11, built 2026-12-13 · **PRs:** #149 (record),
-the mart on branch `chore/lifecycle-mart` (see "As built (13 Dec 2026)")
+**Status:** Accepted, 2026-12-20 (owner: "Accept all", with the nine build choices listed under "As built"); the
+owner decided the open points on 11 Dec 2026 (see "Owner's decisions") · **Date:** 2026-12-10, decisions 2026-12-11,
+built 2026-12-13, accepted 2026-12-20 · **PRs:** #149 (record), #172 (the mart; see "As built (13 Dec 2026)")
 **Component:** pipeline: a new mart `fct__satellite_lifecycle` (`pipeline/transform/models/marts/satellite/`), reading
 `int__jsr__satellite_current`, `int__jsr__satellite_catalogue`, `int__jsr__satellite_status`,
 `int__jsr__satellite_reentry`, `int__jsr__org_satellite_org_lists` and `int__xsrc__geo_state_country`; possibly a new
@@ -68,8 +68,8 @@ The main choice: where the per-object lifecycle lives.
 | D. Widen `fct__satellite_master` to every object ever catalogued | One satellite table | The master's grain is the tracker's (the objects dataset, D-009 to D-011): 40,000 more rows the tracker would have to filter out on every load; Space-Track-first composite rules don't apply to objects not in the feed | Slows and complicates the tracker for a tab that doesn't need it |
 | E. Only a pre-aggregated monthly mart, no per-object table | Smallest output | Every new cut (a new group, a new chart) needs a pipeline change; nothing for per-object pages or 7.3 | Point 4 keeps this open as an app dataset built on top of A |
 
-## Decision (proposed)
-Option A, as below. Points 1 to 9 under "For the owner" are open; where a column depends on one, it says so.
+## Decision
+Option A, as below (accepted 20 Dec 2026). The points once open under "For the owner" were decided on 11 Dec 2026; see "Owner's decisions".
 
 **Grain and key.** One row per object of GCAT's standard catalogue (`jcat like 'S%'`, GCAT's S catalogue, "in
 one-to-one correspondence with the US SATCAT catalog numbers"), from `int__jsr__satellite_current` (so a repeated JCAT
@@ -499,7 +499,7 @@ stays "Sentinel". All 49 data tests of the new models passed; dbt-bouncer passed
 `dim__reentry_status` relationship test (the trial copy lacks GCAT's phase-status table) and Elementary's run hooks.
 
 **Choices the build made where the record left a detail open** (each the record's own recommendation or the nearest
-reading of it; listed for the owner's confirmation in the pull request):
+reading of it; confirmed by the owner on 20 Dec 2026, "Accept all"):
 1. *Tracked members* for decision 10 are payloads with their own GCAT payload record (`mission_details_source` =
    `own`) in the GP feed, as decision 10's table counts them. Debris that inherits a programme does not vote.
 2. *No last-good mapping yet.* Decision 10's build proposal (keep the last good name mapping when CelesTrak's groups

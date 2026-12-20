@@ -55,6 +55,53 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.11.1] - 2026-12-19
+
+Re-entry forecasts no longer say "20 mago".
+
+### Fixed
+
+- When the next forecast re-entry's predicted time has just passed but its window hasn't, Coming down soon showed
+  "20 mago / to the next". It now reads "20 min ago / since the next was due, ±13 h", and the headline and the
+  Re-entries overview say "the next was due 20 min ago".
+
+## [2.11.0] - 2026-12-19
+
+### Added
+- Events > Orbit changes, with two tabs (shown once switched on, `SATTRACK_ORBIT_CHANGES`):
+  - **Recent manoeuvres:** satellites that changed their orbit in the last 30 days, found by comparing public
+    element sets. Each is a dot on the globe where it is now, with a short trail behind it: a longer trail means it
+    moved more, a fainter one longer ago. Colour by operator, constellation or height band; filter by when and by how
+    much the height changed. Tap a trail or a row for a card with the change, where it flies among the busy heights,
+    its height over the past year and how sure the method is in its band. The table groups by how recent (or by
+    operator) in sections that fold.
+  - **Orbit history:** pick a satellite (search, or browse space stations and recent movers) to see its height over
+    its whole life with each likely manoeuvre as a step, where it flies, its manoeuvres and its close passes. Each
+    satellite has its own address, `/events/orbit-history/<NORAD number>`.
+  - Both height charts shade each gradual climb or descent (a slow, continuous change that isn't counted as a
+    manoeuvre, such as a satellite climbing to its working height on electric thrusters) with a faint amber band.
+    Tap, hover or tab to a band to see how far it moved and when, for example "Climbed 37 km in 2 weeks, 3 Sep to
+    18 Sep 2026". About states the rule.
+  - "Where it flies" names every line (this satellite, and the busy heights near it, such as the typical Starlink
+    height), with its height and date on hover, tap or keyboard focus. On Orbit history a date slider moves the
+    satellite to its height on any day in the chart's span, and the sentence above says what it shows that day.
+    Previous / Next buttons step through its manoeuvres, gradual climbs and descents, and steady spells (for example
+    "Held 540 km for 3 years"). The ISS is drawn only when it is near the satellite's heights.
+  - "How satellites manoeuvre": how thrusters work and why satellites move, each fact linked to NASA, ESA or
+    Starlink's own pages, and what the method misses.
+- The close-pass card links each satellite to its orbit history; an orbit history's close passes open that pass.
+- The home page's "Right now" gains an Orbit changes card (the likely manoeuvres of the last 7 days, with its source
+  and method), and the "Follow events" door names orbit changes, both only once the Orbit changes page is switched on.
+
+## [2.10.3] - 2026-12-19
+
+The front page's buttons line up with the search box.
+
+### Fixed
+
+- "Open the tracker" and "See today's events" now fill the search box's width exactly, edge to edge, instead of stopping
+  short of its right edge. On a phone they stack, each the full width.
+
 ## [2.10.2] - 2026-12-19
 
 The Events pages have their own addresses.
@@ -478,7 +525,9 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
-- 2026-12-19: Decision record D-101 (Accepted: option (a) and 91 days; owner, 17 Dec 2026): an hourly GP-only capture job beside the 6-hourly run, measured against Space-Track's 2025 archive (78% of element sets kept today, 88–96% hourly), and `RawHistoryDays` back to 91 days; a record only: the capture job, its EventBridge rule and the stack parameter come in a separate PR and need the owner's go to apply (#188)
+- 2026-12-20: Decision record D-101 (Accepted: option (a) and 91 days; owner, 17 Dec 2026): an hourly GP-only capture job beside the 6-hourly run, measured against Space-Track's 2025 archive (78% of element sets kept today, 88–96% hourly), and `RawHistoryDays` back to 91 days; a record only: the capture job, its EventBridge rule and the stack parameter come in a separate PR and need the owner's go to apply (#188)
+- 2026-12-20: D-086 (the satellite lifecycle mart) accepted, with the nine build choices of #172 (#206)
+- 2026-12-18: orbit history and manoeuvre data layer, held back: a 6-hourly pipeline step (on; `SATTRACK_ORBIT_HISTORY_PRODUCTS=0` turns it off; its inputs are downloaded before the long run) builds the recent blocks and a recent-manoeuvres file; a new monthly workflow (`orbit-history-monthly.yml`, run by hand until its schedule is approved) builds the closed month's derived files and every object's frozen file; manoeuvres show by band and year from D-092's tables (HEO only in years at 90% precision, measured per year; no manoeuvres before 2004 until #200 calibrates those years); the state script publishes `app/history/` (index last); the app gains `/data/history/<id>.json` and `/data/recent_manoeuvres.json`, which answer 404 until `SATTRACK_ORBIT_CHANGES=1`; nothing on the site changes (D-106) (#195)
 - 2026-12-17: orbit history widened to objects that have come down (complement backfill, second SatChecker fetch for 2026 re-entries; D-104) (#192)
 - 2026-12-14: A script run by hand fills the orbit history store's 1 Jan to mid-Nov 2026 gap with Space-Track's own element sets as kept by the IAU CPS SatHub's SatChecker (one request a second, once; its `spacetrack`-labelled sets only, checked as the archive is, each object's rows ending where its Space-Track rows begin) in a new prefix `satchecker_spacetrack/`, replacing the CelesTrak-snapshot fill (D-095, superseded); analyst views only, credited to USSPACECOM via Space-Track.org with SatChecker's acknowledgement, dropped once Space-Track's 2026 yearly file is loaded; run locally only, nothing uploaded and nothing on the site changes (D-096, Accepted) (#180)
 - 2026-12-14: A script run by hand seeds the orbit history store's `spacetrack_gp/` from the pipeline's raw GP copies (16 Nov to 13 Dec 2026, Space-Track, each `GP_ID` once); run locally only, nothing uploaded and nothing on the site changes. The CelesTrak-snapshot fill first built here (D-095) was dropped before merge, superseded by D-096 (#177)

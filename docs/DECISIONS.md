@@ -1781,8 +1781,8 @@ satellites, every pass for Choose and Filter up to 5,000; Best order first for t
 the Filter starts from the space stations, with quick picks derived from the data.
 
 ## D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
-**Status:** Proposed, 2026-12-10; the owner decided its open points on 2026-12-11 (below), the record as a whole is
-not yet accepted. **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
+**Status:** Accepted, 2026-12-20 (owner, with the nine build choices of PR #172); proposed 2026-12-10, open points
+decided 2026-12-11 (below). **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
 per-object app dataset; a planned fleet growth Explore tab. Record: [D-086](decisions/D-086-satellite-lifecycle.md).
 Builds on D-064, D-047, D-061.
 
@@ -2350,6 +2350,70 @@ no callback names the grid), about 323 KB less script on the home and Events pag
 **Evidence.** 17 Dec 2026 snapshot (32,648 objects): 16,583 rows in the grid; headless Chromium at 1366/390/360 px
 with no console or CSP errors; bundle 1,174 KB (315 KB gzip), Enterprise chunk never requested. Not measured on the
 dyno.
+
+## D-106 Orbit history and manoeuvres, as built: monthly derived products, a pipeline stage, held-back routes
+**Status:** Accepted, 2026-12-19 (owner; choice 7 changed, earlier-years calibration and unknown types deferred to
+#200). Builds D-102 (Accepted) with D-092's accepted thresholds; supersedes nothing.
+Record: [D-106](decisions/D-106-orbit-history-data-build.md). Roadmap 7.3, 7.20.
+
+**Decision.** (1) Write-once monthly products under `orbit_history/_derived/`: daily summary, per-object
+noise over the trailing 365 days, the month's payload manoeuvre events. (2) Each 6-hourly run rebuilds the 128
+recent blocks and the recent-manoeuvres file; a separate monthly workflow (`orbit-history-monthly.yml`, owner
+18 Dec 2026; a monthly EventBridge rule approved, applied after merge) builds the closed month's derived files and
+every frozen file. (3) The state script publishes `app/history/` with `index.json` last; the app keys its 8 MB cache
+by the index's build stamps. (4) Recent manoeuvres live beside the history files, not in `app/current.json`. (5) The
+6-hourly stage is on from the merge (owner, 19 Dec 2026; its S3 reads happen before the long run, and it needs
+`s3:GetObject` on `app/history/index.json`), and the routes answer 404 (`SATTRACK_ORBIT_CHANGES`) until the pages
+ship (#196). (6) Which bands show in which years comes from the tables: LEO from 2004, MEO and GEO never, HEO only
+in years whose measured precision reaches 90%; before 2004 a band shows only in a measured year at 90% on at least
+100 held-out objects, and the table has none yet, so no manoeuvre before 2004 is shown (height history is);
+calibrating 1959-2003 and counting unknown types as non-payloads is #200. (7) The page states each shown band's
+measured rate for the year from the committed per-year table: LEO < 650 km keeps k = 200 and states 0.120 false
+alarms per object-year and 94% precision in 2026 (D-092: 0.062, 97%; the difference is re-entered decaying debris now
+in the held-out sample). D-092 is unchanged.
+
+**Why.** D-102's design within 512 MB, without a twelve-month read every 6 hours, and nothing public before the pages.
+
+**Rejected.** Recent manoeuvres in the app pointer (would load held-back data at start-up); per-run noise from two
+months of sets (departs from D-092's 365 days).
+
+**Consequences.** The one-off bootstrap's files (1,110, 3.83 GB) were uploaded create-only on 19 Dec 2026; both
+parts report "skipped" until the monthly workflow has published its first build. Scheduling the monthly workflow is
+an EventBridge change, the index read an IAM change (both proposed in #195), turning the routes on a Heroku config
+change.
+
+**Evidence.** Measured 18 Dec 2026 on the local store: a run's recent products in about 16 s at 466 MB peak; the
+monthly noise table in 138 s at 548 MB. Details in the record.
+
+## D-107 Events > Orbit changes pages: trails from the tracker's element sets, history on demand
+**Status:** Proposed, 2026-12-18. Builds the owner's round 23-24 designs on D-102 and D-106.
+Record: [D-107](decisions/D-107-orbit-changes-pages.md). Roadmap 7.3, 7.20.
+
+**Decision (proposed).** Recent manoeuvres draws each satellite's trail in the browser from the tracker's own element
+sets (`/data/objects.json`, satellite.js): a dot where it is now, a trail behind it whose length shows the size of
+the change and whose opacity shows its age. "How long ago" counts from the file's `generated_at`. Orbit history
+fetches one satellite's history when opened, at `/events/orbit-history/<id>`. The shells' busy heights are computed
+from the current element sets, not typed in, and drawn only inside the drawn range; every line is named (a key
+takes any name the drawing has no room for), with a tooltip on each, and Orbit history adds a date slider over the
+chart's span, its range covering every height the slider can reach; its buttons step through manoeuvres, gradual
+changes and steady spells (within ±2 km for at least 7 days), and the busy heights' names never move (19 Dec 2026). Pages and menu
+entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
+Both height charts shade gradual climbs and descents (owner's pick, 19 Dec 2026, round 3 "E") with faint amber bands,
+details on tap, hover or focus, no text on the chart. The rule runs in the browser on the daily mean heights the
+history route returns, separate from manoeuvre detection: over 3 days the height moves at least 0.5 km a day; such days
+at most 3 days apart join; a stretch of at least 5 days and 10 km net is kept; same-direction stretches less than 8
+days apart merge.
+
+**Why.** No new data or server memory; the same positions as the tracker; nothing unverified on the page.
+
+**Rejected.** Positions in the recent-manoeuvres file (stale between runs, a contract change); trails at the place of
+the manoeuvre (needs old element sets; the owner asked for when and how much).
+
+**Consequences.** A cold visit fetches the objects file (about 2.2 MB). Satellites no longer in the catalogue get no
+trail but stay in the table.
+
+**Evidence.** Local preview on real data, 18 Dec 2026: 790 manoeuvres in the last 7 days, 697 trails drawn, no
+console errors at desktop and phone sizes.
 
 ## D-108 The Events pages live under /events/; the old /explore/ addresses redirect permanently
 **Status:** Accepted, 2026-12-19 (owner: "Move to /events/, redirect old"). Moves the addresses of D-075, D-077 and
