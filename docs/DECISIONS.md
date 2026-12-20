@@ -1781,8 +1781,8 @@ satellites, every pass for Choose and Filter up to 5,000; Best order first for t
 the Filter starts from the space stations, with quick picks derived from the data.
 
 ## D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
-**Status:** Proposed, 2026-12-10; the owner decided its open points on 2026-12-11 (below), the record as a whole is
-not yet accepted. **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
+**Status:** Accepted, 2026-12-20 (owner, with the nine build choices of PR #172); proposed 2026-12-10, open points
+decided 2026-12-11 (below). **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
 per-object app dataset; a planned fleet growth Explore tab. Record: [D-086](decisions/D-086-satellite-lifecycle.md).
 Builds on D-064, D-047, D-061.
 
