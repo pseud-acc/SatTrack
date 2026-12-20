@@ -52,7 +52,7 @@ def test_assets_load_in_order():
     names = sorted(p.name for p in ASSETS.glob("*.css"))
     assert names == ["01_bootstrap-5.3.8.min.css", "02_ibm-plex-sans.css", "03_tokens.css", "04_shell.css",
                      "05_panel.css", "06_home.css", "08_explore.css", "08_explore_close_passes.css", "08_explore_faq.css", "08_explore_forecasts.css",
-                     "08_explore_more.css", "08_explore_reentries.css", "08_satellite.css",
+                     "08_explore_more.css", "08_explore_orbit_changes.css", "08_explore_reentries.css", "08_satellite.css",
                      "14_list.css"]
 
 
@@ -111,6 +111,8 @@ NON_TEXT = 3.0   # WCAG 1.4.11, control borders and icons
     # re-entry forecasts (D-077): the forecast colour (--st-warn) and "came down" (--st-how-re) as text, on the panel
     # and on the page
     ("--st-warn", "--st-bg", TEXT), ("--st-how-re", "--st-panel", TEXT), ("--st-how-re", "--st-bg", TEXT),
+    # gradual climbs and descents (D-107): the amber band's tooltip line on the page background, its band on the panel
+    ("--st-gradual", "--st-bg", TEXT), ("--st-gradual", "--st-panel", NON_TEXT),
 ])
 
 def test_token_contrast(fg, bg, minimum):
