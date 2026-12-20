@@ -75,13 +75,12 @@ def test_quick_links_are_only_objects_and_groups_the_sample_holds(callbacks, obj
     assert hrefs == expect and expect
 
 
-def test_the_globe_host_carries_the_trackers_starting_filters_and_same_origin_files(callbacks):
-    """The home globe shows what the tracker opens with (the filter panel's starting values, D-049), in low Earth
-    orbit and the geosynchronous belt only (owner, 17 Dec 2026); it has an accessible label and no visible caption;
-    every file it loads is the app's own."""
-    from app.core import filter_spec
-    from app.helper.helper__app_data import sidebar_filter_spec
-    from app.helper.helper__filter_display import default_controls
+def test_the_globe_host_carries_its_own_dataset_and_same_origin_files(callbacks):
+    """The home globe draws from its own dataset (the tracker's opening objects in LEO and the geosynchronous belt,
+    D-103 note, 20 Dec 2026: tests/app/test_home_globe_data.py checks what it holds), on its versioned URL; it has an
+    accessible label and no visible caption; every file it loads is the app's own, and the tracker's objects dataset
+    is not one of them."""
+    from app.core.state import get_app_data
     home = page(callbacks, "/")
     host = by_id(home, "home-globe")
     assert host["props"]["href"] == "/sat_visualisation"
@@ -91,13 +90,16 @@ def test_the_globe_host_carries_the_trackers_starting_filters_and_same_origin_fi
     texts = [n for n in walk(visual) if n.get("type") == "P" and not n["props"].get("hidden")]
     assert texts == [], "no visible caption on the globe"
     config = json.loads(host["props"]["data-config"])
-    expected = filter_spec.validate(sidebar_filter_spec(**{**default_controls(), "orbit": ["LEO", "GSO", "GEO"]}))
-    assert config["spec"] == json.loads(json.dumps(expected))
-    assert '{"field": "orbit_class", "op": "in", "value": ["LEO", "GSO", "GEO"]}' in json.dumps(config["spec"])
-    assert config["data"] == "/data/objects.json"
-    for key in ("module", "worker", "filterSpec", "cesium", "satellite", "sky", "lights"):
+    version = get_app_data()["data"]["dataset_versions"]["home_globe"]
+    assert re.fullmatch(r"[0-9a-f]{16}", version)
+    assert config["data"] == f"/data/home_globe.json?v={version}"
+    assert "objects.json" not in json.dumps(config)
+    assert not {"spec", "filterSpec", "specRules"} & set(config), "the server chose the satellites already"
+    for key in ("module", "worker", "cesium", "satellite", "sky", "lights"):
         assert config[key].startswith("/static/"), key
     assert config["module"].startswith("/static/viewer/home_globe.js?v=")
+    assert config["worker"].startswith("/static/viewer/home_worker.js?v=")
+    assert config["lights"] == "/static/lights/black-marble-2016-home.png"
 
 
 def test_right_now_has_the_reentries_card_with_the_samples_own_figures(callbacks, soon):
@@ -370,9 +372,13 @@ def _static_imports(name, seen=None):
     return seen
 
 
-def _preloads(headers):
+def _preloads(headers, rel="modulepreload"):
     links = ", ".join(headers.get_all("Link"))
-    return re.findall(r"<([^>]+)>;\s*rel=modulepreload", links)
+    return re.findall(r"<([^>]+)>;\s*rel=" + rel + r"\b([^,]*)", links)
+
+
+def _hinted(headers):
+    return [url for url, _ in _preloads(headers)]
 
 
 def test_the_home_page_hints_the_globes_modules_and_no_other_page_does(client, callbacks):
@@ -383,15 +389,20 @@ def test_the_home_page_hints_the_globes_modules_and_no_other_page_does(client, c
     config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
     response = client.get("/")
     assert response.status_code == 200
-    urls = _preloads(response.headers)
+    urls = _hinted(response.headers)
     assert list(HOME_GLOBE_IMPORTS) == _static_imports("home_globe.js"), "the hint list follows home_globe.js's imports"
     assert urls == ([config["module"]] + [f"/static/viewer/{m}" for m in _static_imports("home_globe.js")]
                     + [config["cesium"] + "index.js"])
-    assert not any("objects.json" in u for u in urls)
-    for url in urls:   # each is served (the fake vendor holds index.js)
+    # the home globe's own dataset, on the exact URL the page fetches, in fetch()'s mode (one download), and the
+    # city lights (D-103 note, 20 Dec 2026); never the tracker's objects dataset
+    others = _preloads(response.headers, "preload")
+    assert [(u, re.sub(r"\s", "", p)) for u, p in others] == [(config["data"], ";as=fetch;crossorigin=anonymous"),
+                                                               (config["lights"], ";as=image")]
+    assert not any("objects.json" in u for u in urls + [u for u, _ in others])
+    for url in urls + [u for u, _ in others]:   # each is served (the fake vendor holds index.js)
         assert client.get(url).status_code == 200, url
     for path in ("/sat_visualisation", "/explore", "/passes", "/faq", "/_dash-layout", "/data/objects.json"):
-        assert _preloads(client.get(path).headers) == [], path
+        assert "Link" not in client.get(path).headers, path
 
 
 def test_the_globe_fades_in_over_three_tenths_of_a_second_and_starts_without_an_idle_wait():
@@ -406,3 +417,25 @@ def test_the_globe_fades_in_over_three_tenths_of_a_second_and_starts_without_an_
     code = "\n".join(line for line in loader.splitlines() if not line.lstrip().startswith("//"))
     assert "requestIdleCallback" not in code and '"load"' not in code and "setTimeout" not in code
     assert re.search(r"requestAnimationFrame\(function \(\) \{ requestAnimationFrame\(fn\); \}\)", code)
+
+
+def test_the_globe_is_revealed_once_with_everything_in_and_makes_nothing_in_the_browser():
+    """One reveal (owner, 20 Dec 2026: "all at once is still desirable"): home_globe.js shows the globe once, after the
+    dots (the worker's first positions), the sky and the city lights; it no longer resamples the lights picture in the
+    browser (it ships at 2048 x 1024), and nothing on the home page asks for the tracker's objects dataset."""
+    from _support import REPO_ROOT
+    viewer = REPO_ROOT / "static" / "viewer"
+    code = "\n".join(l for l in (viewer / "home_globe.js").read_text(encoding="utf-8").splitlines()
+                     if not l.lstrip().startswith("//"))
+    assert code.count('classList.add("is-ready")') == 1
+    reveal = code.index('classList.add("is-ready")')
+    for step in ("await ready", "await sky", "lightsReady", "tilesLoaded"):
+        assert code.index(step) < reveal, step
+    for gone in ("resampledLights", "OffscreenCanvas", "convertToBlob", "toBlob(", "readAsDataURL"):
+        assert gone not in code, gone
+    for name in ("home_globe.js", "home_worker.js"):
+        assert "objects.json" not in (viewer / name).read_text(encoding="utf-8"), name
+    assert "objects.json" not in (REPO_ROOT / "assets" / "14_home.js").read_text(encoding="utf-8")
+    from struct import unpack
+    png = (REPO_ROOT / "static" / "lights" / "black-marble-2016-home.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and unpack(">II", png[16:24]) == (2048, 1024)

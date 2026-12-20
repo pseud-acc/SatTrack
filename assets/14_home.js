@@ -6,13 +6,28 @@
   "use strict";
   var loading = null, mounted = null;
 
+  // The globe's dataset is fetched as soon as its host is in the page, not when the globe starts: the response to the
+  // page asked for it already (Link: rel=preload as=fetch, app/core/viewer.py), and this fetch, with the same mode and
+  // credentials, takes that response, so it is downloaded once. Its bytes go to the globe's worker.
+  var early = null;
+  function prefetch(el) {
+    var config;
+    try { config = JSON.parse(el.getAttribute("data-config")); } catch (e) { return; }
+    if (!config || !config.data || (early && early.url === config.data)) return;
+    early = { url: config.data, body: fetch(config.data, { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+      .catch(function () { return null; }) };   // null: the worker fetches it itself
+  }
+
   function start(el) {
     var config;
     try { config = JSON.parse(el.getAttribute("data-config")); } catch (e) { return; }
     if (!config || !config.module) return;
     mounted = el;
+    var body = early && early.url === config.data ? early.body : null;
+    early = null;   // used once: a later visit to the page fetches again (from the browser's cache)
     loading = loading || import(config.module);
-    loading.then(function (mod) { if (document.body.contains(el)) mod.mount(el, config); })
+    loading.then(function (mod) { if (document.body.contains(el)) mod.mount(el, config, body); })
       .catch(function () {
         loading = null;
         var msg = el.querySelector(".st-fp-globe-msg");
@@ -34,6 +49,7 @@
     if (!el) { mounted = null; return; }
     if (el === mounted || el === waiting || !el.hasAttribute("data-config")) return;
     waiting = el;
+    prefetch(el);
     afterPaint(function () { waiting = null; if (document.body.contains(el) && el !== mounted) start(el); });
   }
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });

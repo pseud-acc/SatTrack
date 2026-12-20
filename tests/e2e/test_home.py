@@ -62,9 +62,18 @@ def home_globe_objects():
 
 
 def test_the_globe_draws_the_trackers_opening_objects_and_opens_the_tracker(page, base_url):
+    asked = []
+    page.on("request", lambda r: asked.append(r.url))
     page.goto(base_url + "/", wait_until="domcontentloaded")
     state = wait_globe(page)
     assert state["error"] is None, state
+    # its own small dataset, downloaded once (the page's early fetch takes the response's preload), and never the
+    # tracker's objects dataset (D-103 note, 20 Dec 2026)
+    assert len([u for u in asked if "/data/home_globe.json?v=" in u]) == 1, [u for u in asked if "/data/" in u]
+    assert not [u for u in asked if "objects.json" in u]
+    # one reveal: the dots, the sky and the city lights were all in when it faded in
+    at = state["atReveal"]
+    assert at["points"] == state["points"] > 0 and at["sky"] and at["lights"] == "2048x1024", at
     # every object it may draw that the worker could place (a failed propagation is NaN and not drawn): at most the
     # count, and most of them (the sample's element sets are recent); no MEO, no dot with a ring
     n = len(home_globe_objects())

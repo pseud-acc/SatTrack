@@ -37,6 +37,7 @@ from app.helper.helper__app_data import create_data_filters, group_options
 from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
 from app.core.search_index import search_dataset
+from app.core.home_globe_data import home_globe_dataset, home_globe_spec
 from app.core.catalogue_summary import build_summary
 from app.core.explore_data import build_explore
 from app.core.explore_render import render as render_explore
@@ -250,6 +251,12 @@ def initialise_app_data(raw=None, source=None, origin=None):
     datasets["search"] = _dataset_entry("search", search_dataset(objects_doc))
     print(f" - Search list: {len(objects_doc['records']):,} objects, "
           f"{len(datasets['search']['br']['body']):,} bytes (Brotli)")
+    # The home globe's own small dataset (D-103 note, 20 Dec 2026), from the same parse: only the satellites it shows,
+    # their element sets only; served at /data/home_globe.json?v=<version> and kept by browsers until the version moves
+    home_body, home_version = home_globe_dataset(objects_doc, home_globe_spec())
+    datasets["home_globe"] = _dataset_entry("home_globe", home_body)
+    dataset_versions = {"home_globe": home_version}
+    print(f" - Home globe: {len(datasets['home_globe']['br']['body']):,} bytes (Brotli), version {home_version}")
     # The catalogue at a glance (home page and Explore pages, D-059): counted once, here, from the datasets
     # themselves. object_detail (operators, the records strip) is parsed for the count and dropped again.
     detail_records = _detail_records(datasets.get("object_detail"))
@@ -348,6 +355,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['tle_metadata'] = tle_metadata
     app_data['data']['data_source'] = data_source  # 's3' or 'local'; both are the pipeline's Space-Track + GCAT files
     app_data['data']['datasets'] = datasets   # served by app/core/data_files.py
+    app_data['data']['dataset_versions'] = dataset_versions   # ?v= of the datasets served immutable (data_files.py)
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
     app_data['data']['fleet_stations'] = fleet_stations
     app_data['data']['fleets'] = fleets   # PREVIEW ONLY: the top bar's Fleets menu (app/core/fleet_menu.py)

@@ -110,19 +110,30 @@ def viewer_config(manifest):
             "specRules": filter_spec.browser_rules()}
 
 
-def home_globe_config(manifest, spec):
+HOME_LIGHTS = "/static/lights/black-marble-2016-home.png"   # 2048 x 1024, made by vendor/night_lights.py
+
+
+def home_globe_data_url():
+    """The home globe's dataset on its versioned URL (app/core/home_globe_data.py): the version moves with each run's
+    data, so the URL can be cached for good. None when the app holds no version (no objects dataset)."""
+    from app.core.state import get_app_data
+    version = get_app_data()["data"].get("dataset_versions", {}).get("home_globe")
+    return f"/data/home_globe.json?v={version}" if version else None
+
+
+def home_globe_config(manifest):
     """What the home page's globe needs (front-page refresh; static/viewer/home_globe.js): same-origin URLs only. It is
-    the tracker's Earth and the tracker's worker, showing the objects the tracker opens with (`spec`: the filter spec
-    of the panel's starting values, D-049), so the home globe and the tracker agree on what is up there."""
+    the tracker's Earth with its own small worker (static/viewer/home_worker.js) and dataset: the objects the tracker
+    opens with, in LEO and the geosynchronous belt (app/core/home_globe_data.py, chosen by the server's filter spec,
+    so the home globe and the tracker agree on what is up there), and the city lights already at 2048 x 1024."""
     dest = {p["name"]: p["dest"] for p in manifest["packages"]}
 
     def own(name):
         return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
 
-    return {"module": own("home_globe.js"), "worker": own("worker.js"), "filterSpec": own("filter_spec.js"),
+    return {"module": own("home_globe.js"), "worker": own("home_worker.js"),
             "cesium": f"{VENDOR_URL}{dest['cesium']}/", "satellite": f"{VENDOR_URL}{dest['satellite.js']}/",
-            "data": "/data/objects.json", "specRules": filter_spec.browser_rules(), "spec": spec,
-            "sky": "/static/sky/", "lights": "/static/lights/black-marble-2016-"}
+            "data": home_globe_data_url(), "sky": "/static/sky/", "lights": HOME_LIGHTS}
 
 
 HOME_PATH = "/"
@@ -142,9 +153,16 @@ def home_preload_urls(manifest):
 
 
 def home_preload_header(manifest):
-    """The `Link` header value: one rel=modulepreload per URL (the modules' default CORS mode, which same-origin
-    import() uses too, so the preloaded copy is the one used)."""
-    return ", ".join(f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest))
+    """The `Link` header value: one rel=modulepreload per module URL (the modules' default CORS mode, which same-origin
+    import() uses too, so the preloaded copy is the one used); the home globe's dataset as rel=preload as=fetch with
+    crossorigin (the mode and credentials of assets/14_home.js's fetch(), so that fetch takes the preloaded response:
+    one download); and the city lights as an image. Not /data/objects.json (the tracker's, not fetched here)."""
+    links = [f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)]
+    data = home_globe_data_url()
+    if data:
+        links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous")
+    links.append(f"<{HOME_LIGHTS}>; rel=preload; as=image")
+    return ", ".join(links)
 
 
 def register_home_preload(server):
