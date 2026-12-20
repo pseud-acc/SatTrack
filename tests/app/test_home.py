@@ -398,7 +398,8 @@ def test_the_home_page_hints_the_globes_modules_and_no_other_page_does(client, c
     # three entry modules), then the first frame's pictures: the city lights and the Earth's first imagery (D-103
     # note, 20 Dec 2026); never the tracker's objects dataset
     others = _preloads(response.headers, "preload")
-    assert {re.sub(r"\s", "", p) for _, p in others} == {";as=fetch;crossorigin=anonymous"}
+    # low priority, so they don't hold up the page's own code and the headline (measured 20 Dec 2026)
+    assert {re.sub(r"\s", "", p) for _, p in others} == {";as=fetch;crossorigin=anonymous;fetchpriority=low"}
     sat, earth = config["satellite"], config["cesium"] + "Assets/Textures/NaturalEarthII/"
     assert [u for u, _ in others] == [config["data"], config["worker"], sat + "dist/io.js", sat + "dist/propagation.js",
                                       sat + "dist/transforms.js", config["lights"], earth + "tilemapresource.xml",

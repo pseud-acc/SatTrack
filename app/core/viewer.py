@@ -196,13 +196,15 @@ def home_preload_header(manifest):
     same-origin import() uses too, so the preloaded copy is the one used); the home globe's dataset as rel=preload
     as=fetch with crossorigin (the mode and credentials of assets/14_home.js's fetch(), so that fetch takes the
     preloaded response: one download); and the worker's files as fetches for the HTTP cache. Not /data/objects.json
-    (the tracker's, not fetched here); the first frame's pictures (home_picture_preload_urls)."""
+    (the tracker's, not fetched here); the first frame's pictures (home_picture_preload_urls). All the fetch hints
+    are fetchpriority=low, so the page's own code and headline go first (measured 20 Dec 2026 on a slowed phone: at
+    default priority the headline came ~0.8 s later and the globe ~0.9 s later)."""
     links = [f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)]
     data = home_globe_data_url()
     if data:
-        links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous")
-    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous" for url in home_worker_preload_urls(manifest)]
-    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous" for url in home_picture_preload_urls(manifest)]
+        links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low")
+    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_worker_preload_urls(manifest)]
+    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_picture_preload_urls(manifest)]
     return ", ".join(links)
 
 
