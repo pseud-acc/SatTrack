@@ -2327,6 +2327,27 @@ volume open; next step); running the bench every run (errors change over months,
 **Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
 one table to refresh yearly.
 
+## D-101 Capture every element set: an hourly GP capture beside the 6-hourly run, and raw history back to 91 days
+**Status:** Accepted, 2026-12-17 (owner: option (a) and `RawHistoryDays` = 91; (b) revisited after the test bench).
+Not implemented or deployed: a separate implementation PR and the owner's go for each AWS step.
+**Component:** the GP fetch and its guard, the orbit history capture (D-087), the scheduler stack, `pipeline.yml`, the
+`raw-history-retention` rule. Record: [D-101](decisions/D-101-capture-every-element-set.md). Roadmap 7.3, 7.20, 7.6.
+
+**Context.** GP returns only the newest set per object, so sets replaced between fetches are lost until Space-Track's
+yearly file. The "misses about 40%" figure came from a window that was mostly the old daily schedule.
+
+**Decision.** (a): a GP-only capture job at :17 of the 20 hours the 6-hourly run does not use, appending
+new sets to `orbit_history/spacetrack_gp/` and the raw copy, with one GP guard shared by both jobs (never two GP
+queries in an hour), failing closed. The 6-hourly run, the close-pass screen and the app are unchanged.
+`RawHistoryDays` back to 91 (the D-087 trigger has fired; nothing in the pipeline reads `raw_history/`).
+
+**Why.** Against Space-Track's complete 2025 archive (October, 1 in 10 objects), 6-hourly polling keeps 77.6–78.8% of
+sets and hourly 87.9–96.0%; the recent orbit-change views cannot wait for the yearly file. About 77 Space-Track
+requests a day, at most 5 in an hour; about $0.30 a month more S3.
+
+**Rejected.** (b) the full pipeline hourly: close passes only about 2.5 h fresher on average, for about 6 times the
+runner time and every other cost (revisit with the test bench). (c) `gp_history` deltas: against "1 / lifetime".
+
 ## D-102 Orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
 **Status:** Accepted, 17 to 18 Dec 2026 (owner): frozen files plus recent blocks; full daily detail; re-entered objects included (the store was widened by D-104, #192); an 8 MB cache per worker; manoeuvres only after D-092. **Component:** pipeline export and a manoeuvre step after the capture, `app/history/`,
 the app's data routes. Record: [D-102](decisions/D-102-orbit-history-delivery.md). Roadmap 7.3, 7.20. Settles D-087
