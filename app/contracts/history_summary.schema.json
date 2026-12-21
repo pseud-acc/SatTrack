@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/history_summary.schema.json",
+  "title": "SatTrack history_summary dataset",
+  "description": "Every object of GCAT's standard catalogue (the Space-Track catalogue) since Sputnik 1, counted by broad object type and by how its time in orbit ended, as the lifecycle mart fct__satellite_lifecycle names it, with whether it is in Earth orbit now and whether it came down attached to another object (docs/app-data-contract.md, decisions D-010 and D-086). Behind the home page's History card. One record per (sat_type_class, orbit_end_kind, flag_earth_orbit, flag_attached), sorted by them; GCAT's spurious entries (no broad type) are left out. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names where the field is the mart's; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Sources: GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation names: CelesTrak (Dr T.S. Kelso).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "history_summary"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the lifecycle mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": [
+        "sat_type_class",
+        "orbit_end_kind",
+        "flag_earth_orbit",
+        "flag_attached"
+      ],
+      "description": "The field that identifies a record: these fields taken together (an aggregate has no single key field, D-064)."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation (CC BY 4.0) and CelesTrak's credit for the constellation names."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field is carried, so there is no Space-Track caution."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sat_type_class",
+        "orbit_end_kind",
+        "flag_earth_orbit",
+        "flag_attached",
+        "object_count",
+        "first_launch_date",
+        "last_launch_date",
+        "constellation_object_counts"
+      ],
+      "properties": {
+        "sat_type_class": {
+          "type": "string",
+          "enum": [
+            "P",
+            "R",
+            "C",
+            "D"
+          ],
+          "description": "Broad object type, the first letter of GCAT's Type: P payload, R rocket stage, C component, D debris."
+        },
+        "orbit_end_kind": {
+          "type": "string",
+          "enum": [
+            "in_orbit",
+            "lost",
+            "came_down_to_earth",
+            "other_end"
+          ],
+          "description": "How the object's time in orbit ended, if it has, from GCAT's Current Catalog (the lifecycle mart's rule, D-086): still in orbit, lost (GCAT's status Lost), came down to Earth, or ended another way (e.g. impacted the Moon)."
+        },
+        "flag_earth_orbit": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when GCAT says the object is in Earth orbit now (In Earth orbit, or docked with or attached to an object that is), else 0. Only in_orbit records can be 1."
+        },
+        "flag_attached": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when the object came down to Earth attached to or inside another object (GCAT externality External or Internal), else 0, including every object that has not come down."
+        },
+        "object_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of objects."
+        },
+        "first_launch_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Earliest GCAT launch date (UTC, YYYY-MM-DD) of the record's objects; null when none has a launch date."
+        },
+        "last_launch_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Latest GCAT launch date (UTC, YYYY-MM-DD) of the record's objects; null when none has a launch date."
+        },
+        "constellation_object_counts": {
+          "type": "array",
+          "description": "How many of the record's objects belong to each CelesTrak constellation, sorted by name; empty when none does. Objects outside a CelesTrak constellation are counted only in object_count.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "celestrak_constellation_name",
+              "object_count"
+            ],
+            "properties": {
+              "celestrak_constellation_name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "CelesTrak's constellation name for the object's GCAT programme (the lifecycle mart's satellite_program_display_name where CelesTrak gives it), e.g. Starlink, OneWeb, PlanetScope."
+              },
+              "object_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Number of the record's objects in that constellation."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

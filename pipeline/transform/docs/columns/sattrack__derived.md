@@ -18,6 +18,12 @@ Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satelli
 Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
+{% docs col__celestrak_constellation_name %}
+CelesTrak's constellation name for the object's GCAT programme: the lifecycle mart's `satellite_program_display_name` where it comes from CelesTrak, never GCAT's family name. E.g. "Starlink" for Starlink 1465 (NORAD 45731); "PlanetScope" for Flock-3 payloads.
+
+Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 23).
+{% enddocs %}
+
 {% docs col__celestrak_group_kind %}
 How SatTrack's config uses a CelesTrak group: `constellation`, `system`, `system_hosted` (guest payloads), a space `station` group, or `excluded`. E.g. `constellation` for `starlink`; `system` for `gps-ops`; `system_hosted` for `sarsat`; `excluded` for `gnss` (the umbrella term for all navigation systems).
 
@@ -34,6 +40,12 @@ Source: SatTrack-derived: see `stg__celestrak__group_config`. Inputs: CelesTrak 
 A downloaded CelesTrak group's position in SatTrack's config, from 1; an object in two constellation groups takes the lower number. NULL for excluded groups. E.g. 1 for `starlink`; 9 for `gps-ops`.
 
 Source: SatTrack-derived: see `stg__celestrak__group_config`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 11).
+{% enddocs %}
+
+{% docs col__constellation_object_counts %}
+How many of a history_summary record's objects belong to each CelesTrak constellation: a list of `celestrak_constellation_name` and `object_count`, sorted by name, empty when none does. E.g. Starlink 11,190 among payloads in Earth orbit (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 23).
 {% enddocs %}
 
 {% docs col__constellation_origin %}
@@ -264,6 +276,12 @@ The text a CelesTrak group member's name must contain to fit the group: the grou
 Source: SatTrack-derived: see `int__celestrak__satellite_group_membership`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
 {% enddocs %}
 
+{% docs col__first_launch_date %}
+The earliest and latest GCAT launch date (satcat `LDate`, UTC) among the objects a history_summary record counts; empty when none has a launch date. E.g. 1957-10-04 for payloads that came down (1-y ISZ, NORAD 2) and rocket stages that came down (8K71PS No. M1-10 Stage 2, NORAD 1).
+
+Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 23).
+{% enddocs %}
+
 {% docs col__first_separation_date_end %}
 Start, end and precision of the GCAT date range of `first_separation_date` (GCAT currentcat `SDate`), by the Vague Date rule of batch 8 #24. NULL when blank. E.g. `2018 Jan?`: 2017-12-01 to 2018-03-01, `month?`.
 
@@ -286,6 +304,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_current`, `int__jsr__satellit
 1 when the object came down attached to or inside another object (GCAT externality `External` or `Internal`), 0 when it came down on its own (`Free`). E.g. 1 for AR and AL IN; 0 for R.
 
 Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
+{% enddocs %}
+
+{% docs col__flag_came_down_attached %}
+1 when the object came down to Earth attached to or inside another object (GCAT externality `External` or `Internal`, through its status code), 0 otherwise, including every object that has not come down. E.g. 1 for Explorer I (NORAD 4, GCAT "Reentered attached to A00004 Cluster 4 Assembly 4", status AR); 0 for the ISS.
+
+Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`, `dim__reentry_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 23).
 {% enddocs %}
 
 {% docs col__flag_country_like %}
@@ -582,6 +606,12 @@ The page that names or lists the constellation or system: CelesTrak's element-se
 Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
 {% enddocs %}
 
+{% docs col__history_object_count %}
+Number of objects of GCAT's standard catalogue a history_summary record stands for: one broad type, one way its time in orbit ended (`orbit_end_kind`), in Earth orbit or not, came down attached or not. E.g. 20,389 payloads in Earth orbit on 27 Nov 2026.
+
+Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 23).
+{% enddocs %}
+
 {% docs col__in_orbit_count %}
 Number of the group's objects GCAT says are still in orbit: currentcat `DDate` blank ("If blank, the object is still in orbit"). E.g. 16,204 of the 19,641 payloads launched in the 2020s, on 29 Nov 2026.
 
@@ -616,6 +646,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_status`. Inputs: GCAT https:/
 Start, end and precision of the GCAT date range of `last_active_date` (GCAT psatcat `TLast`), by the Vague Date rule of batch 8 #24. `*` gives precision `no_information` (GCAT: "An asterisk in this field indicates that no information is available"). NULL when blank or when the object has no payload-catalog record. E.g. the ISS Zarya module: 2023-02-01 to 2023-03-01, `month`.
 
 Source: SatTrack-derived: see `int__jsr__satellite_status`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__last_launch_date %}
+The earliest and latest GCAT launch date (satcat `LDate`, UTC) among the objects a history_summary record counts; empty when none has a launch date. E.g. 1957-10-04 for payloads that came down (1-y ISZ, NORAD 2) and rocket stages that came down (8K71PS No. M1-10 Stage 2, NORAD 1).
+
+Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 23).
 {% enddocs %}
 
 {% docs col__launch_agency_name %}

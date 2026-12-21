@@ -21,6 +21,7 @@ to the same envelope.
 | `reentry_launch_cohorts` | Feature | Objects by decade of launch: still in orbit, came down, ended another way (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_predictions` | Feature | Space-Track's re-entry forecasts (TIP messages) for objects forecast in the last 10 days | Whole file | **Published** (plan 7.5, D-076); no page reads it yet |
 | `groupings` | Feature | Every constellation and satellite system: kind, definition and source where its publisher gives one, member and working counts (CelesTrak groups and the ad-hoc seed, D-047) | Whole file | **Published** (plan 3.14b); no page reads it yet (the filter popovers and Explore pages follow the look refresh, #164) |
+| `history_summary` | Feature | Every object catalogued since Sputnik 1, counted by kind of object and how its time in orbit ended (in orbit, lost, came down, other end), with launch date range and CelesTrak constellation counts (GCAT, D-086) | Whole file, with the home page | **Published** (D-086, home page History card); the app PR that reads it follows |
 | `zones` | Feature | Each time zone name with its principal place and coordinates (IANA Time Zone Database) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `places` | Feature | Cities and towns with country and population (Natural Earth's populated places) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `wmm` | Feature | The World Magnetic Model's coefficients (NOAA NCEI) | Whole file, with the Passes page | **Published** (plan 7.1, D-082 amended, D-083) |
@@ -309,6 +310,37 @@ SatTrack writes no definition of its own (CLAUDE.md; D-047). A dbt test holds th
 | `satellite_count` | integer | no | Objects in the GP feed it names (for a system, primary and hosted together) |
 | `active_satellite_count` | integer | no | How many of those are working (`operational_status` Active, from GCAT) |
 | `flag_hosted_system` | integer | no | 1 for a system carried only as a guest payload (e.g. Search & Rescue (SARSAT), MSAS); 0 for every constellation |
+
+## `history_summary` (published, D-086)
+
+Whole-history counts for the home page's History card: every object of GCAT's standard catalogue (JCAT prefix `S`, the
+Space-Track catalogue) since 4 Oct 1957, from the lifecycle mart `fct__satellite_lifecycle` (D-086; GCAT's Current
+Catalog, one row per object, whatever its end). Key `["sat_type_class", "orbit_end_kind", "flag_earth_orbit",
+"flag_attached"]`, schema 1, optional (rules above). Query: `analyses/app_export/app__history_summary.sql`, reading
+`fct__satellite_lifecycle` and `dim__reentry_status`; contract: `app/contracts/history_summary.schema.json`. `run_id`
+is the enrichment unit's run. Attribution: "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0" and
+"Constellation groups: CelesTrak (Dr T.S. Kelso)" (the constellation names); `caution` is `null` (no Space-Track
+field). 21 records, 0.6 kB Brotli on the 27 Nov 2026 GCAT files.
+
+**What counts.** Every object of the mart except GCAT's 5 spurious entries (type `Z`, no broad type), left out as
+`reentry_summary` leaves them out. Objects that came down attached to or inside another object stay in with
+`flag_attached` 1, so the records add up to the catalogue; `reentry_summary`'s "came down on its own" is
+`orbit_end_kind` `came_down_to_earth` with `flag_attached` 0. "In orbit" is GCAT's rule (it includes objects orbiting
+the Sun, Mars or the Moon); "in Earth orbit now" is `flag_earth_orbit` 1. Objects without a launch date (72 on 27 Nov
+2026) are counted and give no launch date. The home card's figures are sums of `object_count`: all records (in the
+catalogue); `sat_type_class` `P` (payloads launched); `orbit_end_kind` `came_down_to_earth` (came down), `lost`
+(lost); `flag_earth_orbit` 1 (in Earth orbit); `constellation_object_counts` entries named `Starlink` in `P` records
+(Starlink payloads); the earliest `first_launch_date` and latest `last_launch_date` of the `P` records (the years).
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `sat_type_class` | string | no | `P` payload, `R` rocket stage, `C` component, `D` debris (the first letter of GCAT's `Type`) |
+| `orbit_end_kind` | string | no | How the object's time in orbit ended, if it has, as the mart names it: `in_orbit`, `lost` (GCAT's status "Lost"), `came_down_to_earth`, `other_end` (e.g. "Impacted Luna") |
+| `flag_earth_orbit` | integer 1/0 | no | 1 when GCAT says the object is in Earth orbit now (also docked with or attached to an object that is); only `in_orbit` records can be 1 |
+| `flag_attached` | integer 1/0 | no | 1 when the object came down attached to or inside another object (GCAT externality `External` or `Internal`, e.g. status `AR`); 0 otherwise, including every object that has not come down |
+| `object_count` | integer | no | Number of objects |
+| `first_launch_date`, `last_launch_date` | string | yes | Earliest and latest GCAT launch date (`%Y-%m-%d`, UTC) of the record's objects; null when none has one |
+| `constellation_object_counts` | list | no | `{celestrak_constellation_name, object_count}` for each CelesTrak constellation among the record's objects, sorted by name; `[]` when none. The name is the mart's `satellite_program_display_name` where it comes from CelesTrak (D-086 decisions 1 and 10), so a Starlink that has come down still counts as Starlink |
 
 ## The reference datasets: `zones`, `places`, `wmm` (published, plan 7.1, D-082 amended 8 Dec 2026)
 

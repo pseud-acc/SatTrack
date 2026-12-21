@@ -94,6 +94,35 @@ analyses:
       CelesTrak's groups and GCAT (working status) and carries no Space-Track caution (no Space-Track field).
       Validated against app/contracts/groupings.schema.json; optional (left out, not fatal, if its mart is missing
       or a check fails).
+  - name: app__history_summary
+    description: >-
+      The history_summary dataset for the app (history_summary.json.br / .gz; docs/app-data-contract.md, decisions
+      D-010 and D-086): behind the home page's History card. Every object of GCAT's standard catalogue since Sputnik 1
+      (the lifecycle mart's scope; GCAT's spurious entries, which have no broad type, left out), counted in one record
+      per broad object type, orbit_end_kind (in orbit, lost, came down to Earth, other end), flag_earth_orbit and
+      flag_attached, keyed by those four fields together, with the first and last GCAT launch dates and the counts
+      per CelesTrak constellation name (a list, empty when none). Attached objects stay in, flagged, so the records
+      add up to the catalogue. From fct__satellite_lifecycle and dim__reentry_status. The envelope cites GCAT and
+      credits CelesTrak's constellation names; no Space-Track field, so no caution. Validated against
+      app/contracts/history_summary.schema.json; optional (left out, not fatal, if its marts are missing or a check
+      fails).
+    columns:
+      - name: sat_type_class
+        description: '{{ doc("col__sat_type_class") }}'
+      - name: orbit_end_kind
+        description: '{{ doc("col__orbit_end_kind") }}'
+      - name: flag_earth_orbit
+        description: '{{ doc("col__flag_earth_orbit") }}'
+      - name: flag_attached
+        description: '{{ doc("col__flag_came_down_attached") }}'
+      - name: object_count
+        description: '{{ doc("col__history_object_count") }}'
+      - name: first_launch_date
+        description: '{{ doc("col__first_launch_date") }}'
+      - name: last_launch_date
+        description: '{{ doc("col__last_launch_date") }}'
+      - name: constellation_object_counts
+        description: '{{ doc("col__constellation_object_counts") }}'
   - name: app__last_data_update
     description: >-
       last_data_update.csv for the app: Source, Last Download, Last Update (dd/mm/YYYY, HH:MM:SS); rows SpaceTrack_GP

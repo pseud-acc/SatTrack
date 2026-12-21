@@ -16,7 +16,7 @@ checked, and the file is written pre-compressed twice: <dataset>.json.br (Brotli
 Only when every file passes are the temp files renamed over the published ones (os.replace), followed by
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
-A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, and groupings) never stops the files the tracker needs: when its
+A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings and history_summary) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
@@ -27,7 +27,7 @@ and SHA-256.
 
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
-reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
+reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
 wmm.json.{br,gz}, close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), manifest.json.
 
@@ -99,6 +99,13 @@ GROUPINGS_ATTRIBUTION = [
     "Definitions: the publisher named in each record (definition_source_name, definition_source_url)",
 ]
 
+# The history_summary dataset (D-086, the home page's History card): counts over GCAT's whole catalogue, with
+# CelesTrak's constellation names (credited, D-026) for the programmes the lifecycle mart gives one; no Space-Track field.
+HISTORY_ATTRIBUTION = [
+    "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+    "Constellation groups: CelesTrak (Dr T.S. Kelso)",
+]
+
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
     "objects": {"schema": 5, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084
@@ -116,6 +123,12 @@ DATASETS = {
     # the enrichment unit. Optional: a missing mart or a failed check leaves only this dataset out.
     "groupings": {"schema": 1, "key": ["grouping_kind", "grouping_name"], "min_records": 10,
                   "attribution": GROUPINGS_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
+    # Whole-history counts (D-086, home page History card): one record per broad type and end state, keyed by the four
+    # fields together, from the lifecycle mart (enrichment unit). Optional: a missing mart or a failed check leaves
+    # only this dataset out. About 20 records: fewer than 8 (the four types, each in and out of orbit) means a break.
+    "history_summary": {"schema": 1, "key": ["sat_type_class", "orbit_end_kind", "flag_earth_orbit", "flag_attached"],
+                        "min_records": 8, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
+                        "optional": True},
 }
 
 
