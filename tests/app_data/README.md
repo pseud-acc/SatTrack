@@ -105,3 +105,11 @@ planet4589.org), CC BY 4.0.
   55927, 62611, 67173, 68694), and the recent-manoeuvres file as of 30 Nov 2026 23:59:59 UTC cut to the 4 records of
   those satellites; `index.json`'s file list rehashed. No recent blocks (an object without one has no days after the
   frozen files' date).
+
+`history_summary.json.br`, `history_summary.json.gz` (20 Dec 2026, home page History card, D-086): the whole dataset
+(21 records), built by the export's own `build_dataset` (envelope, contract validation, compression) from a local build
+of the warehouse on the 27 Nov 2026 GCAT files (`fct__satellite_lifecycle` built 13 Dec 2026, `run_id` "manual",
+`generated_at` set to that build time). That build has no `dim__reentry_status`, so a stand-in table carried its
+`flag_attached` rule (GCAT externality External or Internal: codes AR, AL, AR IN, AL IN). Sums: 71,881 objects,
+29,163 payloads, 35,860 came down to Earth (331 attached), 1,211 lost, 34,392 in Earth orbit, 13,052 Starlink payloads.
+GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation names: CelesTrak (Dr T.S. Kelso).
