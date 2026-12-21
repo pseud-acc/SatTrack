@@ -547,6 +547,24 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
 
+  - name: int__xsrc__satellite_program_family_system
+    description: "One row per GCAT programme family whose primary system members tracked today all belong to one satellite system (D-047): the system every payload of the family belongs to over its whole life, so retired and re-entered GPS or GLONASS satellites count in the History pages. Hosted systems (SARSAT, the SBAS) are left out; a family shared by two systems names neither."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__satellite_program_family_system__pk_unique
+          arguments: {check: pk_unique, columns: [satellite_program_family]}
+      - model_health:
+          name: mh__int__xsrc__satellite_program_family_system__pk_not_null
+          arguments: {check: pk_not_null, columns: [satellite_program_family]}
+    columns:
+      - name: satellite_program_family
+        description: '{{ doc("col__satellite_program_family") }}'
+      - name: satellite_system_name
+        description: '{{ doc("col__satellite_system_name") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
   - name: int__xsrc__satellite_system_membership
     description: "One row per object in the GP feed and satellite system it belongs to (D-047). CelesTrak says a system exists, GCAT completes it: system groups keep members whose names fit, then add every own payload of the kept members' programme families; the ad-hoc seed adds NavIC, QZSS, JPSS, GOES and Copernicus Sentinels, and the hosted MSAS and BDSBAS; sarsat gives hosted Cospas-Sarsat memberships; sbas (an umbrella term, never a system) gives each member a hosted membership of the SBAS system its CelesTrak name names (EGNOS, WAAS, ...). CelesTrak's gnss group (an umbrella term, not a system) is not used."
     data_tests:
@@ -1176,8 +1194,22 @@ models:
                   - 'own'
                   - 'inherited_parent'
                   - 'none'
+      - name: ownership_class_labels
+        description: '{{ doc("col__ownership_class_labels") }}'
       - name: orbit_regime
         description: '{{ doc("col__orbit_regime") }}'
+      - name: operational_orbit_class
+        description: '{{ doc("col__operational_orbit_class") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__satellite_lifecycle__operational_orbit_class
+              arguments:
+                values:
+                  - 'LEO'
+                  - 'MEO'
+                  - 'GEO'
+                  - 'GSO'
+                  - 'VHEO'
       - name: gcat_updated_at
         description: '{{ doc("col__gcat_updated_at") }}'
       - name: inserted_date_time

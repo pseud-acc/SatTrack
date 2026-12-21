@@ -129,11 +129,13 @@ DATASETS = {
     "history_summary": {"schema": 1, "key": ["sat_type_class", "orbit_end_kind", "flag_earth_orbit", "flag_attached"],
                         "min_records": 8, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
                         "optional": True},
-    # Yearly counts since 1957 (D-086, the History pages' Over time tabs): objects in orbit at each year end, objects
-    # that entered orbit and came down each year, by type and (payloads) by owner at launch, mission group, orbit
-    # category and CelesTrak constellation, and orbital launches by site, site country and vehicle brand. From the
-    # lifecycle and launch marts (enrichment unit); optional. About 11,000 records: fewer than 200 means a break.
-    "history_yearly": {"schema": 1, "key": ["measure", "breakdown", "group_name", "year"],
+    # Yearly counts since 1957 (D-086, the History pages' Over time tabs): objects in orbit at each year end (payloads
+    # split working / inactive by GCAT's end of operations), objects that entered orbit and came down each year, each by
+    # type; by owner at launch and orbit class for every object; for payloads by mission group, CelesTrak constellation,
+    # satellite system, ownership class and the 30 biggest operator groups; and orbital launches by site, site country
+    # and vehicle brand. From the lifecycle and launch marts (enrichment unit); optional. About 24,000 records: fewer
+    # than 200 means a break.
+    "history_yearly": {"schema": 1, "key": ["measure", "breakdown", "group_name", "object_kind", "year"],
                        "min_records": 200, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
                        "optional": True},
 }

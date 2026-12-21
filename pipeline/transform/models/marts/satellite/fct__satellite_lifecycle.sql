@@ -5,6 +5,8 @@
 -- are in int__jsr__satellite_lifecycle; this mart adds the names (operator, State, programme display name) and casts.
 -- The programme display name is the one column not from GCAT: it is CelesTrak's constellation name by a majority rule
 -- (int__xsrc__satellite_program_display_name, D-086 decisions 1 and 10), so a dataset that shows it credits CelesTrak.
+-- lifecycle_satellite_system_name carries a satellite system (D-047) back through time by GCAT programme family
+-- (int__xsrc__satellite_program_family_system), payloads only, so retired and re-entered GPS satellites count too.
 -- Unmatched joins keep null names: no State name when GCAT gives no State or its orgs table lacks the code.
 with cte_int__jsr__satellite_lifecycle as (
     select
@@ -55,7 +57,9 @@ with cte_int__jsr__satellite_lifecycle as (
         , purpose_group
         , satellite_program_family
         , mission_details_source
+        , ownership_class_labels
         , orbit_regime
+        , operational_orbit_class
         , gcat_updated_at
     from {{ ref('int__jsr__satellite_lifecycle') }}
 )
@@ -82,6 +86,13 @@ with cte_int__jsr__satellite_lifecycle as (
         , satellite_program_display_name
         , satellite_program_display_name_source
     from {{ ref('int__xsrc__satellite_program_display_name') }}
+)
+
+, cte_int__xsrc__satellite_program_family_system as (
+    select
+        satellite_program_family
+        , satellite_system_name
+    from {{ ref('int__xsrc__satellite_program_family_system') }}
 )
 
 , cte_lifecycle_with_names as ( -- joins only
@@ -141,7 +152,10 @@ with cte_int__jsr__satellite_lifecycle as (
         , prg.satellite_program_display_name
         , prg.satellite_program_display_name_source
         , lc.mission_details_source
+        , fam.satellite_system_name as lifecycle_satellite_system_name
+        , lc.ownership_class_labels
         , lc.orbit_regime
+        , lc.operational_orbit_class
         , lc.gcat_updated_at
     from cte_int__jsr__satellite_lifecycle as lc
     left join cte_int__jsr__org_satellite_org_lists as org
@@ -152,6 +166,9 @@ with cte_int__jsr__satellite_lifecycle as (
         on cur_st.state_code = lc.current_owner_state_code
     left join cte_int__xsrc__satellite_program_display_name as prg
         on prg.satellite_program = lc.satellite_program
+    left join cte_int__xsrc__satellite_program_family_system as fam
+        on fam.satellite_program_family = lc.satellite_program_family
+        and lc.sat_type_class = 'P'
 )
 
 , cte_final as (
@@ -211,7 +228,10 @@ with cte_int__jsr__satellite_lifecycle as (
         , cast(satellite_program_display_name as varchar) as satellite_program_display_name
         , cast(satellite_program_display_name_source as varchar) as satellite_program_display_name_source
         , cast(mission_details_source as varchar) as mission_details_source
+        , cast(lifecycle_satellite_system_name as varchar) as lifecycle_satellite_system_name
+        , cast(ownership_class_labels as varchar[]) as ownership_class_labels
         , cast(orbit_regime as varchar) as orbit_regime
+        , cast(operational_orbit_class as varchar) as operational_orbit_class
         , cast(gcat_updated_at as timestamp) as gcat_updated_at
         , {{ helper__audit_fields() }}
     from cte_lifecycle_with_names

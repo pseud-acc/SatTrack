@@ -49,6 +49,7 @@ with cte_int__jsr__satellite_current as (
         , owner_state_code
         , mass_kg
         , flag_mass_estimated
+        , orbit_type_raw
         , orbit_regime
     from {{ ref('int__jsr__satellite_catalogue') }}
 )
@@ -71,6 +72,7 @@ with cte_int__jsr__satellite_current as (
         , purpose_group
         , satellite_program_family
         , mission_details_source
+        , ownership_class_labels
     from {{ ref('int__jsr__satellite_status') }}
 )
 
@@ -199,7 +201,10 @@ with cte_int__jsr__satellite_current as (
         , sta.purpose_group
         , sta.satellite_program_family
         , coalesce(sta.mission_details_source, 'none') as mission_details_source
+        , sta.ownership_class_labels
         , cat.orbit_regime
+        -- the app's orbit class from GCAT's OpOrbit: the only orbit known for objects no longer tracked (D-067)
+        , {{ helper__classify_gcat_orbit_class('cat.orbit_type_raw') }} as operational_orbit_class
         , cur._source_updated_at as gcat_updated_at
     from cte_standard_catalogue as cur
     inner join cte_orbit_end_kind as ek
@@ -261,7 +266,9 @@ with cte_int__jsr__satellite_current as (
         , purpose_group
         , satellite_program_family
         , mission_details_source
+        , ownership_class_labels
         , orbit_regime
+        , operational_orbit_class
         , gcat_updated_at
         , {{ helper__audit_fields() }}
     from cte_lifecycle

@@ -1504,9 +1504,28 @@ models:
                   - 'own'
                   - 'inherited_parent'
                   - 'none'
+      - name: lifecycle_satellite_system_name
+        data_type: varchar
+        description: '{{ doc("col__lifecycle_satellite_system_name") }}'
+      - name: ownership_class_labels
+        data_type: varchar[]
+        description: '{{ doc("col__ownership_class_labels") }}'
       - name: orbit_regime
         data_type: varchar
         description: '{{ doc("col__orbit_regime") }}'
+      - name: operational_orbit_class
+        data_type: varchar
+        description: '{{ doc("col__operational_orbit_class") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_lifecycle__operational_orbit_class
+              arguments:
+                values:
+                  - 'LEO'
+                  - 'MEO'
+                  - 'GEO'
+                  - 'GSO'
+                  - 'VHEO'
       - name: gcat_updated_at
         data_type: timestamp
         description: '{{ doc("col__gcat_updated_at") }}'

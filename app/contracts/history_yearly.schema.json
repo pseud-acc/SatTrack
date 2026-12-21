@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.sattrackapp.com/contracts/history_yearly.schema.json",
   "title": "SatTrack history_yearly dataset",
-  "description": "Yearly counts since Sputnik 1 for the History pages' Over time tabs (docs/app-data-contract.md, decisions D-010 and D-086): objects in Earth orbit at each year end, objects that entered orbit and came down each year, from the lifecycle mart fct__satellite_lifecycle, and orbital launches each year, from fct__launch_event and dim__launch_site. One record per (measure, breakdown, group_name, year), sorted by them; zero counts are left out. Debris and components enter orbit at the later of launch and GCAT's separation date. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Sources: GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation names: CelesTrak (Dr T.S. Kelso).",
+  "description": "Yearly counts since Sputnik 1 for the History pages' Over time tabs (docs/app-data-contract.md, decisions D-010 and D-086): objects in Earth orbit at each year end, objects that entered orbit and came down each year, from the lifecycle mart fct__satellite_lifecycle, and orbital launches each year, from fct__launch_event and dim__launch_site. One record per (measure, breakdown, group_name, object_kind, year), sorted by them; zero counts are left out. Debris and components enter orbit at the later of launch and GCAT's separation date. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Sources: GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation and satellite system names: CelesTrak (Dr T.S. Kelso).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -45,6 +45,7 @@
         "measure",
         "breakdown",
         "group_name",
+        "object_kind",
         "year"
       ],
       "description": "The field that identifies a record: these fields taken together (an aggregate has no single key field, D-064)."
@@ -55,7 +56,7 @@
       "items": {
         "type": "string"
       },
-      "description": "GCAT's citation (CC BY 4.0) and CelesTrak's credit for the constellation names."
+      "description": "GCAT's citation (CC BY 4.0) and CelesTrak's credit for the constellation and satellite system names."
     },
     "caution": {
       "type": "null",
@@ -76,6 +77,7 @@
         "measure",
         "breakdown",
         "group_name",
+        "object_kind",
         "year",
         "object_count"
       ],
@@ -92,21 +94,35 @@
         "breakdown": {
           "enum": [
             "all",
-            "object_type",
             "owner_state",
+            "orbit_class",
             "purpose_group",
-            "orbit_regime",
             "constellation",
+            "satellite_system",
+            "ownership_class",
+            "operator_group",
             "launch_site",
             "launch_site_country",
             "launch_vehicle_brand"
           ],
-          "description": "How the count is split. all and object_type cover every object; owner_state, purpose_group, orbit_regime and constellation cover payloads only; launch_site, launch_site_country and launch_vehicle_brand belong to orbital_launches only."
+          "description": "How the count is split. all, owner_state (owner at launch) and orbit_class (GCAT OpOrbit in SatTrack's five classes) cover every kind of object; purpose_group, constellation, satellite_system, ownership_class (a payload with two GCAT Class labels counts in both) and operator_group (the 30 operator groups with the most payloads ever) cover payloads only; launch_site, launch_site_country and launch_vehicle_brand belong to orbital_launches only."
         },
         "group_name": {
           "type": "string",
           "minLength": 1,
-          "description": "The group counted: 'all' for the all breakdown; P, R, C or D for object_type; otherwise the mart's own name (owner_state_name, purpose_group, orbit_regime, CelesTrak constellation name, site_display_name, site_location_country, launch_vehicle_brand)."
+          "description": "The group counted: 'all' for the all breakdown; otherwise the mart's own name (owner_state_name, operational_orbit_class, purpose_group, CelesTrak constellation name, satellite_system_name, a GCAT Class label, operator_group_name, site_display_name, site_location_country, launch_vehicle_brand)."
+        },
+        "object_kind": {
+          "enum": [
+            "payload",
+            "payload_working",
+            "payload_inactive",
+            "rocket_stage",
+            "component",
+            "debris",
+            "orbital_launch"
+          ],
+          "description": "What is counted, from GCAT's broad type: payload (in in_orbit_end_of_year split into payload_working, still operating on 31 December by GCAT's TOp, and payload_inactive), rocket_stage, component or debris; orbital_launch for orbital_launches."
         },
         "year": {
           "type": "integer",

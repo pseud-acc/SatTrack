@@ -115,9 +115,10 @@ of the warehouse on the 27 Nov 2026 GCAT files (`fct__satellite_lifecycle` built
 GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation names: CelesTrak (Dr T.S. Kelso).
 
 `history_yearly.json.br`, `history_yearly.json.gz` (21 Dec 2026, History "Over time" tabs, D-086): the whole dataset
-(11,390 records), built by the export's own `build_dataset` (envelope, contract validation, compression) from a local
+(24,176 records), built by the export's own `build_dataset` (envelope, contract validation, compression) from a local
 build of the warehouse on the 27 Nov 2026 GCAT files (`fct__satellite_lifecycle` rebuilt 21 Dec 2026 with
-`first_separation_date` and `purpose_group`; `run_id` "manual", `generated_at` set to that build time). Checks:
-34,328 objects in Earth orbit at the end of 2026, 4,985 pieces of debris at the end of 1994 (debris dated from its
-separation), 324 orbital launches in 2025. 32 kB Brotli. GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation
-names: CelesTrak (Dr T.S. Kelso).
+`first_separation_date`, `purpose_group`, `operational_orbit_class`, `ownership_class_labels` and
+`satellite_system_name`; `run_id` "manual", `generated_at` set to that build time). Checks: 34,328 objects in Earth
+orbit at the end of 2026, of them 17,099 working and 3,290 inactive payloads; 4,985 pieces of debris at the end of
+1994 (debris dated from its separation); 324 orbital launches in 2025; 80 GPS satellites in orbit. 64 kB Brotli. GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation
+and satellite system names: CelesTrak (Dr T.S. Kelso).

@@ -127,13 +127,14 @@ analyses:
     description: >-
       The history_yearly dataset for the app (history_yearly.json.br / .gz; docs/app-data-contract.md, decisions
       D-010 and D-086): behind the History pages' Over time tabs. Yearly counts since 1957, one record per measure,
-      breakdown, group_name and year (keyed by the four together, zero counts left out). Measures: objects in Earth
+      breakdown, group_name, object_kind and year (keyed by the five together, zero counts left out). Measures: objects in Earth
       orbit at each year end, objects that entered orbit and objects that came down each year (from
       fct__satellite_lifecycle; debris and components enter orbit at the later of launch and GCAT's separation date,
       first_separation_date), and orbital launches each year (fct__launch_event, launch_category O, one per
-      launch_tag, with dim__launch_site). Breakdowns: all and object type for every object; owner at launch, mission
-      group, orbit category and CelesTrak constellation for payloads; launch site, site country and vehicle brand for
-      launches. The envelope cites GCAT and credits CelesTrak's constellation names; no Space-Track field, so no
+      launch_tag, with dim__launch_site). Payloads in orbit are split working / inactive by GCAT's end of operations.
+      Breakdowns: all, owner at launch and orbit class for every object; mission group, CelesTrak constellation,
+      satellite system, ownership class and the 30 biggest operator groups for payloads; launch site, site country
+      and vehicle brand for launches. The envelope cites GCAT and credits CelesTrak's constellation and system names; no Space-Track field, so no
       caution. Validated against app/contracts/history_yearly.schema.json; optional (left out, not fatal, if its
       marts are missing or a check fails).
     columns:
@@ -143,6 +144,8 @@ analyses:
         description: '{{ doc("col__history_breakdown") }}'
       - name: group_name
         description: '{{ doc("col__history_group_name") }}'
+      - name: object_kind
+        description: '{{ doc("col__history_object_kind") }}'
       - name: year
         description: '{{ doc("col__history_year") }}'
       - name: object_count

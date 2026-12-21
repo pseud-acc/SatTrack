@@ -225,15 +225,22 @@ def add_grouping_mart(con, groupings: list[dict]) -> None:
 # standard-catalogue object.
 LIFECYCLE_COLS = ("jcat, sat_type_class, gcat_launch_date, orbit_end_kind, flag_earth_orbit, reentry_status_code, "
                   "satellite_program_display_name, satellite_program_display_name_source, first_separation_date, "
-                  "descent_date, owner_state_name, purpose_group, orbit_regime")
+                  "descent_date, owner_state_name, purpose_group, operational_orbit_class, flag_still_operating, "
+                  "end_operation_date, operator_group_name, ownership_class_labels, lifecycle_satellite_system_name")
 
 
 def lifecycle_row(jcat, sat_type_class="P", launch=datetime(2020, 1, 29), end="in_orbit", earth=1, status=None,
-                  name=None, name_source=None, separation=None, descent=None, owner=None, purpose=None, regime=None):
+                  name=None, name_source=None, separation=None, descent=None, owner=None, purpose=None, regime=None,
+                  operating=None, op_end=None, operator=None, classes=None, system=None):
+    """operating: GCAT still operating (TOp '*'); payloads default to 1 unless op_end (end of operations) is given."""
+    if operating is None:
+        operating = 1 if sat_type_class == "P" and op_end is None else 0
     return dict(jcat=jcat, sat_type_class=sat_type_class, gcat_launch_date=launch, orbit_end_kind=end,
                 flag_earth_orbit=earth, reentry_status_code=status, satellite_program_display_name=name,
                 satellite_program_display_name_source=name_source, first_separation_date=separation,
-                descent_date=descent, owner_state_name=owner, purpose_group=purpose, orbit_regime=regime)
+                descent_date=descent, owner_state_name=owner, purpose_group=purpose, operational_orbit_class=regime,
+                flag_still_operating=operating, end_operation_date=op_end, operator_group_name=operator,
+                ownership_class_labels=classes or [], lifecycle_satellite_system_name=system)
 
 
 LIFECYCLE = [lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family")]
@@ -244,7 +251,8 @@ def add_lifecycle_mart(con, lifecycle: list[dict]) -> None:
         gcat_launch_date timestamp, orbit_end_kind varchar, flag_earth_orbit integer, reentry_status_code varchar,
         satellite_program_display_name varchar, satellite_program_display_name_source varchar,
         first_separation_date timestamp, descent_date timestamp, owner_state_name varchar, purpose_group varchar,
-        orbit_regime varchar)""")
+        operational_orbit_class varchar, flag_still_operating integer, end_operation_date timestamp,
+        operator_group_name varchar, ownership_class_labels varchar[], lifecycle_satellite_system_name varchar)""")
     cols = [c.strip() for c in LIFECYCLE_COLS.split(",")]
     for r in lifecycle:
         con.execute(f"insert into marts.fct__satellite_lifecycle ({LIFECYCLE_COLS}) values ({', '.join('?' * len(cols))})",
@@ -1234,13 +1242,19 @@ def test_the_history_summary_floor_is_set():
 # so the years run 1957 to 2020.
 YEARLY_ROWS = [
     lifecycle_row("S00002", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R",
-                  descent=datetime(1958, 1, 4), owner="USSR", purpose="Science", regime="LEO"),
+                  descent=datetime(1958, 1, 4), owner="USSR", purpose="Science", regime="LEO",
+                  op_end=datetime(1958, 1, 4), operator="OKB-1", classes=["Civil"]),
     lifecycle_row("S00001", "R", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R",
                   descent=datetime(1957, 12, 1), owner="USSR"),
     # Fengyun 1C debris: launched 1999 with its parent, made by the 2007 test, so it enters orbit in 2007
-    lifecycle_row("S29700", "D", launch=datetime(1999, 5, 10), separation=datetime(2007, 1, 11), owner="China"),
+    lifecycle_row("S29700", "D", launch=datetime(1999, 5, 10), separation=datetime(2007, 1, 11), owner="China",
+                  regime="LEO"),
     lifecycle_row("S45131", launch=datetime(2020, 2, 7), owner="United States", purpose="Communications",
-                  regime="LEO", name="Starlink", name_source="celestrak_program_majority"),
+                  regime="LEO", name="Starlink", name_source="celestrak_program_majority", operator="SpaceX",
+                  classes=["Business (commercial)"]),
+    # a GPS satellite that stopped working in 2010 and is still up: working at the end of 1978 to 2009 only
+    lifecycle_row("S10684", launch=datetime(1978, 2, 22), owner="United States", purpose="Navigation", regime="MEO",
+                  op_end=datetime(2010, 3, 1), system="GPS", operator="USSF SSC", classes=["Civil", "Defense"]),
     lifecycle_row("S24796", launch=datetime(1997, 5, 5), end="lost", earth=0, owner="United States"),   # no end date
     lifecycle_row("S99002", launch=None, owner="Japan"),                        # no launch date: no year to count in
     lifecycle_row("S99003", None, launch=datetime(2000, 1, 1)),                 # a spurious entry: left out
@@ -1254,8 +1268,20 @@ YEARLY_LAUNCHES = [
 
 
 def yearly(files):
+    """The dataset, and its counts summed over object_kind, keyed (measure, breakdown, group, year)."""
     doc = read_dataset(files, "history_yearly")
-    return doc, {(r["measure"], r["breakdown"], r["group_name"], r["year"]): r["object_count"] for r in doc["records"]}
+    d = {}
+    for r in doc["records"]:
+        k = (r["measure"], r["breakdown"], r["group_name"], r["year"])
+        d[k] = d.get(k, 0) + r["object_count"]
+    return doc, d
+
+
+def yearly_detail(files):
+    """Counts keyed by the full record key (measure, breakdown, group, object_kind, year)."""
+    doc = read_dataset(files, "history_yearly")
+    return {(r["measure"], r["breakdown"], r["group_name"], r["object_kind"], r["year"]):
+            r["object_count"] for r in doc["records"]}
 
 
 def test_history_yearly_counts_objects_in_orbit_at_each_year_end(run_export):
@@ -1263,35 +1289,69 @@ def test_history_yearly_counts_objects_in_orbit_at_each_year_end(run_export):
     in_orbit = {y: d.get(("in_orbit_end_of_year", "all", "all", y), 0) for y in range(1957, 2021)}
     # Sputnik 1 at the end of 1957 (it came down in 1958); the rocket stage came down in 1957; nothing from 1958 to
     # 2006 (the lost payload has no end date, so no past year counts it); the debris from 2007; the Starlink in 2020
-    assert in_orbit[1957] == 1 and all(in_orbit[y] == 0 for y in range(1958, 2007))
-    assert all(in_orbit[y] == 1 for y in range(2007, 2020)) and in_orbit[2020] == 2
+    # (and the GPS satellite from 1978 on)
+    gps = {y: int(y >= 1978) for y in range(1957, 2021)}
+    assert in_orbit[1957] == 1 and all(in_orbit[y] == gps[y] for y in range(1958, 2007))
+    assert all(in_orbit[y] == 1 + gps[y] for y in range(2007, 2020)) and in_orbit[2020] == 3
     assert max(y for (_, _, _, y) in d) == 2020                                 # the latest entry year
 
 
 def test_history_yearly_dates_debris_from_its_separation_not_its_parents_launch(run_export):
-    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
-    assert ("entered_orbit", "object_type", "D", 1999) not in d
-    assert d[("entered_orbit", "object_type", "D", 2007)] == 1
-    assert ("in_orbit_end_of_year", "object_type", "D", 2006) not in d
-    assert d[("in_orbit_end_of_year", "object_type", "D", 2007)] == 1
+    d = yearly_detail(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert ("entered_orbit", "all", "all", "debris", 1999) not in d
+    assert d[("entered_orbit", "all", "all", "debris", 2007)] == 1
+    assert ("in_orbit_end_of_year", "all", "all", "debris", 2006) not in d
+    assert d[("in_orbit_end_of_year", "all", "all", "debris", 2007)] == 1
 
 
 def test_history_yearly_counts_entries_and_descents_by_year(run_export):
     _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
     assert d[("entered_orbit", "all", "all", 1957)] == 2 and d[("entered_orbit", "all", "all", 1997)] == 1
     assert d[("came_down", "all", "all", 1957)] == 1 and d[("came_down", "all", "all", 1958)] == 1
-    assert d[("came_down", "object_type", "R", 1957)] == 1
-    assert sum(v for (m, b, _, _), v in d.items() if m == "entered_orbit" and b == "all") == 5   # no date, spurious
+    assert yearly_detail(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))[
+        ("came_down", "all", "all", "rocket_stage", 1957)] == 1
+    assert sum(v for (m, b, _, _), v in d.items() if m == "entered_orbit" and b == "all") == 6   # no date, spurious
 
 
 def test_history_yearly_breaks_payloads_down_by_owner_mission_orbit_and_constellation(run_export):
     _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
     assert d[("in_orbit_end_of_year", "owner_state", "USSR", 1957)] == 1     # owner at launch
-    assert ("entered_orbit", "owner_state", "China", 2007) not in d          # debris: payload breakdowns only
     assert d[("in_orbit_end_of_year", "purpose_group", "Communications", 2020)] == 1
-    assert d[("came_down", "orbit_regime", "LEO", 1958)] == 1
+    assert d[("came_down", "orbit_class", "LEO", 1958)] == 1
+    assert d[("in_orbit_end_of_year", "orbit_class", "MEO", 1990)] == 1
     assert d[("in_orbit_end_of_year", "constellation", "Starlink", 2020)] == 1
+    assert d[("in_orbit_end_of_year", "satellite_system", "GPS", 1978)] == 1
+    assert d[("entered_orbit", "operator_group", "SpaceX", 2020)] == 1
     assert not any(b == "owner_state" and g is None for (_, b, g, _) in d)
+
+
+def test_history_yearly_owner_and_orbit_cover_every_kind_of_object(run_export):
+    d = yearly_detail(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("entered_orbit", "owner_state", "China", "debris", 2007)] == 1           # debris by owner
+    assert d[("in_orbit_end_of_year", "orbit_class", "LEO", "debris", 2007)] == 1      # debris by orbit
+    assert d[("came_down", "owner_state", "USSR", "rocket_stage", 1957)] == 1                # a rocket stage by owner
+    assert not any(b in ("purpose_group", "constellation", "satellite_system", "ownership_class", "operator_group")
+                   and not k.startswith("payload") for (_, b, _, k, _) in d)   # payload-only breakdowns
+
+
+def test_history_yearly_splits_payloads_in_orbit_into_working_and_not(run_export):
+    d = yearly_detail(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    gps = ("in_orbit_end_of_year", "satellite_system", "GPS")
+    # its operations ended in 2010: working on 31 December up to 2009, inactive from 2010
+    assert d[(*gps, "payload_working", 1978)] == 1 and d[(*gps, "payload_working", 2009)] == 1
+    assert (*gps, "payload_inactive", 2009) not in d and d[(*gps, "payload_inactive", 2010)] == 1
+    assert (*gps, "payload_working", 2010) not in d
+    assert d[("in_orbit_end_of_year", "all", "all", "payload_working", 2020)] == 1      # the Starlink
+    assert d[("in_orbit_end_of_year", "all", "all", "payload_inactive", 2020)] == 1     # the GPS satellite
+    # the split is for objects in orbit only; entries and descents count "payload", launches "orbital_launch"
+    assert not any(k in ("payload_working", "payload_inactive") for (m, _, _, k, _) in d if m != "in_orbit_end_of_year")
+    assert all(k == "orbital_launch" for (m, _, _, k, _) in d if m == "orbital_launches")
+
+
+def test_history_yearly_counts_a_payload_in_each_of_its_ownership_classes(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("entered_orbit", "ownership_class", "Civil", 1978)] == 1
+    assert d[("entered_orbit", "ownership_class", "Defense", 1978)] == 1
 
 
 def test_history_yearly_counts_orbital_launches_once_each(run_export):
@@ -1306,7 +1366,7 @@ def test_history_yearly_counts_orbital_launches_once_each(run_export):
 def test_history_yearly_envelope_and_key(run_export):
     doc, _ = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
     assert doc["dataset"] == "history_yearly" and doc["schema"] == 1 and doc["count"] == len(doc["records"])
-    assert doc["key"] == ["measure", "breakdown", "group_name", "year"]
+    assert doc["key"] == ["measure", "breakdown", "group_name", "object_kind", "year"]
     assert doc["attribution"] == ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
                                   "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
     assert doc["caution"] is None and doc["run_id"] == ENRICH_RUN

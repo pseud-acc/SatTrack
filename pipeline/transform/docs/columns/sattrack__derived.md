@@ -606,10 +606,46 @@ The page that names or lists the constellation or system: CelesTrak's element-se
 Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
 {% enddocs %}
 
+{% docs col__history_breakdown %}
+How a history_yearly count is split: for every object `all`, `owner_state` (owner at launch, GCAT `State`), `orbit_class` (GCAT `OpOrbit`); for payloads `purpose_group`, `constellation` (CelesTrak), `satellite_system`, `ownership_class` (GCAT `Class`), `operator_group` (top 30); for launches `launch_site`, `launch_site_country`, `launch_vehicle_brand`. E.g. the USSR under `owner_state`.
+
+Source: SatTrack-derived: see `app__history_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 24).
+{% enddocs %}
+
+{% docs col__history_group_name %}
+The group a history_yearly record counts within its breakdown: `all`, or the mart's own name, such as the owner State, orbit class, mission group, system or launch site. E.g. "USSR" (owner_state, owner at launch); "Starlink" (constellation, CelesTrak's name); "GPS" (satellite_system); "Baikonur" (launch_site).
+
+Source: SatTrack-derived: see `app__history_yearly`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 24).
+{% enddocs %}
+
+{% docs col__history_measure %}
+What a history_yearly record counts: `in_orbit_end_of_year` (objects in Earth orbit on 31 December), `entered_orbit`, `came_down` (to Earth, by GCAT `DDate`) or `orbital_launches` (GCAT launch log, category `O`). E.g. 324 orbital launches in 2025 (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__history_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}
+
 {% docs col__history_object_count %}
 Number of objects of GCAT's standard catalogue a history_summary record stands for: one broad type, one way its time in orbit ended (`orbit_end_kind`), in Earth orbit or not, came down attached or not. E.g. 20,389 payloads in Earth orbit on 27 Nov 2026.
 
 Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 23).
+{% enddocs %}
+
+{% docs col__history_object_kind %}
+What a history_yearly record counts, from GCAT's broad type `Type`: `payload` (in Earth orbit at a year end: `payload_working` if GCAT's end of operations `TOp` is '*' or later, else `payload_inactive`), `rocket_stage`, `component`, `debris`; `orbital_launch` for launches. E.g. 17,099 working payloads at the end of 2026 (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__history_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}
+
+{% docs col__history_year %}
+The calendar year (UTC) a history_yearly record counts. An object enters orbit in its GCAT launch year, or for debris and components at the later of launch and separation (`SDate`): Fengyun 1C debris (parent launched 1999) enters in 2007.
+
+Source: SatTrack-derived: see `app__history_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}
+
+{% docs col__history_yearly_object_count %}
+Number of objects (or, for `orbital_launches`, launches) a history_yearly record stands for; never 0. E.g. 4,985 pieces of debris in Earth orbit at the end of 1994 (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__history_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
 {% enddocs %}
 
 {% docs col__in_orbit_count %}
@@ -744,6 +780,12 @@ The year of `launch_date`, computed by SatTrack. E.g. 1998 for the ISS; 2025 is 
 Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satellite_master` (Batch 9a).
 {% enddocs %}
 
+{% docs col__lifecycle_satellite_system_name %}
+The satellite system a payload belongs to over its whole life: a system named by CelesTrak (or SatTrack's manual list) for today's members, carried to every payload of the same GCAT programme family (`Program`), retired or re-entered. E.g. "GPS" for Navstar 1 (NORAD 10684, launched 1978); "GLONASS" for Kosmos-1413 (NORAD 13603, 1982).
+
+Source: SatTrack-derived: see `int__xsrc__satellite_program_family_system`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 24).
+{% enddocs %}
+
 {% docs col__majority_purpose_group %}
 The purpose group most of the constellation's or system's working satellites are in, from their GCAT psatcat `Category`, and how many are in it. E.g. `Communications` and 11,173 for Starlink; `Navigation` and 32 for Galileo (27 Nov 2026).
 
@@ -874,6 +916,12 @@ Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satelli
 Where `object_type` came from: `spacetrack` (Space-Track GP) or `gcat` (GCAT, used when Space-Track says UNKNOWN). Set by SatTrack. E.g. `spacetrack` for the ISS; `gcat` for 2 objects.
 
 Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation (Batch 9a).
+{% enddocs %}
+
+{% docs col__operational_orbit_class %}
+The object's orbit class, as SatTrack's five codes (LEO, MEO, GEO, GSO, VHEO), mapped from GCAT's operational orbit category `OpOrbit` with GCAT's own period ranges; null outside Earth orbit or suborbital. E.g. `LEO` for the ISS ("LLEO/I"); `GEO` for GOES 16 ("GEO/S").
+
+Source: SatTrack-derived: see `helper__classify_gcat_orbit_class`, `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
 {% enddocs %}
 
 {% docs col__operational_status %}
@@ -1350,32 +1398,3 @@ How many of the GCAT programme's payloads (own GCAT payload record) are in the S
 Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 22).
 {% enddocs %}
 
-{% docs col__history_measure %}
-What a history_yearly record counts: `in_orbit_end_of_year` (objects in Earth orbit on 31 December), `entered_orbit`, `came_down` (to Earth, by GCAT `DDate`) or `orbital_launches` (GCAT launch log, category `O`). E.g. 324 orbital launches in 2025 (GCAT, 27 Nov 2026).
-
-Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
-{% enddocs %}
-
-{% docs col__history_breakdown %}
-How a history_yearly count is split: `all`; `object_type` (GCAT `Type` first letter); for payloads `owner_state` (owner at launch, GCAT `State`), `purpose_group`, `orbit_regime` (GCAT `OpOrbit`), `constellation` (CelesTrak); for launches `launch_site`, `launch_site_country`, `launch_vehicle_brand`. E.g. the USSR under `owner_state`.
-
-Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
-{% enddocs %}
-
-{% docs col__history_group_name %}
-The group a history_yearly record counts within its breakdown: `all`; P, R, C or D; or the mart's own name, such as the owner State, mission group or launch site. E.g. "USSR" (owner_state); "Starlink" (constellation, CelesTrak's name); "Baikonur" (launch_site).
-
-Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
-{% enddocs %}
-
-{% docs col__history_year %}
-The calendar year (UTC) a history_yearly record counts. An object enters orbit in its GCAT launch year (`LDate`), or for debris and components at the later of launch and separation (`SDate`): Fengyun 1C debris (parent launched 1999) enters in 2007.
-
-Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
-{% enddocs %}
-
-{% docs col__history_yearly_object_count %}
-Number of objects (or, for `orbital_launches`, launches) a history_yearly record stands for; never 0, since empty records are left out. E.g. 4,985 pieces of debris in Earth orbit at the end of 1994 (GCAT, 27 Nov 2026).
-
-Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
-{% enddocs %}
