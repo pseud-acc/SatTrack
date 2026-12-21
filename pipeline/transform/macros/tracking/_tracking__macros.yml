@@ -13,3 +13,9 @@ macros:
       - name: inc
         type: string
         description: "Inclination in degrees."
+  - name: helper__classify_gcat_orbit_class
+    description: "SatTrack's five orbit classes (D-067) from GCAT's orbit category OpOrbit (https://planet4589.org/space/gcat/web/intro/orbits.html), for objects with no Space-Track orbit: LEO for LLEO/* and LEO/*; MEO for MEO, HEO, HEO/M and GTO (period 2:07-23:00); GEO for GEO/S; GSO for the other GEO/ categories (23:00-25:00); VHEO for VHEO. NULL outside Earth orbit (CLO, DSO, EEO, HCO, PCO, SSE), for SO, TA, ATM, '-' and NULL."
+    arguments:
+      - name: op_orbit
+        type: string
+        description: "GCAT OpOrbit text, e.g. 'LLEO/I' (SQL expression)."
