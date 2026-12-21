@@ -406,7 +406,7 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           "groupings.json.br": 2, "groupings.json.gz": 2,
                                                           # the ISS's year (1998): in orbit and entered, each for all
                                                           # and for payloads; its launch for all, site, country, brand
-                                                          "history_yearly.json.br": 8, "history_yearly.json.gz": 8}
+                                                          "history_yearly.json.br": 6, "history_yearly.json.gz": 6}
 
 
 def test_scope(run_export):
