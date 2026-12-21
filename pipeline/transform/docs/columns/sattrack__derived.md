@@ -1350,3 +1350,32 @@ How many of the GCAT programme's payloads (own GCAT payload record) are in the S
 Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 22).
 {% enddocs %}
 
+{% docs col__history_measure %}
+What a history_yearly record counts: `in_orbit_end_of_year` (objects in Earth orbit on 31 December), `entered_orbit`, `came_down` (to Earth, by GCAT `DDate`) or `orbital_launches` (GCAT launch log, category `O`). E.g. 324 orbital launches in 2025 (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}
+
+{% docs col__history_breakdown %}
+How a history_yearly count is split: `all`; `object_type` (GCAT `Type` first letter); for payloads `owner_state` (owner at launch, GCAT `State`), `purpose_group`, `orbit_regime` (GCAT `OpOrbit`), `constellation` (CelesTrak); for launches `launch_site`, `launch_site_country`, `launch_vehicle_brand`. E.g. the USSR under `owner_state`.
+
+Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}
+
+{% docs col__history_group_name %}
+The group a history_yearly record counts within its breakdown: `all`; P, R, C or D; or the mart's own name, such as the owner State, mission group or launch site. E.g. "USSR" (owner_state); "Starlink" (constellation, CelesTrak's name); "Baikonur" (launch_site).
+
+Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}
+
+{% docs col__history_year %}
+The calendar year (UTC) a history_yearly record counts. An object enters orbit in its GCAT launch year (`LDate`), or for debris and components at the later of launch and separation (`SDate`): Fengyun 1C debris (parent launched 1999) enters in 2007.
+
+Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}
+
+{% docs col__history_yearly_object_count %}
+Number of objects (or, for `orbital_launches`, launches) a history_yearly record stands for; never 0, since empty records are left out. E.g. 4,985 pieces of debris in Earth orbit at the end of 1994 (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__history_yearly`, `fct__satellite_lifecycle`, `fct__launch_event`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}

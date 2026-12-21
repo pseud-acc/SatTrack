@@ -19,6 +19,8 @@ with cte_int__jsr__satellite_lifecycle as (
         , gcat_launch_date_end
         , gcat_launch_date_precision
         , gcat_launch_date_month_band
+        , first_separation_date
+        , first_separation_date_precision
         , flag_still_operating
         , end_operation_date
         , end_operation_date_start
@@ -50,6 +52,7 @@ with cte_int__jsr__satellite_lifecycle as (
         , mass_kg
         , flag_mass_estimated
         , satellite_program
+        , purpose_group
         , satellite_program_family
         , mission_details_source
         , orbit_regime
@@ -94,6 +97,8 @@ with cte_int__jsr__satellite_lifecycle as (
         , lc.gcat_launch_date_end
         , lc.gcat_launch_date_precision
         , lc.gcat_launch_date_month_band
+        , lc.first_separation_date
+        , lc.first_separation_date_precision
         , lc.flag_still_operating
         , lc.end_operation_date
         , lc.end_operation_date_start
@@ -131,6 +136,7 @@ with cte_int__jsr__satellite_lifecycle as (
         , lc.mass_kg
         , lc.flag_mass_estimated
         , lc.satellite_program
+        , lc.purpose_group
         , lc.satellite_program_family
         , prg.satellite_program_display_name
         , prg.satellite_program_display_name_source
@@ -161,6 +167,8 @@ with cte_int__jsr__satellite_lifecycle as (
         , cast(gcat_launch_date_end as timestamp) as gcat_launch_date_end
         , cast(gcat_launch_date_precision as varchar) as gcat_launch_date_precision
         , cast(gcat_launch_date_month_band as varchar) as gcat_launch_date_month_band
+        , cast(first_separation_date as timestamp) as first_separation_date
+        , cast(first_separation_date_precision as varchar) as first_separation_date_precision
         , cast(flag_still_operating as integer) as flag_still_operating
         , cast(end_operation_date as timestamp) as end_operation_date
         , cast(end_operation_date_start as timestamp) as end_operation_date_start
@@ -198,6 +206,7 @@ with cte_int__jsr__satellite_lifecycle as (
         , cast(mass_kg as double) as mass_kg
         , cast(flag_mass_estimated as integer) as flag_mass_estimated
         , cast(satellite_program as varchar) as satellite_program
+        , cast(purpose_group as varchar) as purpose_group
         , cast(satellite_program_family as varchar) as satellite_program_family
         , cast(satellite_program_display_name as varchar) as satellite_program_display_name
         , cast(satellite_program_display_name_source as varchar) as satellite_program_display_name_source

@@ -1039,6 +1039,10 @@ models:
                   - 'month_known'
                   - 'month_not_known'
                   - 'no_date'
+      - name: first_separation_date
+        description: '{{ doc("col__first_separation_date") }}'
+      - name: first_separation_date_precision
+        description: '{{ doc("col__first_separation_date_precision") }}'
       - name: flag_still_operating
         description: '{{ doc("col__flag_still_operating") }}'
       - name: end_operation_date
@@ -1158,6 +1162,8 @@ models:
                 quote: false
       - name: satellite_program
         description: '{{ doc("col__satellite_program") }}'
+      - name: purpose_group
+        description: '{{ doc("col__purpose_group") }}'
       - name: satellite_program_family
         description: '{{ doc("col__satellite_program_family") }}'
       - name: mission_details_source

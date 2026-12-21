@@ -221,16 +221,19 @@ def add_grouping_mart(con, groupings: list[dict]) -> None:
                     [r[c] for c in cols])
 
 
-# The lifecycle mart (D-086), as the history_summary analysis reads it: one row per standard-catalogue object.
+# The lifecycle mart (D-086), as the history_summary and history_yearly analyses read it: one row per
+# standard-catalogue object.
 LIFECYCLE_COLS = ("jcat, sat_type_class, gcat_launch_date, orbit_end_kind, flag_earth_orbit, reentry_status_code, "
-                  "satellite_program_display_name, satellite_program_display_name_source")
+                  "satellite_program_display_name, satellite_program_display_name_source, first_separation_date, "
+                  "descent_date, owner_state_name, purpose_group, orbit_regime")
 
 
 def lifecycle_row(jcat, sat_type_class="P", launch=datetime(2020, 1, 29), end="in_orbit", earth=1, status=None,
-                  name=None, name_source=None):
+                  name=None, name_source=None, separation=None, descent=None, owner=None, purpose=None, regime=None):
     return dict(jcat=jcat, sat_type_class=sat_type_class, gcat_launch_date=launch, orbit_end_kind=end,
                 flag_earth_orbit=earth, reentry_status_code=status, satellite_program_display_name=name,
-                satellite_program_display_name_source=name_source)
+                satellite_program_display_name_source=name_source, first_separation_date=separation,
+                descent_date=descent, owner_state_name=owner, purpose_group=purpose, orbit_regime=regime)
 
 
 LIFECYCLE = [lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family")]
@@ -239,22 +242,52 @@ LIFECYCLE = [lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", 
 def add_lifecycle_mart(con, lifecycle: list[dict]) -> None:
     con.execute("""create table marts.fct__satellite_lifecycle (jcat varchar, sat_type_class varchar,
         gcat_launch_date timestamp, orbit_end_kind varchar, flag_earth_orbit integer, reentry_status_code varchar,
-        satellite_program_display_name varchar, satellite_program_display_name_source varchar)""")
+        satellite_program_display_name varchar, satellite_program_display_name_source varchar,
+        first_separation_date timestamp, descent_date timestamp, owner_state_name varchar, purpose_group varchar,
+        orbit_regime varchar)""")
     cols = [c.strip() for c in LIFECYCLE_COLS.split(",")]
     for r in lifecycle:
         con.execute(f"insert into marts.fct__satellite_lifecycle ({LIFECYCLE_COLS}) values ({', '.join('?' * len(cols))})",
                     [r[c] for c in cols])
 
 
+# The launch marts, as the history_yearly analysis reads them: launch events (one per payload of a launch) and sites.
+LAUNCH_COLS = "launch_tag, launch_datetime, launch_category, site_code, launch_vehicle_brand"
+SITES = [dict(site_code="TTMTR", site_display_name="Baikonur", site_location_country="Kazakhstan"),
+         dict(site_code="AFETR", site_display_name="Cape Canaveral", site_location_country="United States")]
+
+
+def launch_row(tag, when, category="O", site="AFETR", brand="Falcon"):
+    return dict(launch_tag=tag, launch_datetime=when, launch_category=category, site_code=site,
+                launch_vehicle_brand=brand)
+
+
+LAUNCHES = [launch_row("1998-067", datetime(1998, 11, 20), site="TTMTR", brand="Proton")]
+
+
+def add_launch_marts(con, launches: list[dict]) -> None:
+    con.execute("""create table marts.fct__launch_event (launch_tag varchar, launch_datetime timestamp,
+        launch_category varchar, site_code varchar, launch_vehicle_brand varchar)""")
+    con.execute("""create table marts.dim__launch_site (site_code varchar, site_display_name varchar,
+        site_location_country varchar)""")
+    for r in launches:
+        con.execute(f"insert into marts.fct__launch_event ({LAUNCH_COLS}) values (?, ?, ?, ?, ?)",
+                    [r[c.strip()] for c in LAUNCH_COLS.split(",")])
+    for r in SITES:
+        con.execute("insert into marts.dim__launch_site values (?, ?, ?)",
+                    [r["site_code"], r["site_display_name"], r["site_location_country"]])
+
+
 def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None,
              predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
-             lifecycle: list[dict] | None = LIFECYCLE) -> Path:
+             lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
     there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
     (a CelesTrak constellation and a manual system by default); None leaves the mart out. lifecycle: rows of the
     lifecycle fact (one object by default; history_summary also needs dim__reentry_status, a re-entry mart); None
-    leaves the mart out."""
+    leaves the mart out. launches: rows of the launch event fact, with the two sites above (one launch by default;
+    history_yearly reads them); None leaves both launch marts out."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -286,6 +319,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         add_grouping_mart(con, list(groupings))
     if lifecycle is not None:
         add_lifecycle_mart(con, list(lifecycle))
+    if launches is not None:
+        add_launch_marts(con, list(launches))
     con.close()
     return path
 
@@ -303,13 +338,13 @@ def run_export(tmp_path, monkeypatch):
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
-           lifecycle=LIFECYCLE):
+           lifecycle=LIFECYCLE, launches=LAUNCHES):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them.
         close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
         close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
-                      groupings, lifecycle)
+                      groupings, lifecycle, launches)
         monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
         if close_passes is not None:
             close_passes(db)
@@ -360,7 +395,10 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
     assert {f["file"]: f["rows"] for f in m["files"]} == {"last_data_update.csv": 2, "satcat_tle.csv": 1,
                                                           "objects.json.br": 1, "objects.json.gz": 1,
                                                           "object_detail.json.br": 1, "object_detail.json.gz": 1,
-                                                          "groupings.json.br": 2, "groupings.json.gz": 2}
+                                                          "groupings.json.br": 2, "groupings.json.gz": 2,
+                                                          # the ISS's year (1998): in orbit and entered, each for all
+                                                          # and for payloads; its launch for all, site, country, brand
+                                                          "history_yearly.json.br": 8, "history_yearly.json.gz": 8}
 
 
 def test_scope(run_export):
@@ -441,7 +479,7 @@ def test_analyses_follow_the_export_rules():
     assert set(export_app_csvs.load_analyses()) == {"satcat_tle.csv", "last_data_update.csv", "objects",
                                                     "object_detail", "reentries_recent", "reentry_summary",
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
-                                                    "history_summary"}
+                                                    "history_summary", "history_yearly"}
 
 
 def read_dataset(files, name="objects"):
@@ -607,7 +645,8 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 
 
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
-                                  "reentry_launch_cohorts", "reentry_predictions", "groupings", "history_summary"])
+                                  "reentry_launch_cohorts", "reentry_predictions", "groupings", "history_summary",
+                                  "history_yearly"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
     same names (the marts' own)."""
@@ -790,7 +829,8 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
     assert set(files) == {"satcat_tle.csv", "last_data_update.csv", "manifest.json", "objects.json.br",
                           "objects.json.gz", "object_detail.json.br", "object_detail.json.gz",
                           "reentry_predictions.json.br", "reentry_predictions.json.gz",   # the tracking unit's
-                          "groupings.json.br", "groupings.json.gz"}
+                          "groupings.json.br", "groupings.json.gz",
+                          "history_yearly.json.br", "history_yearly.json.gz"}   # reads no re-entry mart
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
         (name, "marts not built yet") for name in ["history_summary", *sorted(REENTRY_DATASETS)]]
@@ -815,7 +855,7 @@ def test_a_core_dataset_is_never_optional():
     """Only the feature datasets (re-entry history and forecasts, groupings) may be left out; objects and
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
-        *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary"}
+        *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -1163,11 +1203,13 @@ def test_history_summary_envelope_cites_gcat_credits_celestrak_and_the_enrichmen
     assert listed["history_summary.json.gz"]["schema"] == 1
 
 
-def test_without_the_lifecycle_mart_only_history_summary_is_left_out(run_export, capsys):
+def test_without_the_lifecycle_mart_only_the_history_datasets_are_left_out(run_export, capsys):
     files = run_export(*ISS, reentries=[reentry_row("S70001")], lifecycle=None)
     assert "history_summary.json.br" not in files and {"objects.json.br", "reentry_summary.json.br"} <= set(files)
+    assert "history_yearly.json.br" not in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
-    assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_summary", "marts not built yet")]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_summary", "marts not built yet"),
+                                                               ("history_yearly", "marts not built yet")]
     assert "history_summary left out (marts not built yet)" in capsys.readouterr().err
 
 
@@ -1184,3 +1226,100 @@ def test_an_end_kind_the_contract_does_not_know_leaves_only_history_summary_out(
 def test_the_history_summary_floor_is_set():
     """Four broad types, each with objects in orbit and objects that came down: fewer than 8 records means a break."""
     assert export_app_csvs.DATASETS["history_summary"]["min_records"] == 8
+
+
+# ---- history_yearly: yearly counts since 1957 from the lifecycle and launch marts (D-086, History "Over time")
+
+# One object per case; the expected counts below are worked out by hand from these rows. The last entry year is 2020,
+# so the years run 1957 to 2020.
+YEARLY_ROWS = [
+    lifecycle_row("S00002", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R",
+                  descent=datetime(1958, 1, 4), owner="USSR", purpose="Science", regime="LEO"),
+    lifecycle_row("S00001", "R", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R",
+                  descent=datetime(1957, 12, 1), owner="USSR"),
+    # Fengyun 1C debris: launched 1999 with its parent, made by the 2007 test, so it enters orbit in 2007
+    lifecycle_row("S29700", "D", launch=datetime(1999, 5, 10), separation=datetime(2007, 1, 11), owner="China"),
+    lifecycle_row("S45131", launch=datetime(2020, 2, 7), owner="United States", purpose="Communications",
+                  regime="LEO", name="Starlink", name_source="celestrak_program_majority"),
+    lifecycle_row("S24796", launch=datetime(1997, 5, 5), end="lost", earth=0, owner="United States"),   # no end date
+    lifecycle_row("S99002", launch=None, owner="Japan"),                        # no launch date: no year to count in
+    lifecycle_row("S99003", None, launch=datetime(2000, 1, 1)),                 # a spurious entry: left out
+]
+YEARLY_LAUNCHES = [
+    launch_row("1957-001", datetime(1957, 10, 4), site="TTMTR", brand="Sputnik"),
+    launch_row("2020-010", datetime(2020, 2, 7)),
+    launch_row("2020-010", datetime(2020, 2, 7)),                               # a second payload of the same launch
+    launch_row("2020-S01", datetime(2020, 3, 1), category="S"),                 # suborbital: not a launch to orbit
+]
+
+
+def yearly(files):
+    doc = read_dataset(files, "history_yearly")
+    return doc, {(r["measure"], r["breakdown"], r["group_name"], r["year"]): r["object_count"] for r in doc["records"]}
+
+
+def test_history_yearly_counts_objects_in_orbit_at_each_year_end(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    in_orbit = {y: d.get(("in_orbit_end_of_year", "all", "all", y), 0) for y in range(1957, 2021)}
+    # Sputnik 1 at the end of 1957 (it came down in 1958); the rocket stage came down in 1957; nothing from 1958 to
+    # 2006 (the lost payload has no end date, so no past year counts it); the debris from 2007; the Starlink in 2020
+    assert in_orbit[1957] == 1 and all(in_orbit[y] == 0 for y in range(1958, 2007))
+    assert all(in_orbit[y] == 1 for y in range(2007, 2020)) and in_orbit[2020] == 2
+    assert max(y for (_, _, _, y) in d) == 2020                                 # the latest entry year
+
+
+def test_history_yearly_dates_debris_from_its_separation_not_its_parents_launch(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert ("entered_orbit", "object_type", "D", 1999) not in d
+    assert d[("entered_orbit", "object_type", "D", 2007)] == 1
+    assert ("in_orbit_end_of_year", "object_type", "D", 2006) not in d
+    assert d[("in_orbit_end_of_year", "object_type", "D", 2007)] == 1
+
+
+def test_history_yearly_counts_entries_and_descents_by_year(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("entered_orbit", "all", "all", 1957)] == 2 and d[("entered_orbit", "all", "all", 1997)] == 1
+    assert d[("came_down", "all", "all", 1957)] == 1 and d[("came_down", "all", "all", 1958)] == 1
+    assert d[("came_down", "object_type", "R", 1957)] == 1
+    assert sum(v for (m, b, _, _), v in d.items() if m == "entered_orbit" and b == "all") == 5   # no date, spurious
+
+
+def test_history_yearly_breaks_payloads_down_by_owner_mission_orbit_and_constellation(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("in_orbit_end_of_year", "owner_state", "USSR", 1957)] == 1     # owner at launch
+    assert ("entered_orbit", "owner_state", "China", 2007) not in d          # debris: payload breakdowns only
+    assert d[("in_orbit_end_of_year", "purpose_group", "Communications", 2020)] == 1
+    assert d[("came_down", "orbit_regime", "LEO", 1958)] == 1
+    assert d[("in_orbit_end_of_year", "constellation", "Starlink", 2020)] == 1
+    assert not any(b == "owner_state" and g is None for (_, b, g, _) in d)
+
+
+def test_history_yearly_counts_orbital_launches_once_each(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("orbital_launches", "all", "all", 1957)] == 1
+    assert d[("orbital_launches", "all", "all", 2020)] == 1                  # two payloads, one launch; suborbital out
+    assert d[("orbital_launches", "launch_site", "Baikonur", 1957)] == 1
+    assert d[("orbital_launches", "launch_site_country", "United States", 2020)] == 1
+    assert d[("orbital_launches", "launch_vehicle_brand", "Falcon", 2020)] == 1
+
+
+def test_history_yearly_envelope_and_key(run_export):
+    doc, _ = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert doc["dataset"] == "history_yearly" and doc["schema"] == 1 and doc["count"] == len(doc["records"])
+    assert doc["key"] == ["measure", "breakdown", "group_name", "year"]
+    assert doc["attribution"] == ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                                  "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
+    assert doc["caution"] is None and doc["run_id"] == ENRICH_RUN
+    assert all(r["object_count"] > 0 for r in doc["records"])               # zero counts left out
+
+
+def test_without_the_launch_marts_only_history_yearly_is_left_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], launches=None)
+    assert "history_yearly.json.br" not in files and "history_summary.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_yearly", "marts not built yet")]
+
+
+def test_the_history_yearly_floor_is_set():
+    """Every year since 1957 has a launch, an object in orbit and an entry: fewer than 200 records means a break."""
+    assert export_app_csvs.DATASETS["history_yearly"]["min_records"] == 200

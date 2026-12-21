@@ -22,6 +22,7 @@ to the same envelope.
 | `reentry_predictions` | Feature | Space-Track's re-entry forecasts (TIP messages) for objects forecast in the last 10 days | Whole file | **Published** (plan 7.5, D-076); no page reads it yet |
 | `groupings` | Feature | Every constellation and satellite system: kind, definition and source where its publisher gives one, member and working counts (CelesTrak groups and the ad-hoc seed, D-047) | Whole file | **Published** (plan 3.14b); no page reads it yet (the filter popovers and Explore pages follow the look refresh, #164) |
 | `history_summary` | Feature | Every object catalogued since Sputnik 1, counted by kind of object and how its time in orbit ended (in orbit, lost, came down, other end), with launch date range and CelesTrak constellation counts (GCAT, D-086) | Whole file, with the home page | **Published** (D-086, home page History card); the app PR that reads it follows |
+| `history_yearly` | Feature | Yearly counts since 1957: objects in Earth orbit at each year end, entering orbit and coming down each year (by type; payloads by owner at launch, mission group, orbit category and CelesTrak constellation) and orbital launches (by site, site country, vehicle brand) (GCAT, D-086) | Whole file, with the History pages | **Published** (D-086, History "Over time" tabs); the app PR that reads it follows |
 | `zones` | Feature | Each time zone name with its principal place and coordinates (IANA Time Zone Database) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `places` | Feature | Cities and towns with country and population (Natural Earth's populated places) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `wmm` | Feature | The World Magnetic Model's coefficients (NOAA NCEI) | Whole file, with the Passes page | **Published** (plan 7.1, D-082 amended, D-083) |
@@ -341,6 +342,32 @@ catalogue); `sat_type_class` `P` (payloads launched); `orbit_end_kind` `came_dow
 | `object_count` | integer | no | Number of objects |
 | `first_launch_date`, `last_launch_date` | string | yes | Earliest and latest GCAT launch date (`%Y-%m-%d`, UTC) of the record's objects; null when none has one |
 | `constellation_object_counts` | list | no | `{celestrak_constellation_name, object_count}` for each CelesTrak constellation among the record's objects, sorted by name; `[]` when none. The name is the mart's `satellite_program_display_name` where it comes from CelesTrak (D-086 decisions 1 and 10), so a Starlink that has come down still counts as Starlink |
+
+## `history_yearly` (published, D-086)
+
+Yearly counts behind the History pages' Over time tabs, from the lifecycle mart `fct__satellite_lifecycle` and the
+launch marts `fct__launch_event` and `dim__launch_site`. Key `["measure", "breakdown", "group_name", "year"]`, schema 1,
+optional (rules above). Query: `analyses/app_export/app__history_yearly.sql`; contract:
+`app/contracts/history_yearly.schema.json`. `run_id` is the enrichment unit's run. Attribution as `history_summary`;
+`caution` is `null` (no Space-Track field). About 11,400 records on the 27 Nov 2026 GCAT files.
+
+**What counts.** An object enters orbit in its GCAT launch year, except debris and components with a GCAT separation
+date (`SDate`), which enter at the later of launch and separation: the Fengyun 1C test's debris counts from 2007, not
+from its parent's 1999 launch. It is in orbit at the end of a year from its entry year until the year before it came
+down, or to now when it is in Earth orbit (`flag_earth_orbit` 1). Objects whose time in orbit ended without a date
+(lost, or left Earth orbit) count in no past year; objects without a launch date (72 on 27 Nov 2026) count in no year.
+`all` and `object_type` cover every object; `owner_state` (owner at launch), `purpose_group`, `orbit_regime` and
+`constellation` cover payloads only. Objects with no group are left out of that breakdown only, so "others" is
+`all` minus the named groups. Zero counts are left out: a missing record means 0. `orbital_launches` counts GCAT
+launch-log launches to orbit (category `O`) once per `launch_tag`.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `measure` | string | no | `in_orbit_end_of_year`, `entered_orbit`, `came_down`, `orbital_launches` |
+| `breakdown` | string | no | `all`, `object_type`, `owner_state`, `purpose_group`, `orbit_regime`, `constellation`, `launch_site`, `launch_site_country`, `launch_vehicle_brand` |
+| `group_name` | string | no | `all`; `P`, `R`, `C`, `D`; or the mart's name (owner State, mission group, orbit band, CelesTrak constellation, site, site country, vehicle brand) |
+| `year` | integer | no | Calendar year, 1957 to the latest entry year |
+| `object_count` | integer | no | Objects counted (launches for `orbital_launches`); at least 1 |
 
 ## The reference datasets: `zones`, `places`, `wmm` (published, plan 7.1, D-082 amended 8 Dec 2026)
 

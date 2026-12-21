@@ -16,7 +16,7 @@ checked, and the file is written pre-compressed twice: <dataset>.json.br (Brotli
 Only when every file passes are the temp files renamed over the published ones (os.replace), followed by
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
-A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings and history_summary) never stops the files the tracker needs: when its
+A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary and history_yearly) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
@@ -27,7 +27,7 @@ and SHA-256.
 
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
-reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
+reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
 wmm.json.{br,gz}, close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), manifest.json.
 
@@ -129,6 +129,13 @@ DATASETS = {
     "history_summary": {"schema": 1, "key": ["sat_type_class", "orbit_end_kind", "flag_earth_orbit", "flag_attached"],
                         "min_records": 8, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
                         "optional": True},
+    # Yearly counts since 1957 (D-086, the History pages' Over time tabs): objects in orbit at each year end, objects
+    # that entered orbit and came down each year, by type and (payloads) by owner at launch, mission group, orbit
+    # category and CelesTrak constellation, and orbital launches by site, site country and vehicle brand. From the
+    # lifecycle and launch marts (enrichment unit); optional. About 11,000 records: fewer than 200 means a break.
+    "history_yearly": {"schema": 1, "key": ["measure", "breakdown", "group_name", "year"],
+                       "min_records": 200, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
+                       "optional": True},
 }
 
 
