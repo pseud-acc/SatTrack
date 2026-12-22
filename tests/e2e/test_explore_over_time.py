@@ -5,6 +5,7 @@ plain json, not the app's code), the arrow keys step through the years, the smal
 overlaps, there is no sideways scrolling, and every control does something. Headless Chromium only."""
 import gzip
 import json
+import re
 from collections import defaultdict
 
 import pytest
@@ -251,4 +252,107 @@ def test_every_control_in_the_pane_does_something(pg, base_url):
     pg.locator("#pane-countries-over details.x-how summary").click()
     expect(pg.locator("#pane-countries-over details.x-how p")).to_be_visible()
     expect(pg.locator("#pane-countries-over details.x-how p")).to_contain_text("USSR")
+    assert pg.errors == []
+
+
+# ---------------------------------------------------------------------------------------------------------- Missions
+# The same component on Missions (satellites by purpose group). The purpose "Other" is never named: it is in All others.
+MISSIONS = "/explore/missions"
+
+
+def purpose_counts(key):
+    """{year: {purpose: count}} and {year: total} for one measure, from the sample's records (plain json)."""
+    name, kinds = MEASURES[key]
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "history_yearly.json.gz").read_bytes()))
+    by, tot = defaultdict(lambda: defaultdict(int)), defaultdict(int)
+    for r in doc["records"]:
+        if r["measure"] == name and r["object_kind"] in kinds:
+            if r["breakdown"] == "purpose_group":
+                by[r["year"]][r["group_name"]] += r["object_count"]
+            elif r["breakdown"] == "all":
+                tot[r["year"]] += r["object_count"]
+    return by, tot
+
+
+def open_missions_over_time(page, base_url):
+    page.goto(base_url + MISSIONS + "?view=over-time", wait_until="domcontentloaded")
+    expect(page.locator("#pane-missions-over")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#pane-missions-over svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
+
+
+def test_missions_tab_is_present_and_switches(pg, base_url):
+    pg.goto(base_url + MISSIONS, wait_until="domcontentloaded")
+    now, over = pg.locator("#tab-missions-now"), pg.locator("#tab-missions-over")
+    expect(over).to_be_visible(timeout=TIMEOUT)
+    expect(pg.locator("#pane-missions-over")).to_be_hidden()
+    over.click()
+    expect(pg.locator("#pane-missions-over")).to_be_visible()
+    expect(pg.locator("#pane-missions-now")).to_be_hidden()
+    assert "view=over-time" in pg.url
+    expect(pg.locator("#pane-missions-over svg.x-ot-svg path.x-ot-band").first).to_be_attached()
+    expect(pg.locator("#pane-missions-over .x-ot-title span:visible")).to_have_text(
+        re.compile(r"^Communications satellites have been the largest group in orbit since \d{4}; science satellites were "))
+    expect(pg.locator("#pane-missions-over .x-ot-ab p")).to_contain_text("Communications satellites rose from")
+    no_sideways_scroll(pg)
+    now.click()
+    expect(pg.locator("#pane-missions-now")).to_be_visible()
+    assert "view=" not in pg.url
+    assert pg.errors == []
+
+
+def test_missions_chips_switch_and_the_card_matches_the_data(pg, base_url):
+    open_missions_over_time(pg, base_url)
+    up, launched = pg.locator("#ot-missions-up"), pg.locator("#ot-missions-launched")
+    title = pg.locator("#pane-missions-over .x-ot-title span:visible")
+    before_svg = pg.locator("svg.x-ot-svg").inner_html()
+    launched.click()
+    expect(launched).to_have_attribute("aria-pressed", "true")
+    expect(up).to_have_attribute("aria-pressed", "false")
+    expect(title).to_contain_text("Communications satellites have been the largest group launched every year since")
+    assert pg.locator("svg.x-ot-svg").inner_html() != before_svg
+    expect(pg.locator('.x-ot-key[data-m="launched"]')).to_be_visible()
+    expect(pg.locator('.x-ot-key[data-m="up"]')).to_be_hidden()
+    # the hover card for 1991: six purposes, All others (Weather, Human spaceflight, Other, no category) and the total
+    point_at_year(pg, 1991)
+    by, tot = purpose_counts("launched")
+    head, rows = card_rows(pg)
+    assert head.split(" ")[0] == "1991"
+    assert rows.pop("Total launched") == f"{tot[1991]:,}"
+    assert "Other" not in rows and len(rows) == 7
+    named = 0
+    for name, text in rows.items():
+        if name != "All others":
+            assert text == f"{by[1991].get(name, 0):,} · {pct(by[1991].get(name, 0), tot[1991])}", (name, text)
+            named += by[1991].get(name, 0)
+    assert rows["All others"] == f"{tot[1991] - named:,} · {pct(tot[1991] - named, tot[1991])}"
+    up.click()
+    expect(up).to_have_attribute("aria-pressed", "true")
+    expect(title).to_contain_text("largest group in orbit since")
+    no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+def test_missions_layout_and_every_control_does_something(pg, base_url):
+    open_missions_over_time(pg, base_url)
+    texts = pg.evaluate("""() => [...document.querySelectorAll('#pane-missions-over svg.x-ot-svg text')].map(t => {
+        const r = t.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height,
+        size: parseFloat(getComputedStyle(t).fontSize)}; })""")
+    assert texts and min(t["size"] for t in texts) >= 12 and overlaps(texts) is None
+    keys = [s.bounding_box() for s in pg.locator('#pane-missions-over .x-ot-key[data-m="up"] > span').all()]
+    assert len(keys) == 7 and overlaps(keys) is None
+    assert pg.locator('#pane-missions-over .x-ot-key[data-m="up"] svg.x-ot-ico').count() == 6   # purpose icons
+    assert len(pg.locator("#pane-missions-over .x-ot-sm:visible .x-ot-box").all()) == 6
+    controls = pg.evaluate("""() => [...document.querySelectorAll('#pane-missions-over button, #pane-missions-over a, '
+        + '#pane-missions-over summary, #pane-missions-over [tabindex]')].filter(e => e.getClientRects().length)
+        .map(e => e.id || e.className.baseVal || e.className || e.tagName)""")
+    assert sorted(set(controls)) == sorted({"ot-missions-up", "ot-missions-launched", "x-ot-svg", "x-ot-spark", "SUMMARY"}), controls
+    pg.locator("#pane-missions-over details.x-how summary").click()
+    expect(pg.locator("#pane-missions-over details.x-how p")).to_contain_text("Here that is weather and human spaceflight.")
+    box = pg.locator('#pane-missions-over .x-ot-sm[data-m="up"] .x-ot-box').filter(has_text="Science")
+    spark, cap = box.locator("svg.x-ot-spark"), box.locator(".x-ot-sc")
+    bb = spark.bounding_box()
+    (spark.tap if pg.width < 500 else spark.hover)(position={"x": 2, "y": bb["height"] / 2})
+    by, _ = purpose_counts("up")
+    expect(cap).to_have_text(f"1957: {by[1957].get('Science', 0):,}")
+    no_sideways_scroll(pg)
     assert pg.errors == []

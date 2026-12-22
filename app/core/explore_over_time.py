@@ -21,7 +21,8 @@ generated_at.
 Groups (pick_groups): the six largest in the latest year of the page's first measure, except that a group that led
 or came second at the end of any decade since 1960 takes the place of the smallest of them; one colour each from the
 tokens' categorical palette (--st-cat-1 to 6), the same group keeping its colour across measures. The rest are "All
-others" (--st-cat-other). Without the dataset, or if it cannot be read, a page has no Over time tab (explore_ui.page).
+others" (--st-cat-other), as are the groups a page folds (PageSpec.fold: a catch-all
+such as the purpose "Other", which would read as a twin of All others). Without the dataset, or if it cannot be read, a page has no Over time tab (explore_ui.page).
 """
 from __future__ import annotations
 
@@ -68,9 +69,10 @@ class PageSpec:
     label: Callable[[str], str] = lambda name: name                       # short name on the chart and key
     sentence_name: Callable[[str, bool], str] = lambda name, start: name   # a name as a sentence uses it
     figures: Callable[[dict, "PageSpec"], str] | None = None              # the pane's figures row
-    method: str = ""                                                      # "How this is counted"
+    method: str | Callable[[dict], str] = ""                              # "How this is counted" (or built -> text)
     credit: Callable[[str], bool] = lambda line: True                     # which attribution lines to show
     icons: dict = field(default_factory=dict)                             # group -> 24 px line icon path (optional)
+    fold: frozenset = frozenset()   # groups never named or counted as leaders: a catch-all such as "Other" (in All others)
 
 
 # ---------------------------------------------------------------------------------------------------------- data
@@ -191,7 +193,9 @@ def build(idx: dict | None, spec: PageSpec) -> dict | None:
     if not idx:
         return None
     years = idx["years"]
+    keep = lambda groups: {g: row for g, row in groups.items() if g not in spec.fold}
     first_groups, first_total = series(idx, spec.measures[0], spec.breakdown)
+    first_groups = keep(first_groups)
     if not first_groups or not any(first_total):
         return None
     named = pick_groups(first_groups, years)
@@ -199,6 +203,7 @@ def build(idx: dict | None, spec: PageSpec) -> dict | None:
            "as_of": idx["as_of"].isoformat() if idx.get("as_of") else None, "measures": []}
     for m in spec.measures:
         groups, total = series(idx, m, spec.breakdown)
+        groups = keep(groups)
         rows = [groups.get(g, [0] * len(years)) for g in named]
         others = [max(0, t - sum(r[i] for r in rows)) for i, t in enumerate(total)]
         i0 = next((i for i, t in enumerate(total) if t > 0), 0)
@@ -293,12 +298,13 @@ def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
         d = dt.date.fromisoformat(built["as_of"])
         src += f"{'. ' if src else ''}Published {d.day} {d.strftime('%B %Y')}"
     head = spec.figures(built, spec) if spec.figures else ""
+    method = spec.method(built) if callable(spec.method) else spec.method
     return (f'<div class="ot" id="ot-{spec.view}" data-ot="{esc(_payload(built))}">{head}'
             f'<section class="panel ot-sec" id="ot-{spec.view}-chart"><div class="ot-mrow"><h2 class="ot-title">{titles}</h2>'
             f'<div class="ot-chips" role="group" aria-label="Measure">{chips}</div></div>{caps}'
             f'<div class="ot-wrap"><svg class="ot-svg" role="img" tabindex="0" aria-label="The chart"></svg>'
             f'<div class="ot-tip" role="status" aria-live="polite" hidden></div></div>{keys}'
-            + (ui.how(spec.method) if spec.method else "") + "</section>"
+            + (ui.how(method) if method else "") + "</section>"
             f'<section class="panel ot-grow" id="ot-{spec.view}-grow"><div class="phead"><h2>{grow_t}</h2></div>{grow_c}{small}</section>'
             f'<p class="srcline">{src}.</p></div>')
 
@@ -384,3 +390,98 @@ def draw_countries(agg: dict) -> str:
 
 
 ui.OVER_TIME["countries"] = draw_countries
+
+
+# Missions (D-109): satellites by purpose group, SatTrack's nine broad purposes from GCAT's mission categories (D-088),
+# one per satellite (the first GCAT lists). "Other" (GCAT's support structures, deployers, re-entry vehicles and any
+# code the rule does not name) is folded into All others: a named "Other" beside "All others" would read as the same.
+MISSION_SATELLITES_IN_ORBIT = Measure(
+    key="up", chip="In orbit", measure="in_orbit_end_of_year", kinds=("payload_working", "payload_inactive"),
+    unit="satellites in orbit at the end of the year", total="Total in orbit", flow=False,
+    lead="{leader} have been the largest group in orbit since {since}",
+    lead_prev="{prev} were the largest {span}",
+    lead_always="{leader} have been the largest group in orbit every year since {since}",
+    grow_title="{names}; the other {count} have more in orbit now than ever",
+    grow_all_high="All {count} purposes shown have more satellites in orbit now than ever before")
+MISSION_SATELLITES_LAUNCHED = Measure(
+    key="launched", chip="Launched each year", measure="entered_orbit", kinds=("payload",),
+    unit="satellites launched each year", total="Total launched", flow=True,
+    lead="{leader} have been the largest group launched every year since {since}",
+    lead_prev="{prev} were the largest {span}",
+    lead_always="{leader} have been the largest group launched every year since {since}",
+    grow_title="{who} had the biggest year of any purpose in {year}: {n} launched")
+
+# The purposes' line icons, the same drawings as the Missions Now page (explore_render ICON) and the round 6 mock.
+MISSION_ICON = {
+    "Communications": ('<circle cx="9" cy="15" r="2"/><path d="M4.5 15a4.5 4.5 0 0 1 4.5-4.5M1.5 15A7.5 7.5 0 0 1 9 7.5M13 6l5 5'
+                       'M12 12l5.5-5.5a2 2 0 0 1 3 3L15 15"/>'),
+    "Earth observation": '<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-2.5h5L16 7"/>',
+    "Navigation": '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    "Technology": '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>',
+    "Defence": ('<path d="M12 21V11"/><circle cx="12" cy="9" r="2"/><path d="M7.5 13.5a6.5 6.5 0 0 1 0-9M16.5 4.5a6.5 6.5 0 0 1 0 9'
+                'M4.5 16a10.5 10.5 0 0 1 0-14M19.5 2a10.5 10.5 0 0 1 0 14"/>'),
+    "Weather": '<path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 18z"/>',
+    "Science": ('<circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" '
+                'transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>'),
+    "Human spaceflight": ICON["rocket"],
+}
+MISSION_NOUN = {"Human spaceflight": "crewed spacecraft and space stations"}
+
+
+def _mission_name(name: str, start: bool) -> str:
+    """A purpose as a sentence uses it: "communications satellites", "Earth observation satellites"."""
+    text = MISSION_NOUN.get(name) or f"{name if name.startswith('Earth') else name.lower()} satellites"
+    return ui.sentence(text) if start else text
+
+
+def _missions_figures(built: dict, spec: PageSpec) -> str:
+    """Satellites launched since 1957, satellites in orbit now, and the purpose whose share rose most from all
+    satellites ever launched to those in orbit now."""
+    up, launched = built["measures"][0], built["measures"][1]
+    ever_all, now_all = sum(launched["total"]), up["total"][-1]
+    ever = {g: sum(row) for g, row in launched["all_groups"].items()}
+    now = {g: row[-1] for g, row in up["all_groups"].items()}
+    text = ""
+    if ever_all and now_all:
+        rise = lambda g: now.get(g, 0) / now_all - ever.get(g, 0) / ever_all
+        top = max(set(ever) | set(now), key=lambda g: (rise(g), g), default=None)
+        if top and rise(top) > 0:
+            text = (f"{esc(spec.sentence_name(top, True))} rose from <b>{share(ever.get(top, 0), ever_all)}</b> of all satellites "
+                    f"ever launched to <b>{share(now.get(top, 0), now_all)}</b> of those in orbit now.")
+    return figures_row([(ICON["rocket"], "past", ui.n(ever_all), f"satellites launched since {built['years'][0]}"),
+                        (ICON["satellite"], "now", ui.n(now_all), "in orbit now, working or not")], text)
+
+
+def _missions_method(built: dict) -> str:
+    rest = sorted((g for g in built["measures"][0]["all_groups"] if g not in built["groups"]),
+                  key=lambda g: -max(built["measures"][0]["all_groups"][g]))
+    named = NUM_WORD.get(len(built["groups"]), str(len(built["groups"])))
+    held = f" Here that is {esc(ui.and_list([g.lower() if not g.startswith('Earth') else g for g in rest]))}." if rest else ""
+    return ("Satellites are payloads in GCAT, the catalogue J. McDowell keeps of everything launched since 1957, working or "
+            "not. SatTrack sorts GCAT's mission categories into nine broad purposes; a satellite with more than one category "
+            "counts once, under the first GCAT lists. In orbit counts each satellite at the end of every year from the year it "
+            "reached orbit until the year before it came down; Launched each year counts it once, in the year it reached orbit. "
+            f"The {named} purposes named are those with the most satellites in orbit in the latest year, except that a purpose "
+            "that had the most or second most at the end of any decade takes the place of the smallest; every other purpose is "
+            f"in All others.{held} So are payloads GCAT files under support structures, deployers, re-entry vehicles and "
+            "other odd jobs (SatTrack's group Other, kept out of the names so it is not confused with All others), and "
+            "satellites with no mission category on record. The Now tab lists GCAT's finer categories, and a satellite "
+            "with two jobs counts in both there.")
+
+
+MISSIONS = PageSpec(
+    view="missions", breakdown="purpose_group", measures=(MISSION_SATELLITES_IN_ORBIT, MISSION_SATELLITES_LAUNCHED),
+    sentence_name=_mission_name, figures=_missions_figures, method=_missions_method, credit=lambda line: "GCAT" in line,
+    icons=MISSION_ICON, fold=frozenset({"Other"}))
+
+
+def draw_missions(agg: dict) -> str:
+    idx = agg.get("history_yearly")
+    try:
+        return render(MISSIONS, build(idx, MISSIONS), idx)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError) as error:   # fail closed: no Over time tab
+        print(f" - Missions Over time not drawn ({type(error).__name__}: {error})")
+        return ""
+
+
+ui.OVER_TIME["missions"] = draw_missions

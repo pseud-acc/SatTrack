@@ -55,6 +55,23 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.16.0] - 2026-12-22
+
+Missions gets an Over time tab: what satellites have been for, year by year since 1957 (D-109).
+
+### Added
+
+- An "Over time" tab beside "Now" on the Missions page (also opened by the address `/explore/missions?view=over-time`),
+  drawn the same way as the Countries tab. It shows each year's share of satellites by purpose (SatTrack's broad
+  purposes from GCAT's mission categories, one per satellite): one coloured band, with its icon in the key, for the six
+  largest purposes (and any purpose that led at the end of a decade), the rest as All others. Two buttons switch between
+  satellites in orbit at each year end and satellites launched each year; the hover card, the arrow keys and the small
+  charts work as on Countries.
+- The titles and the figures row are worked out from the data when the page is drawn ("Communications satellites have
+  been the largest group in orbit since 1970; science satellites were the largest from 1957 to 1969"; "Communications
+  satellites rose from 65% of all satellites ever launched to 79% of those in orbit now"). "How this is counted" names
+  the purposes in All others. Figures from GCAT (J. McDowell, planet4589.org), credited on the page.
+
 ## [2.15.0] - 2026-12-22
 
 Countries gets an Over time tab: how ownership of the satellites in orbit has changed every year since 1957 (D-109).
