@@ -29,9 +29,9 @@ def test_the_tabs_lead_to_each_part(page, base_url):
     page.locator("#fx-to-numbers").click()
     expect(page).to_have_url(re.compile(r"/events/reentries$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
-    # leaving the globe page cancels what Cesium was still fetching (its worker chunks load lazily): not a failure of
-    # the app, as in test_selection.py's page-link test
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    # leaving the globe page cancels what Cesium was still fetching (its worker chunks load lazily): the page fixture
+    # skips those cancellations (conftest.watch_requests), anything else fails
+    assert page.errors == []
 
 
 def test_the_numbers_pages_links_open_both_events_pages(page, base_url):
@@ -58,7 +58,7 @@ def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_
     page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
     assert page.url == base_url + "/events/reentries"
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    assert page.errors == []
 
 
 def shown_object(page):

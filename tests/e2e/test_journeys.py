@@ -142,8 +142,8 @@ def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
     page.locator("#nav-tools").click()
     page.locator("#nav-passes").click()
     expect(page).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
-    # leaving the re-entered objects page can cut its globe's requests short: not a failure of the app
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    # leaving the re-entered objects page can cut its globe's requests short: skipped by conftest.watch_requests
+    assert page.errors == []
 
 
 def test_a_summary_link_opens_the_tracker_filtered(page, base_url):
