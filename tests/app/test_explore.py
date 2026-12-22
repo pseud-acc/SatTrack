@@ -851,3 +851,10 @@ def test_operators_page_strip_field_and_list(client, objects, kinds, details):
         count = int(html.unescape(tip).split("|")[1].split(" ")[0].replace(",", ""))
         assert dots.count("<i ") == max(1, round(count / 10))
     assert len(re.findall(r'class="x-ol-name"', text)) == min(12, len(ranked))
+
+
+def test_orbits_head_gives_the_figures_without_repeating_the_finding(client, objects, kinds):
+    """Owner, 22 Dec 2026: the sub-line is the figures only."""
+    sub = visible(re.search(r'<p class="x-finding"[^>]*>.*?<em>(.*?)</em>', fragment(client, "orbits")).group(1))
+    leo = int(((kinds == "w") & (objects["orbit_class"] == "LEO")).sum())
+    assert sub == f"{leo:,} of {int((kinds == 'w').sum()):,} working satellites."
