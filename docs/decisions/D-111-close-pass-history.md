@@ -1,6 +1,6 @@
 # D-111 Close-pass history: every prediction kept, the previous day re-screened with newer element sets
 
-**Status:** Proposed (owner's route chosen 22 Dec 2026: B; the design below is for review) · **Date:** 2026-12-22 · **PRs:** this draft PR (record only)
+**Status:** Proposed (owner's route chosen 22 Dec 2026: B; the design below is for review) · **Date:** 2026-12-22 · **PRs:** #223 (record only)
 **Component:** `pipeline/run_pipeline.py` stage 4a and a new re-screen stage after it, `pipeline/scripts/screen_close_passes.py`,
 warehouse schema `screen`, the `close_passes` dataset and its contract, new history files under `app/close_passes/`,
 `infra/state/sattrack_state.py` (publishing them), the app's data routes, Events > Close passes · **Tier:** full (hard to
