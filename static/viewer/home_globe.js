@@ -36,6 +36,7 @@ const SPIN = 0.00004;                      // radians per ms: about one turn eve
 const MOVE_S = 10;
 const REVEAL_FOV = 80, VIEW_FOV = 60;      // degrees across the wider side of the frame
 const REVEAL_DISTANCE = 3.5e7;             // m from the Earth's centre: the Earth about 21° across, a quarter of the frame
+const START_MARGIN = 1.4;                  // the opening starts at least this many times the turning view's distance
 const END_FIT = 0.6;                       // the turning view: the Earth's disc spans this share of the shorter half-side
 const DEG = Math.PI / 180;
 const RIM_SHADER = `
@@ -261,6 +262,15 @@ export async function mount(root, config, body = null) {
       return { direction: d, up: u };
     };
     const plan = revealPlan(C, unit(sunF), unit(moonF), frameWide(), 1 - Math.max(Math.abs(earthAt.x), Math.abs(earthAt.y)));
+    // a short, wide hero (540 px, owner's final mock, 22 Dec 2026) puts the turning view further out than the reveal's
+    // distance: start further out still (the same directions, the Earth smaller), so the opening always closes in
+    {
+      const w = holder.clientWidth || 1, h = holder.clientHeight || 1;
+      const rEnd = 6.371e6 / Math.sin(Math.atan(END_FIT * Math.tan(VIEW_FOV * DEG / 2) * Math.min(w, h) / Math.max(w, h)));
+      if (START_MARGIN * rEnd > REVEAL_DISTANCE) {
+        plan.position = C.Cartesian3.multiplyByScalar(plan.position, START_MARGIN * rEnd / REVEAL_DISTANCE, new C.Cartesian3());
+      }
+    }
     camera.frustum.fov = plan.fov;
     const revealFov = plan.fov / DEG;
     // the opening is north-up (the Sun, near the ecliptic, then lies roughly across the frame), as the whole move is

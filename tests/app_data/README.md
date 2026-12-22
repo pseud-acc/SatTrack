@@ -112,7 +112,11 @@ of the warehouse on the 27 Nov 2026 GCAT files (`fct__satellite_lifecycle` built
 `generated_at` set to that build time). That build has no `dim__reentry_status`, so a stand-in table carried its
 `flag_attached` rule (GCAT externality External or Internal: codes AR, AL, AR IN, AL IN). Sums: 71,881 objects,
 29,163 payloads, 35,860 came down to Earth (331 attached), 1,211 lost, 34,392 in Earth orbit, 13,052 Starlink payloads.
-GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation names: CelesTrak (Dr T.S. Kelso).
+Rebuilt 22 Dec 2026 the same way from the same build (every earlier field unchanged) to add
+`working_public_orbit_counts`, with that build's `fct__satellite_master` (7 Dec 2026, the GP feed): 17,099 working
+payloads in Earth orbit, 598 of them with no public orbit (553 United States, 12 Japan, 6 France, 6 Germany), over 94
+owner States; 1.7 kB Brotli. GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation names: CelesTrak (Dr T.S.
+Kelso); public orbits: USSPACECOM via Space-Track.org.
 
 `history_yearly.json.br`, `history_yearly.json.gz` (21 Dec 2026, History "Over time" tabs, D-086): the whole dataset
 (24,176 records), built by the export's own `build_dataset` (envelope, contract validation, compression) from a local
