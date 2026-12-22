@@ -55,6 +55,31 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.13.0] - 2026-12-22
+
+Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
+working satellites"), and a tab row ready for the Over time views (D-109). Space junk and Operators are rebuilt.
+
+### Added
+
+- A head on every Explore view page (Countries, Launches, Orbits, Missions, Constellations, Satellite systems,
+  Operators, Space junk, Re-entries in numbers): breadcrumb, title, one finding sentence with its figures, then the
+  tab row. "Now" is the only view for the moment; "Over time" appears page by page as it is built. The Data button
+  D-109 places at the end of the row stays hidden until the data workbench exists (owner, 22 Dec 2026).
+
+### Changed
+
+- Space junk is rebuilt: one strip of inactive satellites, rocket bodies and debris (each with its share of the
+  junk) replaces the three top figures and the three repeated cards; then three panels of counted squares, each
+  titled with its finding: junk by orbit band, the objects that left the most debris (names in normal case, "Fengyun
+  1C" not "FENGYUN 1C") and junk by owner (the eight largest and the rest). Every row shows its figures on hover and
+  every row with objects shows at least one square. The "Show space junk on the globe" button is gone; the band and
+  owner rows still open the globe filtered.
+- Operators is rebuilt: a strip of the four kinds of operator with their share of working satellites, a field of
+  working satellites (one dot per 10, a block for each of the nine largest operators and one for the rest, coloured by
+  kind of operator, figures on hover), then the twelve largest. The area chart and the separate kind-of-operator
+  tiles are gone, as they repeated the same figures.
+
 ## [2.12.0] - 2026-12-22
 
 Under the front page's globe, three cards now tell the story in numbers: History, Now and Next. Events has its own
