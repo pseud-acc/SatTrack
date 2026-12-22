@@ -477,13 +477,41 @@ def test_see_todays_events_opens_an_events_page(page, base_url):
 
 def test_explore_tab_rows_hold_no_dead_control(page, base_url):
     """D-109: on every Explore view page the tab row draws no control while it has nothing to switch to: Now is a label
-    until a page has Over time, and the Data button stays hidden until the data workbench ships (owner, 22 Dec 2026)."""
-    from test_journeys import EXPLORE_PAGES
+    until a page has Over time, and the Data button stays hidden until the data workbench ships (owner, 22 Dec 2026).
+    A page with Over time has exactly the two tabs, and each shows its own pane."""
+    from test_journeys import EXPLORE_PAGES, OVER_TIME_PAGES
     for path in EXPLORE_PAGES:
         page.goto(base_url + path, wait_until="domcontentloaded")
         expect(page.locator(".x-tabrow")).to_be_visible(timeout=CHANGE_TIMEOUT)
         controls = page.evaluate("""() => [...document.querySelectorAll('.x-tabrow a, .x-tabrow button, .x-tabrow [role=tab], .x-tabrow input')]
-            .filter(e => e.getBoundingClientRect().width > 0).map(e => e.className)""")
-        assert controls == [], (path, controls)
+            .filter(e => e.getBoundingClientRect().width > 0).map(e => e.id)""")
+        if path in OVER_TIME_PAGES:
+            view = path.rsplit("/", 1)[1]
+            assert controls == [f"tab-{view}-now", f"tab-{view}-over"], (path, controls)
+            for key, other in (("over", "now"), ("now", "over")):
+                page.locator(f"#tab-{view}-{key}").click()
+                expect(page.locator(f"#pane-{view}-{key}")).to_be_visible()
+                expect(page.locator(f"#pane-{view}-{other}")).to_be_hidden()
+        else:
+            assert controls == [], (path, controls)
         resources_quiet(page)   # leaving a page mid-request aborts it, which the page fixture counts
+    assert page.errors == []
+
+
+def test_explore_over_time_measure_chips_each_change_the_chart(page, base_url):
+    """D-109: every measure chip on an Over time tab redraws the chart with its own figures (its strip label and its
+    title); none is a dead control. Countries is the first page with the tab."""
+    page.goto(base_url + "/explore/countries?view=over-time", wait_until="domcontentloaded")
+    expect(page.locator("#pane-countries-over svg.x-ot-svg path").first).to_be_attached(timeout=CHANGE_TIMEOUT)
+    chips = page.locator("#pane-countries-over button.x-ot-chip")
+    assert chips.count() == 2
+    seen = set()
+    for i in reversed(range(chips.count())):
+        chips.nth(i).click()
+        expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
+        drawn = page.locator("svg.x-ot-svg").inner_html()
+        assert drawn not in seen
+        seen.add(drawn)
+        label = {"up": "Total in orbit, each year", "launched": "Total launched, each year"}[chips.nth(i).get_attribute("data-m")]
+        expect(page.locator("svg.x-ot-svg")).to_contain_text(label)
     assert page.errors == []

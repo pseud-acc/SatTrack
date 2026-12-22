@@ -1,0 +1,368 @@
+"""The Explore pages' Over time tab (D-109, History mock round 6, the owner's pick of 21 Dec 2026).
+
+One component for every page. A page describes itself with a PageSpec (which breakdown of the history_yearly dataset
+it shows, its measures, its words) and registers a draw function in explore_ui.OVER_TIME; this module does the rest:
+
+* index(doc): the history_yearly document (#209; docs/app-data-contract.md) as {(measure, breakdown, group, kind):
+  {year: count}}, read once at start-up (app/core/state.py draw_explore puts it in agg["history_yearly"]).
+* build(idx, spec): the figures one page shows. For each measure: one series per year for each named group, an
+  "All others" series (the dataset's "all" total minus the named groups: an object with no group is in the total but
+  in no group), the yearly totals, the peak and the latest year, and the finding sentences, all from the data.
+* render(spec, built): the pane's HTML. The drawing (stacked yearly shares, the labelled totals strip, the hover card,
+  the small charts) is done in the browser by assets/09_explore_over_time.js from the figures in the pane's data-ot
+  attribute, so the SVG text keeps its size on a phone; the titles, captions, key and figures are drawn here.
+
+The round 6 look: every real year is drawn (straight joins, no smoothing, no decade bands), dashed decade lines, the
+labels on the right with share and count, the totals strip marking the peak and the latest year, measure chips above
+the chart, one hover card per year (pointer, tap, or focus and the arrow keys), and boxed small charts per group. The
+latest year is a part year when the data was published during it: it reads "2026 (to 21 Dec)", from the dataset's own
+generated_at.
+
+Groups (pick_groups): the six largest in the latest year of the page's first measure, except that a group that led
+or came second at the end of any decade since 1960 takes the place of the smallest of them; one colour each from the
+tokens' categorical palette (--st-cat-1 to 6), the same group keeping its colour across measures. The rest are "All
+others" (--st-cat-other). Without the dataset, or if it cannot be read, a page has no Over time tab (explore_ui.page).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import html
+import json
+from dataclasses import dataclass, field
+from typing import Callable
+
+from app.core import explore_ui as ui
+
+esc = html.escape
+OTHERS = "All others"
+FIRST_YEAR = 1957
+GROUPS = 6   # one per categorical colour (--st-cat-1 to --st-cat-6)
+NUM_WORD = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+
+
+@dataclass(frozen=True)
+class Measure:
+    """One chip: which records it sums and the words it uses. Templates take {leader} {since} {prev} {span} (the
+    lead), {names} {count} (the small charts' peaks), {who} {n} {year} (a flow's record year)."""
+    key: str
+    chip: str
+    measure: str
+    kinds: tuple[str, ...]
+    unit: str            # "satellites in orbit at the end of the year"
+    total: str           # "Total in orbit": the strip's label and the hover card's last row
+    flow: bool           # True: counted within each year (launched); False: a level at each year end (in orbit)
+    lead: str            # "{leader} has had the most satellites in orbit since {since}"
+    lead_prev: str       # "{prev} had the most {span}" (span: "from 1976 to 2006" or "in 1957")
+    lead_always: str     # "{leader} has had the most satellites in orbit every year since {since}"
+    grow_title: str      # small charts: "{names}; the other {count} ..." (stock; names "the USSR peaked at 1,170 in 1991")
+                         #               "{who} launched {n} satellites in {year}, the most by any owner in one year" (flow)
+    grow_all_high: str = ""   # stock only: every group is at its highest now
+    noun_now: str = "now"     # the strip's latest label for a level ("20,389 now")
+
+
+@dataclass(frozen=True)
+class PageSpec:
+    view: str
+    breakdown: str
+    measures: tuple[Measure, ...]
+    label: Callable[[str], str] = lambda name: name                       # short name on the chart and key
+    sentence_name: Callable[[str, bool], str] = lambda name, start: name   # a name as a sentence uses it
+    figures: Callable[[dict, "PageSpec"], str] | None = None              # the pane's figures row
+    method: str = ""                                                      # "How this is counted"
+    credit: Callable[[str], bool] = lambda line: True                     # which attribution lines to show
+    icons: dict = field(default_factory=dict)                             # group -> 24 px line icon path (optional)
+
+
+# ---------------------------------------------------------------------------------------------------------- data
+def index(doc) -> dict | None:
+    """The history_yearly document as cells, or None when it is missing, unreadable or empty."""
+    if not isinstance(doc, dict) or doc.get("dataset") != "history_yearly" or not isinstance(doc.get("records"), list):
+        return None
+    cells: dict = {}
+    for r in doc["records"]:
+        cells.setdefault((r["measure"], r["breakdown"], r["group_name"], r["object_kind"]), {})[int(r["year"])] = int(r["object_count"])
+    if not cells:
+        return None
+    last = max(y for got in cells.values() for y in got)
+    as_of = None
+    try:
+        as_of = dt.datetime.fromisoformat(str(doc.get("generated_at"))[:19]).date()
+    except ValueError:
+        pass
+    return {"cells": cells, "years": list(range(FIRST_YEAR, last + 1)), "as_of": as_of,
+            "attribution": [line for line in doc.get("attribution") or [] if isinstance(line, str)]}
+
+
+def part_year(idx: dict) -> str:
+    """'(to 21 Dec)' when the data was published during its latest year, else ''."""
+    as_of, last = idx.get("as_of"), idx["years"][-1]
+    return f"(to {as_of.day} {as_of.strftime('%b')})" if as_of and as_of.year == last else ""
+
+
+def series(idx: dict, m: Measure, breakdown: str) -> tuple[dict[str, list[int]], list[int]]:
+    """({group: [count per year]}, [total per year]) for one measure: the groups of the breakdown and the dataset's
+    own total (breakdown 'all'). A missing record is 0 (the dataset leaves zero counts out)."""
+    years, cells = idx["years"], idx["cells"]
+    groups: dict[str, list[int]] = {}
+    for (meas, b, g, k), got in cells.items():
+        if meas == m.measure and b == breakdown and k in m.kinds:
+            row = groups.setdefault(g, [0] * len(years))
+            for i, y in enumerate(years):
+                row[i] += got.get(y, 0)
+    total = [sum(cells.get((m.measure, "all", "all", k), {}).get(y, 0) for k in m.kinds) for y in years]
+    return groups, total
+
+
+def decade_ends(years: list[int]) -> list[int]:
+    return [y for y in range(1960, years[-1] + 1, 10) if y in years] + ([years[-1]] if years[-1] % 10 else [])
+
+
+def pick_groups(groups: dict[str, list[int]], years: list[int], k: int = GROUPS) -> list[str]:
+    """The groups a page names: the k largest in the latest year, except that a group that led or came second at the
+    end of a decade (or in the latest year) takes the place of the smallest of them. Ordered largest first in the
+    latest year; ties by name. Deterministic."""
+    latest = lambda g: (-groups[g][-1], g)
+    leaders = set()
+    for y in decade_ends(years):
+        i = years.index(y)
+        ranked = sorted((g for g in groups if groups[g][i] > 0), key=lambda g: (-groups[g][i], g))
+        leaders.update(ranked[:2])
+    chosen = sorted(leaders, key=latest)[:k]
+    for g in sorted(groups, key=latest):
+        if len(chosen) >= k:
+            break
+        if g not in chosen and groups[g][-1] > 0:
+            chosen.append(g)
+    return sorted(chosen, key=latest)
+
+
+def leader_runs(groups: dict[str, list[int]], years: list[int]) -> list[tuple[str, int, int]]:
+    """[(group, first year, last year)] of who had the largest count, year by year (ties by name), over the years with
+    any count."""
+    runs: list[tuple[str, int, int]] = []
+    for i, y in enumerate(years):
+        top = min((g for g in groups if groups[g][i] > 0), key=lambda g: (-groups[g][i], g), default=None)
+        if top is None:
+            continue
+        if runs and runs[-1][0] == top and runs[-1][2] == years[i - 1]:
+            runs[-1] = (top, runs[-1][1], y)
+        else:
+            runs.append((top, y, y))
+    return runs
+
+
+def _span(a: int, b: int) -> str:
+    return f"in {a}" if a == b else f"from {a} to {b}"
+
+
+def lead_finding(spec: PageSpec, m: Measure, groups: dict[str, list[int]], years: list[int]) -> str:
+    runs = leader_runs(groups, years)
+    if not runs:
+        return ""
+    leader, since, _ = runs[-1]
+    if len(runs) == 1:
+        return ui.sentence(m.lead_always.format(leader=spec.sentence_name(leader, True), since=since))
+    prev, a, b = runs[-2]
+    return ui.sentence(m.lead.format(leader=spec.sentence_name(leader, True), since=since)
+                       + "; " + m.lead_prev.format(prev=spec.sentence_name(prev, False), span=_span(a, b)))
+
+
+def grow_finding(spec: PageSpec, m: Measure, named: list[str], groups: dict[str, list[int]], years: list[int]) -> str:
+    if m.flow:   # the largest count any group had in one year
+        who, i = max(((g, i) for g in groups for i in range(len(years))), key=lambda gi: (groups[gi[0]][gi[1]], -gi[1], gi[0]))
+        return ui.sentence(m.grow_title.format(who=spec.sentence_name(who, True), n=ui.n(groups[who][i]), year=years[i]))
+    peaked = [g for g in named if max(groups[g]) > groups[g][-1]]
+    if not peaked:
+        return ui.sentence(m.grow_all_high.format(count=NUM_WORD.get(len(named), str(len(named)))))
+    peak_of = lambda g: (ui.n(max(groups[g])), years[groups[g].index(max(groups[g]))])
+    if len(peaked) == 1:   # "the USSR peaked at 1,170 in 1991"
+        names = "{} peaked at {} in {}".format(spec.sentence_name(peaked[0], False), *peak_of(peaked[0]))
+    else:                  # "the USSR (1,170 in 1991) and Russia (900 in 2000) peaked earlier"
+        names = ui.and_list(["{} ({} in {})".format(spec.sentence_name(g, False), *peak_of(g)) for g in peaked]) + " peaked earlier"
+    rest = len(named) - len(peaked)
+    text = m.grow_title.format(names=names, count=NUM_WORD.get(rest, str(rest)))
+    if not rest:
+        text = text.split(";")[0]
+    return ui.sentence(text)
+
+
+def build(idx: dict | None, spec: PageSpec) -> dict | None:
+    """Everything one page's Over time pane shows, or None when the data cannot give it."""
+    if not idx:
+        return None
+    years = idx["years"]
+    first_groups, first_total = series(idx, spec.measures[0], spec.breakdown)
+    if not first_groups or not any(first_total):
+        return None
+    named = pick_groups(first_groups, years)
+    out = {"years": years, "part": part_year(idx), "groups": named, "labels": [spec.label(g) for g in named],
+           "as_of": idx["as_of"].isoformat() if idx.get("as_of") else None, "measures": []}
+    for m in spec.measures:
+        groups, total = series(idx, m, spec.breakdown)
+        rows = [groups.get(g, [0] * len(years)) for g in named]
+        others = [max(0, t - sum(r[i] for r in rows)) for i, t in enumerate(total)]
+        i0 = next((i for i, t in enumerate(total) if t > 0), 0)
+        peak = max(range(len(years)), key=lambda i: (total[i], i))
+        out["measures"].append({
+            "key": m.key, "chip": m.chip, "unit": m.unit, "total_label": m.total, "flow": m.flow, "now": m.noun_now,
+            "series": rows + ([others] if any(others) else []), "others": any(others), "total": total, "i0": i0,
+            "peak": {"year": years[peak], "count": total[peak]}, "latest": {"year": years[-1], "count": total[-1]},
+            "title": lead_finding(spec, m, groups, years), "grow_title": grow_finding(spec, m, named, groups, years),
+            "all_groups": groups})
+    return out
+
+
+def share(part: int, whole: int) -> str:
+    if not whole:
+        return "0%"
+    x = part / whole
+    return "<1%" if 0 < x < 0.005 else f"{round(100 * x)}%"
+
+
+# ---------------------------------------------------------------------------------------------------------- HTML
+def _payload(built: dict) -> str:
+    """The figures the browser draws from (no all_groups: the drawing needs the named groups only)."""
+    keep = ("key", "chip", "unit", "total_label", "flow", "now", "series", "others", "total", "i0", "peak", "latest")
+    return json.dumps({"years": built["years"], "part": built["part"], "labels": built["labels"] + [OTHERS],
+                       "measures": [{k: m[k] for k in keep} for m in built["measures"]]}, separators=(",", ":"))
+
+
+def _colour(i: int, others: bool) -> str:
+    return "ot-co" if others else f"ot-c{i + 1}"
+
+
+def _key(built: dict, m: dict, spec: PageSpec) -> str:
+    last = len(built["years"]) - 1
+    tot = m["total"][last]
+    names = built["labels"] + ([OTHERS] if m["others"] else [])
+    out = []
+    for i, (label, row) in enumerate(zip(names, m["series"])):
+        is_other = m["others"] and i == len(m["series"]) - 1
+        group = None if is_other else built["groups"][i]
+        icon = spec.icons.get(group) if group else None
+        mark = (f'<svg class="ico ot-ico {_colour(i, is_other)}" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>' if icon
+                else f'<i class="ot-sw {_colour(i, is_other)}"></i>')
+        out.append(f'<span>{mark}{esc(label)} <b>{ui.n(row[last])}</b> {share(row[last], tot)}</span>')
+    return "".join(out)
+
+
+def _small(built: dict, m: dict, spec: PageSpec) -> str:
+    years, last = built["years"], built["years"][-1]
+    out = []
+    for i, (group, label) in enumerate(zip(built["groups"], built["labels"])):
+        row = m["series"][i]
+        top = max(row)
+        top_year = years[row.index(top)] if top else last
+        now = row[-1]
+        so_far = f"so far in {last}" if built["part"] else f"in {last}"
+        if top_year == last or top == now:
+            cap = f"highest: {ui.n(now)} {so_far}" if m["flow"] else f"highest {m['now']}: {ui.n(now)}"
+        else:
+            cap = f"peak {ui.n(top)} in {top_year}; {ui.n(now)} " + (so_far if m["flow"] else m["now"])
+        icon = spec.icons.get(group)
+        mark = f'<svg class="ico ot-ico {_colour(i, False)}" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>' if icon else ""
+        out.append(f'<div class="ot-box"><strong>{mark}{esc(label)}</strong>'
+                   f'<svg class="ot-spark" data-g="{i}" tabindex="0" role="img" aria-label="{esc(label)}: {esc(cap)}"></svg>'
+                   f'<span class="ot-sc">{esc(cap)}</span></div>')
+    return "".join(out)
+
+
+def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
+    """The Over time pane's HTML (unprefixed class names; explore_render prefixes them), or '' without figures."""
+    if not built:
+        return ""
+    years = built["years"]
+    span = f"{years[0]}–{years[-1]}"
+    ms = built["measures"]
+    hide = lambda j: "" if j == 0 else " hidden"
+    chips = "".join(f'<button type="button" class="ot-chip" data-m="{m["key"]}" id="ot-{spec.view}-{m["key"]}" '
+                    f'aria-pressed="{"true" if j == 0 else "false"}">{esc(m["chip"])}</button>' for j, m in enumerate(ms))
+    titles = "".join(f'<span data-m="{m["key"]}"{hide(j)}>{esc(m["title"])}</span>' for j, m in enumerate(ms))
+    part_note = f"; {years[-1]} runs to {built['part'][4:-1]}" if built["part"] else ""
+    caps = "".join(f'<p class="cap ot-cap" data-m="{m["key"]}"{hide(j)}>Each year’s share of {esc(m["unit"])}, {span}: '
+                   f'the real figure for every year, joined by straight lines{esc(part_note)}. The strip underneath is the '
+                   f'total. Point at or tap any year, or focus the chart and use the arrow keys.</p>' for j, m in enumerate(ms))
+    keys = "".join(f'<div class="ot-key" data-m="{m["key"]}"{hide(j)}>{_key(built, m, spec)}</div>' for j, m in enumerate(ms))
+    grow_t = "".join(f'<span data-m="{m["key"]}"{hide(j)}>{esc(m["grow_title"])}</span>' for j, m in enumerate(ms))
+    grow_c = "".join(f'<p class="cap ot-cap" data-m="{m["key"]}"{hide(j)}>{esc(ui.sentence(m["unit"]))}, {span}, each on its own '
+                     f'scale. Dashed lines mark each decade; point at or tap a chart for any year.</p>' for j, m in enumerate(ms))
+    small = "".join(f'<div class="ot-sm" data-m="{m["key"]}"{hide(j)}>{_small(built, m, spec)}</div>' for j, m in enumerate(ms))
+    credits = [line for line in ((idx or {}).get("attribution") or []) if spec.credit(line)]
+    src = "; ".join(esc(line) for line in credits)
+    if built["as_of"]:
+        d = dt.date.fromisoformat(built["as_of"])
+        src += f"{'. ' if src else ''}Published {d.day} {d.strftime('%B %Y')}"
+    head = spec.figures(built, spec) if spec.figures else ""
+    return (f'<div class="ot" id="ot-{spec.view}" data-ot="{esc(_payload(built))}">{head}'
+            f'<section class="panel ot-sec" id="ot-{spec.view}-chart"><div class="ot-mrow"><h2 class="ot-title">{titles}</h2>'
+            f'<div class="ot-chips" role="group" aria-label="Measure">{chips}</div></div>{caps}'
+            f'<div class="ot-wrap"><svg class="ot-svg" role="img" tabindex="0" aria-label="The chart"></svg>'
+            f'<div class="ot-tip" role="status" aria-live="polite" hidden></div></div>{keys}'
+            + (ui.how(spec.method) if spec.method else "") + "</section>"
+            f'<section class="panel ot-grow" id="ot-{spec.view}-grow"><div class="phead"><h2>{grow_t}</h2></div>{grow_c}{small}</section>'
+            f'<p class="srcline">{src}.</p></div>')
+
+
+# ---------------------------------------------------------------------------------------------------------- pages
+SATELLITES_IN_ORBIT = Measure(
+    key="up", chip="In orbit", measure="in_orbit_end_of_year", kinds=("payload_working", "payload_inactive"),
+    unit="satellites in orbit at the end of the year", total="Total in orbit", flow=False,
+    lead="{leader} has had the most satellites in orbit since {since}",
+    lead_prev="{prev} had the most {span}",
+    lead_always="{leader} has had the most satellites in orbit every year since {since}",
+    grow_title="{names}; the other {count} have more in orbit now than ever",
+    grow_all_high="All {count} have more satellites in orbit now than ever before")
+SATELLITES_LAUNCHED = Measure(
+    key="launched", chip="Launched each year", measure="entered_orbit", kinds=("payload",),
+    unit="satellites launched each year", total="Total launched", flow=True,
+    lead="{leader} has launched the most satellites every year since {since}",
+    lead_prev="{prev} launched the most {span}",
+    lead_always="{leader} has launched the most satellites every year since {since}",
+    grow_title="{who} launched {n} satellites in {year}, the most by any owner in one year")
+
+
+def _owner_short(name: str) -> str:
+    return ui.OWNER_SHORT.get(name, name)
+
+
+def _countries_figures(built: dict, spec: PageSpec) -> str:
+    """Owners ever, owners with a satellite up now, and the owner whose share fell most from all satellites ever
+    launched to those in orbit now."""
+    up, launched = built["measures"][0], built["measures"][1]
+    ever = {g: sum(row) for g, row in launched["all_groups"].items() if sum(row) > 0}
+    now = {g: row[-1] for g, row in up["all_groups"].items() if row[-1] > 0}
+    ever_all, now_all = sum(launched["total"]), up["total"][-1]
+    owners = len(set(ever) | {g for g, row in up["all_groups"].items() if any(row)})
+    drop = max(ever, key=lambda g: (ever[g] / ever_all - now.get(g, 0) / now_all, g), default=None) if ever_all and now_all else None
+    text = ""
+    if drop and ever[drop] / ever_all > now.get(drop, 0) / now_all:
+        text = (f"{esc(spec.sentence_name(drop, True))} accounts for <b>{esc(ui.share_of(ever[drop], ever_all, 'satellites ever launched'))}</b>, "
+                f"but <b>{share(now.get(drop, 0), now_all)}</b> of those in orbit now.")
+    return (f'<div class="ot-ab"><div><i class="ot-past"></i><b>{ui.n(owners)}</b><span>countries and organisations have owned '
+            f'a satellite since {built["years"][0]}</span></div><div><i class="ot-now"></i><b>{ui.n(len(now))}</b><span>have '
+            f'one in orbit now</span></div>{f"<p>{text}</p>" if text else ""}</div>')
+
+
+COUNTRIES = PageSpec(
+    view="countries", breakdown="owner_state", measures=(SATELLITES_IN_ORBIT, SATELLITES_LAUNCHED),
+    label=_owner_short, sentence_name=lambda name, start: ui.owner_label(name, start), figures=_countries_figures,
+    credit=lambda line: "GCAT" in line,
+    method=("Satellites are payloads in GCAT, the catalogue J. McDowell keeps of everything launched since 1957, working "
+            "or not. Each is counted under its owner when it was launched, so satellites launched for the Soviet Union stay "
+            "under the USSR and Russia's count starts in 1991. In orbit counts each satellite at the end of every year from "
+            "the year it reached orbit until the year before it came down; Launched each year counts it once, in the year "
+            "it reached orbit. The six owners named are the six with the most satellites in orbit in the latest year, except "
+            "that an owner that had the most or second most at the end of any decade takes the place of the smallest; every "
+            "other owner, and satellites with no owner on record, are in All others."))
+
+
+def draw_countries(agg: dict) -> str:
+    idx = agg.get("history_yearly")
+    try:
+        return render(COUNTRIES, build(idx, COUNTRIES), idx)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError) as error:   # fail closed: no Over time tab
+        print(f" - Countries Over time not drawn ({type(error).__name__}: {error})")
+        return ""
+
+
+ui.OVER_TIME["countries"] = draw_countries

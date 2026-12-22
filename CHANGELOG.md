@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.15.0] - 2026-12-22
+
+Countries gets an Over time tab: how ownership of the satellites in orbit has changed every year since 1957 (D-109).
+
+### Added
+
+- An "Over time" tab beside "Now" on the Countries page (also opened by the address `/explore/countries?view=over-time`).
+  It shows each year's share of satellites by owner at launch, so satellites launched for the Soviet Union stay under
+  the USSR: one coloured band per owner for the six largest (and any owner that led at the end of a decade), the rest
+  as All others, drawn from the real figure for every year with straight joins and faint dashed lines at each decade.
+  Labels on the right give each owner's share and count; a strip underneath shows the total each year, with its peak
+  and the latest year. Two buttons switch between satellites in orbit at each year end and satellites launched each
+  year. Point at, tap or use the arrow keys on the chart for any year's card: every owner's count and share and that
+  year's total. Small charts show how each owner grew, each on its own scale; point at one for any year's figure.
+- The titles state what the figures show, worked out from the data when the page is drawn ("The United States has had
+  the most satellites in orbit since 2007; the USSR had the most from 1976 to 2006"). The latest year is marked as a
+  part year with the date the data runs to. Figures from GCAT (J. McDowell, planet4589.org), credited on the page.
+
 ## [2.12.0] - 2026-12-22
 
 Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
