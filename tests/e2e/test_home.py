@@ -536,14 +536,15 @@ def test_the_cards_keep_their_set_heights_at_every_width(request, browser, serve
         pg.goto(url + "/", wait_until="domcontentloaded")
         expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
-        heights = set()
+        heights = {True: set(), False: set()}   # the narrowest cards (phones, 1000-1099 px) keep taller rows for a wrapped name
         for width in WIDTHS:
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
             cards = check_cards(pg.evaluate(CARDS), width, rows_in_next)
-            heights.add(round(cards[0]["height"]))
-        # the set heights hold at every width: the cards are the same height on a phone as on a laptop
-        assert max(heights) - min(heights) <= 1, heights
+            heights[width <= 520 or 1000 <= width <= 1099].add(round(cards[0]["height"]))
+        # the set heights hold across each band: one card height where rows are 62 px, one where they are 80 px
+        for band in heights.values():
+            assert max(band) - min(band) <= 1, heights
     finally:
         context.close()
 
@@ -559,12 +560,12 @@ def test_the_worst_case_fits_at_every_width(browser, worst_case_url):
         pg.goto(worst_case_url + "/", wait_until="domcontentloaded")
         expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
-        heights = set()
+        heights = {True: set(), False: set()}   # 80 px rows where cards are narrowest, 62 px elsewhere
         for width in WIDTHS:
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
             cards = check_cards(pg.evaluate(CARDS), width, 3)
-            heights.add(round(cards[0]["height"]))
+            heights[width <= 520 or 1000 <= width <= 1099].add(round(cards[0]["height"]))
             rows = {r["id"]: r for c in cards for r in c["rows"]}
             down = rows["home-story-next-0"]
             assert down["name"] == WORST_NAME and down["nameLines"] == 1, (width, down)
@@ -572,6 +573,7 @@ def test_the_worst_case_fits_at_every_width(browser, worst_case_url):
             assert rows["home-story-next-1"]["text"].startswith("12.3 km"), (width, rows["home-story-next-1"])
             assert [rows[f"home-story-{k}-0"]["text"].split("\n")[0] for k in ("history", "now")] == ["100,000"] * 2, rows
             assert len([r for r in rows if r.startswith("home-story-now-")]) == 3, rows
-        assert max(heights) - min(heights) <= 1, heights
+        for band in heights.values():
+            assert max(band) - min(band) <= 1, heights
     finally:
         context.close()
