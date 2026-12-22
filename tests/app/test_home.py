@@ -157,13 +157,16 @@ def card(callbacks, key):
 
 
 def smalls(c):
-    """[(figure, words, href)] of a card's small figures, in order."""
-    row = next(n for n in walk(c) if "st-fp-smalls" in (n.get("props", {}).get("className") or ""))
+    """[(figure, words, href)] of a card's small figures (its rows), in order; a stacked row's words are its time then
+    the words under it ("18:04 UTC next down: NAME")."""
+    block = next(n for n in walk(c) if (n.get("props", {}).get("className") or "") == "st-fp-rows")
     out = []
-    for a in walk(row):
+    for a in walk(block):
         if a.get("type") == "A":
             kids = a["props"]["children"]
-            out.append((text(kids[1]), prose(kids[2]), a["props"]["href"]))
+            assert a["props"]["className"] in ("st-fp-row", "st-fp-row st-fp-row-stack"), a["props"]["className"]
+            assert kids[-1]["props"]["className"] == "st-fp-rwords"
+            out.append((text(kids[1]), " ".join(prose(k) for k in kids[2:]), a["props"]["href"]))
     return out
 
 
@@ -184,7 +187,8 @@ def test_three_cards_in_story_order_and_nothing_else_below_but_the_credits(callb
     assert [n["props"]["id"] for n in top] == ["home-hero", "home-story", "home-sources"]
     for gone in ("home-kinds", "home-ways", "home-now", "home-auds"):
         assert gone not in ids(home), gone
-    assert not [n for n in walk(home) if "st-fp-tile" in (n.get("props", {}).get("className") or "")]
+    # no tiles: every small figure is a full-width row (owner's pick B, 22 Dec 2026)
+    assert not [n for n in walk(home) if re.search(r"st-fp-(tile|small|span)", n.get("props", {}).get("className") or "")]
 
 
 def test_each_card_has_its_tense_picture_one_big_figure_and_one_button(callbacks):
@@ -244,29 +248,47 @@ def expected_when(t, at):
     return f"{t.day} {MON[t.month - 1]}, {t.strftime('%H:%M')} UTC"
 
 
+def expected_countdown(t, at):
+    """The countdown's rules, written out: under an hour in minutes (1 to 59), under 48 hours in hours (1 to 47), else
+    in days (at least 2), each rounded to the nearest unit."""
+    minutes = (t - at).total_seconds() / 60
+    if minutes < 60:
+        return f"in {min(59, max(1, int(minutes + 0.5)))} min"
+    if minutes < 48 * 60:
+        return f"in {min(47, int(minutes / 60 + 0.5))} h"
+    return f"in {max(2, int(minutes / 1440 + 0.5))} days"
+
+
 def test_next_reads_the_forecasts_and_the_close_passes(callbacks, soon, close_passes):
     at = forecast_time()
     c = card(callbacks, "next")
     words = prose(c)
     assert f"Next soon {len(soon)} objects forecast to come down soon" in words
     ahead = close_passes["ahead"]
-    hours = -(-(close_passes["end"] - at).total_seconds() // 3600)   # rounded up: every pass counted is inside it
-    assert f"And {len(ahead)} pairs pass within 1 km of each other in the next {int(hours)} hours." in words
+    hours = int(-(-(close_passes["end"] - at).total_seconds() // 3600))   # rounded up: every pass counted is inside it
+    # the sentence gives the forecasts due within a day (the pairs have their own row, so it doesn't repeat them)
+    day = soon[(soon["predicted_decay_epoch"] >= at) & (soon["predicted_decay_epoch"] < at + timedelta(hours=24))]
+    assert f"{len(day)} of them {'is' if len(day) == 1 else 'are'} due in the next 24 hours." in words
+    assert "of each other" not in words
     # the next down is the first forecast still in the future (the sample has two already due, which come first)
     future = soon[soon["predicted_decay_epoch"] >= at]
     assert len(future) < len(soon) and soon.iloc[0]["predicted_decay_epoch"] < at
     first = future.iloc[0]
+    due = first["predicted_decay_epoch"].to_pydatetime()
     closest = min(r["miss_km"] for r in ahead)
     assert smalls(c) == [
-        (expected_when(first["predicted_decay_epoch"].to_pydatetime(), at), f"next down: {first['object_name']}",
+        (expected_countdown(due, at), f"{expected_when(due, at)} next down: {first['object_name']}",
          "/events/reentries/soon"),
         (f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km", "closest pass still to come",
-         "/events/close-passes")]
-    # the object's name is one unbreakable piece with its whole name as a tooltip, and its tile takes the free column
+         "/events/close-passes"),
+        (f"{len(ahead):,}", f"pairs within 1 km, next {hours} h", "/events/close-passes")]
+    # the object's name is one unbreakable piece (never cut, so no tooltip); the countdown is a stacked row, the others
+    # plain rows
     name = next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-name")
-    assert text(name) == first["object_name"] and name["props"]["title"] == first["object_name"]
-    assert by_id(c, "home-story-next-0")["props"]["className"] == "st-fp-small st-fp-span2"
-    assert by_id(c, "home-story-next-1")["props"]["className"] == "st-fp-small"
+    assert text(name) == first["object_name"] and "title" not in name["props"]
+    assert by_id(c, "home-story-next-0")["props"]["className"] == "st-fp-row st-fp-row-stack"
+    assert by_id(c, "home-story-next-1")["props"]["className"] == "st-fp-row"
+    assert by_id(c, "home-story-next-2")["props"]["className"] == "st-fp-row"
     go = by_id(c, "home-story-next-go")
     assert prose(go) == "See what’s coming down" and go["props"]["href"] == "/events/reentries/soon"
 
@@ -296,7 +318,7 @@ def test_each_sentence_colours_its_key_phrase(callbacks):
     bold = {k: [text(n) for n in walk(card(callbacks, k)) if n.get("type") == "Strong"] for k in ("history", "now", "next")}
     assert bold["history"] == ["come back down"]
     assert re.fullmatch(r"1 in \d+", bold["now"][0]) and len(bold["now"]) == 1
-    assert re.fullmatch(r"[\d,]+ pairs?", bold["next"][0]) and len(bold["next"]) == 1
+    assert re.fullmatch(r"[\d,]+|None", bold["next"][0]) and len(bold["next"]) == 1
 
 
 def test_lifecycle_figures_from_a_missing_or_empty_dataset():
@@ -346,15 +368,30 @@ def test_next_down_is_the_first_forecast_still_in_the_future():
             forecast(2, "LATER", AT + timedelta(days=2, hours=3), AT - timedelta(days=1)),
             forecast(3, "SOONER", AT + timedelta(hours=5), AT - timedelta(days=1))]
     c = home_now.next_card(next_data(rows), AT)
-    assert c["figure"] == "3" and c["say"] is None                      # no close-pass dataset: no sentence
-    assert c["small"] == [{"icon": "clock", "figure": "17:00 UTC", "words": "next down:", "name": "SOONER",
-                           "href": "/events/reentries/soon"}]
+    assert c["figure"] == "3"
+    # PAST is due (its time has passed), LATER more than a day away: one is due within the next 24 hours
+    assert c["say"] == [("1", True), " of them is due in the next 24 hours."]
+    assert c["small"] == [{"icon": "clock", "figure": "in 5 h", "at": "17:00 UTC", "words": "next down:",
+                           "name": "SOONER", "stack": True, "href": "/events/reentries/soon"}]   # no close passes: no pair rows
+
+
+@pytest.mark.parametrize("delta,words", [
+    (timedelta(0), "in 1 min"), (timedelta(seconds=20), "in 1 min"), (timedelta(minutes=40), "in 40 min"),
+    (timedelta(minutes=59, seconds=10), "in 59 min"), (timedelta(minutes=59, seconds=40), "in 59 min"),
+    (timedelta(hours=1), "in 1 h"), (timedelta(hours=5, minutes=29), "in 5 h"), (timedelta(hours=5, minutes=31), "in 6 h"),
+    (timedelta(hours=47, minutes=50), "in 47 h"), (timedelta(hours=48), "in 2 days"), (timedelta(days=3, hours=13), "in 4 days"),
+    (timedelta(seconds=-1), None)])
+def test_countdown_rounds_inside_its_band_and_never_counts_down_to_the_past(delta, words):
+    assert home_now.countdown(AT + delta, AT) == words
+    if words:
+        assert words == expected_countdown(AT + delta, AT)
 
 
 def test_no_forecast_ahead_leaves_next_down_out():
     rows = [forecast(1, "DUE", AT - timedelta(hours=3), AT - timedelta(days=1))]   # passed and still tracked: due
     c = home_now.next_card(next_data(rows), AT)
     assert c["figure"] == "1" and c["label"] == "object forecast to come down soon" and c["small"] == []
+    assert c["say"] == [("None", True), " of them is due in the next 24 hours."]
 
 
 def passes_doc(minutes_and_miss, start=AT - timedelta(hours=6), hours=24, km=1.0):
@@ -369,8 +406,23 @@ def test_without_forecasts_next_leads_with_the_close_passes_still_to_come():
     # 18 hours of the 24-hour window are left: "in the next 18 hours" holds for each pass counted
     assert c["figure"] == "3" and c["label"] == "pairs pass within 1 km of each other in the next 18 hours"
     assert c["href"] == "/events/close-passes" and c["go"] == "See close passes"
+    # the pairs are the big figure, so they get no row of their own
     assert c["small"] == [{"icon": "cross", "figure": "420 m", "words": "closest pass still to come",
                            "href": "/events/close-passes"}]
+
+
+def test_with_forecasts_the_pairs_still_to_come_are_a_row():
+    rows = [forecast(3, "SOONER", AT + timedelta(hours=30), AT - timedelta(days=1))]
+    c = home_now.next_card(next_data(rows, passes_doc([(-30, 0.1), (10, 0.42), (90, 2.5)])), AT)
+    assert [s["icon"] for s in c["small"]] == ["clock", "cross", "cross"]
+    assert c["small"][0]["figure"] == "in 30 h" and c["small"][0]["at"] == "Sun 18:00 UTC"
+    assert c["small"][2] == {"icon": "cross", "figure": "2", "words": "pairs within 1 km, next 18 h",
+                             "href": "/events/close-passes"}
+    assert c["say"] == [("None", True), " of them is due in the next 24 hours."]
+    # one pair, and a window that can't be read: no hours given
+    doc = passes_doc([(10, 0.42)])
+    doc["window_start"] = "bad"
+    assert home_now.next_card(next_data(rows, doc), AT)["small"][2]["words"] == "pair within 1 km"
 
 
 def test_one_pass_reads_in_the_singular_and_an_unreadable_window_is_not_given_in_hours():
@@ -390,7 +442,7 @@ def test_next_leaves_out_what_has_no_page():
     rows = [forecast(3, "SOONER", AT + timedelta(hours=5), AT - timedelta(days=1))]
     assert home_now.next_card(next_data(rows, passes_doc([(10, 0.4)]), drawn=()), AT) is None
     c = home_now.next_card(next_data(rows, passes_doc([(10, 0.4)]), drawn=("reentries",)), AT)
-    assert c["say"] is None and [s["icon"] for s in c["small"]] == ["clock"]
+    assert "pass" not in str(c["say"]) and [s["icon"] for s in c["small"]] == ["clock"]
 
 
 def test_close_pass_summary_ignores_unreadable_documents_and_rows():
