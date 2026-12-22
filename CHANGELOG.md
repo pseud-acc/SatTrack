@@ -55,6 +55,35 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.13.0] - 2026-12-22
+
+Explore > Countries and Explore > Orbits are cleaned up as the owner chose on 22 Dec 2026 (D-109): every panel's title
+now states its finding, worked out from the latest data, with the longer explanations folded under "How this is
+counted".
+
+### Added
+
+- Countries: four small world maps, one per kind of object (working satellites, inactive satellites, rocket bodies,
+  debris), each shaded in its kind's colour on a log scale, with the kind's total above and its three largest owners
+  below. Point at a country for its figure. Owners with no country (the USSR, ESA, Intelsat and others) are listed
+  once under the maps.
+- Countries: "Show all" under "What each owner has in orbit" opens the rest of the owners.
+- Orbits: "All tracked objects by orbit" shows one bar per kind in each band, all on one scale, with the figures on
+  the bars; select a band to see its objects on the globe.
+
+### Changed
+
+- Countries: "What each owner has in orbit" has its legend in the panel's head, hover figures on every row, and every
+  kind an owner has shows at least one square.
+- Orbits: the to-scale drawing keeps its colours; each band's number of working satellites is now in its band's colour,
+  and the labels on the right keep clear of the geostationary arc. Its text is larger on phones.
+- Orbits: the altitude chart has even ticks, a fainter grid and four notes (Starlink shells, OneWeb, Navigation,
+  Geostationary); its title names the busiest altitude.
+
+### Removed
+
+- Countries: the single map shaded by working satellites, the boxed owner tiles and the area chart of owners.
+
 ## [2.12.0] - 2026-12-22
 
 Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3

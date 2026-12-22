@@ -1,0 +1,59 @@
+/* Explore > Countries and Orbits, the Now tabs (D-109; app/core/explore_countries.py, app/core/explore_orbits.py).
+   Colours from the tokens and the kind colours of 08_explore.css. */
+
+/* Countries: four maps, one per kind; each country's outline is drawn once (.x-mapdefs) and used by every map */
+.x-frame .x-mapdefs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.x-frame .x-mm4 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+.x-frame .x-mm { min-width: 0; }
+.x-frame .x-mmh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: var(--st-fs-sm); }
+.x-frame .x-mmh b { font-weight: 600; }
+.x-frame .x-mmh span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.x-frame .x-kmap { border-radius: 4px; }
+.x-frame .x-cm-base { fill: var(--b0); stroke: var(--land-line); stroke-width: .5; }
+.x-frame .x-cm { stroke: var(--land-line); stroke-width: .5; }
+.x-frame .x-cm.x-w { fill: var(--w); } .x-frame .x-cm.x-i { fill: var(--i); }
+.x-frame .x-cm.x-r { fill: var(--r); } .x-frame .x-cm.x-d { fill: var(--d); }
+.x-frame .x-cm:hover { stroke: var(--fg); stroke-width: 1.2; }
+.x-frame .x-mmc { margin: 6px 0 0; font-size: var(--st-fs-xs); color: var(--muted); }
+.x-frame .x-offlist { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin: 14px 0 0; font-size: var(--st-fs-sm); }
+.x-frame .x-offlist b { font-weight: 600; margin-right: 2px; }
+.x-frame .x-offlist em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.x-frame .x-offlist span[data-tip] { cursor: default; }
+
+/* "Show all N owners": the rest of the rows, folded */
+.x-frame .x-showall { border-top: 1px solid var(--line); }
+.x-frame .x-showall > summary { cursor: pointer; color: var(--accent-hi); font-size: var(--st-fs-sm); padding: 8px 4px 0; list-style-position: inside; }
+.x-frame .x-showall .x-sa-less, .x-frame .x-showall[open] .x-sa-more { display: none; }
+.x-frame .x-showall[open] .x-sa-less { display: inline; }
+.x-frame .x-showall[open] > summary { margin-bottom: 6px; }
+
+/* Orbits: each band's working-satellite number in its band's colour (the drawing's colours are 08_explore.css's) */
+.x-frame .x-onum.x-leo { fill: var(--leo); } .x-frame .x-onum.x-meo { fill: var(--meo); } .x-frame .x-onum.x-geo { fill: var(--geo); }
+.x-frame .x-onum { font-weight: 700; }
+.x-frame .x-fgrid { stroke: var(--line); stroke-width: .6; opacity: .7; }
+
+/* Orbits: grouped bars, one row per band, one bar per kind */
+.x-frame .x-gbands { display: flex; flex-direction: column; }
+.x-frame .x-grow { display: grid; grid-template-columns: 210px 1fr; gap: 12px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--line); color: var(--fg); text-decoration: none; }
+.x-frame .x-grow:first-child { border-top: 0; }
+.x-frame .x-grow:hover { background: var(--hover); }
+.x-frame .x-gl b { display: block; font-size: var(--st-fs-sm); font-weight: 600; }
+.x-frame .x-gl span { font-size: var(--st-fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.x-frame .x-gbs { display: grid; gap: 3px; min-width: 0; padding-right: 56px; }
+.x-frame .x-gbar { display: flex; align-items: center; gap: 8px; height: 12px; min-width: 0; }
+.x-frame .x-gb { display: block; height: 10px; border-radius: 0 3px 3px 0; min-width: 2px; flex: none; }
+.x-frame .x-gb.x-w { background: var(--w); } .x-frame .x-gb.x-i { background: var(--i); }
+.x-frame .x-gb.x-r { background: var(--r); } .x-frame .x-gb.x-d { background: var(--d); }
+.x-frame .x-gv { font-size: var(--st-fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@container (max-width: 700px) {
+  .x-frame .x-mm4 { grid-template-columns: 1fr; gap: 14px; }
+  .x-frame .x-grow { grid-template-columns: 1fr; gap: 6px; }
+  /* the phone drawings are scaled to about 0.85 of their viewBox at 360 to 390 px: sizes in viewBox units chosen so no
+     text shows smaller than 12 px (D-109); app/core/explore_orbits.py FS repeats the drawing's three */
+  .x-frame .x-orbit.x-narrow .x-olab { font-size: 15px; }
+  .x-frame .x-orbit.x-narrow .x-osub, .x-frame .x-orbit.x-narrow .x-note { font-size: 14px; }
+  .x-frame .x-orbit.x-narrow .x-onum { font-size: 21px; }
+  .x-frame .x-altc.x-narrow .x-tick { font-size: 14px; }
+  .x-frame .x-altc.x-narrow .x-note { font-size: 14px; }
+}
