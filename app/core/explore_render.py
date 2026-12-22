@@ -799,36 +799,35 @@ def render(A, topo):
     }
     ticon = lambda k, cls="ico": f'<svg class="{cls} t-{k}" viewBox="0 0 24 24" aria-hidden="true">{TICON[k]}</svg>'
     own_by = {TKEY[o["name"]]: o["w"] for o in own}
-    typetiles = '<div class="ttiles">' + "".join(
-        f'<a class="ttile">{ticon(k, "ico huge")}<div><div class="tt-num">{n(own_by[k])}</div><div class="tt-name">{TNAME[k]}</div>'
-        f'<div class="tt-sub">{100 * own_by[k] / sum(own_by.values()):.0f}% of working satellites</div></div></a>' for k in ("com", "civ", "def", "aca")) + "</div>"
-
-
-    def op_items(top):
-        head, rest = ops[:top], ops[top:]
-        items = [{"name": o["name"], "short": {"China SatNet": "SatNet", "Kuiper Systems": "Kuiper"}.get(o["name"], o["name"].split(" ")[0]), "t": o["w"], "parts": [(f"ramp{min(i, 7)}", o["w"])],
-                  "tip": f'{o["name"]}|{n(o["w"])} working satellites|{TNAME[o["key"]]}'} for i, o in enumerate(head)]
-        parts = C_()
-        for o in rest:
-            parts[o["key"]] += o["w"]
-        items.append({"name": f"{len(rest)} other operators", "short": "Other", "t": sum(parts.values()), "parts": [("oth", sum(parts.values()))],
-                      "tip": f"{len(rest)} other operators|{n(sum(parts.values()))} working satellites"})
-        return items
-
-
     toplist = '<ol class="oplist">' + "".join(
         f'<li><a>{ticon(o["key"])}<span class="ol-name">{esc(o["name"])}</span><span class="ol-num">{n(o["w"])}</span></a></li>' for o in ops[:12]) + "</ol>"
     top_op = ops[0] if ops else {"name": "No operator", "w": 0}
     operators_finding = esc(top_op["name"] + " runs " + ui.share_of(top_op["w"], T["w"], "working satellites"))
+    # Operators, Now (D-109, the owner's pick of 22 Dec 2026): a strip of the four kinds of operator, a field of working
+    # satellites (one dot per 10, a block per operator, coloured by kind), then the twelve largest
+    op_strip = ui.figures([(ticon(k), k, n(own_by.get(k, 0)), TNAME[k], f"{ui.pct(own_by.get(k, 0), T['w'])}% of working satellites")
+                           for k in ("com", "civ", "def", "aca")])
+    shown_ops, rest_ops = ops[:9], ops[9:]
+    blocks = [(o["name"], o["w"], o["key"], f'{o["name"]}|{n(o["w"])} working satellites|{TNAME[o["key"]]}|'
+               f'{ui.pct(o["w"], T["w"])}% of working satellites') for o in shown_ops]
+    if rest_ops:
+        rest_w = sum(o["w"] for o in rest_ops)
+        blocks.append((f"{n(len(rest_ops))} other operators", rest_w, "oth",
+                       f"{n(len(rest_ops))} other operators|{n(rest_w)} working satellites between them"))
+    others_w = sum(o["w"] for o in ops[1:])
+    field_title = (f'{top_op["name"]} runs more working satellites than every other operator together'
+                   if ops and top_op["w"] > others_w else
+                   f'The {len(shown_ops)} largest operators run {ui.pct(sum(o["w"] for o in shown_ops), T["w"])}% of working satellites')
+    field_panel = ui.panel(esc(field_title), ui.dot_field(blocks), ui.chips([(k, TNAME[k]) for k in ("com", "civ", "def", "aca")]),
+                           "One dot is 10 working satellites, coloured by kind of operator. Point at a block for its figures.",
+                           "An operator's kind is GCAT's ownership class held by most of its working satellites. A satellite "
+                           "with no operator on record is left out of the blocks.", pid="op-field")
     operators = frame("operators", "explore", ui.page(
                       "operators", A, "Operators", "Satellite operators", operators_finding, flt(view="list"),
-                      '<div class="panel"><div class="phead"><h2>Working satellites by operator</h2></div>'
-                      + nested_tree(op_items(8), 1000, 420, "wide", "other") + nested_tree(op_items(6), 380, 480, "narrow", "other")
-                      + '<p class="hint">Each block is one operator, sized by its working satellites.</p></div>'
-                      + f'<div class="panel"><div class="phead"><h2>The twelve largest</h2></div>{toplist}</div>'
-                      + '<h2 class="sechead">By kind of operator</h2>' + typetiles +
-                      '<p class="srcline">Operator and ownership class from GCAT. An organisation GCAT lists under several names, over time or by site, is shown as one operator.</p>',
-                      sub=f'{n(top_op["w"])} of {n(T["w"])}. The other {n(max(A["operator_count"] - 1, 0))} operators share the rest.'))
+                      op_strip + field_panel
+                      + ui.panel("The twelve largest", toplist, pid="op-top")
+                      + '<p class="srcline">Operator and ownership class from GCAT. An organisation GCAT lists under several names, over time or by site, is shown as one operator.</p>',
+                      sub=f'{n(top_op["w"])} of {n(T["w"])}. The other {n(max(len(ops) - 1, 0))} operators share the rest.'))
 
     # ---- constellations: one card each, satellites as dots around the Earth
     def swarm(count_w, count_i, per=10, gap=4.6):
@@ -1002,44 +1001,51 @@ def render(A, topo):
     def kicon(k, cls="ico huge"):
         return f'<svg class="{cls} k{k}" viewBox="0 0 24 24" aria-hidden="true">{KICON[k]}</svg>'
 
-    ktiles = '<div class="ktiles">' + "".join(
-        f'<div class="ktile">{kicon(k)}<div><div class="tt-num">{n(T[k])}</div><div class="tt-name">{lab}</div>'
-        f'<div class="kshare">{100 * T[k] / max(junk, 1):.0f}% of space junk</div><p class="kdef">{KDEF[k]}</p></div></div>'
-        for k, lab in SEG if k != "w") + "</div>"
-
-    def junk_units(rows, per):
-        leg = "".join(f'<span><i class="sw {k}"></i>{lab}</span>' for k, lab in SEG if k != "w")
-        out = [f'<div class="units"><div class="legend">{leg}<span class="lt">One square is {per} objects; a hollow square is fewer than {per // 2}</span></div>']
-        for r in rows:
-            sq = "".join(f'<i class="u {k}"></i>' * round(r.get(k, 0) / per) for k in "ird") or '<i class="u hollow j"></i>'
-            tot = sum(r.get(k, 0) for k in "ird")
-            tip = esc(r["name"]) + "|" + "|".join(f'{n(r.get(k, 0))} {lab.lower()}' for k, lab in SEG if k != "w" and r.get(k))
-            out.append(f'<div class="urow" data-tip="{tip}"><span class="bname">{esc(r["name"])}</span><span class="usq">{sq}</span><span class="bval">{n(tot)}</span></div>')
-        return "".join(out) + "</div>"
-
-    jorb = [dict(oc[k], name=ORBIT_NAMES[k]) for k in ORBIT_CLASSES if k in oc]
-    jall = sorted(A["countries"], key=lambda r: -(r["i"] + r["r"] + r["d"]))
-    jown = jall[:10]
-    if len(jall) > 10:
-        jown = jown + [{"name": f"{len(jall) - 10} other owners", **{k: sum(r[k] for r in jall[10:]) for k in "ird"}}]
-    jtop = sum(r["i"] + r["r"] + r["d"] for r in jall[:4])
+    # Space junk, Now (D-109, the owner's pick of 22 Dec 2026): one figures strip, then three panels of counted squares
+    jk = lambda r: r.get("i", 0) + r.get("r", 0) + r.get("d", 0)
+    jstrip = ui.figures([(kicon(k, "ico"), k, n(T[k]), lab, f"{ui.pct(T[k], junk)}% of junk") for k, lab in SEG if k != "w"])
+    jorb = [dict(oc[k], name=k, label=ORBIT_NAMES[k], href=flt(orbit=k, status="Inactive", types="all")) for k in ORBIT_CLASSES]
+    jband = max(jorb, key=jk)
+    lname = jband["label"][0].lower() + jband["label"][1:]
+    busiest = max(ORBIT_CLASSES, key=lambda k: oc[k]["w"])
+    band_title = (f'{ui.pct(jk(jband), junk)}% of junk is in {lname}'
+                  + (", where the working satellites are" if jband["name"] == busiest and oc[busiest]["w"] else ""))
+    band_panel = ui.panel(esc(band_title), ui.square_rows(jorb, "ird", 100), ui.kind_chips("ird"),
+                          "One square is 100 objects. Point at a row for its figures; select one to see it on the globe.",
+                          " ".join(f"{lab}: {KDEF[k][0].lower()}{KDEF[k][1:]}" for k, lab in SEG if k != "w")
+                          + " Orbit bands as SatTrack applies them; definitions in the FAQ.", pid="junk-bands")
     dsrc = A.get("debris_sources", [])
-    srclist = '<ol class="dsrc">' + "".join(
-        f'<li data-tip="{esc(r["name"])}|{n(r["d"])} pieces of debris">{kicon("d", "ico")}<span class="ds-name">{esc(r["name"])}</span>'
-        f'<span class="ds-sq">{"<i></i>" * max(round(r["d"] / 25), 1)}</span>'
-        f'<span class="ds-num">{n(r["d"])}</span></li>' for r in dsrc) + "</ol>"
+    if dsrc:
+        top_src = dsrc[0]
+        src_title = ("One weather satellite, destroyed in a 2007 test, left the most debris still up"
+                     if top_src["name"].strip().upper() == "FENGYUN 1C" else
+                     f'{ui.normal_case(top_src["name"])} left the most debris still up: {n(top_src["d"])} pieces')
+        src_panel = ui.panel(esc(src_title),
+                             ui.square_rows([{"name": r["name"], "label": ui.normal_case(r["name"]), "d": r["d"]} for r in dsrc], "d", 25,
+                                            icon=kicon("d", "ico"), labels={"d": "pieces of debris"}),
+                             cap=f"The {len(dsrc)} objects with the most tracked fragments. One square is 25 pieces.",
+                             method=f'The catalogue names a fragment after the object it came from: {n(A.get("debris_named", 0))} of {n(T["d"])} '
+                                    "pieces are named this way. Names are shown in normal case; the catalogue writes them in capitals.",
+                             pid="junk-sources")
+    else:
+        src_panel = ""
+    jall = sorted((r for r in A["countries"] if jk(r)), key=lambda r: (-jk(r), r["name"]))
+    jown = [dict(r, label=ui.OWNER_SHORT.get(r["name"], r["name"]), href=flt(owner=r["name"], status="Inactive", types="all"))
+            for r in jall[:8]]
+    if len(jall) > 8:
+        jown.append({"name": f"{len(jall) - 8} other owners", **{k: sum(r[k] for r in jall[8:]) for k in "ird"}})
+    top3 = jall[:3]
+    owner_title = (ui.and_list([ui.owner_label(r["name"], start=(i == 0)) for i, r in enumerate(top3)])
+                   + f' own {ui.pct(sum(jk(r) for r in top3), junk)}% of space junk') if top3 else "No space junk on record"
+    owner_panel = ui.panel(esc(owner_title), ui.square_rows(jown, "ird", 100), ui.kind_chips("ird"),
+                           "One square is 100 objects. Point at a row for its figures; select an owner to see its junk on the globe.",
+                           "An object is counted under the owner on record, which for debris is the owner of the object it came "
+                           'from. <a href="/explore/countries">See all owners in the Countries view</a>', pid="junk-owners")
     junk_share = ui.share_of(junk, A["tracked"], "tracked objects", half="everything tracked")
     junk_finding = esc(ui.sentence(junk_share) + (" is junk" if junk_share.startswith("half") else " are junk"))
     junkpage = frame("junk", "explore", ui.page(
                      "junk", A, "Space junk", "Space junk", junk_finding, flt(status="Inactive", types="all", view="list"),
-                     stats([(n(junk), "pieces of space junk are tracked"), (f'{100 * junk / max(A["tracked"], 1):.0f}%', "of everything SatTrack tracks"),
-                              (n(T["w"]), "working satellites share orbit with it")])
-                     + ktiles
-                     + f'<div class="panel"><div class="phead"><h2>Where it is</h2></div>{junk_units(jorb, 100)}</div>'
-                     + (f'<div class="panel"><div class="phead"><h2>Where the debris came from</h2></div>{srclist}'
-                        f'<p class="hint">The eight objects with the most tracked fragments; one square is 25 pieces. The catalogue names a fragment after the object it came from: {n(A.get("debris_named", 0))} of {n(T["d"])} pieces are named this way.</p></div>' if dsrc else "")
-                     + f'<div class="panel"><div class="phead"><h2>Space junk by owner country</h2></div>{junk_units(jown, 100)}'
-                       f'<p class="hint">The four largest owners account for {100 * jtop / max(junk, 1):.0f}% of tracked space junk. An object is counted under the owner on record, which for debris is the owner of the object it came from. <a href="/explore/countries">See all owners in the Countries view</a></p></div>'
+                     jstrip + band_panel + src_panel + owner_panel
                      + '<p class="srcline">Object type from USSPACECOM via Space-Track.org; whether a satellite still works, and owners, from GCAT. Only tracked objects with published orbits are counted.</p>',
                      sub=f'{n(junk)} of {n(A["tracked"])} objects, sharing orbit with {n(T["w"])} working satellites. Space junk is objects in orbit that no longer serve a purpose.'))
 

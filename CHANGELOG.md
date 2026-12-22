@@ -100,7 +100,16 @@ working satellites"), and a tab row with a Data button that opens the same objec
 
 ### Changed
 
-- Space junk's "Show space junk on the globe" button gives way to the Data button.
+- Space junk is rebuilt: one strip of inactive satellites, rocket bodies and debris (each with its share of the
+  junk) replaces the three top figures and the three repeated cards; then three panels of counted squares, each
+  titled with its finding: junk by orbit band, the objects that left the most debris (names in normal case, "Fengyun
+  1C" not "FENGYUN 1C") and junk by owner (the eight largest and the rest). Every row shows its figures on hover and
+  every row with objects shows at least one square. The "Show space junk on the globe" button gives way to the Data
+  button; the band and owner rows still open the globe filtered.
+- Operators is rebuilt: a strip of the four kinds of operator with their share of working satellites, a field of
+  working satellites (one dot per 10, a block for each of the nine largest operators and one for the rest, coloured by
+  kind of operator, figures on hover), then the twelve largest. The area chart and the separate kind-of-operator
+  tiles are gone, as they repeated the same figures.
 
 ## [2.11.4] - 2026-12-20
 
