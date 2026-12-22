@@ -2530,3 +2530,30 @@ may be around (no end date). New Events pages go under `/events/` and add their 
 **Evidence.** 19 Dec 2026, local run on the sample data: each old address 301 to the new one with its sub-path and
 query; each new address 200; headless Chromium lands on the new address with the query and hash
 (`tests/app/test_events_urls.py`, `tests/e2e/test_explore_forecasts.py`, `tests/e2e/test_close_passes.py`).
+
+## D-109 Explore pages get Now and Over time tabs; Now keeps today's pictures, cleaned up
+**Status:** Accepted, 2026-12-22 (owner's picks in the Explore and History mock rounds, 21 and 22 Dec 2026).
+**Component:** the Explore layout and renderers (`app/core/explore_render.py`, `app/core/explore_data.py`), the
+History landing page, the `history_yearly` and `history_summary` datasets (#208, #209).
+Record: [D-109](decisions/D-109-explore-now-and-over-time.md).
+
+**Context.** The site's narrative (20 Dec 2026) is the lifecycle of everything in orbit and the growth of humanity's
+footprint in space since 1957, for casual and specialist readers. The nine Explore pages show only what is up now.
+
+**Decision.** Every Explore view page gets a finding sentence, two tabs (Now, Over time) and a Data button that opens
+the rows behind the page (the tracker list with filters set; later the data workbench). The landing is the lifecycle
+page from History round 3. Over time uses the History round 6 style, counts countries by owner at launch, and dates
+debris from its break-up. Now keeps today's pictures with a common clean-up (finding titles, one figures strip,
+legend in the panel header, one-line caption plus "How this is counted", normal-case names, hover on every mark), with
+three changes: Countries becomes four small maps (one per kind) above today's owner squares card; Operators becomes a
+dot field with operator-kind counts; Orbits' all-objects card becomes grouped bars. Page-by-page detail in the record.
+
+**Rejected.** A now/all-time toggle on each chart (then and now never side by side); three tabs with the data as the
+third (a tab that leaves the page); new pictures for every Now page (round 2: they lost information today's carry);
+filled-country bands or stripes, spike maps, grids of marks and dot maps for Countries; the round 7 Over time restyles.
+
+**Consequences.** Build in PRs: Now clean-up and tab shell first, then the landing, then Over time one page per PR.
+Finding sentences are computed from the data. E2E covers both tabs and the Data button on every page.
+
+**Evidence.** Mock pages built on the live data of 20 and 21 Dec 2026, checked headless at 1280 and 390 px with no
+script errors; figures checked against `build_explore` on that data (links in the record).
