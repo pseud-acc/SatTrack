@@ -6,12 +6,12 @@
 .x-frame .x-ot-c4 { --c: var(--ot-c4); } .x-frame .x-ot-c5 { --c: var(--ot-c5); } .x-frame .x-ot-c6 { --c: var(--ot-c6); }
 .x-frame .x-ot-co { --c: var(--ot-co); }
 
-/* the figures row: owners ever (outlined), owners now (filled), and the finding */
+/* the figures row: a line icon per figure (explore_over_time.ICON, the Explore icon style), and the finding */
 .x-frame .x-ot-ab { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 28px; margin: 4px 0 20px; align-items: center; }
 .x-frame .x-ot-ab div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; }
-.x-frame .x-ot-ab i { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; display: block; }
-.x-frame .x-ot-ab .x-ot-past { border: 2.5px solid var(--st-fg); }
-.x-frame .x-ot-ab .x-ot-now { background: var(--st-fg); opacity: .85; }
+.x-frame .x-ico.x-ot-fico { grid-row: span 2; width: 30px; height: 30px; fill: none; stroke-width: 1.7; }
+.x-frame .x-ot-fico.x-ot-past { stroke: var(--fg); }
+.x-frame .x-ot-fico.x-ot-now { stroke: var(--w); }
 .x-frame .x-ot-ab b { font-size: 30px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .x-frame .x-ot-ab span { font-size: var(--st-fs-sm); color: var(--muted); }
 .x-frame .x-ot-ab p { margin: 0; font-size: var(--st-fs-md); color: var(--fg); }

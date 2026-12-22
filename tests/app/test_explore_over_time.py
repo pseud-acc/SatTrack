@@ -224,3 +224,16 @@ def test_another_page_reuses_the_component_with_a_spec(doc, frame):
     assert got["measures"][0]["series"][0] == [int(v) for v in table.loc[got["groups"][0]]]
     pane = ot.render(spec, got)
     assert 'id="ot-orbits"' in pane and pane.count('class="ot-chip"') == 1
+
+
+def test_the_figures_row_uses_line_icons_not_rings(built):
+    """Owner: no ring or circle designs. The figures row marks "since 1957" and "now" with the Explore line icons (a
+    globe, a satellite), and the component's stylesheet draws no circles."""
+    from _support import REPO_ROOT
+    from app.core import explore_over_time as ot
+    head = ot._countries_figures(built, ot.COUNTRIES)
+    icons = re.findall(r'<svg class="ico ot-fico ot-(past|now)" viewBox="0 0 24 24" aria-hidden="true">(.*?)</svg>', head)
+    assert [(tone, body) for tone, body in icons] == [("past", ot.ICON["globe"]), ("now", ot.ICON["satellite"])]
+    assert "<i " not in head
+    css = (REPO_ROOT / "assets" / "08_explore_over_time.css").read_text(encoding="utf-8")
+    assert "50%" not in css and "border-radius: 999" not in css.replace("var(--st-r-pill)", "")

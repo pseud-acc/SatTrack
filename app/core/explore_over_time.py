@@ -325,6 +325,25 @@ def _owner_short(name: str) -> str:
     return ui.OWNER_SHORT.get(name, name)
 
 
+# The figures row's line icons: the same 24 px stroke style as the Explore views' icons (explore_render ICON). A page
+# picks its own in its figures function; the tone ("past" or "now") colours the icon from the tokens.
+ICON = {
+    "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    "satellite": ('<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2M15 12h2'
+                  'M12 9V6.500M10.500 5h3"/>'),
+    "rocket": ('<path d="M12 2c4 3 5 8 5 12H7c0-4 1-9 5-12z"/><circle cx="12" cy="9.500" r="1.800"/>'
+               '<path d="M7 14l-3 4h4M17 14l3 4h-4M10 18v3M14 18v3"/>'),
+}
+
+
+def figures_row(items: list[tuple[str, str, str, str]], text: str = "") -> str:
+    """The pane's figures row: (icon path, tone "past" or "now", number, label) per figure, then an optional finding
+    sentence (HTML; callers escape names)."""
+    figs = "".join(f'<div><svg class="ico ot-fico ot-{tone}" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>'
+                   f'<b>{num}</b><span>{esc(label)}</span></div>' for icon, tone, num, label in items)
+    return f'<div class="ot-ab">{figs}{f"<p>{text}</p>" if text else ""}</div>'
+
+
 def _countries_figures(built: dict, spec: PageSpec) -> str:
     """Owners ever, owners with a satellite up now, and the owner whose share fell most from all satellites ever
     launched to those in orbit now."""
@@ -338,9 +357,8 @@ def _countries_figures(built: dict, spec: PageSpec) -> str:
     if drop and ever[drop] / ever_all > now.get(drop, 0) / now_all:
         text = (f"{esc(spec.sentence_name(drop, True))} accounts for <b>{esc(ui.share_of(ever[drop], ever_all, 'satellites ever launched'))}</b>, "
                 f"but <b>{share(now.get(drop, 0), now_all)}</b> of those in orbit now.")
-    return (f'<div class="ot-ab"><div><i class="ot-past"></i><b>{ui.n(owners)}</b><span>countries and organisations have owned '
-            f'a satellite since {built["years"][0]}</span></div><div><i class="ot-now"></i><b>{ui.n(len(now))}</b><span>have '
-            f'one in orbit now</span></div>{f"<p>{text}</p>" if text else ""}</div>')
+    return figures_row([(ICON["globe"], "past", ui.n(owners), f"countries and organisations have owned a satellite since {built['years'][0]}"),
+                        (ICON["satellite"], "now", ui.n(len(now)), "have one in orbit now")], text)
 
 
 COUNTRIES = PageSpec(
