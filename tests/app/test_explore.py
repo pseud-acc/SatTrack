@@ -255,7 +255,7 @@ def test_summary_and_junk_state_the_samples_numbers(client, objects, kinds):
     assert f"{leo:,} working satellites are in low Earth orbit" in summary
     assert f"{junk:,} inactive satellites, rocket bodies and pieces of debris" in summary
     page = visible(fragment(client, "junk"))
-    assert f"{junk:,} pieces of space junk are tracked" in page
+    assert f"{junk:,} of {len(objects):,} objects" in page
     for kind, label in (("i", "Inactive satellites"), ("r", "Rocket bodies"), ("d", "Debris")):
         assert f"{int((kinds == kind).sum()):,} {label}" in page
 
@@ -463,7 +463,8 @@ def test_findings_state_the_samples_figures(client, objects, kinds, details):
     assert any(f"on a {name} rocket" in f for name in best)
     column = "operator_group_name" if "operator_group_name" in details else "operator_name"
     ops = (objects[kinds == "w"].drop(columns=[column], errors="ignore")
-           .merge(details[["satcat_id", column]], on="satcat_id", how="left")[column].dropna().value_counts())
+           .merge(details[["satcat_id", column]], on="satcat_id", how="left")[column].dropna())
+    ops = ops[~ops.str.startswith("Unknown")].value_counts()   # an unknown operator is not one of the others
     f = finding("operators")
     assert any(f.startswith(f"{name} runs ") for name in ops[ops == ops.max()].index)
     assert f"{int(ops.max()):,} of {working:,}. The other {len(ops) - 1:,} operators share the rest." in f
@@ -764,3 +765,99 @@ def test_orbits_altitudes_read_as_whole_kilometres(client):
     tips = re.findall(r'class="x-hit"[^>]*data-tip="([^"]*)"', text)
     assert tips and all(re.fullmatch(r"[0-9,]+ to [0-9,]+ km\|[0-9,]+ working satellites", t) for t in tips)
     assert not re.search(r"\d\.0 km", visible(text))
+
+
+# ---- Space junk and Operators, Now (D-109) --------------------------------------------------------------------------
+
+def rows_of(text, pid):
+    """(name, hover text, squares, number) for each counted-square row in one panel."""
+    section = re.search(rf'<section class="x-panel" id="{pid}">(.*?)</section>', text).group(1)
+    return [(html.unescape(name), html.unescape(tip), sq, int(num.replace(",", "")))
+            for tip, name, sq, num in re.findall(
+                r'class="x-sqrow"(?: href="[^"]*")? data-tip="([^"]*)"><span class="x-sq-name">(?:<svg.*?</svg>)?([^<]*)</span>'
+                r'<span class="x-sq-sq">(.*?)</span><span class="x-sq-num">([^<]*)</span>', section)]
+
+
+def test_junk_page_has_one_strip_and_its_figures(client, objects, kinds):
+    text = shell_page(client, "junk")
+    junk = int((kinds != "w").sum())
+    assert text.count('class="x-figs"') == 1 and 'class="x-stats"' not in text and 'class="x-ktiles"' not in text
+    strip = visible(text.split('<div class="x-figs">')[1].split("<section")[0])
+    for k, label in (("i", "Inactive satellites"), ("r", "Rocket bodies"), ("d", "Debris")):
+        count = int((kinds == k).sum())
+        assert f"{count:,} {label} {round(100 * count / junk)}% of junk" in strip
+
+
+def test_junk_by_orbit_band(client, objects, kinds):
+    text = shell_page(client, "junk")
+    rows = rows_of(text, "junk-bands")
+    junk = objects[kinds != "w"]
+    assert [r[0] for r in rows] == [ORBIT_NAMES[c] for c in ORBIT_CLASSES]
+    for (name, tip, sq, num), code in zip(rows, ORBIT_CLASSES):
+        part = kinds[(kinds != "w") & (objects["orbit_class"] == code)]
+        assert num == len(part)
+        assert tip == "|".join([name] + [f"{int((part == k).sum()):,} {lab}" for k, lab in
+                                         (("i", "inactive satellites"), ("r", "rocket bodies"), ("d", "debris"))] + [f"{len(part):,} in all"])
+        for k in "ird":   # every kind present shows at least one square
+            assert (f'class="x-sq x-{k}"' in sq) == bool((part == k).sum())
+    counts = junk["orbit_class"].value_counts()
+    top = counts.idxmax()
+    title = re.search(r'id="junk-bands"><div class="x-phead"><h2>([^<]*)</h2>', text).group(1)
+    assert title.startswith(f"{round(100 * counts.max() / len(junk))}% of junk is in {ORBIT_NAMES[top][0].lower()}{ORBIT_NAMES[top][1:]}")
+
+
+def test_debris_sources_in_normal_case(client, objects, kinds):
+    text = shell_page(client, "junk")
+    names = objects.loc[(kinds == "d") & objects["object_name"].fillna("").str.endswith(" DEB"), "object_name"].str[:-4]
+    counts = names.value_counts()
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+    rows = rows_of(text, "junk-sources")
+    assert [r[3] for r in rows] == [v for _, v in top]
+    for (name, tip, sq, num), (raw, count) in zip(rows, top):
+        assert name.upper() == raw.upper() and (name != raw or not raw.isupper() or not any(c in "AEIOU" for c in raw))
+        assert tip == f"{name}|{count:,} pieces of debris" and sq.count('class="x-sq x-d"') == max(1, round(count / 25))
+    title = re.search(r'id="junk-sources"><div class="x-phead"><h2>([^<]*)</h2>', text).group(1)
+    if top[0][0] == "FENGYUN 1C":
+        assert title == "One weather satellite, destroyed in a 2007 test, left the most debris still up"
+    else:
+        assert "Fengyun" not in title and title.endswith(f"left the most debris still up: {top[0][1]:,} pieces")
+
+
+def test_junk_by_owner_top_eight_and_the_rest(client, objects, kinds):
+    text = shell_page(client, "junk")
+    per = objects[kinds != "w"].groupby("owner_country").size()
+    ranked = sorted(per.items(), key=lambda kv: (-kv[1], kv[0]))
+    rows = rows_of(text, "junk-owners")
+    assert [r[3] for r in rows[:8]] == [v for _, v in ranked[:8]]
+    if len(ranked) > 8:
+        assert rows[8][0] == f"{len(ranked) - 8} other owners" and rows[8][3] == sum(v for _, v in ranked[8:])
+    assert all(r[2] for r in rows if r[3])   # a row with junk shows a square
+    title = re.search(r'id="junk-owners"><div class="x-phead"><h2>([^<]*)</h2>', text).group(1)
+    assert title.endswith(f"own {round(100 * sum(v for _, v in ranked[:3]) / int((kinds != 'w').sum()))}% of space junk")
+
+
+def test_operators_page_strip_field_and_list(client, objects, kinds, details):
+    text = shell_page(client, "operators")
+    working = objects[kinds == "w"]
+    assert text.count('class="x-figs"') == 1 and 'class="x-ttiles"' not in text and 'class="x-tree' not in text
+    strip = visible(text.split('<div class="x-figs">')[1].split("<section")[0])
+    labels = working["ownership_class_labels"].explode().value_counts()
+    for raw, label in (("Business (commercial)", "Commercial"), ("Civil", "Civil"), ("Defense", "Defence"),
+                       ("Amateur/academic/non-profit", "Academic and non-profit")):
+        count = int(labels.get(raw, 0))
+        assert f"{count:,} {label} {round(100 * count / len(working))}% of working satellites" in strip
+    column = "operator_group_name" if "operator_group_name" in details else "operator_name"
+    ops = (working.drop(columns=[column], errors="ignore").merge(details[["satcat_id", column]], on="satcat_id", how="left")[column]
+           .dropna())
+    ops = ops[~ops.str.startswith("Unknown")].value_counts()
+    ranked = sorted(ops.items(), key=lambda kv: (-kv[1], kv[0]))
+    field = re.search(r'<div class="x-dotf">(.*?)</section>', text).group(1)
+    blocks = re.findall(r'<div class="x-blk" data-tip="([^"]*)"><div class="x-blk-g"[^>]*>(.*?)</div>'
+                        r'<div class="x-blk-lab"><b>([^<]*)</b><span>([^<]*)</span>', field)
+    want = [(name, v) for name, v in ranked[:9]] + ([(f"{len(ranked) - 9:,} other operators", sum(v for _, v in ranked[9:]))]
+                                                     if len(ranked) > 9 else [])
+    assert [(html.unescape(b[3]), int(b[2].replace(",", ""))) for b in blocks] == want
+    for tip, dots, _, _ in blocks:
+        count = int(html.unescape(tip).split("|")[1].split(" ")[0].replace(",", ""))
+        assert dots.count("<i ") == max(1, round(count / 10))
+    assert len(re.findall(r'class="x-ol-name"', text)) == min(12, len(ranked))

@@ -73,7 +73,7 @@ OWNER_SHORT = {"Russian Federation": "Russia", "European Space Agency": "ESA",
                "European Telecommunications Satellite Organization (Eutelsat)": "Eutelsat",
                "International Maritime Satellite Organization (Inmarsat)": "Inmarsat",
                "Société Européenne Des Satellites": "SES"}
-_THE = ("United States", "United Kingdom", "Netherlands", "Philippines", "United Arab Emirates", "Czech Republic")
+_THE = ("United States", "United Kingdom", "Netherlands", "Philippines", "United Arab Emirates", "Czech Republic", "USSR")
 
 
 def owner_label(name: str, start: bool = False) -> str:
