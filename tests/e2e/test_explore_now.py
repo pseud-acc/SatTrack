@@ -3,7 +3,7 @@ Re-entries in numbers).
 
 Hovering a launch site or a launch year shows its figures (expected values counted here with pandas over the
 sample); every fold on these pages ("How this is counted", "View as a table") opens and closes; no removed control
-is still on a page ("Show ... on the globe", the land-or-sea globe link); the pages fit a phone with the site map's
+is still on a page ("Show ... on the globe" buttons); the pages fit a phone with the site map's
 phone copy shown.
 """
 import gzip
@@ -72,9 +72,7 @@ def test_every_fold_opens_and_no_removed_control_remains(page, base_url, key):
         expect(fold).to_have_attribute("open", "")
         fold.locator("summary").click()
         expect(fold).not_to_have_attribute("open", "")
-    text = now.inner_text()
-    assert "on the globe</" not in now.inner_html() and "places on a globe" not in text
-    assert page.locator("#rx-where-globe").count() == 0
+    assert "on the globe</a>" not in now.inner_html() and "on the globe</button>" not in now.inner_html()
     assert page.errors == []
 
 

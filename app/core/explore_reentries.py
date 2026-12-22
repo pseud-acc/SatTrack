@@ -634,6 +634,5 @@ def _where(R, topo):
         switch = ('<span class="rx-switch rx-eq rx-lstog" role="group" aria-label="Which objects">'
                   + "".join(f'<button type="button" data-rx-key="ls" data-rx-val="{k}" aria-pressed="{"true" if k == "all" else "false"}">{lab}</button>'
                             for k, lab, _ in variants) + "</span>")
-    # the places themselves, one mark each, are a click away through the page's Data button (D-109: no separate globe link)
     return ('<div class="panel rx-where rx-group" id="rx-where" data-rx-ls="all">' + "".join(b.replace("@@SWITCH@@", switch) for b in blocks)
-            + "</div>")
+            + f'<p class="cap"><a href="/events/reentries/history" id="rx-where-globe">See each of the {n(len(rows))} places on a globe</a></p></div>')

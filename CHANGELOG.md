@@ -79,11 +79,6 @@ counted".
   the share still in orbit is the decade chart's title); captions are one line, with the method under "How this is
   counted".
 
-### Removed
-
-- Re-entries in numbers: the "See each of the places on a globe" link under the land-or-sea map (the Data button opens
-  the same page).
-
 ## [2.12.0] - 2026-12-22
 
 Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
