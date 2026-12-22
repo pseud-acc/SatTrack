@@ -178,11 +178,13 @@
 .st-fp-storysec { gap: var(--st-4); border-top: 0; padding-top: 0; }
 .st-fp-shd { display: flex; flex-wrap: wrap; gap: var(--st-1) var(--st-4); align-items: baseline; }
 .st-fp-stamp { color: var(--st-muted); font-size: var(--st-fs-sm); }
-/* every kind of content has a set height, the same in every card and at every width, so the cards are one height and
-   their parts line up side by side and stacked alike (owner, 22 Dec 2026: "set heights for types of content"): the
-   picture; the big figure and its label (two label lines kept); the sentence (the lines of the longest sentence at the
-   narrowest card); the rows (three slots of one height, each holding a stacked row, kept when the data gives fewer);
-   the button. tests/e2e/test_home.py checks the worst case at every width. */
+/* side by side (from 1000 px) every kind of content has a set height, the same in every card, so the cards are one
+   height and their parts line up (owner, 22 Dec 2026: "set heights for types of content"): the picture; the big figure
+   and its label (two label lines kept); the sentence (the lines of the longest sentence at the narrowest card); the
+   rows (three slots of one height, each holding a stacked row, kept when the data gives fewer); the button. Stacked
+   (below 1000 px) nothing lines up with another card, so every block takes its content's height and the button follows
+   the rows (owner, 22 Dec 2026: "Empty space still too excessive on phone ... Should be dynamic"); see the media query
+   below. tests/e2e/test_home.py checks the worst case at every width. */
 .st-fp-stories { --st-fp-art-h: 112px; --st-fp-head-h: 90px; --st-fp-say-h: 44px; --st-fp-row-h: 62px; --st-fp-row-gap: 6px;
   --st-fp-go-h: 46px;
   --st-fp-body-h: calc(16px + var(--st-fp-head-h) + 8px + var(--st-fp-say-h));
@@ -244,11 +246,17 @@
 .st-fp-sgo { align-self: end; justify-self: stretch; display: flex; align-items: center; justify-content: center; gap: 8px;
   height: var(--st-fp-go-h); margin: 14px 18px 18px; padding: 0 20px; border-radius: 10px; font-weight: 600; line-height: 1.25; text-align: center; }
 .st-fp-arrow { flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
-/* side by side only from 1000 px wide; below that the cards stack, each with the same set heights (owner, 22 Dec 2026) */
+/* side by side only from 1000 px wide; below that the cards stack and size to their content (owner, 22 Dec 2026: "Empty
+   space still too excessive on phone for front page card buttons. Should be dynamic"): the figure and the sentence
+   take their own lines, a card shows only the rows it has, each row as tall as its text (52 px at least, so a one-line
+   row is still an easy tap) with 12 px above and below it, and the button sits 14 px under the last row. The same
+   spacing in every card; the cards may differ in height. */
 @media (max-width: 999px) { .st-fp-stories, .st-fp-stories.st-fp-n2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: var(--st-4); }
-  /* the same tracks; the card's border takes 1 px of the first and last, as it does in the shared rows */
-  .st-fp-story { grid-template-rows: calc(var(--st-fp-art-h) - 1px) var(--st-fp-body-h) var(--st-fp-rows-h) calc(var(--st-fp-foot-h) - 1px);
-    grid-row: auto; } }
+  .st-fp-story { grid-template-rows: none; grid-auto-rows: auto; grid-row: auto; }
+  .st-fp-sbody { grid-template-rows: auto auto; }
+  .st-fp-rows { grid-template-rows: none; grid-auto-rows: minmax(52px, auto); }
+  .st-fp-row { padding: 12px; }
+  .st-fp-sgo { align-self: start; } }
 
 .st-fp-sic-rocket { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c3 2 4.5 5 4.5 9l-2 4h-5l-2-4C7.5 8 9 5 12 3z'/%3E%3Ccircle cx='12' cy='9.5' r='1.6'/%3E%3Cpath d='M9.5 16l-2 4M14.5 16l2 4M12 17v4'/%3E%3C/svg%3E"); }
 .st-fp-sic-down { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7c5-3 11-2 15 3'/%3E%3Cpath d='M19 10l-1 7'/%3E%3Cpath d='M15.5 14.5L18 17l2.5-2.5'/%3E%3Cpath d='M3 21h18'/%3E%3C/svg%3E"); }
@@ -259,6 +267,6 @@
 .st-fp-sic-clock { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
 .st-fp-sic-cross { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18L21 6M3 7l18 11'/%3E%3Ccircle cx='12' cy='12.3' r='2.2'/%3E%3C/svg%3E"); }
 
-/* where a card is narrowest (phones, and side-by-side cards from 1000 to 1099 px) a long next-down name wraps under
-   its words, so the stacked row needs two word lines: every row there is 80 px, everywhere else 62 px */
-@media (max-width: 520px), (min-width: 1000px) and (max-width: 1099px) { .st-fp-stories { --st-fp-row-h: 80px; } }
+/* where side-by-side cards are narrowest (1000 to 1099 px) a long next-down name wraps under its words, so the stacked
+   row needs two word lines: every row there is 80 px, everywhere else side by side 62 px (stacked rows size to content) */
+@media (min-width: 1000px) and (max-width: 1099px) { .st-fp-stories { --st-fp-row-h: 80px; } }

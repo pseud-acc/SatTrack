@@ -11,10 +11,12 @@
   overlapping other text or leaving its card; on a laptop the cards share rows (figures, rows and buttons line up)
   and each small figure is a full-width row, its icon beside its number; each button opens its page (every other link
   in the cards: test_production_controls.py).
-- The cards' set heights (owner, 22 Dec 2026): on the sample, the sample without close passes and the worst case
-  (conftest.py worst_case_url) at every width from 1440 to 320 px, every card is one height, each block (picture,
-  figure, sentence, rows, button) is the same height in every card and lines up when side by side, every row is one
-  height, and no text comes within 10 px of its row's or card's edge or is cut.
+- The cards' heights (owner, 22 Dec 2026): on the sample, the sample without close passes and the worst case
+  (conftest.py worst_case_url) at every width from 1440 to 320 px. Side by side (from 1000 px) every card is one
+  height, each block (picture, figure, sentence, rows, button) is the same height in every card and level across them,
+  and every row is one height. Stacked (below 1000 px) the cards size to their content, with no empty space: the first
+  row within 24 px of the sentence's last line, the button within 20 px of the last row, no row more than 20 px taller
+  than its text and padding. At every width no text comes within 10 px of its row's or card's edge or is cut.
 Runs headless (conftest), offline, with no browser errors.
 """
 import gzip
@@ -485,8 +487,14 @@ CARDS = """() => {
                          rows: block(q('.st-fp-rows')), go: block(q('.st-fp-sgo'))},
                 headOver: head.scrollHeight > head.clientHeight + 1,
                 sayOver: say ? say.scrollHeight > say.clientHeight + 1 || box(say).bottom > body.bottom + 0.5 : false,
+                sayLast: say ? (() => { const r = document.createRange(); r.selectNodeContents(say);
+                                        return Math.max(...[...r.getClientRects()].map(x => x.bottom)) - c.top; })() : null,
                 rows: [...a.querySelectorAll('.st-fp-row')].map(r => { const b = r.querySelector('b'), n = r.querySelector('.st-fp-name');
+                    const rs = textRects(r), cs = getComputedStyle(r), px = (k) => parseFloat(cs[k]);
                     return {id: r.id, height: box(r).height, width: box(r).width, clear: clearance(r), text: r.innerText,
+                            top: box(r).top - c.top, bottom: box(r).bottom - c.top,
+                            content: Math.max(...rs.map(x => x.bottom)) - Math.min(...rs.map(x => x.top)),
+                            frame: px('paddingTop') + px('paddingBottom') + px('borderTopWidth') + px('borderBottomWidth'),
                             figureLines: lines(b), cut: [...r.querySelectorAll('b, span')].some(e => e.scrollWidth > e.clientWidth + 1
                                                                                          && getComputedStyle(e).overflow !== 'visible'),
                             nameLines: n ? n.getClientRects().length : null, name: n ? n.textContent : null}; })}; })};
@@ -497,25 +505,36 @@ BLOCKS = ("art", "pill", "head", "say", "rows", "go")
 
 
 def check_cards(m, width, rows_in_next):
-    """The set-height checks on one CARDS measurement (see above)."""
+    """The height checks on one CARDS measurement (see above): set heights side by side, content-sized when stacked."""
     cards = m["cards"]
     assert [c["id"] for c in cards] == STORY, cards
     assert m["scroll"] <= 1, (width, "sideways scroll")
     side = width >= 1000                                               # side by side only from 1000 px (owner)
     assert len({round(c["left"]) for c in cards}) == (3 if side else 1), (width, [c["left"] for c in cards])
-    # one width and one height for every card
+    # one width for every card
     assert max(c["width"] for c in cards) - min(c["width"] for c in cards) <= 1, (width, [c["width"] for c in cards])
-    assert max(c["height"] for c in cards) - min(c["height"] for c in cards) <= 1, (width, [c["height"] for c in cards])
-    for k in BLOCKS:
-        tops, heights = [c["blocks"][k]["top"] for c in cards], [c["blocks"][k]["height"] for c in cards]
-        assert max(heights) - min(heights) <= 1, (width, k, heights)       # each block one height in every card
-        assert max(tops) - min(tops) <= 1, (width, k, tops)                # at the same place in every card
-        if side:
-            page_tops = [c["top"] + c["blocks"][k]["top"] for c in cards]
-            assert max(page_tops) - min(page_tops) <= 1, (width, k, page_tops)   # level across the cards
     rows = [r for c in cards for r in c["rows"]]
     assert len([r for r in rows if r["id"].startswith("home-story-next-")]) == rows_in_next, rows
-    assert max(r["height"] for r in rows) - min(r["height"] for r in rows) <= 1, (width, [r["height"] for r in rows])
+    if side:
+        # one height for every card; each block one height in every card, at the same place and level across them
+        assert max(c["height"] for c in cards) - min(c["height"] for c in cards) <= 1, (width, [c["height"] for c in cards])
+        for k in BLOCKS:
+            tops, heights = [c["blocks"][k]["top"] for c in cards], [c["blocks"][k]["height"] for c in cards]
+            assert max(heights) - min(heights) <= 1, (width, k, heights)
+            assert max(tops) - min(tops) <= 1, (width, k, tops)
+            page_tops = [c["top"] + c["blocks"][k]["top"] for c in cards]
+            assert max(page_tops) - min(page_tops) <= 1, (width, k, page_tops)
+        assert max(r["height"] for r in rows) - min(r["height"] for r in rows) <= 1, (width, [r["height"] for r in rows])
+    else:
+        # stacked: content-sized, no empty space (owner, 22 Dec 2026: "Empty space still too excessive on phone ...
+        # Should be dynamic")
+        for c in cards:
+            first, last = c["rows"][0], c["rows"][-1]
+            assert first["top"] - c["sayLast"] <= 24, (width, c["id"], "space under the sentence", first["top"] - c["sayLast"])
+            assert c["blocks"]["go"]["top"] - last["bottom"] <= 20, (width, c["id"], "space above the button",
+                                                                     c["blocks"]["go"]["top"] - last["bottom"])
+            for r in c["rows"]:
+                assert r["height"] - r["frame"] - r["content"] <= 20, (width, r, "row taller than its text")
     for c in cards:
         assert not c["headOver"] and not c["sayOver"], (width, c["id"], "a block's text overflows its set height")
         assert c["clear"] >= 9.5, (width, c["id"], c["clear"])
@@ -528,7 +547,7 @@ def check_cards(m, width, rows_in_next):
 
 
 @pytest.mark.parametrize("server,rows_in_next", [("base_url", 3), ("no_close_passes_url", 1)])
-def test_the_cards_keep_their_set_heights_at_every_width(request, browser, server, rows_in_next):
+def test_the_cards_set_heights_side_by_side_and_fit_content_stacked(request, browser, server, rows_in_next):
     url = request.getfixturevalue(server)
     context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
     try:
@@ -536,13 +555,14 @@ def test_the_cards_keep_their_set_heights_at_every_width(request, browser, serve
         pg.goto(url + "/", wait_until="domcontentloaded")
         expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
-        heights = {True: set(), False: set()}   # the narrowest cards (phones, 1000-1099 px) keep taller rows for a wrapped name
+        heights = {True: set(), False: set()}   # side by side; the narrowest (1000-1099 px) keep taller rows for a wrapped name
         for width in WIDTHS:
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
             cards = check_cards(pg.evaluate(CARDS), width, rows_in_next)
-            heights[width <= 520 or 1000 <= width <= 1099].add(round(cards[0]["height"]))
-        # the set heights hold across each band: one card height where rows are 62 px, one where they are 80 px
+            if width >= 1000:
+                heights[width <= 1099].add(round(cards[0]["height"]))
+        # side by side the set heights hold across each band: one card height where rows are 62 px, one where 80 px
         for band in heights.values():
             assert max(band) - min(band) <= 1, heights
     finally:
@@ -552,7 +572,7 @@ def test_the_cards_keep_their_set_heights_at_every_width(request, browser, serve
 def test_the_worst_case_fits_at_every_width(browser, worst_case_url):
     """The worst case (conftest.py write_worst_case_data): a 24-character name with no space to break on, "in 59 min",
     six-digit figures and "12.3 km", at every width: the name whole on one line, every row's text 10 px clear of its
-    edges, the cards one height with their blocks level."""
+    edges; side by side the cards one height with their blocks level, stacked no empty space."""
     from conftest import WORST_NAME
     context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
     try:
@@ -560,12 +580,13 @@ def test_the_worst_case_fits_at_every_width(browser, worst_case_url):
         pg.goto(worst_case_url + "/", wait_until="domcontentloaded")
         expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
-        heights = {True: set(), False: set()}   # 80 px rows where cards are narrowest, 62 px elsewhere
+        heights = {True: set(), False: set()}   # side by side: 80 px rows at 1000-1099 px, 62 px wider
         for width in WIDTHS:
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
             cards = check_cards(pg.evaluate(CARDS), width, 3)
-            heights[width <= 520 or 1000 <= width <= 1099].add(round(cards[0]["height"]))
+            if width >= 1000:
+                heights[width <= 1099].add(round(cards[0]["height"]))
             rows = {r["id"]: r for c in cards for r in c["rows"]}
             down = rows["home-story-next-0"]
             assert down["name"] == WORST_NAME and down["nameLines"] == 1, (width, down)
