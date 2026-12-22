@@ -55,6 +55,31 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.18.0] - 2026-12-22
+
+Launches Over time gets a second view, By rocket: the life of every rocket that has made the most launches in a year,
+with every other rocket in one row (the owner's pick B of 22 Dec 2026). Numbered 2.18.0 because 2.17.0 is taken by
+an open pipeline pull request; it takes the next free number when it merges.
+
+### Added
+
+- Two buttons above the Launches Over time chart again: "By country launched from" (as before) and "By rocket".
+- By rocket draws one row per rocket that has made the most orbital launches in at least one year, worked out from
+  the data each time, the most recent leader at the top (Falcon, Chang Zheng, ... down to Sputnik), then one row,
+  "Other rockets", with every launch by every other rocket, so the rows add up to every launch. Each row shows the
+  rocket's launches each year since 1957 as a faint shape on one shared square-root scale, in full colour for the
+  years it led, with its total and how many years it led beside it (above it on a phone). The title is worked out
+  from the data, e.g. "Soyuz made the most launches in 28 years, more than any other rocket; Falcon has made the most
+  every year since 2022".
+- Point at, tap or focus any year for its figures ("Falcon, 2025: 162 of 324 launches (50%), the most that year";
+  "Other rockets, 1975: 58 launches by 15 other rockets"). The keyboard reaches one year per row; the arrow keys
+  move between years and rows. "How this is counted" explains rockets (GCAT's vehicle name as SatTrack's brand) and
+  the rows.
+
+### Changed
+
+- Explore's shared hover card now also opens when a year or bar that has one is reached with the keyboard.
+
 ## [2.16.0] - 2026-12-22
 
 Countries, Missions and Launches each get an Over time tab: how ownership, purpose and launch sites have changed every
