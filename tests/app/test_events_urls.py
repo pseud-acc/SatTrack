@@ -115,7 +115,7 @@ def test_the_menus_link_to_the_new_addresses(callbacks):
 
 # ---- no link to an old address anywhere --------------------------------------------------------------------------
 
-PAGES = ["/", "/sat_visualisation", "/passes", "/explore", "/explore/countries", "/explore/launches", "/explore/junk",
+PAGES = ["/", "/sat_visualisation", "/passes", "/events", "/explore", "/explore/countries", "/explore/launches", "/explore/junk",
          "/events/reentries", "/events/reentries/soon", "/events/reentries/history", "/events/close-passes",
          "/sources", "/faq", "/about"]
 

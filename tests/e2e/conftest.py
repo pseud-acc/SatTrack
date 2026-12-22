@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from urllib.parse import urlsplit
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,86 @@ def orbit_url(tmp_path_factory, vendor_dir):
     """The app with Events > Orbit changes switched on (SATTRACK_ORBIT_CHANGES=1, as it will be once it ships), serving
     the sample's orbit-history files (tests/app_data/history)."""
     env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_ORBIT_CHANGES="1")
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="session")
+def no_close_passes_url(tmp_path_factory, vendor_dir):
+    """The app on a copy of the sample without the close_passes dataset: the home page's Next card then has one row
+    (the countdown to the next object down) instead of three, for the row layout checks (tests/e2e/test_home.py)."""
+    import shutil
+    from _support import APP_DATA_DIR
+    data_dir = tmp_path_factory.mktemp("no-close-passes")
+    shutil.copytree(APP_DATA_DIR, data_dir, dirs_exist_ok=True, ignore=shutil.ignore_patterns("close_passes.json.*"))
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir))
+    yield from _serve(tmp_path_factory, env)
+
+
+# The worst case the story cards must hold (owner, 22 Dec 2026: text overflowing a tile is "an unacceptable design bug"):
+# the longest object name Space-Track gives (24 characters, no space to break on), a countdown at its longest
+# ("in 59 min"), six-digit figures and a two-digit distance. tests/e2e/test_home.py checks it at every width.
+WORST_NAME = "DB-PRECISIONFLIGHTWORKSP"
+
+
+def write_worst_case_data(data_dir):
+    """Rewrite a copy of the sample (in `data_dir`) to the worst case: History 150,000 objects of which 100,000
+    payloads (all Starlinks) and 100,000 back down ("More than half"); the first forecast still to come named
+    WORST_NAME and due 59 min 10 s after the forecast clock; 10,000 close passes still to come, the closest 12.3 km,
+    within 12.5 km in the 23 hours left of a 24-hour window. The Now card's figures come from the objects dataset, which
+    can't reach 100,000 here: tests/e2e/serve.py sets them (SATTRACK_E2E_WORST_CASE)."""
+    import gzip
+    import json
+    from datetime import timedelta
+    from _support import forecast_time
+
+    def rewrite(name, change):
+        path = Path(data_dir) / f"{name}.json.gz"
+        doc = json.loads(gzip.decompress(path.read_bytes()))
+        change(doc)
+        path.write_bytes(gzip.compress(json.dumps(doc).encode()))
+        (Path(data_dir) / f"{name}.json.br").unlink(missing_ok=True)   # the app reads .br first: keep one copy
+
+    def history(doc):
+        star = lambda n: [{"celestrak_constellation_name": "Starlink", "object_count": n}]
+        row = lambda kind, end, n, cons: {"sat_type_class": kind, "orbit_end_kind": end, "flag_earth_orbit": 1,
+                                          "flag_attached": 0, "object_count": n, "first_launch_date": "1957-10-04",
+                                          "last_launch_date": "2026-12-01", "constellation_object_counts": cons}
+        doc["records"] = [row("P", "in_orbit", 50_000, star(50_000)), row("P", "came_down_to_earth", 50_000, star(50_000)),
+                          row("R", "came_down_to_earth", 50_000, [])]
+        doc["count"] = len(doc["records"])
+
+    at = forecast_time()
+
+    def forecasts(doc):
+        latest = [r for r in doc["records"] if r["flag_latest_message"] == 1]
+        ahead = sorted((r for r in latest if r["predicted_decay_epoch"] >= at.isoformat()), key=lambda r: r["predicted_decay_epoch"])
+        first = ahead[0]
+        first["object_name"], first["predicted_decay_epoch"] = WORST_NAME, (at + timedelta(minutes=59, seconds=10)).isoformat()
+
+    def passes(doc):
+        start = at - timedelta(hours=1)
+        template = doc["records"][0]
+        doc.update(window_start=start.strftime("%Y-%m-%dT%H:%M:%SZ"), window_hours=24, threshold_km=12.5)
+        doc["records"] = [{**template, "closest_utc": (at + timedelta(seconds=5 * (i + 1))).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                           "miss_km": 12.3 + (i % 3) * 0.05} for i in range(10_000)]
+        doc["count"] = len(doc["records"])
+
+    rewrite("history_summary", history)
+    rewrite("reentry_predictions", forecasts)
+    rewrite("close_passes", passes)
+
+
+@pytest.fixture(scope="session")
+def worst_case_url(tmp_path_factory, vendor_dir):
+    """The app on the worst case (write_worst_case_data and SATTRACK_E2E_WORST_CASE), with Events > Orbit changes on
+    so the Now card has its three rows."""
+    import shutil
+    from _support import APP_DATA_DIR
+    data_dir = tmp_path_factory.mktemp("worst-case")
+    shutil.copytree(APP_DATA_DIR, data_dir, dirs_exist_ok=True)
+    write_worst_case_data(data_dir)
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir),
+               SATTRACK_ORBIT_CHANGES="1", SATTRACK_E2E_WORST_CASE="1")
     yield from _serve(tmp_path_factory, env)
 
 
@@ -199,6 +280,64 @@ def _console_error(pg, msg):
         pg.errors.append(f"console: {msg.text}")
 
 
+# What each browser reports when the page itself cancels a request: Chromium, Firefox, WebKit (only Chromium runs here).
+ABORTED = {"net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled"}
+# Files served as they are (images, Cesium's code, tiles and workers, the app's own CSS and JS): nothing on the page
+# depends on one finishing once the view that asked for it is gone.
+STATIC_PATHS = ("/static/", "/assets/", "/_dash-component-suites/")
+
+
+def watch_requests(pg):
+    """Record every failed request to the app on pg.errors: an HTTP status of 400 or more ("HTTP <status>: <url>") or a
+    request that never got an answer ("request failed: <url> (<reason>)").
+
+    One kind of failure is not the app's: a request the browser cancelled because the page moved on. When a test
+    navigates (or the page swaps view) while an image, tile or worker is still loading, Chromium drops it with
+    net::ERR_ABORTED although nothing is broken (seen in CI on PRs that changed no app code, Dec 2026). Such a failure
+    is skipped only when BOTH hold:
+      - the reason is a cancellation (ABORTED), and
+      - the page's main frame navigated (a new document or a same-document view change) after the request started,
+        or the request is for a static file (STATIC_PATHS) rather than the page itself or the app's data and callbacks.
+    Everything else still fails the test: 404s and 500s (they arrive as responses), refused connections, DNS and CORS
+    failures, timeouts, net::ERR_FAILED, and a cancelled data or callback request while the page stayed put
+    (tests/e2e/test_request_recorder.py checks both sides)."""
+    pg.navigations = 0
+    started = {}   # request -> pg.navigations when it was sent
+
+    def on_request(req):
+        try:
+            if req.is_navigation_request() and req.frame == pg.main_frame:
+                pg.navigations += 1
+        except Exception:   # a service-worker request has no frame
+            pass
+        started[req] = pg.navigations
+
+    def on_framenavigated(frame):
+        if frame == pg.main_frame:
+            pg.navigations += 1
+
+    def on_failed(req):
+        since = started.pop(req, pg.navigations)
+        if not req.url.startswith(LOCAL):
+            return
+        reason = req.failure or ""
+        if reason in ABORTED:
+            if pg.navigations > since or urlsplit(req.url).path.startswith(STATIC_PATHS):
+                return
+        pg.errors.append(f"request failed: {req.url} ({reason})")
+
+    def on_response(resp):
+        if resp.url.startswith(LOCAL) and resp.status >= 400:
+            pg.errors.append(f"HTTP {resp.status}: {resp.url}")
+
+    pg.on("request", on_request)
+    pg.on("requestfinished", lambda req: started.pop(req, None))
+    pg.on("framenavigated", on_framenavigated)
+    pg.on("requestfailed", on_failed)
+    pg.on("response", on_response)
+    return pg
+
+
 @pytest.fixture
 def page(browser):
     """A desktop-size page that records uncaught JS errors, console errors and failed or 4xx/5xx requests to
@@ -215,9 +354,7 @@ def page(browser):
     pg.errors = []
     pg.on("pageerror", lambda exc: pg.errors.append(f"JS error: {exc}"))
     pg.on("console", lambda msg: _console_error(pg, msg))
-    pg.on("requestfailed", lambda req: req.url.startswith(LOCAL) and pg.errors.append(f"request failed: {req.url}"))
-    pg.on("response", lambda resp: resp.url.startswith(LOCAL) and resp.status >= 400
-          and pg.errors.append(f"HTTP {resp.status}: {resp.url}"))
+    watch_requests(pg)
     yield pg
     context.close()
 
@@ -229,9 +366,7 @@ def _record(pg):
     pg.errors = []
     pg.on("pageerror", lambda exc: pg.errors.append(f"JS error: {exc}"))
     pg.on("console", lambda msg: _console_error(pg, msg))
-    pg.on("requestfailed", lambda req: req.url.startswith(LOCAL) and pg.errors.append(f"request failed: {req.url}"))
-    pg.on("response", lambda resp: resp.url.startswith(LOCAL) and resp.status >= 400
-          and pg.errors.append(f"HTTP {resp.status}: {resp.url}"))
+    watch_requests(pg)
     return pg
 
 

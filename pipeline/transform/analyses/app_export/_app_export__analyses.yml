@@ -102,8 +102,12 @@ analyses:
       per broad object type, orbit_end_kind (in orbit, lost, came down to Earth, other end), flag_earth_orbit and
       flag_attached, keyed by those four fields together, with the first and last GCAT launch dates and the counts
       per CelesTrak constellation name (a list, empty when none). Attached objects stay in, flagged, so the records
-      add up to the catalogue. From fct__satellite_lifecycle and dim__reentry_status. The envelope cites GCAT and
-      credits CelesTrak's constellation names; no Space-Track field, so no caution. Validated against
+      add up to the catalogue. The record of payloads in Earth orbit also lists its working payloads (GCAT still
+      operating) with and without a public orbit (in the Space-Track GP feed, fct__satellite_master, by jcat), for all
+      owners and per owner at launch (working_public_orbit_counts); the other records' lists are empty. From
+      fct__satellite_lifecycle, dim__reentry_status and fct__satellite_master. The envelope cites GCAT, credits
+      CelesTrak's constellation names and USSPACECOM via Space-Track.org for the public orbits; no Space-Track field
+      (no element set), so no caution. Validated against
       app/contracts/history_summary.schema.json; optional (left out, not fatal, if its marts are missing or a check
       fails).
     columns:
@@ -123,6 +127,8 @@ analyses:
         description: '{{ doc("col__last_launch_date") }}'
       - name: constellation_object_counts
         description: '{{ doc("col__constellation_object_counts") }}'
+      - name: working_public_orbit_counts
+        description: '{{ doc("col__working_public_orbit_counts") }}'
   - name: app__history_yearly
     description: >-
       The history_yearly dataset for the app (history_yearly.json.br / .gz; docs/app-data-contract.md, decisions

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 150" preserveAspectRatio="xMidYMid slice">
+  <!-- The History card's picture (owner's pick W1, 20 Dec 2026): Sputnik 1 above, a rocket climbing off the Earth's
+       edge. Colours are the design tokens' (assets/03_tokens.css). Carries no data. -->
+  <defs>
+    <radialGradient id="earth" cx="0.5" cy="0" r="0.75"><stop offset="0" stop-color="#2b6a9e"/><stop offset="0.55" stop-color="#123456"/><stop offset="1" stop-color="#0b111c"/></radialGradient>
+    <linearGradient id="plume" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E69F00" stop-opacity="0"/><stop offset="0.7" stop-color="#E69F00" stop-opacity="0.8"/><stop offset="1" stop-color="#fff3cf"/></linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#94a3b8"/><stop offset="0.5" stop-color="#f1f5f9"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <g fill="#f1f5f9"><circle cx="34" cy="22" r="1"/><circle cx="118" cy="14" r="1.2" opacity=".7"/><circle cx="196" cy="34" r=".9" opacity=".6"/><circle cx="420" cy="20" r="1.1"/><circle cx="452" cy="62" r=".8" opacity=".6"/><circle cx="268" cy="12" r=".8" opacity=".5"/><circle cx="380" cy="48" r=".9" opacity=".6"/></g>
+  <ellipse cx="240" cy="520" rx="420" ry="400" fill="#8fdcff" opacity=".35" filter="url(#soft)"/>
+  <ellipse cx="240" cy="520" rx="414" ry="396" fill="url(#earth)"/>
+  <path d="M120 126 C200 118 262 92 312 52" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".75"/>
+  <g transform="translate(318 47) rotate(52)">
+    <path d="M-5 13 C-9 30 -4 52 0 62 C4 52 9 30 5 13z" fill="url(#plume)" opacity=".95"/>
+    <path d="M0 -20 C7 -12 8 -2 7 12 H-7 C-8 -2 -7 -12 0 -20z" fill="url(#body)"/>
+    <circle cx="0" cy="-5" r="2.6" fill="#56B4E9" stroke="#0b111c" stroke-width="1"/>
+    <path d="M-7 5 L-13 15 L-7 12z M7 5 L13 15 L7 12z" fill="#7485a0"/>
+    <path d="M-4 12 L0 26 L4 12z" fill="#fff3cf"/>
+  </g>
+  <g transform="translate(92 46)">
+    <circle r="12" fill="#f2c46b" opacity=".18" filter="url(#soft)"/>
+    <path d="M-5 4 L-30 22 M-3 6 L-24 30 M3 6 L14 32 M5 4 L28 24" stroke="#cbd5e1" stroke-width="1.2" stroke-linecap="round"/>
+    <circle r="7" fill="url(#body)"/>
+  </g>
+</svg>

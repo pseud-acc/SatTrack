@@ -293,9 +293,9 @@ def test_an_old_link_to_the_home_page_is_forwarded_to_the_tracker(page, viewer_u
     page.wait_for_url(f"**/sat_visualisation#v=1&sat={satcat_id}", timeout=60000)
     wait_until(page, "() => window.sattrackViewer && window.sattrackViewer.ready")
     wait_until(page, f"() => window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === {satcat_id}")
-    # Being forwarded cuts the home page's own loading short, so its unfinished requests are reported as failed;
+    # Being forwarded cuts the home page's own loading short: conftest.watch_requests skips those cancellations;
     # anything else (a script error, a blocked request) still fails the test
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    assert page.errors == []
 
 
 def test_a_search_pick_selects_and_flies_to_the_object_without_changing_the_filters(page, viewer_url):
@@ -536,8 +536,9 @@ def test_the_page_link_opens_the_selected_objects_page(page, viewer_url):
     page.wait_for_url(f"**/satellite/{sid}")
     expect(page.locator("h1#sat-name")).to_have_text(rec["object_name"])
     expect(page.locator("#sat-sec-identity")).to_contain_text(str(sid))
-    # leaving the tracker cancels whatever the globe was still fetching (imagery tiles): not a failure of the app
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    # leaving the tracker cancels whatever the globe was still fetching (imagery tiles): skipped by
+    # conftest.watch_requests, anything else fails
+    assert page.errors == []
 
 
 def test_passes_over_me_links_to_the_passes_page_with_the_satellite_only(page, viewer_url):

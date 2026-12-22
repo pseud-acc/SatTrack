@@ -60,7 +60,7 @@ def open_tracker(page, base_url):
 
 def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     """D-059 (owner's N2 choice): Overview, Tracker, Explore (a menu), Sources and FAQ. The menu opens each view's
-    page; the home page's Explore row and a summary card do too; the FAQ's topics open their questions; Sources opens;
+    page; the home page's History card and a landing row do too; the FAQ's topics open their questions; Sources opens;
     nothing in the bar is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
@@ -70,17 +70,17 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
                          ("operators", "Satellite operators"), ("countries", "Ownership by country"),
                          ("missions", "Satellites by mission"), ("orbits", "Orbits and altitudes"),
                          ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers"),
-                         ("summary", "Explore the catalogue")):
+                         ("summary", "Everything put in orbit since 1957, and what became of it")):
         page.locator("#nav-explore").click()
         page.locator(f"#nav-explore-{key}").click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
         expect(page.locator("#nav-explore .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
-    expect(page.locator(".x-card")).to_have_count(9)                      # with Re-entries (D-075)
+    expect(page.locator(".x-lrow")).to_have_count(9)                      # the landing's rows, with Re-entries (D-109)
     page.locator("#nav-home").click()
     home_globe_ready(page)
-    page.locator("#home-door-explore").click()
+    page.locator("#home-story-history-go").click()                  # the History card's button
     expect(page).to_have_url(re.compile(r"/explore$"))
-    page.locator('.x-card[href="/explore/systems"]').click()
+    page.locator('.x-lrow[href="/explore/systems"]').click()
     expect(page).to_have_url(re.compile(r"/explore/systems$"))
     expect(page.locator(".x-scard").first).to_be_visible(timeout=TIMEOUT)
     expect(page.locator(".x-pagefaq .x-qa").first).to_be_visible()
@@ -142,8 +142,8 @@ def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
     page.locator("#nav-tools").click()
     page.locator("#nav-passes").click()
     expect(page).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
-    # leaving the re-entered objects page can cut its globe's requests short: not a failure of the app
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    # leaving the re-entered objects page can cut its globe's requests short: skipped by conftest.watch_requests
+    assert page.errors == []
 
 
 def test_a_summary_link_opens_the_tracker_filtered(page, base_url):
@@ -171,7 +171,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path, ready in (("/", "#home-quick .st-fp-chip"), ("/explore", ".x-card"), ("/explore/operators", ".x-dotf"),
+        for path, ready in (("/", "#home-quick .st-fp-chip"), ("/explore", "#explore-lifecycle"), ("/explore/operators", ".x-dotf"),
                             ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-sqrow"),
                             ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
                             ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
