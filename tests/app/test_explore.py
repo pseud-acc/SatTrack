@@ -482,6 +482,12 @@ def test_share_words():
     assert share_of(95, 100, "working satellites") == "95% of working satellites"
     assert share_of(41, 100, "x") == "2 in 5 x" and share_of(37, 100, "x") == "37% of x"
     assert share_of(1, 0, "x") == "none of the x"
+    # just over half: above 50% and up to 55% (owner, 22 Dec 2026); the usual rules either side
+    assert share_of(499, 1000, "objects in orbit", half="everything in orbit") == "half of everything in orbit"
+    assert share_of(500, 1000, "objects in orbit") == "half of objects in orbit"
+    assert share_of(524, 1000, "objects in orbit", half="everything in orbit") == "just over half of everything in orbit"
+    assert share_of(550, 1000, "working satellites") == "just over half of working satellites"
+    assert share_of(551, 1000, "working satellites") == "55% of working satellites"
 
 
 def test_names_in_normal_case():
