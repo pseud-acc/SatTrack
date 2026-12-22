@@ -313,55 +313,12 @@ def render(A, topo):
     # ---------------------------------------------------------------- 1 home
 
     # ---------------------------------------------------------------- 2 explore summary
-
+    # The landing page: the lifecycle since 1957 (D-109), drawn by app/core/explore_landing.py below, once the
+    # Re-entries view is known
 
     miss = A["missions"]
     orbit_svg, oc = orbit_diagram()
     orbit_svg += orbit_diagram(True)[0]
-    CICON = {  # one per summary card, same 24 px line style as the mission icons
-        "Countries": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
-        "Launches": '<path d="M12 2c4 3 5 8 5 12H7c0-4 1-9 5-12z"/><circle cx="12" cy="9.500" r="1.800"/><path d="M7 14l-3 4h4M17 14l3 4h-4M10 18v3M14 18v3"/>',
-        "Orbits": '<circle cx="12" cy="12" r="3.500"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-25 12 12)"/><circle cx="20.300" cy="6.600" r="1.300"/>',
-        "Constellations": '<circle cx="5" cy="6" r="1.600"/><circle cx="12" cy="4" r="1.600"/><circle cx="19" cy="7" r="1.600"/><circle cx="7" cy="14" r="1.600"/><circle cx="15" cy="13" r="1.600"/><circle cx="11" cy="20" r="1.600"/><path d="M6.500 6l4-1.500M13.500 4.500l4 2M5.500 7.500l1 5M8.500 14l5-.700M16 11.500l2.500-3M8 15.500l2.500 3.500M14.500 14.500l-3 4.500"/>',
-        "Satellite systems": '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2M15 12h2M12 9V6.500M10.500 5h3M12 15v2.500"/><path d="M8.500 20.500a5 5 0 0 1 7 0"/>',
-        "Operators": '<path d="M4 21V7l8-4v18M12 9l8 3v9M2.500 21h19M7 9.500v.5M7 13v.5M7 16.500v.5M16 14.500v.5M16 17.500v.5"/>',
-        "Missions": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.300"/>',
-        "Space junk": '<path d="M4 6l4-2 2 3.500-3.500 2zM14 4.500l5 1-1.500 4-3.500-1zM11 12l3.500 1.500-1.500 3.500-3-2zM4.500 15l3 1-1 3.500-3-1zM17 14.500l3.500 2-2 3-2.500-1.500z"/>',
-    }
-    JK = {
-        "i": '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2M15 12h2M12 9V6.500M10.500 5h3"/><path d="M4 20L20 4" stroke-dasharray="2 2.500"/>',
-        "r": '<path d="M9 3.500h6v13H9zM9 7.500h6M9 16.500l-2 4h10l-2-4M11 20.500v-2M13 20.500v-2"/>',
-        "d": CICON["Space junk"],
-    }
-    junkvis = '<div class="junkicons">' + "".join(
-        f'<span><svg class="ico k{k}" viewBox="0 0 24 24" aria-hidden="true">{JK[k]}</svg><b>{n(T[k])}</b><small>{lab}</small></span>'
-        for k, lab in (("i", "Inactive satellites"), ("r", "Rocket bodies"), ("d", "Debris"))) + "</div>"
-
-    cards = [
-        ("Countries", f'{sum(1 for c in A["countries"] if c["w"])}', "countries and organisations own a working satellite", choropleth(tips=False)),
-        ("Launches", f'{len(A["sites"])}', "launch sites put today's objects in orbit", site_map(labels=False)),
-        ("Orbits", n(oc[LOW]["w"]), "working satellites are in low Earth orbit", "@@ORBITS@@"),
-        ("Constellations", f'{len(A["constellations"])}', "constellations, from Starlink to Orbcomm", "@@CONS@@"),
-        ("Satellite systems", f'{len(A["systems"])}', "systems, including GPS, Galileo and Beidou", "@@SYS@@"),
-        ("Operators", n(A["operator_count"]), "operators run a working satellite", "@@OPS@@"),
-        ("Missions", f'{len(miss)}', "kinds of mission, led by communications",
-         '<div class="miniicons">' + "".join(f'<span title="{esc(m["name"])}">{icon(m["name"])}</span>' for m in [x for i, x in enumerate(miss) if not (x["name"].startswith("Meteorology") and any(y["name"].startswith("Meteorology") for y in miss[:i]))][:8]) + "</div>"),
-        ("Space junk", n(junk), "inactive satellites, rocket bodies and pieces of debris", junkvis),
-    ]
-    RX = A.get("reentries")
-    if RX:   # the Re-entries view (D-075), when the re-entry datasets are published: how they came down, as pictures
-        cards.append(("Re-entries", n(RX["recent_count"]) if "recent_count" in RX else n(RX["total"]),
-                      # <!--fx-soon-->: the fragment route puts "N coming down soon" here when there are forecasts (D-077)
-                      ("objects came down in the last 12 months" if "recent_count" in RX else "objects have come down") + "<!--fx-soon-->", "@@RX@@"))
-    NUM = {8: "Eight", 9: "Nine"}
-    lede = (f"{NUM.get(len(cards), len(cards))} views of what is in orbit today and of what has come down. Every figure is "
-            "counted from the data SatTrack publishes." if RX else
-            "Eight views of what is in orbit today. Every figure is counted from the same data as the globe.")
-    summary = frame("explore", "explore",
-                    '<h1 class="ptitle">Explore the catalogue</h1><p class="plede">' + lede + '</p>'
-                    '<div class="cards">' + "".join(
-                        f'<a class="card" href="{CARD[t]}"><div class="cvis">{vis}</div><div class="ctitle">{t}<span class="arrow">→</span></div>'
-                        f'<div class="cfig"><strong>{fig}</strong> {line}</div></a>' for t, fig, line, vis in cards) + "</div>")
 
     # ---------------------------------------------------------------- 3 countries
     cs = A["countries"]
@@ -818,29 +775,9 @@ def render(A, topo):
                      + f'<p class="jcta"><a class="cta" href="{TR}?status=All&amp;types=all">Show space junk on the globe</a></p>'
                      + '<p class="srcline">Object type from USSPACECOM via Space-Track.org; whether a satellite still works, and owners, from GCAT. Only tracked objects with published orbits are counted.</p>')
 
-    # the summary cards preview their own view (drawn here, once the views' helpers exist): picture, count, label
-    # the Re-entries card's pictures (owner, 5 Dec 2026: an icon preview, never a bar chart): a streak burning up,
-    # a capsule under its parachute, a path steered down to the Earth's limb
-    RXICON = {"R": '<circle cx="16.500" cy="16.500" r="3"/><path d="M14.300 14.300L4 4M13 16.500L6.500 10M16.500 13L10 6.500"/>',
-              "L": '<path d="M4 10.500a8 8 0 0 1 16 0z"/><path d="M4 10.500l6 7.500M20 10.500l-6 7.500M12 10.500v7.500"/><rect x="9.500" y="18" width="5" height="3.500" rx="1"/>',
-              "D": '<path d="M2.500 21a13 13 0 0 1 19 0"/><path d="M5 3.500c6.500.5 11 5 11.500 12M14 13.500l2.500 2.500 2.500-2.500"/>'}
-
-    def trio(items, cls=""):
-        return f'<div class="junkicons {cls}">' + "".join(f"<span>{pic}<b>{num}</b><small>{esc(lab)}</small></span>" for pic, num, lab in items) + "</div>"
-
-    def band(k):
-        rings = "".join(f'<circle class="mo {b} {"on" if b == k else ""}" r="{r}"/>' for b, r in (("geo", 26), ("meo", 18), ("leo", 10)))
-        return f'<svg class="miniorbit" viewBox="-30 -30 60 60" aria-hidden="true">{rings}<circle class="earthdot" r="5"/></svg>'
-
-    short = lambda nm: nm.split(" (")[0] if len(nm) > 16 else nm
-    summary = (summary
-               .replace("@@ORBITS@@", trio([(band("leo"), n(oc[LOW]["w"]), "Low Earth"), (band("meo"), n(oc[MED]["w"]), "Medium Earth"),
-                                            (band("geo"), n(oc[GSTAT]["w"] + oc[GSYN]["w"]), "Geo­synchronous ring")]))
-               .replace("@@CONS@@", trio([(swarm(c["w"], c["i"], per=100), n(c["w"]), c["name"]) for c in cn[:3]], "pics"))
-               .replace("@@SYS@@", trio([(system_rings(SI.get(x["name"], {}).get("orbits") or {}), n(x["w"]), short(x["name"])) for x in sy[:3]], "pics"))
-               .replace("@@RX@@", trio([(f'<svg class="ico rx-{k}" viewBox="0 0 24 24" aria-hidden="true">{RXICON[k]}</svg>',
-                                         n(RX["how_all"].get(k, 0)), RX["interp"].get(k, (k, ""))[0]) for k in ("R", "L", "D")]) if RX else "")
-               .replace("@@OPS@@", trio([(ticon(k), n(own_by.get(k, 0)), TNAME[k].split(" and ")[0]) for k in ("com", "civ", "def", "aca")], "four")))
+    RX = A.get("reentries")
+    from app.core.explore_landing import render as render_landing
+    summary = render_landing(A, A.get("history"))
 
     views = {"summary": summary, "countries": countries, "launches": launches, "orbits": orbits, "missions": missions,
              "constellations": constellations, "operators": operators, "systems": systems, "junk": junkpage}

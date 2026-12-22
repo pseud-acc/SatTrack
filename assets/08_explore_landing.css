@@ -1,0 +1,82 @@
+/* The Explore landing page: the lifecycle since 1957 (D-109; app/core/explore_landing.py). Colours from the design
+   tokens: working, inactive, rocket stages and debris as everywhere on the site; came down in the re-entries' pink. */
+.x-frame .x-landing { --lc-all: var(--st-fg); --lc-down: var(--st-how-re); }
+
+/* the main chart */
+.x-frame .x-lc-chart { position: relative; margin-top: 18px; border-radius: 4px; touch-action: pan-y; cursor: crosshair; }
+.x-frame .x-lc-chart:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 4px; }
+.x-frame .x-lc-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.x-frame .x-lc-svg.x-narrow { display: none; }
+.x-frame .x-lc-a.x-w { fill: var(--w); }
+.x-frame .x-lc-a.x-i { fill: var(--i); }
+.x-frame .x-lc-a.x-r { fill: var(--r); }
+.x-frame .x-lc-a.x-d { fill: var(--d); }
+.x-frame .x-lc-a.x-down { fill: var(--lc-down); opacity: .85; }
+.x-frame .x-lc-ground { stroke: var(--fg); stroke-width: 1.5; }
+.x-frame .x-lc-mark { stroke: var(--muted); }
+.x-frame .x-lc-guide { stroke: var(--fg); stroke-dasharray: 3 3; }
+.x-frame .x-lc-lb { fill: var(--fg); font-size: 13px; font-weight: 600; }
+.x-frame .x-lc-lbm { fill: var(--muted); font-size: 12px; font-weight: 400; }
+.x-frame .x-lc-ax { fill: var(--muted); font-size: 12px; }
+.x-frame .x-lc-key { margin-top: 10px; }
+.x-frame .x-lc-key .x-sw.x-down, .x-frame .x-lc-card .x-sw.x-down { background: var(--lc-down); }
+.x-frame .x-lc-how { margin-top: 6px; }
+
+/* the year card */
+.x-frame .x-lc-card { position: absolute; top: 8px; left: 0; z-index: 3; pointer-events: none; min-width: 210px;
+  background: var(--st-bar); border: 1px solid var(--control); border-radius: 8px; padding: 8px 10px;
+  font-size: var(--st-fs-sm); line-height: 1.45; box-shadow: 0 6px 18px var(--st-shadow); }
+.x-frame .x-lc-card[hidden] { display: none; }
+.x-frame .x-lc-card b { display: block; font-size: var(--st-fs-md); margin-bottom: 2px; }
+.x-frame .x-lc-card .x-lc-r { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+.x-frame .x-lc-card .x-lc-r span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.x-frame .x-lc-card .x-lc-tot { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 3px; font-weight: 600; }
+.x-frame .x-lc-card em { display: block; margin-top: 4px; max-width: 230px; font-style: normal; color: var(--muted); }
+
+/* the four stage counts */
+.x-frame .x-lstages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+.x-frame .x-lstage { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; align-content: center; padding: 12px;
+  border-radius: 6px; color: var(--fg); text-decoration: none; }
+.x-frame a.x-lstage:hover { background: var(--hover); }
+.x-frame .x-lstage .x-lico { grid-row: span 2; width: 34px; height: 34px; }
+.x-frame .x-lstage b { font-size: var(--st-fs-xl); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.x-frame .x-lstage span { font-size: var(--st-fs-sm); color: var(--muted); }
+
+/* line icons, coloured by stage */
+.x-frame .x-lico { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.x-frame .x-lico.x-all, .x-frame .x-lico.x-up { stroke: var(--lc-all); }
+.x-frame .x-lico.x-w, .x-frame .x-lico.x-work { stroke: var(--w); }
+.x-frame .x-lico.x-d, .x-frame .x-lico.x-left { stroke: var(--d); }
+.x-frame .x-lico.x-down { stroke: var(--lc-down); }
+
+/* the views, grouped by stage */
+.x-frame .x-lstage-group { margin-top: 30px; }
+.x-frame .x-lhead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0; font-size: var(--st-fs-lg); }
+.x-frame .x-lhead small { font-size: var(--st-fs-sm); font-weight: 400; color: var(--muted); }
+.x-frame .x-lrows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); column-gap: 28px;
+  margin-top: 8px; border-top: 1px solid var(--line); }
+.x-frame .x-lrow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 2px 12px; align-items: center; padding: 12px 4px;
+  border-bottom: 1px solid var(--line); color: var(--fg); text-decoration: none; }
+.x-frame .x-lrow:hover { background: var(--hover); }
+.x-frame .x-lrow:hover .x-lname { color: var(--accent-hi); }
+.x-frame .x-lrow .x-lico { grid-row: span 2; justify-self: center; }
+.x-frame .x-lname { font-weight: 600; font-size: var(--st-fs-md); }
+.x-frame .x-lfact { font-size: var(--st-fs-sm); color: var(--muted); }
+.x-frame .x-lfact b { color: var(--fg); font-weight: 600; }
+.x-frame .x-lfact .x-fx-soon { display: block; color: var(--fg); }
+
+/* the way to the data, and the method */
+.x-frame .x-lend { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--line); }
+.x-frame .x-lend p { margin: 0; color: var(--muted); }
+.x-frame .x-lhow { margin-top: 18px; font-size: var(--st-fs-sm); color: var(--muted); }
+.x-frame .x-lhow summary { cursor: pointer; color: var(--accent-hi); min-height: 24px; }
+.x-frame .x-lhow p { margin: 8px 0 0; max-width: 75ch; }
+
+@container (max-width: 700px) {
+  .x-frame .x-lc-svg.x-wide { display: none; }
+  .x-frame .x-lc-svg.x-narrow { display: block; }
+  .x-frame .x-lstages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .x-frame .x-lstage { padding: 10px 6px; gap: 2px 8px; }
+  .x-frame .x-lstage .x-lico { width: 28px; height: 28px; }
+  .x-frame .x-lc-card { min-width: 180px; }
+}
