@@ -29,9 +29,9 @@ def test_the_tabs_lead_to_each_part(page, base_url):
     page.locator("#fx-to-numbers").click()
     expect(page).to_have_url(re.compile(r"/events/reentries$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
-    # leaving the globe page cancels what Cesium was still fetching (its worker chunks load lazily): not a failure of
-    # the app, as in test_selection.py's page-link test
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    # leaving the globe page cancels what Cesium was still fetching (its worker chunks load lazily): the page fixture
+    # skips those cancellations (conftest.watch_requests), anything else fails
+    assert page.errors == []
 
 
 def test_the_numbers_pages_links_open_both_events_pages(page, base_url):
@@ -58,7 +58,7 @@ def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_
     page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
     assert page.url == base_url + "/events/reentries"
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    assert page.errors == []
 
 
 def shown_object(page):
@@ -149,11 +149,13 @@ def test_explore_and_home_lead_to_the_section(page, base_url):
     line.click()
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     page.goto(base_url + "/", wait_until="domcontentloaded")
-    card = page.locator("#home-now-reentries")   # the home page's "Right now" card (D-103)
+    card = page.locator("#home-story-next")   # the home page's Next card (owner's pick W1, 20 Dec 2026)
     from test_journeys import home_globe_ready
     home_globe_ready(page)
     expect(card).to_contain_text("forecast to come down soon", timeout=TIMEOUT)
-    card.locator(".st-fp-go").click()
+    # the card's button opens the Events page (owner, 22 Dec 2026); its big figure opens the forecasts it counts
+    assert card.locator("#home-story-next-go").get_attribute("href") == "/events"
+    card.locator("#home-story-next-figure").click()
     expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
     expect(page.locator("#fx-timeline")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []

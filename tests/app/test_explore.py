@@ -232,7 +232,8 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
             elif key == "orbit":
                 assert set(values) <= set(ORBIT_CLASSES), href
             else:
-                assert (key, values) in (("status", ["All"]), ("status", ["Active"]), ("types", ["all"])), href
+                assert (key, values) in (("status", ["All"]), ("status", ["Active"]), ("status", ["Inactive"]),
+                                         ("types", ["all"])), href
 
 
 def test_summary_is_the_landing_with_a_row_for_every_view(client):
@@ -248,7 +249,7 @@ def test_summary_is_the_landing_with_a_row_for_every_view(client):
 def test_summary_and_junk_state_the_samples_numbers(client, objects, kinds):
     junk = int((kinds != "w").sum())
     page = visible(fragment(client, "junk"))
-    assert f"{junk:,} pieces of space junk are tracked" in page
+    assert f"{junk:,} of {len(objects):,} objects" in page
     for kind, label in (("i", "Inactive satellites"), ("r", "Rocket bodies"), ("d", "Debris")):
         assert f"{int((kinds == kind).sum()):,} {label}" in page
 
@@ -391,3 +392,238 @@ def test_the_tracker_opens_with_a_links_filter(callbacks, app_module):
         from app.helper.helper__filter_display import CONTROLS
         control = next(n for n in walk(out["page-content.children"]) if n.get("props", {}).get("id") == CONTROLS["constellation"])
         assert (control["props"].get("value") or None) == want, search
+
+
+# ---- the page head, tab row and Data button (D-109) ----------------------------------------------------------------
+
+# Each view page's address for its fragment (written out here, not read from the app)
+SHELL = {
+    "countries": "/explore/fragment/countries",
+    "launches": "/explore/fragment/launches",
+    "orbits": "/explore/fragment/orbits",
+    "missions": "/explore/fragment/missions",
+    "constellations": "/explore/fragment/constellations",
+    "systems": "/explore/fragment/systems",
+    "operators": "/explore/fragment/operators",
+    "junk": "/explore/fragment/junk",
+    "reentries": "/explore/fragment/reentries/overview",
+}
+
+
+def shell_page(client, view):
+    response = client.get(SHELL[view])
+    assert response.status_code == 200, view
+    return response.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("view", list(SHELL))
+def test_every_view_page_has_the_head_and_tab_row(client, view):
+    text = shell_page(client, view)
+    head = text.split('class="x-tabrow"')[0]
+    assert 'class="x-crumbs"' in head and 'class="x-ptitle"' in head
+    assert len(re.findall(r'<p class="x-finding" id="finding-[a-z]+">', head)) == 1   # one finding sentence
+    row = re.search(r'<div class="x-tabrow">(.*?</div>)</div>', text).group(1)
+    # Now only, as a label: Over time is not drawn until its view exists (no control that does nothing)
+    assert re.search(r'<span class="x-xtab x-on" id="tab-[a-z]+-now" aria-current="page">Now</span>', row)
+    assert "<button" not in row and "Over time" not in text
+    assert hrefs(row) == [] and "x-databtn" not in text   # Data stays hidden until the data workbench (owner, 22 Dec 2026)
+    assert text.count('class="x-tabrow"') == 1 and text.count('class="x-tabpane"') == 1
+
+
+def test_the_old_globe_button_is_gone(client):
+    page = shell_page(client, "junk").split('aria-label="Questions about this page"')[0]   # an answer may still link it
+    assert "Show space junk on the globe" not in visible(page)
+
+
+def test_findings_state_the_samples_figures(client, objects, kinds, details):
+    """Each finding's figures, counted here with plain pandas; the share words themselves are tested on hand values."""
+    working, tracked = int((kinds == "w").sum()), len(objects)
+    junk = tracked - working
+
+    def finding(view):
+        return visible(re.search(r'<p class="x-finding"[^>]*>(.*?)</p>', shell_page(client, view)).group(1))
+
+    leo = int(((kinds == "w") & (objects["orbit_class"] == "LEO")).sum())
+    assert f"{leo:,} of {working:,} working satellites" in finding("orbits")
+    owners = objects.groupby("owner_country").size()
+    top = owners[owners == owners.max()].index
+    assert any(f"{int(owners.max()):,} of {tracked:,} objects" in finding("countries") and name in finding("countries")
+               for name in top)
+    assert f"{junk:,} of {tracked:,} objects, sharing orbit with {working:,} working satellites" in finding("junk")
+    by_vehicle = objects[kinds == "w"].groupby("launch_vehicle_brand").size()
+    best = by_vehicle[by_vehicle == by_vehicle.max()].index
+    f = finding("launches")
+    assert f.startswith(f"{round(100 * by_vehicle.max() / working)}% of working satellites flew on a ")
+    assert any(f"on a {name} rocket" in f for name in best)
+    column = "operator_group_name" if "operator_group_name" in details else "operator_name"
+    ops = (objects[kinds == "w"].drop(columns=[column], errors="ignore")
+           .merge(details[["satcat_id", column]], on="satcat_id", how="left")[column].dropna())
+    ops = ops[~ops.str.startswith("Unknown")].value_counts()   # an unknown operator is not one of the others
+    f = finding("operators")
+    assert any(f.startswith(f"{name} runs ") for name in ops[ops == ops.max()].index)
+    assert f"{int(ops.max()):,} of {working:,}. The other {len(ops) - 1:,} operators share the rest." in f
+    cons = objects[kinds == "w"].groupby("satellite_constellation_name").size()
+    assert any(f"belong to {name}" in finding("constellations") for name in cons[cons == cons.max()].index)
+    systems = objects[kinds == "w"]["satellite_system_names"].explode().dropna().value_counts()
+    assert any(finding("systems").startswith(f"{name} is the largest satellite system, with {int(systems.max()):,} working")
+               for name in systems[systems == systems.max()].index)
+
+
+def test_share_words():
+    from app.core.explore_ui import share_of
+    assert share_of(2, 3, "working satellites") == "2 in 3 working satellites"
+    assert share_of(500, 1000, "tracked objects", half="everything tracked") == "half of everything tracked"
+    assert share_of(95, 100, "working satellites") == "95% of working satellites"
+    assert share_of(41, 100, "x") == "2 in 5 x" and share_of(37, 100, "x") == "37% of x"
+    assert share_of(1, 0, "x") == "none of the x"
+    # just over half: above 50% and up to 55% (owner, 22 Dec 2026); the usual rules either side
+    assert share_of(499, 1000, "objects in orbit", half="everything in orbit") == "half of everything in orbit"
+    assert share_of(500, 1000, "objects in orbit") == "half of objects in orbit"
+    assert share_of(524, 1000, "objects in orbit", half="everything in orbit") == "just over half of everything in orbit"
+    assert share_of(550, 1000, "working satellites") == "just over half of working satellites"
+    assert share_of(551, 1000, "working satellites") == "55% of working satellites"
+
+
+def test_names_in_normal_case():
+    from app.core.explore_ui import normal_case
+    cases = {"FENGYUN 1C": "Fengyun 1C", "CZ-6A": "CZ-6A", "SL-16": "SL-16", "NOAA 16": "NOAA 16", "ISS": "ISS",
+             "COSMOS 2251": "Cosmos 2251", "THOR ABLESTAR": "Thor Ablestar", "DMSP 5D-2 F13": "DMSP 5D-2 F13",
+             "PSLV": "PSLV", "AGENA D": "Agena D", "Starlink": "Starlink", "THOR-AGENA": "Thor-Agena", "": ""}
+    assert {k: normal_case(k) for k in cases} == cases
+
+
+def test_every_square_row_with_objects_shows_a_square_and_hover_figures():
+    from app.core.explore_ui import square_rows
+    rows = [{"name": "A", "i": 1, "r": 0, "d": 0}, {"name": "B", "i": 0, "r": 0, "d": 0}, {"name": "C", "i": 249, "r": 51, "d": 0}]
+    text = square_rows(rows, "ird", 100)
+    a, b, c = re.findall(r'<div class="sqrow" data-tip="([^"]*)">.*?<span class="sq-sq">(.*?)</span>', text)
+    assert a[1].count('class="sq') == 1 and b[1] == "" and c[1].count('class="sq i"') == 2 and c[1].count('class="sq r"') == 1
+    assert html.unescape(c[0]) == "C|249 inactive satellites|51 rocket bodies|0 debris|300 in all"
+
+
+def test_a_dot_field_shows_every_group_with_objects():
+    from app.core.explore_ui import dot_field
+    text = dot_field([("Big", 1234, "com", "Big|1,234"), ("Small", 3, "civ", "Small|3"), ("None", 0, "oth", "None|0")])
+    blocks = re.findall(r'<div class="blk" data-tip="[^"]*"><div class="blk-g"[^>]*>(.*?)</div>', text)
+    assert [b.count("<i ") for b in blocks] == [123, 1, 0]
+
+
+def test_a_registered_over_time_view_brings_the_second_tab(monkeypatch):
+    """The tab row a later PR turns on by registering a view's Over time drawing (D-109)."""
+    from app.core import explore_ui
+    monkeypatch.setitem(explore_ui.OVER_TIME, "junk", lambda agg: "<p>years</p>")
+    text = explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", "/sat_visualisation?view=list", "<p>now</p>")
+    tabs = re.findall(r'<button type="button" role="tab" class="([^"]*)" id="tab-junk-(now|over)" aria-controls="pane-junk-\2" '
+                      r'aria-selected="(true|false)">', text)
+    assert tabs == [("xtab on", "now", "true"), ("xtab", "over", "false")]
+    assert '<div class="tabpane" id="pane-junk-now" role="tabpanel" aria-labelledby="tab-junk-now"><p>now</p></div>' in text
+    assert '<div class="tabpane" id="pane-junk-over" role="tabpanel" aria-labelledby="tab-junk-over" hidden><p>years</p></div>' in text
+    monkeypatch.delitem(explore_ui.OVER_TIME, "junk")
+    plain = explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", "/x", "<p>now</p>")
+    assert "<button" not in plain and "pane-junk-over" not in plain
+
+
+def test_the_data_button_is_switched_on_in_one_place(monkeypatch):
+    """Hidden until the data workbench ships (owner, 22 Dec 2026); explore_ui.SHOW_DATA brings it back on every page."""
+    from app.core import explore_ui
+    assert explore_ui.SHOW_DATA is False
+    monkeypatch.setattr(explore_ui, "SHOW_DATA", True)
+    text = explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", "/sat_visualisation?status=Inactive", "<p>now</p>")
+    assert hrefs(re.search(r'<div class="tabrow">(.*?)</a></div>', text).group(1)) == ["/sat_visualisation?status=Inactive"]
+    assert "databtn" not in explore_ui.page("junk", {}, "J", "J", "F", "", "<p>now</p>")   # no target, no button
+
+
+# ---- Space junk and Operators, Now (D-109) --------------------------------------------------------------------------
+
+def rows_of(text, pid):
+    """(name, hover text, squares, number) for each counted-square row in one panel."""
+    section = re.search(rf'<section class="x-panel" id="{pid}">(.*?)</section>', text).group(1)
+    return [(html.unescape(name), html.unescape(tip), sq, int(num.replace(",", "")))
+            for tip, name, sq, num in re.findall(
+                r'class="x-sqrow"(?: href="[^"]*")? data-tip="([^"]*)"><span class="x-sq-name">(?:<svg.*?</svg>)?([^<]*)</span>'
+                r'<span class="x-sq-sq">(.*?)</span><span class="x-sq-num">([^<]*)</span>', section)]
+
+
+def test_junk_page_has_one_strip_and_its_figures(client, objects, kinds):
+    text = shell_page(client, "junk")
+    junk = int((kinds != "w").sum())
+    assert text.count('class="x-figs"') == 1 and 'class="x-stats"' not in text and 'class="x-ktiles"' not in text
+    strip = visible(text.split('<div class="x-figs">')[1].split("<section")[0])
+    for k, label in (("i", "Inactive satellites"), ("r", "Rocket bodies"), ("d", "Debris")):
+        count = int((kinds == k).sum())
+        assert f"{count:,} {label} {round(100 * count / junk)}% of junk" in strip
+
+
+def test_junk_by_orbit_band(client, objects, kinds):
+    text = shell_page(client, "junk")
+    rows = rows_of(text, "junk-bands")
+    junk = objects[kinds != "w"]
+    assert [r[0] for r in rows] == [ORBIT_NAMES[c] for c in ORBIT_CLASSES]
+    for (name, tip, sq, num), code in zip(rows, ORBIT_CLASSES):
+        part = kinds[(kinds != "w") & (objects["orbit_class"] == code)]
+        assert num == len(part)
+        assert tip == "|".join([name] + [f"{int((part == k).sum()):,} {lab}" for k, lab in
+                                         (("i", "inactive satellites"), ("r", "rocket bodies"), ("d", "debris"))] + [f"{len(part):,} in all"])
+        for k in "ird":   # every kind present shows at least one square
+            assert (f'class="x-sq x-{k}"' in sq) == bool((part == k).sum())
+    counts = junk["orbit_class"].value_counts()
+    top = counts.idxmax()
+    title = re.search(r'id="junk-bands"><div class="x-phead"><h2>([^<]*)</h2>', text).group(1)
+    assert title.startswith(f"{round(100 * counts.max() / len(junk))}% of junk is in {ORBIT_NAMES[top][0].lower()}{ORBIT_NAMES[top][1:]}")
+
+
+def test_debris_sources_in_normal_case(client, objects, kinds):
+    text = shell_page(client, "junk")
+    names = objects.loc[(kinds == "d") & objects["object_name"].fillna("").str.endswith(" DEB"), "object_name"].str[:-4]
+    counts = names.value_counts()
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+    rows = rows_of(text, "junk-sources")
+    assert [r[3] for r in rows] == [v for _, v in top]
+    for (name, tip, sq, num), (raw, count) in zip(rows, top):
+        assert name.upper() == raw.upper() and (name != raw or not raw.isupper() or not any(c in "AEIOU" for c in raw))
+        assert tip == f"{name}|{count:,} pieces of debris" and sq.count('class="x-sq x-d"') == max(1, round(count / 25))
+    title = re.search(r'id="junk-sources"><div class="x-phead"><h2>([^<]*)</h2>', text).group(1)
+    if top[0][0] == "FENGYUN 1C":
+        assert title == "One weather satellite, destroyed in a 2007 test, left the most debris still up"
+    else:
+        assert "Fengyun" not in title and title.endswith(f"left the most debris still up: {top[0][1]:,} pieces")
+
+
+def test_junk_by_owner_top_eight_and_the_rest(client, objects, kinds):
+    text = shell_page(client, "junk")
+    per = objects[kinds != "w"].groupby("owner_country").size()
+    ranked = sorted(per.items(), key=lambda kv: (-kv[1], kv[0]))
+    rows = rows_of(text, "junk-owners")
+    assert [r[3] for r in rows[:8]] == [v for _, v in ranked[:8]]
+    if len(ranked) > 8:
+        assert rows[8][0] == f"{len(ranked) - 8} other owners" and rows[8][3] == sum(v for _, v in ranked[8:])
+    assert all(r[2] for r in rows if r[3])   # a row with junk shows a square
+    title = re.search(r'id="junk-owners"><div class="x-phead"><h2>([^<]*)</h2>', text).group(1)
+    assert title.endswith(f"own {round(100 * sum(v for _, v in ranked[:3]) / int((kinds != 'w').sum()))}% of space junk")
+
+
+def test_operators_page_strip_field_and_list(client, objects, kinds, details):
+    text = shell_page(client, "operators")
+    working = objects[kinds == "w"]
+    assert text.count('class="x-figs"') == 1 and 'class="x-ttiles"' not in text and 'class="x-tree' not in text
+    strip = visible(text.split('<div class="x-figs">')[1].split("<section")[0])
+    labels = working["ownership_class_labels"].explode().value_counts()
+    for raw, label in (("Business (commercial)", "Commercial"), ("Civil", "Civil"), ("Defense", "Defence"),
+                       ("Amateur/academic/non-profit", "Academic and non-profit")):
+        count = int(labels.get(raw, 0))
+        assert f"{count:,} {label} {round(100 * count / len(working))}% of working satellites" in strip
+    column = "operator_group_name" if "operator_group_name" in details else "operator_name"
+    ops = (working.drop(columns=[column], errors="ignore").merge(details[["satcat_id", column]], on="satcat_id", how="left")[column]
+           .dropna())
+    ops = ops[~ops.str.startswith("Unknown")].value_counts()
+    ranked = sorted(ops.items(), key=lambda kv: (-kv[1], kv[0]))
+    field = re.search(r'<div class="x-dotf">(.*?)</section>', text).group(1)
+    blocks = re.findall(r'<div class="x-blk" data-tip="([^"]*)"><div class="x-blk-g"[^>]*>(.*?)</div>'
+                        r'<div class="x-blk-lab"><b>([^<]*)</b><span>([^<]*)</span>', field)
+    want = [(name, v) for name, v in ranked[:9]] + ([(f"{len(ranked) - 9:,} other operators", sum(v for _, v in ranked[9:]))]
+                                                     if len(ranked) > 9 else [])
+    assert [(html.unescape(b[3]), int(b[2].replace(",", ""))) for b in blocks] == want
+    for tip, dots, _, _ in blocks:
+        count = int(html.unescape(tip).split("|")[1].split(" ")[0].replace(",", ""))
+        assert dots.count("<i ") == max(1, round(count / 10))
+    assert len(re.findall(r'class="x-ol-name"', text)) == min(12, len(ranked))

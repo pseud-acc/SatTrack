@@ -39,7 +39,7 @@ Read the records a feature touches before scoping it.
 | [D-024](#d-024-shareable-links-carry-the-core-view-in-the-url-hash) | Shareable links carry the core view in the URL hash | Accepted | 2026-11-22 | [record](decisions/D-024-shareable-links-url-hash.md) |
 | [D-025](#d-025-bottom-sheet-on-phones) | Bottom sheet on phones | Accepted | 2026-11-22 | [record](decisions/D-025-mobile-bottom-sheet.md) |
 | [D-026](#d-026-constellations-from-celestraks-group-lists-credited) | Constellations from CelesTrak's group lists, credited | Accepted; partly superseded by D-043; amended by D-046; `constellation` field and operator groups superseded by D-047 | 2026-11-22 | [record](decisions/D-026-constellations-from-celestrak-groups.md) |
-| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
+| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted; how CI measures the main-thread budget superseded by D-110 | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
 | [D-028](#d-028-phase-3-scope-the-core-plus-four-extensions) | Phase 3 scope: the core plus four extensions | Accepted | 2026-11-22 | [record](decisions/D-028-phase-3-scope.md) |
 | [D-029](#d-029-javascript-sgp4-in-the-worker-now-wasm-when-shadow-dimming-lands) | JavaScript SGP4 in the worker now; WASM when shadow dimming lands | Accepted | 2026-11-22 | [record](decisions/D-029-worker-engine-js-then-wasm.md) |
 | [D-030](#d-030-filter-spec-field-names-are-the-objects-datasets-labels-come-from-dbt-meta) | Filter spec field names are the objects dataset's; labels come from dbt `meta` | Accepted | 2026-11-22 | [record](decisions/D-030-filter-spec-field-names-and-labels.md) |
@@ -483,7 +483,8 @@ plane labels). Delivered as a pipeline task parallel to 3.2; a manual workflow (
 local testing, because the owner's IP is blocked by CelesTrak.
 
 ## D-027 A measured performance budget for the viewer
-**Status:** Accepted, 2026-11-23 (plan 3.1; provisional on 22 Nov until the real-phone run). **Component:** the viewer;
+**Status:** Accepted, 2026-11-23 (plan 3.1; provisional on 22 Nov until the real-phone run); how CI measures the
+main-thread budget superseded by D-110 (median of at least 120 frames; the 5 ms limit stands). **Component:** the viewer;
 its tests.
 
 **Decision.** Laptop (reference: Intel Iris Xe): 60 fps, main thread ≤ 5 ms a frame, first positions ≤ 1.5 s, heap
@@ -2542,7 +2543,8 @@ footprint in space since 1957, for casual and specialist readers. The nine Explo
 
 **Decision.** Every Explore view page gets a finding sentence, two tabs (Now, Over time) and a Data button that opens
 the rows behind the page (the tracker list with filters set; later the data workbench). The landing is the lifecycle
-page from History round 3. Over time uses the History round 6 style, counts countries by owner at launch, and dates
+page from History round 3. Amended 22 Dec 2026: the Data button stays hidden until the data workbench ships (owner).
+Over time uses the History round 6 style, counts countries by owner at launch, and dates
 debris from its break-up. Now keeps today's pictures with a common clean-up (finding titles, one figures strip,
 legend in the panel header, one-line caption plus "How this is counted", normal-case names, hover on every mark), with
 three changes: Countries becomes four small maps (one per kind) above today's owner squares card; Operators becomes a
@@ -2557,3 +2559,92 @@ Finding sentences are computed from the data. E2E covers both tabs and the Data 
 
 **Evidence.** Mock pages built on the live data of 20 and 21 Dec 2026, checked headless at 1280 and 390 px with no
 script errors; figures checked against `build_explore` on that data (links in the record).
+
+## D-110 CI judges the main-thread frame budget on the median of at least 120 frames
+**Status:** Accepted, 2026-12-22 (owner approved). Supersedes in part D-027 (how CI measures "main thread ≤ 5 ms a
+frame"; the limit and the laptop release checks stand). **Component:** the viewer's CI budget check
+(`tests/e2e/test_viewer.py::test_budget_full_catalogue`). Record:
+[D-110](decisions/D-110-frame-budget-median-of-120-frames.md).
+
+**Context.** The check took the mean main-thread time a frame over a fixed 8 s (payloads) and 5 s (space junk mode).
+In request-render mode (D-052) on CI's software WebGL that is about 38 frames, so one or two slow frames on a shared
+runner pushed the mean past 5 ms now and then, with no change to the viewer.
+
+**Decision.** CI measures each view over at least 120 drawn frames (waiting for them, up to 120 s, instead of a fixed
+wait), keeps the 5 ms limit and judges it on the median frame, and reports the median, the slowest frame and the mean
+with the frame count in the measurement output. The slowest frame is reported, not limited. The test asserts at least
+120 frames were measured (was 10).
+
+**Why.** A median over 120 frames is not moved by a single slow frame, while a real regression moves the typical
+frame and still fails; reporting the slowest frame keeps the tail visible.
+
+**Rejected.** A longer mean (still pulled by outliers); a higher CI limit (weakens D-027); retrying the test (hides
+regressions too); a 90th-percentile limit (12 frames decide it at 120: as noisy as before on software WebGL).
+
+**Consequences.** The test takes about 40–50 s longer on CI (within the 300 s per-test limit). A regression only in
+rare frames shows in the slowest-frame figure, not as a failure. Raising the 5 ms budget still needs a decision.
+
+**Evidence.** CI 22 Dec 2026 (run 50965293697): 38 frames in 8 s, 209 ms a frame. Local, 22 Dec 2026, software
+WebGL: payloads median 1.90 ms, slowest 4.70 ms over 120 frames; space junk mode median 2.30 ms, slowest 5.30 ms.
+
+## D-111 Close-pass history: every prediction kept, the previous day re-screened with newer element sets
+**Status:** Accepted, 2026-12-22 (owner: route B; then "For close passes. Agree with all except 8 - 48 hours recovery
+time instead of 24." and "For predicted vs. rescreened - keep the badge/indicator light as i dont want there to be
+too much visual bloat"). Record only; the build follows in two PRs (pipeline, then the page after a mock round). **Component:** `pipeline/run_pipeline.py` stage 4a and a new re-screen stage, `pipeline/scripts/screen_close_passes.py`,
+warehouse schema `screen`, the `close_passes` dataset, new day files under `app/close_passes/history/` and an index
+dataset, `infra/state/sattrack_state.py`, Events > Close passes. Record: [D-111](decisions/D-111-close-pass-history.md).
+Builds on D-097, D-098, D-099, D-087, D-102, D-106.
+
+**Context.** Each run replaces the stored screen (D-098), so past passes vanish and are never looked at again. The owner
+(22 Dec 2026): "Close pass history - preference is B. So each run does a rescreen of the previous day (or 6 hours from
+last run - i.e. covers the newest "historic" orbital data). Distinction is always - any pass in the future calculated
+as of the last TLE pull should be clearly flagged as a prediction (even if time has now passed). And then any pass
+calculated as part of a rescreen should be flagged as such (however, caveat being TLEs are extracted every 6 hours - so
+there could have been a more precise TLE that shows the actual pass and/or element sets from operators)".
+
+**Decision.** Each run appends its forward passes to `screen.close_pass_prediction`, labelled predicted with the GP
+pull time; the last prediction before a pass is the one shown. A new stage re-screens, once per moment, the span from
+where the last re-screen ended to 18 hours before the run (normally 6 hours; catch-up up to 48 hours (owner), run as
+24-hour sub-windows oldest first, older spans recorded as gaps), with each object's earliest stored element set dated after the span (no new Space-Track request),
+plus a re-check of predicted passes it no longer finds under 1 km; stored append-only, labelled re-screened with the
+epochs used. Prediction and re-screen pair on the same two objects within 600 s; neither is overwritten. Warehouse
+tables kept 92 days (about 110 MB, estimated); published as one file per UTC day (about 0.32 MB Brotli) served on
+demand through a 4 MB per-worker cache, with a small index dataset that is never dropped once published. Own budget:
+20 minutes screen, 25 minutes process (raised from the proposed 10 / 12.5 for the 48-hour catch-up, about 11 minutes);
+about 1.5 to 2 minutes a normal run, worst-case job under about 60 minutes against the 120-minute timeout.
+The page shows Predicted / Re-screened as a light badge or indicator: no extra columns or panels. Fail closed in one transaction; deterministic.
+
+**Why.** At run time no object's newest element set is dated within the last 5.5 hours (22 Dec 2026, 29,958 objects),
+so re-screening the last 6 hours only re-predicts; 18 to 24 hours after a pass, 75 to 83% of objects have a set dated
+after it. One slice per run gets that for a quarter of a full re-screen's cost.
+
+**Rejected.** Re-screening the 6 hours since the last run (no set post-dates those passes); the whole previous
+day every run (4x the cost and rows for the same final data); predictions only (no feedback); re-screening only pairs
+with newer sets (kept as a flag instead); the newest set rather than the earliest after the span (carries later
+manoeuvres back).
+
+**Evidence.** Runner: 24-hour screen at most 314 s (live envelope, run of 22 Dec 15:18 UTC); job median 5.6 min before
+the screen, 9.4 min after (`gh run list`); one screen 1,226 passes, 166,395 B Brotli. Laptop: 301 s (D-098). The owner's
+answers are in the record's decisions log.
+
+## D-112 /events is the Events page: one card per kind of event
+**Status:** Accepted, 2026-12-22 (owner: "events-entry=A", "next-card-button=events"). Fires D-108's `/events`
+revisit trigger; nothing else in D-108 changes. **Component:** the router (`page_for`, `display_page`,
+`create_events_layout`), the Events menu, `app/layouts/layout_events.py`, `app/core/events_entry.py`, the front page's
+Next card, the sitemap. Record: [D-112](decisions/D-112-events-entry-page.md).
+
+**Context.** D-108 left `/events` as the home page. Nothing offered the choice between Re-entries, Close passes and
+Orbit changes; the front page's Next card could only send people to one of them.
+
+**Decision.** `/events` draws a page of story cards (the front page's style), one per kind of event, each only while its
+section is drawn and its data is held; with none, one plain sentence. The Events menu starts with "All events"; the
+menu is lit on `/events`. The front page's Next card button reads "See all events" and opens `/events`.
+
+**Rejected.** Leaving `/events` as the home page; two large panels with lists (option B: duplicates the sections'
+lists); redirecting `/events` to one section.
+
+**Consequences.** A new kind of event adds a card and a menu entry under the same conditions. `/events` is in the
+sitemap.
+
+**Evidence.** 22 Dec 2026: `tests/app/test_events_entry.py`, `tests/e2e/test_events_entry.py` (equal tiles on a laptop,
+text inside tiles and buttons at 1280 to 360 px, every link answers).

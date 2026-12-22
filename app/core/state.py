@@ -340,9 +340,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
     fleets = build_fleets(objects_doc["records"], split_hosted=True)
     from app.core.fleet_menu import build_stations
     fleet_stations = build_stations(objects_doc["records"])
-    from app.core.home_now import tiles   # the home page's picture tiles (D-103)
-    purpose_options = sorted(set(sum([a.split("/") for a in df.Purpose.unique()], [])))   # as the panel offers them
-    home_tiles = tiles(objects_doc["records"], fleets, fleet_stations, purpose_options)
+    from app.core.home_now import home_figures   # the home page's Now card (owner's pick W1, 20 Dec 2026)
+    home_figs = home_figures(objects_doc["records"])
+    from app.core.home_now import lifecycle_figures   # the History card: the history_summary dataset (D-086), optional
+    lifecycle_figs = lifecycle_figures(_detail_records(datasets.get("history_summary"), "history_summary"))
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
@@ -368,9 +369,15 @@ def initialise_app_data(raw=None, source=None, origin=None):
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['close_pass_summary'] = close_summary   # app/core/home_now.py (None: not published)
     app_data['data']['orbit_change_summary'] = orbit_summary   # app/core/home_now.py (None: off or not published)
-    app_data['data']['home_tiles'] = home_tiles   # app/core/home_now.py tiles
+    app_data['data']['home_figures'] = home_figs   # app/core/home_now.py home_figures
+    app_data['data']['lifecycle_figures'] = lifecycle_figs   # None until the history_summary dataset is published
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['reentry_history_figures'] = history_figures
+    # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
+    # numbers adds them up; only while that page is drawn
+    from app.core.events_entry import reentry_totals
+    app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"))
+                                          if "reentries" in explore_html else None)
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)

@@ -232,6 +232,7 @@ def display_page(pathname, search=None):
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
         /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
+        /events - the Events page: one card per kind of event (D-112)
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
@@ -242,8 +243,8 @@ def display_page(pathname, search=None):
         return create_passes_layout()
     if page == "explore":   # /explore is the summary; /explore/<view> one view, /events/<view> an Events page (D-108)
         return create_explore_layout(view_key(pathname))   # an unknown view shows the summary
-    if page == "events":    # /events/orbit-changes, /events/orbit-history[/<id>]: Events > Orbit changes (D-107)
-        return create_events_layout((pathname or "").rstrip("/").split("/events/", 1)[-1])
+    if page == "events":    # /events: the Events page (D-112); /events/orbit-changes, /events/orbit-history[/<id>] (D-107)
+        return create_events_layout((pathname or "").rstrip("/")[len("/events"):].lstrip("/"))
     if page == "sources":
         return create_sources_layout()
     if page == "faq":

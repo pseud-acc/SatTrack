@@ -58,6 +58,12 @@ def close_pass_links():
     return [("events-close-passes", "Close passes", "/events/close-passes")]
 
 
+def all_events_link(items):
+    """Events > All events, first in the menu (as Explore's "All views"): the Events page at /events (D-112); only
+    when the menu has any Events page to list."""
+    return [("events-all", "All events", "/events")] if items else []
+
+
 def orbit_change_links():
     """(key, title, href) for Events > Orbit changes, when its pages exist (held back until SATTRACK_ORBIT_CHANGES=1)."""
     if "orbit-changes" not in get_app_data()["data"].get("explore_html", {}):
@@ -135,6 +141,7 @@ def create_navbar():
         id="nav-freshness",
     ) if freshness else None
     events = events_links()
+    event_items = events[1:] + close_pass_links() + orbit_change_links()
     explore = [(key, "All views" if key == "summary" else title, href)
                for key, title, href, _ in explore_links() if key != "reentries"]
 
@@ -164,9 +171,9 @@ def create_navbar():
                                              className="st-nav-menu st-fleets-menu"),
                             # the dated records; hidden, not removed, when the data has no re-entry forecasts
                             dbc.DropdownMenu(
-                                [_item(key, title, href) for key, title, href in events[1:] + close_pass_links() + orbit_change_links()],
+                                [_item(key, title, href) for key, title, href in all_events_link(event_items) + event_items],
                                 label="Events", nav=True, in_navbar=True, id="nav-events",
-                                className="st-nav-menu" + ("" if events[1:] + close_pass_links() + orbit_change_links() else " d-none")),
+                                className="st-nav-menu" + ("" if event_items else " d-none")),
                             dbc.DropdownMenu(
                                 # things that take the visitor's input and work out an answer (owner, 12 Dec)
                                 [_item("passes", "Passes over me", "/passes")],
