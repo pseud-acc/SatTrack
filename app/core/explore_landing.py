@@ -218,7 +218,10 @@ def _yearly(records, out):
 
 # ---------------------------------------------------------------------------------------------------------- drawing
 def share_words(x):
-    """A share in words where a simple fraction is close (within 3 points), else a percentage."""
+    """A share in words where a simple fraction is close (within 3 points), else a percentage. Above a half up to 55%
+    reads "just over half" (owner, 22 Dec 2026, site-wide; the same rule as explore_ui.share_of)."""
+    if 0.5 < x <= 0.55:
+        return "just over half"
     for frac, word in ((1 / 4, "a quarter"), (1 / 3, "a third"), (1 / 2, "half"), (2 / 3, "two thirds"),
                        (3 / 4, "three quarters")):
         if abs(x - frac) <= 0.03:

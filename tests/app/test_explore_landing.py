@@ -283,9 +283,9 @@ def test_the_junk_row_compares_with_its_peak_and_says_why_its_share_fell(page, e
     # the sample's figures (history_yearly, junk = inactive + rocket stages + debris + components): 17,229 now; the peak
     # is 20,309 in 2021 (2020 had 18,259); working satellites 4,503 in 2021 -> 17,099
     assert (j["latest"], j["peak"], j["peak_year"], j["working_peak"], j["working_latest"]) == (17229, 20309, 2021, 4503, 17099)
-    assert j["latest"] < 0.9 * j["peak"] and abs(j["share"] - 0.5) <= 0.03 and 3.05 < j["working_latest"] / j["working_peak"] < 4
-    assert ("Space junk 17,229 pieces of junk are still up, down from the 2021 peak of 20,309; they're half of what's in "
-            "orbit only because working satellites grew more than 3-fold since 2021") in plain(page)
+    assert j["latest"] < 0.9 * j["peak"] and 0.5 < j["share"] <= 0.55 and 3.05 < j["working_latest"] / j["working_peak"] < 4
+    assert ("Space junk 17,229 pieces of junk are still up, down from the 2021 peak of 20,309; they're just over half of "
+            "what's in orbit only because working satellites grew more than 3-fold since 2021") in plain(page)
 
 
 @pytest.mark.parametrize("jk, words", [
@@ -308,3 +308,11 @@ def test_the_fold_gives_gcats_and_the_trackers_working_counts(page, inputs, expe
     working, _ = tracked(inputs)
     assert (f"GCAT counts {expected['working']:,} satellites as working now; the tracker, which shows only objects with "
             f"a public orbit from Space-Track, has {working:,}.") in visible(page)
+
+
+@pytest.mark.parametrize("share, words", [(0.5, "half"), (0.48, "half"), (0.502, "just over half"), (0.55, "just over half"),
+                                          (0.56, "56%"), (0.34, "a third"), (0.61, "61%"), (0.74, "three quarters")])
+def test_share_words_follow_the_site_rule(share, words):
+    """Owner, 22 Dec 2026: shares above a half up to 55% read "just over half", site-wide."""
+    from app.core.explore_landing import share_words
+    assert share_words(share) == words
