@@ -370,6 +370,11 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['lifecycle_figures'] = lifecycle_figs   # None until the history_summary dataset is published
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['reentry_history_figures'] = history_figures
+    # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
+    # numbers adds them up; only while that page is drawn
+    from app.core.events_entry import reentry_totals
+    app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"))
+                                          if "reentries" in explore_html else None)
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)

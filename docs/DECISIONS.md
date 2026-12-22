@@ -2557,3 +2557,25 @@ Finding sentences are computed from the data. E2E covers both tabs and the Data 
 
 **Evidence.** Mock pages built on the live data of 20 and 21 Dec 2026, checked headless at 1280 and 390 px with no
 script errors; figures checked against `build_explore` on that data (links in the record).
+
+## D-112 /events is the Events page: one card per kind of event
+**Status:** Accepted, 2026-12-22 (owner: "events-entry=A", "next-card-button=events"). Fires D-108's `/events`
+revisit trigger; nothing else in D-108 changes. **Component:** the router (`page_for`, `display_page`,
+`create_events_layout`), the Events menu, `app/layouts/layout_events.py`, `app/core/events_entry.py`, the front page's
+Next card, the sitemap. Record: [D-112](decisions/D-112-events-entry-page.md).
+
+**Context.** D-108 left `/events` as the home page. Nothing offered the choice between Re-entries, Close passes and
+Orbit changes; the front page's Next card could only send people to one of them.
+
+**Decision.** `/events` draws a page of story cards (the front page's style), one per kind of event, each only while its
+section is drawn and its data is held; with none, one plain sentence. The Events menu starts with "All events"; the
+menu is lit on `/events`. The front page's Next card button reads "See all events" and opens `/events`.
+
+**Rejected.** Leaving `/events` as the home page; two large panels with lists (option B: duplicates the sections'
+lists); redirecting `/events` to one section.
+
+**Consequences.** A new kind of event adds a card and a menu entry under the same conditions. `/events` is in the
+sitemap.
+
+**Evidence.** 22 Dec 2026: `tests/app/test_events_entry.py`, `tests/e2e/test_events_entry.py` (equal tiles on a laptop,
+text inside tiles and buttons at 1280 to 360 px, every link answers).

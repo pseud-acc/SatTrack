@@ -112,7 +112,7 @@ def _say(parts):
     return html.P([html.Strong(p[0]) if isinstance(p, tuple) else p for p in parts], className="st-fp-say")
 
 
-def small_figure(c, i, f):
+def small_figure(c, i, f, prefix="home-story"):
     """One small figure: icon, figure, words. An object's name never breaks (owner, 22 Dec 2026: not "STARLINK-" /
     "4548"): it stays on one line, cut with an ellipsis and given whole as a tooltip only if it can't fit. With fewer
     than three small figures, one carrying a name takes the free columns (the whole row when it is alone)."""
@@ -120,13 +120,14 @@ def small_figure(c, i, f):
     n = len(c["small"])
     wide = f" st-fp-span{3 if n == 1 else 2}" if f.get("name") and n < 3 else ""
     return html.A([_icon(f["icon"]), html.B(f["figure"]), html.Span(words)], href=f["href"],
-                  className="st-fp-small" + wide, id=f"home-story-{c['key']}-{i}")
+                  className="st-fp-small" + wide, id=f"{prefix}-{c['key']}-{i}")
 
 
-def story_card(c):
+def story_card(c, prefix="home-story"):
     """One W1 picture card: the drawn picture with the tense on it, the big figure and its label (a link to the card's
-    page), one sentence, up to three small figures (each a link) and the button. No card carries a data icon until
-    the data workbench exists (owner, 20 Dec 2026)."""
+    page), one sentence, up to three small figures (each a link) and the button (to c["go_href"] when the card has
+    one, else the card's page). No card carries a data icon until the data workbench exists (owner, 20 Dec 2026).
+    The Events page (app/layouts/layout_events.py) draws its cards with this too, under its own id prefix."""
     return html.Article([
         # the picture (static/home/: drawn in the token colours; Now's is the home page's own globe); no data in it
         html.Div([html.Span(className="st-fp-art-globe"), html.Span(className="st-fp-art-rings")] if c["art"] == "orbit"
@@ -135,15 +136,15 @@ def story_card(c):
                 html.Span(c["when"], className="st-fp-when") if c.get("when") else None], className="st-fp-tense"),
         html.Div([
             html.A([html.Span(c["figure"], className="st-fp-sbig"), html.Span(c["label"], className="st-fp-slabel")],
-                   href=c["href"], className="st-fp-shead", id=f"home-story-{c['key']}-figure"),
+                   href=c["href"], className="st-fp-shead", id=f"{prefix}-{c['key']}-figure"),
             _say(c["say"]) if c.get("say") else None,
         ], className="st-fp-sbody"),
-        html.Div([small_figure(c, i, f) for i, f in enumerate(c["small"])],
+        html.Div([small_figure(c, i, f, prefix) for i, f in enumerate(c["small"])],
                  className="st-fp-smalls"),   # kept when empty: the cards share rows
         # the button spans the card, its label then an arrow (owner's final mock, 22 Dec 2026)
-        html.A([c["go"], html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})], href=c["href"],
-               className="btn btn-primary st-fp-sgo", id=f"home-story-{c['key']}-go"),
-    ], className=f"st-fp-story st-fp-tense-{c['key']}", id=f"home-story-{c['key']}")
+        html.A([c["go"], html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})], href=c.get("go_href", c["href"]),
+               className="btn btn-primary st-fp-sgo", id=f"{prefix}-{c['key']}-go"),
+    ], className=f"st-fp-story st-fp-tense-{c['key']}", id=f"{prefix}-{c['key']}")
 
 
 def _stamp(value):

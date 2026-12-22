@@ -1,0 +1,152 @@
+"""E2E: the Events page at /events (owner's pick A of the Events entry options, 22 Dec 2026; D-112).
+
+- At 1280 and 390 px, on the sample (Re-entries and Close passes: two cards) and with Orbit changes switched on (three
+  cards): the cards in the menu's order, no sideways scrolling, no page errors. On a laptop the cards sit side by side
+  sharing rows, and every small figure is the same width and height (owner's note, 22 Dec 2026: "make sure the stats
+  cards have consistent height and width"); at every width each tile's text stays at least 10 px inside its border,
+  its figure on one line and uncut. Also at 1024, 768 and 360 px for the tiles.
+- Each button keeps its text clear of its border (owner, 22 Dec 2026) and opens its section.
+- Every control works (no dead controls): each link on the page answers with a page, the menu's "All events" opens
+  the page, and the front page's Next card button lands here.
+Runs headless (conftest), offline.
+"""
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+TIMEOUT = 60_000
+SAMPLE = ["events-card-reentries", "events-card-close"]
+ORBIT_ON = SAMPLE + ["events-card-orbit"]
+GOES = {"reentries": "/events/reentries", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
+
+TILES = """() => [...document.querySelectorAll('#events-cards .st-fp-small')].map(a => {
+    const o = a.getBoundingClientRect(), cs = getComputedStyle(a), bw = (k) => parseFloat(cs['border' + k + 'Width']);
+    const kids = [...a.querySelectorAll('b, span')].filter(e => !e.classList.contains('st-fp-sic'));
+    const rects = kids.flatMap(e => { const r = document.createRange(); r.selectNodeContents(e);
+                                      return [...r.getClientRects()].filter(x => x.width && x.height); });
+    const b = a.querySelector('b');
+    return {id: a.id, width: o.width, height: o.height, top: Math.round(o.top + window.scrollY),
+            left: Math.min(...rects.map(x => x.left)) - (o.left + bw('Left')),
+            right: (o.right - bw('Right')) - Math.max(...rects.map(x => x.right)),
+            textTop: Math.min(...rects.map(x => x.top)) - (o.top + bw('Top')),
+            bottom: (o.bottom - bw('Bottom')) - Math.max(...rects.map(x => x.bottom)),
+            figureLines: b.getClientRects().length, figureCut: b.scrollWidth > b.clientWidth + 1};
+})"""
+
+BUTTONS = """() => [...document.querySelectorAll('#page-events .btn')].map(b => {
+    const r = document.createRange(); r.selectNodeContents(b);
+    const rects = [...r.getClientRects()].filter(x => x.width && x.height);
+    const o = b.getBoundingClientRect(), cs = getComputedStyle(b), bw = (k) => parseFloat(cs['border' + k + 'Width']);
+    return {id: b.id, left: Math.min(...rects.map(x => x.left)) - (o.left + bw('Left')),
+            right: (o.right - bw('Right')) - Math.max(...rects.map(x => x.right)),
+            top: Math.min(...rects.map(x => x.top)) - (o.top + bw('Top')),
+            bottom: (o.bottom - bw('Bottom')) - Math.max(...rects.map(x => x.bottom))};
+})"""
+
+
+def open_events(browser, url, width, height):
+    phone = width < 500
+    context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
+    pg = context.new_page()
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    pg.goto(url + "/events", wait_until="domcontentloaded")
+    expect(pg.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
+    pg.evaluate("document.fonts.ready")
+    return context, pg
+
+
+@pytest.mark.parametrize("server,expected", [("base_url", SAMPLE), ("orbit_url", ORBIT_ON)])
+@pytest.mark.parametrize("width,height", [(1280, 800), (390, 844)])
+def test_the_cards_in_order_sharing_rows_with_equal_tiles(request, browser, server, expected, width, height):
+    context, pg = open_events(browser, request.getfixturevalue(server), width, height)
+    try:
+        assert pg.evaluate("[...document.querySelectorAll('#events-cards article')].map(a => a.id)") == expected
+        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        geo = pg.evaluate("""() => [...document.querySelectorAll('#events-cards article')].map(a => {
+            const top = (s) => Math.round(a.querySelector(s).getBoundingClientRect().top);
+            return {left: Math.round(a.getBoundingClientRect().left), figure: top('.st-fp-sbig'),
+                    smalls: top('.st-fp-smalls'), go: top('.st-fp-sgo')}; })""")
+        tiles = pg.evaluate(TILES)
+        assert len(tiles) == 2 * len(expected), tiles
+        if width < 500:
+            assert len({g["left"] for g in geo}) == 1, geo                            # one column
+        else:
+            assert len({g["left"] for g in geo}) == len(expected), geo               # side by side
+            for row in ("figure", "smalls", "go"):
+                assert len({g[row] for g in geo}) == 1, (row, geo)                     # rows shared across cards
+            assert max(t["width"] for t in tiles) - min(t["width"] for t in tiles) <= 1, tiles
+            assert max(t["height"] for t in tiles) - min(t["height"] for t in tiles) <= 1, tiles
+            assert len({t["top"] for t in tiles}) == 1, tiles
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("width,height", [(1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)])
+def test_tile_and_button_text_keeps_clear_of_the_borders(browser, orbit_url, width, height):
+    context, pg = open_events(browser, orbit_url, width, height)
+    try:
+        for t in pg.evaluate(TILES):
+            assert min(t["left"], t["right"], t["textTop"], t["bottom"]) >= 9.5, (width, t)
+            assert t["figureLines"] == 1 and not t["figureCut"], (width, t)
+        buttons = pg.evaluate(BUTTONS)
+        assert [b["id"] for b in buttons] == [f"events-card-{k}-go" for k in ("reentries", "close", "orbit")]
+        for b in buttons:
+            assert b["left"] >= 12 and b["right"] >= 12 and b["top"] >= 8 and b["bottom"] >= 8, (width, b)
+    finally:
+        context.close()
+
+
+def quiet(page, quiet_ms=1500, timeout_s=60):
+    """No new resource request for `quiet_ms`, so leaving the page aborts none."""
+    count, since = -1, 0
+    for _ in range(timeout_s * 10):
+        n = page.evaluate("performance.getEntriesByType('resource').length")
+        count, since = (n, 0) if n != count else (count, since + 100)
+        if since >= quiet_ms:
+            return
+        page.wait_for_timeout(100)
+
+
+def test_each_button_opens_its_section(page, orbit_url):
+    for key, href in GOES.items():
+        page.goto(orbit_url + "/events", wait_until="domcontentloaded")
+        page.locator(f"#events-card-{key}-go").click()
+        expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
+        expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
+        assert page.locator("#events-title").count() == 0
+        quiet(page)
+    # leaving a page with a globe can cut its requests short: not a failure of the app
+    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+
+
+def test_every_control_on_the_page_works(page, orbit_url):
+    """No dead controls: every link on the page is visible and answers with a page; the figures and tiles go to the
+    card's section, the breadcrumb home, the credits to Sources."""
+    page.goto(orbit_url + "/events", wait_until="domcontentloaded")
+    expect(page.locator("#events-cards")).to_be_visible(timeout=TIMEOUT)
+    controls = page.evaluate("""() => [...document.querySelectorAll('#page-events a, #page-events button')].map(e => ({
+        id: e.id, href: e.getAttribute('href'), shown: e.offsetParent !== null}))""")
+    assert controls and all(c["shown"] and c["href"] for c in controls), controls
+    assert page.locator("#page-events button").count() == 0
+    hrefs = {c["href"] for c in controls}
+    assert {"/", "/sources", "/events/reentries", "/events/close-passes", "/events/orbit-changes",
+            "/events/orbit-history"} == hrefs, hrefs
+    for href in sorted(hrefs):
+        assert page.request.get(orbit_url + href).status == 200, href
+    page.locator("#events-crumbs a").click()
+    expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
+    assert page.errors == []
+
+
+def test_the_menu_and_the_front_page_lead_here(page, base_url):
+    page.goto(base_url + "/sources", wait_until="domcontentloaded")
+    page.locator("#nav-events").click()
+    expect(page.locator("#nav-events-all")).to_have_text("All events")
+    page.locator("#nav-events-all").click()
+    expect(page).to_have_url(re.compile(r"/events$"), timeout=TIMEOUT)
+    expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
+    expect(page.locator("#nav-events > .nav-link, #nav-events .dropdown-toggle").first).to_have_class(re.compile(r"\bactive\b"))
+    assert page.errors == []

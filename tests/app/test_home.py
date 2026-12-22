@@ -267,8 +267,11 @@ def test_next_reads_the_forecasts_and_the_close_passes(callbacks, soon, close_pa
     assert text(name) == first["object_name"] and name["props"]["title"] == first["object_name"]
     assert by_id(c, "home-story-next-0")["props"]["className"] == "st-fp-small st-fp-span2"
     assert by_id(c, "home-story-next-1")["props"]["className"] == "st-fp-small"
+    # the big figure opens the "Soon" list it counts; the button opens the Events page (owner's pick
+    # "next-card-button=events", 22 Dec 2026; D-112)
+    assert by_id(c, "home-story-next-figure")["props"]["href"] == "/events/reentries/soon"
     go = by_id(c, "home-story-next-go")
-    assert prose(go) == "See what’s coming down" and go["props"]["href"] == "/events/reentries/soon"
+    assert prose(go) == "See all events" and go["props"]["href"] == "/events"
 
 
 def test_without_history_summary_the_history_card_is_left_out(callbacks, monkeypatch):
@@ -368,7 +371,7 @@ def test_without_forecasts_next_leads_with_the_close_passes_still_to_come():
     c = home_now.next_card(next_data([], doc), AT)
     # 18 hours of the 24-hour window are left: "in the next 18 hours" holds for each pass counted
     assert c["figure"] == "3" and c["label"] == "pairs pass within 1 km of each other in the next 18 hours"
-    assert c["href"] == "/events/close-passes" and c["go"] == "See close passes"
+    assert c["href"] == "/events/close-passes" and c["go"] == "See all events" and c["go_href"] == "/events"
     assert c["small"] == [{"icon": "cross", "figure": "420 m", "words": "closest pass still to come",
                            "href": "/events/close-passes"}]
 
@@ -398,7 +401,12 @@ def test_close_pass_summary_ignores_unreadable_documents_and_rows():
     assert home_now.close_pass_summary({"records": "x"}) is None
     s = home_now.close_pass_summary({"records": [{"closest_utc": "bad"}, "x", {"closest_utc": "2026-12-05T01:00:00+01:00",
                                                                               "miss_km": "?"}]})
-    assert s == {"passes": [(datetime(2026, 12, 5, 0, 0), None)], "threshold_km": None, "window_end": None}
+    assert s == {"passes": [(datetime(2026, 12, 5, 0, 0), None)], "threshold_km": None, "window_end": None,
+                 "window_hours": None}
+    # the window's length (the Events page's Close passes card, D-112) only when it is a positive number
+    assert home_now.close_pass_summary({"records": [], "window_hours": 24})["window_hours"] == 24
+    assert home_now.close_pass_summary({"records": [], "window_hours": "24"})["window_hours"] is None
+    assert home_now.close_pass_summary({"records": [], "window_hours": 0})["window_hours"] is None
 
 
 @pytest.mark.parametrize("value,day", [("15/11/2026, 12:49:39", "15 Nov 2026"), ("2026-12-05T06:00:00Z", "5 Dec 2026"),

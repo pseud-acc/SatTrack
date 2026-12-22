@@ -66,7 +66,8 @@ def close_pass_summary(doc):
         km = None
     start, hours = utc(doc.get("window_start")), doc.get("window_hours")
     end = start + timedelta(hours=hours) if start is not None and isinstance(hours, (int, float)) else None
-    return {"passes": passes, "threshold_km": km, "window_end": end}
+    return {"passes": passes, "threshold_km": km, "window_end": end,
+            "window_hours": hours if isinstance(hours, (int, float)) and hours > 0 else None}
 
 
 def orbit_change_summary(doc):
@@ -240,13 +241,15 @@ def next_card(data, at):
                f" pass{'es' if len(ahead) == 1 else ''} {within} of each other {span}."] if ahead else None
         return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(soon)),
                 "label": ("object" if len(soon) == 1 else "objects") + " forecast to come down soon",
-                "say": say, "small": small, "go": "See what’s coming down", "href": "/events/reentries/soon",
-                "sources": ["Space-Track"]}
+                "say": say, "small": small, "href": "/events/reentries/soon",
+                # the button opens the Events page (owner's pick "next-card-button=events", 22 Dec 2026; D-112); the
+                # big figure still opens the "Soon" list it counts
+                "go": "See all events", "go_href": "/events", "sources": ["Space-Track"]}
     if ahead:
         return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(ahead)),
                 "label": f"pair{'s' if len(ahead) != 1 else ''} pass{'es' if len(ahead) == 1 else ''} {within} of each "
                          f"other {span}", "say": None, "small": small,
-                "go": "See close passes", "href": "/events/close-passes", "sources": ["Space-Track"]}
+                "href": "/events/close-passes", "go": "See all events", "go_href": "/events", "sources": ["Space-Track"]}
     return None
 
 

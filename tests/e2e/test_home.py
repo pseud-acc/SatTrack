@@ -291,8 +291,9 @@ STORY = ["home-story-history", "home-story-now", "home-story-next"]
 LANDS = {"/explore": "Explore the catalogue", "/explore/launches": "Launch sites and vehicles",
          "/explore/constellations": "Satellite constellations", "/explore/junk": "Space junk",
          "/events/reentries/history": "Re-entered objects", "/events/reentries/soon": "forecasts",
-         "/events/close-passes": "Close passes"}
-BUTTONS = {"history": "/explore", "now": "/sat_visualisation", "next": "/events/reentries/soon"}
+         "/events/close-passes": "Close passes", "/events": "Events"}
+# the Next card's button opens the Events page (owner's pick "next-card-button=events", 22 Dec 2026; D-112)
+BUTTONS = {"history": "/explore", "now": "/sat_visualisation", "next": "/events"}
 
 # every text box in a card, each checked against every other in its card and against the card's edges
 TEXT_BOXES = """(cardSel) => {

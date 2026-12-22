@@ -72,7 +72,10 @@ EVENTS_VIEWS = ("orbit-changes", "orbit-history")   # app/core/orbit_changes.py 
 def create_events_layout(view_key):
     """/events/<view> (owner, 19 Dec 2026: Events pages under /events/): Orbit changes' two tabs, and one satellite's
     history at /events/orbit-history/<SATCAT number>. An address it doesn't draw shows the Explore summary, as an
-    unknown /explore/ view does."""
+    unknown /explore/ view does. An empty key is /events itself: the Events page (D-112, app/layouts/layout_events.py)."""
+    if not view_key:
+        from app.layouts.layout_events import create_events_entry_layout
+        return create_events_entry_layout()
     drawn = get_app_data()["data"].get("explore_html", {})
     if view_key.startswith("orbit-history/") and view_key[14:].isdigit():
         view_key = "orbit-history"   # one satellite's history: the page reads the number from the address
