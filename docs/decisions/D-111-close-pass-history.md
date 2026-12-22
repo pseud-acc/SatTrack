@@ -1,6 +1,6 @@
 # D-111 Close-pass history: every prediction kept, the previous day re-screened with newer element sets
 
-**Status:** Proposed (owner's route chosen 22 Dec 2026: B; the design below is for review) · **Date:** 2026-12-22 · **PRs:** #223 (record only)
+**Status:** Accepted (owner, 22 Dec 2026: route B, then the design with one change: a 48-hour catch-up instead of 24, and a light Predicted / Re-screened indicator) · **Date:** 2026-12-22 · **PRs:** #223 (record only)
 **Component:** `pipeline/run_pipeline.py` stage 4a and a new re-screen stage after it, `pipeline/scripts/screen_close_passes.py`,
 warehouse schema `screen`, the `close_passes` dataset and its contract, new history files under `app/close_passes/`,
 `infra/state/sattrack_state.py` (publishing them), the app's data routes, Events > Close passes · **Tier:** full (hard to
@@ -87,7 +87,7 @@ crossings of one pair are about half an orbit apart (about 45 minutes in low orb
 |---|---|---|---|
 | **O1. Re-screen the window since the previous run** (about the last 6 h; the owner's "6 hours from last run") | Quarter of a 24 h screen (about 1.3 min); the re-screened result appears 0–6 h after the pass | **No object has a set dated after any pass in that window** (0% under 7 h, above): every re-screen extrapolates forward from sets older than the pass. It is a prediction 6 h fresher, not hindsight. Pairs where neither object got a new set repeat the prediction exactly | Weak for the accuracy objectives: it measures little the forward screen doesn't |
 | **O2. Re-screen the whole previous day every run** (rolling 24 h; the owner's "previous day") | Each moment re-screened four times, the last at 18–24 h with sets dated after the pass for 75–83% of objects | A full second 24 h screen each run (+ about 5 min); four re-screens of every moment (4x the rows, or overwrites, against "never overwritten"); the first three are as weak as O1 | Same data quality as O3 at four times the cost |
-| **O3. Re-screen the previous day one slice per run, lagged (recommended)**: each run re-screens from where the last re-screen ended up to 18 h before the run, normally a 6 h slice that ended 18–24 h ago | Each moment re-screened **once**, when 75–83% of objects (56–69% of pairs, both) have a set dated after it; quarter cost; covers the previous day over four runs, as the owner asked; "newest historic data" for that slice | The re-screened figure appears 18–24 h after the pass, not straight away (the page shows the prediction meanwhile, labelled) | Best for the accuracy objectives: predicted vs re-screened at a fixed lag is a clean, repeatable measurement; the same slice logic takes SupGP or operator sets later |
+| **O3. Re-screen the previous day one slice per run, lagged (chosen)**: each run re-screens from where the last re-screen ended up to 18 h before the run, normally a 6 h slice that ended 18–24 h ago | Each moment re-screened **once**, when 75–83% of objects (56–69% of pairs, both) have a set dated after it; quarter cost; covers the previous day over four runs, as the owner asked; "newest historic data" for that slice | The re-screened figure appears 18–24 h after the pass, not straight away (the page shows the prediction meanwhile, labelled) | Best for the accuracy objectives: predicted vs re-screened at a fixed lag is a clean, repeatable measurement; the same slice logic takes SupGP or operator sets later |
 | O4. Keep predictions only (route A) | Cheapest: a table append | Never looks again; no check of what was predicted | Leaves the accuracy objectives without a feedback loop |
 | O5. Re-screen only where a newer element set exists for either object | Skips pairs whose result can't change | A catalogue screen can't skip pairs cheaply (one grid for all objects); new pairs, the ones the prediction missed, come from objects with new sets anyway; adds a rule with little saving. Kept instead as a **flag** on every re-screened pass (O3 includes it) | The flag lets the page say "same element sets as the prediction" |
 | O1 + O3 together (quick and final re-screen) | A first look straight away, a better one a day later | Half a 24 h screen per run; two re-screens per moment to show and explain | Possible later if the owner wants a same-day look |
@@ -95,10 +95,10 @@ crossings of one pair are about half an orbit apart (about 45 minutes in low orb
 **Element sets for the re-screen:**
 | Option | For | Against |
 |---|---|---|
-| **E1. Per object, the earliest set dated at or after the slice's end; the newest if there is none (recommended)** | Shortest backward span across the pass; least chance a manoeuvre after the pass is propagated back across it (a burn makes the newest set wrong for the past) | Reads the recent store months already downloaded each run (no new request); one more input to check |
+| **E1. Per object, the earliest set dated at or after the slice's end; the newest if there is none (chosen)** | Shortest backward span across the pass; least chance a manoeuvre after the pass is propagated back across it (a burn makes the newest set wrong for the past) | Reads the recent store months already downloaded each run (no new request); one more input to check |
 | E2. Per object, the newest set (the build DB's objects records, as the forward screen) | No new input at all | At the 18 h lag the newest set is a median of about 6–12 h after the pass; for manoeuvring satellites (Starlink) a burn in that gap moves the re-screen the wrong way |
 
-## Decision (proposed)
+## Decision (accepted, 22 Dec 2026)
 
 ### 1. Predictions: every run's forward screen kept, labelled
 - The forward screen is unchanged (D-098: 24 h, every pair, 1 km). In the same transaction that replaces
@@ -119,10 +119,15 @@ crossings of one pair are about half an orbit apart (about 45 minutes in low orb
 - **Window:** from `rescreen_covered_until` (stored in the warehouse) to **18 hours before this run's start minute**
   (`RESCREEN_LAG_H = 18`). Normally 6 h; after the 3-hour gate's shortest spacing, 3 h.
 - **Catch-up when runs are skipped or the stage fails:** the next run's window simply starts where the last good
-  re-screen ended, so nothing is screened twice and nothing is skipped, **up to 24 hours** (`RESCREEN_MAX_H = 24`, the
-  cost of one forward screen). If more than 24 hours are uncovered, the newest 24 hours are re-screened and the older
-  span is recorded as a gap (`screen.close_pass_rescreen_gap`), never filled by the scheduled run (only by a backfill,
-  section 8). This keeps every run inside its budget, however long an outage was.
+  re-screen ended, so nothing is screened twice and nothing is skipped, **up to 48 hours** (`RESCREEN_MAX_H = 48`,
+  owner, 22 Dec 2026: "48 hours recovery time instead of 24"; about twice a forward screen's cost). If more than 48
+  hours are uncovered, the newest 48 hours are re-screened and the older span is recorded as a gap
+  (`screen.close_pass_rescreen_gap`), never filled by the scheduled run (only by a backfill, section 9). This keeps
+  every run inside its budget, however long an outage was.
+- **A catch-up longer than 24 hours runs as consecutive sub-windows of at most 24 hours, oldest first, each in its
+  own transaction** that stores its rows and advances `rescreen_covered_until`. Each sub-window is cut into the same 4
+  worker slices as a forward screen, so no worker holds more than the forward screen's 6-hour slice (about 133 MB,
+  D-098), and a budget that runs out part way keeps the sub-windows already done.
 - **First run:** `rescreen_covered_until` starts at the stage's first run minus 18 h, so history begins then; nothing
   earlier is re-screened automatically.
 - **Element sets:** per object, the earliest set dated at or after the window's end, from the orbit history store's
@@ -165,9 +170,17 @@ crossings of one pair are about half an orbit apart (about 45 minutes in low orb
 - Never overwritten: a later re-screen of the same moment (only from a backfill or a method change) is appended with
   its own run and method version; the page shows the latest re-screen and says which method made it.
 
-### 4. What the page says (draft wording, for the owner)
-Layout and controls go through a design round (mocks on real data, A/B) before the build; this record fixes the labels
-and the caveat. Draft:
+### 4. What the page says (wording accepted 22 Dec 2026)
+Layout and controls go through a design round (mocks on real data, A/B) before the build; this record fixes the labels,
+the caveat and one presentation constraint.
+
+**Presentation constraint (owner, 22 Dec 2026):** "For predicted vs. rescreened - keep the badge/indicator light as i
+dont want there to be too much visual bloat". The Predicted / Re-screened distinction is shown with a **light badge or
+indicator of minimal visual weight**: no extra table columns, no extra panels or cards. The full wording below lives
+where the page already explains itself (the folded "How this is worked out" panel and the card's existing detail), not
+as new blocks. The mock round must respect this; a mock that adds a column or panel for the distinction is out.
+
+Wording:
 
 > **Predicted:** worked out ahead of time from the public element sets SatTrack collected from Space-Track at
 > [pull time, UTC]. It stays a prediction after the moment has passed.
@@ -195,7 +208,8 @@ smaller here" until the bench measures that case. No collision probability on ei
 Estimated size at about 195 B per pass (Parquet figure above; DuckDB is close at scale): predictions about 29 MB a
 month, re-screens about 7 MB a month, **steady state about 110 MB at 92 days**. Schema `screen` is neither dbt-managed
 nor `raw_*`, so orphan cleanup leaves it (D-098). The warehouse file is downloaded and uploaded every run, so its
-current size and that transfer time are to be measured in the build PR before choosing 92 days (open question 5).
+current size and that transfer time are to be measured in the build PR (decision 5: 92 days accepted; if the transfer grows noticeably, move closed months out to
+Parquet rather than shorten what is published).
 Beyond 92 days the published day files (6) are the record, and any day can be recomputed from the orbit history store
 (the same sets, the same code version), which keeps every element set for good (D-087).
 
@@ -228,16 +242,25 @@ Beyond 92 days the published day files (6) are the record, and any day can be re
   314 s; 75 s on the laptop from 301 s), plus about 10–20 s to read the store's recent months, choose sets and start
   the workers, plus seconds for the re-checks: **about 1.5–2 minutes a run**. The job's median would go from 9.4 to
   about 11 minutes.
-- **Largest catch-up (24 h):** about the forward screen's cost, **about 5.5 minutes**.
-- **Budgets:** its own, half the forward stage's: **10 minutes** for the screen (workers stopped past it) and **12.5
-  minutes** for the process (killed past it), i.e. `RESCREEN_BUDGET_S = 600`, timeout 750 s. Worst case added to a run:
-  12.5 minutes, so a run with both stages at their limits stays under about 47 minutes, inside the job's 120-minute
-  timeout and far inside the 6-hour interval. The **3-hour gate** (D-078) is unaffected: it counts from the last
-  promoted run, and runs still start 6 hours apart; D-078's revisit trigger (runs regularly over an hour) is not
-  approached.
-- If a catch-up runs out of budget, coverage is not advanced and the next run tries again with the same bounded
-  window; after two budget failures in a row on the same window the run re-screens only the newest 6 hours and records
-  the rest as a gap, so a slow runner can't stall history (deterministic: the rule reads the run table).
+- **Largest catch-up (48 h, decision 8):** two 24-hour sub-windows, each about a forward screen: at most about
+  2 x 314 s = **10.5 minutes** on the runner (2 x 301 s = 10 minutes on the laptop), plus about 10–20 s of set
+  choice and worker start-up per sub-window and seconds of re-checks: **about 11 minutes**. A 24-hour catch-up is
+  about 5.5 minutes.
+- **Budgets:** the same as the forward stage, since a 48-hour catch-up would not fit the 10 minutes first proposed for
+  24: **20 minutes** for the screen (workers stopped past it) and **25 minutes** for the process (killed past it), i.e.
+  `RESCREEN_BUDGET_S = 1200`, timeout 1500 s. That is about 1.9 times the 48-hour estimate, and about 10 times a normal
+  6-hour slice.
+- **Whole job:** normal runs about 11 minutes (median 9.4 today plus 1.5–2). A run after an outage with a full 48-hour
+  catch-up about **21 minutes** (9.4 + 11). Worst case, both screen stages at their process limits: 9.4 + 25 + 25,
+  **under about 60 minutes** (an upper bound: the 9.4 already includes the forward screen's own few minutes), half the
+  job's **120-minute timeout** and far inside the 6-hour interval. The **3-hour gate** (D-078) is unaffected: it
+  counts from the last promoted run, runs still start 6 hours apart, and even a 60-minute run ends 5 hours before the
+  next. D-078's revisit trigger (runs *regularly* over an hour) is not reached: a long catch-up happens only after an
+  outage, and even then the estimate is about 21 minutes.
+- If the budget runs out part way, the sub-windows already committed stay and the next run carries on from there with
+  the same bounded window; after two budget failures in a row on the same sub-window the run re-screens only the
+  newest 6 hours and records the rest as a gap, so a slow runner can't stall history (deterministic: the rule reads
+  the run table).
 
 ### 8. Failure handling, determinism, unattended running
 - The re-screen stage writes its rows, its run row and the new `rescreen_covered_until` in **one transaction**; any
@@ -253,27 +276,28 @@ Beyond 92 days the published day files (6) are the record, and any day can be re
 - The export publishes day files from what the warehouse holds; a failure building a day file leaves the published one
   and warns; the index is published every run once it exists.
 
-### 9. Backfill (not asked for; options, not decided)
+### 9. Backfill (not asked for; none for now, decision 7; the options for later)
 | Option | What it gives | Cost |
 |---|---|---|
 | (a) Predictions since 18 Dec 2026 from earlier versions of `app/close_passes.json` in the bucket (the pointer pins object versions, D-069) | The forecasts already published since #186, labelled as predictions | Needs the owner's go to read S3 versions; depends on how long noncurrent versions are kept (lifecycle rule not checked here) |
 | (b) Re-screens of past days from the orbit history store (our capture since 16 Nov 2026, the 2026 SatChecker fill, the yearly archive before) | A re-screened record for any past day, labelled "re-screened (backfill)" | About 5 minutes of runner time a day (24 h screen): a month about 2.5 hours, 16 Nov to today about 3 hours, a year about 30 hours; a hand-run job or one-off workflow (workflow change: owner's go) |
-| (c) None (recommended for now) | History starts the day the build ships | Nothing |
+| (c) None (chosen for now, decision 7) | History starts the day the build ships | Nothing |
 
 ### 10. Not changed
 The forward screen's rules, window and budget (D-097, D-098); the error bar method (D-099); the GP fetch and its
 guard; the schedule and gate (D-078); no new source.
 
 ## Consequences
-- Every run takes about 1.5–2 minutes longer (up to 5.5 after an outage), with its own budget.
+- Every run takes about 1.5–2 minutes longer (about 11 after a 48-hour outage), with its own 20 / 25-minute budget.
 - Schema `screen` gains five append-only tables, bounded at 92 days (about 110 MB, to be measured against the
   warehouse's current size).
 - A new published file family (`app/close_passes/history/`), a new index dataset and two new contracts; once the index
   is published it must be published in every later run (the app refuses a run that drops it).
-- The page gains past passes with two clearly separate labels; the wording above goes on the page and in each day file.
+- The page gains past passes with two clearly separate labels, shown as a light badge or indicator (no extra columns
+  or panels); the wording above goes in the page's existing explanation and in each day file.
 - The history becomes a validation set for the accuracy objectives: predicted vs re-screened distance and moment by
   lead time, object class and set age, beside D-099's bench.
-- Build in two PRs after acceptance: (1) pipeline (tables, re-screen stage, day files, index, contracts, state script,
+- Build in two PRs: (1) pipeline (tables, re-screen stage, day files, index, contracts, state script,
   tests: matching, catch-up and gaps, determinism, fail closed, the app refusing a dropped index); (2) the page, after a
   mock round.
 
@@ -284,7 +308,7 @@ guard; the schedule and gate (D-078); no new source.
   per object in the same set-choice step and names it per object; the caveat changes for those objects.
 - **The freshness table, re-measured over a week, differs** much from 22 Dec's (e.g. under 70% of objects with a set
   dated after the pass at 18–24 h): change `RESCREEN_LAG_H`.
-- **The re-screen stage takes over 5 minutes** in normal runs, or catch-ups hit the budget twice in a month.
+- **The re-screen stage takes over 5 minutes** in normal runs, or a 48-hour catch-up takes over 15 minutes, or catch-ups hit the budget twice in a month.
 - **Passes grow past about 3,000 a day:** day files pass about 1 MB Brotli; consider splitting by group.
 - **The warehouse transfer time grows noticeably** with the 92-day tables: move closed months out to Parquet in the
   store.
@@ -292,31 +316,22 @@ guard; the schedule and gate (D-078); no new source.
   its chosen set.
 - **The owner asks for a same-day look** at past passes: add O1 as a quick re-screen beside O3.
 
-## Open questions for the owner (each with a recommendation)
-1. **Which re-screen window?** O3 (the previous day, one 6-hour slice per run, 18 hours behind), O1 (the 6 hours since
-   the last run) or O2 (the whole previous day every run). *Recommended: O3.* At run time no object has an element set
-   dated within the last 5.5 hours, so O1 only re-predicts; at 18–24 hours 75–83% of objects have a set dated after
-   the pass, and O3 gets that for a quarter of O2's cost, each moment re-screened once.
-2. **Which element sets for the re-screen?** The earliest set dated after the slice (E1) or simply the newest (E2).
-   *Recommended: E1:* shortest span back to the pass and less risk of carrying a later manoeuvre backwards; no new
-   download.
-3. **Which prediction sits beside the re-screen?** *Recommended: the last one made before the pass* (your "as of the
-   last TLE pull"); every earlier run's prediction is kept in the warehouse for analysis, not shown.
-4. **Re-check predicted passes the re-screen no longer finds under 1 km**, and show their re-screened distance (up to
-   50 km)? *Recommended: yes:* otherwise a pass that turned out farther apart just disappears, which is the most useful
-   thing the history can show.
-5. **Retention:** every prediction and re-screen kept 92 days in the warehouse; published day files kept for good,
-   frozen once the day's re-screen is done. *Recommended: yes,* subject to measuring the warehouse's transfer time in
-   the build PR (if it grows noticeably, move closed months out to Parquet instead of shortening what is published).
-6. **Publishing shape:** one file per day served on demand, plus a small index dataset; no history held in memory.
-   *Recommended: yes* (about 0.3 MB a day Brotli; about 4 MB of cache per worker).
-7. **Backfill:** none, past re-screens from the store (about 5 runner-minutes a day), or the predictions published since
-   18 Dec from earlier file versions (needs your go to read S3 versions). *Recommended: none for now;* revisit after a
-   month of live history shows whether the past is worth the runner time.
-8. **Catch-up limit:** at most 24 hours re-screened in one run; anything older recorded as a gap. *Recommended: yes*
-   (keeps every run inside its budget after an outage).
-9. **Page wording:** approve or edit the draft in section 4 (Predicted / Re-screened / caveat); the layout goes through
-   a mock round before the page is built. *Recommended: approve the draft as the starting point.*
+## Decisions log (owner, 22 Dec 2026)
+The owner's answers to the nine questions put in this PR: "For close passes. Agree with all except 8 - 48 hours
+recovery time instead of 24." and "For predicted vs. rescreened - keep the badge/indicator light as i dont want there
+to be too much visual bloat".
+
+| # | Question | Decided | Why (from the analysis above) |
+|---|---|---|---|
+| 1 | Which re-screen window? | **O3**: the previous day, one slice per run, 18 hours behind (as recommended) | At run time no object has a set dated within the last 5.5 hours, so O1 only re-predicts; at 18–24 hours 75–83% of objects have a set dated after the pass; a quarter of O2's cost, each moment re-screened once |
+| 2 | Which element sets? | **E1**: per object the earliest set dated after the slice, else the newest (as recommended) | Shortest span back to the pass; less risk of carrying a later manoeuvre backwards; no new download |
+| 3 | Which prediction sits beside the re-screen? | **The last one made before the pass** (as recommended); earlier runs' predictions kept in the warehouse, not shown | The owner's "as of the last TLE pull" |
+| 4 | Re-check predicted passes no longer under 1 km? | **Yes, re-screened distance up to 50 km** (as recommended) | Otherwise a pass that turned out farther apart disappears |
+| 5 | Retention | **92 days in the warehouse; published day files kept for good**, frozen once the day's re-screen is done (as recommended) | Bounded warehouse (about 110 MB); the public record stays; any day can be recomputed from the store |
+| 6 | Publishing shape | **One file per day on demand plus a small index dataset**; no history in memory (as recommended) | About 0.3 MB a day Brotli; about 4 MB of cache per worker |
+| 7 | Backfill | **None for now** (as recommended) | Revisit after a month of live history |
+| 8 | Catch-up limit | **Changed: 48 hours per run** (recommended 24); anything older recorded as a gap | Owner: "48 hours recovery time instead of 24". Run as 24-hour sub-windows, oldest first; budget raised to 20 / 25 minutes (section 7) |
+| 9 | Page wording | **Draft accepted** as the starting point; **plus a presentation constraint**: the Predicted / Re-screened distinction is a light badge or indicator, minimal visual weight, no extra columns or panels; the mock round must respect it | Owner: "keep the badge/indicator light as i dont want there to be too much visual bloat" |
 
 ## Related
 D-097 (the screen and the page), D-098 (the screen in every run), D-099 (the error bar and test bench), D-087 (orbit
