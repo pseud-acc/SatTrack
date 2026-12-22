@@ -1,6 +1,6 @@
 # D-116 Rocket families: a brand that starts with its GCAT launch-vehicle family takes the family
 
-**Status:** Accepted · **Date:** 2026-12-22 · **PRs:** feature/rocket-families (number in the PR)
+**Status:** Accepted · **Date:** 2026-12-22 · **PRs:** #229
 **Component:** `launch_vehicle_brand` (macros `helper__derive_lv_brand`, `helper__derive_lv_family_brand`;
 `int__jsr__launch_vehicles` → `int__jsr__launch_events` → `fct__launch_event`, `fct__satellite_master`,
 `dim__launch_vehicle`), so every app file with the field: `history_yearly` (`launch_vehicle_brand` breakdown),
