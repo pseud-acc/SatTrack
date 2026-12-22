@@ -141,12 +141,12 @@ def with_article(name):
 
 
 def no_orbit_note(npo):
-    """'including about 600 with no public orbit, mostly the United States' (the count to the nearest 100)."""
+    """'including about 600 with no public orbit, mostly owned by the United States' (the count to the nearest 100)."""
     count, owner = npo
     rounded = int(count / 100 + 0.5) * 100
     amount = f"about {n(rounded)}" if rounded else n(count)
     return (f"including {amount} with no public orbit, "
-            + (f"mostly {with_article(owner)}" if owner else "from several countries"))
+            + (f"mostly owned by {with_article(owner)}" if owner else "owned by several countries"))
 
 
 def _yearly(records, out):

@@ -327,7 +327,7 @@ def test_the_working_count_notes_those_with_no_public_orbit(page, expected):
     block = page[page.index('id="explore-stage-working"'):]
     block = block[:block.index("</a>")]
     assert visible(block).endswith(f"{expected['working']:,} working now including about 600 with no public orbit, "
-                                   "mostly the United States")
+                                   "mostly owned by the United States")
     text = visible(page)
     assert "GCAT counts" not in text            # the note replaces the fold's second figure
     assert text.count("Public orbits: USSPACECOM via Space-Track.org") == 1
@@ -335,13 +335,13 @@ def test_the_working_count_notes_those_with_no_public_orbit(page, expected):
 
 @pytest.mark.parametrize("entries, note", [
     ([("all", "all", 0, 598), ("owner_state", "United States", 0, 553), ("owner_state", "Japan", 0, 12)],
-     "including about 600 with no public orbit, mostly the United States"),
+     "including about 600 with no public orbit, mostly owned by the United States"),
     ([("all", "all", 0, 649), ("owner_state", "China", 0, 325), ("owner_state", "Japan", 0, 324)],
-     "including about 600 with no public orbit, mostly China"),
+     "including about 600 with no public orbit, mostly owned by China"),
     ([("all", "all", 0, 650), ("owner_state", "China", 0, 325), ("owner_state", "Japan", 0, 325)],
-     "including about 700 with no public orbit, from several countries"),            # exactly half is not "mostly"
+     "including about 700 with no public orbit, owned by several countries"),            # exactly half is not "mostly"
     ([("all", "all", 0, 30), ("owner_state", "France", 0, 30), ("all", "all", 1, 900)],
-     "including 30 with no public orbit, mostly France"),
+     "including 30 with no public orbit, mostly owned by France"),
 ])
 def test_the_note_rounds_to_the_nearest_100_and_names_an_owner_only_above_half(entries, note):
     from app.core.explore_landing import _no_public_orbit, no_orbit_note
