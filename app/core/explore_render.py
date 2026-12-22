@@ -11,6 +11,7 @@ import html, math, re
 from collections import Counter as C_
 from urllib.parse import quote as _q
 
+from app.core import explore_countries, explore_orbits, explore_ui as ui
 from app.helper.helper__app_data import ORBIT_CLASSES, ORBIT_NAMES
 
 LOW, MED, GSYN, GSTAT, VHIGH = ORBIT_CLASSES   # the data's orbit_class codes (D-067)
@@ -211,71 +212,6 @@ def render(A, topo):
         return "".join(out)
 
 
-    def alt_chart(narrow=False):
-        a = A["alt"]; bins = a["bins"]; lo, hi = a["lo"], a["hi"]
-        w, h, l, b, t = (380, 260, 40, 28, 22) if narrow else (1000, 300, 44, 30, 26)
-        xs = lambda km: l + (w - l - 8) * math.log(km / lo) / math.log(hi / lo)
-        mx = max(bins)
-        step = 2000 if mx > 2000 else max(math.ceil(mx / 4), 1)
-        top = math.ceil(max(mx, 1) / step) * step
-        out = [f'<svg class="chart {"narrow" if narrow else "wide"}" viewBox="0 0 {w} {h}" role="img" aria-label="Working satellites by altitude">']
-        for v in range(0, top + 1, step):
-            y = h - b - (h - b - t) * v / top
-            out.append(f'<line class="grid" x1="{l}" x2="{w}" y1="{y:.1f}" y2="{y:.1f}"/><text class="tick" x="{l - 6}" y="{y + 4:.1f}" text-anchor="end">{n(v)}</text>')
-        for km in ((200, 1000, 5000, 35786) if narrow else (200, 500, 1000, 2000, 5000, 10000, 20000, 35786)):
-            out.append(f'<text class="tick" x="{xs(km):.1f}" y="{h - 9}" text-anchor="middle">{n(km)} km</text>')
-        nb = len(bins)
-        for i, v in enumerate(bins):
-            k0, k1 = lo * (hi / lo) ** (i / nb), lo * (hi / lo) ** ((i + 1) / nb)
-            x0, x1 = xs(k0), xs(k1)
-            hh = (h - b - t) * v / top
-            if v:
-                out.append(f'<rect class="seg w" x="{x0 + 1:.1f}" y="{h - b - max(hh, 1.2):.1f}" width="{max(x1 - x0 - (1 if narrow else 2), 1):.1f}" height="{max(hh, 1.2):.1f}"/>')
-            out.append(f'<rect class="hit" x="{x0:.1f}" y="{t}" width="{x1 - x0:.1f}" height="{h - b - t}" data-tip="{n(round(k0, -1))} to {n(round(k1, -1))} km|{n(v)} working satellites"/>')
-        for km, lab, dy, end in ((550, "Starlink shells", 0, 0), (1200, "OneWeb", 150, 0), (20200, "Navigation" if narrow else "GPS and other navigation", 190 if not narrow else 160, 1), (35786, "Geostationary ring", 150 if not narrow else 120, 1)):
-            if narrow and km == 1200: dy = 110
-            x = xs(km)
-            out.append(f'<line class="mark" x1="{x:.1f}" x2="{x:.1f}" y1="{t + dy + 2}" y2="{h - b}"/>'
-                       f'<text class="note" x="{x - 6 if end else x + 6:.1f}" y="{t + dy + 12}" text-anchor="{"end" if end else "start"}">{lab}</text>')
-        out.append("</svg>")
-        return "".join(out)
-
-
-    def orbit_diagram(narrow=False):
-        oc = {r["name"]: r for r in A["orbits"]}
-        w, h, k = (380, 250, 0.00875) if narrow else (1000, 300, 0.0212)
-        cy = h / 2
-        R = lambda alt: (6371 + alt) * k
-        cid = "oclipn" if narrow else "oclip"
-        out = [f'<svg class="chart orbit {"narrow" if narrow else "wide"}" viewBox="0 0 {w} {h}" role="img" aria-label="Earth and the orbit bands, drawn to scale">',
-               f'<defs><clipPath id="{cid}"><rect width="{w}" height="{h}"/></clipPath></defs><g clip-path="url(#{cid})">',
-               f'<circle class="band meo" cx="0" cy="{cy}" r="{R(35786):.1f}"/>',
-               f'<circle class="band leo" cx="0" cy="{cy}" r="{R(2000):.1f}"/>',
-               f'<circle class="earth" cx="0" cy="{cy}" r="{R(0):.1f}"/>',
-               f'<circle class="ring" cx="0" cy="{cy}" r="{R(35786):.1f}"/></g>',
-               f'<text class="earthlabel" x="{R(0) / 2:.0f}" y="{cy + 5}" text-anchor="middle">{"" if narrow else "Earth"}</text>']
-
-        def lab(x, title, sub, count, anchor="start"):
-            key = {"L": "leo", "M": "meo", "G": "geo"}[title[0]]
-            out.append(f'<text class="olab {key}" x="{x:.0f}" y="34" text-anchor="{anchor}">{title}</text>'
-                       f'<text class="osub" x="{x:.0f}" y="54" text-anchor="{anchor}">{sub}</text>'
-                       f'<text class="onum" x="{x:.0f}" y="{h - 40}" text-anchor="{anchor}">{n(count)}</text>'
-                       f'<text class="osub" x="{x:.0f}" y="{h - 20}" text-anchor="{anchor}">{"working" if narrow else "working satellites"}</text>')
-        if narrow:
-            lab(6, "Low", "to 2,000 km", oc[LOW]["w"])
-            lab(R(16000), "Medium", "to 34,700 km", oc[MED]["w"], "middle")
-            lab(R(35786) - 8, "Geosynchronous ring", "35,786 km", oc[GSTAT]["w"] + oc[GSYN]["w"], "end")
-        else:
-            lab(R(0) + 6, "Low Earth orbit", "up to 2,000 km", oc[LOW]["w"])
-            lab(R(12000), "Medium Earth orbit", "2,000 to 34,700 km", oc[MED]["w"])
-            lab(R(35786) - 12, "Geostationary and geosynchronous", "35,786 km", oc[GSTAT]["w"] + oc[GSYN]["w"], "end")
-        for alt, name in ((420, "ISS"), (20200, "GPS")) if narrow else ((420, "ISS, 420 km"), (20200, "GPS, 20,200 km")):
-            x = R(alt)
-            out.append(f'<circle class="pin" cx="{x:.1f}" cy="{cy}" r="4"/><text class="note" x="{x + 8:.1f}" y="{cy + 22}">{name}</text>')
-        out.append("</svg>")
-        return "".join(out), oc
-
-
     ICON = {  # 24 px line icons, drawn for this page
         "Communications": '<circle cx="9" cy="15" r="2"/><path d="M4.5 15a4.5 4.5 0 0 1 4.5-4.5M1.5 15A7.5 7.5 0 0 1 9 7.5M13 6l5 5M12 12l5.5-5.5a2 2 0 0 1 3 3L15 15"/>',
         "Imaging (optical)": '<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-2.5h5L16 7"/>',
@@ -313,92 +249,21 @@ def render(A, topo):
     # ---------------------------------------------------------------- 1 home
 
     # ---------------------------------------------------------------- 2 explore summary
-
+    # The landing page: the lifecycle since 1957 (D-109), drawn by app/core/explore_landing.py below, once the
+    # Re-entries view is known
 
     miss = A["missions"]
-    orbit_svg, oc = orbit_diagram()
-    orbit_svg += orbit_diagram(True)[0]
-    CICON = {  # one per summary card, same 24 px line style as the mission icons
-        "Countries": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
-        "Launches": '<path d="M12 2c4 3 5 8 5 12H7c0-4 1-9 5-12z"/><circle cx="12" cy="9.500" r="1.800"/><path d="M7 14l-3 4h4M17 14l3 4h-4M10 18v3M14 18v3"/>',
-        "Orbits": '<circle cx="12" cy="12" r="3.500"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-25 12 12)"/><circle cx="20.300" cy="6.600" r="1.300"/>',
-        "Constellations": '<circle cx="5" cy="6" r="1.600"/><circle cx="12" cy="4" r="1.600"/><circle cx="19" cy="7" r="1.600"/><circle cx="7" cy="14" r="1.600"/><circle cx="15" cy="13" r="1.600"/><circle cx="11" cy="20" r="1.600"/><path d="M6.500 6l4-1.500M13.500 4.500l4 2M5.500 7.500l1 5M8.500 14l5-.700M16 11.500l2.500-3M8 15.500l2.500 3.500M14.500 14.500l-3 4.500"/>',
-        "Satellite systems": '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2M15 12h2M12 9V6.500M10.500 5h3M12 15v2.500"/><path d="M8.500 20.500a5 5 0 0 1 7 0"/>',
-        "Operators": '<path d="M4 21V7l8-4v18M12 9l8 3v9M2.500 21h19M7 9.500v.5M7 13v.5M7 16.500v.5M16 14.500v.5M16 17.500v.5"/>',
-        "Missions": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.300"/>',
-        "Space junk": '<path d="M4 6l4-2 2 3.500-3.500 2zM14 4.500l5 1-1.500 4-3.500-1zM11 12l3.500 1.500-1.500 3.500-3-2zM4.500 15l3 1-1 3.500-3-1zM17 14.500l3.500 2-2 3-2.500-1.500z"/>',
-    }
-    JK = {
-        "i": '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2M15 12h2M12 9V6.500M10.500 5h3"/><path d="M4 20L20 4" stroke-dasharray="2 2.500"/>',
-        "r": '<path d="M9 3.500h6v13H9zM9 7.500h6M9 16.500l-2 4h10l-2-4M11 20.500v-2M13 20.500v-2"/>',
-        "d": CICON["Space junk"],
-    }
-    junkvis = '<div class="junkicons">' + "".join(
-        f'<span><svg class="ico k{k}" viewBox="0 0 24 24" aria-hidden="true">{JK[k]}</svg><b>{n(T[k])}</b><small>{lab}</small></span>'
-        for k, lab in (("i", "Inactive satellites"), ("r", "Rocket bodies"), ("d", "Debris"))) + "</div>"
+    oc = {r["name"]: r for r in A["orbits"]}
 
-    cards = [
-        ("Countries", f'{sum(1 for c in A["countries"] if c["w"])}', "countries and organisations own a working satellite", choropleth(tips=False)),
-        ("Launches", f'{len(A["sites"])}', "launch sites put today's objects in orbit", site_map(labels=False)),
-        ("Orbits", n(oc[LOW]["w"]), "working satellites are in low Earth orbit", "@@ORBITS@@"),
-        ("Constellations", f'{len(A["constellations"])}', "constellations, from Starlink to Orbcomm", "@@CONS@@"),
-        ("Satellite systems", f'{len(A["systems"])}', "systems, including GPS, Galileo and Beidou", "@@SYS@@"),
-        ("Operators", n(A["operator_count"]), "operators run a working satellite", "@@OPS@@"),
-        ("Missions", f'{len(miss)}', "kinds of mission, led by communications",
-         '<div class="miniicons">' + "".join(f'<span title="{esc(m["name"])}">{icon(m["name"])}</span>' for m in [x for i, x in enumerate(miss) if not (x["name"].startswith("Meteorology") and any(y["name"].startswith("Meteorology") for y in miss[:i]))][:8]) + "</div>"),
-        ("Space junk", n(junk), "inactive satellites, rocket bodies and pieces of debris", junkvis),
-    ]
-    RX = A.get("reentries")
-    if RX:   # the Re-entries view (D-075), when the re-entry datasets are published: how they came down, as pictures
-        cards.append(("Re-entries", n(RX["recent_count"]) if "recent_count" in RX else n(RX["total"]),
-                      # <!--fx-soon-->: the fragment route puts "N coming down soon" here when there are forecasts (D-077)
-                      ("objects came down in the last 12 months" if "recent_count" in RX else "objects have come down") + "<!--fx-soon-->", "@@RX@@"))
-    NUM = {8: "Eight", 9: "Nine"}
-    lede = (f"{NUM.get(len(cards), len(cards))} views of what is in orbit today and of what has come down. Every figure is "
-            "counted from the data SatTrack publishes." if RX else
-            "Eight views of what is in orbit today. Every figure is counted from the same data as the globe.")
-    summary = frame("explore", "explore",
-                    '<h1 class="ptitle">Explore the catalogue</h1><p class="plede">' + lede + '</p>'
-                    '<div class="cards">' + "".join(
-                        f'<a class="card" href="{CARD[t]}"><div class="cvis">{vis}</div><div class="ctitle">{t}<span class="arrow">→</span></div>'
-                        f'<div class="cfig"><strong>{fig}</strong> {line}</div></a>' for t, fig, line, vis in cards) + "</div>")
-
-    # ---------------------------------------------------------------- 3 countries
-    cs = A["countries"]
-    with_w = sum(1 for c in cs if c["w"])
-    us = cs[0]
-    maplegend = ('<div class="legend maplegend"><span class="lt">Working satellites</span>' +
-                 "".join(f'<span><i class="sw {cls}"></i>{lab}</span>' for _, cls, lab in reversed(BINS)) + '<span><i class="sw b0"></i>None</span></div>')
-    short = lambda nm: nm.split(" (")[-1].rstrip(")") if "(" in nm else nm
-    merged = {}
-    for c in offmap:
-        if c["name"]:
-            m = merged.setdefault(short(c["name"]), {"w": 0, "t": 0}); m["w"] += c["w"]; m["t"] += c["t"]
-    off = "".join(f'<span class="chip" data-tip="{esc(k)}|{n(v["w"])} working|{n(v["t"])} objects in all">{esc(k)} <b>{n(v["t"])}</b></span>'
-                  for k, v in sorted(merged.items(), key=lambda kv: -kv[1]["t"])[:8])
-
+    # ---------------------------------------------------------------- 3 countries: app/core/explore_countries.py, below
     # ---------------------------------------------------------------- 4 launches
     vs = A["vehicles"]
     st = A["sites"]
 
     # ---------------------------------------------------------------- 5 orbits
-    orows = [dict(oc[k], name=ORBIT_NAMES[k], href=flt(orbit=k, status="All", types="all")) for k in ORBIT_CLASSES]
-    he = A.get("highly_elliptical", {})
-    he_t = sum(he.get(k, 0) for k in "wird")
-    orbits = frame("orbits", "explore",
-                   crumbs("Orbits") + '<h1 class="ptitle">Where satellites fly</h1>'
-                   '<p class="plede">Almost every working satellite stays close to the Earth. The drawing below is to scale.</p>'
-                   + f'<div class="panel"><div class="phead"><h2>The orbit bands, to scale</h2></div>{orbit_svg}'
-                   f'<p class="hint">Geostationary and geosynchronous satellites share one ring: they fly at the same height. '
-                   f'Geostationary ones stay over one spot on the equator; the others drift or swing north and south. '
-                   f'{n(oc[GSTAT]["t"])} geostationary and {n(oc[GSYN]["t"])} geosynchronous objects; the bars below count them separately.</p>'
-                   f'<p class="hint">{n(he_t)} objects, {n(he.get("w", 0))} of them working satellites, fly highly elliptical orbits: '
-                   f'they come close at one end and swing far out at the other, so they cross these bands. They are counted by their period.</p></div>'
-                   + f'<div class="panel"><div class="phead"><h2>Working satellites by altitude</h2></div>{alt_chart()}{alt_chart(True)}'
-                   '<p class="hint">Altitude is the average of each orbit\'s highest and lowest points. The altitude axis is stretched so the low orbits can be read.</p></div>'
-                   + f'<div class="panel"><div class="phead"><h2>Everything in each band</h2>{legend("wird")}</div><div class="bars">{bar_rows(orows, "wird", orows[0]["t"])}</div>'
-                   + globe_note("band") + table(orows, "wird", "Orbit") + "</div>"
-                   '<p class="srcline">Orbit bands as SatTrack applies them; definitions and sources in the FAQ.</p>')
+    op = explore_orbits.page_parts(A, flt)
+    orbits = frame("orbits", "explore", ui.page("orbits", A, "Orbits", "Orbits and altitudes", op["finding"],
+                                                flt(status="All", types="all", view="list"), op["now"], sub=op["sub"]))
 
     # ---------------------------------------------------------------- 6 missions
     lead = miss[0]
@@ -406,15 +271,16 @@ def render(A, topo):
         f'<a class="mtile" href="{flt(purpose=m["name"])}" data-tip="{esc(m["name"])}|{n(m["w"])} working satellites|{n(m["i"])} inactive still in orbit">{icon(m["name"], "ico big")}'
         f'<div class="mt-name">{esc(m["name"])}</div><div class="mt-num">{n(m["w"])}</div>'
         f'<div class="mtrack"><span class="seg w" style="width:{max(100 * m["w"] / miss[1]["w"], 1.5):.1f}%"></span></div></a>' for m in miss[1:12])
-    missions = frame("missions", "explore",
-                     crumbs("Missions") + '<h1 class="ptitle">What satellites do</h1>'
-                     '<p class="plede">Working satellites by the job they were built for. A satellite with two jobs is counted in both.</p>'
-                     + f'<a class="leadcard" href="{flt(purpose=lead["name"])}">{icon(lead["name"], "ico huge")}<div><div class="lc-num">{n(lead["w"])}</div>'
+    missions_finding = esc(ui.sentence(ui.share_of(lead["w"], T["w"], "working satellites")) + f' are built for {lead["name"].lower()}')
+    missions = frame("missions", "explore", ui.page(
+                     "missions", A, "Missions", "What satellites do", missions_finding, flt(view="list"),
+                     f'<a class="leadcard" href="{flt(purpose=lead["name"])}">{icon(lead["name"], "ico huge")}<div><div class="lc-num">{n(lead["w"])}</div>'
                      f'<div class="lc-name">Communications satellites</div><div class="lc-sub">{100 * lead["w"] / T["w"]:.0f}% of all working satellites. '
                      f'{n(A["constellations"][0]["w"])} of them are Starlink.</div></div></a>'
                      + f'<div class="panel"><div class="phead"><h2>Every other mission</h2><span class="lt">bars drawn to a scale of {n(miss[1]["w"])}</span></div><div class="mtiles">{tiles}</div>'
                      + globe_note("mission") + table(miss, "wi", "Mission", 14) + "</div>"
-                     '<p class="srcline">Mission categories from GCAT.</p>')
+                     '<p class="srcline">Mission categories from GCAT.</p>',
+                     sub="Working satellites by the job they were built for. A satellite with two jobs is counted in both."))
 
     # ---------------------------------------------------------------- 7 constellations and operators
     cn = A["constellations"]
@@ -476,10 +342,11 @@ def render(A, topo):
         return "".join(out)
 
 
-    launches = frame("launches", "explore",
-                     crumbs("Launches") + '<h1 class="ptitle">Launch sites and vehicles</h1>'
-                     '<p class="plede">The launch sites and rockets behind the objects in orbit today. Objects that have re-entered are not counted.</p>'
-                     + stats([(n(A["launches"]), "launches have left something still in orbit"), (str(len(st)), "launch sites"),
+    vw = max(vs, key=lambda v: (v["w"], v["t"])) if vs else {"name": "", "w": 0}
+    launches_finding = f'{ui.pct(vw["w"], T["w"])}% of working satellites flew on a {esc(vw["name"])} rocket'
+    launches = frame("launches", "explore", ui.page(
+                     "launches", A, "Launches", "Launch sites and vehicles", launches_finding, flt(status="All", types="all", view="list"),
+                     stats([(n(A["launches"]), "launches have left something still in orbit"), (str(len(st)), "launch sites"),
                               (f'{100 * vs[0]["w"] / T["w"]:.0f}%', f'of working satellites flew on a {esc(vs[0]["name"])} rocket')])
                      + f'<div class="panel"><div class="phead"><h2>Objects in orbit by launch vehicle</h2>{legend("wird")}</div>{rocket_lineup(vs)}'
                      '<p class="hint">Each rocket is sized by the objects it left in orbit (its area, not its height). The bar under each shows what those objects are. '
@@ -487,12 +354,11 @@ def render(A, topo):
                      + f'<div class="panel"><div class="phead"><h2>Launch sites</h2><div class="legend"><span><i class="sw dot"></i>Circle area shows objects still in orbit</span></div></div>{site_map()}</div>'
                      + f'<div class="panel"><div class="phead"><h2>Objects in orbit by launch year</h2>{legend("wird")}</div>{years_chart()}{years_chart(True)}'
                      '<p class="hint">Debris is counted in the launch year of the object it came from.</p></div>'
-                     f'<p class="srcline">Launch site and vehicle from GCAT. {n(A["no_launch"])} objects have no launch on record.</p>')
+                     f'<p class="srcline">Launch site and vehicle from GCAT. {n(A["no_launch"])} objects have no launch on record.</p>',
+                     sub=f'{n(vw["w"])} of {n(T["w"])}. The launch sites and rockets behind the objects in orbit today; objects that have re-entered are not counted.'))
 
 
     # ---- headings, plainer
-    orbits = retitle(orbits, [("Where satellites fly", "Orbits and altitudes"), ("Everything in each band", "All tracked objects by orbit"),
-                              ("The orbit bands, to scale", "Orbit regions, to scale")])
     missions = retitle(missions, [("What satellites do", "Satellites by mission"), ("Every other mission", "Other missions")])
 
     # ---- lopsided scales: three more ways, on the owner figures
@@ -523,26 +389,7 @@ def render(A, topo):
         return out
 
 
-    def units(rows, top=8, per=100):
-        out = [f'<div class="units"><div class="legend">{legend("wird")[20:-6]}<span class="lt">One square is {per} objects; a hollow square is fewer than {per // 2}</span></div>']
-        for r in rows[:top]:
-            sq = "".join(f'<i class="u {k}"></i>' * round(r[k] / per) for k, _ in SEG)
-            if not sq:
-                sq = '<i class="u hollow"></i>'
-            out.append(f'<div class="urow"><span class="bname">{esc(r["name"])}</span><span class="usq">{sq}</span><span class="bval">{n(r["t"])}</span></div>')
-        out.append("</div>")
-        return "".join(out)
-
-
-    named = [c for c in cs if c["name"]]
-
-
     # ================================================================ round 3 (owner's notes, 29 Nov)
-
-    OSHORT = {"United States": "US", "Russian Federation": "Russia", "United Kingdom": "UK", "European Space Agency": "ESA", "South Korea": "S. Korea",
-              "International Telecommunications Satellite Organization (Intelsat)": "Intelsat", "Société Européenne Des Satellites": "SES",
-              "European Telecommunications Satellite Organization (Eutelsat)": "Eutelsat", "Germany": "DE", "Italy": "IT", "Japan": "Japan", "France": "France", "India": "India"}
-
 
     def nested_tree(items, W_, H_, cls, other_label):
         """Area chart: one block per item, split inside into its coloured parts. Every block carries a label."""
@@ -563,33 +410,9 @@ def render(A, topo):
         return "".join(out)
 
 
-    def owner_items(rows, top):
-        head, rest = rows[:top], rows[top:]
-        mk = lambda nm, r, lab=None, short=None: {"name": nm, "label": lab or nm, "short": short or OSHORT.get(nm, nm), "t": r["t"],
-                                                  "parts": [(k, r[k]) for k, _ in SEG], "href": (flt(owner=nm, status="All", types="all") if "name" in r else ""),
-                                                  "tip": f'{nm}|{n(r["t"])} objects|' + " · ".join(f"{n(r[k])} {lab_.lower()}" for k, lab_ in SEG)}
-        items = [mk(r["name"], r, OSHORT.get(r["name"]) if len(r["name"]) > 22 else None) for r in head]
-        o = {k: sum(r[k] for r in rest) for k in "wirdt"}
-        items.append(mk(f"{len(rest)} other owners", o, short="Other"))
-        for i, it in enumerate(items):
-            it["parts"] = [(f"ramp{min(i, 7)}" if i < len(items) - 1 else "oth", it["t"])]
-        return items
-
-
-    countries = frame("countries", "explore",
-                      crumbs("Countries") + '<h1 class="ptitle">Ownership by country</h1>'
-                      '<p class="plede">Objects by the country or organisation on record as their owner.</p>'
-                      + stats([(str(with_w), "countries and organisations own a working satellite"),
-                               (f'{100 * us["w"] / T["w"]:.0f}%', "of working satellites are owned in the United States"),
-                               (n(sum(c["r"] + c["d"] for c in cs[:3])), "rocket bodies and debris belong to the three largest owners")])
-                      + f'<div class="panel"><div class="phead"><h2>Working satellites by owner</h2>{maplegend}</div>{choropleth()}'
-                      f'<div class="offmap"><span class="lt">Not on the map: former states and organisations</span>{off}</div></div>'
-                      + '<div class="panel"><div class="phead"><h2>All tracked objects by owner</h2></div>'
-                      + nested_tree(owner_items(named, 6), 1000, 420, "wide", "other") + nested_tree(owner_items(named, 6), 380, 480, "narrow", "other")
-                      + '<p class="hint">Each block is one owner, sized by everything it has in orbit. Select a block to see that owner on the globe.</p></div>'
-                      + '<div class="panel"><div class="phead"><h2>What each owner has in orbit</h2></div>' + units(named, 10)
-                      + table(cs, "wird", "Owner", 14) + "</div>"
-                      '<p class="srcline">Owner from Space-Track.org and GCAT. An object with several owners is counted under the first on record.</p>')
+    cp = explore_countries.page_parts(A, shapes, ALIAS, W, H, flt)
+    countries = frame("countries", "explore", ui.page("countries", A, "Countries", "Ownership by country", cp["finding"],
+                                                      flt(status="All", types="all", view="list"), cp["now"], sub=cp["sub"]))
 
     # ---- operators: one row per operator, as the pipeline groups them (operator_group_name, D-061); type icons
     joined = {}
@@ -610,34 +433,35 @@ def render(A, topo):
     }
     ticon = lambda k, cls="ico": f'<svg class="{cls} t-{k}" viewBox="0 0 24 24" aria-hidden="true">{TICON[k]}</svg>'
     own_by = {TKEY[o["name"]]: o["w"] for o in own}
-    typetiles = '<div class="ttiles">' + "".join(
-        f'<a class="ttile">{ticon(k, "ico huge")}<div><div class="tt-num">{n(own_by[k])}</div><div class="tt-name">{TNAME[k]}</div>'
-        f'<div class="tt-sub">{100 * own_by[k] / sum(own_by.values()):.0f}% of working satellites</div></div></a>' for k in ("com", "civ", "def", "aca")) + "</div>"
-
-
-    def op_items(top):
-        head, rest = ops[:top], ops[top:]
-        items = [{"name": o["name"], "short": {"China SatNet": "SatNet", "Kuiper Systems": "Kuiper"}.get(o["name"], o["name"].split(" ")[0]), "t": o["w"], "parts": [(f"ramp{min(i, 7)}", o["w"])],
-                  "tip": f'{o["name"]}|{n(o["w"])} working satellites|{TNAME[o["key"]]}'} for i, o in enumerate(head)]
-        parts = C_()
-        for o in rest:
-            parts[o["key"]] += o["w"]
-        items.append({"name": f"{len(rest)} other operators", "short": "Other", "t": sum(parts.values()), "parts": [("oth", sum(parts.values()))],
-                      "tip": f"{len(rest)} other operators|{n(sum(parts.values()))} working satellites"})
-        return items
-
-
     toplist = '<ol class="oplist">' + "".join(
         f'<li><a>{ticon(o["key"])}<span class="ol-name">{esc(o["name"])}</span><span class="ol-num">{n(o["w"])}</span></a></li>' for o in ops[:12]) + "</ol>"
-    operators = frame("operators", "explore",
-                      crumbs("Operators") + '<h1 class="ptitle">Satellite operators</h1>'
-                      '<p class="plede">Working satellites by the organisation that operates them.</p>'
-                      + '<div class="panel"><div class="phead"><h2>Working satellites by operator</h2></div>'
-                      + nested_tree(op_items(8), 1000, 420, "wide", "other") + nested_tree(op_items(6), 380, 480, "narrow", "other")
-                      + '<p class="hint">Each block is one operator, sized by its working satellites.</p></div>'
-                      + f'<div class="panel"><div class="phead"><h2>The twelve largest</h2></div>{toplist}</div>'
-                      + '<h2 class="sechead">By kind of operator</h2>' + typetiles +
-                      '<p class="srcline">Operator and ownership class from GCAT. An organisation GCAT lists under several names, over time or by site, is shown as one operator.</p>')
+    top_op = ops[0] if ops else {"name": "No operator", "w": 0}
+    operators_finding = esc(top_op["name"] + " runs " + ui.share_of(top_op["w"], T["w"], "working satellites"))
+    # Operators, Now (D-109, the owner's pick of 22 Dec 2026): a strip of the four kinds of operator, a field of working
+    # satellites (one dot per 10, a block per operator, coloured by kind), then the twelve largest
+    op_strip = ui.figures([(ticon(k), k, n(own_by.get(k, 0)), TNAME[k], f"{ui.pct(own_by.get(k, 0), T['w'])}% of working satellites")
+                           for k in ("com", "civ", "def", "aca")])
+    shown_ops, rest_ops = ops[:9], ops[9:]
+    blocks = [(o["name"], o["w"], o["key"], f'{o["name"]}|{n(o["w"])} working satellites|{TNAME[o["key"]]}|'
+               f'{ui.pct(o["w"], T["w"])}% of working satellites') for o in shown_ops]
+    if rest_ops:
+        rest_w = sum(o["w"] for o in rest_ops)
+        blocks.append((f"{n(len(rest_ops))} other operators", rest_w, "oth",
+                       f"{n(len(rest_ops))} other operators|{n(rest_w)} working satellites between them"))
+    others_w = sum(o["w"] for o in ops[1:])
+    field_title = (f'{top_op["name"]} runs more working satellites than every other operator together'
+                   if ops and top_op["w"] > others_w else
+                   f'The {len(shown_ops)} largest operators run {ui.pct(sum(o["w"] for o in shown_ops), T["w"])}% of working satellites')
+    field_panel = ui.panel(esc(field_title), ui.dot_field(blocks), ui.chips([(k, TNAME[k]) for k in ("com", "civ", "def", "aca")]),
+                           "One dot is 10 working satellites, coloured by kind of operator. Point at a block for its figures.",
+                           "An operator's kind is GCAT's ownership class held by most of its working satellites. A satellite "
+                           "with no operator on record is left out of the blocks.", pid="op-field")
+    operators = frame("operators", "explore", ui.page(
+                      "operators", A, "Operators", "Satellite operators", operators_finding, flt(view="list"),
+                      op_strip + field_panel
+                      + ui.panel("The twelve largest", toplist, pid="op-top")
+                      + '<p class="srcline">Operator and ownership class from GCAT. An organisation GCAT lists under several names, over time or by site, is shown as one operator.</p>',
+                      sub=f'{n(top_op["w"])} of {n(T["w"])}. The other {n(max(len(ops) - 1, 0))} operators share the rest.'))
 
     # ---- constellations: one card each, satellites as dots around the Earth
     def swarm(count_w, count_i, per=10, gap=4.6):
@@ -687,14 +511,16 @@ def render(A, topo):
                 f'<div class="cc-cap">Launched per year, since {first}</div></div></div></a>')
 
 
-    constellations = frame("constellations", "explore",
-                           crumbs("Constellations") + '<h1 class="ptitle">Satellite constellations</h1>'
-                           '<p class="plede">A constellation is a group of near-identical satellites run together to cover the Earth.</p>'
-                           + stats([(str(len(cn)), "constellations on record"), (n(sum(c["w"] for c in cn)), "working satellites belong to one"),
+    cons_finding = (esc(ui.sentence(ui.share_of(cn[0]["w"], T["w"], "working satellites")) + f' belong to {cn[0]["name"]}') if cn else
+                    "No constellation on record")
+    constellations = frame("constellations", "explore", ui.page(
+                           "constellations", A, "Constellations", "Satellite constellations", cons_finding, flt(view="list"),
+                           stats([(str(len(cn)), "constellations on record"), (n(sum(c["w"] for c in cn)), "working satellites belong to one"),
                                     (f'{100 * cn[0]["w"] / T["w"]:.0f}%', "of all working satellites are Starlink")])
                            + '<div class="legend cleg"><span><i class="sw w dotsw"></i>One dot is 10 working satellites</span><span><i class="sw i dotsw"></i>10 inactive, still in orbit</span><span><i class="sw dotsw hollow"></i>Fewer than 10</span></div>'
                            + ccard(cn[0], True) + '<div class="ccards">' + "".join(ccard(c) for c in cn[1:]) + "</div>" + table(cn, "wi", "Constellation")
-                           + '<p class="srcline">Constellation membership from CelesTrak; mission, operator and launch dates from GCAT. Orbit class and altitude are those of the working satellites: the most common class, and the middle altitude.</p>')
+                           + '<p class="srcline">Constellation membership from CelesTrak; mission, operator and launch dates from GCAT. Orbit class and altitude are those of the working satellites: the most common class, and the middle altitude.</p>',
+                           sub="A constellation is a group of near-identical satellites run together to cover the Earth."))
 
 
     # ---------------------------------------------------------------- satellite systems (29 Nov: like the constellations)
@@ -756,10 +582,11 @@ def render(A, topo):
         f'<h2 class="sechead syshead">{icon(m)}<span>{esc(m)}</span><small>{len(rows)} system{"s" if len(rows) != 1 else ""}</small></h2>'
         f'<div class="ccards scards">{"".join(scard(s) for s in rows)}</div>'
         for m, rows in sorted(by_mission.items(), key=lambda kv: -sum(s["w"] for s in kv[1])))
-    systems = frame("systems", "explore",
-                    crumbs("Satellite systems") + '<h1 class="ptitle">Satellite systems</h1>'
-                    '<p class="plede">A satellite system is different satellites working together on one service, such as navigation or weather. A satellite can belong to more than one.</p>'
-                    + stats([(str(len(sy)), "satellite systems on record"),
+    sys_finding = (f'{esc(sy[0]["name"])} is the largest satellite system, with {n(sy[0]["w"])} working satellites' if sy else
+                   "No satellite system on record")
+    systems = frame("systems", "explore", ui.page(
+                    "systems", A, "Satellite systems", "Satellite systems", sys_finding, flt(view="list"),
+                    stats([(str(len(sy)), "satellite systems on record"),
                              (str(len(by_mission.get("Navigation", []))), "of them are for navigation"),
                              (n(sy[0]["w"]) if sy else "0", f'working satellites in the largest, {esc(sy[0]["name"])}' if sy else "")])
                     + '<div class="legend cleg"><span class="lt">One dot is one working satellite, on the ring of its orbit:</span>'
@@ -767,7 +594,8 @@ def render(A, topo):
                       '<span><i class="sw dotsw geo"></i>Geostationary or geosynchronous</span></div>'
                     + sys_sections + table(sy, "wi", "Satellite system", limit=40)
                     + '<p class="hint">Select a system to see its satellites on the globe.</p>'
-                    + '<p class="srcline">System membership from CelesTrak; purpose, owner and launch years from GCAT; orbit class from the latest orbit data (USSPACECOM via Space-Track.org). Rings are not to scale.</p>')
+                    + '<p class="srcline">System membership from CelesTrak; purpose, owner and launch years from GCAT; orbit class from the latest orbit data (USSPACECOM via Space-Track.org). Rings are not to scale.</p>',
+                    sub="A satellite system is different satellites working together on one service, such as navigation or weather. A satellite can belong to more than one."))
 
     # ---------------------------------------------------------------- space junk
     KICON = {
@@ -782,69 +610,57 @@ def render(A, topo):
     def kicon(k, cls="ico huge"):
         return f'<svg class="{cls} k{k}" viewBox="0 0 24 24" aria-hidden="true">{KICON[k]}</svg>'
 
-    ktiles = '<div class="ktiles">' + "".join(
-        f'<div class="ktile">{kicon(k)}<div><div class="tt-num">{n(T[k])}</div><div class="tt-name">{lab}</div>'
-        f'<div class="kshare">{100 * T[k] / max(junk, 1):.0f}% of space junk</div><p class="kdef">{KDEF[k]}</p></div></div>'
-        for k, lab in SEG if k != "w") + "</div>"
-
-    def junk_units(rows, per):
-        leg = "".join(f'<span><i class="sw {k}"></i>{lab}</span>' for k, lab in SEG if k != "w")
-        out = [f'<div class="units"><div class="legend">{leg}<span class="lt">One square is {per} objects; a hollow square is fewer than {per // 2}</span></div>']
-        for r in rows:
-            sq = "".join(f'<i class="u {k}"></i>' * round(r.get(k, 0) / per) for k in "ird") or '<i class="u hollow j"></i>'
-            tot = sum(r.get(k, 0) for k in "ird")
-            tip = esc(r["name"]) + "|" + "|".join(f'{n(r.get(k, 0))} {lab.lower()}' for k, lab in SEG if k != "w" and r.get(k))
-            out.append(f'<div class="urow" data-tip="{tip}"><span class="bname">{esc(r["name"])}</span><span class="usq">{sq}</span><span class="bval">{n(tot)}</span></div>')
-        return "".join(out) + "</div>"
-
-    jorb = [dict(oc[k], name=ORBIT_NAMES[k]) for k in ORBIT_CLASSES if k in oc]
-    jall = sorted(A["countries"], key=lambda r: -(r["i"] + r["r"] + r["d"]))
-    jown = jall[:10]
-    if len(jall) > 10:
-        jown = jown + [{"name": f"{len(jall) - 10} other owners", **{k: sum(r[k] for r in jall[10:]) for k in "ird"}}]
-    jtop = sum(r["i"] + r["r"] + r["d"] for r in jall[:4])
+    # Space junk, Now (D-109, the owner's pick of 22 Dec 2026): one figures strip, then three panels of counted squares
+    jk = lambda r: r.get("i", 0) + r.get("r", 0) + r.get("d", 0)
+    jstrip = ui.figures([(kicon(k, "ico"), k, n(T[k]), lab, f"{ui.pct(T[k], junk)}% of junk") for k, lab in SEG if k != "w"])
+    jorb = [dict(oc[k], name=k, label=ORBIT_NAMES[k], href=flt(orbit=k, status="Inactive", types="all")) for k in ORBIT_CLASSES]
+    jband = max(jorb, key=jk)
+    lname = jband["label"][0].lower() + jband["label"][1:]
+    busiest = max(ORBIT_CLASSES, key=lambda k: oc[k]["w"])
+    band_title = (f'{ui.pct(jk(jband), junk)}% of junk is in {lname}'
+                  + (", where the working satellites are" if jband["name"] == busiest and oc[busiest]["w"] else ""))
+    band_panel = ui.panel(esc(band_title), ui.square_rows(jorb, "ird", 100), ui.kind_chips("ird"),
+                          "One square is 100 objects. Point at a row for its figures; select one to see it on the globe.",
+                          " ".join(f"{lab}: {KDEF[k][0].lower()}{KDEF[k][1:]}" for k, lab in SEG if k != "w")
+                          + " Orbit bands as SatTrack applies them; definitions in the FAQ.", pid="junk-bands")
     dsrc = A.get("debris_sources", [])
-    srclist = '<ol class="dsrc">' + "".join(
-        f'<li data-tip="{esc(r["name"])}|{n(r["d"])} pieces of debris">{kicon("d", "ico")}<span class="ds-name">{esc(r["name"])}</span>'
-        f'<span class="ds-sq">{"<i></i>" * max(round(r["d"] / 25), 1)}</span>'
-        f'<span class="ds-num">{n(r["d"])}</span></li>' for r in dsrc) + "</ol>"
-    junkpage = frame("junk", "explore",
-                     crumbs("Space junk") + '<h1 class="ptitle">Space junk</h1>'
-                     '<p class="plede">Objects in orbit that no longer serve a purpose: inactive satellites, used rocket bodies and debris.</p>'
-                     + stats([(n(junk), "pieces of space junk are tracked"), (f'{100 * junk / max(A["tracked"], 1):.0f}%', "of everything SatTrack tracks"),
-                              (n(T["w"]), "working satellites share orbit with it")])
-                     + ktiles
-                     + f'<div class="panel"><div class="phead"><h2>Where it is</h2></div>{junk_units(jorb, 100)}</div>'
-                     + (f'<div class="panel"><div class="phead"><h2>Where the debris came from</h2></div>{srclist}'
-                        f'<p class="hint">The eight objects with the most tracked fragments; one square is 25 pieces. The catalogue names a fragment after the object it came from: {n(A.get("debris_named", 0))} of {n(T["d"])} pieces are named this way.</p></div>' if dsrc else "")
-                     + f'<div class="panel"><div class="phead"><h2>Space junk by owner country</h2></div>{junk_units(jown, 100)}'
-                       f'<p class="hint">The four largest owners account for {100 * jtop / max(junk, 1):.0f}% of tracked space junk. An object is counted under the owner on record, which for debris is the owner of the object it came from. <a href="/explore/countries">See all owners in the Countries view</a></p></div>'
-                     + f'<p class="jcta"><a class="cta" href="{TR}?status=All&amp;types=all">Show space junk on the globe</a></p>'
-                     + '<p class="srcline">Object type from USSPACECOM via Space-Track.org; whether a satellite still works, and owners, from GCAT. Only tracked objects with published orbits are counted.</p>')
+    if dsrc:
+        top_src = dsrc[0]
+        src_title = ("One weather satellite, destroyed in a 2007 test, left the most debris still up"
+                     if top_src["name"].strip().upper() == "FENGYUN 1C" else
+                     f'{ui.normal_case(top_src["name"])} left the most debris still up: {n(top_src["d"])} pieces')
+        src_panel = ui.panel(esc(src_title),
+                             ui.square_rows([{"name": r["name"], "label": ui.normal_case(r["name"]), "d": r["d"]} for r in dsrc], "d", 25,
+                                            icon=kicon("d", "ico"), labels={"d": "pieces of debris"}),
+                             cap=f"The {len(dsrc)} objects with the most tracked fragments. One square is 25 pieces.",
+                             method=f'The catalogue names a fragment after the object it came from: {n(A.get("debris_named", 0))} of {n(T["d"])} '
+                                    "pieces are named this way. Names are shown in normal case; the catalogue writes them in capitals.",
+                             pid="junk-sources")
+    else:
+        src_panel = ""
+    jall = sorted((r for r in A["countries"] if jk(r)), key=lambda r: (-jk(r), r["name"]))
+    jown = [dict(r, label=ui.OWNER_SHORT.get(r["name"], r["name"]), href=flt(owner=r["name"], status="Inactive", types="all"))
+            for r in jall[:8]]
+    if len(jall) > 8:
+        jown.append({"name": f"{len(jall) - 8} other owners", **{k: sum(r[k] for r in jall[8:]) for k in "ird"}})
+    top3 = jall[:3]
+    owner_title = (ui.and_list([ui.owner_label(r["name"], start=(i == 0)) for i, r in enumerate(top3)])
+                   + f' own {ui.pct(sum(jk(r) for r in top3), junk)}% of space junk') if top3 else "No space junk on record"
+    owner_panel = ui.panel(esc(owner_title), ui.square_rows(jown, "ird", 100), ui.kind_chips("ird"),
+                           "One square is 100 objects. Point at a row for its figures; select an owner to see its junk on the globe.",
+                           "An object is counted under the owner on record, which for debris is the owner of the object it came "
+                           'from. <a href="/explore/countries">See all owners in the Countries view</a>', pid="junk-owners")
+    junk_share = ui.share_of(junk, A["tracked"], "tracked objects", half="everything tracked")
+    junk_finding = esc(ui.sentence(junk_share) + (" is junk" if "half of" in junk_share else " are junk"))
+    junkpage = frame("junk", "explore", ui.page(
+                     "junk", A, "Space junk", "Space junk", junk_finding, flt(status="Inactive", types="all", view="list"),
+                     jstrip + band_panel + src_panel + owner_panel
+                     + '<p class="srcline">Object type from USSPACECOM via Space-Track.org; whether a satellite still works, and owners, from GCAT. Only tracked objects with published orbits are counted.</p>',
+                     sub=f'{n(junk)} of {n(A["tracked"])} objects, sharing orbit with {n(T["w"])} working satellites. Space junk is objects in orbit that no longer serve a purpose.'))
 
-    # the summary cards preview their own view (drawn here, once the views' helpers exist): picture, count, label
-    # the Re-entries card's pictures (owner, 5 Dec 2026: an icon preview, never a bar chart): a streak burning up,
-    # a capsule under its parachute, a path steered down to the Earth's limb
-    RXICON = {"R": '<circle cx="16.500" cy="16.500" r="3"/><path d="M14.300 14.300L4 4M13 16.500L6.500 10M16.500 13L10 6.500"/>',
-              "L": '<path d="M4 10.500a8 8 0 0 1 16 0z"/><path d="M4 10.500l6 7.500M20 10.500l-6 7.500M12 10.500v7.500"/><rect x="9.500" y="18" width="5" height="3.500" rx="1"/>',
-              "D": '<path d="M2.500 21a13 13 0 0 1 19 0"/><path d="M5 3.500c6.500.5 11 5 11.500 12M14 13.500l2.500 2.500 2.500-2.500"/>'}
-
-    def trio(items, cls=""):
-        return f'<div class="junkicons {cls}">' + "".join(f"<span>{pic}<b>{num}</b><small>{esc(lab)}</small></span>" for pic, num, lab in items) + "</div>"
-
-    def band(k):
-        rings = "".join(f'<circle class="mo {b} {"on" if b == k else ""}" r="{r}"/>' for b, r in (("geo", 26), ("meo", 18), ("leo", 10)))
-        return f'<svg class="miniorbit" viewBox="-30 -30 60 60" aria-hidden="true">{rings}<circle class="earthdot" r="5"/></svg>'
-
-    short = lambda nm: nm.split(" (")[0] if len(nm) > 16 else nm
-    summary = (summary
-               .replace("@@ORBITS@@", trio([(band("leo"), n(oc[LOW]["w"]), "Low Earth"), (band("meo"), n(oc[MED]["w"]), "Medium Earth"),
-                                            (band("geo"), n(oc[GSTAT]["w"] + oc[GSYN]["w"]), "Geo­synchronous ring")]))
-               .replace("@@CONS@@", trio([(swarm(c["w"], c["i"], per=100), n(c["w"]), c["name"]) for c in cn[:3]], "pics"))
-               .replace("@@SYS@@", trio([(system_rings(SI.get(x["name"], {}).get("orbits") or {}), n(x["w"]), short(x["name"])) for x in sy[:3]], "pics"))
-               .replace("@@RX@@", trio([(f'<svg class="ico rx-{k}" viewBox="0 0 24 24" aria-hidden="true">{RXICON[k]}</svg>',
-                                         n(RX["how_all"].get(k, 0)), RX["interp"].get(k, (k, ""))[0]) for k in ("R", "L", "D")]) if RX else "")
-               .replace("@@OPS@@", trio([(ticon(k), n(own_by.get(k, 0)), TNAME[k].split(" and ")[0]) for k in ("com", "civ", "def", "aca")], "four")))
+    RX = A.get("reentries")
+    from app.core.explore_landing import render as render_landing
+    summary = render_landing(A, A.get("history"))
 
     views = {"summary": summary, "countries": countries, "launches": launches, "orbits": orbits, "missions": missions,
              "constellations": constellations, "operators": operators, "systems": systems, "junk": junkpage}

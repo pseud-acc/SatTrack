@@ -453,3 +453,17 @@ def test_see_todays_events_opens_an_events_page(page, base_url):
     assert page.locator("#page-content").inner_text().strip() != ""
     assert "404" not in page.title()
     assert page.errors == []
+
+
+def test_explore_tab_rows_hold_no_dead_control(page, base_url):
+    """D-109: on every Explore view page the tab row draws no control while it has nothing to switch to: Now is a label
+    until a page has Over time, and the Data button stays hidden until the data workbench ships (owner, 22 Dec 2026)."""
+    from test_journeys import EXPLORE_PAGES
+    for path in EXPLORE_PAGES:
+        page.goto(base_url + path, wait_until="domcontentloaded")
+        expect(page.locator(".x-tabrow")).to_be_visible(timeout=CHANGE_TIMEOUT)
+        controls = page.evaluate("""() => [...document.querySelectorAll('.x-tabrow a, .x-tabrow button, .x-tabrow [role=tab], .x-tabrow input')]
+            .filter(e => e.getBoundingClientRect().width > 0).map(e => e.className)""")
+        assert controls == [], (path, controls)
+        resources_quiet(page)   # leaving a page mid-request aborts it, which the page fixture counts
+    assert page.errors == []

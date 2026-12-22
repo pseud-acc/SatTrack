@@ -161,7 +161,6 @@ def _land(topo, antarctica=False):
 CRUMBS = '<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div>'
 
 
-NUMBERS_CRUMBS = '<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries in numbers</div>'
 EVENTS_SLOT = "<!--rx-events-->"   # where the numbers page's links to the two Events pages go (explore_forecasts)
 LIST_SLOT = "<!--rx-list-head-->"  # the list page's head (the Events pages' links), put in by explore_forecasts
 
@@ -176,10 +175,12 @@ def render(R, topo, part="all"):
            "the globe. Dates are given as precisely as GCAT records them.</p></div></div>")
     if part == "list":
         return _events_page(R, src)
-    out = ['<div class="frame"><div class="page">' + (NUMBERS_CRUMBS if part == "numbers" else CRUMBS) +
-           f'<h1 class="ptitle">{"Re-entries in numbers" if part == "numbers" else "Re-entries"}</h1>'
-           '<p class="plede">Objects that have come back down from orbit to Earth, '
-           "from GCAT's records: when, how and after how long.</p>" + (EVENTS_SLOT if part == "numbers" else "")]
+    lede = "Objects that have come back down from orbit to Earth, from GCAT's records: when, how and after how long."
+    if part == "numbers":   # the Explore page head and tab row (D-109)
+        out = [EVENTS_SLOT]
+    else:
+        out = ['<div class="frame"><div class="page">' + CRUMBS + '<h1 class="ptitle">Re-entries</h1>'
+               f'<p class="plede">{lede}</p>']
     stats = []
     if "recent_count" in R:
         stats.append((n(R["recent_count"]), f"objects came down in the last 12 months, about {R['recent_count'] / 365:.1f} a day"))
@@ -203,8 +204,19 @@ def render(R, topo, part="all"):
         out.append(_where(R, topo) if part == "numbers" else _map(R, topo))
     if R.get("newest") and part == "all":
         out.append(_table(R))
-    out.append(src)
-    return "".join(out)
+    if part != "numbers":
+        out.append(src)
+        return "".join(out)
+    if "recent_count" in R:
+        finding = f"{n(R['recent_count'])} objects came down in the last 12 months, about {R['recent_count'] / 365:.1f} a day"
+    else:
+        finding = f"{n(R['total'])} objects have come down since {R['first_year']}"
+    from app.core import explore_ui
+    now = "".join(out) + src[:-len("</div></div>")]
+    return ('<div class="frame"><div class="page">'
+            + explore_ui.page("reentries", R, "Re-entries in numbers", "Re-entries in numbers", finding,
+                              "/events/reentries/history", now, sub=lede)
+            + "</div></div>")
 
 
 def _key(extra=""):

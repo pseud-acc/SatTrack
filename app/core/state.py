@@ -272,7 +272,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The Re-entries view (D-075) reads the three re-entry datasets, each optional (D-064)
     reentry = {name: _detail_records(datasets.get(name), name)
                for name in ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")}
-    explore_html = draw_explore(objects_doc["records"], detail_records, reentry)
+    # The Explore landing (D-109) reads the two history datasets, each optional (#208, #209): counted once, here
+    history = {name: _dataset_doc(datasets.get(name), name) for name in ("history_yearly", "history_summary")}
+    explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history)
+    del history
     # Events > Close passes (design round 19; PROVISIONAL dataset, pipeline/scripts/screen_close_passes.py): drawn only
     # when the close_passes dataset is published with passes in it; the browser reads the passes from /data/close_passes.json
     from app.core import close_passes
@@ -387,10 +390,12 @@ def initialise_app_data(raw=None, source=None, origin=None):
 
     return app_data
 
-def draw_explore(objects, details, reentry=None):
+def draw_explore(objects, details, reentry=None, history=None):
     """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn.
     reentry: {dataset name: records or None} for the Re-entries view (D-075); without reentry_summary there is no
-    such view, and a fault in it leaves the other views drawn."""
+    such view, and a fault in it leaves the other views drawn. history: {dataset name: document or None} for the
+    landing page's lifecycle (D-109; app/core/explore_landing.py); without them, or if they cannot be counted, the
+    landing keeps what the tracked catalogue gives."""
     agg = build_explore(objects, details)
     if not agg:
         return {}
@@ -402,6 +407,13 @@ def draw_explore(objects, details, reentry=None):
     except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
         print(f" - Re-entries view not drawn ({type(error).__name__}: {error})")
         agg["reentries"] = None
+    from app.core import explore_landing
+    try:
+        h = history or {}
+        agg["history"] = explore_landing.figures(h.get("history_yearly"), h.get("history_summary"))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
+        print(f" - Explore landing without the history ({type(error).__name__}: {error})")
+        agg["history"] = None
     world = json.loads((Path(__file__).parent / "data" / "world_110m.json").read_text(encoding="utf-8"))
     try:
         return with_questions(agg, render_explore(agg, world))
