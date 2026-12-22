@@ -95,6 +95,32 @@ Countries gets an Over time tab: how ownership of the satellites in orbit has ch
   the most satellites in orbit since 2007; the USSR had the most from 1976 to 2006"). The latest year is marked as a
   part year with the date the data runs to. Figures from GCAT (J. McDowell, planet4589.org), credited on the page.
 
+## [2.14.0] - 2026-12-22
+
+Launches, Missions, Constellations, Satellite systems and Re-entries in numbers are tidied to the new Explore style
+(D-109): each panel's title states what it shows, figures are not repeated, and the method sits under "How this is
+counted".
+
+### Changed
+
+- Launches: the rocket drawings are unchanged. One figures strip (launches that left something in orbit, launch
+  sites, the share of working satellites launched since 2020). On phones each row of rockets is only as tall as its
+  tallest rocket, and the site map zooms in on North America to East Asia, with larger labels and the sites outside
+  it listed under the map. The launch-site map has filled circles with a thin
+  outline, labels for the main sites that never overlap (a label that does not fit is left out), and figures on hover
+  for every site; its title names the two largest sites and their share. The launch-year chart has even ticks, a faint
+  grid, every kind and the total on hover for each year, and notes for the Fengyun 1C break-up and the first Starlink
+  launches.
+- Missions: the lead card no longer repeats the page's finding; it says how much of it is the largest constellation.
+  The other missions' title names the largest of them.
+- Constellations: one figures strip that does not repeat the finding; the dot key sits beside a title comparing the
+  two largest; launches per year have figures on hover.
+- Satellite systems: a title saying which purpose has the most systems, the dot key beside it, tidier group headings,
+  and owners' names shortened as on the other pages ("ESA", "Russia").
+- Re-entries in numbers: the three figures above the charts are gone (the head now gives the total since 1957, and
+  the share still in orbit is the decade chart's title); captions are one line, with the method under "How this is
+  counted".
+
 ## [2.12.0] - 2026-12-22
 
 Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
