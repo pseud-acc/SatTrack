@@ -295,7 +295,7 @@ def test_the_dots_are_smaller_on_a_phone(browser, base_url):
 STORY = ["home-story-history", "home-story-now", "home-story-next"]
 # where each control of the cards leads on the sample: the page's heading there (an unknown address would draw the
 # home page or the Explore summary instead, so the heading proves the link did something)
-LANDS = {"/explore": "Explore the catalogue", "/explore/launches": "Launch sites and vehicles",
+LANDS = {"/explore": "Everything put in orbit since 1957", "/explore/launches": "Launch sites and vehicles",
          "/explore/constellations": "Satellite constellations", "/explore/junk": "Space junk",
          "/events/reentries/history": "Re-entered objects", "/events/reentries/soon": "forecasts",
          "/events/close-passes": "Close passes", "/events": "Events"}

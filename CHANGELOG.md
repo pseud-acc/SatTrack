@@ -55,6 +55,26 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.14.0] - 2026-12-22
+
+The Explore page now tells the story of everything put in orbit since Sputnik 1 in 1957 and what became of it,
+in place of the nine summary tiles (D-109, History mock round 3).
+
+### Changed
+
+- Explore (`/explore`) is the lifecycle page: a title and one finding counted from the data; a chart of the objects
+  in orbit at the end of each year since 1957 by kind (working and inactive satellites, rocket stages, debris) above a
+  ground line, and everything that has come down so far below it, from the real yearly figures. Point at or tap a year,
+  or select the chart and use the arrow keys, for a card with that year's figures and a note on key years (Sputnik 1,
+  the first person in orbit, the Moon landing, the first GPS satellite, the end of the USSR, the ISS, the 2007
+  anti-satellite test, the 2009 collision, the first Starlink batch, and the year with the most launches, found from
+  the data).
+- Four stage counts with line icons: put in orbit since 1957, working now, left in orbit, came back down.
+- The views are grouped by stage (going up, at work, left in orbit, came down), each a row with its icon and one fact
+  comparing since 1957 with now, e.g. "Communications is 65% of all satellites ever launched and 79% of those up now".
+- Reads the `history_yearly` and `history_summary` datasets (#208, #209). Without them the page keeps the tracked
+  catalogue's counts and leaves out what it cannot count.
+
 ## [2.13.0] - 2026-12-22
 
 Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3

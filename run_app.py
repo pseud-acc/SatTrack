@@ -186,11 +186,11 @@ def explore_fragment(view):
         count = explore_forecasts.soon_count(data.get("forecasts"))
         fragment = fragment.replace(
             "<!--fx-soon-->", f'<span class="x-fx-soon" id="explore-card-forecasts">{count} coming down soon</span>' if count else "")
-        # Look refresh: the card carries the name its page and the menu have, "Re-entries in numbers", when that page
+        # Look refresh: the Re-entries row carries the name its page and the menu have, "Re-entries in numbers", when that page
         # is the one shown (forecasts published)
         if (data.get("forecasts") is not None
                 and "reentries_numbers" in data.get("explore_html", {})):
-            fragment = fragment.replace('x-ctitle">Re-entries<span', 'x-ctitle">Re-entries in numbers<span', 1)
+            fragment = fragment.replace('x-lname">Re-entries</strong>', 'x-lname">Re-entries in numbers</strong>', 1)
     return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
 
 
