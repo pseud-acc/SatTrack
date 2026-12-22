@@ -237,7 +237,7 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
                 assert set(values) <= set(ORBIT_CLASSES), href
             else:
                 assert (key, values) in (("status", ["All"]), ("status", ["Active"]), ("status", ["Inactive"]),
-                                         ("types", ["all"]), ("view", ["list"])), href
+                                         ("types", ["all"])), href
 
 
 def test_summary_has_a_card_for_every_view(client):
@@ -402,41 +402,41 @@ def test_the_tracker_opens_with_a_links_filter(callbacks, app_module):
 
 # ---- the page head, tab row and Data button (D-109) ----------------------------------------------------------------
 
-# Each view page's address for its fragment, and where its Data button leads (written out here, not read from the app)
+# Each view page's address for its fragment (written out here, not read from the app)
 SHELL = {
-    "countries": ("/explore/fragment/countries", "/sat_visualisation?status=All&types=all&view=list"),
-    "launches": ("/explore/fragment/launches", "/sat_visualisation?status=All&types=all&view=list"),
-    "orbits": ("/explore/fragment/orbits", "/sat_visualisation?status=All&types=all&view=list"),
-    "missions": ("/explore/fragment/missions", "/sat_visualisation?view=list"),
-    "constellations": ("/explore/fragment/constellations", "/sat_visualisation?view=list"),
-    "systems": ("/explore/fragment/systems", "/sat_visualisation?view=list"),
-    "operators": ("/explore/fragment/operators", "/sat_visualisation?view=list"),
-    "junk": ("/explore/fragment/junk", "/sat_visualisation?status=Inactive&types=all&view=list"),
-    "reentries": ("/explore/fragment/reentries/overview", "/events/reentries/history"),
+    "countries": "/explore/fragment/countries",
+    "launches": "/explore/fragment/launches",
+    "orbits": "/explore/fragment/orbits",
+    "missions": "/explore/fragment/missions",
+    "constellations": "/explore/fragment/constellations",
+    "systems": "/explore/fragment/systems",
+    "operators": "/explore/fragment/operators",
+    "junk": "/explore/fragment/junk",
+    "reentries": "/explore/fragment/reentries/overview",
 }
 
 
 def shell_page(client, view):
-    response = client.get(SHELL[view][0])
+    response = client.get(SHELL[view])
     assert response.status_code == 200, view
     return response.get_data(as_text=True)
 
 
 @pytest.mark.parametrize("view", list(SHELL))
-def test_every_view_page_has_the_head_tab_row_and_data_button(client, view):
+def test_every_view_page_has_the_head_and_tab_row(client, view):
     text = shell_page(client, view)
     head = text.split('class="x-tabrow"')[0]
     assert 'class="x-crumbs"' in head and 'class="x-ptitle"' in head
     assert len(re.findall(r'<p class="x-finding" id="finding-[a-z]+">', head)) == 1   # one finding sentence
-    row = re.search(r'<div class="x-tabrow">(.*?)</a></div>', text).group(1)
+    row = re.search(r'<div class="x-tabrow">(.*?</div>)</div>', text).group(1)
     # Now only, as a label: Over time is not drawn until its view exists (no control that does nothing)
     assert re.search(r'<span class="x-xtab x-on" id="tab-[a-z]+-now" aria-current="page">Now</span>', row)
     assert "<button" not in row and "Over time" not in text
-    assert hrefs(row) == [SHELL[view][1]]
+    assert hrefs(row) == [] and "x-databtn" not in text   # Data stays hidden until the data workbench (owner, 22 Dec 2026)
     assert text.count('class="x-tabrow"') == 1 and text.count('class="x-tabpane"') == 1
 
 
-def test_the_old_globe_button_gives_way_to_data(client):
+def test_the_old_globe_button_is_gone(client):
     page = shell_page(client, "junk").split('aria-label="Questions about this page"')[0]   # an answer may still link it
     assert "Show space junk on the globe" not in visible(page)
 
@@ -523,24 +523,14 @@ def test_a_registered_over_time_view_brings_the_second_tab(monkeypatch):
     assert "<button" not in plain and "pane-junk-over" not in plain
 
 
-def test_a_data_link_opens_the_tracker_on_its_list(callbacks, app_module):
-    from app.layouts.layout_sat_visualisations import opens_list
-
-    def walk(node):
-        if isinstance(node, list):
-            for c in node:
-                yield from walk(c)
-        elif isinstance(node, dict):
-            yield node
-            yield from walk(node.get("props", {}).get("children"))
-
-    assert opens_list("?view=list") and opens_list("?status=All&view=list")
-    assert not opens_list("") and not opens_list(None) and not opens_list("?view=globe")
-    for search, tab in (("?status=Inactive&types=all&view=list", "tbl-viz"), ("", "globe"), ("?view=nothing", "globe")):
-        status, out = callbacks.call("page-content", "url.pathname", **{"url.pathname": "/sat_visualisation", "url.search": search})
-        assert status == 200
-        tabs = next(n for n in walk(out["page-content.children"]) if n.get("props", {}).get("id") == "sat-viz-tabs")
-        assert tabs["props"]["active_tab"] == tab, search
+def test_the_data_button_is_switched_on_in_one_place(monkeypatch):
+    """Hidden until the data workbench ships (owner, 22 Dec 2026); explore_ui.SHOW_DATA brings it back on every page."""
+    from app.core import explore_ui
+    assert explore_ui.SHOW_DATA is False
+    monkeypatch.setattr(explore_ui, "SHOW_DATA", True)
+    text = explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", "/sat_visualisation?status=Inactive", "<p>now</p>")
+    assert hrefs(re.search(r'<div class="tabrow">(.*?)</a></div>', text).group(1)) == ["/sat_visualisation?status=Inactive"]
+    assert "databtn" not in explore_ui.page("junk", {}, "J", "J", "F", "", "<p>now</p>")   # no target, no button
 
 
 # ---- Countries, the Now tab (D-109: four maps, owners not on the map, what each owner has) ---------------------------

@@ -87,16 +87,14 @@ counted".
 ## [2.12.0] - 2026-12-22
 
 Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
-working satellites"), and a tab row with a Data button that opens the same objects in the tracker's list (D-109).
+working satellites"), and a tab row ready for the Over time views (D-109). Space junk and Operators are rebuilt.
 
 ### Added
 
 - A head on every Explore view page (Countries, Launches, Orbits, Missions, Constellations, Satellite systems,
   Operators, Space junk, Re-entries in numbers): breadcrumb, title, one finding sentence with its figures, then the
-  tab row. "Now" is the only view for the moment; "Over time" appears page by page as it is built.
-- A Data button at the end of the tab row: the tracker opens on its List with the page's objects (for Space junk,
-  inactive satellites, rocket bodies and debris); Re-entries in numbers opens the list of re-entered objects. Tracker
-  links can ask for the List with `?view=list`.
+  tab row. "Now" is the only view for the moment; "Over time" appears page by page as it is built. The Data button
+  D-109 places at the end of the row stays hidden until the data workbench exists (owner, 22 Dec 2026).
 
 ### Changed
 
@@ -104,8 +102,8 @@ working satellites"), and a tab row with a Data button that opens the same objec
   junk) replaces the three top figures and the three repeated cards; then three panels of counted squares, each
   titled with its finding: junk by orbit band, the objects that left the most debris (names in normal case, "Fengyun
   1C" not "FENGYUN 1C") and junk by owner (the eight largest and the rest). Every row shows its figures on hover and
-  every row with objects shows at least one square. The "Show space junk on the globe" button gives way to the Data
-  button; the band and owner rows still open the globe filtered.
+  every row with objects shows at least one square. The "Show space junk on the globe" button is gone; the band and
+  owner rows still open the globe filtered.
 - Operators is rebuilt: a strip of the four kinds of operator with their share of working satellites, a field of
   working satellites (one dot per 10, a block for each of the nine largest operators and one for the rest, coloured by
   kind of operator, figures on hover), then the twelve largest. The area chart and the separate kind-of-operator

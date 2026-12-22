@@ -578,33 +578,23 @@ def test_orbit_info_icon_is_a_short_explainer(page, base_url):
     assert page.errors == []
 
 
-# The Explore view pages (D-109) and their Data button's target, written out here
-EXPLORE_DATA = {"/explore/countries": "/sat_visualisation?status=All&types=all&view=list",
-                "/explore/launches": "/sat_visualisation?status=All&types=all&view=list",
-                "/explore/orbits": "/sat_visualisation?status=All&types=all&view=list",
-                "/explore/missions": "/sat_visualisation?view=list",
-                "/explore/constellations": "/sat_visualisation?view=list",
-                "/explore/systems": "/sat_visualisation?view=list",
-                "/explore/operators": "/sat_visualisation?view=list",
-                "/explore/junk": "/sat_visualisation?status=Inactive&types=all&view=list",
-                "/events/reentries": "/events/reentries/history"}
+# The Explore view pages (D-109)
+EXPLORE_PAGES = ["/explore/countries", "/explore/launches", "/explore/orbits", "/explore/missions", "/explore/constellations",
+                 "/explore/systems", "/explore/operators", "/explore/junk", "/events/reentries"]
 
 
-def test_each_explore_page_has_its_finding_tab_row_and_data_button(page, base_url):
-    """Head, one finding, the Now tab (alone, as a label, until Over time is built) and Data at the row's right end."""
-    for path, data in EXPLORE_DATA.items():
+def test_each_explore_page_has_its_finding_and_tab_row(page, base_url):
+    """Head, one finding and the Now tab (alone, as a label, until Over time is built); no Data button until the data
+    workbench ships (owner, 22 Dec 2026)."""
+    for path in EXPLORE_PAGES:
         page.goto(base_url + path, wait_until="domcontentloaded")
         row = page.locator(".x-tabrow")
         expect(row).to_be_visible(timeout=TIMEOUT)
         expect(page.locator(".x-finding")).to_have_count(1)
         assert page.locator(".x-finding").inner_text().strip(), path
         expect(row.locator(".x-xtab")).to_have_text(["Now"])
-        expect(row.locator("button")).to_have_count(0)
+        expect(row.locator("button, a")).to_have_count(0)
         expect(page.get_by_text("Over time", exact=True)).to_have_count(0)
-        data_btn = row.locator(".x-databtn")
-        assert data_btn.get_attribute("href") == data, path
-        now, btn = row.locator(".x-xtab").bounding_box(), data_btn.bounding_box()
-        assert btn["x"] > now["x"] + now["width"] and btn["x"] + btn["width"] >= row.bounding_box()["x"] + row.bounding_box()["width"] - 2, path
     assert page.errors == []
 
 
@@ -636,17 +626,4 @@ def test_space_junk_and_operators_rows_show_their_figures_on_hover(page, base_ur
     block = page.locator(".x-dotf .x-blk").first
     text = hover_tip(page, block)
     assert text.splitlines()[0] == block.locator(".x-blk-lab span").inner_text() and "working satellites" in text
-    assert page.errors == []
-
-
-def test_the_junk_pages_data_button_opens_the_list_on_its_objects(page, base_url):
-    page.goto(base_url + "/explore/junk", wait_until="domcontentloaded")
-    page.locator(".x-databtn").click()
-    expect(page).to_have_url(re.compile(r"/sat_visualisation\?status=Inactive&types=all&view=list$"), timeout=TIMEOUT)
-    expect(page.get_by_role("tab", name="List", exact=True)).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
-    page.wait_for_function("() => window.sattrackList && window.sattrackList.total > 0", timeout=TIMEOUT)
-    df = objects_sample()
-    junk = int((~((df["object_type"] == "PAYLOAD") & (df["operational_status"] == "Active"))).sum())
-    shown = page.evaluate("window.sattrackList.total")
-    assert 0 < shown <= junk   # the list holds the objects SGP4 can place now (D-063)
     assert page.errors == []
