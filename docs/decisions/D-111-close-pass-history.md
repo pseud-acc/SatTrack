@@ -1,0 +1,327 @@
+# D-111 Close-pass history: every prediction kept, the previous day re-screened with newer element sets
+
+**Status:** Proposed (owner's route chosen 22 Dec 2026: B; the design below is for review) · **Date:** 2026-12-22 · **PRs:** this draft PR (record only)
+**Component:** `pipeline/run_pipeline.py` stage 4a and a new re-screen stage after it, `pipeline/scripts/screen_close_passes.py`,
+warehouse schema `screen`, the `close_passes` dataset and its contract, new history files under `app/close_passes/`,
+`infra/state/sattrack_state.py` (publishing them), the app's data routes, Events > Close passes · **Tier:** full (hard to
+reverse: a public record of past near-misses that, once published, can't be taken back by the app's reload rule; a
+new stage in every run; storage that grows every day)
+**Builds on:** D-097 (the screen and the page), D-098 (the screen in every run, last good kept), D-099 (the error bar
+and test bench), D-087 and D-101 (the orbit history store and the hourly capture), D-102 and D-106 (per-object files
+on demand, the `app/history/` publish pattern), D-069 (app memory, reload refuses a dropped dataset), D-078 (6-hourly
+schedule, 3-hour gate), D-108 (Events URLs).
+**Number:** D-111, checked on 22 Dec 2026: D-110 is used by #220 (`test/budget-median-frames`); no other open PR uses
+D-111.
+
+## Context
+Today each 6-hourly run screens the next 24 hours and **replaces** the stored screen (D-098). A pass that has happened
+is shown faded until the next run drops it, and then it is gone: SatTrack keeps no record of what it predicted, and
+never looks again once newer element sets arrive. Two routes were put to the owner: (A) keep the predicted passes from
+now on, or (B) keep them and also re-screen the recent past with newer data. The owner chose **B** (22 Dec 2026):
+
+> "Close pass history - preference is B. So each run does a rescreen of the previous day (or 6 hours from last run -
+> i.e. covers the newest "historic" orbital data). Distinction is always - any pass in the future calculated as of the
+> last TLE pull should be clearly flagged as a prediction (even if time has now passed). And then any pass calculated
+> as part of a rescreen should be flagged as such (however, caveat being TLEs are extracted every 6 hours - so there
+> could have been a more precise TLE that shows the actual pass and/or element sets from operators)"
+
+So this record designs:
+1. **Predictions:** every run's forward passes kept, labelled *predicted*, with the time of the element-set pull they
+   came from, kept after their moment has passed.
+2. **Re-screens:** each run also screens a recent past window again with newer element sets, labelled *re-screened*,
+   with each object's element-set epoch.
+3. How the two relate and how the page tells them apart; the caveat wording; storage, publishing, memory, run time,
+   failure handling and backfill.
+
+Constraints that shape it:
+- **No new Space-Track request.** GP stays at most once an hour (CLAUDE.md). The re-screen reads element sets the
+  pipeline already holds: the build DB's objects records (this run's pull) and the orbit history store's recent months,
+  which `pipeline.yml` already downloads before each run (`orbit_history_monthly.py fetch --mode recent`).
+- **Unattended, deterministic, fail closed** (CLAUDE.md "Pipeline design"): same inputs, same output; a failure keeps
+  the last good data and warns.
+- **The app refuses a reload that drops a dataset it serves** (`app/core/data_reload.py`, D-069, D-098), and every
+  published dataset needs a contract in `app/contracts/`.
+- **Memory:** Heroku dyno 512 MB, 2 workers; D-069 measured 449 MB at rest (about 63 MB headroom), since spent in part by
+  D-102 (an 8 MB per-worker history cache and the 1.8 MB recent-manoeuvres dataset).
+- **The caution** on every output carrying Space-Track fields: public TLEs must not be used for conjunction assessment;
+  close passes are screening, not collision predictions, and never carry a collision probability (D-097, decided).
+
+## Evidence (measured 22 Dec 2026 unless stated)
+
+### What the screen costs and weighs today
+| Figure | Value | Source |
+|---|---|---|
+| 24 h screen, laptop, 4 workers, 29,130 objects | **301 s**, 1,171 passes | D-098 evidence (16 Dec 2026) |
+| 24 h screen, GitHub runner, 4 workers, 29,958 objects | **at most 314 s** for screen + store + orphan cleanup + swap: the stage's window starts 15:20:00 (the stage's start minute) and the export's `generated_at` is 15:25:14 | live `close_passes` envelope of run `run_2026-12-22T151829Z`, read from `https://www.sattrackapp.com/data/close_passes.json` |
+| Pipeline job wall time, before the screen | median **5.6 min** (8 scheduled runs, 16–17 Dec) | `gh run list --workflow pipeline.yml` |
+| Pipeline job wall time, after the screen | median **9.4 min**, range 7.5–11.9 (19 scheduled runs, 18–22 Dec; also includes the orbit-history step of #195) | same |
+| Passes in one 24 h screen | **1,226** (300 debris x debris) on 22 Dec; 1,171 and 1,188 in D-098 and D-099's runs | live envelope; D-098; D-099 |
+| Published size of one screen | **166,395 B** Brotli, **245,087 B** gzip, 1,799,952 B JSON: 136 / 200 / 1,468 B per pass | the 22 Dec 15:17 run's public log (`uploaded app/close_passes.json.br`) and the live file |
+| Warehouse size of one screen | about **195 B per pass** as zstd Parquet (238,470 B for 1,226 passes); DuckDB 524 KB for the same table (256 KB block granularity), 138 B per pass when 31 copies are stored | the live records loaded into DuckDB 1.5 / Parquet locally (scratch measurement, not committed) |
+| A paired history record (prediction + re-screen of one pass, both geometries, object facts once) | about **259 B** Brotli, **382 B** gzip, 2,676 B JSON per pass | the live records paired with a jittered copy as the re-screen (scratch measurement) |
+
+### How fresh the newest element sets are at run time
+The 22 Dec 15:18 run's objects dataset (also from the live site), the 29,958 low-orbit objects with sets at most 10 days
+old (the same 29,958 the screen used): age of each object's newest element set when the run started.
+
+| Age under | 7 h | 9 h | 12 h | 15 h | 18 h | 21 h | 24 h | 36 h | 48 h |
+|---|---|---|---|---|---|---|---|---|---|
+| Objects | 0.0% | 16.3% | 46.7% | 66.0% | 74.6% | 79.5% | 83.3% | 91.5% | 94.3% |
+| Pairs, both objects (if independent) | 0.0% | 2.7% | 21.8% | 43.6% | 55.6% | 63.2% | 69.4% | 83.7% | 89.0% |
+
+The youngest set was **5.5 hours** old; the median **12.5 h** (payloads 11.5 h, rocket bodies 11.4 h, debris 15.1 h,
+unknown 34.6 h). Space-Track publishes a set some hours after its epoch, so **at run time no object has an element set
+dated within the last 5.5 hours.** Read the other way: for a pass L hours before the run, the share of objects with a
+set dated after the pass is the "Objects" row at L. A set dated after the pass was fitted on tracking that spans the
+pass (GP doesn't publish the fit span; the epoch after the pass is the proxy), so the pass is inside its data rather
+than extrapolated. One run's snapshot: to be re-measured over a week in the build PR.
+
+### Timing errors, for matching
+D-099's bench puts almost all error along the path. Along-path error divided by orbital speed (about 7.6 km/s) gives
+the timing shift: the worst cell, Starlink under 450 km at 48–72 h, 95th percentile 1,249 km, is about **164 s**; at
+12–48 h (the age of most sets at a pass) the same cell's 95th percentile is 140–401 km, about **18–53 s**. Two separate
+crossings of one pair are about half an orbit apart (about 45 minutes in low orbit).
+
+## Options
+| Option | For | Against | Fit with planned features |
+|---|---|---|---|
+| **O1. Re-screen the window since the previous run** (about the last 6 h; the owner's "6 hours from last run") | Quarter of a 24 h screen (about 1.3 min); the re-screened result appears 0–6 h after the pass | **No object has a set dated after any pass in that window** (0% under 7 h, above): every re-screen extrapolates forward from sets older than the pass. It is a prediction 6 h fresher, not hindsight. Pairs where neither object got a new set repeat the prediction exactly | Weak for the accuracy objectives: it measures little the forward screen doesn't |
+| **O2. Re-screen the whole previous day every run** (rolling 24 h; the owner's "previous day") | Each moment re-screened four times, the last at 18–24 h with sets dated after the pass for 75–83% of objects | A full second 24 h screen each run (+ about 5 min); four re-screens of every moment (4x the rows, or overwrites, against "never overwritten"); the first three are as weak as O1 | Same data quality as O3 at four times the cost |
+| **O3. Re-screen the previous day one slice per run, lagged (recommended)**: each run re-screens from where the last re-screen ended up to 18 h before the run, normally a 6 h slice that ended 18–24 h ago | Each moment re-screened **once**, when 75–83% of objects (56–69% of pairs, both) have a set dated after it; quarter cost; covers the previous day over four runs, as the owner asked; "newest historic data" for that slice | The re-screened figure appears 18–24 h after the pass, not straight away (the page shows the prediction meanwhile, labelled) | Best for the accuracy objectives: predicted vs re-screened at a fixed lag is a clean, repeatable measurement; the same slice logic takes SupGP or operator sets later |
+| O4. Keep predictions only (route A) | Cheapest: a table append | Never looks again; no check of what was predicted | Leaves the accuracy objectives without a feedback loop |
+| O5. Re-screen only where a newer element set exists for either object | Skips pairs whose result can't change | A catalogue screen can't skip pairs cheaply (one grid for all objects); new pairs, the ones the prediction missed, come from objects with new sets anyway; adds a rule with little saving. Kept instead as a **flag** on every re-screened pass (O3 includes it) | The flag lets the page say "same element sets as the prediction" |
+| O1 + O3 together (quick and final re-screen) | A first look straight away, a better one a day later | Half a 24 h screen per run; two re-screens per moment to show and explain | Possible later if the owner wants a same-day look |
+
+**Element sets for the re-screen:**
+| Option | For | Against |
+|---|---|---|
+| **E1. Per object, the earliest set dated at or after the slice's end; the newest if there is none (recommended)** | Shortest backward span across the pass; least chance a manoeuvre after the pass is propagated back across it (a burn makes the newest set wrong for the past) | Reads the recent store months already downloaded each run (no new request); one more input to check |
+| E2. Per object, the newest set (the build DB's objects records, as the forward screen) | No new input at all | At the 18 h lag the newest set is a median of about 6–12 h after the pass; for manoeuvring satellites (Starlink) a burn in that gap moves the re-screen the wrong way |
+
+## Decision (proposed)
+
+### 1. Predictions: every run's forward screen kept, labelled
+- The forward screen is unchanged (D-098: 24 h, every pair, 1 km). In the same transaction that replaces
+  `screen.close_pass`, the run **appends** its passes to `screen.close_pass_prediction`, each with `run_id`,
+  `element_pull_utc` (the time of this run's Space-Track GP request, from the ingest stage), `pass_key`, and
+  `lead_h` (hours from the pull to the pass). Nothing in it is ever updated or deleted except by the retention rule.
+- `pass_key` = closest moment to the whole second (UTC) + the lower catalogue number + the higher one, e.g.
+  `2026-12-22T17:03:41Z|25544|48274`. Unique within a run; the same pass predicted by two runs has two keys a few
+  seconds apart, matched by the rule in 3.
+- The **prediction shown for a past pass is the last one made before it** (the run whose pull came last before the
+  moment, lead 0–6 h plus the sets' own age): the owner's "calculated as of the last TLE pull". The earlier runs'
+  predictions of it stay in the warehouse for analysis (how a prediction changes with lead time) and are not published.
+- It stays labelled **Predicted** after its moment has passed, in the data (`record_kind: "prediction"`) and on the page.
+
+### 2. Re-screens: the previous day, one slice per run (O3), with the earliest later sets (E1)
+- **New stage `screen:close_pass_rescreen`**, right after the forward screen (4a) and before orphan cleanup and the swap,
+  in its own process like 4a.
+- **Window:** from `rescreen_covered_until` (stored in the warehouse) to **18 hours before this run's start minute**
+  (`RESCREEN_LAG_H = 18`). Normally 6 h; after the 3-hour gate's shortest spacing, 3 h.
+- **Catch-up when runs are skipped or the stage fails:** the next run's window simply starts where the last good
+  re-screen ended, so nothing is screened twice and nothing is skipped, **up to 24 hours** (`RESCREEN_MAX_H = 24`, the
+  cost of one forward screen). If more than 24 hours are uncovered, the newest 24 hours are re-screened and the older
+  span is recorded as a gap (`screen.close_pass_rescreen_gap`), never filled by the scheduled run (only by a backfill,
+  section 8). This keeps every run inside its budget, however long an outage was.
+- **First run:** `rescreen_covered_until` starts at the stage's first run minus 18 h, so history begins then; nothing
+  earlier is re-screened automatically.
+- **Element sets:** per object, the earliest set dated at or after the window's end, from the orbit history store's
+  recent months (already downloaded before the run) and this run's pull (the build DB's objects records); if an object
+  has none, its newest set. Ties: the higher `GP_ID`. The objects screened are the same as the forward screen's (the
+  objects analysis), so the catalogue facts and rules (LEO, sets at most 10 days old judged at the window end, 1 km,
+  1 km/s, no same-constellation pairs, every pair) are identical. If the store's recent months did not download, the
+  stage **skips** (warns, coverage not advanced; the next run catches up) rather than fall back to E2: results never
+  depend on which input happened to arrive.
+- **Targeted re-check:** every pass whose last prediction falls in the window and is not matched by the re-screen (it
+  is no longer under 1 km) is re-computed for that pair alone with the same sets, refining the closest moment within
+  ±10 minutes of the predicted one, and stored with its re-screened distance up to 50 km (beyond that, or no minimum
+  in the interval: "no close approach"). About 1,200 single-pair refinements a day: seconds.
+- **Stored:** `screen.close_pass_rescreen` (append-only): the same record as the forward screen (D-098/D-099 fields,
+  ranges included) plus `rescreen_run_id`, `element_pull_utc` of this run, `pass_key`, `found_by` (`screen` or
+  `recheck`), and per object `epoch` (already in the record), `flag_set_after_pass` (the set is dated after the pass)
+  and `flag_newer_than_prediction` (a later set than the one the last prediction used). One row per run in
+  `screen.close_pass_rescreen_run`: window start and end, lag, catch-up hours, gap if any, objects screened, passes
+  found, re-checks, share of objects with a set after the window end, element choice rule version, duration, status.
+- Labelled **Re-screened** in the data (`record_kind: "rescreen"`) and on the page. A re-screen is never written over a
+  prediction.
+
+### 3. How a prediction and a re-screen are paired
+- **Same pass** = the same two objects (unordered) with closest moments **within 600 s** of each other. 600 s is more
+  than three times the worst 95th-percentile timing shift measured by D-099 (about 164 s) and well under the 45
+  minutes between two crossings of one pair. Matching is one-to-one, nearest moment first (ties: the smaller distance).
+- Each published history record is **one pass event** with two parts, either of which can be missing:
+  `predicted` (the last prediction: moment, distance, ranges, both objects' epochs and ages, `element_pull_utc`,
+  `lead_h`) and `rescreened` (the same fields from the re-screen, plus `found_by` and the two flags). The pair's
+  catalogue facts are written once. Event id: the prediction's `pass_key`, or the re-screen's when there was no
+  prediction.
+- Cases the page can name:
+  - both, and both under 1 km: "Predicted 640 m · Re-screened 410 m";
+  - predicted, re-checked farther: "Predicted 640 m · Re-screened 3.2 km, no longer within 1 km";
+  - re-screen only: "Found on re-screen; not in the predictions (they put this pair more than 1 km apart, or an
+    element set was too old to screen)";
+  - prediction only, re-screen not yet run: "Re-screen due about [time]"; re-screen gap: "Not re-screened (no data
+    for this period)";
+  - neither object has a newer set: "Re-screened with the same element sets as the prediction".
+- Never overwritten: a later re-screen of the same moment (only from a backfill or a method change) is appended with
+  its own run and method version; the page shows the latest re-screen and says which method made it.
+
+### 4. What the page says (draft wording, for the owner)
+Layout and controls go through a design round (mocks on real data, A/B) before the build; this record fixes the labels
+and the caveat. Draft:
+
+> **Predicted:** worked out ahead of time from the public element sets SatTrack collected from Space-Track at
+> [pull time, UTC]. It stays a prediction after the moment has passed.
+>
+> **Re-screened:** worked out again about a day later, from the element sets SatTrack had by then, most of them dated
+> after the pass. SatTrack collects element sets every 6 hours, so a more precise set from in between, or the
+> operator's own orbit data, could show a different distance. A re-screen is still SGP4 on public element sets: a
+> better estimate, not a measurement of what happened.
+>
+> Public element sets must not be used for conjunction (collision) assessment. These close passes are SatTrack's own
+> screening of them, not collision predictions. Orbital data: USSPACECOM via Space-Track.org.
+
+The ± uncertainty (D-099) is shown on both parts, each for its own element-set ages; a re-screen with sets dated after
+the pass is outside the bench's measured ages (it interpolates), so its ± is labelled "measured for predictions; likely
+smaller here" until the bench measures that case. No collision probability on either, ever (D-097).
+
+### 5. Storage and retention (warehouse, schema `screen`)
+| Table | Rows | Kept |
+|---|---|---|
+| `close_pass`, `close_pass_run` | the current forward screen (unchanged, D-098) | replaced each run |
+| `close_pass_prediction` | every run's forward passes: about 4 runs x 1,226 = **4,900 a day** | 92 days |
+| `close_pass_rescreen`, `close_pass_rescreen_run`, `close_pass_rescreen_gap` | about **1,226 a day** (one re-screen of each moment) plus re-checks | 92 days |
+| `rescreen_covered_until` | one row | always |
+
+Estimated size at about 195 B per pass (Parquet figure above; DuckDB is close at scale): predictions about 29 MB a
+month, re-screens about 7 MB a month, **steady state about 110 MB at 92 days**. Schema `screen` is neither dbt-managed
+nor `raw_*`, so orphan cleanup leaves it (D-098). The warehouse file is downloaded and uploaded every run, so its
+current size and that transfer time are to be measured in the build PR before choosing 92 days (open question 5).
+Beyond 92 days the published day files (6) are the record, and any day can be recomputed from the orbit history store
+(the same sets, the same code version), which keeps every element set for good (D-087).
+
+### 6. Published: day files on demand plus a small index (the D-102/D-106 pattern)
+- `close_passes` (in memory, unchanged in shape): gains optional `element_pull_utc` in the envelope and
+  `record_kind: "prediction"` on each record. Contract `app/contracts/close_passes.schema.json` updated (optional
+  fields, so a stored screen without them is still published).
+- **New `app/close_passes/history/YYYY-MM-DD.json` (.br and .gz)**: one UTC day's pass events (section 3), with the
+  Space-Track citation, GCAT and CelesTrak credits, the caution, the method versions (screen rules, error table,
+  element choice rule), the day's coverage (hours predicted, hours re-screened, gaps) and `status`: `open` until the
+  day's last re-screen slice is done (normally by the end of the next day), then `frozen`. A frozen day is never
+  rewritten by the scheduled run. About 1,226 events a day: **about 0.32 MB Brotli and 0.47 MB gzip a day, about
+  24 MB a month for both** in S3 (a few cents a year). Each run rewrites only the open days it touched (2 to 3 files).
+  Contract `app/contracts/close_pass_history_day.schema.json`.
+- **New optional dataset `close_pass_history_index`** (in `current.json`, in memory): one row per published day
+  (date, status, counts by group, coverage, file checksums), about 365 rows a year, a few KB compressed. Being a
+  dataset, it is pinned by the pointer and **can never be dropped once published** (D-069): the pipeline always
+  publishes it once it exists, and never removes a day from it. Contract
+  `app/contracts/close_pass_history_index.schema.json`.
+- **App:** a route `/data/close_passes/history/<date>.json` answers from the published day files through a per-worker
+  cache of at most 4 MB (about five days in both encodings), as D-102's history route does; 404 for a day not in the
+  index. Memory added: the cache cap plus the index, about 4 MB per worker, inside the headroom left after D-102. No
+  history is held in memory.
+- **Publishing:** `infra/state/sattrack_state.py` gains a step like D-106's `push-history`: upload changed day files,
+  then the index dataset with the run's pointer (index last). A code change in the build PR; no AWS resource changes
+  (the files live under the existing `app/` prefix the reader key can read).
+
+### 7. Run time
+- **Re-screen of a 6 h slice:** a quarter of the 24 h screen, about **75–80 s** on the runner (a quarter of at most
+  314 s; 75 s on the laptop from 301 s), plus about 10–20 s to read the store's recent months, choose sets and start
+  the workers, plus seconds for the re-checks: **about 1.5–2 minutes a run**. The job's median would go from 9.4 to
+  about 11 minutes.
+- **Largest catch-up (24 h):** about the forward screen's cost, **about 5.5 minutes**.
+- **Budgets:** its own, half the forward stage's: **10 minutes** for the screen (workers stopped past it) and **12.5
+  minutes** for the process (killed past it), i.e. `RESCREEN_BUDGET_S = 600`, timeout 750 s. Worst case added to a run:
+  12.5 minutes, so a run with both stages at their limits stays under about 47 minutes, inside the job's 120-minute
+  timeout and far inside the 6-hour interval. The **3-hour gate** (D-078) is unaffected: it counts from the last
+  promoted run, and runs still start 6 hours apart; D-078's revisit trigger (runs regularly over an hour) is not
+  approached.
+- If a catch-up runs out of budget, coverage is not advanced and the next run tries again with the same bounded
+  window; after two budget failures in a row on the same window the run re-screens only the newest 6 hours and records
+  the rest as a gap, so a slow runner can't stall history (deterministic: the rule reads the run table).
+
+### 8. Failure handling, determinism, unattended running
+- The re-screen stage writes its rows, its run row and the new `rescreen_covered_until` in **one transaction**; any
+  error, the budget, or a half-written store leaves all three as they were and the stage warns (the run is `warn`, the
+  owner gets the usual email; never holds a unit). The forward screen and the tracker's data are unaffected.
+- Predictions are appended in the forward screen's own transaction, so a failed forward screen appends nothing (and
+  keeps the last good screen, D-098).
+- A whole run that fails before the swap discards the build DB, appended rows and coverage pointer together, so the
+  next run's catch-up covers the span. Consistent by construction.
+- Deterministic: window, set choice, matching and ids depend only on the run's start minute, the stored coverage and
+  the element sets; ties are broken by catalogue number and `GP_ID`. Same inputs, same rows (tested in the build PR).
+- Unattended: no list, review or lookup; nothing needs a human more often than every 14 days.
+- The export publishes day files from what the warehouse holds; a failure building a day file leaves the published one
+  and warns; the index is published every run once it exists.
+
+### 9. Backfill (not asked for; options, not decided)
+| Option | What it gives | Cost |
+|---|---|---|
+| (a) Predictions since 18 Dec 2026 from earlier versions of `app/close_passes.json` in the bucket (the pointer pins object versions, D-069) | The forecasts already published since #186, labelled as predictions | Needs the owner's go to read S3 versions; depends on how long noncurrent versions are kept (lifecycle rule not checked here) |
+| (b) Re-screens of past days from the orbit history store (our capture since 16 Nov 2026, the 2026 SatChecker fill, the yearly archive before) | A re-screened record for any past day, labelled "re-screened (backfill)" | About 5 minutes of runner time a day (24 h screen): a month about 2.5 hours, 16 Nov to today about 3 hours, a year about 30 hours; a hand-run job or one-off workflow (workflow change: owner's go) |
+| (c) None (recommended for now) | History starts the day the build ships | Nothing |
+
+### 10. Not changed
+The forward screen's rules, window and budget (D-097, D-098); the error bar method (D-099); the GP fetch and its
+guard; the schedule and gate (D-078); no new source.
+
+## Consequences
+- Every run takes about 1.5–2 minutes longer (up to 5.5 after an outage), with its own budget.
+- Schema `screen` gains five append-only tables, bounded at 92 days (about 110 MB, to be measured against the
+  warehouse's current size).
+- A new published file family (`app/close_passes/history/`), a new index dataset and two new contracts; once the index
+  is published it must be published in every later run (the app refuses a run that drops it).
+- The page gains past passes with two clearly separate labels; the wording above goes on the page and in each day file.
+- The history becomes a validation set for the accuracy objectives: predicted vs re-screened distance and moment by
+  lead time, object class and set age, beside D-099's bench.
+- Build in two PRs after acceptance: (1) pipeline (tables, re-screen stage, day files, index, contracts, state script,
+  tests: matching, catch-up and gaps, determinism, fail closed, the app refusing a dropped index); (2) the page, after a
+  mock round.
+
+## Revisit when
+- **D-101's hourly capture goes live:** sets every hour, not every 6; rerun the freshness table, consider a shorter lag
+  (more objects have a set after the pass sooner), and update the caveat ("every 6 hours").
+- **SupGP precedence (D-091) or operator ephemerides are adopted** for any object: the re-screen takes the better source
+  per object in the same set-choice step and names it per object; the caveat changes for those objects.
+- **The freshness table, re-measured over a week, differs** much from 22 Dec's (e.g. under 70% of objects with a set
+  dated after the pass at 18–24 h): change `RESCREEN_LAG_H`.
+- **The re-screen stage takes over 5 minutes** in normal runs, or catch-ups hit the budget twice in a month.
+- **Passes grow past about 3,000 a day:** day files pass about 1 MB Brotli; consider splitting by group.
+- **The warehouse transfer time grows noticeably** with the 92-day tables: move closed months out to Parquet in the
+  store.
+- **D-092 manoeuvre detection is wired into the run:** flag re-screens where an object manoeuvred between the pass and
+  its chosen set.
+- **The owner asks for a same-day look** at past passes: add O1 as a quick re-screen beside O3.
+
+## Open questions for the owner (each with a recommendation)
+1. **Which re-screen window?** O3 (the previous day, one 6-hour slice per run, 18 hours behind), O1 (the 6 hours since
+   the last run) or O2 (the whole previous day every run). *Recommended: O3.* At run time no object has an element set
+   dated within the last 5.5 hours, so O1 only re-predicts; at 18–24 hours 75–83% of objects have a set dated after
+   the pass, and O3 gets that for a quarter of O2's cost, each moment re-screened once.
+2. **Which element sets for the re-screen?** The earliest set dated after the slice (E1) or simply the newest (E2).
+   *Recommended: E1:* shortest span back to the pass and less risk of carrying a later manoeuvre backwards; no new
+   download.
+3. **Which prediction sits beside the re-screen?** *Recommended: the last one made before the pass* (your "as of the
+   last TLE pull"); every earlier run's prediction is kept in the warehouse for analysis, not shown.
+4. **Re-check predicted passes the re-screen no longer finds under 1 km**, and show their re-screened distance (up to
+   50 km)? *Recommended: yes:* otherwise a pass that turned out farther apart just disappears, which is the most useful
+   thing the history can show.
+5. **Retention:** every prediction and re-screen kept 92 days in the warehouse; published day files kept for good,
+   frozen once the day's re-screen is done. *Recommended: yes,* subject to measuring the warehouse's transfer time in
+   the build PR (if it grows noticeably, move closed months out to Parquet instead of shortening what is published).
+6. **Publishing shape:** one file per day served on demand, plus a small index dataset; no history held in memory.
+   *Recommended: yes* (about 0.3 MB a day Brotli; about 4 MB of cache per worker).
+7. **Backfill:** none, past re-screens from the store (about 5 runner-minutes a day), or the predictions published since
+   18 Dec from earlier file versions (needs your go to read S3 versions). *Recommended: none for now;* revisit after a
+   month of live history shows whether the past is worth the runner time.
+8. **Catch-up limit:** at most 24 hours re-screened in one run; anything older recorded as a gap. *Recommended: yes*
+   (keeps every run inside its budget after an outage).
+9. **Page wording:** approve or edit the draft in section 4 (Predicted / Re-screened / caveat); the layout goes through
+   a mock round before the page is built. *Recommended: approve the draft as the starting point.*
+
+## Related
+D-097 (the screen and the page), D-098 (the screen in every run), D-099 (the error bar and test bench), D-087 (orbit
+history store), D-101 (hourly capture), D-091 (SupGP), D-092 (manoeuvre detection), D-102 and D-106 (files on demand,
+`app/history/` publishing), D-069 (memory and reload), D-078 (schedule and gate), D-108 (Events URLs: the history lives
+under `/events/close-passes`), D-008 (no compiled tracker data). The owner's saved close-approach sources (TODD,
+Starlink ephemerides, SupGP, CARA, Orekit; unverified) bear on the "later or operator ephemeris" caveat, not on this
+design.

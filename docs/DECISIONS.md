@@ -2557,3 +2557,40 @@ Finding sentences are computed from the data. E2E covers both tabs and the Data 
 
 **Evidence.** Mock pages built on the live data of 20 and 21 Dec 2026, checked headless at 1280 and 390 px with no
 script errors; figures checked against `build_explore` on that data (links in the record).
+
+## D-111 Close-pass history: every prediction kept, the previous day re-screened with newer element sets (PROPOSED)
+**Status:** Proposed, 2026-12-22 (owner chose route B, 22 Dec 2026; the design is for review). Record only, nothing
+built. **Component:** `pipeline/run_pipeline.py` stage 4a and a new re-screen stage, `pipeline/scripts/screen_close_passes.py`,
+warehouse schema `screen`, the `close_passes` dataset, new day files under `app/close_passes/history/` and an index
+dataset, `infra/state/sattrack_state.py`, Events > Close passes. Record: [D-111](decisions/D-111-close-pass-history.md).
+Builds on D-097, D-098, D-099, D-087, D-102, D-106.
+
+**Context.** Each run replaces the stored screen (D-098), so past passes vanish and are never looked at again. The owner
+(22 Dec 2026): "Close pass history - preference is B. So each run does a rescreen of the previous day (or 6 hours from
+last run - i.e. covers the newest "historic" orbital data). Distinction is always - any pass in the future calculated
+as of the last TLE pull should be clearly flagged as a prediction (even if time has now passed). And then any pass
+calculated as part of a rescreen should be flagged as such (however, caveat being TLEs are extracted every 6 hours - so
+there could have been a more precise TLE that shows the actual pass and/or element sets from operators)".
+
+**Proposal.** Each run appends its forward passes to `screen.close_pass_prediction`, labelled predicted with the GP
+pull time; the last prediction before a pass is the one shown. A new stage re-screens, once per moment, the span from
+where the last re-screen ended to 18 hours before the run (normally 6 hours; catch-up up to 24 hours, older spans
+recorded as gaps), with each object's earliest stored element set dated after the span (no new Space-Track request),
+plus a re-check of predicted passes it no longer finds under 1 km; stored append-only, labelled re-screened with the
+epochs used. Prediction and re-screen pair on the same two objects within 600 s; neither is overwritten. Warehouse
+tables kept 92 days (about 110 MB, estimated); published as one file per UTC day (about 0.32 MB Brotli) served on
+demand through a 4 MB per-worker cache, with a small index dataset that is never dropped once published. Own budget:
+10 minutes screen, 12.5 minutes process; about 1.5 to 2 minutes a run. Fail closed in one transaction; deterministic.
+
+**Why.** At run time no object's newest element set is dated within the last 5.5 hours (22 Dec 2026, 29,958 objects),
+so re-screening the last 6 hours only re-predicts; 18 to 24 hours after a pass, 75 to 83% of objects have a set dated
+after it. One slice per run gets that for a quarter of a full re-screen's cost.
+
+**Rejected (proposed).** Re-screening the 6 hours since the last run (no set post-dates those passes); the whole previous
+day every run (4x the cost and rows for the same final data); predictions only (no feedback); re-screening only pairs
+with newer sets (kept as a flag instead); the newest set rather than the earliest after the span (carries later
+manoeuvres back).
+
+**Evidence.** Runner: 24-hour screen at most 314 s (live envelope, run of 22 Dec 15:18 UTC); job median 5.6 min before
+the screen, 9.4 min after (`gh run list`); one screen 1,226 passes, 166,395 B Brotli. Laptop: 301 s (D-098). Nine open
+questions in the record.
