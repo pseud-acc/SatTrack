@@ -232,7 +232,8 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
             elif key == "orbit":
                 assert set(values) <= set(ORBIT_CLASSES), href
             else:
-                assert (key, values) in (("status", ["All"]), ("status", ["Active"]), ("types", ["all"])), href
+                assert (key, values) in (("status", ["All"]), ("status", ["Active"]), ("status", ["Inactive"]),
+                                         ("types", ["all"]), ("view", ["list"])), href
 
 
 def test_summary_has_a_card_for_every_view(client):
@@ -393,3 +394,145 @@ def test_the_tracker_opens_with_a_links_filter(callbacks, app_module):
         from app.helper.helper__filter_display import CONTROLS
         control = next(n for n in walk(out["page-content.children"]) if n.get("props", {}).get("id") == CONTROLS["constellation"])
         assert (control["props"].get("value") or None) == want, search
+
+
+# ---- the page head, tab row and Data button (D-109) ----------------------------------------------------------------
+
+# Each view page's address for its fragment, and where its Data button leads (written out here, not read from the app)
+SHELL = {
+    "countries": ("/explore/fragment/countries", "/sat_visualisation?status=All&types=all&view=list"),
+    "launches": ("/explore/fragment/launches", "/sat_visualisation?status=All&types=all&view=list"),
+    "orbits": ("/explore/fragment/orbits", "/sat_visualisation?status=All&types=all&view=list"),
+    "missions": ("/explore/fragment/missions", "/sat_visualisation?view=list"),
+    "constellations": ("/explore/fragment/constellations", "/sat_visualisation?view=list"),
+    "systems": ("/explore/fragment/systems", "/sat_visualisation?view=list"),
+    "operators": ("/explore/fragment/operators", "/sat_visualisation?view=list"),
+    "junk": ("/explore/fragment/junk", "/sat_visualisation?status=Inactive&types=all&view=list"),
+    "reentries": ("/explore/fragment/reentries/overview", "/events/reentries/history"),
+}
+
+
+def shell_page(client, view):
+    response = client.get(SHELL[view][0])
+    assert response.status_code == 200, view
+    return response.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("view", list(SHELL))
+def test_every_view_page_has_the_head_tab_row_and_data_button(client, view):
+    text = shell_page(client, view)
+    head = text.split('class="x-tabrow"')[0]
+    assert 'class="x-crumbs"' in head and 'class="x-ptitle"' in head
+    assert len(re.findall(r'<p class="x-finding" id="finding-[a-z]+">', head)) == 1   # one finding sentence
+    row = re.search(r'<div class="x-tabrow">(.*?)</a></div>', text).group(1)
+    # Now only, as a label: Over time is not drawn until its view exists (no control that does nothing)
+    assert re.search(r'<span class="x-xtab x-on" id="tab-[a-z]+-now" aria-current="page">Now</span>', row)
+    assert "<button" not in row and "Over time" not in text
+    assert hrefs(row) == [SHELL[view][1]]
+    assert text.count('class="x-tabrow"') == 1 and text.count('class="x-tabpane"') == 1
+
+
+def test_the_old_globe_button_gives_way_to_data(client):
+    page = shell_page(client, "junk").split('aria-label="Questions about this page"')[0]   # an answer may still link it
+    assert "Show space junk on the globe" not in visible(page)
+
+
+def test_findings_state_the_samples_figures(client, objects, kinds, details):
+    """Each finding's figures, counted here with plain pandas; the share words themselves are tested on hand values."""
+    working, tracked = int((kinds == "w").sum()), len(objects)
+    junk = tracked - working
+
+    def finding(view):
+        return visible(re.search(r'<p class="x-finding"[^>]*>(.*?)</p>', shell_page(client, view)).group(1))
+
+    leo = int(((kinds == "w") & (objects["orbit_class"] == "LEO")).sum())
+    assert f"{leo:,} of {working:,} working satellites" in finding("orbits")
+    owners = objects.groupby("owner_country").size()
+    top = owners[owners == owners.max()].index
+    assert any(f"{int(owners.max()):,} of {tracked:,} objects" in finding("countries") and name in finding("countries")
+               for name in top)
+    assert f"{junk:,} of {tracked:,} objects, sharing orbit with {working:,} working satellites" in finding("junk")
+    by_vehicle = objects[kinds == "w"].groupby("launch_vehicle_brand").size()
+    best = by_vehicle[by_vehicle == by_vehicle.max()].index
+    f = finding("launches")
+    assert f.startswith(f"{round(100 * by_vehicle.max() / working)}% of working satellites flew on a ")
+    assert any(f"on a {name} rocket" in f for name in best)
+    column = "operator_group_name" if "operator_group_name" in details else "operator_name"
+    ops = (objects[kinds == "w"].drop(columns=[column], errors="ignore")
+           .merge(details[["satcat_id", column]], on="satcat_id", how="left")[column].dropna().value_counts())
+    f = finding("operators")
+    assert any(f.startswith(f"{name} runs ") for name in ops[ops == ops.max()].index)
+    assert f"{int(ops.max()):,} of {working:,}. The other {len(ops) - 1:,} operators share the rest." in f
+    cons = objects[kinds == "w"].groupby("satellite_constellation_name").size()
+    assert any(f"belong to {name}" in finding("constellations") for name in cons[cons == cons.max()].index)
+    systems = objects[kinds == "w"]["satellite_system_names"].explode().dropna().value_counts()
+    assert any(finding("systems").startswith(f"{name} is the largest satellite system, with {int(systems.max()):,} working")
+               for name in systems[systems == systems.max()].index)
+
+
+def test_share_words():
+    from app.core.explore_ui import share_of
+    assert share_of(2, 3, "working satellites") == "2 in 3 working satellites"
+    assert share_of(500, 1000, "tracked objects", half="everything tracked") == "half of everything tracked"
+    assert share_of(95, 100, "working satellites") == "95% of working satellites"
+    assert share_of(41, 100, "x") == "2 in 5 x" and share_of(37, 100, "x") == "37% of x"
+    assert share_of(1, 0, "x") == "none of the x"
+
+
+def test_names_in_normal_case():
+    from app.core.explore_ui import normal_case
+    cases = {"FENGYUN 1C": "Fengyun 1C", "CZ-6A": "CZ-6A", "SL-16": "SL-16", "NOAA 16": "NOAA 16", "ISS": "ISS",
+             "COSMOS 2251": "Cosmos 2251", "THOR ABLESTAR": "Thor Ablestar", "DMSP 5D-2 F13": "DMSP 5D-2 F13",
+             "PSLV": "PSLV", "AGENA D": "Agena D", "Starlink": "Starlink", "THOR-AGENA": "Thor-Agena", "": ""}
+    assert {k: normal_case(k) for k in cases} == cases
+
+
+def test_every_square_row_with_objects_shows_a_square_and_hover_figures():
+    from app.core.explore_ui import square_rows
+    rows = [{"name": "A", "i": 1, "r": 0, "d": 0}, {"name": "B", "i": 0, "r": 0, "d": 0}, {"name": "C", "i": 249, "r": 51, "d": 0}]
+    text = square_rows(rows, "ird", 100)
+    a, b, c = re.findall(r'<div class="sqrow" data-tip="([^"]*)">.*?<span class="sq-sq">(.*?)</span>', text)
+    assert a[1].count('class="sq') == 1 and b[1] == "" and c[1].count('class="sq i"') == 2 and c[1].count('class="sq r"') == 1
+    assert html.unescape(c[0]) == "C|249 inactive satellites|51 rocket bodies|0 debris|300 in all"
+
+
+def test_a_dot_field_shows_every_group_with_objects():
+    from app.core.explore_ui import dot_field
+    text = dot_field([("Big", 1234, "com", "Big|1,234"), ("Small", 3, "civ", "Small|3"), ("None", 0, "oth", "None|0")])
+    blocks = re.findall(r'<div class="blk" data-tip="[^"]*"><div class="blk-g"[^>]*>(.*?)</div>', text)
+    assert [b.count("<i ") for b in blocks] == [123, 1, 0]
+
+
+def test_a_registered_over_time_view_brings_the_second_tab(monkeypatch):
+    """The tab row a later PR turns on by registering a view's Over time drawing (D-109)."""
+    from app.core import explore_ui
+    monkeypatch.setitem(explore_ui.OVER_TIME, "junk", lambda agg: "<p>years</p>")
+    text = explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", "/sat_visualisation?view=list", "<p>now</p>")
+    tabs = re.findall(r'<button type="button" role="tab" class="([^"]*)" id="tab-junk-(now|over)" aria-controls="pane-junk-\2" '
+                      r'aria-selected="(true|false)">', text)
+    assert tabs == [("xtab on", "now", "true"), ("xtab", "over", "false")]
+    assert '<div class="tabpane" id="pane-junk-now" role="tabpanel" aria-labelledby="tab-junk-now"><p>now</p></div>' in text
+    assert '<div class="tabpane" id="pane-junk-over" role="tabpanel" aria-labelledby="tab-junk-over" hidden><p>years</p></div>' in text
+    monkeypatch.delitem(explore_ui.OVER_TIME, "junk")
+    plain = explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", "/x", "<p>now</p>")
+    assert "<button" not in plain and "pane-junk-over" not in plain
+
+
+def test_a_data_link_opens_the_tracker_on_its_list(callbacks, app_module):
+    from app.layouts.layout_sat_visualisations import opens_list
+
+    def walk(node):
+        if isinstance(node, list):
+            for c in node:
+                yield from walk(c)
+        elif isinstance(node, dict):
+            yield node
+            yield from walk(node.get("props", {}).get("children"))
+
+    assert opens_list("?view=list") and opens_list("?status=All&view=list")
+    assert not opens_list("") and not opens_list(None) and not opens_list("?view=globe")
+    for search, tab in (("?status=Inactive&types=all&view=list", "tbl-viz"), ("", "globe"), ("?view=nothing", "globe")):
+        status, out = callbacks.call("page-content", "url.pathname", **{"url.pathname": "/sat_visualisation", "url.search": search})
+        assert status == 200
+        tabs = next(n for n in walk(out["page-content.children"]) if n.get("props", {}).get("id") == "sat-viz-tabs")
+        assert tabs["props"]["active_tab"] == tab, search

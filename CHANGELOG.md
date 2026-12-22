@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.12.0] - 2026-12-22
+
+Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
+working satellites"), and a tab row with a Data button that opens the same objects in the tracker's list (D-109).
+
+### Added
+
+- A head on every Explore view page (Countries, Launches, Orbits, Missions, Constellations, Satellite systems,
+  Operators, Space junk, Re-entries in numbers): breadcrumb, title, one finding sentence with its figures, then the
+  tab row. "Now" is the only view for the moment; "Over time" appears page by page as it is built.
+- A Data button at the end of the tab row: the tracker opens on its List with the page's objects (for Space junk,
+  inactive satellites, rocket bodies and debris); Re-entries in numbers opens the list of re-entered objects. Tracker
+  links can ask for the List with `?view=list`.
+
+### Changed
+
+- Space junk's "Show space junk on the globe" button gives way to the Data button.
+
 ## [2.11.4] - 2026-12-20
 
 Debris is drawn in violet everywhere, matching the close-passes page, and re-entered objects on the re-entry pages

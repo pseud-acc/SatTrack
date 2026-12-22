@@ -60,6 +60,12 @@ def preset_from(search, options):
     return preset
 
 
+def opens_list(search):
+    """True when a tracker link asks for the List tab (?view=list): the Explore pages' Data button (D-109)."""
+    from urllib.parse import parse_qs
+    return parse_qs((search or "").lstrip("?")[:2000]).get("view", [""])[0] == "list"
+
+
 def create_dash_layout(app, search=None):
     """
     Create the main Dash layout for satellite visualization page.
@@ -101,7 +107,7 @@ def create_dash_layout(app, search=None):
                                   choices=app_data['filter']['colour_by']),
 
             # Visualization Area
-            create_visualization_area()
+            create_visualization_area("tbl-viz" if opens_list(search) else "globe")
         ], id="tracker-row", className="g-0 st-tracker-row"),
 
         # Data credits and the conjunction caution, under the views

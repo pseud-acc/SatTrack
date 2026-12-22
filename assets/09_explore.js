@@ -16,6 +16,20 @@
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("DOMContentLoaded", scan);
 
+  // An Explore page's Now and Over time tabs (D-109, app/core/explore_ui.py): shown as buttons only once a page has
+  // an Over time view; a tab shows its pane and hides the other
+  document.addEventListener("click", function (e) {
+    var tab = e.target.closest ? e.target.closest(".x-tabrow button[role=tab]") : null;
+    if (!tab) return;
+    tab.closest(".x-xtabs").querySelectorAll("button[role=tab]").forEach(function (b) {
+      var on = b === tab;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.classList.toggle("x-on", on);
+      var pane = document.getElementById(b.getAttribute("aria-controls"));
+      if (pane) pane.hidden = !on;
+    });
+  });
+
   // FAQ: a topic heading opens and closes its questions
   document.addEventListener("click", function (e) {
     var head = e.target.closest ? e.target.closest(".x-thead") : null;
