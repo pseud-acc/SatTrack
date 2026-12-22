@@ -97,11 +97,14 @@ _FRACTIONS = ((1, 2), (1, 3), (2, 3), (1, 4), (3, 4), (1, 5), (2, 5), (3, 5), (4
 
 def share_of(part: int, whole: int, noun: str, half: str | None = None) -> str:
     """A share in words, for a finding: "2 in 3 working satellites", "half of tracked objects", or "95% of working
-    satellites" when no simple fraction is within two percentage points. half: the noun for the "half of" form, when
-    another reads better there ("everything in orbit")."""
+    satellites" when no simple fraction is within two percentage points. A share above 50% and up to 55% reads "just
+    over half of ..." (owner, 22 Dec 2026). half: the noun for the "half of" forms, when another reads better there
+    ("everything in orbit")."""
     if whole <= 0:
         return f"none of the {noun}"
     s = part / whole
+    if 0.5 < s <= 0.55:
+        return f"just over half of {half or noun}"
     a, b = min(_FRACTIONS, key=lambda f: abs(s - f[0] / f[1]))
     if abs(s - a / b) <= 0.02:
         return f"half of {half or noun}" if (a, b) == (1, 2) else f"{a} in {b} {noun}"

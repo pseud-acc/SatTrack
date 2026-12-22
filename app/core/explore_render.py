@@ -832,7 +832,7 @@ def render(A, topo):
                            "An object is counted under the owner on record, which for debris is the owner of the object it came "
                            'from. <a href="/explore/countries">See all owners in the Countries view</a>', pid="junk-owners")
     junk_share = ui.share_of(junk, A["tracked"], "tracked objects", half="everything tracked")
-    junk_finding = esc(ui.sentence(junk_share) + (" is junk" if junk_share.startswith("half") else " are junk"))
+    junk_finding = esc(ui.sentence(junk_share) + (" is junk" if "half of" in junk_share else " are junk"))
     junkpage = frame("junk", "explore", ui.page(
                      "junk", A, "Space junk", "Space junk", junk_finding, flt(status="Inactive", types="all", view="list"),
                      jstrip + band_panel + src_panel + owner_panel
