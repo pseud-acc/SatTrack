@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.17.0] - 2026-12-22
+
+Launches gets an Over time tab: how many rockets have gone to orbit each year since 1957, and from where (D-109).
+
+### Added
+
+- An "Over time" tab beside "Now" on the Launches page (also opened by the address `/explore/launches?view=over-time`),
+  drawn the same way as the Countries tab. It shows each year's orbital launches from GCAT's launch log, split by the
+  country the launch site lies in, so launches from Baikonur count under Kazakhstan and those from Plesetsk under
+  Russia, before 1991 as well as after; launches from ships are "At sea". A second button splits the same launches by
+  rocket (Falcon, Chang Zheng, Soyuz and others), each with its own six names. The figures row counts the countries
+  and territories that have hosted an orbital launch since 1957 and those that hosted one this year, and names the
+  one whose share fell most ("Russia hosted 1 in 4 orbital launches since 1957, but 4% of those in 2026 so far").
+- Every title and figure is worked out from the data when the page is drawn ("The United States has hosted the most
+  launches every year since 2022; China hosted the most from 2018 to 2021"). "How this is counted" says plainly that a
+  launch counts where it lifted off, not who launched it. Figures from GCAT (J. McDowell, planet4589.org), credited on
+  the page.
+
 ## [2.15.0] - 2026-12-22
 
 Countries gets an Over time tab: how ownership of the satellites in orbit has changed every year since 1957 (D-109).

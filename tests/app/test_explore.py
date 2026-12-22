@@ -399,7 +399,7 @@ def test_the_tracker_opens_with_a_links_filter(callbacks, app_module):
 # ---- the page head, tab row and Data button (D-109) ----------------------------------------------------------------
 
 # The pages with an Over time tab so far (D-109: one page per PR; app/core/explore_over_time.py)
-OVER_TIME_VIEWS = {"countries"}
+OVER_TIME_VIEWS = {"countries", "launches"}
 
 # Each view page's address for its fragment (written out here, not read from the app)
 SHELL = {

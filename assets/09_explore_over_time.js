@@ -101,7 +101,10 @@
       + ", with the total underneath. In " + yearLabel(d, n) + ": " + names.join("; ") + ". Use the arrow keys to step through the years.");
     if (box._cur != null) show(box, box._cur);
   }
-  function name(d, m, k) { return m.others && k === m.series.length - 1 ? d.labels[d.labels.length - 1] : d.labels[k]; }
+  function name(d, m, k) {   // a chip may split by its own breakdown, so its names travel with it
+    var L = m.labels || d.labels;
+    return m.others && k === m.series.length - 1 ? L[L.length - 1] : L[k];
+  }
 
   function show(box, i) {
     var d = figures(box), svg = box.querySelector("svg.x-ot-svg"), f = svg && svg._f, tip = box.querySelector(".x-ot-tip");

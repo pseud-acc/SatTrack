@@ -498,20 +498,24 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
     assert page.errors == []
 
 
-def test_explore_over_time_measure_chips_each_change_the_chart(page, base_url):
+@pytest.mark.parametrize("view", ["countries", "launches"])
+def test_explore_over_time_measure_chips_each_change_the_chart(page, base_url, view):
     """D-109: every measure chip on an Over time tab redraws the chart with its own figures (its strip label and its
-    title); none is a dead control. Countries is the first page with the tab."""
-    page.goto(base_url + "/explore/countries?view=over-time", wait_until="domcontentloaded")
-    expect(page.locator("#pane-countries-over svg.x-ot-svg path").first).to_be_attached(timeout=CHANGE_TIMEOUT)
-    chips = page.locator("#pane-countries-over button.x-ot-chip")
+    title); none is a dead control. Countries was the first page with the tab; Launches the second."""
+    page.goto(base_url + f"/explore/{view}?view=over-time", wait_until="domcontentloaded")
+    expect(page.locator(f"#pane-{view}-over svg.x-ot-svg path").first).to_be_attached(timeout=CHANGE_TIMEOUT)
+    chips = page.locator(f"#pane-{view}-over button.x-ot-chip")
     assert chips.count() == 2
-    seen = set()
+    seen, titles = set(), set()
     for i in reversed(range(chips.count())):
         chips.nth(i).click()
         expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
         drawn = page.locator("svg.x-ot-svg").inner_html()
         assert drawn not in seen
         seen.add(drawn)
-        label = {"up": "Total in orbit, each year", "launched": "Total launched, each year"}[chips.nth(i).get_attribute("data-m")]
+        titles.add(page.locator(f"#pane-{view}-over .x-ot-title span:visible").inner_text())
+        label = {"up": "Total in orbit, each year", "launched": "Total launched, each year", "country": "Total launches, each year",
+                 "rocket": "Total launches, each year"}[chips.nth(i).get_attribute("data-m")]
         expect(page.locator("svg.x-ot-svg")).to_contain_text(label)
+    assert len(titles) == 2   # each chip has its own finding
     assert page.errors == []

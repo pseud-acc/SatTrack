@@ -21,7 +21,8 @@ generated_at.
 Groups (pick_groups): the six largest in the latest year of the page's first measure, except that a group that led
 or came second at the end of any decade since 1960 takes the place of the smallest of them; one colour each from the
 tokens' categorical palette (--st-cat-1 to 6), the same group keeping its colour across measures. The rest are "All
-others" (--st-cat-other). Without the dataset, or if it cannot be read, a page has no Over time tab (explore_ui.page).
+others" (--st-cat-other). A measure may split by its own breakdown (Measure.breakdown, e.g. Launches by rocket); its
+groups are then picked the same way from its own counts and travel with it (built measure "groups" and "labels"). Without the dataset, or if it cannot be read, a page has no Over time tab (explore_ui.page).
 """
 from __future__ import annotations
 
@@ -58,6 +59,7 @@ class Measure:
                          #               "{who} launched {n} satellites in {year}, the most by any owner in one year" (flow)
     grow_all_high: str = ""   # stock only: every group is at its highest now
     noun_now: str = "now"     # the strip's latest label for a level ("20,389 now")
+    breakdown: str = ""       # the breakdown this chip splits by, when not the page's (its own named groups)
 
 
 @dataclass(frozen=True)
@@ -191,20 +193,23 @@ def build(idx: dict | None, spec: PageSpec) -> dict | None:
     if not idx:
         return None
     years = idx["years"]
-    first_groups, first_total = series(idx, spec.measures[0], spec.breakdown)
+    first = spec.measures[0]
+    first_groups, first_total = series(idx, first, first.breakdown or spec.breakdown)
     if not first_groups or not any(first_total):
         return None
-    named = pick_groups(first_groups, years)
+    picked = {first.breakdown or spec.breakdown: pick_groups(first_groups, years)}   # per breakdown, from its first measure
+    named = picked[first.breakdown or spec.breakdown]
     out = {"years": years, "part": part_year(idx), "groups": named, "labels": [spec.label(g) for g in named],
            "as_of": idx["as_of"].isoformat() if idx.get("as_of") else None, "measures": []}
     for m in spec.measures:
-        groups, total = series(idx, m, spec.breakdown)
+        groups, total = series(idx, m, m.breakdown or spec.breakdown)
+        named = picked.setdefault(m.breakdown or spec.breakdown, pick_groups(groups, years))
         rows = [groups.get(g, [0] * len(years)) for g in named]
         others = [max(0, t - sum(r[i] for r in rows)) for i, t in enumerate(total)]
         i0 = next((i for i, t in enumerate(total) if t > 0), 0)
         peak = max(range(len(years)), key=lambda i: (total[i], i))
         out["measures"].append({
-            "key": m.key, "chip": m.chip, "unit": m.unit, "total_label": m.total, "flow": m.flow, "now": m.noun_now,
+            "key": m.key, "chip": m.chip, "groups": named, "labels": [spec.label(g) for g in named], "unit": m.unit, "total_label": m.total, "flow": m.flow, "now": m.noun_now,
             "series": rows + ([others] if any(others) else []), "others": any(others), "total": total, "i0": i0,
             "peak": {"year": years[peak], "count": total[peak]}, "latest": {"year": years[-1], "count": total[-1]},
             "title": lead_finding(spec, m, groups, years), "grow_title": grow_finding(spec, m, named, groups, years),
@@ -224,7 +229,8 @@ def _payload(built: dict) -> str:
     """The figures the browser draws from (no all_groups: the drawing needs the named groups only)."""
     keep = ("key", "chip", "unit", "total_label", "flow", "now", "series", "others", "total", "i0", "peak", "latest")
     return json.dumps({"years": built["years"], "part": built["part"], "labels": built["labels"] + [OTHERS],
-                       "measures": [{k: m[k] for k in keep} for m in built["measures"]]}, separators=(",", ":"))
+                       "measures": [dict({k: m[k] for k in keep}, labels=m["labels"] + [OTHERS]) for m in built["measures"]]},
+                      separators=(",", ":"))
 
 
 def _colour(i: int, others: bool) -> str:
@@ -234,11 +240,11 @@ def _colour(i: int, others: bool) -> str:
 def _key(built: dict, m: dict, spec: PageSpec) -> str:
     last = len(built["years"]) - 1
     tot = m["total"][last]
-    names = built["labels"] + ([OTHERS] if m["others"] else [])
+    names = m["labels"] + ([OTHERS] if m["others"] else [])
     out = []
     for i, (label, row) in enumerate(zip(names, m["series"])):
         is_other = m["others"] and i == len(m["series"]) - 1
-        group = None if is_other else built["groups"][i]
+        group = None if is_other else m["groups"][i]
         icon = spec.icons.get(group) if group else None
         mark = (f'<svg class="ico ot-ico {_colour(i, is_other)}" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>' if icon
                 else f'<i class="ot-sw {_colour(i, is_other)}"></i>')
@@ -249,7 +255,7 @@ def _key(built: dict, m: dict, spec: PageSpec) -> str:
 def _small(built: dict, m: dict, spec: PageSpec) -> str:
     years, last = built["years"], built["years"][-1]
     out = []
-    for i, (group, label) in enumerate(zip(built["groups"], built["labels"])):
+    for i, (group, label) in enumerate(zip(m["groups"], m["labels"])):
         row = m["series"][i]
         top = max(row)
         top_year = years[row.index(top)] if top else last
@@ -384,3 +390,68 @@ def draw_countries(agg: dict) -> str:
 
 
 ui.OVER_TIME["countries"] = draw_countries
+
+
+# Launches (D-109): orbital launches each year from GCAT's launch log, by the country the launch site lies in (the main
+# chip) and by rocket. A flow: each launch counts once, in the year it lifted off.
+AT_SEA = "At sea"   # the dataset's name for launches from ships and sea platforms: a place, not a country
+LAUNCHES_BY_COUNTRY = Measure(
+    key="country", chip="By country launched from", measure="orbital_launches", kinds=("orbital_launch",),
+    unit="orbital launches each year", total="Total launches", flow=True,
+    lead="{leader} has hosted the most launches every year since {since}",
+    lead_prev="{prev} hosted the most {span}",
+    lead_always="{leader} has hosted the most launches every year since {since}",
+    grow_title="{who} hosted {n} launches in {year}, the most from any country in one year")
+LAUNCHES_BY_ROCKET = Measure(
+    key="rocket", chip="By rocket", measure="orbital_launches", kinds=("orbital_launch",),
+    unit="orbital launches each year", total="Total launches", flow=True, breakdown="launch_vehicle_brand",
+    lead="{leader} rockets have made the most launches every year since {since}",
+    lead_prev="{prev} rockets made the most {span}",
+    lead_always="{leader} rockets have made the most launches every year since {since}",
+    grow_title="{who} rockets made {n} launches in {year}, the most by any rocket in one year")
+
+
+def _launches_figures(built: dict, spec: PageSpec) -> str:
+    """Countries (and territories) that have hosted an orbital launch since 1957, those that hosted one in the latest
+    year, and the one whose share fell most from all launches since 1957 to the latest year's."""
+    by = built["measures"][0]
+    groups = {g: row for g, row in by["all_groups"].items() if g != AT_SEA}
+    ever = {g: sum(row) for g, row in groups.items() if sum(row) > 0}
+    now = {g: row[-1] for g, row in groups.items() if row[-1] > 0}
+    ever_all, now_all, first, last = sum(by["total"]), by["total"][-1], built["years"][0], built["years"][-1]
+    so_far = " so far" if built["part"] else ""
+    drop = max(ever, key=lambda g: (ever[g] / ever_all - now.get(g, 0) / now_all, g), default=None) if ever_all and now_all else None
+    text = ""
+    if drop and ever[drop] / ever_all > now.get(drop, 0) / now_all:
+        noun = f"orbital launches since {first}"
+        text = (f"{esc(spec.sentence_name(drop, True))} hosted <b>{esc(ui.share_of(ever[drop], ever_all, noun))}</b>, "
+                f"but <b>{share(now.get(drop, 0), now_all)}</b> of those in {last}{so_far}.")
+    return figures_row([(ICON["globe"], "past", ui.n(len(ever)), f"countries and territories have hosted an orbital launch since {first}"),
+                        (ICON["rocket"], "now", ui.n(len(now)), f"hosted one in {last}{so_far}")], text)
+
+
+LAUNCHES = PageSpec(
+    view="launches", breakdown="launch_site_country", measures=(LAUNCHES_BY_COUNTRY, LAUNCHES_BY_ROCKET),
+    label=_owner_short, sentence_name=lambda name, start: ui.owner_label(name, start), figures=_launches_figures,
+    credit=lambda line: "GCAT" in line,
+    method=("Launches are the launches to orbit in GCAT's launch log, the record J. McDowell keeps of every launch since "
+            "1957; each is counted once, in the year it lifted off. By country launched from counts a launch under the "
+            "country its launch site lies in today, not the country or company that launched it: launches from Baikonur "
+            "count under Kazakhstan and those from Plesetsk under Russia, before 1991 as well as after, and launches from "
+            "Kourou under French Guiana. Launches from ships and sea platforms are At sea. By rocket counts a launch under "
+            "its rocket's name with variants and upper stages dropped, so Falcon covers Falcon 9 and Chang Zheng (Long "
+            "March) covers Chang Zheng 6A. The six named in each are the six with the most launches in the latest year, "
+            "except that one that had the most or second most at the end of any decade takes the place of the smallest; "
+            "every other, and launches with no site or rocket on record, are in All others."))
+
+
+def draw_launches(agg: dict) -> str:
+    idx = agg.get("history_yearly")
+    try:
+        return render(LAUNCHES, build(idx, LAUNCHES), idx)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError) as error:   # fail closed: no Over time tab
+        print(f" - Launches Over time not drawn ({type(error).__name__}: {error})")
+        return ""
+
+
+ui.OVER_TIME["launches"] = draw_launches
