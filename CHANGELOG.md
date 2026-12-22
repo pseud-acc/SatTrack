@@ -55,6 +55,18 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.18.0] - 2026-12-22
+
+Launches from the sea now count under a country instead of "At sea", so every launch on the Launches pages belongs
+to a launching country.
+
+### Changed
+
+- A launch site at sea takes the country of the organisation that runs it (GCAT's site operator and that
+  organisation's state, D-113). Sea Launch's 36 launches from the Pacific (1999-2014) now count for the United
+  States, and China's two 2026 launches from the East China Sea count for China, as its Yellow Sea launches already
+  did. Land sites are unchanged.
+
 ## [2.11.4] - 2026-12-20
 
 Debris is drawn in violet everywhere, matching the close-passes page, and re-entered objects on the re-entry pages

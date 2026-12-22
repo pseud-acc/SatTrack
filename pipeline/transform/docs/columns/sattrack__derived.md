@@ -510,6 +510,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_ree
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__flag_site_state_astronomical_polity %}
+1 when the launch site's GCAT `StateCode` names an astronomical polity (GCAT orgs `Type` includes AP), else 0. E.g. 1 for the Chang'e-5 landing site (LOMN, state LUNA, the Moon); 0 for Baykonur.
+
+Source: SatTrack-derived: see `int__jsr__launch_site_states`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 26).
+{% enddocs %}
+
 {% docs col__flag_site_uncertain %}
 1 when GCAT's launch log site ends in `?`, presumably an uncertain site (GCAT doesn't document it); derived by SatTrack. E.g. 0 for the ISS launch; 1 for one launch.
 
@@ -1303,19 +1309,19 @@ Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`. Inpu
 {% enddocs %}
 
 {% docs col__site_location_country %}
-The launch site's responsible state (`site_state`, from GCAT) and the country it physically lies in (`site_location_country`, from the nearest GeoNames city), with its ISO code; derived by SatTrack. E.g. "USSR"; "At sea".
+The launch site's responsible state (`site_state`, from GCAT) and the country it lies in (`site_location_country`: the nearest GeoNames city's country; at sea, the country of the operator's state, GCAT `Parent` → `StateCode`), with its ISO code; derived by SatTrack. E.g. "USSR"; Sea Launch (KLA): "United States".
 
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/; GeoNames https://download.geonames.org/export/dump/readme.txt (Batch 8).
 {% enddocs %}
 
 {% docs col__site_location_country_sk %}
-The country-table key (`country_sk`) of the country a launch site physically lies in, matched by SatTrack from its ISO code; NULL at sea or off Earth. E.g. `KAZ` for Baykonur.
+The country-table key (`country_sk`) of the country a launch site physically lies in, matched by SatTrack from its ISO code; at sea, the key of the operator's state's country; NULL off Earth. E.g. `KAZ` for Baykonur; `USA` for Sea Launch (KLA).
 
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`. Inputs: pycountry https://pypi.org/project/pycountry/ (Batch 10).
 {% enddocs %}
 
 {% docs col__site_location_iso_alpha2 %}
-The launch site's responsible state (`site_state`, from GCAT) and the country it physically lies in (`site_location_country`, from the nearest GeoNames city), with its ISO code; derived by SatTrack. E.g. "USSR"; "At sea".
+The launch site's responsible state (`site_state`, from GCAT) and the country it lies in (`site_location_country`: the nearest GeoNames city's country; at sea, the country of the operator's state, GCAT `Parent` → `StateCode`), with its ISO code; derived by SatTrack. E.g. "USSR"; Sea Launch (KLA): "United States".
 
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/; GeoNames https://download.geonames.org/export/dump/readme.txt (Batch 8).
 {% enddocs %}
@@ -1324,6 +1330,30 @@ Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`, `fct
 Which rule set the launch site's location country: `nearest_city`, `launch_cruise`, `at_sea`, `astronomical_polity` (e.g. the Moon) or `no_coordinates`. Derived by SatTrack. E.g. `nearest_city` for Baykonur.
 
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site` (Batch 9a).
+{% enddocs %}
+
+{% docs col__site_operator_country_iso_code %}
+The ISO code of the country the launch site's operator's state resolves to (GCAT sites `Parent` → orgs `StateCode`), else of the site's own GCAT `StateCode`: ISO 3166-1 alpha-2, or ISO 3166-3 alpha-4 for a former country. E.g. `US` for Sea Launch's Kiritimati area (KLA); `SUHH` for Soviet launch cruises.
+
+Source: SatTrack-derived: see `int__jsr__launch_site_states`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/ (Batch 26).
+{% enddocs %}
+
+{% docs col__site_operator_country_matched_name %}
+The country name the launch site's operator's state (else the site's own state) matched in `int__xsrc__geo_state_country`, from GCAT's English org name. E.g. "United States" for Sea Launch's Kiritimati area (KLA); "USSR" for Soviet launch cruises.
+
+Source: SatTrack-derived: see `int__jsr__launch_site_states`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 26).
+{% enddocs %}
+
+{% docs col__site_operator_country_method %}
+Which state set the launch site's operator country code: `operator_state` (GCAT sites `Parent` → orgs `StateCode`), `site_state` (the site's own GCAT `StateCode`, when the operator's state gives no country) or `unresolved`. E.g. `operator_state` for Sea Launch's Kiritimati area (KLA).
+
+Source: SatTrack-derived: see `int__jsr__launch_site_states`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 26).
+{% enddocs %}
+
+{% docs col__site_operator_state_code %}
+The Org Code of the state responsible for the launch site's operator: GCAT sites `Parent`, then that organisation's GCAT orgs `StateCode`. E.g. `US` for Sea Launch's Kiritimati area (KLA, Parent BOSL, Sea Launch Inc.); `CN` for the East China Sea zone (Parent CNSA).
+
+Source: SatTrack-derived: see `int__jsr__launch_site_states`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 26).
 {% enddocs %}
 
 {% docs col__site_start_date_end %}
@@ -1345,7 +1375,7 @@ Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`. Inpu
 {% enddocs %}
 
 {% docs col__site_state %}
-The launch site's responsible state (`site_state`, from GCAT) and the country it physically lies in (`site_location_country`, from the nearest GeoNames city), with its ISO code; derived by SatTrack. E.g. "USSR"; "At sea".
+The launch site's responsible state (`site_state`, from GCAT) and the country it lies in (`site_location_country`: the nearest GeoNames city's country; at sea, the country of the operator's state, GCAT `Parent` → `StateCode`), with its ISO code; derived by SatTrack. E.g. "USSR"; Sea Launch (KLA): "United States".
 
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/; GeoNames https://download.geonames.org/export/dump/readme.txt (Batch 8).
 {% enddocs %}
