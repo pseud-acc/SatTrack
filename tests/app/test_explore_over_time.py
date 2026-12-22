@@ -54,9 +54,9 @@ def totals(frame, measure):
     return rows.groupby("year").object_count.sum().reindex(years_of(frame), fill_value=0)
 
 
-def expected_groups(table):
+def expected_groups(table, k=6):
     """The rule, written out: owners first or second at any decade end (1960, 1970, ... and the latest year), then the
-    largest in the latest year, six in all, ordered by the latest year (ties by name)."""
+    largest in the latest year, k in all (six unless the page names more), ordered by the latest year (ties by name)."""
     last = table.columns[-1]
     ends = [y for y in table.columns if y >= 1960 and y % 10 == 0] + ([last] if last % 10 else [])
     leaders = set()
@@ -64,8 +64,8 @@ def expected_groups(table):
         col = table[y][table[y] > 0]
         leaders |= set(sorted(col.index, key=lambda g: (-col[g], g))[:2])
     order = sorted(table.index, key=lambda g: (-table.loc[g, last], g))
-    chosen = [g for g in order if g in leaders][:6]
-    chosen += [g for g in order if g not in chosen and table.loc[g, last] > 0][:6 - len(chosen)]
+    chosen = [g for g in order if g in leaders][:k]
+    chosen += [g for g in order if g not in chosen and table.loc[g, last] > 0][:k - len(chosen)]
     return sorted(chosen, key=lambda g: (-table.loc[g, last], g))
 
 
@@ -240,7 +240,8 @@ def test_the_figures_row_uses_line_icons_not_rings(built):
 
 
 # ---------------------------------------------------------------------------------------------------------- Missions
-# Satellites by purpose group (D-088's nine purposes). The purpose "Other" is never named: it is in All others.
+# Satellites by purpose group (D-088's nine purposes). Missions names eight (owner, 22 Dec 2026: Weather and Human
+# spaceflight are of key interest); the purpose "Other" is never named: it is in All others.
 PURPOSE = "purpose_group"
 
 
@@ -254,11 +255,12 @@ def purposes(frame, measure):
     return wide(frame, measure, PURPOSE).drop(index="Other", errors="ignore")
 
 
-def test_missions_name_six_purposes_by_the_rule_and_never_other(frame, missions):
+def test_missions_name_eight_purposes_by_the_rule_and_never_other(frame, missions):
     table = purposes(frame, IN_ORBIT)
     assert "Other" in set(frame[frame.breakdown == PURPOSE].group_name)   # the sample has the catch-all group
-    assert missions["groups"] == expected_groups(table)
-    assert missions["groups"] == ["Communications", "Earth observation", "Technology", "Defence", "Navigation", "Science"]
+    assert missions["groups"] == expected_groups(table, 8)
+    assert missions["groups"] == ["Communications", "Earth observation", "Technology", "Defence", "Navigation", "Science",
+                                  "Weather", "Human spaceflight"]
     assert missions["labels"] == missions["groups"]
     for m in missions["measures"]:
         assert "Other" not in m["all_groups"]
@@ -271,12 +273,14 @@ def test_missions_series_totals_and_others(frame, missions, j, measure):
     for k, g in enumerate(missions["groups"]):
         assert m["series"][k] == [int(v) for v in table.loc[g]], g
     assert m["total"] == [int(v) for v in total]
-    # All others: the total minus the six named, so it holds Weather, Human spaceflight, Other and no-category payloads
+    # All others: the total minus the eight named, so it holds Other and any payload with no mission category
     rest = total - table.loc[missions["groups"]].sum()
     assert m["others"] and m["series"][-1] == [int(v) for v in rest.clip(lower=0)]
-    unnamed = [g for g in table.index if g not in missions["groups"]]
-    assert sorted(unnamed) == ["Human spaceflight", "Other", "Weather"]
-    assert int(rest.iloc[-1]) >= int(table.loc[unnamed].iloc[:, -1].sum())
+    assert [g for g in table.index if g not in missions["groups"]] == ["Other"]
+    assert (rest >= table.loc["Other"]).all()
+    # Human spaceflight, the smallest (about ten in orbit), is still a series of its own with its real figures
+    hs = missions["groups"].index("Human spaceflight")
+    assert m["series"][hs] == [int(v) for v in table.loc["Human spaceflight"]] and max(m["series"][hs]) > 0
 
 
 def test_missions_findings_are_computed_from_the_data(frame, missions):
@@ -292,10 +296,13 @@ def test_missions_findings_are_computed_from_the_data(frame, missions):
     span = f"in {a}" if a == b else f"from {a} to {b}"
     assert launched["title"] == (f"Communications satellites have been the largest group launched every year since {since}; "
                                  f"Earth observation satellites were the largest {span}")
-    # small charts: in the sample every named purpose has its most in orbit in the latest year
+    # small charts: in the sample only Human spaceflight had more in orbit before the latest year
     table = purposes(frame, IN_ORBIT).loc[missions["groups"]]
-    assert all(table.loc[g].max() == table.loc[g].iloc[-1] for g in missions["groups"])
-    assert up["grow_title"] == "All six purposes shown have more satellites in orbit now than ever before"
+    peaked = [g for g in missions["groups"] if table.loc[g].max() > table.loc[g].iloc[-1]]
+    assert peaked == ["Human spaceflight"]
+    hs = table.loc["Human spaceflight"]
+    assert up["grow_title"] == (f"Crewed spacecraft and space stations peaked at {int(hs.max()):,} in {int(hs.idxmax())}; "
+                                "the other seven have more in orbit now than ever")
     lt = purposes(frame, LAUNCHED)
     who = lt.max(axis=1).idxmax()
     assert launched["grow_title"] == (f"{who} satellites had the biggest year of any purpose in {int(lt.loc[who].idxmax())}: "
@@ -327,14 +334,17 @@ def test_missions_pane_key_icons_method_and_credit(doc, frame, missions):
     key = re.search(r'<div class="ot-key" data-m="up">(.*?)</div>', pane).group(1)
     tot = up["total"][-1]
     for label, row in zip(missions["labels"] + ["All others"], up["series"]):
-        assert f"{label} <b>{row[-1]:,}</b> {round(100 * row[-1] / tot)}%" in key, label
+        x = row[-1] / tot
+        assert f"{label} <b>{row[-1]:,}</b> {'<1' if 0 < x < 0.005 else round(100 * x)}%" in key, label
     # every named purpose has its line icon in the key and on its small chart; All others keeps the swatch
-    assert key.count('class="ico ot-ico') == 6 and key.count('<i class="ot-sw ot-co">') == 1
-    assert pane.count('class="ot-box"') == 12 and pane.count("<strong><svg") == 12
+    assert key.count('class="ico ot-ico') == 8 and key.count('<i class="ot-sw ot-co">') == 1
+    assert pane.count('class="ot-box"') == 16 and pane.count("<strong><svg") == 16
+    # the seventh and eighth purposes take the two extra categorical colours
+    assert 'class="ico ot-ico ot-c7"' in key and 'class="ico ot-ico ot-c8"' in key
     # the method names the folded purposes from the data, and says why Other is not named
     method = re.search(r'<details class="how"><summary>How this is counted</summary><p>(.*?)</p>', pane).group(1)
-    assert "Here that is weather and human spaceflight." in method
-    assert "SatTrack's group Other, kept out of the names" in method and "The six purposes named" in method
+    assert "The eight purposes named" in method and "All others holds payloads GCAT files under" in method
+    assert "SatTrack's group Other, kept out of the names" in method
     assert "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0" in pane and "CelesTrak" not in pane
     assert ">Other<" not in pane and "Other <b>" not in pane
 
@@ -363,3 +373,20 @@ def test_a_folded_group_is_never_named_or_a_leader(doc):
     got = ot.build(ot.index(doc), spec)
     assert "Communications" not in got["groups"] and "Communications" not in got["measures"][0]["title"]
     assert len(got["groups"]) == 6 and got["measures"][0]["others"]
+
+
+def test_the_group_count_is_per_page(doc, frame):
+    """PageSpec.groups: Countries keeps six; a page may name up to eight (one per categorical colour)."""
+    from app.core import explore_over_time as ot
+    assert ot.COUNTRIES.groups == 6 and ot.MISSIONS.groups == 8
+    for k in (6, 8):
+        spec = ot.PageSpec(view="t", breakdown="owner_state", measures=(ot.SATELLITES_IN_ORBIT,), groups=k)
+        got = ot.build(ot.index(doc), spec)
+        assert got["groups"] == expected_groups(wide(frame, IN_ORBIT), k)
+
+
+def test_the_stylesheet_colours_eight_groups():
+    from _support import REPO_ROOT
+    css = (REPO_ROOT / "assets" / "08_explore_over_time.css").read_text(encoding="utf-8")
+    for k in range(1, 9):
+        assert f"--ot-c{k}: var(--st-cat-{k})" in css and f".x-frame .x-ot-c{k} {{ --c: var(--ot-c{k}); }}" in css

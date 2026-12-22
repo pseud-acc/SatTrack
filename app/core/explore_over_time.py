@@ -18,9 +18,9 @@ the chart, one hover card per year (pointer, tap, or focus and the arrow keys), 
 latest year is a part year when the data was published during it: it reads "2026 (to 21 Dec)", from the dataset's own
 generated_at.
 
-Groups (pick_groups): the six largest in the latest year of the page's first measure, except that a group that led
+Groups (pick_groups): the six largest (PageSpec.groups: Missions names eight) in the latest year of the page's first measure, except that a group that led
 or came second at the end of any decade since 1960 takes the place of the smallest of them; one colour each from the
-tokens' categorical palette (--st-cat-1 to 6), the same group keeping its colour across measures. The rest are "All
+tokens' categorical palette (--st-cat-1 to 6, and 7 and 8 for a page that names eight), the same group keeping its colour across measures. The rest are "All
 others" (--st-cat-other), as are the groups a page folds (PageSpec.fold: a catch-all
 such as the purpose "Other", which would read as a twin of All others). Without the dataset, or if it cannot be read, a page has no Over time tab (explore_ui.page).
 """
@@ -37,8 +37,8 @@ from app.core import explore_ui as ui
 esc = html.escape
 OTHERS = "All others"
 FIRST_YEAR = 1957
-GROUPS = 6   # one per categorical colour (--st-cat-1 to --st-cat-6)
-NUM_WORD = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+GROUPS = 6   # the default: one per categorical colour --st-cat-1 to 6 (a page may name up to 8: --st-cat-7, -8)
+NUM_WORD = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
 
 
 @dataclass(frozen=True)
@@ -72,6 +72,7 @@ class PageSpec:
     method: str | Callable[[dict], str] = ""                              # "How this is counted" (or built -> text)
     credit: Callable[[str], bool] = lambda line: True                     # which attribution lines to show
     icons: dict = field(default_factory=dict)                             # group -> 24 px line icon path (optional)
+    groups: int = GROUPS            # how many groups the page names (at most 8, one per categorical colour)
     fold: frozenset = frozenset()   # groups never named or counted as leaders: a catch-all such as "Other" (in All others)
 
 
@@ -198,7 +199,7 @@ def build(idx: dict | None, spec: PageSpec) -> dict | None:
     first_groups = keep(first_groups)
     if not first_groups or not any(first_total):
         return None
-    named = pick_groups(first_groups, years)
+    named = pick_groups(first_groups, years, spec.groups)
     out = {"years": years, "part": part_year(idx), "groups": named, "labels": [spec.label(g) for g in named],
            "as_of": idx["as_of"].isoformat() if idx.get("as_of") else None, "measures": []}
     for m in spec.measures:
@@ -453,26 +454,27 @@ def _missions_figures(built: dict, spec: PageSpec) -> str:
 
 
 def _missions_method(built: dict) -> str:
-    rest = sorted((g for g in built["measures"][0]["all_groups"] if g not in built["groups"]),
-                  key=lambda g: -max(built["measures"][0]["all_groups"][g]))
+    up = built["measures"][0]["all_groups"]
+    rest = sorted((g for g in up if g not in built["groups"]), key=lambda g: (-max(up[g]), g))
     named = NUM_WORD.get(len(built["groups"]), str(len(built["groups"])))
-    held = f" Here that is {esc(ui.and_list([g.lower() if not g.startswith('Earth') else g for g in rest]))}." if rest else ""
+    lower = lambda g: g if g.startswith("Earth") else g.lower()
+    others = (f"every other purpose is in All others (here {esc(ui.and_list([lower(g) for g in rest]))}), as are " if rest
+              else "All others holds ")
     return ("Satellites are payloads in GCAT, the catalogue J. McDowell keeps of everything launched since 1957, working or "
             "not. SatTrack sorts GCAT's mission categories into nine broad purposes; a satellite with more than one category "
             "counts once, under the first GCAT lists. In orbit counts each satellite at the end of every year from the year it "
             "reached orbit until the year before it came down; Launched each year counts it once, in the year it reached orbit. "
             f"The {named} purposes named are those with the most satellites in orbit in the latest year, except that a purpose "
-            "that had the most or second most at the end of any decade takes the place of the smallest; every other purpose is "
-            f"in All others.{held} So are payloads GCAT files under support structures, deployers, re-entry vehicles and "
-            "other odd jobs (SatTrack's group Other, kept out of the names so it is not confused with All others), and "
-            "satellites with no mission category on record. The Now tab lists GCAT's finer categories, and a satellite "
-            "with two jobs counts in both there.")
+            f"that had the most or second most at the end of any decade takes the place of the smallest; {others}"
+            "payloads GCAT files under support structures, deployers, re-entry vehicles and other odd jobs (SatTrack's group "
+            "Other, kept out of the names so it is not confused with All others) and satellites with no mission category on "
+            "record. The Now tab lists GCAT's finer categories, and a satellite with two jobs counts in both there.")
 
 
 MISSIONS = PageSpec(
     view="missions", breakdown="purpose_group", measures=(MISSION_SATELLITES_IN_ORBIT, MISSION_SATELLITES_LAUNCHED),
     sentence_name=_mission_name, figures=_missions_figures, method=_missions_method, credit=lambda line: "GCAT" in line,
-    icons=MISSION_ICON, fold=frozenset({"Other"}))
+    icons=MISSION_ICON, groups=8, fold=frozenset({"Other"}))
 
 
 def draw_missions(agg: dict) -> str:

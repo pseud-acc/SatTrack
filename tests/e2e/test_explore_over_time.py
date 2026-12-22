@@ -256,7 +256,7 @@ def test_every_control_in_the_pane_does_something(pg, base_url):
 
 
 # ---------------------------------------------------------------------------------------------------------- Missions
-# The same component on Missions (satellites by purpose group). The purpose "Other" is never named: it is in All others.
+# The same component on Missions (satellites by purpose group): eight purposes named; "Other" is in All others.
 MISSIONS = "/explore/missions"
 
 
@@ -312,13 +312,13 @@ def test_missions_chips_switch_and_the_card_matches_the_data(pg, base_url):
     assert pg.locator("svg.x-ot-svg").inner_html() != before_svg
     expect(pg.locator('.x-ot-key[data-m="launched"]')).to_be_visible()
     expect(pg.locator('.x-ot-key[data-m="up"]')).to_be_hidden()
-    # the hover card for 1991: six purposes, All others (Weather, Human spaceflight, Other, no category) and the total
+    # the hover card for 1991: eight purposes, All others (Other, no category) and the total
     point_at_year(pg, 1991)
     by, tot = purpose_counts("launched")
     head, rows = card_rows(pg)
     assert head.split(" ")[0] == "1991"
     assert rows.pop("Total launched") == f"{tot[1991]:,}"
-    assert "Other" not in rows and len(rows) == 7
+    assert "Other" not in rows and len(rows) == 9 and "Human spaceflight" in rows and "Weather" in rows
     named = 0
     for name, text in rows.items():
         if name != "All others":
@@ -339,15 +339,19 @@ def test_missions_layout_and_every_control_does_something(pg, base_url):
         size: parseFloat(getComputedStyle(t).fontSize)}; })""")
     assert texts and min(t["size"] for t in texts) >= 12 and overlaps(texts) is None
     keys = [s.bounding_box() for s in pg.locator('#pane-missions-over .x-ot-key[data-m="up"] > span').all()]
-    assert len(keys) == 7 and overlaps(keys) is None
-    assert pg.locator('#pane-missions-over .x-ot-key[data-m="up"] svg.x-ot-ico').count() == 6   # purpose icons
-    assert len(pg.locator("#pane-missions-over .x-ot-sm:visible .x-ot-box").all()) == 6
+    assert len(keys) == 9 and overlaps(keys) is None
+    assert pg.locator('#pane-missions-over .x-ot-key[data-m="up"] svg.x-ot-ico').count() == 8   # purpose icons
+    assert len(pg.locator("#pane-missions-over .x-ot-sm:visible .x-ot-box").all()) == 8
+    # the two extra colours are real, distinct colours (the tokens resolve), not the default
+    fills = pg.evaluate("""() => [...document.querySelectorAll('#pane-missions-over svg.x-ot-svg path.x-ot-band')]
+        .map(p => getComputedStyle(p).fill)""")
+    assert len(fills) == 9 and len(set(fills)) == 9, fills
     controls = pg.evaluate("""() => [...document.querySelectorAll('#pane-missions-over button, #pane-missions-over a, '
         + '#pane-missions-over summary, #pane-missions-over [tabindex]')].filter(e => e.getClientRects().length)
         .map(e => e.id || e.className.baseVal || e.className || e.tagName)""")
     assert sorted(set(controls)) == sorted({"ot-missions-up", "ot-missions-launched", "x-ot-svg", "x-ot-spark", "SUMMARY"}), controls
     pg.locator("#pane-missions-over details.x-how summary").click()
-    expect(pg.locator("#pane-missions-over details.x-how p")).to_contain_text("Here that is weather and human spaceflight.")
+    expect(pg.locator("#pane-missions-over details.x-how p")).to_contain_text("The eight purposes named")
     box = pg.locator('#pane-missions-over .x-ot-sm[data-m="up"] .x-ot-box').filter(has_text="Science")
     spark, cap = box.locator("svg.x-ot-spark"), box.locator(".x-ot-sc")
     bb = spark.bounding_box()
@@ -355,4 +359,25 @@ def test_missions_layout_and_every_control_does_something(pg, base_url):
     by, _ = purpose_counts("up")
     expect(cap).to_have_text(f"1957: {by[1957].get('Science', 0):,}")
     no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+def test_missions_human_spaceflight_reads_and_hovers(pg, base_url):
+    """The smallest purpose (about ten in orbit): its key entry, its small chart and its hover readout still work."""
+    open_missions_over_time(pg, base_url)
+    by, tot = purpose_counts("up")
+    last = max(tot)
+    key = pg.locator('#pane-missions-over .x-ot-key[data-m="up"] > span').filter(has_text="Human spaceflight")
+    expect(key).to_contain_text(f"Human spaceflight {by[last]['Human spaceflight']:,}")
+    box = pg.locator('#pane-missions-over .x-ot-sm[data-m="up"] .x-ot-box').filter(has_text="Human spaceflight")
+    spark, cap = box.locator("svg.x-ot-spark"), box.locator(".x-ot-sc")
+    expect(spark.locator("path").first).to_be_attached()
+    spark.focus()
+    spark.press("ArrowLeft")
+    for _ in range(last - 2000):
+        spark.press("ArrowLeft")
+    expect(cap).to_have_text(f"2000: {by[2000].get('Human spaceflight', 0):,}")
+    point_at_year(pg, 2000)
+    _, rows = card_rows(pg)
+    assert rows["Human spaceflight"] == f"{by[2000]['Human spaceflight']:,} · {pct(by[2000]['Human spaceflight'], tot[2000])}"
     assert pg.errors == []

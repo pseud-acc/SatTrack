@@ -1,9 +1,11 @@
 /* The Explore pages' Over time tab (D-109, History mock round 6; app/core/explore_over_time.py,
    assets/09_explore_over_time.js). Every colour from the tokens: the groups take the categorical palette in order. */
 .x-frame .x-ot { --ot-c1: var(--st-cat-1); --ot-c2: var(--st-cat-2); --ot-c3: var(--st-cat-3); --ot-c4: var(--st-cat-4);
-  --ot-c5: var(--st-cat-5); --ot-c6: var(--st-cat-6); --ot-co: var(--st-cat-other); }
+  --ot-c5: var(--st-cat-5); --ot-c6: var(--st-cat-6); --ot-c7: var(--st-cat-7); --ot-c8: var(--st-cat-8);
+  --ot-co: var(--st-cat-other); }
 .x-frame .x-ot-c1 { --c: var(--ot-c1); } .x-frame .x-ot-c2 { --c: var(--ot-c2); } .x-frame .x-ot-c3 { --c: var(--ot-c3); }
 .x-frame .x-ot-c4 { --c: var(--ot-c4); } .x-frame .x-ot-c5 { --c: var(--ot-c5); } .x-frame .x-ot-c6 { --c: var(--ot-c6); }
+.x-frame .x-ot-c7 { --c: var(--ot-c7); } .x-frame .x-ot-c8 { --c: var(--ot-c8); }
 .x-frame .x-ot-co { --c: var(--ot-co); }
 
 /* the figures row: a line icon per figure (explore_over_time.ICON, the Explore icon style), and the finding */

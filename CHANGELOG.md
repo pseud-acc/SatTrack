@@ -63,14 +63,16 @@ Missions gets an Over time tab: what satellites have been for, year by year sinc
 
 - An "Over time" tab beside "Now" on the Missions page (also opened by the address `/explore/missions?view=over-time`),
   drawn the same way as the Countries tab. It shows each year's share of satellites by purpose (SatTrack's broad
-  purposes from GCAT's mission categories, one per satellite): one coloured band, with its icon in the key, for the six
-  largest purposes (and any purpose that led at the end of a decade), the rest as All others. Two buttons switch between
-  satellites in orbit at each year end and satellites launched each year; the hover card, the arrow keys and the small
-  charts work as on Countries.
+  purposes from GCAT's mission categories, one per satellite): one coloured band, with its icon in the key, for each of
+  the eight named purposes, Weather and Human spaceflight included, and All others for the rest. Two buttons switch
+  between satellites in orbit at each year end and satellites launched each year; the hover card, the arrow keys and the
+  small charts work as on Countries.
 - The titles and the figures row are worked out from the data when the page is drawn ("Communications satellites have
   been the largest group in orbit since 1970; science satellites were the largest from 1957 to 1969"; "Communications
-  satellites rose from 65% of all satellites ever launched to 79% of those in orbit now"). "How this is counted" names
-  the purposes in All others. Figures from GCAT (J. McDowell, planet4589.org), credited on the page.
+  satellites rose from 65% of all satellites ever launched to 79% of those in orbit now"). Figures from GCAT
+  (J. McDowell, planet4589.org), credited on the page.
+- Two more chart colours, royal blue and sand, for a view that names eight groups. Both stand out on the dark panels and
+  stay distinct from the other chart colours for people with colour-blindness.
 
 ## [2.15.0] - 2026-12-22
 

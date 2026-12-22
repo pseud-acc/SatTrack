@@ -106,6 +106,8 @@ NON_TEXT = 3.0   # WCAG 1.4.11, control borders and icons
     # "Colour by" (D-072): the key's swatches on the panel and the dots on the globe's dark backdrop
     *[(f"--st-cat-{k}", bg, NON_TEXT) for k in ("1", "2", "3", "4", "5", "6", "other")
       for bg in ("--st-panel", "--st-globe")],
+    # the two extra categorical colours for a view naming eight groups (Explore Missions Over time): on the panel
+    *[(f"--st-cat-{k}", "--st-panel", NON_TEXT) for k in ("7", "8")],
     # how objects came down (D-075): swatches on the panel, map pins on the page background
     *[(f"--st-how-{k}", bg, NON_TEXT) for k in ("re", "la", "de", "fl") for bg in ("--st-panel", "--st-bg")],
     # re-entry forecasts (D-077): the forecast colour (--st-warn) and "came down" (--st-how-re) as text, on the panel
@@ -173,3 +175,38 @@ def test_the_accent_is_never_a_text_colour():
             continue
         text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
         assert not re.search(r"(^|[\s;{])color:\s*var\(--st-accent\)", text), path.name
+
+
+def _cvd(hex_colour: str, kind: str) -> tuple[float, float, float]:
+    """The colour as a person with deutan, protan or tritan colour vision would see it (Machado et al. 2009, severity
+    1.0, on linear RGB), or as is ("normal"); back in sRGB 0..1."""
+    rgb = [int(hex_colour.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    m = {"deutan": ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413), (-0.011820, 0.042940, 0.968881)),
+         "protan": ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216), (-0.003882, -0.048116, 1.051998)),
+         "tritan": ((1.255528, -0.076749, -0.178779), (-0.078411, 0.930809, 0.147602), (0.004733, 0.691367, 0.303900))}
+    if kind != "normal":
+        lin = [min(1.0, max(0.0, sum(a * b for a, b in zip(row, lin)))) for row in m[kind]]
+    return tuple(12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055 for c in lin)
+
+
+def _lab(rgb):
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    xyz = [sum(a * b for a, b in zip(row, lin)) / w for row, w in zip(
+        ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505)), (0.95047, 1.0, 1.08883))]
+    f = [v ** (1 / 3) if v > 0.008856 else 7.787 * v + 16 / 116 for v in xyz]
+    return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+
+def test_the_two_extra_categorical_colours_stay_apart_from_the_rest():
+    """--st-cat-7 and -8 (a view naming eight groups, owner 22 Dec 2026) are told apart from every other categorical
+    colour, the grey of All others included, with normal vision and under deutan, protan and tritan simulation: a
+    colour difference (CIE76) of at least 15 each time, more than the palette's own closest pair (pink and the grey)."""
+    t = tokens()
+    others = [f"--st-cat-{k}" for k in ("1", "2", "3", "4", "5", "6", "other")]
+    for new in ("--st-cat-7", "--st-cat-8"):
+        for old in others + (["--st-cat-7"] if new == "--st-cat-8" else []):
+            for kind in ("normal", "deutan", "protan", "tritan"):
+                a, b = _lab(_cvd(t[new], kind)), _lab(_cvd(t[old], kind))
+                diff = sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+                assert diff >= 15, f"{new} vs {old} ({kind}): {diff:.1f}"
