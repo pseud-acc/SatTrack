@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.15.1] - 2026-12-22
+
+On a phone, the Explore cards for satellite systems and constellations no longer cut off their text.
+
+### Fixed
+
+- Satellite systems: on a narrow phone the orbit lines ran past the card's edge ("6 geosynchronou"), and so could a
+  long owner's name. An orbit line now wraps between its words when it can't fit on one line, its coloured dot beside
+  the first line; below a 386px-wide page the picture becomes a band across the top of the card and the facts take
+  the card's full width; between 701px and 820px two cards share a row instead of three. A hyphenated name such as
+  Sentinel-3 is never broken at its hyphen. Laptop widths look as before.
+- Constellations: at 340px wide and below the smaller cards are one to a row, the picture beside the text, so a long
+  operator's name can't run past a card's edge.
+
 ## [2.15.0] - 2026-12-22
 
 Explore > Countries and Explore > Orbits are cleaned up as the owner chose on 22 Dec 2026 (D-109): every panel's title
