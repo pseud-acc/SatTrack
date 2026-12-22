@@ -98,7 +98,8 @@ def figures(yearly_doc, summary_doc):
     out = {"years": None, "rows": None, "last_year": None, "ever": None, "ever_source": None, "in_orbit": None,
            "working": None, "left": None, "came_down": None, "launches": None, "launch_peak": None,
            "owners_ever": None, "owners_now": None, "missions": None, "orbits": None, "operators": None,
-           "constellations": None, "systems": None, "junk": None, "came_down_year": None, "attribution": []}
+           "constellations": None, "systems": None, "junk": None, "came_down_year": None, "no_public_orbit": None,
+           "attribution": []}
     for doc in (yearly_doc, summary_doc):
         for line in (doc or {}).get("attribution") or []:
             if line not in out["attribution"]:
@@ -107,9 +108,45 @@ def figures(yearly_doc, summary_doc):
         out["ever"] = sum(r["object_count"] for r in summary)
         out["ever_source"] = "catalogued"
         out["came_down"] = sum(r["object_count"] for r in summary if r["orbit_end_kind"] == "came_down_to_earth")
+        out["no_public_orbit"] = _no_public_orbit(summary)
     if yearly:
         _yearly(yearly, out)
     return out
+
+
+def _no_public_orbit(summary):
+    """(count, top owner or None) of working satellites with no public orbit from Space-Track, from history_summary's
+    working_public_orbit_counts (#216); the owner only when it holds more than half of them. None when the field is
+    absent or empty (files from before it): the note is then left out."""
+    entries = [e for r in summary for e in (r.get("working_public_orbit_counts") or [])]
+    total = sum(e["object_count"] for e in entries
+                if e["breakdown"] == "all" and e["group_name"] == "all" and e["flag_space_track_orbit"] == 0)
+    if not entries or not total:
+        return None
+    owners = {}
+    for e in entries:
+        if e["breakdown"] == "owner_state" and e["flag_space_track_orbit"] == 0:
+            owners[e["group_name"]] = owners.get(e["group_name"], 0) + e["object_count"]
+    top = max(owners.items(), key=lambda kv: (kv[1], kv[0]), default=None)
+    return total, (top[0] if top and top[1] > total / 2 else None)
+
+
+# Owner names that read with "the" in a sentence ("mostly the United States")
+THE = ("United ", "Russian Federation", "Netherlands", "Philippines", "European ", "Soviet Union", "Czech Republic",
+       "Republic of ", "People's Republic", "Islamic Republic", "Democratic Republic", "Holy See", "Gambia", "Bahamas")
+
+
+def with_article(name):
+    return ("the " + name) if name.startswith(THE) or (name.isupper() and len(name) <= 6) else name
+
+
+def no_orbit_note(npo):
+    """'including about 600 with no public orbit, mostly the United States' (the count to the nearest 100)."""
+    count, owner = npo
+    rounded = int(count / 100 + 0.5) * 100
+    amount = f"about {n(rounded)}" if rounded else n(count)
+    return (f"including {amount} with no public orbit, "
+            + (f"mostly {with_article(owner)}" if owner else "from several countries"))
 
 
 def _yearly(records, out):
@@ -352,9 +389,11 @@ def _stage_counts(hist, T, drawn):
     if hist and hist.get("came_down") is not None:
         items.append(("reentries", "down", hist["came_down"], "came back down",
                       VIEW_HREF["reentries"] if "reentries" in drawn else None, "down"))
+    note = no_orbit_note(hist["no_public_orbit"]) if from_history and hist.get("no_public_orbit") else None
     out = []
     for ic, cls, v, lab, href, key in items:
-        inner = f'{icon(ic, cls)}<b>{n(v)}</b><span>{esc(lab)}</span>'
+        extra = f'<small class="lnote" id="explore-working-note">{esc(note)}</small>' if key == "working" and note else ""
+        inner = f'{icon(ic, cls)}<b>{n(v)}</b><span>{esc(lab)}{extra}</span>'
         out.append(f'<a class="lstage {cls}" id="explore-stage-{key}" href="{href}">{inner}</a>' if href
                    else f'<div class="lstage {cls}" id="explore-stage-{key}">{inner}</div>')
     return '<div class="lstages">' + "".join(out) + "</div>"
@@ -451,8 +490,13 @@ def render(A, hist):
     credits = list(h.get("attribution") or [])
     credits.append("Objects tracked now: USSPACECOM via Space-Track.org; owners and operators: GCAT "
                    "(J. McDowell, planet4589.org), CC BY 4.0")
-    tracked_note = (f" GCAT counts {n(h['working'])} satellites as working now; the tracker, which shows only objects "
-                    f"with a public orbit from Space-Track, has {n(T['w'])}.") if h.get("rows") else ""
+    if h.get("rows") and h.get("no_public_orbit") and "Public orbits: USSPACECOM via Space-Track.org" not in credits:
+        credits.insert(0, "Public orbits: USSPACECOM via Space-Track.org")
+    # with the no-public-orbit note shown beside the working count, the fold needs no second figure (owner, 22 Dec 2026)
+    tracked_note = ""
+    if h.get("rows") and not h.get("no_public_orbit"):
+        tracked_note = (f" GCAT counts {n(h['working'])} satellites as working now; the tracker, which shows only "
+                        f"objects with a public orbit from Space-Track, has {n(T['w'])}.")
     how = ("<details class=\"lhow\"><summary>How this is counted</summary><p>The history counts every object in GCAT's "
            "standard catalogue, which matches the US satellite catalogue, from GCAT's launch and descent dates. An object "
            "counts as in orbit on 31 December of each year from the year it entered orbit until it came down; the last "

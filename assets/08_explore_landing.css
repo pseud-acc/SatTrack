@@ -78,3 +78,4 @@
   .x-frame .x-lstage .x-lico { width: 28px; height: 28px; }
   .x-frame .x-lc-card { min-width: 180px; }
 }
+.x-frame .x-lstage .x-lnote { display: block; font-size: var(--st-fs-xs); color: var(--muted); margin-top: 2px; }

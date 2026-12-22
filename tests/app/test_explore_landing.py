@@ -135,7 +135,7 @@ def test_the_finding_and_the_four_stage_counts(page, expected):
     for key, figure, label in (("ever", e["ever"], "put in orbit since 1957"), ("working", e["working"], "working now"),
                                ("left", e["left"], "left in orbit, out of use"), ("down", e["came_down"], "came back down")):
         block = page[page.index(f'id="explore-stage-{key}"'):]
-        assert visible(block[:block.index("</a>")] + "</a>").endswith(f"{figure:,} {label}"), key
+        assert f"> {figure:,} {label}" in "> " + visible(block[block.index(">") + 1:block.index("</a>")]), key
 
 
 def test_each_view_row_states_its_change_since_1957(page, expected):
@@ -304,10 +304,61 @@ def test_the_junk_row_wording_adapts_to_the_figures(jk, words):
     assert "only because" not in out or jk["working_latest"] >= 2 * jk["working_peak"]
 
 
-def test_the_fold_gives_gcats_and_the_trackers_working_counts(page, inputs, expected):
+def no_orbit(summary_records):
+    """(all-owner count without a public orbit, {owner: count without}), read here from the dataset."""
+    total, owners = 0, {}
+    for r in summary_records:
+        for e in r.get("working_public_orbit_counts") or []:
+            if e["flag_space_track_orbit"] != 0:
+                continue
+            if e["breakdown"] == "all":
+                total += e["object_count"]
+            else:
+                owners[e["group_name"]] = owners.get(e["group_name"], 0) + e["object_count"]
+    return total, owners
+
+
+def test_the_working_count_notes_those_with_no_public_orbit(page, expected):
+    """Owner, 22 Dec 2026 (#216): beside "working now", how many have no public orbit and, if one owner has more
+    than half of them, which. The sample: 598, of them 553 the United States."""
+    total, owners = no_orbit(doc("history_summary")["records"])
+    top, top_n = max(owners.items(), key=lambda kv: kv[1])
+    assert (total, top, top_n) == (598, "United States", 553) and top_n > total / 2
+    block = page[page.index('id="explore-stage-working"'):]
+    block = block[:block.index("</a>")]
+    assert visible(block).endswith(f"{expected['working']:,} working now including about 600 with no public orbit, "
+                                   "mostly the United States")
+    text = visible(page)
+    assert "GCAT counts" not in text            # the note replaces the fold's second figure
+    assert text.count("Public orbits: USSPACECOM via Space-Track.org") == 1
+
+
+@pytest.mark.parametrize("entries, note", [
+    ([("all", "all", 0, 598), ("owner_state", "United States", 0, 553), ("owner_state", "Japan", 0, 12)],
+     "including about 600 with no public orbit, mostly the United States"),
+    ([("all", "all", 0, 649), ("owner_state", "China", 0, 325), ("owner_state", "Japan", 0, 324)],
+     "including about 600 with no public orbit, mostly China"),
+    ([("all", "all", 0, 650), ("owner_state", "China", 0, 325), ("owner_state", "Japan", 0, 325)],
+     "including about 700 with no public orbit, from several countries"),            # exactly half is not "mostly"
+    ([("all", "all", 0, 30), ("owner_state", "France", 0, 30), ("all", "all", 1, 900)],
+     "including 30 with no public orbit, mostly France"),
+])
+def test_the_note_rounds_to_the_nearest_100_and_names_an_owner_only_above_half(entries, note):
+    from app.core.explore_landing import _no_public_orbit, no_orbit_note
+    record = {"working_public_orbit_counts": [dict(zip(("breakdown", "group_name", "flag_space_track_orbit", "object_count"), e))
+                                              for e in entries]}
+    assert no_orbit_note(_no_public_orbit([record, {"working_public_orbit_counts": []}])) == note
+
+
+def test_without_the_field_there_is_no_note_and_the_fold_keeps_both_counts(inputs, expected):
+    """Files from before #216: no note, and the fold states GCAT's and the tracker's working counts instead."""
+    old = doc("history_summary")
+    old = {**old, "records": [{k: v for k, v in r.items() if k != "working_public_orbit_counts"} for r in old["records"]]}
+    text_html = draw(inputs, {"history_yearly": doc("history_yearly"), "history_summary": old})
     working, _ = tracked(inputs)
+    assert "explore-working-note" not in text_html and "no public orbit" not in visible(text_html)
     assert (f"GCAT counts {expected['working']:,} satellites as working now; the tracker, which shows only objects with "
-            f"a public orbit from Space-Track, has {working:,}.") in visible(page)
+            f"a public orbit from Space-Track, has {working:,}.") in visible(text_html)
 
 
 @pytest.mark.parametrize("share, words", [(0.5, "half"), (0.48, "half"), (0.502, "just over half"), (0.55, "just over half"),
