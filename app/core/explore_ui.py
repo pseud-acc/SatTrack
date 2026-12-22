@@ -2,7 +2,7 @@
 
 Every Explore view page has the same head: breadcrumb, title, one sentence stating the page's main finding (computed
 from the data when the page is drawn, never typed in), then a tab row, "Now" and "Over time", with a "Data" button at
-the right end that opens the tracker's list with the page's filters. Under it, the clean-up rules every Now page
+the right end (hidden until the data workbench ships: SHOW_DATA, owner 22 Dec 2026). Under it, the clean-up rules every Now page
 follows: at most one figures strip, panels whose title states the finding with the legend in their header, a one-line
 caption, longer method text folded under "How this is counted", names in normal case, and hover figures on every row.
 
@@ -28,6 +28,10 @@ def n(value) -> str:
 
 
 KINDS = {"w": "Working satellites", "i": "Inactive satellites", "r": "Rocket bodies", "d": "Debris"}
+
+# The Data button at the end of the tab row (D-109): hidden until the data workbench ships (owner, 22 Dec 2026). Set
+# True to draw it again on every page; each page already passes its data_href. While False no button is drawn.
+SHOW_DATA = False
 
 # view key -> draw(agg) -> the Over time pane's HTML. Empty until the Over time PRs (D-109's build order).
 OVER_TIME: dict[str, Callable[[dict], str]] = {}
@@ -134,8 +138,9 @@ def tab_row(view: str, data_href: str, with_over_time: bool) -> str:
                           for key, label in (("now", "Now"), ("over", "Over time"))) + "</div>")
     else:   # one view only: a label, not a control
         tabs = f'<div class="xtabs"><span class="xtab on" id="tab-{view}-now" aria-current="page">Now</span></div>'
-    return (f'<div class="tabrow">{tabs}<a class="databtn" id="data-{view}" href="{data_href}" '
-            f'title="Open these objects in the tracker\'s list">{DATA_ICON}Data</a></div>')
+    data = (f'<a class="databtn" id="data-{view}" href="{data_href}" title="Open the rows behind this page">{DATA_ICON}Data</a>'
+            if SHOW_DATA and data_href else "")
+    return f'<div class="tabrow">{tabs}{data}</div>'
 
 
 def pane(view: str, key: str, body: str, tabbed: bool) -> str:

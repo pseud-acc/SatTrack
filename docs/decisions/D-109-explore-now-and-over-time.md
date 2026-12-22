@@ -1,6 +1,7 @@
 # D-109 Explore pages get Now and Over time tabs; Now keeps today's pictures, cleaned up
 
 **Status:** Accepted · **Date:** 2026-12-22 · **PRs:** this PR (docs); build PRs to follow
+· Amended 22 Dec 2026: the Data button stays hidden until the data workbench ships (owner)
 **Component:** the Explore layout and renderers (`app/core/explore_render.py`, `app/core/explore_data.py`,
 `app/layouts/`), the History landing page, the `history_yearly` and `history_summary` datasets (#208, #209)
 · **Tier:** full (it sets the structure of every Explore page and the History narrative)
