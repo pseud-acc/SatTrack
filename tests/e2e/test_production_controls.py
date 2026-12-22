@@ -473,3 +473,28 @@ def test_see_todays_events_opens_an_events_page(page, base_url):
     assert page.locator("#page-content").inner_text().strip() != ""
     assert "404" not in page.title()
     assert page.errors == []
+
+
+def test_explore_tab_rows_hold_no_dead_control(page, base_url):
+    """D-109: on every Explore view page the tab row's only control is the Data button (Now is a label until a page has
+    Over time), and each distinct Data target opens what it says: the tracker on its List, or the re-entered list."""
+    from test_journeys import EXPLORE_DATA
+    targets = set()
+    for path in EXPLORE_DATA:
+        page.goto(base_url + path, wait_until="domcontentloaded")
+        expect(page.locator(".x-tabrow")).to_be_visible(timeout=CHANGE_TIMEOUT)
+        controls = page.evaluate("""() => [...document.querySelectorAll('.x-tabrow a, .x-tabrow button, .x-tabrow [role=tab], .x-tabrow input')]
+            .filter(e => e.getBoundingClientRect().width > 0).map(e => e.className)""")
+        assert controls == ["x-databtn"], (path, controls)
+        targets.add(page.locator(".x-databtn").get_attribute("href"))
+        resources_quiet(page)   # leaving a page mid-request aborts it, which the page fixture counts
+    for href in sorted(targets, key=lambda h: h.startswith("/events/")):   # the re-entered list last: leaving it mid-load aborts its globe
+        page.goto(base_url + href, wait_until="domcontentloaded")
+        if href.startswith("/sat_visualisation"):
+            expect(page.get_by_role("tab", name="List", exact=True)).to_have_class(re.compile(r"\bactive\b"), timeout=CHANGE_TIMEOUT)
+            page.wait_for_function("() => window.sattrackList && window.sattrackList.total > 0", timeout=CHANGE_TIMEOUT)
+            resources_quiet(page)
+        else:
+            expect(page.locator("#page-content h1").first).to_have_text("Re-entered objects", timeout=CHANGE_TIMEOUT)
+            resources_quiet(page)
+    assert page.errors == []
