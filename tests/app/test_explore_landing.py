@@ -29,6 +29,13 @@ def visible(text):
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
 
 
+def plain(text):
+    """Text with the tags taken out in place (so "<b>1,000</b>;" reads "1,000;"), spaces collapsed."""
+    text = re.sub(r'data-lc="[^"]*"', "", text)
+    text = re.sub(r"</?b>", "", text)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+
+
 def pct(part, whole):
     x = part / whole
     return "<1%" if 0 < x < 0.005 else f"{round(100 * x)}%"
@@ -110,8 +117,10 @@ def expected(yearly, summary):
     s_now = now[(now.breakdown == "satellite_system") & (now.object_kind == "payload_working")]
     e["systems"] = (yearly[yearly.breakdown == "satellite_system"]["group_name"].nunique(), int(s_ever["object_count"].sum()),
                     int(s_now["object_count"].sum()))
-    then = rows.loc[last - 10]
-    e["junk"] = (pct(i + r + d, w + i + r + d), pct(then.i + then.r + then.d, then.w + then.i + then.r + then.d), last - 10)
+    junk = rows.i + rows.r + rows.d
+    peak_year = int(junk.idxmax())
+    e["junk"] = {"latest": i + r + d, "peak_year": peak_year, "peak": int(junk.max()), "share": (i + r + d) / (w + i + r + d),
+                 "working_peak": int(rows.loc[peak_year, "w"]), "working_latest": w}
     return e
 
 
@@ -142,8 +151,6 @@ def test_each_view_row_states_its_change_since_1957(page, expected):
             "Constellations {} of all satellites ever launched belong to a constellation; {} of those working now do"
             .format(*e["constellations"]),
             "Satellite systems {1:,} satellites launched for {0} systems since 1957; {2:,} work now".format(*e["systems"]),
-            f"Space junk {e['left']:,} inactive satellites, rocket stages and debris: {e['junk'][0]} of everything in orbit "
-            f"now, against {e['junk'][1]} in {e['junk'][2]}",
             f"Re-entries {e['came_down']:,} of {e['ever']:,} objects have come down; {e['came_down_last_full'][1]:,} in "
             f"{e['came_down_last_full'][0]}"):
         assert line in text, line
@@ -267,3 +274,37 @@ def test_the_app_serves_the_landing_from_the_published_history(client, expected)
     assert 'id="explore-lifecycle"' in text and "<script" not in text.lower()
     assert f"{expected['ever']:,} put in orbit since 1957" in visible(text)
     assert '<h1 class="x-ptitle">Everything put in orbit since 1957, and what became of it</h1>' in text
+
+
+# ---- the Space junk row (owner, 22 Dec 2026: it must not read as junk shrinking) ----------------------------------
+
+def test_the_junk_row_compares_with_its_peak_and_says_why_its_share_fell(page, expected):
+    j = expected["junk"]
+    # the sample's figures (history_yearly, junk = inactive + rocket stages + debris + components): 17,229 now; the peak
+    # is 20,309 in 2021 (2020 had 18,259); working satellites 4,503 in 2021 -> 17,099
+    assert (j["latest"], j["peak"], j["peak_year"], j["working_peak"], j["working_latest"]) == (17229, 20309, 2021, 4503, 17099)
+    assert j["latest"] < 0.9 * j["peak"] and abs(j["share"] - 0.5) <= 0.03 and 3.05 < j["working_latest"] / j["working_peak"] < 4
+    assert ("Space junk 17,229 pieces of junk are still up, down from the 2021 peak of 20,309; they're half of what's in "
+            "orbit only because working satellites grew more than 3-fold since 2021") in plain(page)
+
+
+@pytest.mark.parametrize("jk, words", [
+    ({"latest": 800, "peak": 1000, "peak_year": 1999, "share": 0.61, "working_peak": 100, "working_latest": 150},
+     "800 pieces of junk are still up, down from the 1999 peak of 1,000; they're 61% of what's in orbit"),
+    ({"latest": 950, "peak": 1000, "peak_year": 2010, "share": 0.34, "working_peak": 100, "working_latest": 300},
+     "950 pieces of junk are still up, close to the 2010 peak of 1,000; they're a third of what's in orbit only because "
+     "working satellites grew 3-fold since 2010"),
+    ({"latest": 1200, "peak": 1200, "peak_year": 2026, "share": 0.74, "working_peak": 50, "working_latest": 50},
+     "1,200 pieces of junk are still up, the most ever; they're three quarters of what's in orbit"),
+])
+def test_the_junk_row_wording_adapts_to_the_figures(jk, words):
+    from app.core.explore_landing import junk_fact
+    out = plain(junk_fact(jk))
+    assert out == words
+    assert "only because" not in out or jk["working_latest"] >= 2 * jk["working_peak"]
+
+
+def test_the_fold_gives_gcats_and_the_trackers_working_counts(page, inputs, expected):
+    working, _ = tracked(inputs)
+    assert (f"GCAT counts {expected['working']:,} satellites as working now; the tracker, which shows only objects with "
+            f"a public orbit from Space-Track, has {working:,}.") in visible(page)

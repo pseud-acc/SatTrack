@@ -207,15 +207,47 @@ def _yearly(records, out):
     if s_ever:
         out["systems"] = (len(sy), s_ever, s_now)
 
-    # Space junk: its share of everything in orbit now, against ten years before
-    then = last - 10
-    if then in years and out["in_orbit"]:
-        j = years.index(then)
-        up_then = w[j] + i[j] + r[j] + d[j]
-        out["junk"] = (pct(out["left"], out["in_orbit"]), pct(i[j] + r[j] + d[j], up_then) if up_then else None, then)
+    # Space junk (owner, 22 Dec 2026: so it cannot read as junk shrinking): what is up now against its peak year, its
+    # share of everything in orbit, and how much working satellites grew since that peak
+    junk = [i[j] + r[j] + d[j] for j in range(len(years))]
+    if out["in_orbit"] and max(junk):
+        p = max(range(len(years)), key=lambda j: (junk[j], -years[j]))
+        out["junk"] = {"latest": junk[-1], "peak_year": years[p], "peak": junk[p], "share": junk[-1] / out["in_orbit"],
+                       "working_peak": w[p], "working_latest": w[-1]}
 
 
 # ---------------------------------------------------------------------------------------------------------- drawing
+def share_words(x):
+    """A share in words where a simple fraction is close (within 3 points), else a percentage."""
+    for frac, word in ((1 / 4, "a quarter"), (1 / 3, "a third"), (1 / 2, "half"), (2 / 3, "two thirds"),
+                       (3 / 4, "three quarters")):
+        if abs(x - frac) <= 0.03:
+            return word
+    return f"{round(100 * x)}%"
+
+
+def fold(k):
+    """A growth factor in words: "5-fold", or "more than 5-fold" when it is not close to a whole number."""
+    whole = int(k)
+    return f"{whole}-fold" if k - whole < 0.05 else f"more than {whole}-fold"
+
+
+def junk_fact(jk):
+    """The Space junk row: junk still up against its peak year, its share of what is in orbit, and (when working
+    satellites at least doubled since that peak) why that share is lower than it was."""
+    b = lambda v: f"<b>{v}</b>"
+    latest, peak, py = jk["latest"], jk["peak"], jk["peak_year"]
+    if latest >= peak:
+        line = f"{b(n(latest))} pieces of junk are still up, the most ever; they're {b(share_words(jk['share']))} of what's in orbit"
+        return line
+    where = "close to" if latest >= 0.9 * peak else "down from"
+    line = (f"{b(n(latest))} pieces of junk are still up, {where} the {py} peak of {b(n(peak))}; they're "
+            f"{b(share_words(jk['share']))} of what's in orbit")
+    if jk["working_peak"] and jk["working_latest"] >= 2 * jk["working_peak"]:
+        line += f" only because working satellites grew {b(fold(jk['working_latest'] / jk['working_peak']))} since {py}"
+    return line
+
+
 def icon(key, cls):
     return f'<svg class="lico {cls}" viewBox="0 0 24 24" aria-hidden="true">{ICON[key]}</svg>'
 
@@ -368,10 +400,8 @@ def _facts(A, hist, T):
     else:
         f["systems"] = f'{b(len(A["systems"]))} satellite systems'
     left = h["left"] if h.get("rows") else T["i"] + T["r"] + T["d"]
-    if h.get("junk") and h["junk"][1]:
-        share, then_share, then = h["junk"]
-        f["junk"] = (f'{b(n(left))} inactive satellites, rocket stages and debris: {b(share)} of everything in orbit '
-                     f'now, against {b(then_share)} in {then}')
+    if h.get("junk"):
+        f["junk"] = junk_fact(h["junk"])
     else:
         f["junk"] = f'{b(n(left))} inactive satellites, rocket bodies and pieces of debris tracked now'
     RX = A.get("reentries")
@@ -418,13 +448,15 @@ def render(A, hist):
     credits = list(h.get("attribution") or [])
     credits.append("Objects tracked now: USSPACECOM via Space-Track.org; owners and operators: GCAT "
                    "(J. McDowell, planet4589.org), CC BY 4.0")
+    tracked_note = (f" GCAT counts {n(h['working'])} satellites as working now; the tracker, which shows only objects "
+                    f"with a public orbit from Space-Track, has {n(T['w'])}.") if h.get("rows") else ""
     how = ("<details class=\"lhow\"><summary>How this is counted</summary><p>The history counts every object in GCAT's "
            "standard catalogue, which matches the US satellite catalogue, from GCAT's launch and descent dates. An object "
            "counts as in orbit on 31 December of each year from the year it entered orbit until it came down; the last "
            "year is counted to date. Debris is dated from the break-up that made it, and includes parts shed at launch. "
            "A satellite is working when GCAT lists it as still operating, so these counts can differ a little from the "
-           "tracker's, which follow the latest orbit data. The comparisons count satellites by their owner at launch.</p>"
-           "</details>") if h.get("rows") else ""
+           "tracker's, which follow the latest orbit data." + tracked_note + " Junk is inactive satellites, rocket stages and "
+           "debris. The comparisons count satellites by their owner at launch.</p></details>") if h.get("rows") else ""
     body = ('<h1 class="ptitle">' + title + '</h1><p class="plede">' + lede + "</p>"
             + (chart(hist) if h.get("rows") else "")
             + _stage_counts(hist, T, drawn)
