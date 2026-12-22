@@ -1,6 +1,6 @@
 # D-110 CI judges the main-thread frame budget on the median of at least 120 frames
 
-**Status:** Accepted (owner approved, 22 Dec 2026) · **Date:** 2026-12-22 · **PRs:** `test/budget-median-frames`
+**Status:** Accepted (owner approved, 22 Dec 2026) · **Date:** 2026-12-22 · **PRs:** #220
 **Component:** the viewer's CI budget check (`tests/e2e/test_viewer.py::test_budget_full_catalogue`) · **Tier:** light
 (contained: one test's measurement; the budget itself is unchanged)
 
