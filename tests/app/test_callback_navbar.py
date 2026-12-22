@@ -58,6 +58,6 @@ def test_the_bar_has_the_menus_of_the_look_refresh(callbacks):
     assert [callbacks.initial(i, "href") for i in links] == ["/sat_visualisation", "/passes", "/sources", "/faq", "/about"]
     menus = ("nav-fleets", "nav-events", "nav-tools", "nav-explore", "nav-data", "nav-site")
     assert [callbacks.initial(i, "label") for i in menus] == ["Fleets", "Events", "Tools", "Explore", "Data", "Site info"]
-    keys = ["summary", "constellations", "systems", "operators", "countries", "missions", "orbits"]
+    keys = ["summary", "constellations", "systems", "countries", "missions", "orbits"]   # Operators: in Missions (D-114)
     hrefs = [callbacks.initial(f"nav-explore-{k}", "href") for k in keys]
     assert hrefs == ["/explore"] + [f"/explore/{k}" for k in keys[1:]]

@@ -137,3 +137,35 @@
   .x-frame .x-sqrow .x-sq-sq { grid-column: 1 / -1; grid-row: 2; }
   .x-frame .x-dotf { gap: 12px 14px; }
 }
+/* Missions and operators (D-114, the owner's pick "B2"): mission names over their columns, operators in rows grouped by
+   kind, a dot per cell. On a narrow screen the grid scrolls sideways inside its panel, the operator names staying put. */
+.x-frame .x-mgscroll { overflow-x: auto; padding-right: 96px; margin: 0 -4px; }
+.x-frame .x-mgrid { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; font-size: var(--st-fs-sm); }
+.x-frame .x-mg-cap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.x-frame .x-mgrid th, .x-frame .x-mgrid td { padding: 0; text-align: center; vertical-align: middle; font-weight: 400; }
+.x-frame .x-mgrid thead th { height: 132px; position: relative; vertical-align: bottom; }
+.x-frame .x-mg-ph { position: absolute; left: 50%; bottom: 10px; transform-origin: 0 100%; transform: rotate(-45deg); white-space: nowrap; display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--fg); }
+.x-frame .x-mg-ph .x-ico { width: 16px; height: 16px; stroke: var(--muted); flex: none; }
+.x-frame .x-mgrid .x-mg-nm { position: sticky; left: 0; z-index: 1; background: var(--panel); text-align: left; width: 190px; padding: 6px 8px 6px 28px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.x-frame .x-mgrid thead .x-mg-nm { vertical-align: bottom; padding: 0 8px 10px 0; color: var(--muted); font-weight: 400; font-size: var(--st-fs-xs); }
+.x-frame .x-mg-nm em { font-style: normal; color: var(--muted); font-size: var(--st-fs-xs); font-weight: 400; }
+.x-frame .x-mgrid tbody tr:not(.x-mg-gh):not(.x-mg-ct) td, .x-frame .x-mgrid tbody tr:not(.x-mg-gh):not(.x-mg-ct) th { height: 44px; }
+.x-frame .x-mg-gh th { padding: 16px 0 6px; text-align: left; border-top: 1px solid var(--line); }
+.x-frame .x-mg-gh span { position: sticky; left: 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; max-width: calc(100cqw - 48px); }
+.x-frame .x-mg-gh b { font-weight: 600; }
+.x-frame .x-mg-gh em { font-style: normal; color: var(--muted); }
+.x-frame .x-mg-gh .x-ico { width: 22px; height: 22px; flex: none; }
+.x-frame .x-mg-others .x-mg-nm { color: var(--muted); font-weight: 400; }
+.x-frame .x-mg-ct td, .x-frame .x-mg-ct th { height: 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums; }
+.x-frame .x-mgdot { display: block; margin: auto; overflow: visible; cursor: pointer; border-radius: 50%; }
+.x-frame .x-mgdot:focus { outline: none; }
+.x-frame .x-mgdot:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 1px; }
+.x-frame .x-mgdot circle { fill: currentColor; }
+.x-frame .x-mgdot:hover circle, .x-frame .x-mgdot:focus-visible circle { stroke: var(--fg); stroke-width: 2; }
+.x-frame .x-mgdot circle.x-mg-dash { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 2; }
+.x-frame .x-mgdot .x-mg-com { color: var(--com); } .x-frame .x-mgdot .x-mg-civ { color: var(--civ); }
+.x-frame .x-mgdot .x-mg-def { color: var(--def); } .x-frame .x-mgdot .x-mg-aca { color: var(--aca); }
+@container (max-width: 700px) {
+  .x-frame .x-mgrid .x-mg-nm { width: 128px; padding-left: 4px; }
+  .x-frame .x-mgscroll { padding-right: 80px; }
+}

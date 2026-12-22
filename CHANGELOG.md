@@ -55,6 +55,28 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.20.0] - 2026-12-22
+
+Missions and Operators become one page, Missions and operators: who runs the working satellites and what they do,
+in one grid (D-114, the owner's pick "B2").
+
+### Changed
+
+- The Missions page (`/explore/missions`) is now "Missions and operators". Its Now view opens with a figures strip:
+  the working satellites and how many operators run them, then the four kinds of operator (commercial, civil, defence,
+  academic and non-profit), each with its satellites, its share and its number of operators. Under it, a grid: one
+  column per mission, named over the column with its icon and ordered by size (GCAT's two meteorology categories are
+  one Weather column; missions past the eleventh share Other missions), and one row per operator, grouped by kind:
+  the largest operators of each kind, then the rest of that kind together (dashed dots), and a row of totals. Each dot
+  is sized by its satellites and coloured by kind; point at, tap or tab to one for the operator, the count and the
+  mission. On a phone the grid scrolls sideways inside its panel and the operator names stay put. "How this is
+  counted" gives the one rule: each operator counts under the ownership class most of its working satellites carry,
+  so the strip adds up to the grid's groups. The Over time tab is unchanged.
+- The separate Operators page is gone: `/explore/operators` redirects permanently to `/explore/missions`. The Explore
+  menu, the Explore summary's cards and the FAQ link name the combined page. The Missions page's lead card and
+  "Other missions" tiles, and the Operators page's dot field and list of the twelve largest, are replaced by the grid;
+  the "View as a table" fold under it lists every GCAT mission category.
+
 ## [2.16.0] - 2026-12-22
 
 Missions gets an Over time tab: what satellites have been for, year by year since 1957 (D-109).

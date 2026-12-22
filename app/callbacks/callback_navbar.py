@@ -24,6 +24,9 @@ from dash.dependencies import Input, Output, State
 # keeps the #hash itself. The pages are still drawn by the Explore layout, under the same view keys.
 EVENT_VIEWS = ("reentries", "close-passes")
 ORBIT_VIEWS = ("orbit-changes", "orbit-history")   # Events > Orbit changes (D-107): born at /events/, nothing to redirect
+# Explore pages merged into another (D-114, owner 22 Dec 2026): the Operators page is part of Missions and operators.
+# The old address answers with the same permanent redirect, the query string kept.
+MERGED_VIEWS = {"operators": "missions"}
 
 
 def _first(rest):
@@ -32,7 +35,11 @@ def _first(rest):
 
 def moved_to(path, query=""):
     """The new address for an old /explore/<Events page> address (any sub-path and trailing slash kept, the query
-    string appended), or None for any other path."""
+    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; None for any
+    other path."""
+    merged = MERGED_VIEWS.get((path or "").rstrip("/")[len("/explore/"):]) if (path or "").startswith("/explore/") else None
+    if merged:
+        return f"/explore/{merged}" + (f"?{query}" if query else "")
     if not (path or "").startswith("/explore/") or _first(path[len("/explore/"):]) not in EVENT_VIEWS:
         return None
     return "/events/" + path[len("/explore/"):] + (f"?{query}" if query else "")

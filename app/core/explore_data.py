@@ -37,6 +37,78 @@ def _group(objects, key, multi=False):
     return [{"name": k, "w": v["w"], "i": v["i"], "r": v["r"], "d": v["d"], "t": sum(v.values())} for k, v in groups.items()]
 
 
+# ---- Missions and operators (D-114): who runs the working satellites, by kind of operator, against what they do
+# GCAT's ownership classes as the four kinds of operator, in the order the page shows them (and breaks ties by)
+KIND_OF_CLASS = {"Business (commercial)": "com", "Civil": "civ", "Defense": "def", "Amateur/academic/non-profit": "aca"}
+OPERATOR_KINDS = ("com", "civ", "def", "aca")
+TOP_PER_KIND = {"com": 6, "civ": 3, "def": 4, "aca": 2}   # operators named in each group; the rest share one row
+NAMED_MISSIONS = 11   # mission columns named; any further missions share the column OTHER_MISSIONS
+WEATHER, OTHER_MISSIONS = "Weather", "Other missions"
+
+
+def mission_column(label: str) -> str:
+    """A GCAT mission category's column: its two meteorology categories (imaging, radio occultation) are one, Weather."""
+    return WEATHER if label.startswith("Meteorology") else label
+
+
+def main_kind(classes: Counter) -> str:
+    """An operator's kind: the ownership class most of its working satellites carry; a tie goes to the kind first in
+    OPERATOR_KINDS, and an operator none of whose satellites carries a class is commercial (as the Operators page was)."""
+    return max(OPERATOR_KINDS, key=lambda k: (classes[k], -OPERATOR_KINDS.index(k)))
+
+
+def mission_grid(objects: list[dict], det) -> dict:
+    """The Missions and operators grid (D-114), counted from working satellites with an operator on record.
+
+    Each operator is counted, with all its working satellites, under its main kind (main_kind), so the four kinds add
+    up to the total. A satellite with two jobs counts in both columns, once each (its categories as a set of columns).
+    Columns: the NAMED_MISSIONS largest by satellites, then OTHER_MISSIONS for the rest, if any.
+    Returns {"columns": [{"key", "total"}], "other": [GCAT categories in OTHER_MISSIONS], "groups": [{"k", "nops",
+    "sats", "rows": [{"name", "n", "cells"}], "rest": {"nops", "n", "cells"} or None}], "total", "nops",
+    "unassigned": working satellites with no operator, "max": the largest single cell}."""
+    sats, unassigned = [], 0
+    for r in objects:
+        if kind(r) != "w":
+            continue
+        name = operator_of(det[r["satcat_id"]])
+        if not name:
+            unassigned += 1
+            continue
+        sats.append((name, r["ownership_class_labels"] or [], {mission_column(m) for m in r["mission_category_labels"] or [] if m},
+                     set(r["mission_category_labels"] or [])))
+    by_column = Counter(c for _, _, cols, _ in sats for c in cols)
+    ranked = sorted(by_column, key=lambda c: (-by_column[c], c))
+    named = ranked[:NAMED_MISSIONS]
+    merged = set(ranked[NAMED_MISSIONS:])
+    count, classes, cells = Counter(), defaultdict(Counter), defaultdict(Counter)
+    for name, labels, cols, _ in sats:
+        count[name] += 1
+        classes[name].update(KIND_OF_CLASS[c] for c in labels if c in KIND_OF_CLASS)
+        cells[name].update({c if c in named else OTHER_MISSIONS for c in cols})
+    totals = Counter()
+    for name in cells:
+        totals.update(cells[name])
+    columns = [{"key": c, "total": totals[c]} for c in named] + (
+        [{"key": OTHER_MISSIONS, "total": totals[OTHER_MISSIONS]}] if merged else [])
+    groups = []
+    for k in OPERATOR_KINDS:
+        ops = sorted((name for name in count if main_kind(classes[name]) == k), key=lambda name: (-count[name], name))
+        if not ops:
+            continue
+        top, rest = ops[:TOP_PER_KIND[k]], ops[TOP_PER_KIND[k]:]
+        rest_cells = Counter()
+        for name in rest:
+            rest_cells.update(cells[name])
+        groups.append({"k": k, "nops": len(ops), "sats": sum(count[name] for name in ops),
+                       "rows": [{"name": name, "n": count[name], "cells": dict(cells[name])} for name in top],
+                       "rest": {"nops": len(rest), "n": sum(count[name] for name in rest), "cells": dict(rest_cells)}
+                       if rest else None})
+    drawn = [v for g in groups for row in g["rows"] + ([g["rest"]] if g["rest"] else []) for v in row["cells"].values()]
+    other = sorted({m for _, _, _, raw in sats for m in raw if m and mission_column(m) in merged})
+    return {"columns": columns, "other": other, "groups": groups, "total": len(sats), "nops": len(count),
+            "unassigned": unassigned, "max": max(drawn, default=0)}
+
+
 def build_explore(objects: list[dict], details: list[dict] | None) -> dict | None:
     """The aggregates app/core/explore_render.py draws, or None without object_detail (operators, launch sites and
     altitudes come from it)."""
@@ -77,6 +149,7 @@ def build_explore(objects: list[dict], details: list[dict] | None) -> dict | Non
                             for k, v in sorted(ops.items(), key=lambda kv: (-kv[1], kv[0]))]
     agg["operators"] = agg["operators_all"][:40]
     agg["operator_count"] = len(ops)
+    agg["mission_grid"] = mission_grid(objects, det)
 
     sites = defaultdict(lambda: {"n": 0, "w": 0, "lat": [], "lon": [], "country": None})
     for r in objects:
