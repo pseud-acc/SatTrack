@@ -171,7 +171,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path, ready in (("/", "#home-quick .st-fp-chip"), ("/explore", ".x-card"), ("/explore/operators", ".x-ttile"),
+        for path, ready in (("/", "#home-quick .st-fp-chip"), ("/explore", "#explore-lifecycle"), ("/explore/operators", ".x-ttile"),
                             ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-ktile"),
                             ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
                             ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
