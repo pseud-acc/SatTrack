@@ -511,9 +511,9 @@ def render(A, topo):
     # ---- Launches, cleaned up (D-109, owner's picks of 22 Dec 2026): the rocket drawings exactly as before; the site
     # map with filled circles and labels that never overlap; the launch-year chart with even ticks and two notes
 
-    def place_labels(cands, fs, blocked, limit):
+    def place_labels(cands, fs, blocked, limit, bounds=None):
         """Greedy labels: each site (largest first) takes the first spot (above, below, right, left of its circle)
-        whose box stays inside the map and clear of the labels already placed and of the other large circles; a
+        (or above or below, run inwards, near an edge) whose box stays inside the map and clear of the labels already placed and of the other large circles; a
         label that fits nowhere is dropped, never overlapped. Boxes are estimated from the font size."""
         boxes, out = [], []
         for name, x, y, r in cands:
@@ -521,11 +521,15 @@ def render(A, topo):
                 break
             w, h = len(name) * fs * 0.56, fs
             spots = ((x, y - r - fs * 0.35, "middle"), (x, y + r + fs * 0.95, "middle"),
-                     (x + r + fs * 0.3, y + fs * 0.35, "start"), (x - r - fs * 0.3, y + fs * 0.35, "end"))
+                     (x + r + fs * 0.3, y + fs * 0.35, "start"), (x - r - fs * 0.3, y + fs * 0.35, "end"),
+                     # near a map edge: above or below, run inwards from the circle's side
+                     (x - r, y - r - fs * 0.35, "start"), (x + r, y - r - fs * 0.35, "end"),
+                     (x - r, y + r + fs * 0.95, "start"), (x + r, y + r + fs * 0.95, "end"))
             for tx, ty, anchor in spots:
                 x0 = tx - w / 2 if anchor == "middle" else (tx if anchor == "start" else tx - w)
                 box = (x0 - 2, ty - h * 0.8 - 2, x0 + w + 2, ty + h * 0.2 + 2)
-                if box[0] < 0 or box[2] > W or box[1] < 0 or box[3] > H:
+                bx0, by0, bx1, by1 = bounds or (0, 0, W, H)
+                if box[0] < bx0 or box[2] > bx1 or box[1] < by0 or box[3] > by1:
                     continue
                 clash = lambda b: not (box[2] < b[0] or b[2] < box[0] or box[3] < b[1] or b[3] < box[1])
                 if any(clash(b) for b in boxes) or any(clash(b) for nm, b in blocked if nm != name):
@@ -535,35 +539,56 @@ def render(A, topo):
                 break
         return out
 
+    # The phone copy of the site map shows only the busy band, North America to East Asia with Kourou (owner, 22 Dec
+    # 2026), so its labels can be 12 px or more on a 390 px screen; sites outside it are listed under the map.
+    CROP_LON, CROP_LAT = (-130.0, 150.0), (-12.0, 68.0)
+    PHONE_PX = 334   # the map's width on a 390 px phone, inside the page and panel padding
+
+    def crop_box():
+        pts = [proj(lon, lat) for lon in range(int(CROP_LON[0]), int(CROP_LON[1]) + 1, 5)
+               for lat in (CROP_LAT[0], CROP_LAT[1], 0.0)]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        pad = 34   # room for the largest circle and a label line beyond the band's edge sites
+        return max(min(xs) - pad, 0), max(min(ys) - 2 * pad, 0), min(max(xs) + pad, W), min(max(ys) + pad, H)
+
     def site_map_page(narrow=False):
         """The launch-site map: one filled circle per site, area in proportion to its objects still in orbit, with a
-        hover card each; the main sites labelled. The phone copy has larger labels, so fewer fit."""
+        hover card each; the main sites labelled. The phone copy is cropped to the busy band, with larger labels."""
         sites = A["sites"]
         mx = sites[0]["n"] if sites else 1
         total = A["tracked"]
-        cls = "narrow" if narrow else "wide"
-        out = [f'<svg class="map sitemap {cls}" viewBox="0 0 {W:.0f} {H:.0f}" role="img" '
+        x0, y0, x1, y1 = crop_box() if narrow else (0.0, 0.0, W, H)
+        inside = lambda s: (not narrow) or (CROP_LON[0] <= s["lon"] <= CROP_LON[1] and CROP_LAT[0] <= s["lat"] <= CROP_LAT[1])
+        fs = math.ceil(13 * (x1 - x0) / PHONE_PX) if narrow else 14
+        svg = [f'<svg class="map" viewBox="{x0:.0f} {y0:.0f} {x1 - x0:.0f} {y1 - y0:.0f}" role="img" '
                'aria-label="World map of launch sites, each circle sized by the objects it put in orbit that are still there">',
                f'<path class="land b0" d="{LAND}"/>']
-        pts = []
+        pts, off = [], []
         for s in sites:
-            x, y = proj(s["lon"], s["lat"])
-            r = max(2.5, 30 * math.sqrt(s["n"] / mx))
             name = ui.normal_case(s["name"])
-            pts.append((name, x, y, r))
             where = f', {s["country"]}' if s.get("country") else ""
             tip = f'{name}{where}|{n(s["n"])} objects still in orbit, {ui.pct(s["n"], total)}% of all|{n(s["w"])} working satellites'
-            out.append(f'<circle class="lsite" cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" data-tip="{esc(tip)}"/>')
-        fs = 34 if narrow else 14
+            if not inside(s):
+                off.append(f'<span class="offsite" data-tip="{esc(tip)}">{esc(name)} <b>{n(s["n"])}</b></span>')
+                continue
+            x, y = proj(s["lon"], s["lat"])
+            r = max(2.5, 30 * math.sqrt(s["n"] / mx))
+            pts.append((name, x, y, r))
+            svg.append(f'<circle class="lsite" cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" data-tip="{esc(tip)}"/>')
         blocked = [(nm, (x - r, y - r, x + r, y + r)) for nm, x, y, r in pts if r >= 8]
-        for name, tx, ty, anchor in place_labels(pts, fs, blocked, 5 if narrow else 9):
-            out.append(f'<text class="sitelabel" x="{tx:.1f}" y="{ty:.1f}" text-anchor="{anchor}">{esc(name)}</text>')
-        out.append("</svg>")
-        return "".join(out)
+        style = f' style="font-size:{fs}px;stroke-width:{fs / 5:.1f}px"' if narrow else ""
+        for name, tx, ty, anchor in place_labels(pts, fs, blocked, 6 if narrow else 9, (x0, y0, x1, y1)):
+            svg.append(f'<text class="sitelabel" x="{tx:.1f}" y="{ty:.1f}" text-anchor="{anchor}"{style}>{esc(name)}</text>')
+        svg.append("</svg>")
+        offlist = (f'<p class="offsites"><span class="lt">Outside this view:</span> {" ".join(off)}</p>' if off else "")
+        return f'<div class="sitemap {"narrow" if narrow else "wide"}">{"".join(svg)}{offlist}</div>'
 
     ycount = [r for r in A["years"] if r["name"]]
     ytotal = sum(r["t"] for r in ycount)
     since2020 = sum(r["t"] for r in ycount if int(r["name"]) >= 2020)
+    # the strip's own figure (owner, 22 Dec 2026): working satellites launched since 2020, a share shown nowhere else
+    wdated = sum(r["w"] for r in ycount)
+    w2020 = sum(r["w"] for r in ycount if int(r["name"]) >= 2020)
 
     def fengyun_note(rows):
         """The 1999 spike is Fengyun 1C's debris (launched 1999, broken up in 2007): noted only while 1999 is the
@@ -659,7 +684,7 @@ def render(A, topo):
                      "launches", A, "Launches", "Launch sites and vehicles", launches_finding, flt(status="All", types="all", view="list"),
                      ui.figures([(icon_svg(CICON["Launches"]), "w", n(A["launches"]), "launches", "have left something in orbit"),
                                  (icon_svg(ICON["Navigation"]), "w", str(len(st)), "launch sites", "with objects still up"),
-                                 (icon_svg(CICON["Satellite systems"]), "w", f"{ui.pct(since2020, ytotal)}%", "of what's in orbit",
+                                 (icon_svg(CICON["Satellite systems"]), "w", f"{ui.pct(w2020, wdated)}%", "of working satellites",
                                   "went up since 2020")])
                      + with_table(ui.panel(rockets_title, rocket_lineup(vs), ui.kind_chips("wird"),
                                 "Rockets sized by the objects they left in orbit (by area); the strip under each shows what those objects are.",

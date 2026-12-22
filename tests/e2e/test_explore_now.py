@@ -85,8 +85,18 @@ def test_the_cleaned_pages_fit_a_phone(browser, base_url, key):
     if key == "launches":
         expect(pg.locator("#launch-sites .x-sitemap.x-narrow")).to_be_visible()
         expect(pg.locator("#launch-sites .x-sitemap.x-wide")).to_be_hidden()
-        # the phone labels are drawn large enough to read: at least 11 px on screen
-        size = pg.evaluate("""() => { const t = document.querySelector('#launch-sites .x-sitemap.x-narrow text.x-sitelabel');
-                                      return t.getBoundingClientRect().height; }""")
-        assert size >= 11, size
+        # the phone labels are drawn large enough to read: at least 12 px on screen (font size times the map's scale)
+        sizes = pg.evaluate("""() => [...document.querySelectorAll('#launch-sites .x-sitemap.x-narrow text.x-sitelabel')].map(t => {
+            const svg = t.ownerSVGElement; return parseFloat(getComputedStyle(t).fontSize) * svg.getBoundingClientRect().width / svg.viewBox.baseVal.width; })""")
+        assert sizes and min(sizes) >= 12, sizes
+        # the rocket line-up: each row is as tall as its tallest rocket, so no tall empty band above a row of small ones
+        rows = pg.evaluate("""() => { const by = {};
+            document.querySelectorAll('#launch-rockets .x-lu').forEach(lu => {
+                const top = Math.round(lu.getBoundingClientRect().top), art = lu.querySelector('.x-lu-art').getBoundingClientRect(),
+                      rk = lu.querySelector('.x-rocket').getBoundingClientRect();
+                (by[top] = by[top] || []).push([art.height, rk.height]); });
+            return Object.values(by); }""")
+        assert len(rows) >= 2
+        for row in rows:
+            assert max(a for a, _ in row) <= max(r for _, r in row) + 2, row
     pg.close()

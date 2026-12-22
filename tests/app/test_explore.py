@@ -554,20 +554,23 @@ def sites(objects, details):
     return rows.groupby("site_name").size().sort_values(ascending=False)
 
 
-def test_launches_has_one_figures_strip_with_the_samples_counts(client, objects, sites):
+def test_launches_has_one_figures_strip_with_the_samples_counts(client, objects, kinds, sites):
     text = shell_page(client, "launches")
     assert text.count('class="x-figs"') == 1 and 'class="x-stats"' not in text
     launches = objects["object_id"].dropna().str[:8].nunique()
-    dated = objects["launch_year"].dropna()
-    share = round(100 * (dated >= 2020).sum() / len(dated))
+    working = objects[(kinds == "w") & objects["launch_year"].notna()]
+    share = round(100 * (working["launch_year"] >= 2020).sum() / len(working))
     assert strip_figures(text) == [(f"{launches:,}", "launches"), (str(len(sites)), "launch sites"),
-                                   (f"{share}%", "of what's in orbit")]
+                                   (f"{share}%", "of working satellites")]
+    # the strip's figures are shown nowhere else on the page (owner, 22 Dec 2026)
+    rest = visible(text.split('<div class="x-figs">')[1].split("</div></div>", 1)[1].split('aria-label="Questions about this page"')[0])
+    assert f"{share}%" not in rest and f"{launches:,} " not in rest
 
 
 def test_launch_site_map_has_a_hover_card_per_site_and_a_computed_title(client, objects, sites):
     text = shell_page(client, "launches")
     body = panel_of(text, "launch-sites")
-    wide = re.search(r'<svg class="x-map x-sitemap x-wide".*?</svg>', body, re.S).group(0)
+    wide = re.search(r'<div class="x-sitemap x-wide">.*?</svg>', body, re.S).group(0)
     tips = re.findall(r'<circle class="x-lsite"[^>]*data-tip="([^"]+)"', wide)
     assert len(tips) == len(sites)
     for name, count in sites.items():
@@ -579,14 +582,15 @@ def test_launch_site_map_has_a_hover_card_per_site_and_a_computed_title(client, 
     assert "on the globe" not in visible(body)   # no globe button: the Data button replaces it
 
 
-@pytest.mark.parametrize("cls, fs", [("x-wide", 14), ("x-narrow", 34)])
-def test_launch_site_labels_never_overlap(client, cls, fs):
-    """Each label's box, estimated from its font size (0.6 em a character, generously), clears every other label."""
-    svg = re.search(rf'<svg class="x-map x-sitemap {cls}".*?</svg>', shell_page(client, "launches"), re.S).group(0)
-    labels = re.findall(r'<text class="x-sitelabel" x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)">([^<]+)</text>', svg)
+@pytest.mark.parametrize("cls", ["x-wide", "x-narrow"])
+def test_launch_site_labels_never_overlap(client, cls):
+    """Each label's box, estimated from its font size (0.55 em a character), clears every other label."""
+    svg = re.search(rf'<div class="x-sitemap {cls}">.*?</svg>', shell_page(client, "launches"), re.S).group(0)
+    labels = re.findall(r'<text class="x-sitelabel" x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)"(?: style="font-size:(\d+)px[^"]*")?>([^<]+)</text>', svg)
     assert labels
     boxes = []
-    for x, y, anchor, name in labels:
+    for x, y, anchor, size, name in labels:
+        fs = int(size) if size else 14
         x, y, w = float(x), float(y), len(html.unescape(name)) * fs * 0.55
         x0 = x - w / 2 if anchor == "middle" else (x if anchor == "start" else x - w)
         boxes.append((x0, y - fs * 0.8, x0 + w, y + fs * 0.2))
@@ -786,3 +790,21 @@ def test_operators_page_strip_field_and_list(client, objects, kinds, details):
         count = int(html.unescape(tip).split("|")[1].split(" ")[0].replace(",", ""))
         assert dots.count("<i ") == max(1, round(count / 10))
     assert len(re.findall(r'class="x-ol-name"', text)) == min(12, len(ranked))
+
+
+def test_the_phone_site_map_is_cropped_with_labels_of_12_px_and_the_rest_listed(client, details, objects):
+    """The phone copy shows lon -130..150, lat -12..68 (written out here): the labels are at least 12 px at the map's
+    334 px width on a 390 px phone; every site outside the band is listed under the map with its count."""
+    text = shell_page(client, "launches")
+    phone = re.search(r'<div class="x-sitemap x-narrow">(.*?)</div>', text, re.S).group(1)
+    vb = [float(v) for v in re.search(r'viewBox="([^"]+)"', phone).group(1).split()]
+    sizes = [int(v) for v in re.findall(r'class="x-sitelabel"[^>]*style="font-size:(\d+)px', phone)]
+    assert sizes and min(sizes) * 334 / vb[2] >= 12
+    d = details[["satcat_id", "site_name", "site_latitude", "site_longitude"]].dropna()
+    rows = objects.merge(d, on="satcat_id").groupby("site_name").agg(n=("satcat_id", "size"), lat=("site_latitude", "mean"),
+                                                                     lon=("site_longitude", "mean"))
+    out = rows[~rows["lon"].between(-130, 150) | ~rows["lat"].between(-12, 68)]
+    listed = re.findall(r'<span class="x-offsite"[^>]*>([^<]+) <b>([\d,]+)</b></span>', phone)
+    from app.core.explore_ui import normal_case
+    assert sorted(listed) == sorted((normal_case(nm), f"{int(r.n):,}") for nm, r in out.iterrows())
+    assert phone.count('class="x-lsite"') == len(rows) - len(out)

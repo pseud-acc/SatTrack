@@ -64,7 +64,9 @@ counted".
 ### Changed
 
 - Launches: the rocket drawings are unchanged. One figures strip (launches that left something in orbit, launch
-  sites, the share of today's objects launched since 2020). The launch-site map has filled circles with a thin
+  sites, the share of working satellites launched since 2020). On phones each row of rockets is only as tall as its
+  tallest rocket, and the site map zooms in on North America to East Asia, with larger labels and the sites outside
+  it listed under the map. The launch-site map has filled circles with a thin
   outline, labels for the main sites that never overlap (a label that does not fit is left out), and figures on hover
   for every site; its title names the two largest sites and their share. The launch-year chart has even ticks, a faint
   grid, every kind and the total on hover for each year, and notes for the Fengyun 1C break-up and the first Starlink
