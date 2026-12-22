@@ -41,10 +41,11 @@ def cards(tree):
 
 
 def smalls(c):
-    """[(figure, words, href)] of a card's small figures, in order."""
-    row = next(n for n in walk(c) if "st-fp-smalls" in (n.get("props", {}).get("className") or ""))
-    return [(text(a["props"]["children"][1]), prose(a["props"]["children"][2]), a["props"]["href"])
-            for a in walk(row) if a.get("type") == "A"]
+    """[(figure, words, href)] of a card's small figures (the front page's full-width rows), in order."""
+    block = next(n for n in walk(c) if (n.get("props", {}).get("className") or "") == "st-fp-rows")
+    rows = [a for a in walk(block) if a.get("type") == "A"]
+    assert all(a["props"]["className"] == "st-fp-row" for a in rows), rows
+    return [(text(a["props"]["children"][1]), prose(a["props"]["children"][-1]), a["props"]["href"]) for a in rows]
 
 
 def expected_when(t, at):

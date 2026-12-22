@@ -2,9 +2,10 @@
 
 The breadcrumb, the title and one line on what Events holds, then one card per kind of event (app/core/events_entry.py
 cards), drawn with the front page's story cards (app/layouts/layout_home.py story_card, assets/06_home.css): picture
-with its pill, big figure, label, one sentence, two small figures and a full-width button. The cards share rows
-(subgrid), so on a laptop every small figure is the same width and height (owner's note, 22 Dec 2026). With no card
-to draw the page says so plainly. Then the sources line.
+with its pill, big figure, label, one sentence, two small figures as full-width rows and a full-width button, every
+block the front page's set height (the sentence three lines here), so the cards are one height and line up, side by
+side from 1000 px and stacked below (owner, 22 Dec 2026). With no card to draw the page says so plainly. Then the
+sources line.
 """
 from dash import dcc, html
 

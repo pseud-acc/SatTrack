@@ -1,10 +1,11 @@
 """E2E: the Events page at /events (owner's pick A of the Events entry options, 22 Dec 2026; D-112).
 
 - At 1280 and 390 px, on the sample (Re-entries and Close passes: two cards) and with Orbit changes switched on (three
-  cards): the cards in the menu's order, no sideways scrolling, no page errors. On a laptop the cards sit side by side
-  sharing rows, and every small figure is the same width and height (owner's note, 22 Dec 2026: "make sure the stats
-  cards have consistent height and width"); at every width each tile's text stays at least 10 px inside its border,
-  its figure on one line and uncut. Also at 1024, 768 and 360 px for the tiles.
+  cards): the cards in the menu's order, no sideways scrolling, no page errors. From 1000 px the cards sit side by side
+  sharing rows; at every width they keep the front page's set heights (owner, 22 Dec 2026: "set heights for types of
+  content"): every card one height, each block the same height in every card (and level when side by side), every
+  small figure a full-width row of one height; each row's text stays at least 10 px inside its edges, its figure on
+  one line and uncut. Also at 1024, 768 and 360 px for the rows.
 - Each button keeps its text clear of its border (owner, 22 Dec 2026) and opens its section.
 - Every control works (no dead controls): each link on the page answers with a page, the menu's "All events" opens
   the page, and the front page's Next card button lands here.
@@ -20,19 +21,40 @@ SAMPLE = ["events-card-reentries", "events-card-close"]
 ORBIT_ON = SAMPLE + ["events-card-orbit"]
 GOES = {"reentries": "/events/reentries", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
 
-TILES = """() => [...document.querySelectorAll('#events-cards .st-fp-small')].map(a => {
-    const o = a.getBoundingClientRect(), cs = getComputedStyle(a), bw = (k) => parseFloat(cs['border' + k + 'Width']);
+# each row's text against the row's outer edge (a Range over its text), as the front page's rows are checked
+TILES = """() => [...document.querySelectorAll('#events-cards .st-fp-row')].map(a => {
+    const o = a.getBoundingClientRect();
     const kids = [...a.querySelectorAll('b, span')].filter(e => !e.classList.contains('st-fp-sic'));
     const rects = kids.flatMap(e => { const r = document.createRange(); r.selectNodeContents(e);
                                       return [...r.getClientRects()].filter(x => x.width && x.height); });
     const b = a.querySelector('b');
     return {id: a.id, width: o.width, height: o.height, top: Math.round(o.top + window.scrollY),
-            left: Math.min(...rects.map(x => x.left)) - (o.left + bw('Left')),
-            right: (o.right - bw('Right')) - Math.max(...rects.map(x => x.right)),
-            textTop: Math.min(...rects.map(x => x.top)) - (o.top + bw('Top')),
-            bottom: (o.bottom - bw('Bottom')) - Math.max(...rects.map(x => x.bottom)),
+            left: Math.min(...rects.map(x => x.left)) - o.left, right: o.right - Math.max(...rects.map(x => x.right)),
+            textTop: Math.min(...rects.map(x => x.top)) - o.top, bottom: o.bottom - Math.max(...rects.map(x => x.bottom)),
             figureLines: b.getClientRects().length, figureCut: b.scrollWidth > b.clientWidth + 1};
 })"""
+
+# each card's box and its blocks' tops and heights (picture, pill, figure, sentence slot, rows, button)
+BLOCKS = """() => [...document.querySelectorAll('#events-cards article')].map(a => {
+    const c = a.getBoundingClientRect(), q = (s) => a.querySelector(s).getBoundingClientRect();
+    const say = a.querySelector('.st-fp-say');
+    const b = (r) => ({top: r.top - c.top, page: r.top + window.scrollY, height: r.height});
+    return {id: a.id, height: c.height, width: c.width,
+            sayOver: say ? say.scrollHeight > say.clientHeight + 1 || say.getBoundingClientRect().bottom > q('.st-fp-sbody').bottom + 0.5 : false,
+            blocks: {art: b(q('.st-fp-art')), pill: b(q('.st-fp-tense')), head: b(q('.st-fp-shead')), body: b(q('.st-fp-sbody')),
+                     rows: b(q('.st-fp-rows')), go: b(q('.st-fp-sgo'))}}; })"""
+
+
+def check_set_heights(pg, width, side):
+    cards = pg.evaluate(BLOCKS)
+    for k in ("height", "width"):
+        assert max(c[k] for c in cards) - min(c[k] for c in cards) <= 1, (width, k, cards)
+    for name in ("art", "pill", "head", "body", "rows", "go"):
+        for k in ("top", "height") + (("page",) if side else ()):
+            vals = [c["blocks"][name][k] for c in cards]
+            assert max(vals) - min(vals) <= 1, (width, name, k, vals)
+    assert not any(c["sayOver"] for c in cards), (width, cards)
+    return cards
 
 BUTTONS = """() => [...document.querySelectorAll('#page-events .btn')].map(b => {
     const r = document.createRange(); r.selectNodeContents(b);
@@ -67,18 +89,20 @@ def test_the_cards_in_order_sharing_rows_with_equal_tiles(request, browser, serv
         geo = pg.evaluate("""() => [...document.querySelectorAll('#events-cards article')].map(a => {
             const top = (s) => Math.round(a.querySelector(s).getBoundingClientRect().top);
             return {left: Math.round(a.getBoundingClientRect().left), figure: top('.st-fp-sbig'),
-                    smalls: top('.st-fp-smalls'), go: top('.st-fp-sgo')}; })""")
+                    smalls: top('.st-fp-rows'), go: top('.st-fp-sgo')}; })""")
         tiles = pg.evaluate(TILES)
         assert len(tiles) == 2 * len(expected), tiles
-        if width < 500:
-            assert len({g["left"] for g in geo}) == 1, geo                            # one column
+        # every row the same width (the card's) and height, at every width
+        assert max(t["width"] for t in tiles) - min(t["width"] for t in tiles) <= 1, tiles
+        assert max(t["height"] for t in tiles) - min(t["height"] for t in tiles) <= 1, tiles
+        check_set_heights(pg, width, width >= 1000)
+        if width < 1000:
+            assert len({g["left"] for g in geo}) == 1, geo                            # one column below 1000 px
         else:
             assert len({g["left"] for g in geo}) == len(expected), geo               # side by side
             for row in ("figure", "smalls", "go"):
                 assert len({g[row] for g in geo}) == 1, (row, geo)                     # rows shared across cards
-            assert max(t["width"] for t in tiles) - min(t["width"] for t in tiles) <= 1, tiles
-            assert max(t["height"] for t in tiles) - min(t["height"] for t in tiles) <= 1, tiles
-            assert len({t["top"] for t in tiles}) == 1, tiles
+            assert len({t["top"] for t in tiles}) == 2, tiles                         # two rows, level across the cards
         assert pg.errors == []
     finally:
         context.close()
@@ -88,6 +112,7 @@ def test_the_cards_in_order_sharing_rows_with_equal_tiles(request, browser, serv
 def test_tile_and_button_text_keeps_clear_of_the_borders(browser, orbit_url, width, height):
     context, pg = open_events(browser, orbit_url, width, height)
     try:
+        check_set_heights(pg, width, width >= 1000)
         for t in pg.evaluate(TILES):
             assert min(t["left"], t["right"], t["textTop"], t["bottom"]) >= 9.5, (width, t)
             assert t["figureLines"] == 1 and not t["figureCut"], (width, t)

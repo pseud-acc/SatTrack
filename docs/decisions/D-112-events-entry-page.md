@@ -26,8 +26,9 @@ so nothing offered the choice between them, and Orbit changes (D-107) is a third
   holds, then a card each for Re-entries, Close passes and Orbit changes, in the menu's order. A card is drawn only
   while its section is drawn (the Events menu's own conditions) and its data is held; otherwise it is left out (fail
   closed). With no card the page says so in one sentence. Any other `/events/...` address keeps D-108's rule.
-- The cards are the front page's story cards (`story_card`, `assets/06_home.css`), with two small figures each; on a
-  laptop the cards share rows (subgrid) and every small figure is the same width and height.
+- The cards are the front page's story cards (`story_card`, `assets/06_home.css`), with two small figures each as
+  full-width rows; the cards keep the front page's set heights (owner's pick B, 22 Dec 2026), share rows (subgrid)
+  from 1000 px and stack below, every row the same width and height.
 - `page_for("/events")` is `events`, so the Events menu is lit there. The Events menu's first item is "All events"
   (`nav-events-all`, as Explore's "All views"), shown only when the menu has an Events page to list.
 - The front page's Next card button reads "See all events" and opens `/events`; its big figure and small figures keep
@@ -38,7 +39,7 @@ so nothing offered the choice between them, and Orbit changes (D-107) is a third
 ## Evidence
 22 Dec 2026: `tests/app/test_events_entry.py` (every figure worked out with pandas from the sample; each card left
 out without its page or data; the route, menu and sitemap); `tests/e2e/test_events_entry.py` (headless Chromium at
-1280 and 390 px with two and three cards; tiles equal in width and height on a laptop; tile and button text inside
+1280 and 390 px with two and three cards; rows equal in width and height and the set heights at every width; row and button text inside
 their borders at 1280, 1024, 768, 390 and 360 px; every link answers; the menu and the Next card lead here). Local run
 on the 22 Dec 2026 15:18 UTC data with Orbit changes on: 21 forecast, 1,108 pairs, 495 orbit changes.
 

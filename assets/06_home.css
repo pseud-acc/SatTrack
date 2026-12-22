@@ -178,20 +178,30 @@
 .st-fp-storysec { gap: var(--st-4); border-top: 0; padding-top: 0; }
 .st-fp-shd { display: flex; flex-wrap: wrap; gap: var(--st-1) var(--st-4); align-items: baseline; }
 .st-fp-stamp { color: var(--st-muted); font-size: var(--st-fs-sm); }
-.st-fp-stories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: 0 var(--st-4); }
+/* every kind of content has a set height, the same in every card and at every width, so the cards are one height and
+   their parts line up side by side and stacked alike (owner, 22 Dec 2026: "set heights for types of content"): the
+   picture; the big figure and its label (two label lines kept); the sentence (the lines of the longest sentence at the
+   narrowest card); the rows (three slots of one height, each holding a stacked row, kept when the data gives fewer);
+   the button. tests/e2e/test_home.py checks the worst case at every width. */
+.st-fp-stories { --st-fp-art-h: 112px; --st-fp-head-h: 90px; --st-fp-say-h: 44px; --st-fp-row-h: 80px; --st-fp-row-gap: 6px;
+  --st-fp-go-h: 46px;
+  --st-fp-body-h: calc(16px + var(--st-fp-head-h) + 8px + var(--st-fp-say-h));
+  --st-fp-rows-h: calc(14px + 3 * var(--st-fp-row-h) + 2 * var(--st-fp-row-gap));
+  --st-fp-foot-h: calc(14px + var(--st-fp-go-h) + 18px);
+  --st-fp-tracks: var(--st-fp-art-h) var(--st-fp-body-h) var(--st-fp-rows-h) var(--st-fp-foot-h);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: var(--st-fp-tracks); gap: 0 var(--st-4); }
 .st-fp-stories.st-fp-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .st-fp-stories.st-fp-n1 { grid-template-columns: minmax(0, 1fr); }
 /* each card's colour: the story's tense (history slate, now green, next amber) */
 .st-fp-tense-history { --st-fp-t: var(--st-hist); }
 .st-fp-tense-now { --st-fp-t: var(--st-ok); }
 .st-fp-tense-next { --st-fp-t: var(--st-warn); }
-/* the cards share rows (subgrid): picture, figure and sentence, small figures, button line up across cards, and no
-   row stretches to fill (owner, 21 Dec 2026: too much empty space) */
+/* the cards share rows (subgrid) of the set heights: picture, figure and sentence, rows, button line up across cards */
 .st-fp-story { position: relative; display: grid; grid-template-rows: subgrid; grid-row: span 4; align-content: start; overflow: hidden;
   background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 14px; }
 .st-fp-story:hover { border-color: var(--st-control); }
 /* the picture: layers drawn with masks in the tokens; it carries no data, only the mood of the tense */
-.st-fp-art { position: relative; height: 112px; overflow: hidden; background-color: var(--st-globe);
+.st-fp-art { position: relative; height: var(--st-fp-art-h); overflow: hidden; background-color: var(--st-globe);
   background-position: center; background-repeat: no-repeat; background-size: cover; }
 .st-fp-art::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(110% 80% at 50% 120%, color-mix(in srgb, var(--st-fp-t) 20%, transparent), transparent 70%); }
@@ -210,29 +220,35 @@
 .st-fp-tic-history { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12a8.5 8.5 0 1 0 2.5-6'/%3E%3Cpath d='M3 4v4h4M12 8v4l3 2'/%3E%3C/svg%3E"); }
 .st-fp-tic-now { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3C/svg%3E"); }
 .st-fp-tic-next, .st-fp-arrow { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h12M13 7l5 5-5 5'/%3E%3C/svg%3E"); }
-.st-fp-sbody { display: grid; align-content: start; gap: 6px; padding: 16px 18px 0; }
-.st-fp-shead { display: grid; gap: 2px; color: var(--st-fg); text-decoration: none; }
+.st-fp-sbody { display: grid; grid-template-rows: var(--st-fp-head-h) var(--st-fp-say-h); row-gap: 8px; padding: 16px 18px 0; }
+.st-fp-shead { display: grid; align-content: start; gap: 2px; color: var(--st-fg); text-decoration: none; }
 .st-fp-shead:hover .st-fp-slabel { color: var(--st-fg); }
 .st-fp-sbig { font-size: clamp(36px, 3.8vw, 46px); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.st-fp-slabel { color: var(--st-muted); font-size: var(--st-fs-md); }
+.st-fp-slabel { color: var(--st-muted); font-size: var(--st-fs-md); line-height: 1.35; }
 .st-fp-say { margin: 0; max-width: 40ch; font-size: 16px; font-weight: 500; line-height: 1.35; }
 .st-fp-say strong { color: var(--st-fp-t); font-weight: 600; }
-.st-fp-smalls { align-self: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--st-2); padding: 14px 18px 0; }
-.st-fp-small { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; row-gap: 4px; padding: 10px; border-radius: 10px; border: 1px solid transparent;
-  background: var(--st-bar); color: var(--st-fg); text-decoration: none; }
-.st-fp-small:hover, .st-fp-small:focus-visible { border-color: var(--st-control); background: var(--st-hover); color: var(--st-fg); }
-.st-fp-small b { font-size: 18px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.st-fp-small > span:last-child { color: var(--st-muted); font-size: 12.5px; line-height: 1.3; overflow-wrap: break-word; }
-/* an object's name never breaks: one line, an ellipsis only if it truly can't fit (its title gives it whole) */
-.st-fp-name { display: inline-block; max-width: 100%; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-fp-small.st-fp-span2 { grid-column: span 2; }
-.st-fp-small.st-fp-span3 { grid-column: 1 / -1; }
-.st-fp-sic { width: 22px; height: 22px; background: var(--st-fp-t); -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
+/* the small figures: one full-width row each, at every width (owner's pick B, 22 Dec 2026): icon, figure, words; the
+   words wrap, an object's name never breaks and is never cut. Text keeps 10 px clear of the row's edges. */
+.st-fp-rows { display: grid; grid-template-rows: repeat(3, var(--st-fp-row-h)); align-content: start; gap: var(--st-fp-row-gap); padding: 14px 18px 0; }
+.st-fp-row { display: grid; grid-template-columns: 20px max-content minmax(0, 1fr); align-items: center; column-gap: 10px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid transparent; background: var(--st-bar); color: var(--st-fg); text-decoration: none; }
+.st-fp-row:hover, .st-fp-row:focus-visible { border-color: var(--st-control); background: var(--st-hover); color: var(--st-fg); }
+.st-fp-row b { font-size: 17px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-fp-rwords { color: var(--st-muted); font-size: 13px; line-height: 1.25; }
+/* a stacked row: the figure and its time beside the icon, the words under them across the whole row */
+.st-fp-row-stack { grid-template-columns: 20px max-content minmax(0, 1fr); align-content: center; row-gap: 3px; }
+.st-fp-row-stack .st-fp-rwords { grid-column: 1 / -1; }
+.st-fp-at { color: var(--st-muted); font-size: 13px; line-height: 1.25; }
+.st-fp-name { white-space: nowrap; color: var(--st-fg); }
+.st-fp-sic { width: 20px; height: 20px; background: var(--st-fp-t); -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
 .st-fp-sgo { align-self: end; justify-self: stretch; display: flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 46px; margin: 14px 18px 18px; padding: 12px 20px; border-radius: 10px; font-weight: 600; line-height: 1.25; text-align: center; }
+  height: var(--st-fp-go-h); margin: 14px 18px 18px; padding: 0 20px; border-radius: 10px; font-weight: 600; line-height: 1.25; text-align: center; }
 .st-fp-arrow { flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
-@media (max-width: 900px) { .st-fp-stories, .st-fp-stories.st-fp-n2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: var(--st-4); }
-  .st-fp-story { grid-template-rows: auto; grid-row: auto; } }
+/* side by side only from 1000 px wide; below that the cards stack, each with the same set heights (owner, 22 Dec 2026) */
+@media (max-width: 999px) { .st-fp-stories, .st-fp-stories.st-fp-n2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: var(--st-4); }
+  /* the same tracks; the card's border takes 1 px of the first and last, as it does in the shared rows */
+  .st-fp-story { grid-template-rows: calc(var(--st-fp-art-h) - 1px) var(--st-fp-body-h) var(--st-fp-rows-h) calc(var(--st-fp-foot-h) - 1px);
+    grid-row: auto; } }
 
 .st-fp-sic-rocket { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c3 2 4.5 5 4.5 9l-2 4h-5l-2-4C7.5 8 9 5 12 3z'/%3E%3Ccircle cx='12' cy='9.5' r='1.6'/%3E%3Cpath d='M9.5 16l-2 4M14.5 16l2 4M12 17v4'/%3E%3C/svg%3E"); }
 .st-fp-sic-down, .st-fp-tic-reentries { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7c5-3 11-2 15 3'/%3E%3Cpath d='M19 10l-1 7'/%3E%3Cpath d='M15.5 14.5L18 17l2.5-2.5'/%3E%3Cpath d='M3 21h18'/%3E%3C/svg%3E"); }
@@ -254,8 +270,8 @@
 .st-fp-tense-orbit { --st-fp-t: var(--st-ok); }
 .st-fp-art-passes { background-image: url("/static/home/passes.svg"); }
 .st-fp-art-moves { background-image: url("/static/home/moves.svg"); }
-/* two small figures a card, every one the same size (owner, 22 Dec 2026: "make sure the stats cards have consistent
-   height and width"): one column of an equal two-column grid, and the row stretched to the tallest across the cards
-   (the cards share rows through the subgrid above) */
-.st-ev-cards .st-fp-smalls { grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: stretch; }
-.st-ev-cards .st-fp-small { min-height: 100%; }
+/* the front page's rows and set heights (owner's pick B, 22 Dec 2026): two rows a card in the standard three-slot block,
+   so the buttons line up with the front page's; the sentence keeps three lines (the Orbit changes sentence takes three
+   on a phone), and an object's name in the Re-entries sentence never breaks */
+.st-ev-cards { --st-fp-say-h: 66px; }
+.st-ev-cards .st-fp-say strong { white-space: nowrap; }

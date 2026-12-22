@@ -8,8 +8,8 @@ The home page: the front-page refresh (owner's pick B · Balanced with the split
   objects the tracker opens with, where they are now (static/viewer/home_globe.js, loaded by assets/14_home.js). On a
   phone the globe sits on top, smaller.
 - "The story in numbers": three picture cards, History, Now and Next (app/core/home_now.py story), each a drawn
-  picture, its tense, one big figure, one sentence, up to three small linked figures and one button. A card, sentence
-  or small figure the data can't give is left out.
+  picture, its tense, one big figure, one sentence, up to three small linked figures (full-width rows) and one
+  button, every block a set height. A card, sentence or small figure the data can't give is left out.
 - Then the sources and credits line.
 No figure on this page is typed in.
 """
@@ -112,22 +112,25 @@ def _say(parts):
     return html.P([html.Strong(p[0]) if isinstance(p, tuple) else p for p in parts], className="st-fp-say")
 
 
-def small_figure(c, i, f, prefix="home-story"):
-    """One small figure: icon, figure, words. An object's name never breaks (owner, 22 Dec 2026: not "STARLINK-" /
-    "4548"): it stays on one line, cut with an ellipsis and given whole as a tooltip only if it can't fit. With fewer
-    than three small figures, one carrying a name takes the free columns (the whole row when it is alone)."""
-    words = [f["words"], " ", html.Span(f["name"], className="st-fp-name", title=f["name"])] if f.get("name") else f["words"]
-    n = len(c["small"])
-    wide = f" st-fp-span{3 if n == 1 else 2}" if f.get("name") and n < 3 else ""
-    return html.A([_icon(f["icon"]), html.B(f["figure"]), html.Span(words)], href=f["href"],
-                  className="st-fp-small" + wide, id=f"{prefix}-{c['key']}-{i}")
+def figure_row(c, i, f, prefix="home-story"):
+    """One small figure as a full-width row (owner's pick B, 22 Dec 2026): icon, figure, words, every row the same
+    height. A stacked row (the Next card's countdown) has its time beside the figure and its words under them, across
+    the whole row. An object's name is never broken or cut (owner, 22 Dec 2026: not "STARLINK-" / "4548"): it is one
+    unbreakable piece, and when it can't fit beside "next down:" the words wrap at the space before it."""
+    words = [f["words"], " ", html.Span(f["name"], className="st-fp-name")] if f.get("name") else f["words"]
+    at = [html.Span(f["at"], className="st-fp-at")] if f.get("at") else []
+    return html.A([_icon(f["icon"]), html.B(f["figure"]), *at, html.Span(words, className="st-fp-rwords")],
+                  href=f["href"], className="st-fp-row st-fp-row-stack" if f.get("stack") else "st-fp-row",
+                  id=f"{prefix}-{c['key']}-{i}")
 
 
 def story_card(c, prefix="home-story"):
     """One W1 picture card: the drawn picture with the tense on it, the big figure and its label (a link to the card's
-    page), one sentence, up to three small figures (each a link) and the button (to c["go_href"] when the card has
-    one, else the card's page). No card carries a data icon until the data workbench exists (owner, 20 Dec 2026).
-    The Events page (app/layouts/layout_events.py) draws its cards with this too, under its own id prefix."""
+    page), one sentence, up to three small figures as rows (each a link) and the button (to c["go_href"] when the card
+    has one, else the card's page). Every block has a set height, the same in every card at every width, so the cards
+    are one height and their parts line up (owner, 22 Dec 2026: "set heights for types of content"). No card carries a
+    data icon until the data workbench exists (owner, 20 Dec 2026). The Events page (app/layouts/layout_events.py)
+    draws its cards with this too, under its own id prefix."""
     return html.Article([
         # the picture (static/home/: drawn in the token colours; Now's is the home page's own globe); no data in it
         html.Div([html.Span(className="st-fp-art-globe"), html.Span(className="st-fp-art-rings")] if c["art"] == "orbit"
@@ -139,8 +142,8 @@ def story_card(c, prefix="home-story"):
                    href=c["href"], className="st-fp-shead", id=f"{prefix}-{c['key']}-figure"),
             _say(c["say"]) if c.get("say") else None,
         ], className="st-fp-sbody"),
-        html.Div([small_figure(c, i, f, prefix) for i, f in enumerate(c["small"])],
-                 className="st-fp-smalls"),   # kept when empty: the cards share rows
+        # always three row slots tall, however many rows the data gives, so the buttons line up (owner, 22 Dec 2026)
+        html.Div([figure_row(c, i, f, prefix) for i, f in enumerate(c["small"])], className="st-fp-rows"),
         # the button spans the card, its label then an arrow (owner's final mock, 22 Dec 2026)
         html.A([c["go"], html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})], href=c.get("go_href", c["href"]),
                className="btn btn-primary st-fp-sgo", id=f"{prefix}-{c['key']}-go"),

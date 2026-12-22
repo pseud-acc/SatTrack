@@ -8,9 +8,13 @@
 - At 1366, 390 and 360 px: no sideways scrolling; the globe spans the window behind the hero's text and, once the
   opening ends, the Earth sits clear of the text (beside it on desktop, above it on a phone).
 - "The story in numbers" at 1280 and 390 px: History, Now and Next in that order; no sideways scrolling; no text
-  overlapping other text or leaving its card; on a laptop the cards share rows (figures, small figures and buttons
-  line up) and each small figure stacks its icon above its number; each button opens its page (every other link in
-  the cards: test_production_controls.py).
+  overlapping other text or leaving its card; on a laptop the cards share rows (figures, rows and buttons line up)
+  and each small figure is a full-width row, its icon beside its number; each button opens its page (every other link
+  in the cards: test_production_controls.py).
+- The cards' set heights (owner, 22 Dec 2026): on the sample, the sample without close passes and the worst case
+  (conftest.py worst_case_url) at every width from 1440 to 320 px, every card is one height, each block (picture,
+  figure, sentence, rows, button) is the same height in every card and lines up when side by side, every row is one
+  height, and no text comes within 10 px of its row's or card's edge or is cut.
 Runs headless (conftest), offline, with no browser errors.
 """
 import gzip
@@ -300,8 +304,8 @@ TEXT_BOXES = """(cardSel) => {
     const out = [];
     for (const card of document.querySelectorAll(cardSel)) {
         const c = card.getBoundingClientRect();
-        const boxes = [...card.querySelectorAll('.st-fp-tense, .st-fp-sbig, .st-fp-slabel, .st-fp-say, .st-fp-small b, '
-                                              + '.st-fp-small > span:last-child, .st-fp-sgo')]
+        const boxes = [...card.querySelectorAll('.st-fp-tense, .st-fp-sbig, .st-fp-slabel, .st-fp-say, .st-fp-row b, '
+                                              + '.st-fp-at, .st-fp-rwords, .st-fp-sgo')]
             .filter(e => e.offsetParent !== null)
             .map(e => { const r = e.getBoundingClientRect();
                         return {cls: e.className || e.tagName, l: r.left, t: r.top, r: r.right, b: r.bottom,
@@ -360,15 +364,15 @@ def test_the_story_cards_in_order_without_overlap_or_sideways_scroll(browser, ba
         assert not any(n["cut"] for n in names), names                 # the sample's names fit whole
         geo = pg.evaluate("""() => [...document.querySelectorAll('#home-story article')].map(a => {
             const top = (s) => { const e = a.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; };
-            const small = a.querySelector('.st-fp-small');
-            const ic = small && small.querySelector('.st-fp-sic').getBoundingClientRect();
-            const b = small && small.querySelector('b').getBoundingClientRect();
-            return {left: Math.round(a.getBoundingClientRect().left), figure: top('.st-fp-sbig'), smalls: top('.st-fp-smalls'),
-                    go: top('.st-fp-sgo'), stacked: small ? ic.bottom <= b.top + 0.5 : null,
+            const beside = [...a.querySelectorAll('.st-fp-row')].map(r => {
+                const ic = r.querySelector('.st-fp-sic').getBoundingClientRect(), b = r.querySelector('b').getBoundingClientRect();
+                return ic.right <= b.left && ic.bottom > b.top && ic.top < b.bottom; });
+            return {left: Math.round(a.getBoundingClientRect().left), figure: top('.st-fp-sbig'), smalls: top('.st-fp-rows'),
+                    go: top('.st-fp-sgo'), beside,
                     goInset: (() => { const c = a.getBoundingClientRect(), g = a.querySelector('.st-fp-sgo').getBoundingClientRect();
                                       return [g.left - c.left, c.right - g.right]; })()}; })""")
-        # each small figure stacks its icon above its number, at every width (owner's final mock, 22 Dec 2026)
-        assert all(g["stacked"] for g in geo if g["stacked"] is not None), geo
+        # each small figure is a row, its icon beside its number, at every width (owner's pick B, 22 Dec 2026)
+        assert all(g["beside"] and all(g["beside"]) for g in geo), geo
         # each card's button spans the card, 18 px in from its sides
         assert all(abs(g["goInset"][0] - 18) <= 1 and abs(g["goInset"][1] - 18) <= 1 for g in geo), geo
         if phone:
@@ -454,48 +458,121 @@ def test_button_text_keeps_clear_of_the_border(browser, base_url, width, height)
         context.close()
 
 
-# Every small-figure tile keeps its figure and words inside its border (owner, 22 Dec 2026, from a phone: "04:31 UTC"
-# ran past the tile's edge and "STARLINK-4548" broke at the hyphen): the text's own box is at least 10 px inside the
-# tile's border on every side, the figure on one line, an object's name unbroken. Checked with the Next card holding
-# two small figures (the sample) and one (the sample without close passes), where the next-down tile takes the free
-# columns.
-TILE_TEXT = """() => [...document.querySelectorAll('#home-story .st-fp-small')].map(a => {
-    const o = a.getBoundingClientRect(), cs = getComputedStyle(a), bw = (k) => parseFloat(cs['border' + k + 'Width']);
-    const kids = [...a.querySelectorAll('b, span')].filter(e => !e.classList.contains('st-fp-sic'));
-    const rects = kids.flatMap(e => { const r = document.createRange(); r.selectNodeContents(e);
-                                      return [...r.getClientRects()].filter(x => x.width && x.height); });
-    const b = a.querySelector('b'), name = a.querySelector('.st-fp-name');
-    return {id: a.id, width: o.width, cols: cs.gridColumnEnd,
-            left: Math.min(...rects.map(x => x.left)) - (o.left + bw('Left')),
-            right: (o.right - bw('Right')) - Math.max(...rects.map(x => x.right)),
-            top: Math.min(...rects.map(x => x.top)) - (o.top + bw('Top')),
-            bottom: (o.bottom - bw('Bottom')) - Math.max(...rects.map(x => x.bottom)),
-            figureLines: b.getClientRects().length, figureCut: b.scrollWidth > b.clientWidth + 1,
-            nameLines: name ? name.getClientRects().length : null, nameCut: name ? name.scrollWidth > name.clientWidth + 1 : null};
-})"""
+# The cards' set heights and the rows' clearances (owner, 22 Dec 2026: "standardise the height/width of cards + height
+# at which the pills/buttons inside start or end", and text running past a tile is "an unacceptable design bug").
+# CARDS measures each card: its box, each block's top and height (picture, tense pill, big figure and label, the
+# sentence's slot, the rows, the button), whether the figure or sentence overflows its slot, each row's height and how
+# close its text comes to its edges (its own box, a Range over its text, against the row's outer edge), and the same
+# for all the card's text against the card.
+CARDS = """() => {
+    const textRects = (root) => [...root.querySelectorAll('b, span, strong, p, a')]
+        .filter(e => !/st-fp-(sic|tic|arrow|art)/.test(e.className) && e.offsetParent !== null)
+        .flatMap(e => { const r = document.createRange(); r.selectNodeContents(e);
+                        return [...r.getClientRects()].filter(x => x.width && x.height); });
+    const clearance = (box) => { const o = box.getBoundingClientRect(), rs = textRects(box);
+        return Math.min(Math.min(...rs.map(x => x.left)) - o.left, o.right - Math.max(...rs.map(x => x.right)),
+                        Math.min(...rs.map(x => x.top)) - o.top, o.bottom - Math.max(...rs.map(x => x.bottom))); };
+    const lines = (e) => { const r = document.createRange(); r.selectNodeContents(e);
+        return new Set([...r.getClientRects()].filter(x => x.width).map(x => Math.round(x.top))).size; };
+    return {scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            cards: [...document.querySelectorAll('#home-story article')].map(a => {
+        const c = a.getBoundingClientRect(), q = (s) => a.querySelector(s), box = (e) => e.getBoundingClientRect();
+        const body = box(q('.st-fp-sbody')), head = q('.st-fp-shead'), say = q('.st-fp-say');
+        const block = (e) => ({top: box(e).top - c.top, height: box(e).height});
+        return {id: a.id, left: c.left, top: c.top, width: c.width, height: c.height, clear: clearance(a),
+                blocks: {art: block(q('.st-fp-art')), pill: block(q('.st-fp-tense')), head: block(head),
+                         say: {top: box(head).bottom + parseFloat(getComputedStyle(q('.st-fp-sbody')).rowGap) - c.top,
+                               height: body.bottom - box(head).bottom - parseFloat(getComputedStyle(q('.st-fp-sbody')).rowGap)},
+                         rows: block(q('.st-fp-rows')), go: block(q('.st-fp-sgo'))},
+                headOver: head.scrollHeight > head.clientHeight + 1,
+                sayOver: say ? say.scrollHeight > say.clientHeight + 1 || box(say).bottom > body.bottom + 0.5 : false,
+                rows: [...a.querySelectorAll('.st-fp-row')].map(r => { const b = r.querySelector('b'), n = r.querySelector('.st-fp-name');
+                    return {id: r.id, height: box(r).height, width: box(r).width, clear: clearance(r), text: r.innerText,
+                            figureLines: lines(b), cut: [...r.querySelectorAll('b, span')].some(e => e.scrollWidth > e.clientWidth + 1
+                                                                                         && getComputedStyle(e).overflow !== 'visible'),
+                            nameLines: n ? n.getClientRects().length : null, name: n ? n.textContent : null}; })}; })};
+}"""
+
+WIDTHS = [1440, 1280, 1024, 1000, 999, 901, 768, 390, 360, 320]
+BLOCKS = ("art", "pill", "head", "say", "rows", "go")
 
 
-@pytest.mark.parametrize("server,next_tiles", [("base_url", 2), ("no_close_passes_url", 1)])
-@pytest.mark.parametrize("width,height", [(1280, 800), (768, 1024), (390, 844), (360, 780)])
-def test_small_figures_stay_inside_their_tiles(request, browser, server, next_tiles, width, height):
+def check_cards(m, width, rows_in_next):
+    """The set-height checks on one CARDS measurement (see above)."""
+    cards = m["cards"]
+    assert [c["id"] for c in cards] == STORY, cards
+    assert m["scroll"] <= 1, (width, "sideways scroll")
+    side = width >= 1000                                               # side by side only from 1000 px (owner)
+    assert len({round(c["left"]) for c in cards}) == (3 if side else 1), (width, [c["left"] for c in cards])
+    # one width and one height for every card
+    assert max(c["width"] for c in cards) - min(c["width"] for c in cards) <= 1, (width, [c["width"] for c in cards])
+    assert max(c["height"] for c in cards) - min(c["height"] for c in cards) <= 1, (width, [c["height"] for c in cards])
+    for k in BLOCKS:
+        tops, heights = [c["blocks"][k]["top"] for c in cards], [c["blocks"][k]["height"] for c in cards]
+        assert max(heights) - min(heights) <= 1, (width, k, heights)       # each block one height in every card
+        assert max(tops) - min(tops) <= 1, (width, k, tops)                # at the same place in every card
+        if side:
+            page_tops = [c["top"] + c["blocks"][k]["top"] for c in cards]
+            assert max(page_tops) - min(page_tops) <= 1, (width, k, page_tops)   # level across the cards
+    rows = [r for c in cards for r in c["rows"]]
+    assert len([r for r in rows if r["id"].startswith("home-story-next-")]) == rows_in_next, rows
+    assert max(r["height"] for r in rows) - min(r["height"] for r in rows) <= 1, (width, [r["height"] for r in rows])
+    for c in cards:
+        assert not c["headOver"] and not c["sayOver"], (width, c["id"], "a block's text overflows its set height")
+        assert c["clear"] >= 9.5, (width, c["id"], c["clear"])
+        for r in c["rows"]:
+            assert r["clear"] >= 9.5, (width, r)                           # text 10 px clear of the row's edges
+            assert abs(r["width"] - c["rows"][0]["width"]) <= 1, (width, r)  # full-width rows
+            assert r["figureLines"] == 1 and not r["cut"], (width, r)
+            assert r["nameLines"] in (None, 1), (width, r)                 # a name never breaks
+    return cards
+
+
+@pytest.mark.parametrize("server,rows_in_next", [("base_url", 3), ("no_close_passes_url", 1)])
+def test_the_cards_keep_their_set_heights_at_every_width(request, browser, server, rows_in_next):
     url = request.getfixturevalue(server)
-    phone = width < 500
-    context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
+    context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
     try:
         pg = context.new_page()
         pg.goto(url + "/", wait_until="domcontentloaded")
         expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
-        tiles = pg.evaluate(TILE_TEXT)
-        nxt = [t for t in tiles if t["id"].startswith("home-story-next-")]
-        assert len(nxt) == next_tiles, nxt
-        for t in tiles:
-            assert min(t["left"], t["right"], t["top"], t["bottom"]) >= 9.5, (width, t)
-            assert t["figureLines"] == 1 and not t["figureCut"], (width, t)
-            assert t["nameLines"] in (None, 1) and not t["nameCut"], (width, t)
-        # the next-down tile takes the free columns: two of three beside the closest pass, the whole row alone
-        down = next(t for t in nxt if t["id"] == "home-story-next-0")
-        third = max(t["width"] for t in tiles if t["id"].startswith("home-story-now-"))
-        assert down["width"] >= (1.9 if next_tiles == 2 else 2.9) * third, (width, down, third)
+        heights = set()
+        for width in WIDTHS:
+            pg.set_viewport_size({"width": width, "height": 900})
+            pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
+            cards = check_cards(pg.evaluate(CARDS), width, rows_in_next)
+            heights.add(round(cards[0]["height"]))
+        # the set heights hold at every width: the cards are the same height on a phone as on a laptop
+        assert max(heights) - min(heights) <= 1, heights
+    finally:
+        context.close()
+
+
+def test_the_worst_case_fits_at_every_width(browser, worst_case_url):
+    """The worst case (conftest.py write_worst_case_data): a 24-character name with no space to break on, "in 59 min",
+    six-digit figures and "12.3 km", at every width: the name whole on one line, every row's text 10 px clear of its
+    edges, the cards one height with their blocks level."""
+    from conftest import WORST_NAME
+    context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
+    try:
+        pg = context.new_page()
+        pg.goto(worst_case_url + "/", wait_until="domcontentloaded")
+        expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
+        pg.evaluate("document.fonts.ready")
+        heights = set()
+        for width in WIDTHS:
+            pg.set_viewport_size({"width": width, "height": 900})
+            pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
+            cards = check_cards(pg.evaluate(CARDS), width, 3)
+            heights.add(round(cards[0]["height"]))
+            rows = {r["id"]: r for c in cards for r in c["rows"]}
+            down = rows["home-story-next-0"]
+            assert down["name"] == WORST_NAME and down["nameLines"] == 1, (width, down)
+            assert down["text"].split("\n")[0].startswith("in 59 min"), (width, down)
+            assert rows["home-story-next-1"]["text"].startswith("12.3 km"), (width, rows["home-story-next-1"])
+            assert [rows[f"home-story-{k}-0"]["text"].split("\n")[0] for k in ("history", "now")] == ["100,000"] * 2, rows
+            assert len([r for r in rows if r.startswith("home-story-now-")]) == 3, rows
+        assert max(heights) - min(heights) <= 1, heights
     finally:
         context.close()

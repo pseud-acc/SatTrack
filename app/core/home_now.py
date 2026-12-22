@@ -159,6 +159,21 @@ def _when(t, at):
     return f"{t.day} {MON[t.month - 1]}, {hm} UTC"
 
 
+def countdown(t, at):
+    """How long until `t` (not before `at`), as the Next card's countdown row says it: under an hour in minutes
+    ("in 40 min", at least 1 and at most 59), under 48 hours in hours ("in 5 h", 1 to 47), else in days ("in 2 days",
+    at least 2). Each rounds to the nearest unit and is held inside its band, so a boundary never reads "in 60 min" or
+    "in 48 h". None for a time already past: a forecast already due is never counted down."""
+    s = (t - at).total_seconds()
+    if s < 0:
+        return None
+    if s < 3600:
+        return f"in {min(59, max(1, round(s / 60)))} min"
+    if s < 48 * 3600:
+        return f"in {min(47, max(1, round(s / 3600)))} h"
+    return f"in {max(2, round(s / 86400))} days"
+
+
 def _dist(km):
     return f"{round(km * 1000):,} m" if km < 1 else f"{km:.1f} km"
 
@@ -223,10 +238,14 @@ def next_card(data, at):
     ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
     km, end = cp.get("threshold_km"), cp.get("window_end")
     small = []
-    # the first forecast still in the future: soon() is soonest first, and one whose time has passed is not "next"
+    # the first forecast still in the future: soon() is soonest first, and one whose time has passed is not "next".
+    # Its row counts down to it, with its UTC time beside the countdown and the object underneath (a stacked row:
+    # owner's pick B, 22 Dec 2026). The time sits on the countdown's line because a 24-character name and its time
+    # can't share one line of the narrowest card (188 + 69 px of text in a 224 px row)
     nxt = next((o for o in soon if o["last"]["due"] >= at), None)
     if nxt:
-        small.append({"icon": "clock", "figure": _when(nxt["last"]["due"], at), "words": "next down:", "name": nxt["name"],
+        small.append({"icon": "clock", "figure": countdown(nxt["last"]["due"], at), "at": _when(nxt["last"]["due"], at),
+                      "words": "next down:", "name": nxt["name"], "stack": True,
                       "href": "/events/reentries/soon"})
     misses = [m for m in ahead if m is not None]
     if misses:
@@ -237,8 +256,15 @@ def next_card(data, at):
     span = f"in the next {left} hour{'s' if left != 1 else ''}" if left else "in SatTrack's latest screen"
     within = f"within {_km(km)}" if km else "close"
     if soon:
-        say = ["And ", (f"{len(ahead):,} pair{'s' if len(ahead) != 1 else ''}", True),
-               f" pass{'es' if len(ahead) == 1 else ''} {within} of each other {span}."] if ahead else None
+        # the pairs still to come as a row ("1,113 pairs within 1 km, next 22 h"); the card's sentence no longer says
+        # it (it would say the same twice) and gives the forecasts due within a day instead
+        if ahead:
+            small.append({"icon": "cross", "figure": _n(len(ahead)),
+                          "words": f"pair{'s' if len(ahead) != 1 else ''} {within}" + (f", next {left} h" if left else ""),
+                          "href": "/events/close-passes"})
+        day_ = sum(1 for o in soon if at <= o["last"]["due"] < at + timedelta(hours=24))
+        say = ([(_n(day_), True), f" of them {'is' if day_ == 1 else 'are'} due in the next 24 hours."] if day_
+               else [("None", True), " of them is due in the next 24 hours."])
         return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(soon)),
                 "label": ("object" if len(soon) == 1 else "objects") + " forecast to come down soon",
                 "say": say, "small": small, "href": "/events/reentries/soon",
@@ -246,6 +272,7 @@ def next_card(data, at):
                 # big figure still opens the "Soon" list it counts
                 "go": "See all events", "go_href": "/events", "sources": ["Space-Track"]}
     if ahead:
+        # the pairs are the big figure here, so they get no row of their own
         return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(ahead)),
                 "label": f"pair{'s' if len(ahead) != 1 else ''} pass{'es' if len(ahead) == 1 else ''} {within} of each "
                          f"other {span}", "say": None, "small": small,

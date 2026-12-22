@@ -67,7 +67,8 @@ Events now has its own page, at /events, with one card for each kind of event.
   gives the pairs still to pass within the cut-off in SatTrack's latest screen, the closest of them, the screened
   window and the cut-off. Orbit changes gives this week's orbit changes and the satellites that moved, with links to
   its two tabs. Every figure is worked out from the data; a card whose page or data is missing is left out, and with
-  none the page says so. On a laptop every small figure on the page is the same size.
+  none the page says so. Its small figures are full-width rows, and the cards have the front page's set
+  heights, so they are one height and their parts line up.
 - The Events menu starts with "All events", which opens the page; the page is in the sitemap.
 
 ### Changed
@@ -84,9 +85,16 @@ Under the front page's globe, three cards now tell the story in numbers: History
 - "The story in numbers": three picture cards in story order. History (slate) gives every object catalogued since
   1957 and how many have come back down, from GCAT's whole catalogue. Now (green) gives the objects in orbit today,
   the working satellites, the debris and Starlink's share. Next (amber) gives the objects forecast to come down soon,
-  the next one due and the close passes still to come. Each card has one big figure, one sentence, up to three small
-  figures that link to their pages, and one button. Every figure is worked out from the data; anything the data
-  can't give is left out rather than typed in. The heading names the sources the cards draw on.
+  a countdown to the next one due ("in 40 min", with its time in UTC and the object underneath), how many are due in
+  the next 24 hours, the closest pass still to come and how many pairs pass close. Each card has one big figure, one
+  sentence, up to three small figures as full-width rows that link to their pages, and one button. Every figure is
+  worked out from the data; anything the data can't give is left out rather than typed in. The heading names the
+  sources the cards draw on.
+- The cards are all the same size, and each kind of content (picture, big figure, sentence, rows, button) has a set
+  height, so the parts line up across the cards side by side and the cards are the same height when stacked. A card
+  with fewer rows keeps the space, so the buttons still line up. The cards sit side by side from 1000 px wide and
+  stack below that. Text keeps well clear of the rows' edges at every width, and an object's name is never broken
+  or cut, even the longest names Space-Track gives.
 
 ### Changed
 
