@@ -137,11 +137,11 @@ def html_unescape(s):
     return html.unescape(s)
 
 
-def test_the_view_credits_gcat_and_links_only_inside_explore(client):
+def test_the_view_credits_gcat_and_links_only_to_the_events_page(client):
     text = fragment(client)
     assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in text
     view = text[:text.index('<section class="x-pagefaq"')] if 'x-pagefaq' in text else text   # the page's own questions follow
-    assert re.findall(r'href="([^"]+)"', view) == ["/explore"]
+    assert re.findall(r'href="([^"]+)"', view) == ["/events"]   # the crumbs: the view lives at /events/reentries (D-115)
 
 
 def test_without_the_summary_there_is_no_view_and_no_menu_entry():

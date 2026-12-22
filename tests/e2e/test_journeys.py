@@ -74,7 +74,9 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
         page.locator("#nav-explore").click()
         page.locator(f"#nav-explore-{key}").click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
-        expect(page.locator("#nav-explore .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
+        # Re-entries in numbers is listed under Explore but lives at /events/reentries: Events is lit there (D-115)
+        lit = "#nav-events" if key == "reentries" else "#nav-explore"
+        expect(page.locator(f"{lit} .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
     expect(page.locator(".x-card")).to_have_count(9)                      # with Re-entries (D-075)
     page.locator("#nav-home").click()
     home_globe_ready(page)

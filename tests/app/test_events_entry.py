@@ -110,7 +110,8 @@ def test_each_card_is_a_story_card_with_its_pill_picture_figure_two_tiles_and_on
     p = page(callbacks, "/events")
     assert cards(p) == ["events-card-reentries", "events-card-close", "events-card-orbit"]
     assert "st-fp-n3" in by_id(p, "events-cards")["props"]["className"]
-    for key, pill, art, go, href in (("reentries", "Re-entries", "reentry", "See re-entries", "/events/reentries"),
+    # Re-entries opens Coming down soon, not the numbers page (owner, 22 Dec 2026; D-115)
+    for key, pill, art, go, href in (("reentries", "Re-entries", "reentry", "See what's coming down", "/events/reentries/soon"),
                                      ("close", "Close passes", "passes", "See close passes", "/events/close-passes"),
                                      ("orbit", "Orbit changes", "moves", "See orbit changes", "/events/orbit-changes")):
         c = by_id(p, f"events-card-{key}")
@@ -142,7 +143,8 @@ def test_re_entries_reads_the_forecasts_and_gcats_history(callbacks, soon, histo
     assert [text(n) for n in walk(say) if n.get("type") == "Strong"] == [first["object_name"]]
     year = at.year - 1
     assert smalls(c) == [
-        (f"{int(history.sum()):,}", f"objects have come back down since {int(history.index.min())}", "/events/reentries"),
+        (f"{int(history.sum()):,}", f"objects have come back down since {int(history.index.min())}",
+         "/events/reentries/history"),   # Re-entered objects (D-115)
         (f"{int(history[year]):,}", f"came down in {year}", "/events/reentries")]
 
 
@@ -338,3 +340,15 @@ def test_the_sitemap_lists_the_events_page(client):
 
 def test_events_page_answers_200(client):
     assert client.get("/events").status_code == 200
+
+
+def test_re_entries_opens_the_dated_pages_not_the_numbers_page(callbacks):
+    """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the button and the big
+    figure open Coming down soon, the since-1957 row Re-entered objects, and only the last-year row the numbers page."""
+    c = by_id(page(callbacks, "/events"), "events-card-reentries")
+    go = by_id(c, "events-card-reentries-go")
+    assert prose(go) == "See what's coming down" and go["props"]["href"] == "/events/reentries/soon"
+    assert by_id(c, "events-card-reentries-figure")["props"]["href"] == "/events/reentries/soon"
+    rows = smalls(c)
+    assert rows[0][1].startswith("objects have come back down since") and rows[0][2] == "/events/reentries/history"
+    assert rows[1][1].startswith("came down in") and rows[1][2] == "/events/reentries"
