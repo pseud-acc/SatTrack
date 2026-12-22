@@ -207,7 +207,7 @@ def test_history_reads_the_lifecycle_summary(callbacks, lifecycle):
     assert "Half of them have already come back down." in words
     assert smalls(c) == [(f"{lifecycle['payloads']:,}", "payloads launched", "/explore/launches"),
                          (f"{lifecycle['came_down']:,}", "back down to Earth", "/events/reentries/history"),
-                         (f"{round(100 * lifecycle['starlink'])}%", "Starlink share, all time", "/explore/constellations")]
+                         (f"{round(100 * lifecycle['starlink'])}%", "of all satellites were Starlinks", "/explore/constellations")]
     go = by_id(c, "home-story-history-go")
     assert text(go) == "See the whole story" and go["props"]["href"] == "/explore"
 

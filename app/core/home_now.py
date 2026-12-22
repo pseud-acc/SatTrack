@@ -177,7 +177,7 @@ def history_card(data):
                       "href": "/events/reentries/history"})
     if h.get("starlink_share"):
         small.append({"icon": "starlink", "figure": f"{round(100 * h['starlink_share'])}%",
-                      "words": "Starlink share, all time", "href": "/explore/constellations"})
+                      "words": "of all satellites were Starlinks", "href": "/explore/constellations"})   # payloads (type P) since 1957
     words = one_in(h["came_down"] / h["catalogued"]) if h.get("came_down") else None
     return {"key": "history", "tense": "History", "when": f"since {h['first_year']}" if h.get("first_year") else None,
             "art": "launch", "figure": _n(h["catalogued"]), "label": "objects catalogued since Sputnik 1",
