@@ -69,7 +69,11 @@ def fragment(client, view):
 
 
 def hrefs(text):
-    return [html.unescape(h) for h in re.findall(r'href="([^"]*)"', text)]
+    """Every link's address. An SVG <use href="#..."> is a drawing reusing an outline in the page, not a link; it must
+    name an element the fragment holds."""
+    for ref in re.findall(r'<use href="#([^"]+)"', text):
+        assert f'id="{ref}"' in text, ref
+    return [html.unescape(h) for h in re.findall(r'<(?!use\b)[a-z]+\b[^>]*?\shref="([^"]*)"', text)]
 
 
 def visible(text):
@@ -533,6 +537,230 @@ def test_the_data_button_is_switched_on_in_one_place(monkeypatch):
     assert "databtn" not in explore_ui.page("junk", {}, "J", "J", "F", "", "<p>now</p>")   # no target, no button
 
 
+# ---- Countries, the Now tab (D-109: four maps, owners not on the map, what each owner has) ---------------------------
+
+KIND_LABELS = {"w": "working satellites", "i": "inactive satellites", "r": "rocket bodies", "d": "debris"}
+# the shorter names the page shows for some owners, written out here (presentation only)
+SHOWN_AS = {"Russian Federation": "Russia", "European Space Agency": "ESA",
+            "International Telecommunications Satellite Organization (Intelsat)": "Intelsat",
+            "European Telecommunications Satellite Organization (Eutelsat)": "Eutelsat",
+            "International Maritime Satellite Organization (Inmarsat)": "Inmarsat",
+            "Orbital Telecommunications Satellite (Globalstar)": "Globalstar",
+            "Société Européenne Des Satellites": "SES"}
+
+
+def shown(owner):
+    return SHOWN_AS.get(owner, owner)
+
+
+def owner_counts(objects, kinds):
+    """Objects per owner and kind, plain pandas."""
+    table = pd.crosstab(objects["owner_country"], kinds).reindex(columns=list("wird"), fill_value=0)
+    table["t"] = table.sum(axis=1)
+    return table
+
+
+def test_countries_draws_four_maps_one_per_kind(client, objects, kinds):
+    text = fragment(client, "countries")
+    table = owner_counts(objects, kinds)
+    by_shown = {shown(o): row for o, row in table.iterrows()}
+    for k in "wird":
+        card = re.search(rf'<div class="x-mm" id="kmap-{k}">(.*?)</p></div>', text).group(1)
+        head = visible(re.search(r'<div class="x-mmh">(.*?)</div>', card).group(1))
+        assert head == f"{KIND_LABELS[k].capitalize()} {int((kinds == k).sum()):,}", k
+        # every shaded country carries its own figure, and shading grows with it (log scale, largest = 1)
+        shaded = [(html.unescape(t), float(o)) for o, t in
+                  re.findall(rf'<use href="#cm-\d+" class="x-cm x-{k}" fill-opacity="([0-9.]+)" data-tip="([^"]*)"/>', card)]
+        assert shaded, k
+        figures = []
+        for tip, opacity in shaded:
+            name, figure = tip.split("|")
+            assert figure == f"{int(by_shown[name][k]):,} {KIND_LABELS[k]}", (k, tip)
+            figures.append((int(by_shown[name][k]), opacity))
+        figures.sort()
+        assert figures[-1][1] == 1.0 and all(a[1] <= b[1] for a, b in zip(figures, figures[1:])), k
+        assert all(0.16 <= o <= 1 for _, o in figures)
+        # the top three owners of this kind, whether on the map or not
+        top = table[table[k] > 0].sort_values([k, "t"], ascending=False).head(3)
+        under = visible(re.search(r'<p class="x-mmc">(.*)$', card, re.S).group(1))
+        assert under == " · ".join(f"{shown(o)} {int(v):,}" for o, v in top[k].items()), k
+    assert text.count('class="x-map x-kmap"') == 4
+    # the outlines are drawn once and reused: one land path for the four maps
+    assert text.count('id="cm-land"') == 1 and text.count('<use href="#cm-land"') == 4
+
+
+def test_owners_without_a_country_are_listed_once_under_the_maps(client, objects, kinds):
+    text = fragment(client, "countries")
+    off = visible(re.search(r'<p class="x-offlist">(.*?)</p>', text).group(1))
+    table = owner_counts(objects, kinds)
+    assert off.startswith("Not on the map USSR ")
+    assert f"USSR {int(table.loc['USSR', 't']):,}" in off and f"ESA {int(table.loc['European Space Agency', 't']):,}" in off
+    assert "United States" not in off and "China" not in off   # on the map
+    assert text.count("Not on the map") == 1
+    assert 'class="x-chip"' not in text   # plain text, not boxed tiles
+
+
+def test_what_each_owner_has_shows_the_top_ten_then_all(client, objects, kinds):
+    text = fragment(client, "countries")
+    panel = text.split('id="countries-owners"')[1]
+    table = owner_counts(objects, kinds).sort_values("t", ascending=False)
+    top, rest = panel.split('<details class="x-showall" id="owners-all">')
+    rows = re.findall(r'<a class="x-sqrow" href="([^"]*)" data-tip="([^"]*)"><span class="x-sq-name">([^<]*)</span>'
+                      r'<span class="x-sq-sq">(.*?)</span><span class="x-sq-num">([^<]*)</span>', top)
+    assert len(rows) == 10
+    totals = [int(r[4].replace(",", "")) for r in rows]
+    assert totals == [int(v) for v in table["t"].head(10)]
+    for href, tip, name, squares, _ in rows:
+        owner = parse_qs(urlsplit(html.unescape(href)).query)["owner"][0]
+        row = table.loc[owner]
+        assert name == html.escape(shown(owner))
+        for k in "wird":   # one square per 100 objects; a kind the owner has shows at least one
+            assert squares.count(f'class="x-sq x-{k}"') == (max(1, round(row[k] / 100)) if row[k] else 0), (owner, k)
+        assert html.unescape(tip).split("|")[1:] == [f"{int(row[k]):,} {KIND_LABELS[k]}" for k in "wird"] + [f"{int(row['t']):,} in all"]
+    assert f"Show all {len(table)} owners" in rest
+    assert rest.split("</summary>")[1].count('class="x-sqrow"') == len(table) - 10
+    assert 'class="x-legend"' in panel.split("</h2>")[1].split("x-sqrows")[0]   # the legend sits in the panel head
+
+
+def test_countries_drops_the_shaded_map_owner_tiles_and_treemap(client):
+    text = fragment(client, "countries")
+    assert "x-tree" not in text and 'class="x-land x-b' not in text and "x-stats" not in text
+    assert "x-astable" not in text   # "Show all" replaces "View as a table"
+
+
+def test_map_finding_on_hand_values():
+    from app.core.explore_countries import map_finding
+    rows = [{"name": "United States", "w": 750, "d": 300, "t": 1500}, {"name": "China", "w": 100, "d": 400, "t": 600},
+            {"name": "Russian Federation", "w": 50, "d": 200, "t": 300}, {"name": "USSR", "w": 0, "d": 100, "t": 200}]
+    assert (map_finding(rows, {"w": 1000, "d": 1000}) ==
+            "The United States owns 3 in 4 working satellites; China, the United States and Russia own 9 in 10 pieces of debris")
+    alone = [{"name": "United States", "w": 40, "d": 20, "t": 100}, {"name": "Japan", "w": 60, "d": 0, "t": 60}]
+    assert map_finding(alone, {"w": 100, "d": 25}) == "Japan owns 3 in 5 working satellites; the United States owns 4 in 5 pieces of debris"
+    assert map_finding(alone[:1], {"w": 40, "d": 30}) == "The United States owns 100% of working satellites; it also owns 2 in 3 pieces of debris"
+
+
+def test_countries_titles_state_the_samples_figures(client, objects, kinds):
+    text = fragment(client, "countries")
+    table = owner_counts(objects, kinds)
+    title = visible(re.search(r'id="countries-maps"><div class="x-phead"><h2>(.*?)</h2>', text).group(1))
+    lead = table["w"].idxmax()
+    assert title.startswith(f"The {shown(lead)} owns " if lead == "United States" else f"{shown(lead)} owns ")
+    sub = visible(re.search(r'<p class="x-finding"[^>]*>.*?<em>(.*?)</em>', text).group(1))
+    top = table["t"].idxmax()
+    assert f"{round(100 * table.loc[top, 'w'] / (kinds == 'w').sum())}% of working satellites" in sub
+    debris = table["d"].idxmax()
+    assert f"the most debris: {int(table.loc[debris, 'd']):,} pieces." in sub
+
+
+# ---- Orbits, the Now tab (D-109: today's drawing with coloured numbers, the altitude chart, grouped bars) -------------
+
+def test_orbits_grouped_bars_count_each_kind_in_each_band(client, objects, kinds):
+    text = fragment(client, "orbits")
+    table = pd.crosstab(objects["orbit_class"], kinds).reindex(index=ORBIT_CLASSES, columns=list("wird"), fill_value=0)
+    rows = re.findall(r'<a class="x-grow" id="band-([A-Z]+)" href="([^"]*)" data-tip="([^"]*)">(.*?)</a>', text)
+    assert [r[0] for r in rows] == ORBIT_CLASSES
+    peak = int(table.values.max())
+    for code, href, tip, body in rows:
+        assert parse_qs(urlsplit(html.unescape(href)).query) == {"orbit": [code], "status": ["All"], "types": ["all"]}
+        counts = table.loc[code]
+        assert visible(body).startswith(f"{ORBIT_NAMES[code]} {int(counts.sum()):,} objects")
+        bars = re.findall(r'<i class="x-gb x-([wird])" style="width:([0-9.]+)%"></i><span class="x-gv">([0-9,]+)</span>', body)
+        assert [b[0] for b in bars] == list("wird")
+        for k, width, label in bars:   # one linear scale for every bar
+            assert label == f"{int(counts[k]):,}"
+            assert abs(float(width) - max(100 * counts[k] / peak, 0.3)) < 0.01, (code, k)
+        assert html.unescape(tip).split("|") == [ORBIT_NAMES[code]] + [f"{int(counts[k]):,} {KIND_LABELS[k]}" for k in "wird"] + [f"{int(counts.sum()):,} in all"]
+
+
+def test_orbits_bands_finding_matches_the_sample(client, objects, kinds):
+    junk = (kinds != "w").groupby(objects["orbit_class"]).sum()
+    working = (kinds == "w").groupby(objects["orbit_class"]).sum()
+    phrase = {"LEO": "low orbit", "MEO": "medium Earth orbit", "GSO": "the geosynchronous orbits",
+              "GEO": "the geostationary ring", "VHEO": "very high orbits"}
+    held = [phrase[c] for c in ORBIT_CLASSES if c in working and working[c] >= junk.get(c, 0)]
+    assert 0 < len(held) < 5   # the sample has both kinds of band
+    want = "Outside " + (held[0] if len(held) == 1 else ", ".join(held[:-1]) + " and " + held[-1]) + ", junk outnumbers working satellites"
+    text = fragment(client, "orbits")
+    assert f'id="orbits-bands"><div class="x-phead"><h2>{want}</h2>' in text
+
+
+def test_orbits_findings_on_hand_values():
+    from app.core.explore_orbits import altitude_finding, bands_finding, drawing_finding, nice_step
+    band = lambda w, junk: {"w": w, "i": junk, "r": 0, "d": 0, "t": w + junk}
+    oc = {"LEO": band(900, 800), "MEO": band(10, 50), "GSO": band(5, 50), "GEO": band(400, 10), "VHEO": band(1, 9)}
+    assert bands_finding(oc) == "Outside low orbit and the geostationary ring, junk outnumbers working satellites"
+    assert bands_finding({k: band(0, 5) for k in oc}) == "Junk outnumbers working satellites in every orbit band"
+    assert bands_finding({k: band(5, 1) for k in oc}) == "Working satellites outnumber junk in every orbit band"
+    assert drawing_finding(oc, 1000) == "Low Earth orbit is a thin shell, but it holds almost every working satellite"
+    assert drawing_finding(oc, 1500) == "Low Earth orbit is a thin shell, but it holds most working satellites"
+    alt = {"lo": 150.0, "hi": 60000.0, "bins": [0] * 12 + [100] + [0] * 51}
+    assert altitude_finding(dict(alt, peak_constellation={"name": "Starlink", "n": 90})) == "Starlink's shells are the busiest place in space"
+    assert altitude_finding(dict(alt, peak_constellation={"name": "Starlink", "n": 40})).startswith("The busiest altitude is ")
+    assert altitude_finding(dict(alt, peak_constellation={"name": "OneWeb", "n": 60})).startswith("OneWeb, at ")
+    assert [nice_step(v) for v in (9789, 80, 1, 0, 450)] == [2000, 20, 1, 1, 100]
+
+
+def test_the_busiest_altitude_names_its_largest_constellation(agg, objects, kinds, details):
+    """The peak altitude bin and its most common constellation, counted with plain pandas and the bin rule written out
+    (64 bins, log-spaced from 150 to 60,000 km, mean of apoapsis and periapsis)."""
+    import math
+    w = objects[kinds == "w"][["satcat_id", "satellite_constellation_name"]].merge(details[["satcat_id", "apoapsis", "periapsis"]], on="satcat_id")
+    w = w.dropna(subset=["apoapsis", "periapsis"])
+    mean = (w["apoapsis"] + w["periapsis"]) / 2
+    w = w[(mean >= 150) & (mean < 60000)]
+    b = ((mean[w.index] / 150).map(math.log) / math.log(400) * 64).astype(int)
+    peak = b.value_counts()
+    peak = peak[peak == peak.max()].index.min()
+    names = w.loc[b == peak, "satellite_constellation_name"].dropna().value_counts()
+    got = agg["alt"]["peak_constellation"]
+    if names.empty:
+        assert got is None
+    else:
+        assert got["n"] == int(names.max()) and got["name"] == sorted(names[names == names.max()].index)[0]
+
+
+def test_orbits_altitude_chart_has_even_ticks_above_every_bar(client, agg):
+    text = fragment(client, "orbits")
+    for svg in re.findall(r'<svg class="x-chart x-altc x-(?:wide|narrow)".*?</svg>', text, re.S):
+        ticks = [int(v.replace(",", "")) for v in re.findall(r'<text class="x-tick" x="[0-9.]+" y="[0-9.]+" text-anchor="end">([0-9,]+)</text>', svg)]
+        steps = {b - a for a, b in zip(ticks, ticks[1:])}
+        assert ticks[0] == 0 and len(steps) == 1 and ticks[-1] >= max(agg["alt"]["bins"])
+        assert str(next(iter(steps)))[0] in "125"
+        for note in ("Starlink shells", "OneWeb", "Navigation", "Geostationary"):
+            assert f">{note}</text>" in svg
+        assert svg.count('class="x-hit"') == 64   # hover on every bin
+        assert 'class="x-fgrid"' in svg
+
+
+def test_orbits_drawing_keeps_its_colours_and_clears_the_arc(client, objects, kinds):
+    import math
+    from _support import REPO_ROOT
+    text = fragment(client, "orbits")
+    working = (kinds == "w").groupby(objects["orbit_class"]).sum()
+    css = (REPO_ROOT / "assets/08_explore_countries_orbits.css").read_text(encoding="utf-8")
+    for band in ("leo", "meo", "geo"):   # each number in its band's colour, as the band's label
+        assert f".x-frame .x-onum.x-{band} {{ fill: var(--{band}); }}" in css
+    for svg in re.findall(r'<svg class="x-chart x-orbit x-(?:wide|narrow)".*?</svg>', text, re.S):
+        nums = dict((b, int(v.replace(",", ""))) for b, v in re.findall(r'<text class="x-onum x-(leo|meo|geo)"[^>]*>([0-9,]+)</text>', svg))
+        assert nums == {"leo": working.get("LEO", 0), "meo": working.get("MEO", 0), "geo": working.get("GEO", 0) + working.get("GSO", 0)}
+        ring = re.search(r'<circle class="x-ring" cx="0" cy="([0-9.]+)" r="([0-9.]+)"/>', svg)
+        cy, r = float(ring.group(1)), float(ring.group(2))
+        right = re.findall(r'<text class="x-o(?:lab|sub|num)[^"]*" x="([0-9.]+)" y="([0-9.]+)" text-anchor="end">', svg)
+        assert len(right) == 4
+        for x, y in right:   # at least 10 units short of the arc, from the line's cap height to below its baseline
+            for edge in (float(y) - 12, float(y) + 4):
+                assert float(x) <= math.sqrt(r * r - (edge - cy) ** 2) - 10, (x, y)
+        for cls in ("x-band x-meo", "x-band x-leo", "x-earth", "x-ring", "x-pin"):   # today's drawing, its classes and colours
+            assert f'class="{cls}"' in svg
+
+
+def test_orbits_altitudes_read_as_whole_kilometres(client):
+    text = fragment(client, "orbits")
+    tips = re.findall(r'class="x-hit"[^>]*data-tip="([^"]*)"', text)
+    assert tips and all(re.fullmatch(r"[0-9,]+ to [0-9,]+ km\|[0-9,]+ working satellites", t) for t in tips)
+    assert not re.search(r"\d\.0 km", visible(text))
+
+
 # ---- Space junk and Operators, Now (D-109) --------------------------------------------------------------------------
 
 def rows_of(text, pid):
@@ -627,3 +855,10 @@ def test_operators_page_strip_field_and_list(client, objects, kinds, details):
         count = int(html.unescape(tip).split("|")[1].split(" ")[0].replace(",", ""))
         assert dots.count("<i ") == max(1, round(count / 10))
     assert len(re.findall(r'class="x-ol-name"', text)) == min(12, len(ranked))
+
+
+def test_orbits_head_gives_the_figures_without_repeating_the_finding(client, objects, kinds):
+    """Owner, 22 Dec 2026: the sub-line is the figures only."""
+    sub = visible(re.search(r'<p class="x-finding"[^>]*>.*?<em>(.*?)</em>', fragment(client, "orbits")).group(1))
+    leo = int(((kinds == "w") & (objects["orbit_class"] == "LEO")).sum())
+    assert sub == f"{leo:,} of {int((kinds == 'w').sum()):,} working satellites."
