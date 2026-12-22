@@ -305,7 +305,6 @@ def test_opening_a_history_lands_on_it(page, orbit_url, recent, width):
     expect(page.locator(".x-oc-card .x-oc-shells")).to_be_visible()
     assert page.evaluate(LABELS_CLEAR, ".x-oc-card .x-oc-shells") == []
     assert not page.errors, page.errors
-    seen = len(page.errors)
     page.locator(f'.x-oc-card a[href="/events/orbit-history/{first["satcat_id"]}"]').click()
     page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {first['satcat_id']}", timeout=TIMEOUT)
     expect(page.locator(".x-oc-hhead h2")).to_be_in_viewport()
@@ -317,9 +316,9 @@ def test_opening_a_history_lands_on_it(page, orbit_url, recent, width):
         chips.nth(i).click()
         page.wait_for_function(f"() => window.sattrackOrbitChanges.selected === {cid}", timeout=TIMEOUT)
         expect(page.locator(".x-oc-hhead h2, .x-oc-empty").first).to_be_in_viewport(timeout=TIMEOUT)
-    # leaving the globe page cancels its unfinished globe requests (tiles, workers, sky); anything else is a real error
-    errs = page.errors[:seen] + [e for e in page.errors[seen:] if not (e.startswith("request failed:") and ("/static/vendor/" in e or "/static/sky/" in e))]
-    assert not errs, errs
+    # leaving the globe page cancels its unfinished globe requests (tiles, workers, sky): conftest.watch_requests skips
+    # those cancellations; anything else is a real error
+    assert not page.errors, page.errors
 
 
 def test_browse_more_opens_the_short_lists(page, orbit_url, recent):
@@ -394,7 +393,6 @@ def test_height_charts_say_km_and_full_years(page, orbit_url, recent):
     assert conf.startswith("How sure: for satellites ") and "LEO" not in conf and " band " not in conf, conf
     # the Orbit history tab's charts too, on every span
     assert not page.errors, page.errors
-    seen = len(page.errors)
     sid = recent["records"][0]["satcat_id"]
     page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
     page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
@@ -403,9 +401,9 @@ def test_height_charts_say_km_and_full_years(page, orbit_url, recent):
         ticks = page.evaluate(TICKS, ".x-oc-hchart")
         assert [t for t in ticks if t.endswith(" km")], (s, ticks)
         assert all(t.endswith(" km") or re.fullmatch(r"(\d{4}|[A-Z][a-z]{2} \d{4})", t) for t in ticks), (s, ticks)
-    # leaving the globe page cancels its unfinished globe requests; anything else is a real error
-    errs = [e for e in page.errors[seen:] if not (e.startswith("request failed:") and ("/static/vendor/" in e or "/static/sky/" in e))]
-    assert not errs, errs
+    # leaving the globe page cancels its unfinished globe requests: conftest.watch_requests skips those; anything else
+    # is a real error
+    assert not page.errors, page.errors
 
 
 # Owner, 19 Dec 2026: the title sits just above the plot; the line stays between the bottom and top ticks and inside
@@ -442,7 +440,6 @@ def test_height_charts_fit_their_data_and_label_the_biggest_change(page, orbit_u
     plot_top = facts[0]["svgTop"] + facts[0]["top"] * facts[0]["scale"]
     assert plot_top - (title["y"] + title["height"]) < 16, (title, plot_top)   # the title sits just above the plot
     assert not page.errors, page.errors
-    seen = len(page.errors)
     for sid in sample_ids():
         page.goto(orbit_url + f"/events/orbit-history/{sid}", wait_until="domcontentloaded")
         page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
@@ -453,8 +450,7 @@ def test_height_charts_fit_their_data_and_label_the_biggest_change(page, orbit_u
                 head = page.locator(".x-oc-hsec-chart .x-oc-hsh").bounding_box()
                 f = page.evaluate(CHART_FACTS, ".x-oc-hchart svg")[0]
                 assert f["svgTop"] + f["top"] * f["scale"] - (head["y"] + head["height"]) < 24, (sid, s)
-    errs = [e for e in page.errors[seen:] if not (e.startswith("request failed:") and ("/static/vendor/" in e or "/static/sky/" in e))]
-    assert not errs, errs
+    assert not page.errors, page.errors
 
 
 # ---- gradual climbs and descents (owner's pick, design round 3 "E", 19 Dec 2026; D-107) ------------------------------
