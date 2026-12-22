@@ -53,6 +53,8 @@
 .x-frame .x-ot-tip b { display: block; font-size: var(--st-fs-sm); margin-bottom: 2px; }
 .x-frame .x-ot-tr { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
 .x-frame .x-ot-ttot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.x-frame .x-ot-tnote { margin-top: 4px; color: var(--muted); max-width: 240px; }
+.x-frame .x-ot-onote { margin: 8px 0 0; }
 
 /* the key under the chart: name, count, share */
 .x-frame .x-ot-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); flex: none; }

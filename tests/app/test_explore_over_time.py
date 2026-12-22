@@ -250,13 +250,20 @@ def launches(doc):
     return ot.build(ot.index(doc), ot.LAUNCHES)
 
 
+def latest_six(table):
+    """By rocket (owner, 22 Dec 2026): today's six largest, no decade-leader exception."""
+    last = table.columns[-1]
+    return sorted((g for g in table.index if table.loc[g, last] > 0), key=lambda g: (-table.loc[g, last], g))[:6]
+
+
 @pytest.mark.parametrize("j, breakdown", [(0, "launch_site_country"), (1, "launch_vehicle_brand")])
 def test_launches_each_chip_names_its_own_six_and_counts_every_year(frame, launches, j, breakdown):
-    """Each chip splits by its own breakdown (country launched from; rocket), so each picks its own six by the rule;
-    the totals are the dataset's own 'all' launches, and All others is the rest."""
+    """Each chip splits by its own breakdown (country launched from; rocket), so each picks its own six: by country
+    with the decade-leader rule, by rocket today's six largest; the totals are the dataset's own 'all' launches, and
+    All others is the rest."""
     table, total = wide(frame, LAUNCHES, breakdown), totals(frame, LAUNCHES)
     m = launches["measures"][j]
-    assert m["groups"] == expected_groups(table)
+    assert m["groups"] == (expected_groups(table) if j == 0 else latest_six(table))
     assert m["labels"] == [SHORT.get(g, g) for g in m["groups"]]
     for k, g in enumerate(m["groups"]):
         assert m["series"][k] == [int(v) for v in table.loc[g]], g
@@ -273,7 +280,8 @@ def test_launches_names_from_the_sample(launches):
     assert launches["groups"] == by_country["groups"]   # the page's own groups are its first chip's
     assert {"United States", "China", "Russian Federation", "Kazakhstan"} <= set(by_country["groups"])
     assert "Russia" in by_country["labels"] and "Russian Federation" not in by_country["labels"]
-    assert {"Falcon", "Chang Zheng", "Soyuz"} <= set(by_rocket["groups"])
+    assert {"Falcon", "Chang Zheng", "Soyuz", "Electron"} <= set(by_rocket["groups"])
+    assert not {"Kosmos", "Molniya", "Voskhod"} & set(by_rocket["groups"])   # past leaders: in All others, listed
     assert not set(by_country["groups"]) & set(by_rocket["groups"])
 
 
@@ -370,3 +378,51 @@ def test_a_measure_on_the_page_s_breakdown_shares_its_groups(built):
     up, launched = built["measures"]
     assert up["groups"] == launched["groups"] == built["groups"]
     assert up["labels"] == launched["labels"] == built["labels"]
+
+
+def test_launches_by_rocket_lists_the_past_leaders_inside_all_others(frame, launches):
+    """The rockets in All others that once made the most launches in a year, each with its years (runs worked out here
+    with pandas), as the note under the key; and per year the year's leader when it is in All others, for the card."""
+    m = launches["measures"][1]
+    table = wide(frame, LAUNCHES, "launch_vehicle_brand")
+    spans = {}
+    for g, a, b in runs(table):
+        if g not in m["groups"]:
+            spans.setdefault(g, []).append(str(a) if a == b else f"{a}–{b}")
+    assert {"Kosmos", "Voskhod", "Proton"} <= set(spans)
+    items = [f"{g} ({s[0] if len(s) == 1 else ', '.join(s[:-1]) + ' and ' + s[-1]})" for g, s in spans.items()]
+    assert m["note"] == (f"All others includes {len(spans)} rockets that once made the most launches in a year: "
+                         + ", ".join(items[:-1]) + " and " + items[-1] + ".")
+    for i, y in enumerate(table.columns):
+        col = table[y]
+        top = sorted(col[col == col.max()].index)[0] if col.max() > 0 else None
+        assert m["others_top"][i] == ([top, int(col[top])] if top is not None and top not in m["groups"] else None), y
+    assert m["others_top"][table.columns.get_loc(1970)] == ["Kosmos", int(table.loc["Kosmos", 1970])]
+    # by country, and on Countries, every yearly leader is named: no note, nothing for the card
+    assert launches["measures"][0]["note"] == "" and launches["measures"][0]["others_top"] is None
+
+
+def test_the_leader_title_names_a_past_leader_inside_all_others(doc, frame):
+    """The lead finding comes from every rocket, named or not: cut the sample at 1993 and Kosmos, in All others then,
+    is still the one that "made the most in 1976"."""
+    from app.core import explore_over_time as ot
+    cut = dict(doc, records=[r for r in doc["records"] if r["year"] <= 1993])
+    m = ot.build(ot.index(cut), ot.LAUNCHES)["measures"][1]
+    table = wide(frame[frame.year <= 1993], LAUNCHES, "launch_vehicle_brand")
+    (leader, since, _), (prev, a, b) = runs(table)[-1], runs(table)[-2]
+    assert prev == "Kosmos" and prev not in m["groups"]
+    assert m["title"] == (f"{leader} rockets have made the most launches every year since {since}; "
+                          f"{prev} rockets made the most {'in ' + str(a) if a == b else f'from {a} to {b}'}")
+
+
+def test_launches_pane_shows_the_note_and_the_card_figures(doc, launches):
+    from app.core import explore_over_time as ot
+    pane = ot.render(ot.LAUNCHES, launches, ot.index(doc))
+    note = launches["measures"][1]["note"]
+    assert f'<p class="cap ot-cap ot-onote" data-m="rocket" hidden>{html.escape(note)}</p>' in pane
+    assert 'ot-onote" data-m="country"' not in pane
+    payload = json.loads(html.unescape(re.search(r'data-ot="([^"]+)"', pane).group(1)))
+    assert payload["measures"][1]["others_top"] == launches["measures"][1]["others_top"]
+    assert payload["measures"][0]["others_top"] is None
+    countries = ot.render(ot.COUNTRIES, ot.build(ot.index(doc), ot.COUNTRIES), ot.index(doc))
+    assert "ot-onote" not in countries

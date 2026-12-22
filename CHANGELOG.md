@@ -65,7 +65,9 @@ Launches gets an Over time tab: how many rockets have gone to orbit each year si
   drawn the same way as the Countries tab. It shows each year's orbital launches from GCAT's launch log, split by the
   country the launch site lies in, so launches from Baikonur count under Kazakhstan and those from Plesetsk under
   Russia, before 1991 as well as after; launches from ships are "At sea". A second button splits the same launches by
-  rocket (Falcon, Chang Zheng, Soyuz and others), each with its own six names. The figures row counts the countries
+  rocket, naming today's six busiest (Falcon, Chang Zheng, Electron, Soyuz, Lijian, Ariane). Rockets that once made
+  the most launches in a year but are in "All others" now (Kosmos, Voskhod, Proton and others) are listed under the
+  key with their years, and the card for a year one of them led says so. The figures row counts the countries
   and territories that have hosted an orbital launch since 1957 and those that hosted one this year, and names the
   one whose share fell most ("Russia hosted 1 in 4 orbital launches since 1957, but 4% of those in 2026 so far").
 - Every title and figure is worked out from the data when the page is drawn ("The United States has hosted the most

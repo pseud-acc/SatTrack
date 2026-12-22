@@ -60,6 +60,9 @@ class Measure:
     grow_all_high: str = ""   # stock only: every group is at its highest now
     noun_now: str = "now"     # the strip's latest label for a level ("20,389 now")
     breakdown: str = ""       # the breakdown this chip splits by, when not the page's (its own named groups)
+    name_latest: bool = False # name the largest in the latest year only, without the decade-leader exception
+    others_note: str = ""     # "{count} {names}": the past yearly leaders left in All others, listed under the key and
+                              # named in the hover card (each with the years it led, from leader_runs)
 
 
 @dataclass(frozen=True)
@@ -119,13 +122,13 @@ def decade_ends(years: list[int]) -> list[int]:
     return [y for y in range(1960, years[-1] + 1, 10) if y in years] + ([years[-1]] if years[-1] % 10 else [])
 
 
-def pick_groups(groups: dict[str, list[int]], years: list[int], k: int = GROUPS) -> list[str]:
+def pick_groups(groups: dict[str, list[int]], years: list[int], k: int = GROUPS, decade_leaders: bool = True) -> list[str]:
     """The groups a page names: the k largest in the latest year, except that a group that led or came second at the
-    end of a decade (or in the latest year) takes the place of the smallest of them. Ordered largest first in the
-    latest year; ties by name. Deterministic."""
+    end of a decade (or in the latest year) takes the place of the smallest of them (unless decade_leaders is False).
+    Ordered largest first in the latest year; ties by name. Deterministic."""
     latest = lambda g: (-groups[g][-1], g)
     leaders = set()
-    for y in decade_ends(years):
+    for y in decade_ends(years) if decade_leaders else []:
         i = years.index(y)
         ranked = sorted((g for g in groups if groups[g][i] > 0), key=lambda g: (-groups[g][i], g))
         leaders.update(ranked[:2])
@@ -197,13 +200,14 @@ def build(idx: dict | None, spec: PageSpec) -> dict | None:
     first_groups, first_total = series(idx, first, first.breakdown or spec.breakdown)
     if not first_groups or not any(first_total):
         return None
-    picked = {first.breakdown or spec.breakdown: pick_groups(first_groups, years)}   # per breakdown, from its first measure
-    named = picked[first.breakdown or spec.breakdown]
+    rule = lambda m: (m.breakdown or spec.breakdown, m.name_latest)
+    picked = {rule(first): pick_groups(first_groups, years, decade_leaders=not first.name_latest)}   # from its first measure
+    named = picked[rule(first)]
     out = {"years": years, "part": part_year(idx), "groups": named, "labels": [spec.label(g) for g in named],
            "as_of": idx["as_of"].isoformat() if idx.get("as_of") else None, "measures": []}
     for m in spec.measures:
         groups, total = series(idx, m, m.breakdown or spec.breakdown)
-        named = picked.setdefault(m.breakdown or spec.breakdown, pick_groups(groups, years))
+        named = picked.setdefault(rule(m), pick_groups(groups, years, decade_leaders=not m.name_latest))
         rows = [groups.get(g, [0] * len(years)) for g in named]
         others = [max(0, t - sum(r[i] for r in rows)) for i, t in enumerate(total)]
         i0 = next((i for i, t in enumerate(total) if t > 0), 0)
@@ -213,8 +217,28 @@ def build(idx: dict | None, spec: PageSpec) -> dict | None:
             "series": rows + ([others] if any(others) else []), "others": any(others), "total": total, "i0": i0,
             "peak": {"year": years[peak], "count": total[peak]}, "latest": {"year": years[-1], "count": total[-1]},
             "title": lead_finding(spec, m, groups, years), "grow_title": grow_finding(spec, m, named, groups, years),
-            "all_groups": groups})
+            "all_groups": groups, **_past_leaders(spec, m, named, groups, years)})
     return out
+
+
+def _past_leaders(spec: PageSpec, m: Measure, named: list[str], groups: dict[str, list[int]], years: list[int]) -> dict:
+    """With m.others_note: the groups in All others that once had the most in a year, as a note ("Voskhod (1967–1969
+    and 1975)") and, per year, the year's leader when it is in All others ([name, count] or None) for the hover card."""
+    if not m.others_note:
+        return {"note": "", "others_top": None}
+    spans: dict[str, list[str]] = {}
+    for g, a, b in leader_runs(groups, years):
+        if g not in named:
+            spans.setdefault(g, []).append(str(a) if a == b else f"{a}–{b}")
+    top = []
+    for i in range(len(years)):
+        g = min((g for g in groups if groups[g][i] > 0), key=lambda g: (-groups[g][i], g), default=None)
+        top.append([spec.label(g), groups[g][i]] if g is not None and g not in named else None)
+    if not spans:
+        return {"note": "", "others_top": None}
+    names = ui.and_list([f"{spec.label(g)} ({ui.and_list(s)})" for g, s in spans.items()])
+    return {"note": ui.sentence(m.others_note.format(count=NUM_WORD.get(len(spans), str(len(spans))), names=names)) + ".",
+            "others_top": top}
 
 
 def share(part: int, whole: int) -> str:
@@ -227,7 +251,7 @@ def share(part: int, whole: int) -> str:
 # ---------------------------------------------------------------------------------------------------------- HTML
 def _payload(built: dict) -> str:
     """The figures the browser draws from (no all_groups: the drawing needs the named groups only)."""
-    keep = ("key", "chip", "unit", "total_label", "flow", "now", "series", "others", "total", "i0", "peak", "latest")
+    keep = ("key", "chip", "unit", "total_label", "flow", "now", "series", "others", "total", "i0", "peak", "latest", "others_top")
     return json.dumps({"years": built["years"], "part": built["part"], "labels": built["labels"] + [OTHERS],
                        "measures": [dict({k: m[k] for k in keep}, labels=m["labels"] + [OTHERS]) for m in built["measures"]]},
                       separators=(",", ":"))
@@ -288,7 +312,9 @@ def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
     caps = "".join(f'<p class="cap ot-cap" data-m="{m["key"]}"{hide(j)}>Each year’s share of {esc(m["unit"])}, {span}: '
                    f'the real figure for every year, joined by straight lines{esc(part_note)}. The strip underneath is the '
                    f'total. Point at or tap any year, or focus the chart and use the arrow keys.</p>' for j, m in enumerate(ms))
-    keys = "".join(f'<div class="ot-key" data-m="{m["key"]}"{hide(j)}>{_key(built, m, spec)}</div>' for j, m in enumerate(ms))
+    keys = "".join(f'<div class="ot-key" data-m="{m["key"]}"{hide(j)}>{_key(built, m, spec)}</div>'
+                   + (f'<p class="cap ot-cap ot-onote" data-m="{m["key"]}"{hide(j)}>{esc(m["note"])}</p>' if m.get("note") else "")
+                   for j, m in enumerate(ms))
     grow_t = "".join(f'<span data-m="{m["key"]}"{hide(j)}>{esc(m["grow_title"])}</span>' for j, m in enumerate(ms))
     grow_c = "".join(f'<p class="cap ot-cap" data-m="{m["key"]}"{hide(j)}>{esc(ui.sentence(m["unit"]))}, {span}, each on its own '
                      f'scale. Dashed lines mark each decade; point at or tap a chart for any year.</p>' for j, m in enumerate(ms))
@@ -404,7 +430,8 @@ LAUNCHES_BY_COUNTRY = Measure(
     grow_title="{who} hosted {n} launches in {year}, the most from any country in one year")
 LAUNCHES_BY_ROCKET = Measure(
     key="rocket", chip="By rocket", measure="orbital_launches", kinds=("orbital_launch",),
-    unit="orbital launches each year", total="Total launches", flow=True, breakdown="launch_vehicle_brand",
+    unit="orbital launches each year", total="Total launches", flow=True, breakdown="launch_vehicle_brand", name_latest=True,
+    others_note="All others includes {count} rockets that once made the most launches in a year: {names}",
     lead="{leader} rockets have made the most launches every year since {since}",
     lead_prev="{prev} rockets made the most {span}",
     lead_always="{leader} rockets have made the most launches every year since {since}",
@@ -439,10 +466,12 @@ LAUNCHES = PageSpec(
             "country its launch site lies in today, not the country or company that launched it: launches from Baikonur "
             "count under Kazakhstan and those from Plesetsk under Russia, before 1991 as well as after, and launches from "
             "Kourou under French Guiana. Launches from ships and sea platforms are At sea. By rocket counts a launch under "
-            "its rocket's name with variants and upper stages dropped, so Falcon covers Falcon 9 and Chang Zheng (Long "
-            "March) covers Chang Zheng 6A. The six named in each are the six with the most launches in the latest year, "
-            "except that one that had the most or second most at the end of any decade takes the place of the smallest; "
-            "every other, and launches with no site or rocket on record, are in All others."))
+            "its rocket's name with variants and upper stages dropped, so Falcon covers Falcon 9 and Chang Zheng "
+            "covers Chang Zheng 6A. The six named in each are the six with the most launches in the latest year, "
+            "except that, by country, one that had the most or second most at the end of any decade takes the place of the "
+            "smallest. By rocket names today's six largest only; the rockets in All others that once made the most "
+            "launches in a year are listed under the key, with their years, and the chart's card names the year's leader "
+            "when it is one of them. Every other, and launches with no site or rocket on record, are in All others."))
 
 
 def draw_launches(agg: dict) -> str:

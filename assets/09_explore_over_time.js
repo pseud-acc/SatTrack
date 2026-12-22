@@ -125,6 +125,12 @@
     var t = document.createElement("div"), ta = document.createElement("span"), tb = document.createElement("span");
     t.className = "x-ot-tr x-ot-ttot"; ta.textContent = m.total_label; tb.textContent = fmt(m.total[i]);
     t.appendChild(ta); t.appendChild(tb); tip.appendChild(t);
+    var top = m.others_top && m.others_top[i];   // the year's leader, when it is in All others
+    if (top) {
+      var note = document.createElement("div"); note.className = "x-ot-tnote";
+      note.textContent = "Most this year: " + top[0] + " (" + fmt(top[1]) + "), in All others";
+      tip.appendChild(note);
+    }
     tip.hidden = false;
     var wrap = svg.parentNode, px = gx * svg.getBoundingClientRect().width / f.W, w = tip.offsetWidth;
     tip.style.left = Math.max(0, px + 14 + w > wrap.clientWidth ? px - w - 14 : px + 14) + "px";

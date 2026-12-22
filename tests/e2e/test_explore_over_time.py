@@ -375,3 +375,30 @@ def test_launches_every_control_in_the_pane_does_something(pg, base_url):
     pg.locator("#pane-launches-over details.x-how summary").click()
     expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("not the country or company that launched it")
     assert pg.errors == []
+
+
+def test_launches_by_rocket_names_past_leaders_in_all_others(pg, base_url):
+    """Today's six rockets are named; the note under the key lists the past leaders inside All others, and the card for
+    a year they led says so (pointer, tap and the arrow keys alike)."""
+    open_launches(pg, base_url)
+    note = pg.locator('#pane-launches-over .x-ot-onote[data-m="rocket"]')
+    expect(note).to_be_hidden()
+    pg.locator("#ot-launches-rocket").click()
+    expect(note).to_be_visible()
+    expect(note).to_contain_text("All others includes")
+    expect(note).to_contain_text("Kosmos (")
+    by, tot = launch_counts("rocket")
+    point_at_year(pg, 1970)
+    top = max(sorted(by[1970]), key=lambda g: by[1970][g])
+    assert top == "Kosmos"
+    expect(pg.locator(".x-ot-tip .x-ot-tnote")).to_have_text(f"Most this year: Kosmos ({by[1970]['Kosmos']:,}), in All others")
+    head, rows = card_rows(pg)
+    assert "Kosmos" not in rows and len(rows) == 8   # six rockets, All others and the total
+    svg = pg.locator("svg.x-ot-svg")
+    svg.focus()
+    svg.press("End")
+    svg.press("ArrowLeft")
+    expect(pg.locator(".x-ot-tip .x-ot-tnote")).to_have_count(0)   # 2025: Falcon led, a named rocket
+    pg.locator("#ot-launches-country").click()
+    expect(note).to_be_hidden()
+    assert pg.errors == []
