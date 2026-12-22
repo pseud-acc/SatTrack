@@ -50,6 +50,18 @@ def orbit_url(tmp_path_factory, vendor_dir):
 
 
 @pytest.fixture(scope="session")
+def no_close_passes_url(tmp_path_factory, vendor_dir):
+    """The app on a copy of the sample without the close_passes dataset: the home page's Next card then has one small
+    figure (the next object down) instead of two, for the tile layout checks (tests/e2e/test_home.py)."""
+    import shutil
+    from _support import APP_DATA_DIR
+    data_dir = tmp_path_factory.mktemp("no-close-passes")
+    shutil.copytree(APP_DATA_DIR, data_dir, dirs_exist_ok=True, ignore=shutil.ignore_patterns("close_passes.json.*"))
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir))
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="session")
 def vendor_dir():
     """The real self-hosted Cesium and satellite.js, fetched and verified by vendor/fetch.py (D-014) into
     SATTRACK_VENDOR_DIR if set (e.g. outside a synced folder), else static/vendor. Downloads only when the folder

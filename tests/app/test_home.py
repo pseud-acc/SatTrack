@@ -163,14 +163,20 @@ def smalls(c):
     for a in walk(row):
         if a.get("type") == "A":
             kids = a["props"]["children"]
-            out.append((text(kids[1]), text(kids[2]), a["props"]["href"]))
+            out.append((text(kids[1]), prose(kids[2]), a["props"]["href"]))
     return out
 
 
 def test_three_cards_in_story_order_and_nothing_else_below_but_the_credits(callbacks):
     home = page(callbacks, "/")
     section = by_id(home, "home-story")
-    assert prose(section["props"]["children"][0]).startswith("The story in numbers Updated 15 Nov 2026")
+    # the stamp: the element sets' time (last_data_update.csv) and the publishers the shown cards draw on
+    import pandas as pd
+    from _support import APP_DATA_DIR
+    meta = pd.read_csv(APP_DATA_DIR / "last_data_update.csv")
+    t = datetime.strptime(meta.loc[meta["Source"] == "SpaceTrack_GP", "Last Update"].iloc[0], "%d/%m/%Y, %H:%M:%S")
+    assert prose(by_id(section, "home-story-stamp")) == (
+        f"Updated {t.day} {MON[t.month - 1]} {t.year}, {t:%H:%M} · Space-Track, GCAT, CelesTrak")
     cards = [n["props"]["id"] for n in walk(section) if n.get("type") == "Article"]
     assert cards == ["home-story-history", "home-story-now", "home-story-next"]
     # the page is the hero, the story and the credits: no "Explore by kind", "Four ways in" or audience bands
@@ -185,7 +191,9 @@ def test_each_card_has_its_tense_picture_one_big_figure_and_one_button(callbacks
     for key, tense, art in (("history", "History", "launch"), ("now", "Now", "orbit"), ("next", "Next", "reentry")):
         c = card(callbacks, key)
         assert f"st-fp-tense-{key}" in c["props"]["className"]
-        assert text(next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-tense")).startswith(tense)
+        pill = next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-tense")
+        assert prose(pill).startswith(tense)
+        assert pill["props"]["children"][0]["props"]["className"] == f"st-fp-tic st-fp-tic-{key}"   # the tense's icon
         pic = next(n for n in walk(c) if "st-fp-art " in (n.get("props", {}).get("className") or "") + " ")
         assert f"st-fp-art-{art}" in pic["props"]["className"] and pic["props"]["aria-hidden"] == "true"
         assert not re.search(r"\d", text(pic)), "the picture carries no data"
@@ -209,7 +217,7 @@ def test_history_reads_the_lifecycle_summary(callbacks, lifecycle):
                          (f"{lifecycle['came_down']:,}", "back down to Earth", "/events/reentries/history"),
                          (f"{round(100 * lifecycle['starlink'])}%", "of all satellites were Starlinks", "/explore/constellations")]
     go = by_id(c, "home-story-history-go")
-    assert text(go) == "See the whole story" and go["props"]["href"] == "/explore"
+    assert prose(go) == "See the whole story" and go["props"]["href"] == "/explore"
 
 
 def test_now_reads_the_objects_dataset(callbacks, objects, working):
@@ -224,7 +232,7 @@ def test_now_reads_the_objects_dataset(callbacks, objects, working):
     assert smalls(c) == [(f"{len(working):,}", "working satellites", "/sat_visualisation"),
                          (f"{debris:,}", "pieces of debris", "/explore/junk")]   # orbit changes: page off here
     go = by_id(c, "home-story-now-go")
-    assert text(go) == "Open the tracker" and go["props"]["href"] == "/sat_visualisation"
+    assert prose(go) == "Open the tracker" and go["props"]["href"] == "/sat_visualisation"
 
 
 def expected_when(t, at):
@@ -254,8 +262,13 @@ def test_next_reads_the_forecasts_and_the_close_passes(callbacks, soon, close_pa
          "/events/reentries/soon"),
         (f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km", "closest pass still to come",
          "/events/close-passes")]
+    # the object's name is one unbreakable piece with its whole name as a tooltip, and its tile takes the free column
+    name = next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-name")
+    assert text(name) == first["object_name"] and name["props"]["title"] == first["object_name"]
+    assert by_id(c, "home-story-next-0")["props"]["className"] == "st-fp-small st-fp-span2"
+    assert by_id(c, "home-story-next-1")["props"]["className"] == "st-fp-small"
     go = by_id(c, "home-story-next-go")
-    assert text(go) == "See what’s coming down" and go["props"]["href"] == "/events/reentries/soon"
+    assert prose(go) == "See what’s coming down" and go["props"]["href"] == "/events/reentries/soon"
 
 
 def test_without_history_summary_the_history_card_is_left_out(callbacks, monkeypatch):
@@ -266,6 +279,24 @@ def test_without_history_summary_the_history_card_is_left_out(callbacks, monkeyp
     assert [n["props"]["id"] for n in walk(by_id(home, "home-story")) if n.get("type") == "Article"] == [
         "home-story-now", "home-story-next"]
     assert "st-fp-n2" in by_id(home, "home-story")["props"]["children"][1]["props"]["className"]
+
+
+def test_the_stamp_names_only_the_publishers_of_the_cards_shown():
+    history = {"sources": ["GCAT"]}
+    now_bare = home_now.now_card({"home_figures": {"tracked": 3}, "summary": {}})
+    assert now_bare["sources"] == ["Space-Track"]                     # no working count, no Starlink sentence
+    assert home_now.sources([now_bare]) == ["Space-Track"]
+    assert home_now.sources([history]) == ["GCAT"]
+    assert home_now.sources([{"sources": ["CelesTrak", "GCAT"]}, now_bare]) == ["Space-Track", "GCAT", "CelesTrak"]
+    assert home_now.sources([]) == []
+
+
+def test_each_sentence_colours_its_key_phrase(callbacks):
+    """The comparison in each sentence is the bold part, drawn in the card's tense colour (.st-fp-say strong)."""
+    bold = {k: [text(n) for n in walk(card(callbacks, k)) if n.get("type") == "Strong"] for k in ("history", "now", "next")}
+    assert bold["history"] == ["come back down"]
+    assert re.fullmatch(r"1 in \d+", bold["now"][0]) and len(bold["now"]) == 1
+    assert re.fullmatch(r"[\d,]+ pairs?", bold["next"][0]) and len(bold["next"]) == 1
 
 
 def test_lifecycle_figures_from_a_missing_or_empty_dataset():
@@ -316,7 +347,7 @@ def test_next_down_is_the_first_forecast_still_in_the_future():
             forecast(3, "SOONER", AT + timedelta(hours=5), AT - timedelta(days=1))]
     c = home_now.next_card(next_data(rows), AT)
     assert c["figure"] == "3" and c["say"] is None                      # no close-pass dataset: no sentence
-    assert c["small"] == [{"icon": "clock", "figure": "17:00 UTC", "words": "next down: SOONER",
+    assert c["small"] == [{"icon": "clock", "figure": "17:00 UTC", "words": "next down:", "name": "SOONER",
                            "href": "/events/reentries/soon"}]
 
 

@@ -245,7 +245,7 @@ def test_reduced_motion_keeps_the_first_view_still(browser, base_url):
         context.close()
 
 
-@pytest.mark.parametrize("width,height", [(1366, 900), (1600, 900)])
+@pytest.mark.parametrize("width,height", [(768, 1024), (1024, 768), (1366, 900), (1600, 900)])
 def test_the_hero_text_keeps_clear_of_the_earth(browser, base_url, width, height):
     """Owner, 18 Dec 2026: the lede ran onto the globe at a laptop width. Once the opening ends, no part of the hero's
     text column (the union of its children's boxes) meets the Earth's projected disc."""
@@ -343,14 +343,33 @@ def test_the_story_cards_in_order_without_overlap_or_sideways_scroll(browser, ba
         assert pg.evaluate("[...document.querySelector('.st-fp').children].map(e => e.id)") == [
             "home-hero", "home-story", "home-sources"]
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        # "Jump to" in sentence case, like the rest of the site (owner's final mock, 22 Dec 2026)
+        assert pg.evaluate("getComputedStyle(document.querySelector('#home-quick-label')).textTransform") == "none"
+        # the story starts straight under the hero: no empty band between them
+        gap = pg.evaluate("""() => document.querySelector('#home-story').getBoundingClientRect().top
+                                   - document.querySelector('#home-hero').getBoundingClientRect().bottom""")
+        assert gap <= 40, gap
         assert overlaps(pg.evaluate(TEXT_BOXES, "#home-story article")) == []
+        # no object name breaks across lines (owner, 22 Dec 2026: not "STARLINK-" / "4548")
+        names = pg.evaluate("""() => [...document.querySelectorAll('#home-story .st-fp-name')].map(e => ({
+            text: e.textContent, rects: e.getClientRects().length, h: e.getBoundingClientRect().height,
+            line: parseFloat(getComputedStyle(e).lineHeight), cut: e.scrollWidth > e.clientWidth + 1}))""")
+        assert names, "the sample's Next card names the next object down"
+        assert all(n["rects"] == 1 and n["h"] <= 1.5 * n["line"] for n in names), names
+        assert not any(n["cut"] for n in names), names                 # the sample's names fit whole
         geo = pg.evaluate("""() => [...document.querySelectorAll('#home-story article')].map(a => {
             const top = (s) => { const e = a.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; };
             const small = a.querySelector('.st-fp-small');
             const ic = small && small.querySelector('.st-fp-sic').getBoundingClientRect();
             const b = small && small.querySelector('b').getBoundingClientRect();
             return {left: Math.round(a.getBoundingClientRect().left), figure: top('.st-fp-sbig'), smalls: top('.st-fp-smalls'),
-                    go: top('.st-fp-sgo'), stacked: small ? ic.bottom <= b.top + 0.5 : null}; })""")
+                    go: top('.st-fp-sgo'), stacked: small ? ic.bottom <= b.top + 0.5 : null,
+                    goInset: (() => { const c = a.getBoundingClientRect(), g = a.querySelector('.st-fp-sgo').getBoundingClientRect();
+                                      return [g.left - c.left, c.right - g.right]; })()}; })""")
+        # each small figure stacks its icon above its number, at every width (owner's final mock, 22 Dec 2026)
+        assert all(g["stacked"] for g in geo if g["stacked"] is not None), geo
+        # each card's button spans the card, 18 px in from its sides
+        assert all(abs(g["goInset"][0] - 18) <= 1 and abs(g["goInset"][1] - 18) <= 1 for g in geo), geo
         if phone:
             assert len({g["left"] for g in geo}) == 1, geo                    # one column
         else:
@@ -358,7 +377,6 @@ def test_the_story_cards_in_order_without_overlap_or_sideways_scroll(browser, ba
             assert len({g["left"] for g in geo}) == 3, geo
             for row in ("figure", "smalls", "go"):
                 assert len({g[row] for g in geo}) == 1, (row, geo)
-            assert all(g["stacked"] for g in geo if g["stacked"] is not None), geo   # icon above the number
         assert errors == []
     finally:
         context.close()
@@ -367,7 +385,14 @@ def test_the_story_cards_in_order_without_overlap_or_sideways_scroll(browser, ba
 def test_each_story_button_opens_its_page(page, base_url):
     for key, href in BUTTONS.items():
         page.goto(base_url + "/", wait_until="domcontentloaded")
-        globe_settled(page)   # leaving the home globe mid-request aborts it, which the page fixture counts
+        # leaving the home globe mid-request aborts it, which the page fixture counts: let the opening move (which
+        # loads finer imagery as it closes in) end, then wait for quiet
+        assert wait_globe(page)["error"] is None
+        for _ in range(100):
+            if page.evaluate("window.sattrackHomeGlobe.phase") == "turning":
+                break
+            page.wait_for_timeout(250)
+        globe_settled(page)
         page.locator(f"#home-story-{key}-go").click()
         expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
         if href == "/sat_visualisation":
@@ -388,3 +413,88 @@ def resources_quiet(page, quiet_ms=1500, timeout_s=60):
         if since >= quiet_ms:
             return
         page.wait_for_timeout(100)
+
+
+# Every button on the home page keeps its text well inside its border (owner, 22 Dec 2026: "Be careful with padding
+# with text in buttons. Make sure it doesn't go too close to borders."): the text's own box (a Range over the button's
+# contents) is at least 12 px inside the border on the left and right and 8 px at the top and bottom, and the hero's
+# two buttons are the same height.
+BUTTON_TEXT = """() => [...document.querySelectorAll('.st-fp .btn')].filter(b => b.offsetParent !== null).map(b => {
+    const r = document.createRange(); r.selectNodeContents(b);
+    const rects = [...r.getClientRects()].filter(x => x.width && x.height);
+    const t = {l: Math.min(...rects.map(x => x.left)), r: Math.max(...rects.map(x => x.right)),
+               t: Math.min(...rects.map(x => x.top)), b: Math.max(...rects.map(x => x.bottom))};
+    const o = b.getBoundingClientRect(), cs = getComputedStyle(b), bw = (k) => parseFloat(cs['border' + k + 'Width']);
+    return {id: b.id, left: t.l - (o.left + bw('Left')), right: (o.right - bw('Right')) - t.r,
+            top: t.t - (o.top + bw('Top')), bottom: (o.bottom - bw('Bottom')) - t.b, height: o.height,
+            lines: Math.round((t.b - t.t) / parseFloat(cs.lineHeight))};
+})"""
+
+
+@pytest.mark.parametrize("width,height", [(1280, 800), (768, 1024), (390, 844), (360, 780)])
+def test_button_text_keeps_clear_of_the_border(browser, base_url, width, height):
+    phone = width < 500
+    context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/", wait_until="domcontentloaded")
+        expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
+        pg.evaluate("document.fonts.ready")
+        buttons = pg.evaluate(BUTTON_TEXT)
+        ids = {b["id"] for b in buttons}
+        assert {"get-started-button", "home-events", "home-story-history-go", "home-story-now-go",
+                "home-story-next-go"} <= ids, ids
+        for b in buttons:
+            assert b["left"] >= 12 and b["right"] >= 12 and b["top"] >= 8 and b["bottom"] >= 8, (width, b)
+            assert b["lines"] == 1, (width, b)                                  # one line at these widths
+        hero = {b["id"]: b["height"] for b in buttons if b["id"] in ("get-started-button", "home-events")}
+        assert abs(hero["get-started-button"] - hero["home-events"]) <= 0.5, (width, hero)
+    finally:
+        context.close()
+
+
+# Every small-figure tile keeps its figure and words inside its border (owner, 22 Dec 2026, from a phone: "04:31 UTC"
+# ran past the tile's edge and "STARLINK-4548" broke at the hyphen): the text's own box is at least 10 px inside the
+# tile's border on every side, the figure on one line, an object's name unbroken. Checked with the Next card holding
+# two small figures (the sample) and one (the sample without close passes), where the next-down tile takes the free
+# columns.
+TILE_TEXT = """() => [...document.querySelectorAll('#home-story .st-fp-small')].map(a => {
+    const o = a.getBoundingClientRect(), cs = getComputedStyle(a), bw = (k) => parseFloat(cs['border' + k + 'Width']);
+    const kids = [...a.querySelectorAll('b, span')].filter(e => !e.classList.contains('st-fp-sic'));
+    const rects = kids.flatMap(e => { const r = document.createRange(); r.selectNodeContents(e);
+                                      return [...r.getClientRects()].filter(x => x.width && x.height); });
+    const b = a.querySelector('b'), name = a.querySelector('.st-fp-name');
+    return {id: a.id, width: o.width, cols: cs.gridColumnEnd,
+            left: Math.min(...rects.map(x => x.left)) - (o.left + bw('Left')),
+            right: (o.right - bw('Right')) - Math.max(...rects.map(x => x.right)),
+            top: Math.min(...rects.map(x => x.top)) - (o.top + bw('Top')),
+            bottom: (o.bottom - bw('Bottom')) - Math.max(...rects.map(x => x.bottom)),
+            figureLines: b.getClientRects().length, figureCut: b.scrollWidth > b.clientWidth + 1,
+            nameLines: name ? name.getClientRects().length : null, nameCut: name ? name.scrollWidth > name.clientWidth + 1 : null};
+})"""
+
+
+@pytest.mark.parametrize("server,next_tiles", [("base_url", 2), ("no_close_passes_url", 1)])
+@pytest.mark.parametrize("width,height", [(1280, 800), (768, 1024), (390, 844), (360, 780)])
+def test_small_figures_stay_inside_their_tiles(request, browser, server, next_tiles, width, height):
+    url = request.getfixturevalue(server)
+    phone = width < 500
+    context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
+    try:
+        pg = context.new_page()
+        pg.goto(url + "/", wait_until="domcontentloaded")
+        expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
+        pg.evaluate("document.fonts.ready")
+        tiles = pg.evaluate(TILE_TEXT)
+        nxt = [t for t in tiles if t["id"].startswith("home-story-next-")]
+        assert len(nxt) == next_tiles, nxt
+        for t in tiles:
+            assert min(t["left"], t["right"], t["top"], t["bottom"]) >= 9.5, (width, t)
+            assert t["figureLines"] == 1 and not t["figureCut"], (width, t)
+            assert t["nameLines"] in (None, 1) and not t["nameCut"], (width, t)
+        # the next-down tile takes the free columns: two of three beside the closest pass, the whole row alone
+        down = next(t for t in nxt if t["id"] == "home-story-next-0")
+        third = max(t["width"] for t in tiles if t["id"].startswith("home-story-now-"))
+        assert down["width"] >= (1.9 if next_tiles == 2 else 2.9) * third, (width, down, third)
+    finally:
+        context.close()

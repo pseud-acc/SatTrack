@@ -66,7 +66,15 @@ Under the front page's globe, three cards now tell the story in numbers: History
   the working satellites, the debris and Starlink's share. Next (amber) gives the objects forecast to come down soon,
   the next one due and the close passes still to come. Each card has one big figure, one sentence, up to three small
   figures that link to their pages, and one button. Every figure is worked out from the data; anything the data
-  can't give is left out rather than typed in.
+  can't give is left out rather than typed in. The heading names the sources the cards draw on.
+
+### Changed
+
+- The front page's opening section is shorter, so the cards start straight under it; on a phone the globe sits on
+  top, smaller, with the text below. Its words, search box, buttons and "Jump to" links are unchanged; "Jump to" is
+  now in sentence case.
+- Buttons keep their text well clear of their edges at every width; on narrow phones the two front-page buttons
+  stack, each the full width.
 
 ### Removed
 

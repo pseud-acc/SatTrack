@@ -112,6 +112,17 @@ def _say(parts):
     return html.P([html.Strong(p[0]) if isinstance(p, tuple) else p for p in parts], className="st-fp-say")
 
 
+def small_figure(c, i, f):
+    """One small figure: icon, figure, words. An object's name never breaks (owner, 22 Dec 2026: not "STARLINK-" /
+    "4548"): it stays on one line, cut with an ellipsis and given whole as a tooltip only if it can't fit. With fewer
+    than three small figures, one carrying a name takes the free columns (the whole row when it is alone)."""
+    words = [f["words"], " ", html.Span(f["name"], className="st-fp-name", title=f["name"])] if f.get("name") else f["words"]
+    n = len(c["small"])
+    wide = f" st-fp-span{3 if n == 1 else 2}" if f.get("name") and n < 3 else ""
+    return html.A([_icon(f["icon"]), html.B(f["figure"]), html.Span(words)], href=f["href"],
+                  className="st-fp-small" + wide, id=f"home-story-{c['key']}-{i}")
+
+
 def story_card(c):
     """One W1 picture card: the drawn picture with the tense on it, the big figure and its label (a link to the card's
     page), one sentence, up to three small figures (each a link) and the button. No card carries a data icon until
@@ -120,16 +131,18 @@ def story_card(c):
         # the picture (static/home/: drawn in the token colours; Now's is the home page's own globe); no data in it
         html.Div([html.Span(className="st-fp-art-globe"), html.Span(className="st-fp-art-rings")] if c["art"] == "orbit"
                  else None, className=f"st-fp-art st-fp-art-{c['art']}", **{"aria-hidden": "true"}),
-        html.P([c["tense"], html.Span(c["when"]) if c.get("when") else None], className="st-fp-tense"),
+        html.P([html.Span(className=f"st-fp-tic st-fp-tic-{c['key']}", **{"aria-hidden": "true"}), c["tense"],
+                html.Span(c["when"], className="st-fp-when") if c.get("when") else None], className="st-fp-tense"),
         html.Div([
             html.A([html.Span(c["figure"], className="st-fp-sbig"), html.Span(c["label"], className="st-fp-slabel")],
                    href=c["href"], className="st-fp-shead", id=f"home-story-{c['key']}-figure"),
             _say(c["say"]) if c.get("say") else None,
         ], className="st-fp-sbody"),
-        html.Div([html.A([_icon(f["icon"]), html.B(f["figure"]), html.Span(f["words"])], href=f["href"],
-                         className="st-fp-small", id=f"home-story-{c['key']}-{i}")
-                  for i, f in enumerate(c["small"])], className="st-fp-smalls"),   # kept when empty: the cards share rows
-        html.A(c["go"], href=c["href"], className="btn btn-primary st-fp-sgo", id=f"home-story-{c['key']}-go"),
+        html.Div([small_figure(c, i, f) for i, f in enumerate(c["small"])],
+                 className="st-fp-smalls"),   # kept when empty: the cards share rows
+        # the button spans the card, its label then an arrow (owner's final mock, 22 Dec 2026)
+        html.A([c["go"], html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})], href=c["href"],
+               className="btn btn-primary st-fp-sgo", id=f"home-story-{c['key']}-go"),
     ], className=f"st-fp-story st-fp-tense-{c['key']}", id=f"home-story-{c['key']}")
 
 
@@ -143,11 +156,14 @@ def _stamp(value):
 
 
 def story_section(cards, updated):
+    """The section: its heading, a stamp ("Updated <when> · <the publishers the shown cards draw on>") and the cards."""
+    from app.core.home_now import sources
     if not cards:
         return None
+    stamp = " · ".join(([f"Updated {updated}"] if updated else []) + [", ".join(sources(cards))] * bool(sources(cards)))
     return html.Section([
         html.Div([html.H2("The story in numbers", className="st-fp-h2"),
-                  html.Span(f"Updated {updated}" if updated else None, className="st-fp-stamp")], className="st-fp-shd"),
+                  html.Span(stamp or None, className="st-fp-stamp", id="home-story-stamp")], className="st-fp-shd"),
         html.Div([story_card(c) for c in cards], className=f"st-fp-stories st-fp-n{len(cards)}"),
     ], className="st-fp-section st-fp-storysec", id="home-story")
 

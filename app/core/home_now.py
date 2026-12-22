@@ -182,7 +182,8 @@ def history_card(data):
     return {"key": "history", "tense": "History", "when": f"since {h['first_year']}" if h.get("first_year") else None,
             "art": "launch", "figure": _n(h["catalogued"]), "label": "objects catalogued since Sputnik 1",
             "say": [f"{words[0].upper()}{words[1:]} of them have already ", ("come back down", True), "."] if words else None,
-            "small": small, "go": "See the whole story", "href": "/explore"}
+            "small": small, "go": "See the whole story", "href": "/explore",
+            "sources": ["GCAT"] + (["CelesTrak"] if h.get("starlink_share") else [])}
 
 
 def now_card(data):
@@ -206,7 +207,9 @@ def now_card(data):
             "figure": _n(f["tracked"]), "label": "objects in orbit right now",
             "say": [(words, True), " of them " + ("is a Starlink." if words.startswith("1 in") else "are Starlinks.")]
             if words else None,
-            "small": small, "go": "Open the tracker", "href": "/sat_visualisation"}
+            "small": small, "go": "Open the tracker", "href": "/sat_visualisation",
+            # the objects and their types: Space-Track's catalogue; working status: GCAT; Starlink: CelesTrak's groups
+            "sources": ["Space-Track"] + (["GCAT"] if working else []) + (["CelesTrak"] if words else [])}
 
 
 def next_card(data, at):
@@ -222,7 +225,7 @@ def next_card(data, at):
     # the first forecast still in the future: soon() is soonest first, and one whose time has passed is not "next"
     nxt = next((o for o in soon if o["last"]["due"] >= at), None)
     if nxt:
-        small.append({"icon": "clock", "figure": _when(nxt["last"]["due"], at), "words": f"next down: {nxt['name']}",
+        small.append({"icon": "clock", "figure": _when(nxt["last"]["due"], at), "words": "next down:", "name": nxt["name"],
                       "href": "/events/reentries/soon"})
     misses = [m for m in ahead if m is not None]
     if misses:
@@ -237,13 +240,23 @@ def next_card(data, at):
                f" pass{'es' if len(ahead) == 1 else ''} {within} of each other {span}."] if ahead else None
         return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(soon)),
                 "label": ("object" if len(soon) == 1 else "objects") + " forecast to come down soon",
-                "say": say, "small": small, "go": "See what’s coming down", "href": "/events/reentries/soon"}
+                "say": say, "small": small, "go": "See what’s coming down", "href": "/events/reentries/soon",
+                "sources": ["Space-Track"]}
     if ahead:
         return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(ahead)),
                 "label": f"pair{'s' if len(ahead) != 1 else ''} pass{'es' if len(ahead) == 1 else ''} {within} of each "
                          f"other {span}", "say": None, "small": small,
-                "go": "See close passes", "href": "/events/close-passes"}
+                "go": "See close passes", "href": "/events/close-passes", "sources": ["Space-Track"]}
     return None
+
+
+SOURCE_ORDER = ("Space-Track", "GCAT", "CelesTrak")
+
+
+def sources(cards):
+    """The publishers the shown cards' figures come from, once each, in a fixed order (the section heading's stamp)."""
+    used = {name for c in cards for name in c.get("sources", [])}
+    return [name for name in SOURCE_ORDER if name in used]
 
 
 def story(data, at):
