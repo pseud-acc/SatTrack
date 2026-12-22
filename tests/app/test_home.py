@@ -44,13 +44,13 @@ def test_hero_is_the_tagline_the_samples_own_numbers_and_the_two_ways_in(callbac
     promise = by_id(home, "home-promise")
     assert prose(promise) == "Free · Open source · Every figure sourced" and links(promise) == ["/about"]
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
-    # the sample has Close passes (dataset and page), so "today's events" opens it
-    assert by_id(home, "home-events")["props"]["href"] == "/events/close-passes"
+    # "today's events" opens the Events page, which offers each kind of event, not one kind straight away
+    assert by_id(home, "home-events")["props"]["href"] == "/events"
 
 
-def test_without_close_passes_todays_events_is_reentries(callbacks, without_close_passes):
-    """Without the Close passes page, "today's events" is the Events menu's first page: Re-entries."""
-    assert by_id(page(callbacks, "/"), "home-events")["props"]["href"] == "/events/reentries"
+def test_without_close_passes_todays_events_is_still_the_events_page(callbacks, without_close_passes):
+    """Without the Close passes page, "today's events" still opens the Events page (it shows the kinds there are)."""
+    assert by_id(page(callbacks, "/"), "home-events")["props"]["href"] == "/events"
 
 
 def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):

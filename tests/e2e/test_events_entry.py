@@ -39,20 +39,28 @@ BLOCKS = """() => [...document.querySelectorAll('#events-cards article')].map(a 
     const c = a.getBoundingClientRect(), q = (s) => a.querySelector(s).getBoundingClientRect();
     const say = a.querySelector('.st-fp-say');
     const b = (r) => ({top: r.top - c.top, page: r.top + window.scrollY, height: r.height});
-    return {id: a.id, height: c.height, width: c.width,
+    const rows = [...a.querySelectorAll('.st-fp-row')], last = rows.length ? rows[rows.length - 1].getBoundingClientRect() : null;
+    return {id: a.id, height: c.height, width: c.width, lastRowBottom: last ? last.bottom - c.top : 0,
             sayOver: say ? say.scrollHeight > say.clientHeight + 1 || say.getBoundingClientRect().bottom > q('.st-fp-sbody').bottom + 0.5 : false,
             blocks: {art: b(q('.st-fp-art')), pill: b(q('.st-fp-tense')), head: b(q('.st-fp-shead')), body: b(q('.st-fp-sbody')),
                      rows: b(q('.st-fp-rows')), go: b(q('.st-fp-sgo'))}}; })"""
 
 
 def check_set_heights(pg, width, side):
+    """Side by side (1000 px and up) the cards keep the front page's set heights: one height, each block level. Stacked
+    they size to their content (owner, 22 Dec 2026: no empty space on a phone): one width, and the button sits right
+    under the last row."""
     cards = pg.evaluate(BLOCKS)
-    for k in ("height", "width"):
-        assert max(c[k] for c in cards) - min(c[k] for c in cards) <= 1, (width, k, cards)
-    for name in ("art", "pill", "head", "body", "rows", "go"):
-        for k in ("top", "height") + (("page",) if side else ()):
-            vals = [c["blocks"][name][k] for c in cards]
-            assert max(vals) - min(vals) <= 1, (width, name, k, vals)
+    assert max(c["width"] for c in cards) - min(c["width"] for c in cards) <= 1, (width, cards)
+    if side:
+        assert max(c["height"] for c in cards) - min(c["height"] for c in cards) <= 1, (width, cards)
+        for name in ("art", "pill", "head", "body", "rows", "go"):
+            for k in ("top", "height", "page"):
+                vals = [c["blocks"][name][k] for c in cards]
+                assert max(vals) - min(vals) <= 1, (width, name, k, vals)
+    else:
+        for c in cards:
+            assert c["blocks"]["go"]["top"] - c["lastRowBottom"] <= 20, (width, c["id"], "space above the button")
     assert not any(c["sayOver"] for c in cards), (width, cards)
     return cards
 
@@ -92,9 +100,10 @@ def test_the_cards_in_order_sharing_rows_with_equal_tiles(request, browser, serv
                     smalls: top('.st-fp-rows'), go: top('.st-fp-sgo')}; })""")
         tiles = pg.evaluate(TILES)
         assert len(tiles) == 2 * len(expected), tiles
-        # every row the same width (the card's) and height, at every width
+        # every row the same width (the card's) at every width; the same height side by side (stacked, rows fit their text)
         assert max(t["width"] for t in tiles) - min(t["width"] for t in tiles) <= 1, tiles
-        assert max(t["height"] for t in tiles) - min(t["height"] for t in tiles) <= 1, tiles
+        if width >= 1000:
+            assert max(t["height"] for t in tiles) - min(t["height"] for t in tiles) <= 1, tiles
         check_set_heights(pg, width, width >= 1000)
         if width < 1000:
             assert len({g["left"] for g in geo}) == 1, geo                            # one column below 1000 px

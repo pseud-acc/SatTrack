@@ -441,15 +441,15 @@ def test_every_home_story_control_does_something(page, base_url):
 
 
 def test_see_todays_events_opens_an_events_page(page, base_url):
-    """"See today's events" is not a dead control: in production it opens the Events menu's first page (Close passes
-    once its dataset and page exist, else Re-entries), and that page draws its content."""
+    """"See today's events" is not a dead control: in production it opens the Events page (/events), which draws a
+    card for each kind of event."""
     from test_home import globe_settled
     page.goto(base_url + "/", wait_until="domcontentloaded")
     globe_settled(page)
     resources_quiet(page)   # leaving the home globe mid-request aborts it, which the page fixture counts
     page.locator("#home-events").click()
-    expect(page).to_have_url(re.compile(r"/events/(reentries|close-passes)$"), timeout=CHANGE_TIMEOUT)
-    expect(page.locator("#page-content h1").first).to_be_visible(timeout=CHANGE_TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events$"), timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#events-cards")).to_be_visible(timeout=CHANGE_TIMEOUT)
     assert page.locator("#page-content").inner_text().strip() != ""
     assert "404" not in page.title()
     assert page.errors == []

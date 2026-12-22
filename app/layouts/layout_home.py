@@ -189,9 +189,7 @@ def create_dash_layout(app):
     from app.layouts.layout_navbar import events_links
     data = get_app_data()["data"]
     events = events_links()
-    events_href = events[0][2] if events else None
-    if "close-passes" in data.get("explore_html", {}):
-        events_href = "/events/close-passes"
+    events_href = "/events" if events else None   # the Events page, which offers each kind of event (owner, 22 Dec 2026)
     return html.Div([
         hero(data, events_href),
         story_section(story(data, now()), _stamp(data.get("tle_metadata"))),
