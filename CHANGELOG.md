@@ -55,31 +55,10 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.16.0] - 2026-12-22
-
-Missions gets an Over time tab: what satellites have been for, year by year since 1957 (D-109).
-
-### Added
-
-- An "Over time" tab beside "Now" on the Missions page (also opened by the address `/explore/missions?view=over-time`),
-  drawn the same way as the Countries tab. It shows each year's share of satellites by purpose (SatTrack's broad
-  purposes from GCAT's mission categories, one per satellite): one coloured band, with its icon in the key, for each of
-  the eight named purposes, Weather and Human spaceflight included, and All others for the rest. Two buttons switch
-  between satellites in orbit at each year end and satellites launched each year; the hover card, the arrow keys and the
-  small charts work as on Countries.
-- The titles and the figures row are worked out from the data when the page is drawn ("Communications satellites have
-  been the largest group in orbit since 1970; science satellites were the largest from 1957 to 1969"; "Communications
-  satellites rose from 65% of all satellites ever launched to 79% of those in orbit now"). Figures from GCAT
-  (J. McDowell, planet4589.org), credited on the page.
-- On every Over time tab, the key and the labels beside the chart list only the groups with something in the latest
-  year, and a year's hover card lists only the groups with something that year: no more "0 0%" rows (on Countries,
-  the USSR leaves the Launched key). A group's band and small chart stay, as its real history.
-- Two more chart colours, royal blue and sand, for a view that names eight groups. Both stand out on the dark panels and
-  stay distinct from the other chart colours for people with colour-blindness.
-
 ## [2.15.0] - 2026-12-22
 
-Countries gets an Over time tab: how ownership of the satellites in orbit has changed every year since 1957 (D-109).
+Countries, Missions and Launches each get an Over time tab: how ownership, purpose and launch sites have changed every
+year since 1957 (D-109).
 
 ### Added
 
@@ -91,9 +70,26 @@ Countries gets an Over time tab: how ownership of the satellites in orbit has ch
   and the latest year. Two buttons switch between satellites in orbit at each year end and satellites launched each
   year. Point at, tap or use the arrow keys on the chart for any year's card: every owner's count and share and that
   year's total. Small charts show how each owner grew, each on its own scale; point at one for any year's figure.
-- The titles state what the figures show, worked out from the data when the page is drawn ("The United States has had
-  the most satellites in orbit since 2007; the USSR had the most from 1976 to 2006"). The latest year is marked as a
-  part year with the date the data runs to. Figures from GCAT (J. McDowell, planet4589.org), credited on the page.
+- An "Over time" tab on the Missions page (`/explore/missions?view=over-time`), drawn the same way. It shows each year's
+  share of satellites by purpose (SatTrack's broad purposes from GCAT's mission categories, one per satellite): one
+  coloured band, with its icon in the key, for each of the eight named purposes, Weather and Human spaceflight included,
+  and All others for the rest. The same two buttons switch between satellites in orbit and satellites launched each
+  year.
+- An "Over time" tab on the Launches page (`/explore/launches?view=over-time`), drawn the same way. It shows each year's
+  orbital launches from GCAT's launch log, split by the country the launch site lies in, so launches from Baikonur
+  count under Kazakhstan and those from Plesetsk under Russia, before 1991 as well as after; launches from ships are
+  "At sea". "How this is counted" says plainly that a launch counts where it lifted off, not who launched it. It has
+  one view for now, so no buttons; a view by rocket comes back after a redesign.
+- The titles and the figures rows are worked out from the data when the page is drawn ("The United States has had the
+  most satellites in orbit since 2007; the USSR had the most from 1976 to 2006"; "Communications satellites rose from
+  65% of all satellites ever launched to 79% of those in orbit now"; "Russia hosted 1 in 4 orbital launches since 1957,
+  but 4% of those in 2026 so far"). The latest year is marked as a part year with the date the data runs to. Figures
+  from GCAT (J. McDowell, planet4589.org), credited on each page.
+- On every Over time tab, the key and the labels beside the chart list only the groups with something in the latest
+  year, and a year's hover card lists only the groups with something that year: no "0 0%" rows (on Countries, the USSR
+  leaves the Launched key). A group's band and small chart stay, as its real history.
+- Two more chart colours, royal blue and sand, for a view that names eight groups. Both stand out on the dark panels and
+  stay distinct from the other chart colours for people with colour-blindness.
 
 ## [2.12.0] - 2026-12-22
 

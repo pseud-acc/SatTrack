@@ -404,3 +404,110 @@ def test_missions_human_spaceflight_reads_and_hovers(pg, base_url):
     _, rows = card_rows(pg)
     assert rows["Human spaceflight"] == f"{by[2000]['Human spaceflight']:,} · {pct(by[2000]['Human spaceflight'], tot[2000])}"
     assert pg.errors == []
+
+
+# ---------------------------------------------------------------------------------------------------- Launches
+# The third page with the tab: orbital launches each year, by country launched from. One measure for now, so no chips
+# (By rocket returns after its redesign). Expected figures from the sample's records with plain json.
+L_PATH = "/explore/launches"
+
+
+def launch_counts():
+    """{year: {name: launches}} by the country launched from, and {year: total launches}, from the sample's records."""
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "history_yearly.json.gz").read_bytes()))
+    by, tot = defaultdict(lambda: defaultdict(int)), defaultdict(int)
+    for r in doc["records"]:
+        if r["measure"] != "orbital_launches":
+            continue
+        if r["breakdown"] == "launch_site_country":
+            by[r["year"]][LABEL.get(r["group_name"], r["group_name"])] += r["object_count"]
+        elif r["breakdown"] == "all":
+            tot[r["year"]] += r["object_count"]
+    return by, tot
+
+
+def open_launches(page, base_url):
+    page.goto(base_url + L_PATH + "?view=over-time", wait_until="domcontentloaded")
+    expect(page.locator("#pane-launches-over")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#pane-launches-over svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
+
+
+def test_launches_tab_is_there_and_switches(pg, base_url):
+    pg.goto(base_url + L_PATH, wait_until="domcontentloaded")
+    over = pg.locator("#tab-launches-over")
+    expect(over).to_be_visible(timeout=TIMEOUT)
+    expect(over).to_have_text("Over time")
+    expect(pg.locator("#pane-launches-over")).to_be_hidden()
+    over.click()
+    expect(pg.locator("#pane-launches-over")).to_be_visible()
+    expect(pg.locator("#pane-launches-now")).to_be_hidden()
+    assert "view=over-time" in pg.url
+    expect(pg.locator("#pane-launches-over svg.x-ot-svg path.x-ot-band").first).to_be_attached()
+    pane = pg.locator("#pane-launches-over")
+    expect(pane.locator(".x-ot-ab")).to_contain_text("countries and territories have hosted an orbital launch since 1957")
+    expect(pane.locator(".x-ot-title span:visible")).to_contain_text("has hosted the most launches every year since")
+    expect(pane.locator(".x-srcline")).to_contain_text("GCAT (J. McDowell, planet4589.org)")
+    pg.locator("#tab-launches-now").click()
+    expect(pg.locator("#pane-launches-now")).to_be_visible()
+    expect(pg.locator("#pane-launches-over")).to_be_hidden()
+    no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+def test_launches_shows_one_view_with_no_lone_chip(pg, base_url):
+    """By country launched from only, until By rocket returns after its redesign: no chip row, the title right on the
+    chart's heading row, and the six small charts."""
+    open_launches(pg, base_url)
+    pane = pg.locator("#pane-launches-over")
+    expect(pane.locator("button.x-ot-chip")).to_have_count(0)
+    expect(pane.locator(".x-ot-chips")).to_have_count(0)
+    expect(pane).not_to_contain_text("By rocket")
+    expect(pane.locator(".x-ot-key")).to_have_count(1)
+    expect(pane.locator(".x-ot-key")).to_be_visible()
+    expect(pg.locator("#pane-launches-over svg.x-ot-svg")).to_contain_text("Total launches, each year")
+    assert len(pane.locator(".x-ot-sm:visible .x-ot-box").all()) == 6
+    no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+@pytest.mark.parametrize("year", [1975, 2020])
+def test_launches_hover_card_matches_the_data(pg, base_url, year):
+    """The card names the page's countries with the sample's counts; only those with launches that year."""
+    open_launches(pg, base_url)
+    point_at_year(pg, year)
+    by, tot = launch_counts()
+    head, rows = card_rows(pg)
+    assert head == str(year)
+    assert rows.pop("Total launches") == f"{tot[year]:,}"
+    assert rows == expected_rows(named_labels(pg), by, tot, year)
+    assert "Russia" in rows or "Kazakhstan" in rows
+    assert pg.errors == []
+
+
+def test_launches_nothing_overlaps_and_text_stays_readable(pg, base_url):
+    open_launches(pg, base_url)
+    texts = pg.evaluate("""() => [...document.querySelectorAll('svg.x-ot-svg text')].map(t => {
+        const r = t.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height,
+        size: parseFloat(getComputedStyle(t).fontSize), text: t.textContent}; })""")
+    assert texts and min(t["size"] for t in texts) >= 12
+    assert overlaps(texts) is None, overlaps(texts)
+    vw = pg.viewport_size["width"]
+    assert all(t["x"] >= -1 and t["x"] + t["width"] <= vw + 1 for t in texts), "a label runs off the screen"
+    by, tot = launch_counts()
+    last = max(tot)
+    keys = [s.bounding_box() for s in pg.locator('.x-ot-key[data-m="country"] > span').all()]
+    assert len(keys) == len(expected_rows(named_labels(pg), by, tot, last)) and overlaps(keys) is None
+    no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+def test_launches_every_control_in_the_pane_does_something(pg, base_url):
+    open_launches(pg, base_url)
+    controls = pg.evaluate("""() => [...document.querySelectorAll('#pane-launches-over button, #pane-launches-over a, '
+        + '#pane-launches-over summary, #pane-launches-over [tabindex]')].filter(e => e.getClientRects().length)
+        .map(e => e.id || e.className.baseVal || e.className || e.tagName)""")
+    assert sorted(set(controls)) == sorted({"x-ot-svg", "x-ot-spark", "SUMMARY"}), controls
+    pg.locator("#pane-launches-over details.x-how summary").click()
+    expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("not the country or company that launched it")
+    expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("At sea")
+    assert pg.errors == []

@@ -223,7 +223,7 @@ def test_another_page_reuses_the_component_with_a_spec(doc, frame):
     assert got["groups"] == expected_groups(table)
     assert got["measures"][0]["series"][0] == [int(v) for v in table.loc[got["groups"][0]]]
     pane = ot.render(spec, got)
-    assert 'id="ot-orbits"' in pane and pane.count('class="ot-chip"') == 1
+    assert 'id="ot-orbits"' in pane and 'class="ot-chip"' not in pane   # one measure: no lone chip
 
 
 def test_the_figures_row_uses_line_icons_not_rings(built):
@@ -410,3 +410,123 @@ def test_a_group_with_nothing_in_the_latest_year_leaves_the_key_but_keeps_its_ba
     assert "<strong>USSR</strong>" in small and small.count('class="ot-box"') == 6
     # the In orbit key, where every group has satellites now, is unchanged: all six and All others
     assert re.search(r'<div class="ot-key" data-m="up">(.*?)</div>', pane).group(1).count("<span>") == 7
+
+
+# ---------------------------------------------------------------------------------------------------- Launches
+# By country launched from only, for now: a by-rocket view comes back after its redesign (owner, 22 Dec 2026).
+LAUNCHES = ("orbital_launches", ("orbital_launch",))
+SITE = "launch_site_country"
+SHORT = {"Russian Federation": "Russia"}   # the page's short name (explore_ui.OWNER_SHORT), written out here
+
+
+@pytest.fixture(scope="module")
+def launches(doc):
+    from app.core import explore_over_time as ot
+    return ot.build(ot.index(doc), ot.LAUNCHES)
+
+
+def test_launches_names_six_countries_launched_from_and_counts_every_year(frame, launches):
+    """The country each launch site lies in, with the decade-leader rule; the totals are the dataset's own 'all'
+    launches, and All others is the rest."""
+    table, total = wide(frame, LAUNCHES, SITE), totals(frame, LAUNCHES)
+    assert len(launches["measures"]) == 1
+    m = launches["measures"][0]
+    assert launches["groups"] == expected_groups(table)
+    assert launches["labels"] == [SHORT.get(g, g) for g in launches["groups"]]
+    for k, g in enumerate(launches["groups"]):
+        assert m["series"][k] == [int(v) for v in table.loc[g]], g
+    assert m["total"] == [int(v) for v in total] and m["flow"] is True
+    assert m["others"] and m["series"][-1] == [int(v) for v in (total - table.loc[launches["groups"]].sum()).clip(lower=0)]
+    peak_year = int(total[total == total.max()].index.max())
+    assert m["peak"] == {"year": peak_year, "count": int(total.max())}
+    # every launch is counted once: the groups add up to the total in every year of the sample
+    assert [int(v) for v in table.sum()] == m["total"]
+
+
+def test_launches_names_from_the_sample(launches):
+    assert {"United States", "China", "Russian Federation", "Kazakhstan"} <= set(launches["groups"])
+    assert "Russia" in launches["labels"] and "Russian Federation" not in launches["labels"]
+
+
+def test_launches_findings_are_computed_from_the_data(frame, launches):
+    m = launches["measures"][0]
+    span = lambda a, b: f"in {a}" if a == b else f"from {a} to {b}"
+    the = lambda g: {"United States": "the United States"}.get(g, SHORT.get(g, g))
+    table = wide(frame, LAUNCHES, SITE)
+    (leader, since, _), (prev, a, b) = runs(table)[-1], runs(table)[-2]
+    assert m["title"] == (f"{the(leader)[:1].upper() + the(leader)[1:]} has hosted the most launches every year since "
+                          f"{since}; {the(prev)} hosted the most {span(a, b)}")
+    who = table.max(axis=1).idxmax()
+    first = the(who)[:1].upper() + the(who)[1:]
+    assert m["grow_title"] == (f"{first} hosted {int(table.loc[who].max()):,} launches in "
+                               f"{int(table.loc[who].idxmax())}, the most from any country in one year")
+    assert m["title"].startswith("The United States has hosted the most launches")   # the sample's story
+
+
+def test_launches_figures_row(frame, launches):
+    from app.core import explore_over_time as ot
+    head = ot._launches_figures(launches, ot.LAUNCHES)
+    table = wide(frame, LAUNCHES, SITE).drop(index="At sea")   # a place, not a country
+    last = table.columns[-1]
+    ever, now = table.index[table.sum(axis=1) > 0], table.index[table[last] > 0]
+    assert re.findall(r"<b>([\d,]+)</b>", head)[:2] == [f"{len(ever):,}", f"{len(now):,}"]
+    assert "countries and territories have hosted an orbital launch since 1957" in head
+    assert f"hosted one in {last} so far" in head   # the sample's latest year is a part year
+    total = totals(frame, LAUNCHES)
+    share_ever, share_now = table.sum(axis=1) / total.sum(), table[last] / total.iloc[-1]
+    drop = (share_ever - share_now).idxmax()
+    assert drop == "Russian Federation"
+    assert head.count("Russia hosted <b>") == 1
+    assert f"but <b>{round(100 * share_now[drop])}%</b> of those in {last} so far." in head
+    icons = re.findall(r'<svg class="ico ot-fico ot-(past|now)" viewBox="0 0 24 24" aria-hidden="true">(.*?)</svg>', head)
+    assert icons == [("past", ot.ICON["globe"]), ("now", ot.ICON["rocket"])]
+
+
+def test_launches_pane_has_no_lone_chip_and_keys_method_and_credit(doc, launches):
+    """One measure, so no chip row (no lone chip; By rocket returns after its redesign); the key lists only groups
+    with launches in the latest year."""
+    from app.core import explore_over_time as ot
+    pane = ot.render(ot.LAUNCHES, launches, ot.index(doc))
+    assert 'class="ot-chip"' not in pane and "ot-chips" not in pane and "By rocket" not in pane
+    assert '<div class="ot-mrow"><h2 class="ot-title"><span data-m="country">' in pane
+    payload = json.loads(html.unescape(re.search(r'data-ot="([^"]+)"', pane).group(1)))
+    m = launches["measures"][0]
+    assert [g["key"] for g in payload["measures"]] == ["country"] and payload["measures"][0]["series"] == m["series"]
+    key = re.search(r'<div class="ot-key" data-m="country">(.*?)</div>', pane).group(1)
+    tot = m["total"][-1]
+    for label, row in zip(launches["labels"] + ["All others"], m["series"]):
+        assert (f"{html.escape(label)} <b>{row[-1]:,}</b> {ot.share(row[-1], tot)}" in key) == (row[-1] > 0), label
+    small = re.search(r'<div class="ot-sm" data-m="country">(.*?)</div></section>', pane).group(1)
+    assert all(f"<strong>{html.escape(label)}</strong>" in small for label in launches["labels"])
+    assert pane.count('class="ot-box"') == 6
+    how = re.search(r"<details.*?</details>", pane, re.S).group(0)
+    assert "launch site lies in today, not the country or company that launched it" in how
+    assert "Kazakhstan" in how and "At sea" in how and "All others" in how and "rocket" not in how
+    assert "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0" in pane and "CelesTrak" not in pane
+    assert "Published 21 December 2026" in pane
+
+
+def test_a_page_with_two_measures_keeps_its_chips(built):
+    from app.core import explore_over_time as ot
+    pane = ot.render(ot.COUNTRIES, built)
+    assert pane.count('class="ot-chip"') == 2 and '<div class="ot-chips" role="group" aria-label="Measure">' in pane
+
+
+def test_launches_registers_and_fails_closed(doc):
+    from app.core import explore_over_time as ot, explore_ui as ui
+    assert ui.OVER_TIME["launches"] is ot.draw_launches
+    assert ot.draw_launches({}) == "" and ot.draw_launches({"history_yearly": None}) == ""
+    assert ot.draw_launches({"history_yearly": {"cells": {}, "years": "nope"}}) == ""
+    no_launches = [r for r in doc["records"] if r["measure"] != "orbital_launches"]
+    assert ot.draw_launches({"history_yearly": ot.index(dict(doc, records=no_launches))}) == ""
+    assert 'id="ot-launches"' in ot.draw_launches({"history_yearly": ot.index(doc)})
+
+
+def test_draw_explore_gives_launches_its_over_time_tab(doc):
+    from app.core.state import draw_explore
+    objects = json.loads(gzip.decompress((APP_DATA_DIR / "objects.json.gz").read_bytes()))["records"]
+    details = json.loads(gzip.decompress((APP_DATA_DIR / "object_detail.json.gz").read_bytes()))["records"]
+    with_it = draw_explore(objects, details, None, {"history_yearly": doc, "history_summary": None})
+    assert 'id="tab-launches-over"' in with_it["launches"] and 'id="ot-launches" ' in with_it["launches"] and 'class="x-ot"' in with_it["launches"]
+    without = draw_explore(objects, details, None, None)
+    assert 'id="tab-launches-over"' not in without["launches"]

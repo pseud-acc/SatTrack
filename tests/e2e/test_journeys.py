@@ -584,7 +584,7 @@ EXPLORE_PAGES = ["/explore/countries", "/explore/launches", "/explore/orbits", "
 
 
 # The pages with an Over time tab so far (D-109, one page per PR; tests/e2e/test_explore_over_time.py)
-OVER_TIME_PAGES = {"/explore/countries", "/explore/missions"}
+OVER_TIME_PAGES = {"/explore/countries", "/explore/missions", "/explore/launches"}
 
 
 def test_each_explore_page_has_its_finding_and_tab_row(page, base_url):

@@ -14,7 +14,7 @@ it shows, its measures, its words) and registers a draw function in explore_ui.O
 
 The round 6 look: every real year is drawn (straight joins, no smoothing, no decade bands), dashed decade lines, the
 labels on the right with share and count, the totals strip marking the peak and the latest year, measure chips above
-the chart, one hover card per year (pointer, tap, or focus and the arrow keys), and boxed small charts per group. The
+the chart (none when a page has one measure, as Launches does for now), one hover card per year (pointer, tap, or focus and the arrow keys), and boxed small charts per group. The
 latest year is a part year when the data was published during it: it reads "2026 (to 21 Dec)", from the dataset's own
 generated_at.
 
@@ -304,7 +304,8 @@ def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
     method = spec.method(built) if callable(spec.method) else spec.method
     return (f'<div class="ot" id="ot-{spec.view}" data-ot="{esc(_payload(built))}">{head}'
             f'<section class="panel ot-sec" id="ot-{spec.view}-chart"><div class="ot-mrow"><h2 class="ot-title">{titles}</h2>'
-            f'<div class="ot-chips" role="group" aria-label="Measure">{chips}</div></div>{caps}'
+            + (f'<div class="ot-chips" role="group" aria-label="Measure">{chips}</div>' if len(ms) > 1 else "")   # no lone chip
+            + f'</div>{caps}'
             f'<div class="ot-wrap"><svg class="ot-svg" role="img" tabindex="0" aria-label="The chart"></svg>'
             f'<div class="ot-tip" role="status" aria-live="polite" hidden></div></div>{keys}'
             + (ui.how(method) if method else "") + "</section>"
@@ -489,3 +490,60 @@ def draw_missions(agg: dict) -> str:
 
 
 ui.OVER_TIME["missions"] = draw_missions
+
+
+# Launches (D-109): orbital launches each year from GCAT's launch log, by the country the launch site lies in. A flow:
+# each launch counts once, in the year it lifted off. One measure for now, so no chips; a by-rocket view comes back
+# after its redesign (owner, 22 Dec 2026: the big grey All others band did not say enough).
+AT_SEA = "At sea"   # the dataset's name for launches from ships and sea platforms: a place, not a country
+LAUNCHES_BY_COUNTRY = Measure(
+    key="country", chip="By country launched from", measure="orbital_launches", kinds=("orbital_launch",),
+    unit="orbital launches each year", total="Total launches", flow=True,
+    lead="{leader} has hosted the most launches every year since {since}",
+    lead_prev="{prev} hosted the most {span}",
+    lead_always="{leader} has hosted the most launches every year since {since}",
+    grow_title="{who} hosted {n} launches in {year}, the most from any country in one year")
+
+
+def _launches_figures(built: dict, spec: PageSpec) -> str:
+    """Countries (and territories) that have hosted an orbital launch since 1957, those that hosted one in the latest
+    year, and the one whose share fell most from all launches since 1957 to the latest year's."""
+    by = built["measures"][0]
+    groups = {g: row for g, row in by["all_groups"].items() if g != AT_SEA}
+    ever = {g: sum(row) for g, row in groups.items() if sum(row) > 0}
+    now = {g: row[-1] for g, row in groups.items() if row[-1] > 0}
+    ever_all, now_all, first, last = sum(by["total"]), by["total"][-1], built["years"][0], built["years"][-1]
+    so_far = " so far" if built["part"] else ""
+    drop = max(ever, key=lambda g: (ever[g] / ever_all - now.get(g, 0) / now_all, g), default=None) if ever_all and now_all else None
+    text = ""
+    if drop and ever[drop] / ever_all > now.get(drop, 0) / now_all:
+        noun = f"orbital launches since {first}"
+        text = (f"{esc(spec.sentence_name(drop, True))} hosted <b>{esc(ui.share_of(ever[drop], ever_all, noun))}</b>, "
+                f"but <b>{share(now.get(drop, 0), now_all)}</b> of those in {last}{so_far}.")
+    return figures_row([(ICON["globe"], "past", ui.n(len(ever)), f"countries and territories have hosted an orbital launch since {first}"),
+                        (ICON["rocket"], "now", ui.n(len(now)), f"hosted one in {last}{so_far}")], text)
+
+
+LAUNCHES = PageSpec(
+    view="launches", breakdown="launch_site_country", measures=(LAUNCHES_BY_COUNTRY,),
+    label=_owner_short, sentence_name=lambda name, start: ui.owner_label(name, start), figures=_launches_figures,
+    credit=lambda line: "GCAT" in line,
+    method=("Launches are the launches to orbit in GCAT's launch log, the record J. McDowell keeps of every launch since "
+            "1957; each is counted once, in the year it lifted off. A launch counts under the country its launch site lies "
+            "in today, not the country or company that launched it: launches from Baikonur count under Kazakhstan and those "
+            "from Plesetsk under Russia, before 1991 as well as after, and launches from Kourou under French Guiana. "
+            "Launches from ships and sea platforms are At sea. The six named are the six with the most launches in the "
+            "latest year, except that one that had the most or second most at the end of any decade takes the place of the "
+            "smallest. Every other, and launches with no site on record, are in All others."))
+
+
+def draw_launches(agg: dict) -> str:
+    idx = agg.get("history_yearly")
+    try:
+        return render(LAUNCHES, build(idx, LAUNCHES), idx)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError) as error:   # fail closed: no Over time tab
+        print(f" - Launches Over time not drawn ({type(error).__name__}: {error})")
+        return ""
+
+
+ui.OVER_TIME["launches"] = draw_launches

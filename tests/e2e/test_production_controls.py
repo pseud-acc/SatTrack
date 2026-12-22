@@ -498,15 +498,24 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
     assert page.errors == []
 
 
+# Over time pages with one measure have no chips (no lone chip): Launches, until By rocket returns after its redesign
+ONE_MEASURE = {"/explore/launches"}
+
+
 def test_explore_over_time_measure_chips_each_change_the_chart(page, base_url):
     """D-109: every measure chip on an Over time tab redraws the chart with its own figures (its strip label and its
-    title); none is a dead control. Every page with the tab (test_journeys.OVER_TIME_PAGES)."""
+    title); none is a dead control. Every page with the tab (test_journeys.OVER_TIME_PAGES); a page with one measure
+    shows no chip at all."""
     from test_journeys import OVER_TIME_PAGES
     for path in sorted(OVER_TIME_PAGES):
         view = path.rsplit("/", 1)[1]
         page.goto(base_url + path + "?view=over-time", wait_until="domcontentloaded")
         expect(page.locator(f"#pane-{view}-over svg.x-ot-svg path").first).to_be_attached(timeout=CHANGE_TIMEOUT)
         chips = page.locator(f"#pane-{view}-over button.x-ot-chip")
+        if path in ONE_MEASURE:
+            assert chips.count() == 0 and page.locator(f"#pane-{view}-over .x-ot-chips").count() == 0, path
+            expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text("Total launches, each year")
+            continue
         assert chips.count() == 2, path
         seen = set()
         for i in reversed(range(chips.count())):
