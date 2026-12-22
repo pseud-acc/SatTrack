@@ -363,7 +363,7 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     assert page.url.startswith(base_url + "/sat_visualisation")
     # Chromium reports a form post that turns into a download as an aborted navigation: that one entry is the
     # download itself, which arrived whole (checked above). Nothing else may fail.
-    assert [e for e in page.errors if e != f"request failed: {base_url}/download/objects.csv"] == []
+    assert [e for e in page.errors if e != f"request failed: {base_url}/download/objects.csv (net::ERR_ABORTED)"] == []
 
 
 def test_the_lists_controls_are_all_checked_and_there_is_no_other_export(page, base_url):

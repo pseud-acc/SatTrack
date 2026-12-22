@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from urllib.parse import urlsplit
 from pathlib import Path
 
 import pytest
@@ -279,6 +280,64 @@ def _console_error(pg, msg):
         pg.errors.append(f"console: {msg.text}")
 
 
+# What each browser reports when the page itself cancels a request: Chromium, Firefox, WebKit (only Chromium runs here).
+ABORTED = {"net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled"}
+# Files served as they are (images, Cesium's code, tiles and workers, the app's own CSS and JS): nothing on the page
+# depends on one finishing once the view that asked for it is gone.
+STATIC_PATHS = ("/static/", "/assets/", "/_dash-component-suites/")
+
+
+def watch_requests(pg):
+    """Record every failed request to the app on pg.errors: an HTTP status of 400 or more ("HTTP <status>: <url>") or a
+    request that never got an answer ("request failed: <url> (<reason>)").
+
+    One kind of failure is not the app's: a request the browser cancelled because the page moved on. When a test
+    navigates (or the page swaps view) while an image, tile or worker is still loading, Chromium drops it with
+    net::ERR_ABORTED although nothing is broken (seen in CI on PRs that changed no app code, Dec 2026). Such a failure
+    is skipped only when BOTH hold:
+      - the reason is a cancellation (ABORTED), and
+      - the page's main frame navigated (a new document or a same-document view change) after the request started,
+        or the request is for a static file (STATIC_PATHS) rather than the page itself or the app's data and callbacks.
+    Everything else still fails the test: 404s and 500s (they arrive as responses), refused connections, DNS and CORS
+    failures, timeouts, net::ERR_FAILED, and a cancelled data or callback request while the page stayed put
+    (tests/e2e/test_request_recorder.py checks both sides)."""
+    pg.navigations = 0
+    started = {}   # request -> pg.navigations when it was sent
+
+    def on_request(req):
+        try:
+            if req.is_navigation_request() and req.frame == pg.main_frame:
+                pg.navigations += 1
+        except Exception:   # a service-worker request has no frame
+            pass
+        started[req] = pg.navigations
+
+    def on_framenavigated(frame):
+        if frame == pg.main_frame:
+            pg.navigations += 1
+
+    def on_failed(req):
+        since = started.pop(req, pg.navigations)
+        if not req.url.startswith(LOCAL):
+            return
+        reason = req.failure or ""
+        if reason in ABORTED:
+            if pg.navigations > since or urlsplit(req.url).path.startswith(STATIC_PATHS):
+                return
+        pg.errors.append(f"request failed: {req.url} ({reason})")
+
+    def on_response(resp):
+        if resp.url.startswith(LOCAL) and resp.status >= 400:
+            pg.errors.append(f"HTTP {resp.status}: {resp.url}")
+
+    pg.on("request", on_request)
+    pg.on("requestfinished", lambda req: started.pop(req, None))
+    pg.on("framenavigated", on_framenavigated)
+    pg.on("requestfailed", on_failed)
+    pg.on("response", on_response)
+    return pg
+
+
 @pytest.fixture
 def page(browser):
     """A desktop-size page that records uncaught JS errors, console errors and failed or 4xx/5xx requests to
@@ -295,9 +354,7 @@ def page(browser):
     pg.errors = []
     pg.on("pageerror", lambda exc: pg.errors.append(f"JS error: {exc}"))
     pg.on("console", lambda msg: _console_error(pg, msg))
-    pg.on("requestfailed", lambda req: req.url.startswith(LOCAL) and pg.errors.append(f"request failed: {req.url}"))
-    pg.on("response", lambda resp: resp.url.startswith(LOCAL) and resp.status >= 400
-          and pg.errors.append(f"HTTP {resp.status}: {resp.url}"))
+    watch_requests(pg)
     yield pg
     context.close()
 
@@ -309,9 +366,7 @@ def _record(pg):
     pg.errors = []
     pg.on("pageerror", lambda exc: pg.errors.append(f"JS error: {exc}"))
     pg.on("console", lambda msg: _console_error(pg, msg))
-    pg.on("requestfailed", lambda req: req.url.startswith(LOCAL) and pg.errors.append(f"request failed: {req.url}"))
-    pg.on("response", lambda resp: resp.url.startswith(LOCAL) and resp.status >= 400
-          and pg.errors.append(f"HTTP {resp.status}: {resp.url}"))
+    watch_requests(pg)
     return pg
 
 
