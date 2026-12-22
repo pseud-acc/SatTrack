@@ -5,7 +5,8 @@ figures(yearly_doc, summary_doc) counts what the page states from the two option
 history_summary: #208, #209, D-086), once at start-up. render(agg, hist) draws the page as an HTML fragment like the
 other Explore views (app/core/explore_render.py prefixes its class names with "x-"): a title and one finding, the main
 chart (objects in orbit at the end of each year by kind, and everything come down so far), four stage counts, and
-the views grouped by stage, each with one fact comparing since 1957 with now. assets/09_explore_landing.js adds the
+the views grouped by stage, each with one fact comparing since 1957 with now. No Data control until the data
+workbench exists (owner, 22 Dec 2026). assets/09_explore_landing.js adds the
 chart's year card (pointer, tap and arrow keys); the fragment carries no script.
 
 Either dataset may be missing (they are optional, D-064): the page then keeps what it can count and leaves the rest
@@ -66,7 +67,6 @@ STAGES = (("up", "Going up", "how often things are launched, and from where", ("
            ("countries", "operators", "missions", "orbits", "constellations", "systems")),
           ("left", "Left in orbit", "what stays up when the work is done", ("junk",)),
           ("down", "Came down", "how, when and where things come back", ("reentries",)))
-TRACKER_ALL = "/sat_visualisation?status=All&amp;types=all"   # every object, as the views' Data links (D-109)
 TRACKER_WORKING = "/sat_visualisation?status=Active"
 
 
@@ -429,8 +429,6 @@ def render(A, hist):
             + (chart(hist) if h.get("rows") else "")
             + _stage_counts(hist, T, drawn)
             + "".join(stages)
-            + '<div class="lend"><p>Every object behind these numbers, to filter and download in the tracker\'s list.</p>'
-              f'<a class="cta" id="explore-open-data" href="{TRACKER_ALL}">Open the data</a></div>'
             + how
             + '<p class="srcline">' + esc("; ".join(credits)) + ".</p>")
     return f'<div class="frame"><div class="page landing">{body}</div></div>'

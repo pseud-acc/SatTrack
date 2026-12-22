@@ -184,9 +184,10 @@ def test_the_credits_name_every_source(page):
     assert "USSPACECOM via Space-Track.org" in text
 
 
-def test_open_the_data_opens_every_object_in_the_tracker(page):
-    assert re.search(r'<a class="x-cta" id="explore-open-data" href="/sat_visualisation\?status=All&amp;types=all">'
-                     r'Open the data</a>', page)
+def test_there_is_no_data_control_until_the_workbench_exists(page):
+    """Owner, 22 Dec 2026: no Data or "Open the data" control until the data workbench exists."""
+    assert "explore-open-data" not in page and "Open the data" not in visible(page)
+    assert "How this is counted" in visible(page)
 
 
 # ---- fall-backs ---------------------------------------------------------------------------------------------------
@@ -210,7 +211,7 @@ def test_without_the_history_the_landing_keeps_the_tracked_catalogue(inputs, his
     assert "explore-stage-ever" not in text_html and "explore-stage-down" not in text_html
     rows = re.findall(r'id="explore-view-([a-z]+)"', text_html)
     assert rows == ["launches", "countries", "operators", "missions", "orbits", "constellations", "systems", "junk", "reentries"]
-    assert "Open the data" in text and "None" not in text
+    assert "Open the data" not in text and "None" not in text
 
 
 def test_with_only_the_summary_there_is_no_chart_and_no_mixed_counts(inputs, summary):
@@ -236,7 +237,7 @@ def test_a_fault_in_the_history_leaves_the_landing_drawn(inputs, capsys):
     bad = doc("history_yearly")
     bad = {**bad, "records": [{k: v for k, v in r.items() if k != "object_count"} for r in bad["records"][:5]]}
     text_html = draw(inputs, {"history_yearly": bad})
-    assert "explore-lifecycle" not in text_html and "Open the data" in text_html
+    assert "explore-lifecycle" not in text_html and 'id="explore-view-junk"' in text_html
     assert "Explore landing without the history (KeyError" in capsys.readouterr().out
 
 

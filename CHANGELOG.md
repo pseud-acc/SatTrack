@@ -72,7 +72,6 @@ in place of the nine summary tiles (D-109, History mock round 3).
 - Four stage counts with line icons: put in orbit since 1957, working now, left in orbit, came back down.
 - The views are grouped by stage (going up, at work, left in orbit, came down), each a row with its icon and one fact
   comparing since 1957 with now, e.g. "Communications is 65% of all satellites ever launched and 79% of those up now".
-  "Open the data" opens every object in the tracker.
 - Reads the `history_yearly` and `history_summary` datasets (#208, #209). Without them the page keeps the tracked
   catalogue's counts and leaves out what it cannot count.
 

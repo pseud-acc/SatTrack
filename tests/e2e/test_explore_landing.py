@@ -2,7 +2,7 @@
 
 The main chart's year card: pointing at a year shows that year's figures (each kind, the total in orbit and everything
 come down so far) and a guide line; the keyboard reaches the chart and the arrow keys, Home and End move the year;
-key years carry their note. Every view row and "Open the data" lead to their page (no dead controls), and the chart
+key years carry their note. Every view row leads to its page (no dead controls; no Data control until the workbench exists, owner 22 Dec 2026), and the chart
 uses its narrow drawing on a phone without a script error. Expected figures come from the sample's history_yearly
 dataset, read here with pandas.
 """
@@ -94,16 +94,13 @@ VIEWS = (("launches", "/explore/launches"), ("countries", "/explore/countries"),
          ("systems", "/explore/systems"), ("junk", "/explore/junk"), ("reentries", "/events/reentries"))
 
 
-def test_each_view_row_and_open_the_data_lead_to_their_page(page, base_url):
+def test_each_view_row_leads_to_its_page(page, base_url):
     for key, path in VIEWS:
         open_landing(page, base_url)
         page.locator(f"#explore-view-{key}").click()
         expect(page).to_have_url(re.compile(re.escape(path) + "$"), timeout=TIMEOUT)
         expect(page.locator(".x-ptitle")).to_be_visible(timeout=TIMEOUT)
         expect(page.locator(".st-x-host")).not_to_contain_text("could not be loaded")
-    open_landing(page, base_url)
-    page.locator("#explore-open-data").click()
-    expect(page).to_have_url(re.compile(r"/sat_visualisation\?status=All&types=all$"), timeout=TIMEOUT)
     assert page.errors == []
 
 
