@@ -118,20 +118,30 @@ def card_rows(page):
     return head, rows
 
 
+def named_labels(page):
+    """The groups the page names (their labels, from the pane's own payload), All others left out."""
+    return page.evaluate("""() => JSON.parse(document.querySelector('.x-ot:not([hidden])').closest('.x-ot')
+        .getAttribute('data-ot')).labels.slice(0, -1)""")
+
+
+def expected_rows(names, by, tot, year):
+    """{label: "N · S%"} a year's card shows: only the groups with something that year (owner, 22 Dec 2026), then
+    All others when the rest is above 0."""
+    rows = {g: f"{by[year][g]:,} · {pct(by[year][g], tot[year])}" for g in names if by[year].get(g, 0) > 0}
+    rest = tot[year] - sum(by[year].get(g, 0) for g in names)
+    if rest > 0:
+        rows["All others"] = f"{rest:,} · {pct(rest, tot[year])}"
+    return rows
+
+
 def check_card(page, key, year):
     by, tot = counts(key)
     head, rows = card_rows(page)
     assert head.split(" ")[0] == str(year), head
     total_label = "Total in orbit" if key == "up" else "Total launched"
     assert rows.pop(total_label) == f"{tot[year]:,}"
-    named = 0
-    for name, text in rows.items():
-        if name == "All others":
-            continue
-        assert text == f"{by[year].get(name, 0):,} · {pct(by[year].get(name, 0), tot[year])}", (name, text)
-        named += by[year].get(name, 0)
-    assert rows["All others"] == f"{tot[year] - named:,} · {pct(tot[year] - named, tot[year])}"
-    assert len(rows) == 7   # six owners and All others
+    assert rows == expected_rows(named_labels(page), by, tot, year)
+    assert "0 · 0%" not in "".join(rows.values())
 
 
 def point_at_year(page, year):
@@ -227,10 +237,16 @@ def test_nothing_overlaps_and_text_stays_readable(pg, base_url, key):
     assert overlaps(texts) is None, overlaps(texts)
     vw = pg.viewport_size["width"]
     assert all(t["x"] >= -1 and t["x"] + t["width"] <= vw + 1 for t in texts), "a label runs off the screen"
+    # one key entry and one right-hand label per group with something in the latest year (no "0 0%")
+    by, tot = counts(key)
+    last = max(tot)
+    shown = len(expected_rows(named_labels(pg), by, tot, last))
+    assert shown == (7 if key == "up" else 6)   # the sample: the USSR launched nothing in the latest year
     keys = [s.bounding_box() for s in pg.locator(f'.x-ot-key[data-m="{key}"] > span').all()]
-    assert len(keys) == 7 and overlaps(keys) is None
+    assert len(keys) == shown and overlaps(keys) is None
+    assert " 0%" not in pg.locator(f'.x-ot-key[data-m="{key}"]').inner_text().replace("<1%", "")
     if pg.width > 500:   # the labels on the right, one per group, pushed apart
-        assert len(pg.locator("svg.x-ot-svg rect.x-ot-swr").all()) == 7
+        assert len(pg.locator("svg.x-ot-svg rect.x-ot-swr").all()) == shown
     else:
         assert pg.locator("svg.x-ot-svg rect.x-ot-swr").count() == 0   # the key below serves the phone
     sizes = pg.evaluate("""() => [...document.querySelectorAll('#pane-countries-over *')].filter(e => e.offsetParent !== null
@@ -318,13 +334,15 @@ def test_missions_chips_switch_and_the_card_matches_the_data(pg, base_url):
     head, rows = card_rows(pg)
     assert head.split(" ")[0] == "1991"
     assert rows.pop("Total launched") == f"{tot[1991]:,}"
-    assert "Other" not in rows and len(rows) == 9 and "Human spaceflight" in rows and "Weather" in rows
-    named = 0
-    for name, text in rows.items():
-        if name != "All others":
-            assert text == f"{by[1991].get(name, 0):,} · {pct(by[1991].get(name, 0), tot[1991])}", (name, text)
-            named += by[1991].get(name, 0)
-    assert rows["All others"] == f"{tot[1991] - named:,} · {pct(tot[1991] - named, tot[1991])}"
+    assert "Other" not in rows and "Human spaceflight" in rows and "Weather" in rows
+    assert rows == expected_rows(named_labels(pg), by, tot, 1991)
+    # 1957: only the purposes with a satellite that year have a row (no "0 · 0%")
+    svg = pg.locator("svg.x-ot-svg")
+    svg.focus()
+    svg.press("Home")
+    head, rows = card_rows(pg)
+    assert head == "1957" and rows.pop("Total launched") == f"{tot[1957]:,}"
+    assert rows == expected_rows(named_labels(pg), by, tot, 1957) and 0 < len(rows) < 8
     up.click()
     expect(up).to_have_attribute("aria-pressed", "true")
     expect(title).to_contain_text("largest group in orbit since")
@@ -339,7 +357,12 @@ def test_missions_layout_and_every_control_does_something(pg, base_url):
         size: parseFloat(getComputedStyle(t).fontSize)}; })""")
     assert texts and min(t["size"] for t in texts) >= 12 and overlaps(texts) is None
     keys = [s.bounding_box() for s in pg.locator('#pane-missions-over .x-ot-key[data-m="up"] > span').all()]
-    assert len(keys) == 9 and overlaps(keys) is None
+    # All others has nothing in the latest year, so it has no key entry or label (owner: "only show actual data")
+    assert len(keys) == 8 and overlaps(keys) is None
+    assert "All others" not in pg.locator('#pane-missions-over .x-ot-key[data-m="up"]').inner_text()
+    if pg.width > 500:
+        assert pg.locator("#pane-missions-over svg.x-ot-svg rect.x-ot-swr").count() == 8
+        assert "All others" not in pg.locator("#pane-missions-over svg.x-ot-svg").inner_html()
     assert pg.locator('#pane-missions-over .x-ot-key[data-m="up"] svg.x-ot-ico').count() == 8   # purpose icons
     assert len(pg.locator("#pane-missions-over .x-ot-sm:visible .x-ot-box").all()) == 8
     # the two extra colours are real, distinct colours (the tokens resolve), not the default

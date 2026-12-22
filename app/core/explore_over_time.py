@@ -243,6 +243,8 @@ def _key(built: dict, m: dict, spec: PageSpec) -> str:
     names = built["labels"] + ([OTHERS] if m["others"] else [])
     out = []
     for i, (label, row) in enumerate(zip(names, m["series"])):
+        if not row[last]:   # only what the latest year has: no "0 0%" (owner, 22 Dec 2026); its band and small chart stay
+            continue
         is_other = m["others"] and i == len(m["series"]) - 1
         group = None if is_other else built["groups"][i]
         icon = spec.icons.get(group) if group else None

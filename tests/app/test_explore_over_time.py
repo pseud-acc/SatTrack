@@ -335,9 +335,11 @@ def test_missions_pane_key_icons_method_and_credit(doc, frame, missions):
     tot = up["total"][-1]
     for label, row in zip(missions["labels"] + ["All others"], up["series"]):
         x = row[-1] / tot
-        assert f"{label} <b>{row[-1]:,}</b> {'<1' if 0 < x < 0.005 else round(100 * x)}%" in key, label
+        entry = f"{label} <b>{row[-1]:,}</b> {'<1' if 0 < x < 0.005 else round(100 * x)}%"
+        assert (entry in key) == (row[-1] > 0), label   # only what the latest year has: All others (0) is left out
+    assert "All others" not in key and " <b>0</b> 0%" not in pane
     # every named purpose has its line icon in the key and on its small chart; All others keeps the swatch
-    assert key.count('class="ico ot-ico') == 8 and key.count('<i class="ot-sw ot-co">') == 1
+    assert key.count('class="ico ot-ico') == 8 and '<i class="ot-sw ot-co">' not in key
     assert pane.count('class="ot-box"') == 16 and pane.count("<strong><svg") == 16
     # the seventh and eighth purposes take the two extra categorical colours
     assert 'class="ico ot-ico ot-c7"' in key and 'class="ico ot-ico ot-c8"' in key
@@ -390,3 +392,21 @@ def test_the_stylesheet_colours_eight_groups():
     css = (REPO_ROOT / "assets" / "08_explore_over_time.css").read_text(encoding="utf-8")
     for k in range(1, 9):
         assert f"--ot-c{k}: var(--st-cat-{k})" in css and f".x-frame .x-ot-c{k} {{ --c: var(--ot-c{k}); }}" in css
+
+
+def test_a_group_with_nothing_in_the_latest_year_leaves_the_key_but_keeps_its_band_and_small_chart(frame, built):
+    """Owner, 22 Dec 2026 ("should only show actual data"): the USSR launched nothing in the latest year, so the
+    Launched key has no "USSR 0 0%"; its yearly series (the band and the hover card's earlier years) and its small chart
+    stay, as real history."""
+    from app.core import explore_over_time as ot
+    lt = wide(frame, LAUNCHED)
+    assert int(lt.loc["USSR"].iloc[-1]) == 0 and int(lt.loc["USSR"].max()) > 0
+    pane = ot.render(ot.COUNTRIES, built)
+    key = re.search(r'<div class="ot-key" data-m="launched" hidden>(.*?)</div>', pane).group(1)
+    assert "USSR" not in key and "<b>0</b>" not in key and key.count("<span>") == 6
+    i = built["groups"].index("USSR")
+    assert built["measures"][1]["series"][i] == [int(v) for v in lt.loc["USSR"]]
+    small = re.search(r'<div class="ot-sm" data-m="launched" hidden>(.*?)</div></section>', pane).group(1)
+    assert "<strong>USSR</strong>" in small and small.count('class="ot-box"') == 6
+    # the In orbit key, where every group has satellites now, is unchanged: all six and All others
+    assert re.search(r'<div class="ot-key" data-m="up">(.*?)</div>', pane).group(1).count("<span>") == 7

@@ -71,6 +71,9 @@ Missions gets an Over time tab: what satellites have been for, year by year sinc
   been the largest group in orbit since 1970; science satellites were the largest from 1957 to 1969"; "Communications
   satellites rose from 65% of all satellites ever launched to 79% of those in orbit now"). Figures from GCAT
   (J. McDowell, planet4589.org), credited on the page.
+- On every Over time tab, the key and the labels beside the chart list only the groups with something in the latest
+  year, and a year's hover card lists only the groups with something that year: no more "0 0%" rows (on Countries,
+  the USSR leaves the Launched key). A group's band and small chart stay, as its real history.
 - Two more chart colours, royal blue and sand, for a view that names eight groups. Both stand out on the dark panels and
   stay distinct from the other chart colours for people with colour-blindness.
 

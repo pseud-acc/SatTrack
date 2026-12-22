@@ -78,7 +78,9 @@
     }
     // the labels at the latest year, pushed apart so none overlap (wide screens; the key below serves both)
     if (!narrow) {
-      var labs = m.series.map(function (row, k) { return { k: k, y: y((lay[k][0][n] + lay[k][1][n]) / 2, n) }; });
+      // only the groups with a figure in the latest year: no "0 0%" (owner, 22 Dec 2026)
+      var labs = m.series.map(function (row, k) { return { k: k, y: y((lay[k][0][n] + lay[k][1][n]) / 2, n) }; })
+        .filter(function (o) { return m.series[o.k][n] > 0; });
       var step = 18, last = -99, floor = top + H1 - 4;
       labs.forEach(function (o) { o.ly = Math.max(o.y, last + step); last = o.ly; });   // down, apart
       for (var j = labs.length - 1, lim = floor; j >= 0; j--) { labs[j].ly = Math.min(labs[j].ly, lim); lim = labs[j].ly - step; }   // then up from the foot
@@ -96,7 +98,8 @@
     svg.setAttribute("height", H);
     svg.innerHTML = s;
     svg._f = { m: m, x: x, i0: i0, n: n, W: W, lw: lw, rw: rw };
-    var names = m.series.map(function (row, k) { return name(d, m, k) + " " + pct(row[n], tot[n]) + " (" + fmt(row[n]) + ")"; });
+    var names = [];
+    m.series.forEach(function (row, k) { if (row[n] > 0) names.push(name(d, m, k) + " " + pct(row[n], tot[n]) + " (" + fmt(row[n]) + ")"); });
     svg.setAttribute("aria-label", "Share of " + m.unit + ", each year " + d.years[i0] + " to " + yearLabel(d, n)
       + ", with the total underneath. In " + yearLabel(d, n) + ": " + names.join("; ") + ". Use the arrow keys to step through the years.");
     if (box._cur != null) show(box, box._cur);
@@ -113,6 +116,7 @@
     tip.textContent = "";
     var head = document.createElement("b"); head.textContent = yearLabel(d, i); tip.appendChild(head);
     m.series.forEach(function (row, k) {
+      if (!row[i]) return;   // a group with nothing that year has no row
       var r = document.createElement("div"), a = document.createElement("span"), b = document.createElement("span"), sw = document.createElement("i");
       r.className = "x-ot-tr"; sw.className = "x-ot-sw " + colour(m, k);
       a.appendChild(sw); a.appendChild(document.createTextNode(name(d, m, k)));
