@@ -893,17 +893,29 @@ def test_mission_grid_rules_on_hand_made_records():
 def test_missions_page_strip_adds_up_to_the_grid(client, grid):
     text = shell_page(client, "missions")
     assert visible(re.search(r"<h1[^>]*>(.*?)</h1>", text).group(1)) == "Missions and operators"
-    figs = strip_figures(text)
-    assert figs[0] == (f"{grid['total']:,}", "working satellites")
-    strip = visible(text.split('<div class="x-figs">')[1].split("<section")[0])
-    assert f"run by {len(grid['n_op']):,} operator" in strip
-    got = {label: num for num, label in figs[1:]}
+    # the summary (owner's pick "S2"): the total, one strip split by kind, a card per kind leading with its share
+    summary = text.split('<div class="x-mgsum">')[1].split('<section')[0]
+    assert visible(re.search(r'<p class="x-mgsum-tot">(.*?)</p>', summary).group(1)) == (
+        f"{grid['total']:,} working satellites, run by {len(grid['n_op']):,} operator{'' if len(grid['n_op']) == 1 else 's'}")
     want = {g["k"]: g for g in grid["groups"]}
-    for k in MG_ORDER:
+    segs = re.findall(r'<span class="x-mgseg x-seg-([a-z]+)" style="flex-grow:([0-9.]+)" tabindex="0" role="img" '
+                      r'aria-label="([^"]*)" data-tip="([^"]*)"></span>', summary)
+    assert [k for k, _, _, _ in segs] == [k for k in MG_ORDER if k in want]   # a kind with no satellites has no segment
+    for k, grow, label, tip in segs:
+        sats, nops = want[k]["sats"], len(want[k]["ops"])
+        share = round(100 * sats / grid["total"])
+        assert float(grow) == pytest.approx(max(sats, 0.012 * grid["total"]), abs=0.051)   # at least a 1.2% sliver
+        assert html.unescape(tip).split("|") == [MG_NAME[k], f"{share}% of working satellites",
+                                                f"{sats:,} satellite{'' if sats == 1 else 's'}, {nops:,} operator{'' if nops == 1 else 's'}"]
+        assert html.unescape(label) == html.unescape(tip).replace("|", ", ")
+    cards = re.findall(r'<div class="x-mgkind x-k-([a-z]+)">(.*?)</div>', summary)
+    assert [k for k, _ in cards] == MG_ORDER
+    for k, card in cards:
         sats = want[k]["sats"] if k in want else 0
         nops = len(want[k]["ops"]) if k in want else 0
-        assert got[MG_NAME[k]] == f"{sats:,}"
-        assert f"{sats:,} {MG_NAME[k]} {round(100 * sats / grid['total'])}% of satellites, {nops:,} operator" in strip
+        assert re.findall(r"<p[^>]*>(.*?)</p>", card)[1:] == [
+            f"{round(100 * sats / grid['total'])}%", f"{sats:,} satellite{'' if sats == 1 else 's'}, {nops:,} operator{'' if nops == 1 else 's'}"]
+        assert visible(card).startswith(MG_NAME[k])
     # the group header rows say the same numbers
     heads = [visible(h) for h in re.findall(r'<tr class="x-mg-gh">(.*?)</tr>', text)]
     assert heads == [f"{MG_NAME[g['k']]} {len(g['ops']):,} operator{'' if len(g['ops']) == 1 else 's'} "
@@ -933,19 +945,25 @@ def test_missions_grid_columns_rows_and_dots(client, grid):
             continue
         label = html.unescape(re.search(r'<th scope="row" class="x-mg-nm">([^<]*) <em>', cells_html).group(1))
         assert label == name
-        tds = re.findall(r"<td>(.*?)</td>", cells_html)
+        tds = re.findall(r"<td( [^>]*)?>(.*?)</td>", cells_html)
         assert len(tds) == len(grid["cols"])
-        for td, v, col in zip(tds, counts, grid["cols"]):
+        for (attrs, inner), v, col in zip(tds, counts, grid["cols"]):
+            td = attrs + inner
             if not v:
                 assert td == ""
                 continue
-            r = re.search(r'<circle r="([0-9.]+)" class="([^"]*)"', td)
-            assert float(r.group(1)) == pytest.approx(3 + 17 * (v / biggest) ** 0.35, abs=0.051)
-            assert ("x-mg-dash" in r.group(2)) == (cls == "x-mg-others")
+            # the laptop dot, 3 + 17 (v / largest)^0.35 px; the phone dot, 2 + 6 (v / largest)^0.35 px in a 16 px box
+            circles = re.findall(r'<circle r="([0-9.]+)" class="([^"]*)"', inner)
+            dash = " x-mg-dash" if cls == "x-mg-others" else ""
+            kind = re.fullmatch(r"x-mg-(com|civ|def|aca) x-mg-wide" + dash, circles[0][1]).group(1)
+            assert len(circles) == 2 and circles[1][1] == f"x-mg-{kind} x-mg-narrow{dash}"
+            assert float(circles[0][0]) == pytest.approx(3 + 17 * (v / biggest) ** 0.35, abs=0.051)
+            assert float(circles[1][0]) == pytest.approx((2 + 6 * (v / biggest) ** 0.35) * 42 / 16, abs=0.051)
+            assert 'class="x-mg-cell"' in attrs   # the whole cell is the target
             tip = html.unescape(re.search(r'data-tip="([^"]*)"', td).group(1)).split("|")
             assert tip[1:] == [f"{v:,} working satellite{'' if v == 1 else 's'}", f"Mission: {MG_SHORT.get(col, col)}"]
-            assert 'tabindex="0"' in td   # reachable by keyboard, figures on focus (assets/09_explore.js)
-    totals = re.findall(r"<td>([0-9,]+)</td>", rows[-1][1])
+            assert 'tabindex="0"' in attrs   # reachable by keyboard, figures on focus (assets/09_explore.js)
+    totals = re.findall(r'<td><span class="x-mg-tot">([0-9,]+)</span></td>', rows[-1][1])
     assert totals == [f"{int(grid['totals'][c]):,}" for c in grid["cols"]]
 
 

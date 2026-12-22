@@ -799,23 +799,43 @@ def render(A, topo):
                 'M15 12h2M12 9V6.500M10.500 5h3"/>')
     col_icon = lambda c: icon_svg(OTHER_ICON) if c == "Other missions" else icon(c)
     mg_total = MG["total"]
-    mg_strip = ui.figures(
-        [(icon_svg(SAT_ICON), "w", n(mg_total), "working satellites", f'run by {plural(MG["nops"], "operator")}')]
-        + [(ticon(k), k, n(by_kind[k]["sats"] if k in by_kind else 0), TNAME[k],
-            f'{ui.pct(by_kind[k]["sats"] if k in by_kind else 0, mg_total)}% of satellites, '
-            f'{plural(by_kind[k]["nops"] if k in by_kind else 0, "operator")}') for k in KINDS4])
+    # The summary (the owner's pick "S2", 23 Dec 2026): the total, one strip split by kind (each kind at least
+    # MIN_SLIVER of its length, so a small kind stays visible; its figures on hover, tap or focus), then a card per kind
+    # edged in its colour, leading with its share
+    MIN_SLIVER = 0.012
+    kind_sats = {k: by_kind[k]["sats"] if k in by_kind else 0 for k in KINDS4}
+    kind_ops = {k: by_kind[k]["nops"] if k in by_kind else 0 for k in KINDS4}
+    kind_tip = {k: f'{TNAME[k]}|{ui.pct(kind_sats[k], mg_total)}% of working satellites|{plural(kind_sats[k], "satellite")}, '
+                   f'{plural(kind_ops[k], "operator")}' for k in KINDS4}
+    mg_strip = (
+        f'<div class="mgsum"><p class="mgsum-tot"><b>{n(mg_total)}</b> <span>working satellites, run by '
+        f'{plural(MG["nops"], "operator")}</span></p>'
+        '<div class="mgstrip" role="group" aria-label="Working satellites by kind of operator">'
+        + "".join(f'<span class="mgseg seg-{k}" style="flex-grow:{max(kind_sats[k], mg_total * MIN_SLIVER):.1f}" tabindex="0" '
+                  f'role="img" aria-label="{esc(kind_tip[k].replace("|", ", "))}" data-tip="{esc(kind_tip[k])}"></span>'
+                  for k in KINDS4 if kind_sats[k])
+        + '</div><div class="mgkinds">'
+        + "".join(f'<div class="mgkind k-{k}"><p class="mgk-name">{ticon(k)}<span>{TNAME[k]}</span></p>'
+                  f'<p class="mgk-pct">{ui.pct(kind_sats[k], mg_total)}%</p>'
+                  f'<p class="mgk-sub">{plural(kind_sats[k], "satellite")}, {plural(kind_ops[k], "operator")}</p></div>'
+                  for k in KINDS4)
+        + "</div></div>")
     mx = max(MG["max"], 1)
     cols = MG["columns"]
 
     def mg_dot(v, k, who, c, rest=False):
-        """One cell: a dot of radius 3 + 17 (v / largest cell)^0.35 px, focusable, its figures on hover, tap or focus."""
+        """One cell: a dot of radius 3 + 17 (v / largest cell)^0.35 px, and on a phone (the CSS shows the other circle)
+        2 + 6 (v / largest cell)^0.35 px. The whole cell is the target: focusable, its figures on hover, tap or focus."""
         if not v:
             return "<td></td>"
         tip = f"{who}|{plural(v, 'working satellite')}|Mission: {col_label(c)}"
-        r = 3 + 17 * (v / mx) ** 0.35
-        return (f'<td><svg class="mgdot" viewBox="-21 -21 42 42" width="42" height="42" tabindex="0" role="img" '
-                f'aria-label="{esc(tip.replace("|", ", "))}" data-tip="{esc(tip)}"><circle r="{r:.1f}" class="mg-{k}'
-                f'{" mg-dash" if rest else ""}"/></svg></td>')
+        f = (v / mx) ** 0.35
+        dash = " mg-dash" if rest else ""
+        return (f'<td class="mg-cell" tabindex="0" aria-label="{esc(tip.replace("|", ", "))}" data-tip="{esc(tip)}">'
+                f'<svg class="mgdot" viewBox="-21 -21 42 42" width="42" height="42" aria-hidden="true">'
+                f'<circle r="{3 + 17 * f:.1f}" class="mg-{k} mg-wide{dash}" vector-effect="non-scaling-stroke"/>'
+                f'<circle r="{(2 + 6 * f) * 42 / 16:.1f}" class="mg-{k} mg-narrow{dash}" vector-effect="non-scaling-stroke"/>'
+                f'</svg></td>')
 
     if MG["groups"]:
         rows_html = []
@@ -834,8 +854,8 @@ def render(A, topo):
                                  f'<em>{n(rest["n"])}</em></th>'
                                  + "".join(mg_dot(rest["cells"].get(c["key"], 0), k, who, c["key"], True) for c in cols) + "</tr>")
         rows_html.append('<tr class="mg-ct"><th scope="row" class="mg-nm">All operators</th>'
-                         + "".join(f'<td>{n(c["total"])}</td>' for c in cols) + "</tr>")
-        grid = (f'<div class="mgscroll"><table class="mgrid" style="min-width:{190 + 52 * len(cols)}px">'
+                         + "".join(f'<td><span class="mg-tot">{n(c["total"])}</span></td>' for c in cols) + "</tr>")
+        grid = (f'<div class="mgscroll"><table class="mgrid" style="--mg-cols:{len(cols)}">'
                 '<caption class="mg-cap">Working satellites by operator and mission</caption>'
                 '<thead><tr><th class="mg-nm" scope="col">Operator, working satellites</th>'
                 + "".join(f'<th scope="col"><span class="mg-ph">{col_icon(c["key"])}<span>{esc(col_label(c["key"]))}</span></span></th>'
@@ -857,7 +877,7 @@ def render(A, topo):
                  "All of its satellites count there, so the four kinds above add up to the working satellites, and each "
                  "group's row matches its figure. A satellite with two jobs counts in both columns, so a row's dots can add "
                  "up to more than its satellites. Weather joins GCAT's two meteorology categories, imaging and radio "
-                 f"occultation.{other_note} Dashed dots are the rest of that kind's operators together. A dot's size "
+                 f"occultation.{other_note} In the strip under the total each kind is drawn at least {round(100 * MIN_SLIVER, 1)}% of its length, so a small kind stays visible; the cards give the true shares. Dashed dots are the rest of that kind's operators together. A dot's size "
                  "grows with its count, up to the largest cell." + unassigned_note)
     lead = miss[0] if miss else {"name": "Communications", "w": 0, "i": 0}
     lead_kind = max(MG["groups"], key=lambda g: (g["sats"], -KINDS4.index(g["k"]))) if MG["groups"] else None

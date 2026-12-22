@@ -1,8 +1,10 @@
 """Missions and operators in the browser (D-114, the owner's pick "B2" of 22 Dec 2026), on the sample, headless Chromium.
 
-- No text in the figures strip or the grid overflows its box, and the page never scrolls sideways, at 1440, 1280,
-  1024, 768, 390, 360 and 320 px (owner's rule: text never overflows). On a phone the grid scrolls sideways inside its
-  panel with the operator names staying put.
+- No text in the summary or the grid overflows its box, and the page never scrolls sideways, at 1440, 1280,
+  1024, 768, 390, 360 and 320 px (owner's rule: text never overflows or is cut). Below the width where the full grid
+  fits (the owner's pick "phone-grid B"), the grid fits its panel with no sideways scrolling: every column header is
+  inside the panel, no text is ellipsised, and operator names wrap between words, never inside one.
+- The summary strip (the owner's pick "S2"): its segments fill it, and each shows its kind's figures on focus.
 - A dot shows its operator, count and mission on hover, on keyboard focus and on a tap; the count of the largest
   operator's dot in the largest mission's column is counted here with plain pandas.
 - The old Operators address lands on this page.
@@ -25,7 +27,7 @@ WIDTHS = [1440, 1280, 1024, 768, 390, 360, 320]
 # screen-reader caption) are skipped.
 OVERFLOWS = """() => {
   const bad = [];
-  const roots = [...document.querySelectorAll('#pane-missions-now .x-figs, #missions-grid')];
+  const roots = [...document.querySelectorAll('#pane-missions-now .x-mgsum, #missions-grid')];
   for (const root of roots) for (const el of [root, ...root.querySelectorAll('*')]) {
     if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
     if (el.closest('.x-mg-cap') || el.getClientRects().length === 0) continue;
@@ -87,31 +89,94 @@ def test_no_text_overflows_and_no_sideways_page_scroll_at_any_width(browser, bas
         context.close()
 
 
-@pytest.mark.parametrize("width", [390, 320])
-def test_on_a_phone_the_grid_scrolls_inside_its_panel_and_names_stay(browser, base_url, width):
+# Below this width the full grid no longer fits its panel and is squeezed to fit (assets/08_explore_more.css)
+FITS = """() => {
+  const panel = document.querySelector('#missions-grid'), scroller = panel.querySelector('.x-mgscroll'), p = panel.getBoundingClientRect();
+  const out = {panelScroll: panel.scrollWidth - panel.clientWidth, gridScroll: scroller.scrollWidth - scroller.clientWidth,
+               headersOutside: [], ellipsis: [], splitWords: [], upright: []};
+  panel.querySelectorAll('thead .x-mg-ph').forEach(h => {
+    const r = h.getBoundingClientRect();
+    if (r.left < p.left - 1 || r.right > p.right + 1 || r.top < p.top - 1) out.headersOutside.push(h.textContent);
+    out.upright.push(getComputedStyle(h).writingMode);
+  });
+  panel.querySelectorAll('*').forEach(el => { if (getComputedStyle(el).textOverflow === 'ellipsis') out.ellipsis.push(el.textContent.slice(0, 30)); });
+  panel.querySelectorAll('tbody th.x-mg-nm').forEach(th => {
+    for (const node of th.childNodes) {
+      if (node.nodeType !== 3) continue;
+      // a word: a run between spaces or after a hyphen (where a line may break, as in "INMARSAT-Ltd")
+      for (const m of node.textContent.matchAll(/[^\s-]+-?/g)) {
+        const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length);
+        const lines = new Set([...r.getClientRects()].map(c => Math.round(c.top)));
+        if (lines.size > 1) out.splitWords.push(m[0]);
+      }
+    }
+  });
+  return out;
+}"""
+
+
+@pytest.mark.parametrize("width", [390, 360, 320])
+def test_on_a_phone_the_whole_grid_fits_its_panel(browser, base_url, width):
     context = browser.new_context(viewport={"width": width, "height": 844}, is_mobile=True, has_touch=True)
     try:
         pg = context.new_page()
         open_page(pg, base_url)
-        scroller = pg.locator("#missions-grid .x-mgscroll")
-        assert scroller.evaluate("e => e.scrollWidth > e.clientWidth")   # the grid is wider than the phone
-        name = pg.locator("#missions-grid tbody th.x-mg-nm").first
-        before = name.bounding_box()["x"]
-        scroller.evaluate("e => { e.scrollLeft = 200; }")
-        pg.wait_for_timeout(100)
-        assert scroller.evaluate("e => e.scrollLeft") > 0
-        assert abs(name.bounding_box()["x"] - before) <= 1   # sticky operator names
+        got = pg.evaluate(FITS)
+        assert got["panelScroll"] == 0 and got["gridScroll"] == 0, got   # no sideways scrolling, page or panel
+        assert got["headersOutside"] == [] and got["ellipsis"] == [] and got["splitWords"] == [], got
+        assert set(got["upright"]) == {"vertical-rl"}   # mission names written upright over the columns
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        # every column is on screen: the last header and the last cell of the totals row sit inside the panel
+        panel = pg.locator("#missions-grid").bounding_box()
+        last = pg.locator("#missions-grid .x-mg-ct td").last.bounding_box()
+        assert last["x"] + last["width"] <= panel["x"] + panel["width"] + 1
+        # long operator names wrap onto more lines (the row grows) rather than being cut
+        heights = pg.evaluate("[...document.querySelectorAll('#missions-grid tbody th.x-mg-nm')].map(t => t.scrollHeight <= t.clientHeight + 1)")
+        assert all(heights)
     finally:
         context.close()
 
 
+def test_the_full_grid_shows_where_it_fits(browser, base_url):
+    """At 1280 px the grid keeps its slanted labels and full-size dots, and still needs no sideways scrolling."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    try:
+        pg = context.new_page()
+        open_page(pg, base_url)
+        got = pg.evaluate(FITS)
+        assert got["gridScroll"] <= 1 and got["panelScroll"] <= 1
+        assert set(got["upright"]) == {"horizontal-tb"}
+        expect(pg.locator("#missions-grid circle.x-mg-wide").first).to_be_visible()
+        expect(pg.locator("#missions-grid circle.x-mg-narrow").first).to_be_hidden()
+    finally:
+        context.close()
+
+
+def test_the_summary_strip_fills_its_width_and_shows_figures_on_focus_and_hover(page, base_url):
+    open_page(page, base_url)
+    sums = page.evaluate("""() => { const s = document.querySelector('.x-mgstrip'), segs = [...s.querySelectorAll('.x-mgseg')];
+        const gap = parseFloat(getComputedStyle(s).columnGap) || 0;
+        return {strip: s.getBoundingClientRect().width, segs: segs.map(e => e.getBoundingClientRect().width), gap}; }""")
+    assert sums["segs"] and min(sums["segs"]) >= 4   # the smallest kind is still a visible sliver
+    assert sum(sums["segs"]) + sums["gap"] * (len(sums["segs"]) - 1) == pytest.approx(sums["strip"], abs=1)
+    segs = page.locator(".x-mgstrip .x-mgseg")
+    for i in range(segs.count()):
+        seg = segs.nth(i)
+        want = [part for part in seg.get_attribute("data-tip").split("|")]
+        seg.focus()
+        assert tip_lines(page) == want
+        assert seg.get_attribute("aria-label") == ", ".join(want)
+    segs.first.hover()
+    assert tip_lines(page)[0] == "Commercial"
+    assert page.errors == []
+
+
 def dot_for(pg, operator, mission_label):
-    """The dot in the operator's row under the mission's column, by the header's text."""
+    """The cell of the operator's row under the mission's column, by the header's text."""
     heads = pg.locator("#missions-grid thead th").all_inner_texts()
     col = [h.strip() for h in heads].index(mission_label)   # the first header is the names column
     row = pg.locator("#missions-grid tbody tr").filter(has=pg.locator("th.x-mg-nm", has_text=operator)).first
-    return row.locator("td").nth(col - 1).locator("svg.x-mgdot")
+    return row.locator("td").nth(col - 1)   # the whole cell is the target
 
 
 SHORT = {"Imaging (optical)": "Optical imaging", "Imaging (radar)": "Radar imaging", "Technology and training": "Technology",

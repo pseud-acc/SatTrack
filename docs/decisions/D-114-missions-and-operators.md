@@ -42,6 +42,16 @@ names them (9 satellites in the 22 Dec data), so the total equals the working sa
 query string kept), as D-108 does; inside the app the old address draws the Missions page. The menu, the summary
 cards and the FAQ name the combined page.
 
+**Amended 23 Dec 2026 (owner's picks in round 4, "summary=S2" and "phone-grid=B").** The summary is the total, one
+strip split by kind under it (each kind at least 1.2% of its length so the academic sliver stays visible, stated in
+"How this is counted"; each part shows kind, share and count on hover, tap and keyboard focus), then four cards edged
+in their kind's colour, leading with the share. On a phone the grid no longer scrolls sideways: below 1,008 px of page
+width (measured: 12 columns of 52 px, the 190 px name column and the slanted labels' room need 1,008 px) the same grid
+is squeezed to fit, mission names upright, dots of radius 2 + 6·(v / largest cell)^0.35 px, operator names wrapping
+in a narrow column (never cut), the whole cell the tap target. Faint row and column lines at every width (owner). The
+rejected phone option was A, one card per operator listing its jobs (it loses the column-by-column comparison). A
+hundred-square waffle (S1) was the rejected summary.
+
 ## Evidence
 - Mock rounds 1 to 3 (22 Dec 2026) on the live data; the owner picked B2 in round 3.
 - Live data, 22 Dec 2026: the grid's groups are Commercial 434 operators / 14,711 satellites, Civil 102 / 910,
@@ -56,6 +66,8 @@ cards and the FAQ name the combined page.
   figures are in the grid or its table fold.
 - The per-kind counts differ slightly from counting each satellite by its own class (an operator's few satellites of
   another class move with it); the "How this is counted" note states the rule.
+- The phone layout depends on the 12-column grid fitting 320 px with 78 to 84 px names and 11 px upright labels; a
+  thirteenth column or much longer mission names would need the breakpoints re-measured (the browser test fails first).
 - The redirect stays as long as old links may be around (no end date).
 
 ## Revisit when

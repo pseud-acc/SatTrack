@@ -2577,10 +2577,14 @@ rows grouped by kind (6, 3, 4 and 2 named operators, then "N others" with dashed
 each operator counts, with all its working satellites, under the ownership class most of them carry (ties to the first
 of commercial, civil, defence, academic), so the strip adds up to the grid's groups; a satellite with two jobs counts
 in both columns. `/explore/operators` redirects permanently to `/explore/missions` (301, or 308 for other methods, as
-D-108).
+D-108). Amended 23 Dec 2026 (owner, round 4): the summary is the total, one strip split by kind (a 1.2% minimum
+sliver per kind, figures on hover, tap and focus) and four colour-edged cards leading with the share; below 1,008 px
+of page width the same grid is squeezed to fit with no sideways scrolling (upright mission names, smaller dots,
+wrapping names, whole-cell targets); faint grid lines at every width.
 
 **Rejected.** A mosaic (the long tail becomes unlabelled slivers); Parallel Sets (small operators' bands are hairlines,
-labels collide, hard on phones); keeping two pages.
+labels collide, hard on phones); keeping two pages; on phones, a card per operator listing its jobs (round 4 A) and
+a sideways-scrolling grid (the first build); a hundred-square waffle for the summary (round 4 S1).
 
 **Consequences.** One fewer Explore page; the Operators dot field and list and the Missions lead card and tiles go. Per
 kind counts follow the operator, not each satellite's own class. A browser test fails if any text in the strip or grid

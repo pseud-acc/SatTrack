@@ -137,16 +137,39 @@
   .x-frame .x-sqrow .x-sq-sq { grid-column: 1 / -1; grid-row: 2; }
   .x-frame .x-dotf { gap: 12px 14px; }
 }
-/* Missions and operators (D-114, the owner's pick "B2"): mission names over their columns, operators in rows grouped by
-   kind, a dot per cell. On a narrow screen the grid scrolls sideways inside its panel, the operator names staying put. */
+/* Missions and operators (D-114, the owner's picks "B2", then "S2" and "phone-grid B" of 23 Dec 2026).
+   Summary: the total, one strip split by kind (figures on hover, tap or focus), a card per kind edged in its colour. */
+.x-frame .x-mgsum { margin: 0 0 14px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.x-frame .x-mgsum-tot { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.x-frame .x-mgsum-tot b { font-size: var(--st-fs-xl); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.x-frame .x-mgsum-tot span { color: var(--muted); }
+.x-frame .x-mgstrip { display: flex; gap: 2px; height: 16px; margin: 10px 0 12px; border-radius: 4px; overflow: hidden; }
+.x-frame .x-mgseg { display: block; flex: 1 1 0; min-width: 4px; height: 100%; cursor: pointer; }
+.x-frame .x-mgseg:hover { filter: brightness(1.25); }
+.x-frame .x-mgseg:focus { outline: none; }
+.x-frame .x-mgseg:focus-visible { box-shadow: inset 0 0 0 2px var(--fg); }
+.x-frame .x-seg-com { background: var(--com); } .x-frame .x-seg-civ { background: var(--civ); }
+.x-frame .x-seg-def { background: var(--def); } .x-frame .x-seg-aca { background: var(--aca); }
+.x-frame .x-mgkinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.x-frame .x-mgkind { background: var(--raised); border: 1px solid var(--line); border-left: 4px solid var(--com); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.x-frame .x-mgkind.x-k-civ { border-left-color: var(--civ); } .x-frame .x-mgkind.x-k-def { border-left-color: var(--def); }
+.x-frame .x-mgkind.x-k-aca { border-left-color: var(--aca); }
+.x-frame .x-mgkind p { margin: 0; overflow-wrap: break-word; }
+.x-frame .x-mgk-name { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: var(--st-fs-sm); line-height: 1.25; }
+.x-frame .x-mgk-name .x-ico { width: 18px; height: 18px; flex: none; }
+.x-frame .x-mgk-pct { font-size: 22px; font-weight: 600; line-height: 1.3; margin-top: 4px !important; font-variant-numeric: tabular-nums; }
+.x-frame .x-mgk-sub { font-size: var(--st-fs-sm); color: var(--muted); line-height: 1.3; }
+/* The grid: mission names over their columns, operators in rows grouped by kind, a dot per cell, faint grid lines. */
 .x-frame .x-mgscroll { overflow-x: auto; padding-right: 96px; margin: 0 -4px; }
-.x-frame .x-mgrid { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; font-size: var(--st-fs-sm); }
+.x-frame .x-mgrid { --mg-rule: color-mix(in srgb, var(--line) 60%, transparent); border-collapse: separate; border-spacing: 0; width: 100%; min-width: calc(190px + 52px * var(--mg-cols, 12)); table-layout: fixed; font-size: var(--st-fs-sm); }
 .x-frame .x-mg-cap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .x-frame .x-mgrid th, .x-frame .x-mgrid td { padding: 0; text-align: center; vertical-align: middle; font-weight: 400; }
+.x-frame .x-mgrid tbody tr:not(.x-mg-gh) td { border-left: 1px solid var(--mg-rule); border-bottom: 1px solid var(--mg-rule); }
+.x-frame .x-mgrid tbody tr:not(.x-mg-gh) th { border-bottom: 1px solid var(--mg-rule); }
 .x-frame .x-mgrid thead th { height: 132px; position: relative; vertical-align: bottom; }
 .x-frame .x-mg-ph { position: absolute; left: 50%; bottom: 10px; transform-origin: 0 100%; transform: rotate(-45deg); white-space: nowrap; display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--fg); }
 .x-frame .x-mg-ph .x-ico { width: 16px; height: 16px; stroke: var(--muted); flex: none; }
-.x-frame .x-mgrid .x-mg-nm { position: sticky; left: 0; z-index: 1; background: var(--panel); text-align: left; width: 190px; padding: 6px 8px 6px 28px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.x-frame .x-mgrid .x-mg-nm { position: sticky; left: 0; z-index: 1; background: var(--panel); text-align: left; width: 190px; padding: 6px 8px 6px 28px; font-weight: 500; white-space: normal; overflow-wrap: break-word; line-height: 1.3; }
 .x-frame .x-mgrid thead .x-mg-nm { vertical-align: bottom; padding: 0 8px 10px 0; color: var(--muted); font-weight: 400; font-size: var(--st-fs-xs); }
 .x-frame .x-mg-nm em { font-style: normal; color: var(--muted); font-size: var(--st-fs-xs); font-weight: 400; }
 .x-frame .x-mgrid tbody tr:not(.x-mg-gh):not(.x-mg-ct) td, .x-frame .x-mgrid tbody tr:not(.x-mg-gh):not(.x-mg-ct) th { height: 44px; }
@@ -157,15 +180,43 @@
 .x-frame .x-mg-gh .x-ico { width: 22px; height: 22px; flex: none; }
 .x-frame .x-mg-others .x-mg-nm { color: var(--muted); font-weight: 400; }
 .x-frame .x-mg-ct td, .x-frame .x-mg-ct th { height: 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--st-fs-xs); font-variant-numeric: tabular-nums; }
-.x-frame .x-mgdot { display: block; margin: auto; overflow: visible; cursor: pointer; border-radius: 50%; }
-.x-frame .x-mgdot:focus { outline: none; }
-.x-frame .x-mgdot:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 1px; }
+.x-frame .x-mg-cell { cursor: pointer; }
+.x-frame .x-mg-cell:hover { background: var(--hover); }
+.x-frame .x-mg-cell:focus { outline: none; }
+.x-frame .x-mg-cell:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+.x-frame .x-mgdot { display: block; margin: auto; overflow: visible; }
 .x-frame .x-mgdot circle { fill: currentColor; }
-.x-frame .x-mgdot:hover circle, .x-frame .x-mgdot:focus-visible circle { stroke: var(--fg); stroke-width: 2; }
+.x-frame .x-mgdot circle.x-mg-narrow { display: none; }
+.x-frame .x-mg-cell:hover circle, .x-frame .x-mg-cell:focus-visible circle { stroke: var(--fg); stroke-width: 2; }
 .x-frame .x-mgdot circle.x-mg-dash { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 2; }
 .x-frame .x-mgdot .x-mg-com { color: var(--com); } .x-frame .x-mgdot .x-mg-civ { color: var(--civ); }
 .x-frame .x-mgdot .x-mg-def { color: var(--def); } .x-frame .x-mgdot .x-mg-aca { color: var(--aca); }
 @container (max-width: 700px) {
-  .x-frame .x-mgrid .x-mg-nm { width: 128px; padding-left: 4px; }
-  .x-frame .x-mgscroll { padding-right: 80px; }
+  .x-frame .x-mgkinds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .x-frame .x-mgsum { padding: 12px; }
 }
+/* Below 1008 px the full grid no longer fits its panel (12 columns of 52 px, the 190 px names and the room for the
+   slanted labels: measured, 22 Dec 2026). The same grid is squeezed to fit, with no sideways scrolling: names upright
+   over the columns, smaller dots, operator names wrapping in a narrow column, totals upright. */
+@container (max-width: 1007px) {
+  .x-frame .x-mgscroll { overflow: visible; padding-right: 0; margin: 0; }
+  .x-frame .x-mgrid { min-width: 0; font-size: var(--st-fs-xs); }
+  .x-frame .x-mgrid .x-mg-nm { position: static; width: 26%; padding: 4px 6px 4px 2px; line-height: 1.25; }
+  .x-frame .x-mgrid thead .x-mg-nm { padding: 0 6px 8px 0; }
+  .x-frame .x-mg-nm em { display: block; }
+  .x-frame .x-mgrid thead th { height: 146px; }
+  .x-frame .x-mg-ph { left: 50%; bottom: 6px; transform-origin: 50% 50%; transform: translateX(-50%) rotate(180deg); writing-mode: vertical-rl; gap: 4px; font-size: 11px; line-height: 1.2; }
+  .x-frame .x-mg-ph .x-ico { width: 13px; height: 13px; }
+  .x-frame .x-mgrid tbody tr:not(.x-mg-gh):not(.x-mg-ct) td, .x-frame .x-mgrid tbody tr:not(.x-mg-gh):not(.x-mg-ct) th { height: 32px; }
+  .x-frame .x-mgdot { width: min(16px, calc(100% - 2px)); height: 16px; }
+  .x-frame .x-mgdot circle.x-mg-wide { display: none; }
+  .x-frame .x-mgdot circle.x-mg-narrow { display: inline; }
+  .x-frame .x-mgdot circle.x-mg-dash { stroke-width: 1.2; stroke-dasharray: 2 1.5; }
+  .x-frame .x-mg-cell:hover circle, .x-frame .x-mg-cell:focus-visible circle { stroke-width: 1.5; }
+  .x-frame .x-mg-gh th { padding: 12px 0 4px; }
+  .x-frame .x-mg-gh span { position: static; max-width: none; }
+  .x-frame .x-mg-ct td { height: auto; padding: 6px 0; }
+  .x-frame .x-mg-tot { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; line-height: 1.2; }
+}
+@container (max-width: 480px) { .x-frame .x-mgrid .x-mg-nm { width: 84px; } }
+@container (max-width: 340px) { .x-frame .x-mg-ph { font-size: 10.5px; } }
