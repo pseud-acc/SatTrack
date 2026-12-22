@@ -1,6 +1,6 @@
 # D-113 Sea launch sites take the country of their operator's state
 
-**Status:** Accepted · **Date:** 2026-12-22 · **PRs:** #TBD
+**Status:** Accepted · **Date:** 2026-12-22 · **PRs:** #225
 **Component:** the launch-site country rule (`int__jsr__launch_site_states`, `int__jsr__launch_sites`), and through
 it `dim__launch_site`, `fct__satellite_master` and the app's launch-site country (`history_yearly`
 `launch_site_country`, `objects` `site_location_country`, `satcat_tle.csv` `LaunchSiteCountry`)

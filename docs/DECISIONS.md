@@ -2560,7 +2560,7 @@ script errors; figures checked against `build_explore` on that data (links in th
 
 ## D-113 Sea launch sites take the country of their operator's state
 **Status:** Accepted, 2026-12-22 (owner: "Launches - go with B", 22 Dec 2026).
-**Component:** the launch-site country rule (`int__jsr__launch_site_states`, `int__jsr__launch_sites`), and through it
+**Component:** the launch-site country rule (`int__jsr__launch_site_states`, `int__jsr__launch_sites`; #225), and through it
 `dim__launch_site`, `fct__satellite_master` and the app's launch-site country.
 Record: [D-113](decisions/D-113-sea-launch-site-country.md).
 
