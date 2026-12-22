@@ -240,20 +240,18 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
                                          ("types", ["all"])), href
 
 
-def test_summary_has_a_card_for_every_view(client):
+def test_summary_is_the_landing_with_a_row_for_every_view(client):
+    """D-109: the summary page is the lifecycle landing; each view is a row grouped by stage (the figures are tested
+    in tests/app/test_explore_landing.py)."""
     text = fragment(client, "summary")
-    cards = re.findall(r'<a class="x-card" href="([^"]+)"', text)
-    assert cards == ["/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
-                     "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk", "/events/reentries"]
-    assert "x-mrow" not in text   # no bar previews (owner, 29 Nov): each card previews its view with pictures
+    rows = re.findall(r'<a class="x-lrow" id="explore-view-[a-z]+" href="([^"]+)"', text)
+    assert rows == ["/explore/launches", "/explore/countries", "/explore/operators", "/explore/missions",
+                    "/explore/orbits", "/explore/constellations", "/explore/systems", "/explore/junk", "/events/reentries"]
+    assert "x-mrow" not in text and "x-card" not in text
 
 
 def test_summary_and_junk_state_the_samples_numbers(client, objects, kinds):
     junk = int((kinds != "w").sum())
-    leo = int(((kinds == "w") & (objects["orbit_class"] == "LEO")).sum())
-    summary = visible(fragment(client, "summary"))
-    assert f"{leo:,} working satellites are in low Earth orbit" in summary
-    assert f"{junk:,} inactive satellites, rocket bodies and pieces of debris" in summary
     page = visible(fragment(client, "junk"))
     assert f"{junk:,} of {len(objects):,} objects" in page
     for kind, label in (("i", "Inactive satellites"), ("r", "Rocket bodies"), ("d", "Debris")):
