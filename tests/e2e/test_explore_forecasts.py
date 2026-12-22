@@ -149,11 +149,11 @@ def test_explore_and_home_lead_to_the_section(page, base_url):
     line.click()
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     page.goto(base_url + "/", wait_until="domcontentloaded")
-    card = page.locator("#home-now-reentries")   # the home page's "Right now" card (D-103)
+    card = page.locator("#home-story-next")   # the home page's Next card (owner's pick W1, 20 Dec 2026)
     from test_journeys import home_globe_ready
     home_globe_ready(page)
     expect(card).to_contain_text("forecast to come down soon", timeout=TIMEOUT)
-    card.locator(".st-fp-go").click()
+    card.locator("#home-story-next-go").click()
     expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
     expect(page.locator("#fx-timeline")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []

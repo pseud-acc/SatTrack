@@ -1,22 +1,18 @@
-"""The home page's "Right now" cards (front-page refresh, the owner's pick B · Balanced with the split hero L1,
-17 Dec 2026).
+"""The home page's "The story in numbers" (owner's pick W1, 20 Dec 2026, under the split hero of D-103): three
+picture cards in story order, History, Now and Next. Each has its tense, one big figure, one sentence that makes the
+comparison, up to three small linked figures and one button.
 
-Each card is one Events feature: a date, one big figure, a plain one-line headline, a link to the feature's page and
-its source and method one tap away. A card exists only when the app holds the feature's data AND draws its page, so a
-card never shows a made-up figure or leads nowhere (the no-dead-controls rule):
+Every figure and sentence is worked out here from the app's data; a card, a sentence or a small figure the data can't
+give is left out, never typed in, and every link goes to a page the app draws (the no-dead-controls rule):
 
-- Re-entries: with the Re-entries view (D-075). The figure is the objects forecast to come down soon (Space-Track's
-  decay messages, D-077) when there are any, else the objects that came down in the last 12 months (GCAT).
-- Close passes: with the close_passes dataset (the pipeline's screen, D-097/D-098) AND the Close passes page drawn
-  from it (explore_html["close-passes"], PR #185). The figure is the passes still to come in the screened window,
-  split by pair type as the Close passes page splits them (a rocket body counts with debris).
-
-- Orbit changes: with the recent-manoeuvres file (the pipeline's D-102 product, read only while SATTRACK_ORBIT_CHANGES
-  is on, app/core/orbit_history.py) AND the Orbit changes page drawn (explore_html["orbit-changes"], PR #196). The
-  figure is the likely manoeuvres whose new orbit was first seen in the 7 days before the file was made, as the page's
-  "Last 7 days" counts them.
+- History: the history_summary dataset (the pipeline's lifecycle mart, D-086: GCAT's whole catalogue since 1957).
+- Now: the objects dataset (every object in orbit), the catalogue summary's working satellites and, while the Orbit
+  changes page is drawn, the likely manoeuvres of the last 7 days (D-092, D-102).
+- Next: Space-Track's re-entry forecasts (D-077) and the passes still to come in SatTrack's latest close-pass screen
+  (D-097/D-098), each only while its page is drawn.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
+from math import ceil
 
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
@@ -47,38 +43,30 @@ def utc(text):
     return (d - d.utcoffset()).replace(tzinfo=None) if d.tzinfo is not None else d
 
 
-def pair_kind(a_type, b_type):
-    """'sat-sat', 'sat-debris' or 'debris-debris': a payload is a satellite; a rocket body, debris or an unknown type
-    counts with debris (the Close passes page's three table sections)."""
-    sats = (a_type == "PAYLOAD") + (b_type == "PAYLOAD")
-    return ("debris-debris", "sat-debris", "sat-sat")[sats]
-
-
 def close_pass_summary(doc):
-    """What the home card needs from the close_passes document, worked out once at start-up: each pass's closest
-    moment and pair type, the window and the run's date. None without a usable document."""
+    """What the Next card needs from the close_passes document, worked out once at start-up: each pass's closest
+    moment and miss distance (soonest first), the threshold and the end of the screened window. None without a usable
+    document."""
     if not doc or not isinstance(doc.get("records"), list):
         return None
     passes = []
     for r in doc["records"]:
-        t = utc(r.get("closest_utc"))
+        t = utc(r.get("closest_utc")) if isinstance(r, dict) else None
+        if t is None:
+            continue
         try:
             miss = float(r.get("miss_km"))
         except (TypeError, ValueError):
             miss = None
-        try:
-            kind = pair_kind((r.get("a") or {}).get("object_type"), (r.get("b") or {}).get("object_type"))
-        except AttributeError:
-            continue
-        if t is not None:
-            passes.append((t, kind, miss))
-    passes.sort()
+        passes.append((t, miss))
+    passes.sort(key=lambda p: p[0])
     try:
         km = float(doc.get("threshold_km"))
     except (TypeError, ValueError):
         km = None
-    return {"passes": passes, "threshold_km": km, "window_hours": doc.get("window_hours"),
-            "run": day(doc.get("generated_at") or doc.get("window_start"))}
+    start, hours = utc(doc.get("window_start")), doc.get("window_hours")
+    end = start + timedelta(hours=hours) if start is not None and isinstance(hours, (int, float)) else None
+    return {"passes": passes, "threshold_km": km, "window_end": end}
 
 
 def orbit_change_summary(doc):
@@ -100,72 +88,15 @@ def _km(km):
     return f"{int(km * 1000):,} m" if km < 1 else f"{km:g} km"
 
 
-def reentry_card(data, at, soon):
-    """The Re-entries card, or None without the Re-entries view."""
-    if "reentries" not in data.get("explore_html", {}) or not data.get("reentry_recent_count"):
-        return None
-    recent = int(data["reentry_recent_count"])
-    when = day(data.get("tle_metadata"))
-    src = ("Forecasts: Space-Track's decay and re-entry messages (TIP), via Space-Track.org. History: GCAT "
-           "(J. McDowell, planet4589.org), CC BY 4.0. A forecast is a window, not a moment, and most objects burn up "
-           "on the way down.")
-    if soon:
-        return {"key": "reentries", "pic": "reentry", "kicker": "Re-entries" + (f" · {when}" if when else ""),
-                "figure": soon, "headline": ("object" if soon == 1 else "objects") + " forecast to come down soon",
-                "sub": f"{recent:,} objects came down in the last 12 months.",
-                "go": "See re-entries", "href": "/events/reentries/soon", "src": src}
-    return {"key": "reentries", "pic": "reentry", "kicker": "Re-entries" + (f" · {when}" if when else ""),
-            "figure": recent, "headline": "objects came down in the last 12 months",
-            "sub": "See how, when and where they came back down.",
-            "go": "See re-entries", "href": "/events/reentries", "src": src}
-
-
-def close_pass_card(data, at):
-    """The Close passes card, or None unless the dataset is held and its page is drawn."""
-    summary = data.get("close_pass_summary")
-    if not summary or "close-passes" not in data.get("explore_html", {}):
-        return None
-    ahead = [kind for t, kind, _ in summary["passes"] if t >= at]
-    if not ahead:
-        return None
-    n = {k: ahead.count(k) for k in ("sat-sat", "sat-debris", "debris-debris")}
-    hours = summary.get("window_hours")
-    span = f"in the next {hours:g} hours" if isinstance(hours, (int, float)) else "in the screened window"
-    return {"key": "close-passes", "pic": "pass", "kicker": "Close passes" + (f" · {summary['run']}" if summary["run"] else ""),
-            "figure": len(ahead), "headline": f"passes under {_km(summary['threshold_km'])} still to come",
-            "sub": f"{n['sat-sat']:,} satellite × satellite, {n['sat-debris']:,} with debris or a rocket body, "
-                   f"{n['debris-debris']:,} debris × debris, {span} of SatTrack's latest screen.",
-            "go": "See close passes", "href": "/events/close-passes",
-            "src": ("SatTrack's own screen of Space-Track's public element sets (SGP4), every pair of objects. Public "
-                    "orbit data is typically off by 600 m to 3 km in low orbit (NASA Conjunction Assessment Handbook, "
-                    "Vol. 2), so this is a screening, not a collision prediction. Orbits: USSPACECOM via Space-Track.org; "
-                    "public element sets must not be used for conjunction assessment.")}
-
-
-def orbit_change_card(data):
-    """The Orbit changes card, or None unless the recent-manoeuvres file is held and its page is drawn."""
-    from datetime import timedelta
+def orbit_changes_this_week(data):
+    """The likely manoeuvres whose new orbit was first seen in the 7 days before the recent-manoeuvres file was made,
+    as the Orbit changes page's "Last 7 days" counts them; None unless the file is held, its page is drawn and the
+    week has any."""
     summary = data.get("orbit_change_summary")
     if not summary or "orbit-changes" not in data.get("explore_html", {}):
         return None
     since = summary["generated_at"] - timedelta(days=7)
-    week = [sid for t, sid in summary["events"] if since <= t <= summary["generated_at"]]
-    if not week:
-        return None
-    sats = len(set(week))
-    return {"key": "orbit-changes", "pic": "trail", "kicker": "Orbit changes" + (f" · {summary['run']}" if summary["run"] else ""),
-            "figure": len(week), "headline": "likely manoeuvres in the last 7 days",
-            "sub": f"By {sats:,} satellite{'s' if sats != 1 else ''}: when each moved and by how much, on the globe.",
-            "go": "See orbit changes", "href": "/events/orbit-changes",
-            "src": ("SatTrack's own comparison of Space-Track's public element sets: a change is flagged when the next three "
-                    "sets all differ from the three before by more than the satellite's usual noise times its orbit band's "
-                    "threshold (decision D-092). Satellites only; slow, continuous raising is mostly missed, and each band's "
-                    "measured false-alarm rate is on the page. Orbits: USSPACECOM via Space-Track.org.")}
-
-
-def cards(data, at, soon):
-    """The cards to show, in the menu's order (Re-entries, Close passes, Orbit changes); empty when the app has none."""
-    return [c for c in (reentry_card(data, at, soon), close_pass_card(data, at), orbit_change_card(data)) if c]
+    return sum(1 for t, _ in summary["events"] if since <= t <= summary["generated_at"]) or None
 
 
 # ---- "The story in numbers" (owner's pick W1, 20 Dec 2026): History, Now and Next, each one big figure, one sentence
@@ -233,41 +164,42 @@ def _dist(km):
 
 def history_card(data):
     """History: whole-history figures from the pipeline's lifecycle summary (decision D-086). None until the app
-    holds that dataset (the pipeline PR publishing it is separate)."""
+    holds that dataset. The button opens the Explore landing (the lifecycle landing of PR #211)."""
     h = data.get("lifecycle_figures")
     if not h or not h.get("catalogued"):
         return None
+    drawn = data.get("explore_html", {})
     small = []
     if h.get("payloads"):
         small.append({"icon": "rocket", "figure": _n(h["payloads"]), "words": "payloads launched", "href": "/explore/launches"})
-    if h.get("came_down"):
+    if h.get("came_down") and "reentries" in drawn:
         small.append({"icon": "down", "figure": _n(h["came_down"]), "words": "back down to Earth",
                       "href": "/events/reentries/history"})
     if h.get("starlink_share"):
         small.append({"icon": "starlink", "figure": f"{round(100 * h['starlink_share'])}%",
                       "words": "Starlink share, all time", "href": "/explore/constellations"})
-    share = h["came_down"] / h["catalogued"] if h.get("came_down") else None
-    words = one_in(share)
-    return {"key": "history", "tense": "History", "when": f"since {h.get('first_year') or 1957}", "art": "launch",
-            "figure": _n(h["catalogued"]), "label": "objects catalogued since Sputnik 1",
+    words = one_in(h["came_down"] / h["catalogued"]) if h.get("came_down") else None
+    return {"key": "history", "tense": "History", "when": f"since {h['first_year']}" if h.get("first_year") else None,
+            "art": "launch", "figure": _n(h["catalogued"]), "label": "objects catalogued since Sputnik 1",
             "say": [f"{words[0].upper()}{words[1:]} of them have already ", ("come back down", True), "."] if words else None,
-            "small": small, "go": "Explore the record", "href": "/explore"}
+            "small": small, "go": "See the whole story", "href": "/explore"}
 
 
 def now_card(data):
+    """Now: every object in orbit, from the objects dataset, with the working satellites, the debris and this week's
+    orbit changes as small figures and Starlink's share as the sentence."""
     f = data.get("home_figures") or {}
     if not f.get("tracked"):
         return None
-    summary = data.get("summary") or {}
-    working = (summary.get("totals") or {}).get("working")
+    working = ((data.get("summary") or {}).get("totals") or {}).get("working")
     small = []
     if working:
         small.append({"icon": "sat", "figure": _n(working), "words": "working satellites", "href": "/sat_visualisation"})
     if f.get("debris"):
         small.append({"icon": "debris", "figure": _n(f["debris"]), "words": "pieces of debris", "href": "/explore/junk"})
-    oc = orbit_change_card(data)
-    if oc:
-        small.append({"icon": "move", "figure": _n(oc["figure"]), "words": "orbit changes this week",
+    moves = orbit_changes_this_week(data)
+    if moves:
+        small.append({"icon": "move", "figure": _n(moves), "words": "orbit changes this week",
                       "href": "/events/orbit-changes"})
     words = one_in(f.get("starlink_share"))
     return {"key": "now", "tense": "Now", "when": "live", "art": "orbit",
@@ -278,34 +210,38 @@ def now_card(data):
 
 
 def next_card(data, at):
-    """Next: what is forecast to come down, and the close passes still to come in SatTrack's latest screen."""
-    from app.core.explore_forecasts import Forecasts
-    F = data.get("forecasts")
-    soon = F.soon(at) if F and "reentries" in data.get("explore_html", {}) else []
-    cp = data.get("close_pass_summary") if "close-passes" in data.get("explore_html", {}) else None
-    ahead = [(t, miss) for t, _, miss in (cp or {}).get("passes", []) if t >= at]
-    km = (cp or {}).get("threshold_km")
-    hours = (cp or {}).get("window_hours")
+    """Next: the objects forecast to come down soon (as the Re-entries "Soon" list counts them) and the close passes
+    still to come in SatTrack's latest screen; each only while its page is drawn. None when neither has any."""
+    drawn = data.get("explore_html", {})
+    forecasts = data.get("forecasts")
+    soon = forecasts.soon(at) if forecasts and "reentries" in drawn else []
+    cp = (data.get("close_pass_summary") or {}) if "close-passes" in drawn else {}
+    ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
+    km, end = cp.get("threshold_km"), cp.get("window_end")
     small = []
-    # the next forecast still ahead (one whose window is open but whose time has passed is not "next")
-    nxt = next((o for o in soon if Forecasts.state(o, at) != "due" and o["last"]["due"] >= at), None)
+    # the first forecast still in the future: soon() is soonest first, and one whose time has passed is not "next"
+    nxt = next((o for o in soon if o["last"]["due"] >= at), None)
     if nxt:
         small.append({"icon": "clock", "figure": _when(nxt["last"]["due"], at), "words": f"next down: {nxt['name']}",
                       "href": "/events/reentries/soon"})
-    misses = [m for _, m in ahead if m is not None]
+    misses = [m for m in ahead if m is not None]
     if misses:
         small.append({"icon": "cross", "figure": _dist(min(misses)), "words": "closest pass still to come",
                       "href": "/events/close-passes"})
-    span = f"in the next {hours:g} hours" if isinstance(hours, (int, float)) else "in SatTrack's latest screen"
+    # what is left of the screened window, so "in the next N hours" holds for every pass counted
+    left = ceil((end - at).total_seconds() / 3600) if end is not None and end > at else None
+    span = f"in the next {left} hour{'s' if left != 1 else ''}" if left else "in SatTrack's latest screen"
     within = f"within {_km(km)}" if km else "close"
     if soon:
-        say = (["And ", (f"{len(ahead):,} pairs", True), f" pass {within} of each other {span}."] if ahead else None)
+        say = ["And ", (f"{len(ahead):,} pair{'s' if len(ahead) != 1 else ''}", True),
+               f" pass{'es' if len(ahead) == 1 else ''} {within} of each other {span}."] if ahead else None
         return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(soon)),
                 "label": ("object" if len(soon) == 1 else "objects") + " forecast to come down soon",
                 "say": say, "small": small, "go": "See what’s coming down", "href": "/events/reentries/soon"}
     if ahead:
         return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(ahead)),
-                "label": f"pairs pass {within} of each other {span}", "say": None, "small": small,
+                "label": f"pair{'s' if len(ahead) != 1 else ''} pass{'es' if len(ahead) == 1 else ''} {within} of each "
+                         f"other {span}", "say": None, "small": small,
                 "go": "See close passes", "href": "/events/close-passes"}
     return None
 
@@ -319,41 +255,3 @@ def story(data, at):
 # 2026: "show only LEO and GEO/GSO -> MEO makes it look messy"), all drawn alike (static/viewer/home_globe.js): the
 # data's own orbit classes (D-067: by period, GCAT's edges and codes), as the tracker's orbit filter applies them.
 HOME_ORBITS = ["LEO", "GSO", "GEO"]
-
-
-# ---- the "Explore by kind" picture tiles (owner, 17 Dec 2026, in place of "Browse all satellites") -----------------
-# Each opens the tracker on an existing filter link (layout_sat_visualisations.preset_from): ?stations=1 (CelesTrak's
-# space stations, flag_space_station), ?constellation= (the largest CelesTrak constellation, from the Fleets menu,
-# D-088) and ?purpose= (GCAT's mission categories, mission_category_labels, the purpose groups of roadmap 3.20). The
-# purpose tiles name which GCAT categories they gather; the names on the tiles are plain words for casual visitors.
-PURPOSE_TILES = (
-    ("navigation", "Navigation", ("Navigation",)),
-    ("weather", "Weather", ("Meteorology (imaging)", "Meteorology (radio occultation)")),
-    ("imaging", "Earth imaging", ("Imaging (optical)", "Imaging (radar)")),
-    ("science", "Science", ("Scientific studies", "Earth observing science", "Astronomy")),
-)
-
-
-def tiles(records, fleets, stations, purpose_options):
-    """[{"key", "title", "href", "working"}]: the tiles the data can fill, each with the working satellites the tracker
-    shows when it is opened (the tracker opens on working payloads in every orbit). A tile with none, or whose filter
-    value the tracker doesn't offer, is left out, so none can lead to an empty or unfiltered tracker."""
-    from urllib.parse import urlencode
-    working = [r for r in records if r.get("object_type") == "PAYLOAD" and r.get("operational_status") == "Active"]
-    out = []
-    if stations and stations.get("working"):
-        out.append({"key": "stations", "title": "Space stations", "href": stations["href"],
-                    "working": stations["working"]})
-    named = [f for g in fleets or [] if not g.get("hosted") for f in g["fleets"] if f["field"] == "constellation"]
-    if named:
-        big = max(named, key=lambda f: (f["working"], f["name"]))
-        out.append({"key": "constellation", "title": big["name"], "href": big["href"], "working": big["working"]})
-    offered = set(purpose_options or [])
-    for key, title, labels in PURPOSE_TILES:
-        labels = [label for label in labels if label in offered]
-        n = sum(1 for r in working if set(r.get("mission_category_labels") or []) & set(labels))
-        if labels and n:
-            out.append({"key": key, "title": title, "working": n,
-                        "href": "/sat_visualisation?" + urlencode([("purpose", label) for label in labels])})
-    return out
-

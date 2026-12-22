@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.12.0] - 2026-12-22
+
+Under the front page's globe, three cards now tell the story in numbers: History, Now and Next.
+
+### Added
+
+- "The story in numbers": three picture cards in story order. History (slate) gives every object catalogued since
+  1957 and how many have come back down, from GCAT's whole catalogue. Now (green) gives the objects in orbit today,
+  the working satellites, the debris and Starlink's share. Next (amber) gives the objects forecast to come down soon,
+  the next one due and the close passes still to come. Each card has one big figure, one sentence, up to three small
+  figures that link to their pages, and one button. Every figure is worked out from the data; anything the data
+  can't give is left out rather than typed in.
+
+### Removed
+
+- The "Right now" cards, the "Explore by kind" picture tiles, "Four ways in" and the two audience bands. The cards
+  above and the top bar's menus lead to the same pages.
+
 ## [2.11.4] - 2026-12-20
 
 Debris is drawn in violet everywhere, matching the close-passes page, and re-entered objects on the re-entry pages

@@ -1,12 +1,11 @@
-"""The home page: the front-page refresh (owner's pick B · Balanced, split hero L1, 17 Dec 2026; D-103), through the
-router callback, on the sample data.
+"""The home page: the front-page refresh (owner's pick B · Balanced, split hero L1, 17 Dec 2026; D-103) and "The
+story in numbers" (owner's pick W1, 20 Dec 2026), through the router callback, on the sample data.
 
 Scope: the hero's figures are the sample's own, worked out here with plain pandas; the quick links, the search box and
-the globe's host; "Right now" shows a card only for an Events feature the app can show (the Re-entries card's figures
-from the sample's own forecasts and history, worked out with pandas in test_explore_forecasts.py's fixtures; the Close
-passes card only with its dataset AND its page, its figures counted here from the document itself); the four doors;
-the audience bands; the credits and the conjunction caution. The globe's drawing is checked in a browser
-(tests/e2e/test_home.py).
+the globe's host; the three story cards, History, Now and Next, each figure and sentence worked out here from the
+sample's files (history_summary, objects, the forecasts through test_explore_forecasts.py's pandas fixtures, the close
+passes) and each "left out when the data can't give it" case; the credits and the conjunction caution. The globe's
+drawing and the cards' layout are checked in a browser (tests/e2e/test_home.py).
 """
 import json
 import re
@@ -17,7 +16,6 @@ import pytest
 from _support import forecast_time
 from app.core import home_now
 from tests.app.test_explore_forecasts import latest, soon   # noqa: F401  (fixtures: pandas over the forecasts)
-from tests.app.test_explore_reentries import records
 from tests.app.test_pages import by_id, links, page, prose, text, walk
 
 
@@ -102,33 +100,6 @@ def test_the_globe_host_carries_its_own_dataset_and_same_origin_files(callbacks)
     assert config["lights"] == "/static/lights/black-marble-2016-home.png"
 
 
-def test_right_now_has_the_reentries_card_with_the_samples_own_figures(callbacks, soon):
-    card = by_id(page(callbacks, "/"), "home-now-reentries")
-    words = prose(card)
-    assert f"{len(soon):,} objects forecast to come down soon" in words
-    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months." in words
-    assert "Re-entries · 15 Nov 2026" in words                     # the element sets' date (last_data_update.csv)
-    assert links(card) == ["/events/reentries/soon"]
-    assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in words
-
-
-def test_no_close_passes_card_door_or_words_without_the_feature(callbacks, without_close_passes):
-    """Without the close_passes dataset and the Close passes page, nothing on the home page mentions them or
-    links to them (no made-up figures, no dead links)."""
-    home = page(callbacks, "/")
-    assert "home-now-close-passes" not in ids(home)
-    assert not [h for h in links(home) if "close-passes" in h]
-    assert "close" not in prose(by_id(home, "home-lede")).lower()
-    assert "close passes" not in prose(by_id(home, "home-ways")).lower()
-
-
-def test_four_doors_match_the_menu(callbacks):
-    doors = by_id(page(callbacks, "/"), "home-ways")
-    assert text(doors["props"]["children"][0]) == "Four ways in"
-    assert [links(by_id(doors, f"home-door-{k}"))[0] for k in ("tracker", "events", "explore", "tools")] == [
-        "/sat_visualisation", "/events/close-passes", "/explore", "/passes"]
-
-
 def test_credits_carry_every_publisher_and_the_conjunction_caution(callbacks):
     words = prose(by_id(page(callbacks, "/"), "home-sources"))
     assert "USSPACECOM via Space-Track.org" in words
@@ -143,67 +114,260 @@ def test_no_bar_chart_and_no_plotly_figure_on_the_home_page(callbacks):
     assert not [n for n in walk(home) if n.get("type") in ("Graph", "DataTable")]
 
 
-# ---- the Close passes card: lit by the dataset and its page (PR #185 / #186) --------------------------------------
+# ---- "The story in numbers": History, Now and Next (owner's pick W1, 20 Dec 2026) ----------------------------------
+# Every expected figure is worked out here from the sample's files with plain pandas and json (tests/app_data), never
+# with the app's helpers; then each "left out when the data can't give it" case.
 
-def close_doc(at):
-    """A close_passes document as the pipeline writes it (app/contracts/close_passes.schema.json on #186): three
-    passes still to come and one already past."""
-    def rec(minutes, a, b):
-        return {"closest_utc": (at + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ"), "miss_km": 0.4,
-                "relative_speed_km_s": 10.2, "a": {"satcat_id": 1, "object_type": a}, "b": {"satcat_id": 2, "object_type": b}}
-    return {"dataset": "close_passes", "schema": 1, "generated_at": "2026-12-05T06:00:00Z", "window_hours": 24,
-            "threshold_km": 1.0, "records": [rec(-30, "PAYLOAD", "PAYLOAD"), rec(10, "PAYLOAD", "PAYLOAD"),
-                                             rec(60, "PAYLOAD", "DEBRIS"), rec(90, "ROCKET BODY", "DEBRIS")]}
+MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
-@pytest.fixture
-def without_close_passes(monkeypatch):
-    """The sample now has the close_passes dataset and its page (#185); these tests take both away."""
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    monkeypatch.setitem(data, "close_pass_summary", None)
-    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "close-passes"})
+def sample_doc(name):
+    import gzip
+    from _support import APP_DATA_DIR
+    return json.loads(gzip.decompress((APP_DATA_DIR / f"{name}.json.gz").read_bytes()))
 
 
-@pytest.fixture
-def with_close_passes(monkeypatch):
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
+@pytest.fixture(scope="module")
+def lifecycle():
+    """The History card's figures from history_summary, with pandas: every object, the payloads (type P), the objects
+    whose orbit ended by coming down, Starlink's share of the payloads and the first launch year."""
+    import pandas as pd
+    df = pd.DataFrame(sample_doc("history_summary")["records"])
+    pay = df[df["sat_type_class"] == "P"]
+    star = sum(c["object_count"] for cs in pay["constellation_object_counts"] for c in cs
+               if c["celestrak_constellation_name"] == "Starlink")
+    return {"catalogued": int(df["object_count"].sum()), "payloads": int(pay["object_count"].sum()),
+            "came_down": int(df.loc[df["orbit_end_kind"] == "came_down_to_earth", "object_count"].sum()),
+            "starlink": star / int(pay["object_count"].sum()), "first_year": int(df["first_launch_date"].min()[:4])}
+
+
+@pytest.fixture(scope="module")
+def close_passes():
+    """The sample's close passes still to come at the frozen clock, and the end of its screened window."""
+    doc = sample_doc("close_passes")
     at = forecast_time()
-    monkeypatch.setitem(data, "close_pass_summary", home_now.close_pass_summary(close_doc(at)))
-    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "close-passes": "<div></div>"})
-    return close_doc(at)
+    when = lambda s: datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S")
+    ahead = [r for r in doc["records"] if when(r["closest_utc"]) >= at]
+    end = when(doc["window_start"]) + timedelta(hours=doc["window_hours"])
+    return {"ahead": ahead, "threshold_km": doc["threshold_km"], "end": end}
 
 
-def test_the_close_passes_card_counts_the_passes_still_to_come_by_pair(callbacks, with_close_passes):
-    at = forecast_time()
-    ahead = [r for r in with_close_passes["records"]
-             if datetime.strptime(r["closest_utc"], "%Y-%m-%dT%H:%M:%SZ") >= at]
-    sats = [sum(x["object_type"] == "PAYLOAD" for x in (r["a"], r["b"])) for r in ahead]
+def card(callbacks, key):
+    return by_id(page(callbacks, "/"), f"home-story-{key}")
+
+
+def smalls(c):
+    """[(figure, words, href)] of a card's small figures, in order."""
+    row = next(n for n in walk(c) if "st-fp-smalls" in (n.get("props", {}).get("className") or ""))
+    out = []
+    for a in walk(row):
+        if a.get("type") == "A":
+            kids = a["props"]["children"]
+            out.append((text(kids[1]), text(kids[2]), a["props"]["href"]))
+    return out
+
+
+def test_three_cards_in_story_order_and_nothing_else_below_but_the_credits(callbacks):
     home = page(callbacks, "/")
-    words = prose(by_id(home, "home-now-close-passes"))
-    assert f"Close passes · 5 Dec 2026 {len(ahead)} passes under 1 km still to come" in words
-    assert (f"{sats.count(2)} satellite × satellite, {sats.count(1)} with debris or a rocket body, "
-            f"{sats.count(0)} debris × debris, in the next 24 hours") in words
-    assert "600 m to 3 km" in words and "not a collision prediction" in words
-    assert links(by_id(home, "home-now-close-passes")) == ["/events/close-passes"]
-    assert by_id(home, "home-events")["props"]["href"] == "/events/close-passes"
-    assert "debris" in prose(by_id(home, "home-now"))              # the colour key for the pair types
+    section = by_id(home, "home-story")
+    assert prose(section["props"]["children"][0]).startswith("The story in numbers Updated 15 Nov 2026")
+    cards = [n["props"]["id"] for n in walk(section) if n.get("type") == "Article"]
+    assert cards == ["home-story-history", "home-story-now", "home-story-next"]
+    # the page is the hero, the story and the credits: no "Explore by kind", "Four ways in" or audience bands
+    top = home["props"]["children"]
+    assert [n["props"]["id"] for n in top] == ["home-hero", "home-story", "home-sources"]
+    for gone in ("home-kinds", "home-ways", "home-now", "home-auds"):
+        assert gone not in ids(home), gone
+    assert not [n for n in walk(home) if "st-fp-tile" in (n.get("props", {}).get("className") or "")]
 
 
-def test_no_close_passes_card_with_the_dataset_but_without_its_page(callbacks, monkeypatch):
+def test_each_card_has_its_tense_picture_one_big_figure_and_one_button(callbacks):
+    for key, tense, art in (("history", "History", "launch"), ("now", "Now", "orbit"), ("next", "Next", "reentry")):
+        c = card(callbacks, key)
+        assert f"st-fp-tense-{key}" in c["props"]["className"]
+        assert text(next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-tense")).startswith(tense)
+        pic = next(n for n in walk(c) if "st-fp-art " in (n.get("props", {}).get("className") or "") + " ")
+        assert f"st-fp-art-{art}" in pic["props"]["className"] and pic["props"]["aria-hidden"] == "true"
+        assert not re.search(r"\d", text(pic)), "the picture carries no data"
+        assert len([n for n in walk(c) if "st-fp-sbig" in (n.get("props", {}).get("className") or "")]) == 1
+        buttons = [n for n in walk(c) if "btn" in (n.get("props", {}).get("className") or "").split()]
+        assert [b["props"]["id"] for b in buttons] == [f"home-story-{key}-go"]
+        assert len(smalls(c)) <= 3
+        # no data or download icon on any card (owner, 20 Dec 2026)
+        assert not [n for n in walk(c) if re.search(r"download|data-ic", n.get("props", {}).get("className") or "")]
+
+
+def test_history_reads_the_lifecycle_summary(callbacks, lifecycle):
+    c = card(callbacks, "history")
+    words = prose(c)
+    assert f"History since {lifecycle['first_year']}" in words
+    assert f"{lifecycle['catalogued']:,} objects catalogued since Sputnik 1" in words
+    share = lifecycle["came_down"] / lifecycle["catalogued"]
+    assert 0.45 <= share <= 0.55, "the sample's share is about half: the sentence says so"
+    assert "Half of them have already come back down." in words
+    assert smalls(c) == [(f"{lifecycle['payloads']:,}", "payloads launched", "/explore/launches"),
+                         (f"{lifecycle['came_down']:,}", "back down to Earth", "/events/reentries/history"),
+                         (f"{round(100 * lifecycle['starlink'])}%", "Starlink share, all time", "/explore/constellations")]
+    go = by_id(c, "home-story-history-go")
+    assert text(go) == "See the whole story" and go["props"]["href"] == "/explore"
+
+
+def test_now_reads_the_objects_dataset(callbacks, objects, working):
+    c = card(callbacks, "now")
+    words = prose(c)
+    assert f"Now live {len(objects):,} objects in orbit right now" in words
+    starlink = int((objects["satellite_constellation_name"] == "Starlink").sum())
+    n = round(len(objects) / starlink)
+    assert starlink / len(objects) < 0.45 and n <= 20
+    assert f"1 in {n} of them is a Starlink." in words
+    debris = int((objects["object_type"] == "DEBRIS").sum())
+    assert smalls(c) == [(f"{len(working):,}", "working satellites", "/sat_visualisation"),
+                         (f"{debris:,}", "pieces of debris", "/explore/junk")]   # orbit changes: page off here
+    go = by_id(c, "home-story-now-go")
+    assert text(go) == "Open the tracker" and go["props"]["href"] == "/sat_visualisation"
+
+
+def expected_when(t, at):
+    days = (t.date() - at.date()).days
+    if days == 0:
+        return t.strftime("%H:%M UTC")
+    if 0 < days < 7:
+        return t.strftime("%a %H:%M UTC")
+    return f"{t.day} {MON[t.month - 1]}, {t.strftime('%H:%M')} UTC"
+
+
+def test_next_reads_the_forecasts_and_the_close_passes(callbacks, soon, close_passes):
+    at = forecast_time()
+    c = card(callbacks, "next")
+    words = prose(c)
+    assert f"Next soon {len(soon)} objects forecast to come down soon" in words
+    ahead = close_passes["ahead"]
+    hours = -(-(close_passes["end"] - at).total_seconds() // 3600)   # rounded up: every pass counted is inside it
+    assert f"And {len(ahead)} pairs pass within 1 km of each other in the next {int(hours)} hours." in words
+    # the next down is the first forecast still in the future (the sample has two already due, which come first)
+    future = soon[soon["predicted_decay_epoch"] >= at]
+    assert len(future) < len(soon) and soon.iloc[0]["predicted_decay_epoch"] < at
+    first = future.iloc[0]
+    closest = min(r["miss_km"] for r in ahead)
+    assert smalls(c) == [
+        (expected_when(first["predicted_decay_epoch"].to_pydatetime(), at), f"next down: {first['object_name']}",
+         "/events/reentries/soon"),
+        (f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km", "closest pass still to come",
+         "/events/close-passes")]
+    go = by_id(c, "home-story-next-go")
+    assert text(go) == "See what’s coming down" and go["props"]["href"] == "/events/reentries/soon"
+
+
+def test_without_history_summary_the_history_card_is_left_out(callbacks, monkeypatch):
     from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    monkeypatch.setitem(data, "close_pass_summary", home_now.close_pass_summary(close_doc(forecast_time())))
-    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "close-passes"})
-    assert "home-now-close-passes" not in ids(page(callbacks, "/"))
+    monkeypatch.setitem(get_app_data()["data"], "lifecycle_figures", None)
+    home = page(callbacks, "/")
+    assert "home-story-history" not in ids(home)
+    assert [n["props"]["id"] for n in walk(by_id(home, "home-story")) if n.get("type") == "Article"] == [
+        "home-story-now", "home-story-next"]
+    assert "st-fp-n2" in by_id(home, "home-story")["props"]["children"][1]["props"]["className"]
 
 
-@pytest.mark.parametrize("a,b,kind", [("PAYLOAD", "PAYLOAD", "sat-sat"), ("PAYLOAD", "DEBRIS", "sat-debris"),
-                                      ("ROCKET BODY", "PAYLOAD", "sat-debris"), ("DEBRIS", "ROCKET BODY", "debris-debris"),
-                                      (None, "DEBRIS", "debris-debris")])
-def test_pair_kind(a, b, kind):
-    assert home_now.pair_kind(a, b) == kind
+def test_lifecycle_figures_from_a_missing_or_empty_dataset():
+    assert home_now.lifecycle_figures(None) is None and home_now.lifecycle_figures([]) is None
+
+
+def test_lifecycle_figures_leave_out_what_the_rows_cant_give():
+    rows = [{"sat_type_class": "R", "orbit_end_kind": "in_orbit", "object_count": 7, "first_launch_date": None}]
+    f = home_now.lifecycle_figures(rows)
+    assert f == {"catalogued": 7, "payloads": None, "came_down": None, "starlink_share": None, "first_year": None}
+    c = home_now.history_card({"lifecycle_figures": f, "explore_html": {"reentries": "x"}})
+    assert c["when"] is None and c["say"] is None and c["small"] == []   # no year, sentence or small figure made up
+    assert c["figure"] == "7"
+
+
+def test_history_leaves_out_the_reentry_link_without_the_reentries_page(lifecycle):
+    f = {"catalogued": 10, "payloads": 4, "came_down": 5, "starlink_share": None, "first_year": 1957}
+    hrefs = [s["href"] for s in home_now.history_card({"lifecycle_figures": f, "explore_html": {}})["small"]]
+    assert hrefs == ["/explore/launches"]
+
+
+@pytest.mark.parametrize("share,words", [(None, None), (0, None), (0.6, "more than half"), (0.5, "half"),
+                                         (0.45, "half"), (1 / 3, "1 in 3"), (0.077, "1 in 13"), (0.05, "1 in 20"),
+                                         (0.04, None)])
+def test_one_in(share, words):
+    assert home_now.one_in(share) == words
+
+
+def forecast(sid, name, due, issued, window=60):
+    return {"satcat_id": sid, "tip_message_id": sid, "message_epoch": issued.isoformat(),
+            "predicted_decay_epoch": due.isoformat(), "decay_window_minutes": window, "object_name": name,
+            "object_type": "DEBRIS", "flag_latest_message": 1}
+
+
+def next_data(forecasts=None, passes=None, drawn=("reentries", "close-passes")):
+    from app.core.explore_forecasts import Forecasts
+    return {"forecasts": Forecasts({"records": forecasts}) if forecasts is not None else None,
+            "close_pass_summary": home_now.close_pass_summary(passes) if passes is not None else None,
+            "explore_html": {k: "x" for k in drawn}}
+
+
+AT = datetime(2026, 12, 5, 12, 0)
+
+
+def test_next_down_is_the_first_forecast_still_in_the_future():
+    rows = [forecast(1, "PAST", AT - timedelta(minutes=10), AT - timedelta(days=1), window=120),   # window still open
+            forecast(2, "LATER", AT + timedelta(days=2, hours=3), AT - timedelta(days=1)),
+            forecast(3, "SOONER", AT + timedelta(hours=5), AT - timedelta(days=1))]
+    c = home_now.next_card(next_data(rows), AT)
+    assert c["figure"] == "3" and c["say"] is None                      # no close-pass dataset: no sentence
+    assert c["small"] == [{"icon": "clock", "figure": "17:00 UTC", "words": "next down: SOONER",
+                           "href": "/events/reentries/soon"}]
+
+
+def test_no_forecast_ahead_leaves_next_down_out():
+    rows = [forecast(1, "DUE", AT - timedelta(hours=3), AT - timedelta(days=1))]   # passed and still tracked: due
+    c = home_now.next_card(next_data(rows), AT)
+    assert c["figure"] == "1" and c["label"] == "object forecast to come down soon" and c["small"] == []
+
+
+def passes_doc(minutes_and_miss, start=AT - timedelta(hours=6), hours=24, km=1.0):
+    return {"window_start": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "window_hours": hours, "threshold_km": km,
+            "records": [{"closest_utc": (AT + timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ"), "miss_km": miss}
+                        for m, miss in minutes_and_miss]}
+
+
+def test_without_forecasts_next_leads_with_the_close_passes_still_to_come():
+    doc = passes_doc([(-30, 0.1), (10, 0.42), (60, None), (90, 2.5)])
+    c = home_now.next_card(next_data([], doc), AT)
+    # 18 hours of the 24-hour window are left: "in the next 18 hours" holds for each pass counted
+    assert c["figure"] == "3" and c["label"] == "pairs pass within 1 km of each other in the next 18 hours"
+    assert c["href"] == "/events/close-passes" and c["go"] == "See close passes"
+    assert c["small"] == [{"icon": "cross", "figure": "420 m", "words": "closest pass still to come",
+                           "href": "/events/close-passes"}]
+
+
+def test_one_pass_reads_in_the_singular_and_an_unreadable_window_is_not_given_in_hours():
+    doc = passes_doc([(10, 1.2)])
+    doc["window_start"] = "bad"
+    c = home_now.next_card(next_data([], doc), AT)
+    assert c["label"] == "pair passes within 1 km of each other in SatTrack's latest screen"
+    assert c["small"][0]["figure"] == "1.2 km"
+
+
+def test_next_is_left_out_when_neither_has_anything_ahead():
+    assert home_now.next_card(next_data([], passes_doc([(-5, 0.3)])), AT) is None
+    assert home_now.next_card(next_data(None, None), AT) is None
+
+
+def test_next_leaves_out_what_has_no_page():
+    rows = [forecast(3, "SOONER", AT + timedelta(hours=5), AT - timedelta(days=1))]
+    assert home_now.next_card(next_data(rows, passes_doc([(10, 0.4)]), drawn=()), AT) is None
+    c = home_now.next_card(next_data(rows, passes_doc([(10, 0.4)]), drawn=("reentries",)), AT)
+    assert c["say"] is None and [s["icon"] for s in c["small"]] == ["clock"]
+
+
+def test_close_pass_summary_ignores_unreadable_documents_and_rows():
+    assert home_now.close_pass_summary(None) is None
+    assert home_now.close_pass_summary({"records": "x"}) is None
+    s = home_now.close_pass_summary({"records": [{"closest_utc": "bad"}, "x", {"closest_utc": "2026-12-05T01:00:00+01:00",
+                                                                              "miss_km": "?"}]})
+    assert s == {"passes": [(datetime(2026, 12, 5, 0, 0), None)], "threshold_km": None, "window_end": None}
 
 
 @pytest.mark.parametrize("value,day", [("15/11/2026, 12:49:39", "15 Nov 2026"), ("2026-12-05T06:00:00Z", "5 Dec 2026"),
@@ -212,29 +376,82 @@ def test_day(value, day):
     assert home_now.day(value) == day
 
 
-def test_close_pass_summary_ignores_unreadable_documents_and_rows():
-    assert home_now.close_pass_summary(None) is None
-    assert home_now.close_pass_summary({"records": "x"}) is None
-    s = home_now.close_pass_summary({"records": [{"closest_utc": "bad"}, {"closest_utc": "2026-12-05T01:00:00+01:00",
-                                                                         "a": None, "b": {}}]})
-    assert s["passes"] == [(datetime(2026, 12, 5, 0, 0), "debris-debris")] and s["threshold_km"] is None
+def test_now_is_left_out_without_objects_and_its_sentence_without_starlink():
+    assert home_now.now_card({"home_figures": home_now.home_figures([])}) is None
+    f = home_now.home_figures([{"object_type": "PAYLOAD"}, {"object_type": "DEBRIS"}])
+    c = home_now.now_card({"home_figures": f, "summary": {"totals": {}}})
+    assert c["figure"] == "2" and c["say"] is None
+    assert c["small"] == [{"icon": "debris", "figure": "1", "words": "pieces of debris", "href": "/explore/junk"}]
 
 
-def test_no_right_now_section_without_any_card(callbacks, monkeypatch, without_close_passes):
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    monkeypatch.setitem(data, "reentry_recent_count", None)
-    home = page(callbacks, "/")
-    assert "home-now" not in ids(home)
+# ---- Now's orbit changes: the recent-manoeuvres file AND the Orbit changes page (SATTRACK_ORBIT_CHANGES, PR #196);
+# counted here from the committed sample file (tests/app_data/history)
 
-
-# ---- the globe's points and the kind tiles (owner's feedback, 17 Dec 2026) -----------------------------------------
-
-def objects_records():
+def recent_doc():
     import gzip
     from _support import APP_DATA_DIR
-    return json.loads(gzip.decompress((APP_DATA_DIR / "objects.json.gz").read_bytes()))["records"]
+    return json.loads(gzip.decompress((APP_DATA_DIR / "history" / "recent_manoeuvres.json.gz").read_bytes()))
 
+
+def test_now_counts_the_orbit_changes_of_the_last_7_days(callbacks, monkeypatch):
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    doc = recent_doc()
+    monkeypatch.setitem(data, "orbit_change_summary", home_now.orbit_change_summary(doc))
+    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "orbit-changes": "<div></div>"})
+    made = datetime.strptime(doc["generated_at"], "%Y-%m-%dT%H:%M:%SZ")
+    week = [r for r in doc["records"]
+            if made - timedelta(days=7) <= datetime.strptime(r["window_end"], "%Y-%m-%dT%H:%M:%SZ") <= made]
+    assert week, "the sample needs a manoeuvre in its last 7 days"
+    assert smalls(card(callbacks, "now"))[-1] == (f"{len(week):,}", "orbit changes this week", "/events/orbit-changes")
+
+
+def test_no_orbit_changes_without_the_page_or_the_file(callbacks, monkeypatch):
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "orbit_change_summary", home_now.orbit_change_summary(recent_doc()))
+    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "orbit-changes"})
+    home = page(callbacks, "/")
+    assert not [h for h in links(home) if "orbit-changes" in h]
+    monkeypatch.setitem(data, "orbit_change_summary", None)
+    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "orbit-changes": "<div></div>"})
+    assert not [h for h in links(page(callbacks, "/")) if "orbit-changes" in h]
+
+
+def test_orbit_change_summary_ignores_unreadable_documents_and_rows():
+    assert home_now.orbit_change_summary(None) is None
+    assert home_now.orbit_change_summary({"records": [], "generated_at": "bad"}) is None
+    s = home_now.orbit_change_summary({"generated_at": "2026-11-30T23:59:59Z",
+                                       "records": [{"window_end": "bad", "satcat_id": 1}, "x",
+                                                   {"window_end": "2026-11-29T00:00:00Z", "satcat_id": 2}]})
+    assert s["events"] == [(datetime(2026, 11, 29), 2)] and s["run"] == "30 Nov 2026"
+
+
+@pytest.fixture
+def without_close_passes(monkeypatch):
+    """The sample has the close_passes dataset and its page (#185); these tests take both away."""
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "close_pass_summary", None)
+    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "close-passes"})
+
+
+def test_no_close_pass_figure_link_or_words_without_the_feature(callbacks, without_close_passes):
+    home = page(callbacks, "/")
+    assert not [h for h in links(home) if "close-passes" in h]
+    assert "close" not in prose(by_id(home, "home-lede")).lower()
+    assert "pass" not in prose(by_id(home, "home-story-next")).lower()
+
+
+def test_no_story_section_without_any_card(callbacks, monkeypatch):
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    for key in ("lifecycle_figures", "home_figures", "forecasts", "close_pass_summary"):
+        monkeypatch.setitem(data, key, None)
+    assert "home-story" not in ids(page(callbacks, "/"))
+
+
+# ---- the globe's points (owner's feedback, 17 Dec 2026) ----------------------------------------------------------
 
 def test_the_globe_config_carries_the_sky_and_no_point_list(callbacks):
     """Every working satellite the spec selects is drawn alike (owner, 18 Dec 2026): no list of larger points."""
@@ -249,113 +466,6 @@ def test_the_hero_figures_are_bold(callbacks):
     bold = [text(n) for n in walk(lede) if isinstance(n, dict) and n.get("type") == "Strong"]
     assert len(bold) == 3 and bold[0].endswith(" objects") and bold[2] == "working satellites", bold
     assert all(re.search(r"\d", b) for b in bold[:2]), bold
-
-
-def test_the_kind_tiles_open_the_tracker_filtered_to_the_data_groups(callbacks, objects):
-    """Owner, 17 Dec 2026 (in place of "Browse all satellites"): picture tiles from the app's own groups. Worked out
-    here with pandas: CelesTrak's space stations (flag_space_station), the largest CelesTrak constellation, and GCAT
-    mission categories; each count is the working payloads the tracker opens on for the tile's link."""
-    from urllib.parse import parse_qsl, urlsplit
-    from app.core.state import get_app_data
-    w = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
-    home = page(callbacks, "/")
-    tiles = {t["key"]: t for t in get_app_data()["data"]["home_tiles"]}
-    # a tile only when the data has its group: the sample has no working space station (no ISS)
-    assert ("stations" in tiles) == bool((w["flag_space_station"] == 1).any())
-    assert {"constellation", "navigation"} <= set(tiles), tiles.keys()
-    for key, t in tiles.items():
-        assert by_id(home, f"home-tile-{key}")["props"]["href"] == t["href"]
-        query = urlsplit(t["href"]).query
-        if key == "stations":
-            assert query == "stations=1" and t["working"] == int((w["flag_space_station"] == 1).sum())
-        elif key == "constellation":
-            sizes = w["satellite_constellation_name"].dropna().value_counts()
-            assert t["title"] == sizes.index[0] and t["working"] == int(sizes.iloc[0])
-        else:
-            labels = {v for k, v in parse_qsl(query) if k == "purpose"}
-            assert labels and t["working"] == int(w["mission_category_labels"].map(
-                lambda ls: ls is not None and bool(set(ls) & labels)).sum())
-        assert t["working"] > 0
-    assert "home-browse" not in ids(home)
-
-
-
-# ---- the Orbit changes card and the "Follow events" words (owner, 18 Dec 2026; PR #196) ------------------------------
-# The card needs the recent-manoeuvres file AND the Orbit changes page (drawn only with SATTRACK_ORBIT_CHANGES=1); its
-# figures are counted here from the committed sample file (tests/app_data/history).
-
-def recent_doc():
-    import gzip
-    from _support import APP_DATA_DIR
-    return json.loads(gzip.decompress((APP_DATA_DIR / "history" / "recent_manoeuvres.json.gz").read_bytes()))
-
-
-@pytest.fixture
-def with_orbit_changes(monkeypatch):
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    monkeypatch.setitem(data, "orbit_change_summary", home_now.orbit_change_summary(recent_doc()))
-    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "orbit-changes": "<div></div>"})
-    return recent_doc()
-
-
-def test_the_orbit_changes_card_counts_the_last_7_days(callbacks, with_orbit_changes):
-    made = datetime.strptime(with_orbit_changes["generated_at"], "%Y-%m-%dT%H:%M:%SZ")
-    week = [r for r in with_orbit_changes["records"]
-            if made - timedelta(days=7) <= datetime.strptime(r["window_end"], "%Y-%m-%dT%H:%M:%SZ") <= made]
-    assert week, "the sample needs a manoeuvre in its last 7 days"
-    home = page(callbacks, "/")
-    card = by_id(home, "home-now-orbit-changes")
-    words = prose(card)
-    assert f"{made.day} {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][made.month - 1]} {made.year}" in words
-    assert f"{len(week)} likely manoeuvres in the last 7 days" in words
-    n = len({r["satcat_id"] for r in week})
-    assert f"By {n} satellite{'s' if n != 1 else ''}:" in words
-    assert "Space-Track" in words and "D-092" in words
-    assert links(card) == ["/events/orbit-changes"]
-    assert any("st-fp-pic-trail" in (x.get("props", {}).get("className") or "") for x in walk(card))   # the M2 trail
-    assert not any(x.get("type") == "Graph" for x in walk(card))
-    assert "orbit changes" in prose(by_id(home, "home-door-events")).lower()
-
-
-def test_no_orbit_changes_card_or_words_without_the_page(callbacks, monkeypatch):
-    """The file without the page (the flag off): no card, and the Events door doesn't mention orbit changes."""
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    monkeypatch.setitem(data, "orbit_change_summary", home_now.orbit_change_summary(recent_doc()))
-    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "orbit-changes"})
-    home = page(callbacks, "/")
-    assert "home-now-orbit-changes" not in ids(home)
-    assert "orbit change" not in prose(by_id(home, "home-ways")).lower()
-    assert not [h for h in links(home) if "orbit-changes" in h]
-
-
-def test_no_orbit_changes_card_without_the_file(callbacks, monkeypatch):
-    """The page without the file (nothing published yet): the door names orbit changes, but no card is made up."""
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    monkeypatch.setitem(data, "orbit_change_summary", None)
-    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "orbit-changes": "<div></div>"})
-    home = page(callbacks, "/")
-    assert "home-now-orbit-changes" not in ids(home)
-    assert "orbit changes" in prose(by_id(home, "home-door-events")).lower()
-
-
-@pytest.mark.parametrize("close,orbit,words", [
-    (True, True, "Re-entries, close passes and orbit changes"), (False, True, "Re-entries and orbit changes"),
-    (True, False, "Re-entries and close passes"), (False, False, "What has come down from orbit")])
-def test_the_follow_events_words(close, orbit, words):
-    from app.layouts.layout_home import events_text
-    assert events_text(close, orbit).startswith(words)
-
-
-def test_orbit_change_summary_ignores_unreadable_documents_and_rows():
-    assert home_now.orbit_change_summary(None) is None
-    assert home_now.orbit_change_summary({"records": [], "generated_at": "bad"}) is None
-    s = home_now.orbit_change_summary({"generated_at": "2026-11-30T23:59:59Z",
-                                       "records": [{"window_end": "bad", "satcat_id": 1}, "x",
-                                                   {"window_end": "2026-11-29T00:00:00Z", "satcat_id": 2}]})
-    assert s["events"] == [(datetime(2026, 11, 29), 2)] and s["run"] == "30 Nov 2026"
 
 
 # ---- loading speed (D-103 note, 19 Dec 2026) ---------------------------------------------------------------------

@@ -1,17 +1,16 @@
 # layout_home.py
 """
-The home page: the front-page refresh, the owner's pick B · Balanced with the split hero L1 (17 Dec 2026, design
-options page rounds 1 and 2; D-103). Replaces the minimal page of D-059 (29 Nov 2026).
+The home page: the front-page refresh (owner's pick B · Balanced with the split hero L1, 17 Dec 2026; D-103) and
+"The story in numbers" under it (owner's pick W1, 20 to 21 Dec 2026). Replaces the minimal page of D-059.
 
 - Split hero: the headline, one line on what SatTrack is (its figures read from the data), a satellite search, the
   tracker button, a way into today's events and quick links; on the right the live globe: the tracker's Earth and the
   objects the tracker opens with, where they are now (static/viewer/home_globe.js, loaded by assets/14_home.js). On a
   phone the globe sits on top, smaller.
-- "Right now" (reorganised 20 Dec 2026, owner: less text): three short cards, now, next and how it got here, each a
-  picture, one big figure, one line and the link (app/core/home_now.py stat_pool); sources once under the strip. No
-  card is drawn for a figure the data can't give, so no figure is made up and no link leads nowhere.
-- "Explore by kind" picture tiles, then six areas, one per top-bar label, each an icon, its name and a few words
-  (in place of "Four ways in" and the two audience bands); then the sources and credits line.
+- "The story in numbers": three picture cards, History, Now and Next (app/core/home_now.py story), each a drawn
+  picture, its tense, one big figure, one sentence, up to three small linked figures and one button. A card, sentence
+  or small figure the data can't give is left out.
+- Then the sources and credits line.
 No figure on this page is typed in.
 """
 import json
@@ -121,7 +120,7 @@ def story_card(c):
         # the picture (static/home/: drawn in the token colours; Now's is the home page's own globe); no data in it
         html.Div([html.Span(className="st-fp-art-globe"), html.Span(className="st-fp-art-rings")] if c["art"] == "orbit"
                  else None, className=f"st-fp-art st-fp-art-{c['art']}", **{"aria-hidden": "true"}),
-        html.P([c["tense"], html.Span(c["when"])], className="st-fp-tense"),
+        html.P([c["tense"], html.Span(c["when"]) if c.get("when") else None], className="st-fp-tense"),
         html.Div([
             html.A([html.Span(c["figure"], className="st-fp-sbig"), html.Span(c["label"], className="st-fp-slabel")],
                    href=c["href"], className="st-fp-shead", id=f"home-story-{c['key']}-figure"),

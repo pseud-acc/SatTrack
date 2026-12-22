@@ -60,7 +60,7 @@ def open_tracker(page, base_url):
 
 def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     """D-059 (owner's N2 choice): Overview, Tracker, Explore (a menu), Sources and FAQ. The menu opens each view's
-    page; the home page's Explore row and a summary card do too; the FAQ's topics open their questions; Sources opens;
+    page; the home page's History card and a summary card do too; the FAQ's topics open their questions; Sources opens;
     nothing in the bar is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
@@ -78,7 +78,7 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     expect(page.locator(".x-card")).to_have_count(9)                      # with Re-entries (D-075)
     page.locator("#nav-home").click()
     home_globe_ready(page)
-    page.locator("#home-door-explore").click()
+    page.locator("#home-story-history-go").click()                  # the History card's button
     expect(page).to_have_url(re.compile(r"/explore$"))
     page.locator('.x-card[href="/explore/systems"]').click()
     expect(page).to_have_url(re.compile(r"/explore/systems$"))

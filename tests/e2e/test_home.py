@@ -6,8 +6,11 @@
 - The hero's search box finds a satellite from the search list and opens the tracker with it selected.
 - Every control on the home page leads somewhere (no dead controls): each link and button is followed.
 - At 1366, 390 and 360 px: no sideways scrolling; the globe spans the window behind the hero's text and, once the
-  opening ends, the Earth sits clear of the text (beside it on desktop, above it on a phone); the "Right now" cards'
-  "Source and method" lines sit level on desktop.
+  opening ends, the Earth sits clear of the text (beside it on desktop, above it on a phone).
+- "The story in numbers" at 1280 and 390 px: History, Now and Next in that order; no sideways scrolling; no text
+  overlapping other text or leaving its card; on a laptop the cards share rows (figures, small figures and buttons
+  line up) and each small figure stacks its icon above its number; each button opens its page (every other link in
+  the cards: test_production_controls.py).
 Runs headless (conftest), offline, with no browser errors.
 """
 import gzip
@@ -129,21 +132,17 @@ def test_the_hero_search_opens_the_tracker_on_the_chosen_satellite(page, base_ur
 
 def test_every_home_control_leads_somewhere(page, base_url):
     """No dead controls: every link and button on the home page (outside the top bar) is followed and reaches a page
-    with content, or (Source and method) opens its text."""
+    with content."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
     globe_settled(page)
     hrefs = page.evaluate("""() => [...document.querySelectorAll('.st-fp a[href]')].map(a => a.getAttribute('href'))""")
-    assert "/sat_visualisation" in hrefs and "/explore" in hrefs and "/passes" in hrefs
+    assert "/sat_visualisation" in hrefs and "/explore" in hrefs
     for href in sorted(set(hrefs) - {"/sat_visualisation"}):
         if href.startswith("/sat_visualisation"):
             continue                                   # the tracker's own links: checked by the search journey
         r = page.request.get(base_url + href)
         assert r.status == 200, href
-    for summary in page.locator(".st-fp-depth summary").all():
-        summary.click()
-    for text in page.locator(".st-fp-depth p").all():
-        expect(text).to_be_visible()
     # no visible button but the page's links (the search box's phone opener is hidden: the box is always open here)
     assert page.locator(".st-fp button:visible").count() == 0
     page.locator("#home-events").click()
@@ -181,8 +180,7 @@ def test_the_home_page_fits_each_width(browser, base_url, width, height):
             const g = r('#home-globe'), t = r('#home-title'), l = r('#home-lede');
             const e = window.sattrackHomeGlobe.onScreen().earth;
             return {left: g.left, right: g.right, top: g.top, height: g.height, width: document.documentElement.clientWidth,
-                    titleTop: t.top, titleBottom: t.bottom, ledeRight: l.right, earth: e && [e[0] + g.left, e[1] + g.top],
-                    depth: [...document.querySelectorAll('.st-fp-depth')].map(e => Math.round(e.getBoundingClientRect().top))}; }""")
+                    titleTop: t.top, titleBottom: t.bottom, ledeRight: l.right, earth: e && [e[0] + g.left, e[1] + g.top]}; }""")
         assert geo["left"] <= 0.5 and geo["right"] >= geo["width"] - 0.5 and geo["height"] >= 300, geo
         assert geo["top"] <= geo["titleTop"] < geo["top"] + geo["height"], geo
         assert geo["earth"], geo
@@ -190,7 +188,6 @@ def test_the_home_page_fits_each_width(browser, base_url, width, height):
             assert geo["earth"][1] < geo["titleTop"], geo
         else:
             assert geo["earth"][0] > geo["ledeRight"], geo
-            assert len(set(geo["depth"])) <= 1, geo
         assert errors == []
     finally:
         context.close()
@@ -284,3 +281,110 @@ def test_the_dots_are_smaller_on_a_phone(browser, base_url):
         assert state["error"] is None and state["outlined"] == 0 and state["sizes"] == [1.6], state
     finally:
         context.close()
+
+
+# ---- "The story in numbers" (owner's pick W1, 20 Dec 2026) ----------------------------------------------------------
+
+STORY = ["home-story-history", "home-story-now", "home-story-next"]
+# where each control of the cards leads on the sample: the page's heading there (an unknown address would draw the
+# home page or the Explore summary instead, so the heading proves the link did something)
+LANDS = {"/explore": "Explore the catalogue", "/explore/launches": "Launch sites and vehicles",
+         "/explore/constellations": "Satellite constellations", "/explore/junk": "Space junk",
+         "/events/reentries/history": "Re-entered objects", "/events/reentries/soon": "forecasts",
+         "/events/close-passes": "Close passes"}
+BUTTONS = {"history": "/explore", "now": "/sat_visualisation", "next": "/events/reentries/soon"}
+
+# every text box in a card, each checked against every other in its card and against the card's edges
+TEXT_BOXES = """(cardSel) => {
+    const out = [];
+    for (const card of document.querySelectorAll(cardSel)) {
+        const c = card.getBoundingClientRect();
+        const boxes = [...card.querySelectorAll('.st-fp-tense, .st-fp-sbig, .st-fp-slabel, .st-fp-say, .st-fp-small b, '
+                                              + '.st-fp-small > span:last-child, .st-fp-sgo')]
+            .filter(e => e.offsetParent !== null)
+            .map(e => { const r = e.getBoundingClientRect();
+                        return {cls: e.className || e.tagName, l: r.left, t: r.top, r: r.right, b: r.bottom,
+                                clipped: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible'}; });
+        out.push({id: card.id, card: {l: c.left, t: c.top, r: c.right, b: c.bottom}, boxes});
+    }
+    return out;
+}"""
+
+
+def overlaps(cards):
+    """[(card, a, b)] for text boxes that overlap in a card, and [(card, a)] for one outside its card or clipped."""
+    bad = []
+    for c in cards:
+        for i, a in enumerate(c["boxes"]):
+            k = c["card"]
+            if a["l"] < k["l"] - 0.5 or a["r"] > k["r"] + 0.5 or a["t"] < k["t"] - 0.5 or a["b"] > k["b"] + 0.5 or a["clipped"]:
+                bad.append((c["id"], a["cls"], "outside or clipped"))
+            for b in c["boxes"][i + 1:]:
+                if min(a["r"], b["r"]) - max(a["l"], b["l"]) > 0.5 and min(a["b"], b["b"]) - max(a["t"], b["t"]) > 0.5:
+                    bad.append((c["id"], a["cls"], b["cls"]))
+    return bad
+
+
+@pytest.mark.parametrize("width,height", [(1280, 800), (390, 844)])
+def test_the_story_cards_in_order_without_overlap_or_sideways_scroll(browser, base_url, width, height):
+    phone = width < 500
+    context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
+    try:
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(base_url + "/", wait_until="domcontentloaded")
+        expect(pg.locator("#home-story-next")).to_be_visible(timeout=TIMEOUT)
+        assert wait_globe(pg)["error"] is None
+        pg.locator("#home-story").scroll_into_view_if_needed()
+        assert pg.evaluate("[...document.querySelectorAll('#home-story article')].map(a => a.id)") == STORY
+        assert [t.split()[0] for t in pg.locator("#home-story .st-fp-tense").all_inner_texts()] == ["History", "Now", "Next"]
+        # nothing below the cards but the credits (no "Explore by kind", "Four ways in" or audience bands)
+        assert pg.evaluate("[...document.querySelector('.st-fp').children].map(e => e.id)") == [
+            "home-hero", "home-story", "home-sources"]
+        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        assert overlaps(pg.evaluate(TEXT_BOXES, "#home-story article")) == []
+        geo = pg.evaluate("""() => [...document.querySelectorAll('#home-story article')].map(a => {
+            const top = (s) => { const e = a.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; };
+            const small = a.querySelector('.st-fp-small');
+            const ic = small && small.querySelector('.st-fp-sic').getBoundingClientRect();
+            const b = small && small.querySelector('b').getBoundingClientRect();
+            return {left: Math.round(a.getBoundingClientRect().left), figure: top('.st-fp-sbig'), smalls: top('.st-fp-smalls'),
+                    go: top('.st-fp-sgo'), stacked: small ? ic.bottom <= b.top + 0.5 : null}; })""")
+        if phone:
+            assert len({g["left"] for g in geo}) == 1, geo                    # one column
+        else:
+            # three side by side, sharing rows: figures, small figures and buttons level across the cards
+            assert len({g["left"] for g in geo}) == 3, geo
+            for row in ("figure", "smalls", "go"):
+                assert len({g[row] for g in geo}) == 1, (row, geo)
+            assert all(g["stacked"] for g in geo if g["stacked"] is not None), geo   # icon above the number
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_each_story_button_opens_its_page(page, base_url):
+    for key, href in BUTTONS.items():
+        page.goto(base_url + "/", wait_until="domcontentloaded")
+        globe_settled(page)   # leaving the home globe mid-request aborts it, which the page fixture counts
+        page.locator(f"#home-story-{key}-go").click()
+        expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
+        if href == "/sat_visualisation":
+            expect(page.locator("#page-content")).not_to_have_text("", timeout=TIMEOUT)
+            page.wait_for_function("() => !!(window.sattrackViewer && window.sattrackViewer.ready)", timeout=TIMEOUT)
+        else:
+            expect(page.locator(".x-ptitle").first).to_contain_text(LANDS[href], timeout=TIMEOUT)
+        resources_quiet(page)
+    assert page.errors == []
+
+
+def resources_quiet(page, quiet_ms=1500, timeout_s=60):
+    """No new resource request for `quiet_ms`, so leaving the page aborts none (the page fixture counts those)."""
+    count, since = -1, 0
+    for _ in range(timeout_s * 10):
+        n = page.evaluate("performance.getEntriesByType('resource').length")
+        count, since = (n, 0) if n != count else (count, since + 100)
+        if since >= quiet_ms:
+            return
+        page.wait_for_timeout(100)
