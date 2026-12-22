@@ -39,7 +39,7 @@ Read the records a feature touches before scoping it.
 | [D-024](#d-024-shareable-links-carry-the-core-view-in-the-url-hash) | Shareable links carry the core view in the URL hash | Accepted | 2026-11-22 | [record](decisions/D-024-shareable-links-url-hash.md) |
 | [D-025](#d-025-bottom-sheet-on-phones) | Bottom sheet on phones | Accepted | 2026-11-22 | [record](decisions/D-025-mobile-bottom-sheet.md) |
 | [D-026](#d-026-constellations-from-celestraks-group-lists-credited) | Constellations from CelesTrak's group lists, credited | Accepted; partly superseded by D-043; amended by D-046; `constellation` field and operator groups superseded by D-047 | 2026-11-22 | [record](decisions/D-026-constellations-from-celestrak-groups.md) |
-| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
+| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted; how CI measures the main-thread budget superseded by D-110 | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
 | [D-028](#d-028-phase-3-scope-the-core-plus-four-extensions) | Phase 3 scope: the core plus four extensions | Accepted | 2026-11-22 | [record](decisions/D-028-phase-3-scope.md) |
 | [D-029](#d-029-javascript-sgp4-in-the-worker-now-wasm-when-shadow-dimming-lands) | JavaScript SGP4 in the worker now; WASM when shadow dimming lands | Accepted | 2026-11-22 | [record](decisions/D-029-worker-engine-js-then-wasm.md) |
 | [D-030](#d-030-filter-spec-field-names-are-the-objects-datasets-labels-come-from-dbt-meta) | Filter spec field names are the objects dataset's; labels come from dbt `meta` | Accepted | 2026-11-22 | [record](decisions/D-030-filter-spec-field-names-and-labels.md) |
@@ -483,7 +483,8 @@ plane labels). Delivered as a pipeline task parallel to 3.2; a manual workflow (
 local testing, because the owner's IP is blocked by CelesTrak.
 
 ## D-027 A measured performance budget for the viewer
-**Status:** Accepted, 2026-11-23 (plan 3.1; provisional on 22 Nov until the real-phone run). **Component:** the viewer;
+**Status:** Accepted, 2026-11-23 (plan 3.1; provisional on 22 Nov until the real-phone run); how CI measures the
+main-thread budget superseded by D-110 (median of at least 120 frames; the 5 ms limit stands). **Component:** the viewer;
 its tests.
 
 **Decision.** Laptop (reference: Intel Iris Xe): 60 fps, main thread ≤ 5 ms a frame, first positions ≤ 1.5 s, heap
@@ -2557,3 +2558,30 @@ Finding sentences are computed from the data. E2E covers both tabs and the Data 
 
 **Evidence.** Mock pages built on the live data of 20 and 21 Dec 2026, checked headless at 1280 and 390 px with no
 script errors; figures checked against `build_explore` on that data (links in the record).
+
+## D-110 CI judges the main-thread frame budget on the median of at least 120 frames
+**Status:** Accepted, 2026-12-22 (owner approved). Supersedes in part D-027 (how CI measures "main thread ≤ 5 ms a
+frame"; the limit and the laptop release checks stand). **Component:** the viewer's CI budget check
+(`tests/e2e/test_viewer.py::test_budget_full_catalogue`). Record:
+[D-110](decisions/D-110-frame-budget-median-of-120-frames.md).
+
+**Context.** The check took the mean main-thread time a frame over a fixed 8 s (payloads) and 5 s (space junk mode).
+In request-render mode (D-052) on CI's software WebGL that is about 38 frames, so one or two slow frames on a shared
+runner pushed the mean past 5 ms now and then, with no change to the viewer.
+
+**Decision.** CI measures each view over at least 120 drawn frames (waiting for them, up to 120 s, instead of a fixed
+wait), keeps the 5 ms limit and judges it on the median frame, and reports the median, the slowest frame and the mean
+with the frame count in the measurement output. The slowest frame is reported, not limited. The test asserts at least
+120 frames were measured (was 10).
+
+**Why.** A median over 120 frames is not moved by a single slow frame, while a real regression moves the typical
+frame and still fails; reporting the slowest frame keeps the tail visible.
+
+**Rejected.** A longer mean (still pulled by outliers); a higher CI limit (weakens D-027); retrying the test (hides
+regressions too); a 90th-percentile limit (12 frames decide it at 120: as noisy as before on software WebGL).
+
+**Consequences.** The test takes about 40–50 s longer on CI (within the 300 s per-test limit). A regression only in
+rare frames shows in the slowest-frame figure, not as a failure. Raising the 5 ms budget still needs a decision.
+
+**Evidence.** CI 22 Dec 2026 (run 50965293697): 38 frames in 8 s, 209 ms a frame. Local, 22 Dec 2026, software
+WebGL: payloads median 1.90 ms, slowest 4.70 ms over 120 frames; space junk mode median 2.30 ms, slowest 5.30 ms.
