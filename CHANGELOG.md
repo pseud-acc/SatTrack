@@ -55,6 +55,22 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.11.5] - 2026-12-22
+
+Pages load faster on a return visit, and Google Analytics no longer competes with the page while it loads.
+
+### Fixed
+
+- On a return visit the browser asks whether each of the site's stylesheets and scripts has changed. The answer was
+  always "here is the whole file again", because compressing a file changed the label the browser checks it by. Now
+  an unchanged file is answered "not modified" with no body: on the front page that is 23 files and about 124 kB less
+  to download on every return visit.
+
+### Changed
+
+- The Google Analytics tag now loads after the page has finished loading, when the browser is next idle (within 2
+  seconds), instead of at the very start. Page views are counted as before; no cookie or consent setting changed.
+
 ## [2.11.4] - 2026-12-20
 
 Debris is drawn in violet everywhere, matching the close-passes page, and re-entered objects on the re-entry pages
