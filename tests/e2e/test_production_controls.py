@@ -407,24 +407,7 @@ def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url
         assert errors == [], (width, errors)
         context.close()
 
-# ---- the home page's links into the tracker and Events (D-103; owner, 17 Dec 2026) --------------------------------
-
-def home_tile_groups(df):
-    """{tile key: satcat_ids the tracker opens on for it}: working payloads (the tracker's opening filter) in each group
-    the home page's "Explore by kind" tiles name, worked out with plain pandas from the groups the data holds."""
-    w = df[(df["object_type"] == "PAYLOAD") & (df["operational_status"] == "Active")]
-    has = lambda labels: w["mission_category_labels"].map(lambda ls: ls is not None and bool(set(ls) & set(labels)))
-    groups = {"stations": w[w["flag_space_station"] == 1]}
-    sizes = w["satellite_constellation_name"].dropna().value_counts()
-    if len(sizes):
-        groups["constellation"] = w[w["satellite_constellation_name"] == sizes.index[0]]
-    for key, labels in {"navigation": ["Navigation"],
-                        "weather": ["Meteorology (imaging)", "Meteorology (radio occultation)"],
-                        "imaging": ["Imaging (optical)", "Imaging (radar)"],
-                        "science": ["Scientific studies", "Earth observing science", "Astronomy"]}.items():
-        groups[key] = w[has(labels)]
-    return {k: set(int(i) for i in g["satcat_id"]) for k, g in groups.items() if len(g)}
-
+# ---- the home page's links: the story cards (owner's pick W1, 20 Dec 2026) and today's events (D-103) -------------
 
 def resources_quiet(page, quiet_ms=1500, timeout_s=60):
     """No new resource request for `quiet_ms`, so leaving the page aborts none (the page fixture counts those)."""
@@ -437,39 +420,36 @@ def resources_quiet(page, quiet_ms=1500, timeout_s=60):
         page.wait_for_timeout(100)
 
 
-def test_each_home_tile_opens_the_tracker_filtered_to_its_group(page, base_url):
-    """Every "Explore by kind" tile offered in production lands on the tracker showing exactly its group: no tile
-    leads to an unfiltered or empty tracker, and no group the data holds is missing a tile."""
-    from test_home import globe_settled
-    expected = home_tile_groups(objects())
+def test_every_home_story_control_does_something(page, base_url):
+    """No dead controls in the cards: every link (figure, small figure, button) is visible and opens a page with its
+    own heading, not the home page or the Explore summary standing in for an unknown address."""
+    from test_home import LANDS, globe_settled
     page.goto(base_url + "/", wait_until="domcontentloaded")
-    expect(page.locator("#home-kinds a.st-fp-tile").first).to_be_visible(timeout=CHANGE_TIMEOUT)
-    offered = page.evaluate("() => [...document.querySelectorAll('#home-kinds a.st-fp-tile')].map(a => a.id)")
-    assert sorted(i.removeprefix("home-tile-") for i in offered) == sorted(expected), offered
+    expect(page.locator("#home-story-next")).to_be_visible(timeout=CHANGE_TIMEOUT)
     globe_settled(page)
-    for tile in offered:
-        key = tile.removeprefix("home-tile-")
-        page.goto(base_url + "/", wait_until="domcontentloaded")
-        globe_settled(page)
-        page.locator(f"#{tile}").click()
-        expect(page).to_have_url(re.compile(r"/sat_visualisation\?."), timeout=CHANGE_TIMEOUT)
-        wait_until(page, "() => !!(window.sattrackViewer && window.sattrackViewer.ready)")
-        settle(page, "() => window.sattrackViewer.shownCount + window.sattrackViewer.hiddenFailed")
-        assert shown(page) == len(expected[key]), f"{tile}: the tracker shows {shown(page)}, the group has {len(expected[key])}"
-        resources_quiet(page)   # the tracker fetches Cesium workers lazily: leaving mid-fetch would abort them
+    controls = page.evaluate("""() => [...document.querySelectorAll('#home-story a, #home-story button')].map(e => ({
+        id: e.id, href: e.getAttribute('href'), shown: e.offsetParent !== null}))""")
+    assert controls and all(c["shown"] and c["href"] for c in controls), controls
+    assert page.locator("#home-story button").count() == 0
+    for href in sorted({c["href"] for c in controls} - {"/sat_visualisation"}):
+        assert href in LANDS, f"{href}: add where it lands to LANDS"
+        page.goto(base_url + href, wait_until="domcontentloaded")
+        expect(page.locator(".x-ptitle").first).to_contain_text(LANDS[href], timeout=CHANGE_TIMEOUT)
+        assert page.locator("#home-title").count() == 0
+        resources_quiet(page)
     assert page.errors == []
 
 
 def test_see_todays_events_opens_an_events_page(page, base_url):
-    """"See today's events" is not a dead control: in production it opens the Events menu's first page (Close passes
-    once its dataset and page exist, else Re-entries), and that page draws its content."""
+    """"See today's events" is not a dead control: in production it opens the Events page (/events), which draws a
+    card for each kind of event."""
     from test_home import globe_settled
     page.goto(base_url + "/", wait_until="domcontentloaded")
     globe_settled(page)
     resources_quiet(page)   # leaving the home globe mid-request aborts it, which the page fixture counts
     page.locator("#home-events").click()
-    expect(page).to_have_url(re.compile(r"/events/(reentries|close-passes)$"), timeout=CHANGE_TIMEOUT)
-    expect(page.locator("#page-content h1").first).to_be_visible(timeout=CHANGE_TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events$"), timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#events-cards")).to_be_visible(timeout=CHANGE_TIMEOUT)
     assert page.locator("#page-content").inner_text().strip() != ""
     assert "404" not in page.title()
     assert page.errors == []

@@ -51,6 +51,86 @@ def orbit_url(tmp_path_factory, vendor_dir):
 
 
 @pytest.fixture(scope="session")
+def no_close_passes_url(tmp_path_factory, vendor_dir):
+    """The app on a copy of the sample without the close_passes dataset: the home page's Next card then has one row
+    (the countdown to the next object down) instead of three, for the row layout checks (tests/e2e/test_home.py)."""
+    import shutil
+    from _support import APP_DATA_DIR
+    data_dir = tmp_path_factory.mktemp("no-close-passes")
+    shutil.copytree(APP_DATA_DIR, data_dir, dirs_exist_ok=True, ignore=shutil.ignore_patterns("close_passes.json.*"))
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir))
+    yield from _serve(tmp_path_factory, env)
+
+
+# The worst case the story cards must hold (owner, 22 Dec 2026: text overflowing a tile is "an unacceptable design bug"):
+# the longest object name Space-Track gives (24 characters, no space to break on), a countdown at its longest
+# ("in 59 min"), six-digit figures and a two-digit distance. tests/e2e/test_home.py checks it at every width.
+WORST_NAME = "DB-PRECISIONFLIGHTWORKSP"
+
+
+def write_worst_case_data(data_dir):
+    """Rewrite a copy of the sample (in `data_dir`) to the worst case: History 150,000 objects of which 100,000
+    payloads (all Starlinks) and 100,000 back down ("More than half"); the first forecast still to come named
+    WORST_NAME and due 59 min 10 s after the forecast clock; 10,000 close passes still to come, the closest 12.3 km,
+    within 12.5 km in the 23 hours left of a 24-hour window. The Now card's figures come from the objects dataset, which
+    can't reach 100,000 here: tests/e2e/serve.py sets them (SATTRACK_E2E_WORST_CASE)."""
+    import gzip
+    import json
+    from datetime import timedelta
+    from _support import forecast_time
+
+    def rewrite(name, change):
+        path = Path(data_dir) / f"{name}.json.gz"
+        doc = json.loads(gzip.decompress(path.read_bytes()))
+        change(doc)
+        path.write_bytes(gzip.compress(json.dumps(doc).encode()))
+        (Path(data_dir) / f"{name}.json.br").unlink(missing_ok=True)   # the app reads .br first: keep one copy
+
+    def history(doc):
+        star = lambda n: [{"celestrak_constellation_name": "Starlink", "object_count": n}]
+        row = lambda kind, end, n, cons: {"sat_type_class": kind, "orbit_end_kind": end, "flag_earth_orbit": 1,
+                                          "flag_attached": 0, "object_count": n, "first_launch_date": "1957-10-04",
+                                          "last_launch_date": "2026-12-01", "constellation_object_counts": cons}
+        doc["records"] = [row("P", "in_orbit", 50_000, star(50_000)), row("P", "came_down_to_earth", 50_000, star(50_000)),
+                          row("R", "came_down_to_earth", 50_000, [])]
+        doc["count"] = len(doc["records"])
+
+    at = forecast_time()
+
+    def forecasts(doc):
+        latest = [r for r in doc["records"] if r["flag_latest_message"] == 1]
+        ahead = sorted((r for r in latest if r["predicted_decay_epoch"] >= at.isoformat()), key=lambda r: r["predicted_decay_epoch"])
+        first = ahead[0]
+        first["object_name"], first["predicted_decay_epoch"] = WORST_NAME, (at + timedelta(minutes=59, seconds=10)).isoformat()
+
+    def passes(doc):
+        start = at - timedelta(hours=1)
+        template = doc["records"][0]
+        doc.update(window_start=start.strftime("%Y-%m-%dT%H:%M:%SZ"), window_hours=24, threshold_km=12.5)
+        doc["records"] = [{**template, "closest_utc": (at + timedelta(seconds=5 * (i + 1))).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                           "miss_km": 12.3 + (i % 3) * 0.05} for i in range(10_000)]
+        doc["count"] = len(doc["records"])
+
+    rewrite("history_summary", history)
+    rewrite("reentry_predictions", forecasts)
+    rewrite("close_passes", passes)
+
+
+@pytest.fixture(scope="session")
+def worst_case_url(tmp_path_factory, vendor_dir):
+    """The app on the worst case (write_worst_case_data and SATTRACK_E2E_WORST_CASE), with Events > Orbit changes on
+    so the Now card has its three rows."""
+    import shutil
+    from _support import APP_DATA_DIR
+    data_dir = tmp_path_factory.mktemp("worst-case")
+    shutil.copytree(APP_DATA_DIR, data_dir, dirs_exist_ok=True)
+    write_worst_case_data(data_dir)
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir),
+               SATTRACK_ORBIT_CHANGES="1", SATTRACK_E2E_WORST_CASE="1")
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="session")
 def vendor_dir():
     """The real self-hosted Cesium and satellite.js, fetched and verified by vendor/fetch.py (D-014) into
     SATTRACK_VENDOR_DIR if set (e.g. outside a synced folder), else static/vendor. Downloads only when the folder

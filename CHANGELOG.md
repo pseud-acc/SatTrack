@@ -55,6 +55,52 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.12.0] - 2026-12-22
+
+Under the front page's globe, three cards now tell the story in numbers: History, Now and Next. Events has its own
+page, at /events, with one card for each kind of event, and the front page's ways into Events open it.
+
+### Added
+
+- "The story in numbers": three picture cards in story order. History (slate) gives every object catalogued since
+  1957 and how many have come back down, from GCAT's whole catalogue. Now (green) gives the objects in orbit today,
+  the working satellites, the debris and Starlink's share. Next (amber) gives the objects forecast to come down soon,
+  a countdown to the next one due ("in 40 min", with its time in UTC and the object underneath), how many are due in
+  the next 24 hours, the closest pass still to come and how many pairs pass close. Each card has one big figure, one
+  sentence, up to three small figures as full-width rows that link to their pages, and one button. Every figure is
+  worked out from the data; anything the data can't give is left out rather than typed in. The heading names the
+  sources the cards draw on.
+- Side by side, the cards are all the same size and each kind of content (picture, big figure, sentence, rows,
+  button) has a set height, so the parts line up across the cards. Stacked on a phone, each card fits its content,
+  with no empty space above its button. The cards sit side by side from 1000 px wide and
+  stack below that. Text keeps well clear of the rows' edges at every width, and an object's name is never broken
+  or cut, even the longest names Space-Track gives.
+- The Events page (/events): one card each for Re-entries (amber), Close passes (red) and, once its pages are switched
+  on, Orbit changes (green), in the front page's card style. Re-entries gives the objects forecast to come down soon,
+  the next one due, every object that has come back down since 1957 and how many came down last year. Close passes
+  gives the pairs still to pass within the cut-off in SatTrack's latest screen, the closest of them, the screened
+  window and the cut-off. Orbit changes gives this week's orbit changes and the satellites that moved, with links to
+  its two tabs. Every figure is worked out from the data; a card whose page or data is missing is left out, and with
+  none the page says so. Its small figures are full-width rows, and the cards have the front page's set
+  heights side by side, so they are one height and their parts line up; stacked, each fits its content.
+- The Events menu starts with "All events", which opens the page; the page is in the sitemap.
+
+### Changed
+
+- The front page's opening section is shorter, so the cards start straight under it; on a phone the globe sits on
+  top, smaller, with the text below. Its words, search box, buttons and "Jump to" links are unchanged; "Jump to" is
+  now in sentence case.
+- Buttons keep their text well clear of their edges at every width; on narrow phones the two front-page buttons
+  stack, each the full width.
+- The front page's Next card button now reads "See all events" and opens the Events page. Its big figure and small
+  figures still open the pages they count.
+- The front page's "See today's events" button now opens the Events page (/events) rather than one kind of event.
+
+### Removed
+
+- The "Right now" cards, the "Explore by kind" picture tiles, "Four ways in" and the two audience bands. The cards
+  above and the top bar's menus lead to the same pages.
+
 ## [2.11.4] - 2026-12-20
 
 Debris is drawn in violet everywhere, matching the close-passes page, and re-entered objects on the re-entry pages

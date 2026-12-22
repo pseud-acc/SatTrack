@@ -53,6 +53,7 @@ source file); E2E: headless Chromium lands on the new address with the query and
 - A page in `EVENT_VIEWS` moves between menus again (e.g. Re-entries in numbers moves into Events, or out of the
   `/events/reentries` tree).
 - An Events index page at `/events` is wanted (today `/events` alone is the home page, like any unknown address).
+  **Fired 22 Dec 2026:** the owner chose an Events page at `/events`; see D-112.
 - Search Console shows the old addresses still getting traffic a year on, or none at all (then the rule could go).
 
 ## Related
