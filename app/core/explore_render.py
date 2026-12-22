@@ -725,22 +725,26 @@ def render(A, topo):
                 f'<circle class="earthdot" r="9"/>{"".join(dots)}</svg>')
 
 
+    def keep(text):
+        """Escaped text whose hyphenated words never break at the hyphen ("Sentinel-" / "3" on a narrow card)."""
+        return re.sub(r"\S*-\S*", lambda m: f'<span class="nobr">{m.group(0)}</span>', esc(text))
+
     def scard(s):
         info = SI.get(s["name"], {})
         m = info.get("mission")
         orbs = info.get("orbits") or {}
         where = "".join(f'<span class="otag {OCOL.get(k, "heo")}">{v} {OSHORT.get(k, k)}</span>'
                           for k, v in sorted(orbs.items(), key=lambda kv: -kv[1]))
-        who = " and ".join(esc(c) for c in (info.get("countries") or [])[:2])
+        who = " and ".join(keep(c) for c in (info.get("countries") or [])[:2])
         more = len(info.get("countries") or []) - 2
         who += f" and {more} more" if more > 0 else ""
         inact = f' · {n(s["i"])} inactive' if s["i"] else ""
         span = f'{info["first"]} to {info["latest"]}' if info.get("first") and info["first"] != info.get("latest") else str(info.get("first") or "")
         rows = [("For", (icon(m) + esc(MSHORT.get(m, m))) if m else ""), ("Owner", who), ("Orbit", where),
-                ("Launched", span), ("Includes", esc(", ".join(info.get("constellations") or [])))]
+                ("Launched", span), ("Includes", keep(", ".join(info.get("constellations") or [])))]
         facts = "".join(f'<div class="srow"><dt>{k}</dt><dd>{v}</dd></div>' for k, v in rows if v)
         return (f'<a class="ccard scard" href="{flt(system=s["name"])}"><div class="cc-art">{system_rings(orbs)}</div><div class="cc-body">'
-                f'<div class="cc-name">{esc(s["name"])}</div><div class="cc-num">{n(s["w"])}<small> working{inact}</small></div>'
+                f'<div class="cc-name">{keep(s["name"])}</div><div class="cc-num">{n(s["w"])}<small> working{inact}</small></div>'
                 f'<dl class="sfacts">{facts}</dl></div></a>')
 
 
