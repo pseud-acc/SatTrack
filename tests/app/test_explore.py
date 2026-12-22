@@ -536,3 +536,168 @@ def test_a_data_link_opens_the_tracker_on_its_list(callbacks, app_module):
         assert status == 200
         tabs = next(n for n in walk(out["page-content.children"]) if n.get("props", {}).get("id") == "sat-viz-tabs")
         assert tabs["props"]["active_tab"] == tab, search
+
+
+# ---- D-109 PR 3: Launches, Missions, Constellations, Satellite systems, Re-entries in numbers cleaned up -----------
+
+def panel_of(text, pid):
+    """One panel's HTML, by its id."""
+    return re.search(rf'<section class="x-panel" id="{pid}">(.*?)</section>', text, re.S).group(1)
+
+
+def panel_title(text, pid):
+    return visible(re.search(r"<h2>(.*?)</h2>", panel_of(text, pid), re.S).group(1))
+
+
+def strip_figures(text):
+    """The figures strip's (number, label) pairs."""
+    strip = text.split('<div class="x-figs">')[1].split("</div></div>")[0]
+    return [(visible(b), visible(s)) for b, s in re.findall(r"<p><b>(.*?)</b><span>(.*?)</span>", strip)]
+
+
+@pytest.fixture(scope="module")
+def sites(objects, details):
+    """Each launch site's objects still in orbit and working satellites, counted with plain pandas."""
+    d = details[["satcat_id", "site_name", "site_latitude", "site_longitude"]].dropna()
+    rows = objects.merge(d, on="satcat_id")
+    return rows.groupby("site_name").size().sort_values(ascending=False)
+
+
+def test_launches_has_one_figures_strip_with_the_samples_counts(client, objects, sites):
+    text = shell_page(client, "launches")
+    assert text.count('class="x-figs"') == 1 and 'class="x-stats"' not in text
+    launches = objects["object_id"].dropna().str[:8].nunique()
+    dated = objects["launch_year"].dropna()
+    share = round(100 * (dated >= 2020).sum() / len(dated))
+    assert strip_figures(text) == [(f"{launches:,}", "launches"), (str(len(sites)), "launch sites"),
+                                   (f"{share}%", "of what's in orbit")]
+
+
+def test_launch_site_map_has_a_hover_card_per_site_and_a_computed_title(client, objects, sites):
+    text = shell_page(client, "launches")
+    body = panel_of(text, "launch-sites")
+    wide = re.search(r'<svg class="x-map x-sitemap x-wide".*?</svg>', body, re.S).group(0)
+    tips = re.findall(r'<circle class="x-lsite"[^>]*data-tip="([^"]+)"', wide)
+    assert len(tips) == len(sites)
+    for name, count in sites.items():
+        assert any(html.unescape(t).split("|")[1].startswith(f"{count:,} objects still in orbit") for t in tips), name
+    a, b = sites.index[:2]
+    from app.core.explore_ui import normal_case   # the names as the page writes them; the share is counted here
+    share = round(100 * (sites.iloc[0] + sites.iloc[1]) / len(objects))
+    assert panel_title(text, "launch-sites") == f"{normal_case(a)} and {normal_case(b)} launched {share}% of what's still up"
+    assert "on the globe" not in visible(body)   # no globe button: the Data button replaces it
+
+
+@pytest.mark.parametrize("cls, fs", [("x-wide", 14), ("x-narrow", 34)])
+def test_launch_site_labels_never_overlap(client, cls, fs):
+    """Each label's box, estimated from its font size (0.6 em a character, generously), clears every other label."""
+    svg = re.search(rf'<svg class="x-map x-sitemap {cls}".*?</svg>', shell_page(client, "launches"), re.S).group(0)
+    labels = re.findall(r'<text class="x-sitelabel" x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)">([^<]+)</text>', svg)
+    assert labels
+    boxes = []
+    for x, y, anchor, name in labels:
+        x, y, w = float(x), float(y), len(html.unescape(name)) * fs * 0.55
+        x0 = x - w / 2 if anchor == "middle" else (x if anchor == "start" else x - w)
+        boxes.append((x0, y - fs * 0.8, x0 + w, y + fs * 0.2))
+    for i, p in enumerate(boxes):
+        for q in boxes[i + 1:]:
+            assert p[2] <= q[0] or q[2] <= p[0] or p[3] <= q[1] or q[3] <= p[1], (p, q)
+
+
+def test_launch_year_chart_hovers_every_year_with_each_kind_and_the_total(client, objects, kinds):
+    text = shell_page(client, "launches")
+    wide = re.search(r'<svg class="x-chart x-wide"[^>]*aria-label="Objects in orbit today by the year they were launched".*?</svg>',
+                     panel_of(text, "launch-years"), re.S).group(0)
+    tips = {html.unescape(t).split("|")[0]: html.unescape(t).split("|")[1:]
+            for t in re.findall(r'<rect class="x-hit"[^>]*data-tip="([^"]+)"', wide)}
+    frame = objects.assign(kind=kinds).dropna(subset=["launch_year"])
+    assert len(tips) == frame["launch_year"].nunique()
+    for year, rows in frame.groupby("launch_year"):
+        c = rows["kind"].value_counts()
+        assert tips[f"Launched in {int(year)}"] == [f"{int(c.get('w', 0)):,} working satellites", f"{int(c.get('i', 0)):,} inactive satellites",
+                                                     f"{int(c.get('r', 0)):,} rocket bodies", f"{int(c.get('d', 0)):,} debris",
+                                                     f"{len(rows):,} still in orbit in all"], year
+    ticks = [int(v.replace(",", "")) for v in re.findall(r'<text class="x-tick" x="\d+" y="[\d.]+" text-anchor="end">([\d,]+)</text>', wide)]
+    assert ticks[0] == 0 and len({b - a for a, b in zip(ticks, ticks[1:])}) == 1   # even ticks
+    share = round(100 * (frame["launch_year"] >= 2020).sum() / len(frame))
+    assert panel_title(text, "launch-years") == f"{share}% of what's in orbit today went up since 2020"
+
+
+def test_launch_year_notes_follow_the_data(client, objects, kinds):
+    """The Fengyun 1C note only while 1999 is the tallest year before 2015 and has debris; the Starlink note at the
+    first year a Starlink satellite in the sample was launched."""
+    wide = re.search(r'<svg class="x-chart x-wide"[^>]*aria-label="Objects in orbit today by the year.*?</svg>',
+                     shell_page(client, "launches"), re.S).group(0)
+    frame = objects.assign(kind=kinds).dropna(subset=["launch_year"])
+    per_year = frame.groupby("launch_year").size()
+    early = per_year[per_year.index < 2015]
+    fengyun = (1999 in per_year.index and ((frame["launch_year"] == 1999) & (frame["kind"] == "d")).any()
+               and int(early.idxmax()) == 1999)
+    assert ("Fengyun 1C, broken up in 2007" in wide) == bool(fengyun)
+    star = objects.loc[objects["satellite_constellation_name"] == "Starlink", "launch_year"].dropna()
+    if len(star):
+        assert f"First Starlink launches, {int(star.min())}" in wide
+    else:
+        assert "First Starlink" not in wide
+
+
+def test_launch_rocket_drawings_are_kept_and_the_panel_titled_by_its_finding(client, objects, kinds):
+    text = shell_page(client, "launches")
+    body = panel_of(text, "launch-rockets")
+    assert body.count('class="x-rocket"') == min(10, objects["launch_vehicle_brand"].nunique())
+    totals = objects.groupby("launch_vehicle_brand").size().sort_values(ascending=False)
+    assert panel_title(text, "launch-rockets").startswith(f"{totals.index[0]} left the most in orbit, ")
+    assert body.index('class="x-cap"') < body.index('class="x-astable"')   # the table fold comes last
+
+
+def test_missions_cards_each_say_something_new(client, objects, kinds):
+    text = shell_page(client, "missions")
+    finding = visible(re.search(r'<p class="x-finding"[^>]*>(.*?)</p>', text).group(1))
+    share = re.match(r"(\S+ in \S+|half|\d+%)", finding).group(1)
+    lead = visible(re.search(r'<a class="x-leadcard".*?</a>', text, re.S).group(0))
+    assert share not in lead and "of all working satellites" not in lead   # the lead card doesn't repeat the finding
+    working = objects[kinds == "w"]["mission_category_labels"].explode().dropna().value_counts()
+    second = working.index[1]
+    assert panel_title(text, "missions-other") == f"{second} leads the other missions, with {int(working.iloc[1]):,} working satellites"
+    assert "Select any mission" not in text
+
+
+def test_constellations_strip_and_title(client, objects, kinds):
+    text = shell_page(client, "constellations")
+    assert 'class="x-stats"' not in text and text.count('class="x-figs"') == 1
+    working = objects[kinds == "w"].groupby("satellite_constellation_name").size().sort_values(ascending=False)
+    assert strip_figures(text) == [(str(objects["satellite_constellation_name"].nunique()), "constellations"),
+                                   (f"{int(working.sum()):,}", "working satellites belong to one")]
+    title = visible(re.search(r'<section class="x-cgroup" id="cons-cards"><div class="x-phead"><h2>(.*?)</h2>', text).group(1))
+    a, b = working.index[0], working.index[1]
+    if working.iloc[0] >= 2 * working.iloc[1]:
+        assert title == f"{a} has {working.iloc[0] / working.iloc[1]:.0f} times as many working satellites as {b}, the next largest"
+    else:
+        assert title == f"{a} and {b} are the two largest constellations"
+    assert re.search(r'<rect [^>]*data-tip="\d{4}\|[\d,]+ launched"/>', text)   # launches per year: a figure on hover
+
+
+def test_systems_title_names_the_purpose_with_the_most_systems(client, objects, kinds, agg):
+    text = shell_page(client, "systems")
+    assert 'class="x-stats"' not in text
+    names = objects["satellite_system_names"].explode().dropna().unique()
+    missions = {}
+    for name in names:   # the purpose: the most common mission of the system's working satellites (all if none work)
+        members = objects[objects["satellite_system_names"].apply(lambda v: name in v)]
+        basis = members[kinds[members.index] == "w"] if (kinds[members.index] == "w").any() else members
+        top = basis["mission_category_labels"].explode().dropna().value_counts()
+        missions.setdefault(top.index[0] if len(top) else "Other", []).append(name)
+    most = max(len(v) for v in missions.values())
+    title = visible(re.search(r'<section class="x-cgroup" id="sys-cards"><div class="x-phead"><h2>(.*?)</h2>', text).group(1))
+    m = re.fullmatch(rf"{most} of the {len(names)} systems are for (.+)", title)
+    assert m, title
+    assert text.count('<h3 class="x-syshead"') == len(missions)
+
+
+def test_reentries_numbers_page_repeats_no_figure(client):
+    text = shell_page(client, "reentries")
+    assert 'class="x-stats"' not in text                      # the head carries the total; the decade chart its share
+    assert "have come down since" in visible(re.search(r'<p class="x-finding"[^>]*>(.*?)</p>', text).group(1))
+    assert 'id="rx-where-globe"' not in text                  # the Data button opens the same page
+    assert 'class="x-hint"' not in text   # one-line captions (x-cap), the method folded
+    assert text.count("How this is counted") >= 4

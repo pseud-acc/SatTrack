@@ -55,6 +55,35 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.14.0] - 2026-12-22
+
+Launches, Missions, Constellations, Satellite systems and Re-entries in numbers are tidied to the new Explore style
+(D-109): each panel's title states what it shows, figures are not repeated, and the method sits under "How this is
+counted".
+
+### Changed
+
+- Launches: the rocket drawings are unchanged. One figures strip (launches that left something in orbit, launch
+  sites, the share of today's objects launched since 2020). The launch-site map has filled circles with a thin
+  outline, labels for the main sites that never overlap (a label that does not fit is left out), and figures on hover
+  for every site; its title names the two largest sites and their share. The launch-year chart has even ticks, a faint
+  grid, every kind and the total on hover for each year, and notes for the Fengyun 1C break-up and the first Starlink
+  launches.
+- Missions: the lead card no longer repeats the page's finding; it says how much of it is the largest constellation.
+  The other missions' title names the largest of them.
+- Constellations: one figures strip that does not repeat the finding; the dot key sits beside a title comparing the
+  two largest; launches per year have figures on hover.
+- Satellite systems: a title saying which purpose has the most systems, the dot key beside it, tidier group headings,
+  and owners' names shortened as on the other pages ("ESA", "Russia").
+- Re-entries in numbers: the three figures above the charts are gone (the head now gives the total since 1957, and
+  the share still in orbit is the decade chart's title); captions are one line, with the method under "How this is
+  counted".
+
+### Removed
+
+- Re-entries in numbers: the "See each of the places on a globe" link under the land-or-sea map (the Data button opens
+  the same page).
+
 ## [2.12.0] - 2026-12-22
 
 Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
