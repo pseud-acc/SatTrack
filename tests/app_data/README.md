@@ -53,6 +53,12 @@ CI's Heroku build check (`.github/scripts/heroku_build_check.sh`) starts the app
 SATTRACK_APP_DATA_DIR=tests/app_data uv run python run_app.py
 ```
 
+On 22 Dec 2026 (D-116) the launch-vehicle brand values were relabelled by the new family rule (a brand that starts
+with its GCAT `LV_Family` takes the family: Thor Delta, Thor Agena, ... → Thor; Atlas Agena, Atlas Centaur, ... → Atlas;
+29 brands in all, the mapping worked out from GCAT's lv.tsv and launchlog.tsv of 21 Dec 2026): `launch_vehicle_brand` in
+54 `objects` records, `LaunchVehicleClass` in 18 `satcat_tle.csv` rows, and the `launch_vehicle_brand` breakdown of
+`history_yearly`, whose merged groups were summed per year (24,176 records became 24,091). Nothing else changed.
+
 The folder is in `.slugignore`, so it never ships to Heroku. The positions drift as the element sets age;
 that doesn't matter for the checks.
 
