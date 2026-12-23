@@ -549,16 +549,18 @@ def test_the_server_bar_is_the_dash_bars_twin(client, expected):
 
 
 def test_no_page_or_record_of_the_section_cites_wikipedia(client):
-    """Owner, 23 Dec 2026: "Only verified space sources - never wikipedia". Every Fleets page, CSV and the section's
-    decision record (when this checkout has it)."""
+    """Owner, 23 Dec 2026: "Only verified space sources - never wikipedia". No Fleets page or CSV names it at all; the
+    section's decision record (when this checkout has it) may state the rule but never links to it."""
+    import re
     from pathlib import Path
     from app.core.fleet_pages import DEFINITIONS
     from app.core.state import get_app_data
     store = get_app_data()["data"]["fleet_pages"]
     texts = [client.get(path).get_data(as_text=True) for path in store.paths()]
     texts += [client.get(f"/fleets/{f.slug}.csv").get_data(as_text=True) for f in store.fleets + store.operators if f.has_history]
-    texts += [p.read_text(encoding="utf-8") for p in (Path(__file__).resolve().parents[2] / "docs" / "decisions").glob("D-120-*.md")]
     for text in texts:
         assert "wikipedia" not in text.lower()
+    for record in (Path(__file__).resolve().parents[2] / "docs" / "decisions").glob("D-120-*.md"):
+        assert not re.search(r"https?://[^\s)\]>\"']*wikipedia\.org", record.read_text(encoding="utf-8"), re.I)
     hosts = {d["url"].split("/")[2] for d in DEFINITIONS.values()}
     assert hosts == {"celestrak.org", "www.euspa.europa.eu", "planet4589.org"}
