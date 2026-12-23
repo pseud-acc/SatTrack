@@ -2637,6 +2637,11 @@ Brotli. A day file that fails its check holds back only the history (the pointer
 next good run republishes what S3 lacks), owner 23 Dec 2026; the route is public from merge. Detail in the
 record's "As built" section.
 
+**Amended (owner, 23 Dec 2026): "backfill from 16 Nov, plus predictions since 18 Dec".** Decision 7 changes from "none"
+to a one-off backfill (`close-pass-backfill.yml`): predictions since 18 Dec recovered from earlier published versions,
+and re-screens labelled "re-screened (backfill)" of every day from 16 Nov to where the scheduled re-screen began.
+Detail in the record's "Backfill (owner, 23 Dec 2026)" section.
+
 ## D-112 /events is the Events page: one card per kind of event
 **Status:** Accepted, 2026-12-22 (owner: "events-entry=A", "next-card-button=events"). Fires D-108's `/events`
 revisit trigger; nothing else in D-108 changes. **Component:** the router (`page_for`, `display_page`,

@@ -78,6 +78,12 @@ DB = scp.DB_SCHEMA
 DAY_SCHEMA = 1
 PUBLISHED_STATE = ".state/close_pass_history_published.json"   # under DATA_DIR: sattrack_state.py pull's copy
 DAY_FILE_DIR = "app_close_pass_history"   # under DATA_DIR: what sattrack_state.py uploads to app/close_passes/history/
+# The one-off backfill (D-111 "Backfill (owner, 23 Dec 2026)", scripts/close_pass_backfill.py): its re-screen rows and run
+# rows carry run ids with this prefix, so the scheduled stage's budget rule and "latest attempt" never read them, and
+# the day files label them "re-screened (backfill)". Its plan (the span it fills) holds those days open until done.
+BACKFILL_RUN_PREFIX = "backfill_"
+BACKFILL_PLAN_TABLE = "close_pass_backfill_plan"
+RECOVERED_PREDICTION_TABLE = "close_pass_backfill_prediction_source"
 ELEMENT_FIELDS = {"MEAN_MOTION": "mean_motion", "ECCENTRICITY": "eccentricity", "INCLINATION": "inclination",
                   "RA_OF_ASC_NODE": "ra_of_asc_node", "ARG_OF_PERICENTER": "arg_of_pericenter",
                   "MEAN_ANOMALY": "mean_anomaly", "BSTAR": "bstar", "MEAN_MOTION_DOT": "mean_motion_dot",
@@ -97,6 +103,11 @@ WORDING = {
                    "after the pass. SatTrack collects element sets every 6 hours, so a more precise set from in "
                    "between, or the operator's own orbit data, could show a different distance. A re-screen is still "
                    "SGP4 on public element sets: a better estimate, not a measurement of what happened."),
+    "rescreened_backfill": ("Re-screened (backfill): worked out later, in a one-off backfill, by the same method as the "
+                            "daily re-screen, with the element sets SatTrack had collected by about 18 hours after the "
+                            "pass."),
+    "no_predictions": ("SatTrack kept no predictions before 18 December 2026, so passes before then have a re-screen "
+                       "only, worked out in the backfill."),
     "caution": ("Public element sets must not be used for conjunction (collision) assessment. These close passes are "
                 "SatTrack's own screening of them, not collision predictions. Orbital data: USSPACECOM via "
                 "Space-Track.org."),
@@ -551,7 +562,8 @@ def recent_runs(con, n=6):
     if not _has_table(con, "close_pass_rescreen_run"):
         return []
     return _rows(con, f"select status, covered_until_before, rescreen_run_id from {DB}.close_pass_rescreen_run "
-                      "order by run_start desc, sub_window desc limit ?", [n])
+                      "where not starts_with(rescreen_run_id, ?) order by run_start desc, sub_window desc limit ?",
+                 [BACKFILL_RUN_PREFIX, n])
 
 
 def prediction_runs(con):
@@ -729,6 +741,52 @@ def run_rescreen(db, run_id, run_start, element_pull_utc=None, workers=None, bud
     return stage
 
 
+# ---- the backfill's footprint (scripts/close_pass_backfill.py) ------------------------------------------------------
+
+def backfill_plan(con):
+    """(plan_from, plan_until) of the one-off backfill, or None when there is none."""
+    if not _has_table(con, BACKFILL_PLAN_TABLE):
+        return None
+    rows = con.execute(f"select plan_from, plan_until from {DB}.{BACKFILL_PLAN_TABLE}").fetchall()
+    if len(rows) > 1:
+        raise LookupError(f"{DB}.{BACKFILL_PLAN_TABLE} holds {len(rows)} rows, expected at most 1")
+    return (_aware(rows[0][0]), _aware(rows[0][1])) if rows else None
+
+
+def backfill_done_intervals(con):
+    """The spans the backfill has finished: its ok re-screen windows and the gaps it recorded."""
+    out = []
+    if _has_table(con, "close_pass_rescreen_run"):
+        out += [(_aware(a), _aware(b)) for a, b in con.execute(
+            f"select window_start, window_end from {DB}.close_pass_rescreen_run where status = 'ok' "
+            "and starts_with(rescreen_run_id, ?)", [BACKFILL_RUN_PREFIX]).fetchall()]
+    if _has_table(con, "close_pass_rescreen_gap"):
+        out += [(_aware(a), _aware(b)) for a, b in con.execute(
+            f"select gap_start, gap_end from {DB}.close_pass_rescreen_gap where starts_with(recorded_by_run_id, ?)",
+            [BACKFILL_RUN_PREFIX]).fetchall()]
+    return out
+
+
+def backfill_pending(con, lo, hi):
+    """True when [lo, hi) overlaps the backfill's plan and the backfill has not finished that overlap: such a day stays
+    open (never frozen) until the backfill has re-screened it or recorded it as a gap."""
+    plan = backfill_plan(con)
+    if plan is None:
+        return False
+    a, b = max(lo, plan[0]), min(hi, plan[1])
+    if a >= b:
+        return False
+    need = round((b - a).total_seconds() / 3600.0, 3)
+    return _intervals_hours(backfill_done_intervals(con), a, b) < need
+
+
+def recovered_runs(con):
+    """{run_id: generated_at} of the predictions the backfill recovered from earlier published files."""
+    if not _has_table(con, RECOVERED_PREDICTION_TABLE):
+        return {}
+    return {r: g for r, g in con.execute(f"select run_id, generated_at from {DB}.{RECOVERED_PREDICTION_TABLE}").fetchall()}
+
+
 # ---- day files (D-111 sections 3 and 6) ------------------------------------------------------------------------------
 
 def _group(a, b):
@@ -745,10 +803,14 @@ def _part_obj(obj, extra=()):
     return {k: obj.get(k) for k in GEOMETRY_FIELDS + tuple(extra)}
 
 
-def _predicted_part(p):
+def _predicted_part(p, recovered=None):
+    """`recovered`: {run_id: generated_at} of predictions the backfill recovered from earlier published files."""
     lo = _pair(p)[0]
     a, b = (p["a"], p["b"]) if int(p["a"]["satcat_id"]) == lo else (p["b"], p["a"])
+    rec = (recovered or {}).get(p["run_id"], ...)
     return {"pass_key": p["pass_key"], "run_id": p["run_id"], "element_pull_utc": _iso(p.get("element_pull_utc")),
+            "prediction_source": "stored_by_run" if rec is ... else "recovered_from_published_file",
+            "generated_at": None if rec is ... else rec,
             "lead_h": p.get("lead_h"), "closest_utc": p["closest_utc"], "miss_km": p["miss_km"],
             "relative_speed_km_s": p["relative_speed_km_s"], **{k: p.get(k) for k in scp.DISTANCE_RANGE_FIELDS},
             "a": _part_obj(a), "b": _part_obj(b)}
@@ -756,6 +818,7 @@ def _predicted_part(p):
 
 def _rescreened_part(s):
     out = {"pass_key": s["pass_key"], "rescreen_run_id": s["rescreen_run_id"],
+           "method": "backfill" if str(s["rescreen_run_id"]).startswith(BACKFILL_RUN_PREFIX) else "scheduled",
            "element_pull_utc": _iso(s.get("element_pull_utc")), "found_by": s["found_by"], "outcome": s["outcome"],
            "reason": s.get("reason"), "window_start": _iso(s["window_start"]), "window_end": _iso(s["window_end"]),
            "closest_utc": s.get("closest_utc"), "miss_km": s.get("miss_km"),
@@ -817,6 +880,9 @@ def build_events(con, lo, hi):
     screen_rows = [r for r in rs if r["found_by"] == "screen"]
     for r in screen_rows:
         r["a"]["satcat_id"], r["b"]["satcat_id"] = int(r["a"]["satcat_id"]), int(r["b"]["satcat_id"])
+    recovered = recovered_runs(con)
+    plan, done_iv = backfill_plan(con), backfill_done_intervals(con)
+    pending = lambda t: plan is not None and plan[0] <= t < plan[1] and not any(a <= t < b for a, b in done_iv)  # noqa: E731
     free = [p for p in preds if p["pass_key"] not in by_pred]
     pm, _, unmatched_s = match(free, screen_rows)
     s_by_key = {r["pass_key"]: r for r in screen_rows}
@@ -836,6 +902,8 @@ def build_events(con, lo, hi):
         a, b = (facts["a"], facts["b"]) if int(facts["a"]["satcat_id"]) == lo_id else (facts["b"], facts["a"])
         if s is not None:
             state, note = ("not_rescreened", s["reason"]) if s["outcome"] == "not_rescreened" else ("rescreened", None)
+        elif pending(moment):
+            state, note = "due", None     # the backfill has not reached this moment yet
         elif cu is None or moment >= cu:
             state, note = "due", None
         else:
@@ -843,10 +911,11 @@ def build_events(con, lo, hi):
             state, note = ("gap", inside[0][2]) if inside else ("not_rescreened", "not_found")
         out.append({"event_id": p["pass_key"] if p else s["pass_key"], "closest_utc": (p or s)["closest_utc"],
                     "group": _group(a, b), "a": _catalogue(a), "b": _catalogue(b),
-                    "predicted": _predicted_part(p) if p else None,
+                    "predicted": _predicted_part(p, recovered) if p else None,
                     "rescreened": _rescreened_part(s) if s else None,
                     "rescreen_state": state, "rescreen_note": note,
-                    "rescreen_due_after_utc": _iso(moment + timedelta(hours=RESCREEN_LAG_H)) if state == "due" else None})
+                    "rescreen_due_after_utc": _iso(moment + timedelta(hours=RESCREEN_LAG_H))
+                    if state == "due" and not pending(moment) else None})
     out.sort(key=lambda e: (e["closest_utc"], e["event_id"]))
     return out
 
@@ -865,7 +934,8 @@ def day_document(con, day, status, events):
                  "reason": g["reason"], "detail": g["detail"]}
                 for g in gaps if _aware(g["gap_end"]) > lo and _aware(g["gap_start"]) < hi]
     cu = covered_until(con)
-    latest = sorted(rruns, key=lambda r: (_aware(r["run_start"]), r["sub_window"]))[-1:] if rruns else []
+    scheduled = [r for r in rruns if not str(r["rescreen_run_id"]).startswith(BACKFILL_RUN_PREFIX)]
+    latest = sorted(scheduled, key=lambda r: (_aware(r["run_start"]), r["sub_window"]))[-1:] if scheduled else []
     overlaps = lambda a, b: a < hi and b > lo  # noqa: E731
     errs = sorted({r["error_table_version"] for r, (a, b) in zip(pruns, pred_iv)
                    if r.get("error_table_version") and overlaps(a, b)} |
@@ -977,7 +1047,8 @@ def run_days(db, run_id, out_dir, log=print, published=None):
                 events = build_events(con, lo, hi)
             for d in days:
                 d_lo = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
-                status = "frozen" if cu is not None and cu >= d_lo + timedelta(days=1) else "open"
+                status = "frozen" if cu is not None and cu >= d_lo + timedelta(days=1) and \
+                    not backfill_pending(con, d_lo, d_lo + timedelta(days=1)) else "open"
                 evs = [e for e in events if d_lo <= scp.parse_utc(e["closest_utc"]) < d_lo + timedelta(days=1)]
                 doc = day_document(con, d, status, evs)
                 errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))

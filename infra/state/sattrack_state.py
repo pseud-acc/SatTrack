@@ -43,7 +43,9 @@ Rules (fail closed, keep last good data):
 
 Commands:
   pull  [--force] [--min-hours H]     download state; writes run=true|false to $GITHUB_OUTPUT
-  push  --pipeline-exit N [--log-file P] [--dry-run]
+  push  --pipeline-exit N [--log-file P] [--dry-run] [--keep-run-gate]
+        --keep-run-gate: the close-pass backfill (close-pass-backfill.yml): promote and publish as usual, but leave
+        the run gate's last_promoted_at / last_ok_at as they were, so the next scheduled run is not held back.
         --dry-run: upload the run's private log and report what would be promoted, but write nothing else
         (no DBs, raw history, manifest, pages or app data): the committed state is left exactly as it was.
   push-history [--log-file P] [--dry-run]
@@ -492,9 +494,10 @@ def cmd_push(args) -> int:
     if promote_live:
         new["live"] = put_file(client, LIVE_KEY, wh / "sattrack.duckdb")
         new["live"]["run_id"] = run_id
-        new["last_promoted_at"] = now.isoformat()   # the run gate counts from here (ok or warn)
-        if status == "ok":
-            new["last_ok_at"] = now.isoformat()
+        if not getattr(args, "keep_run_gate", False):   # a backfill (no Space-Track call) must not delay the next scheduled run
+            new["last_promoted_at"] = now.isoformat()   # the run gate counts from here (ok or warn)
+            if status == "ok":
+                new["last_ok_at"] = now.isoformat()
     new["last_run"] = {"run_id": run_id if finished else None, "status": status if finished else "crashed",
                        "promoted_live": promote_live, "at": now.isoformat(),
                        "github_run_id": os.environ.get("GITHUB_RUN_ID"), "git_sha": os.environ.get("GITHUB_SHA"),
@@ -580,6 +583,9 @@ def main() -> int:
     ps.add_argument("--pipeline-exit", type=int, required=True)
     ps.add_argument("--log-file")
     ps.add_argument("--dry-run", action="store_true", default=os.environ.get("SATTRACK_DRY_RUN") == "true")
+    ps.add_argument("--keep-run-gate", action="store_true",
+                    help="leave last_promoted_at / last_ok_at as they were (the close-pass backfill, which never "
+                         "calls Space-Track: the next scheduled run's 3-hour gate still counts from the last real run)")
     ph = sub.add_parser("push-history")
     ph.add_argument("--log-file")
     ph.add_argument("--dry-run", action="store_true", default=os.environ.get("SATTRACK_DRY_RUN") == "true")

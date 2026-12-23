@@ -55,6 +55,21 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.23.0] - 2026-12-24
+
+The close-pass history reaches back to 16 November 2026, once the one-off backfill has run.
+
+### Added
+
+- Close passes from 16 November 2026 onwards, worked out again with the orbit data SatTrack had collected by about a
+  day after each pass, by the same method as the daily check. Each is labelled "re-screened (backfill)", so it is
+  never mistaken for the daily check. Days before 18 December 2026 have only this later check: SatTrack kept no
+  predictions before then, and each of those days says so.
+- From 18 December 2026, the predictions SatTrack published at the time are restored to the history from its own
+  earlier files, still labelled as predictions, with the run and the time each one was published. (They need the
+  owner to allow the pipeline to read those earlier files; until then those days wait.)
+- Each day file now says where a prediction came from and which check (daily or backfill) a re-screen was.
+
 ## [2.22.0] - 2026-12-23
 
 The start of a close-pass history: SatTrack now keeps every close pass it predicts and checks each one again about a
