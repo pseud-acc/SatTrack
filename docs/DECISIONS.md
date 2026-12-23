@@ -2633,7 +2633,9 @@ answers are in the record's decisions log.
 `screen.close_pass_history_day`, the never-deleted index state), day files built before the swap by their own stage,
 and run rows kept for skipped and budget-failed re-screens (the two-failures rule reads them). Measured on the laptop
 (2 workers, 29,888 objects): 6-hour slice 76 s, 24-hour sub-window 354 s; 92 days about +85 MB; one day 193 KB
-Brotli. Detail in the record's "As built" section.
+Brotli. A day file that fails its check holds back only the history (the pointer keeps the previous index; the
+next good run republishes what S3 lacks), owner 23 Dec 2026; the route is public from merge. Detail in the
+record's "As built" section.
 
 ## D-112 /events is the Events page: one card per kind of event
 **Status:** Accepted, 2026-12-22 (owner: "events-entry=A", "next-card-button=events"). Fires D-108's `/events`

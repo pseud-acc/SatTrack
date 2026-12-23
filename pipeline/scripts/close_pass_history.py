@@ -76,6 +76,7 @@ ELEMENT_RULE_VERSION = ("e1-v1: per object the earliest element set dated at or 
 MATCH_RULE_VERSION = "m1-v1: same unordered pair within 600 s, one to one, nearest moment first, ties smaller distance"
 DB = scp.DB_SCHEMA
 DAY_SCHEMA = 1
+PUBLISHED_STATE = ".state/close_pass_history_published.json"   # under DATA_DIR: sattrack_state.py pull's copy
 DAY_FILE_DIR = "app_close_pass_history"   # under DATA_DIR: what sattrack_state.py uploads to app/close_passes/history/
 ELEMENT_FIELDS = {"MEAN_MOTION": "mean_motion", "ECCENTRICITY": "eccentricity", "INCLINATION": "inclination",
                   "RA_OF_ASC_NODE": "ra_of_asc_node", "ARG_OF_PERICENTER": "arg_of_pericenter",
@@ -908,9 +909,19 @@ def _validator():
     return Draft202012Validator(json.loads(path.read_text(encoding="utf-8")))
 
 
-def days_to_build(con):
-    """Every UTC day with predicted, re-screened or gap time inside retention that is not frozen yet, oldest first."""
-    frozen = {r[0] for r in con.execute(f"select day from {DB}.close_pass_history_day where status = 'frozen'").fetchall()} \
+def _unpublished(row, published):
+    """True when the published state (day -> SHA-256s of the files now in S3, or None: not known) says this day's
+    recorded files never reached S3 (a run whose history was held back)."""
+    if published is None:
+        return False
+    return published.get(str(row["day"])) != {"br_sha256": row["br_sha256"], "gz_sha256": row["gz_sha256"]}
+
+
+def days_to_build(con, published=None):
+    """Every UTC day with predicted, re-screened or gap time inside retention that is not frozen yet, oldest first;
+    with `published`, also the frozen days whose files never reached S3 (rebuilt to the same bytes, published again)."""
+    frozen = {r["day"] for r in _rows(con, f"select day, br_sha256, gz_sha256 from {DB}.close_pass_history_day "
+                                          f"where status = 'frozen'") if not _unpublished(r, published)} \
         if _has_table(con, "close_pass_history_day") else set()
     spans = [(_aware(r["window_start"]), _aware(r["window_start"]) + timedelta(hours=r["window_hours"]))
              for r in prediction_runs(con)]
@@ -933,10 +944,13 @@ def days_to_build(con):
     return sorted(days - frozen)
 
 
-def run_days(db, run_id, out_dir, log=print):
+def run_days(db, run_id, out_dir, log=print, published=None):
     """The day-file step: build every day not yet frozen, write the changed ones to `out_dir`, and record them in
-    screen.close_pass_history_day (one transaction). Never raises: on any error nothing is recorded, `out_dir` is
-    left empty (the published files stay) and the stage warns."""
+    screen.close_pass_history_day (one transaction). `published` (day -> the SHA-256s of the files in S3, from the
+    state script's record; None when not known) catches up after a run whose history was held back: a day whose
+    recorded files never reached S3 is written out again, frozen or not (a frozen day never published may be
+    replaced; one published never is). Never raises: on any error nothing is recorded, `out_dir` is left empty (the
+    published files stay) and the stage warns."""
     t0 = time.time()
     stage = {"stage": "screen:close_pass_history", "status": "ok"}
     out_dir = Path(out_dir)
@@ -952,10 +966,10 @@ def run_days(db, run_id, out_dir, log=print):
                 stage["duration_s"] = round(time.time() - t0, 1)
                 return stage
             ensure_tables(con)
-            days = days_to_build(con)
+            days = days_to_build(con, published)
             have = {r["day"]: r for r in _rows(con, f"select * from {DB}.close_pass_history_day")}
             cu = covered_until(con)
-            changed, frozen_now, rows = [], [], []
+            changed, frozen_now, rows, republished = [], [], [], []
             tmp.mkdir(parents=True)
             if days:
                 lo = datetime(days[0].year, days[0].month, days[0].day, tzinfo=timezone.utc)
@@ -973,10 +987,15 @@ def run_days(db, run_id, out_dir, log=print):
                 body, br, gz = _encode(doc)
                 content = hashlib.sha256(body).hexdigest()
                 old = have.get(d)
-                if old is not None and old["content_sha256"] == content and old["status"] == status:
+                same = old is not None and old["content_sha256"] == content and old["status"] == status
+                again = old is not None and _unpublished(old, published)
+                if same and not again:
                     continue
                 (tmp / f"{d.isoformat()}.json.br").write_bytes(br)
                 (tmp / f"{d.isoformat()}.json.gz").write_bytes(gz)
+                if same:                       # the recorded bytes, written out again for the next publish
+                    republished.append(d.isoformat())
+                    continue
                 c = doc["counts"]
                 rows.append({"day": d.isoformat(), "status": status, "events": doc["count"], "predicted": c["predicted"],
                              "rescreened": c["rescreened"], "sat_sat": c["sat_sat"], "sat_deb": c["sat_deb"],
@@ -993,7 +1012,7 @@ def run_days(db, run_id, out_dir, log=print):
                 before = con.execute(f"select count(*) from {DB}.close_pass_history_day").fetchone()[0]
                 if rows:
                     con.execute(f"delete from {DB}.close_pass_history_day where day in "
-                                f"({', '.join('?' * len(rows))}) and status = 'open'", [r["day"] for r in rows])
+                                f"({', '.join('?' * len(rows))})", [r["day"] for r in rows])
                     _insert(con, f"{DB}.close_pass_history_day", DAY_COLUMNS, rows)
                 after = con.execute(f"select count(*), count(distinct day) from {DB}.close_pass_history_day").fetchone()
                 new_days = len([r for r in rows if date.fromisoformat(r["day"]) not in have])
@@ -1004,7 +1023,8 @@ def run_days(db, run_id, out_dir, log=print):
                 con.execute("rollback")
                 raise
         os.replace(tmp, out_dir)
-        stage.update(days_built=len(days), files_written=len(changed) * 2, changed=changed, frozen=frozen_now)
+        stage.update(days_built=len(days), files_written=(len(changed) + len(republished)) * 2, changed=changed,
+                     frozen=frozen_now, republished=republished)
     except Exception as exc:  # noqa: BLE001 - reported; the published day files and the index stay
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(out_dir, ignore_errors=True)
@@ -1039,6 +1059,8 @@ def main(argv=None):
     ap.add_argument("--element-pull-utc", default=None)
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--out", default=None, help=f"days: output folder (default DATA_DIR/{DAY_FILE_DIR})")
+    ap.add_argument("--published", default=None,
+                    help=f"days: the state script's record of the published day files (default DATA_DIR/{PUBLISHED_STATE})")
     a = ap.parse_args(argv)
     scp._pipeline_imports()
     from sattrack_ingest.config import BUILD_DB, DATA_DIR
@@ -1049,7 +1071,9 @@ def main(argv=None):
         stage = run_rescreen(db, a.run_id, _parse_iso(a.run_start), _parse_iso(a.element_pull_utc), workers=a.workers,
                              log=lambda *_: None)
     else:
-        stage = run_days(db, a.run_id, Path(a.out) if a.out else DATA_DIR / DAY_FILE_DIR)
+        record = Path(a.published) if a.published else DATA_DIR / PUBLISHED_STATE
+        published = json.loads(record.read_text(encoding="utf-8")).get("days", {}) if record.exists() else None
+        stage = run_days(db, a.run_id, Path(a.out) if a.out else DATA_DIR / DAY_FILE_DIR, published=published)
     print(json.dumps(stage, default=str))
     return 0 if stage["status"] == "ok" else 2
 

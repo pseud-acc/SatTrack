@@ -158,3 +158,22 @@ def test_the_reload_refuses_a_run_that_drops_the_index(tmp_path):
     assert INDEX in holder.snapshot["data"]["datasets"] and holder.snapshot["data"]["run"] == "a"
     source.now = "c"
     assert reloader.check_now() == "reloaded" and holder.snapshot["data"]["run"] == "c"
+
+
+def test_a_run_that_carries_an_older_index_is_served_with_it(client, serve, tmp_path):
+    """Owner, 23 Dec 2026: a held-back history leaves the previous index in a newer run's pointer. The index's own
+    run_id is then older than the run's; the reload takes the run and the route serves the days that index names."""
+    from app.core import data_reload
+    from test_data_reload import GOOD, FakeSource, started
+    old_index = held({**index_doc([index_row("2026-12-22", b"a", b"b")]), "run_id": "run_0"})
+    source = FakeSource({"a": {**GOOD, INDEX: old_index}, "b": {**GOOD, INDEX: old_index}})
+    source.now = "a"
+    holder, reloader = started(source, data_reload.SharedState("fake", root=tmp_path / "shared"))
+    source.now = "b"
+    assert reloader.check_now() == "reloaded" and holder.snapshot["data"]["run"] == "b"
+    _, br, gz = write_day(tmp_path, day_doc("2026-12-22"))
+    rows = [index_row("2026-12-22", br, gz)]
+    serve(rows)
+    datasets = state.get_app_data()["data"]["datasets"]
+    datasets[INDEX] = held({**index_doc(rows), "run_id": "run_0"})
+    assert client.get("/data/close_passes/history/2026-12-22.json", headers={"Accept-Encoding": "br"}).status_code == 200

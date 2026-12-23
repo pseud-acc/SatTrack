@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import gzip
 import importlib.util
+import hashlib
 import json
 import random
 import shutil
@@ -709,3 +710,58 @@ def test_run_pipeline_history_stages_warn_when_the_script_crashes(monkeypatch):
     st = rp.rescreen_close_passes("run_x", utc(2026, 12, 22, 15), utc(2026, 12, 22, 14, 58))
     assert st["reason"].startswith("timed out") and seen["cmd"][-2:] == ["--element-pull-utc", "2026-12-22T14:58:00+00:00"]
     assert rp.RESCREEN_TIMEOUT_S == 1500 and cph.RESCREEN_BUDGET_S == 1200
+
+
+def _freeze_all(built, db):
+    """Re-screen (an empty screen) until the coverage passes the end of the second day."""
+    t0 = built["t0"]
+    day_end = datetime(t0.year, t0.month, t0.day, tzinfo=UTC) + timedelta(days=2)
+    run_start = built["we"] + timedelta(hours=18 + (day_end - built["we"]).total_seconds() / 3600)
+    while True:
+        st = cph.run_rescreen(db, "run_x" + run_start.strftime("%H%M%d"), run_start, workers=1,
+                              data_dir=built["folder"], environ={}, records_fn=lambda: built["records"],
+                              screen_fn=lambda *a, **k: ([], 0), log=QUIET)
+        assert st["status"] == "ok", st
+        with duckdb.connect(str(db), read_only=True) as con:
+            if cph.covered_until(con) >= day_end:
+                return
+        run_start += timedelta(hours=24)
+
+
+def test_days_whose_files_never_reached_s3_are_written_out_again(built, tmp_path):
+    """Owner, 23 Dec 2026: a held-back history publishes nothing; the next run catches up. Given the state script's
+    record of what is in S3, the day step writes out again (same bytes, table unchanged) every day the record lacks
+    or names other files for, frozen days included; a day the record has is left alone."""
+    db = tmp_path / "w.duckdb"
+    shutil.copyfile(built["db"], db)
+    _freeze_all(built, db)
+    cph.run_days(db, "run_1", tmp_path / "o1", log=QUIET)
+    rows = {str(r["day"]): r for r in _table(db, "close_pass_history_day")}
+    assert set(r["status"] for r in rows.values()) == {"frozen"} and len(rows) >= 2
+    first, *rest = sorted(rows)
+    published = {first: {"br_sha256": rows[first]["br_sha256"], "gz_sha256": rows[first]["gz_sha256"]}}
+    published[rest[0]] = {"br_sha256": "0" * 64, "gz_sha256": "0" * 64}       # other files than the table's
+    stage = cph.run_days(db, "run_2", tmp_path / "o2", log=QUIET, published=published)
+    assert stage["status"] == "ok" and stage["changed"] == [] and stage["republished"] == rest
+    out = tmp_path / "o2"
+    assert sorted(p.name for p in out.iterdir()) == sorted(f"{d}.json.{e}" for d in rest for e in ("br", "gz"))
+    for d in rest:
+        assert hashlib.sha256((out / f"{d}.json.br").read_bytes()).hexdigest() == rows[d]["br_sha256"]
+        assert hashlib.sha256((out / f"{d}.json.gz").read_bytes()).hexdigest() == rows[d]["gz_sha256"]
+    assert {str(r["day"]): r for r in _table(db, "close_pass_history_day")} == rows
+    # once the record has every day, nothing more is written; without a record (None), the old rule holds
+    full = {d: {"br_sha256": r["br_sha256"], "gz_sha256": r["gz_sha256"]} for d, r in rows.items()}
+    assert cph.run_days(db, "run_3", tmp_path / "o3", log=QUIET, published=full)["republished"] == []
+    assert cph.run_days(db, "run_4", tmp_path / "o4", log=QUIET)["republished"] == []
+
+
+def test_the_day_step_reads_the_published_record_from_the_data_dir(built, tmp_path):
+    db = tmp_path / "w.duckdb"
+    shutil.copyfile(built["db"], db)
+    cph.run_days(db, "run_1", tmp_path / "o1", log=QUIET)
+    record = tmp_path / "published.json"
+    record.write_text(json.dumps({"schema": 1, "days": {}}), encoding="utf-8")
+    assert cph.main(["days", "--db", str(db), "--run-id", "run_2", "--out", str(tmp_path / "o2"),
+                     "--published", str(record)]) == 0
+    days = {str(r["day"]) for r in _table(db, "close_pass_history_day")}
+    assert {p.name.split(".")[0] for p in (tmp_path / "o2").iterdir()} == days

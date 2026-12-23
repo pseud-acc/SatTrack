@@ -371,9 +371,17 @@ dataset), `infra/state/sattrack_state.py` (day files after the export's checks a
 - **`element_pull_utc`:** the start of the newest successful GP request in the ops DB's `audit.ingestion_call` (an
   earlier run's when GP was skipped as fresh).
 - **`flag_newer_than_prediction`** compares epochs to the second, as the records carry them.
-- **Publishing:** a day file that does not match the run's index (or day files without an index) stops the app publish
-  for that run (the old pointer stays), like any other export problem. The route is not behind a flag; the PR sets
-  version 2.22.0 because the index and day URLs are new public data.
+- **Publishing (owner, 23 Dec 2026: "Hold back history files"; "Yes, leave public"):** every day in the run's index
+  must have both files either from this run, with the SHA-256 the index names, or already in S3 with it. If not, only
+  the history is held back: no day file is uploaded, the pointer names the previous index (its exact versions) and
+  the rest of the run goes live. The same applies when the export lost the index, so the app's D-069 reload never
+  sees the index dropped. What is in S3 is recorded in `warehouse/close_pass_history_published.json`
+  (day -> SHA-256s, the index's pointer entries), written after the pointer; the pipeline role can read `warehouse/`
+  but not `app/`, so no permission change is needed. `pull` copies the record into the data dir, and the day step
+  writes out again, with the same bytes, every day the record lacks, frozen days included. So the next good run
+  catches up within the 92-day retention. A frozen day that was never published may be replaced; a published one never
+  is. The route is public from merge, with no flag. The version is 2.22.0 because the index and day URLs are new
+  public data.
 
 **Measured (laptop, 2 workers, the live 20 Dec objects: 32,721 records, 29,888 screened; the live 19 Dec 21:20 screen
 as the predictions):** a 6-hour slice **76 s** (307 passes, every prediction matched), a 24-hour sub-window **354 s**
@@ -383,3 +391,7 @@ Warehouse: +0.8 MB (6 h) and +1.05 MB (24 h) on a 2.4 MB file at this scale (256
 inside the 110 MB estimate. Day files: a 21-hour day of 1,224 paired events **193 KB Brotli, 291 KB gzip**. Not
 measured here: the freshness table over a week and the warehouse transfer time (both need the live bucket; to check
 after the first week live).
+
+**Decisions log (as built).** 23 Dec 2026, owner on PR #238: (1) a day file that fails its check holds back only the
+history files (day files and index) for that run, and the rest of the publish goes ahead. (2) The day route stays
+public from merge, with no flag.
