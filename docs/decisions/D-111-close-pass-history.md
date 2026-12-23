@@ -340,3 +340,58 @@ history store), D-101 (hourly capture), D-091 (SupGP), D-092 (manoeuvre detectio
 under `/events/close-passes`), D-008 (no compiled tracker data). The owner's saved close-approach sources (TODD,
 Starlink ephemerides, SupGP, CARA, Orekit; unverified) bear on the "later or operator ephemeris" caveat, not on this
 design.
+
+## As built (PR 1, pipeline; 23 Dec 2026)
+Built as accepted in sections 1 to 8, in `pipeline/scripts/screen_close_passes.py` (predictions appended in the
+forward screen's own transaction), the new `pipeline/scripts/close_pass_history.py` (stage `screen:close_pass_rescreen`
+after 4a, and stage `screen:close_pass_history` for the day files), `pipeline/scripts/export_app_csvs.py` (the index
+dataset), `infra/state/sattrack_state.py` (day files after the export's checks and before its files and the pointer),
+`app/core/close_pass_history.py` (the route) and three contracts. The page is the next PR. Where the build had to choose:
+
+- **Two more tables in `screen`:** `close_pass_prediction_run` (each forward run's window, so "the last run that
+  covered a moment" works when that run found nothing, and a day's predicted hours can be stated) and
+  `close_pass_history_day` (one row per published day with its files' SHA-256s; never deleted). The index must outlive
+  the 92-day retention and the export reads the live file read-only after the swap, so the day files are built before
+  the swap by their own stage and recorded there; the export publishes the index from it.
+- **The shown prediction:** from the run whose forward window covers the moment and started last before it (a later
+  covering run that found nothing means none is shown). A pass on a run boundary predicted by both runs (same pair
+  within 600 s) keeps the later run's.
+- **Matching at re-screen time** sees 600 s either side of the sub-window (the previous window's stored rows, and the
+  screen run 10 minutes past the window's end, for matching only), so a pass on a boundary is not re-checked for nothing.
+- **Why not re-screened** is recorded per pass: `rescreen_state` due / gap / not_rescreened / rescreened, with the gap's
+  reason (`more_than_48_h_uncovered`, `budget_failed_twice`) or the object's (`no_set_within_10_days`,
+  `catalogue_number_gone`, `not_in_low_orbit`); a skipped stage shows as "due" plus the day's `latest_rescreen`
+  (status and reason). Re-checks record `beyond_50_km` or `no_minimum_in_interval`.
+- **Run rows on a skip or a budget failure:** the two-failures rule reads the run table, so these two paths add their
+  run row (nothing else). Any other error leaves every table as it was (tested).
+- **E1 candidates:** the store's `spacetrack_gp` and `spacetrack_gp_history` sets, this run's `raw_spacetrack.gp`
+  (with GP_IDs) and the objects record's own set; SatChecker's copies are left out (D-096 keeps them to analyst views).
+  "Store months not downloaded" = no `orbit_history_cache/recent_plan.json` in a run with the bucket, or a month before
+  the run's own with no store file.
+- **`element_pull_utc`:** the start of the newest successful GP request in the ops DB's `audit.ingestion_call` (an
+  earlier run's when GP was skipped as fresh).
+- **`flag_newer_than_prediction`** compares epochs to the second, as the records carry them.
+- **Publishing (owner, 23 Dec 2026: "Hold back history files"; "Yes, leave public"):** every day in the run's index
+  must have both files either from this run, with the SHA-256 the index names, or already in S3 with it. If not, only
+  the history is held back: no day file is uploaded, the pointer names the previous index (its exact versions) and
+  the rest of the run goes live. The same applies when the export lost the index, so the app's D-069 reload never
+  sees the index dropped. What is in S3 is recorded in `warehouse/close_pass_history_published.json`
+  (day -> SHA-256s, the index's pointer entries), written after the pointer; the pipeline role can read `warehouse/`
+  but not `app/`, so no permission change is needed. `pull` copies the record into the data dir, and the day step
+  writes out again, with the same bytes, every day the record lacks, frozen days included. So the next good run
+  catches up within the 92-day retention. A frozen day that was never published may be replaced; a published one never
+  is. The route is public from merge, with no flag. The version is 2.22.0 because the index and day URLs are new
+  public data.
+
+**Measured (laptop, 2 workers, the live 20 Dec objects: 32,721 records, 29,888 screened; the live 19 Dec 21:20 screen
+as the predictions):** a 6-hour slice **76 s** (307 passes, every prediction matched), a 24-hour sub-window **354 s**
+(1,224 passes; 5 not re-screened: an object's set too old at the window end or its number gone); day step 5 to 9 s.
+Warehouse: +0.8 MB (6 h) and +1.05 MB (24 h) on a 2.4 MB file at this scale (256 KB blocks); with 92 days of copies
+(447,356 predictions, 111,839 re-screens) **+85 MB** (about 152 B a row; copied rows, so likely a little optimistic),
+inside the 110 MB estimate. Day files: a 21-hour day of 1,224 paired events **193 KB Brotli, 291 KB gzip**. Not
+measured here: the freshness table over a week and the warehouse transfer time (both need the live bucket; to check
+after the first week live).
+
+**Decisions log (as built).** 23 Dec 2026, owner on PR #238: (1) a day file that fails its check holds back only the
+history files (day files and index) for that run, and the rest of the publish goes ahead. (2) The day route stays
+public from merge, with no flag.

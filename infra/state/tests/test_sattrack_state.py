@@ -658,3 +658,168 @@ def test_push_history_dry_run_uploads_only_the_log(env):
     env.s3.writes.clear()
     assert _push_history(env, dry_run=True) == 0
     assert all(w.startswith("logs/") for w in env.s3.writes) and len(env.s3.writes) == 1
+
+
+# ---- close-pass history day files (D-111): checked against the run's index, uploaded before the pointer -----------
+
+def add_close_pass_history(env, days=("2026-11-18", "2026-11-19"), tamper=None):
+    """What the pipeline's history step and export leave: day files in DATA_DIR/app_close_pass_history and the
+    close_pass_history_index dataset (with the files' SHA-256s) in the export, listed in its manifest."""
+    import gzip
+    folder = env.data / state.CLOSE_PASS_HISTORY_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for day in days:
+        br, gz = f"br {day}".encode(), f"gz {day}".encode()
+        (folder / f"{day}.json.br").write_bytes(br)
+        (folder / f"{day}.json.gz").write_bytes(gz)
+        rows.append({"day": day, "br_sha256": hashlib.sha256(br).hexdigest(), "gz_sha256": hashlib.sha256(gz).hexdigest()})
+    if tamper:
+        (folder / tamper).write_bytes(b"something else")
+    app = env.data / "app"
+    body = json.dumps({"dataset": "close_pass_history_index", "records": rows}).encode()
+    (app / "close_pass_history_index.json.gz").write_bytes(gzip.compress(body, mtime=0))
+    (app / "close_pass_history_index.json.br").write_bytes(b"br index")
+    m = json.loads((app / "manifest.json").read_text(encoding="utf-8"))
+    m["files"] += [{"file": n, "rows": len(rows), "sha256": state.sha256_file(app / n),
+                    "dataset": "close_pass_history_index", "schema": 1}
+                   for n in ("close_pass_history_index.json.br", "close_pass_history_index.json.gz")]
+    (app / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+
+
+def test_day_files_go_up_before_the_export_and_the_pointer(env):
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env)
+    push()
+    w = env.s3.writes
+    days = [k for k in w if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX)]
+    assert sorted(days) == [f"app/close_passes/history/2026-11-1{d}.json.{e}" for d in (8, 9) for e in ("br", "gz")]
+    assert max(w.index(k) for k in days) < w.index("app/close_pass_history_index.json.gz") < w.index(state.APP_POINTER_KEY)
+    assert env.s3.body("app/close_passes/history/2026-11-18.json.br") == b"br 2026-11-18"
+    assert env.s3.json(state.APP_POINTER_KEY)["files"]["close_pass_history_index.json.gz"]["dataset"] == \
+        "close_pass_history_index"
+
+
+HISTORY_INDEX_FILES = ["app/close_pass_history_index.json.br", "app/close_pass_history_index.json.gz"]
+
+
+def next_run(env, run_id):
+    """A later run in the same data dir: pull again (raw history from the run before is already in S3)."""
+    import shutil
+    pull(force=True)
+    shutil.rmtree(env.data / "raw_history", ignore_errors=True)
+    return run_pipeline(env, run_id=run_id)
+
+
+def _day_keys(s3):
+    return sorted(k for k in s3.writes if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX))
+
+
+def test_a_day_file_that_does_not_match_holds_back_only_the_history(env, capsys):
+    """Owner, 23 Dec 2026: "Hold back history files". Run 1 publishes days 18 and 19; run 2's file for day 19 does
+    not match its index: the rest of run 2 goes live, the pointer still names run 1's index, no day file moves, and
+    the published record is unchanged."""
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env)
+    push()
+    first = env.s3.json(state.APP_POINTER_KEY)["files"]
+    record = env.s3.json(state.CLOSE_PASS_HISTORY_STATE_KEY)
+    assert sorted(record["days"]) == ["2026-11-18", "2026-11-19"]
+    assert record["index_files"]["close_pass_history_index.json.gz"] == first["close_pass_history_index.json.gz"]
+    env.s3.writes.clear()
+
+    next_run(env, "run_2026-11-19T091752Z")
+    add_close_pass_history(env, days=("2026-11-19", "2026-11-20"), tamper="2026-11-19.json.gz")
+    assert push() == 0
+    w = env.s3.writes
+    assert w[-1] == state.APP_POINTER_KEY and "app/objects.json.br" in w and "app/satcat_tle.csv" in w
+    assert not _day_keys(env.s3) and not set(HISTORY_INDEX_FILES) & set(w)
+    assert state.CLOSE_PASS_HISTORY_STATE_KEY not in w
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == "run_2026-11-19T091752Z"
+    for n in ("close_pass_history_index.json.br", "close_pass_history_index.json.gz"):
+        assert p["files"][n] == first[n]            # the previous index (and its exact versions) stays served
+    assert env.s3.body("app/close_passes/history/2026-11-19.json.gz") == b"gz 2026-11-19"
+    assert "close-pass history held back (HistoryMismatch" in capsys.readouterr().out
+
+
+def test_the_next_good_run_catches_up(env):
+    """After a held run, the day step writes out again what the record lacks; the next run then publishes its index
+    and every day file, and the record follows."""
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env, days=("2026-11-18",))
+    push()
+    next_run(env, "run_2026-11-19T091752Z")
+    add_close_pass_history(env, days=("2026-11-18", "2026-11-19"), tamper="2026-11-19.json.br")
+    push()
+    assert env.s3.json(state.CLOSE_PASS_HISTORY_STATE_KEY)["days"].keys() == {"2026-11-18"}
+    # the record pull copies for the day step still lacks 19 Nov, so the day step writes it again
+    pull(force=True)
+    local = json.loads((env.data / state.CLOSE_PASS_HISTORY_STATE_LOCAL).read_text(encoding="utf-8"))
+    assert set(local["days"]) == {"2026-11-18"}
+    env.s3.writes.clear()
+    import shutil
+    shutil.rmtree(env.data / "raw_history", ignore_errors=True)
+    run_pipeline(env, run_id="run_2026-11-19T151752Z")
+    folder = env.data / state.CLOSE_PASS_HISTORY_DIR
+    for f in folder.glob("*"):
+        f.unlink()
+    add_close_pass_history(env, days=("2026-11-18", "2026-11-19"))
+    (folder / "2026-11-18.json.br").unlink()            # 18 Nov unchanged: not written out, already in S3
+    (folder / "2026-11-18.json.gz").unlink()
+    push()
+    w = env.s3.writes
+    assert _day_keys(env.s3) == ["app/close_passes/history/2026-11-19.json.br", "app/close_passes/history/2026-11-19.json.gz"]
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["files"]["close_pass_history_index.json.gz"]["version_id"] == env.s3.versions(HISTORY_INDEX_FILES[1])[-1]
+    assert env.s3.json(state.CLOSE_PASS_HISTORY_STATE_KEY)["days"].keys() == {"2026-11-18", "2026-11-19"}
+    assert w.index(state.APP_POINTER_KEY) < w.index(state.CLOSE_PASS_HISTORY_STATE_KEY)
+
+
+def test_an_index_day_whose_files_are_nowhere_holds_back_the_history(env):
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env, days=("2026-11-18", "2026-11-19"))
+    (env.data / state.CLOSE_PASS_HISTORY_DIR / "2026-11-19.json.gz").unlink()
+    push()
+    assert env.s3.writes[-1] == state.APP_POINTER_KEY
+    assert not _day_keys(env.s3)
+    assert "close_pass_history_index.json.gz" not in env.s3.json(state.APP_POINTER_KEY)["files"]   # none before
+
+
+def test_day_files_without_an_index_publish_the_rest(env):
+    pull()
+    run_pipeline(env)
+    folder = env.data / state.CLOSE_PASS_HISTORY_DIR
+    folder.mkdir(parents=True)
+    (folder / "2026-11-18.json.br").write_bytes(b"x")
+    push()
+    assert env.s3.writes[-1] == state.APP_POINTER_KEY and not _day_keys(env.s3)
+
+
+def test_an_export_without_the_index_keeps_naming_the_previous_one(env):
+    """The app refuses a run that drops a dataset it serves (D-069): a run whose export lost the index (its contract
+    check failed) still names the last published one, so the rest of the run goes live."""
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env)
+    push()
+    first = env.s3.json(state.APP_POINTER_KEY)["files"]
+    next_run(env, "run_2026-11-19T091752Z")
+    for f in (env.data / state.CLOSE_PASS_HISTORY_DIR).glob("*"):
+        f.unlink()
+    push()
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == "run_2026-11-19T091752Z"
+    assert p["files"]["close_pass_history_index.json.gz"] == first["close_pass_history_index.json.gz"]
+
+
+def test_no_day_files_change_nothing_about_the_app_publish(env):
+    pull()
+    run_pipeline(env)
+    push()
+    assert env.s3.writes[-1] == state.APP_POINTER_KEY
+    assert not [k for k in env.s3.writes if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX)]
