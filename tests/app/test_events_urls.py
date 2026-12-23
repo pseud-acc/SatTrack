@@ -89,12 +89,12 @@ def test_an_events_address_that_is_no_events_page_shows_the_explore_summary(app_
         assert as_json(app_module.display_page(path)) == summary
 
 
+# /events/reentries and /events/reentries/history: tests/app/test_callback_navbar.py test_active_link checks every
+# menu's state for them, these two included (23 Dec 2026: no longer checked twice)
 @pytest.mark.parametrize("path, events, explore", [
-    ("/events/reentries", True, False),           # Re-entries in numbers: an /events/ page lights Events (D-115)
-    ("/events/reentries/", True, False),
+    ("/events/reentries/", True, False),          # Re-entries in numbers: an /events/ page lights Events (D-115)
     ("/events/reentries/soon", True, False),
     ("/events/reentries/soon/58000", True, False),
-    ("/events/reentries/history", True, False),
     ("/events/close-passes", True, False),
     ("/events/countries", False, True),           # no Events page: the Explore summary is shown, Explore is lit
     ("/explore/junk", False, True),

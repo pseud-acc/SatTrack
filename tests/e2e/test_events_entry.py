@@ -135,17 +135,6 @@ def test_tile_and_button_text_keeps_clear_of_the_borders(browser, orbit_url, wid
         context.close()
 
 
-def quiet(page, quiet_ms=1500, timeout_s=60):
-    """No new resource request for `quiet_ms`, so leaving the page aborts none."""
-    count, since = -1, 0
-    for _ in range(timeout_s * 10):
-        n = page.evaluate("performance.getEntriesByType('resource').length")
-        count, since = (n, 0) if n != count else (count, since + 100)
-        if since >= quiet_ms:
-            return
-        page.wait_for_timeout(100)
-
-
 def test_each_button_opens_its_section(page, orbit_url):
     for key, href in GOES.items():
         page.goto(orbit_url + "/events", wait_until="domcontentloaded")
@@ -153,9 +142,9 @@ def test_each_button_opens_its_section(page, orbit_url):
         expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
         expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
         assert page.locator("#events-title").count() == 0
-        quiet(page)
-    # leaving a page with a globe can cut its requests short: not a failure of the app
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    # a request cut short because the test moved on is skipped by the page fixture (conftest.watch_requests); any other
+    # failure counts
+    assert page.errors == []
 
 
 def test_every_control_on_the_page_works(page, orbit_url):
