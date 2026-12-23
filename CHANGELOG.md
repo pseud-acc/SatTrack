@@ -71,8 +71,8 @@ A new Fleets section, for anyone who needs a constellation's or a satellite syst
   Fleets that SatTrack's yearly history does not cover yet show today's figures only.
 - A page for each of those operators, such as `/fleets/operator/spacex`, with the same three tabs and the fleets it
   runs, counted by the operator at launch until SatTrack's data says who runs each satellite today.
-- What a constellation, a satellite system and an operator are, in a sentence each with its published source, on
-  `/fleets` and on each page.
+- What a constellation, a satellite system and an operator are, in a sentence each, on `/fleets` and on each page;
+  each one's source (a space agency or space-data publisher) opens from a small ⓘ.
 - If a group is renamed, its old address redirects to the new one.
 - Hover over (or tap) any year in a fleet's chart, or a trend line on `/fleets`, to see that year's figures; the
   arrow keys step through the years.

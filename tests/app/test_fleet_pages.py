@@ -354,7 +354,8 @@ def test_names_from_the_data_are_escaped(app_module):
         assert "<script>alert" not in text and "<img" not in text and "onerror=alert(1)>" not in text
     p = Page(texts[0])
     assert p.h1 == HOSTILE and p.title.startswith(HOSTILE)
-    assert {b["id"] for b in p.buttons} == {"navbar-toggler", "fleet-cite-working", "fleet-copy-cite", "fleet-copy-link"}
+    assert {b["id"] for b in p.buttons} == {"navbar-toggler", "fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
+                                            "fleet-what-src-info"}
 
 
 # ---- operators (owner, 23 Dec 2026: rows that open a page with Now and Over time, by the operator at launch) -------------
@@ -545,3 +546,19 @@ def test_the_server_bar_is_the_dash_bars_twin(client, expected):
         text = client.get(path).get_data(as_text=True)
         assert server_bar(text) == want, path
         assert 'id="top-search"' in text and 'id="nav-freshness"' in text and 'id="navbar-toggler"' in text
+
+
+def test_no_page_or_record_of_the_section_cites_wikipedia(client):
+    """Owner, 23 Dec 2026: "Only verified space sources - never wikipedia". Every Fleets page, CSV and the section's
+    decision record (when this checkout has it)."""
+    from pathlib import Path
+    from app.core.fleet_pages import DEFINITIONS
+    from app.core.state import get_app_data
+    store = get_app_data()["data"]["fleet_pages"]
+    texts = [client.get(path).get_data(as_text=True) for path in store.paths()]
+    texts += [client.get(f"/fleets/{f.slug}.csv").get_data(as_text=True) for f in store.fleets + store.operators if f.has_history]
+    texts += [p.read_text(encoding="utf-8") for p in (Path(__file__).resolve().parents[2] / "docs" / "decisions").glob("D-120-*.md")]
+    for text in texts:
+        assert "wikipedia" not in text.lower()
+    hosts = {d["url"].split("/")[2] for d in DEFINITIONS.values()}
+    assert hosts == {"celestrak.org", "www.euspa.europa.eu", "planet4589.org"}

@@ -309,6 +309,51 @@
     if (window.ResizeObserver) { var watcher = new ResizeObserver(drawAll); charts.forEach(function (c) { watcher.observe(c); }); }
     else window.addEventListener("resize", drawAll);
   }
+  // ---- source bubbles (owner, 23 Dec 2026: "a clickable hovertext info bubble at most") ------------------------
+  // Each ⓘ opens its source: a click or tap pins it open (again to close), hovering shows it on a desktop, Escape or a
+  // click elsewhere closes it. The bubble is placed under the ⓘ, inside the window.
+  var pinned = null;
+  function bubble(button) { return document.getElementById(button.getAttribute("aria-controls")); }
+  function openInfo(button) {
+    var pop = bubble(button);
+    pop.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    var r = button.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = pop.offsetWidth;
+    pop.style.left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+    pop.style.top = (r.bottom + 6) + "px";
+    state.info = button.id;
+  }
+  function closeInfo(button) {
+    bubble(button).hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    if (pinned === button) pinned = null;
+    if (state.info === button.id) state.info = null;
+  }
+  var infos = Array.prototype.slice.call(document.querySelectorAll("button.fl-info"));
+  infos.forEach(function (button) {
+    var pop = bubble(button);
+    button.hidden = false;
+    pop.hidden = true;
+    pop.classList.add("fl-pop-on");   // the bubble's look (a plain line until now)
+    button.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (pinned === button) { closeInfo(button); return; }
+      if (pinned) closeInfo(pinned);
+      pinned = button;
+      openInfo(button);
+    });
+    button.addEventListener("mouseenter", function () { if (!pinned) openInfo(button); });
+    button.addEventListener("mouseleave", function () { if (!pinned) setTimeout(function () { if (!pinned && !pop.matches(":hover")) closeInfo(button); }, 150); });
+    pop.addEventListener("mouseleave", function () { if (!pinned) closeInfo(button); });
+    pop.addEventListener("click", function (e) { e.stopPropagation(); });
+  });
+  document.addEventListener("click", function () { if (pinned) closeInfo(pinned); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    infos.forEach(function (b) { if (b.getAttribute("aria-expanded") === "true") { closeInfo(b); b.focus(); } });
+  });
+  window.addEventListener("scroll", function () { infos.forEach(function (b) { if (b.getAttribute("aria-expanded") === "true") closeInfo(b); }); }, { passive: true });
+
   // the tab the address names (or the first), once everything above is set up
   if (tabs.length) {
     show((location.hash || "").slice(1));

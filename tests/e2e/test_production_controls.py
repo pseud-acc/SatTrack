@@ -486,7 +486,7 @@ def test_every_fleets_page_control_has_an_effect_check(page, base_url):
     assert all(callable(getattr(fleet_tests, name, None)) for name in CONTROLS.values())
     for path in ("/fleets", "/fleets#pane-fleet-systems", "/fleets#pane-fleet-operators", "/fleets/starlink",
                  "/fleets/starlink#pane-fleet-over", "/fleets/starlink#pane-fleet-data", "/fleets/sdcm#pane-fleet-data",
-                 "/fleets/operator/spacex", "/fleets/operator/spacex#pane-fleet-data"):
+                 "/fleets/operator/spacex", "/fleets/operator/spacex#pane-fleet-data", "/fleets/gps"):
         page.goto(base_url + path, wait_until="load")
         page.wait_for_timeout(100)
         for ident in page.evaluate(CONTROLS_JS):

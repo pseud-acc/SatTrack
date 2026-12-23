@@ -213,6 +213,8 @@
  "tests/e2e/test_fleet_pages.py::test_the_league_table_sorts": 1.273,
  "tests/e2e/test_fleet_pages.py::test_the_league_tables_trend_lines_have_hover_cards": 0.677,
  "tests/e2e/test_fleet_pages.py::test_the_pages_read_in_full_without_javascript": 0.287,
+ "tests/e2e/test_fleet_pages.py::test_the_source_bubbles_open_and_close[1366]": 6.0,
+ "tests/e2e/test_fleet_pages.py::test_the_source_bubbles_open_and_close[390]": 6.0,
  "tests/e2e/test_fleet_pages.py::test_the_tabs_show_one_pane_and_follow_the_address": 2.389,
  "tests/e2e/test_floating_no_overlap.py::test_floating_controls_never_overlap[1024x768]": 24.442,
  "tests/e2e/test_floating_no_overlap.py::test_floating_controls_never_overlap[1366x768]": 31.718,

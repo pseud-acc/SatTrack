@@ -68,13 +68,15 @@ GCAT_CREDIT = "GCAT (J. McDowell, planet4589.org), CC BY 4.0"
 CELESTRAK_CREDIT = "Constellation groups: CelesTrak (Dr T.S. Kelso)"
 SPACE_TRACK_CREDIT = "USSPACECOM via Space-Track.org"
 CAUTION = "Public element sets must not be used for conjunction (collision) assessment."
-# What the words mean (owner, 23 Dec 2026), each from a published source, quoted where the source's words are used
+# What the words mean (owner, 23 Dec 2026), each from a space source, quoted where the source's words are used; never a
+# third-party reference such as Wikipedia (owner, same day). No space agency page defines "constellation" in so many
+# words, so that one is SatTrack's own wording, supported by CelesTrak, whose groups it uses.
 DEFINITIONS = {
     "constellation": {
-        "text": ("A group of satellites \u201cworking together as a system\u201d, usually near-identical and spread out "
-                 "so together they can cover the whole Earth, such as Starlink or OneWeb. SatTrack takes the groups "
-                 "from CelesTrak."),
-        "source": "Wikipedia, \u201cSatellite constellation\u201d", "url": "https://en.wikipedia.org/wiki/Satellite_constellation"},
+        "text": ("Many near-identical satellites run as one network, spread out so that between them they cover much "
+                 "or all of the Earth, such as Starlink or OneWeb. SatTrack takes each constellation from CelesTrak's "
+                 "groups."),
+        "source": "SatTrack's wording; groups: CelesTrak (Dr T.S. Kelso)", "url": "https://celestrak.org/NORAD/elements/"},
     "system": {
         "text": ("Satellites, not always alike, that together give one service. A navigation system, for example, is "
                  "\u201cany satellite constellation that provides global positioning\u201d, such as GPS or Galileo."),
@@ -107,6 +109,13 @@ def altitude_km(mean_motion):
 
 def signed(value: int) -> str:
     return f"+{n(value)}" if value > 0 else (f"−{n(-value)}" if value < 0 else "no change")
+
+
+def info(ident, inner_html):
+    """A source behind a small ⓘ button: the button (shown by the page script, so it never shows without one) opens
+    the bubble; with no script the bubble's text is a plain line after the definition."""
+    return (f'<button type="button" class="fl-info" id="{ident}-info" aria-expanded="false" aria-controls="{ident}-pop" '
+            f'aria-label="Source" hidden>\u24d8</button><span class="fl-pop" id="{ident}-pop">{inner_html}</span>')
 
 
 # ------------------------------------------------------------------------------------------------------- the data
@@ -421,7 +430,8 @@ class FleetStore:
             rows.append(("Carried on", "other operators' satellites (a hosted system)"))
         g = f.grouping or {}
         if g.get("definition_description"):
-            src = (f' <span class="fl-from">Source: <a id="fleet-src-definition" href="{esc(g["definition_source_url"])}">{esc(g.get("definition_source_name") or "publisher")}</a></span>'
+            src = (" " + info("fleet-src-definition", f'Source: <a id="fleet-src-definition" href="{esc(g["definition_source_url"])}">'
+                                                       f'{esc(g.get("definition_source_name") or "publisher")}</a>')
                    if g.get("definition_source_url") else "")
             rows.append(("Definition", esc(g["definition_description"]) + src))
         dl = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
@@ -446,9 +456,11 @@ class FleetStore:
                 'See these on the globe</a></div>')
 
     def what(self, kind_, ident="fleet-what"):
+        """A word's definition, its source behind a small ⓘ (owner, 23 Dec 2026: "a clickable hovertext info bubble at
+        most"). With no script the source shows as a line; static/pages/fleets.js turns it into the bubble."""
         d = DEFINITIONS[kind_]
         return (f'<p class="fl-what" id="{ident}"><b>{KIND_LABEL[kind_]}:</b> {esc(d["text"])} '
-                f'<span class="fl-from">Source: <a id="{ident}-src" href="{esc(d["url"])}">{esc(d["source"])}</a></span></p>')
+                + info(f"{ident}-src", f'Source: <a id="{ident}-src" href="{esc(d["url"])}">{esc(d["source"])}</a>') + '</p>')
 
     def over_time(self, f):
         s = f.series

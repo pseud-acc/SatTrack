@@ -38,6 +38,7 @@ CONTROLS = {
     r"fleet-src-all": "test_the_tabs_show_one_pane_and_follow_the_address",
     r"fleet-what(-(constellation|system|operator))?-src": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
     r"fleet-op-fleet-.+": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
+    r"fleet-what(-(constellation|system|operator))?-src-info|fleet-src-definition-info": "test_the_source_bubbles_open_and_close",
     r"fleet-src-(grouping|definition)": "test_the_tabs_show_one_pane_and_follow_the_address",
 }
 
@@ -274,7 +275,7 @@ def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url
     definition names its source, a link to the publisher's own page."""
     page.goto(f"{base_url}/fleets#pane-fleet-operators", wait_until="load")
     expect(page.locator("#fleet-what-operator")).to_be_visible()
-    assert page.locator("#fleet-what-operator-src").get_attribute("href").startswith("https://")
+    assert page.locator("#fleet-what-operator-src").get_attribute("href").startswith("https://")   # behind its ⓘ
     row = page.locator("#fleet-table-operator tbody tr").first.locator("a")
     href = row.get_attribute("href")
     assert href.startswith("/fleets/operator/")
@@ -473,5 +474,50 @@ def test_the_bars_menus_work_without_javascript(browser, base_url):
         expect(pg.locator("#nav-explore-summary")).to_be_visible()
         pg.locator("#nav-explore-summary").click()
         pg.wait_for_url("**/explore")
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("width", [1366, 390])
+def test_the_source_bubbles_open_and_close(browser, base_url, width):
+    """Owner, 23 Dec 2026: a definition's source is "a clickable hovertext info bubble at most": hidden until its ⓘ is
+    clicked or tapped (or hovered on a desktop), inside the window, closed by Escape, a tap elsewhere or the ⓘ again."""
+    phone = width < 768
+    context = browser.new_context(viewport={"width": width, "height": 900}, has_touch=phone, is_mobile=phone)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        for path, ident in (("/fleets#pane-fleet-constellations", "fleet-what-constellation-src"),
+                            ("/fleets#pane-fleet-operators", "fleet-what-operator-src"),
+                            ("/fleets/gps", "fleet-what-src")):
+            pg.goto(base_url + path, wait_until="load")
+            button, pop, link = pg.locator(f"#{ident}-info"), pg.locator(f"#{ident}-pop"), pg.locator(f"#{ident}")
+            button.scroll_into_view_if_needed()
+            expect(pop).to_be_hidden()
+            (button.tap if phone else button.click)()
+            expect(pop).to_be_visible()
+            expect(button).to_have_attribute("aria-expanded", "true")
+            assert link.get_attribute("href").startswith("https://") and "wikipedia" not in link.get_attribute("href")
+            r, vw = pop.bounding_box(), pg.evaluate("document.documentElement.clientWidth")
+            assert r["x"] >= 0 and r["x"] + r["width"] <= vw, (path, width, r)
+            assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            if phone:
+                words = pg.locator(f"#{ident.rsplit('-src', 1)[0]} b").bounding_box()   # the definition's own word
+                pg.touchscreen.tap(words["x"] + 3, words["y"] + 3)   # a tap elsewhere
+            else:
+                pg.keyboard.press("Escape")
+            expect(pop).to_be_hidden()
+            if not phone:
+                pg.mouse.move(2, 2)   # the pointer off the ⓘ, then back onto it
+                button.hover()
+                expect(pop).to_be_visible()
+                pg.mouse.move(2, 2)
+                expect(pop).to_be_hidden()
+                button.click()
+                button.click()   # the ⓘ again closes it
+                expect(pop).to_be_hidden()
+        assert errors == []
     finally:
         context.close()

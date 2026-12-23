@@ -62,3 +62,12 @@
 .x-frame .fl-chart svg:focus-visible, .x-frame .fl-spark:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
 .x-frame .fl-chart svg, .x-frame .fl-spark { cursor: crosshair; touch-action: pan-y; }
 .x-frame .fl-spark .fl-spark-at { stroke: var(--fg); stroke-width: 1; vector-effect: non-scaling-stroke; }
+/* a source behind a small ⓘ (static/pages/fleets.js); with no script the source is a plain line */
+.x-frame .fl-pop { color: var(--muted); font-size: var(--st-fs-xs); }
+.x-frame .fl-info { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: var(--st-fs-sm); line-height: 1;
+  cursor: pointer; min-width: 24px; min-height: 24px; vertical-align: baseline; }
+.x-frame .fl-info:hover, .x-frame .fl-info[aria-expanded="true"] { color: var(--accent-hi); }
+.x-frame .fl-pop.fl-pop-on { position: fixed; z-index: 1050; max-width: min(320px, calc(100vw - 16px)); background: var(--bar);
+  border: 1px solid var(--control); border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px var(--st-shadow);
+  font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.x-frame .fl-pop[hidden] { display: none; }
