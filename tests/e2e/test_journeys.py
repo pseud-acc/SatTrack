@@ -583,15 +583,24 @@ EXPLORE_PAGES = ["/explore/countries", "/explore/launches", "/explore/orbits", "
                  "/explore/systems", "/explore/operators", "/explore/junk", "/events/reentries"]
 
 
+# The pages with an Over time tab so far (D-109, one page per PR; tests/e2e/test_explore_over_time.py)
+OVER_TIME_PAGES = {"/explore/countries", "/explore/missions", "/explore/launches"}
+
+
 def test_each_explore_page_has_its_finding_and_tab_row(page, base_url):
-    """Head, one finding and the Now tab (alone, as a label, until Over time is built); no Data button until the data
-    workbench ships (owner, 22 Dec 2026)."""
+    """Head, one finding and the Now tab (alone, as a label, until Over time is built; then Now and Over time as
+    tabs); no Data button until the data workbench ships (owner, 22 Dec 2026)."""
     for path in EXPLORE_PAGES:
         page.goto(base_url + path, wait_until="domcontentloaded")
         row = page.locator(".x-tabrow")
         expect(row).to_be_visible(timeout=TIMEOUT)
         expect(page.locator(".x-finding")).to_have_count(1)
         assert page.locator(".x-finding").inner_text().strip(), path
+        if path in OVER_TIME_PAGES:
+            expect(row.locator(".x-xtab")).to_have_text(["Now", "Over time"])
+            expect(row.locator("a")).to_have_count(0)
+            expect(row.locator("button[role=tab]")).to_have_count(2)
+            continue
         expect(row.locator(".x-xtab")).to_have_text(["Now"])
         expect(row.locator("button, a")).to_have_count(0)
         expect(page.get_by_text("Over time", exact=True)).to_have_count(0)
