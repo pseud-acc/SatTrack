@@ -487,9 +487,14 @@ def synthetic_catalogue(n_payload=19_742, n_rb=2_219, n_debris=10_179, n_unknown
 
 
 def heap_mb(page):
+    """Live JS heap in MB (D-117): a full garbage collection first, so the reading is the memory the page keeps, not
+    garbage the collector hasn't reached yet (without it the same code read 51 to 81 MB on CI)."""
     cdp = page.context.new_cdp_session(page)
+    cdp.send("HeapProfiler.enable")
+    cdp.send("HeapProfiler.collectGarbage")
     cdp.send("Performance.enable")
     metrics = {m["name"]: m["value"] for m in cdp.send("Performance.getMetrics")["metrics"]}
+    cdp.detach()
     return metrics["JSHeapUsedSize"] / 1e6
 
 
@@ -557,7 +562,7 @@ def test_budget_full_catalogue(page, browser, budget_url):
     """D-027 budget and D-042's fixed start-up budgets, the parts CI can check without a GPU, with payloads (the
     default view) of a full-size catalogue served by the app (Brotli): bytes and records before the first positions,
     first positions under the ceiling (median of 3 first visits), main thread <= 5 ms a frame (the median of at least
-    120 drawn frames, D-110; the slowest frame reported), heap <= 80 MB. Then space junk mode (main thread checked the
+    120 drawn frames, D-110; the slowest frame reported), heap <= 80 MB after a garbage collection (D-117). Then space junk mode (main thread checked the
     same way)."""
     profiles = [startup_profile(browser, budget_url) for _ in range(BUDGET_VISITS)]
     med = median_profile(profiles)
@@ -579,7 +584,7 @@ def test_budget_full_catalogue(page, browser, budget_url):
         f"| Bytes before first positions | {mb:.2f} MB | {BYTES_BEFORE_FIRST_POSITIONS_MB} MB | "
         f"{ok(mb <= BYTES_BEFORE_FIRST_POSITIONS_MB)} |\n"
         f"| Records built before first positions | {built:,} | {payloads:,} (payloads only) | {ok(built == payloads)} |\n"
-        f"| Heap after load | {heap:.1f} MB | {HEAP_MB} MB | {ok(heap <= HEAP_MB)} |\n"
+        f"| Heap after load (after garbage collection, D-117) | {heap:.1f} MB | {HEAP_MB} MB | {ok(heap <= HEAP_MB)} |\n"
         f"| Main thread per frame (median of {m['mainFrames']} frames, D-110) | {m['mainMsMedian']:.2f} ms | "
         f"{MAIN_MS_PER_FRAME} ms | {ok(m['mainMsMedian'] <= MAIN_MS_PER_FRAME)} |\n"
         f"| Main thread, slowest frame | {m['mainMsSlowest']:.2f} ms | reported only | |\n"

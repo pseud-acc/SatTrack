@@ -39,7 +39,7 @@ Read the records a feature touches before scoping it.
 | [D-024](#d-024-shareable-links-carry-the-core-view-in-the-url-hash) | Shareable links carry the core view in the URL hash | Accepted | 2026-11-22 | [record](decisions/D-024-shareable-links-url-hash.md) |
 | [D-025](#d-025-bottom-sheet-on-phones) | Bottom sheet on phones | Accepted | 2026-11-22 | [record](decisions/D-025-mobile-bottom-sheet.md) |
 | [D-026](#d-026-constellations-from-celestraks-group-lists-credited) | Constellations from CelesTrak's group lists, credited | Accepted; partly superseded by D-043; amended by D-046; `constellation` field and operator groups superseded by D-047 | 2026-11-22 | [record](decisions/D-026-constellations-from-celestrak-groups.md) |
-| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted; how CI measures the main-thread budget superseded by D-110 | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
+| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted; how CI measures the main-thread budget superseded by D-110, the heap budget by D-117 | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
 | [D-028](#d-028-phase-3-scope-the-core-plus-four-extensions) | Phase 3 scope: the core plus four extensions | Accepted | 2026-11-22 | [record](decisions/D-028-phase-3-scope.md) |
 | [D-029](#d-029-javascript-sgp4-in-the-worker-now-wasm-when-shadow-dimming-lands) | JavaScript SGP4 in the worker now; WASM when shadow dimming lands | Accepted | 2026-11-22 | [record](decisions/D-029-worker-engine-js-then-wasm.md) |
 | [D-030](#d-030-filter-spec-field-names-are-the-objects-datasets-labels-come-from-dbt-meta) | Filter spec field names are the objects dataset's; labels come from dbt `meta` | Accepted | 2026-11-22 | [record](decisions/D-030-filter-spec-field-names-and-labels.md) |
@@ -484,7 +484,8 @@ local testing, because the owner's IP is blocked by CelesTrak.
 
 ## D-027 A measured performance budget for the viewer
 **Status:** Accepted, 2026-11-23 (plan 3.1; provisional on 22 Nov until the real-phone run); how CI measures the
-main-thread budget superseded by D-110 (median of at least 120 frames; the 5 ms limit stands). **Component:** the viewer;
+main-thread budget superseded by D-110 (median of at least 120 frames; the 5 ms limit stands), the heap budget by D-117
+(read after a full garbage collection; the 80 MB limit stands). **Component:** the viewer;
 its tests.
 
 **Decision.** Laptop (reference: Intel Iris Xe): 60 fps, main thread ≤ 5 ms a frame, first positions ≤ 1.5 s, heap
@@ -2696,3 +2697,23 @@ breakdown name changes. `tests/app_data` brand values relabelled by the same rul
 **Evidence.** 22 Dec 2026, GCAT lv.tsv and launchlog.tsv (data update 21 Dec): per-decade counts for all four options in
 the record; local dbt build of the launch models on those files with all their tests passing;
 `pipeline/ingestion/tests/test_launch_vehicle_brand.py`.
+
+## D-117 CI reads the heap budget after a full garbage collection
+**Status:** Accepted, 2026-12-23 (owner: "yes make the memory-check fix PR"). Supersedes in part D-027 (how CI measures
+"heap ≤ 80 MB"; the limit and the laptop release checks stand). **Component:** the viewer's CI budget check
+(`tests/e2e/test_viewer.py::test_budget_full_catalogue`, `heap_mb`). Record:
+[D-117](decisions/D-117-heap-budget-after-garbage-collection.md).
+
+**Context.** The check read Chromium's used JS heap straight after load, garbage included, so the figure followed the
+collector's timing: the same code read 51 to 81 MB on CI (main 51.0–55.5 MB; #228, links only, 75.1 and 81.0 MB, failing
+at 81.0 and passing on re-run).
+
+**Decision.** The test asks Chromium for a full garbage collection, then reads the heap; the 80 MB limit is kept.
+
+**Why.** The budget is about the memory the page keeps; uncollected garbage made the check fail at random.
+
+**Rejected.** A median of readings (still reads collector timing); a higher CI limit (weakens D-027); retrying the test
+(hides regressions too).
+
+**Evidence.** 23 Dec 2026: heap readings from the CI logs of main's last five merges and of #213's, #218's and #228's PR
+runs (table in the record); readings after the change in the PR.
