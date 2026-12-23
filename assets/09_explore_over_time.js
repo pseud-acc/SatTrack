@@ -1,5 +1,6 @@
 // The Explore pages' Over time tab (D-109, History mock round 6; app/core/explore_over_time.py). Draws, from the
-// figures in the pane's data-ot attribute: the stacked yearly shares (every real year, straight joins), dashed decade
+// figures in the pane's data-ot attribute (a rows measure, Launches by rocket, is drawn in the HTML; this moves the
+// keyboard between its years): the stacked yearly shares (every real year, straight joins), dashed decade
 // lines, the labels on the right (wide screens), the labelled totals strip with its peak and latest year, the hover
 // card (pointer, tap, or focus and the arrow keys) and the small charts per group. Redrawn at the drawing's own width
 // (so text keeps its size on a phone) when the tab opens, a measure chip is pressed or the width changes. The tab can
@@ -177,6 +178,35 @@
     if (out && out._dflt != null) { out.textContent = out._dflt; out.classList.remove("x-ot-on"); }
   }
 
+  // ------------------------------------------------------------------ the rows (Launches by rocket)
+  // Drawn in the page's HTML (explore_over_time._rows); each year cell carries the shared Explore tooltip (data-tip,
+  // assets/09_explore.js). One tab stop per row: left and right move between the row's years, up and down to the
+  // nearest year with a value in the next row, Home and End to the row's first and last year.
+  function rowKey(box, e) {
+    var cell = e.target;
+    if (!cell || !cell.classList || !cell.classList.contains("x-ot-rh")) return;
+    var row = cell.closest(".x-ot-rr"), rows = [].slice.call(row.parentNode.querySelectorAll(".x-ot-rr[data-r]"));
+    var cells = function (r) { return [].slice.call(r.querySelectorAll("rect.x-ot-rh")); };
+    var mine = cells(row), j = mine.indexOf(cell), r = rows.indexOf(row), next = null;
+    if (e.key === "ArrowLeft") next = mine[j - 1];
+    else if (e.key === "ArrowRight") next = mine[j + 1];
+    else if (e.key === "Home") next = mine[0];
+    else if (e.key === "End") next = mine[mine.length - 1];
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      var other = rows[r + (e.key === "ArrowUp" ? -1 : 1)], y = Number(cell.getAttribute("data-y"));
+      if (other) next = cells(other).reduce(function (best, c) {
+        return !best || Math.abs(Number(c.getAttribute("data-y")) - y) < Math.abs(Number(best.getAttribute("data-y")) - y) ? c : best;
+      }, null);
+      if (other) e.preventDefault();   // stay on the chart at the first and last row instead of scrolling
+    }
+    if (!next) return;
+    e.preventDefault();
+    cells(row).forEach(function (c) { c.setAttribute("tabindex", "-1"); });
+    cells(next.closest(".x-ot-rr")).forEach(function (c) { c.setAttribute("tabindex", "-1"); });
+    next.setAttribute("tabindex", "0");
+    next.focus();
+  }
+
   // ------------------------------------------------------------------ wiring
   function paint(box) { draw(box); sparks(box); }
 
@@ -184,7 +214,7 @@
     box.setAttribute("data-m", key);
     box.querySelectorAll("[data-m]").forEach(function (el) {
       if (el.classList.contains("x-ot-chip")) el.setAttribute("aria-pressed", el.getAttribute("data-m") === key ? "true" : "false");
-      else el.hidden = el.getAttribute("data-m") !== key;
+      else el.hidden = el.getAttribute("data-m").split(" ").indexOf(key) < 0;   // a list: the chart and small charts of the stacked measures
     });
     hide(box);
     paint(box);
@@ -209,6 +239,7 @@
       else if (e.key === "Escape") { hide(box); return; }
       if (next != null) { e.preventDefault(); show(box, next); }
     });
+    box.addEventListener("keydown", function (e) { rowKey(box, e); });
     box.addEventListener("click", function (e) {
       var chip = e.target.closest ? e.target.closest("button.x-ot-chip") : null;
       if (chip && box.contains(chip)) setMeasure(box, chip.getAttribute("data-m"));
