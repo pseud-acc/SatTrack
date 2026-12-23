@@ -532,7 +532,7 @@ def test_launches_every_control_in_the_pane_does_something(pg, base_url):
     assert sorted(set(controls)) == sorted({"ot-launches-country", "ot-launches-rocket", "x-ot-rh", "SUMMARY"}), controls
     pg.locator("#pane-launches-over details.x-how summary").click()
     expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("not the country or company that launched it")
-    expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("At sea")
+    expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("the organisation that runs the site")
     expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("Other rockets holds every launch")
     assert pg.errors == []
 

@@ -66,6 +66,8 @@ to a launching country.
   organisation's state, D-113). Sea Launch's 36 launches from the Pacific (1999-2014) now count for the United
   States, and China's two 2026 launches from the East China Sea count for China, as its Yellow Sea launches already
   did. Land sites are unchanged.
+- Explore, Launches, Over time: "By country launched from" no longer has an "At sea" group, and "How this is
+  counted" says a launch from a ship or sea platform counts under the country of the organisation that runs the site.
 
 ## [2.20.0] - 2026-12-23
 
