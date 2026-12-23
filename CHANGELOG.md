@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.22.0] - 2026-12-23
+
+The start of a close-pass history: SatTrack now keeps every close pass it predicts and checks each one again about a
+day later with newer orbit data. The Close passes page does not show the history yet; it comes in a later release.
+
+### Added
+
+- Each run keeps the close passes it predicts, labelled as predictions with the time the orbit data was collected,
+  instead of replacing them. About a day after each pass, SatTrack works it out again from the orbit data it has by
+  then (most of it dated after the pass) and keeps that result beside the prediction, never over it.
+- The history is published one day at a time, for analysts and journalists who want the record: a list of the days
+  at `/data/close_pass_history_index.json`, and each day at `/data/close_passes/history/YYYY-MM-DD.json`, with the
+  prediction and the later check of each pass, why a pass was not checked again, and the sources and caution. A day
+  is final once its check is done. Close passes are SatTrack's own screening of public orbit data, not collision
+  predictions.
+- The current close passes file (`/data/close_passes.json`) now says when its orbit data was collected and labels
+  each pass a prediction.
+
 ## [2.21.1] - 2026-12-23
 
 Pages load faster on a return visit, and Google Analytics no longer competes with the page while it loads.

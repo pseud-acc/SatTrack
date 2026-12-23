@@ -658,3 +658,72 @@ def test_push_history_dry_run_uploads_only_the_log(env):
     env.s3.writes.clear()
     assert _push_history(env, dry_run=True) == 0
     assert all(w.startswith("logs/") for w in env.s3.writes) and len(env.s3.writes) == 1
+
+
+# ---- close-pass history day files (D-111): checked against the run's index, uploaded before the pointer -----------
+
+def add_close_pass_history(env, days=("2026-11-18", "2026-11-19"), tamper=None):
+    """What the pipeline's history step and export leave: day files in DATA_DIR/app_close_pass_history and the
+    close_pass_history_index dataset (with the files' SHA-256s) in the export, listed in its manifest."""
+    import gzip
+    folder = env.data / state.CLOSE_PASS_HISTORY_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for day in days:
+        br, gz = f"br {day}".encode(), f"gz {day}".encode()
+        (folder / f"{day}.json.br").write_bytes(br)
+        (folder / f"{day}.json.gz").write_bytes(gz)
+        rows.append({"day": day, "br_sha256": hashlib.sha256(br).hexdigest(), "gz_sha256": hashlib.sha256(gz).hexdigest()})
+    if tamper:
+        (folder / tamper).write_bytes(b"something else")
+    app = env.data / "app"
+    body = json.dumps({"dataset": "close_pass_history_index", "records": rows}).encode()
+    (app / "close_pass_history_index.json.gz").write_bytes(gzip.compress(body, mtime=0))
+    (app / "close_pass_history_index.json.br").write_bytes(b"br index")
+    m = json.loads((app / "manifest.json").read_text(encoding="utf-8"))
+    m["files"] += [{"file": n, "rows": len(rows), "sha256": state.sha256_file(app / n),
+                    "dataset": "close_pass_history_index", "schema": 1}
+                   for n in ("close_pass_history_index.json.br", "close_pass_history_index.json.gz")]
+    (app / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+
+
+def test_day_files_go_up_before_the_export_and_the_pointer(env):
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env)
+    push()
+    w = env.s3.writes
+    days = [k for k in w if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX)]
+    assert sorted(days) == [f"app/close_passes/history/2026-11-1{d}.json.{e}" for d in (8, 9) for e in ("br", "gz")]
+    assert max(w.index(k) for k in days) < w.index("app/close_pass_history_index.json.gz") < w.index(state.APP_POINTER_KEY)
+    assert env.s3.body("app/close_passes/history/2026-11-18.json.br") == b"br 2026-11-18"
+    assert env.s3.json(state.APP_POINTER_KEY)["files"]["close_pass_history_index.json.gz"]["dataset"] == \
+        "close_pass_history_index"
+
+
+def test_a_day_file_that_does_not_match_the_index_publishes_nothing(env, capsys):
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env, tamper="2026-11-19.json.gz")
+    assert push() == 0                                   # the run is committed; only the app data is held back
+    assert state.APP_POINTER_KEY not in env.s3.writes
+    assert not [k for k in env.s3.writes if k.startswith("app/")]
+    assert "close-pass history not published (HistoryMismatch)" in capsys.readouterr().out
+
+
+def test_day_files_without_an_index_publish_nothing(env):
+    pull()
+    run_pipeline(env)
+    folder = env.data / state.CLOSE_PASS_HISTORY_DIR
+    folder.mkdir(parents=True)
+    (folder / "2026-11-18.json.br").write_bytes(b"x")
+    push()
+    assert state.APP_POINTER_KEY not in env.s3.writes
+
+
+def test_no_day_files_change_nothing_about_the_app_publish(env):
+    pull()
+    run_pipeline(env)
+    push()
+    assert env.s3.writes[-1] == state.APP_POINTER_KEY
+    assert not [k for k in env.s3.writes if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX)]

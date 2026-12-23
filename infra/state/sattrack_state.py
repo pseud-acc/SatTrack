@@ -17,6 +17,10 @@ Layout in the private bucket (versioning on):
   app/history/...                orbit history for the app (D-106): frozen/<id>.json.br, recent/<n>.json.br,
                                  recent_manoeuvres.json.{br,gz}, then index.json LAST. Only when the run made them
   orbit_history/_derived/...     daily summary, noise and manoeuvre events per closed month: write-once (D-106)
+  app/close_passes/history/YYYY-MM-DD.json.{br,gz}   close-pass history day files (D-111): only the days the run
+                                 changed, uploaded BEFORE the pointer, each checked against the run's
+                                 close_pass_history_index dataset (which the pointer names), so the app never sees an
+                                 index naming a file that is not there
   logs/YYYY/MM/DD/<run_id>.log   the run's summary log (command, stage results; never printed to the
                                  public Actions log). <run_tag>_console.log only if the pipeline wrote none.
 
@@ -187,7 +191,7 @@ def live_db_ok(path: Path) -> bool:
     return True
 
 
-def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
+def publish_app(client, export: Path, run_id: str, now: datetime, before_files=None) -> None:
     """Publish the export so the app always sees every file (the CSVs and the browser datasets) from the same run.
 
     Fixed keys + S3 versioning: each file the export's manifest lists is uploaded (new VersionId), then
@@ -196,6 +200,8 @@ def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
     fetches those exact versions, so it can never pair one run's satellites with another run's freshness row.
     A failed or partial upload leaves the old pointer in place; superseded versions stay readable for the
     rollback window (noncurrent-version lifecycle rule), and the current versions never expire.
+    `before_files` (the close-pass history's day files, D-111) runs once the export has passed its checks and before
+    any of its files is uploaded; if it raises, nothing more is uploaded and the old pointer stays.
     """
     try:
         export_manifest = json.loads((export / "manifest.json").read_text(encoding="utf-8"))
@@ -208,6 +214,12 @@ def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
     except Exception as exc:  # noqa: BLE001 - reported by type only
         log(f"no valid app export ({type(exc).__name__}) - app data left unchanged")
         return
+    if before_files is not None:
+        try:
+            before_files()
+        except Exception as exc:  # noqa: BLE001 - reported by type only
+            log(f"WARNING: close-pass history not published ({type(exc).__name__}) - app data left unchanged")
+            return
     files = {}
     for name in APP_CSVS + sorted(set(listed) - set(APP_CSVS)):
         entry = put_file(client, APP_PREFIX + name, export / name)
@@ -223,6 +235,42 @@ def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
     client.put_object(Bucket=bucket(), Key=APP_POINTER_KEY, Body=json.dumps(pointer, indent=1).encode(),
                       ContentType="application/json")
     log("app pointer written (app/current.json)")
+
+
+CLOSE_PASS_HISTORY_DIR = "app_close_pass_history"   # written by pipeline/scripts/close_pass_history.py days
+CLOSE_PASS_HISTORY_PREFIX = "app/close_passes/history/"
+CLOSE_PASS_HISTORY_INDEX = "close_pass_history_index.json.gz"   # in the export (DATA_DIR/app), gzip copy
+
+
+class HistoryMismatch(Exception):
+    """A day file does not match the run's index: nothing more is published this run (the old pointer stays)."""
+
+
+def publish_close_pass_history(client, d: Path) -> int:
+    """Upload this run's close-pass history day files (D-111), before the pointer: each file must be a day in the
+    run's own close_pass_history_index dataset with the same SHA-256 (the export's index is read from DATA_DIR/app),
+    so a day file and the index the pointer names always agree. Raises HistoryMismatch when one does not (or the index
+    is missing while day files exist): the caller then writes no pointer, so the app keeps the last good run. Returns
+    the number of files uploaded."""
+    import gzip
+    folder = d / CLOSE_PASS_HISTORY_DIR
+    files = sorted(p for p in folder.glob("*.json.*")) if folder.exists() else []
+    if not files:
+        return 0
+    index_path = d / "app" / CLOSE_PASS_HISTORY_INDEX
+    if not index_path.exists():
+        raise HistoryMismatch("day files but no close_pass_history_index in the export")
+    index = json.loads(gzip.decompress(index_path.read_bytes()))
+    by_day = {r["day"]: r for r in index.get("records", [])}
+    for f in files:
+        day, _, enc = f.name.partition(".json.")
+        row = by_day.get(day)
+        if row is None or enc not in ("br", "gz") or sha256_file(f) != row[f"{enc}_sha256"]:
+            raise HistoryMismatch(f"{f.name} does not match the run's history index")
+    for f in files:
+        put_file(client, CLOSE_PASS_HISTORY_PREFIX + f.name, f, quiet=True)
+    log(f"close-pass history: {len(files)} day files uploaded (before the pointer)")
+    return len(files)
 
 
 ORBIT_HISTORY_PREFIX = "orbit_history/"
@@ -386,7 +434,9 @@ def cmd_push(args) -> int:
                           (d / "reports" / "data_summary.html", "reports/data_summary.html")]:
             if page.exists():
                 put_file(client, key, page)
-        publish_app(client, d / "app", run_id, now)
+        # D-111: the close-pass history's day files go up after the export is checked and before its files and the
+        # pointer; a problem with them leaves the old pointer (and so the last good run) in place
+        publish_app(client, d / "app", run_id, now, before_files=lambda: publish_close_pass_history(client, d))
         try:   # the orbit-history step is on by default (D-106): a failure here never fails a committed run
             publish_history(client, d)
         except Exception as exc:  # noqa: BLE001 - the last published history build stays

@@ -2629,6 +2629,12 @@ manoeuvres back).
 the screen, 9.4 min after (`gh run list`); one screen 1,226 passes, 166,395 B Brotli. Laptop: 301 s (D-098). The owner's
 answers are in the record's decisions log.
 
+**As built (23 Dec 2026, PR 1: pipeline).** As accepted, plus two tables (`screen.close_pass_prediction_run`,
+`screen.close_pass_history_day`, the never-deleted index state), day files built before the swap by their own stage,
+and run rows kept for skipped and budget-failed re-screens (the two-failures rule reads them). Measured on the laptop
+(2 workers, 29,888 objects): 6-hour slice 76 s, 24-hour sub-window 354 s; 92 days about +85 MB; one day 193 KB
+Brotli. Detail in the record's "As built" section.
+
 ## D-112 /events is the Events page: one card per kind of event
 **Status:** Accepted, 2026-12-22 (owner: "events-entry=A", "next-card-button=events"). Fires D-108's `/events`
 revisit trigger; nothing else in D-108 changes. **Component:** the router (`page_for`, `display_page`,

@@ -80,6 +80,13 @@
       "type": "string",
       "description": "Where every object's element set came from: 'spacetrack_gp' (Space-Track's GP sets, through the objects dataset). Missing means 'spacetrack_gp'. A more accurate source for some objects would be named here."
     },
+    "element_pull_utc": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When this run's element sets were collected from Space-Track (UTC, the time of the run's GP request, from the ingest stage), e.g. '2026-12-22T15:18:31Z' (D-111). Optional: missing in screens stored before the close-pass history."
+    },
     "status": {
       "enum": [
         "provisional"
@@ -499,6 +506,12 @@
             ],
             "minimum": 0,
             "description": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p95_km (D-099). Null when either object's error is not measured."
+          },
+          "record_kind": {
+            "enum": [
+              "prediction"
+            ],
+            "description": "What the record is (D-111): 'prediction', worked out ahead of time from the element sets collected at element_pull_utc; it stays a prediction after its moment has passed. Optional: missing in screens stored before the close-pass history."
           }
         }
       }
