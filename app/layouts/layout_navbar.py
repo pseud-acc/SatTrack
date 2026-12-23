@@ -69,6 +69,14 @@ def orbit_change_links():
     return [("events-orbit-changes", "Orbit changes", "/events/orbit-changes")]
 
 
+def launch_links():
+    """(key, title, href) for Events > Upcoming launches (D-118), when the launches dataset is held. The page itself says
+    when the list is out of date, so the link stays while the dataset is held."""
+    if get_app_data()["data"].get("launches") is None:
+        return []
+    return [("events-launches", "Upcoming launches", "/events/launches")]
+
+
 def _n_of(n, word):
     return f"{n} {word}" + ("" if n == 1 else "s")
 
@@ -122,7 +130,7 @@ def fleets_model():
 def bar_model():
     """The bar's sections in order, with their menus' entries, from the data in use."""
     events = events_links()
-    event_items = events[1:] + close_pass_links() + orbit_change_links()
+    event_items = events[1:] + close_pass_links() + orbit_change_links() + launch_links()
     explore = [(key, "All views" if key == "summary" else title, href)
                for key, title, href, _ in explore_links() if key != "reentries"]
     return [
@@ -270,6 +278,12 @@ def create_navbar():
         className="st-fresh d-none d-md-inline-flex",
         id="nav-freshness",
     ) if freshness else None
+    events = events_links()
+    event_items = events[1:] + close_pass_links() + orbit_change_links() + launch_links()
+    explore = [(key, "All views" if key == "summary" else title, href)
+               for key, title, href, _ in explore_links() if key != "reentries"]
+
+
     navbar = dbc.Navbar(
         dbc.Container(
             [

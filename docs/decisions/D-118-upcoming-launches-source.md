@@ -142,7 +142,7 @@ Option B, with the owner's answers (decisions log below):
 | 8 | Option C cross-checks | `crosscheck=later` | Revisit trigger, not built |
 
 ## As built
-Built in the feature PR on `feature/upcoming-launches` (version 2.22.0), 23 Dec 2026.
+Built in the feature PR on `feature/upcoming-launches` (version 2.24.0), 23 Dec 2026.
 
 - **Ingestion**: `pipeline/ingestion/sattrack_ingest/launch_library.py`, stage `launch_library` in `run_pipeline.py`,
   holding no unit. One GET of `https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=100&mode=normal` per run,

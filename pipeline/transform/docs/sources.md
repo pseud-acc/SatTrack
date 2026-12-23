@@ -50,3 +50,12 @@ SatTrack's ad-hoc seed (`pipeline/transform/seeds/manual_satellite_grouping.csv`
 {% docs tbl__sattrack__manual_operator_group %}
 SatTrack's ad-hoc operator seed (`pipeline/transform/seeds/manual_operator_group.csv`, D-061): one row per GCAT `UCode` that SatTrack regroups or names. GCAT's `UCode` (the "unified Org Code for all phases for this organization") stays the golden source for operator groups; the seed only joins one organisation's sites that GCAT lists apart (SpaceX/Seattle and SpaceX/McGregor into SpaceX) and gives a group its name where GCAT's current phase name is not the operator's own (OneWeb).
 {% enddocs %}
+
+{% docs src__ll2 %}
+The Space Devs' [Launch Library 2](https://ll.thespacedevs.com/docs/) (LL2), API 2.3.0. SatTrack takes its **upcoming launches** only (D-118, the third recorded exception to "take data only from its original publishers"): one request per pipeline run on the free tier (15 calls an hour per IP), never retried, the last good copy kept on any failure. Launches that have happened stay GCAT and Space-Track. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)", with the fetch time.
+{% enddocs %}
+
+{% docs tbl__ll2__launch_upcoming %}
+One row per launch in LL2's upcoming list (`/2.3.0/launches/upcoming/?limit=100&mode=normal`, soonest first): the fields SatTrack reads, named by their JSON path with `__` between levels. Replaced only when the whole answer is usable (every launch has an id, a NET and a status); otherwise the last good copy stays.
+{% enddocs %}
+

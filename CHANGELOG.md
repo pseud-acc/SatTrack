@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.23.0] - 2026-12-23
+## [2.25.0] - 2026-12-24
 
 A new Fleets section, for anyone who needs a constellation's or a satellite system's figures with their source.
 
@@ -82,6 +82,41 @@ A new Fleets section, for anyone who needs a constellation's or a satellite syst
   the site, with its menus, search box and data time, instead of a shorter list of links.
 - Every Fleets page names its sources: GCAT (CC BY), CelesTrak's constellation groups, and Space-Track for orbits,
   with the caution that public element sets must not be used for collision assessment.
+
+## [2.24.0] - 2026-12-24
+
+Upcoming launches on the Events page, and a page that lists them (D-118).
+
+### Added
+
+- Events opens with a Coming up strip, above the three cards: how many launches are announced for the next 30 days,
+  how many of their dates are confirmed, and the next four, each with its time, rocket, payload and launch site.
+- Events > Upcoming launches (/events/launches) lists every launch in the next 30 days by day, then later launches by
+  month, then by quarter, half and year for those whose date is known only that far. Each time is shown only as
+  exactly as it is known ("22:49 UTC", "about 14:00 UTC", "Time not set", "Day not set"), with how sure the date is
+  (Confirmed, Expected, Not confirmed). Each row adds only what its heading doesn't say: a time under a day, a day
+  and time ("Mon 8 Feb · 03:30 UTC") or "Day not set" under a later month. Each later group says how many launches it
+  holds ("8 launches"). A launch whose payload hasn't been announced says so.
+- The schedule comes from The Space Devs' Launch Library 2, the one compiled source SatTrack shows (a recorded
+  exception, D-118). It is credited wherever launches are shown, and on its own line on the Sources page. The page
+  says when the schedule was fetched; once that is more than 12 hours ago (two missed updates) the line turns amber
+  and also shows on the Events strip, and after 48 hours the schedule is not shown. Once a launch has happened its
+  objects still come from Space-Track and GCAT.
+
+## [2.23.0] - 2026-12-24
+
+The close-pass history reaches back to 16 November 2026, once the one-off backfill has run.
+
+### Added
+
+- Close passes from 16 November 2026 onwards, worked out again with the orbit data SatTrack had collected by about a
+  day after each pass, by the same method as the daily check. Each is labelled "re-screened (backfill)", so it is
+  never mistaken for the daily check. Days before 18 December 2026 have only this later check: SatTrack kept no
+  predictions before then, and each of those days says so.
+- From 18 December 2026, the predictions SatTrack published at the time are restored to the history from its own
+  earlier files, still labelled as predictions, with the run and the time each one was published.
+- The backfill includes objects that have come down since, up to the day they came down, so no past pass is missed.
+- Each day file now says where a prediction came from and which check (daily or backfill) a re-screen was.
 
 ## [2.22.0] - 2026-12-23
 
@@ -913,6 +948,7 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-23: Pipeline: a satellite system's history counts only payloads whose GCAT orbit category is an Earth orbit, so the 1989 Galileo Jupiter probe (GCAT S20298, Earth escape) no longer counts as a Galileo launch in `history_yearly`; new error test `assert__fct__satellite_lifecycle__system_members_in_earth_orbit` (#237)
 - 2026-12-23: Decision record D-118 (Accepted: owner's picks): upcoming launches from Launch Library 2 (The Space Devs) as the third recorded exception, upcoming only, credited, one pipeline request per run on the free tier; `/events` gets a Coming up strip (fires D-112's fourth-kind trigger); CLAUDE.md records the exception (#234)
 - 2026-12-23: Close-pass error bench measures element sets run backwards (D-119, Accepted: owner approved): the table `pipeline/reference/prediction_error.csv` is now `m2-...`, method 1's forward cells unchanged plus backward cells `after_0_6` to `after_48_72` for sets dated after the moment, so re-screened passes (D-111) get a measured ±; the live forward screen's ± does not change (#235)
 - 2026-12-23: Browser tests walk duplicate tracker states once, same checks: Orbit history at 1366 px is one walk (shells labels, stop buttons, never an empty view, ISS in range) with a subtest per check, stop words now also in the five-year span; the laptop map-tools test zooms once per mode; the phone sheet's walk and the laptop on-screen checks run on the floating-controls load at the sizes they share; recorded test times updated (#233)

@@ -178,8 +178,9 @@ def pull(force=False, min_hours=None):
         force=force, min_hours=state.MIN_HOURS_BETWEEN_RUNS if min_hours is None else min_hours))
 
 
-def push(exit_code=0, log_file=None, dry_run=False):
-    return state.cmd_push(argparse.Namespace(pipeline_exit=exit_code, log_file=log_file, dry_run=dry_run))
+def push(exit_code=0, log_file=None, dry_run=False, keep_run_gate=False):
+    return state.cmd_push(argparse.Namespace(pipeline_exit=exit_code, log_file=log_file, dry_run=dry_run,
+                                             keep_run_gate=keep_run_gate))
 
 
 def run_pipeline(env, status="ok", run_id="run_2026-11-19T031752Z", live_ok=True, export=True, summary=True):
@@ -307,6 +308,19 @@ def test_push_ok_run_promotes_everything_and_moves_the_gate(env):
                              "github_run_id": None, "git_sha": None, "trigger": None}
     assert env.s3.json(state.APP_POINTER_KEY)["run_id"] == run_id
     assert env.s3.body("reports/health/health.html").decode().endswith(run_id)
+
+
+def test_a_backfill_push_promotes_and_publishes_but_leaves_the_run_gate(env):
+    """The close-pass backfill (D-111, close-pass-backfill.yml) never calls Space-Track: its push promotes the warehouse
+    and publishes the app data as usual, but the next scheduled run's 3-hour gate still counts from the last real run."""
+    pull()
+    run_id = run_pipeline(env, status="ok", run_id="backfill_2026-12-24T040000Z")
+    assert push(keep_run_gate=True) == 0
+    m = env.s3.json(state.MANIFEST_KEY)
+    assert m["live"]["run_id"] == run_id and m["last_run"]["promoted_live"] is True
+    assert m.get("last_promoted_at") == env.manifest.get("last_promoted_at")
+    assert m.get("last_ok_at") == env.manifest.get("last_ok_at")
+    assert env.s3.json(state.APP_POINTER_KEY)["run_id"] == run_id
 
 
 def test_push_warn_run_is_promoted_and_moves_the_gate(env):

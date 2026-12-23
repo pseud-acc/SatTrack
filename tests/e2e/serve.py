@@ -14,13 +14,15 @@ os.environ.pop("SATTRACK_S3_BUCKET", None)
 os.environ["SATTRACK_APP_DATA_DIR"] = os.environ.get("SATTRACK_E2E_DATA_DIR") or str(REPO_ROOT / "tests" / "app_data")
 os.chdir(REPO_ROOT)
 
-from _support import forecast_time, frozen_datetime, reference_time  # noqa: E402
+from _support import forecast_time, frozen_datetime, launches_time, reference_time  # noqa: E402
 
 import app.core.explore_forecasts as explore_forecasts  # noqa: E402
+import app.core.launches as launches  # noqa: E402
 import app.helper.helper__app_data as app_data_helper  # noqa: E402
 
 app_data_helper.datetime = frozen_datetime(reference_time())
 explore_forecasts.datetime = frozen_datetime(forecast_time())   # the forecast pages' own clock (D-077)
+launches.datetime = frozen_datetime(launches_time())   # the upcoming launches' own clock (D-118)
 
 if os.environ.get("SATTRACK_E2E_WORST_CASE"):
     # the worst case's Now card (tests/e2e/conftest.py worst_case_url): six-digit figures the 341-row sample can't give,
