@@ -564,6 +564,48 @@ def test_a_reload_that_drops_the_full_history_is_refused(shared, capsys):
     assert "satellite_lifecycle" in holder.snapshot["data"]["datasets"]
 
 
+ZIP_SAMPLE = APP_DATA_DIR / "satellite_lifecycle.csv.zip"
+
+
+def with_zip(zip_body):
+    entry = held(lifecycle_doc(lifecycle_records(2)))
+    if zip_body is not None:
+        entry["zip"] = {"body": zip_body, "sha256": hashlib.sha256(zip_body).hexdigest()}
+    return {"objects": held(OBJECTS_OK), "satellite_lifecycle": entry}
+
+
+def test_a_good_zipped_csv_passes():
+    assert data_reload.dataset_problems(with_zip(ZIP_SAMPLE.read_bytes())) == []
+
+
+def _zip(members):
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as zf:
+        for name, text in members.items():
+            zf.writestr(name, text)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("body, why", [
+    (b"not a zip", "satellite_lifecycle: zipped CSV unreadable (BadZipFile)"),
+    (_zip({"satellite_lifecycle.csv": "jcat\n"}), "satellite_lifecycle: zipped CSV lacks satellite_lifecycle_definitions.csv"),
+    (_zip({"satellite_lifecycle.csv": "jcat\nS25544\n", "satellite_lifecycle_definitions.csv": "column\n"}
+          ).replace(b"S25544", b"S25545"), "satellite_lifecycle: zipped CSV fails its CRC"),   # stored, then altered
+])
+def test_a_broken_zipped_csv_is_refused(body, why):
+    assert data_reload.dataset_problems(with_zip(body)) == [why]
+
+
+def test_a_reload_that_drops_the_zipped_csv_is_refused(shared, capsys):
+    source = FakeSource({"a": with_zip(ZIP_SAMPLE.read_bytes()), "b": with_zip(None)})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    source.now = "b"
+    assert reloader.check_now() == "refused"
+    assert "satellite_lifecycle: zipped CSV served now but missing from the new data" in capsys.readouterr().out
+
+
 def copy_sample_before_reentries(folder):
     """The sample as an export from before the re-entry datasets (D-064): the tests below publish reentry_summary as
     the new dataset. (The sample itself has held the re-entry datasets since D-075.)"""

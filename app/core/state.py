@@ -52,8 +52,9 @@ _app_data_lock = threading.Lock()
 _reloader = None   # app/core/data_reload.Reloader, set up with the first load
 
 # Browser datasets (docs/app-data-contract.md, D-010): each is published pre-compressed twice. The app keeps the
-# compressed bytes as they are and serves them (app/core/data_files.py).
-DATASET_ENCODINGS = {"br": ".json.br", "gzip": ".json.gz"}
+# compressed bytes as they are and serves them (app/core/data_files.py). A dataset may also come as a zipped CSV with its
+# definitions (satellite_lifecycle, "Full history"), kept and served the same way at /data/<name>.csv.zip.
+DATASET_ENCODINGS = {"br": ".json.br", "gzip": ".json.gz", "zip": ".csv.zip"}
 
 # The list view's columns from the objects dataset: what it shows, plus the element set it places objects with
 LIST_COLUMNS = list(dict.fromkeys(["satcat_id", "object_name", "object_id", "object_type", "operational_status",

@@ -110,8 +110,29 @@ def dataset_response(name, accept_encoding, if_none_match, version=None):
     return Response(body, status=200, mimetype="application/json", headers=headers)
 
 
+def download_response(name, if_none_match):
+    """The Response for a dataset's zipped CSV (/data/<name>.csv.zip: the same records with their definitions, built by
+    the pipeline), or None if the dataset has none. Sent as published, as an attachment, with an ETag."""
+    dataset = get_app_data()["data"].get("datasets", {}).get(name) or {}
+    source = dataset.get("zip")
+    if source is None:
+        return None
+    headers = {"ETag": f'"{source["sha256"]}"', "Cache-Control": "no-cache",
+               "Content-Disposition": f'attachment; filename="{name}.csv.zip"'}
+    if if_none_match and parse_etags(if_none_match).contains_weak(source["sha256"]):
+        return Response(status=304, headers=headers)
+    return Response(source["body"], status=200, mimetype="application/zip", headers=headers)
+
+
 def register_data_routes(server):
-    """Add GET /data/<name>.json to the Flask server behind the Dash app."""
+    """Add GET /data/<name>.json and GET /data/<name>.csv.zip to the Flask server behind the Dash app."""
+
+    @server.route("/data/<name>.csv.zip")
+    def serve_download(name):
+        response = download_response(name, request.headers.get("If-None-Match"))
+        if response is None:
+            abort(404)
+        return response
 
     @server.route("/data/<name>.json")
     def serve_dataset(name):

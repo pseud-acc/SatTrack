@@ -146,3 +146,9 @@ the 27 Nov 2026 GCAT files), then cut with the export's `check_envelope` and com
 spurious entries with no type), and Sputnik 1's body (S00002), Luna 2 (S00114, "Impacted Luna"), the ISS Zarya module
 (S25544) and Starlink 1465 (S45731, came down). Records unchanged; `run_id` "manual", `generated_at` set to that build
 time. GCAT data (CC BY 4.0) with CelesTrak's constellation and system names.
+
+`satellite_lifecycle.csv.zip` (23 Dec 2026): the same 419 records as `satellite_lifecycle.json.*`, written by the
+export's own `build_csv_zip` (CSV, definitions from the dbt docs blocks, README). `fleet_yearly.json.br`,
+`fleet_yearly.json.gz` (23 Dec 2026, the Fleets pages' summary): the whole dataset (33,225 records), built by the
+export's own `build_dataset` from the same local warehouse build (`run_id` "manual", `generated_at` that build time),
+so its counts cover the whole catalogue, not only the lifecycle sample's records.

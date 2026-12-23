@@ -94,6 +94,31 @@ analyses:
       CelesTrak's groups and GCAT (working status) and carries no Space-Track caution (no Space-Track field).
       Validated against app/contracts/groupings.schema.json; optional (left out, not fatal, if its mart is missing
       or a check fails).
+  - name: app__fleet_yearly
+    description: >-
+      The fleet_yearly dataset for the app (fleet_yearly.json.br / .gz; docs/app-data-contract.md, decisions D-010 and
+      D-086): the small summary the Fleets pages read instead of the Full history file. One record per fleet_kind,
+      fleet_name and year: payloads that entered orbit and came down that year, and those in Earth orbit and working
+      on 31 December, by the counting rules of app__history_yearly. Fleets: CelesTrak constellations, satellite
+      systems, and every operator group both by GCAT's current owner (current_operator_group_name, the basis the
+      Fleets pages count by) and by its owner at launch (operator_group_name), side by side. Payloads only; years with
+      all counts 0 left out. The envelope cites GCAT and credits CelesTrak's names; no Space-Track field, so no
+      caution. Validated against app/contracts/fleet_yearly.schema.json; optional.
+    columns:
+      - name: fleet_kind
+        description: '{{ doc("col__fleet_kind") }}'
+      - name: fleet_name
+        description: '{{ doc("col__fleet_name") }}'
+      - name: year
+        description: '{{ doc("col__fleet_year") }}'
+      - name: entered_orbit
+        description: '{{ doc("col__fleet_entered_orbit") }}'
+      - name: came_down
+        description: '{{ doc("col__fleet_came_down") }}'
+      - name: in_orbit_end_of_year
+        description: '{{ doc("col__fleet_in_orbit_end_of_year") }}'
+      - name: working_end_of_year
+        description: '{{ doc("col__fleet_working_end_of_year") }}'
   - name: app__history_summary
     description: >-
       The history_summary dataset for the app (history_summary.json.br / .gz; docs/app-data-contract.md, decisions

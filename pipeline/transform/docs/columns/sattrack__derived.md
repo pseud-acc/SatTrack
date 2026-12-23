@@ -648,6 +648,48 @@ What a history_yearly record counts, from GCAT's broad type `Type`: `payload` (i
 Source: SatTrack-derived: see `app__history_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
 {% enddocs %}
 
+{% docs col__fleet_kind %}
+What a fleet_yearly record's fleet is: `constellation` (a CelesTrak constellation carried back through its GCAT programme, D-086), `satellite_system`, `current_operator` (operator group of GCAT currentcat `Owner`) or `launch_operator` (of satcat `Owner`, the owner at launch). E.g. `current_operator` SpaceX.
+
+Source: SatTrack-derived: see `app__fleet_yearly`, `fct__satellite_lifecycle`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/, GCAT https://planet4589.org/space/gcat/ (Batch 25).
+{% enddocs %}
+
+{% docs col__fleet_name %}
+The constellation, satellite system or operator group a fleet_yearly record counts, under the lifecycle mart's own name (`satellite_program_display_name`, `lifecycle_satellite_system_name`, `current_operator_group_name` or `operator_group_name`). E.g. "Starlink", "GPS", "SpaceX".
+
+Source: SatTrack-derived: see `app__fleet_yearly`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 25).
+{% enddocs %}
+
+{% docs col__fleet_year %}
+The calendar year (UTC) a fleet_yearly record counts: payloads enter orbit in their GCAT launch year (`LDate`) and come down in their descent year (`DDate`). E.g. 2025 for Starlink's 3,169 launches that year (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__fleet_yearly`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 25).
+{% enddocs %}
+
+{% docs col__fleet_entered_orbit %}
+Payloads of the fleet launched in the year, by GCAT launch date (satcat `LDate`). E.g. 3,169 Starlink payloads in 2025; 3,175 for SpaceX as current operator (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__fleet_yearly`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 25).
+{% enddocs %}
+
+{% docs col__fleet_came_down %}
+Payloads of the fleet that came down to Earth in the year (`orbit_end_kind` came_down_to_earth, by GCAT currentcat `DDate`). E.g. 673 Starlink payloads in 2025 (GCAT, 27 Nov 2026).
+
+Source: SatTrack-derived: see `app__fleet_yearly`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 25).
+{% enddocs %}
+
+{% docs col__fleet_in_orbit_end_of_year %}
+Payloads of the fleet in Earth orbit on 31 December: launched by then and not yet come down, or in Earth orbit now (`flag_earth_orbit`); lost payloads count in no past year. E.g. 9,395 Starlink payloads at the end of 2025; 34 GPS at the end of 1995.
+
+Source: SatTrack-derived: see `app__fleet_yearly`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 25).
+{% enddocs %}
+
+{% docs col__fleet_working_end_of_year %}
+Of the fleet's payloads in Earth orbit on 31 December, those GCAT says were still operating (psatcat `TOp` '*', or end of operations in a later year). E.g. 9,047 Starlink at the end of 2025; 24 GPS at the end of 1995.
+
+Source: SatTrack-derived: see `app__fleet_yearly`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 25).
+{% enddocs %}
+
 {% docs col__history_year %}
 The calendar year (UTC) a history_yearly record counts. An object enters orbit in its GCAT launch year, or for debris and components at the later of launch and separation (`SDate`): Fengyun 1C debris (parent launched 1999) enters in 2007.
 

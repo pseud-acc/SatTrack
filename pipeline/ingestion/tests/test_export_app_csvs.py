@@ -277,7 +277,8 @@ def lifecycle_row(jcat, sat_type_class="P", launch=datetime(2020, 1, 29), end="i
     return row
 
 
-LIFECYCLE = [lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family")]
+LIFECYCLE = [lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family",
+                           current_operator_group_name="NASA JSC")]
 
 
 def add_lifecycle_mart(con, lifecycle: list[dict]) -> None:
@@ -439,9 +440,12 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           # the ISS's year (1998): in orbit and entered, each for all
                                                           # and for payloads; its launch for all, site, country, brand
                                                           "history_yearly.json.br": 6, "history_yearly.json.gz": 6,
-                                                          # one record per lifecycle mart row
+                                                          # one record per lifecycle mart row, and as a CSV
                                                           "satellite_lifecycle.json.br": 1,
-                                                          "satellite_lifecycle.json.gz": 1}
+                                                          "satellite_lifecycle.json.gz": 1,
+                                                          "satellite_lifecycle.csv.zip": 1,
+                                                          # the ISS under its current operator, 1998
+                                                          "fleet_yearly.json.br": 1, "fleet_yearly.json.gz": 1}
 
 
 def test_scope(run_export):
@@ -522,7 +526,8 @@ def test_analyses_follow_the_export_rules():
     assert set(export_app_csvs.load_analyses()) == {"satcat_tle.csv", "last_data_update.csv", "objects",
                                                     "object_detail", "reentries_recent", "reentry_summary",
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
-                                                    "history_summary", "history_yearly", "satellite_lifecycle"}
+                                                    "history_summary", "history_yearly", "satellite_lifecycle",
+                                                    "fleet_yearly"}
 
 
 def read_dataset(files, name="objects"):
@@ -689,7 +694,7 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
                                   "reentry_launch_cohorts", "reentry_predictions", "groupings", "history_summary",
-                                  "history_yearly", "satellite_lifecycle"])
+                                  "history_yearly", "satellite_lifecycle", "fleet_yearly"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
     same names (the marts' own)."""
@@ -874,7 +879,8 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "reentry_predictions.json.br", "reentry_predictions.json.gz",   # the tracking unit's
                           "groupings.json.br", "groupings.json.gz",
                           "history_yearly.json.br", "history_yearly.json.gz",   # reads no re-entry mart
-                          "satellite_lifecycle.json.br", "satellite_lifecycle.json.gz"}   # nor this
+                          "satellite_lifecycle.json.br", "satellite_lifecycle.json.gz", "satellite_lifecycle.csv.zip",
+                          "fleet_yearly.json.br", "fleet_yearly.json.gz"}   # nor these
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
         (name, "marts not built yet") for name in ["history_summary", *sorted(REENTRY_DATASETS)]]
@@ -900,7 +906,7 @@ def test_a_core_dataset_is_never_optional():
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
         *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly",
-        "satellite_lifecycle"}
+        "satellite_lifecycle", "fleet_yearly"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -1346,7 +1352,8 @@ def test_without_the_lifecycle_mart_only_the_history_datasets_are_left_out(run_e
     assert "history_summary.json.br" not in files and {"objects.json.br", "reentry_summary.json.br"} <= set(files)
     assert "history_yearly.json.br" not in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
-    assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_summary", "marts not built yet"),
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("fleet_yearly", "marts not built yet"),
+                                                               ("history_summary", "marts not built yet"),
                                                                ("history_yearly", "marts not built yet"),
                                                                ("satellite_lifecycle", "marts not built yet")]
     assert "history_summary left out (marts not built yet)" in capsys.readouterr().err
@@ -1354,11 +1361,11 @@ def test_without_the_lifecycle_mart_only_the_history_datasets_are_left_out(run_e
 
 def test_an_end_kind_the_contract_does_not_know_leaves_only_the_datasets_that_carry_it_out(run_export):
     """orbit_end_kind is the mart's four values; a fifth breaks history_summary's and satellite_lifecycle's contracts,
-    so those two alone are left out (history_yearly carries no end kind and is published)."""
+    so those two alone are left out (history_yearly and fleet_yearly carry no end kind and are published)."""
     files = run_export(*ISS, reentries=[reentry_row("S70001")],
-                       lifecycle=[lifecycle_row("S00114", end="exploded", earth=0)])
+                       lifecycle=[lifecycle_row("S00114", end="exploded", earth=0, current_operator_group_name="OKB-1")])
     assert "history_summary.json.gz" not in files and "satellite_lifecycle.json.gz" not in files
-    assert {"objects.json.gz", "history_yearly.json.gz"} <= set(files)
+    assert {"objects.json.gz", "history_yearly.json.gz", "fleet_yearly.json.gz"} <= set(files)
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_summary", "failed its checks"),
                                                                ("satellite_lifecycle", "failed its checks")]
@@ -1621,3 +1628,150 @@ def test_full_history_contract_lists_the_key_first():
     SERVED_ONLY), so jcat must stay each record's first field."""
     schema = json.loads((export_app_csvs.CONTRACTS_DIR / "satellite_lifecycle.schema.json").read_text(encoding="utf-8"))
     assert schema["$defs"]["record"]["required"][0] == schema["properties"]["key"]["const"] == "jcat"
+
+
+def test_full_history_brotli_takes_the_faster_quality():
+    """The owner, 23 Dec 2026: quality 9 (about 4 s, 1.81 MB) for this large file, not 11 (about 67 s, 1.64 MB)."""
+    assert export_app_csvs.DATASETS["satellite_lifecycle"]["brotli_quality"] == 9
+    assert all("brotli_quality" not in spec for name, spec in export_app_csvs.DATASETS.items()
+               if name != "satellite_lifecycle")
+
+
+# ---- satellite_lifecycle.csv.zip: the same records as a CSV, with their definitions (the owner, 23 Dec 2026) --------
+
+def test_full_history_zip_holds_the_same_records_as_csv_with_definitions(run_export):
+    import zipfile
+    files = run_export(*ISS, lifecycle=[UNNUMBERED, STARLINK, LUNA_2])
+    doc, _ = lifecycle_records(files)
+    with zipfile.ZipFile(files["satellite_lifecycle.csv.zip"]) as zf:
+        assert sorted(zf.namelist()) == ["README.txt", "satellite_lifecycle.csv", "satellite_lifecycle_definitions.csv"]
+        rows = list(csv.reader(zf.read("satellite_lifecycle.csv").decode("utf-8").splitlines()))
+        definitions = list(csv.DictReader(zf.read("satellite_lifecycle_definitions.csv").decode("utf-8").splitlines()))
+        readme = zf.read("README.txt").decode("utf-8")
+    fields = list(doc["records"][0])
+    assert rows[0] == fields and len(rows) == 1 + doc["count"]          # same columns, same rows
+    for row, record in zip(rows[1:], doc["records"]):
+        expected = ["" if v is None else "; ".join(v) if isinstance(v, list) else str(v) for v in record.values()]
+        assert row == expected
+    starlink = dict(zip(fields, rows[2]))
+    assert starlink["jcat"] == "S45731" and starlink["ownership_class_labels"] == "Business (commercial)"
+    assert starlink["descent_date"] == "2026-03-02T14:07:00" and dict(zip(fields, rows[3]))["satcat_id"] == ""
+    # one definition per column, from the dbt docs blocks, each with its source
+    assert [d["column"] for d in definitions] == fields
+    assert all(d["definition"] and d["source"] for d in definitions)
+    orbit_end = next(d for d in definitions if d["column"] == "orbit_end_kind")
+    assert "came_down_to_earth" in orbit_end["definition"] and "{%" not in orbit_end["definition"]
+    assert "3 records" in readme and "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in readme
+    listed = {f["file"]: f for f in json.loads(files["manifest.json"].read_text(encoding="utf-8"))["files"]}
+    assert listed["satellite_lifecycle.csv.zip"]["dataset"] == "satellite_lifecycle"
+    assert listed["satellite_lifecycle.csv.zip"]["rows"] == 3
+
+
+def test_every_full_history_column_has_a_docs_block():
+    """The zip's definitions file needs a dbt docs block for every column the analysis selects."""
+    import re
+    sql = (PIPELINE / "transform" / "analyses" / "app_export" / "app__satellite_lifecycle.sql").read_text(encoding="utf-8")
+    selected = re.findall(r"\bas ([a-z_]+)\s*$", sql[sql.index("cte_final as ("):], flags=re.M)
+    assert [c for c, _, _ in export_app_csvs.column_definitions("satellite_lifecycle")] == selected
+
+
+# ---- fleet_yearly: yearly payload counts per fleet, by current and launch operator (the owner, 23 Dec 2026) --------
+
+# Payloads written out: two Starlinks launched 2020 (one came down in 2024), a GPS satellite launched 1978 that
+# changed hands (launched by the US Air Force, now under the Space Force) and stopped working in 1980, a rocket stage
+# (never counted: payloads only) and a lost payload (in no past year).
+FLEET = [
+    lifecycle_row("S45000", launch=datetime(2020, 1, 7), name="Starlink", name_source="celestrak_program_majority",
+                  operator="SpaceX", current_operator_group_name="SpaceX"),
+    lifecycle_row("S45001", launch=datetime(2020, 1, 7), name="Starlink", name_source="celestrak_program_majority",
+                  operator="SpaceX", current_operator_group_name="SpaceX", end="came_down_to_earth", earth=0,
+                  descent=datetime(2024, 5, 1), op_end=datetime(2024, 4, 1)),
+    lifecycle_row("S10684", launch=datetime(1978, 2, 22), system="GPS", name="Navstar", name_source="gcat_family",
+                  operator="US Air Force", current_operator_group_name="US Space Force", op_end=datetime(1980, 6, 1)),
+    lifecycle_row("S10685", sat_type_class="R", launch=datetime(1978, 2, 22), operator="US Air Force",
+                  current_operator_group_name="US Space Force"),
+    lifecycle_row("S20000", launch=datetime(1990, 1, 1), end="lost", earth=0, operator="Lost Co",
+                  current_operator_group_name="Lost Co"),
+]
+
+
+def fleet(files):
+    doc = read_dataset(files, "fleet_yearly")
+    return doc, {(r["fleet_kind"], r["fleet_name"], r["year"]): r for r in doc["records"]}
+
+
+def independent_fleet_counts(records):
+    """The fleet counts worked out again from the Full history records with plain Python: payloads only; entered in
+    the launch year; came down in the descent year; in orbit on 31 December from launch until the year before descent,
+    or to now when in Earth orbit; working while the end of operations is in a later year or GCAT says operating."""
+    last = max(int(r["gcat_launch_date"][:4]) for r in records if r["gcat_launch_date"] and r["sat_type_class"] == "P")
+    out = {}
+    for r in records:
+        if r["sat_type_class"] != "P" or not r["gcat_launch_date"]:
+            continue
+        launch = int(r["gcat_launch_date"][:4])
+        down = int(r["descent_date"][:4]) if r["orbit_end_kind"] == "came_down_to_earth" else None
+        now = r["orbit_end_kind"] == "in_orbit" and r["flag_earth_orbit"] == 1
+        fleets = [("constellation", r["satellite_program_display_name"]
+                   if r["satellite_program_display_name_source"] in ("celestrak_program_majority",
+                                                                     "celestrak_family_majority") else None),
+                  ("satellite_system", r["lifecycle_satellite_system_name"]),
+                  ("current_operator", r["current_operator_group_name"]), ("launch_operator", r["operator_group_name"])]
+        for kind, name in fleets:
+            if name is None:
+                continue
+            def bump(year, field):
+                rec = out.setdefault((kind, name, year), dict.fromkeys(
+                    ("entered_orbit", "came_down", "in_orbit_end_of_year", "working_end_of_year"), 0))
+                rec[field] += 1
+            bump(launch, "entered_orbit")
+            if down is not None:
+                bump(down, "came_down")
+            for year in range(launch, last + 1):
+                if (down is not None and year < down) or (down is None and now):
+                    bump(year, "in_orbit_end_of_year")
+                    end = r["end_operation_date"]
+                    if r["flag_still_operating"] == 1 or (end and int(end[:4]) > year):
+                        bump(year, "working_end_of_year")
+    return out
+
+
+def test_fleet_counts_equal_the_full_historys_counted_independently(run_export):
+    files = run_export(*ISS, lifecycle=FLEET)
+    doc, by_key = fleet(files)
+    full = read_dataset(files, "satellite_lifecycle")["records"]
+    expected = independent_fleet_counts(full)
+    got = {k: {f: v for f, v in r.items() if f not in ("fleet_kind", "fleet_name", "year")} for k, r in by_key.items()}
+    assert got == expected and doc["count"] == len(expected)
+
+
+def test_fleet_counts_by_current_and_launch_operator_side_by_side(run_export):
+    files = run_export(*ISS, lifecycle=FLEET)
+    _, f = fleet(files)
+    assert f[("current_operator", "US Space Force", 1978)]["entered_orbit"] == 1     # the GPS satellite, not its stage
+    assert f[("launch_operator", "US Air Force", 1978)]["entered_orbit"] == 1
+    assert ("current_operator", "US Air Force", 1978) not in f
+    assert f[("satellite_system", "GPS", 1979)] == {"fleet_kind": "satellite_system", "fleet_name": "GPS", "year": 1979,
+                                                    "entered_orbit": 0, "came_down": 0, "in_orbit_end_of_year": 1,
+                                                    "working_end_of_year": 1}
+    assert f[("satellite_system", "GPS", 1980)]["working_end_of_year"] == 0         # stopped working in 1980
+    # years in orbit run to the latest launch year (2020 here; the current year on real data)
+    assert f[("constellation", "Starlink", 2020)]["in_orbit_end_of_year"] == 2
+    assert f[("constellation", "Starlink", 2024)]["came_down"] == 1
+    assert ("constellation", "Navstar", 1978) not in f                              # GCAT's own family: not CelesTrak's
+    assert not any(k[1] == "Lost Co" and k[2] > 1990 for k in f)                    # lost: in no past year
+    assert ("current_operator", "Lost Co", 1990) in f                               # but it entered orbit in 1990
+
+
+def test_fleet_yearly_envelope_and_floor(run_export):
+    files = run_export(*ISS, lifecycle=FLEET)
+    doc, _ = fleet(files)
+    assert {k: doc[k] for k in ("dataset", "schema", "key", "run_id", "caution")} == {
+        "dataset": "fleet_yearly", "schema": 1, "key": ["fleet_kind", "fleet_name", "year"], "run_id": ENRICH_RUN,
+        "caution": None}
+    assert doc["attribution"] == export_app_csvs.HISTORY_ATTRIBUTION
+
+
+def test_the_fleet_yearly_floor_is_set():
+    """About 33,000 records on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break."""
+    assert export_app_csvs.DATASETS["fleet_yearly"]["min_records"] == 1_000

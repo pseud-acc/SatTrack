@@ -40,6 +40,7 @@ import sys
 import tempfile
 import threading
 import time
+import zipfile
 import zlib
 from pathlib import Path
 from typing import NamedTuple
@@ -333,7 +334,25 @@ def dataset_problems(datasets):
         elif doc.get("count") != found:
             problems.append(f"{name}: count {doc.get('count')} but {found} records")
         del doc
+        if "zip" in datasets[name]:
+            problems += zip_problems(name, datasets[name]["zip"]["body"])
     return problems
+
+
+def zip_problems(name, body):
+    """A dataset's zipped CSV must open, hold <name>.csv and <name>_definitions.csv, and pass every member's CRC
+    (read a block at a time, never whole)."""
+    import io
+    try:
+        with zipfile.ZipFile(io.BytesIO(body)) as zf:
+            missing = {f"{name}.csv", f"{name}_definitions.csv"} - set(zf.namelist())
+            if missing:
+                return [f"{name}: zipped CSV lacks {', '.join(sorted(missing))}"]
+            if zf.testzip() is not None:
+                return [f"{name}: zipped CSV fails its CRC"]
+    except Exception as exc:   # noqa: BLE001 - reported by type
+        return [f"{name}: zipped CSV unreadable ({type(exc).__name__})"]
+    return []
 
 
 # ---- shared state (one folder per data source, shared by the dyno's workers) -------------------------------------
@@ -402,12 +421,15 @@ class SharedState:
 
 def build_checked(source, origin, build, serving=None):
     """Read and build the data `origin` names, refusing it if a dataset breaks its contract or one the app serves now
-    (`serving`: the current snapshot's dataset names) is missing."""
+    (`serving`: the current snapshot's datasets), or its zipped CSV, is missing."""
     satcat, metadata, datasets = source.read(origin)
     problems = dataset_problems(datasets)
     if serving is not None:
         problems += [f"{name}: served now but missing from the new data"
                      for name in sorted(set(serving) - set(datasets) - BUILT_BY_APP)]
+        problems += [f"{name}: zipped CSV served now but missing from the new data"
+                     for name in sorted(set(serving) & set(datasets))
+                     if isinstance(serving, dict) and "zip" in (serving[name] or {}) and "zip" not in datasets[name]]
     if problems:
         raise InvalidData("; ".join(problems))
     return build((satcat, metadata, datasets), source, origin)

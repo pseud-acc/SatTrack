@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/fleet_yearly.schema.json",
+  "title": "SatTrack fleet_yearly dataset",
+  "description": "Yearly payload counts per fleet for the Fleets pages: CelesTrak constellations, satellite systems and every operator group, by GCAT's current owner and by its owner at launch side by side; payloads that entered orbit and came down each year, and those in Earth orbit and working on 31 December, from the lifecycle mart fct__satellite_lifecycle (docs/app-data-contract.md, decisions D-010 and D-086). A year with all four counts 0 has no record. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Source: GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation and system names: CelesTrak (Dr T.S. Kelso).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "fleet_yearly"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the lifecycle mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": [
+        "fleet_kind",
+        "fleet_name",
+        "year"
+      ],
+      "description": "The fields that identify a record, taken together."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation and CelesTrak's credit for the constellation and system names."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field is carried, so there is no Space-Track caution."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fleet_kind",
+        "fleet_name",
+        "year",
+        "entered_orbit",
+        "came_down",
+        "in_orbit_end_of_year",
+        "working_end_of_year"
+      ],
+      "properties": {
+        "fleet_kind": {
+          "type": "string",
+          "enum": [
+            "constellation",
+            "satellite_system",
+            "current_operator",
+            "launch_operator"
+          ],
+          "description": "What the fleet is: a CelesTrak constellation, a satellite system, an operator group by GCAT's current owner (current_operator_group_name) or by its owner at launch (operator_group_name)."
+        },
+        "fleet_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The constellation, system or operator group, e.g. Starlink, GPS, SpaceX."
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 1957,
+          "description": "Calendar year."
+        },
+        "entered_orbit": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Payloads of the fleet launched that year (GCAT launch date)."
+        },
+        "came_down": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Payloads of the fleet that came down to Earth that year (GCAT descent date)."
+        },
+        "in_orbit_end_of_year": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Payloads of the fleet in Earth orbit on 31 December (history_yearly's rule)."
+        },
+        "working_end_of_year": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of those, payloads GCAT says were still operating on 31 December."
+        }
+      }
+    }
+  }
+}

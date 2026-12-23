@@ -190,6 +190,38 @@ def test_the_full_history_sample_follows_the_contract_and_is_served(client):
     assert json.loads(plain.data) == d
 
 
+def test_the_full_history_csv_zip_is_served_as_an_attachment(client):
+    """satellite_lifecycle.csv.zip (the owner, 23 Dec 2026): the same records as the JSON sample, as a CSV with one
+    definition per column, sent exactly as published, as a download, with an ETag for revalidation."""
+    import csv as csv_module
+    import io
+    import zipfile
+    body = (APP_DATA_DIR / "satellite_lifecycle.csv.zip").read_bytes()
+    r = client.get("/data/satellite_lifecycle.csv.zip")
+    assert r.status_code == 200 and r.data == body and r.headers["Content-Type"] == "application/zip"
+    assert r.headers["Content-Disposition"] == 'attachment; filename="satellite_lifecycle.csv.zip"'
+    again = client.get("/data/satellite_lifecycle.csv.zip", headers={"If-None-Match": r.headers["ETag"]})
+    assert again.status_code == 304
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "satellite_lifecycle.json.gz").read_bytes()))
+    with zipfile.ZipFile(io.BytesIO(r.data)) as zf:
+        rows = list(csv_module.reader(io.StringIO(zf.read("satellite_lifecycle.csv").decode("utf-8"))))
+        definitions = list(csv_module.DictReader(io.StringIO(zf.read("satellite_lifecycle_definitions.csv").decode())))
+    assert rows[0] == list(doc["records"][0]) and [r[0] for r in rows[1:]] == [r["jcat"] for r in doc["records"]]
+    assert [d["column"] for d in definitions] == rows[0]
+    assert client.get("/data/objects.csv.zip").status_code == 404          # only datasets the pipeline zips
+
+
+def test_the_fleet_yearly_sample_follows_the_contract_and_is_served(client):
+    import jsonschema
+    d = json.loads(gzip.decompress((APP_DATA_DIR / "fleet_yearly.json.gz").read_bytes()))
+    schema = json.loads((REPO_ROOT / "app" / "contracts" / "fleet_yearly.schema.json").read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(d)
+    assert {r["fleet_kind"] for r in d["records"]} == {"constellation", "satellite_system", "current_operator",
+                                                      "launch_operator"}
+    r = client.get("/data/fleet_yearly.json", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and json.loads(gzip.decompress(r.data)) == d
+
+
 def test_uncompressed_is_sent_in_chunks_not_decompressed_whole(monkeypatch):
     """The uncompressed copy of a large dataset is decompressed as it is sent, a chunk at a time."""
     from app.core import data_files
