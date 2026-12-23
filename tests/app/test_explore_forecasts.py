@@ -184,7 +184,8 @@ def test_no_bar_chart_and_no_dead_buttons_on_the_forecast_pages(client, soon):
                 # opened in a new tab
                 assert 'target="_blank"' in tag and "noopener" in tag, tag
                 continue
-            assert re.fullmatch(r"/explore|/events/reentries(/soon(/\d+)?|/history)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
+            # /events: the crumbs' Events link (D-115)
+            assert re.fullmatch(r"/explore|/events|/events/reentries(/soon(/\d+)?|/history)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
 
 
 def test_an_objects_page_gives_its_latest_forecast_and_every_message(client, latest):
@@ -230,9 +231,10 @@ def test_history_is_the_re_entered_objects_page_under_the_events_tabs(client):
     months (the sample's dataset), newest first, with GCAT's place where it has one."""
     from tests.app.test_explore_reentries import records
     html = fragment(client, "history")
-    tabs = re.findall(r'<a href="([^"]+)"( class="x-fx-on" aria-current="page")?>([^<]+)</a>', html.split("</nav>")[0])
+    tabs = re.findall(r'<a href="([^"]+)"( class="x-fx-on" aria-current="page")?>([^<]+)</a>', html.split("</nav>")[0].split("<nav", 1)[1])
     assert [(href, label, bool(on)) for href, on, label in tabs] == [
         ("/events/reentries/soon", "Coming down soon", False), ("/events/reentries/history", "Re-entered objects", True)]
+    assert '<a href="/events">Events</a> <span>/</span> Re-entries' in html   # the crumbs open the Events page (D-115)
     assert 'id="x-fx-to-numbers" href="/events/reentries"' in html or 'class="x-fx-numlink" id="fx-to-numbers" href="/events/reentries"' in html
     body = html.split("</nav>", 1)[1]
     assert body.index("Re-entered objects</h1>") < body.index("x-rx-evlede") < body.index('id="rx-about"') < body.index('id="rx-ev2"')

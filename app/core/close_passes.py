@@ -80,7 +80,7 @@ def page(doc, topo=None):
     # classes; app/helper/helper__app_data.py), with the code from before D-067 read as its new one
     orbits = json.dumps({"names": ORBIT_NAMES, "old": OLD_ORBIT_CODES}, separators=(",", ":")).replace("</", "<\\/")
     return ('<div class="x-frame"><div class="x-page x-cp-page">'
-            '<div class="x-crumbs">Events <span>/</span> Close passes</div>'
+            '<div class="x-crumbs"><a href="/events">Events</a> <span>/</span> Close passes</div>'
             '<h1 class="x-ptitle">Close passes</h1>'
             f'<p class="x-plede x-cp-lede">{n:,} passes within {esc(thr_txt)} in the {hours:g} hour{"" if hours == 1 else "s"} from '
             f"{esc(_when(doc['window_start']))}. Screening of public element sets, not collision predictions.</p>"

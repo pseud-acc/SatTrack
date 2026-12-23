@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.18.0] - 2026-12-22
+## [2.18.0] - 2026-12-23
 
 Launches Over time gets a second view, By rocket: the life of every rocket that has made the most launches in a year,
 with every other rocket in one row (the owner's pick B of 22 Dec 2026). Numbered 2.18.0 because 2.17.0 is taken by
@@ -80,7 +80,35 @@ an open pipeline pull request; it takes the next free number when it merges.
 
 - Explore's shared hover card now also opens when a year or bar that has one is reached with the keyboard.
 
-## [2.16.0] - 2026-12-22
+## [2.17.0] - 2026-12-23
+
+Rockets are grouped into their families, using the families of Jonathan McDowell's GCAT (D-116). A rocket whose name
+starts with its GCAT family's name now counts as that family, so the Thor Agena, Thor Delta and Thorad Agena count as
+Thor, and the Atlas Agena and Atlas Centaur as Atlas. Thor now shows as the leading rocket of the 1960s, with 264
+launches. Shows on the site after the next scheduled data update.
+
+### Changed
+
+- Launches history "by rocket" and the Launch vehicle filter: 138 rockets become 113. Thor gains 9 versions, Atlas 10,
+  Mu 5 (Mu-3S-II and others), R-36 2 (R-36O), and N-1 11A52, Vulcan Centaur and Astra Rocket become N-1, Vulcan and
+  Astra. Rockets known by their own names stay as they were: Delta, Soyuz, Vostok, Voskhod, Molniya, Chang Zheng and
+  Falcon.
+
+## [2.16.1] - 2026-12-23
+
+On the Events page, Re-entries now opens the re-entry events, not a page that said it was part of Explore.
+
+### Fixed
+
+- The Events page's Re-entries card: its button now reads "See what's coming down" and, like its big figure, opens
+  Coming down soon. "Objects have come back down since 1957" opens Re-entered objects; "came down in 2025" still opens
+  Re-entries in numbers.
+- Re-entries in numbers (/events/reentries) is an Events page: its breadcrumb reads "Events / Re-entries in numbers"
+  and the top bar lights Events there, not Explore. It is still listed in the Explore menu.
+- On every Events page (the re-entry pages, a forecast's own page, Close passes, Orbit changes) the breadcrumb's
+  "Events" now opens the Events page. Explore pages keep "Explore".
+
+## [2.16.0] - 2026-12-23
 
 Countries, Missions and Launches each get an Over time tab: how ownership, purpose and launch sites have changed every
 year since 1957 (D-109).
@@ -115,6 +143,20 @@ year since 1957 (D-109).
   leaves the Launched key). A group's band and small chart stay, as its real history.
 - Two more chart colours, royal blue and sand, for a view that names eight groups. Both stand out on the dark panels and
   stay distinct from the other chart colours for people with colour-blindness.
+
+## [2.15.1] - 2026-12-22
+
+On a phone, the Explore cards for satellite systems and constellations no longer cut off their text.
+
+### Fixed
+
+- Satellite systems: on a narrow phone the orbit lines ran past the card's edge ("6 geosynchronou"), and so could a
+  long owner's name. An orbit line now wraps between its words when it can't fit on one line, its coloured dot beside
+  the first line; below a 386px-wide page the picture becomes a band across the top of the card and the facts take
+  the card's full width; between 701px and 820px two cards share a row instead of three. A hyphenated name such as
+  Sentinel-3 is never broken at its hyphen. Laptop widths look as before.
+- Constellations: at 340px wide and below the smaller cards are one to a row, the picture beside the text, so a long
+  operator's name can't run past a card's edge.
 
 ## [2.15.0] - 2026-12-22
 

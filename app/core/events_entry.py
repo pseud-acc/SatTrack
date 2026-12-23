@@ -61,14 +61,17 @@ def reentries_card(data, at):
     totals = data.get("reentry_totals")
     if totals:
         small.append({"icon": "down", "figure": _n(totals["total"]),
-                      "words": f"objects have come back down since {totals['first_year']}", "href": "/events/reentries"})
+                      "words": f"objects have come back down since {totals['first_year']}",
+                      "href": "/events/reentries/history"})   # Re-entered objects (owner, 22 Dec 2026)
         year = at.year - 1   # the last full year
         if totals["by_year"].get(year):
             small.append({"icon": "calendar", "figure": _n(totals["by_year"][year]), "words": f"came down in {year}",
                           "href": "/events/reentries"})
     return {"key": "reentries", "tense": "Re-entries", "art": "reentry", "figure": _n(len(soon)),
             "label": _plural(len(soon), "object", "objects") + " forecast to come down soon", "say": say,
-            "small": small, "go": "See re-entries", "href": "/events/reentries",
+            # the figure and the button open the dated records, Coming down soon, not the aggregate numbers page
+            # (owner, 22 Dec 2026: "its odd that clicking on reentries take you to explore"; D-115)
+            "small": small, "go": "See what's coming down", "href": "/events/reentries/soon",
             "sources": ["Space-Track"] + (["GCAT"] if totals else [])}
 
 
