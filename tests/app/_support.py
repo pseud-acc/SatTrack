@@ -5,7 +5,7 @@ Expected results here are computed from the sample with plain pandas and the sgp
 app's own helpers, so a test compares the app against an independent statement of what it should do.
 """
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -76,6 +76,16 @@ def forecast_time():
     import gzip
     doc = json.loads(gzip.decompress((APP_DATA_DIR / "reentry_predictions.json.gz").read_bytes()))
     return datetime.fromisoformat(doc["generated_at"][:19])
+
+
+def launches_time():
+    """Twenty minutes after the sample's upcoming launches were fetched (launches_upcoming's fetched_at, UTC): the
+    Events page's Coming up strip and Events > Upcoming launches work out what is still to come, and whether the list is
+    too old to show, from their own clock (app.core.launches), frozen here. The sample is Launch Library 2's list of
+    23 Dec 2026, 17:33 UTC."""
+    import gzip
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "launches_upcoming.json.gz").read_bytes()))
+    return datetime.fromisoformat(doc["records"][0]["fetched_at"]) + timedelta(minutes=20)
 
 
 def frozen_datetime(moment):

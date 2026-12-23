@@ -288,3 +288,62 @@
 /* where side-by-side cards are narrowest (1000 to 1099 px) a long next-down name wraps under its words, so the stacked
    row needs two word lines: every row there is 80 px, everywhere else side by side 62 px (stacked rows size to content) */
 @media (min-width: 1000px) and (max-width: 1099px) { .st-fp-stories { --st-fp-row-h: 80px; } }
+
+/* ---- Upcoming launches (D-118; owner's picks layout=B, horizon=30+later, payload=show, 23 Dec 2026) ----
+   The Coming up strip on /events: full width above the three cards (so their row stays at three), the pill, the 30-day
+   figure, the next four launches side by side (two by two under 1000 px, one column under 560 px) and the button.
+   Every text cell may wrap: names are LL2's own and can be long ("Soyuz 2.1b/Fregat", "Kosmos (EKS 7/Tundra 7?)"). */
+.st-fp-tense-launch { --st-fp-t: var(--st-accent-hi); }
+.st-fp-tic-launch { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2c3 2.5 4 6 4 10l-1.5 4h-5L8 12c0-4 1-7.5 4-10z'/%3E%3Ccircle cx='12' cy='9' r='1.6'/%3E%3Cpath d='M8.5 14L6 17v3l3.5-2M15.5 14L18 17v3l-3.5-2M12 18v4'/%3E%3C/svg%3E"); }
+.st-ev-lstrip { display: grid; gap: var(--st-3); padding: var(--st-4); min-width: 0; background: var(--st-panel);
+  border: 1px solid var(--st-line); border-radius: 14px; }
+.st-ev-lstrip-head { display: flex; flex-wrap: wrap; gap: var(--st-2) var(--st-4); align-items: baseline; min-width: 0; }
+.st-ev-ltense { position: static; align-self: center; }
+.st-ev-lhead { display: inline-flex; flex-wrap: wrap; gap: 0 var(--st-2); align-items: baseline; min-width: 0;
+  color: var(--st-fg); text-decoration: none; }
+.st-ev-lhead:hover .st-ev-llabel { color: var(--st-link-hover); }
+.st-ev-lbig { font-size: var(--st-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+.st-ev-llabel { color: var(--st-muted); overflow-wrap: anywhere; }
+.st-ev-lnext { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--st-2); }
+.st-ev-lcell { display: grid; align-content: start; gap: 2px; min-width: 0; padding: var(--st-2) var(--st-3);
+  border: 1px solid var(--st-line); border-radius: 10px; color: var(--st-fg); text-decoration: none; }
+.st-ev-lcell:hover { border-color: var(--st-control); color: var(--st-fg); }
+.st-ev-lwhen { color: var(--st-fp-t); font-size: var(--st-fs-xs); font-weight: 600; overflow-wrap: anywhere; }
+.st-ev-lrocket { font-weight: 600; overflow-wrap: anywhere; }
+.st-ev-lwhat { color: var(--st-muted); font-size: var(--st-fs-sm); overflow-wrap: anywhere; }
+.st-ev-lgo { justify-self: start; height: auto; min-height: 44px; margin: 0; }
+@media (max-width: 999px) { .st-ev-lnext { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 559px) { .st-ev-lnext { grid-template-columns: minmax(0, 1fr); } .st-ev-lgo { justify-self: stretch; } }
+.st-events > .st-ev-lstrip { margin-bottom: var(--st-2); }
+
+/* Events > Upcoming launches (/events/launches): day headings, then one row per launch: its time (as exact as LL2
+   knows it), what and where, and LL2's status in plain words. On a phone the time sits above the rest. */
+.st-ev-lsection { display: grid; gap: var(--st-3); min-width: 0; }
+.st-ev-lgroup { display: grid; gap: var(--st-1); min-width: 0; }
+.st-ev-lday { display: flex; gap: var(--st-2); align-items: baseline; margin: var(--st-2) 0 0; color: var(--st-fg);
+  font-size: var(--st-fs-md); font-weight: 600; }
+/* the count after a Later heading, in words ("8 launches"): a quiet label beside the heading, not a figure */
+.st-ev-lcount { color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 400; }
+.st-ev-lrow { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; gap: var(--st-1) var(--st-3);
+  align-items: start; padding: var(--st-2) var(--st-3); min-width: 0; background: var(--st-panel);
+  border: 1px solid var(--st-line); border-radius: 10px; }
+.st-ev-ltime { color: var(--st-accent-hi); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* under Later each row carries its date too ("Mon 8 Feb · about 14:25 UTC"), so its time column is wider; from 560 px
+   the time keeps to one line (a phone stacks it above the rest, where it may wrap) */
+.st-ev-lrow-dated { grid-template-columns: 15em minmax(0, 1fr) auto; }
+@media (min-width: 560px) { .st-ev-ltime { white-space: nowrap; } }
+.st-ev-lwhat-block { display: grid; gap: 2px; min-width: 0; }
+.st-ev-lprov, .st-ev-lwhere { color: var(--st-muted); font-size: var(--st-fs-sm); overflow-wrap: anywhere; }
+.st-ev-lmission { overflow-wrap: anywhere; }
+.st-ev-lstatus { padding: 1px 8px; border: 1px solid var(--st-line); border-radius: var(--st-r-pill); color: var(--st-muted);
+  font-size: var(--st-fs-xs); white-space: nowrap; }
+.st-ev-lstatus-go { border-color: var(--st-ok); color: var(--st-ok); }
+@media (max-width: 559px) {
+  .st-ev-lrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .st-ev-ltime { grid-column: 1; }
+  .st-ev-lstatus { grid-column: 2; grid-row: 1; }
+  .st-ev-lwhat-block { grid-column: 1 / -1; }
+}
+/* the "Schedule as of" line: quiet; amber once the list is more than 12 hours old (two missed fetches) */
+.st-ev-lasof { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); overflow-wrap: anywhere; }
+.st-ev-lasof-late { color: var(--st-warn); }

@@ -1,0 +1,38 @@
+version: 2
+
+sources:
+  - name: ll2
+    description: '{{ doc("src__ll2") }}'
+    schema: raw_ll2
+    loader: sattrack_ingest
+    config:
+      meta:
+        owner: "The Space Devs, Launch Library 2 (thespacedevs.com)"
+        pipeline_owner: "SatTrack maintainer"
+        origin_type: rest_api
+        endpoint: "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=100&mode=normal"
+        auth: "none (free tier)"
+        format: json
+        update_frequency: "LL2 updates 'a few times per day', more often around launches (FAQ); SatTrack asks once per pipeline run (every 6 hours, D-078), at most once an hour"
+        licence_terms: "No licence or terms published ('The whole database is open to everyone, for free', thespacedevs.com/llapi); third recorded exception, D-118; credit 'Upcoming launches: Launch Library 2 (The Space Devs)'"
+        rate_limits: "15 calls an hour per IP without a key (LL2 FAQ); one call per run, never retried; a refusal keeps the last copy"
+        ingestion_module: "sattrack_ingest.launch_library.ingest_launch_library"
+        known_quirks:
+          - "A refused, failed or unusable answer keeps the last good copy; a first run that gets nothing lands an empty table"
+          - "Nested JSON fields are landed as columns named by their path with __ between levels"
+      loaded_at_field: "cast(_loaded_at as timestamp)"
+      freshness:
+        # D-118: the app hides the schedule after 48 hours; warn at the same age, never an error
+        warn_after: {count: 48, period: hour}
+    tables:
+      - name: launch_upcoming
+        description: '{{ doc("tbl__ll2__launch_upcoming") }}'
+        config:
+          tags: ["enrichment"]   # selects the table and its schema-drift guard with its swap unit
+          meta: {natural_key: id}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__ll2__launch_upcoming
+              config: {severity: warn}   # D-118: LL2 never holds a unit; ingestion checks each launch first
+              arguments:
+                column_list: [id, net, status__abbrev]

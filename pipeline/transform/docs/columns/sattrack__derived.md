@@ -324,6 +324,12 @@ The country, or international organisation, of the object's current owner (or it
 Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
+{% docs col__flag_date_confirmed %}
+1 when Launch Library 2's status is `Go` ("Current T-0 confirmed by official or reliable sources."), else 0 (`TBC`, `TBD` or any other upcoming status). E.g. 1 for Starlink Group 15-21; 0 for Electron | BlackSky Gen-3 7 (`TBC`).
+
+Source: SatTrack-derived: see `int__ll2__launch_upcoming`, `fct__launch_upcoming`. Inputs: Launch Library 2 (The Space Devs) https://ll.thespacedevs.com/docs/ (Batch 28).
+{% enddocs %}
+
 {% docs col__flag_descent_location_uncertain %}
 1 when GCAT marks the descent location as uncertain (satcat `Dest` ends in `?`), 0 when not; NULL when there is no location. E.g. 1 for `104W 18S?`.
 
@@ -484,6 +490,12 @@ Source: SatTrack-derived: see `int__xsrc__geo_owner_country`, `int__xsrc__satell
 The country, or international organisation, of the object's owner at launch: GCAT satcat `State` named by SatTrack, with 1 in the flag when it is an organisation, not a country. E.g. "United States" for the ISS Zarya module; "International Telecommunications Satellite Organization" for INTELSAT IV F2.
 
 Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
+{% enddocs %}
+
+{% docs col__flag_payload_announced %}
+1 when Launch Library 2 names the mission's payload, 0 when its mission name is empty or LL2's placeholder "Unknown Payload". E.g. 1 for Starlink Group 15-21; 0 for the Long March 2C of 24 Dec 2026 ("Unknown Payload").
+
+Source: SatTrack-derived: see `int__ll2__launch_upcoming`, `fct__launch_upcoming`. Inputs: Launch Library 2 (The Space Devs) https://ll.thespacedevs.com/docs/ (Batch 28).
 {% enddocs %}
 
 {% docs col__flag_primary_system %}
