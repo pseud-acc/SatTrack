@@ -1,6 +1,6 @@
 models:
   - name: int__jsr__launch_events
-    description: "One row per payload launch (GCAT launch log). Launch_Code is split into the documented category (O, M, T, A, S, D, H, R, X, Y; undocumented letters -> NULL) and the success code. A JCAT that GCAT repeats on several rows keeps its first row in the source file; the rest are dropped (reported by mh__stg__jsr__launchlog__pk_unique). A row with no JCAT (a launch logged before GCAT catalogues its payload) is left out until the JCAT is assigned (reported by mh__stg__jsr__launchlog__pk_not_null)."
+    description: "One row per payload launch (GCAT launch log). Launch_Code is split into the documented category (O, M, T, A, S, D, H, R, X, Y; undocumented letters -> NULL) and the success code. A JCAT that GCAT repeats on several rows keeps its first row in the source file; the rest are dropped (reported by mh__stg__jsr__launchlog__pk_unique). A row with no JCAT (a launch logged before GCAT catalogues its payload) is left out until the JCAT is assigned (reported by mh__stg__jsr__launchlog__pk_not_null). The brand comes from int__jsr__launch_vehicles (D-116); a vehicle name the LV list lacks keeps the brand from its name alone."
     data_tests:
       - model_health:
           name: mh__int__jsr__launch_events__pk_unique
@@ -153,7 +153,7 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
   - name: int__jsr__launch_vehicles
-    description: "One row per launch vehicle name (the launch log joins on name only). GCAT's own key is name + variant; the row without a variant is preferred, then the first variant. Manufacturers from every variant are kept as a list (no manual override, plan section 15.1). Undocumented class values (e.g. 'B') become NULL."
+    description: "One row per launch vehicle name (the launch log joins on name only). GCAT's own key is name + variant; the row without a variant is preferred, then the first variant. Manufacturers from every variant are kept as a list (no manual override, plan section 15.1). Undocumented class values (e.g. 'B') become NULL. The brand is the name brand, then the GCAT LV_Family step (D-116: Thor Delta -> Thor)."
     data_tests:
       - model_health:
           name: mh__int__jsr__launch_vehicles__pk_unique
@@ -291,7 +291,26 @@ unit_tests:
           - {jcat: F01824, launch_tag: 2026-F07, launch_code: OF, _source_row_number: 32400}
           - {jcat: F01824, launch_tag: 2026-F07, launch_code: OF, _source_row_number: 32401}
           - {jcat: null, launch_tag: 2026-285, launch_code: OS, _source_row_number: 32463}
+      - input: ref('int__jsr__launch_vehicles')
+        rows: []
     expect:
       rows:
         - {jcat: S00005, launch_tag: 1958 BET}
         - {jcat: F01824, launch_tag: 2026-F07}
+  - name: ut__int__jsr__launch_events__brand_from_the_launch_vehicle_list
+    description: >-
+      D-116: a launch takes its vehicle's brand from int__jsr__launch_vehicles (Thor Delta -> Thor); a vehicle name the
+      LV list lacks keeps the brand from its name alone (made-up name Atlas Agena X).
+    model: int__jsr__launch_events
+    given:
+      - input: ref('stg__jsr__launchlog')
+        rows:
+          - {jcat: S00184, launch_tag: 1960 IOT1, launch_vehicle_type: Thor Delta, launch_code: OS, _source_row_number: 1}
+          - {jcat: S00001, launch_tag: 1957 ALP, launch_vehicle_type: Atlas Agena X, launch_code: OS, _source_row_number: 2}
+      - input: ref('int__jsr__launch_vehicles')
+        rows:
+          - {launch_vehicle_name: Thor Delta, launch_vehicle_brand: Thor}
+    expect:
+      rows:
+        - {jcat: S00184, launch_vehicle_brand: Thor}
+        - {jcat: S00001, launch_vehicle_brand: Atlas Agena}

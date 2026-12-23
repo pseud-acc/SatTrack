@@ -422,6 +422,9 @@ def test_the_tracker_opens_with_a_links_filter(callbacks, app_module):
 
 # ---- the page head, tab row and Data button (D-109) ----------------------------------------------------------------
 
+# The pages with an Over time tab so far (D-109: one page per PR; app/core/explore_over_time.py)
+OVER_TIME_VIEWS = {"countries", "missions", "launches"}
+
 # Each view page's address for its fragment (written out here, not read from the app)
 SHELL = {
     "countries": "/explore/fragment/countries",
@@ -449,11 +452,18 @@ def test_every_view_page_has_the_head_and_tab_row(client, view):
     assert 'class="x-crumbs"' in head and 'class="x-ptitle"' in head
     assert len(re.findall(r'<p class="x-finding" id="finding-[a-z]+">', head)) == 1   # one finding sentence
     row = re.search(r'<div class="x-tabrow">(.*?</div>)</div>', text).group(1)
+    assert hrefs(row) == [] and "x-databtn" not in text   # Data stays hidden until the data workbench (owner, 22 Dec 2026)
+    assert text.count('class="x-tabrow"') == 1
+    if view in OVER_TIME_VIEWS:   # Now and Over time, both buttons, Now selected and the Over time pane hidden
+        assert re.findall(r'<button type="button" role="tab" class="[^"]*" id="tab-[a-z]+-(now|over)"[^>]*aria-selected="(true|false)">([^<]+)</button>', row) \
+            == [("now", "true", "Now"), ("over", "false", "Over time")]
+        assert f'id="pane-{view}-over" role="tabpanel" aria-labelledby="tab-{view}-over" hidden>' in text
+        assert text.count('class="x-tabpane"') == 2
+        return
     # Now only, as a label: Over time is not drawn until its view exists (no control that does nothing)
     assert re.search(r'<span class="x-xtab x-on" id="tab-[a-z]+-now" aria-current="page">Now</span>', row)
     assert "<button" not in row and "Over time" not in text
-    assert hrefs(row) == [] and "x-databtn" not in text   # Data stays hidden until the data workbench (owner, 22 Dec 2026)
-    assert text.count('class="x-tabrow"') == 1 and text.count('class="x-tabpane"') == 1
+    assert text.count('class="x-tabpane"') == 1
 
 
 def test_the_old_globe_button_is_gone(client):

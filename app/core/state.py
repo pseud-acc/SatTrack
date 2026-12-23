@@ -272,7 +272,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The Re-entries view (D-075) reads the three re-entry datasets, each optional (D-064)
     reentry = {name: _detail_records(datasets.get(name), name)
                for name in ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")}
-    # The Explore landing (D-109) reads the two history datasets, each optional (#208, #209): counted once, here
+    # The Explore landing and Over time tabs (D-109) read the two history datasets, each optional (#208, #209): counted
+    # once, here
     history = {name: _dataset_doc(datasets.get(name), name) for name in ("history_yearly", "history_summary")}
     explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history)
     del history
@@ -395,7 +396,8 @@ def draw_explore(objects, details, reentry=None, history=None):
     reentry: {dataset name: records or None} for the Re-entries view (D-075); without reentry_summary there is no
     such view, and a fault in it leaves the other views drawn. history: {dataset name: document or None} for the
     landing page's lifecycle (D-109; app/core/explore_landing.py); without them, or if they cannot be counted, the
-    landing keeps what the tracked catalogue gives."""
+    landing keeps what the tracked catalogue gives. The Over time tabs (app/core/explore_over_time.py) read
+    history_yearly; without it a page has no such tab."""
     agg = build_explore(objects, details)
     if not agg:
         return {}
@@ -407,6 +409,12 @@ def draw_explore(objects, details, reentry=None, history=None):
     except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
         print(f" - Re-entries view not drawn ({type(error).__name__}: {error})")
         agg["reentries"] = None
+    from app.core import explore_over_time   # registers the pages' Over time tabs (explore_ui.OVER_TIME)
+    try:
+        agg["history_yearly"] = explore_over_time.index((history or {}).get("history_yearly"))
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Explore without Over time ({type(error).__name__}: {error})")
+        agg["history_yearly"] = None
     from app.core import explore_landing
     try:
         h = history or {}

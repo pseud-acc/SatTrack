@@ -71,14 +71,15 @@ def page_for(pathname):
 
 
 def section_for(pathname):
-    """Which of the top bar's sections a path belongs to (look refresh): the re-entry pages are Events, the other
-    Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
+    """Which of the top bar's sections a path belongs to (look refresh): every Events page under /events/ is Events,
+    the other Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
-        # the dated records are Events; the aggregate page, Re-entries in numbers (/events/reentries since D-108), is
-        # in the Explore menu (owner, 12 Dec 2026)
-        return "events" if path.startswith("/events/") and view_key(path) and path != "/events/reentries" else "explore"
+        # every page under /events/ lights Events, Re-entries in numbers (/events/reentries) included: it is still listed
+        # in the Explore menu, but its address and crumbs say Events (owner, 22 Dec 2026; D-115 supersedes D-108's
+        # "lights Explore"). An /events/ address that is no Events page shows the Explore summary, so lights Explore.
+        return "events" if path.startswith("/events/") and view_key(path) else "explore"
     if page == "events":
         return "events"
     return "data" if page == "sources" else "site" if page in ("faq", "about") else page

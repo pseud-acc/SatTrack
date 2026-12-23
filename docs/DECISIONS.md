@@ -2504,7 +2504,8 @@ console errors at desktop and phone sizes.
 
 ## D-108 The Events pages live under /events/; the old /explore/ addresses redirect permanently
 **Status:** Accepted, 2026-12-19 (owner: "Move to /events/, redirect old"). Moves the addresses of D-075, D-077 and
-the close-pass page (design round 19); nothing else in those decisions changes. **Component:** the router
+the close-pass page (design round 19); nothing else in those decisions changes. Menu bullet for `/events/reentries`
+superseded by D-115 (22 Dec 2026). **Component:** the router
 (`app/callbacks/callback_navbar.py` `EVENT_VIEWS`, `moved_to`, `view_key`, `section_for`; `run_app.py`), the links
 that name these pages. Record: [D-108](decisions/D-108-events-urls.md).
 
@@ -2648,3 +2649,50 @@ sitemap.
 
 **Evidence.** 22 Dec 2026: `tests/app/test_events_entry.py`, `tests/e2e/test_events_entry.py` (equal tiles on a laptop,
 text inside tiles and buttons at 1280 to 360 px, every link answers).
+
+## D-115 Every page under /events/ is an Events page; Re-entries on /events opens the dated pages
+**Status:** Accepted, 2026-12-22 (owner: "its odd that clicking on reentries take you to explore", then approved the
+fix). Supersedes D-108's menu bullet ("`/events/reentries` lights Explore"); the rest of D-108 stands. **Component:**
+`section_for`, the Events pages' crumbs, `app/core/explore_ui.py` `page`, the Events page's Re-entries card. Record:
+[D-115](decisions/D-115-events-pages-light-events.md).
+
+**Context.** The Events page's Re-entries button opened Re-entries in numbers, which said "Explore / ..." and lit Explore.
+
+**Decision.** The card's button ("See what's coming down") and figure open Coming down soon, its since-1957 row
+Re-entered objects, its last-year row Re-entries in numbers. Every Events page's crumbs read "Events / ..." with
+"Events" linking to `/events`, and every Events page under `/events/` lights Events, `/events/reentries` included.
+Explore pages keep "Explore". Re-entries in numbers keeps its address and its place in the Explore menu.
+
+**Rejected.** Repointing the card only (the numbers page would still say Explore); moving the numbers page back under
+`/explore/` (undoes D-108).
+
+**Evidence.** 22 Dec 2026: `tests/app/test_events_urls.py`, `tests/app/test_events_entry.py`,
+`tests/e2e/test_events_entry.py`, `tests/e2e/test_journeys.py`.
+
+## D-116 Rocket families: a brand that starts with its GCAT launch-vehicle family takes the family
+**Status:** Accepted, 2026-12-22 (owner: "yes build rule D with Thor Delta as Thor"). Changes the 2026-10-25 brand rule
+(dbt migration plan): its name step stays, a family step follows. **Component:** `launch_vehicle_brand`
+(`helper__derive_lv_brand`, `helper__derive_lv_family_brand`, `int__jsr__launch_vehicles`, `int__jsr__launch_events`),
+so `history_yearly`, `objects`, `satcat_tle.csv` and the Launch vehicle filter. Record:
+[D-116](decisions/D-116-rocket-families-from-gcat-lv-family.md).
+
+**Context.** The name rule kept 9 Thor and 11 Atlas brands apart (Thor Agena, Thor Delta, Atlas Centaur, ...), hiding
+that Thor led the 1960s with 264 orbital launches. GCAT's `LV_Family` is "Launch vehicle family - base stage"
+(https://planet4589.org/space/gcat/web/lvs/lv/index.html); its families page groups "launch vehicles into families based
+on their first stage type".
+
+**Decision.** After the name step, a brand that starts with the vehicle's own GCAT `LV_Family` (plain, case-sensitive
+prefix) becomes the family: Thor Delta, Thor Agena, Thorad SLV-2G Agena → Thor; Atlas Centaur → Atlas; Mu-3S-II → Mu;
+R-36O 8K69 → R-36; Vulcan Centaur → Vulcan. Other brands are kept (Delta, Soyuz, Vostok, Voskhod, Chang Zheng, Falcon).
+138 orbital groups become 113.
+
+**Rejected.** `LV_Family` as is (merges Soyuz with Vostok, Voskhod and Molniya, Delta with Thor, PSLV with GSLV; splits
+Chang Zheng and Falcon; code labels); `GenericName` (undocumented, never forms Thor or Atlas); a whole-word prefix
+(leaves Thorad and R-36O apart); a hand-made mapping (CLAUDE.md: no lists).
+
+**Consequences.** The Launch vehicle filter loses the merged names after the next pipeline run; no field, header or
+breakdown name changes. `tests/app_data` brand values relabelled by the same rule.
+
+**Evidence.** 22 Dec 2026, GCAT lv.tsv and launchlog.tsv (data update 21 Dec): per-decade counts for all four options in
+the record; local dbt build of the launch models on those files with all their tests passing;
+`pipeline/ingestion/tests/test_launch_vehicle_brand.py`.
