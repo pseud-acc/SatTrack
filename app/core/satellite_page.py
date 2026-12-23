@@ -15,27 +15,22 @@ object selected (D-024's hash) and the card links to the page.
 - Every string from the data goes through html.escape (text and attribute values alike).
 - Also here: /sitemap.xml (the site's pages and every object's page) and /robots.txt (which names the sitemap).
 """
-import hashlib
 import html
 import json
 import re
 import zlib
 from array import array
 from bisect import bisect_right
-from pathlib import Path
 
 from flask import Response, request
-from werkzeug.http import parse_etags
 
+from app.core.page_shell import SITE, Shell, html_response  # noqa: F401  (Shell: re-exported for callers of this module)
 from app.core.state import get_app_data
 
-SITE = "https://www.sattrackapp.com"      # the canonical host (the card's share links use the same one)
 TRACKER = "/sat_visualisation"
 ROUTE = "/satellite/"
 BLOCK = 32                                # objects per compressed block
 SATCAT = re.compile(r"[1-9][0-9]{0,8}")   # the same rule as the share link's hash (selection.js parseHash)
-REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = REPO_ROOT / "static" / "pages" / "satellite.js"
 
 # The fields the page reads, written out (docs/app-data-contract.md names them all)
 OBJECT_FIELDS = ("satcat_id", "object_id", "object_name", "object_type", "epoch", "orbital_period", "inclination",
@@ -421,65 +416,7 @@ def render_missing(ident):
             '<a class="x-chip" href="/explore">Explore the catalogue</a></div></main></div>')
 
 
-# ---- the document ------------------------------------------------------------------------------------------------
-
-def _versioned(url, path):
-    return f"{url}?v={hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]}"
-
-
-class Shell:
-    """Everything around the content: the head (the same analytics snippet and stylesheets as the app's other pages)
-    and the top bar, written as plain links. Built once; the bar's "Data updated" time is filled in per page, so it
-    follows a data reload (D-069)."""
-
-    def __init__(self, app):
-        # the snippet exactly as run_app.py's index_string has it, so the page's Content-Security-Policy hash covers it
-        found = re.search(r"<head>(.*?)\{%metas%\}", app.index_string, flags=re.S)
-        self.analytics = found.group(1).strip() if found else ""
-        assets = Path(app.config.assets_folder)
-        base = app.get_asset_url("")
-        self.css = "".join(f'<link rel="stylesheet" href="{html.escape(_versioned(base + p.name, p))}">'
-                           for p in sorted(assets.glob("*.css")))
-        self.script = f'<script src="{html.escape(_versioned("/static/pages/satellite.js", SCRIPT))}" defer></script>'
-        links = (("Overview", "/"), ("Tracker", TRACKER), ("Passes", "/passes"), ("Explore", "/explore"), ("Sources", "/sources"), ("FAQ", "/faq"),
-                 ("About", "/about"))
-        self.bar = (
-            '<nav class="st-topbar navbar navbar-expand-md navbar-dark sticky-top">'
-            '<div class="st-topbar-inner container-fluid">'
-            '<a class="st-brand navbar-brand" href="/"><span class="st-mark" aria-hidden="true"></span>SatTrack</a>'
-            '<button type="button" class="st-toggler navbar-toggler" id="navbar-toggler" aria-controls="navbar-collapse" '
-            'aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>'
-            '<div class="collapse navbar-collapse" id="navbar-collapse"><ul class="st-nav navbar-nav">'
-            + "".join(f'<li class="nav-item"><a class="nav-link" href="{href}">{label}</a></li>' for label, href in links)
-            + "</ul></div>")
-
-    def topbar(self):
-        from app.layouts.layout_navbar import data_freshness
-        fresh = data_freshness()
-        return (self.bar
-                + (f'<span class="st-fresh d-none d-md-inline-flex" id="nav-freshness"><span class="st-dot" '
-                   f'aria-hidden="true"></span>{html.escape(fresh)}</span>' if fresh else "")
-                + "</div></nav>")
-
-    def document(self, title, body, description=None, canonical=None, index=True):
-        esc = html.escape
-        meta = [f"<title>{esc(title)}</title>"]
-        if description:
-            meta.append(f'<meta name="description" content="{esc(description)}">')
-        if canonical:
-            meta.append(f'<link rel="canonical" href="{esc(canonical)}">')
-            meta.append(f'<meta property="og:type" content="website"><meta property="og:site_name" content="SatTrack">'
-                        f'<meta property="og:title" content="{esc(title)}">'
-                        f'<meta property="og:description" content="{esc(description or "")}">'
-                        f'<meta property="og:url" content="{esc(canonical)}">')
-        if not index:
-            meta.append('<meta name="robots" content="noindex">')
-        return ('<!DOCTYPE html>\n<html lang="en" data-bs-theme="dark"><head>'
-                f'{self.analytics}<meta charset="UTF-8">'
-                '<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">'
-                f'{"".join(meta)}<link rel="icon" type="image/x-icon" href="/_favicon.ico">{self.css}</head>'
-                f'<body>{self.topbar()}{body}{self.script}</body></html>')
-
+# ---- the document: the shared Shell (app/core/page_shell.py, D-120) ----------------------------------------
 
 def satellite_response(store, shell, ident, if_none_match=None):
     """The Response for /satellite/<ident>: the object's page, or a 404 page for anything that isn't a tracked
@@ -491,17 +428,12 @@ def satellite_response(store, shell, ident, if_none_match=None):
     rec, det = found
     text = shell.document(f"{display_name(rec)} (SATCAT {rec['satcat_id']}) · SatTrack", render_body(store, rec, det),
                           description=description(rec, det), canonical=page_url(rec["satcat_id"]))
-    body = text.encode("utf-8")
-    etag = hashlib.sha256(body).hexdigest()[:32]
-    headers = {"ETag": f'"{etag}"', "Cache-Control": "no-cache"}
-    if if_none_match and parse_etags(if_none_match).contains_weak(etag):
-        return Response(status=304, headers=headers)
-    return Response(body, status=200, mimetype="text/html", headers=headers)
+    return html_response(text, if_none_match)
 
 
-def sitemap_xml(store, site_paths):
-    """The site's own pages, then one address per tracked object."""
-    urls = [f"{SITE}{p}" for p in site_paths] + [page_url(i) for i in store.ids]
+def sitemap_xml(store, site_paths, more_paths=()):
+    """The site's own pages, then more_paths (the Fleets section's pages, D-120), then one address per tracked object."""
+    urls = [f"{SITE}{p}" for p in list(site_paths) + list(more_paths)] + [page_url(i) for i in store.ids]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             + "".join(f"<url><loc>{html.escape(u)}</loc></url>\n" for u in urls) + "</urlset>\n")
 
@@ -530,7 +462,8 @@ def register_satellite_routes(app):
 
     @server.route("/sitemap.xml")
     def sitemap():
-        return Response(sitemap_xml(store(), site_paths), mimetype="application/xml",
+        fleets = get_app_data()["data"].get("fleet_pages")   # the Fleets section (D-120); absent in old test data
+        return Response(sitemap_xml(store(), site_paths, fleets.paths() if fleets else ()), mimetype="application/xml",
                         headers={"Cache-Control": "no-cache"})
 
     @server.route("/robots.txt")

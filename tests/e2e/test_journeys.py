@@ -105,11 +105,14 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
 
 def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
     """The look refresh's menus (owner's menu B, 12 Dec 2026), so none of their entries is a dead end: Fleets opens with
-    its first purpose unfolded, another purpose unfolds on a tap, a fleet opens the tracker filtered to it (the Filter
-    tab's badge counts the change) and the two "All ..." entries open their Explore views; Events opens both re-entry
-    pages; Tools opens Passes over me."""
+    its first purpose unfolded, another purpose unfolds on a tap, a fleet opens its page (D-120), whose globe button
+    opens the tracker filtered to it (the Filter tab's badge counts the change), the two "All ..." entries open their
+    Explore views ("All fleets": tests/e2e/test_fleet_pages.py); Events opens both re-entry pages; Tools opens Passes over me."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
+    # a fleet now opens its own page, a full page load: let the home page's data requests finish first, so leaving
+    # never cancels one the request recorder would count (conftest.watch_requests)
+    page.wait_for_load_state("networkidle")
     page.locator("#nav-fleets").click()
     first = page.locator("#nav-fleet-0-0")
     expect(first).to_be_visible()
@@ -120,11 +123,16 @@ def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
         second.locator("summary").click()
         expect(second.locator(".st-fleet").first).to_be_visible()
     href = first.get_attribute("href")
-    assert re.fullmatch(r"/sat_visualisation\?(constellation|system)=.+", href), href
+    assert re.fullmatch(r"/fleets/[a-z0-9-]+", href), href   # the fleet's page (D-120; owner, 23 Dec 2026)
     first.click()
     expect(page).to_have_url(re.compile(re.escape(href) + "$"))
+    globe = page.locator("#fleet-open-globe")   # "See these on the globe", at the top of the page
+    expect(globe).to_be_visible(timeout=TIMEOUT)
+    globe.click()
+    expect(page).to_have_url(re.compile(r"/sat_visualisation\?(constellation|system)=.+$"))
     wait_for_globe(page)
     expect(page.locator("#panel-tab-badge")).to_be_visible(timeout=TIMEOUT)
+    page.wait_for_load_state("networkidle")   # the tracker's data in, before the menus move on
     for key, heading in (("fleets-constellations", "Satellite constellations"), ("fleets-systems", "Satellite systems")):
         page.locator("#nav-fleets").click()
         page.locator(f"#nav-{key}").click()

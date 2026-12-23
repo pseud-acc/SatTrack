@@ -261,3 +261,9 @@ a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st
   .st-topsearch-input { width: 100%; height: 40px; font-size: 16px; }   /* 16 px: phones don't zoom the page on focus */
   .st-topsearch-list { position: static; width: auto; margin-top: var(--st-2); max-height: 50vh; }
 }
+
+/* The top bar's menus on the pages the server writes in full (app/core/page_shell.py): each a <details>, drawn like
+   the Dash bar's drop-downs (Bootstrap's .dropdown-menu, shown while the <details> is open) */
+.st-srv-dd > summary { list-style: none; cursor: pointer; }
+.st-srv-dd > summary::-webkit-details-marker { display: none; }
+.st-srv-dd[open] > .dropdown-menu { display: block; }

@@ -9,6 +9,7 @@ satellites, which is what the tracker shows when the fleet's link is opened (sta
 
 Each fleet links to the tracker's existing filter link (?constellation= / ?system=, layout_sat_visualisations.preset_from).
 """
+import re
 from collections import Counter, defaultdict
 from urllib.parse import quote
 
@@ -34,6 +35,18 @@ def hosted_systems(records):
     return named - primary
 
 
+def slugify(name: str) -> str:
+    """'Search & Rescue (SARSAT)' -> 'search-rescue-sarsat'; letters and digits only, joined by single hyphens."""
+    return "-".join(re.findall(r"[a-z0-9]+", (name or "").lower())) or "fleet"
+
+
+def fleet_slug(kind_: str, name: str, constellation_slugs) -> str:
+    """A constellation's or system's address under /fleets (D-120): its name as a slug; a system whose slug a
+    constellation already has takes "-system" (none today), so the rule never depends on order."""
+    slug = slugify(name)
+    return f"{slug}-system" if kind_ == "system" and slug in constellation_slugs else slug
+
+
 def build_fleets(records, split_hosted=False):
     """[{"purpose": label, "working": n, "fleets": [{"name", "field", "working", "href"}]}], the purposes and the
     fleets in each by working satellites, largest first (ties by name). split_hosted (preview round 4): hosted
@@ -53,6 +66,7 @@ def build_fleets(records, split_hosted=False):
             else:
                 inactive[key] += 1   # payloads no longer working: the menu's quiet second figure
     groups = defaultdict(list)
+    constellation_slugs = {slugify(name) for field, name in members if field == "constellation"}
     for (field, name), rows in members.items():
         if len(rows) < MIN_WORKING:
             continue
@@ -61,7 +75,10 @@ def build_fleets(records, split_hosted=False):
         if field == "system" and name in hosted:
             purpose = HOSTED
         groups[purpose].append({"name": name, "field": field, "working": len(rows), "inactive": inactive[(field, name)],
-                                "href": f"/sat_visualisation?{field}={quote(name)}"})
+                                # the fleet's page in the Fleets section (owner, 23 Dec 2026: "Yes, but have a see on
+                                # globe button in easy reach"); the page opens the tracker from its top
+                                "href": f"/fleets/{fleet_slug(field, name, constellation_slugs)}",
+                                "globe": f"/sat_visualisation?{field}={quote(name)}"})
     out = [{"purpose": purpose, "working": sum(f["working"] for f in fleets),
             "fleets": sorted(fleets, key=lambda f: (-f["working"], f["name"]))} for purpose, fleets in groups.items()]
     for g in out:

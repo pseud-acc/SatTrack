@@ -238,7 +238,9 @@ def test_look_now_says_fists_and_never_height_or_altitude():
 
 
 def test_satellite_pages_and_the_sitemap_link_to_passes(client):
-    assert '<a class="nav-link" href="/passes">Passes</a>' in client.get("/satellite/12").get_data(as_text=True)
+    # the top bar is the Dash bar's twin (D-120): Passes over me, under Tools
+    assert '<a href="/passes" id="nav-passes" class="st-menu-item dropdown-item">Passes over me</a>' in \
+        client.get("/satellite/12").get_data(as_text=True)
     assert "<loc>https://www.sattrackapp.com/passes</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
 
 

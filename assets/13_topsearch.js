@@ -140,11 +140,14 @@
 
   // Dash draws the top bar after this file runs, and again on a full page load only. The home page's hero has a second
   // box (#home-search, front-page refresh) that works the same way, with its own ids.
+  // The pages the server writes in full (app/core/page_shell.py) have the box in their HTML already: mount it now.
   var seen = {};
-  new MutationObserver(function () {
+  function check() {
     ["top-search", "home-search"].forEach(function (id) {
       var el = document.getElementById(id);
       if (el && el !== seen[id]) { seen[id] = el; mount(el, id); }
     });
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  check();
+  new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
 })();

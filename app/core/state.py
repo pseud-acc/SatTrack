@@ -276,6 +276,13 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # once, here
     history = {name: _dataset_doc(datasets.get(name), name) for name in ("history_yearly", "history_summary")}
     explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history)
+    # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
+    # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
+    from app.core.fleet_pages import build_store as build_fleet_pages
+    fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
+                                    objects_doc.get("generated_at"), tle_metadata)
+    if fleet_pages is not None:
+        print(f" - Fleets section: {len(fleet_pages)} fleets, {len(fleet_pages.operators)} operators with history")
     del history
     # Events > Close passes (design round 19; PROVISIONAL dataset, pipeline/scripts/screen_close_passes.py): drawn only
     # when the close_passes dataset is published with passes in it; the browser reads the passes from /data/close_passes.json
@@ -391,6 +398,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"))
                                           if "reentries" in explore_html else None)
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
+    app_data['data']['fleet_pages'] = fleet_pages   # app/core/fleet_pages.py, served at /fleets (None: not built)
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
 
