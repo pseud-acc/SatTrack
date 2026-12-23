@@ -1,6 +1,6 @@
 # D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ±
 
-**Status:** Proposed · **Date:** 2026-12-23 · **PRs:** #PR (draft)
+**Status:** Proposed · **Date:** 2026-12-23 · **PRs:** #235 (draft)
 **Component:** `pipeline/scripts/analysis/prediction_error.py` (the bench), `pipeline/reference/prediction_error.csv`
 (its table), `pipeline/scripts/close_pass_error.py` (`age_bucket`) · **Tier:** light (a table and a lookup; the
 forward screen's figures are unchanged)

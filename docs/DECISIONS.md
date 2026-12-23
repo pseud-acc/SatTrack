@@ -2792,7 +2792,7 @@ at 81.0 and passing on re-run).
 runs (table in the record); readings after the change in the PR.
 
 ## D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ± (PROPOSED)
-**Status:** Proposed, 2026-12-23 (owner, 23 Dec 2026: "Extend the error bench"). Amends D-099; serves D-111.
+**Status:** Proposed, 2026-12-23 (#235; owner, 23 Dec 2026: "Extend the error bench"). Amends D-099; serves D-111.
 **Component:** `pipeline/scripts/analysis/prediction_error.py`, `pipeline/reference/prediction_error.csv`,
 `pipeline/scripts/close_pass_error.py`. Record: [D-119](decisions/D-119-close-pass-error-backward.md).
 
