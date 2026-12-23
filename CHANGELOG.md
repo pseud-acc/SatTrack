@@ -74,6 +74,12 @@ A new Fleets section, for anyone who needs a constellation's or a satellite syst
 - What a constellation, a satellite system and an operator are, in a sentence each with its published source, on
   `/fleets` and on each page.
 - If a group is renamed, its old address redirects to the new one.
+- Hover over (or tap) any year in a fleet's chart, or a trend line on `/fleets`, to see that year's figures; the
+  arrow keys step through the years.
+
+### Changed
+- The pages for each object (`/satellite/<number>`) and the Fleets pages now have the same top bar as the rest of
+  the site, with its menus, search box and data time, instead of a shorter list of links.
 - Every Fleets page names its sources: GCAT (CC BY), CelesTrak's constellation groups, and Space-Track for orbits,
   with the caution that public element sets must not be used for collision assessment.
 

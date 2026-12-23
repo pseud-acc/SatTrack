@@ -322,7 +322,8 @@ def test_wording_avoids_the_words_the_owner_ruled_out(client, objects):
 def test_every_link_leads_somewhere(client, objects):
     for sid in list(objects.index[:40]) + [int(objects.index[-1])]:
         page = get(client, sid)
-        hrefs = [a.get("href") for a in page.links]
+        # the page's own links; the top bar's (ids nav-*) are the Dash bar's, checked in tests/app/test_fleet_pages.py
+        hrefs = [a.get("href") for a in page.links if not (a.get("id") or "").startswith("nav-")]
         assert f"/sat_visualisation#v=1&sat={sid}" in hrefs, sid   # into the tracker with this object selected
         for href in hrefs:
             assert href and not href.startswith("#"), (sid, href)
@@ -360,8 +361,10 @@ def test_the_analytics_snippet_is_the_app_shells_own(client, app_module, objects
     inline = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", text, flags=re.S)
     shell = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", app_module.app.index_string, flags=re.S)
     assert inline == shell and len(inline) == 1
-    outside = [s for s in re.findall(r'(?:src|href)="(https?://[^"]+)"', text) if not s.startswith(SITE)]
-    assert outside == re.findall(r'src="(https?://[^"]+)"', app_module.app.index_string)
+    from app.layouts.layout_navbar import bar_model
+    bar = {e["href"] for s in bar_model() if s["kind"] == "menu" for e in s["items"] if e.get("external")}
+    outside = [s for s in re.findall(r'(?:src|href)="(https?://[^"]+)"', text) if not s.startswith(SITE) and s not in bar]
+    assert outside == re.findall(r'src="(https?://[^"]+)"', app_module.app.index_string)   # the bar's own links aside
 
 
 # ---- escaping ---------------------------------------------------------------------------------------------------------
@@ -405,9 +408,9 @@ def test_names_from_the_data_are_escaped(app_module):
     assert page.terms["sat-sec-launch"]["Site"].startswith(HOSTILE)
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
-        "inline", "/static/pages/satellite.js"]
+        "inline", "/static/pages/bar.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
     assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite"}
-    assert all(set(a) <= {"href", "class", "id"} for a in page.links)
+    assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current"} for a in page.links)
 
 
 # ---- what is not a page ---------------------------------------------------------------------------------------------

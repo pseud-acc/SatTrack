@@ -7,8 +7,10 @@ page" fired with the Fleets section, so the head, the top bar and the cached HTM
 - The head carries the same analytics snippet as the Dash pages, byte for byte (so the Content-Security-Policy hash
   covers it), the app's own stylesheets (assets/*.css, each with a content version) and one page script from
   static/pages/.
-- The top bar is written as plain links. The Dash top bar (app/layouts/layout_navbar.py) is the other copy: a change to
-  its links must be made in LINKS as well (D-062's consequence, unchanged).
+- The top bar is the Dash bar's twin (owner, 23 Dec 2026: the menus must not change between pages): the same sections,
+  menus, entries and ids, drawn from the one definition both use (app/layouts/layout_navbar.py bar_model), the same
+  search box (assets/13_topsearch.js, which needs no Dash) and the same "Data updated" time. Each menu is a <details>
+  (opens with no script; static/pages/bar.js closes the others, and closes on Escape or a click outside).
 - html_response(): a page's bytes with a strong ETag and "Cache-Control: no-cache", answering 304 when the browser
   already holds the same bytes.
 """
@@ -25,10 +27,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PAGES = REPO_ROOT / "static" / "pages"     # one script per kind of page, served at /static/pages/<name>
 TRACKER = "/sat_visualisation"
 
-# The top bar's links. Fleets follows the Tracker, as in the Dash bar (and in the owner's minimalist direction B,
-# 23 Dec 2026)
-LINKS = (("Overview", "/"), ("Tracker", TRACKER), ("Fleets", "/fleets"), ("Passes", "/passes"), ("Explore", "/explore"),
-         ("Sources", "/sources"), ("FAQ", "/faq"), ("About", "/about"))
+# The scripts every server-written page loads besides its own: the bar's menus and the top search box (the Dash pages
+# load the same search script from assets/)
+BAR_SCRIPTS = (("/static/pages/bar.js", PAGES / "bar.js"),
+               ("/assets/13_topsearch.js", REPO_ROOT / "assets" / "13_topsearch.js"))
 
 
 def _versioned(url, path):
@@ -51,15 +53,8 @@ class Shell:
                            for p in sorted(assets.glob("*.css")))
         self.default_script = script
         self._scripts = {}
-        self.bar = (
-            '<nav class="st-topbar navbar navbar-expand-md navbar-dark sticky-top">'
-            '<div class="st-topbar-inner container-fluid">'
-            '<a class="st-brand navbar-brand" href="/"><span class="st-mark" aria-hidden="true"></span>SatTrack</a>'
-            '<button type="button" class="st-toggler navbar-toggler" id="navbar-toggler" aria-controls="navbar-collapse" '
-            'aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>'
-            '<div class="collapse navbar-collapse" id="navbar-collapse"><ul class="st-nav navbar-nav">'
-            + "".join(f'<li class="nav-item"><a class="nav-link" href="{href}">{label}</a></li>' for label, href in LINKS)
-            + "</ul></div>")
+        self.bar_scripts = "".join(f'<script src="{html.escape(_versioned(url, path))}" defer></script>'
+                                   for url, path in BAR_SCRIPTS)
 
     @property
     def script(self):
@@ -73,12 +68,20 @@ class Shell:
         return self._scripts[name]
 
     def topbar(self, current=None):
-        from app.layouts.layout_navbar import data_freshness
+        """The bar, drawn per page from the data in use (its menus follow a data reload, D-069). current: the id of
+        the section the page belongs to (e.g. "nav-fleets"), marked as the Dash bar marks its own."""
+        from app.layouts.layout_navbar import bar_html, data_freshness
         fresh = data_freshness()
-        bar = self.bar
-        if current:   # the section the page belongs to, marked for screen readers and styled as the Dash bar does
-            bar = bar.replace(f'<a class="nav-link" href="{current}">', f'<a class="nav-link active" aria-current="page" href="{current}">', 1)
-        return (bar
+        return ('<nav class="st-topbar navbar navbar-expand-md navbar-dark bg-primary sticky-top">'
+                '<div class="st-topbar-inner container-fluid">'
+                '<a href="/" class="st-brand navbar-brand nav-link" id="nav-home"><span class="st-mark" aria-hidden="true">'
+                '</span>SatTrack</a>'
+                '<div id="top-search" class="st-topsearch" data-src="/data/search.json"></div>'
+                '<button type="button" class="st-toggler navbar-toggler collapsed" id="navbar-toggler" '
+                'aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">'
+                '<span class="navbar-toggler-icon"></span></button>'
+                '<div class="navbar-collapse collapse" id="navbar-collapse"><div class="st-nav navbar-nav">'
+                + bar_html(current) + "</div></div>"
                 + (f'<span class="st-fresh d-none d-md-inline-flex" id="nav-freshness"><span class="st-dot" '
                    f'aria-hidden="true"></span>{html.escape(fresh)}</span>' if fresh else "")
                 + "</div></nav>")
@@ -100,7 +103,7 @@ class Shell:
                 f'{self.analytics}<meta charset="UTF-8">'
                 '<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">'
                 f'{"".join(meta)}<link rel="icon" type="image/x-icon" href="/_favicon.ico">{self.css}</head>'
-                f'<body>{self.topbar(current)}{body}{self.script_tag(script or self.default_script)}</body></html>')
+                f'<body>{self.topbar(current)}{body}{self.bar_scripts}{self.script_tag(script or self.default_script)}</body></html>')
 
 
 def html_response(text, if_none_match=None, status=200, mimetype="text/html", extra_headers=None):

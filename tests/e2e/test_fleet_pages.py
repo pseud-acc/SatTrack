@@ -264,8 +264,6 @@ def test_the_chart_is_drawn_from_the_series(page, base_url):
     series = page.evaluate("JSON.parse(document.querySelector('#fleet-chart').dataset.series)")
     n = len(series["years"])
     assert page.locator("#fleet-chart svg .fl-hit").count() == n
-    last = page.locator("#fleet-chart svg .fl-hit title").nth(n - 1).text_content()
-    assert last.startswith(str(series["years"][-1])) and f"{series['w'][-1]:,} working" in last
     assert page.locator("#fleet-chart svg .fl-add").count() == sum(1 for v in series["add"] if v)
     assert page.errors == []
 
@@ -311,3 +309,169 @@ def test_all_fleets_in_the_fleets_menu_opens_the_section(page, base_url):
     page.wait_for_url("**/fleets")
     expect(page.locator("#page-fleets h1")).to_have_text("Fleets")
     assert page.errors == []
+
+
+# ---- hover cards (owner, 23 Dec 2026: "plots ... should have hovertext annotations") -----------------------------------
+
+TIP_JS = """() => { const t = document.getElementById('fleet-tip'); if (!t || t.hidden) return null;
+  const r = t.getBoundingClientRect();
+  return {lines: window.sattrackPage.tip.lines, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+          vw: document.documentElement.clientWidth, vh: window.innerHeight, flipped: t.classList.contains('fl-tip-left')}; }"""
+
+
+def expected_tip(series, i):
+    year = series["years"][i]
+    return [str(year), f"Working: {series['w'][i]:,}", f"In orbit, not working: {series['i'][i]:,}",
+            f"Entered orbit: {'+' if series['add'][i] else ''}{series['add'][i]:,}", f"Came down: {series['down'][i]:,}",
+            f"In orbit at the end of {year}: {series['w'][i] + series['i'][i]:,}"]
+
+
+def check_tip(tip, series, i):
+    assert tip, i
+    lines, want = tip["lines"], expected_tip(series, i)
+    assert lines[0].startswith(want[0]) and lines[1:] == want[1:], (lines, want)
+    assert 0 <= tip["left"] and tip["right"] <= tip["vw"] and 0 <= tip["top"] and tip["bottom"] <= tip["vh"], tip
+
+
+@pytest.mark.parametrize("width", [1366, 390])
+def test_the_chart_has_a_hover_card_for_every_year(browser, base_url, width):
+    """Mouse at 1366, touch at 390: the card names the year, each series with its value (entered orbit signed) and the
+    total in orbit; it stays inside the window, flipping left near the right edge; a tap elsewhere hides it; the arrow
+    keys step through the years."""
+    touch = width < 500
+    context = browser.new_context(viewport={"width": width, "height": 900}, has_touch=touch, is_mobile=touch)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(f"{base_url}/fleets/starlink#pane-fleet-over", wait_until="load")
+        pg.wait_for_function("() => !!document.querySelector('#fleet-chart svg')")
+        series = pg.evaluate("JSON.parse(document.querySelector('#fleet-chart').dataset.series)")
+        n = len(series["years"])
+        hits = pg.locator("#fleet-chart svg .fl-hit")
+        pg.locator("#fleet-chart").scroll_into_view_if_needed()
+        for i in (0, n // 2, n - 1):
+            box = hits.nth(i).bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + 40
+            if touch:
+                pg.touchscreen.tap(x, y)
+            else:
+                pg.mouse.move(x, y)
+            tip = pg.evaluate(TIP_JS)
+            check_tip(tip, series, i)
+            w = tip["right"] - tip["left"]
+            if x + 14 + w > tip["vw"] - 8 and x - 14 - w >= 8:   # no room on the right, room on the left: it flips
+                assert tip["flipped"] and tip["right"] <= x, tip
+            if touch and i == n - 1:
+                assert tip["flipped"], tip   # on a phone the last year is always near the edge
+        if touch:
+            pg.touchscreen.tap(20, pg.locator("h1").bounding_box()["y"] + 5)
+        else:
+            pg.mouse.move(5, 5)
+        assert pg.evaluate(TIP_JS) is None
+        pg.locator("#fleet-chart svg").focus()
+        check_tip(pg.evaluate(TIP_JS), series, n - 1)
+        pg.keyboard.press("ArrowLeft")
+        check_tip(pg.evaluate(TIP_JS), series, n - 2)
+        pg.keyboard.press("Escape")
+        assert pg.evaluate(TIP_JS) is None
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_the_league_tables_trend_lines_have_hover_cards(page, base_url):
+    page.goto(f"{base_url}/fleets", wait_until="load")
+    spark = page.locator("#fleet-table-constellation svg.fl-spark").first
+    vals = [int(v) for v in spark.get_attribute("data-w").split(",")]
+    first, name = int(spark.get_attribute("data-first")), spark.get_attribute("data-name")
+    box = spark.bounding_box()
+    page.mouse.move(box["x"] + box["width"] - 2, box["y"] + box["height"] / 2)
+    tip = page.evaluate(TIP_JS)
+    assert tip and tip["lines"] == [f"{name} · {first + len(vals) - 1}", f"Working at the year end: {vals[-1]:,}"]
+    assert tip["right"] <= tip["vw"]
+    spark.focus()
+    page.keyboard.press("Home")
+    assert page.evaluate(TIP_JS)["lines"][0] == f"{name} · {first}"
+    assert page.errors == []
+
+
+# ---- the top bar on server pages is the Dash bar's twin (owner, 23 Dec 2026) -------------------------------------------
+
+MENUS = ("nav-fleets", "nav-events", "nav-tools", "nav-explore", "nav-data", "nav-site")
+
+
+def sample_satcat():
+    import gzip
+    import json
+    from pathlib import Path
+    doc = json.loads(gzip.decompress((Path(__file__).resolve().parents[1] / "app_data" / "objects.json.gz").read_bytes()))
+    ids = [r["satcat_id"] for r in doc["records"]]
+    return 25544 if 25544 in ids else ids[0]
+
+
+@pytest.mark.parametrize("width", [1366, 390])
+def test_the_bars_menus_open_fit_and_lead_somewhere(browser, base_url, width):
+    """On /fleets and on a page per object: each menu opens on a click (a tap on a phone, after the menu button), one
+    at a time, inside the window; Escape closes it; every link in it answers; the search box is there."""
+    phone = width < 768
+    context = browser.new_context(viewport={"width": width, "height": 900}, has_touch=phone, is_mobile=phone)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        checked = set()
+        for path in ("/fleets", f"/satellite/{sample_satcat()}"):
+            pg.goto(base_url + path, wait_until="load")
+            expect(pg.locator("#top-search .st-topsearch-input, #top-search-open").first).to_be_attached()
+            if phone:
+                pg.locator("#navbar-toggler").tap()
+            for menu in MENUS:
+                box = pg.locator(f"#{menu}")
+                if not box.is_visible():
+                    continue   # Events is hidden when the data has no re-entry pages, as on the Dash bar
+                summary = box.locator("summary.dropdown-toggle")
+                (summary.tap if phone else summary.click)()
+                drop = box.locator(":scope > details > .dropdown-menu")
+                expect(drop).to_be_visible()
+                assert pg.locator("details.st-srv-dd[open]").count() == 1, menu   # one at a time
+                r = drop.bounding_box()
+                vw = pg.evaluate("document.documentElement.clientWidth")
+                assert r["x"] >= -1 and r["x"] + r["width"] <= vw + 1, (path, width, menu, r)
+                assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (path, width, menu)
+                for a in drop.locator("a[href]").all():
+                    href = a.get_attribute("href")
+                    if href.startswith("/") and href not in checked:
+                        checked.add(href)
+                        assert pg.request.get(base_url + href).status == 200, href
+                    elif not href.startswith("/"):
+                        assert href.startswith("https://") and a.get_attribute("target") == "_blank", href
+                if not phone:
+                    pg.keyboard.press("Escape")
+                    expect(drop).to_be_hidden()
+            # a link in a menu goes to its page
+            pg.goto(base_url + path, wait_until="load")
+            if phone:
+                pg.locator("#navbar-toggler").tap()
+            pg.locator("#nav-tools summary").click()
+            pg.locator("#nav-passes").click()
+            pg.wait_for_url("**/passes")
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_the_bars_menus_work_without_javascript(browser, base_url):
+    context = browser.new_context(java_script_enabled=False, viewport={"width": 1366, "height": 900})
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/fleets/starlink")
+        pg.locator("#nav-explore summary").click()
+        expect(pg.locator("#nav-explore-summary")).to_be_visible()
+        pg.locator("#nav-explore-summary").click()
+        pg.wait_for_url("**/explore")
+    finally:
+        context.close()

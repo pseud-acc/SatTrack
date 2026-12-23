@@ -492,3 +492,19 @@ def test_every_fleets_page_control_has_an_effect_check(page, base_url):
         for ident in page.evaluate(CONTROLS_JS):
             assert any(re.fullmatch(p, ident) for p in CONTROLS), (path, ident)
     assert page.errors == []
+
+
+def test_the_server_pages_top_bar_has_no_dead_control(page, base_url):
+    """The bar on /fleets and /satellite/<id> (the Dash bar's twin, D-120): every control in it is one of the Dash bar's
+    (same id) or a menu's name, which opens its menu; each is checked in tests/e2e/test_fleet_pages.py
+    (test_the_bars_menus_open_fit_and_lead_somewhere) and the Dash bar's own in test_journeys.py."""
+    page.goto(base_url + "/fleets", wait_until="load")
+    controls = page.evaluate("""() => [...document.querySelectorAll('nav.st-topbar a[href], nav.st-topbar summary, nav.st-topbar button')]
+        .map(e => e.tagName === 'SUMMARY' ? 'summary:' + e.closest('.dropdown').id : (e.id || '(no id)'))""")
+    page.goto(base_url + "/sources", wait_until="domcontentloaded")
+    expect(page.locator("#nav-fleets")).to_be_visible(timeout=CHANGE_TIMEOUT)
+    dash_ids = set(page.evaluate("() => [...document.querySelectorAll('nav.st-topbar [id]')].map(e => e.id)"))
+    menus = {"nav-fleets", "nav-events", "nav-tools", "nav-explore", "nav-data", "nav-site"}
+    for c in controls:
+        assert c in dash_ids or (c.startswith("summary:") and c[len("summary:"):] in menus), c
+    assert page.errors == []

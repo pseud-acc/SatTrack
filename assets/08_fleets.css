@@ -57,3 +57,8 @@
   .x-frame .fl-table .fl-wide { display: none; }
   .x-frame .fl-table th, .x-frame .fl-table td { padding: 8px 4px; }
 }
+/* the hover card (static/pages/fleets.js): Explore's Over time card, fixed to the window so a table's scroll never cuts it */
+.x-frame .fl-tip { position: fixed; z-index: 1050; max-width: calc(100vw - 16px); }
+.x-frame .fl-chart svg:focus-visible, .x-frame .fl-spark:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .fl-chart svg, .x-frame .fl-spark { cursor: crosshair; touch-action: pan-y; }
+.x-frame .fl-spark .fl-spark-at { stroke: var(--fg); stroke-width: 1; vector-effect: non-scaling-stroke; }

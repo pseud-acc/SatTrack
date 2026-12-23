@@ -180,18 +180,124 @@
       var ha = d.add[i] / fm * H2 / 2, hd = d.down[i] / fm * H2 / 2, bx = x(i) + (cw - bw) / 2;
       if (ha) svg.appendChild(el("rect", { x: bx, y: mid - ha, width: bw, height: ha, "class": "fl-add" }));
       if (hd) svg.appendChild(el("rect", { x: bx, y: mid, width: bw, height: hd, "class": "fl-down" }));
-      var label = d.years[i] + (i === n - 1 && d.part ? " " + d.part : "") + ": " + fmt(d.w[i]) + " working and " + fmt(d.i[i]) +
-        " not working at the year end; " + fmt(d.add[i]) + " entered orbit, " + fmt(d.down[i]) + " came down";
-      var hit = el("rect", { x: x(i), y: T, width: cw, height: H - T, "class": "fl-hit", tabindex: "-1" });
-      hit.appendChild(el("title", {}, label));
-      svg.appendChild(hit);
+      svg.appendChild(el("rect", { x: x(i), y: T, width: cw, height: H - T, "class": "fl-hit", "data-i": i }));
     }
+    svg.appendChild(el("line", { "class": "x-ot-guide", x1: 0, x2: 0, y1: T, y2: H - 8, visibility: "hidden" }));
     svg.appendChild(el("text", { x: W - R + 4, y: mid - 6 }, "in"));
     svg.appendChild(el("text", { x: W - R + 4, y: mid + 14 }, "down"));
+    svg.setAttribute("tabindex", "0");
+    svg.setAttribute("aria-label", svg.getAttribute("aria-label") + ". Use the arrow keys to step through the years.");
+    svg._f = { x: x, cw: cw, n: n, W: W, d: d, top: T };
     box.textContent = "";
     box.appendChild(svg);
+    hover(svg, function (e) { return Math.floor((localX(svg, e) - L) / cw); }, chartTip, n);
     state.drawn += 1;
   }
+
+  // ---- hover cards (owner, 23 Dec 2026: "plots ... should have hovertext annotations") ------------------------
+  // One card for the page, Explore's Over time card (assets/08_explore_over_time.css .x-ot-tip): the year, each series
+  // with its value, and the total. Mouse: follows the pointer. Touch: a tap shows it, a tap elsewhere hides it.
+  // Keyboard: the chart (or a trend line) takes focus; the arrow keys step through the years, Escape hides the card.
+  // The card is placed inside the window, flipping to the left of the year near the right edge.
+  var tip = null;
+  function card() {
+    if (!tip) {
+      tip = document.createElement("div");
+      tip.className = "x-ot-tip fl-tip";
+      tip.id = "fleet-tip";
+      tip.setAttribute("role", "status");
+      tip.hidden = true;
+      (document.querySelector(".x-frame") || document.body).appendChild(tip);
+    }
+    return tip;
+  }
+  function row(text, value, sw, total) {
+    var r = document.createElement("div"), a = document.createElement("span"), b = document.createElement("span");
+    r.className = "x-ot-tr" + (total ? " x-ot-ttot" : "");
+    if (sw) { var i = document.createElement("i"); i.className = "x-ot-sw " + sw; a.appendChild(i); }
+    a.appendChild(document.createTextNode(text)); b.textContent = value;
+    r.appendChild(a); r.appendChild(b);
+    return r;
+  }
+  function place(anchorX, anchorY) {   // viewport coordinates of the mark; the card never leaves the window
+    var c = card(), vw = document.documentElement.clientWidth, w = c.offsetWidth, h = c.offsetHeight;
+    var left = anchorX + 14 + w > vw - 8 ? anchorX - w - 14 : anchorX + 14;
+    left = Math.max(8, Math.min(vw - w - 8, left));
+    var top = Math.max(8, Math.min(window.innerHeight - h - 8, anchorY));
+    c.style.left = left + "px"; c.style.top = top + "px";
+    c.classList.toggle("fl-tip-left", left < anchorX);
+  }
+  function chartTip(svg, i) {
+    var f = svg._f, d = f.d, c = card(), last = i === f.n - 1;
+    var year = d.years[i] + (last && d.part ? " " + d.part : "");
+    c.textContent = "";
+    var head = document.createElement("b"); head.textContent = year; c.appendChild(head);
+    c.appendChild(row("Working", fmt(d.w[i]), "fl-sw-w"));
+    c.appendChild(row("In orbit, not working", fmt(d.i[i]), "fl-sw-i"));
+    c.appendChild(row("Entered orbit", (d.add[i] ? "+" : "") + fmt(d.add[i]), "fl-sw-add"));
+    c.appendChild(row("Came down", fmt(d.down[i]), "fl-sw-down"));
+    c.appendChild(row("In orbit at the end of " + d.years[i], fmt(d.w[i] + d.i[i]), null, true));
+    c.hidden = false;
+    var g = svg.querySelector(".x-ot-guide"), gx = f.x(i) + f.cw / 2;
+    g.setAttribute("x1", gx); g.setAttribute("x2", gx); g.setAttribute("visibility", "visible");
+    var r = svg.getBoundingClientRect();
+    place(r.left + gx * r.width / f.W, r.top + f.top);
+    state.tip = { chart: svg.id, i: i, lines: lines(c) };
+  }
+  function sparkTip(svg, i) {
+    var vals = svg.getAttribute("data-w").split(",").map(Number), first = Number(svg.getAttribute("data-first"));
+    var c = card();
+    c.textContent = "";
+    var head = document.createElement("b"); head.textContent = svg.getAttribute("data-name") + " · " + (first + i); c.appendChild(head);
+    c.appendChild(row("Working at the year end", fmt(vals[i]), "fl-sw-w"));
+    c.hidden = false;
+    var r = svg.getBoundingClientRect(), step = r.width / vals.length;
+    var g = svg.querySelector(".fl-spark-at");
+    if (g) { g.setAttribute("x1", (i + 0.5) * 100 / vals.length); g.setAttribute("x2", (i + 0.5) * 100 / vals.length); g.setAttribute("visibility", "visible"); }
+    place(r.left + (i + 0.5) * step, r.bottom + 6);
+    state.tip = { chart: svg.id, i: i, lines: lines(c) };
+  }
+  function lines(c) {   // the card's text, a line per row ("label: value"), for the tests and for reading aloud
+    return Array.prototype.map.call(c.children, function (r) {
+      return r.tagName === "B" ? r.textContent : r.children[0].textContent + ": " + r.children[1].textContent;
+    });
+  }
+  function hideTip() {
+    if (tip) tip.hidden = true;
+    document.querySelectorAll(".fl-chart .x-ot-guide, .fl-spark-at").forEach(function (g) { g.setAttribute("visibility", "hidden"); });
+    current = null;
+    state.tip = null;
+  }
+  function localX(svg, e) {
+    var r = svg.getBoundingClientRect();
+    return (e.clientX - r.left) * (svg.viewBox.baseVal.width || r.width) / r.width;
+  }
+  var current = null;   // the mark whose card is showing: {svg, i}
+  function hover(svg, indexAt, showAt, count) {
+    function at(i) {
+      i = Math.max(0, Math.min(count - 1, i));
+      current = { svg: svg, i: i };
+      showAt(svg, i);
+    }
+    svg.addEventListener("pointermove", function (e) { if (e.pointerType === "mouse") at(indexAt(e)); });
+    svg.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") hideTip(); });
+    svg.addEventListener("click", function (e) { e.stopPropagation(); at(indexAt(e)); });   // a tap (or a click) shows it
+    svg.addEventListener("focus", function () { at(current && current.svg === svg ? current.i : count - 1); });
+    svg.addEventListener("blur", hideTip);
+    svg.addEventListener("keydown", function (e) {
+      var step = { ArrowRight: 1, ArrowLeft: -1, Home: -count, End: count }[e.key];
+      if (e.key === "Escape") { hideTip(); return; }
+      if (step == null) return;
+      e.preventDefault();
+      at((current && current.svg === svg ? current.i : count - 1) + step);
+    });
+  }
+  document.addEventListener("click", function () { if (current) hideTip(); });   // a tap elsewhere
+  window.addEventListener("scroll", function () { if (current && document.activeElement !== current.svg) hideTip(); }, { passive: true });
+  document.querySelectorAll("svg.fl-spark[data-w]").forEach(function (svg) {
+    var n = svg.getAttribute("data-w").split(",").length;
+    hover(svg, function (e) { var r = svg.getBoundingClientRect(); return Math.floor((e.clientX - r.left) / (r.width / n)); }, sparkTip, n);
+  });
   function drawAll() {
     charts.forEach(function (box) {
       var w = box.clientWidth;

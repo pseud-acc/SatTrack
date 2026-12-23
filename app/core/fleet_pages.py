@@ -335,14 +335,14 @@ class FleetStore:
             desc = re.sub(r"<[^>]+>", "", html.unescape(self.finding(f)))
             self._pages[f.slug] = shell.document(title, self.render(f), description=desc,
                                                  canonical=f"{SITE}{ROUTE}/{f.slug}", script=SCRIPT,
-                                                 current=ROUTE).encode("utf-8")
+                                                 current="nav-fleets").encode("utf-8")
         return self._pages[f.slug]
 
     def index_page(self, shell):
         if "" not in self._pages:
             title = "Fleets: constellations, satellite systems and operators · SatTrack"
             self._pages[""] = shell.document(title, self.render_index(), description=self.index_description(),
-                                             canonical=f"{SITE}{ROUTE}", script=SCRIPT, current=ROUTE).encode("utf-8")
+                                             canonical=f"{SITE}{ROUTE}", script=SCRIPT, current="nav-fleets").encode("utf-8")
         return self._pages[""]
 
     def csv(self, f):
@@ -530,10 +530,13 @@ class FleetStore:
         step = w / len(vals)
         pts = " ".join(f"{x:.1f},{h - 2 - v / top * (h - 4):.1f}" for i, v in enumerate(vals)
                        for x in (i * step, (i + 1) * step))
-        first = len(f.years) and max(f.years[0], f.years[-1] - len(vals) + 1)
-        return (f'<svg class="fl-spark" viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" '
-                f'aria-label="Working satellites at each year end, {first} to {f.years[-1]}: peak {n(top)}">'
-                f'<polyline points="{pts}"/></svg>')
+        first = f.years[-1] - len(vals) + 1   # the first of the line's years (zeros before the fleet's first year)
+        # data-*: the figures the page script's hover card reads (static/pages/fleets.js)
+        return (f'<svg class="fl-spark" viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" tabindex="0" '
+                f'id="fleet-spark-{f.key}" data-name="{esc(f.name)}" data-first="{first}" data-w="{",".join(str(v) for v in vals)}" '
+                f'aria-label="{esc(f.name)}: working satellites at each year end, {first} to {f.years[-1]}: peak {n(top)}. '
+                f'Use the arrow keys to step through the years.">'
+                f'<polyline points="{pts}"/><line class="fl-spark-at" x1="0" x2="0" y1="0" y2="{h}" visibility="hidden"/></svg>')
 
     def _table(self, kind_, fleets):
         head = ('<thead><tr><th data-sort="name">Name</th><th class="fl-n" data-sort="working">Working</th>'
@@ -626,7 +629,7 @@ def fleet_response(store, shell, slug, if_none_match=None):
     if f is not None and not csv:
         return html_response(store.page(f, shell), if_none_match)
     return html_response(shell.document("No such fleet · SatTrack", render_missing(slug), index=False, script=SCRIPT,
-                                        current=ROUTE), status=404)
+                                        current="nav-fleets"), status=404)
 
 
 def register_fleet_routes(app):

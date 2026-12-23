@@ -239,10 +239,10 @@ def test_the_page_shell_is_shared_and_names_the_fleets_section(client, expected)
     assert [s.get("src", "inline").split("?")[0] for s in sp.scripts][-1] == "/static/pages/satellite.js"
     assert p.sheets == sp.sheets
     assert any(s.split("?")[0].endswith("/08_fleets.css") for s in p.sheets)
-    nav = [a for a in p.links if "nav-link" in (a.get("class") or "")]
-    assert [a["href"] for a in nav][:3] == ["/", "/sat_visualisation", "/fleets"]
-    assert next(a for a in nav if a["href"] == "/fleets").get("aria-current") == "page"
-    assert all("aria-current" not in a for a in sp.links)
+    assert 'id="nav-fleets"' in response.get_data(as_text=True)
+    fleets_toggle = re.search(r'id="nav-fleets"><details class="st-srv-dd"><summary class="([^"]+)"', response.get_data(as_text=True))
+    assert fleets_toggle and "active" in fleets_toggle.group(1).split()   # the Fleets section marked, as Dash marks its own
+    assert 'aria-current' not in sat.get_data(as_text=True)
     assert client.get("/static/pages/fleets.js").status_code == 200
 
 
@@ -461,3 +461,87 @@ def test_a_renamed_groups_old_address_redirects_to_the_new_one(app_module):
     assert page_.status_code == 301 and page_.headers["Location"].endswith("/fleets/nova-net")
     assert csv.status_code == 301 and csv.headers["Location"].endswith("/fleets/nova-net.csv")
     assert live.status_code == 200 and gone.status_code == 404
+
+
+# ---- the top bar is the Dash bar's twin (owner, 23 Dec 2026: "drop down no longer visible at top") ------------------------
+
+def dash_bar(client):
+    """(id, label or title, href) in order for everything with a nav-* id inside the Dash bar's collapse."""
+    layout = json.loads(client.get("/_dash-layout").data)
+    out = []
+
+    def text(node):
+        if isinstance(node, str):
+            return node
+        if isinstance(node, list):
+            return "".join(text(x) for x in node)
+        if isinstance(node, dict):
+            return text((node.get("props") or {}).get("children"))
+        return ""
+
+    def walk(node, inside):
+        if isinstance(node, list):
+            for x in node:
+                walk(x, inside)
+            return
+        if not isinstance(node, dict):
+            return
+        props = node.get("props") or {}
+        ident = props.get("id")
+        if ident == "navbar-collapse":
+            inside = True
+        if inside and isinstance(ident, str) and ident.startswith("nav-"):
+            label = props.get("label") or text(props.get("children"))
+            out.append((ident, " ".join(label.split()) if node.get("type") != "Details" else "", props.get("href")))
+        for v in props.values():
+            walk(v, inside)
+    walk(layout, False)
+    return out
+
+
+def server_bar(text):
+    from html.parser import HTMLParser
+
+    class Bar(HTMLParser):
+        """In order: each element with a nav-* id; a link's label is its text, a menu's its <summary>'s."""
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.out, self.inside, self.capture, self.menu = [], False, None, None
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if a.get("id") == "navbar-collapse":
+                self.inside = True
+            if not self.inside:
+                return
+            if (a.get("id") or "").startswith("nav-"):
+                self.out.append([a["id"], "", a.get("href")])
+                if tag == "a":
+                    self.capture = len(self.out) - 1
+                elif tag == "div":
+                    self.menu = len(self.out) - 1
+            elif tag == "summary" and self.menu is not None:
+                self.capture, self.menu = self.menu, None
+
+        def handle_endtag(self, tag):
+            if tag in ("a", "summary"):
+                self.capture = None
+
+        def handle_data(self, data):
+            if self.capture is not None:
+                self.out[self.capture][1] += data
+    b = Bar()
+    b.feed(text[:text.index("</nav>")])
+    return [(i, " ".join(label.split()), href) for i, label, href in b.out if i != "nav-freshness"]   # after the menus
+
+
+def test_the_server_bar_is_the_dash_bars_twin(client, expected):
+    """Same sections, labels, order, menu entries, ids and addresses as the Dash bar, on both kinds of server page;
+    the search box and "Data updated" too."""
+    want = dash_bar(client)
+    assert [w[0] for w in want][:3] == ["nav-viz", "nav-fleets", "nav-fleet-group-0"]
+    sid = read("objects.json.gz")["records"][0]["satcat_id"]
+    for path in ("/fleets", f"/fleets/{next(iter(expected))}", f"/satellite/{sid}"):
+        text = client.get(path).get_data(as_text=True)
+        assert server_bar(text) == want, path
+        assert 'id="top-search"' in text and 'id="nav-freshness"' in text and 'id="navbar-toggler"' in text
