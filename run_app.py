@@ -184,6 +184,10 @@ def redirect_moved_pages():
 # engines and link previews can read it; plus /sitemap.xml and /robots.txt
 from app.core.satellite_page import register_satellite_routes  # noqa: E402
 register_satellite_routes(app)
+# The Fleets section (D-120): /fleets and a page per constellation and satellite system, written by the server like
+# the page per object
+from app.core.fleet_pages import register_fleet_routes  # noqa: E402
+register_fleet_routes(app)
 
 ## >>>>>>>> Define Page Routing + Layouts <<<<<<<<<<<<
 
@@ -261,6 +265,7 @@ def display_page(pathname, search=None):
         /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
         /events - the Events page: one card per kind of event (D-112)
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
+        /events/launches - Events > Upcoming launches (D-118)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
     page = page_for(pathname)

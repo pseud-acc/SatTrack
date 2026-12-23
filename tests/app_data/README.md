@@ -46,6 +46,13 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   changed. On 7 Dec 2026 (D-084) `span_m` 0 (GCAT's "no size") was set to null in 18 records, as the export now
   does; the schema stays 2.
 
+- `launches_upcoming.json.br`, `launches_upcoming.json.gz`: upcoming launches (D-118), The Space Devs' Launch Library 2
+  list of 23 Dec 2026, 17:33 UTC (`/2.3.0/launches/upcoming/?limit=100&mode=normal`, one public request on the free
+  tier), put through the pipeline's own ingest (`launch_library.py`), the dbt models' SQL (rendered as in
+  `pipeline/ingestion/tests/test_launch_library.py`), the export query and the export's envelope check: 99 records (the
+  Electron of 05:16 UTC that day had flown and was dropped). The app tests freeze the launches' clock 20 minutes after
+  the fetch (`_support.launches_time`). Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
+
 CI's Heroku build check (`.github/scripts/heroku_build_check.sh`) starts the app with
 `SATTRACK_APP_DATA_DIR` pointing here. For a local run without S3:
 

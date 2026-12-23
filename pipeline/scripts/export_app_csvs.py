@@ -31,7 +31,7 @@ reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_coho
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz},
 fleet_yearly.json.{br,gz}, satellite_lifecycle.json.{br,gz} and satellite_lifecycle.csv.zip (the same records as a CSV
 with their definitions), zones.json.{br,gz}, places.json.{br,gz},
-wmm.json.{br,gz}, close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
+wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), close_pass_history_index.json.{br,gz} (D-111: one record per close-pass history day, from
 screen.close_pass_history_day; optional until the first day exists, then published by every run, as the app refuses
 a reload that drops it), manifest.json. The history's day files themselves are written before the swap by
@@ -124,6 +124,10 @@ HISTORY_SUMMARY_ATTRIBUTION = [
     "Public orbits: USSPACECOM via Space-Track.org",
 ]
 
+# Upcoming launches (D-118): Launch Library 2's list, the third recorded exception to "take data only from its original
+# publishers", credited wherever shown. No Space-Track field, so no caution (null).
+LAUNCHES_ATTRIBUTION = ["Upcoming launches: Launch Library 2 (The Space Devs)"]
+
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
     "objects": {"schema": 5, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084
@@ -173,6 +177,11 @@ DATASETS = {
     # (94 kB Brotli) on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break.
     "fleet_yearly": {"schema": 1, "key": ["fleet_kind", "fleet_name", "year"], "min_records": 1_000,
                      "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
+    # Upcoming launches (D-118): one record per launch in Launch Library 2's upcoming list that has not happened, keyed by
+    # LL2's id, built by the enrichment unit. Optional, no floor: a missing mart or a failed check leaves only this
+    # dataset out, and the app then shows no launches.
+    "launches_upcoming": {"schema": 1, "key": "ll2_launch_id", "min_records": 0, "attribution": LAUNCHES_ATTRIBUTION,
+                          "caution": None, "run": "details", "optional": True},
 }
 
 # The zipped CSV of a dataset (csv_zip): its definitions come from the dbt docs blocks its analysis's YAML names

@@ -320,3 +320,12 @@ analyses:
       last_data_update.csv for the app: Source, Last Download, Last Update (dd/mm/YYYY, HH:MM:SS); rows SpaceTrack_GP
       and GCAT. The app shows the SpaceTrack_GP row's Last Update (the Space-Track GP download time). Reads only
       fct__satellite_master.
+  - name: app__launches_upcoming
+    description: >-
+      The launches_upcoming dataset for the app (launches_upcoming.json.br / .gz; docs/app-data-contract.md, decision
+      D-118): one record per upcoming launch from The Space Devs' Launch Library 2 (the third recorded exception to
+      taking data only from original publishers), keyed by ll2_launch_id, with the mart's own column names: the
+      launch's NET and how exact it is, its window, LL2's status, provider, rocket, mission, target orbit, pad, site
+      and country, whether the payload is announced and whether the date is confirmed, and fetched_at, when SatTrack
+      fetched the list. Times are UTC. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
+

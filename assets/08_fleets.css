@@ -1,0 +1,73 @@
+/* The Fleets section, /fleets and /fleets/<slug> (D-120; app/core/fleet_pages.py, static/pages/fleets.js). Built on
+   the Explore pages' .x-frame styles (assets/08_explore*.css), the page per object's (assets/08_satellite.css) and the
+   design tokens; no colours of its own. Every class is fl-, scoped to .x-frame. */
+.x-frame .fl-page { max-width: 1040px; }
+.x-frame .fl-tag { display: inline-block; margin: 0 0 10px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px;
+  color: var(--muted); font-size: var(--st-fs-sm); background: var(--raised); }
+.x-frame .fl-tabs a.x-xtab { text-decoration: none; color: var(--muted); display: inline-flex; align-items: center; min-height: 44px; }
+.x-frame .fl-tabs a.x-xtab.x-on { color: var(--fg); }
+.x-frame .fl-tabs a.x-xtab:focus-visible, .x-frame .fl-page button:focus-visible, .x-frame .fl-page a:focus-visible {
+  outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .fl-pane { margin-bottom: 18px; }
+.x-frame .fl-top { margin: 4px 0 14px; }   /* "See these on the globe", above the tabs on every tab */
+.x-frame .fl-what { margin: 6px 0 10px; font-size: var(--st-fs-sm); color: var(--fg); max-width: 72ch; }
+.x-frame .fl-what b { font-weight: 600; }
+.x-frame .fl-pane[hidden] { display: none; }
+.x-frame .fl-h2 { font-size: var(--st-fs-lg); margin: 18px 0 4px; }
+.x-frame .fl-head { margin: 0 0 16px; }
+.x-frame .fl-big { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.x-frame .fl-big b { font-size: 40px; line-height: 1.05; font-weight: 600; font-variant-numeric: tabular-nums; }
+.x-frame .fl-unit { font-size: var(--st-fs-lg); }
+.x-frame .fl-change { font-size: var(--st-fs-sm); color: var(--muted); white-space: nowrap; }
+.x-frame .fl-when, .x-frame .fl-sub { margin: 4px 0 0; color: var(--muted); font-size: var(--st-fs-sm); }
+.x-frame .fl-cite { margin-top: 10px; background: transparent; cursor: pointer; min-height: 32px; }
+.x-frame .fl-from { color: var(--muted); font-size: var(--st-fs-sm); }
+.x-frame .fl-chart { min-height: 220px; }
+.x-frame .fl-chart svg { display: block; width: 100%; }
+.x-frame .fl-chart text { fill: var(--muted); font-size: 12px; font-family: var(--st-font); }
+.x-frame .fl-chart .fl-grid { stroke: var(--line); }
+.x-frame .fl-chart .fl-axis { stroke: var(--control); }
+.x-frame .fl-chart .fl-w, .x-frame .fl-sw-w { fill: var(--w); background: var(--w); }
+.x-frame .fl-chart .fl-w { opacity: .55; }
+.x-frame .fl-chart .fl-wline { fill: none; stroke: var(--w); stroke-width: 2; }
+.x-frame .fl-chart .fl-i, .x-frame .fl-sw-i { fill: var(--i); background: var(--i); }
+.x-frame .fl-chart .fl-i { opacity: .45; }
+.x-frame .fl-chart .fl-add, .x-frame .fl-sw-add { fill: var(--st-cat-5); background: var(--st-cat-5); }   /* apart from Working's blue */
+.x-frame .fl-chart .fl-down, .x-frame .fl-sw-down { fill: var(--st-cat-3); background: var(--st-cat-3); }
+.x-frame .fl-chart .fl-hit { fill: transparent; }
+.x-frame .fl-chart .fl-hit:hover, .x-frame .fl-chart .fl-hit:focus { fill: var(--hover); fill-opacity: .35; outline: none; }
+.x-frame .fl-chart .fl-strong { fill: var(--fg); font-weight: 600; }
+.x-frame .fl-scroll { overflow-x: auto; }
+.x-frame .fl-table { min-width: 0; width: 100%; border-collapse: collapse; font-size: var(--st-fs-sm); font-variant-numeric: tabular-nums; }
+.x-frame .fl-table th, .x-frame .fl-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.x-frame .fl-table th { color: var(--muted); font-weight: 500; }
+.x-frame .fl-table th.fl-n { white-space: normal; }   /* headings wrap; the figures under them never do */
+.x-frame .fl-table .fl-part { display: block; color: var(--muted); font-size: var(--st-fs-xs); }
+.x-frame .fl-table .fl-n { text-align: right; white-space: nowrap; }
+.x-frame .fl-table .fl-name a { color: var(--fg); font-weight: 500; }
+.x-frame .fl-table th button { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; min-height: 32px; text-align: inherit; }
+.x-frame .fl-table th button[aria-pressed="true"] { color: var(--fg); font-weight: 600; }
+.x-frame .fl-spark { display: block; width: 110px; height: 24px; }
+.x-frame .fl-spark polyline { fill: none; stroke: var(--w); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.x-frame .fl-none { color: var(--muted); font-size: var(--st-fs-xs); }
+.x-frame .fl-mark { color: var(--muted); margin-left: 2px; }
+.x-frame .fl-dl dd a { color: var(--accent-hi); }
+@media (max-width: 700px) {
+  .x-frame .fl-big b { font-size: 32px; }
+  .x-frame .fl-table .fl-wide { display: none; }
+  .x-frame .fl-table th, .x-frame .fl-table td { padding: 8px 4px; }
+}
+/* the hover card (static/pages/fleets.js): Explore's Over time card, fixed to the window so a table's scroll never cuts it */
+.x-frame .fl-tip { position: fixed; z-index: 1050; max-width: calc(100vw - 16px); }
+.x-frame .fl-chart svg:focus-visible, .x-frame .fl-spark:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .fl-chart svg, .x-frame .fl-spark { cursor: crosshair; touch-action: pan-y; }
+.x-frame .fl-spark .fl-spark-at { stroke: var(--fg); stroke-width: 1; vector-effect: non-scaling-stroke; }
+/* a source behind a small ⓘ (static/pages/fleets.js); with no script the source is a plain line */
+.x-frame .fl-pop { color: var(--muted); font-size: var(--st-fs-xs); }
+.x-frame .fl-info { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: var(--st-fs-sm); line-height: 1;
+  cursor: pointer; min-width: 24px; min-height: 24px; vertical-align: baseline; }
+.x-frame .fl-info:hover, .x-frame .fl-info[aria-expanded="true"] { color: var(--accent-hi); }
+.x-frame .fl-pop.fl-pop-on { position: fixed; z-index: 1050; max-width: min(320px, calc(100vw - 16px)); background: var(--bar);
+  border: 1px solid var(--control); border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px var(--st-shadow);
+  font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.x-frame .fl-pop[hidden] { display: none; }

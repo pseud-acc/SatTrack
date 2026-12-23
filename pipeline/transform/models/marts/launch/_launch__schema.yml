@@ -293,3 +293,116 @@ models:
       - name: inserted_by
         data_type: varchar
         description: '{{ doc("col__inserted_by") }}'
+  - name: fct__launch_upcoming
+    description: "One row per upcoming launch from Launch Library 2 (The Space Devs), the third recorded exception to taking data only from original publishers (D-118): upcoming launches only, credited 'Upcoming launches: Launch Library 2 (The Space Devs)' wherever shown. Times in UTC, as exact as ll2_net_precision says. _loaded_at is when SatTrack fetched the list."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__fct__launch_upcoming__pk_unique
+          arguments: {check: pk_unique, columns: [ll2_launch_id]}
+      - model_health:
+          name: mh__fct__launch_upcoming__pk_not_null
+          arguments: {check: pk_not_null, columns: [ll2_launch_id]}
+      - model_health:
+          name: mh__fct__launch_upcoming__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__ll2__launch_upcoming')"
+            relationship: equal
+    columns:
+      - name: ll2_launch_id
+        data_type: varchar
+        description: '{{ doc("col__ll2_launch_id") }}'
+        constraints:
+          - type: not_null
+      - name: ll2_launch_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_launch_name") }}'
+      - name: ll2_net
+        data_type: timestamp
+        description: '{{ doc("col__ll2_net") }}'
+        constraints:
+          - type: not_null
+      - name: ll2_net_precision
+        data_type: varchar
+        description: '{{ doc("col__ll2_net_precision") }}'
+      - name: ll2_window_start
+        data_type: timestamp
+        description: '{{ doc("col__ll2_window_start") }}'
+      - name: ll2_window_end
+        data_type: timestamp
+        description: '{{ doc("col__ll2_window_end") }}'
+      - name: ll2_status_code
+        data_type: varchar
+        description: '{{ doc("col__ll2_status_code") }}'
+        constraints:
+          - type: not_null
+      - name: ll2_status_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_status_name") }}'
+      - name: ll2_launch_provider_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_launch_provider_name") }}'
+      - name: ll2_rocket_full_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_rocket_full_name") }}'
+      - name: ll2_mission_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_mission_name") }}'
+      - name: ll2_mission_type
+        data_type: varchar
+        description: '{{ doc("col__ll2_mission_type") }}'
+      - name: ll2_orbit_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_orbit_name") }}'
+      - name: ll2_orbit_code
+        data_type: varchar
+        description: '{{ doc("col__ll2_orbit_code") }}'
+      - name: ll2_pad_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_pad_name") }}'
+      - name: ll2_pad_latitude
+        data_type: double
+        description: '{{ doc("col__ll2_pad_latitude") }}'
+      - name: ll2_pad_longitude
+        data_type: double
+        description: '{{ doc("col__ll2_pad_longitude") }}'
+      - name: ll2_location_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_location_name") }}'
+      - name: ll2_country_name
+        data_type: varchar
+        description: '{{ doc("col__ll2_country_name") }}'
+      - name: ll2_country_code
+        data_type: varchar
+        description: '{{ doc("col__ll2_country_code") }}'
+      - name: ll2_launch_designator
+        data_type: varchar
+        description: '{{ doc("col__ll2_launch_designator") }}'
+      - name: ll2_last_updated
+        data_type: timestamp
+        description: '{{ doc("col__ll2_last_updated") }}'
+      - name: flag_payload_announced
+        data_type: integer
+        description: '{{ doc("col__flag_payload_announced") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__launch_upcoming__flag_payload_announced
+              arguments: {values: [0, 1]}
+      - name: flag_date_confirmed
+        data_type: integer
+        description: '{{ doc("col__flag_date_confirmed") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__launch_upcoming__flag_date_confirmed
+              arguments: {values: [0, 1]}
+      - name: _loaded_at
+        data_type: timestamp
+        description: '{{ doc("col___loaded_at") }}'
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'

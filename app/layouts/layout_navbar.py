@@ -27,6 +27,8 @@ definitions); and Site info (About, FAQ, the changelog, report a problem; ids na
 """
 
 ## Packages
+from html import escape as html_escape
+
 from dash import html
 import dash_bootstrap_components as dbc
 
@@ -34,10 +36,6 @@ from app.core.state import get_app_data
 from app.layouts.layout_pages import explore_links, REPO
 from app.core.sources import DOCS
 from app.core.version import CHANGELOG_URL
-
-def _item(key, title, href, className="st-menu-item", **extra):
-    return dbc.DropdownMenuItem(title, href=href, id=f"nav-{key}", className=className, **extra)
-
 
 def events_links():
     """(key, title, href) for the Events menu: the re-entry pages the data in use has (D-075, D-077)."""
@@ -71,6 +69,98 @@ def orbit_change_links():
     return [("events-orbit-changes", "Orbit changes", "/events/orbit-changes")]
 
 
+def launch_links():
+    """(key, title, href) for Events > Upcoming launches (D-118), when the launches dataset is held. The page itself says
+    when the list is out of date, so the link stays while the dataset is held."""
+    if get_app_data()["data"].get("launches") is None:
+        return []
+    return [("events-launches", "Upcoming launches", "/events/launches")]
+
+
+def _n_of(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+# ---- the one definition of the bar's sections ------------------------------------------------------------------------
+# Both bars draw from bar_model(): the Dash bar (create_navbar, below) and the bar of the pages the server writes in
+# full (bar_html, used by app/core/page_shell.py for /satellite/<id> and /fleets; owner, 23 Dec 2026: the menus must not
+# change between the two). A section is {"kind": "link"} or {"kind": "menu", "items": [...]}; a menu item is one of
+#   {"type": "item", "key", "title", "href", "target"?, "external"?}         a link (id nav-<key>)
+#   {"type": "group", "id", "purpose", "count", "open", "hosted", "note"?, "fleets": [fleet]}   the Fleets folds
+#   {"type": "fleet", "id", "name", "href", "working", "inactive", "direct"?}  a fleet and its counts
+#   {"type": "note", "text", "className"}, {"type": "divider"}
+
+def _item_model(key, title, href, **extra):
+    return {"type": "item", "key": key, "title": title, "href": href, **extra}
+
+
+def fleets_model():
+    """The Fleets menu's contents (look refresh, 12 Dec 2026). Purpose first, each a fold that opens on a
+    tap or the keyboard (a <details>, no hover); under it the named fleets with their working satellites, each a link
+    to its page in the Fleets section (D-120), which opens the globe from its top. All from the data
+    (app/core/fleet_menu.py)."""
+    groups = get_app_data()["data"].get("fleets") or []
+    out = []
+    for i, group in enumerate(groups):
+        out.append({"type": "group", "id": "nav-fleet-group-hosted" if group.get("hosted") else f"nav-fleet-group-{i}",
+                    "purpose": group["purpose"], "open": i == 0, "hosted": bool(group.get("hosted")),
+                    "count": _n_of(len(group["fleets"]), "system" if group.get("hosted") else "fleet"),
+                    # round 4: what "hosted" means, said once inside the group
+                    "note": ("Payloads carried on other operators' satellites. The count is the satellites carrying one; "
+                             "they also appear in their own fleets.") if group.get("hosted") else None,
+                    "fleets": [{"type": "fleet", "id": f"nav-fleet-{i}-{j}", "name": f["name"], "href": f["href"],
+                                "working": f["working"], "inactive": f.get("inactive")}
+                               for j, f in enumerate(group["fleets"])]})
+    # Space stations (owner, 12 Dec): CelesTrak's station list; one link, the tracker's "Space stations only" filter
+    stations = get_app_data()["data"].get("fleet_stations")
+    if stations and stations["working"]:
+        out.append({"type": "fleet", "id": "nav-fleet-stations", "name": "Space stations", "href": stations["href"],
+                    "working": stations["working"], "inactive": stations.get("inactive"), "direct": True})
+    if out:
+        out.append({"type": "note", "text": "Working satellites in each; inactive ones in grey. Groups: CelesTrak. "
+                                            "Purpose: GCAT mission category.", "className": "st-fleet-note"})
+        out.append({"type": "divider"})
+    # the Fleets section (D-120): a server-written page, so a full page load, not the Dash router
+    out += [_item_model("fleets-all", "All fleets: figures and history", "/fleets", external=True),
+            _item_model("fleets-constellations", "All constellations", "/explore/constellations"),
+            _item_model("fleets-systems", "All satellite systems", "/explore/systems")]
+    return out
+
+
+def bar_model():
+    """The bar's sections in order, with their menus' entries, from the data in use."""
+    events = events_links()
+    event_items = events[1:] + close_pass_links() + orbit_change_links() + launch_links()
+    explore = [(key, "All views" if key == "summary" else title, href)
+               for key, title, href, _ in explore_links() if key != "reentries"]
+    return [
+        {"kind": "link", "id": "nav-viz", "label": "Tracker", "href": "/sat_visualisation"},
+        {"kind": "menu", "id": "nav-fleets", "label": "Fleets", "className": "st-nav-menu st-fleets-menu",
+         "items": fleets_model()},
+        # the dated records; hidden, not removed, when the data has no re-entry forecasts
+        {"kind": "menu", "id": "nav-events", "label": "Events", "className": "st-nav-menu" + ("" if event_items else " d-none"),
+         "items": [_item_model(key, title, href) for key, title, href in all_events_link(event_items) + event_items]},
+        # things that take the visitor's input and work out an answer (owner, 12 Dec)
+        {"kind": "menu", "id": "nav-tools", "label": "Tools", "className": "st-nav-menu",
+         "items": [_item_model("passes", "Passes over me", "/passes")]},
+        {"kind": "menu", "id": "nav-explore", "label": "Explore", "className": "st-nav-menu",
+         "items": [_item_model(f"explore-{key}", title, href) for key, title, href in explore]
+         # the Re-entries overview is an aggregate: an Explore view
+         + [_item_model("explore-reentries", "Re-entries in numbers" if len(events) > 1 else title, href)
+            for key, title, href in events[:1]]},
+        # downloads, definitions, API and feeds, plus Sources: only what exists today
+        {"kind": "menu", "id": "nav-data", "label": "Data", "className": "st-nav-menu",
+         "items": [_item_model("sources", "Sources", "/sources"),
+                   _item_model("data-docs", "Data definitions", DOCS, target="_blank", external=True)]},
+        # About, FAQ and the two GitHub links the app already has (the footer's changelog, the About page's issues)
+        {"kind": "menu", "id": "nav-site", "label": "Site info", "className": "st-nav-menu",
+         "items": [_item_model("about", "About", "/about"), _item_model("faq", "FAQ", "/faq"),
+                   _item_model("site-changelog", "Changelog", CHANGELOG_URL, target="_blank", external=True),
+                   _item_model("site-issues", "Report a problem", f"{REPO}/issues", target="_blank", external=True)]},
+    ]
+
+
+# ---- the Dash bar's drawing of the model --------------------------------------------------------------------------------
 def _counts(f):
     """A fleet's working satellites and, quietly before it, how many more are inactive (owner, 12 Dec: true to
     source); nothing extra when none are."""
@@ -78,43 +168,84 @@ def _counts(f):
     return html.Span(off + [html.Span(f"{f['working']:,}")], className="st-fleet-n")
 
 
-def _n_of(n, word):
-    return f"{n} {word}" + ("" if n == 1 else "s")
+def _fleet_dash(f):
+    return html.A([html.Span(f["name"]), _counts(f)], href=f["href"], id=f["id"],
+                  className="dropdown-item st-menu-item st-fleet" + (" st-fleet-direct" if f.get("direct") else ""))
+
+
+def _dash_entry(entry):
+    kind_ = entry["type"]
+    if kind_ == "item":
+        extra = {k: entry[k] for k in ("target",) if entry.get(k)}
+        if entry.get("external"):
+            extra["external_link"] = True
+        return dbc.DropdownMenuItem(entry["title"], href=entry["href"], id=f"nav-{entry['key']}",
+                                    className="st-menu-item", **extra)
+    if kind_ == "fleet":
+        return _fleet_dash(entry)
+    if kind_ == "group":
+        return html.Details(
+            [html.Summary([html.Span(entry["purpose"]), html.Span(entry["count"], className="st-fleet-n")],
+                          className="st-fleet-purpose")]
+            + ([html.P(entry["note"], className="st-fleet-note st-fleet-hosted-note")] if entry.get("note") else [])
+            + [_fleet_dash(f) for f in entry["fleets"]],
+            className="st-fleet-group" + (" st-fleet-hosted" if entry["hosted"] else ""), open=entry["open"],
+            id=entry["id"])
+    if kind_ == "note":
+        return html.P(entry["text"], className=entry["className"])
+    return dbc.DropdownMenuItem(divider=True)
 
 
 def fleets_menu():
-    """The Fleets menu's contents (look refresh, 12 Dec 2026). Purpose first, each a fold that opens on a
-    tap or the keyboard (a <details>, no hover); under it the named fleets with their working satellites, each a link
-    to the tracker filtered to that fleet. All from the data (app/core/fleet_menu.py)."""
-    groups = get_app_data()["data"].get("fleets") or []
+    """The Fleets menu's entries as Dash components (fleets_model, drawn)."""
+    return [_dash_entry(e) for e in fleets_model()]
+
+
+# ---- the server pages' drawing of the model (app/core/page_shell.py) ------------------------------------------------------
+def _fleet_html(f):
+    esc = html_escape
+    off = f'<span class="st-fleet-off">+{f["inactive"]:,} inactive</span>' if f.get("inactive") else ""
+    return (f'<a id="{esc(f["id"])}" class="dropdown-item st-menu-item st-fleet{" st-fleet-direct" if f.get("direct") else ""}" '
+            f'href="{esc(f["href"])}"><span>{esc(f["name"])}</span><span class="st-fleet-n">{off}<span>{f["working"]:,}</span></span></a>')
+
+
+def _html_entry(entry):
+    esc = html_escape
+    kind_ = entry["type"]
+    if kind_ == "item":
+        target = f' target="{esc(entry["target"])}" rel="noopener"' if entry.get("target") else ""
+        return (f'<a href="{esc(entry["href"])}" id="nav-{esc(entry["key"])}" class="st-menu-item dropdown-item"{target}>'
+                f'{esc(entry["title"])}</a>')
+    if kind_ == "fleet":
+        return _fleet_html(entry)
+    if kind_ == "group":
+        note = f'<p class="st-fleet-note st-fleet-hosted-note">{esc(entry["note"])}</p>' if entry.get("note") else ""
+        return (f'<details id="{esc(entry["id"])}" class="st-fleet-group{" st-fleet-hosted" if entry["hosted"] else ""}"'
+                f'{" open" if entry["open"] else ""}><summary class="st-fleet-purpose"><span>{esc(entry["purpose"])}</span>'
+                f'<span class="st-fleet-n">{esc(entry["count"])}</span></summary>{note}'
+                + "".join(_fleet_html(f) for f in entry["fleets"]) + "</details>")
+    if kind_ == "note":
+        return f'<p class="{esc(entry["className"])}">{esc(entry["text"])}</p>'
+    return '<hr class="dropdown-divider" role="separator">'
+
+
+def bar_html(current=None):
+    """The sections as HTML for a page the server writes (the same model, labels, order, menus and ids as the Dash
+    bar). Each menu is a <details>, so it opens on a click, a tap or Enter with no script; static/pages/bar.js closes
+    the others and closes on Escape or a click outside. current: the id of the section to mark (e.g. "nav-fleets")."""
+    esc = html_escape
     out = []
-    for i, group in enumerate(groups):
-        out.append(html.Details(
-            [html.Summary([html.Span(group["purpose"]),
-                           html.Span(_n_of(len(group["fleets"]), "system" if group.get("hosted") else "fleet"),
-                                     className="st-fleet-n")],
-                          className="st-fleet-purpose")]
-            # round 4: what "hosted" means, said once inside the group
-            + ([html.P("Payloads carried on other operators' satellites. The count is the satellites carrying one; "
-                       "they also appear in their own fleets.", className="st-fleet-note st-fleet-hosted-note")]
-               if group.get("hosted") else [])
-            + [html.A([html.Span(f["name"]), _counts(f)],
-                      href=f["href"], className="dropdown-item st-menu-item st-fleet", id=f"nav-fleet-{i}-{j}")
-               for j, f in enumerate(group["fleets"])],
-            className="st-fleet-group" + (" st-fleet-hosted" if group.get("hosted") else ""), open=(i == 0),
-            id="nav-fleet-group-hosted" if group.get("hosted") else f"nav-fleet-group-{i}"))
-    # Space stations (owner, 12 Dec): CelesTrak's station list; one link, the tracker's "Space stations only" filter
-    stations = get_app_data()["data"].get("fleet_stations")
-    if stations and stations["working"]:
-        out.append(html.A([html.Span("Space stations"), _counts(stations)], href=stations["href"],
-                          className="dropdown-item st-menu-item st-fleet st-fleet-direct", id="nav-fleet-stations"))
-    if out:
-        out.append(html.P("Working satellites in each; inactive ones in grey. Groups: CelesTrak. "
-                          "Purpose: GCAT mission category.", className="st-fleet-note"))
-        out.append(dbc.DropdownMenuItem(divider=True))
-    out += [_item("fleets-constellations", "All constellations", "/explore/constellations"),
-            _item("fleets-systems", "All satellite systems", "/explore/systems")]
-    return out
+    for s in bar_model():
+        on = s["id"] == current
+        if s["kind"] == "link":
+            out.append(f'<div class="nav-item"><a href="{esc(s["href"])}" class="nav-link{" active" if on else ""}" '
+                       f'id="{esc(s["id"])}"{" aria-current=page" if on else ""}>{esc(s["label"])}</a></div>')
+            continue
+        out.append(f'<div class="{esc(s["className"])} dropdown nav-item st-srv-menu" id="{esc(s["id"])}">'
+                   f'<details class="st-srv-dd"><summary class="dropdown-toggle nav-link{" active" if on else ""}"'
+                   f'{" aria-current=page" if on else ""}>{esc(s["label"])}</summary>'
+                   '<div class="dropdown-menu">' + "".join(_html_entry(e) for e in s["items"]) + "</div></details></div>")
+    return "".join(out)
 
 
 def data_freshness():
@@ -125,6 +256,13 @@ def data_freshness():
     except Exception:   # the bar must render even if the data didn't load
         return None
     return f"Data updated {updated}" if updated else None
+
+
+def _dash_section(s):
+    if s["kind"] == "link":
+        return dbc.NavItem(dbc.NavLink(s["label"], href=s["href"], id=s["id"]))
+    return dbc.DropdownMenu([_dash_entry(e) for e in s["items"]], label=s["label"], nav=True, in_navbar=True,
+                            id=s["id"], className=s["className"])
 
 
 ## --- Define Navbar layout ----
@@ -141,9 +279,10 @@ def create_navbar():
         id="nav-freshness",
     ) if freshness else None
     events = events_links()
-    event_items = events[1:] + close_pass_links() + orbit_change_links()
+    event_items = events[1:] + close_pass_links() + orbit_change_links() + launch_links()
     explore = [(key, "All views" if key == "summary" else title, href)
                for key, title, href, _ in explore_links() if key != "reentries"]
+
 
     navbar = dbc.Navbar(
         dbc.Container(
@@ -165,42 +304,7 @@ def create_navbar():
                 # The sections (collapsed into the menu on phones)
                 dbc.Collapse(
                     dbc.Nav(
-                        [
-                            dbc.NavItem(dbc.NavLink("Tracker", href="/sat_visualisation", id="nav-viz")),
-                            dbc.DropdownMenu(fleets_menu(), label="Fleets", nav=True, in_navbar=True, id="nav-fleets",
-                                             className="st-nav-menu st-fleets-menu"),
-                            # the dated records; hidden, not removed, when the data has no re-entry forecasts
-                            dbc.DropdownMenu(
-                                [_item(key, title, href) for key, title, href in all_events_link(event_items) + event_items],
-                                label="Events", nav=True, in_navbar=True, id="nav-events",
-                                className="st-nav-menu" + ("" if event_items else " d-none")),
-                            dbc.DropdownMenu(
-                                # things that take the visitor's input and work out an answer (owner, 12 Dec)
-                                [_item("passes", "Passes over me", "/passes")],
-                                label="Tools", nav=True, in_navbar=True, id="nav-tools", className="st-nav-menu"),
-                            dbc.DropdownMenu(
-                                [_item(f"explore-{key}", title, href) for key, title, href in explore]
-                                # the Re-entries overview is an aggregate: an Explore view
-                                + [_item("explore-reentries", "Re-entries in numbers" if len(events) > 1 else title, href)
-                                   for key, title, href in events[:1]],
-                                label="Explore", nav=True, in_navbar=True, id="nav-explore",
-                                className="st-nav-menu"),
-                            dbc.DropdownMenu(
-                                # downloads, definitions, API and feeds, plus Sources: only what exists today
-                                [_item("sources", "Sources", "/sources"),
-                                 _item("data-docs", "Data definitions", DOCS, target="_blank", external_link=True)],
-                                label="Data", nav=True, in_navbar=True, id="nav-data",
-                                className="st-nav-menu"),
-                            # About, FAQ and the two GitHub links the app already has (the footer's changelog, the
-                            # About page's issues)
-                            dbc.DropdownMenu(
-                                [_item("about", "About", "/about"), _item("faq", "FAQ", "/faq"),
-                                 _item("site-changelog", "Changelog", CHANGELOG_URL, target="_blank", external_link=True),
-                                 _item("site-issues", "Report a problem", f"{REPO}/issues", target="_blank",
-                                       external_link=True)],
-                                label="Site info", nav=True, in_navbar=True, id="nav-site",
-                                className="st-nav-menu"),
-                        ],
+                        [_dash_section(s) for s in bar_model()],
                         className="st-nav",
                         navbar=True,
                     ),
