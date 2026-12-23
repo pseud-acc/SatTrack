@@ -142,8 +142,36 @@ Option B, with the owner's answers (decisions log below):
 | 8 | Option C cross-checks | `crosscheck=later` | Revisit trigger, not built |
 
 ## As built
-To be filled in by the build PR (feature/upcoming-launches): the ingestion step, the dataset and its contract, the pages,
-the measured fetch and the tests.
+Built in the feature PR on `feature/upcoming-launches` (version 2.22.0), 23 Dec 2026.
+
+- **Ingestion**: `pipeline/ingestion/sattrack_ingest/launch_library.py`, stage `launch_library` in `run_pipeline.py`,
+  holding no unit. One GET of `https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=100&mode=normal` per run,
+  60 s timeout, never retried, with an identifying User-Agent and no personal details; no request at all if the table
+  was landed less than an hour ago (4 requests a day at most against the 15-an-hour free tier). Every call is written
+  to `audit.ingestion_call`. Lands 22 fields, all text, in `raw_ll2.launch_upcoming`.
+- **Check (changed from the design above)**: the design asked for "at least one launch in the next 14 days". The build
+  instead refuses an answer that is not HTTP 200, is not JSON, has no results, lacks `id`, `net` or `status.abbrev` on
+  any row, or repeats an `id`. The 14-day rule was dropped because it would depend on the clock at fetch time, and a
+  genuine quiet fortnight is possible. Any refusal keeps the last landed copy, and the stage never fails the run.
+- **dbt**: `stg__ll2__launch_upcoming` → `int__ll2__launch_upcoming`, which drops `Success`, `Failure`,
+  `Partial Failure` and `In Flight` and adds `flag_payload_announced` and `flag_date_confirmed` →
+  `fct__launch_upcoming`, a contracted public mart in the enrichment unit. A failed unit restores the last good mart.
+  Column definitions are in `pipeline/docs/column_definitions/ll2__launches.md` (Batch 27) and `sattrack__derived.md`
+  (Batch 28). They quote LL2's status and precision descriptions; fields LL2 shows but does not define are marked as such.
+- **Dataset**: `launches_upcoming` (optional, schema 1, key `ll2_launch_id`, no floor), with contract
+  `app/contracts/launches_upcoming.schema.json`. Its attribution reads "Upcoming launches: Launch Library 2 (The Space
+  Devs)", and `fetched_at` is the load time.
+- **App**: the Coming up strip on `/events` (layout B) and `/events/launches` (the next 30 days by day, a month-only
+  launch after them, then Later by month, quarter, half and year). The credit and fetch time appear on both pages, and
+  the Sources page has its own entry. The list is hidden once it is more than 48 hours old. A launch stays listed until
+  its precision period ends.
+- **Measured** on the real fetch of 23 Dec 2026, 17:33 UTC: 100 rows came back, and 99 remained after the launched
+  filter (the Electron of 05:16 UTC had flown). The trimmed real fixture is
+  `pipeline/ingestion/tests/fixtures/ll2/`. The app sample is `tests/app_data/launches_upcoming.json.*`, built through
+  the same ingest, SQL and envelope check.
+- **Licence note**: LL2 publishes no data licence or terms. Its OpenAPI document (`/2.3.0/json`) states
+  "Apache License 2.0", which covers the API description and not clearly the data. The credit and the exception
+  rest on the owner's go-ahead, not on a licence.
 
 ## Consequences
 - CLAUDE.md "Security and data" records the third exception with its scope and credit wording.
