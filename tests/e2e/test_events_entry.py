@@ -169,14 +169,17 @@ def test_every_control_on_the_page_works(page, orbit_url):
     assert page.errors == []
 
 
-def test_the_menu_and_the_front_page_lead_here(page, base_url):
+def test_the_events_label_leads_here_and_on_to_passes(page, base_url):
+    """The Events label opens this page (D-121: no menu), lit; its Passes over you link opens Passes, still lit."""
     page.goto(base_url + "/sources", wait_until="domcontentloaded")
     page.locator("#nav-events").click()
-    expect(page.locator("#nav-events-all")).to_have_text("All events")
-    page.locator("#nav-events-all").click()
     expect(page).to_have_url(re.compile(r"/events$"), timeout=TIMEOUT)
     expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
-    expect(page.locator("#nav-events > .nav-link, #nav-events .dropdown-toggle").first).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator("#nav-events")).to_have_attribute("aria-current", "page")
+    page.locator("#events-passes").click()
+    expect(page.locator("#p-title")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))
     assert page.errors == []
 
 
@@ -184,8 +187,8 @@ def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, bas
     """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the Re-entries button
     opens Coming down soon with the Events menu lit; Re-entries in numbers says "Events / ..." and its Events link
     returns to the Events page, with Events lit throughout and Explore not."""
-    events_lit = page.locator("#nav-events .dropdown-toggle")
-    explore_lit = page.locator("#nav-explore .dropdown-toggle")
+    events_lit = page.locator("#nav-events")
+    explore_lit = page.locator("#nav-history")
     page.goto(base_url + "/events", wait_until="domcontentloaded")
     go = page.locator("#events-card-reentries-go")
     expect(go).to_have_text("See what's coming down", timeout=TIMEOUT)

@@ -36,7 +36,12 @@
   --st-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E");
 }
 
-/* ---- Top bar (app/layouts/layout_navbar.py) ------------------------------------------------------------------ */
+/* ---- Top bar (app/layouts/layout_navbar.py; minimalist redesign, D-121) ------------------------------------------ */
+/* Brand, the search box, five labels (each a page, no menus) and the data's update time, on one line at every width
+   from 768 px: the search shrinks to an icon below 900 px and the time to its short form below 1100 px. On phones the
+   labels are five tabs along the bottom of the screen (--st-tabs-h), and the bar keeps the brand, the short time and
+   the search icon. The tracker's full screen covers the bar (and its time) and the tabs. */
+:root { --st-tabs-h: 0px; }
 .st-topbar {
   min-height: var(--st-bar-h);
   padding: 0;
@@ -47,32 +52,55 @@
   --bs-navbar-active-color: var(--st-fg);
   --bs-navbar-brand-color: var(--st-fg);
   --bs-navbar-brand-hover-color: var(--st-fg);
-  --bs-navbar-toggler-border-color: var(--st-control);
   --bs-navbar-nav-link-padding-x: 0;
 }
-.st-topbar-inner { min-height: calc(var(--st-bar-h) - 1px); gap: var(--st-6); padding-left: var(--st-4); padding-right: var(--st-4); flex-wrap: wrap; }
-.st-brand { display: inline-flex; align-items: center; gap: var(--st-2); font-size: var(--st-fs-md); font-weight: 600;
+.st-topbar-inner { min-height: calc(var(--st-bar-h) - 1px); gap: var(--st-6); padding-left: var(--st-4); padding-right: var(--st-4);
+  flex-wrap: nowrap; }
+.st-brand { display: inline-flex; align-items: center; gap: var(--st-2); font-size: var(--st-fs-md); font-weight: 600; flex: none;
   letter-spacing: 0; margin: 0; padding: 0; color: var(--st-fg); text-decoration: none; }
 .st-mark { position: relative; width: 14px; height: 14px; border: 2px solid var(--st-accent); border-radius: 50%; }
 .st-mark::after { content: ""; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--st-accent);
   top: -4px; right: -4px; }
-.st-nav { gap: var(--st-4); }
-.st-nav .nav-link { font-size: var(--st-fs-sm); padding-block: 12px; line-height: 21px; border-bottom: 2px solid transparent; }
-.st-nav .dropdown-toggle.active { color: var(--st-fg); border-bottom-color: var(--st-accent); }
-.st-nav .nav-link.active { border-bottom-color: var(--st-accent); }
-.st-fresh { margin-left: auto; align-items: center; gap: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; }
-/* One line, never off the edge (owner, 13 Dec 2026: every label on one line, at every width): the bar has room for
-   "Data updated ..." from 1200 px; narrower, it is left out, as it already was on phones */
-@media (max-width: 1199.98px) { .st-topbar-inner .st-fresh { display: none !important; } }
+.st-nav { gap: var(--st-5, 20px); flex: none; flex-wrap: nowrap; }
+.st-nav .nav-link { display: flex; align-items: center; font-size: var(--st-fs-sm); padding-block: 12px; line-height: 21px;
+  border-bottom: 2px solid transparent; white-space: nowrap; }
+.st-nav .nav-link.active { color: var(--st-fg); border-bottom-color: var(--st-accent); }
+.st-nav-ic { display: none; }
+.st-fresh { display: inline-flex; flex: none; align-items: center; gap: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs);
+  white-space: nowrap; }
+.st-fresh-short { display: none; }
+@media (max-width: 1099.98px) { .st-fresh-full { display: none; } .st-fresh-short { display: inline; } }
 .st-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st-ok); flex: none; }
-.st-toggler { padding: 4px 8px; }
-.st-toggler:focus { box-shadow: 0 0 0 3px var(--st-accent-soft); }
-@media (max-width: 767.98px) {   /* phones: links drop into a menu under the bar */
-  .st-topbar-inner { gap: var(--st-2); }
-  .st-nav { gap: 0; padding-bottom: var(--st-2); }
-  .st-nav .nav-link { padding-block: 8px; border-bottom: 0; }
-  .st-nav .nav-link.active, .st-nav .dropdown-toggle.active { color: var(--st-fg); font-weight: 600; }
+@media (min-width: 768px) and (max-width: 899.98px) {   /* five labels and the icon: the search box waits behind it */
+  .st-topbar-inner { gap: var(--st-4); }
+  .st-nav { gap: var(--st-4); }
+  .st-topbar-inner > .st-topsearch { order: 3; margin-left: 0; }
+  .st-topbar-inner > .st-fresh { margin-left: auto; }
 }
+/* Phones: the labels become tabs along the bottom, an icon over each name, 44 px and more to tap */
+@media (max-width: 767.98px) {
+  :root { --st-tabs-h: 56px; }
+  body { padding-bottom: calc(var(--st-tabs-h) + env(safe-area-inset-bottom, 0px)); }
+  .st-topbar-inner { gap: var(--st-2); padding-left: var(--st-3); padding-right: var(--st-2); }
+  .st-topbar-inner > .st-fresh { margin-left: auto; }
+  .st-topbar-inner > .st-topsearch { order: 3; margin-left: 0; }
+  .st-nav { position: fixed; z-index: 1030; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0; height: calc(var(--st-tabs-h) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--st-bar); border-top: 1px solid var(--st-line); }
+  .st-nav > .nav-item { display: flex; min-width: 0; }
+  .st-nav .nav-link { flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px; border: 0;
+    font-size: var(--st-fs-xs); line-height: 1.2; }
+  .st-nav .nav-link.active { color: var(--st-fg); font-weight: 600; }
+  .st-nav .nav-link.active .st-nav-ic { background: var(--st-accent-hi); }
+  .st-nav-ic { display: block; width: 22px; height: 22px; background: currentColor; flex: none;
+    -webkit-mask: var(--st-nav-icon) center / contain no-repeat; mask: var(--st-nav-icon) center / contain no-repeat; }
+}
+@media (max-width: 339.98px) { .st-fresh-word { display: none; } }
+.st-nav-tracker { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3C/svg%3E"); }
+.st-nav-fleets { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='6' cy='8' r='2'/%3E%3Ccircle cx='12' cy='6' r='2'/%3E%3Ccircle cx='18' cy='8' r='2'/%3E%3Cpath d='M3 16c3-3 15-3 18 0'/%3E%3C/svg%3E"); }
+.st-nav-events { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 18c5-1 9-5 12-12'/%3E%3Ccircle cx='17' cy='5' r='1.6'/%3E%3C/svg%3E"); }
+.st-nav-history { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
+.st-nav-data { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Cellipse cx='12' cy='6' rx='7' ry='2.5'/%3E%3Cpath d='M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5'/%3E%3C/svg%3E"); }
 
 /* ---- Tracker layout (app/layouts/layout_sat_visualisations.py; look refresh, 11 Dec 2026) --------------------- */
 /* The globe (or the flat map, or the list) fills the window under the top bar, edge to edge. Everything else is a
@@ -81,7 +109,7 @@
    panels cover at most 1/8 of the view; with a drawer or the record card open at most 1/5; nothing over the Earth
    at the opening zoom. --st-viz-h is read by viz_table.py and viewer.css. */
 :root {
-  --st-viz-h: max(280px, calc(100dvh - var(--st-bar-h)));   /* 280: a landscape phone (740 x 360) fits whole (owner, 13 Dec 2026) */
+  --st-viz-h: max(280px, calc(100dvh - var(--st-bar-h) - var(--st-tabs-h)));   /* 280: a landscape phone (740 x 360) fits whole (owner, 13 Dec 2026) */
   --st-edge: 10px;           /* panels' distance from the view's edges */
   --st-rail-w: 56px;
   --st-drawer-w: 296px;      /* rail + drawer end left of the Earth's disc at 1366 x 768 */
@@ -210,50 +238,31 @@
 .st-footer { padding: var(--st-3) var(--st-4) var(--st-4); text-align: center; font-size: var(--st-fs-xs); color: var(--st-muted); }
 .st-footer a { color: var(--st-muted); text-decoration: none; }
 .st-footer a:hover, .st-footer a:focus-visible { color: var(--st-fg); text-decoration: underline; }
-
-/* The top bar's Fleets menu (look refresh, owner, 12 Dec 2026; app/layouts/layout_navbar.py fleets_menu) */
-/* The Fleets menu: a fold per purpose (a <details>: tap or keyboard, never hover), the fleets and their counts inside */
-.st-nav-menu.st-fleets-menu .dropdown-menu { min-width: 330px; }
-.st-fleet-purpose > span, .st-fleet-n { white-space: nowrap; }
-.st-fleet-off { margin-right: var(--st-2); color: var(--st-faint); font-size: var(--st-fs-xs); }
-a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st-3) + 1.1em); }
-.st-fleet-purpose { display: flex; justify-content: space-between; align-items: center; gap: var(--st-3); list-style: none;
-  cursor: pointer; padding: 8px var(--st-3); border-radius: 4px; color: var(--st-fg); font-size: var(--st-fs-sm); font-weight: 600; }
-.st-fleet-purpose::-webkit-details-marker { display: none; }
-.st-fleet-purpose > span:first-child::before { content: "\25B8"; display: inline-block; width: 1.1em; color: var(--st-muted); }
-.st-fleet-group[open] > .st-fleet-purpose > span:first-child::before { content: "\25BE"; }
-.st-fleet-purpose:hover { background: var(--st-hover); }
-.st-fleet-purpose:focus-visible, .st-fleet:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
-.st-fleet { display: flex; justify-content: space-between; gap: var(--st-3); padding-left: calc(var(--st-3) + 1.1em); text-decoration: none; }
-.st-fleet-n { color: var(--st-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.st-fleet-note { margin: var(--st-1) 0 0; padding: 4px var(--st-3); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.35; white-space: normal; }
-.st-fleet-hosted-note { margin: 0; }   /* round 4: what "hosted" means */
-@media (max-width: 767.98px) { .st-fleet, .st-fleet-purpose { padding-block: 10px; } }
-/* (owner, 12 Dec 2026: "the list should have an indent ... it looks weird to have the list values to the
-   left of the header"): the fleets under a purpose start to the right of the purpose's own text. (The indent above
-   lost to Bootstrap's .dropdown-item padding, so the rows sat under the header's arrow.) */
-.st-fleets-menu .dropdown-menu .st-fleet-group > a.st-fleet.dropdown-item { padding-left: calc(var(--st-3) + 2.2em); }
-.st-fleets-menu .dropdown-menu .st-fleet-group > .st-fleet-hosted-note { padding-left: calc(var(--st-3) + 2.2em * 14 / 12); }
+/* the site's links (D-121: moved from the top bar's Data and Site info menus), above the version line */
+.st-footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--st-1) var(--st-4); margin-bottom: var(--st-2); }
+.st-footer-links a { display: inline-block; padding: 6px 2px; font-size: var(--st-fs-sm); }
 
 /* The top bar's search box (owner, 12 Dec 2026) (assets/13_topsearch.js). A box on laptops; on phones an
    icon that opens the box under the bar. */
-.st-topsearch { position: relative; margin-left: auto; flex: none; }
-@media (min-width: 768px) { .st-topsearch { order: 3; } .st-topsearch ~ .st-fresh { order: 4; margin-left: 0; } }
-.st-topsearch-input { width: 190px; height: 30px; padding: 2px 8px 2px 28px; font: inherit; font-size: var(--st-fs-sm); color: var(--st-fg);
+/* Laptops: the box takes the room the labels leave, from 160 to 480 px, right after the brand (round 1 B) */
+.st-topsearch { position: relative; flex: 1 1 auto; min-width: 160px; max-width: 480px; margin-right: auto; }
+.st-topsearch-input { width: 100%; height: 30px; padding: 2px 8px 2px 28px; font: inherit; font-size: var(--st-fs-sm); color: var(--st-fg);
   background: var(--st-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b9ab3' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 7px center / 15px no-repeat;
   border: 1px solid var(--st-control); border-radius: var(--st-r); }
 .st-topsearch-input::placeholder { color: var(--st-muted); }
 .st-topsearch-input:focus { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
 .st-topsearch .st-topsearch-open { display: none; }
 .st-topsearch-open { --st-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E"); }
-.st-topsearch-list { position: absolute; z-index: 1100; right: 0; top: calc(100% + 8px); width: 300px; max-height: 60vh; overflow-y: auto;
+.st-topsearch-list { position: absolute; z-index: 1100; left: 0; top: calc(100% + 8px); width: max(100%, 340px); max-height: 70vh; overflow-y: auto;
   background: var(--st-panel); border: 1px solid var(--st-control); border-radius: var(--st-r); }
 .st-topsearch-list[hidden] { display: none; }
 .st-topsearch-list .st-search-row.is-active { background: var(--st-hover); }
 .st-topsearch-note { padding: 6px 10px; color: var(--st-muted); font-size: var(--st-fs-xs); }
+.st-topsearch-head { padding: 8px 10px 2px; color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 600; }
+.st-topsearch-list .st-search-name { overflow-wrap: anywhere; }
 /* the icon that opens the box under the bar: phones, and tablets where the menus leave no room for the box */
 @media (max-width: 899.98px) {
-  .st-topsearch { position: static; }
+  .st-topsearch { position: static; flex: none; min-width: 0; max-width: none; margin-right: 0; }
   .st-topsearch .st-topsearch-open { display: inline-flex; }
   .st-topsearch-field { display: none; position: absolute; z-index: 1100; left: 0; right: 0; top: 100%; padding: var(--st-2);
     background: var(--st-bar); border-bottom: 1px solid var(--st-line); }
@@ -262,8 +271,3 @@ a.st-fleet-direct { font-weight: 600; padding: 8px var(--st-3) 8px calc(var(--st
   .st-topsearch-list { position: static; width: auto; margin-top: var(--st-2); max-height: 50vh; }
 }
 
-/* The top bar's menus on the pages the server writes in full (app/core/page_shell.py): each a <details>, drawn like
-   the Dash bar's drop-downs (Bootstrap's .dropdown-menu, shown while the <details> is open) */
-.st-srv-dd > summary { list-style: none; cursor: pointer; }
-.st-srv-dd > summary::-webkit-details-marker { display: none; }
-.st-srv-dd[open] > .dropdown-menu { display: block; }

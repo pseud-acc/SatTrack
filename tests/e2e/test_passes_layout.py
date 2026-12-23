@@ -143,11 +143,9 @@ def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     expect(page.locator("#p-filter-count")).to_contain_text("match", timeout=TIMEOUT)
     check("the filter screen")
     page.locator("#p-filter-back").tap()
-    # the phone's menu still opens over the page, and Passes is in it (under Tools)
-    page.evaluate("window.scrollTo(0, 0)")
-    page.locator("#navbar-toggler").tap()
-    page.locator("#nav-tools").tap()   # Passes over me is under Tools in the six-entry menu (look refresh)
-    expect(page.locator("#nav-passes")).to_be_visible()
+    # the phone's tabs stay on screen over the page, Events lit (Passes joins Events, D-121)
+    expect(page.locator("#nav-events")).to_be_in_viewport()
+    expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))
     assert v.errors == []
 
 

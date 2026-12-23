@@ -133,7 +133,7 @@ def test_the_trackers_card_opens_passes_with_the_satellite(visit):
     expect(page.locator("#p-title")).to_have_text("Where will you be watching from?", timeout=TIMEOUT)
     expect(page.locator(".p-satpick b")).to_have_text(records()[sid]["object_name"], timeout=TIMEOUT)
     assert page.url == f"{v.base}/passes?sat={sid}"
-    expect(page.locator("#nav-passes")).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))   # Passes joins Events (D-121)
     v.use_time_zone()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {records()[sid]['object_name']}")
     expect(page.locator("#p-back-tracker")).to_have_attribute("href", f"/sat_visualisation#v=1&sat={sid}")
@@ -544,8 +544,7 @@ def test_the_place_is_in_no_request_and_never_in_the_address(visit):
     v.listed()
     urls.append(page.url)
     assert v.state("[S.place.lat, S.place.lon]") == [48.37, 10.9]
-    page.locator("#nav-site").click()   # FAQ is under Site info (look refresh)
-    page.locator("#nav-faq").click()
+    page.locator("#foot-faq").click()   # FAQ is in the footer (D-121)
     expect(page.locator(".x-thead").first).to_be_visible(timeout=TIMEOUT)
     assert len(v.requests) > 20
     secret = re.compile(r"48[.,]37|10[.,]89|10[.,]9\b|geolocation|latitude|longitude", re.I)

@@ -2849,3 +2849,26 @@ cells now (left for the yearly refresh).
 **Evidence.** 23 Dec 2026, 2025 store, 5,007 objects sampled: 756,627 backward comparisons, 280 s for both directions.
 95th percentile at 12-24 h, forward / backward: debris 650-1,000 km 2.29 / 0.62 km; rocket bodies 650-1,000 km 0.36 /
 0.25 km; working satellites 450-650 km 5.8 / 1.8 km; Starlink 450-650 km 26 / 14 km; Starlink under 450 km 140 / 93 km.
+
+## D-121 The top bar: five labels, each a page, one search, no menus; site info in the footer
+**Status:** Accepted, 2026-12-23 (owner's minimalist mocks: round 1 direction B; round 2 min2-fleets=A, min2-stamp=B;
+"Building off existing PRs - can you start the PR for the minimalist redesign"). Supersedes D-059's top-bar option N2 and
+the look refresh's menu (12 Dec 2026). **Component:** `app/layouts/layout_navbar.py`, `app/callbacks/callback_navbar.py`,
+`app/core/page_shell.py`, `assets/13_topsearch.js`, the footer. Record: [D-121](decisions/D-121-minimal-top-bar.md).
+
+**Context.** Seven labels, six drop-downs, 39 entries (constellations and systems twice, Tools with one entry); three taps
+to any page on a phone.
+
+**Decision.** One definition drawn by the Dash and the server pages: Tracker, Fleets, Events, History (`/explore`), Data
+(`/sources`), each a page; a search that finds satellites, fleets (opening their `/fleets` pages) and pages; "Data
+updated" at the right of the bar (short below 1100 px; covered in the tracker's full screen); the search an icon below
+900 px; on phones the labels are five tabs along the bottom. Sources, FAQ, About, Data definitions, Changelog and Report
+a problem move to the footer on every page. Passes joins Events (a link on `/events`, Events lit on `/passes`). No address
+moves, so nothing redirects.
+
+**Rejected.** Keeping the menus; option A's six plain labels with Passes as its own (crowds 768-900 px, two rows on
+phones).
+
+**Evidence.** 23 Dec 2026: `tests/app/test_top_bar.py` (every old menu address answers and is one click from a label or
+the footer), `tests/app/test_callback_navbar.py`, `tests/app/test_fleet_pages.py`, `tests/e2e/test_top_bar.py` (8
+widths, Dash and server pages), `tests/e2e/test_production_controls.py`.

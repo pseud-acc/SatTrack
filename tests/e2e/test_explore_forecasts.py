@@ -54,7 +54,7 @@ def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_
     assert (response.request.redirected_from.response().status, page.url) == (
         301, base_url + "/events/reentries/history?from=share#top")
     expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
-    expect(page.locator("#nav-events .nav-link.active, #nav-events .dropdown-toggle.active")).to_have_count(1)
+    expect(page.locator("#nav-events.active")).to_have_count(1)
     page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
     assert page.url == base_url + "/events/reentries"
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)

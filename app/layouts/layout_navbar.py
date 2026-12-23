@@ -1,44 +1,48 @@
 #!/usr/bin/env python
 
 """
-The SatTrack top bar (D-044, roadmap 3.12): a compact 48 px bar with the brand, the page links and when the
-satellite data was last updated. Collapses to a menu button on phones.
+The SatTrack top bar (D-044, roadmap 3.12; the minimalist redesign, D-121): one definition, drawn by the Dash pages
+(create_navbar) and by the pages the server writes in full (bar_html, used by app/core/page_shell.py).
 
-Function:
-    create_navbar: the top bar component.
+The owner's picks (minimalist mocks, 23 Dec 2026, round 1 direction B and round 2):
+- Five plain labels, each opening a page, no drop-down menus: Tracker, Fleets (second, right after Tracker:
+  min2-fleets=A), Events, History (the Explore pages, renamed 20 Dec 2026) and Data. On phones they are five tabs
+  along the bottom of the screen.
+- One search box that finds satellites (as before), fleets and pages (assets/13_topsearch.js). Between 768 and 900 px
+  it shrinks to an icon so the five labels fit; on phones it is an icon too.
+- "Data updated <time>" as a thin line at the right of the bar (min2-stamp=B), shortened below 1100 px and on phones.
+  In full screen the tracker covers the bar, so the time goes with it (accepted).
+- Site info (Sources, FAQ, About, the changelog, report a problem) moves to the footer (FOOTER_LINKS,
+  app/layouts/components/footer.py).
 
-The links (owner's N2 choice, 28 Nov 2026, D-059): Overview, Tracker, an Explore menu (the summary and one page per
-view, each with a line saying what it is), Sources and FAQ; About added after FAQ (owner, 1 Dec 2026, D-071).
+Where each old menu entry went (every page stays reachable; tests/app/test_top_bar.py checks each one):
+- Fleets menu: each fleet and Space stations are rows or links on /fleets and search results; All constellations
+  and All satellite systems are linked from /fleets and stay in History's own page list.
+- Events menu: every entry is a card on /events. Tools > Passes over me: a link on /events (Passes joins Events).
+- Explore menu: the History label opens /explore, whose page list names every view.
+- Data menu: the Data label opens Sources and credits (which links the data definitions); both are in the footer too.
 
-The ids navbar-toggler, navbar-collapse, nav-home, nav-viz, nav-explore, nav-sources, nav-faq and nav-about are used by app/callbacks/callback_navbar.py and the
-tests; keep them. Passes (roadmap 7.1, D-081; owner, 7 Dec 2026: "a new top-bar tab beside Home and Tracker") sits
-after Tracker, with the id nav-passes.
-
-Look refresh (owner, 11 Dec 2026: "drop down for explore is getting a bit too long"): five fixed sections, so the bar
-never grows as tools are added. Tracker, Passes, Events (the re-entry pages), Explore (the index and its views, names
-only) and Data (Sources, FAQ, About). The brand is the way home and keeps the id nav-home. Only pages that exist are
-linked. New ids: nav-events, nav-data.
-
-The menu (owner's choice of the menu trial, 12 Dec 2026, look refresh): six entries, so the bar never grows as tools
-are added. Tracker; Fleets (purpose, then named fleets, each a tracker link filtered to it); Events (dated records, one
-event each: Coming down soon, Re-entered objects); Tools (pages that take the visitor's input and work out an answer:
-Passes over me, id nav-passes); Explore (aggregates, the Re-entries numbers among them); Data (Sources, the data
-definitions); and Site info (About, FAQ, the changelog, report a problem; ids nav-about and nav-faq).
+Ids kept from before: nav-home (the brand), nav-viz (Tracker), nav-fleets, nav-events, nav-data, nav-freshness,
+top-search. New: nav-history. Gone with their menus: navbar-toggler, navbar-collapse, nav-tools, nav-explore, nav-site
+and every menu entry's id (nav-passes, nav-sources, nav-faq, nav-about, nav-events-*, nav-explore-*, nav-fleet-*).
 """
 
 ## Packages
+from datetime import datetime
 from html import escape as html_escape
+import json
 
 from dash import html
 import dash_bootstrap_components as dbc
 
 from app.core.state import get_app_data
-from app.layouts.layout_pages import explore_links, REPO
 from app.core.sources import DOCS
 from app.core.version import CHANGELOG_URL
+from app.layouts.layout_pages import explore_links, REPO
+
 
 def events_links():
-    """(key, title, href) for the Events menu: the re-entry pages the data in use has (D-075, D-077)."""
+    """(key, title, href) for the re-entry pages the data in use has (D-075, D-077)."""
     data = get_app_data()["data"]
     if "reentries" not in data.get("explore_html", {}):
         return []
@@ -50,263 +54,213 @@ def events_links():
 
 
 def close_pass_links():
-    """(key, title, href) for Events > Close passes, when the data in use has close passes (design round 19)."""
+    """(key, title, href) for Close passes, when the data in use has close passes (design round 19)."""
     if "close-passes" not in get_app_data()["data"].get("explore_html", {}):
         return []
     return [("events-close-passes", "Close passes", "/events/close-passes")]
 
 
-def all_events_link(items):
-    """Events > All events, first in the menu (as Explore's "All views"): the Events page at /events (D-112); only
-    when the menu has any Events page to list."""
-    return [("events-all", "All events", "/events")] if items else []
-
-
 def orbit_change_links():
-    """(key, title, href) for Events > Orbit changes, when its pages exist (held back until SATTRACK_ORBIT_CHANGES=1)."""
+    """(key, title, href) for Orbit changes, when its pages exist (held back until SATTRACK_ORBIT_CHANGES=1)."""
     if "orbit-changes" not in get_app_data()["data"].get("explore_html", {}):
         return []
     return [("events-orbit-changes", "Orbit changes", "/events/orbit-changes")]
 
 
-def _n_of(n, word):
-    return f"{n} {word}" + ("" if n == 1 else "s")
+# ---- the one definition of the bar ------------------------------------------------------------------------------------
+# (id, label, href, section): section is what app/callbacks/callback_navbar.py section_for returns for the pages under
+# the label. /fleets is written by the server, not Dash, so the Dash bar's link to it is a full page load.
+SECTIONS = (
+    ("nav-viz", "Tracker", "/sat_visualisation", "tracker"),
+    ("nav-fleets", "Fleets", "/fleets", "fleets"),
+    ("nav-events", "Events", "/events", "events"),
+    ("nav-history", "History", "/explore", "history"),
+    ("nav-data", "Data", "/sources", "data"),
+)
+SERVER_PAGES = ("/fleets",)   # labels whose page the server writes in full (a full page load from a Dash page)
 
-
-# ---- the one definition of the bar's sections ------------------------------------------------------------------------
-# Both bars draw from bar_model(): the Dash bar (create_navbar, below) and the bar of the pages the server writes in
-# full (bar_html, used by app/core/page_shell.py for /satellite/<id> and /fleets; owner, 23 Dec 2026: the menus must not
-# change between the two). A section is {"kind": "link"} or {"kind": "menu", "items": [...]}; a menu item is one of
-#   {"type": "item", "key", "title", "href", "target"?, "external"?}         a link (id nav-<key>)
-#   {"type": "group", "id", "purpose", "count", "open", "hosted", "note"?, "fleets": [fleet]}   the Fleets folds
-#   {"type": "fleet", "id", "name", "href", "working", "inactive", "direct"?}  a fleet and its counts
-#   {"type": "note", "text", "className"}, {"type": "divider"}
-
-def _item_model(key, title, href, **extra):
-    return {"type": "item", "key": key, "title": title, "href": href, **extra}
-
-
-def fleets_model():
-    """The Fleets menu's contents (look refresh, 12 Dec 2026). Purpose first, each a fold that opens on a
-    tap or the keyboard (a <details>, no hover); under it the named fleets with their working satellites, each a link
-    to its page in the Fleets section (D-120), which opens the globe from its top. All from the data
-    (app/core/fleet_menu.py)."""
-    groups = get_app_data()["data"].get("fleets") or []
-    out = []
-    for i, group in enumerate(groups):
-        out.append({"type": "group", "id": "nav-fleet-group-hosted" if group.get("hosted") else f"nav-fleet-group-{i}",
-                    "purpose": group["purpose"], "open": i == 0, "hosted": bool(group.get("hosted")),
-                    "count": _n_of(len(group["fleets"]), "system" if group.get("hosted") else "fleet"),
-                    # round 4: what "hosted" means, said once inside the group
-                    "note": ("Payloads carried on other operators' satellites. The count is the satellites carrying one; "
-                             "they also appear in their own fleets.") if group.get("hosted") else None,
-                    "fleets": [{"type": "fleet", "id": f"nav-fleet-{i}-{j}", "name": f["name"], "href": f["href"],
-                                "working": f["working"], "inactive": f.get("inactive")}
-                               for j, f in enumerate(group["fleets"])]})
-    # Space stations (owner, 12 Dec): CelesTrak's station list; one link, the tracker's "Space stations only" filter
-    stations = get_app_data()["data"].get("fleet_stations")
-    if stations and stations["working"]:
-        out.append({"type": "fleet", "id": "nav-fleet-stations", "name": "Space stations", "href": stations["href"],
-                    "working": stations["working"], "inactive": stations.get("inactive"), "direct": True})
-    if out:
-        out.append({"type": "note", "text": "Working satellites in each; inactive ones in grey. Groups: CelesTrak. "
-                                            "Purpose: GCAT mission category.", "className": "st-fleet-note"})
-        out.append({"type": "divider"})
-    # the Fleets section (D-120): a server-written page, so a full page load, not the Dash router
-    out += [_item_model("fleets-all", "All fleets: figures and history", "/fleets", external=True),
-            _item_model("fleets-constellations", "All constellations", "/explore/constellations"),
-            _item_model("fleets-systems", "All satellite systems", "/explore/systems")]
-    return out
+# The footer's links on every page (site info, moved out of the bar): (id, label, href, opens in a new tab)
+FOOTER_LINKS = (
+    ("foot-sources", "Sources", "/sources", False),
+    ("foot-faq", "FAQ", "/faq", False),
+    ("foot-about", "About", "/about", False),
+    ("foot-data-docs", "Data definitions", DOCS, True),
+    ("foot-changelog", "Changelog", CHANGELOG_URL, True),
+    ("foot-issues", "Report a problem", f"{REPO}/issues", True),
+)
 
 
 def bar_model():
-    """The bar's sections in order, with their menus' entries, from the data in use."""
+    """The bar's labels in order: [{"id", "label", "href", "section"}]."""
+    return [{"id": i, "label": label, "href": href, "section": section} for i, label, href, section in SECTIONS]
+
+
+# ---- what the search box finds besides satellites ----------------------------------------------------------------------
+def _fleet_entries():
+    """The fleets search offers, largest first: each constellation, system and operator with a page on /fleets, then
+    Space stations (the tracker's filter). From the Fleets section's store (app/core/fleet_pages.py) when it was built,
+    else from the fleets the data has (app/core/fleet_menu.py)."""
+    data = get_app_data()["data"]
+    store = data.get("fleet_pages")
+    out = []
+    if store is not None:
+        label = {"constellation": "Constellation", "system": "Satellite system", "operator": "Operator"}
+        for f in sorted(store.fleets + store.operators, key=lambda f: (-f.working_now, f.name.lower())):
+            out.append({"name": f.name, "href": f"/fleets/{f.slug}",
+                        "meta": f"{label[f.kind]} · {f.working_now:,} working"})
+    else:
+        for group in data.get("fleets") or []:
+            for f in group["fleets"]:
+                out.append({"name": f["name"], "href": f["href"], "meta": f"{f['working']:,} working"})
+    stations = data.get("fleet_stations")
+    if stations and stations.get("working"):
+        out.append({"name": "Space stations", "href": stations["href"],
+                    "meta": f"On the globe · {stations['working']:,} working"})
+    return out
+
+
+def _page_entries():
+    """The pages search offers: every page the bar, the footer and the pages under them lead to, only those the data
+    in use has. words: more words that find the page (its old menu name among them)."""
+    pages = [("Tracker", "/sat_visualisation", "globe map live satellites"),
+             ("Fleets", "/fleets", "constellations satellite systems operators"),
+             ("Events", "/events", "all events")]
     events = events_links()
-    event_items = events[1:] + close_pass_links() + orbit_change_links()
-    explore = [(key, "All views" if key == "summary" else title, href)
-               for key, title, href, _ in explore_links() if key != "reentries"]
-    return [
-        {"kind": "link", "id": "nav-viz", "label": "Tracker", "href": "/sat_visualisation"},
-        {"kind": "menu", "id": "nav-fleets", "label": "Fleets", "className": "st-nav-menu st-fleets-menu",
-         "items": fleets_model()},
-        # the dated records; hidden, not removed, when the data has no re-entry forecasts
-        {"kind": "menu", "id": "nav-events", "label": "Events", "className": "st-nav-menu" + ("" if event_items else " d-none"),
-         "items": [_item_model(key, title, href) for key, title, href in all_events_link(event_items) + event_items]},
-        # things that take the visitor's input and work out an answer (owner, 12 Dec)
-        {"kind": "menu", "id": "nav-tools", "label": "Tools", "className": "st-nav-menu",
-         "items": [_item_model("passes", "Passes over me", "/passes")]},
-        {"kind": "menu", "id": "nav-explore", "label": "Explore", "className": "st-nav-menu",
-         "items": [_item_model(f"explore-{key}", title, href) for key, title, href in explore]
-         # the Re-entries overview is an aggregate: an Explore view
-         + [_item_model("explore-reentries", "Re-entries in numbers" if len(events) > 1 else title, href)
-            for key, title, href in events[:1]]},
-        # downloads, definitions, API and feeds, plus Sources: only what exists today
-        {"kind": "menu", "id": "nav-data", "label": "Data", "className": "st-nav-menu",
-         "items": [_item_model("sources", "Sources", "/sources"),
-                   _item_model("data-docs", "Data definitions", DOCS, target="_blank", external=True)]},
-        # About, FAQ and the two GitHub links the app already has (the footer's changelog, the About page's issues)
-        {"kind": "menu", "id": "nav-site", "label": "Site info", "className": "st-nav-menu",
-         "items": [_item_model("about", "About", "/about"), _item_model("faq", "FAQ", "/faq"),
-                   _item_model("site-changelog", "Changelog", CHANGELOG_URL, target="_blank", external=True),
-                   _item_model("site-issues", "Report a problem", f"{REPO}/issues", target="_blank", external=True)]},
-    ]
+    pages += [("Re-entries in numbers" if len(events) > 1 else title, href, "re-entries reentries")
+              for _, title, href in events[:1]]
+    pages += [(title, href, "re-entries reentries events") for _, title, href in events[1:]]
+    pages += [(title, href, "events conjunctions") for _, title, href in close_pass_links() + orbit_change_links()]
+    pages.append(("Passes over you", "/passes", "passes over me when can i see the iss tonight sky"))
+    pages += [("History" if key == "summary" else f"{title} in History", href, "explore history summary catalogue")
+              for key, title, href, _ in explore_links() if key != "reentries"]
+    pages += [("Data: sources and credits", "/sources", "data sources credits citation"),
+              ("Data definitions", DOCS, "columns documentation dictionary"),
+              ("FAQ", "/faq", "questions help"), ("About", "/about", "who made sattrack contact"),
+              ("Changelog", CHANGELOG_URL, "versions what changed"),
+              ("Report a problem", f"{REPO}/issues", "bug issue feedback")]
+    return [{"name": name, "href": href, "words": words} for name, href, words in pages]
 
 
-# ---- the Dash bar's drawing of the model --------------------------------------------------------------------------------
-def _counts(f):
-    """A fleet's working satellites and, quietly before it, how many more are inactive (owner, 12 Dec: true to
-    source); nothing extra when none are."""
-    off = [html.Span(f"+{f['inactive']:,} inactive", className="st-fleet-off")] if f.get("inactive") else []
-    return html.Span(off + [html.Span(f"{f['working']:,}")], className="st-fleet-n")
+def search_extras():
+    """{"fleets": [...], "pages": [...]} as the search box's data-extra attribute (JSON). Small (about 100 entries),
+    so it travels with the page and the box finds fleets and pages before the satellite list has loaded."""
+    try:
+        return json.dumps({"fleets": _fleet_entries(), "pages": _page_entries()}, separators=(",", ":"),
+                          ensure_ascii=False)
+    except Exception:   # the bar must render even if the data didn't load
+        return json.dumps({"fleets": [], "pages": []})
 
 
-def _fleet_dash(f):
-    return html.A([html.Span(f["name"]), _counts(f)], href=f["href"], id=f["id"],
-                  className="dropdown-item st-menu-item st-fleet" + (" st-fleet-direct" if f.get("direct") else ""))
+SEARCH_PLACEHOLDER = "Search satellites, fleets and pages"
 
 
-def _dash_entry(entry):
-    kind_ = entry["type"]
-    if kind_ == "item":
-        extra = {k: entry[k] for k in ("target",) if entry.get(k)}
-        if entry.get("external"):
-            extra["external_link"] = True
-        return dbc.DropdownMenuItem(entry["title"], href=entry["href"], id=f"nav-{entry['key']}",
-                                    className="st-menu-item", **extra)
-    if kind_ == "fleet":
-        return _fleet_dash(entry)
-    if kind_ == "group":
-        return html.Details(
-            [html.Summary([html.Span(entry["purpose"]), html.Span(entry["count"], className="st-fleet-n")],
-                          className="st-fleet-purpose")]
-            + ([html.P(entry["note"], className="st-fleet-note st-fleet-hosted-note")] if entry.get("note") else [])
-            + [_fleet_dash(f) for f in entry["fleets"]],
-            className="st-fleet-group" + (" st-fleet-hosted" if entry["hosted"] else ""), open=entry["open"],
-            id=entry["id"])
-    if kind_ == "note":
-        return html.P(entry["text"], className=entry["className"])
-    return dbc.DropdownMenuItem(divider=True)
+# ---- when the data was updated ------------------------------------------------------------------------------------------
+def _updated():
+    try:
+        return get_app_data()["data"]["tle_metadata"] or None
+    except Exception:   # the bar must render even if the data didn't load
+        return None
 
 
-def fleets_menu():
-    """The Fleets menu's entries as Dash components (fleets_model, drawn)."""
-    return [_dash_entry(e) for e in fleets_model()]
+def freshness_parts(value):
+    """(full, short) for the bar from the element sets' download time, as the pipeline writes it ("22/12/2026,
+    15:18:29", UTC: app__last_data_update.sql): ("Data updated 22 Dec 2026, 15:18 UTC", "Updated 22 Dec, 15:18 UTC").
+    A value in any other shape is shown as it is."""
+    try:
+        t = datetime.strptime(str(value).strip(), "%d/%m/%Y, %H:%M:%S")
+    except ValueError:
+        return f"Data updated {value}", f"Updated {value}"
+    return (f"Data updated {t.day} {t:%b %Y, %H:%M} UTC", f"Updated {t.day} {t:%b, %H:%M} UTC")
 
 
-# ---- the server pages' drawing of the model (app/core/page_shell.py) ------------------------------------------------------
-def _fleet_html(f):
-    esc = html_escape
-    off = f'<span class="st-fleet-off">+{f["inactive"]:,} inactive</span>' if f.get("inactive") else ""
-    return (f'<a id="{esc(f["id"])}" class="dropdown-item st-menu-item st-fleet{" st-fleet-direct" if f.get("direct") else ""}" '
-            f'href="{esc(f["href"])}"><span>{esc(f["name"])}</span><span class="st-fleet-n">{off}<span>{f["working"]:,}</span></span></a>')
+def data_freshness():
+    """'Data updated <time>' (the bar's full line), or None when the app data has no such value."""
+    value = _updated()
+    return freshness_parts(value)[0] if value else None
 
 
-def _html_entry(entry):
-    esc = html_escape
-    kind_ = entry["type"]
-    if kind_ == "item":
-        target = f' target="{esc(entry["target"])}" rel="noopener"' if entry.get("target") else ""
-        return (f'<a href="{esc(entry["href"])}" id="nav-{esc(entry["key"])}" class="st-menu-item dropdown-item"{target}>'
-                f'{esc(entry["title"])}</a>')
-    if kind_ == "fleet":
-        return _fleet_html(entry)
-    if kind_ == "group":
-        note = f'<p class="st-fleet-note st-fleet-hosted-note">{esc(entry["note"])}</p>' if entry.get("note") else ""
-        return (f'<details id="{esc(entry["id"])}" class="st-fleet-group{" st-fleet-hosted" if entry["hosted"] else ""}"'
-                f'{" open" if entry["open"] else ""}><summary class="st-fleet-purpose"><span>{esc(entry["purpose"])}</span>'
-                f'<span class="st-fleet-n">{esc(entry["count"])}</span></summary>{note}'
-                + "".join(_fleet_html(f) for f in entry["fleets"]) + "</details>")
-    if kind_ == "note":
-        return f'<p class="{esc(entry["className"])}">{esc(entry["text"])}</p>'
-    return '<hr class="dropdown-divider" role="separator">'
-
-
+# ---- the server pages' drawing (app/core/page_shell.py) ----------------------------------------------------------------
 def bar_html(current=None):
-    """The sections as HTML for a page the server writes (the same model, labels, order, menus and ids as the Dash
-    bar). Each menu is a <details>, so it opens on a click, a tap or Enter with no script; static/pages/bar.js closes
-    the others and closes on Escape or a click outside. current: the id of the section to mark (e.g. "nav-fleets")."""
+    """The labels as HTML for a page the server writes (the same labels, order, links and ids as the Dash bar).
+    current: the id of the label to mark (e.g. "nav-fleets")."""
     esc = html_escape
     out = []
     for s in bar_model():
         on = s["id"] == current
-        if s["kind"] == "link":
-            out.append(f'<div class="nav-item"><a href="{esc(s["href"])}" class="nav-link{" active" if on else ""}" '
-                       f'id="{esc(s["id"])}"{" aria-current=page" if on else ""}>{esc(s["label"])}</a></div>')
-            continue
-        out.append(f'<div class="{esc(s["className"])} dropdown nav-item st-srv-menu" id="{esc(s["id"])}">'
-                   f'<details class="st-srv-dd"><summary class="dropdown-toggle nav-link{" active" if on else ""}"'
-                   f'{" aria-current=page" if on else ""}>{esc(s["label"])}</summary>'
-                   '<div class="dropdown-menu">' + "".join(_html_entry(e) for e in s["items"]) + "</div></details></div>")
+        out.append(f'<div class="nav-item"><a href="{esc(s["href"])}" class="nav-link st-nav-{esc(s["section"])}'
+                   f'{" active" if on else ""}" id="{esc(s["id"])}"{" aria-current=page" if on else ""}>'
+                   f'<span class="st-nav-ic" aria-hidden="true"></span><span class="st-nav-label">{esc(s["label"])}'
+                   '</span></a></div>')
     return "".join(out)
 
 
-def data_freshness():
-    """'Data updated <time>' from the element sets' download time (the same value the tracker showed in its header),
-    or None when the app data has no such value."""
-    try:
-        updated = get_app_data()["data"]["tle_metadata"]
-    except Exception:   # the bar must render even if the data didn't load
-        return None
-    return f"Data updated {updated}" if updated else None
+def freshness_html():
+    value = _updated()
+    if not value:
+        return ""
+    full, short = freshness_parts(value)
+    word, rest = short.split(" ", 1)
+    full, word, rest = html_escape(full), html_escape(word), html_escape(rest)
+    return (f'<span class="st-fresh" id="nav-freshness" title="{full}"><span class="st-dot" aria-hidden="true"></span>'
+            f'<span class="visually-hidden">{full}</span><span class="st-fresh-full" aria-hidden="true">{full}</span>'
+            '<span class="st-fresh-short" aria-hidden="true">'
+            f'<span class="st-fresh-word">{word} </span>{rest}</span></span>')
 
 
-def _dash_section(s):
-    if s["kind"] == "link":
-        return dbc.NavItem(dbc.NavLink(s["label"], href=s["href"], id=s["id"]))
-    return dbc.DropdownMenu([_dash_entry(e) for e in s["items"]], label=s["label"], nav=True, in_navbar=True,
-                            id=s["id"], className=s["className"])
+def search_html():
+    return (f'<div id="top-search" class="st-topsearch" role="search" data-src="/data/search.json" '
+            f'data-placeholder="{html_escape(SEARCH_PLACEHOLDER)}" data-extra="{html_escape(search_extras())}"></div>')
 
 
-## --- Define Navbar layout ----
+def topbar_html(current=None):
+    """The whole bar for a server-written page."""
+    return ('<nav class="st-topbar navbar navbar-expand navbar-dark sticky-top">'
+            '<div class="st-topbar-inner container-fluid">'
+            '<a href="/" class="st-brand navbar-brand nav-link" id="nav-home"><span class="st-mark" aria-hidden="true">'
+            '</span>SatTrack</a>' + search_html()
+            + '<div class="st-nav navbar-nav">' + bar_html(current) + "</div>" + freshness_html() + "</div></nav>")
+
+
+# ---- the Dash bar ------------------------------------------------------------------------------------------------------
+def _dash_link(s):
+    extra = {"external_link": True} if s["href"] in SERVER_PAGES else {}
+    return dbc.NavItem(dbc.NavLink([html.Span(className="st-nav-ic", **{"aria-hidden": "true"}),
+                                    html.Span(s["label"], className="st-nav-label")],
+                                   href=s["href"], id=s["id"], className=f"st-nav-{s['section']}", **extra))
+
+
 def create_navbar():
-    """
-    Creates the top bar.
-
-    @return: dbc.Navbar component
-    """
-    freshness = data_freshness()
-    status = html.Span(
-        [html.Span(className="st-dot", **{"aria-hidden": "true"}), freshness],
-        className="st-fresh d-none d-md-inline-flex",
-        id="nav-freshness",
-    ) if freshness else None
-    navbar = dbc.Navbar(
+    """The top bar (dbc.Navbar): brand, search, the five labels and the data's update time."""
+    value = _updated()
+    status = None
+    if value:
+        full, short = freshness_parts(value)
+        word, rest = short.split(" ", 1)
+        status = html.Span([html.Span(className="st-dot", **{"aria-hidden": "true"}),
+                            html.Span(full, className="visually-hidden"),   # read once, at every width
+                            html.Span(full, className="st-fresh-full", **{"aria-hidden": "true"}),
+                            html.Span([html.Span(word + " ", className="st-fresh-word"), rest],
+                                      className="st-fresh-short", **{"aria-hidden": "true"})],
+                           className="st-fresh", id="nav-freshness", title=full)
+    return dbc.Navbar(
         dbc.Container(
             [
                 # Brand: a small orbit mark and the name; the way to the home page
-                dbc.NavLink(
-                    [html.Span(className="st-mark", **{"aria-hidden": "true"}), "SatTrack"],
-                    href="/", id="nav-home",
-                    className="st-brand navbar-brand",
-                ),
-
-                # Where site-wide search will live (owner, 12 Dec 2026). Today it finds satellites by name or
-                # catalogue number and opens the one chosen (assets/13_topsearch.js fills it in)
-                html.Div(id="top-search", className="st-topsearch", **{"data-src": "/data/search.json"}),
-
-                # Menu button on phones
-                dbc.NavbarToggler(id="navbar-toggler", n_clicks=0, className="st-toggler"),
-
-                # The sections (collapsed into the menu on phones)
-                dbc.Collapse(
-                    dbc.Nav(
-                        [_dash_section(s) for s in bar_model()],
-                        className="st-nav",
-                        navbar=True,
-                    ),
-                    id="navbar-collapse",
-                    is_open=False,
-                    navbar=True,
-                ),
-
+                dbc.NavLink([html.Span(className="st-mark", **{"aria-hidden": "true"}), "SatTrack"],
+                            href="/", id="nav-home", className="st-brand navbar-brand"),
+                # The search box (assets/13_topsearch.js fills it in): satellites, fleets and pages
+                html.Div(id="top-search", className="st-topsearch", role="search",
+                         **{"data-src": "/data/search.json", "data-placeholder": SEARCH_PLACEHOLDER,
+                            "data-extra": search_extras()}),
+                # The five labels; on phones a row of tabs along the bottom of the screen (assets/04_shell.css)
+                dbc.Nav([_dash_link(s) for s in bar_model()], className="st-nav", navbar=True),
                 status,
             ],
             fluid=True,
             className="st-topbar-inner",
         ),
         dark=True,
+        expand=True,
         className="st-topbar",
         sticky="top",
     )
-
-    return navbar

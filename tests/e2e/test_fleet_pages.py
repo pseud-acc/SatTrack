@@ -40,6 +40,7 @@ CONTROLS = {
     r"fleet-op-fleet-.+": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
     r"fleet-what(-(constellation|system|operator))?-src-info|fleet-src-definition-info": "test_the_source_bubbles_open_and_close",
     r"fleet-src-(grouping|definition)": "test_the_tabs_show_one_pane_and_follow_the_address",
+    r"fleet-more-(stations|constellations|systems)": "test_the_fleets_label_opens_the_section_and_its_links_lead_on",
 }
 
 CONTROLS_JS = """() => [...document.querySelectorAll('main a[href], main button')]
@@ -300,15 +301,29 @@ def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url
     assert page.errors == []
 
 
-def test_all_fleets_in_the_fleets_menu_opens_the_section(page, base_url):
-    """Fleets > "All fleets" from a Dash page opens /fleets, a full page load (the server writes it)."""
+def test_the_fleets_label_opens_the_section_and_its_links_lead_on(page, base_url):
+    """The Fleets label from a Dash page opens /fleets, a full page load (the server writes it), lit; the links the old
+    Fleets menu had besides the fleets (D-121) open their pages: All constellations and all satellite systems in
+    History, and Space stations on the globe when the data has any working."""
     page.goto(base_url + "/sources", wait_until="domcontentloaded")
     expect(page.locator("#page-sources")).to_be_visible(timeout=TIMEOUT)
     page.wait_for_load_state("networkidle")   # nothing of the page's own still loading when it is left
     page.locator("#nav-fleets").click()
-    page.locator("#nav-fleets-all").click()
     page.wait_for_url("**/fleets")
     expect(page.locator("#page-fleets h1")).to_have_text("Fleets")
+    expect(page.locator("#nav-fleets")).to_have_attribute("aria-current", "page")
+    for ident, heading in (("fleet-more-constellations", "Satellite constellations"),
+                           ("fleet-more-systems", "Satellite systems")):
+        page.goto(base_url + "/fleets", wait_until="load")
+        page.locator(f"#{ident}").click()
+        expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
+        expect(page.locator("#nav-history")).to_have_class(re.compile(r"\bactive\b"))
+        page.wait_for_load_state("networkidle")
+    page.goto(base_url + "/fleets", wait_until="load")
+    stations = page.locator("#fleet-more-stations")
+    if stations.count():   # the sample has no working space station; the live data does
+        assert stations.get_attribute("href") == "/sat_visualisation?stations=1"
+        assert page.request.get(base_url + "/sat_visualisation?stations=1").status == 200
     assert page.errors == []
 
 
@@ -398,85 +413,7 @@ def test_the_league_tables_trend_lines_have_hover_cards(page, base_url):
     assert page.errors == []
 
 
-# ---- the top bar on server pages is the Dash bar's twin (owner, 23 Dec 2026) -------------------------------------------
-
-MENUS = ("nav-fleets", "nav-events", "nav-tools", "nav-explore", "nav-data", "nav-site")
-
-
-def sample_satcat():
-    import gzip
-    import json
-    from pathlib import Path
-    doc = json.loads(gzip.decompress((Path(__file__).resolve().parents[1] / "app_data" / "objects.json.gz").read_bytes()))
-    ids = [r["satcat_id"] for r in doc["records"]]
-    return 25544 if 25544 in ids else ids[0]
-
-
-@pytest.mark.parametrize("width", [1366, 390])
-def test_the_bars_menus_open_fit_and_lead_somewhere(browser, base_url, width):
-    """On /fleets and on a page per object: each menu opens on a click (a tap on a phone, after the menu button), one
-    at a time, inside the window; Escape closes it; every link in it answers; the search box is there."""
-    phone = width < 768
-    context = browser.new_context(viewport={"width": width, "height": 900}, has_touch=phone, is_mobile=phone)
-    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
-    try:
-        pg = context.new_page()
-        errors = []
-        pg.on("pageerror", lambda e: errors.append(str(e)))
-        checked = set()
-        for path in ("/fleets", f"/satellite/{sample_satcat()}"):
-            pg.goto(base_url + path, wait_until="load")
-            expect(pg.locator("#top-search .st-topsearch-input, #top-search-open").first).to_be_attached()
-            if phone:
-                pg.locator("#navbar-toggler").tap()
-            for menu in MENUS:
-                box = pg.locator(f"#{menu}")
-                if not box.is_visible():
-                    continue   # Events is hidden when the data has no re-entry pages, as on the Dash bar
-                summary = box.locator("summary.dropdown-toggle")
-                (summary.tap if phone else summary.click)()
-                drop = box.locator(":scope > details > .dropdown-menu")
-                expect(drop).to_be_visible()
-                assert pg.locator("details.st-srv-dd[open]").count() == 1, menu   # one at a time
-                r = drop.bounding_box()
-                vw = pg.evaluate("document.documentElement.clientWidth")
-                assert r["x"] >= -1 and r["x"] + r["width"] <= vw + 1, (path, width, menu, r)
-                assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (path, width, menu)
-                for a in drop.locator("a[href]").all():
-                    href = a.get_attribute("href")
-                    if href.startswith("/") and href not in checked:
-                        checked.add(href)
-                        assert pg.request.get(base_url + href).status == 200, href
-                    elif not href.startswith("/"):
-                        assert href.startswith("https://") and a.get_attribute("target") == "_blank", href
-                if not phone:
-                    pg.keyboard.press("Escape")
-                    expect(drop).to_be_hidden()
-            # a link in a menu goes to its page
-            pg.goto(base_url + path, wait_until="load")
-            if phone:
-                pg.locator("#navbar-toggler").tap()
-            pg.locator("#nav-tools summary").click()
-            pg.locator("#nav-passes").click()
-            pg.wait_for_url("**/passes")
-        assert errors == []
-    finally:
-        context.close()
-
-
-def test_the_bars_menus_work_without_javascript(browser, base_url):
-    context = browser.new_context(java_script_enabled=False, viewport={"width": 1366, "height": 900})
-    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
-    try:
-        pg = context.new_page()
-        pg.goto(base_url + "/fleets/starlink")
-        pg.locator("#nav-explore summary").click()
-        expect(pg.locator("#nav-explore-summary")).to_be_visible()
-        pg.locator("#nav-explore-summary").click()
-        pg.wait_for_url("**/explore")
-    finally:
-        context.close()
-
+# ---- the top bar on server pages: tests/e2e/test_top_bar.py checks it at every width, with the Dash pages' ----------
 
 @pytest.mark.parametrize("width", [1366, 390])
 def test_the_source_bubbles_open_and_close(browser, base_url, width):

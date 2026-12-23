@@ -45,4 +45,8 @@ def create_events_entry_layout():
     body = (html.Div([story_card(c, "events-card") for c in cards],
                      className=f"st-fp-stories st-ev-cards st-fp-n{len(cards)}", id="events-cards")
             if cards else html.P(NONE, className="st-home-lede", id="events-none"))
-    return html.Div([head, body, credits(cards)], className="st-home st-page st-events", id="page-events")
+    # Passes joins Events (minimalist redesign, D-121): the Tools menu that held Passes over me is gone
+    passes = html.P([dcc.Link("Passes over you", href="/passes", className="st-home-link", id="events-passes"),
+                     ": when the ISS and other satellites cross your sky, worked out for your place."],
+                    className="st-ev-passes", id="events-passes-line")
+    return html.Div([head, body, passes, credits(cards)], className="st-home st-page st-events", id="page-events")

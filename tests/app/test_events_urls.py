@@ -90,27 +90,26 @@ def test_an_events_address_that_is_no_events_page_shows_the_explore_summary(app_
 
 
 # /events/reentries and /events/reentries/history: tests/app/test_callback_navbar.py test_active_link checks every
-# menu's state for them, these two included (23 Dec 2026: no longer checked twice)
-@pytest.mark.parametrize("path, events, explore", [
+# label's state for them, these two included (23 Dec 2026: no longer checked twice)
+@pytest.mark.parametrize("path, events, history", [
     ("/events/reentries/", True, False),          # Re-entries in numbers: an /events/ page lights Events (D-115)
     ("/events/reentries/soon", True, False),
     ("/events/reentries/soon/58000", True, False),
     ("/events/close-passes", True, False),
-    ("/events/countries", False, True),           # no Events page: the Explore summary is shown, Explore is lit
+    ("/events/countries", False, True),           # no Events page: the Explore summary is shown, History is lit
     ("/explore/junk", False, True),
 ])
-def test_the_right_menu_is_lit(callbacks, path, events, explore):
+def test_the_right_label_is_lit(callbacks, path, events, history):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert out["nav-events.toggleClassName"] == ("active" if events else "")
-    assert out["nav-explore.toggleClassName"] == ("active" if explore else "")
+    assert out["nav-events.active"] is events and out["nav-history.active"] is history
 
 
-def test_the_menus_link_to_the_new_addresses(callbacks):
-    assert callbacks.initial("nav-events-soon", "href") == "/events/reentries/soon"
-    assert callbacks.initial("nav-events-history", "href") == "/events/reentries/history"
-    assert callbacks.initial("nav-events-close-passes", "href") == "/events/close-passes"
-    assert callbacks.initial("nav-explore-reentries", "href") == "/events/reentries"
+def test_the_links_to_events_pages_use_the_new_addresses():
+    """The Events pages' links (now the Events page's cards and the search's pages, D-121) use /events/ addresses."""
+    from app.layouts.layout_navbar import close_pass_links, events_links
+    assert [href for _, _, href in events_links() + close_pass_links()] == [
+        "/events/reentries", "/events/reentries/soon", "/events/reentries/history", "/events/close-passes"]
 
 
 # ---- no link to an old address anywhere --------------------------------------------------------------------------
@@ -214,14 +213,14 @@ def test_re_entries_in_numbers_is_served_only_under_events(client):
 @pytest.mark.parametrize("path", ["/events/reentries", "/events/reentries/soon", "/events/reentries/soon/58000",
                                   "/events/reentries/history", "/events/close-passes", "/events/orbit-changes",
                                   "/events/orbit-history"])
-def test_every_events_page_lights_events_not_explore(callbacks, path):
+def test_every_events_page_lights_events_not_history(callbacks, path):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert (out["nav-events.toggleClassName"], out["nav-explore.toggleClassName"]) == ("active", "")
+    assert (out["nav-events.active"], out["nav-history.active"]) == (True, False)
 
 
 @pytest.mark.parametrize("path", ["/explore", "/explore/countries", "/explore/junk/", "/explore/orbit-changes"])
-def test_explore_pages_light_explore_not_events(callbacks, path):
+def test_explore_pages_light_history_not_events(callbacks, path):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert (out["nav-events.toggleClassName"], out["nav-explore.toggleClassName"]) == ("", "active")
+    assert (out["nav-events.active"], out["nav-history.active"]) == (False, True)

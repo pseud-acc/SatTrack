@@ -611,7 +611,20 @@ class FleetStore:
                    '<a id="fleet-src-all" href="/sources">All sources</a>.</p>')
         return ('<div class="x-frame"><main class="x-page x-sat fl-page fl-index" id="page-fleets">'
                 '<h1 class="x-ptitle">Fleets</h1>'
-                f'<p class="x-finding" id="fleet-finding">{finding}</p>{tabs}{panes}{foot}{credits}</main></div>')
+                f'<p class="x-finding" id="fleet-finding">{finding}</p>{tabs}{panes}{foot}{self._more()}{credits}</main></div>')
+
+    def _more(self):
+        """The links the top bar's Fleets menu had besides the fleets (D-121: the menu is gone): Space stations on the
+        globe, and the constellations and systems compared in History."""
+        stations = (get_app_data()["data"].get("fleet_stations") or {})
+        links = []
+        if stations.get("working"):
+            links.append(f'<a id="fleet-more-stations" href="{esc(stations["href"])}">Space stations on the globe</a> '
+                         f'({n(stations["working"])} working)')
+        links.append('<a id="fleet-more-constellations" href="/explore/constellations">All constellations</a> and '
+                     '<a id="fleet-more-systems" href="/explore/systems">all satellite systems</a> compared in History')
+        return f'<p class="x-cap" id="fleet-more">Also: {"; ".join(links)}.</p>'
+
 
 
 # ---------------------------------------------------------------------------------------------------- responses

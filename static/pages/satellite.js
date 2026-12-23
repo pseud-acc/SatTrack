@@ -1,19 +1,10 @@
 // SatTrack: the page per object, /satellite/<SATCAT number> (roadmap 5.4, D-062; app/core/satellite_page.py).
-// The page is plain HTML from the server and reads in full without this file. It adds two things:
-// - the top bar's menu button on phones opens and closes the links;
-// - "Copy link" and "Copy citation" (shown only once this has loaded, so a button never does nothing) copy the
+// The page is plain HTML from the server and reads in full without this file. It adds one thing:
+// "Copy link" and "Copy citation" (shown only once this has loaded, so a button never does nothing) copy the
 //   page's address and its citation, and say so.
 (function () {
   "use strict";
   var state = window.sattrackPage = { copied: null };
-
-  var toggler = document.getElementById("navbar-toggler"), menu = document.getElementById("navbar-collapse");
-  if (toggler && menu) {
-    toggler.addEventListener("click", function () {
-      var open = menu.classList.toggle("show");
-      toggler.setAttribute("aria-expanded", String(open));
-    });
-  }
 
   // The Clipboard API where the page is a secure context, else a hidden textarea (as the tracker's card does)
   function copyText(text) {

@@ -298,40 +298,37 @@ def test_orbit_changes_without_the_history_tab_has_one_tile():
     assert c["small"] == [{"icon": "sat", "figure": "1", "words": "satellite moved", "href": "/events/orbit-changes"}]
 
 
-# ---- routing, the menu and the sitemap ---------------------------------------------------------------------------
+# ---- routing, the top bar and the sitemap -------------------------------------------------------------------------
 
-def navbar_tree():
-    """The top bar as plain JSON (every child component serialised), as Dash sends it."""
-    from plotly.utils import PlotlyJSONEncoder
-    from app.layouts.layout_navbar import create_navbar
-    return json.loads(json.dumps(create_navbar(), cls=PlotlyJSONEncoder))
-
-
-@pytest.mark.parametrize("path", ["/events", "/events/"])
-def test_events_lights_the_events_menu(callbacks, path):
+@pytest.mark.parametrize("path", ["/events", "/events/", "/passes"])
+def test_events_lights_the_events_label(callbacks, path):
+    """The Events label is lit on /events and on Passes, which joins Events (D-121)."""
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert out["nav-events.toggleClassName"] == "active" and out["nav-explore.toggleClassName"] == ""
+    assert out["nav-events.active"] is True and out["nav-history.active"] is False
     assert out["nav-home.active"] is False
 
 
-def test_the_events_menu_starts_with_all_events(callbacks):
-    assert callbacks.initial("nav-events-all", "children") == "All events"
-    assert callbacks.initial("nav-events-all", "href") == "/events"
-    menu = next(n for n in walk(navbar_tree()) if n.get("props", {}).get("id") == "nav-events")
-    items = [n["props"]["id"] for n in walk(menu) if (n.get("props", {}).get("id") or "").startswith("nav-events-")]
-    assert items[0] == "nav-events-all" and len(items) > 1
+def test_the_events_label_opens_the_events_page(callbacks):
+    assert callbacks.initial("nav-events", "href") == "/events"
 
 
-def test_without_any_events_page_the_menu_is_hidden_and_has_no_all_events(monkeypatch):
+def test_the_events_page_links_passes_over_you():
+    from app.layouts.layout_events import create_events_entry_layout
+    tree = json.loads(json.dumps(create_events_entry_layout(), cls=__import__("plotly").utils.PlotlyJSONEncoder))
+    link = next(n for n in walk(tree) if n.get("props", {}).get("id") == "events-passes")
+    assert link["props"]["href"] == "/passes" and link["props"]["children"] == "Passes over you"
+
+
+def test_without_any_events_page_the_label_still_opens_events(monkeypatch):
+    """With no Events page in the data the Events page says so plainly and still links Passes, so the label stays."""
     from app.core.state import get_app_data
+    from app.layouts.layout_events import create_events_entry_layout
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items()
                                                if k not in ("reentries", "close-passes", "orbit-changes")})
-    tree = navbar_tree()
-    menu = next(n for n in walk(tree) if n.get("props", {}).get("id") == "nav-events")
-    assert "d-none" in menu["props"]["className"]
-    assert "nav-events-all" not in ids(tree)
+    tree = json.loads(json.dumps(create_events_entry_layout(), cls=__import__("plotly").utils.PlotlyJSONEncoder))
+    assert {"events-passes"} <= ids(tree)
 
 
 def test_the_sitemap_lists_the_events_page(client):

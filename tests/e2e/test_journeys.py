@@ -52,24 +52,28 @@ def open_tracker(page, base_url):
     wait_for_globe(page)
 
 
-def test_explore_menu_leads_to_each_view_and_back(page, base_url):
-    """D-059 (owner's N2 choice): Overview, Tracker, Explore (a menu), Sources and FAQ. The menu opens each view's
-    page; the home page's History card and a landing row do too; the FAQ's topics open their questions; Sources opens;
-    nothing in the bar is a dead end."""
+def test_history_leads_to_each_view_and_back(page, base_url):
+    """The History label (D-121; the Explore menu's place) opens the summary, whose rows open each view's page, History
+    lit (Events for Re-entries in numbers, which lives under /events/, D-115); the home page's History card and a
+    landing row do too; the footer's FAQ opens with its topics closed, the Data label opens Sources, the footer's About
+    opens with no label lit; nothing in the bar or the footer is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator("#home-quick .st-fp-chip").first).to_be_visible(timeout=TIMEOUT)
-    for key, heading in (("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
+    for key, heading in (("summary", "Everything put in orbit since 1957, and what became of it"),
+                         ("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("countries", "Ownership by country"),
                          ("missions", "Missions and operators"), ("orbits", "Orbits and altitudes"),
-                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers"),
-                         ("summary", "Everything put in orbit since 1957, and what became of it")):
-        page.locator("#nav-explore").click()
-        page.locator(f"#nav-explore-{key}").click()
+                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers")):
+        page.locator("#nav-history").click()
+        expect(page.locator(".x-lrow").first).to_be_visible(timeout=TIMEOUT)
+        if key != "summary":
+            href = "/events/reentries" if key == "reentries" else f"/explore/{key}"
+            page.locator(f'.x-lrow[href="{href}"]').click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
-        # Re-entries in numbers is listed under Explore but lives at /events/reentries: Events is lit there (D-115)
-        lit = "#nav-events" if key == "reentries" else "#nav-explore"
-        expect(page.locator(f"{lit} .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
+        lit = "#nav-events" if key == "reentries" else "#nav-history"
+        expect(page.locator(lit)).to_have_class(re.compile(r"\bactive\b"))
+    page.locator("#nav-history").click()
     expect(page.locator(".x-lrow")).to_have_count(8)   # the landing's rows, with Re-entries (D-109); Operators share Missions (D-114)
     page.locator("#nav-home").click()
     page.locator("#home-story-history-go").click()                  # the History card's button
@@ -78,8 +82,7 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     expect(page).to_have_url(re.compile(r"/explore/systems$"))
     expect(page.locator(".x-scard").first).to_be_visible(timeout=TIMEOUT)
     expect(page.locator(".x-pagefaq .x-qa").first).to_be_visible()
-    page.locator("#nav-site").click()                                 # FAQ and About are under Site info (look refresh)
-    page.locator("#nav-faq").click()
+    page.locator("#foot-faq").click()                                 # FAQ and About are in the footer (D-121)
     expect(page.locator(".x-thead")).to_have_count(8, timeout=TIMEOUT)   # eight topics since "Seeing satellites pass" (D-081)
     expect(page.locator(".x-qa:visible")).to_have_count(0)            # every topic starts closed
     page.locator(".x-thead").nth(1).click()
@@ -91,37 +94,32 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     assert page.locator(".x-ans:visible").count() == page.locator(".x-qa").count() > 20
     page.locator(".x-openall").click()
     expect(page.locator(".x-qa:visible")).to_have_count(0)
-    page.locator("#nav-data").click()                                 # Sources is under Data
-    page.locator("#nav-sources").click()
+    page.locator("#nav-data").click()                                 # the Data label opens Sources and credits
     expect(page.locator("#sources-caution")).to_be_visible()
-    page.locator("#nav-site").click()
-    page.locator("#nav-about").click()
+    expect(page.locator("#nav-data")).to_have_class(re.compile(r"\bactive\b"))
+    page.locator("#foot-about").click()
     expect(page.locator("#about-creator")).to_contain_text("Francis Nwobu", timeout=TIMEOUT)
-    expect(page.locator("#nav-about")).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator(".st-topbar .st-nav .nav-link.active")).to_have_count(0)
     page.locator("#about-sources").click()
     expect(page.locator("#sources-caution")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
 
-def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
-    """The look refresh's menus (owner's menu B, 12 Dec 2026), so none of their entries is a dead end: Fleets opens with
-    its first purpose unfolded, another purpose unfolds on a tap, a fleet opens its page (D-120), whose globe button
-    opens the tracker filtered to it (the Filter tab's badge counts the change), the two "All ..." entries open their
-    Explore views ("All fleets": tests/e2e/test_fleet_pages.py); Events opens both re-entry pages; Tools opens Passes over me."""
+def test_fleets_and_events_lead_where_the_old_menus_did(page, base_url):
+    """What the Fleets, Events and Tools menus held (owner's menu B, 12 Dec 2026), one click from a label since D-121, so
+    none is a dead end: the Fleets label opens the league table, whose first row opens its fleet's page (D-120), whose
+    globe button opens the tracker filtered to it (the Filter tab's badge counts the change); the Events label opens
+    the Events page, whose cards open both re-entry pages and whose Passes over you link opens Passes (the Tools menu's
+    only entry). "All constellations" and "All satellite systems": tests/e2e/test_fleet_pages.py."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    # a fleet now opens its own page, a full page load: let the home page's data requests finish first, so leaving
-    # never cancels one the request recorder would count (conftest.watch_requests)
+    # the Fleets section is a full page load: let the home page's data requests finish first, so leaving never cancels
+    # one the request recorder would count (conftest.watch_requests)
     page.wait_for_load_state("networkidle")
     page.locator("#nav-fleets").click()
-    first = page.locator("#nav-fleet-0-0")
-    expect(first).to_be_visible()
-    groups = page.locator(".st-fleet-group")
-    if groups.count() > 1:   # a folded purpose opens on a tap and shows its fleets
-        second = groups.nth(1)
-        expect(second.locator(".st-fleet").first).to_be_hidden()
-        second.locator("summary").click()
-        expect(second.locator(".st-fleet").first).to_be_visible()
+    page.wait_for_url("**/fleets")
+    first = page.locator("#pane-fleet-constellations a[id^='fleet-link-']").first
+    expect(first).to_be_visible(timeout=TIMEOUT)
     href = first.get_attribute("href")
     assert re.fullmatch(r"/fleets/[a-z0-9-]+", href), href   # the fleet's page (D-120; owner, 23 Dec 2026)
     first.click()
@@ -132,17 +130,14 @@ def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
     expect(page).to_have_url(re.compile(r"/sat_visualisation\?(constellation|system)=.+$"))
     wait_for_globe(page)
     expect(page.locator("#panel-tab-badge")).to_be_visible(timeout=TIMEOUT)
-    page.wait_for_load_state("networkidle")   # the tracker's data in, before the menus move on
-    for key, heading in (("fleets-constellations", "Satellite constellations"), ("fleets-systems", "Satellite systems")):
-        page.locator("#nav-fleets").click()
-        page.locator(f"#nav-{key}").click()
-        expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
-    for key, heading in (("events-soon", "forecasts"), ("events-history", "Re-entered objects")):
+    page.wait_for_load_state("networkidle")   # the tracker's data in, before the labels move on
+    for href, heading in (("/events/reentries/soon", "forecasts"), ("/events/reentries/history", "Re-entered objects")):
         page.locator("#nav-events").click()
-        page.locator(f"#nav-{key}").click()
+        page.locator(f'#events-cards a[href="{href}"]').first.click()
         expect(page.locator(".x-ptitle")).to_contain_text(heading, timeout=TIMEOUT)
-    page.locator("#nav-tools").click()
-    page.locator("#nav-passes").click()
+        expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))
+    page.locator("#nav-events").click()
+    page.locator("#events-passes").click()
     expect(page).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
     # leaving the re-entered objects page can cut its globe's requests short: skipped by conftest.watch_requests
     assert page.errors == []
@@ -185,9 +180,8 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         expect(pg.locator(".x-openall")).to_be_hidden()
         pg.locator(".x-thead").first.tap()
         expect(pg.locator(".x-qa:visible").first).to_be_visible()
-        pg.locator("#navbar-toggler").tap()
-        pg.locator("#nav-explore").tap()
-        pg.locator("#nav-explore-missions").tap()
+        pg.locator("#nav-history").tap()   # a tab along the bottom (D-121)
+        pg.locator('.x-lrow[href="/explore/missions"]').tap()
         expect(pg.locator(".x-ptitle")).to_have_text("Missions and operators", timeout=TIMEOUT)
         assert errors == []
     finally:
