@@ -76,11 +76,14 @@ EVENTS_VIEWS = ("orbit-changes", "orbit-history")   # app/core/orbit_changes.py 
 
 def create_events_layout(view_key):
     """/events/<view> (owner, 19 Dec 2026: Events pages under /events/): Orbit changes' two tabs, and one satellite's
-    history at /events/orbit-history/<SATCAT number>. An address it doesn't draw shows the Explore summary, as an
+    history at /events/orbit-history/<SATCAT number>, and Upcoming launches at /events/launches (D-118). An address it doesn't draw shows the Explore summary, as an
     unknown /explore/ view does. An empty key is /events itself: the Events page (D-112, app/layouts/layout_events.py)."""
     if not view_key:
         from app.layouts.layout_events import create_events_entry_layout
         return create_events_entry_layout()
+    if view_key == "launches":   # Events > Upcoming launches (D-118): drawn per request, from the launches' own clock
+        from app.layouts.layout_events import create_launches_layout
+        return create_launches_layout()
     drawn = get_app_data()["data"].get("explore_html", {})
     if view_key.startswith("orbit-history/") and view_key[14:].isdigit():
         view_key = "orbit-history"   # one satellite's history: the page reads the number from the address
@@ -153,6 +156,12 @@ def create_sources_layout():
         "Sources and credits",
         "SatTrack takes its data only from the original publishers and updates it every six hours (catalogue details "
         "once a day).",
+        # D-118 (owner's wording option b, 23 Dec 2026): the promise above stays; the one compiled source on its own line
+        html.P(["Upcoming launches: ",
+                html.A("Launch Library 2 (The Space Devs)", href="https://thespacedevs.com", target="_blank",
+                       rel="noopener noreferrer", className="st-home-link"),
+                ", a compiled schedule. Once a launch has happened, its objects come from Space-Track and GCAT."],
+               className="st-home-card-text", id="sources-launches"),
         html.Div([
             *[source(*entry) for entry in DATA_SOURCES],   # also cited in the list download
             source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",

@@ -150,6 +150,8 @@ from app.core.data_files import register_data_routes  # noqa: E402
 register_data_routes(server)
 from app.core.orbit_history import register_history_routes  # noqa: E402
 register_history_routes(server)   # 404 unless SATTRACK_ORBIT_CHANGES=1 (D-106)
+from app.core.close_pass_history import register_close_pass_history_routes  # noqa: E402
+register_close_pass_history_routes(server)   # D-111: day files listed in the close_pass_history_index dataset
 
 # Newly published data without a restart (roadmap 4.1, D-069): a cheap check of the pointer before requests, at most
 # once per SATTRACK_DATA_CHECK_SECONDS per worker, in the background
@@ -259,6 +261,7 @@ def display_page(pathname, search=None):
         /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
         /events - the Events page: one card per kind of event (D-112)
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
+        /events/launches - Events > Upcoming launches (D-118)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
     page = page_for(pathname)

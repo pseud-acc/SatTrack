@@ -340,3 +340,116 @@ history store), D-101 (hourly capture), D-091 (SupGP), D-092 (manoeuvre detectio
 under `/events/close-passes`), D-008 (no compiled tracker data). The owner's saved close-approach sources (TODD,
 Starlink ephemerides, SupGP, CARA, Orekit; unverified) bear on the "later or operator ephemeris" caveat, not on this
 design.
+
+## As built (PR 1, pipeline; 23 Dec 2026)
+Built as accepted in sections 1 to 8, in `pipeline/scripts/screen_close_passes.py` (predictions appended in the
+forward screen's own transaction), the new `pipeline/scripts/close_pass_history.py` (stage `screen:close_pass_rescreen`
+after 4a, and stage `screen:close_pass_history` for the day files), `pipeline/scripts/export_app_csvs.py` (the index
+dataset), `infra/state/sattrack_state.py` (day files after the export's checks and before its files and the pointer),
+`app/core/close_pass_history.py` (the route) and three contracts. The page is the next PR. Where the build had to choose:
+
+- **Two more tables in `screen`:** `close_pass_prediction_run` (each forward run's window, so "the last run that
+  covered a moment" works when that run found nothing, and a day's predicted hours can be stated) and
+  `close_pass_history_day` (one row per published day with its files' SHA-256s; never deleted). The index must outlive
+  the 92-day retention and the export reads the live file read-only after the swap, so the day files are built before
+  the swap by their own stage and recorded there; the export publishes the index from it.
+- **The shown prediction:** from the run whose forward window covers the moment and started last before it (a later
+  covering run that found nothing means none is shown). A pass on a run boundary predicted by both runs (same pair
+  within 600 s) keeps the later run's.
+- **Matching at re-screen time** sees 600 s either side of the sub-window (the previous window's stored rows, and the
+  screen run 10 minutes past the window's end, for matching only), so a pass on a boundary is not re-checked for nothing.
+- **Why not re-screened** is recorded per pass: `rescreen_state` due / gap / not_rescreened / rescreened, with the gap's
+  reason (`more_than_48_h_uncovered`, `budget_failed_twice`) or the object's (`no_set_within_10_days`,
+  `catalogue_number_gone`, `not_in_low_orbit`); a skipped stage shows as "due" plus the day's `latest_rescreen`
+  (status and reason). Re-checks record `beyond_50_km` or `no_minimum_in_interval`.
+- **Run rows on a skip or a budget failure:** the two-failures rule reads the run table, so these two paths add their
+  run row (nothing else). Any other error leaves every table as it was (tested).
+- **E1 candidates:** the store's `spacetrack_gp` and `spacetrack_gp_history` sets, this run's `raw_spacetrack.gp`
+  (with GP_IDs) and the objects record's own set; SatChecker's copies are left out (D-096 keeps them to analyst views).
+  "Store months not downloaded" = no `orbit_history_cache/recent_plan.json` in a run with the bucket, or a month before
+  the run's own with no store file.
+- **`element_pull_utc`:** the start of the newest successful GP request in the ops DB's `audit.ingestion_call` (an
+  earlier run's when GP was skipped as fresh).
+- **`flag_newer_than_prediction`** compares epochs to the second, as the records carry them.
+- **Publishing (owner, 23 Dec 2026: "Hold back history files"; "Yes, leave public"):** every day in the run's index
+  must have both files either from this run, with the SHA-256 the index names, or already in S3 with it. If not, only
+  the history is held back: no day file is uploaded, the pointer names the previous index (its exact versions) and
+  the rest of the run goes live. The same applies when the export lost the index, so the app's D-069 reload never
+  sees the index dropped. What is in S3 is recorded in `warehouse/close_pass_history_published.json`
+  (day -> SHA-256s, the index's pointer entries), written after the pointer; the pipeline role can read `warehouse/`
+  but not `app/`, so no permission change is needed. `pull` copies the record into the data dir, and the day step
+  writes out again, with the same bytes, every day the record lacks, frozen days included. So the next good run
+  catches up within the 92-day retention. A frozen day that was never published may be replaced; a published one never
+  is. The route is public from merge, with no flag. The version is 2.22.0 because the index and day URLs are new
+  public data.
+
+**Measured (laptop, 2 workers, the live 20 Dec objects: 32,721 records, 29,888 screened; the live 19 Dec 21:20 screen
+as the predictions):** a 6-hour slice **76 s** (307 passes, every prediction matched), a 24-hour sub-window **354 s**
+(1,224 passes; 5 not re-screened: an object's set too old at the window end or its number gone); day step 5 to 9 s.
+Warehouse: +0.8 MB (6 h) and +1.05 MB (24 h) on a 2.4 MB file at this scale (256 KB blocks); with 92 days of copies
+(447,356 predictions, 111,839 re-screens) **+85 MB** (about 152 B a row; copied rows, so likely a little optimistic),
+inside the 110 MB estimate. Day files: a 21-hour day of 1,224 paired events **193 KB Brotli, 291 KB gzip**. Not
+measured here: the freshness table over a week and the warehouse transfer time (both need the live bucket; to check
+after the first week live).
+
+**Decisions log (as built).** 23 Dec 2026, owner on PR #238: (1) a day file that fails its check holds back only the
+history files (day files and index) for that run, and the rest of the publish goes ahead. (2) The day route stays
+public from merge, with no flag.
+
+## Backfill (owner, 23 Dec 2026)
+The owner, 23 Dec 2026: **"backfill from 16 Nov, plus predictions since 18 Dec"**. This changes decision 7 ("Backfill:
+none for now") to section 9's options (a) and (b) together. Built in `pipeline/scripts/close_pass_backfill.py` and the
+one-off `.github/workflows/close-pass-backfill.yml` (workflow_dispatch only, pipeline.yml's concurrency group and role,
+no new secrets; the owner's go for the workflow is this decision, as section 9 required).
+
+- **(a) Predictions since 18 Dec 2026** are recovered from the earlier versions of `app/close_passes.json.gz` (D-069:
+  fixed key, versioned; superseded `app/` versions are kept `RollbackDays`, 30 by default, so the 18 Dec versions expire
+  about 17 Jan 2027). Each run's file is appended as that run would have appended it: its own `run_id`, window, pass
+  keys and lead, `element_pull_utc` from the file or, for files older than that field, the newest good GP request at or
+  before the window from the ops DB's `audit.ingestion_call`. Idempotent by `run_id` (a run already stored, or the same
+  run re-published after a failed screen, is skipped). They stay **predictions** (`record_kind: "prediction"`); the day
+  files add `prediction_source: "recovered_from_published_file"` and the file's `generated_at`. Where the versions came
+  from is kept in `screen.close_pass_backfill_prediction_source`.
+- **(b) Re-screens of every day from 16 Nov 2026** (the first day of our own capture) up to where the scheduled
+  re-screen began (its first run's `covered_until`), labelled **"re-screened (backfill)"** (`rescreened.method:
+  "backfill"`, run ids `backfill_...`), by sections 2 and 3 exactly: the forward screen's objects and rules, E1 sets,
+  pairing within 600 s with the shown predictions (from (a)), the ±10-minute re-check to 50 km, and D-119's backward
+  error buckets for the ±. E1 reads the store **as it stood 18 hours after each day** (sets dated later, and each
+  record's own newer set, are left out), so the choice is the one the scheduled stage would have made then. One 24-hour
+  sub-window per UTC day, oldest first, one transaction each, append only. A day with no element sets captured in it
+  or in the 18 hours after is a gap (`no_store_data`). Days before 18 Dec have re-screens only; every day file carries
+  the wording "SatTrack kept no predictions before 18 December 2026, so passes before then have a re-screen only".
+- **Never touched:** time the scheduled re-screen covers; a frozen day (if the day the scheduled re-screen began is
+  already frozen when the backfill first runs, the plan stops at that day's start). **Held open:** a day inside the
+  backfill's plan is not frozen until the backfill has re-screened it or recorded it as a gap, so a partial chunk, or
+  predictions loaded before their day is re-screened, never freezes a day early.
+- **Fail closed and resumable:** days from 18 Dec wait until the predictions are loaded (so the re-check sees them),
+  unless `--without-predictions` is given (an owner decision); a re-run skips days already done; a budget stops before
+  a day starts; an error in a day keeps the days before it.
+- **Publishing:** the scheduled run's own path (day step, swap, `audit.pipeline_run` row with trigger `backfill`, app
+  export, `sattrack_state.py push`), with one new push flag, `--keep-run-gate`, which leaves `last_promoted_at` /
+  `last_ok_at` as they were so the next scheduled run's 3-hour gate (D-078) is not moved by a job that never calls
+  Space-Track.
+- **Objects that came down since** (owner, 23 Dec 2026: "Yes, fix that - any historic passes should be captured"):
+  every object with element sets in the store is screened, not only today's objects records. One no longer in them
+  takes its catalogue facts from `marts.fct__satellite_master`, and its passes are kept only before its descent (GCAT's
+  descent date in `marts.fct__satellite_reentry`, the end of its range when given; without one, a day after its newest
+  element set).
+- **Found while building:** the pipeline role cannot read the versions: it has no `s3:ListBucketVersions` and no read of
+  `app/close_passes.json.*` (only `app/history/index.json` under `app/`). No IAM change was made.
+- **One-off exception (owner, 23 Dec 2026):** "For 1b - it only needs to be done once, no? So its not an ongoing
+  violation of the rule - strictly just a backfill". The owner runs `close_pass_backfill.py stage-predictions` **once**,
+  from the laptop with their own admin AWS profile: it lists and reads the versions of `app/close_passes.json.gz` since
+  18 Dec (read-only) and copies them, create-only, to `warehouse/close_pass_backfill/predictions/` with a manifest,
+  which the pipeline role already reads (no IAM change). Idempotent; `--dry-run` only lists. It must run before the
+  versions expire, about **17 Jan 2027** (`RollbackDays`, 30). This is a one-off human step for a one-off backfill, not
+  something the scheduled pipeline depends on (CLAUDE.md "Pipeline design" is unaffected). The days from 18 Dec wait
+  for it.
+
+**Decisions log (backfill).** 23 Dec 2026, owner: "backfill from 16 Nov, plus predictions since 18 Dec" (decision 7
+changed from "none for now" to section 9 (a) and (b)).
+23 Dec 2026, owner, on the four questions in PR #242: (1) the predictions since 18 Dec come from a one-off copy the owner
+makes from the laptop ("For 1b - it only needs to be done once, no? So its not an ongoing violation of the rule -
+strictly just a backfill"); (2) "Yes, change to publish step is fine" (`push --keep-run-gate`); (3) the day-file
+wording: "provisionally yes, wording is fine" (18 Dec 2026 is when the close passes went live, #186); (4) objects that
+came down since: "Yes, fix that - any historic passes should be captured".

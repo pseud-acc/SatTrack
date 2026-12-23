@@ -26,7 +26,9 @@ to the same envelope.
 | `zones` | Feature | Each time zone name with its principal place and coordinates (IANA Time Zone Database) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `places` | Feature | Cities and towns with country and population (Natural Earth's populated places) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `wmm` | Feature | The World Magnetic Model's coefficients (NOAA NCEI) | Whole file, with the Passes page | **Published** (plan 7.1, D-082 amended, D-083) |
-| `close_passes` | Feature | Pairs of low-orbit objects predicted to pass within 1 km of each other in the next 24 hours, from SatTrack's own SGP4 screen of the `objects` dataset (every pair, debris included): time, distance, speed, the distance range from SatTrack's measured prediction errors (D-099), each object's facts (orbit class included), place, direction, measured error and Earth-fixed motion at the closest moment | Whole file, with Events > Close passes | **Published, provisional** (D-097 Proposed, D-098): screened in each pipeline run (`pipeline/scripts/screen_close_passes.py --stage`), stored in the warehouse, the last good screen kept when a run's screen fails; read by Events > Close passes (#185); contract `app/contracts/close_passes.schema.json` |
+| `close_passes` | Feature | Pairs of low-orbit objects predicted to pass within 1 km of each other in the next 24 hours, from SatTrack's own SGP4 screen of the `objects` dataset (every pair, debris included): time, distance, speed, the distance range from SatTrack's measured prediction errors (D-099), each object's facts (orbit class included), place, direction, measured error and Earth-fixed motion at the closest moment | Whole file, with Events > Close passes | **Published, provisional** (D-097 Proposed, D-098): screened in each pipeline run (`pipeline/scripts/screen_close_passes.py --stage`), stored in the warehouse, the last good screen kept when a run's screen fails; read by Events > Close passes (#185); contract `app/contracts/close_passes.schema.json`. Each record is labelled `record_kind: "prediction"` and the envelope gives `element_pull_utc` (D-111, optional) |
+| `close_pass_history_index` | Feature | One record per close-pass history day: status (open, then frozen), event counts by group, hours predicted, re-screened and in gaps, and the SHA-256 of the day's two files | Whole file (a few KB) | **Published** (D-111) once the first history day exists, then in every run (never drops a day); contract `app/contracts/close_pass_history_index.schema.json`. The day files themselves (`app/close_passes/history/YYYY-MM-DD.json.br/.gz`, contract `close_pass_history_day.schema.json`) are served one at a time at `/data/close_passes/history/YYYY-MM-DD.json` |
+| `launches_upcoming` | Feature | Upcoming launches from The Space Devs' Launch Library 2 (the third recorded exception, D-118): NET and its precision, window, status, provider, rocket, mission, target orbit, pad, site and country, and when SatTrack fetched the list | Whole file, read by the server for the Events page's Coming up strip and Events > Upcoming launches | **Published** (D-118); contract `app/contracts/launches_upcoming.schema.json` |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Radio frequencies (SatNOGS DB, CC BY-SA, so its own file) | One object or whole file | With plan 7 |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
@@ -252,6 +254,18 @@ kind of object: `object_count`, `in_orbit_count` (GCAT gives no descent date; in
 and objects lost without a date), `descended_to_earth_count` (attached ones included) and `other_end_count` (another
 world, exploded, lost with a date). The three add up to `object_count`. Behind share still in orbit by decade of
 launch. 31 records, 0.6 kB Brotli.
+
+## `launches_upcoming` (published, D-118)
+
+Upcoming launches from The Space Devs' Launch Library 2 (LL2), the third recorded exception to taking data only from
+original publishers (D-118): one record per launch in LL2's upcoming list (the first 100, soonest first) that has not
+happened (`fct__launch_upcoming`). Key `ll2_launch_id`, schema 1, optional; it may hold no records. Query:
+`analyses/app_export/app__launches_upcoming.sql`; contract: `app/contracts/launches_upcoming.schema.json`. `run_id` is
+the enrichment unit's run. The attribution is "Upcoming launches: Launch Library 2 (The Space Devs)", shown wherever a
+launch is shown; `caution` is null. Times are UTC, `YYYY-MM-DDTHH:MM:SS`; `ll2_net` is only as exact as
+`ll2_net_precision` says (LL2's codes `SEC`, `MIN`, `HR`, `DAY`, `M`, `Q1`-`Q4`, `H1`, `H2`, `FY`). `fetched_at` is
+when the pipeline fetched the list, the same in every record: the app hides the list once it is 48 hours old. Launches
+whose time has passed are kept in the file; the app decides what is still to come from its own clock.
 
 ## `reentry_predictions` (published, plan 7.5, D-076)
 

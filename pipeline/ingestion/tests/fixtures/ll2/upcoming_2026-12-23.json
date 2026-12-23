@@ -1,0 +1,457 @@
+{
+ "count": 471,
+ "next": "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=100&mode=normal&offset=100",
+ "previous": null,
+ "results": [
+  {
+   "id": "599ba2df-7483-4b2f-a083-2b5ddc06e069",
+   "url": "https://ll.thespacedevs.com/2.3.0/launches/599ba2df-7483-4b2f-a083-2b5ddc06e069/",
+   "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
+   "status": {
+    "id": 3,
+    "name": "Launch Successful",
+    "abbrev": "Success",
+    "description": "The launch vehicle successfully inserted its payload(s) into the target orbit(s)."
+   },
+   "last_updated": "2026-12-23T06:46:06Z",
+   "net": "2026-12-23T05:16:00Z",
+   "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "window_end": "2026-12-23T05:16:00Z",
+   "window_start": "2026-12-23T05:16:00Z",
+   "launch_designator": null,
+   "launch_service_provider": {
+    "id": 147,
+    "name": "Rocket Lab",
+    "abbrev": "RL",
+    "type": {
+     "id": 3,
+     "name": "Commercial"
+    }
+   },
+   "rocket": {
+    "id": 8764,
+    "configuration": {
+     "id": 26,
+     "name": "Electron",
+     "full_name": "Electron",
+     "variant": ""
+    }
+   },
+   "mission": {
+    "id": 7355,
+    "name": "LOX'd & Loaded (LOXSAT 1)",
+    "type": "Technology",
+    "orbit": {
+     "id": 8,
+     "name": "Low Earth Orbit",
+     "abbrev": "LEO",
+     "celestial_body": {
+      "response_mode": "list",
+      "id": 1,
+      "name": "Earth"
+     }
+    }
+   },
+   "pad": {
+    "id": 185,
+    "name": "Rocket Lab Launch Complex 1B",
+    "latitude": -39.262833,
+    "longitude": 177.864469,
+    "country": {
+     "id": 51,
+     "name": "New Zealand",
+     "alpha_2_code": "NZ",
+     "alpha_3_code": "NZL",
+     "nationality_name": "Kiwi",
+     "nationality_name_composed": "Kiwi"
+    },
+    "location": {
+     "id": 10,
+     "name": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand",
+     "timezone_name": "Pacific/Auckland"
+    }
+   },
+   "image": null
+  },
+  {
+   "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
+   "url": "https://ll.thespacedevs.com/2.3.0/launches/3cdb9dee-b5cb-406c-bbd1-06a219930fb7/",
+   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
+   "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Current T-0 confirmed by official or reliable sources."
+   },
+   "last_updated": "2026-12-23T17:00:31Z",
+   "net": "2026-12-23T22:49:25Z",
+   "net_precision": {
+    "id": 0,
+    "name": "Second",
+    "abbrev": "SEC",
+    "description": "The T-0 is accurate to the second."
+   },
+   "window_end": "2026-12-24T00:02:00Z",
+   "window_start": "2026-12-23T20:02:00Z",
+   "launch_designator": null,
+   "launch_service_provider": {
+    "id": 121,
+    "name": "SpaceX",
+    "abbrev": "SpX",
+    "type": {
+     "id": 3,
+     "name": "Commercial"
+    }
+   },
+   "rocket": {
+    "id": 9282,
+    "configuration": {
+     "id": 164,
+     "name": "Falcon 9",
+     "full_name": "Falcon 9 Block 5",
+     "variant": "Block 5"
+    }
+   },
+   "mission": {
+    "id": 7881,
+    "name": "Starlink Group 15-21",
+    "type": "Communications",
+    "orbit": {
+     "id": 8,
+     "name": "Low Earth Orbit",
+     "abbrev": "LEO",
+     "celestial_body": {
+      "response_mode": "list",
+      "id": 1,
+      "name": "Earth"
+     }
+    }
+   },
+   "pad": {
+    "id": 16,
+    "name": "Space Launch Complex 4E",
+    "latitude": 34.632,
+    "longitude": -120.611,
+    "country": {
+     "id": 2,
+     "name": "United States of America",
+     "alpha_2_code": "US",
+     "alpha_3_code": "USA",
+     "nationality_name": "American",
+     "nationality_name_composed": "Americano"
+    },
+    "location": {
+     "id": 11,
+     "name": "Vandenberg SFB, CA, USA",
+     "timezone_name": "America/Los_Angeles"
+    }
+   },
+   "image": null
+  },
+  {
+   "id": "113d7d42-1e9d-4431-87a7-ccdf61580f4e",
+   "url": "https://ll.thespacedevs.com/2.3.0/launches/113d7d42-1e9d-4431-87a7-ccdf61580f4e/",
+   "name": "Long March 2C | Unknown Payload",
+   "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Current T-0 confirmed by official or reliable sources."
+   },
+   "last_updated": "2026-12-17T19:06:47Z",
+   "net": "2026-12-24T14:25:00Z",
+   "net_precision": {
+    "id": 2,
+    "name": "Hour",
+    "abbrev": "HR",
+    "description": "The T-0 is accurate to the hour."
+   },
+   "window_end": "2026-12-24T14:46:00Z",
+   "window_start": "2026-12-24T14:21:00Z",
+   "launch_designator": null,
+   "launch_service_provider": {
+    "id": 88,
+    "name": "China Aerospace Science and Technology Corporation",
+    "abbrev": "CASC",
+    "type": {
+     "id": 1,
+     "name": "Government"
+    }
+   },
+   "rocket": {
+    "id": 9329,
+    "configuration": {
+     "id": 61,
+     "name": "Long March 2C",
+     "full_name": "Long March 2C",
+     "variant": "C"
+    }
+   },
+   "mission": {
+    "id": 7929,
+    "name": "Unknown Payload",
+    "type": "Unknown",
+    "orbit": {
+     "id": 25,
+     "name": "Unknown",
+     "abbrev": "N/A",
+     "celestial_body": {
+      "response_mode": "list",
+      "id": 1,
+      "name": "Earth"
+     }
+    }
+   },
+   "pad": {
+    "id": 66,
+    "name": "Launch Complex 3 (LC-3/LA-1)",
+    "latitude": 28.247059,
+    "longitude": 102.029008,
+    "country": {
+     "id": 6,
+     "name": "China",
+     "alpha_2_code": "CN",
+     "alpha_3_code": "CHN",
+     "nationality_name": "Chinese",
+     "nationality_name_composed": "Sino"
+    },
+    "location": {
+     "id": 16,
+     "name": "Xichang Satellite Launch Center, People's Republic of China",
+     "timezone_name": "Asia/Shanghai"
+    }
+   },
+   "image": null
+  },
+  {
+   "id": "5aa3575e-f3ff-48ec-969f-e7e4c669f866",
+   "url": "https://ll.thespacedevs.com/2.3.0/launches/5aa3575e-f3ff-48ec-969f-e7e4c669f866/",
+   "name": "Electron | BlackSky Gen-3 7",
+   "status": {
+    "id": 8,
+    "name": "To Be Confirmed",
+    "abbrev": "TBC",
+    "description": "Awaiting official confirmation - current date is known with some certainty."
+   },
+   "last_updated": "2026-12-22T03:01:44Z",
+   "net": "2026-12-26T05:15:00Z",
+   "net_precision": {
+    "id": 2,
+    "name": "Hour",
+    "abbrev": "HR",
+    "description": "The T-0 is accurate to the hour."
+   },
+   "window_end": "2026-12-26T15:00:00Z",
+   "window_start": "2026-12-26T05:15:00Z",
+   "launch_designator": null,
+   "launch_service_provider": {
+    "id": 147,
+    "name": "Rocket Lab",
+    "abbrev": "RL",
+    "type": {
+     "id": 3,
+     "name": "Commercial"
+    }
+   },
+   "rocket": {
+    "id": 8924,
+    "configuration": {
+     "id": 26,
+     "name": "Electron",
+     "full_name": "Electron",
+     "variant": ""
+    }
+   },
+   "mission": {
+    "id": 7516,
+    "name": "BlackSky Gen-3 7",
+    "type": "Earth Science",
+    "orbit": {
+     "id": 8,
+     "name": "Low Earth Orbit",
+     "abbrev": "LEO",
+     "celestial_body": {
+      "response_mode": "list",
+      "id": 1,
+      "name": "Earth"
+     }
+    }
+   },
+   "pad": {
+    "id": 210,
+    "name": "Unknown Pad",
+    "latitude": -39.260881,
+    "longitude": 177.865826,
+    "country": {
+     "id": 51,
+     "name": "New Zealand",
+     "alpha_2_code": "NZ",
+     "alpha_3_code": "NZL",
+     "nationality_name": "Kiwi",
+     "nationality_name_composed": "Kiwi"
+    },
+    "location": {
+     "id": 10,
+     "name": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand",
+     "timezone_name": "Pacific/Auckland"
+    }
+   },
+   "image": null
+  },
+  {
+   "id": "82949491-5117-4e7c-8d48-10304d2868ca",
+   "url": "https://ll.thespacedevs.com/2.3.0/launches/82949491-5117-4e7c-8d48-10304d2868ca/",
+   "name": "Soyuz 2.1b/Fregat | Kosmos (EKS 7/Tundra 7?)",
+   "status": {
+    "id": 2,
+    "name": "To Be Determined",
+    "abbrev": "TBD",
+    "description": "Current date is a placeholder or rough estimation based on unreliable or interpreted sources."
+   },
+   "last_updated": "2026-12-23T14:23:28Z",
+   "net": "2026-12-31T00:00:00Z",
+   "net_precision": {
+    "id": 7,
+    "name": "Month",
+    "abbrev": "M",
+    "description": "The T-0 is expected in the given month."
+   },
+   "window_end": "2026-12-31T00:00:00Z",
+   "window_start": "2026-12-31T00:00:00Z",
+   "launch_designator": null,
+   "launch_service_provider": {
+    "id": 193,
+    "name": "Russian Space Forces",
+    "abbrev": "VKS",
+    "type": {
+     "id": 1,
+     "name": "Government"
+    }
+   },
+   "rocket": {
+    "id": 9334,
+    "configuration": {
+     "id": 42,
+     "name": "Soyuz 2.1b/Fregat",
+     "full_name": "Soyuz 2.1b Fregat",
+     "variant": "Fregat"
+    }
+   },
+   "mission": {
+    "id": 7934,
+    "name": "Kosmos (EKS 7/Tundra 7?)",
+    "type": "Government/Top Secret",
+    "orbit": {
+     "id": 0,
+     "name": "Elliptical Orbit",
+     "abbrev": "Elliptical",
+     "celestial_body": {
+      "response_mode": "list",
+      "id": 1,
+      "name": "Earth"
+     }
+    }
+   },
+   "pad": {
+    "id": 48,
+    "name": "Unknown Pad",
+    "latitude": 62.925556,
+    "longitude": 40.577778,
+    "country": {
+     "id": 5,
+     "name": "Russia",
+     "alpha_2_code": "RU",
+     "alpha_3_code": "RUS",
+     "nationality_name": "Russian",
+     "nationality_name_composed": "Russo"
+    },
+    "location": {
+     "id": 6,
+     "name": "Plesetsk Cosmodrome, Russian Federation",
+     "timezone_name": "Europe/Moscow"
+    }
+   },
+   "image": null
+  },
+  {
+   "id": "07e945c1-2ec6-4d29-a500-1afbe920440f",
+   "url": "https://ll.thespacedevs.com/2.3.0/launches/07e945c1-2ec6-4d29-a500-1afbe920440f/",
+   "name": "Atlas V N22 | Starliner-1",
+   "status": {
+    "id": 8,
+    "name": "To Be Confirmed",
+    "abbrev": "TBC",
+    "description": "Awaiting official confirmation - current date is known with some certainty."
+   },
+   "last_updated": "2026-12-18T14:58:50Z",
+   "net": "2027-01-19T19:35:00Z",
+   "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "window_end": "2027-01-19T19:35:00Z",
+   "window_start": "2027-01-19T19:35:00Z",
+   "launch_designator": null,
+   "launch_service_provider": {
+    "id": 124,
+    "name": "United Launch Alliance",
+    "abbrev": "ULA",
+    "type": {
+     "id": 3,
+     "name": "Commercial"
+    }
+   },
+   "rocket": {
+    "id": 2710,
+    "configuration": {
+     "id": 166,
+     "name": "Atlas V N22",
+     "full_name": "Atlas V N22",
+     "variant": "V N22"
+    }
+   },
+   "mission": {
+    "id": 1113,
+    "name": "Starliner-1",
+    "type": "Human Exploration",
+    "orbit": {
+     "id": 8,
+     "name": "Low Earth Orbit",
+     "abbrev": "LEO",
+     "celestial_body": {
+      "response_mode": "list",
+      "id": 1,
+      "name": "Earth"
+     }
+    }
+   },
+   "pad": {
+    "id": 29,
+    "name": "Space Launch Complex 41",
+    "latitude": 28.58341025,
+    "longitude": -80.58303644,
+    "country": {
+     "id": 2,
+     "name": "United States of America",
+     "alpha_2_code": "US",
+     "alpha_3_code": "USA",
+     "nationality_name": "American",
+     "nationality_name_composed": "Americano"
+    },
+    "location": {
+     "id": 12,
+     "name": "Cape Canaveral SFS, FL, USA",
+     "timezone_name": "America/New_York"
+    }
+   },
+   "image": null
+  }
+ ]
+}

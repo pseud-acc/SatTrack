@@ -288,16 +288,54 @@ def add_launch_marts(con, launches: list[dict]) -> None:
                     [r["site_code"], r["site_display_name"], r["site_location_country"]])
 
 
+# The upcoming-launches mart (D-118), as the launches_upcoming analysis reads it: Launch Library 2's Starlink Group 15-21
+# of 23 Dec 2026, fetched at 17:33 UTC.
+UPCOMING_COLS = ("ll2_launch_id, ll2_launch_name, ll2_net, ll2_net_precision, ll2_window_start, ll2_window_end, "
+                 "ll2_status_code, ll2_status_name, ll2_launch_provider_name, ll2_rocket_full_name, ll2_mission_name, "
+                 "ll2_mission_type, ll2_orbit_name, ll2_orbit_code, ll2_pad_name, ll2_location_name, ll2_country_name, "
+                 "ll2_country_code, ll2_last_updated, flag_payload_announced, flag_date_confirmed, _loaded_at")
+
+
+def upcoming_row(**kw):
+    row = dict(ll2_launch_id="3cdb9dee-b5cb-406c-bbd1-06a219930fb7", ll2_launch_name="Falcon 9 Block 5 | Starlink Group 15-21",
+               ll2_net=datetime(2026, 12, 23, 22, 49, 25), ll2_net_precision="SEC",
+               ll2_window_start=datetime(2026, 12, 23, 22, 49, 25), ll2_window_end=datetime(2026, 12, 24, 2, 49, 25),
+               ll2_status_code="Go", ll2_status_name="Go for Launch", ll2_launch_provider_name="SpaceX",
+               ll2_rocket_full_name="Falcon 9 Block 5", ll2_mission_name="Starlink Group 15-21",
+               ll2_mission_type="Communications", ll2_orbit_name="Low Earth Orbit", ll2_orbit_code="LEO",
+               ll2_pad_name="Space Launch Complex 4E", ll2_location_name="Vandenberg SFB, CA, USA",
+               ll2_country_name="United States of America", ll2_country_code="US",
+               ll2_last_updated=datetime(2026, 12, 23, 12, 0), flag_payload_announced=1, flag_date_confirmed=1,
+               _loaded_at=datetime(2026, 12, 23, 17, 33, 11))
+    row.update(kw)
+    return row
+
+
+def add_upcoming_mart(con, rows: list[dict]) -> None:
+    con.execute("""create table marts.fct__launch_upcoming (ll2_launch_id varchar, ll2_launch_name varchar,
+        ll2_net timestamp, ll2_net_precision varchar, ll2_window_start timestamp, ll2_window_end timestamp,
+        ll2_status_code varchar, ll2_status_name varchar, ll2_launch_provider_name varchar, ll2_rocket_full_name varchar,
+        ll2_mission_name varchar, ll2_mission_type varchar, ll2_orbit_name varchar, ll2_orbit_code varchar,
+        ll2_pad_name varchar, ll2_location_name varchar, ll2_country_name varchar, ll2_country_code varchar,
+        ll2_last_updated timestamp, flag_payload_announced integer, flag_date_confirmed integer, _loaded_at timestamp)""")
+    cols = [c.strip() for c in UPCOMING_COLS.split(",")]
+    for r in rows:
+        con.execute(f"insert into marts.fct__launch_upcoming ({UPCOMING_COLS}) values ({', '.join('?' * len(cols))})",
+                    [r[c] for c in cols])
+
+
 def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None,
              predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
-             lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES) -> Path:
+             lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES,
+             upcoming: list[dict] | None = (upcoming_row(),)) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
     there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
     (a CelesTrak constellation and a manual system by default); None leaves the mart out. lifecycle: rows of the
     lifecycle fact (one object by default; history_summary also needs dim__reentry_status, a re-entry mart); None
     leaves the mart out. launches: rows of the launch event fact, with the two sites above (one launch by default;
-    history_yearly reads them); None leaves both launch marts out."""
+    history_yearly reads them); None leaves both launch marts out. upcoming: rows of the upcoming-launches mart (one
+    by default, D-118); None leaves it out."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -331,6 +369,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         add_lifecycle_mart(con, list(lifecycle))
     if launches is not None:
         add_launch_marts(con, list(launches))
+    if upcoming is not None:
+        add_upcoming_mart(con, list(upcoming))
     con.close()
     return path
 
@@ -348,13 +388,13 @@ def run_export(tmp_path, monkeypatch):
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
-           lifecycle=LIFECYCLE, launches=LAUNCHES):
+           lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),)):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them.
         close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
         close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
-                      groupings, lifecycle, launches)
+                      groupings, lifecycle, launches, upcoming)
         monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
         if close_passes is not None:
             close_passes(db)
@@ -408,7 +448,8 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           "groupings.json.br": 2, "groupings.json.gz": 2,
                                                           # the ISS's year (1998): in orbit and entered, each for all
                                                           # and for payloads; its launch for all, site, country, brand
-                                                          "history_yearly.json.br": 6, "history_yearly.json.gz": 6}
+                                                          "history_yearly.json.br": 6, "history_yearly.json.gz": 6,
+                                                          "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1}
 
 
 def test_scope(run_export):
@@ -489,7 +530,7 @@ def test_analyses_follow_the_export_rules():
     assert set(export_app_csvs.load_analyses()) == {"satcat_tle.csv", "last_data_update.csv", "objects",
                                                     "object_detail", "reentries_recent", "reentry_summary",
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
-                                                    "history_summary", "history_yearly"}
+                                                    "history_summary", "history_yearly", "launches_upcoming"}
 
 
 def read_dataset(files, name="objects"):
@@ -840,7 +881,8 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "objects.json.gz", "object_detail.json.br", "object_detail.json.gz",
                           "reentry_predictions.json.br", "reentry_predictions.json.gz",   # the tracking unit's
                           "groupings.json.br", "groupings.json.gz",
-                          "history_yearly.json.br", "history_yearly.json.gz"}   # reads no re-entry mart
+                          "history_yearly.json.br", "history_yearly.json.gz",   # reads no re-entry mart
+                          "launches_upcoming.json.br", "launches_upcoming.json.gz"}   # nor does this (D-118)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
         (name, "marts not built yet") for name in ["history_summary", *sorted(REENTRY_DATASETS)]]
@@ -865,7 +907,7 @@ def test_a_core_dataset_is_never_optional():
     """Only the feature datasets (re-entry history and forecasts, groupings) may be left out; objects and
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
-        *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly"}
+        *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly", "launches_upcoming"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -1125,18 +1167,21 @@ def test_a_stored_close_pass_screen_is_published_with_its_window(run_export):
     assert json.loads(brotli.decompress(files["close_passes.json.br"].read_bytes())) == doc
     assert (doc["dataset"], doc["count"], doc["run_id"], doc["window_start"], doc["window_hours"], doc["scope"]) == \
         ("close_passes", 2, "run_screen", "2026-11-18T04:00:00Z", 24.0, "all")
-    assert doc["records"] == passes
+    assert doc["records"] == [{**p, "record_kind": "prediction"} for p in passes]   # labelled predictions (D-111)
     assert doc["attribution"][0] == "Orbital data: USSPACECOM via Space-Track.org" and "conjunction" in doc["caution"]
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     entry = {f["file"]: f for f in manifest["files"]}["close_passes.json.gz"]
     assert (entry["dataset"], entry["schema"], entry["rows"]) == ("close_passes", 1, 2)
-    assert manifest["skipped_datasets"] == []
+    # the history's index is left out until the history step has built a day (D-111)
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_pass_history_index", "no history yet")]
 
 
 def test_without_a_stored_screen_only_close_passes_is_left_out(run_export, capsys):
     files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=lambda db: None)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
-    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [("close_passes", "no stored screen")]
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_passes", "no stored screen"), ("close_pass_history_index", "no history yet")]
     assert "close_passes.json.br" not in files and "objects.json.br" in files and "satcat_tle.csv" in files
 
 
@@ -1144,8 +1189,56 @@ def test_a_stored_screen_that_breaks_its_checks_is_left_out_alone(run_export):
     files = run_export(*ISS, reentries=[reentry_row("S70001")],
                        close_passes=_store_screen([_pass("2026-11-18T05:00:00.000Z", 25544, 20580)], pass_count=2))
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
-    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [("close_passes", "failed its checks")]
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_passes", "failed its checks"), ("close_pass_history_index", "no history yet")]
     assert "close_passes.json.br" not in files and "objects.json.br" in files
+
+
+def _store_history_days(rows):
+    """A function that writes rows of screen.close_pass_history_day (the table the history step keeps, D-111)."""
+    def go(db):
+        hist = export_app_csvs._history_module()
+        with duckdb.connect(str(db)) as con:
+            hist.ensure_tables(con)
+            hist._insert(con, "screen.close_pass_history_day", hist.DAY_COLUMNS, rows)
+    return go
+
+
+def _day_row(day, status="frozen", events=3):
+    return {"day": day, "status": status, "events": events, "predicted": 2, "rescreened": 2, "sat_sat": 1, "sat_deb": 1,
+            "deb_deb": 1, "predicted_h": 24.0, "rescreened_h": 24.0 if status == "frozen" else 6.0, "gap_h": 0.0,
+            "content_sha256": "c" * 64, "br_sha256": "a" * 64, "br_bytes": 100, "gz_sha256": "b" * 64, "gz_bytes": 120,
+            "updated_by_run_id": "run_1", "frozen_by_run_id": "run_1" if status == "frozen" else None}
+
+
+def test_the_close_pass_history_index_lists_every_day_in_the_table(run_export):
+    """Every row of the day table is published, sorted by day, with its file checksums (D-111); content_sha256 (the
+    pipeline's own change check) is not."""
+    rows = [_day_row("2026-11-19", "open", 1), _day_row("2026-11-17"), _day_row("2026-11-18")]
+
+    def both(db):
+        _store_screen([_pass("2026-11-18T05:00:00.000Z", 25544, 20580)])(db)
+        _store_history_days(rows)(db)
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=both)
+    doc = json.loads(gzip.decompress(files["close_pass_history_index.json.gz"].read_bytes()))
+    assert json.loads(brotli.decompress(files["close_pass_history_index.json.br"].read_bytes())) == doc
+    assert [r["day"] for r in doc["records"]] == ["2026-11-17", "2026-11-18", "2026-11-19"]
+    want = {k: v for k, v in rows[0].items() if k != "content_sha256"}
+    assert doc["records"][2] == want
+    assert (doc["dataset"], doc["schema"], doc["count"], doc["key"]) == ("close_pass_history_index", 1, 3, "day")
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    entry = {f["file"]: f for f in manifest["files"]}["close_pass_history_index.json.gz"]
+    assert (entry["dataset"], entry["schema"], entry["rows"]) == ("close_pass_history_index", 1, 3)
+    assert manifest["skipped_datasets"] == []
+
+
+def test_a_history_index_that_breaks_its_contract_is_left_out_alone(run_export):
+    bad = {**_day_row("2026-11-17"), "status": "maybe"}
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=_store_history_days([bad]))
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert ("close_pass_history_index", "failed its checks") in \
+        [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]]
+    assert "close_pass_history_index.json.gz" not in files and "objects.json.br" in files
 
 
 # ---- history_summary: whole-history counts from the lifecycle mart (D-086, home page History card)
@@ -1432,6 +1525,32 @@ def test_without_the_launch_marts_only_history_yearly_is_left_out(run_export):
     assert "history_yearly.json.br" not in files and "history_summary.json.br" in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_yearly", "marts not built yet")]
+
+
+def test_upcoming_launches_are_published_with_launch_library_2s_credit(run_export):
+    """D-118: the launches_upcoming dataset, keyed by LL2's id, its times in the contract's form, fetched_at from the
+    mart's load time, and the credit as the envelope's attribution (no caution: no Space-Track field)."""
+    files = run_export(*ISS, reentries=[reentry_row("S70001")])
+    doc = json.loads(gzip.decompress(files["launches_upcoming.json.gz"].read_bytes()))
+    assert doc["key"] == "ll2_launch_id" and doc["count"] == 1 and doc["caution"] is None
+    assert doc["attribution"] == ["Upcoming launches: Launch Library 2 (The Space Devs)"]
+    r = doc["records"][0]
+    assert r["ll2_net"] == "2026-12-23T22:49:25" and r["fetched_at"] == "2026-12-23T17:33:11"
+    assert r["ll2_mission_name"] == "Starlink Group 15-21" and r["flag_date_confirmed"] == 1
+
+
+def test_without_the_upcoming_launches_mart_only_launches_upcoming_is_left_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], upcoming=None)
+    assert "launches_upcoming.json.br" not in files and "history_yearly.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("launches_upcoming", "marts not built yet")]
+
+
+def test_an_upcoming_launch_that_breaks_the_contract_leaves_only_that_dataset_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], upcoming=[upcoming_row(ll2_status_code=None)])
+    assert "launches_upcoming.json.br" not in files and "objects.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [s["dataset"] for s in skipped] == ["launches_upcoming"]
 
 
 def test_the_history_yearly_floor_is_set():

@@ -1,4 +1,4 @@
-"""SatTrack pipeline entrypoint: ingest -> dbt (tracking, enrichment) -> publish -> close-pass screen -> swap -> audit -> health page -> data summary -> app csv.
+"""SatTrack pipeline entrypoint: ingest -> dbt (tracking, enrichment) -> publish -> close-pass screen, re-screen and history days -> swap -> audit -> health page -> data summary -> app csv.
 
 Fail-closed in two swap units (plan section 15.2):
   * the run builds into a copy of the live DuckDB file;
@@ -30,7 +30,8 @@ import duckdb
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "ingestion"))
 
-from sattrack_ingest import audit, celestrak_groups, celestrak_supgp, extractors, orbit_history, reference_data, runlog  # noqa: E402
+from sattrack_ingest import (audit, celestrak_groups, celestrak_supgp, extractors, launch_library, orbit_history,  # noqa: E402
+                             reference_data, runlog)
 from sattrack_ingest.config import BUILD_DB, DATA_DIR, LIVE_DB, OPS_DB, WAREHOUSE_DIR, RunContext, connect  # noqa: E402
 from sattrack_ingest.raw_writer import prune_history  # noqa: E402
 
@@ -67,29 +68,78 @@ def now() -> datetime:
 SCREEN_TIMEOUT_S = 1500
 
 
-def screen_close_passes(run_id: str) -> dict:
-    """Stage 4a (D-097): run scripts/screen_close_passes.py --stage on the build DB in its own process (the SGP4 work
-    runs in parallel worker processes; DuckDB allows one writer, and nothing else has the build DB open here).
-    Never fails the run: returns the script's stage dict, or a 'warn' stage when it crashed or ran out of time."""
+# The re-screen's own budget (scripts/close_pass_history.py RESCREEN_BUDGET_S, 1200 s) plus room to read and store
+# (D-111 section 7); the day files take seconds.
+RESCREEN_TIMEOUT_S = 1500
+HISTORY_DAYS_TIMEOUT_S = 300
+
+
+def _stage_process(name: str, cmd: list[str], timeout: int, detail: str) -> dict:
+    """Run a stage script in its own process; its last stdout line is its stage dict. Never raises: a crash or a
+    timeout is a 'warn' stage with `detail` (what was kept)."""
     t0 = time.time()
-    cmd = [sys.executable, str(ROOT / "scripts" / "screen_close_passes.py"), "--stage", "--db", str(BUILD_DB),
-           "--run-id", run_id]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=SCREEN_TIMEOUT_S, check=False)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
         last = (proc.stdout.strip().splitlines() or [""])[-1]
         stage = json.loads(last) if last.startswith("{") else None
-        if not isinstance(stage, dict) or stage.get("stage") != "screen:close_passes":
-            stage = {"stage": "screen:close_passes", "status": "warn",
-                     "reason": f"exit {proc.returncode}: " + audit.scrub(proc.stderr[-300:]),
-                     "detail": "kept the last good screen"}
+        if not isinstance(stage, dict) or stage.get("stage") != name:
+            stage = {"stage": name, "status": "warn",
+                     "reason": f"exit {proc.returncode}: " + audit.scrub(proc.stderr[-300:]), "detail": detail}
     except subprocess.TimeoutExpired:
-        stage = {"stage": "screen:close_passes", "status": "warn",
-                 "reason": f"timed out after {SCREEN_TIMEOUT_S} s", "detail": "kept the last good screen"}
+        stage = {"stage": name, "status": "warn", "reason": f"timed out after {timeout} s", "detail": detail}
     except Exception as exc:  # noqa: BLE001
-        stage = {"stage": "screen:close_passes", "status": "warn", "reason": type(exc).__name__,
-                 "detail": "kept the last good screen"}
+        stage = {"stage": name, "status": "warn", "reason": type(exc).__name__, "detail": detail}
     stage["duration_s"] = round(time.time() - t0, 1)
     return stage
+
+
+def screen_close_passes(run_id: str, element_pull_utc: datetime | None = None) -> dict:
+    """Stage 4a (D-097): run scripts/screen_close_passes.py --stage on the build DB in its own process (the SGP4 work
+    runs in parallel worker processes; DuckDB allows one writer, and nothing else has the build DB open here). It also
+    appends the run's passes to the close-pass history's predictions (D-111), labelled with the GP pull time.
+    Never fails the run: returns the script's stage dict, or a 'warn' stage when it crashed or ran out of time."""
+    cmd = [sys.executable, str(ROOT / "scripts" / "screen_close_passes.py"), "--stage", "--db", str(BUILD_DB),
+           "--run-id", run_id]
+    if element_pull_utc is not None:
+        cmd += ["--element-pull-utc", element_pull_utc.isoformat()]
+    return _stage_process("screen:close_passes", cmd, SCREEN_TIMEOUT_S, "kept the last good screen")
+
+
+def rescreen_close_passes(run_id: str, run_start: datetime, element_pull_utc: datetime | None = None) -> dict:
+    """Stage 4a2 (D-111): re-screen the previous day, one slice per run, 18 hours behind, with the earliest later
+    element sets (scripts/close_pass_history.py rescreen). Never fails the run: on any problem the stored history is
+    as it was and the next run catches up."""
+    cmd = [sys.executable, str(ROOT / "scripts" / "close_pass_history.py"), "rescreen", "--db", str(BUILD_DB),
+           "--run-id", run_id, "--run-start", run_start.isoformat()]
+    if element_pull_utc is not None:
+        cmd += ["--element-pull-utc", element_pull_utc.isoformat()]
+    return _stage_process("screen:close_pass_rescreen", cmd, RESCREEN_TIMEOUT_S,
+                          "re-screen not stored; the next run catches up")
+
+
+def close_pass_history_days(run_id: str) -> dict:
+    """Stage 4a3 (D-111): the history's day files for the days not yet frozen (scripts/close_pass_history.py days),
+    into DATA_DIR/app_close_pass_history for the state script to publish. Never fails the run."""
+    cmd = [sys.executable, str(ROOT / "scripts" / "close_pass_history.py"), "days", "--db", str(BUILD_DB),
+           "--run-id", run_id]
+    return _stage_process("screen:close_pass_history", cmd, HISTORY_DAYS_TIMEOUT_S,
+                          "day files not rebuilt this run; the published ones stay")
+
+
+def gp_pull_utc() -> datetime | None:
+    """When the element sets in raw_spacetrack.gp were collected: the start of the newest successful GP request in the
+    ops DB's audit.ingestion_call (this run's, or an earlier run's when GP was skipped as fresh). None if there is
+    none. Never raises."""
+    try:
+        with audit.ops() as ops:
+            row = ops.execute("select max(started_at) from audit.ingestion_call where target_table = 'raw_spacetrack.gp' "
+                              "and http_status = 200 and coalesce(flag_skipped_fresh, 0) = 0").fetchone()
+    except Exception:  # noqa: BLE001 - the label is optional; the screen goes on without it
+        return None
+    t = row[0] if row else None
+    if t is None:
+        return None
+    return t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t.astimezone(timezone.utc)
 
 
 def dbt_build(unit: str, run_id: str) -> dict:
@@ -221,7 +271,10 @@ def main() -> int:
                                 ("celestrak_supgp", celestrak_supgp.ingest_celestrak_supgp, []),
                                 # the Passes page's reference files (D-082): a pin is downloaded once; a failure
                                 # keeps the last good copy and holds no unit
-                                ("reference", reference_data.ingest_reference_data, [])]:
+                                ("reference", reference_data.ingest_reference_data, []),
+                                # Launch Library 2's upcoming launches (D-118) hold no unit: one request a run, never
+                                # retried; a refusal or a bad answer keeps the last copy
+                                ("launch_library", launch_library.ingest_launch_library, [])]:
             t0 = time.time()
             try:
                 rows = fn(con, ops, ctx)
@@ -326,7 +379,14 @@ def main() -> int:
     # 4a. close passes (D-097): screen the next 24 hours of the published marts' objects, in parallel, and store the
     # result in the build DB (schema screen). Never fails the run: on any problem the stored screen copied from the live
     # DB, the last good one, is kept and the stage warns.
-    stages.append(screen_close_passes(ctx.run_id))
+    pull = gp_pull_utc()
+    stages.append(screen_close_passes(ctx.run_id, pull))
+    # 4a2. close-pass history (D-111): re-screen the newest "historic" slice (from where the last re-screen ended to 18
+    # hours before this run's start) with the earliest later element sets, then 4a3 the day files of the days not yet
+    # frozen. Never fail the run: a problem keeps the stored history as it was (the next run catches up) and the
+    # published day files stay.
+    stages.append(rescreen_close_passes(ctx.run_id, started, pull))
+    stages.append(close_pass_history_days(ctx.run_id))
 
     # 4b. drop orphans: dbt never drops tables of renamed/removed models (phase 0 finding)
     dropped = drop_orphans()

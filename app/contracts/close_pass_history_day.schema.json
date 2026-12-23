@@ -1,0 +1,1213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/close_pass_history_day.schema.json",
+  "title": "SatTrack close-pass history, one UTC day",
+  "description": "One UTC day of close-pass events (D-111): each event is the prediction SatTrack showed for the pass and, about a day later, its re-screen with newer element sets, either of which can be missing. Built by pipeline/scripts/close_pass_history.py days from the warehouse's schema screen, published as app/close_passes/history/YYYY-MM-DD.json.br and .gz and served by the app at /data/close_passes/history/YYYY-MM-DD.json. `open` until the re-screen covers the whole day, then `frozen` and never rewritten. Screening only: public element sets must not be used for conjunction assessment; never a collision probability. Sources: USSPACECOM via Space-Track.org; GCAT (J. McDowell, planet4589.org), CC BY 4.0; CelesTrak groups.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "day",
+    "status",
+    "count",
+    "key",
+    "coverage",
+    "counts",
+    "method",
+    "wording",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "close_pass_history_day"
+    },
+    "schema": {
+      "const": 1
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "frozen"
+      ]
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "key": {
+      "const": "event_id"
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "predicted_h",
+        "rescreened_h",
+        "gap_h",
+        "gaps",
+        "rescreen_covered_until",
+        "rescreen_lag_h",
+        "latest_rescreen"
+      ],
+      "properties": {
+        "predicted_h": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24,
+          "description": "Hours of the day inside at least one stored forward screen's window."
+        },
+        "rescreened_h": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24,
+          "description": "Hours of the day re-screened."
+        },
+        "gap_h": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24,
+          "description": "Hours of the day in a re-screen gap (never re-screened by the scheduled run)."
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start",
+              "end",
+              "reason",
+              "detail"
+            ],
+            "properties": {
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              },
+              "reason": {
+                "enum": [
+                  "more_than_48_h_uncovered",
+                  "budget_failed_twice",
+                  "no_store_data"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "rescreen_covered_until": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The re-screen's coverage when the file was built (UTC): moments before it have been re-screened or are in a gap."
+        },
+        "rescreen_lag_h": {
+          "type": "number"
+        },
+        "latest_rescreen": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "reason",
+            "run_id"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "description": "For an open day, the latest re-screen attempt (e.g. 'skipped' with its reason), so the page can say why a re-screen is late."
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "predicted",
+        "rescreened",
+        "sat_sat",
+        "sat_deb",
+        "deb_deb"
+      ],
+      "properties": {
+        "predicted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rescreened": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sat_sat": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sat_deb": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "deb_deb": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "screen_rules",
+        "element_choice_rule",
+        "matching_rule",
+        "error_tables",
+        "threshold_km",
+        "recheck_max_km"
+      ],
+      "properties": {
+        "screen_rules": {
+          "type": "string"
+        },
+        "element_choice_rule": {
+          "type": "string"
+        },
+        "matching_rule": {
+          "type": "string"
+        },
+        "error_tables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Versions of the measured error table (D-099) the ranges come from."
+        },
+        "threshold_km": {
+          "type": "number"
+        },
+        "recheck_max_km": {
+          "type": "number"
+        }
+      }
+    },
+    "wording": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "predicted",
+        "rescreened",
+        "caution"
+      ],
+      "properties": {
+        "predicted": {
+          "type": "string"
+        },
+        "rescreened": {
+          "type": "string"
+        },
+        "caution": {
+          "type": "string"
+        },
+        "rescreened_backfill": {
+          "type": "string",
+          "description": "Label for a re-screen made by the one-off backfill (rescreened.method 'backfill'; D-111 \"Backfill (owner, 23 Dec 2026)\")."
+        },
+        "no_predictions": {
+          "type": "string",
+          "description": "Why a day before 18 Dec 2026 has re-screens only: SatTrack kept no predictions before then."
+        }
+      },
+      "description": "The page's labels (D-111 section 4); {element_pull_utc} stands for the prediction's pull time."
+    },
+    "attribution": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "caution": {
+      "type": "string"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "closest_utc",
+          "group",
+          "a",
+          "b",
+          "predicted",
+          "rescreened",
+          "rescreen_state",
+          "rescreen_note",
+          "rescreen_due_after_utc"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "description": "The shown prediction's pass_key, or the re-screen's when there was no prediction (D-111 section 3)."
+          },
+          "closest_utc": {
+            "type": "string",
+            "description": "The event's moment: the prediction's closest moment, else the re-screen's (UTC). The day file is the UTC day of this moment."
+          },
+          "group": {
+            "enum": [
+              "sat_sat",
+              "sat_deb",
+              "deb_deb"
+            ],
+            "description": "The page's groups: two satellites (Space-Track OBJECT_TYPE PAYLOAD), a satellite and another object, or two non-satellites."
+          },
+          "a": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "satcat_id",
+              "object_name",
+              "object_type",
+              "operational_status",
+              "owner_country",
+              "operator_group_name",
+              "satellite_constellation_name",
+              "flag_space_station",
+              "launch_year",
+              "orbit_class"
+            ],
+            "properties": {
+              "satcat_id": {
+                "type": "integer",
+                "description": "NORAD catalogue number (Space-Track NORAD_CAT_ID), e.g. 25544 for the ISS."
+              },
+              "object_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Space-Track OBJECT_NAME, as in the objects dataset."
+              },
+              "object_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Space-Track OBJECT_TYPE: PAYLOAD, ROCKET BODY, DEBRIS or UNKNOWN."
+              },
+              "operational_status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Active or Inactive, as in the objects dataset."
+              },
+              "owner_country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As in the objects dataset (GCAT)."
+              },
+              "operator_group_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As in the objects dataset."
+              },
+              "satellite_constellation_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "CelesTrak's constellation group, as in the objects dataset."
+              },
+              "flag_space_station": {
+                "enum": [
+                  0,
+                  1
+                ],
+                "description": "1 for a crewed space station (CelesTrak's stations group), as in the objects dataset."
+              },
+              "launch_year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "orbit_class": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries. Optional: missing in screens stored by the pipeline step before it carried the field."
+              }
+            },
+            "description": "The object with the lower catalogue number."
+          },
+          "b": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "satcat_id",
+              "object_name",
+              "object_type",
+              "operational_status",
+              "owner_country",
+              "operator_group_name",
+              "satellite_constellation_name",
+              "flag_space_station",
+              "launch_year",
+              "orbit_class"
+            ],
+            "properties": {
+              "satcat_id": {
+                "type": "integer",
+                "description": "NORAD catalogue number (Space-Track NORAD_CAT_ID), e.g. 25544 for the ISS."
+              },
+              "object_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Space-Track OBJECT_NAME, as in the objects dataset."
+              },
+              "object_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Space-Track OBJECT_TYPE: PAYLOAD, ROCKET BODY, DEBRIS or UNKNOWN."
+              },
+              "operational_status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Active or Inactive, as in the objects dataset."
+              },
+              "owner_country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As in the objects dataset (GCAT)."
+              },
+              "operator_group_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As in the objects dataset."
+              },
+              "satellite_constellation_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "CelesTrak's constellation group, as in the objects dataset."
+              },
+              "flag_space_station": {
+                "enum": [
+                  0,
+                  1
+                ],
+                "description": "1 for a crewed space station (CelesTrak's stations group), as in the objects dataset."
+              },
+              "launch_year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "orbit_class": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The object's orbit class code as in the objects dataset (orbit_class: LEO, MEO, GSO, GEO or VHEO; HEO in data from before D-067), set by SatTrack from Space-Track GP period, inclination and eccentricity with GCAT's boundaries. Optional: missing in screens stored by the pipeline step before it carried the field."
+              }
+            },
+            "description": "The object with the higher catalogue number."
+          },
+          "predicted": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "pass_key",
+              "run_id",
+              "element_pull_utc",
+              "lead_h",
+              "closest_utc",
+              "miss_km",
+              "relative_speed_km_s",
+              "distance_min_p68_km",
+              "distance_max_p68_km",
+              "distance_min_p95_km",
+              "distance_max_p95_km",
+              "a",
+              "b"
+            ],
+            "description": "The shown prediction (D-111 section 1): from the run whose forward 24-hour screen covered the moment and started last before it. Null when the pass was only found by the re-screen.",
+            "properties": {
+              "pass_key": {
+                "type": "string",
+                "description": "The closest moment to the whole second (UTC), the lower catalogue number and the higher one, e.g. '2026-12-22T17:03:41Z|25544|48274'."
+              },
+              "run_id": {
+                "type": "string",
+                "description": "The pipeline run that made the prediction."
+              },
+              "element_pull_utc": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When that run's element sets were collected from Space-Track (UTC)."
+              },
+              "lead_h": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Hours from element_pull_utc to the closest moment."
+              },
+              "closest_utc": {
+                "type": "string",
+                "description": "The predicted closest moment (UTC, millisecond)."
+              },
+              "miss_km": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Predicted distance at the closest moment, km."
+              },
+              "relative_speed_km_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "distance_min_p68_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Nearest the two could be at the closest moment, km: the nearest point of the two objects' combined prediction error on the encounter plane, each axis's error sized at the 68th percentile of SatTrack's measured errors (D-099). 0 when the error reaches the other object. Null when either object's error is not measured. Not a probability."
+              },
+              "distance_max_p68_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p68_km (D-099). Null when either object's error is not measured."
+              },
+              "distance_min_p95_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Nearest the two could be at the closest moment, km: the nearest point of the two objects' combined prediction error on the encounter plane, each axis's error sized at the 95th percentile of SatTrack's measured errors (D-099). 0 when the error reaches the other object. Null when either object's error is not measured. Not a probability."
+              },
+              "distance_max_p95_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p95_km (D-099). Null when either object's error is not measured."
+              },
+              "a": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "epoch",
+                  "set_age_h",
+                  "height_km",
+                  "latitude",
+                  "longitude",
+                  "ground_heading_deg",
+                  "position_ecef_km",
+                  "velocity_ecef_km_s",
+                  "error_class",
+                  "error_height_band",
+                  "error_age_bucket",
+                  "error_p50_km",
+                  "error_p95_km"
+                ],
+                "properties": {
+                  "epoch": {
+                    "type": "string",
+                    "description": "Epoch of the element set used (UTC, Space-Track EPOCH)."
+                  },
+                  "set_age_h": {
+                    "type": "number",
+                    "description": "Hours from the element set's epoch to the closest moment."
+                  },
+                  "height_km": {
+                    "type": "number",
+                    "description": "Height above a 6,371 km sphere at the closest moment."
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "ground_heading_deg": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 360,
+                    "description": "Direction of travel over the ground at the closest moment, degrees clockwise from north."
+                  },
+                  "position_ecef_km": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Earth-fixed position (km) at the closest moment, from SGP4's TEME frame turned by the Greenwich sidereal angle."
+                  },
+                  "velocity_ecef_km_s": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Earth-fixed velocity (km/s) at the closest moment."
+                  },
+                  "error_class": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Class the object's measured error is looked up by (D-099): starlink, payload_active, payload_inactive, rocket_body, debris or unknown, from today's catalogue type and status."
+                  },
+                  "error_height_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Height band of the object's element set for the error lookup (D-099): lt450, 450_650, 650_1000, 1000_2000 (km, mean height) or eccentric (perigee under 2,000 km, apogee at or above). Null above low Earth orbit."
+                  },
+                  "error_age_bucket": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                  },
+                  "error_p50_km": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Median of SatTrack's measured total prediction error for the object's class, height band and element-set age, km (D-099). Null when not measured (too few comparisons)."
+                  },
+                  "error_p95_km": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "95th percentile of the same measured total prediction error, km (D-099). Null when not measured."
+                  }
+                },
+                "description": "The object at this part's closest moment: element-set epoch and age, place, Earth-fixed position and velocity, measured error (D-099), as in the close_passes dataset."
+              },
+              "b": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "epoch",
+                  "set_age_h",
+                  "height_km",
+                  "latitude",
+                  "longitude",
+                  "ground_heading_deg",
+                  "position_ecef_km",
+                  "velocity_ecef_km_s",
+                  "error_class",
+                  "error_height_band",
+                  "error_age_bucket",
+                  "error_p50_km",
+                  "error_p95_km"
+                ],
+                "properties": {
+                  "epoch": {
+                    "type": "string",
+                    "description": "Epoch of the element set used (UTC, Space-Track EPOCH)."
+                  },
+                  "set_age_h": {
+                    "type": "number",
+                    "description": "Hours from the element set's epoch to the closest moment."
+                  },
+                  "height_km": {
+                    "type": "number",
+                    "description": "Height above a 6,371 km sphere at the closest moment."
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "ground_heading_deg": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 360,
+                    "description": "Direction of travel over the ground at the closest moment, degrees clockwise from north."
+                  },
+                  "position_ecef_km": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Earth-fixed position (km) at the closest moment, from SGP4's TEME frame turned by the Greenwich sidereal angle."
+                  },
+                  "velocity_ecef_km_s": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Earth-fixed velocity (km/s) at the closest moment."
+                  },
+                  "error_class": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Class the object's measured error is looked up by (D-099): starlink, payload_active, payload_inactive, rocket_body, debris or unknown, from today's catalogue type and status."
+                  },
+                  "error_height_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Height band of the object's element set for the error lookup (D-099): lt450, 450_650, 650_1000, 1000_2000 (km, mean height) or eccentric (perigee under 2,000 km, apogee at or above). Null above low Earth orbit."
+                  },
+                  "error_age_bucket": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                  },
+                  "error_p50_km": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Median of SatTrack's measured total prediction error for the object's class, height band and element-set age, km (D-099). Null when not measured (too few comparisons)."
+                  },
+                  "error_p95_km": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "95th percentile of the same measured total prediction error, km (D-099). Null when not measured."
+                  }
+                },
+                "description": "The object at this part's closest moment: element-set epoch and age, place, Earth-fixed position and velocity, measured error (D-099), as in the close_passes dataset."
+              },
+              "prediction_source": {
+                "enum": [
+                  "stored_by_run",
+                  "recovered_from_published_file"
+                ],
+                "description": "stored_by_run: appended by the forward screen's own run; recovered_from_published_file: the run's published close_passes file (an earlier S3 object version, D-069), loaded by the one-off backfill with the run's own run_id and window. Either way a prediction."
+              },
+              "generated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "For a recovered prediction, the generated_at of the published file it came from (UTC); null otherwise."
+              }
+            }
+          },
+          "rescreened": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "pass_key",
+              "rescreen_run_id",
+              "element_pull_utc",
+              "found_by",
+              "outcome",
+              "reason",
+              "window_start",
+              "window_end",
+              "closest_utc",
+              "miss_km",
+              "relative_speed_km_s",
+              "distance_min_p68_km",
+              "distance_max_p68_km",
+              "distance_min_p95_km",
+              "distance_max_p95_km",
+              "a",
+              "b"
+            ],
+            "description": "The re-screen (D-111 section 2): the same pass worked out again about a day later with the earliest element sets dated after the window. Null when not re-screened yet, or not re-screened (see rescreen_state).",
+            "properties": {
+              "pass_key": {
+                "type": "string",
+                "description": "The re-screened closest moment's key (as pass_key); for a re-check with no close approach, the prediction's."
+              },
+              "rescreen_run_id": {
+                "type": "string"
+              },
+              "element_pull_utc": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the re-screening run's element sets were collected (UTC)."
+              },
+              "found_by": {
+                "enum": [
+                  "screen",
+                  "recheck"
+                ],
+                "description": "'screen': found by the re-screen of the whole window (under 1 km); 'recheck': the shown prediction was not matched, so that pair alone was worked out again within 10 minutes of the predicted moment."
+              },
+              "outcome": {
+                "enum": [
+                  "within_threshold",
+                  "farther",
+                  "no_close_approach",
+                  "not_rescreened"
+                ],
+                "description": "within_threshold: under 1 km; farther: re-checked at 1 to 50 km; no_close_approach: no minimum within 10 minutes, or over 50 km; not_rescreened: an object could not be re-screened (reason)."
+              },
+              "reason": {
+                "enum": [
+                  null,
+                  "beyond_50_km",
+                  "no_minimum_in_interval",
+                  "no_set_within_10_days",
+                  "catalogue_number_gone",
+                  "not_in_low_orbit"
+                ]
+              },
+              "window_start": {
+                "type": "string"
+              },
+              "window_end": {
+                "type": "string"
+              },
+              "closest_utc": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "miss_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Re-screened distance at the closest moment, km.",
+                "minimum": 0
+              },
+              "relative_speed_km_s": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "km/s",
+                "minimum": 0
+              },
+              "distance_min_p68_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Nearest the two could be at the closest moment, km: the nearest point of the two objects' combined prediction error on the encounter plane, each axis's error sized at the 68th percentile of SatTrack's measured errors (D-099). 0 when the error reaches the other object. Null when either object's error is not measured. Not a probability."
+              },
+              "distance_max_p68_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p68_km (D-099). Null when either object's error is not measured."
+              },
+              "distance_min_p95_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Nearest the two could be at the closest moment, km: the nearest point of the two objects' combined prediction error on the encounter plane, each axis's error sized at the 95th percentile of SatTrack's measured errors (D-099). 0 when the error reaches the other object. Null when either object's error is not measured. Not a probability."
+              },
+              "distance_max_p95_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p95_km (D-099). Null when either object's error is not measured."
+              },
+              "a": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "required": [
+                  "epoch",
+                  "set_age_h",
+                  "height_km",
+                  "latitude",
+                  "longitude",
+                  "ground_heading_deg",
+                  "position_ecef_km",
+                  "velocity_ecef_km_s",
+                  "error_class",
+                  "error_height_band",
+                  "error_age_bucket",
+                  "error_p50_km",
+                  "error_p95_km",
+                  "gp_id",
+                  "flag_set_after_pass",
+                  "flag_newer_than_prediction"
+                ],
+                "properties": {
+                  "epoch": {
+                    "type": "string",
+                    "description": "Epoch of the element set used (UTC, Space-Track EPOCH)."
+                  },
+                  "set_age_h": {
+                    "type": "number",
+                    "description": "Hours from the element set's epoch to the closest moment."
+                  },
+                  "height_km": {
+                    "type": "number",
+                    "description": "Height above a 6,371 km sphere at the closest moment."
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "ground_heading_deg": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 360,
+                    "description": "Direction of travel over the ground at the closest moment, degrees clockwise from north."
+                  },
+                  "position_ecef_km": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Earth-fixed position (km) at the closest moment, from SGP4's TEME frame turned by the Greenwich sidereal angle."
+                  },
+                  "velocity_ecef_km_s": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Earth-fixed velocity (km/s) at the closest moment."
+                  },
+                  "error_class": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Class the object's measured error is looked up by (D-099): starlink, payload_active, payload_inactive, rocket_body, debris or unknown, from today's catalogue type and status."
+                  },
+                  "error_height_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Height band of the object's element set for the error lookup (D-099): lt450, 450_650, 650_1000, 1000_2000 (km, mean height) or eccentric (perigee under 2,000 km, apogee at or above). Null above low Earth orbit."
+                  },
+                  "error_age_bucket": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                  },
+                  "error_p50_km": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Median of SatTrack's measured total prediction error for the object's class, height band and element-set age, km (D-099). Null when not measured (too few comparisons)."
+                  },
+                  "error_p95_km": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "95th percentile of the same measured total prediction error, km (D-099). Null when not measured."
+                  },
+                  "gp_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "Space-Track GP_ID of the element set the re-screen used (D-111 element choice E1: the earliest set dated at or after the re-screened window's end, else the newest; ties the higher GP_ID). Null when only the objects record's own set was available."
+                  },
+                  "flag_set_after_pass": {
+                    "enum": [
+                      0,
+                      1
+                    ],
+                    "description": "1 when the element set used is dated (Space-Track EPOCH) after the pass's closest moment, so the pass lies inside the set's tracking data rather than ahead of it (D-111)."
+                  },
+                  "flag_newer_than_prediction": {
+                    "enum": [
+                      0,
+                      1,
+                      null
+                    ],
+                    "description": "1 when the set used is dated later than the one the shown prediction used for this object, 0 when it is the same or older; null when there is no prediction (D-111)."
+                  }
+                },
+                "description": "As for the prediction, plus which element set the re-screen used and the two flags (D-111)."
+              },
+              "b": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "required": [
+                  "epoch",
+                  "set_age_h",
+                  "height_km",
+                  "latitude",
+                  "longitude",
+                  "ground_heading_deg",
+                  "position_ecef_km",
+                  "velocity_ecef_km_s",
+                  "error_class",
+                  "error_height_band",
+                  "error_age_bucket",
+                  "error_p50_km",
+                  "error_p95_km",
+                  "gp_id",
+                  "flag_set_after_pass",
+                  "flag_newer_than_prediction"
+                ],
+                "properties": {
+                  "epoch": {
+                    "type": "string",
+                    "description": "Epoch of the element set used (UTC, Space-Track EPOCH)."
+                  },
+                  "set_age_h": {
+                    "type": "number",
+                    "description": "Hours from the element set's epoch to the closest moment."
+                  },
+                  "height_km": {
+                    "type": "number",
+                    "description": "Height above a 6,371 km sphere at the closest moment."
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "ground_heading_deg": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 360,
+                    "description": "Direction of travel over the ground at the closest moment, degrees clockwise from north."
+                  },
+                  "position_ecef_km": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Earth-fixed position (km) at the closest moment, from SGP4's TEME frame turned by the Greenwich sidereal angle."
+                  },
+                  "velocity_ecef_km_s": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Earth-fixed velocity (km/s) at the closest moment."
+                  },
+                  "error_class": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Class the object's measured error is looked up by (D-099): starlink, payload_active, payload_inactive, rocket_body, debris or unknown, from today's catalogue type and status."
+                  },
+                  "error_height_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Height band of the object's element set for the error lookup (D-099): lt450, 450_650, 650_1000, 1000_2000 (km, mean height) or eccentric (perigee under 2,000 km, apogee at or above). Null above low Earth orbit."
+                  },
+                  "error_age_bucket": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                  },
+                  "error_p50_km": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Median of SatTrack's measured total prediction error for the object's class, height band and element-set age, km (D-099). Null when not measured (too few comparisons)."
+                  },
+                  "error_p95_km": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "95th percentile of the same measured total prediction error, km (D-099). Null when not measured."
+                  },
+                  "gp_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "Space-Track GP_ID of the element set the re-screen used (D-111 element choice E1: the earliest set dated at or after the re-screened window's end, else the newest; ties the higher GP_ID). Null when only the objects record's own set was available."
+                  },
+                  "flag_set_after_pass": {
+                    "enum": [
+                      0,
+                      1
+                    ],
+                    "description": "1 when the element set used is dated (Space-Track EPOCH) after the pass's closest moment, so the pass lies inside the set's tracking data rather than ahead of it (D-111)."
+                  },
+                  "flag_newer_than_prediction": {
+                    "enum": [
+                      0,
+                      1,
+                      null
+                    ],
+                    "description": "1 when the set used is dated later than the one the shown prediction used for this object, 0 when it is the same or older; null when there is no prediction (D-111)."
+                  }
+                },
+                "description": "As for the prediction, plus which element set the re-screen used and the two flags (D-111)."
+              },
+              "method": {
+                "enum": [
+                  "scheduled",
+                  "backfill"
+                ],
+                "description": "scheduled: the pipeline's daily re-screen; backfill: the one-off backfill of days before the scheduled re-screen started (\"re-screened (backfill)\"), same method and element choice, made later."
+              }
+            }
+          },
+          "rescreen_state": {
+            "enum": [
+              "rescreened",
+              "due",
+              "gap",
+              "not_rescreened"
+            ],
+            "description": "rescreened: a re-screen result is in `rescreened`; due: the re-screen has not reached this moment yet (about 18 hours after it); gap: this moment is in a re-screen gap and will not be re-screened by the scheduled run; not_rescreened: it was re-screened but this pass could not be (rescreen_note)."
+          },
+          "rescreen_note": {
+            "enum": [
+              null,
+              "more_than_48_h_uncovered",
+              "budget_failed_twice",
+              "no_set_within_10_days",
+              "catalogue_number_gone",
+              "not_in_low_orbit",
+              "not_found",
+              "no_store_data"
+            ],
+            "description": "Why it was not re-screened: the gap's reason, or the object's (no element set within 10 days at the window end, catalogue number no longer in the objects dataset, no longer in low orbit); not_found: neither matched nor re-checked. no_store_data: a backfill span with no element sets captured in it or in the 18 hours after (a re-screen gap)."
+          },
+          "rescreen_due_after_utc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a due event, the moment plus the 18-hour lag: the re-screen comes with the first run after this."
+          }
+        }
+      }
+    }
+  }
+}

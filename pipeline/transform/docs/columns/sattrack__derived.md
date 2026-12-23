@@ -324,6 +324,12 @@ The country, or international organisation, of the object's current owner (or it
 Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
+{% docs col__flag_date_confirmed %}
+1 when Launch Library 2's status is `Go` ("Current T-0 confirmed by official or reliable sources."), else 0 (`TBC`, `TBD` or any other upcoming status). E.g. 1 for Starlink Group 15-21; 0 for Electron | BlackSky Gen-3 7 (`TBC`).
+
+Source: SatTrack-derived: see `int__ll2__launch_upcoming`, `fct__launch_upcoming`. Inputs: Launch Library 2 (The Space Devs) https://ll.thespacedevs.com/docs/ (Batch 28).
+{% enddocs %}
+
 {% docs col__flag_descent_location_uncertain %}
 1 when GCAT marks the descent location as uncertain (satcat `Dest` ends in `?`), 0 when not; NULL when there is no location. E.g. 1 for `104W 18S?`.
 
@@ -484,6 +490,12 @@ Source: SatTrack-derived: see `int__xsrc__geo_owner_country`, `int__xsrc__satell
 The country, or international organisation, of the object's owner at launch: GCAT satcat `State` named by SatTrack, with 1 in the flag when it is an organisation, not a country. E.g. "United States" for the ISS Zarya module; "International Telecommunications Satellite Organization" for INTELSAT IV F2.
 
 Source: SatTrack-derived: see `int__xsrc__geo_state_name`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
+{% enddocs %}
+
+{% docs col__flag_payload_announced %}
+1 when Launch Library 2 names the mission's payload, 0 when its mission name is empty or LL2's placeholder "Unknown Payload". E.g. 1 for Starlink Group 15-21; 0 for the Long March 2C of 24 Dec 2026 ("Unknown Payload").
+
+Source: SatTrack-derived: see `int__ll2__launch_upcoming`, `fct__launch_upcoming`. Inputs: Launch Library 2 (The Space Devs) https://ll.thespacedevs.com/docs/ (Batch 28).
 {% enddocs %}
 
 {% docs col__flag_primary_system %}
@@ -793,7 +805,7 @@ Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satelli
 {% enddocs %}
 
 {% docs col__lifecycle_satellite_system_name %}
-The satellite system a payload belongs to over its whole life: a system named by CelesTrak (or SatTrack's manual list) for today's members, carried to every payload of the same GCAT programme family (`Program`), retired or re-entered. E.g. "GPS" for Navstar 1 (NORAD 10684, launched 1978); "GLONASS" for Kosmos-1413 (NORAD 13603, 1982).
+The satellite system a payload belongs to over its whole life: a system named by CelesTrak (or SatTrack's manual list) for today's members, carried to every payload of the same GCAT programme family (`Program`), retired or re-entered, when GCAT's orbit category (`OpOrbit`) is an Earth orbit. E.g. "GPS" for Navstar 1 (NORAD 10684, launched 1978); "GLONASS" for Kosmos-1413 (NORAD 13603, 1982); none for the Galileo Jupiter probe (GCAT S20298, `OpOrbit` EEO, "Earth Escape"), though GCAT files it under the Galileo family.
 
 Source: SatTrack-derived: see `int__xsrc__satellite_program_family_system`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 24).
 {% enddocs %}
