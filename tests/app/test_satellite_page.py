@@ -403,7 +403,7 @@ def test_names_from_the_data_are_escaped(app_module):
     assert page.terms["sat-sec-launch"]["Site"].startswith(HOSTILE)
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
-        "https://www.googletagmanager.com/gtag/js", "inline", "/static/pages/satellite.js"]
+        "inline", "/static/pages/satellite.js"]
     assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite"}
     assert all(set(a) <= {"href", "class", "id"} for a in page.links)
 

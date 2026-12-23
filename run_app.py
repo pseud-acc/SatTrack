@@ -21,6 +21,7 @@ Todo:
 ## Packages
 
 import pandas as pd
+from flask import Flask
 from dash import Dash
 from dash import Dash, html, dcc, page_registry, page_container
 import dash_bootstrap_components as dbc
@@ -49,23 +50,47 @@ from app.callbacks.callback_navbar import moved_to, page_for, view_key
 # Instantiate Dash App
 # No external stylesheets: Bootstrap 5.3.8, the IBM Plex Sans font and SatTrack's design tokens are committed under
 # assets/ and served by the app (D-044, roadmap 3.12); Dash loads them in filename order on every page.
-app = Dash(__name__, compress=True)  # gzip/brotli (flask-compress)
+# Compression (flask-compress, Dash's compress=True) adds the encoding to a file's ETag ("…:zstd"), so the browser's
+# If-None-Match never matches the file's own ETag and the view sends the whole file again. flask-compress then checks
+# the request against the new ETag itself, but for streamed responses (every file sent from disk) only on the
+# endpoints listed here; its default is Flask's /static alone, which left /assets/ answering 200 to every repeat.
+# The check runs before the compressed body is generated, so a 304 costs no compression. Read when Dash creates
+# flask-compress, so it is set on the server before the Dash app is made (tests/app/test_app.py checks the names).
+COMPRESS_CONDITIONAL_ENDPOINTS = [
+    "static",                # /static/<path>: the viewer, Passes and page scripts, the sky and night-lights pictures
+    "_dash_assets.static",   # /assets/<path>: the stylesheets and scripts every page loads
+    "serve_vendor",          # /static/vendor/<path>: Cesium, when the client takes none of its pre-compressed copies
+]
+server = Flask(__name__)
+server.config["COMPRESS_STREAMING_ENDPOINT_CONDITIONAL"] = COMPRESS_CONDITIONAL_ENDPOINTS
+app = Dash(__name__, server=server, compress=True)  # zstd/brotli/gzip (flask-compress)
 
-# Reference the underlying flask app (Used by gunicorn webserver in Heroku production deployment)
-server = app.server
+# `server` is the underlying flask app (used by gunicorn in the Heroku production deployment)
 
-# Google Analytics
+# Google Analytics: the same commands as Google's snippet, queued at once so the page view is counted, but the tag
+# (gtag.js) itself is added only after the page's load event, when the browser is next idle (at most 2 s later), so it
+# never competes with the page's own files or the globe's start-up. gtag.js sends what is queued when it arrives.
+# One inline script, allowed by its hash (app/core/viewer.py); the tag's host is in the CSP's script-src.
 app.index_string = """<!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
     <head>
-        <!-- Google tag (gtag.js) -->
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-LF4EP2J2F8"></script>
+        <!-- Google tag (gtag.js), loaded after the page -->
         <script>
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());
 
           gtag('config', 'G-LF4EP2J2F8');
+
+          window.addEventListener('load', function () {
+            var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 1); };
+            idle(function () {
+              var tag = document.createElement('script');
+              tag.async = true;
+              tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-LF4EP2J2F8';
+              document.head.appendChild(tag);
+            }, {timeout: 2000});
+          });
         </script>
         {%metas%}
         <title>{%title%}</title>

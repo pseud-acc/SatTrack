@@ -132,3 +132,8 @@ build of the warehouse on the 27 Nov 2026 GCAT files (`fct__satellite_lifecycle`
 orbit at the end of 2026, of them 17,099 working and 3,290 inactive payloads; 4,985 pieces of debris at the end of
 1994 (debris dated from its separation); 324 orbital launches in 2025; 80 GPS satellites in orbit. 64 kB Brotli. GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation
 and satellite system names: CelesTrak (Dr T.S. Kelso).
+On 22 Dec 2026 (D-113) the sea launch sites took the country of their operator's state, in `history_yearly`,
+`objects` and `satcat_tle.csv`. The 16 `launch_site_country` "At sea" records of `history_yearly` were merged into
+United States (1999-2014, Sea Launch's Kiritimati area) and China (2026, the East China Sea zone), leaving 24,160 (24,075 after the D-116 relabel)
+records. The three Sea Launch satellites (satcat_id 26451, 28899, 37816; Zenit, 2000, 2005, 2011) read "United
+States" in `objects` (`site_location_country`) and `satcat_tle.csv` (`LaunchSiteCountry`). Nothing else changed.

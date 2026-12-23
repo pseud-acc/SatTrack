@@ -80,8 +80,72 @@ models:
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+  - name: int__jsr__launch_site_states
+    description: "One row per GCAT launch site with its responsible state (GCAT sites StateCode) and the state responsible for its operator (GCAT sites Parent, then that org's StateCode), with the ISO code each resolves to through int__xsrc__geo_state_country: the operator's state first, else the site's own (D-113). int__jsr__launch_sites names and keys that code as the location country of sea sites: Sea Launch's Kiritimati area (KLA, StateCode KI, Parent BOSL, Sea Launch Inc., StateCode US) resolves to US."
+    data_tests:
+      - model_health:
+          name: mh__int__jsr__launch_site_states__pk_unique
+          arguments: {check: pk_unique, columns: [site_code]}
+      - model_health:
+          name: mh__int__jsr__launch_site_states__pk_not_null
+          arguments: {check: pk_not_null, columns: [site_code]}
+      - model_health:
+          name: mh__int__jsr__launch_site_states__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('stg__jsr__sites')"
+            relationship: equal
+    columns:
+      - name: site_code
+        description: '{{ doc("col__site_code") }}'
+      - name: site_ucode
+        description: '{{ doc("col__site_ucode") }}'
+      - name: site_type
+        description: '{{ doc("col__site_type") }}'
+      - name: site_state_code
+        description: '{{ doc("col__site_state_code") }}'
+      - name: site_short_name
+        description: '{{ doc("col__site_short_name") }}'
+      - name: site_name
+        description: '{{ doc("col__site_name") }}'
+      - name: site_short_name_en
+        description: '{{ doc("col__site_short_name_en") }}'
+      - name: site_latitude
+        description: '{{ doc("col__site_latitude") }}'
+      - name: site_longitude
+        description: '{{ doc("col__site_longitude") }}'
+      - name: site_location
+        description: '{{ doc("col__site_location") }}'
+      - name: site_operator_code
+        description: '{{ doc("col__site_operator_code") }}'
+      - name: site_start_date_raw
+        description: '{{ doc("col__site_start_date") }}'
+      - name: site_stop_date_raw
+        description: '{{ doc("col__site_stop_date") }}'
+      - name: site_state
+        description: '{{ doc("col__site_state") }}'
+      - name: flag_site_state_astronomical_polity
+        description: '{{ doc("col__flag_site_state_astronomical_polity") }}'
+      - name: site_operator_state_code
+        description: '{{ doc("col__site_operator_state_code") }}'
+      - name: site_operator_country_iso_code
+        description: '{{ doc("col__site_operator_country_iso_code") }}'
+      - name: site_operator_country_matched_name
+        description: '{{ doc("col__site_operator_country_matched_name") }}'
+      - name: site_operator_country_method
+        description: '{{ doc("col__site_operator_country_method") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__launch_site_states__site_operator_country_method
+              arguments: {values: ["operator_state", "site_state", "unresolved"]}
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
   - name: int__jsr__launch_sites
-    description: "One row per GCAT launch site, with both country fields (decided 2026-10-25): site_state = the responsible state (GCAT StateCode), named from GCAT's country-like orgs; site_location_country = where the site physically is: country of the nearest pinned GeoNames city to the GCAT coordinates. Astronomical-polity states (e.g. LUNA) give that body; GCAT type LC (launch cruise) or a site > 150 km from any city whose name says ocean/sea gives 'At sea'."
+    description: "One row per GCAT launch site, with both country fields (decided 2026-10-25): site_state = the responsible state (GCAT StateCode), named from GCAT's country-like orgs; site_location_country = where the site physically is: country of the nearest pinned GeoNames city to the GCAT coordinates. Astronomical-polity states (e.g. LUNA) give that body. A sea site (GCAT type LC, launch cruise, or > 150 km from any city whose name says ocean/sea; site_location_method launch_cruise or at_sea) takes the country of the state responsible for the site's operator (GCAT sites Parent, then that org's StateCode), else of the site's own StateCode, else 'Unknown', named and keyed like a land site's country (D-113, replacing 'At sea'): Sea Launch's Kiritimati area (KLA, operator BOSL) is United States."
     data_tests:
       - model_health:
           name: mh__int__jsr__launch_sites__pk_unique
@@ -297,6 +361,95 @@ unit_tests:
       rows:
         - {jcat: S00005, launch_tag: 1958 BET}
         - {jcat: F01824, launch_tag: 2026-F07}
+  - name: ut__int__jsr__launch_site_states__operator_state_then_site_state
+    description: >-
+      Rows shaped like GCAT sites.tsv and orgs.tsv (29 Nov 2026). KLA, Sea Launch's Kiritimati area (StateCode KI,
+      Parent BOSL, Sea Launch Inc., StateCode US), resolves to US; ECS (East China Sea, Parent CNSA) to CN; a Soviet
+      launch cruise (GMS60A, Parent DVNG, StateCode SU) to the former country SUHH. A compound Parent that names no
+      org (USN/NASA) falls back to the site's own StateCode; a state that resolves to no country is unresolved (D-113).
+    model: int__jsr__launch_site_states
+    given:
+      - input: ref('stg__jsr__sites')
+        rows:
+          - {site_code: KLA, site_state_code: KI, site_operator_code: BOSL}
+          - {site_code: ECS, site_state_code: CN, site_operator_code: CNSA}
+          - {site_code: GMS60A, site_state_code: SU, site_operator_code: DVNG}
+          - {site_code: PORC1, site_state_code: US, site_operator_code: USN/NASA}
+          - {site_code: ZZSEA, site_state_code: ZZ, site_operator_code: NOPE}
+          - {site_code: LOMN, site_state_code: LUNA, site_operator_code: CNSA}
+      - input: ref('int__jsr__org_organisations')
+        rows:
+          - {org_code: CN, org_state_code: CN, org_display_name: China, org_type: CY}
+          - {org_code: KI, org_state_code: KI, org_display_name: Kiribati, org_type: CY}
+          - {org_code: US, org_state_code: US, org_display_name: USA, org_type: CY}
+          - {org_code: SU, org_state_code: SU, org_display_name: USSR, org_type: CY}
+          - {org_code: ZZ, org_state_code: ZZ, org_display_name: Nowhere, org_type: CY}
+          - {org_code: LUNA, org_state_code: LUNA, org_display_name: Moon, org_type: AP}
+          - {org_code: BOSL, org_state_code: US, org_display_name: SeaLaunch, org_type: O/LA/LS}
+          - {org_code: CNSA, org_state_code: CN, org_display_name: CNSA, org_type: O}
+          - {org_code: DVNG, org_state_code: SU, org_display_name: DVNIGMI, org_type: S}
+      - input: ref('int__xsrc__geo_state_country')
+        format: sql
+        rows: |
+          select 'CN' as owner_state_code, 'China' as owner_country, ['CN'] as owner_country_codes
+          union all select 'KI', 'Kiribati', ['KI']
+          union all select 'US', 'United States', ['US']
+          union all select 'SU', 'USSR', ['SUHH']
+    expect:
+      rows:
+        - {site_code: KLA, site_state: Kiribati, flag_site_state_astronomical_polity: 0, site_operator_state_code: US, site_operator_country_iso_code: US, site_operator_country_matched_name: United States, site_operator_country_method: operator_state}
+        - {site_code: ECS, site_state: China, flag_site_state_astronomical_polity: 0, site_operator_state_code: CN, site_operator_country_iso_code: CN, site_operator_country_matched_name: China, site_operator_country_method: operator_state}
+        - {site_code: GMS60A, site_state: USSR, flag_site_state_astronomical_polity: 0, site_operator_state_code: SU, site_operator_country_iso_code: SUHH, site_operator_country_matched_name: USSR, site_operator_country_method: operator_state}
+        - {site_code: PORC1, site_state: USA, flag_site_state_astronomical_polity: 0, site_operator_state_code: null, site_operator_country_iso_code: US, site_operator_country_matched_name: United States, site_operator_country_method: site_state}
+        - {site_code: ZZSEA, site_state: Nowhere, flag_site_state_astronomical_polity: 0, site_operator_state_code: null, site_operator_country_iso_code: null, site_operator_country_matched_name: null, site_operator_country_method: unresolved}
+        - {site_code: LOMN, site_state: Moon, flag_site_state_astronomical_polity: 1, site_operator_state_code: CN, site_operator_country_iso_code: CN, site_operator_country_matched_name: China, site_operator_country_method: operator_state}
+  - name: ut__int__jsr__launch_sites__sea_sites_take_the_operator_country
+    description: >-
+      Sea sites (site_location_method launch_cruise or at_sea) take the country of their operator's state (D-113),
+      named and keyed like a land site's country; land sites keep the nearest city's country. KLA (Sea Launch,
+      Kiritimati) and ECS (East China Sea) are more than 150 km from a city and named for an ocean or sea; GMS60A is a
+      GCAT launch cruise (type LC) whose state is a former country (USSR, SUHH); GCAT UK resolves to ISO GB and reads
+      "United Kingdom"; HHAI (Huang Hai) is 120 km from Qingdao, so it stays on the nearest-city rule; ZZSEA resolves
+      to no country and reads "Unknown".
+    model: int__jsr__launch_sites
+    given:
+      - input: ref('int__jsr__launch_site_states')
+        rows:
+          - {site_code: HHAI, site_type: LS, site_name: "Huang Hai", site_latitude: 35.5, site_longitude: 121.5, site_state: China, flag_site_state_astronomical_polity: 0, site_operator_country_iso_code: CN, site_operator_country_matched_name: China}
+          - {site_code: KLA, site_type: LS, site_name: "Sea Launch Kiritimati Launch Area, Pacific Ocean", site_latitude: 0.0, site_longitude: -154.0, site_state: Kiribati, flag_site_state_astronomical_polity: 0, site_operator_country_iso_code: US, site_operator_country_matched_name: United States}
+          - {site_code: ECS, site_type: LS, site_name: "East China Sea launch zone", site_latitude: 31.2, site_longitude: 123.7, site_state: China, flag_site_state_astronomical_polity: 0, site_operator_country_iso_code: CN, site_operator_country_matched_name: China}
+          - {site_code: GMS60A, site_type: LC, site_name: "Voeykov Expedition 1, 1960", site_latitude: null, site_longitude: null, site_state: USSR, flag_site_state_astronomical_polity: 0, site_operator_country_iso_code: SUHH, site_operator_country_matched_name: USSR}
+          - {site_code: CELS, site_type: LS, site_name: "Celtic Sea Spaceport Cornwall Drop Zones", site_latitude: 48.0, site_longitude: -160.0, site_state: UK, flag_site_state_astronomical_polity: 0, site_operator_country_iso_code: GB, site_operator_country_matched_name: "United Kingdom of Great Britain and Northern Ireland"}
+          - {site_code: ZZSEA, site_type: LZ, site_name: "Test Ocean area", site_latitude: 20.0, site_longitude: -160.0, site_state: Nowhere, flag_site_state_astronomical_polity: 0, site_operator_country_iso_code: null, site_operator_country_matched_name: null}
+          - {site_code: LOMN, site_type: LS, site_name: "Chang'e-5 landing site", site_latitude: 43.1, site_longitude: -51.8, site_state: Moon, flag_site_state_astronomical_polity: 1, site_operator_country_iso_code: CN, site_operator_country_matched_name: China}
+      - input: ref('stg__geonames__cities')
+        rows:
+          - {geonameid: 1, city_name: Qingdao, iso_alpha2: CN, latitude: 36.07, longitude: 120.38}
+          - {geonameid: 2, city_name: Shenjiamen, iso_alpha2: CN, latitude: 29.95, longitude: 122.3}
+          - {geonameid: 3, city_name: Papeete, iso_alpha2: PF, latitude: -17.53, longitude: -149.57}
+      - input: ref('stg__pycountry__iso_countries')
+        rows:
+          - {iso_alpha2: CN, country_name: China, country_common_name: null, flag_historic: 0}
+          - {iso_alpha2: US, country_name: United States, country_common_name: null, flag_historic: 0}
+          - {iso_alpha2: GB, country_name: United Kingdom, country_common_name: null, flag_historic: 0}
+          - {iso_alpha2: PF, country_name: French Polynesia, country_common_name: null, flag_historic: 0}
+          - {iso_alpha2: SU, country_name: "USSR, Union of Soviet Socialist Republics", country_common_name: null, flag_historic: 1}
+      - input: ref('int__pycountry__geo_countries')
+        rows:
+          - {country_sk: CHN, iso_alpha2: CN, iso_alpha4: null, flag_historic: 0}
+          - {country_sk: USA, iso_alpha2: US, iso_alpha4: null, flag_historic: 0}
+          - {country_sk: GBR, iso_alpha2: GB, iso_alpha4: null, flag_historic: 0}
+          - {country_sk: PYF, iso_alpha2: PF, iso_alpha4: null, flag_historic: 0}
+          - {country_sk: SUN-H, iso_alpha2: SU, iso_alpha4: SUHH, flag_historic: 1}
+    expect:
+      rows:
+        - {site_code: HHAI, site_location_method: nearest_city, site_location_country: China, site_location_iso_alpha2: CN, site_location_country_sk: CHN}
+        - {site_code: KLA, site_location_method: at_sea, site_location_country: United States, site_location_iso_alpha2: US, site_location_country_sk: USA}
+        - {site_code: ECS, site_location_method: at_sea, site_location_country: China, site_location_iso_alpha2: CN, site_location_country_sk: CHN}
+        - {site_code: GMS60A, site_location_method: launch_cruise, site_location_country: USSR, site_location_iso_alpha2: SU, site_location_country_sk: SUN-H}
+        - {site_code: CELS, site_location_method: at_sea, site_location_country: United Kingdom, site_location_iso_alpha2: GB, site_location_country_sk: GBR}
+        - {site_code: ZZSEA, site_location_method: at_sea, site_location_country: Unknown, site_location_iso_alpha2: null, site_location_country_sk: null}
+        - {site_code: LOMN, site_location_method: astronomical_polity, site_location_country: Moon, site_location_iso_alpha2: null, site_location_country_sk: null}
   - name: ut__int__jsr__launch_events__brand_from_the_launch_vehicle_list
     description: >-
       D-116: a launch takes its vehicle's brand from int__jsr__launch_vehicles (Thor Delta -> Thor); a vehicle name the
