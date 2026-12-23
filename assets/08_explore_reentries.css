@@ -405,7 +405,7 @@
 .x-frame .x-rx-rule { flex-basis: 100%; }
 .x-frame .x-rx-verdict { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--raised); border-radius: 0 8px 8px 0; font-size: var(--st-fs-sm); }
 .x-frame .x-rx-lsure { margin-top: 12px; font-size: var(--st-fs-xs); color: var(--muted); }
-.x-frame .x-rx-lsure summary { cursor: pointer; color: var(--fg); font-size: var(--st-fs-sm); font-weight: 600; }
+.x-frame .x-rx-lsure summary { cursor: pointer; color: var(--accent-hi); font-size: var(--st-fs-sm); }   /* as every "How this is counted" (D-109) */
 .x-frame .x-rx-lsure ul { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 90ch; }
 .x-frame .x-rx-lsure b { color: var(--fg); }
 @container (max-width: 480px) {

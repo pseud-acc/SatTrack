@@ -80,3 +80,31 @@
   .x-frame .x-ot-key { gap: 6px 14px; font-size: 13px; }
   .x-frame .x-ot-key span { white-space: normal; }
 }
+
+/* Launches by rocket (the owner's pick B, 22 Dec 2026; explore_over_time._rows): one row per rocket that made the most
+   launches in a year, then Other rockets. The label is HTML in its own column (above the row on a phone), so a long
+   name wraps instead of running into the drawing; the drawing is stretched to the row's width and holds no text. */
+.x-frame .x-ot-rk { margin-top: 12px; }
+.x-frame .x-ot-rr { display: grid; grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr); gap: 2px 14px; align-items: end; padding: 3px 0; }
+.x-frame .x-ot-rl { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; padding-bottom: 1px; }
+.x-frame .x-ot-rl b { display: block; font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.x-frame .x-ot-rl span { display: block; font-size: var(--st-fs-xs); color: var(--muted); }
+.x-frame .x-ot-rs { display: block; width: 100%; height: 36px; overflow: hidden; border-bottom: 1px solid var(--line); touch-action: pan-y; }
+.x-frame .x-ot-rr.x-ot-ro { margin-top: 6px; }
+.x-frame .x-ot-rg { stroke: var(--st-fg); stroke-opacity: .13; stroke-width: 1; }
+.x-frame .x-ot-rf { fill: var(--c); fill-opacity: .32; }
+.x-frame .x-ot-ro .x-ot-rf { fill-opacity: .8; }
+.x-frame .x-ot-rled { fill: var(--c); }
+.x-frame .x-ot-rh { fill: transparent; cursor: crosshair; outline: none; }
+.x-frame .x-ot-rh:hover { fill: var(--st-fg); fill-opacity: .1; }
+.x-frame .x-ot-rh:focus-visible { fill: var(--st-fg); fill-opacity: .16; stroke: var(--accent-hi); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.x-frame .x-ot-rax { padding-top: 0; align-items: start; }
+.x-frame .x-ot-rt { position: relative; height: 20px; }
+.x-frame .x-ot-rt i { position: absolute; top: 3px; width: 0; display: flex; justify-content: center; font-style: normal; font-size: var(--st-fs-xs); color: var(--muted); white-space: nowrap; }
+
+@container (max-width: 560px) {
+  .x-frame .x-ot-rr { grid-template-columns: minmax(0, 1fr); padding: 5px 0 2px; }
+  .x-frame .x-ot-rl b, .x-frame .x-ot-rl span { display: inline; }
+  .x-frame .x-ot-rl span { margin-left: 6px; }
+  .x-frame .x-ot-rax > span, .x-frame .x-ot-rt .x-ot-rodd { display: none; }
+}

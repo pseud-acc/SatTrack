@@ -24,6 +24,9 @@ from dash.dependencies import Input, Output, State
 # keeps the #hash itself. The pages are still drawn by the Explore layout, under the same view keys.
 EVENT_VIEWS = ("reentries", "close-passes")
 ORBIT_VIEWS = ("orbit-changes", "orbit-history")   # Events > Orbit changes (D-107): born at /events/, nothing to redirect
+# Explore pages merged into another (D-114, owner 22 Dec 2026): the Operators page is part of Missions and operators.
+# The old address answers with the same permanent redirect, the query string kept.
+MERGED_VIEWS = {"operators": "missions"}
 
 
 def _first(rest):
@@ -32,7 +35,11 @@ def _first(rest):
 
 def moved_to(path, query=""):
     """The new address for an old /explore/<Events page> address (any sub-path and trailing slash kept, the query
-    string appended), or None for any other path."""
+    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; None for any
+    other path."""
+    merged = MERGED_VIEWS.get((path or "").rstrip("/")[len("/explore/"):]) if (path or "").startswith("/explore/") else None
+    if merged:
+        return f"/explore/{merged}" + (f"?{query}" if query else "")
     if not (path or "").startswith("/explore/") or _first(path[len("/explore/"):]) not in EVENT_VIEWS:
         return None
     return "/events/" + path[len("/explore/"):] + (f"?{query}" if query else "")
@@ -71,14 +78,15 @@ def page_for(pathname):
 
 
 def section_for(pathname):
-    """Which of the top bar's sections a path belongs to (look refresh): the re-entry pages are Events, the other
-    Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
+    """Which of the top bar's sections a path belongs to (look refresh): every Events page under /events/ is Events,
+    the other Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
-        # the dated records are Events; the aggregate page, Re-entries in numbers (/events/reentries since D-108), is
-        # in the Explore menu (owner, 12 Dec 2026)
-        return "events" if path.startswith("/events/") and view_key(path) and path != "/events/reentries" else "explore"
+        # every page under /events/ lights Events, Re-entries in numbers (/events/reentries) included: it is still listed
+        # in the Explore menu, but its address and crumbs say Events (owner, 22 Dec 2026; D-115 supersedes D-108's
+        # "lights Explore"). An /events/ address that is no Events page shows the Explore summary, so lights Explore.
+        return "events" if path.startswith("/events/") and view_key(path) else "explore"
     if page == "events":
         return "events"
     return "data" if page == "sources" else "site" if page in ("faq", "about") else page

@@ -40,7 +40,7 @@ NATURAL_EARTH = ("Natural Earth, 1:10m Populated Places (public domain)",
 
 # Explore view -> the topic whose questions sit under it, and how many
 PAGE_TOPIC = {"orbits": "Orbits", "missions": "What satellites do", "constellations": "What satellites do",
-              "launches": "Launches", "countries": "Ownership", "operators": "Ownership", "junk": "Space junk", "reentries": "Space junk", "reentries_numbers": "Space junk",
+              "launches": "Launches", "countries": "Ownership", "junk": "Space junk", "reentries": "Space junk", "reentries_numbers": "Space junk",
               "systems": "What satellites do"}
 PAGE_LIMIT = 4
 
@@ -258,7 +258,7 @@ def topics(A):
            "owner. International law expects this: where two or more states launch an object together, the "
            "Registration Convention has them decide between them which one registers it."],
           (f"{n(A.get('two_countries', 0))} objects have owners in two countries, and {n(A.get('several_orgs', 0))} "
-           "have more than one owning organisation.", "See the Operators view", "/explore/operators"), [UN_REG, GCAT]),
+           "have more than one owning organisation.", "See Missions and operators", "/explore/missions"), [UN_REG, GCAT]),
     ]
     if ussr:
         ownership.append(q(

@@ -12,6 +12,7 @@ Explore menu, Sources and FAQ).
 """
 from dash import html, dcc
 
+from app.callbacks.callback_navbar import MERGED_VIEWS
 from app.core.state import get_app_data
 from app.core.catalogue_summary import VIEWS
 from app.core.sources import CAUTION, DATA_SOURCES, DOCS
@@ -19,6 +20,8 @@ from app.core.version import build
 from app.layouts.components.filters.orbit_filter import ORBIT_HELP
 
 TRACKER = "/sat_visualisation"
+MENU_TITLE = {"missions": "Missions and operators"}
+MENU_TEXT = {"missions": "What the satellites are for, and who runs them."}
 ROWS = 25          # entries listed per Explore page; the rest are counted in a line under the table
 
 
@@ -29,7 +32,9 @@ def n(value):
 def explore_links():
     """(key, title, href, description) for the summary and each view: the Explore menu's items, in order."""
     out = [("summary", "Summary", "/explore", "The catalogue at a glance.")]
-    out += [(key, title, f"/explore/{key}", text) for key, (title, text, _) in VIEWS.items()]
+    # Operators share the Missions page (D-114): one menu item, "Missions and operators"
+    out += [(key, MENU_TITLE.get(key, title), f"/explore/{key}", MENU_TEXT.get(key, text))
+            for key, (title, text, _) in VIEWS.items() if key not in MERGED_VIEWS]
     out.append(("launches", "Launches", "/explore/launches", "Launch sites and vehicles."))
     out.append(("junk", "Space junk", "/explore/junk", "Inactive satellites, rocket bodies and debris."))
     if "reentries" in get_app_data()["data"].get("explore_html", {}):   # only when the re-entry data was published (D-075)
@@ -89,6 +94,7 @@ def create_explore_layout(view_key=None):
     """The Explore summary (view_key None or unknown) or one view's page. A view drawn by app/core/explore_render.py
     is fetched into the page by assets/09_explore.js; any other falls back to the ranked table."""
     drawn = get_app_data()["data"].get("explore_html", {})
+    view_key = MERGED_VIEWS.get(view_key, view_key)   # a page merged into another (D-114), if reached inside the app
     # Explore › Re-entries (D-077): with re-entry forecasts published it is an overview and three parts, each fetched
     # from /explore/fragment/reentries/<part>; without them every address under it shows the D-075 view, as before.
     if view_key and "reentries" in drawn and (view_key == "reentries" or view_key.startswith("reentries/")):

@@ -7,3 +7,13 @@ macros:
       - name: col
         type: string
         description: "SQL expression with the GCAT launch-vehicle name."
+
+  - name: helper__derive_lv_family_brand
+    description: "Family step of the launch-vehicle brand (D-116, no manual list): a name brand from helper__derive_lv_brand that starts with the vehicle's own GCAT LV_Family value (plain, case-sensitive prefix) becomes the family value, so GCAT's variants of one base stage count as one rocket (Thor Delta, Thor Agena, Thorad SLV-2G Agena -> Thor; Atlas Centaur -> Atlas; R-36O 8K69 -> R-36). Every other brand is kept (Delta, family Thor, stays Delta; Soyuz, family R-7, stays Soyuz); a NULL family keeps the brand."
+    arguments:
+      - name: brand_col
+        type: string
+        description: "SQL expression with the name brand (helper__derive_lv_brand of the GCAT launch-vehicle name)."
+      - name: family_col
+        type: string
+        description: "SQL expression with the vehicle's GCAT LV_Family value (launch_vehicle_family); NULL keeps the brand."

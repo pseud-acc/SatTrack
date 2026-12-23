@@ -478,8 +478,8 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
     assert page.errors == []
 
 
-# Over time pages with one measure have no chips (no lone chip): Launches, until By rocket returns after its redesign
-ONE_MEASURE = {"/explore/launches"}
+# Over time pages with one measure have no chips (no lone chip); none has one today (Launches has By rocket again)
+ONE_MEASURE: set = set()
 
 
 def test_explore_over_time_measure_chips_each_change_the_chart(page, base_url):
@@ -501,10 +501,18 @@ def test_explore_over_time_measure_chips_each_change_the_chart(page, base_url):
         for i in reversed(range(chips.count())):
             chips.nth(i).click()
             expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
+            key = chips.nth(i).get_attribute("data-m")
+            if key == "rocket":   # Launches by rocket: its own rows, drawn in the page, in place of the stacked chart
+                expect(page.locator(f"#pane-{view}-over .x-ot-rk")).to_be_visible()
+                expect(page.locator(f"#pane-{view}-over .x-ot-wrap")).to_be_hidden()
+                assert page.locator(f"#pane-{view}-over .x-ot-rk .x-ot-rr[data-r]").count() >= 2, path
+                continue
+            expect(page.locator(f"#pane-{view}-over .x-ot-wrap")).to_be_visible()
             drawn = page.locator(f"#pane-{view}-over svg.x-ot-svg").inner_html()
             assert drawn not in seen, path
             seen.add(drawn)
-            label = {"up": "Total in orbit, each year", "launched": "Total launched, each year"}[chips.nth(i).get_attribute("data-m")]
+            label = {"up": "Total in orbit, each year", "launched": "Total launched, each year",
+                     "country": "Total launches, each year"}[key]
             expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text(label)
         resources_quiet(page)
     assert page.errors == []

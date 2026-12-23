@@ -67,15 +67,17 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     expect(page.locator("#home-quick .st-fp-chip").first).to_be_visible(timeout=TIMEOUT)
     home_globe_ready(page)   # leaving while the globe loads would abort its requests, which the page fixture counts
     for key, heading in (("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
-                         ("operators", "Satellite operators"), ("countries", "Ownership by country"),
-                         ("missions", "Satellites by mission"), ("orbits", "Orbits and altitudes"),
+                         ("countries", "Ownership by country"),
+                         ("missions", "Missions and operators"), ("orbits", "Orbits and altitudes"),
                          ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers"),
                          ("summary", "Everything put in orbit since 1957, and what became of it")):
         page.locator("#nav-explore").click()
         page.locator(f"#nav-explore-{key}").click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
-        expect(page.locator("#nav-explore .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
-    expect(page.locator(".x-lrow")).to_have_count(9)                      # the landing's rows, with Re-entries (D-109)
+        # Re-entries in numbers is listed under Explore but lives at /events/reentries: Events is lit there (D-115)
+        lit = "#nav-events" if key == "reentries" else "#nav-explore"
+        expect(page.locator(f"{lit} .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator(".x-lrow")).to_have_count(8)   # the landing's rows, with Re-entries (D-109); Operators share Missions (D-114)
     page.locator("#nav-home").click()
     home_globe_ready(page)
     page.locator("#home-story-history-go").click()                  # the History card's button
@@ -171,7 +173,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path, ready in (("/", "#home-quick .st-fp-chip"), ("/explore", "#explore-lifecycle"), ("/explore/operators", ".x-dotf"),
+        for path, ready in (("/", "#home-quick .st-fp-chip"), ("/explore", "#explore-lifecycle"), ("/explore/missions", ".x-mgrid"),
                             ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-sqrow"),
                             ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
                             ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
@@ -186,7 +188,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg.locator("#navbar-toggler").tap()
         pg.locator("#nav-explore").tap()
         pg.locator("#nav-explore-missions").tap()
-        expect(pg.locator(".x-ptitle")).to_have_text("Satellites by mission", timeout=TIMEOUT)
+        expect(pg.locator(".x-ptitle")).to_have_text("Missions and operators", timeout=TIMEOUT)
         assert errors == []
     finally:
         context.close()
@@ -580,7 +582,7 @@ def test_orbit_info_icon_is_a_short_explainer(page, base_url):
 
 # The Explore view pages (D-109)
 EXPLORE_PAGES = ["/explore/countries", "/explore/launches", "/explore/orbits", "/explore/missions", "/explore/constellations",
-                 "/explore/systems", "/explore/operators", "/explore/junk", "/events/reentries"]
+                 "/explore/systems", "/explore/junk", "/events/reentries"]
 
 
 # The pages with an Over time tab so far (D-109, one page per PR; tests/e2e/test_explore_over_time.py)
@@ -615,7 +617,8 @@ def hover_tip(page, target):
     return tip.inner_text()
 
 
-def test_space_junk_and_operators_rows_show_their_figures_on_hover(page, base_url):
+def test_space_junk_rows_show_their_figures_on_hover(page, base_url):
+    """(The Operators page's blocks moved into Missions and operators, D-114: tests/e2e/test_explore_missions_operators.py)"""
     page.goto(base_url + "/explore/junk", wait_until="domcontentloaded")
     expect(page.locator(".x-figs")).to_have_count(1, timeout=TIMEOUT)
     for pid in ("junk-bands", "junk-sources", "junk-owners"):
@@ -630,9 +633,4 @@ def test_space_junk_and_operators_rows_show_their_figures_on_hover(page, base_ur
             if i < 2:
                 text = hover_tip(page, row)
                 assert text.splitlines()[0] == name and any(total in line for line in text.splitlines()[1:]), (pid, text)
-    page.goto(base_url + "/explore/operators", wait_until="domcontentloaded")
-    expect(page.locator(".x-figs .x-fig")).to_have_count(4, timeout=TIMEOUT)
-    block = page.locator(".x-dotf .x-blk").first
-    text = hover_tip(page, block)
-    assert text.splitlines()[0] == block.locator(".x-blk-lab span").inner_text() and "working satellites" in text
     assert page.errors == []
