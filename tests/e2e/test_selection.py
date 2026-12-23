@@ -229,9 +229,14 @@ def test_a_shared_link_opens_with_the_object_selected_even_when_filtered_out(pag
     assert page.errors == []
 
 
-@pytest.mark.parametrize("hash_", ["#v=2&sat=25544", "#v=1&sat=abc", "#v=1&sat=0", "#v=1&sat=" + "9" * 40,
-                                   "#v=1&sat=<img src=x>"])
+# Each bad link is built around a satellite that is in the sample ({s}), so a parser that wrongly accepted it (a lax
+# Number() or parseInt, a missing length or version check) would select that satellite and fail the test; links naming
+# no sample object could not tell (23 Dec 2026). "#v=1&sat={s}" itself opens with it selected (the shared-link test).
+@pytest.mark.parametrize("hash_", ["#v=2&sat={s}", "#v=1&sat=abc", "#v=1&sat={s}abc", "#v=1&sat=0", "#v=1&sat=0{s}",
+                                   "#v=1&sat={s40}", "#v=1&sat={s}<img src=x>", "#v=1&sat=<img src=x>"])
 def test_a_bad_link_is_ignored(page, viewer_url, hash_):
+    s = str(sample_records()["records"][0]["satcat_id"])
+    hash_ = hash_.format(s=s, s40=s.rjust(40, "0"))   # 40 digits that Number() would read as the sample id
     page.goto(viewer_url + "/sat_visualisation" + hash_, wait_until="domcontentloaded")
     wait_until(page, "() => window.sattrackViewer && window.sattrackViewer.ready")
     page.wait_for_timeout(500)

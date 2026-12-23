@@ -17,7 +17,10 @@ corner, kept clear of everything else drawn there.
 Speed (14 Dec 2026, owner: cheaper, never by losing coverage): one fresh ?colour= load per size, each size starting
 from a different colouring, then the other six chosen in the page's Colour pane as a visitor does (that switch was not
 checked before); each colouring is reported on its own (pytest subtests). The 390 px phone's checks run on
-test_floating_no_overlap.py's colour-key load at 390 x 844, which already walks every colouring there.
+test_floating_no_overlap.py's colour-key load at 390 x 844, which already walks every colouring there. On a laptop +
+is clicked once in the page and once in full screen per height (23 Dec 2026; it was clicked for every colouring, each
+followed by a Reset view flight): what the colouring changes is the key, and that nothing covers + is checked for every
+colouring by assert_tools_clear (the topmost element at its centre is the button).
 """
 import pytest
 from playwright.sync_api import expect
@@ -106,18 +109,21 @@ def test_on_a_laptop_the_map_tools_sit_in_the_corner_clear_of_the_key(page, view
             if home is None:
                 home = page.evaluate("window.sattrackViewer.cameraHeight()")
             assert_tools_clear(page)
-            zoom_in_works(page)
+            if i == 0:
+                zoom_in_works(page)
             # full screen (D-055): the tabs' row stays, the tools with it
             page.locator("#sattrack-fullscreen").click()
             wait_until(page, "() => window.sattrackViewer.fullWindow === true")
             settle(page, TOOLS_BOX, timeout_ms=1000)   # was a fixed 500 ms
             assert_tools_clear(page)
-            zoom_in_works(page)
+            if i == 0:
+                zoom_in_works(page)
             page.keyboard.press("Escape")
             wait_until(page, "() => window.sattrackViewer.fullWindow === false")
-            # back to the whole Earth, as a fresh load starts, before the next colouring zooms in again
-            page.locator("#sattrack-reset-view").click()
-            wait_until(page, f"() => window.sattrackViewer.cameraHeight() >= {home} * 0.98")
+            if i == 0:
+                # back to the whole Earth, as a fresh load starts, before the next colourings
+                page.locator("#sattrack-reset-view").click()
+                wait_until(page, f"() => window.sattrackViewer.cameraHeight() >= {home} * 0.98")
     assert page.errors == []
 
 
