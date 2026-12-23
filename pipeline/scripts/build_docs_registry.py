@@ -44,6 +44,7 @@ ORIGINS = [  # read order = precedence for names defined in several origins
     "spacetrack__tip",
     "celestrak__groups",
     "celestrak__supgp",
+    "ll2__launches",
     "reference__labels_countries_cities",
     "sattrack__derived",
     "sattrack__metadata",
@@ -58,6 +59,7 @@ PUBLISHERS = [  # (pattern in a derived definition, citation) for the inputs of 
     (r"pycountry|\bISO\b", "pycountry https://pypi.org/project/pycountry/"),
     (r"GeoNames", "GeoNames https://download.geonames.org/export/dump/readme.txt"),
     (r"CelesTrak", "CelesTrak https://celestrak.org/NORAD/elements/"),
+    (r"Launch Library 2", "Launch Library 2 (The Space Devs) https://ll.thespacedevs.com/docs/"),
     (r"NASA Earth Observatory", "NASA Earth Observatory "
      "https://science.nasa.gov/earth/earth-observatory/catalog-of-earth-satellite-orbits/"),   # orbit class names, D-067
 ]

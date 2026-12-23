@@ -515,7 +515,10 @@ def register_satellite_routes(app):
     from app.layouts.layout_pages import explore_links
     server = app.server
     shell = Shell(app)
-    site_paths = ["/", TRACKER, "/passes", "/events"] + [href for _, _, href, _ in explore_links()] + ["/sources", "/faq", "/about"]
+    # Events > Upcoming launches (D-118) is listed while the launches dataset is held
+    launches = ["/events/launches"] if get_app_data()["data"].get("launches") is not None else []
+    site_paths = (["/", TRACKER, "/passes", "/events"] + launches + [href for _, _, href, _ in explore_links()]
+                  + ["/sources", "/faq", "/about"])
 
     def store():
         return get_app_data()["data"]["satellite_pages"]

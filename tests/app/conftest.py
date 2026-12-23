@@ -17,7 +17,7 @@ import tempfile
 
 import pytest
 
-from _support import APP_DATA_DIR, REPO_ROOT, CallbackCaller, forecast_time, frozen_datetime, load_sample, reference_time
+from _support import APP_DATA_DIR, REPO_ROOT, CallbackCaller, forecast_time, frozen_datetime, launches_time, load_sample, reference_time
 from _viewer_support import make_fake_vendor
 
 os.environ.pop("SATTRACK_S3_BUCKET", None)
@@ -51,6 +51,9 @@ def frozen_clock(monkeypatch, t_ref):
     # The re-entry forecast pages have their own clock (D-077), frozen at the forecast sample's export time
     import app.core.explore_forecasts as explore_forecasts
     monkeypatch.setattr(explore_forecasts, "datetime", frozen_datetime(forecast_time()))
+    # Upcoming launches have their own clock too (D-118), frozen just after the launch sample's fetch
+    import app.core.launches as launches
+    monkeypatch.setattr(launches, "datetime", frozen_datetime(launches_time()))
 
 
 @pytest.fixture(scope="session")

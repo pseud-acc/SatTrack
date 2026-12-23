@@ -259,6 +259,7 @@ def display_page(pathname, search=None):
         /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
         /events - the Events page: one card per kind of event (D-112)
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
+        /events/launches - Events > Upcoming launches (D-118)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
     page = page_for(pathname)

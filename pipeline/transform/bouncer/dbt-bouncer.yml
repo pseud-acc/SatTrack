@@ -31,6 +31,7 @@ manifest_checks:
       - pycountry
       - geonames
       - celestrak
+      - ll2
       - sattrack
 
   - name: check_model_directories
@@ -78,6 +79,10 @@ manifest_checks:
     include: "^models/staging/celestrak/"
     model_name_pattern: "^stg__celestrak__[a-z0-9_]+$"
 
+  - name: check_model_names
+    description: "[NAM-04] Staging models are stg__<source>__<table>."
+    include: "^models/staging/ll2/"
+    model_name_pattern: "^stg__ll2__[a-z0-9_]+$"
   - name: check_model_names
     description: "[NAM-04] Staging models are stg__<source>__<table>."
     include: "^models/staging/sattrack/"

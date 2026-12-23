@@ -28,7 +28,7 @@ and SHA-256.
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
-wmm.json.{br,gz}, close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
+wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), manifest.json.
 
 Why read the analyses directly rather than `dbt compile`: the only Jinja allowed is ref(), which resolves to a
@@ -112,6 +112,10 @@ HISTORY_SUMMARY_ATTRIBUTION = [
     "Public orbits: USSPACECOM via Space-Track.org",
 ]
 
+# Upcoming launches (D-118): Launch Library 2's list, the third recorded exception to "take data only from its original
+# publishers", credited wherever shown. No Space-Track field, so no caution (null).
+LAUNCHES_ATTRIBUTION = ["Upcoming launches: Launch Library 2 (The Space Devs)"]
+
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
     "objects": {"schema": 5, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084
@@ -146,6 +150,11 @@ DATASETS = {
     "history_yearly": {"schema": 1, "key": ["measure", "breakdown", "group_name", "object_kind", "year"],
                        "min_records": 200, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
                        "optional": True},
+    # Upcoming launches (D-118): one record per launch in Launch Library 2's upcoming list that has not happened, keyed by
+    # LL2's id, built by the enrichment unit. Optional, no floor: a missing mart or a failed check leaves only this
+    # dataset out, and the app then shows no launches.
+    "launches_upcoming": {"schema": 1, "key": "ll2_launch_id", "min_records": 0, "attribution": LAUNCHES_ATTRIBUTION,
+                          "caution": None, "run": "details", "optional": True},
 }
 
 

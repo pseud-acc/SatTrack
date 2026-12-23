@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: stg__ll2__launch_upcoming
+    description: '{{ doc("tbl__ll2__launch_upcoming") }}'
+    config:
+      tags: ["enrichment"]   # upcoming launches (D-118): built and published with the enrichment unit
+    data_tests:
+      - model_health:
+          name: mh__stg__ll2__launch_upcoming__pk_unique
+          arguments: {check: pk_unique, columns: [ll2_launch_id]}
+      - model_health:
+          name: mh__stg__ll2__launch_upcoming__pk_not_null
+          arguments: {check: pk_not_null, columns: [ll2_launch_id]}
+      - model_health:
+          name: mh__stg__ll2__launch_upcoming__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('ll2', 'launch_upcoming')", relationship: equal}
+    columns:
+      - name: ll2_launch_id
+        description: '{{ doc("col__ll2_launch_id") }}'
+      - name: ll2_launch_name
+        description: '{{ doc("col__ll2_launch_name") }}'
+      - name: ll2_net
+        description: '{{ doc("col__ll2_net") }}'
+      - name: ll2_net_precision
+        description: '{{ doc("col__ll2_net_precision") }}'
+      - name: ll2_window_start
+        description: '{{ doc("col__ll2_window_start") }}'
+      - name: ll2_window_end
+        description: '{{ doc("col__ll2_window_end") }}'
+      - name: ll2_status_code
+        description: '{{ doc("col__ll2_status_code") }}'
+      - name: ll2_status_name
+        description: '{{ doc("col__ll2_status_name") }}'
+      - name: ll2_launch_provider_name
+        description: '{{ doc("col__ll2_launch_provider_name") }}'
+      - name: ll2_rocket_full_name
+        description: '{{ doc("col__ll2_rocket_full_name") }}'
+      - name: ll2_mission_name
+        description: '{{ doc("col__ll2_mission_name") }}'
+      - name: ll2_mission_type
+        description: '{{ doc("col__ll2_mission_type") }}'
+      - name: ll2_orbit_name
+        description: '{{ doc("col__ll2_orbit_name") }}'
+      - name: ll2_orbit_code
+        description: '{{ doc("col__ll2_orbit_code") }}'
+      - name: ll2_pad_name
+        description: '{{ doc("col__ll2_pad_name") }}'
+      - name: ll2_pad_latitude
+        description: '{{ doc("col__ll2_pad_latitude") }}'
+      - name: ll2_pad_longitude
+        description: '{{ doc("col__ll2_pad_longitude") }}'
+      - name: ll2_location_name
+        description: '{{ doc("col__ll2_location_name") }}'
+      - name: ll2_country_name
+        description: '{{ doc("col__ll2_country_name") }}'
+      - name: ll2_country_code
+        description: '{{ doc("col__ll2_country_code") }}'
+      - name: ll2_launch_designator
+        description: '{{ doc("col__ll2_launch_designator") }}'
+      - name: ll2_last_updated
+        description: '{{ doc("col__ll2_last_updated") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'

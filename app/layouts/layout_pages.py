@@ -76,11 +76,14 @@ EVENTS_VIEWS = ("orbit-changes", "orbit-history")   # app/core/orbit_changes.py 
 
 def create_events_layout(view_key):
     """/events/<view> (owner, 19 Dec 2026: Events pages under /events/): Orbit changes' two tabs, and one satellite's
-    history at /events/orbit-history/<SATCAT number>. An address it doesn't draw shows the Explore summary, as an
+    history at /events/orbit-history/<SATCAT number>, and Upcoming launches at /events/launches (D-118). An address it doesn't draw shows the Explore summary, as an
     unknown /explore/ view does. An empty key is /events itself: the Events page (D-112, app/layouts/layout_events.py)."""
     if not view_key:
         from app.layouts.layout_events import create_events_entry_layout
         return create_events_entry_layout()
+    if view_key == "launches":   # Events > Upcoming launches (D-118): drawn per request, from the launches' own clock
+        from app.layouts.layout_events import create_launches_layout
+        return create_launches_layout()
     drawn = get_app_data()["data"].get("explore_html", {})
     if view_key.startswith("orbit-history/") and view_key[14:].isdigit():
         view_key = "orbit-history"   # one satellite's history: the page reads the number from the address
@@ -151,10 +154,16 @@ def create_sources_layout():
                             className="st-home-card")
     return _page(
         "Sources and credits",
-        "SatTrack takes its data only from the original publishers and updates it every six hours (catalogue details "
-        "once a day).",
+        "SatTrack takes its data from the original publishers, the launch schedule aside, and updates it every six "
+        "hours (catalogue details once a day).",
         html.Div([
             *[source(*entry) for entry in DATA_SOURCES],   # also cited in the list download
+            # D-118: the one compiled schedule SatTrack shows, a recorded exception, named as such
+            source("Upcoming launches", "Launch Library 2 (The Space Devs)", "https://thespacedevs.com/llapi",
+                   "The launch schedule on the Events page: a free, open schedule gathered by The Space Devs from "
+                   "launch providers, agencies, journalists and community reports, fetched by the pipeline. It is the "
+                   "only data here not taken from its original publisher; once a launch has happened, its objects "
+                   "come from Space-Track and GCAT."),
             source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",
                    "Worked out in your browser from the element sets with the SGP4 model (MIT). The globe is CesiumJS "
                    "(Apache-2.0) with Natural Earth imagery (public domain). The maps on the Explore pages use "

@@ -55,6 +55,23 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.22.0] - 2026-12-23
+
+Upcoming launches on the Events page, and a page that lists them (D-118).
+
+### Added
+
+- Events opens with a Coming up strip, above the three cards: how many launches are announced for the next 30 days,
+  how many of their dates are confirmed, and the next four, each with its time, rocket, payload and launch site.
+- Events > Upcoming launches (/events/launches) lists every launch in the next 30 days by day, then later launches by
+  month, then by quarter, half and year for those whose date is known only that far. Each time is shown only as
+  exactly as it is known ("22:49 UTC", "about 14:00 UTC", "Time not set", "Day not set"), with how sure the date is
+  (Confirmed, Expected, Rough date). A launch whose payload hasn't been announced says so.
+- The schedule comes from The Space Devs' Launch Library 2, the one compiled source SatTrack shows (a recorded
+  exception, D-118). It is credited, with the time it was fetched, wherever launches are shown, and on the Sources
+  page. A schedule more than 48 hours old is not shown. Once a launch has happened its objects still come from
+  Space-Track and GCAT.
+
 ## [2.21.1] - 2026-12-23
 
 Pages load faster on a return visit, and Google Analytics no longer competes with the page while it loads.

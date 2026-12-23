@@ -24,6 +24,7 @@ from dash.dependencies import Input, Output, State
 # keeps the #hash itself. The pages are still drawn by the Explore layout, under the same view keys.
 EVENT_VIEWS = ("reentries", "close-passes")
 ORBIT_VIEWS = ("orbit-changes", "orbit-history")   # Events > Orbit changes (D-107): born at /events/, nothing to redirect
+LAUNCH_VIEWS = ("launches",)   # Events > Upcoming launches (D-118): born at /events/, drawn by app/layouts/layout_events.py
 # Explore pages merged into another (D-114, owner 22 Dec 2026): the Operators page is part of Missions and operators.
 # The old address answers with the same permanent redirect, the query string kept.
 MERGED_VIEWS = {"operators": "missions"}
@@ -59,7 +60,7 @@ def view_key(pathname):
 # Callback wrapper function
 def page_for(pathname):
     """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, events (the Events page
-    at /events and Orbit changes), explore (the summary, its views and the other Events pages under /events/),
+    at /events, Orbit changes and Upcoming launches), explore (the summary, its views and the other Events pages under /events/),
     sources, faq, about; anything else is the home page."""
     path = (pathname or "/").rstrip("/") or "/"
     if path == "/sat_visualisation":
@@ -70,6 +71,8 @@ def page_for(pathname):
         return "events"   # the Events page (owner's pick A, 22 Dec 2026; D-112): one card per kind of event
     if path.startswith("/events/") and _first(path[len("/events/"):]) in ORBIT_VIEWS:
         return "events"   # Events > Orbit changes (D-107): drawn by create_events_layout, no /explore/ address
+    if path == "/events/launches":
+        return "events"   # Events > Upcoming launches (D-118): drawn by create_events_layout
     if path == "/explore" or path.startswith("/explore/") or path.startswith("/events/"):
         return "explore"
     if path in ("/sources", "/faq", "/about"):
