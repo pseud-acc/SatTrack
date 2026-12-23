@@ -192,7 +192,8 @@ def render(R, topo, part="all"):
         stats.append((f"{100 * c['in_orbit_count'] / max(c['object_count'], 1):.0f}%", f"of objects launched since {d} are still in orbit"))
     elif R.get("top_family"):
         stats.append((n(R["top_family"][1]), f"of the last 12 months' were from GCAT's {esc(R['top_family'][0])} programme"))
-    out.append('<div class="stats">' + "".join(f'<div class="stat"><div class="sv">{v}</div><div class="sl">{l}</div></div>' for v, l in stats) + "</div>")
+    if part != "numbers":   # the numbers page states these in its head instead: one finding, no repeated figures (D-109)
+        out.append('<div class="stats">' + "".join(f'<div class="stat"><div class="sv">{v}</div><div class="sl">{l}</div></div>' for v, l in stats) + "</div>")
     out.append(_years(R))
     out.append(_how(R))
     if R.get("days"):
@@ -214,11 +215,18 @@ def render(R, topo, part="all"):
         finding = f"{n(R['total'])} objects have come down since {R['first_year']}"
     from app.core import explore_ui
     now = "".join(out) + src[:-len("</div></div>")]
+    sub = (f"{n(R['total'])} have come down since {R['first_year']}. " if "recent_count" in R else "") + lede
     return ('<div class="frame"><div class="page">'
             + explore_ui.page("reentries", R, "Re-entries in numbers", "Re-entries in numbers", finding,
-                              "/events/reentries/history", now, sub=lede,
+                              "/events/reentries/history", now, sub=sub,
                               section=("Events", "/events"))   # it lives at /events/reentries (owner, 22 Dec 2026; D-115)
             + "</div></div>")
+
+
+def _how_counted(text):
+    """Longer method text, folded (D-109), as explore_ui.how draws it; that module is imported lazily here."""
+    from app.core.explore_ui import how
+    return how(text)
 
 
 def _key(extra=""):
@@ -264,7 +272,10 @@ def _years(R):
     head = (f"{b / a:.1f} times as many came down in {last_full} as in {base}" if a and b / a >= 1.5 else "Re-entries each year")
     return (f'<div class="panel"><div class="phead"><h2>{head}</h2>{_key("<span class=\"lt\">Paler: this year so far</span>")}</div>'
             + _year_svg(R, False) + _year_svg(R, True)
-            + f'<p class="hint">Objects that came down each year since {R["first_year"]}, by type. Hover or tap a year for its figures.</p></div>')
+            + f'<p class="cap">Objects that came down each year since {R["first_year"]}, by type. Hover or tap a year for its figures.</p>'
+            + _how_counted(f"A year is the year GCAT records the object coming down; {R['last_year']}, drawn paler, is the year so far. "
+                           "Payloads are satellites and other spacecraft, working or not; GCAT's parts (fairings, adapters) are counted "
+                           "as debris, as on the globe.") + "</div>")
 
 
 def _how_block(counts, total, interp, cls):
@@ -298,8 +309,9 @@ def _how(R):
         body += _how_block(R["how_recent"], R["recent_count"], R["interp"], "how-recent")
     share = 100 * R["how_all"].get("R", 0) / max(R["total"], 1)
     return (f'<div class="panel rx-group" data-rx-how="all"><div class="phead"><h2>{share:.0f}% re-entered the atmosphere</h2>{switch}</div>'
-            + body + '<p class="hint">How each object came down, in GCAT\'s words. Under each, GCAT\'s exact wording: P is the object it separated '
-              'from, C the world it came down on, t1 and t2 the times.</p></div>')
+            + body + '<p class="cap">How each object came down, in GCAT\'s words.</p>'
+            + _how_counted("Under each, GCAT's exact wording: P is the object it separated from, C the world it came down on, t1 and t2 "
+                           "the times. The plain reading above it only resolves that shorthand.") + "</div>")
 
 
 def _log_x(days, L, W):
@@ -355,8 +367,10 @@ def _long(R):
             if "R" in med and "D" in med else "How long they stayed up")
     return (f'<div class="panel"><div class="phead"><h2>{head}</h2>{_key("<span><i class=\"rx-keyline\"></i>Median: half came down sooner, half later</span>")}</div>'
             + _strip_svg(R, False) + _strip_svg(R, True)
-            + f'<p class="hint">Time from launch to coming down for each of the {n(R["recent_count"])} objects that came down in the '
-              "last 12 months. The scale is logarithmic: each step is ten times longer.</p></div>")
+            + f'<p class="cap">Time from launch to coming down for each of the {n(R["recent_count"])} objects that came down in the '
+              "last 12 months.</p>"
+            + _how_counted("The scale is logarithmic: each step is ten times longer. The white line is each type's median: half of that "
+                           "type came down sooner, half later. Objects without a launch date on record are left out.") + "</div>")
 
 
 def _cohorts(R):
@@ -373,7 +387,10 @@ def _cohorts(R):
     return (f'<div class="panel"><div class="phead"><h2>{100 * c["in_orbit_count"] / max(c["object_count"], 1):.0f}% of what was launched since {d} is still in orbit</h2>'
             '<div class="legend"><span><i class="sw rx-up"></i>Still in orbit</span><span><i class="sw rx-down"></i>Came down to Earth</span>'
             '<span><i class="sw rx-oth"></i>Ended another way (GCAT)</span></div></div><div class="rx-crows">' + "".join(rows) + "</div>"
-            f'<p class="hint">Everything launched in each decade, and where it is now. Since {d}: {n(c["in_orbit_count"])} of {n(c["object_count"])} objects are still up.</p></div>')
+            '<p class="cap">Everything launched in each decade, and where it is now. Point at a decade for its figures.</p>'
+            + _how_counted(f"Since {d}: {n(c['in_orbit_count'])} of {n(c['object_count'])} objects are still up. \"Ended another way\" is "
+                           "an object whose GCAT record has ended other than by coming down to Earth: it landed on or hit another world, "
+                           "exploded, or was lost with a date.") + "</div>")
 
 
 def _map(R, topo):
@@ -565,7 +582,7 @@ def _where(R, topo):
     measured against the land outline the maps draw (app/core/reentry_places.py), compared with what chance would give
     at the same latitudes and with the sea's share of the whole surface; a soft glow map of where the places gather; a
     switch that leaves out the largest programme (Starlink in today's data), whose places dominate. Every figure is
-    computed here from the data; the method is stated in "How sure is this?"."""
+    computed here from the data; the method is stated under "How this is counted"."""
     from app.core.reentry_places import COAST_KM, Land, classify, figures, verdict
     land = Land(topo)
     rows = classify(R["located"], land)
@@ -593,7 +610,7 @@ def _where(R, topo):
         cmp3 = (f'<div class="rx-cmp3"><div><b>{P(F["share"])}</b><span>over the sea as recorded ({n(F["sea"])} of {n(F["n"])})</span></div>'
                 f'<div><b>{P(F["fair"])}</b><span>would be sea by chance at the latitudes they came down at</span></div>'
                 f'<div><b>{P(F["earth"])}</b><span>of the Earth\'s surface is sea</span></div></div>')
-        sure = ('<details class="rx-lsure"><summary>How sure is this, and how it was measured</summary><ul>'
+        sure = ('<details class="rx-lsure"><summary>How this is counted</summary><ul>'
                 f'<li><b>A place is a point on the way down, to the nearest degree.</b> GCAT gives it in whole degrees (about 110 km); it marks '
                 f'{n(F["unsure"])} of these {n(F["n"])} as uncertain. It is not where any pieces landed. {TIP_SLOT} An object in a low orbit covers '
                 f'about 7.5 km a second, so a minute either way is about {km} km along its path.</li>'
@@ -620,4 +637,4 @@ def _where(R, topo):
                   + "".join(f'<button type="button" data-rx-key="ls" data-rx-val="{k}" aria-pressed="{"true" if k == "all" else "false"}">{lab}</button>'
                             for k, lab, _ in variants) + "</span>")
     return ('<div class="panel rx-where rx-group" id="rx-where" data-rx-ls="all">' + "".join(b.replace("@@SWITCH@@", switch) for b in blocks)
-            + f'<p class="hint"><a href="/events/reentries/history" id="rx-where-globe">See each of the {n(len(rows))} places on a globe</a></p></div>')
+            + f'<p class="cap"><a href="/events/reentries/history" id="rx-where-globe">See each of the {n(len(rows))} places on a globe</a></p></div>')
