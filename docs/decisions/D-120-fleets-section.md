@@ -2,7 +2,7 @@
 
 **Status:** Accepted for the parts the owner decided (23 Dec 2026, mock round "Fleet dashboards mocks", picks
 `fleet1-*` and answers Q5 to Q10); Proposed for the parts marked *Proposed* below · **Date:** 2026-12-23 ·
-**PRs:** this record (docs), the pages (`feature/fleets-pages`), the Galileo family rule (#237)
+**PRs:** #239 (this record), the pages (`feature/fleets-pages`), the Galileo family rule (#237)
 **Component:** `app/core/fleet_pages.py`, `app/core/page_shell.py` (the shared page shell, moved out of
 `app/core/satellite_page.py`), `static/pages/fleets.js`, `assets/08_fleets.css`, the sitemap, the Fleets menu ·
 **Tier:** full (URLs and the count rule are hard to reverse once cited)
