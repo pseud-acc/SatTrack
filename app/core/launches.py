@@ -136,14 +136,15 @@ def time_words(r):
 
 
 def row_words(r):
-    """A list row's date and time, as exactly as LL2 knows them, never a bare time (owner, 23 Dec 2026: "launch has time
-    but not date"): "Mon 8 Feb · 03:30 UTC", "Mon 8 Feb · about 14:25 UTC", "Mon 8 Feb · time not set", "January 2027 ·
-    day not set", "Second quarter 2027"."""
+    """A Later row's date and time: only what its group heading doesn't already say (owner, 23 Dec 2026: no date
+    without its row's day heading, no month-year repeated under a month heading). Under a month heading: "Mon 12 Apr ·
+    03:30 UTC", "Mon 12 Apr · about 14:25 UTC", "Mon 12 Apr · time not set", or "Day not set" when only the month is
+    known. Under a quarter, half or year heading LL2 gives nothing finer than the heading, so "Month not set"."""
     net, p = r["net"], r["precision"]
     if p == "M":
-        return f"{MON[net.month - 1]} {net.year} · day not set"
+        return "Day not set"
     if p in PERIOD:
-        return f"{PERIOD[p][0]} {net.year}"
+        return "Month not set"
     day = f"{net:%a} {net.day} {net:%b}"
     return f"{day} · {'time not set' if p == 'DAY' else time_words(r)}"
 

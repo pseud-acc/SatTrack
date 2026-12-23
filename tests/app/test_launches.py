@@ -63,13 +63,13 @@ NAMES = {"Q1": "First quarter", "Q2": "Second quarter", "Q3": "Third quarter", "
 
 
 def row_when(r):
-    """A row's date and time, worked out here: never a bare time (owner, 23 Dec 2026)."""
+    """A Later row's date and time, worked out here: only what its heading doesn't say (owner, 23 Dec 2026)."""
     net, p = t(r["ll2_net"]), r["ll2_net_precision"]
     day = f"{net:%a} {net.day} {net:%b}"
     if p == "M":
-        return f"{MONTHS[net.month - 1]} {net.year} · day not set"
+        return "Day not set"
     if p in NAMES:
-        return f"{NAMES[p]} {net.year}"
+        return "Month not set"
     return day + " · " + {"SEC": f"{net:%H:%M} UTC", "MIN": f"{net:%H:%M} UTC", "HR": f"about {net:%H:%M} UTC",
                           "DAY": "time not set"}[p]
 
@@ -234,6 +234,13 @@ def test_later_is_grouped_by_month_then_quarter_half_and_year(callbacks, expecte
     # every row carries its own date (owner, 23 Dec 2026: "launch has time but not date"), never a bare time
     # (rows come in group order, so compare as a multiset)
     assert sorted(row_parts(x)["time"] for x in rows(section)) == sorted(row_when(r) for r in expected["later"])
+    # no row repeats its heading's words: no month name in full, no year, no quarter or half
+    for group in (n for n in walk(section) if (n.get("props", {}).get("className") or "") == "st-ev-lgroup"):
+        heading = prose(next(n for n in walk(group) if n.get("type") == "H3"))
+        for x in rows(group):
+            when = row_parts(x)["time"]
+            assert not any(w in when for w in heading.split()[:2] if len(w) > 3 and not w.isdigit()), (heading, when)
+            assert not any(str(y) in when for y in range(2026, 2040)), (heading, when)
 
 
 def test_the_page_credits_launch_library_2_and_explains_the_status_words(callbacks):
@@ -316,8 +323,7 @@ def test_words_follow_the_precision():
 
 def test_a_row_never_shows_a_bare_time_and_counts_are_words():
     want = {"MIN": "Mon 8 Feb · 03:30 UTC", "HR": "Mon 8 Feb · about 03:30 UTC", "DAY": "Mon 8 Feb · time not set",
-            "M": "February 2027 · day not set", "Q1": "First quarter 2027", "H2": "Second half 2027",
-            "FY": "Fiscal year 2027"}
+            "M": "Day not set", "Q1": "Month not set", "H2": "Month not set", "FY": "Month not set"}
     ls = launch_list.Launches({"records": [rec("2027-02-08T03:30:00", p, id=p) for p in want]})
     assert {r["id"]: launch_list.row_words(r) for r in ls.records} == want
     assert launch_list.count_words(1) == "1 launch" and launch_list.count_words(8) == "8 launches"

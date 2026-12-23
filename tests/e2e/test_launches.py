@@ -81,6 +81,12 @@ def test_the_list_page_text_stays_inside_its_rows(browser, base_url, width, heig
         # days' rows show the time only, their day heading carrying the date (owner, 23 Dec 2026)
         later = pg.evaluate("[...document.querySelectorAll('#launches-later .st-ev-ltime')].map(e => e.textContent)")
         assert later and not [x for x in later if re.fullmatch(r"(about )?\d\d:\d\d UTC", x)], width
+        # and no row repeats its heading: no year, no month name in full, under a month, quarter, half or year
+        repeats = pg.evaluate("""[...document.querySelectorAll('#launches-later .st-ev-lgroup')].flatMap(g => {
+            const words = g.querySelector('h3').firstChild.textContent.split(' ').filter(w => w.length > 3);
+            return [...g.querySelectorAll('.st-ev-ltime')].map(e => e.textContent)
+                .filter(t => words.some(w => t.includes(w))); })""")
+        assert repeats == [], (width, repeats)
         soon = pg.evaluate("[...document.querySelectorAll('#launches-next .st-ev-ltime')].map(e => e.textContent)")
         assert soon and all(re.fullmatch(r"(about )?\d\d:\d\d UTC|Time not set|Day not set", x) for x in soon), soon
         if width >= 560:   # the time keeps to one line at laptop and tablet widths, dated or not
