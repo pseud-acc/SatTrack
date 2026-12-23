@@ -554,5 +554,7 @@ def test_the_backfill_workflow_shares_the_pipelines_concurrency_group_and_role()
     assert roles == {s["with"]["role-to-assume"] for s in pjob["steps"] if "configure-aws-credentials" in s.get("uses", "")}
     uses = {s["uses"] for s in job["steps"] if "uses" in s}
     assert uses <= {s["uses"] for s in pjob["steps"] if "uses" in s}  # the same pinned actions
-    text = (REPO / ".github" / "workflows" / "close-pass-backfill.yml").read_text(encoding="utf-8")
-    assert "run_pipeline.py" not in text and "--keep-run-gate" in text and "secrets.SATTRACK_SPACETRACK" not in text
+    scripts = "\n".join(s.get("run", "") for s in job["steps"])
+    envs = json.dumps([job.get("env", {})] + [s.get("env", {}) for s in job["steps"]])
+    assert "run_pipeline.py" not in scripts and "push --pipeline-exit" in scripts and "--keep-run-gate" in scripts
+    assert "SPACETRACK" not in envs                                   # never a Space-Track secret

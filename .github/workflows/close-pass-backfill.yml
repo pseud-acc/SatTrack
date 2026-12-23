@@ -4,7 +4,7 @@
 # (read-only), re-screen the chunk's days (scripts/close_pass_backfill.py run, no AWS access), build the day files, then
 # promote and publish through the scheduled run's own path (sattrack_state.py push), leaving the 3-hour run gate as it
 # was (--keep-run-gate), so the next scheduled run is not held back. Resumable: a day already done is skipped, so a
-# chunk that stops early (budget) is simply dispatched again. How to run: the PR that added this file (#241).
+# chunk that stops early (budget) is simply dispatched again. How to run: the PR that added this file (#242).
 #
 # Public-repo rules this file follows (as pipeline.yml and orbit-history-monthly.yml):
 #   * workflow_dispatch only: code from forks never runs here.
