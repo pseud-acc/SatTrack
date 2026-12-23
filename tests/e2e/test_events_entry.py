@@ -6,7 +6,8 @@
   content"): every card one height, each block the same height in every card (and level when side by side), every
   small figure a full-width row of one height; each row's text stays at least 10 px inside its edges, its figure on
   one line and uncut. Also at 1024, 768 and 360 px for the rows.
-- Each button keeps its text clear of its border (owner, 22 Dec 2026) and opens its section.
+- Each button keeps its text clear of its border (owner, 22 Dec 2026) and opens its section; Re-entries' opens Coming
+  down soon (D-115), and the numbers page's crumbs lead back here with the Events menu lit.
 - Every control works (no dead controls): each link on the page answers with a page, the menu's "All events" opens
   the page, and the front page's Next card button lands here.
 Runs headless (conftest), offline.
@@ -19,7 +20,8 @@ from playwright.sync_api import expect
 TIMEOUT = 60_000
 SAMPLE = ["events-card-reentries", "events-card-close"]
 ORBIT_ON = SAMPLE + ["events-card-orbit"]
-GOES = {"reentries": "/events/reentries", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
+# Re-entries opens Coming down soon (owner, 22 Dec 2026; D-115)
+GOES = {"reentries": "/events/reentries/soon", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
 
 # each row's text against the row's outer edge (a Range over its text), as the front page's rows are checked
 TILES = """() => [...document.querySelectorAll('#events-cards .st-fp-row')].map(a => {
@@ -166,8 +168,8 @@ def test_every_control_on_the_page_works(page, orbit_url):
     assert controls and all(c["shown"] and c["href"] for c in controls), controls
     assert page.locator("#page-events button").count() == 0
     hrefs = {c["href"] for c in controls}
-    assert {"/", "/sources", "/events/reentries", "/events/close-passes", "/events/orbit-changes",
-            "/events/orbit-history"} == hrefs, hrefs
+    assert {"/", "/sources", "/events/reentries", "/events/reentries/soon", "/events/reentries/history",
+            "/events/close-passes", "/events/orbit-changes", "/events/orbit-history"} == hrefs, hrefs
     for href in sorted(hrefs):
         assert page.request.get(orbit_url + href).status == 200, href
     page.locator("#events-crumbs a").click()
@@ -184,3 +186,32 @@ def test_the_menu_and_the_front_page_lead_here(page, base_url):
     expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
     expect(page.locator("#nav-events > .nav-link, #nav-events .dropdown-toggle").first).to_have_class(re.compile(r"\bactive\b"))
     assert page.errors == []
+
+
+def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, base_url):
+    """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the Re-entries button
+    opens Coming down soon with the Events menu lit; Re-entries in numbers says "Events / ..." and its Events link
+    returns to the Events page, with Events lit throughout and Explore not."""
+    events_lit = page.locator("#nav-events .dropdown-toggle")
+    explore_lit = page.locator("#nav-explore .dropdown-toggle")
+    page.goto(base_url + "/events", wait_until="domcontentloaded")
+    go = page.locator("#events-card-reentries-go")
+    expect(go).to_have_text("See what's coming down", timeout=TIMEOUT)
+    go.click()
+    expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
+    # the page's heading is its forecast count; the lit tab names the page
+    expect(page.locator('.x-fx-tabs a[aria-current="page"]')).to_have_text("Coming down soon", timeout=TIMEOUT)
+    expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries")
+    expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
+    expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
+    quiet(page)
+    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
+    expect(page.locator(".x-ptitle").first).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
+    expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries in numbers")
+    expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
+    expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
+    quiet(page)
+    page.locator(".x-crumbs a").first.click()
+    expect(page).to_have_url(re.compile(r"/events$"), timeout=TIMEOUT)
+    expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
+    assert [e for e in page.errors if not e.startswith("request failed: ")] == []

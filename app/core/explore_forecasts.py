@@ -350,12 +350,12 @@ def land_defs():
 # ---------------------------------------------------------------- page parts
 def tabs(active):
     """The head of the two Events pages (owner, 12 Dec 2026): the dated records, Coming down soon and Re-entered
-    objects, with a plain link to the aggregate page, Explore's Re-entries in numbers."""
+    objects, with a plain link to the aggregate page, Re-entries in numbers. "Events" in the crumbs opens /events (D-115)."""
     items = (("soon", "Coming down soon", BASE + "/soon"), ("history", "Re-entered objects", BASE + "/history"))
     # round 5 (owner, 12 Dec 2026: "on the events page - for reentries, there should be a link to reentries in
     # numbers"): the two event pages as two equal tabs, and the numbers page as a link of its own, with words
     # that say what it is, at the right of the same line (under the tabs on a phone)
-    return ('<div class="crumbs">Events <span>/</span> Re-entries</div><div class="fx-head">'
+    return ('<div class="crumbs"><a href="/events">Events</a> <span>/</span> Re-entries</div><div class="fx-head">'
             '<nav class="fx-tabs fx-tabs2" aria-label="Re-entry events">'
             + "".join(f'<a href="{href}"{" class=\"fx-on\" aria-current=\"page\"" if key == active else ""}>{label}</a>'
                       for key, label, href in items)

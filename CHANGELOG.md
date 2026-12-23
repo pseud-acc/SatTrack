@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.17.0] - 2026-12-22
+## [2.17.0] - 2026-12-23
 
 Rockets are grouped into their families, using the families of Jonathan McDowell's GCAT (D-116). A rocket whose name
 starts with its GCAT family's name now counts as that family, so the Thor Agena, Thor Delta and Thorad Agena count as
@@ -68,6 +68,70 @@ launches. Shows on the site after the next scheduled data update.
   Mu 5 (Mu-3S-II and others), R-36 2 (R-36O), and N-1 11A52, Vulcan Centaur and Astra Rocket become N-1, Vulcan and
   Astra. Rockets known by their own names stay as they were: Delta, Soyuz, Vostok, Voskhod, Molniya, Chang Zheng and
   Falcon.
+
+## [2.16.1] - 2026-12-23
+
+On the Events page, Re-entries now opens the re-entry events, not a page that said it was part of Explore.
+
+### Fixed
+
+- The Events page's Re-entries card: its button now reads "See what's coming down" and, like its big figure, opens
+  Coming down soon. "Objects have come back down since 1957" opens Re-entered objects; "came down in 2025" still opens
+  Re-entries in numbers.
+- Re-entries in numbers (/events/reentries) is an Events page: its breadcrumb reads "Events / Re-entries in numbers"
+  and the top bar lights Events there, not Explore. It is still listed in the Explore menu.
+- On every Events page (the re-entry pages, a forecast's own page, Close passes, Orbit changes) the breadcrumb's
+  "Events" now opens the Events page. Explore pages keep "Explore".
+
+## [2.16.0] - 2026-12-23
+
+Countries, Missions and Launches each get an Over time tab: how ownership, purpose and launch sites have changed every
+year since 1957 (D-109).
+
+### Added
+
+- An "Over time" tab beside "Now" on the Countries page (also opened by the address `/explore/countries?view=over-time`).
+  It shows each year's share of satellites by owner at launch, so satellites launched for the Soviet Union stay under
+  the USSR: one coloured band per owner for the six largest (and any owner that led at the end of a decade), the rest
+  as All others, drawn from the real figure for every year with straight joins and faint dashed lines at each decade.
+  Labels on the right give each owner's share and count; a strip underneath shows the total each year, with its peak
+  and the latest year. Two buttons switch between satellites in orbit at each year end and satellites launched each
+  year. Point at, tap or use the arrow keys on the chart for any year's card: every owner's count and share and that
+  year's total. Small charts show how each owner grew, each on its own scale; point at one for any year's figure.
+- An "Over time" tab on the Missions page (`/explore/missions?view=over-time`), drawn the same way. It shows each year's
+  share of satellites by purpose (SatTrack's broad purposes from GCAT's mission categories, one per satellite): one
+  coloured band, with its icon in the key, for each of the eight named purposes, Weather and Human spaceflight included,
+  and All others for the rest. The same two buttons switch between satellites in orbit and satellites launched each
+  year.
+- An "Over time" tab on the Launches page (`/explore/launches?view=over-time`), drawn the same way. It shows each year's
+  orbital launches from GCAT's launch log, split by the country the launch site lies in, so launches from Baikonur
+  count under Kazakhstan and those from Plesetsk under Russia, before 1991 as well as after; launches from ships are
+  "At sea". "How this is counted" says plainly that a launch counts where it lifted off, not who launched it. It has
+  one view for now, so no buttons; a view by rocket comes back after a redesign.
+- The titles and the figures rows are worked out from the data when the page is drawn ("The United States has had the
+  most satellites in orbit since 2007; the USSR had the most from 1976 to 2006"; "Communications satellites rose from
+  65% of all satellites ever launched to 79% of those in orbit now"; "Russia hosted 1 in 4 orbital launches since 1957,
+  but 4% of those in 2026 so far"). The latest year is marked as a part year with the date the data runs to. Figures
+  from GCAT (J. McDowell, planet4589.org), credited on each page.
+- On every Over time tab, the key and the labels beside the chart list only the groups with something in the latest
+  year, and a year's hover card lists only the groups with something that year: no "0 0%" rows (on Countries, the USSR
+  leaves the Launched key). A group's band and small chart stay, as its real history.
+- Two more chart colours, royal blue and sand, for a view that names eight groups. Both stand out on the dark panels and
+  stay distinct from the other chart colours for people with colour-blindness.
+
+## [2.15.1] - 2026-12-22
+
+On a phone, the Explore cards for satellite systems and constellations no longer cut off their text.
+
+### Fixed
+
+- Satellite systems: on a narrow phone the orbit lines ran past the card's edge ("6 geosynchronou"), and so could a
+  long owner's name. An orbit line now wraps between its words when it can't fit on one line, its coloured dot beside
+  the first line; below a 386px-wide page the picture becomes a band across the top of the card and the facts take
+  the card's full width; between 701px and 820px two cards share a row instead of three. A hyphenated name such as
+  Sentinel-3 is never broken at its hyphen. Laptop widths look as before.
+- Constellations: at 340px wide and below the smaller cards are one to a row, the picture beside the text, so a long
+  operator's name can't run past a card's edge.
 
 ## [2.15.0] - 2026-12-22
 

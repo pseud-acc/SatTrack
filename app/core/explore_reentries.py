@@ -156,9 +156,10 @@ def _land(topo, antarctica=False):
 
 
 # ---------------------------------------------------------------- the view
-# The line above the title. With re-entry forecasts published this view is the History part of Explore › Re-entries,
-# and app/core/explore_forecasts.py puts that section's tabs in this line's place (D-077).
-CRUMBS = '<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div>'
+# The line above the title. Both pages live at /events/reentries (D-108) and sit in Events (D-115): the D-075 view, shown
+# there when no forecasts are published, and Re-entries in numbers. With forecasts published app/core/explore_forecasts.py
+# puts the Events tabs in CRUMBS' place on Re-entered objects (D-077).
+CRUMBS = '<div class="crumbs"><a href="/events">Events</a> <span>/</span> Re-entries</div>'
 
 
 EVENTS_SLOT = "<!--rx-events-->"   # where the numbers page's links to the two Events pages go (explore_forecasts)
@@ -215,7 +216,8 @@ def render(R, topo, part="all"):
     now = "".join(out) + src[:-len("</div></div>")]
     return ('<div class="frame"><div class="page">'
             + explore_ui.page("reentries", R, "Re-entries in numbers", "Re-entries in numbers", finding,
-                              "/events/reentries/history", now, sub=lede)
+                              "/events/reentries/history", now, sub=lede,
+                              section=("Events", "/events"))   # it lives at /events/reentries (owner, 22 Dec 2026; D-115)
             + "</div></div>")
 
 
