@@ -660,3 +660,41 @@ def test_the_worker_hints_follow_the_vendored_modules_imports(tmp_path):
         (tmp_path / rel).write_text(body, encoding="utf-8")
     assert module_graph(tmp_path, ("dist/a.js", "dist/d.js")) == ["dist/a.js", "dist/b.js", "dist/sub/c.js", "dist/e.js",
                                                               "dist/d.js"]
+
+
+# ---- where the story cards' links land (moved from tests/e2e, 23 Dec 2026) -----------------------------------------
+
+# Every link in the cards (figure, small figure, button) and the page's heading where it lands on the sample. The router
+# draws the home page for an unknown address and the Explore summary for an unknown /explore/ or /events/ one, so the
+# heading proves the link reaches its own page. The browser checks that each control is visible and can be clicked
+# (tests/e2e/test_home.py test_every_home_control_leads_somewhere); the tracker's link opens the tracker there too.
+LANDS = {"/explore": "Everything put in orbit since 1957", "/explore/launches": "Launch sites and vehicles",
+         "/explore/constellations": "Satellite constellations", "/explore/junk": "Space junk",
+         "/events/reentries/history": "Re-entered objects", "/events/reentries/soon": "forecasts",
+         "/events/close-passes": "Close passes", "/events": "Events"}
+PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)
+
+
+def landing_heading(client, callbacks, href):
+    """The first page heading (class x-ptitle) at `href`, as the browser shows it: the router's page, or the fragment it
+    fetches into the page (data-st-fragment, assets/09_explore.js)."""
+    tree = page(callbacks, href)
+    host = next((n for n in walk(tree) if "data-st-fragment" in n.get("props", {})), None)
+    if host is None:
+        heads = [n for n in walk(tree) if "x-ptitle" in (n.get("props", {}).get("className") or "").split()]
+        assert heads, f"{href}: no page heading (the home page?)"
+        return prose(heads[0]["props"]["children"])
+    resp = client.get(host["props"]["data-st-fragment"])
+    assert resp.status_code == 200, href
+    m = PTITLE.search(resp.get_data(as_text=True))
+    assert m, f"{href}: no page heading in {host['props']['data-st-fragment']}"
+    return re.sub(r"<[^>]+>", "", m.group(1))
+
+
+def test_every_story_link_lands_on_its_own_page(client, callbacks):
+    story = by_id(page(callbacks, "/"), "home-story")
+    hrefs = links(story)
+    assert hrefs and "/sat_visualisation" in hrefs, hrefs
+    for href in sorted(set(hrefs) - {"/sat_visualisation"}):
+        assert href in LANDS, f"{href}: add where it lands to LANDS"
+        assert LANDS[href] in landing_heading(client, callbacks, href), href

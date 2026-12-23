@@ -135,27 +135,19 @@ def test_tile_and_button_text_keeps_clear_of_the_borders(browser, orbit_url, wid
         context.close()
 
 
-def quiet(page, quiet_ms=1500, timeout_s=60):
-    """No new resource request for `quiet_ms`, so leaving the page aborts none."""
-    count, since = -1, 0
-    for _ in range(timeout_s * 10):
-        n = page.evaluate("performance.getEntriesByType('resource').length")
-        count, since = (n, 0) if n != count else (count, since + 100)
-        if since >= quiet_ms:
-            return
-        page.wait_for_timeout(100)
-
-
 def test_each_button_opens_its_section(page, orbit_url):
     for key, href in GOES.items():
         page.goto(orbit_url + "/events", wait_until="domcontentloaded")
+        page.wait_for_load_state("networkidle")   # the page's data has arrived before the button moves on (see below)
         page.locator(f"#events-card-{key}-go").click()
         expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
         expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
         assert page.locator("#events-title").count() == 0
-        quiet(page)
-    # leaving a page with a globe can cut its requests short: not a failure of the app
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+        page.wait_for_load_state("networkidle")   # and the section's, before the next goto leaves it
+    # Every failure counts here. The page fixture skips a request cut short by a page change (conftest.watch_requests),
+    # but on a slow runner Chromium can report the cancelled data request (close_passes.json) a moment before the page
+    # change registers (CI, 23 Dec 2026), so the test lets each page's data finish before leaving it.
+    assert page.errors == []
 
 
 def test_every_control_on_the_page_works(page, orbit_url):
@@ -204,14 +196,12 @@ def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, bas
     expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries")
     expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
     expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    quiet(page)
     page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle").first).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries in numbers")
     expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
     expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    quiet(page)
     page.locator(".x-crumbs a").first.click()
     expect(page).to_have_url(re.compile(r"/events$"), timeout=TIMEOUT)
     expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    assert page.errors == []   # requests cut short by the navigations are skipped by conftest.watch_requests

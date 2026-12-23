@@ -2,9 +2,11 @@
 violation and no console error. Under an enforced policy a violation is a blocked script, worker, image or request,
 so anything listed here would be broken for visitors, not only reported.
 
-Each page gets a fresh browser context (the `page` fixture: offline, CSP violations recorded from the first script).
+The plain pages (OTHER, EXPLORE, REENTRIES) are opened one after another in one browser context (the `page` fixture:
+offline, CSP violations recorded from the first script of each document, so the record starts empty on every page),
+each as its own subtest: the record, the console and the failed requests are checked after each page has settled and
+before the next navigation, so every page is still checked on its own (23 Dec 2026: one context instead of 16).
 """
-import pytest
 from playwright.sync_api import expect
 
 from test_satellite_page import with_details
@@ -39,11 +41,14 @@ def open_page(page, base_url, path):
     return response
 
 
-@pytest.mark.parametrize("path", OTHER + EXPLORE + REENTRIES)
-def test_page_loads_with_no_csp_violation(page, base_url, path):
-    response = open_page(page, base_url, path)
-    settle(page)
-    assert_clean(page, response)
+def test_every_page_loads_with_no_csp_violation(page, base_url, subtests):
+    for path in OTHER + EXPLORE + REENTRIES:
+        page.errors.clear()      # each page's own console errors, failed requests and off-site requests
+        page.offsite.clear()
+        with subtests.test(path=path):
+            response = open_page(page, base_url, path)
+            settle(page)
+            assert_clean(page, response)   # before the next navigation: window.__cspViolations is per document
 
 
 def test_tracker_globe_flat_map_and_list_with_no_csp_violation(page, base_url):
