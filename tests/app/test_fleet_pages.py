@@ -171,6 +171,9 @@ def test_the_index_lists_every_fleet_with_its_count(client, expected):
     table = re.search(r'id="fleet-table-operator">(.*?)</table>', text, re.S).group(1)
     shown = {html.unescape(nm) for nm in re.findall(r'<tr data-name="([^"]*)"', table)}
     assert shown and shown <= {o.lower() for o in ops}
+    for name in ops:   # every operator row opens its page (owner, 23 Dec 2026)
+        if name.lower() in shown:
+            assert f"/fleets/operator/{slug_of(name)}" in links, name
     assert "operator at launch" in p.visible
     for credit in CREDITS:
         assert credit in p.by_id["fleet-sources"]
@@ -221,6 +224,8 @@ def test_the_sitemap_lists_the_fleets_section(client, expected):
     assert f"{SITE}/fleets" in locs
     for slug in expected:
         assert locs.count(f"{SITE}/fleets/{slug}") == 1
+    for slug in operators_expected():
+        assert locs.count(f"{SITE}/fleets/operator/{slug}") == 1
 
 
 def test_the_page_shell_is_shared_and_names_the_fleets_section(client, expected):
@@ -350,3 +355,109 @@ def test_names_from_the_data_are_escaped(app_module):
     p = Page(texts[0])
     assert p.h1 == HOSTILE and p.title.startswith(HOSTILE)
     assert {b["id"] for b in p.buttons} == {"navbar-toggler", "fleet-cite-working", "fleet-copy-cite", "fleet-copy-link"}
+
+
+# ---- operators (owner, 23 Dec 2026: rows that open a page with Now and Over time, by the operator at launch) -------------
+
+def operators_expected():
+    """{slug: (name, rows)} for each operator group history_yearly breaks down, worked out here."""
+    history = read("history_yearly.json.gz")
+    cells = defaultdict(dict)
+    for h in history["records"]:
+        if h["breakdown"] == "operator_group":
+            cells[(h["measure"], h["group_name"], h["object_kind"])][h["year"]] = h["object_count"]
+    last = max(h["year"] for h in history["records"])
+    out = {}
+    for name in {g for (_, g, _) in cells}:
+        w = cells.get(("in_orbit_end_of_year", name, "payload_working"), {})
+        i = cells.get(("in_orbit_end_of_year", name, "payload_inactive"), {})
+        add = cells.get(("entered_orbit", name, "payload"), {})
+        down = cells.get(("came_down", name, "payload"), {})
+        years = sorted({y for d in (w, i, add, down) for y, v in d.items() if v})
+        if not years or not (w.get(last, 0) + i.get(last, 0)):
+            continue
+        out[slug_of(name)] = (name, [(y, w.get(y, 0), i.get(y, 0), add.get(y, 0), down.get(y, 0)) for y in range(years[0], last + 1)])
+    assert out
+    return out
+
+
+def test_every_operator_has_a_page_by_the_operator_at_launch(client):
+    for slug, (name, rows) in operators_expected().items():
+        response, p = page(client, f"/fleets/operator/{slug}")
+        assert p.h1 == name and p.canonical == f"{SITE}/fleets/operator/{slug}"
+        assert p.by_id["fleet-working"] == f"{rows[-1][1]:,}"
+        assert "counted by the operator at launch" in p.by_id["fleet-finding"]
+        assert p.by_id["fleet-operator-note"].startswith("Counted by the operator at launch")
+        assert "fleet-open-globe" not in p.by_id   # the tracker has no operator filter: no button that cannot work
+        tabs = [a["id"] for a in p.links if a.get("role") == "tab"]
+        assert tabs == ["tab-fleet-now", "tab-fleet-over", "tab-fleet-data"]
+        assert "by operator at launch" in p.by_id["fleet-citation"]
+        csv = client.get(f"/fleets/operator/{slug}.csv")
+        assert csv.headers["Content-Disposition"] == f'attachment; filename="sattrack-operator-{slug}-yearly.csv"'
+        body = [ln for ln in csv.get_data(as_text=True).splitlines() if not ln.startswith("#")]
+        assert [tuple(int(v) for v in r.split(",")) for r in body[1:]] == rows
+        for a in p.links:   # its fleets link to their pages, which exist
+            if (a.get("id") or "").startswith("fleet-op-fleet-"):
+                assert client.get(a["href"]).status_code == 200, a["href"]
+
+
+# ---- what the words mean ----------------------------------------------------------------------------------------------
+
+def test_the_words_are_defined_with_their_sources(client, expected):
+    from app.core.fleet_pages import DEFINITIONS
+    _, p = page(client, "/fleets")
+    for kind in ("constellation", "system", "operator"):
+        text = p.by_id[f"fleet-what-{kind}"]
+        assert DEFINITIONS[kind]["source"] in text
+        assert 20 <= len(DEFINITIONS[kind]["text"].split()) <= 40   # the owner's style: about 30 words
+        link = next(a for a in p.links if a.get("id") == f"fleet-what-{kind}-src")
+        assert link["href"] == DEFINITIONS[kind]["url"] and link["href"].startswith("https://")
+    for slug, e in list(expected.items())[:3]:
+        _, fp = page(client, f"/fleets/{slug}")
+        assert fp.by_id["fleet-what"].startswith({"constellation": "Constellation:", "system": "Satellite system:"}[e["kind"]])
+
+
+# ---- the Fleets menu opens the pages ------------------------------------------------------------------------------------
+
+def test_the_fleets_menu_entries_open_their_pages(client):
+    from app.core.state import get_app_data
+    groups = get_app_data()["data"]["fleets"]
+    entries = [f for g in groups for f in g["fleets"]]
+    assert entries
+    for f in entries:
+        assert re.fullmatch(r"/fleets/[a-z0-9]+(-[a-z0-9]+)*", f["href"]), f
+        response, p = page(client, f["href"])
+        assert p.h1 == f["name"]
+        globe = next(a for a in p.links if a.get("id") == "fleet-open-globe")
+        assert globe["href"] == f["globe"]   # "See these on the globe" at the top of the page
+
+
+# ---- renamed groups: the old address redirects (owner, 23 Dec 2026) -----------------------------------------------------
+
+class FakeGroupings:
+    def __init__(self, records):
+        self._by = {(r["grouping_kind"], r["grouping_name"]): r for r in records}
+
+    def get(self, kind, name):
+        return self._by.get((kind, name))
+
+
+def test_a_renamed_groups_old_address_redirects_to_the_new_one(app_module):
+    from app.core.fleet_pages import FleetStore, Shell, fleet_response
+    from app.core import explore_over_time
+    records = [payload(1, constellation="Nova Net"), payload(2, constellation="Other")]
+    rows = [h("in_orbit_end_of_year", "constellation", "Nova Net", "payload_working", 2026, 1)]
+    doc = {"dataset": "history_yearly", "generated_at": "2026-12-23T15:00:00", "attribution": [], "records": rows}
+    groupings = FakeGroupings([{"grouping_kind": "constellation", "grouping_name": "Nova Net",
+                                "former_grouping_names": ["NovaNet Phase 1", "Other"]}])
+    store = FleetStore(records, explore_over_time.index(doc), groupings)
+    assert store.aliases.keys() == {"novanet-phase-1"}   # "Other" is a live page: never taken over
+    shell = Shell(app_module.app, script="fleets.js")
+    with app_module.server.test_request_context("/fleets/novanet-phase-1"):
+        page_ = fleet_response(store, shell, "novanet-phase-1")
+        csv = fleet_response(store, shell, "novanet-phase-1.csv")
+        live = fleet_response(store, shell, "other")
+        gone = fleet_response(store, shell, "never-was")
+    assert page_.status_code == 301 and page_.headers["Location"].endswith("/fleets/nova-net")
+    assert csv.status_code == 301 and csv.headers["Location"].endswith("/fleets/nova-net.csv")
+    assert live.status_code == 200 and gone.status_code == 404

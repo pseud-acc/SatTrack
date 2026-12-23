@@ -85,7 +85,8 @@ def _n_of(n, word):
 def fleets_menu():
     """The Fleets menu's contents (look refresh, 12 Dec 2026). Purpose first, each a fold that opens on a
     tap or the keyboard (a <details>, no hover); under it the named fleets with their working satellites, each a link
-    to the tracker filtered to that fleet. All from the data (app/core/fleet_menu.py)."""
+    to its page in the Fleets section (D-120), which opens the globe from its top. All from the data
+    (app/core/fleet_menu.py)."""
     groups = get_app_data()["data"].get("fleets") or []
     out = []
     for i, group in enumerate(groups):

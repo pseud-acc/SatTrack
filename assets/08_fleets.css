@@ -9,6 +9,9 @@
 .x-frame .fl-tabs a.x-xtab:focus-visible, .x-frame .fl-page button:focus-visible, .x-frame .fl-page a:focus-visible {
   outline: 2px solid var(--accent-hi); outline-offset: 2px; }
 .x-frame .fl-pane { margin-bottom: 18px; }
+.x-frame .fl-top { margin: 4px 0 14px; }   /* "See these on the globe", above the tabs on every tab */
+.x-frame .fl-what { margin: 6px 0 10px; font-size: var(--st-fs-sm); color: var(--fg); max-width: 72ch; }
+.x-frame .fl-what b { font-weight: 600; }
 .x-frame .fl-pane[hidden] { display: none; }
 .x-frame .fl-h2 { font-size: var(--st-fs-lg); margin: 18px 0 4px; }
 .x-frame .fl-head { margin: 0 0 16px; }

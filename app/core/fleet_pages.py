@@ -18,9 +18,15 @@ The data, all already published (no new dataset):
 - Today's orbit (orbit class, middle altitude) and who runs it (operator, owner country, purpose): the objects
   dataset (Space-Track's elements, GCAT's organisations and mission categories), so those pages carry the
   Space-Track citation and the conjunction caution.
-- Operators: history_yearly's operator_group breakdown (the 30 largest, by the operator at launch, D-061) in the
-  league table only, with a note: the owner chose the current operator (question 7), which needs the lifecycle
-  dataset; pages per operator come with it (question 6).
+- Operators: history_yearly's operator_group breakdown (the 30 largest, by the operator at launch, D-061), each with
+  a page at /fleets/operator/<slug> (owner, 23 Dec 2026: "the operator tab - should have clickable rows similar to
+  constellations"), said to be by the operator at launch until the lifecycle data's current operator lands (owner's
+  answer (a), same day). An operator has no globe link: the tracker has no operator filter.
+- Renamed groups (owner, 23 Dec 2026: "keep old addresses and redirect"): a groupings record's
+  former_grouping_names, when the data carries them, give its old slugs, and /fleets/<old slug> answers 301 with the
+  current address. Never a hand list.
+- What the words mean (owner, same day): a short definition of constellation, satellite system and operator on the
+  index and one line on each page, quoted from published sources (DEFINITIONS).
 
 Caching (D-120): FleetStore is built once per data copy (app/core/state.py) from the parsed datasets, keeps only the
 figures it needs, and renders each page on first request, then serves the same bytes (an ETag and a 304 per D-062).
@@ -37,23 +43,23 @@ from collections import Counter, defaultdict
 from statistics import median
 from urllib.parse import quote
 
-from flask import request
+from flask import redirect, request
 
 from app.core import explore_over_time
 from app.core.explore_data import kind
 from app.core.explore_ui import and_list, owner_label, share_of
-from app.core.fleet_menu import hosted_systems
+from app.core.fleet_menu import fleet_slug, hosted_systems, slugify
 from app.core.page_shell import SITE, TRACKER, Shell, html_response
 from app.core.state import get_app_data
 
 esc = html.escape
 ROUTE = "/fleets"
 SCRIPT = "fleets.js"
-KIND_LABEL = {"constellation": "Constellation", "system": "Satellite system"}
+KIND_LABEL = {"constellation": "Constellation", "system": "Satellite system", "operator": "Operator"}
 KIND_PLURAL = {"constellation": "Constellations", "system": "Satellite systems", "operator": "Operators"}
 HISTORY_BREAKDOWN = {"constellation": "constellation", "system": "satellite_system", "operator": "operator_group"}
 TRACKER_FIELD = {"constellation": "constellation", "system": "system"}
-SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+SLUG = re.compile(r"(?:operator/)?[a-z0-9]+(?:-[a-z0-9]+)*")   # operators live under /fleets/operator/
 TREND_YEARS = 11   # the league table's small line: the last 11 year ends (2016 to 2026 in 2026)
 MU_KM3_S2 = 398600.4418
 EARTH_RADIUS_KM = 6378.137
@@ -62,6 +68,25 @@ GCAT_CREDIT = "GCAT (J. McDowell, planet4589.org), CC BY 4.0"
 CELESTRAK_CREDIT = "Constellation groups: CelesTrak (Dr T.S. Kelso)"
 SPACE_TRACK_CREDIT = "USSPACECOM via Space-Track.org"
 CAUTION = "Public element sets must not be used for conjunction (collision) assessment."
+# What the words mean (owner, 23 Dec 2026), each from a published source, quoted where the source's words are used
+DEFINITIONS = {
+    "constellation": {
+        "text": ("A group of satellites \u201cworking together as a system\u201d, usually near-identical and spread out "
+                 "so together they can cover the whole Earth, such as Starlink or OneWeb. SatTrack takes the groups "
+                 "from CelesTrak."),
+        "source": "Wikipedia, \u201cSatellite constellation\u201d", "url": "https://en.wikipedia.org/wiki/Satellite_constellation"},
+    "system": {
+        "text": ("Satellites, not always alike, that together give one service. A navigation system, for example, is "
+                 "\u201cany satellite constellation that provides global positioning\u201d, such as GPS or Galileo."),
+        "source": "EU Agency for the Space Programme, \u201cWhat is GNSS\u201d",
+        "url": "https://www.euspa.europa.eu/eu-space-programme/galileo/what-gnss"},
+    "operator": {
+        "text": ("The organisation that runs a satellite: GCAT records \u201cthe owner/operator of this object\u201d. "
+                 "SatTrack gives each organisation one name across its phases and sites, such as SpaceX or Planet."),
+        "source": "GCAT, \u201cObject Catalog Column Descriptions\u201d", "url": "https://planet4589.org/space/gcat/web/cat/cols.html"},
+}
+OPERATOR_NOTE = ("Counted by the operator at launch, as GCAT records it. Satellites sold or handed on since still count "
+                 "for the operator that launched them; counting by today's operator comes with SatTrack's lifecycle data.")
 HOW_WORKING = ("GCAT's catalogue, through SatTrack's lifecycle data (D-086): a satellite counts as working on 31 December "
                "of every year before the one GCAT gives as its end of operations (GCAT's psatcat TOp), and as in "
                "orbit until the year it came down. The latest year is counted to the date the data was published.")
@@ -69,11 +94,6 @@ HOW_WORKING = ("GCAT's catalogue, through SatTrack's lifecycle data (D-086): a s
 
 def n(value) -> str:
     return f"{value:,}"
-
-
-def slugify(name: str) -> str:
-    """'Search & Rescue (SARSAT)' -> 'search-rescue-sarsat'; letters and digits only, joined by single hyphens."""
-    return "-".join(re.findall(r"[a-z0-9]+", (name or "").lower())) or "fleet"
 
 
 def altitude_km(mean_motion):
@@ -102,6 +122,7 @@ class Fleet:
         self.years: list[int] = []
         self.series: dict[str, list[int]] = {}             # w, i, add, down per year (history_yearly)
         self.grouping = None                               # the groupings record, when published
+        self.key = slug.replace("/", "-")                  # the slug as an element id and a file name
 
     @property
     def has_history(self):
@@ -166,16 +187,11 @@ class FleetStore:
                 members[("constellation", r["satellite_constellation_name"])].append(r)
             for s in r.get("satellite_system_names") or []:
                 members[("system", s)].append(r)
-        taken = set()
-        for (kind_, name), rows in sorted(members.items(), key=lambda kv: (kv[0][0], kv[0][1].lower())):
-            counts = Counter(kind(r) for r in rows)
-            if counts["w"] == 0:
-                continue   # a fleet with no working satellite today is left out of the section
-            slug = slugify(name)
-            if slug in taken:   # a system named like a constellation (none today): deterministic, never a clash
-                slug = f"{slug}-{kind_}"
-            taken.add(slug)
-            f = Fleet(name, kind_, slug)
+        live = {key: rows for key, rows in members.items() if any(kind(r) == "w" for r in rows)}
+        constellation_slugs = {slugify(name) for kind_, name in live if kind_ == "constellation"}
+        for (kind_, name), rows in sorted(live.items(), key=lambda kv: (kv[0][0], kv[0][1].lower())):
+            counts = Counter(kind(r) for r in rows)   # a fleet with no working satellite today is left out above
+            f = Fleet(name, kind_, fleet_slug(kind_, name, constellation_slugs))
             f.working_now, f.inactive_now = counts["w"], counts["i"]
             f.hosted = kind_ == "system" and name in hosted
             f.facts = _facts(rows)
@@ -183,16 +199,41 @@ class FleetStore:
             self._attach_history(f)
             self.fleets.append(f)
         if history:
+            by_operator = defaultdict(list)
+            for r in records:
+                if r.get("object_type") == "PAYLOAD" and r.get("operator_group_name"):
+                    by_operator[r["operator_group_name"]].append(r)
             for name in sorted({g for (m, b, g, k) in history["cells"] if b == "operator_group"}, key=str.lower):
-                op = Fleet(name, "operator", slugify(name))
+                op = Fleet(name, "operator", f"operator/{slugify(name)}")
                 self._attach_history(op)
                 if op.has_history and op.working + op.inactive > 0:
+                    rows = by_operator.get(name, [])
+                    counts = Counter(kind(r) for r in rows)
+                    op.working_now, op.inactive_now = counts["w"], counts["i"]
+                    op.facts = _facts(rows) if rows else {}
+                    op.fleets = Counter((f.kind, f.name) for r in rows if kind(r) == "w" for f in self._fleets_of(r))
                     self.operators.append(op)
         self.total_working = self._total_working(records, history)
-        self._by_slug = {f.slug: f for f in self.fleets}
+        self._by_slug = {f.slug: f for f in self.fleets + self.operators}
+        # renamed groups: each former name's slug answers with a redirect to the current page, unless a live page has it
+        self.aliases = {}
+        for f in self.fleets:
+            for old in (f.grouping or {}).get("former_grouping_names") or []:
+                old_slug = fleet_slug(f.kind, old, constellation_slugs)
+                if old_slug not in self._by_slug and old_slug not in self.aliases:
+                    self.aliases[old_slug] = f
         self._pages: dict[str, bytes] = {}
         self._csv: dict[str, bytes] = {}
         self.history = None   # the index is not kept: each fleet holds its own series
+        self._fleet_by_key = None
+
+    def _fleets_of(self, r):
+        """The constellation and systems (as Fleet objects) one payload belongs to, for an operator's page."""
+        keys = ([("constellation", r["satellite_constellation_name"])] if r.get("satellite_constellation_name") else []) + \
+            [("system", s) for s in r.get("satellite_system_names") or []]
+        if not hasattr(self, "_fleet_by_key"):
+            self._fleet_by_key = {(f.kind, f.name): f for f in self.fleets}
+        return [self._fleet_by_key[k] for k in keys if k in self._fleet_by_key]
 
     def _attach_history(self, f):
         if not self.history:
@@ -229,7 +270,7 @@ class FleetStore:
 
     def paths(self):
         """The section's addresses, for the sitemap."""
-        return [ROUTE] + [f"{ROUTE}/{f.slug}" for f in self.fleets]
+        return [ROUTE] + [f"{ROUTE}/{f.slug}" for f in self.fleets + self.operators]
 
     def size(self):
         return sum(len(b) for b in self._pages.values()) + sum(len(b) for b in self._csv.values())
@@ -269,7 +310,8 @@ class FleetStore:
     def citation(self, f):
         count = (f"{n(f.working)} working satellites at the end of {self.year_label(f)} (GCAT)" if f.has_history
                  else f"{n(f.working)} working satellites with public orbits (SatTrack tracker)")
-        return (f'SatTrack, "{f.name}" ({KIND_LABEL[f.kind].lower()}): {count}, data as of {self.as_of_text(f)}. '
+        basis = ", by operator at launch" if f.kind == "operator" else ""
+        return (f'SatTrack, "{f.name}" ({KIND_LABEL[f.kind].lower()}{basis}): {count}, data as of {self.as_of_text(f)}. '
                 f"Sources: {GCAT_CREDIT}; {CELESTRAK_CREDIT}; {SPACE_TRACK_CREDIT}. {SITE}{ROUTE}/{f.slug}")
 
     def finding(self, f):
@@ -278,7 +320,8 @@ class FleetStore:
             change = ("the same as at the end of " if ch == 0 else (f"{n(ch)} more than at the end of " if ch and ch > 0
                       else f"{n(-ch)} fewer than at the end of ")) + str(f.years[-1] - 1) if ch is not None else ""
             rest = (f"; another {n(f.inactive)} in orbit no longer work" if f.inactive else "")
-            return (f"{esc(f.name)} has {n(f.working)} working satellites by GCAT's catalogue"
+            basis = ", counted by the operator at launch" if f.kind == "operator" else ""
+            return (f"{esc(f.name)} has {n(f.working)} working satellites by GCAT's catalogue{basis}"
                     + (f", {change}" if change else "") + f"{rest}.")
         hosted = " carried on other operators' satellites" if f.hosted else ""
         rest = f", and {n(f.inactive)} that no longer work" if f.inactive else ""
@@ -304,7 +347,8 @@ class FleetStore:
 
     def csv(self, f):
         if f.slug not in self._csv:
-            lines = [f"# SatTrack, {f.name} ({KIND_LABEL[f.kind].lower()}): yearly figures, data as of {self.as_of_text(f)}",
+            basis = ", by operator at launch" if f.kind == "operator" else ""
+            lines = [f"# SatTrack, {f.name} ({KIND_LABEL[f.kind].lower()}{basis}): yearly figures, data as of {self.as_of_text(f)}",
                      f"# Source: {GCAT_CREDIT}; {CELESTRAK_CREDIT}. {SITE}{ROUTE}/{f.slug}",
                      "# working_end_of_year and not_working_end_of_year: payloads in Earth orbit on 31 December (the latest "
                      "year to the publication date); entered_orbit and came_down: payloads in the year",
@@ -345,7 +389,14 @@ class FleetStore:
     def who(self, f):
         x = f.facts
         rows = []
-        if x.get("operators"):
+        if f.kind == "operator" and getattr(f, "fleets", None):
+            top = sorted(f.fleets.items(), key=lambda kv: (-kv[1], kv[0][1].lower()))
+            links = [f'<a id="fleet-op-fleet-{g.key}" href="{ROUTE}/{g.slug}">{esc(g.name)}</a> ({n(c)})'
+                     for (k, name), c in top[:4] for g in [self._fleet_by_key_get(k, name)] if g]
+            more = len(top) - len(links)
+            if links:
+                rows.append(("Fleets", and_list(links + ([f"{more} more"] if more > 0 else []))))
+        if x.get("operators") and f.kind != "operator":
             names = [f"{esc(name)} ({n(c)})" for name, c in x["operators"]]
             more = x["operator_count"] - len(names)
             rows.append(("Operator" if x["operator_count"] == 1 else "Operators",
@@ -374,12 +425,30 @@ class FleetStore:
                    if g.get("definition_source_url") else "")
             rows.append(("Definition", esc(g["definition_description"]) + src))
         dl = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
-        globe = f"{TRACKER}?{TRACKER_FIELD[f.kind]}={quote(f.name)}"
-        return (f'<section class="x-panel" id="fleet-who"><div class="x-phead"><h2>Who runs it and where it flies</h2></div>'
+        heading = "What it runs and where they fly" if f.kind == "operator" else "Who runs it and where it flies"
+        whose = ("its satellites working today (by today's operator group)" if f.kind == "operator"
+                 else "the satellites working today")
+        return (f'<section class="x-panel" id="fleet-who"><div class="x-phead"><h2>{heading}</h2></div>'
                 f'<dl class="x-sat-dl fl-dl">{dl}</dl>'
-                f'<div class="x-sat-actions"><a class="x-cta" id="fleet-open-globe" href="{esc(globe)}">See these on the globe</a></div>'
-                '<p class="x-cap">Operators, owner countries and mission: GCAT, for the satellites working today. Orbit and '
+                f'<p class="x-cap">Operators, owner countries and mission: GCAT, for {whose}. Orbit and '
                 'altitude: today\'s element sets from Space-Track (middle altitude of the working satellites).</p></section>')
+
+    def _fleet_by_key_get(self, kind_, name):
+        return next((g for g in self.fleets if g.kind == kind_ and g.name == name), None)
+
+    def globe_link(self, f):
+        """"See these on the globe" at the top of the page, on every tab (owner, 23 Dec 2026: "have a see on globe
+        button in easy reach"); none for an operator, which the tracker cannot filter by."""
+        if f.kind not in TRACKER_FIELD:
+            return ""
+        globe = f"{TRACKER}?{TRACKER_FIELD[f.kind]}={quote(f.name)}"
+        return (f'<div class="x-sat-actions fl-top"><a class="x-cta" id="fleet-open-globe" href="{esc(globe)}">'
+                'See these on the globe</a></div>')
+
+    def what(self, kind_, ident="fleet-what"):
+        d = DEFINITIONS[kind_]
+        return (f'<p class="fl-what" id="{ident}"><b>{KIND_LABEL[kind_]}:</b> {esc(d["text"])} '
+                f'<span class="fl-from">Source: <a id="{ident}-src" href="{esc(d["url"])}">{esc(d["source"])}</a></span></p>')
 
     def over_time(self, f):
         s = f.series
@@ -412,7 +481,7 @@ class FleetStore:
                            f"<td class=fl-n>{n(s['down'][i])}</td></tr>"
                            for i, y in reversed(list(enumerate(f.years))))
             table = (f'<section class="x-panel" id="fleet-table-panel"><div class="x-phead"><h2>The yearly figures</h2>'
-                     f'<a class="x-chip" id="fleet-csv" href="{ROUTE}/{f.slug}.csv" download>Download CSV</a></div>'
+                     f'<a class="x-chip" id="fleet-csv" href="{ROUTE}/{f.slug}.csv" download="sattrack-{f.key}-yearly.csv">Download CSV</a></div>'
                      '<div class="fl-scroll"><table class="fl-table" id="fleet-yearly"><thead><tr><th>Year</th>'
                      '<th class="fl-n">Working at year end</th><th class="fl-n">In orbit, not working</th><th class="fl-n">Entered orbit</th>'
                      '<th class="fl-n">Came down</th>'
@@ -433,6 +502,7 @@ class FleetStore:
         crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
                   f'<a id="fleet-crumb-kind" href="{ROUTE}#pane-fleet-{f.kind}s">{KIND_PLURAL[f.kind]}</a></div>')
         tag = f'<span class="fl-tag">{KIND_LABEL[f.kind]}{" · hosted" if f.hosted else ""}</span>'
+        note = f'<p class="x-cap" id="fleet-operator-note">{esc(OPERATOR_NOTE)}</p>' if f.kind == "operator" else ""
         panes = [("now", self.headline(f) + self.who(f))]
         if f.has_history:
             panes.append(("over", self.over_time(f)))
@@ -441,7 +511,7 @@ class FleetStore:
                        f'{html_}</div>' for k, html_ in panes)
         return (f'<div class="x-frame"><main class="x-page x-sat fl-page" id="page-fleet" data-slug="{esc(f.slug)}">{crumbs}'
                 f'<h1 class="x-ptitle">{esc(f.name)}</h1>{tag}<p class="x-finding" id="fleet-finding">{self.finding(f)}</p>'
-                f'{self.tabs(f)}{body}{self.credits(f)}</main></div>')
+                f'{note}{self.globe_link(f)}{self.tabs(f)}{body}{self.what(f.kind)}{self.credits(f)}</main></div>')
 
     # -------------------------------------------------------------------------------------------- the index
     def index_description(self):
@@ -472,7 +542,7 @@ class FleetStore:
                 f'<th class="fl-wide">{self._trend_label()}</th></tr></thead>')
         rows = []
         for f in sorted(fleets, key=lambda f: (-f.working, f.name.lower())):
-            name = (f'<a id="fleet-link-{f.slug}" href="{ROUTE}/{f.slug}">{esc(f.name)}</a>' if f.kind != "operator" else esc(f.name))
+            name = f'<a id="fleet-link-{f.key}" href="{ROUTE}/{f.slug}">{esc(f.name)}</a>'
             mark = "" if f.has_history else '<sup class="fl-mark" title="Tracker count: satellites with public orbits">†</sup>'
             hosted = ' <span class="fl-none">hosted</span>' if f.hosted else ""
             ch = f.change
@@ -508,15 +578,14 @@ class FleetStore:
                           f'aria-controls="pane-fleet-{k}s" aria-selected="{"true" if i == 0 else "false"}">{KIND_PLURAL[k]}</a>'
                           for i, (k, _) in enumerate(groups)) + "</div></div>")
         notes = {
-            "constellation": "Near-identical satellites run together. Groups from CelesTrak, completed from GCAT.",
-            "system": "Satellites that work together though they are not identical, such as navigation systems. "
-                      "A hosted system is a payload carried on other operators' satellites.",
-            "operator": ("The 30 operators with the most satellites ever, by the operator at launch (GCAT, grouped by "
-                         "organisation). The owner chose to count by today's operator; that needs SatTrack's lifecycle "
-                         "data, and a page per operator comes with it."),
+            "constellation": "Groups from CelesTrak, completed from GCAT.",
+            "system": "Groups from CelesTrak, completed from GCAT. A hosted system is a payload carried on other "
+                      "operators' satellites.",
+            "operator": "The 30 operators with the most satellites ever. " + OPERATOR_NOTE,
         }
         panes = "".join(f'<div class="x-tabpane fl-pane" id="pane-fleet-{k}s" role="tabpanel" aria-labelledby="tab-fleet-{k}s">'
-                        f'<h2 class="fl-h2">{KIND_PLURAL[k]}</h2><p class="x-cap">{notes[k]}</p>{self._table(k, g)}</div>'
+                        f'<h2 class="fl-h2">{KIND_PLURAL[k]}</h2>{self.what(k, f"fleet-what-{k}")}'
+                        f'<p class="x-cap">{esc(notes[k])}</p>{self._table(k, g)}</div>'
                         for k, g in groups)
         foot = ('<p class="x-cap" id="fleet-count-note">Working: GCAT\'s catalogue at the end of '
                 f'{esc(self._last_year())} {esc(self.part)} (satellites working on that date, whether or not their orbits '
@@ -534,7 +603,7 @@ class FleetStore:
 def render_missing(slug):
     return ('<div class="x-frame"><main class="x-page x-sat fl-page" id="page-fleet-missing">'
             '<h1 class="x-ptitle">No fleet at this address</h1>'
-            f'<p class="x-plede">SatTrack has no constellation or satellite system called "{esc(slug)}".</p>'
+            f'<p class="x-plede">SatTrack has no constellation, satellite system or operator at "{esc(slug)}".</p>'
             f'<div class="x-sat-actions"><a class="x-cta" id="fleet-open-index" href="{ROUTE}">All fleets</a></div></main></div>')
 
 
@@ -545,15 +614,17 @@ def fleet_response(store, shell, slug, if_none_match=None):
         return html_response(shell.document("Fleets · SatTrack", render_missing(slug), index=False, script=SCRIPT), status=404)
     if slug == "":
         return html_response(store.index_page(shell), if_none_match)
-    if slug.endswith(".csv"):
-        f = store.get(slug[:-4]) if SLUG.fullmatch(slug[:-4]) else None
-        if f is not None and f.has_history:
-            return html_response(store.csv(f), if_none_match, mimetype="text/csv",
-                                 extra_headers={"Content-Disposition": f'attachment; filename="sattrack-{f.slug}-yearly.csv"'})
-    else:
-        f = store.get(slug) if SLUG.fullmatch(slug) else None
-        if f is not None:
-            return html_response(store.page(f, shell), if_none_match)
+    csv = slug.endswith(".csv")
+    base = slug[:-4] if csv else slug
+    f = store.get(base) if SLUG.fullmatch(base) else None
+    if f is None and SLUG.fullmatch(base) and base in store.aliases:
+        # a group's former name (D-120): the current address, for good, so old links and citations keep working
+        return redirect(f"{ROUTE}/{store.aliases[base].slug}{'.csv' if csv else ''}", code=301)
+    if f is not None and csv and f.has_history:
+        return html_response(store.csv(f), if_none_match, mimetype="text/csv",
+                             extra_headers={"Content-Disposition": f'attachment; filename="sattrack-{f.key}-yearly.csv"'})
+    if f is not None and not csv:
+        return html_response(store.page(f, shell), if_none_match)
     return html_response(shell.document("No such fleet · SatTrack", render_missing(slug), index=False, script=SCRIPT,
                                         current=ROUTE), status=404)
 

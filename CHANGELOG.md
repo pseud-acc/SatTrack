@@ -62,12 +62,18 @@ A new Fleets section, for anyone who needs a constellation's or a satellite syst
 ### Added
 - `/fleets`: every constellation and satellite system with a working satellite, in league tables you can sort by
   name, working satellites, this year's change or those no longer working, with an eleven-year trend line; and the
-  largest operators (counted by the operator at launch). Open it from Fleets > All fleets.
+  largest operators (counted by the operator at launch). Open it from Fleets > All fleets; each fleet in the Fleets
+  menu now opens its page, with "See these on the globe" at the top.
 - A page for each fleet, such as `/fleets/starlink` or `/fleets/gps`, with three tabs. Now: working satellites
   (GCAT's count, with the change since last year beside it), who runs it, its orbit and its first launch. Over time:
   satellites in orbit at each year end, and those that entered orbit or came down, since the first launch. Data: the
   yearly figures as a table and a CSV download, and a citation to copy. Each figure can be copied with its source.
   Fleets that SatTrack's yearly history does not cover yet show today's figures only.
+- A page for each of those operators, such as `/fleets/operator/spacex`, with the same three tabs and the fleets it
+  runs, counted by the operator at launch until SatTrack's data says who runs each satellite today.
+- What a constellation, a satellite system and an operator are, in a sentence each with its published source, on
+  `/fleets` and on each page.
+- If a group is renamed, its old address redirects to the new one.
 - Every Fleets page names its sources: GCAT (CC BY), CelesTrak's constellation groups, and Space-Track for orbits,
   with the caution that public element sets must not be used for collision assessment.
 

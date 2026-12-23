@@ -36,6 +36,8 @@ CONTROLS = {
     r"fleet-cite-working|fleet-copy-cite|fleet-copy-link": "test_the_copy_buttons_copy_the_figure_citation_and_link",
     r"fleet-crumb-.+": "test_the_tabs_show_one_pane_and_follow_the_address",
     r"fleet-src-all": "test_the_tabs_show_one_pane_and_follow_the_address",
+    r"fleet-what(-(constellation|system|operator))?-src": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
+    r"fleet-op-fleet-.+": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
     r"fleet-src-(grouping|definition)": "test_the_tabs_show_one_pane_and_follow_the_address",
 }
 
@@ -231,6 +233,7 @@ OVERFLOW_JS = """() => {
     (f"/fleets/{LONGEST}", ("now", "over", "data")),
     ("/fleets/starlink", ("now", "over", "data")),
     ("/fleets/search-rescue-sarsat", ("now", "data")),
+    ("/fleets/operator/spacex", ("now", "over", "data")),
 ])
 def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
     context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
@@ -266,3 +269,45 @@ def test_the_chart_is_drawn_from_the_series(page, base_url):
     assert page.locator("#fleet-chart svg .fl-add").count() == sum(1 for v in series["add"] if v)
     assert page.errors == []
 
+
+def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url):
+    """Operators (owner, 23 Dec 2026): a row opens its page, with Now, Over time and Data, said to count by the operator
+    at launch, and no globe button (the tracker has no operator filter); its fleets link to their pages. Each kind's
+    definition names its source, a link to the publisher's own page."""
+    page.goto(f"{base_url}/fleets#pane-fleet-operators", wait_until="load")
+    expect(page.locator("#fleet-what-operator")).to_be_visible()
+    assert page.locator("#fleet-what-operator-src").get_attribute("href").startswith("https://")
+    row = page.locator("#fleet-table-operator tbody tr").first.locator("a")
+    href = row.get_attribute("href")
+    assert href.startswith("/fleets/operator/")
+    row.click()
+    page.wait_for_url(f"**{href}")
+    expect(page.locator("#fleet-operator-note")).to_contain_text("operator at launch")
+    expect(page.locator("#fleet-open-globe")).to_have_count(0)
+    page.locator("#tab-fleet-over").click()
+    wait_until(page, "() => !!document.querySelector('#fleet-chart svg')")
+    page.locator("#tab-fleet-now").click()
+    fleets = page.locator("[id^=fleet-op-fleet-]")
+    if fleets.count():
+        target = fleets.first.get_attribute("href")
+        fleets.first.click()
+        page.wait_for_url(f"**{target}")
+        expect(page.locator("#fleet-open-globe")).to_be_visible()   # near the top, on the Now tab and every other
+        page.locator("#tab-fleet-data").click()
+        expect(page.locator("#fleet-open-globe")).to_be_visible()
+    for kind in ("constellation", "system"):
+        page.goto(f"{base_url}/fleets#pane-fleet-{kind}s", wait_until="load")
+        assert page.locator(f"#fleet-what-{kind}-src").get_attribute("href").startswith("https://")
+    assert page.errors == []
+
+
+def test_all_fleets_in_the_fleets_menu_opens_the_section(page, base_url):
+    """Fleets > "All fleets" from a Dash page opens /fleets, a full page load (the server writes it)."""
+    page.goto(base_url + "/sources", wait_until="domcontentloaded")
+    expect(page.locator("#page-sources")).to_be_visible(timeout=TIMEOUT)
+    page.wait_for_load_state("networkidle")   # nothing of the page's own still loading when it is left
+    page.locator("#nav-fleets").click()
+    page.locator("#nav-fleets-all").click()
+    page.wait_for_url("**/fleets")
+    expect(page.locator("#page-fleets h1")).to_have_text("Fleets")
+    assert page.errors == []
