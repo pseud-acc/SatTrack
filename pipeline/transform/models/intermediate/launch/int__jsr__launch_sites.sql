@@ -1,11 +1,16 @@
 -- One row per GCAT launch site, with both country fields (decided 2026-10-25), and the dim__country key of the location country:
 --   site_state            = the responsible state (GCAT StateCode), named from GCAT's country-like orgs;
 --   site_location_country = where the site physically is: country of the nearest pinned GeoNames city to the
---                           GCAT coordinates. Astronomical-polity states (e.g. LUNA) give that body; GCAT type LC
---                           (launch cruise) or a site > 150 km from any city whose name says ocean/sea gives 'At sea'.
---   site_location_country_sk = the country_sk (int__pycountry__geo_countries) of the nearest city's ISO alpha-2 code, a
---                           current country before a former one; NULL unless the location country comes from the nearest city.
-with cte_stg__jsr__sites as (
+--                           GCAT coordinates. Astronomical-polity states (e.g. LUNA) give that body. A sea site (GCAT
+--                           type LC, launch cruise, or > 150 km from any city whose name says ocean/sea) takes the
+--                           country of the state responsible for its operator (GCAT sites Parent -> orgs StateCode,
+--                           else the site's StateCode; int__jsr__launch_site_states), else 'Unknown' (D-113, replacing
+--                           'At sea'); site_location_method still tells sea sites apart.
+--   Every country is named and keyed the same way: a current ISO 3166-1 alpha-2 code by its current pycountry name and
+--   a current country's key before a former one's; a former ISO 3166-3 country (alpha-4, e.g. SUHH) by GCAT's matched
+--   name ('USSR') and the former country's key. So GCAT's 'USA' and the nearest city's 'United States' are one country.
+--   site_location_country_sk = that country's country_sk (int__pycountry__geo_countries); NULL off Earth or unresolved.
+with cte_int__jsr__launch_site_states as (
     select
         site_code
         , site_ucode
@@ -20,8 +25,12 @@ with cte_stg__jsr__sites as (
         , site_operator_code
         , site_start_date_raw
         , site_stop_date_raw
+        , site_state
+        , flag_site_state_astronomical_polity
+        , site_operator_country_iso_code
+        , site_operator_country_matched_name
         , _source_updated_at
-    from {{ ref('stg__jsr__sites') }}
+    from {{ ref('int__jsr__launch_site_states') }}
 )
 
 , cte_stg__geonames__cities as (
@@ -47,16 +56,9 @@ with cte_stg__jsr__sites as (
     select
         country_sk
         , iso_alpha2
+        , iso_alpha4
         , flag_historic
     from {{ ref('int__pycountry__geo_countries') }}
-)
-
-, cte_int__jsr__org_organisations as (
-    select
-        org_code
-        , org_display_name
-        , org_type
-    from {{ ref('int__jsr__org_organisations') }}
 )
 
 , cte_site_nearest_city as ( -- nearest pinned GeoNames city to each site with coordinates
@@ -65,7 +67,7 @@ with cte_stg__jsr__sites as (
         , c.iso_alpha2
         , c.city_name
         , {{ helper__calculate_haversine_km('s.site_latitude', 's.site_longitude', 'c.latitude', 'c.longitude') }} as km
-    from cte_stg__jsr__sites as s
+    from cte_int__jsr__launch_site_states as s
     cross join cte_stg__geonames__cities as c
     where s.site_latitude is not null and s.site_longitude is not null
     qualify row_number() over (partition by s.site_code order by km, c.geonameid) = 1
@@ -87,23 +89,42 @@ with cte_stg__jsr__sites as (
     qualify row_number() over (partition by iso_alpha2 order by flag_historic, country_sk) = 1
 )
 
+, cte_former_country_key_by_alpha4 as ( -- one country key per former country (ISO 3166-3 alpha-4), e.g. SUHH -> SUN-H
+    select
+        iso_alpha4
+        , iso_alpha2
+        , country_sk
+    from cte_int__pycountry__geo_countries
+    where flag_historic = 1 and iso_alpha4 is not null
+    qualify row_number() over (partition by iso_alpha4 order by country_sk) = 1
+)
+
 , cte_sites_located as ( -- each site with its responsible state and how its location country is decided
     select
         s.*
         , n.iso_alpha2 as nearest_iso_alpha2
         , n.city_name as nearest_city
         , n.km as nearest_km
-        , st.org_display_name as site_state
         , case
-            when coalesce(st.org_type, '') like '%AP%' then 'astronomical_polity'
+            when s.flag_site_state_astronomical_polity = 1 then 'astronomical_polity'
             when s.site_type = 'LC' then 'launch_cruise'
             when n.km > 150 and (s.site_name ilike '%ocean%' or s.site_name ilike '%sea%') then 'at_sea'
             when n.iso_alpha2 is not null then 'nearest_city'
             else 'no_coordinates'
         end as site_location_method
-    from cte_stg__jsr__sites as s
+    from cte_int__jsr__launch_site_states as s
     left join cte_site_nearest_city as n using (site_code)
-    left join cte_int__jsr__org_organisations as st on st.org_code = s.site_state_code
+)
+
+, cte_sites_location_code as ( -- the ISO code the location country is named from: the nearest city's on land, the
+    -- operator's state's at sea (D-113), none off Earth or without coordinates
+    select
+        c.*
+        , case
+            when c.site_location_method = 'nearest_city' then c.nearest_iso_alpha2
+            when c.site_location_method in ('launch_cruise', 'at_sea') then c.site_operator_country_iso_code
+        end as location_iso_code
+    from cte_sites_located as c
 )
 
 , cte_final as (
@@ -122,12 +143,15 @@ with cte_stg__jsr__sites as (
         , c.site_state
         , case c.site_location_method
             when 'astronomical_polity' then c.site_state
-            when 'launch_cruise' then 'At sea'
-            when 'at_sea' then 'At sea'
+            when 'launch_cruise' then coalesce(iso.country_name, c.site_operator_country_matched_name, 'Unknown')
+            when 'at_sea' then coalesce(iso.country_name, c.site_operator_country_matched_name, 'Unknown')
             else iso.country_name
         end as site_location_country
-        , case when c.site_location_method = 'nearest_city' then c.nearest_iso_alpha2 end as site_location_iso_alpha2
-        , case when c.site_location_method = 'nearest_city' then ck.country_sk end as site_location_country_sk
+        , case
+            when c.site_location_method = 'nearest_city' then c.nearest_iso_alpha2
+            else coalesce(ck.iso_alpha2, fk.iso_alpha2)
+        end as site_location_iso_alpha2
+        , coalesce(ck.country_sk, fk.country_sk) as site_location_country_sk
         , c.site_location_method
         , c.nearest_city
         , round(c.nearest_km, 1) as nearest_city_km
@@ -135,9 +159,10 @@ with cte_stg__jsr__sites as (
         , cast(c.site_stop_date_raw is null or c.site_stop_date_raw = '*' as integer) as flag_site_active
         , c._source_updated_at
         , {{ helper__audit_fields() }}
-    from cte_sites_located as c
-    left join cte_current_country_names as iso on iso.iso_alpha2 = c.nearest_iso_alpha2
-    left join cte_country_key_by_alpha2 as ck on ck.iso_alpha2 = c.nearest_iso_alpha2
+    from cte_sites_location_code as c
+    left join cte_current_country_names as iso on iso.iso_alpha2 = c.location_iso_code
+    left join cte_country_key_by_alpha2 as ck on ck.iso_alpha2 = c.location_iso_code
+    left join cte_former_country_key_by_alpha4 as fk on fk.iso_alpha4 = c.location_iso_code
 )
 
 select * from cte_final

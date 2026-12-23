@@ -2651,6 +2651,44 @@ sitemap.
 **Evidence.** 22 Dec 2026: `tests/app/test_events_entry.py`, `tests/e2e/test_events_entry.py` (equal tiles on a laptop,
 text inside tiles and buttons at 1280 to 360 px, every link answers).
 
+## D-113 Sea launch sites take the country of their operator's state
+**Status:** Accepted, 2026-12-22 (owner: "Launches - go with B", 22 Dec 2026).
+**Component:** the launch-site country rule (`int__jsr__launch_site_states`, `int__jsr__launch_sites`; #225), and through it
+`dim__launch_site`, `fct__satellite_master` and the app's launch-site country.
+Record: [D-113](decisions/D-113-sea-launch-site-country.md).
+
+**Context.** The 2026-10-25 rule (dbt migration plan §15.1, not logged here before) names a launch site's country
+from the nearest GeoNames city, and "At sea" for GCAT launch cruises and remote ocean or sea sites. That put Sea
+Launch (36 orbital launches) and the East China Sea zone (2) under "At sea", while Huang Hai (20), 148.8 km from
+Qingdao, counted as China. GCAT's site `StateCode` gives Kiribati for Sea Launch's Kiritimati area.
+
+**Decision.** A sea site (`site_location_method` `launch_cruise` or `at_sea`) takes the country of the state
+responsible for its operator: GCAT sites `Parent`, then that org's `StateCode`. If that doesn't resolve, it takes the
+site's own `StateCode`; if neither resolves, "Unknown". The state resolves to a country through
+`int__xsrc__geo_state_country`. The country is then named and keyed like a land site's: the current pycountry name
+for an ISO 3166-1 code, or the matched name and former-country key for an ISO 3166-3 one. So GCAT "USA" and the
+nearest city's "United States" are one country. Land sites, `site_location_method` and `site_state` are unchanged.
+This supersedes only the "At sea" part of the 2026-10-25 rule.
+
+**Rejected.** A: the site's own `StateCode` (Sea Launch would become Kiribati). C: each launch's agency state (changes
+the column's grain; possible later as a separate field). D: keeping "At sea" and moving Huang Hai into it (no rule
+from source data catches it).
+
+**Consequences.** New model `int__jsr__launch_site_states`, needed for the bouncer's LIN-06 and LIN-07 rules. Tests
+fail if "At sea" returns, if a sea site has no country, or if one country key carries two names. 23 suborbital Soviet
+AANII cruises read "Russian Federation", because GCAT keeps AANII as one RU phase. Sample app data was edited to
+match.
+
+**Evidence.** In the local 14 Dec 2026 build (no pipeline run), orbital launches by launch-site country:
+
+| Site | Before | After |
+|---|---|---|
+| KLA (Sea Launch) | At sea: 36 | United States: 36 |
+| ECS (East China Sea) | At sea: 2 | China: 2 |
+| Country totals | United States 2,305; China 805 | United States 2,341; China 807 |
+
+The 482 land sites are unchanged.
+
 ## D-114 Missions and operators on one page: a labelled grid of operators by kind against missions
 **Status:** Accepted, 2026-12-22 (owner's pick "B2" in the Missions and operators mock round 3). Replaces D-109's
 Missions and Operators Now designs; the rest of D-109 stands. **Component:** `app/core/explore_render.py` (the Missions
