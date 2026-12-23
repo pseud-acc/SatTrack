@@ -1,6 +1,6 @@
 # D-027 A measured performance budget for the viewer
 
-**Status:** Accepted · **Date:** 2026-11-22 (provisional), accepted 2026-11-23 after the real-phone run · **PRs:** #68
+**Status:** Accepted; how CI measures the main-thread budget superseded by [D-110](D-110-frame-budget-median-of-120-frames.md) (22 Dec 2026: median of at least 120 frames, slowest frame reported; the 5 ms limit stands) · **Date:** 2026-11-22 (provisional), accepted 2026-11-23 after the real-phone run · **PRs:** #68
 **Component:** the viewer; its tests and release checks · **Tier:** full
 
 ## Context

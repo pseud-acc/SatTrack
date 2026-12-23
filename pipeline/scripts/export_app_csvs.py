@@ -105,6 +105,12 @@ HISTORY_ATTRIBUTION = [
     "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
     "Constellation groups: CelesTrak (Dr T.S. Kelso)",
 ]
+# history_summary also says which working payloads have a public orbit: whether Space-Track's GP feed carries them
+# (fct__satellite_master). No Space-Track field (no element set), so still no caution, but Space-Track is credited.
+HISTORY_SUMMARY_ATTRIBUTION = [
+    *HISTORY_ATTRIBUTION,
+    "Public orbits: USSPACECOM via Space-Track.org",
+]
 
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
@@ -124,10 +130,12 @@ DATASETS = {
     "groupings": {"schema": 1, "key": ["grouping_kind", "grouping_name"], "min_records": 10,
                   "attribution": GROUPINGS_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
     # Whole-history counts (D-086, home page History card): one record per broad type and end state, keyed by the four
-    # fields together, from the lifecycle mart (enrichment unit). Optional: a missing mart or a failed check leaves
-    # only this dataset out. About 20 records: fewer than 8 (the four types, each in and out of orbit) means a break.
+    # fields together, from the lifecycle mart (enrichment unit), with the working payloads in Earth orbit split by
+    # whether the master mart (the GP feed) has them, i.e. a public orbit. Optional: a missing mart or a failed check
+    # leaves only this dataset out. About 20 records: fewer than 8 (the four types, each in and out of orbit) means a
+    # break.
     "history_summary": {"schema": 1, "key": ["sat_type_class", "orbit_end_kind", "flag_earth_orbit", "flag_attached"],
-                        "min_records": 8, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
+                        "min_records": 8, "attribution": HISTORY_SUMMARY_ATTRIBUTION, "caution": None, "run": "details",
                         "optional": True},
     # Yearly counts since 1957 (D-086, the History pages' Over time tabs): objects in orbit at each year end (payloads
     # split working / inactive by GCAT's end of operations), objects that entered orbit and came down each year, each by

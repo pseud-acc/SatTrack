@@ -272,7 +272,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The Re-entries view (D-075) reads the three re-entry datasets, each optional (D-064)
     reentry = {name: _detail_records(datasets.get(name), name)
                for name in ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")}
-    explore_html = draw_explore(objects_doc["records"], detail_records, reentry)
+    # The Explore landing (D-109) reads the two history datasets, each optional (#208, #209): counted once, here
+    history = {name: _dataset_doc(datasets.get(name), name) for name in ("history_yearly", "history_summary")}
+    explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history)
+    del history
     # Events > Close passes (design round 19; PROVISIONAL dataset, pipeline/scripts/screen_close_passes.py): drawn only
     # when the close_passes dataset is published with passes in it; the browser reads the passes from /data/close_passes.json
     from app.core import close_passes
@@ -337,9 +340,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
     fleets = build_fleets(objects_doc["records"], split_hosted=True)
     from app.core.fleet_menu import build_stations
     fleet_stations = build_stations(objects_doc["records"])
-    from app.core.home_now import tiles   # the home page's picture tiles (D-103)
-    purpose_options = sorted(set(sum([a.split("/") for a in df.Purpose.unique()], [])))   # as the panel offers them
-    home_tiles = tiles(objects_doc["records"], fleets, fleet_stations, purpose_options)
+    from app.core.home_now import home_figures   # the home page's Now card (owner's pick W1, 20 Dec 2026)
+    home_figs = home_figures(objects_doc["records"])
+    from app.core.home_now import lifecycle_figures   # the History card: the history_summary dataset (D-086), optional
+    lifecycle_figs = lifecycle_figures(_detail_records(datasets.get("history_summary"), "history_summary"))
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
@@ -365,9 +369,15 @@ def initialise_app_data(raw=None, source=None, origin=None):
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['close_pass_summary'] = close_summary   # app/core/home_now.py (None: not published)
     app_data['data']['orbit_change_summary'] = orbit_summary   # app/core/home_now.py (None: off or not published)
-    app_data['data']['home_tiles'] = home_tiles   # app/core/home_now.py tiles
+    app_data['data']['home_figures'] = home_figs   # app/core/home_now.py home_figures
+    app_data['data']['lifecycle_figures'] = lifecycle_figs   # None until the history_summary dataset is published
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['reentry_history_figures'] = history_figures
+    # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
+    # numbers adds them up; only while that page is drawn
+    from app.core.events_entry import reentry_totals
+    app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"))
+                                          if "reentries" in explore_html else None)
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
@@ -380,10 +390,12 @@ def initialise_app_data(raw=None, source=None, origin=None):
 
     return app_data
 
-def draw_explore(objects, details, reentry=None):
+def draw_explore(objects, details, reentry=None, history=None):
     """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn.
     reentry: {dataset name: records or None} for the Re-entries view (D-075); without reentry_summary there is no
-    such view, and a fault in it leaves the other views drawn."""
+    such view, and a fault in it leaves the other views drawn. history: {dataset name: document or None} for the
+    landing page's lifecycle (D-109; app/core/explore_landing.py); without them, or if they cannot be counted, the
+    landing keeps what the tracked catalogue gives."""
     agg = build_explore(objects, details)
     if not agg:
         return {}
@@ -395,6 +407,13 @@ def draw_explore(objects, details, reentry=None):
     except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
         print(f" - Re-entries view not drawn ({type(error).__name__}: {error})")
         agg["reentries"] = None
+    from app.core import explore_landing
+    try:
+        h = history or {}
+        agg["history"] = explore_landing.figures(h.get("history_yearly"), h.get("history_summary"))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
+        print(f" - Explore landing without the history ({type(error).__name__}: {error})")
+        agg["history"] = None
     world = json.loads((Path(__file__).parent / "data" / "world_110m.json").read_text(encoding="utf-8"))
     try:
         return with_questions(agg, render_explore(agg, world))

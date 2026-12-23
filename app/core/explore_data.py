@@ -96,6 +96,7 @@ def build_explore(objects: list[dict], details: list[dict] | None) -> dict | Non
 
     lo, hi, nb = 150.0, 60000.0, 64   # working satellites by mean altitude, in 64 bins on a log axis
     bins, skipped = [0] * nb, 0
+    in_bin = defaultdict(Counter)   # constellations of the working satellites in each bin (the busiest bin's is named)
     for r in objects:
         if kind(r) != "w":
             continue
@@ -107,8 +108,14 @@ def build_explore(objects: list[dict], details: list[dict] | None) -> dict | Non
         if not lo <= a < hi:
             skipped += 1
             continue
-        bins[int(math.log(a / lo) / math.log(hi / lo) * nb)] += 1
-    agg["alt"] = {"lo": lo, "hi": hi, "bins": bins, "skipped": skipped}
+        b = int(math.log(a / lo) / math.log(hi / lo) * nb)
+        bins[b] += 1
+        if r["satellite_constellation_name"]:
+            in_bin[b][r["satellite_constellation_name"]] += 1
+    peak = bins.index(max(bins))
+    top = sorted(in_bin[peak].items(), key=lambda kv: (-kv[1], kv[0]))[:1]
+    agg["alt"] = {"lo": lo, "hi": hi, "bins": bins, "skipped": skipped,
+                  "peak_constellation": {"name": top[0][0], "n": top[0][1]} if top and max(bins) else None}
 
     info = {}
     for cname in {r["satellite_constellation_name"] for r in objects if r["satellite_constellation_name"]}:

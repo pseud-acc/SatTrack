@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.14.0] - 2026-12-22
+## [2.19.0] - 2026-12-23
 
 Launches, Missions, Constellations, Satellite systems and Re-entries in numbers are tidied to the new Explore style
 (D-109): each panel's title states what it shows, figures are not repeated, and the method sits under "How this is
@@ -81,7 +81,70 @@ counted".
   the share still in orbit is the decade chart's title); captions are one line, with the method under "How this is
   counted".
 
-## [2.12.0] - 2026-12-22
+## [2.15.1] - 2026-12-22
+
+On a phone, the Explore cards for satellite systems and constellations no longer cut off their text.
+
+### Fixed
+
+- Satellite systems: on a narrow phone the orbit lines ran past the card's edge ("6 geosynchronou"), and so could a
+  long owner's name. An orbit line now wraps between its words when it can't fit on one line, its coloured dot beside
+  the first line; below a 386px-wide page the picture becomes a band across the top of the card and the facts take
+  the card's full width; between 701px and 820px two cards share a row instead of three. A hyphenated name such as
+  Sentinel-3 is never broken at its hyphen. Laptop widths look as before.
+- Constellations: at 340px wide and below the smaller cards are one to a row, the picture beside the text, so a long
+  operator's name can't run past a card's edge.
+
+## [2.15.0] - 2026-12-22
+
+Explore > Countries and Explore > Orbits are cleaned up as the owner chose on 22 Dec 2026 (D-109): every panel's title
+now states its finding, worked out from the latest data, with the longer explanations folded under "How this is
+counted".
+
+### Added
+
+- Countries: four small world maps, one per kind of object (working satellites, inactive satellites, rocket bodies,
+  debris), each shaded in its kind's colour on a log scale, with the kind's total above and its three largest owners
+  below. Point at a country for its figure. Owners with no country (the USSR, ESA, Intelsat and others) are listed
+  once under the maps.
+- Countries: "Show all" under "What each owner has in orbit" opens the rest of the owners.
+- Orbits: "All tracked objects by orbit" shows one bar per kind in each band, all on one scale, with the figures on
+  the bars; select a band to see its objects on the globe.
+
+### Changed
+
+- Countries: "What each owner has in orbit" has its legend in the panel's head, hover figures on every row, and every
+  kind an owner has shows at least one square.
+- Orbits: the to-scale drawing keeps its colours; each band's number of working satellites is now in its band's colour,
+  and the labels on the right keep clear of the geostationary arc. Its text is larger on phones.
+- Orbits: the altitude chart has even ticks, a fainter grid and four notes (Starlink shells, OneWeb, Navigation,
+  Geostationary); its title names the busiest altitude.
+
+### Removed
+
+- Countries: the single map shaded by working satellites, the boxed owner tiles and the area chart of owners.
+
+## [2.14.0] - 2026-12-22
+
+The Explore page now tells the story of everything put in orbit since Sputnik 1 in 1957 and what became of it,
+in place of the nine summary tiles (D-109, History mock round 3).
+
+### Changed
+
+- Explore (`/explore`) is the lifecycle page: a title and one finding counted from the data; a chart of the objects
+  in orbit at the end of each year since 1957 by kind (working and inactive satellites, rocket stages, debris) above a
+  ground line, and everything that has come down so far below it, from the real yearly figures. Point at or tap a year,
+  or select the chart and use the arrow keys, for a card with that year's figures and a note on key years (Sputnik 1,
+  the first person in orbit, the Moon landing, the first GPS satellite, the end of the USSR, the ISS, the 2007
+  anti-satellite test, the 2009 collision, the first Starlink batch, and the year with the most launches, found from
+  the data).
+- Four stage counts with line icons: put in orbit since 1957, working now, left in orbit, came back down.
+- The views are grouped by stage (going up, at work, left in orbit, came down), each a row with its icon and one fact
+  comparing since 1957 with now, e.g. "Communications is 65% of all satellites ever launched and 79% of those up now".
+- Reads the `history_yearly` and `history_summary` datasets (#208, #209). Without them the page keeps the tracked
+  catalogue's counts and leaves out what it cannot count.
+
+## [2.13.0] - 2026-12-22
 
 Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
 working satellites"), and a tab row ready for the Over time views (D-109). Space junk and Operators are rebuilt.
@@ -105,6 +168,52 @@ working satellites"), and a tab row ready for the Over time views (D-109). Space
   working satellites (one dot per 10, a block for each of the nine largest operators and one for the rest, coloured by
   kind of operator, figures on hover), then the twelve largest. The area chart and the separate kind-of-operator
   tiles are gone, as they repeated the same figures.
+
+## [2.12.0] - 2026-12-22
+
+Under the front page's globe, three cards now tell the story in numbers: History, Now and Next. Events has its own
+page, at /events, with one card for each kind of event, and the front page's ways into Events open it.
+
+### Added
+
+- "The story in numbers": three picture cards in story order. History (slate) gives every object catalogued since
+  1957 and how many have come back down, from GCAT's whole catalogue. Now (green) gives the objects in orbit today,
+  the working satellites, the debris and Starlink's share. Next (amber) gives the objects forecast to come down soon,
+  a countdown to the next one due ("in 40 min", with its time in UTC and the object underneath), how many are due in
+  the next 24 hours, the closest pass still to come and how many pairs pass close. Each card has one big figure, one
+  sentence, up to three small figures as full-width rows that link to their pages, and one button. Every figure is
+  worked out from the data; anything the data can't give is left out rather than typed in. The heading names the
+  sources the cards draw on.
+- Side by side, the cards are all the same size and each kind of content (picture, big figure, sentence, rows,
+  button) has a set height, so the parts line up across the cards. Stacked on a phone, each card fits its content,
+  with no empty space above its button. The cards sit side by side from 1000 px wide and
+  stack below that. Text keeps well clear of the rows' edges at every width, and an object's name is never broken
+  or cut, even the longest names Space-Track gives.
+- The Events page (/events): one card each for Re-entries (amber), Close passes (red) and, once its pages are switched
+  on, Orbit changes (green), in the front page's card style. Re-entries gives the objects forecast to come down soon,
+  the next one due, every object that has come back down since 1957 and how many came down last year. Close passes
+  gives the pairs still to pass within the cut-off in SatTrack's latest screen, the closest of them, the screened
+  window and the cut-off. Orbit changes gives this week's orbit changes and the satellites that moved, with links to
+  its two tabs. Every figure is worked out from the data; a card whose page or data is missing is left out, and with
+  none the page says so. Its small figures are full-width rows, and the cards have the front page's set
+  heights side by side, so they are one height and their parts line up; stacked, each fits its content.
+- The Events menu starts with "All events", which opens the page; the page is in the sitemap.
+
+### Changed
+
+- The front page's opening section is shorter, so the cards start straight under it; on a phone the globe sits on
+  top, smaller, with the text below. Its words, search box, buttons and "Jump to" links are unchanged; "Jump to" is
+  now in sentence case.
+- Buttons keep their text well clear of their edges at every width; on narrow phones the two front-page buttons
+  stack, each the full width.
+- The front page's Next card button now reads "See all events" and opens the Events page. Its big figure and small
+  figures still open the pages they count.
+- The front page's "See today's events" button now opens the Events page (/events) rather than one kind of event.
+
+### Removed
+
+- The "Right now" cards, the "Explore by kind" picture tiles, "Four ways in" and the two audience bands. The cards
+  above and the top bar's menus lead to the same pages.
 
 ## [2.11.4] - 2026-12-20
 
@@ -612,6 +721,10 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-22: Decision record D-110 (Accepted: owner approved): the viewer's CI frame budget is judged on the median main-thread time over at least 120 drawn frames (was the mean of about 38), the 5 ms limit kept, the slowest frame reported; implemented in `test_budget_full_catalogue` (#220)
+- 2026-12-22: E2E tests no longer fail on requests the browser cancelled because the page moved on (an image or globe tile still loading when a test navigates); one shared recorder in `tests/e2e/conftest.py`, tests for it, and seven tests that dropped every failed-request line now assert none (#219)
+- 2026-12-22: Decision record D-111 (Accepted, owner 22 Dec 2026, route B with a 48-hour catch-up and a light Predicted / Re-screened indicator): close-pass history: every run's predictions kept and labelled with their element-set pull time, and the previous day re-screened once per moment, one slice per run 18 hours behind, with newer element sets already held (no new Space-Track request), paired with the last prediction within 600 s; day files on demand plus an index dataset; a record only, nothing built (#223)
+- 2026-12-22: history_summary app dataset counts the working satellites in Earth orbit with and without a public Space-Track orbit, for all owners and per owner at launch, so the Explore landing can say why GCAT's "working now" is larger than the tracker's (#216)
 - 2026-12-22: Decision record D-109 (Accepted: owner's picks, 21 and 22 Dec 2026): Explore pages get Now and Over time tabs and a Data button; Now keeps today's pictures with a common clean-up (Countries as four small maps, Operators as a dot field, Orbits' all-objects card as grouped bars); the landing becomes the lifecycle page; a record only, the build follows in separate PRs (#210)
 - 2026-12-21: history_yearly app dataset (yearly counts since 1957 for the History Over time tabs: working and inactive satellites, owner and orbit class for every object, satellite systems, ownership class, top operators); lifecycle mart gains GCAT separation date, mission group, orbit class, ownership class and satellite system, so debris is dated from its break-up (#209)
 - 2026-12-20: New optional app dataset `history_summary` (D-086, for the home page's History card): whole-history counts from the lifecycle mart by broad type and how each object's time in orbit ended, with launch date range and CelesTrak constellation counts; export step, contract `app/contracts/history_summary.schema.json`, docs, tests and a sample in `tests/app_data/`; no page reads it yet (#208)

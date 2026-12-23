@@ -90,9 +90,10 @@
 .st-home.st-fp { max-width: none; padding-inline: 0; gap: var(--st-8); padding-block: 0 var(--st-8); }
 .st-fp > * { width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; }
 .st-fp > .st-fp-hero { width: 100%; }
-.st-fp-hero { position: relative; display: grid; align-items: center; min-height: min(calc(100svh - 56px), 820px); isolation: isolate; }
+/* 540 px tall, so the story starts straight under it (owner's final mock, 22 Dec 2026) */
+.st-fp-hero { position: relative; display: grid; align-items: center; min-height: 540px; isolation: isolate; }
 .st-fp-copy { position: relative; z-index: 2; display: grid; justify-items: start; align-content: center; gap: var(--st-4); min-width: 0;
-  width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; padding-block: var(--st-8);
+  width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; padding-block: 36px;
   pointer-events: none; }   /* clicks between the text's own controls reach the globe (a link to the tracker) */
 .st-fp-copy > * { pointer-events: auto; max-width: min(100%, 480px); }
 .st-fp #home-title { margin: 0; font-size: clamp(30px, 4vw, 44px); font-weight: 600; line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; max-width: 18ch; }
@@ -104,13 +105,15 @@
 .st-fp-promise-link:hover { color: var(--st-fg); }
 /* the two buttons fill the search box's width exactly (owner, 19 Dec 2026) */
 .st-fp-actions { display: flex; flex-wrap: wrap; gap: var(--st-3); width: min(100%, 440px); }
-.st-fp-actions .btn { flex: 1 1 auto; }
+/* comfortable padding at every width (owner, 22 Dec 2026: text never close to the border); stacked under 420 px */
+.st-fp-actions .btn { flex: 1 1 auto; padding: 12px 20px; line-height: 1.25; }
+@media (max-width: 420px) { .st-fp-actions { flex-direction: column; } .st-fp-actions .btn { width: 100%; } }
 .st-fp-ghost { border-color: var(--st-control); color: var(--st-fg); }
 .st-fp-ghost:hover { background: var(--st-hover); border-color: var(--st-accent-hi); color: var(--st-fg); }
 /* "Jump to": a small label over a hairline, then icon and name for each, close together (owner's pick Q3, 18 Dec
    2026: a labelled row, not loose pills; tighter than the mock) */
 .st-fp-quick { margin-top: var(--st-1); }
-.st-fp-qlab { margin: 0 0 6px; color: var(--st-muted); font-size: var(--st-fs-xs); letter-spacing: 0.08em; text-transform: uppercase; }
+.st-fp-qlab { margin: 0 0 6px; color: var(--st-muted); font-size: 13px; }   /* sentence case, like the rest of the site */
 .st-fp-qrow { display: flex; flex-wrap: wrap; column-gap: var(--st-4); row-gap: 2px; border-top: 1px solid var(--st-line); padding-top: 4px; }
 .st-fp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--st-fg); font-size: var(--st-fs-sm); text-decoration: none; }
 .st-fp-chip:hover { color: var(--st-accent-hi); }
@@ -144,83 +147,144 @@
 /* sections */
 .st-fp-section { display: grid; gap: var(--st-3); border-top: 1px solid var(--st-line); padding-top: var(--st-6); }
 .st-fp-h2 { margin: 0; font-size: var(--st-fs-lg); font-weight: 600; }
-.st-fp-secsub { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); display: flex; flex-wrap: wrap; gap: var(--st-1) var(--st-4); align-items: center; }
-.st-fp-legend { display: inline-flex; flex-wrap: wrap; gap: var(--st-3); align-items: center; }
-.st-fp-key::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: currentColor; vertical-align: -1px; }
-.st-fp-key { color: var(--st-muted); }
-.st-fp-key-sat::before { background: var(--st-payload); }
-.st-fp-key-rocket::before { background: var(--st-rocket); }
-.st-fp-key-debris::before { background: var(--st-debris); }
 
-/* "Right now": the cards share rows (subgrid) so the link, the divider and "Source and method" line up across cards */
-.st-fp-now { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--st-4); }
-.st-fp-card { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: var(--st-3); align-content: start;
-  padding: var(--st-4); background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r); }
-.st-fp-ctop { display: flex; gap: var(--st-4); align-items: center; }
-.st-fp-kicker { font-size: var(--st-fs-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-muted); }
-.st-fp-big { font-size: 34px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.st-fp-headline { font-weight: 600; }
-.st-fp-sub { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: var(--st-lh); }
-.st-fp-go { justify-self: start; align-self: start; color: var(--st-accent-hi); font-weight: 600; text-decoration: none; }
-.st-fp-go:hover { color: var(--st-fg); text-decoration: underline; }
-.st-fp-depth { align-self: start; border-top: 1px solid var(--st-line); padding-top: var(--st-3); font-size: var(--st-fs-sm); color: var(--st-muted); }
-.st-fp-depth summary { cursor: pointer; color: var(--st-fg); }
-.st-fp-depth p { margin: var(--st-2) 0 0; line-height: var(--st-lh); }
 
-/* the cards' small pictures: drawn with CSS in the tokens (no charts) */
-.st-fp-pic { position: relative; flex: none; width: 64px; height: 64px; }
-.st-fp-p-earth { position: absolute; left: 14px; top: 14px; width: 36px; height: 36px; border-radius: 50%; background: var(--st-globe-base); border: 1px solid var(--st-glow-line); }
-.st-fp-pic-reentry .st-fp-p-arc { position: absolute; left: 2px; top: 2px; width: 60px; height: 60px; border-radius: 50%; border: 2px dashed var(--st-warn); border-color: var(--st-warn) var(--st-warn) transparent transparent; transform: rotate(-20deg); }
-.st-fp-pic-reentry .st-fp-p-dot { position: absolute; right: 9px; top: 33px; width: 8px; height: 8px; border-radius: 50%; background: var(--st-warn); }
-.st-fp-pic-pass .st-fp-p-a, .st-fp-pic-pass .st-fp-p-b { position: absolute; left: 2px; top: 31px; width: 60px; height: 2px; border-radius: 1px; }
-.st-fp-pic-pass .st-fp-p-a { background: var(--st-payload); transform: rotate(28deg); }
-.st-fp-pic-pass .st-fp-p-b { background: var(--st-debris); transform: rotate(-22deg); }
-.st-fp-pic-trail .st-fp-p-trail { position: absolute; left: 10px; top: 13px; width: 44px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--st-payload)); transform: rotate(-24deg); transform-origin: right center; }
-.st-fp-pic-trail .st-fp-p-head { position: absolute; left: 50px; top: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--st-payload); }
-
-/* "Four ways in": the menu's doors */
-.st-fp-doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--st-3); }
-.st-fp-door { display: grid; grid-template-columns: auto 1fr; align-content: start; column-gap: var(--st-3); row-gap: var(--st-1); align-items: start; padding: var(--st-4);
-  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r); color: var(--st-fg); text-decoration: none; }
-.st-fp-door:hover { border-color: var(--st-accent-hi); background: var(--st-hover); color: var(--st-fg); }
-.st-fp-door strong { align-self: center; line-height: 22px; }
-.st-fp-door > span:last-child { grid-column: 2; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: var(--st-lh); }
-.st-fp-ic { grid-row: 1; width: 22px; height: 22px; background: var(--st-accent-hi); -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
-.st-fp-ic-track { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cellipse cx='12' cy='12' rx='11' ry='4' transform='rotate(-25 12 12)'/%3E%3C/svg%3E"); }
-.st-fp-ic-events { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 18L21 6M3 7l18 10'/%3E%3C/svg%3E"); }
-.st-fp-ic-explore { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E"); }
-.st-fp-ic-tools { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 20h18M5 20a7 7 0 0 1 14 0M12 4v3M4.5 8.5l2 2M19.5 8.5l-2 2'/%3E%3C/svg%3E"); }
-
-/* audiences and credits */
-.st-fp-auds { grid-template-columns: 1fr 1fr; gap: var(--st-4); }
-.st-fp-aud { display: grid; gap: var(--st-1); }
-.st-fp-aud p { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: var(--st-lh); }
+/* credits */
 .st-fp-credits { border-top: 1px solid var(--st-line); padding-top: var(--st-4); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: var(--st-lh); }
 .st-fp-credits p { margin: 0 0 var(--st-1); }
+
+/* tablets and small laptops: the Earth further right, so it stays clear of the hero's text column */
+@media (min-width: 761px) and (max-width: 1100px) { .st-fp-globe { --st-fp-earth-x: 0.62; } }
 
 /* phones and narrow windows: one column, the globe on top and smaller */
 @media (max-width: 760px) {
   .st-home.st-fp { gap: var(--st-6); }
   /* phones: the globe across the top, the Earth in its upper part, the text rising over its faded lower part */
   .st-fp-hero { min-height: 0; align-items: start; }
-  .st-fp-visual { bottom: auto; height: min(78svh, 620px); }
+  .st-fp-visual { bottom: auto; height: 300px; }
   .st-fp-visual::after { background: var(--st-fp-scrim-phone); }
-  .st-fp-globe { --st-fp-earth-x: 0; --st-fp-earth-y: 0.42; }
-  .st-fp-copy { padding-top: min(44svh, 360px); padding-bottom: 0; }
-  .st-fp-auds { grid-template-columns: 1fr; }
-  .st-fp-card { grid-row: auto; grid-template-rows: auto; }
+  .st-fp-globe { --st-fp-earth-x: 0; --st-fp-earth-y: 0; }
+  .st-fp-copy { padding-top: 250px; padding-bottom: 0; }
 }
 
-/* "Explore by kind" picture tiles (owner, 17 Dec 2026): drawn icons, for kids and casual visitors; no charts */
-.st-fp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--st-3); }
-.st-fp-tile { display: grid; justify-items: center; gap: var(--st-1); padding: var(--st-4) var(--st-3); border: 1px solid var(--st-line); border-radius: var(--st-r); background: var(--st-panel); color: var(--st-fg); text-decoration: none; text-align: center; }
-.st-fp-tile:hover, .st-fp-tile:focus-visible { border-color: var(--st-accent-hi); background: var(--st-hover); color: var(--st-fg); }
-.st-fp-tile-pic { width: 48px; height: 48px; margin-bottom: var(--st-1); background: var(--st-accent-hi); -webkit-mask: var(--st-fp-pic) center / contain no-repeat; mask: var(--st-fp-pic) center / contain no-repeat; }
-.st-fp-tile-n { color: var(--st-muted); font-size: var(--st-fs-sm); }
+/* the "Jump to" icons (quick_links in app/layouts/layout_home.py) */
 .st-fp-pic-stations { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 24h36'/%3E%3Crect x='19' y='19' width='10' height='10' rx='2'/%3E%3Crect x='7' y='10' width='8' height='10'/%3E%3Crect x='7' y='28' width='8' height='10'/%3E%3Crect x='33' y='10' width='8' height='10'/%3E%3Crect x='33' y='28' width='8' height='10'/%3E%3C/svg%3E"); }
 .st-fp-pic-constellation { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='24' r='8'/%3E%3Cellipse cx='24' cy='24' rx='20' ry='9' transform='rotate(-20 24 24)'/%3E%3Ccircle cx='6' cy='29' r='1.8' fill='%23000'/%3E%3Ccircle cx='14' cy='15' r='1.8' fill='%23000'/%3E%3Ccircle cx='34' cy='33' r='1.8' fill='%23000'/%3E%3Ccircle cx='42' cy='19' r='1.8' fill='%23000'/%3E%3C/svg%3E"); }
-.st-fp-pic-navigation { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 43s13-13.5 13-23a13 13 0 0 0-26 0c0 9.5 13 23 13 23z'/%3E%3Ccircle cx='24' cy='20' r='5'/%3E%3C/svg%3E"); }
-.st-fp-pic-weather { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='17' r='6'/%3E%3Cpath d='M17 5v3M5 17h3M8.5 8.5l2 2M25.5 8.5l-2 2'/%3E%3Cpath d='M15 38h20a7 7 0 0 0 0-14 10 10 0 0 0-19 3 5.5 5.5 0 0 0-1 11z'/%3E%3C/svg%3E"); }
-.st-fp-pic-imaging { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='14' width='36' height='24' rx='4'/%3E%3Cpath d='M17 14l3-5h8l3 5'/%3E%3Ccircle cx='24' cy='26' r='7'/%3E%3C/svg%3E"); }
 .st-fp-pic-science { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 22l22-10 4 9-22 10z'/%3E%3Cpath d='M31 12l5-2 4 9-5 2'/%3E%3Cpath d='M20 28l-7 14M22 27l7 15'/%3E%3C/svg%3E"); }
 .st-fp-pic-module { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='16' y='16' width='16' height='16' rx='2'/%3E%3Cpath d='M6 20h10v8H6zM32 20h10v8H32zM24 6v10M24 32v10'/%3E%3C/svg%3E"); }
+
+
+/* ---- "The story in numbers" (owner's pick W1, 20 Dec 2026): History, Now and Next picture cards ---- */
+.st-fp-storysec { gap: var(--st-4); border-top: 0; padding-top: 0; }
+.st-fp-shd { display: flex; flex-wrap: wrap; gap: var(--st-1) var(--st-4); align-items: baseline; }
+.st-fp-stamp { color: var(--st-muted); font-size: var(--st-fs-sm); }
+/* side by side (from 1000 px) every kind of content has a set height, the same in every card, so the cards are one
+   height and their parts line up (owner, 22 Dec 2026: "set heights for types of content"): the picture; the big figure
+   and its label (two label lines kept); the sentence (the lines of the longest sentence at the narrowest card); the
+   rows (three slots of one height, each holding a stacked row, kept when the data gives fewer); the button. Stacked
+   (below 1000 px) nothing lines up with another card, so every block takes its content's height and the button follows
+   the rows (owner, 22 Dec 2026: "Empty space still too excessive on phone ... Should be dynamic"); see the media query
+   below. tests/e2e/test_home.py checks the worst case at every width. */
+.st-fp-stories { --st-fp-art-h: 112px; --st-fp-head-h: 90px; --st-fp-say-h: 44px; --st-fp-row-h: 62px; --st-fp-row-gap: 6px;
+  --st-fp-go-h: 46px;
+  --st-fp-body-h: calc(16px + var(--st-fp-head-h) + 8px + var(--st-fp-say-h));
+  --st-fp-rows-h: calc(14px + 3 * var(--st-fp-row-h) + 2 * var(--st-fp-row-gap));
+  --st-fp-foot-h: calc(14px + var(--st-fp-go-h) + 18px);
+  --st-fp-tracks: var(--st-fp-art-h) var(--st-fp-body-h) var(--st-fp-rows-h) var(--st-fp-foot-h);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: var(--st-fp-tracks); gap: 0 var(--st-4); }
+.st-fp-stories.st-fp-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-fp-stories.st-fp-n1 { grid-template-columns: minmax(0, 1fr); }
+/* each card's colour: the story's tense (history slate, now green, next amber) */
+.st-fp-tense-history { --st-fp-t: var(--st-hist); }
+.st-fp-tense-now { --st-fp-t: var(--st-ok); }
+.st-fp-tense-next { --st-fp-t: var(--st-warn); }
+/* the cards share rows (subgrid) of the set heights: picture, figure and sentence, rows, button line up across cards */
+.st-fp-story { position: relative; display: grid; grid-template-rows: subgrid; grid-row: span 4; align-content: start; overflow: hidden;
+  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 14px; }
+.st-fp-story:hover { border-color: var(--st-control); }
+/* the picture: layers drawn with masks in the tokens; it carries no data, only the mood of the tense */
+.st-fp-art { position: relative; height: var(--st-fp-art-h); overflow: hidden; background-color: var(--st-globe);
+  background-position: center; background-repeat: no-repeat; background-size: cover; }
+.st-fp-art::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(110% 80% at 50% 120%, color-mix(in srgb, var(--st-fp-t) 20%, transparent), transparent 70%); }
+.st-fp-art-launch { background-image: url("/static/home/launch.svg"); }
+.st-fp-art-reentry { background-image: url("/static/home/fall.svg"); }
+/* Now: the home page's own globe, cut to a soft-edged disc, inside two orbits drawn over it */
+.st-fp-art-globe, .st-fp-art-rings { position: absolute; }
+.st-fp-art-globe { left: 50%; top: 50%; width: 104px; height: 104px; transform: translate(-50%, -50%); border-radius: 50%;
+  background: url("/static/home/globe.jpg") center / cover no-repeat;
+  -webkit-mask: radial-gradient(circle closest-side, var(--st-fg) 86%, transparent 100%); mask: radial-gradient(circle closest-side, var(--st-fg) 86%, transparent 100%); }
+.st-fp-art-rings { inset: 0; background: url("/static/home/rings.svg") center / cover no-repeat; }
+.st-fp-tense { position: absolute; top: var(--st-3); left: var(--st-3); z-index: 1; display: inline-flex; gap: 6px; align-items: baseline; margin: 0;
+  padding: 3px 10px; border-radius: var(--st-r-pill); background: var(--st-glass); color: var(--st-fp-t); font-weight: 600; font-size: var(--st-fs-sm); }
+.st-fp-when { color: var(--st-muted); font-weight: 400; }
+.st-fp-tic { align-self: center; width: 16px; height: 16px; background: var(--st-fp-t); -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
+.st-fp-tic-history { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12a8.5 8.5 0 1 0 2.5-6'/%3E%3Cpath d='M3 4v4h4M12 8v4l3 2'/%3E%3C/svg%3E"); }
+.st-fp-tic-now { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3C/svg%3E"); }
+.st-fp-tic-next, .st-fp-arrow { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h12M13 7l5 5-5 5'/%3E%3C/svg%3E"); }
+.st-fp-sbody { display: grid; grid-template-rows: var(--st-fp-head-h) var(--st-fp-say-h); row-gap: 8px; padding: 16px 18px 0; }
+.st-fp-shead { display: grid; align-content: start; gap: 2px; color: var(--st-fg); text-decoration: none; }
+.st-fp-shead:hover .st-fp-slabel { color: var(--st-fg); }
+.st-fp-sbig { font-size: clamp(36px, 3.8vw, 46px); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.st-fp-slabel { color: var(--st-muted); font-size: var(--st-fs-md); line-height: 1.35; }
+.st-fp-say { margin: 0; max-width: 40ch; font-size: 16px; font-weight: 500; line-height: 1.35; }
+.st-fp-say strong { color: var(--st-fp-t); font-weight: 600; }
+/* the small figures: one full-width row each, at every width (owner's pick B, 22 Dec 2026): icon, figure, words; the
+   words wrap, an object's name never breaks and is never cut. Text keeps 10 px clear of the row's edges. */
+.st-fp-rows { display: grid; grid-template-rows: repeat(3, var(--st-fp-row-h)); align-content: start; gap: var(--st-fp-row-gap); padding: 14px 18px 0; }
+.st-fp-row { display: grid; grid-template-columns: 20px max-content minmax(0, 1fr); align-items: center; column-gap: 10px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid transparent; background: var(--st-bar); color: var(--st-fg); text-decoration: none; }
+.st-fp-row:hover, .st-fp-row:focus-visible { border-color: var(--st-control); background: var(--st-hover); color: var(--st-fg); }
+.st-fp-row b { font-size: 17px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-fp-rwords { color: var(--st-muted); font-size: 13px; line-height: 1.25; }
+/* a stacked row: the figure and its time beside the icon, the words under them across the whole row */
+.st-fp-row-stack { grid-template-columns: 20px max-content minmax(0, 1fr); align-content: center; row-gap: 3px; }
+.st-fp-row-stack .st-fp-rwords { grid-column: 1 / -1; }
+.st-fp-at { color: var(--st-muted); font-size: 13px; line-height: 1.25; }
+.st-fp-name { white-space: nowrap; color: var(--st-fg); }
+.st-fp-sic { width: 20px; height: 20px; background: var(--st-fp-t); -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
+.st-fp-sgo { align-self: end; justify-self: stretch; display: flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--st-fp-go-h); margin: 14px 18px 18px; padding: 0 20px; border-radius: 10px; font-weight: 600; line-height: 1.25; text-align: center; }
+.st-fp-arrow { flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
+/* side by side only from 1000 px wide; below that the cards stack and size to their content (owner, 22 Dec 2026: "Empty
+   space still too excessive on phone for front page card buttons. Should be dynamic"): the figure and the sentence
+   take their own lines, a card shows only the rows it has, each row as tall as its text (52 px at least, so a one-line
+   row is still an easy tap) with 12 px above and below it, and the button sits 14 px under the last row. The same
+   spacing in every card; the cards may differ in height. */
+@media (max-width: 999px) { .st-fp-stories, .st-fp-stories.st-fp-n2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: var(--st-4); }
+  .st-fp-story { grid-template-rows: none; grid-auto-rows: auto; grid-row: auto; }
+  .st-fp-sbody { grid-template-rows: auto auto; }
+  .st-fp-rows { grid-template-rows: none; grid-auto-rows: minmax(52px, auto); }
+  .st-fp-row { padding: 12px; }
+  .st-fp-sgo { align-self: start; } }
+
+.st-fp-sic-rocket { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c3 2 4.5 5 4.5 9l-2 4h-5l-2-4C7.5 8 9 5 12 3z'/%3E%3Ccircle cx='12' cy='9.5' r='1.6'/%3E%3Cpath d='M9.5 16l-2 4M14.5 16l2 4M12 17v4'/%3E%3C/svg%3E"); }
+.st-fp-sic-down, .st-fp-tic-reentries { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7c5-3 11-2 15 3'/%3E%3Cpath d='M19 10l-1 7'/%3E%3Cpath d='M15.5 14.5L18 17l2.5-2.5'/%3E%3Cpath d='M3 21h18'/%3E%3C/svg%3E"); }
+.st-fp-sic-starlink { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='6' height='6' rx='1'/%3E%3Cpath d='M15 12h6M3 12h6M21 9v6M3 9v6'/%3E%3C/svg%3E"); }
+.st-fp-sic-sat { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9.5' y='9.5' width='5' height='5' rx='1' transform='rotate%2845 12 12%29'/%3E%3Cpath d='M5 5l3 3M16 16l3 3M3 8l5-5M16 21l5-5'/%3E%3C/svg%3E"); }
+.st-fp-sic-debris { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l3-2 2 3-3 2z'/%3E%3Cpath d='M14 5l4 1-1 3-3-1z'/%3E%3Cpath d='M9 15l3-1 1 3-3 2z'/%3E%3Cpath d='M17 13l2 2-2 2-1-2z'/%3E%3C/svg%3E"); }
+.st-fp-sic-move, .st-fp-tic-orbit { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='13' rx='9' ry='4.5'/%3E%3Cpath d='M12 3v6M9.5 5.5L12 3l2.5 2.5'/%3E%3C/svg%3E"); }
+.st-fp-sic-clock { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
+.st-fp-sic-cross, .st-fp-tic-close { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18L21 6M3 7l18 11'/%3E%3Ccircle cx='12' cy='12.3' r='2.2'/%3E%3C/svg%3E"); }
+.st-fp-sic-calendar { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E"); }
+.st-fp-sic-target { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Ccircle cx='12' cy='12' r='7.5' stroke-dasharray='3 3'/%3E%3C/svg%3E"); }
+.st-fp-sic-chart { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 18l5-6 4 3 7-9'/%3E%3Cpath d='M4 4v16h16'/%3E%3C/svg%3E"); }
+
+/* ---- The Events page at /events (owner's pick A, 22 Dec 2026; D-112): the story cards above, one per kind of event ---- */
+.st-ev-crumbs { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); }
+/* each card's colour: Re-entries amber, Close passes red, Orbit changes green */
+.st-fp-tense-reentries { --st-fp-t: var(--st-warn); }
+.st-fp-tense-close { --st-fp-t: var(--st-error); }
+.st-fp-tense-orbit { --st-fp-t: var(--st-ok); }
+.st-fp-art-passes { background-image: url("/static/home/passes.svg"); }
+.st-fp-art-moves { background-image: url("/static/home/moves.svg"); }
+/* the front page's rows and set heights (owner's pick B, 22 Dec 2026): every Events card has two rows, so its rows
+   block has two slots (no empty slot above the buttons); the sentence keeps three lines (the Orbit changes sentence takes three
+   on a phone), and an object's name in the Re-entries sentence never breaks */
+.st-ev-cards { --st-fp-say-h: 66px; --st-fp-rows-h: calc(14px + 2 * var(--st-fp-row-h) + var(--st-fp-row-gap)); }
+@media (min-width: 1000px) { .st-ev-cards .st-fp-rows { grid-template-rows: repeat(2, var(--st-fp-row-h)); } }
+.st-ev-cards .st-fp-say strong { white-space: nowrap; }
+
+/* where side-by-side cards are narrowest (1000 to 1099 px) a long next-down name wraps under its words, so the stacked
+   row needs two word lines: every row there is 80 px, everywhere else side by side 62 px (stacked rows size to content) */
+@media (min-width: 1000px) and (max-width: 1099px) { .st-fp-stories { --st-fp-row-h: 80px; } }
