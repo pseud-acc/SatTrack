@@ -45,7 +45,8 @@ on the 22 Dec 2026 15:18 UTC data with Orbit changes on: 21 forecast, 1,108 pair
 
 ## Consequences
 - A new kind of event adds a card in `app/core/events_entry.py` and a menu entry, under the same conditions.
-- `/events` is in the sitemap. The sections' own breadcrumbs ("Events / ...") could link to it (not done here).
+- `/events` is in the sitemap. The sections' own breadcrumbs ("Events / ...") could link to it (not done here; done in
+  D-115, which also points the Re-entries card at Coming down soon).
 
 ## Revisit when
 - A fourth kind of event arrives (three cards side by side is the most the laptop row holds well).

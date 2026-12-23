@@ -28,7 +28,7 @@ def test_the_page_is_served_with_the_cesium_address_and_the_land(client):
     assert 'data-cesium=""' not in text and re.search(r'data-cesium="/static/vendor/[^"]+/"', text)
     land = json.loads(re.search(r'<script type="application/json" id="cp-land">(.*?)</script>', text, re.S).group(1))
     assert len(land) > 100 and all(len(ring) >= 4 for poly in land for ring in poly)
-    assert "Events <span>/</span> Close passes" in text
+    assert '<a href="/events">Events</a> <span>/</span> Close passes' in text
 
 
 def test_the_page_says_it_is_screening_and_cites_its_sources(client):

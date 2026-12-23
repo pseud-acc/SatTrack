@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.16.1] - 2026-12-23
+
+On the Events page, Re-entries now opens the re-entry events, not a page that said it was part of Explore.
+
+### Fixed
+
+- The Events page's Re-entries card: its button now reads "See what's coming down" and, like its big figure, opens
+  Coming down soon. "Objects have come back down since 1957" opens Re-entered objects; "came down in 2025" still opens
+  Re-entries in numbers.
+- Re-entries in numbers (/events/reentries) is an Events page: its breadcrumb reads "Events / Re-entries in numbers"
+  and the top bar lights Events there, not Explore. It is still listed in the Explore menu.
+- On every Events page (the re-entry pages, a forecast's own page, Close passes, Orbit changes) the breadcrumb's
+  "Events" now opens the Events page. Explore pages keep "Explore".
+
 ## [2.16.0] - 2026-12-23
 
 Countries, Missions and Launches each get an Over time tab: how ownership, purpose and launch sites have changed every
