@@ -106,7 +106,7 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
 def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
     """The look refresh's menus (owner's menu B, 12 Dec 2026), so none of their entries is a dead end: Fleets opens with
     its first purpose unfolded, another purpose unfolds on a tap, a fleet opens the tracker filtered to it (the Filter
-    tab's badge counts the change) and the two "All ..." entries open their Explore views; Events opens both re-entry
+    tab's badge counts the change) the two "All ..." entries open their Explore views and "All fleets" the Fleets section; Events opens both re-entry
     pages; Tools opens Passes over me."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
@@ -136,6 +136,11 @@ def test_fleets_events_and_tools_menus_lead_where_they_say(page, base_url):
     page.locator("#nav-tools").click()
     page.locator("#nav-passes").click()
     expect(page).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
+    # "All fleets" opens the Fleets section (D-120), a page the server writes, so a full page load
+    page.locator("#nav-fleets").click()
+    page.locator("#nav-fleets-all").click()
+    expect(page).to_have_url(re.compile(r"/fleets$"), timeout=TIMEOUT)
+    expect(page.locator("#page-fleets h1")).to_have_text("Fleets")
     # leaving the re-entered objects page can cut its globe's requests short: skipped by conftest.watch_requests
     assert page.errors == []
 

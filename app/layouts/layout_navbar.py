@@ -112,7 +112,9 @@ def fleets_menu():
         out.append(html.P("Working satellites in each; inactive ones in grey. Groups: CelesTrak. "
                           "Purpose: GCAT mission category.", className="st-fleet-note"))
         out.append(dbc.DropdownMenuItem(divider=True))
-    out += [_item("fleets-constellations", "All constellations", "/explore/constellations"),
+    # the Fleets section (D-120): a server-written page, so a full page load, not the Dash router
+    out += [_item("fleets-all", "All fleets: figures and history", "/fleets", external_link=True),
+            _item("fleets-constellations", "All constellations", "/explore/constellations"),
             _item("fleets-systems", "All satellite systems", "/explore/systems")]
     return out
 

@@ -328,7 +328,9 @@ def test_every_link_leads_somewhere(client, objects):
             assert href and not href.startswith("#"), (sid, href)
             parts = urlsplit(href)
             assert not parts.netloc, href   # the page's links are all to the app itself
-            assert parts.path == "/" or page_for(parts.path) != "home", href
+            # /fleets is the Fleets section, written by the server (D-120; tests/app/test_fleet_pages.py)
+            assert parts.path == "/" or (parts.path == "/fleets" and client.get("/fleets").status_code == 200) \
+                or page_for(parts.path) != "home", href
             if parts.fragment:
                 assert parts.path == "/sat_visualisation" and parts.fragment == f"v=1&sat={sid}", href
     for src in page.sheets + [s["src"] for s in page.scripts if s.get("src", "").startswith("/")]:
@@ -490,7 +492,7 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
     for url in others:
         assert url.startswith(SITE)
         path = url[len(SITE):]
-        assert path == "/" or page_for(path) != "home", url
+        assert path == "/" or path.startswith("/fleets") or page_for(path) != "home", url   # /fleets: server pages (D-120)
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.mimetype == "text/plain"
     assert robots.get_data(as_text=True).splitlines() == ["User-agent: *", "Allow: /", f"Sitemap: {SITE}/sitemap.xml"]

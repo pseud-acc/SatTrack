@@ -55,6 +55,22 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.22.0] - 2026-12-23
+
+A new Fleets section, for anyone who needs a constellation's or a satellite system's figures with their source.
+
+### Added
+- `/fleets`: every constellation and satellite system with a working satellite, in league tables you can sort by
+  name, working satellites, this year's change or those no longer working, with an eleven-year trend line; and the
+  largest operators (counted by the operator at launch). Open it from Fleets > All fleets.
+- A page for each fleet, such as `/fleets/starlink` or `/fleets/gps`, with three tabs. Now: working satellites
+  (GCAT's count, with the change since last year beside it), who runs it, its orbit and its first launch. Over time:
+  satellites in orbit at each year end, and those that entered orbit or came down, since the first launch. Data: the
+  yearly figures as a table and a CSV download, and a citation to copy. Each figure can be copied with its source.
+  Fleets that SatTrack's yearly history does not cover yet show today's figures only.
+- Every Fleets page names its sources: GCAT (CC BY), CelesTrak's constellation groups, and Space-Track for orbits,
+  with the caution that public element sets must not be used for collision assessment.
+
 ## [2.21.1] - 2026-12-23
 
 Pages load faster on a return visit, and Google Analytics no longer competes with the page while it loads.

@@ -475,3 +475,19 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
                      "country": "Total launches, each year"}[key]
             expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text(label)
     assert page.errors == []
+
+
+def test_every_fleets_page_control_has_an_effect_check(page, base_url):
+    """The Fleets section (/fleets, D-120) is written by the server, not Dash, so its controls are not in the filter
+    panel above: every link and button its pages show must be in tests/e2e/test_fleet_pages.py CONTROLS, which names
+    the test that checks what it does (and that test must exist)."""
+    import tests.e2e.test_fleet_pages as fleet_tests
+    from tests.e2e.test_fleet_pages import CONTROLS, CONTROLS_JS
+    assert all(callable(getattr(fleet_tests, name, None)) for name in CONTROLS.values())
+    for path in ("/fleets", "/fleets#pane-fleet-systems", "/fleets#pane-fleet-operators", "/fleets/starlink",
+                 "/fleets/starlink#pane-fleet-over", "/fleets/starlink#pane-fleet-data", "/fleets/sdcm#pane-fleet-data"):
+        page.goto(base_url + path, wait_until="load")
+        page.wait_for_timeout(100)
+        for ident in page.evaluate(CONTROLS_JS):
+            assert any(re.fullmatch(p, ident) for p in CONTROLS), (path, ident)
+    assert page.errors == []

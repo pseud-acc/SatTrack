@@ -182,6 +182,10 @@ def redirect_moved_pages():
 # engines and link previews can read it; plus /sitemap.xml and /robots.txt
 from app.core.satellite_page import register_satellite_routes  # noqa: E402
 register_satellite_routes(app)
+# The Fleets section (D-120): /fleets and a page per constellation and satellite system, written by the server like
+# the page per object
+from app.core.fleet_pages import register_fleet_routes  # noqa: E402
+register_fleet_routes(app)
 
 ## >>>>>>>> Define Page Routing + Layouts <<<<<<<<<<<<
 

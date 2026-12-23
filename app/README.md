@@ -164,7 +164,8 @@ still runs, with the "map isn't available" message in place of the globe.
 | `/sat_visualisation` | Live tracker: filter panel; Globe, Flat map and List tabs |
 | `/passes`, `/passes?sat=<SATCAT number>` | Passes (D-081): when a satellite passes over the visitor's place. One host element; everything else is `static/passes/` in the browser. No callbacks |
 | `/satellite/<SATCAT number>` | One object's page (D-062): the details card's facts with sources and a citation. Not a Dash page: `core/satellite_page.py` writes the whole HTML document on the server, so search engines and link previews can read it; `static/pages/satellite.js` adds the phone menu and the copy buttons |
-| `/sitemap.xml`, `/robots.txt` | The site's pages and every object's page; robots names the sitemap (`core/satellite_page.py`) |
+| `/fleets`, `/fleets/<slug>`, `/fleets/<slug>.csv` | The Fleets section (D-120): league tables of constellations, satellite systems and operators, and a page per fleet with tabs Now, Over time and Data (a CSV of its yearly figures). Written on the server like the object page: `core/fleet_pages.py` (figures kept from the start-up parse of objects, history_yearly and groupings; each page rendered on first request, then cached), `static/pages/fleets.js` (tabs, sorting, the chart, copy buttons), `assets/08_fleets.css`. Both kinds of page share `core/page_shell.py` (head, top bar, ETag responses) |
+| `/sitemap.xml`, `/robots.txt` | The site's pages, the Fleets pages and every object's page; robots names the sitemap (`core/satellite_page.py`) |
 
 | Callback module | Inputs | Updates |
 |---|---|---|
