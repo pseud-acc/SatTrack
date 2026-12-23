@@ -1,0 +1,106 @@
+# D-120 The Fleets section: /fleets and a server-written page per fleet
+
+**Status:** Accepted for the parts the owner decided (23 Dec 2026, mock round "Fleet dashboards mocks", picks
+`fleet1-*` and answers Q5 to Q10); Proposed for the parts marked *Proposed* below · **Date:** 2026-12-23 ·
+**PRs:** this record (docs), the pages (`feature/fleets-pages`), the Galileo family rule (#237)
+**Component:** `app/core/fleet_pages.py`, `app/core/page_shell.py` (the shared page shell, moved out of
+`app/core/satellite_page.py`), `static/pages/fleets.js`, `assets/08_fleets.css`, the sitemap, the Fleets menu ·
+**Tier:** full (URLs and the count rule are hard to reverse once cited)
+
+## Context
+Analysts and journalists in communications, technology and space want a fleet's figures they can cite: how many
+satellites a constellation, satellite system or operator has working, how that changed each year, where the figures
+come from and the series behind a chart. Today they are spread over the tracker (a filtered globe or list), Explore's
+Missions and operators and Over time views (D-109, D-114) and the Fleets menu (3.20, D-088), none of which gives one
+fleet's figures, history, sources and download on one address. Roadmap 7.13 (a scorecard per large fleet) and 7.16
+(pages built to be cited) describe the same page.
+
+Constraints: one Heroku dyno, two workers, 512 MB, every dataset in each worker (D-069); the pipeline keeps no hand
+lists (no licensed-fleet sizes: no machine-readable source exists); groupings come from CelesTrak (D-026, D-047) with
+the credit wherever shown; GCAT is CC BY; Space-Track's citation and the conjunction caution wherever orbital data
+shows. The history the pages can draw today is `history_yearly` (D-109): yearly, per constellation (8), satellite
+system (11) and the 30 largest operator groups, the operator group being the operator at launch (D-061).
+
+Two counts disagree. The tracker counts payloads with a public orbit and "Active" status; GCAT counts every payload
+it lists as working. GPS: tracker 37 working, GCAT 35. NRO: tracker 0 (none has a public orbit), GCAT 345.
+
+## Options
+| Question | Options (mocked on real data, A/B) | Owner's pick |
+|---|---|---|
+| Layout of a fleet's page | A tabs Now / Over time / Data, like Explore; B one long page | **A** |
+| The index | A a sortable league table; B cards | **A** |
+| Which count | A the tracker's everywhere; B GCAT's everywhere | **B**, with the change this year set small beside one headline figure, not a second big number |
+| Chart cadence | A yearly now (history_yearly); B wait for monthly | **A** |
+| Where it lives (Q5) | its own section at `/fleets`; under Explore; inside the tracker | **its own section at `/fleets`** |
+| Which operators get pages (Q6) | top 30 now; every operator once the lifecycle dataset lands | **every operator, once the lifecycle dataset lands** |
+| Operator counted by (Q7) | operator at launch; current operator | **current operator, with a note about the operator at launch** |
+| Galileo's family (Q8) | keep GCAT's family as is; Earth-orbit objects only | **Earth-orbit objects only** (#237, a pipeline fix) |
+| Fleets without history (Q9) | no page; a now-only page | **now-only pages**; filling them is high priority once the lifecycle mart lands |
+| How pages are built (Q10) | Dash pages; server-written like `/satellite/<id>` (D-062) | **server-written** |
+
+## Decision
+1. **A Fleets section** at `/fleets` (the index) and `/fleets/<slug>` (one page per fleet). Slugs are the fleet's
+   name in lower case, letters and digits joined by hyphens (`/fleets/starlink`, `/fleets/gps`,
+   `/fleets/search-rescue-sarsat`); a clash between a constellation and a system takes a `-system` suffix. `/fleets/`
+   is the index too; anything else under `/fleets/` is a 404 with `noindex`. The yearly series is at
+   `/fleets/<slug>.csv` for fleets with history.
+2. **Server-written pages** like the page per object (D-062): the whole document from the server, readable with no
+   script; `static/pages/fleets.js` adds tabs, sorting, the chart and the copy buttons; ETag and `no-cache` with
+   304s. **D-062's revisit trigger fired** ("a second kind of server-written page arrives"): `Shell` moves to
+   `app/core/page_shell.py`, shared by both kinds; the Dash pages keep their own shell (*Proposed*: whether they
+   should share it is left for the minimalist nav PR, which changes the bar anyway).
+3. **Pages**: a page per constellation and satellite system with at least one working payload in the objects
+   dataset, tabs **Now** (headline figure, change this year, who runs it, orbit, first launch, a link to the globe),
+   **Over time** (yearly: in orbit at each year end, working and not; entered orbit and came down each year) and
+   **Data** (the yearly table, the CSV, a citation to copy). Fleets with no `history_yearly` rows get a now-only page
+   (Now and Data, no chart).
+4. **The count rule** (owner, pick `fleet1-count: B`): the headline is GCAT's working payloads at the end of the latest
+   year in `history_yearly` (the year to date, labelled "(to DD Mon)"), with the change since the end of the year
+   before set small beside it. Where a fleet has no history, the tracker's count of working payloads with public
+   orbits is shown and marked (†, "the tracker's count") so the two are never mixed silently.
+5. **Operators**: the index lists `history_yearly`'s operator groups now, by the **operator at launch**, with a note
+   saying so. The owner chose the **current operator** (Q7): that needs a pipeline field (an operator-group breakdown
+   by current operator in the lifecycle export), so operator pages wait for it and for the lifecycle dataset (Q6).
+   *Proposed*: until then the index shows the launch-operator figures with the note, and operators get no pages.
+6. **Sources on every page**: "GCAT (J. McDowell, planet4589.org), CC BY 4.0" for status, history, operators and
+   missions; "Constellation groups: CelesTrak (Dr T.S. Kelso)" for the groupings (or the publisher of a recorded
+   manual grouping, D-047); "USSPACECOM via Space-Track.org" for orbits, with "Public element sets must not be used
+   for conjunction (collision) assessment." The citation and each copied figure carry their source and date.
+7. **Memory**: the store keeps only the figures it draws (no records, no history index after start-up) and renders
+   each page once, on its first request, then serves it from a per-worker cache.
+8. **Navigation**: Fleets > "All fleets" opens `/fleets`; the server pages' top bar links to it. The minimalist nav
+   (redesign B, Fleets second in the bar) is a separate PR that waits for these pages. *Proposed*: the Fleets menu's
+   fleet entries keep opening the tracker filtered (3.20) rather than the new pages.
+9. **Sitemap**: `/fleets` and every fleet page.
+
+## Evidence
+- Mock round, 23 Dec 2026: "Fleet dashboards mocks" artifact, Starlink, GPS, an operator and the index on the live
+  datasets of 22 Dec 2026, at 1440 to 360 px, A/B per question; the owner's picks above.
+- Live data, 22 Dec 2026 (`app-live-2026-12-22`): 31 fleets with a working payload (12 constellations, 19 systems),
+  19 with yearly history, 29 operator groups. Starlink 11,104 working at the end of 2026 (to 21 Dec) by GCAT, +2,066
+  on 2025.
+- Memory, same data, `tracemalloc` (feature/fleets-pages): the store's build 144 ms; every page and CSV rendered 21 ms
+  (0.4 ms each); 0.36 MB of rendered pages and 0.40 MB for the whole store (figures plus every cached page), per
+  worker. Peak during the build is the objects parse the app already holds.
+- The Galileo family in GCAT includes the 1989 Jupiter probe (S20298, orbit class EEO); on the 28 Nov 2026 warehouse
+  it is the only non-Earth-orbit object among the twelve system families. #237 counts Earth-orbit payloads only.
+
+## Consequences
+- A second page kind shares `page_shell.py`; a third (countries, orbits: 7.16) adds a module, not a copy.
+- Fleet URLs are public and cited: a renamed CelesTrak group changes a slug. *Proposed*: keep a redirect from an old
+  slug only when it happens (none so far), not a hand list in advance.
+- GCAT's figures and the tracker's differ on purpose; every page says which it shows.
+- New tests: unit and HTTP (`tests/app/test_fleet_pages.py`), browser journeys and widths
+  (`tests/e2e/test_fleet_pages.py`), and every control mapped to its effect check (`test_production_controls.py`).
+
+## Revisit when
+- The lifecycle dataset (D-086) reaches the app: operator pages for every operator (Q6), by current operator (Q7),
+  history for the now-only fleets (Q9), monthly cadence, and roadmap 7.13's launches and re-entries in the last year.
+- The store passes 5 MB per worker, or rendering a page passes 50 ms: render at start-up or trim the cache.
+- A published, machine-readable licensed-fleet source appears: add the licensed size (7.13).
+- The Dash pages adopt the shared shell (minimalist nav PR).
+
+## Related
+D-062 (server-written page per object; its trigger fired here), D-026, D-047 (CelesTrak groupings), D-061
+(operator group), D-069 (memory), D-073, D-086 (lifecycle mart), D-088 (Fleets menu purpose groups), D-109
+(Explore Over time), D-114 (Missions and operators), D-116; roadmap 7.13, 7.16, 3.20.
