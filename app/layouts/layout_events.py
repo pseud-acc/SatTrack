@@ -99,18 +99,19 @@ def create_events_entry_layout():
                     className="st-home st-page st-events", id="page-events")
 
 
-def _launch_row(r, i):
-    """One launch on the list: its time (as exactly as LL2 knows it), rocket and provider, mission, site and orbit, and
+def _launch_row(r, i, dated=False):
+    """One launch on the list: its time (as exactly as LL2 knows it; with its date too under Later, dated=True, where
+    the headings name only a month or a period; the next 30 days' day headings already carry the date), rocket and provider, mission, site and orbit, and
     LL2's status in plain words."""
     where = " · ".join(x for x in (r["site"] or "Site not given", r["orbit"]) if x)
     return html.Div([
-        html.Div(launch_list.row_words(r), className="st-ev-ltime"),
+        html.Div(launch_list.row_words(r) if dated else launch_list.time_words(r), className="st-ev-ltime"),
         html.Div([html.Div([html.Span(r["rocket"], className="st-ev-lrocket"),
                             html.Span(f" · {r['provider']}", className="st-ev-lprov") if r["provider"] else None]),
                   html.Div(launch_list.mission_words(r), className="st-ev-lmission"),
                   html.Div(where, className="st-ev-lwhere")], className="st-ev-lwhat-block"),
         html.Span(launch_list.status_words(r), className=f"st-ev-lstatus st-ev-lstatus-{r['status'].lower()}"),
-    ], className="st-ev-lrow", id=f"launch-row-{i}")
+    ], className="st-ev-lrow st-ev-lrow-dated" if dated else "st-ev-lrow", id=f"launch-row-{i}")
 
 
 def _launch_credits(launches):
@@ -171,7 +172,8 @@ def create_launches_layout():
     for heading, rs in launch_list.later_groups(later):
         after.append(html.Div([html.H3([heading, html.Span(launch_list.count_words(len(rs)), className="st-ev-lcount")],
                                        className="st-ev-lday")]
-                              + [_launch_row(r, n + i) for i, r in enumerate(rs)], className="st-ev-lgroup"))
+                              + [_launch_row(r, n + i, dated=True) for i, r in enumerate(rs)],
+                              className="st-ev-lgroup"))
         n += len(rs)
     sections = [html.Section([html.H2(f"Next {launch_list.AHEAD_DAYS} days", className="st-home-h2"), *blocks],
                              className="st-ev-lsection", id="launches-next")]

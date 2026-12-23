@@ -15,7 +15,7 @@ import pytest
 from playwright.sync_api import expect
 
 TIMEOUT = 60_000
-WIDTHS = [(1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
+WIDTHS = [(1380, 860), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
 
 # every text box inside a container against the container's own box: a Range over each text node, so a word that
 # runs past its box is caught even when the box itself doesn't grow
@@ -77,9 +77,17 @@ def test_the_list_page_text_stays_inside_its_rows(browser, base_url, width, heig
         assert pg.evaluate(INSIDE, ".st-ev-lrow") == [], width
         assert pg.evaluate(INSIDE, "#launches-sources") == [], width
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
-        # every row shows its date, never a bare time; each Later count is words ("8 launches")
-        times = pg.evaluate("[...document.querySelectorAll('.st-ev-ltime')].map(e => e.textContent)")
-        assert not [x for x in times if re.fullmatch(r"(about )?\d\d:\d\d UTC", x)], width
+        # Later's rows carry their date (their headings name only a month or period), never a bare time; the next 30
+        # days' rows show the time only, their day heading carrying the date (owner, 23 Dec 2026)
+        later = pg.evaluate("[...document.querySelectorAll('#launches-later .st-ev-ltime')].map(e => e.textContent)")
+        assert later and not [x for x in later if re.fullmatch(r"(about )?\d\d:\d\d UTC", x)], width
+        soon = pg.evaluate("[...document.querySelectorAll('#launches-next .st-ev-ltime')].map(e => e.textContent)")
+        assert soon and all(re.fullmatch(r"(about )?\d\d:\d\d UTC|Time not set|Day not set", x) for x in soon), soon
+        if width >= 560:   # the time keeps to one line at laptop and tablet widths, dated or not
+            lines = pg.evaluate("""[...document.querySelectorAll('.st-ev-ltime')].map(e => {
+                const r = document.createRange(); r.selectNodeContents(e);
+                return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; })""")
+            assert set(lines) == {1}, width
         counts = pg.evaluate("[...document.querySelectorAll('.st-ev-lcount')].map(e => e.textContent)")
         assert counts and all(re.fullmatch(r"[\d,]+ launch(es)?", c) for c in counts), counts
         # the status pill keeps to one line and to its row

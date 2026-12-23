@@ -324,10 +324,14 @@
   font-size: var(--st-fs-md); font-weight: 600; }
 /* the count after a Later heading, in words ("8 launches"): a quiet label beside the heading, not a figure */
 .st-ev-lcount { color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 400; }
-.st-ev-lrow { display: grid; grid-template-columns: 12.5em minmax(0, 1fr) auto; gap: var(--st-1) var(--st-3);
+.st-ev-lrow { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; gap: var(--st-1) var(--st-3);
   align-items: start; padding: var(--st-2) var(--st-3); min-width: 0; background: var(--st-panel);
   border: 1px solid var(--st-line); border-radius: 10px; }
 .st-ev-ltime { color: var(--st-accent-hi); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* under Later each row carries its date too ("Mon 8 Feb · about 14:25 UTC"), so its time column is wider; from 560 px
+   the time keeps to one line (a phone stacks it above the rest, where it may wrap) */
+.st-ev-lrow-dated { grid-template-columns: 15em minmax(0, 1fr) auto; }
+@media (min-width: 560px) { .st-ev-ltime { white-space: nowrap; } }
 .st-ev-lwhat-block { display: grid; gap: 2px; min-width: 0; }
 .st-ev-lprov, .st-ev-lwhere { color: var(--st-muted); font-size: var(--st-fs-sm); overflow-wrap: anywhere; }
 .st-ev-lmission { overflow-wrap: anywhere; }

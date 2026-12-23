@@ -79,7 +79,7 @@ def plural(n):
 
 
 def rows(tree):
-    return [n for n in walk(tree) if (n.get("props", {}).get("className") or "") == "st-ev-lrow"]
+    return [n for n in walk(tree) if "st-ev-lrow" in (n.get("props", {}).get("className") or "").split()]
 
 
 def row_parts(row):
@@ -194,7 +194,9 @@ def test_the_next_30_days_are_listed_by_day_soonest_first(callbacks, expected):
     assert len(got) == len(expected["soon"]) + len(expected["months"])
     for g, r in zip(got, expected["soon"] + expected["months"]):
         net = t(r["ll2_net"])
-        assert g["time"] == row_when(r)
+        # the day heading carries the date, so the row shows the time only (owner, 23 Dec 2026: no duplication)
+        assert g["time"] == {"SEC": f"{net:%H:%M} UTC", "MIN": f"{net:%H:%M} UTC", "HR": f"about {net:%H:%M} UTC",
+                             "DAY": "Time not set", "M": "Day not set"}[r["ll2_net_precision"]]
         assert g["status"] == {"Go": "Confirmed", "TBC": "Expected", "TBD": "Rough date",
                                "Hold": "On hold"}.get(r["ll2_status_code"], r["ll2_status_name"])
         assert g["what"][0].startswith(r["ll2_rocket_full_name"])
