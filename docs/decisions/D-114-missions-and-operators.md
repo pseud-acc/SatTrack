@@ -39,8 +39,8 @@ are left out and the note says how many (none in the 22 Dec data). GCAT's "Unkno
 names them (9 satellites in the 22 Dec data), so the total equals the working satellites.
 
 `/explore/operators` answers with a permanent redirect to `/explore/missions` (301 for GET and HEAD, 308 otherwise,
-query string kept), as D-108 does; inside the app the old address draws the Missions page. The menu, the summary
-cards and the FAQ name the combined page.
+query string kept), as D-108 does; inside the app the old address draws the Missions page. The menu, the FAQ and the
+Explore landing (D-109's lifecycle rows: one "Missions and operators" row, no Operators row) name the combined page.
 
 **Amended 23 Dec 2026 (owner's picks in round 4, "summary=S2" and "phone-grid=B").** The summary is the total, one
 strip split by kind under it (each kind at least 1.2% of its length so the academic sliver stays visible, stated in

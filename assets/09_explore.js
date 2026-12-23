@@ -188,7 +188,7 @@
   });
 
   var tip = null;
-  function showAt(el, cx, cy) {
+  function tipFill(el) {
     if (!tip) { tip = document.createElement("div"); tip.id = "st-x-tip"; document.body.appendChild(tip); }
     tip.textContent = "";
     el.getAttribute("data-tip").split("|").forEach(function (part, i) {
@@ -197,6 +197,8 @@
       tip.appendChild(node);
     });
     tip.hidden = false;
+  }
+  function tipPlace(cx, cy) {
     var x = cx + 14, y = cy + 14, r = tip.getBoundingClientRect();
     if (x + r.width > window.innerWidth - 8) x = cx - r.width - 10;
     if (y + r.height > window.innerHeight - 8) y = cy - r.height - 10;
@@ -205,26 +207,30 @@
   }
   function show(e) {
     var el = e.target.closest ? e.target.closest("[data-tip]") : null;
-    if (!el) { if (tip) tip.hidden = true; return; }
-    showAt(el, e.clientX, e.clientY);
+    if (!el) { if (tip && !tip._focus) tip.hidden = true; return; }
+    tipFill(el);
+    tip._focus = false;
+    tipPlace(e.clientX, e.clientY);
   }
   document.addEventListener("pointermove", show);
   document.addEventListener("pointerdown", show);
-  // A mark reached by the keyboard (tabindex="0", e.g. Missions and operators' dots, D-114) shows its figures beside it
+  // keyboard focus on an element with a tooltip shows it too, by the element (Launches by rocket's year cells; Missions
+  // and operators' strip and grid cells, D-114)
+  // (a mouse click or a tap is not keyboard focus: its tooltip stays where the pointer put it)
+  function tipByElement(el) { var r = el.getBoundingClientRect(); tipPlace(r.left + r.width / 2, r.bottom); }
+  function tipKeyFocus(el) { try { return el.matches(":focus-visible"); } catch (err) { return true; } }
   document.addEventListener("focusin", function (e) {
-    var el = e.target.matches && e.target.matches("[data-tip][tabindex]") ? e.target : null;
-    if (!el) return;
-    var b = el.getBoundingClientRect();
-    showAt(el, b.right - 10, b.bottom - 10);
+    var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!el || !el.hasAttribute("tabindex") || !tipKeyFocus(el)) return;
+    tipFill(el);
+    tip._focus = el;
+    tipByElement(el);
   });
-  document.addEventListener("focusout", function (e) {
-    if (tip && e.target.matches && e.target.matches("[data-tip][tabindex]")) tip.hidden = true;
-  });
+  document.addEventListener("focusout", function () { if (tip && tip._focus) { tip.hidden = true; tip._focus = false; } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && tip) tip.hidden = true; });
   document.addEventListener("scroll", function () {
-    if (!tip || tip.hidden) return;
-    var a = document.activeElement;   // a focused mark (focusing can scroll it into view) keeps its figures, beside it
-    if (a && a.matches && a.matches("[data-tip][tabindex]")) { var b = a.getBoundingClientRect(); showAt(a, b.right - 10, b.bottom - 10); }
+    if (!tip) return;
+    if (tip._focus && tip._focus === document.activeElement) tipByElement(tip._focus);   // focus scrolled the page: follow it
     else tip.hidden = true;
   }, true);
 })();

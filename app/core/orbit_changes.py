@@ -109,7 +109,7 @@ def page_recent():
     if not orbit_history.enabled():
         return None
     return ('<div class="x-frame"><div class="x-page x-cp-page x-oc-page">'
-            '<div class="x-crumbs">Events <span>/</span> Orbit changes</div>'
+            '<div class="x-crumbs"><a href="/events">Events</a> <span>/</span> Orbit changes</div>'
             '<h1 class="x-ptitle">Orbit changes</h1>' + _tabs("orbit-changes")
             + '<p class="x-plede x-oc-lede">Satellites that changed their orbit in the last 30 days, found by comparing '
             "public element sets. Estimates, not engine firings.</p>"
@@ -122,7 +122,7 @@ def page_history():
     if not orbit_history.enabled():
         return None
     return ('<div class="x-frame"><div class="x-page x-cp-page x-oc-page">'
-            '<div class="x-crumbs">Events <span>/</span> Orbit changes</div>'
+            '<div class="x-crumbs"><a href="/events">Events</a> <span>/</span> Orbit changes</div>'
             '<h1 class="x-ptitle">Orbit changes</h1>' + _tabs("orbit-history")
             + '<p class="x-plede x-oc-lede">Pick a satellite to see how its orbit has changed over its whole life.</p>'
             '<div class="x-oc-ev" id="oc-ev" data-oc-view="history"><div class="x-cp-wait">Loading…</div></div>'

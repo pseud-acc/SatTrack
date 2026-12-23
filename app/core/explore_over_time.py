@@ -14,7 +14,7 @@ it shows, its measures, its words) and registers a draw function in explore_ui.O
 
 The round 6 look: every real year is drawn (straight joins, no smoothing, no decade bands), dashed decade lines, the
 labels on the right with share and count, the totals strip marking the peak and the latest year, measure chips above
-the chart, one hover card per year (pointer, tap, or focus and the arrow keys), and boxed small charts per group. The
+the chart (none when a page has one measure), one hover card per year (pointer, tap, or focus and the arrow keys), and boxed small charts per group. The
 latest year is a part year when the data was published during it: it reads "2026 (to 21 Dec)", from the dataset's own
 generated_at.
 
@@ -22,7 +22,8 @@ Groups (pick_groups): the six largest (PageSpec.groups: Missions names eight) in
 or came second at the end of any decade since 1960 takes the place of the smallest of them; one colour each from the
 tokens' categorical palette (--st-cat-1 to 6, and 7 and 8 for a page that names eight), the same group keeping its colour across measures. The rest are "All
 others" (--st-cat-other), as are the groups a page folds (PageSpec.fold: a catch-all
-such as the purpose "Other", which would read as a twin of All others). Without the dataset, or if it cannot be read, a page has no Over time tab (explore_ui.page).
+such as the purpose "Other", which would read as a twin of All others). A rows measure (Measure.rows: Launches by
+rocket) draws instead one row per group that led a year, then one Other row (leader_rows, _rows). Without the dataset, or if it cannot be read, a page has no Over time tab (explore_ui.page).
 """
 from __future__ import annotations
 
@@ -59,6 +60,8 @@ class Measure:
                          #               "{who} launched {n} satellites in {year}, the most by any owner in one year" (flow)
     grow_all_high: str = ""   # stock only: every group is at its highest now
     noun_now: str = "now"     # the strip's latest label for a level ("20,389 now")
+    rows: bool = False        # True: one row per yearly leader plus Other rockets (leader_rows), not stacked shares
+    breakdown: str = ""       # a rows measure's own breakdown (e.g. "launch_vehicle_brand"); "" means the page's
 
 
 @dataclass(frozen=True)
@@ -189,6 +192,58 @@ def grow_finding(spec: PageSpec, m: Measure, named: list[str], groups: dict[str,
     return ui.sentence(text)
 
 
+OTHER_ROCKETS = "Other rockets"
+
+
+def year_leaders(groups: dict[str, list[int]], years: list[int]) -> list[str | None]:
+    """The group with the most in each year (ties by name), or None in a year with none."""
+    return [min((g for g in groups if groups[g][i] > 0), key=lambda g: (-groups[g][i], g), default=None)
+            for i in range(len(years))]
+
+
+def _years(k: int) -> str:
+    return f"{k} year{'' if k == 1 else 's'}"
+
+
+def leader_rows(idx: dict, m: Measure, years: list[int]) -> dict | None:
+    """A rows measure (Launches by rocket, the owner's pick B of 22 Dec 2026): one row per group that had the most in
+    at least one year, worked out from the data each time (never a hand list), ordered by the year each first led,
+    the most recent first; then one Other row with every count of every group that never led (and any count with no
+    group on record: the dataset's total minus the leaders), so the rows add up to the total in every year."""
+    groups, total = series(idx, m, m.breakdown)
+    if not groups or not any(total):
+        return None
+    lead = year_leaders(groups, years)
+    first: dict[str, int] = {}
+    for i, g in enumerate(lead):
+        if g is not None:
+            first.setdefault(g, years[i])
+    order = sorted(first, key=lambda g: (-first[g], g))
+    leaders = [{"name": g, "series": groups[g], "led": [lead[i] == g for i in range(len(years))],
+                "count": sum(groups[g]), "led_years": sum(1 for x in lead if x == g), "first": first[g]} for g in order]
+    rest = sorted(g for g in groups if g not in first)
+    other = [max(0, t - sum(groups[g][i] for g in order)) for i, t in enumerate(total)]
+    unknown = [max(0, t - sum(groups[g][i] for g in groups)) for i, t in enumerate(total)]
+    others = {"series": other, "unknown": unknown, "count": sum(other),
+              "rockets": [sum(1 for g in rest if groups[g][i] > 0) for i in range(len(years))],
+              "rockets_ever": sum(1 for g in rest if any(groups[g]))}
+    # the finding: the rocket that led in the most years, and who leads now and since when
+    best = min(leaders, key=lambda r: (-r["led_years"], r["name"]))
+    runs = leader_runs(groups, years)
+    now, since, _ = runs[-1]
+    so_far = " so far" if part_year(idx) else ""
+    head = f"made the most launches in {_years(best['led_years'])}, more than any other rocket"
+    if best["name"] == now:
+        tail = f"including {since}{so_far}" if since == years[-1] else f"and every year since {since}"
+        title = f"{now} has {head}, {tail}"
+    else:
+        tail = f"has the most in {since}{so_far}" if since == years[-1] else f"has made the most every year since {since}"
+        title = f"{best['name']} {head}; {now} {tail}"
+    return {"key": m.key, "chip": m.chip, "rows": True, "unit": m.unit, "total": total, "leaders": leaders,
+            "others_row": others, "scale": max([max(r["series"]) for r in leaders] + [max(other)]),
+            "title": ui.sentence(title), "one_year": [r["name"] for r in leaders if r["led_years"] == 1]}
+
+
 def build(idx: dict | None, spec: PageSpec) -> dict | None:
     """Everything one page's Over time pane shows, or None when the data cannot give it."""
     if not idx:
@@ -203,6 +258,11 @@ def build(idx: dict | None, spec: PageSpec) -> dict | None:
     out = {"years": years, "part": part_year(idx), "groups": named, "labels": [spec.label(g) for g in named],
            "as_of": idx["as_of"].isoformat() if idx.get("as_of") else None, "measures": []}
     for m in spec.measures:
+        if m.rows:
+            got = leader_rows(idx, m, years)
+            if got:
+                out["measures"].append(got)
+            continue
         groups, total = series(idx, m, spec.breakdown)
         groups = keep(groups)
         rows = [groups.get(g, [0] * len(years)) for g in named]
@@ -230,7 +290,7 @@ def _payload(built: dict) -> str:
     """The figures the browser draws from (no all_groups: the drawing needs the named groups only)."""
     keep = ("key", "chip", "unit", "total_label", "flow", "now", "series", "others", "total", "i0", "peak", "latest")
     return json.dumps({"years": built["years"], "part": built["part"], "labels": built["labels"] + [OTHERS],
-                       "measures": [{k: m[k] for k in keep} for m in built["measures"]]}, separators=(",", ":"))
+                       "measures": [{k: m[k] for k in keep} for m in built["measures"] if not m.get("rows")]}, separators=(",", ":"))
 
 
 def _colour(i: int, others: bool) -> str:
@@ -275,6 +335,66 @@ def _small(built: dict, m: dict, spec: PageSpec) -> str:
     return "".join(out)
 
 
+def _year_label(built: dict, i: int) -> str:
+    years = built["years"]
+    return f"{years[i]} {built['part']}" if i == len(years) - 1 and built["part"] else str(years[i])
+
+
+def _rows(built: dict, m: dict) -> str:
+    """A rows measure's drawing (pick B): one row per leader, then Other rockets. Each row is an HTML label (it wraps,
+    so a long name never runs out of its column; above the row on a phone) and a small SVG stretched to the row's width
+    (no text inside, so nothing is distorted): launches per year as a faint filled shape on one shared square-root
+    scale, the years the rocket led in full colour, faint decade lines, and one cell per year with a value that carries
+    the shared Explore tooltip (data-tip) and an accessible label. One tab stop per row (the latest year with a value);
+    the arrow keys move between years and rows (assets/09_explore_over_time.js)."""
+    years, N = built["years"], len(built["years"])
+    total, scale = m["total"], max(m["scale"], 1)
+    hy = lambda v: 100 - 92 * (v / scale) ** 0.5   # a square-root scale: small years still show
+    decades = [y for y in range(1960, years[-1] + 1, 10) if y in years]
+    grid = "".join(f'<line class="ot-rg" x1="{years.index(y) + .5}" x2="{years.index(y) + .5}" y1="0" y2="100" '
+                   f'vector-effect="non-scaling-stroke"/>' for y in decades)
+    safe = lambda text: str(text).replace("|", "/")   # the tooltip splits its lines on "|"
+
+    def row(name, values, led, colour, label, sub, tip_line, aria):
+        shape = (f"M0.5,100" + "".join(f"L{i + .5},{hy(v):.2f}" for i, v in enumerate(values)) + f"L{N - .5},100Z")
+        full = "".join(f"M{i},100V{hy(v):.2f}H{i + 1.02:.2f}V100Z" for i, v in enumerate(values) if led[i])
+        last = max((i for i, v in enumerate(values) if v), default=None)
+        cells = []
+        for i, v in enumerate(values):
+            if not v:
+                continue
+            head, line = f"{safe(name)}, {_year_label(built, i)}", tip_line(i, v)
+            tip = f"{head}|{line}" + ("|the most that year" if led[i] else "")
+            words = f"{name}, {_year_label(built, i)}: {line}" + (", the most that year" if led[i] else "")
+            cells.append(f'<rect class="ot-rh" x="{i}" y="0" width="1" height="100" data-y="{years[i]}" '
+                         f'tabindex="{0 if i == last else -1}" role="img" aria-label="{esc(words)}" data-tip="{esc(tip)}"/>')
+        return (f'<div class="ot-rr" data-r="{esc(name)}"><div class="ot-rl"><b>{esc(label)}</b> <span>{esc(sub)}</span></div>'
+                f'<svg class="ot-rs {colour}" viewBox="0 0 {N} 100" preserveAspectRatio="none" role="group" '
+                f'aria-label="{esc(aria)}">{grid}<path class="ot-rf" d="{shape}"/>'
+                + (f'<path class="ot-rled" d="{full}"/>' if full else "") + "".join(cells) + "</svg></div>")
+
+    out = []
+    for k, r in enumerate(m["leaders"]):
+        sub = f"{ui.n(r['count'])} launches, led {r['led_years']} yr"
+        line = lambda i, v: f"{ui.n(v)} of {ui.n(total[i])} launches ({share(v, total[i])})"
+        out.append(row(r["name"], r["series"], r["led"], f"ot-c{k % 8 + 1}", r["name"], sub, line,
+                       f"{r['name']}: {ui.n(r['count'])} launches, {years[0]} to {_year_label(built, N - 1)}; "
+                       f"made the most in {_years(r['led_years'])}, first in {r['first']}"))
+    o = m["others_row"]
+    plural = lambda k: f"{k} other rocket{'' if k == 1 else 's'}"
+
+    def other_line(i, v):
+        if o["unknown"][i]:
+            return f"{ui.n(v)} launches: {ui.n(v - o['unknown'][i])} by {plural(o['rockets'][i])}, {ui.n(o['unknown'][i])} with no rocket on record"
+        return f"{ui.n(v)} launches by {plural(o['rockets'][i])}"
+    sub = f"{ui.n(o['count'])} launches by {o['rockets_ever']} rockets"
+    out.append(row(OTHER_ROCKETS, o["series"], [False] * N, "ot-co ot-ro", OTHER_ROCKETS, sub, other_line,
+                   f"Other rockets: {sub}, none of which ever made the most launches in a year"))
+    ticks = "".join(f'<i{' class="ot-rodd"' if y % 20 else ""} style="left:{100 * (years.index(y) + .5) / N:.2f}%">{y}</i>'
+                    for y in decades)
+    return ("".join(out) + f'<div class="ot-rr ot-rax" aria-hidden="true"><span></span><div class="ot-rt">{ticks}</div></div>')
+
+
 def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
     """The Over time pane's HTML (unprefixed class names; explore_render prefixes them), or '' without figures."""
     if not built:
@@ -282,19 +402,29 @@ def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
     years = built["years"]
     span = f"{years[0]}–{years[-1]}"
     ms = built["measures"]
-    hide = lambda j: "" if j == 0 else " hidden"
+    shares = [m for m in ms if not m.get("rows")]   # stacked-share measures; a rows measure draws its own rows
+    hide = lambda m: "" if m is ms[0] else " hidden"
     chips = "".join(f'<button type="button" class="ot-chip" data-m="{m["key"]}" id="ot-{spec.view}-{m["key"]}" '
                     f'aria-pressed="{"true" if j == 0 else "false"}">{esc(m["chip"])}</button>' for j, m in enumerate(ms))
-    titles = "".join(f'<span data-m="{m["key"]}"{hide(j)}>{esc(m["title"])}</span>' for j, m in enumerate(ms))
+    titles = "".join(f'<span data-m="{m["key"]}"{hide(m)}>{esc(m["title"])}</span>' for m in ms)
     part_note = f"; {years[-1]} runs to {built['part'][4:-1]}" if built["part"] else ""
-    caps = "".join(f'<p class="cap ot-cap" data-m="{m["key"]}"{hide(j)}>Each year’s share of {esc(m["unit"])}, {span}: '
-                   f'the real figure for every year, joined by straight lines{esc(part_note)}. The strip underneath is the '
-                   f'total. Point at or tap any year, or focus the chart and use the arrow keys.</p>' for j, m in enumerate(ms))
-    keys = "".join(f'<div class="ot-key" data-m="{m["key"]}"{hide(j)}>{_key(built, m, spec)}</div>' for j, m in enumerate(ms))
-    grow_t = "".join(f'<span data-m="{m["key"]}"{hide(j)}>{esc(m["grow_title"])}</span>' for j, m in enumerate(ms))
-    grow_c = "".join(f'<p class="cap ot-cap" data-m="{m["key"]}"{hide(j)}>{esc(ui.sentence(m["unit"]))}, {span}, each on its own '
-                     f'scale. Dashed lines mark each decade; point at or tap a chart for any year.</p>' for j, m in enumerate(ms))
-    small = "".join(f'<div class="ot-sm" data-m="{m["key"]}"{hide(j)}>{_small(built, m, spec)}</div>' for j, m in enumerate(ms))
+    caps = "".join(f'<p class="cap ot-cap" data-m="{m["key"]}"{hide(m)}>' + (
+        f'Launches each year, {span}, by every rocket that has made the most in a year (the most recent leader at the '
+        f'top), in full colour for the years it led; Other rockets holds every other launch. One shared square-root '
+        f'scale, so small years still show{esc(part_note)}. Point at, tap or focus a year; the arrow keys move between '
+        f'years and rows.' if m.get("rows") else
+        f'Each year’s share of {esc(m["unit"])}, {span}: the real figure for every year, joined by straight lines'
+        f'{esc(part_note)}. The strip underneath is the total. Point at or tap any year, or focus the chart and use the '
+        f'arrow keys.') + '</p>' for m in ms)
+    keys = "".join(f'<div class="ot-key" data-m="{m["key"]}"{hide(m)}>{_key(built, m, spec)}</div>' for m in shares)
+    grow_t = "".join(f'<span data-m="{m["key"]}"{hide(m)}>{esc(m["grow_title"])}</span>' for m in shares)
+    grow_c = "".join(f'<p class="cap ot-cap" data-m="{m["key"]}"{hide(m)}>{esc(ui.sentence(m["unit"]))}, {span}, each on its own '
+                     f'scale. Dashed lines mark each decade; point at or tap a chart for any year.</p>' for m in shares)
+    small = "".join(f'<div class="ot-sm" data-m="{m["key"]}"{hide(m)}>{_small(built, m, spec)}</div>' for m in shares)
+    rows = "".join(f'<div class="ot-rk" data-m="{m["key"]}" role="group" aria-label="{esc(m["chip"])}"{hide(m)}>{_rows(built, m)}</div>'
+                   for m in ms if m.get("rows"))
+    # with a rows measure, the stacked chart and the small charts show only for the stacked measures
+    only = f' data-m="{" ".join(m["key"] for m in shares)}"' if rows else ""
     credits = [line for line in ((idx or {}).get("attribution") or []) if spec.credit(line)]
     src = "; ".join(esc(line) for line in credits)
     if built["as_of"]:
@@ -304,11 +434,12 @@ def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
     method = spec.method(built) if callable(spec.method) else spec.method
     return (f'<div class="ot" id="ot-{spec.view}" data-ot="{esc(_payload(built))}">{head}'
             f'<section class="panel ot-sec" id="ot-{spec.view}-chart"><div class="ot-mrow"><h2 class="ot-title">{titles}</h2>'
-            f'<div class="ot-chips" role="group" aria-label="Measure">{chips}</div></div>{caps}'
-            f'<div class="ot-wrap"><svg class="ot-svg" role="img" tabindex="0" aria-label="The chart"></svg>'
-            f'<div class="ot-tip" role="status" aria-live="polite" hidden></div></div>{keys}'
+            + (f'<div class="ot-chips" role="group" aria-label="Measure">{chips}</div>' if len(ms) > 1 else "")   # no lone chip
+            + f'</div>{caps}'
+            f'<div class="ot-wrap"{only}><svg class="ot-svg" role="img" tabindex="0" aria-label="The chart"></svg>'
+            f'<div class="ot-tip" role="status" aria-live="polite" hidden></div></div>{rows}{keys}'
             + (ui.how(method) if method else "") + "</section>"
-            f'<section class="panel ot-grow" id="ot-{spec.view}-grow"><div class="phead"><h2>{grow_t}</h2></div>{grow_c}{small}</section>'
+            f'<section class="panel ot-grow" id="ot-{spec.view}-grow"{only}><div class="phead"><h2>{grow_t}</h2></div>{grow_c}{small}</section>'
             f'<p class="srcline">{src}.</p></div>')
 
 
@@ -489,3 +620,81 @@ def draw_missions(agg: dict) -> str:
 
 
 ui.OVER_TIME["missions"] = draw_missions
+
+
+# Launches (D-109): orbital launches each year from GCAT's launch log, by the country the launch site lies in (the
+# first chip) and by rocket (the second). A flow: each launch counts once, in the year it lifted off. By rocket is the
+# owner's pick B of 22 Dec 2026 ("Should show other rockets as well (in single bucket)"): one row per rocket that made
+# the most launches in a year, then Other rockets (leader_rows), replacing the stacked chart whose big grey All others
+# band did not say enough.
+AT_SEA = "At sea"   # the dataset's name for launches from ships and sea platforms: a place, not a country
+LAUNCHES_BY_COUNTRY = Measure(
+    key="country", chip="By country launched from", measure="orbital_launches", kinds=("orbital_launch",),
+    unit="orbital launches each year", total="Total launches", flow=True,
+    lead="{leader} has hosted the most launches every year since {since}",
+    lead_prev="{prev} hosted the most {span}",
+    lead_always="{leader} has hosted the most launches every year since {since}",
+    grow_title="{who} hosted {n} launches in {year}, the most from any country in one year")
+LAUNCHES_BY_ROCKET = Measure(
+    key="rocket", chip="By rocket", measure="orbital_launches", kinds=("orbital_launch",),
+    unit="orbital launches each year", total="Total launches", flow=True, lead="", lead_prev="", lead_always="",
+    grow_title="", rows=True, breakdown="launch_vehicle_brand")
+
+
+def _launches_figures(built: dict, spec: PageSpec) -> str:
+    """Countries (and territories) that have hosted an orbital launch since 1957, those that hosted one in the latest
+    year, and the one whose share fell most from all launches since 1957 to the latest year's."""
+    by = built["measures"][0]
+    groups = {g: row for g, row in by["all_groups"].items() if g != AT_SEA}
+    ever = {g: sum(row) for g, row in groups.items() if sum(row) > 0}
+    now = {g: row[-1] for g, row in groups.items() if row[-1] > 0}
+    ever_all, now_all, first, last = sum(by["total"]), by["total"][-1], built["years"][0], built["years"][-1]
+    so_far = " so far" if built["part"] else ""
+    drop = max(ever, key=lambda g: (ever[g] / ever_all - now.get(g, 0) / now_all, g), default=None) if ever_all and now_all else None
+    text = ""
+    if drop and ever[drop] / ever_all > now.get(drop, 0) / now_all:
+        noun = f"orbital launches since {first}"
+        text = (f"{esc(spec.sentence_name(drop, True))} hosted <b>{esc(ui.share_of(ever[drop], ever_all, noun))}</b>, "
+                f"but <b>{share(now.get(drop, 0), now_all)}</b> of those in {last}{so_far}.")
+    return figures_row([(ICON["globe"], "past", ui.n(len(ever)), f"countries and territories have hosted an orbital launch since {first}"),
+                        (ICON["rocket"], "now", ui.n(len(now)), f"hosted one in {last}{so_far}")], text)
+
+
+def _launches_method(built: dict) -> str:
+    by_site = ("Launches are the launches to orbit in GCAT's launch log, the record J. McDowell keeps of every launch since "
+               "1957; each is counted once, in the year it lifted off. By country launched from counts a launch under the "
+               "country its launch site lies in today, not the country or company that launched it: launches from Baikonur "
+               "count under Kazakhstan and those from Plesetsk under Russia, before 1991 as well as after, and launches from "
+               "Kourou under French Guiana. Launches from ships and sea platforms are At sea. The six named are the six with "
+               "the most launches in the latest year, except that one that had the most or second most at the end of any "
+               "decade takes the place of the smallest. Every other, and launches with no site on record, are in All others.")
+    rocket = next((m for m in built["measures"] if m.get("rows")), None)
+    if not rocket:
+        return by_site
+    years = built["years"]
+    one = rocket["one_year"]
+    single = (f", even one that led for a single year ({esc(ui.and_list(one))} here)" if one else "")
+    part = f" {years[-1]} runs to {built['part'][4:-1]}." if built["part"] else ""
+    return (by_site + " By rocket counts a launch under its rocket's brand, the family name SatTrack derives from GCAT's "
+            "vehicle name (Falcon for Falcon 9, Chang Zheng for Chang Zheng 6A). Every rocket that made the most launches "
+            f"in at least one year has a row{single}, worked out from the data each time; a tie goes to the name first in "
+            "the alphabet. Other rockets holds every launch by the rockets that never made the most in a year, and any "
+            f"launch with no rocket on record, so the rows add up to every launch.{part}")
+
+
+LAUNCHES = PageSpec(
+    view="launches", breakdown="launch_site_country", measures=(LAUNCHES_BY_COUNTRY, LAUNCHES_BY_ROCKET),
+    label=_owner_short, sentence_name=lambda name, start: ui.owner_label(name, start), figures=_launches_figures,
+    credit=lambda line: "GCAT" in line, method=_launches_method)
+
+
+def draw_launches(agg: dict) -> str:
+    idx = agg.get("history_yearly")
+    try:
+        return render(LAUNCHES, build(idx, LAUNCHES), idx)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError) as error:   # fail closed: no Over time tab
+        print(f" - Launches Over time not drawn ({type(error).__name__}: {error})")
+        return ""
+
+
+ui.OVER_TIME["launches"] = draw_launches

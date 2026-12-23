@@ -6,6 +6,8 @@
 -- A launch-log row with no JCAT (GCAT's '-', cleaned to NULL) is a launch GCAT has logged before cataloguing its
 -- payload (e.g. launch 2026-285, Electron flight 102 on 14 Dec 2026). It has no payload to give a row, so it is left out
 -- until GCAT assigns the JCAT; mh__stg__jsr__launchlog__pk_not_null reports it (warn) and fails above 10 such rows.
+-- launch_vehicle_brand (D-116) comes from int__jsr__launch_vehicles (name brand plus the GCAT LV_Family step, Thor Delta ->
+-- Thor); a vehicle name the LV list lacks keeps the brand from its name alone.
 with cte_stg__jsr__launchlog as (
     select
         jcat
@@ -29,6 +31,13 @@ with cte_stg__jsr__launchlog as (
         , _source_updated_at
         , _source_row_number
     from {{ ref('stg__jsr__launchlog') }}
+)
+
+, cte_int__jsr__launch_vehicles as (
+    select
+        launch_vehicle_name
+        , launch_vehicle_brand
+    from {{ ref('int__jsr__launch_vehicles') }}
 )
 
 , cte_first_row_per_jcat as ( -- a repeated JCAT keeps its first row in the source file
@@ -72,7 +81,7 @@ with cte_stg__jsr__launchlog as (
         , ascent_pad
         , launch_platform
         , launch_vehicle_type
-        , {{ helper__derive_lv_brand('launch_vehicle_type') }} as launch_vehicle_brand
+        , coalesce(lv.launch_vehicle_brand, {{ helper__derive_lv_brand('e.launch_vehicle_type') }}) as launch_vehicle_brand
         , flight_id
         , launch_agency_code
         , launch_agency_country
@@ -84,7 +93,9 @@ with cte_stg__jsr__launchlog as (
         , current_owner_state_code
         , _source_updated_at
         , {{ helper__audit_fields() }}
-    from cte_first_row_per_jcat
+    from cte_first_row_per_jcat as e
+    left join cte_int__jsr__launch_vehicles as lv
+        on e.launch_vehicle_type = lv.launch_vehicle_name
 )
 
 select * from cte_final

@@ -1,17 +1,16 @@
 # layout_home.py
 """
-The home page: the front-page refresh, the owner's pick B · Balanced with the split hero L1 (17 Dec 2026, design
-options page rounds 1 and 2; D-103). Replaces the minimal page of D-059 (29 Nov 2026).
+The home page: the front-page refresh (owner's pick B · Balanced with the split hero L1, 17 Dec 2026; D-103) and
+"The story in numbers" under it (owner's pick W1, 20 to 21 Dec 2026). Replaces the minimal page of D-059.
 
 - Split hero: the headline, one line on what SatTrack is (its figures read from the data), a satellite search, the
   tracker button, a way into today's events and quick links; on the right the live globe: the tracker's Earth and the
   objects the tracker opens with, where they are now (static/viewer/home_globe.js, loaded by assets/14_home.js). On a
   phone the globe sits on top, smaller.
-- "Right now": one card per Events feature whose data and page the app has (app/core/home_now.py): a date, one big
-  figure, a plain headline, a link, and the source and method one tap away. No card is drawn for a feature the app
-  can't show, so no figure is made up and no link leads nowhere.
-- "Four ways in": the menu's own doors (Tracker, Events, Explore, Tools); then one band for curious visitors and one
-  for analysts; then the sources and credits line (CLAUDE.md "Security and data").
+- "The story in numbers": three picture cards, History, Now and Next (app/core/home_now.py story), each a drawn
+  picture, its tense, one big figure, one sentence, up to three small linked figures (full-width rows) and one
+  button, every block a set height. A card, sentence or small figure the data can't give is left out.
+- Then the sources and credits line.
 No figure on this page is typed in.
 """
 import json
@@ -101,103 +100,76 @@ def hero(data, events_href):
                      **{"aria-labelledby": "home-quick-label"}) if chips else None,
         ], className="st-fp-copy"),
         globe(t),
-    ], className="st-fp-hero")
+    ], className="st-fp-hero", id="home-hero")
 
 
-def _pic(kind):
-    """A small drawn picture for a card (CSS shapes in the design tokens; no chart): the re-entry arc, crossing paths,
-    and the orbit-change trail (round 24's M2: a dot with a short fading trail behind it)."""
-    parts = {"reentry": ["st-fp-p-earth", "st-fp-p-arc", "st-fp-p-dot"],
-             "pass": ["st-fp-p-earth", "st-fp-p-a", "st-fp-p-b"],
-             "trail": ["st-fp-p-earth", "st-fp-p-trail", "st-fp-p-head"]}[kind]
-    return html.Div([html.Span(className=p) for p in parts], className=f"st-fp-pic st-fp-pic-{kind}",
-                    **{"aria-hidden": "true"})
+def _icon(name):
+    return html.Span(className=f"st-fp-sic st-fp-sic-{name}", **{"aria-hidden": "true"})
 
 
-def now_card(c):
+def _say(parts):
+    """The card's one sentence: plain text, with the comparison in the card's colour (parts: str or (str, True))."""
+    return html.P([html.Strong(p[0]) if isinstance(p, tuple) else p for p in parts], className="st-fp-say")
+
+
+def figure_row(c, i, f, prefix="home-story"):
+    """One small figure as a full-width row (owner's pick B, 22 Dec 2026): icon, figure, words, every row the same
+    height. A stacked row (the Next card's countdown) has its time beside the figure and its words under them, across
+    the whole row. An object's name is never broken or cut (owner, 22 Dec 2026: not "STARLINK-" / "4548"): it is one
+    unbreakable piece, and when it can't fit beside "next down:" the words wrap at the space before it."""
+    words = [f["words"], " ", html.Span(f["name"], className="st-fp-name")] if f.get("name") else f["words"]
+    at = [html.Span(f["at"], className="st-fp-at")] if f.get("at") else []
+    return html.A([_icon(f["icon"]), html.B(f["figure"]), *at, html.Span(words, className="st-fp-rwords")],
+                  href=f["href"], className="st-fp-row st-fp-row-stack" if f.get("stack") else "st-fp-row",
+                  id=f"{prefix}-{c['key']}-{i}")
+
+
+def story_card(c, prefix="home-story"):
+    """One W1 picture card: the drawn picture with the tense on it, the big figure and its label (a link to the card's
+    page), one sentence, up to three small figures as rows (each a link) and the button (to c["go_href"] when the card
+    has one, else the card's page). Every block has a set height, the same in every card at every width, so the cards
+    are one height and their parts line up (owner, 22 Dec 2026: "set heights for types of content"). No card carries a
+    data icon until the data workbench exists (owner, 20 Dec 2026). The Events page (app/layouts/layout_events.py)
+    draws its cards with this too, under its own id prefix."""
     return html.Article([
-        html.Div([_pic(c["pic"]),
-                  html.Div([html.Div(c["kicker"], className="st-fp-kicker"), html.Div(n(c["figure"]), className="st-fp-big"),
-                            html.Div(c["headline"], className="st-fp-headline")])], className="st-fp-ctop"),
-        html.P(c["sub"], className="st-fp-sub"),
-        dcc.Link(f"{c['go']} →", href=c["href"], className="st-fp-go"),
-        html.Details([html.Summary("Source and method"), html.P(c["src"])], className="st-fp-depth"),
-    ], className="st-fp-card", id=f"home-now-{c['key']}")
+        # the picture (static/home/: drawn in the token colours; Now's is the home page's own globe); no data in it
+        html.Div([html.Span(className="st-fp-art-globe"), html.Span(className="st-fp-art-rings")] if c["art"] == "orbit"
+                 else None, className=f"st-fp-art st-fp-art-{c['art']}", **{"aria-hidden": "true"}),
+        html.P([html.Span(className=f"st-fp-tic st-fp-tic-{c['key']}", **{"aria-hidden": "true"}), c["tense"],
+                html.Span(c["when"], className="st-fp-when") if c.get("when") else None], className="st-fp-tense"),
+        html.Div([
+            html.A([html.Span(c["figure"], className="st-fp-sbig"), html.Span(c["label"], className="st-fp-slabel")],
+                   href=c["href"], className="st-fp-shead", id=f"{prefix}-{c['key']}-figure"),
+            _say(c["say"]) if c.get("say") else None,
+        ], className="st-fp-sbody"),
+        # always three row slots tall, however many rows the data gives, so the buttons line up (owner, 22 Dec 2026)
+        html.Div([figure_row(c, i, f, prefix) for i, f in enumerate(c["small"])], className="st-fp-rows"),
+        # the button spans the card, its label then an arrow (owner's final mock, 22 Dec 2026)
+        html.A([c["go"], html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})], href=c.get("go_href", c["href"]),
+               className="btn btn-primary st-fp-sgo", id=f"{prefix}-{c['key']}-go"),
+    ], className=f"st-fp-story st-fp-tense-{c['key']}", id=f"{prefix}-{c['key']}")
 
 
-def right_now(cards):
+def _stamp(value):
+    """'26 Nov 2026, 03:17' from the app's 'dd/mm/yyyy, HH:MM:SS' element-set stamp; None when it can't be read."""
+    from app.core.home_now import day
+    text = str(value or "")
+    d = day(text)
+    hm = text.split(",")[1].strip()[:5] if "," in text else ""
+    return f"{d}, {hm}" if d and hm else d
+
+
+def story_section(cards, updated):
+    """The section: its heading, a stamp ("Updated <when> · <the publishers the shown cards draw on>") and the cards."""
+    from app.core.home_now import sources
     if not cards:
         return None
-    legend = None
-    if any(c["key"] == "close-passes" for c in cards):
-        legend = html.Span([html.Span("Colours:"), html.Span("satellite", className="st-fp-key st-fp-key-sat"),
-                            html.Span("rocket body", className="st-fp-key st-fp-key-rocket"),
-                            html.Span("debris", className="st-fp-key st-fp-key-debris")], className="st-fp-legend")
+    stamp = " · ".join(([f"Updated {updated}"] if updated else []) + [", ".join(sources(cards))] * bool(sources(cards)))
     return html.Section([
-        html.H2("Right now", className="st-fp-h2"),
-        html.P(["Updated every 6 hours from Space-Track’s latest element sets. ", legend], className="st-fp-secsub"),
-        html.Div([now_card(c) for c in cards], className="st-fp-now"),
-    ], className="st-fp-section", id="home-now")
-
-
-def _door(icon, title, text, href, key, link=dcc.Link):
-    return link([html.Span(className=f"st-fp-ic st-fp-ic-{icon}", **{"aria-hidden": "true"}), html.Strong(title),
-                 html.Span(text)], href=href, className="st-fp-door", id=f"home-door-{key}")
-
-
-def kinds(tiles):
-    """The "Explore by kind" row (owner, 17 Dec 2026): a picture tile per group the data holds, each opening the
-    tracker filtered to it (app/core/home_now.py tiles). Drawn icons, no charts."""
-    if not tiles:
-        return None
-    return html.Section([
-        html.H2("Explore by kind", className="st-fp-h2"),
-        html.P("Open the tracker showing just one kind of satellite.", className="st-fp-secsub"),
-        html.Div([html.A([html.Span(className=f"st-fp-tile-pic st-fp-pic-{t['key']}", **{"aria-hidden": "true"}),
-                          html.Strong(t["title"]),
-                          html.Span(f"{t['working']:,} working", className="st-fp-tile-n")],
-                         href=t["href"], className="st-fp-tile", id=f"home-tile-{t['key']}")
-                  for t in tiles], className="st-fp-tiles"),
-    ], className="st-fp-section st-fp-kinds", id="home-kinds")
-
-
-def events_text(has_close, has_orbit):
-    """The "Follow events" door's line: what Events holds (owner, 18 Dec 2026: name orbit changes when present)."""
-    if has_close and has_orbit:
-        return "Re-entries, close passes and orbit changes, each on the globe."
-    if has_orbit:
-        return "Re-entries and orbit changes: what has come down, and which satellites moved."
-    if has_close:
-        return "Re-entries and close passes, each on the globe."
-    return "What has come down from orbit, and what is forecast to come down next."
-
-
-def ways_in(events_href, has_close, has_orbit=False):
-    doors = [_door("track", "Track anything", "Search or browse, follow an object, see its orbit, owner and launch.",
-                   TRACKER, "tracker", html.A)]
-    if events_href:
-        doors.append(_door("events", "Follow events", events_text(has_close, has_orbit), events_href, "events"))
-    doors += [_door("explore", "Explore the catalogue", "Who owns what, what it is for, how orbits are filling up.",
-                    "/explore", "explore"),
-              _door("tools", "Plan a sighting", "When the ISS or a satellite passes over you, and how bright.",
-                    "/passes", "tools", html.A)]
-    return html.Section([
-        html.H2("Four ways in" if len(doors) == 4 else "Ways in", className="st-fp-h2"),
-        html.P("The same doors as the menu.", className="st-fp-secsub"),
-        html.Div(doors, className="st-fp-doors"),
-    ], className="st-fp-section", id="home-ways")
-
-
-def audiences():
-    return html.Section([
-        html.Div([html.Strong("Curious? Start with the globe."),
-                  html.P("Open the tracker and tap any dot to see what it is, who owns it and when it passes over you.")],
-                 className="st-fp-aud"),
-        html.Div([html.Strong("Need the detail? It’s all sourced."),
-                  html.P(["Every figure comes from a named publisher, with the method beside it and the list to "
-                          "download. ", dcc.Link("Sources and method", href="/sources", className="st-home-link")])],
-                 className="st-fp-aud"),
-    ], className="st-fp-section st-fp-auds", id="home-audiences")
+        html.Div([html.H2("The story in numbers", className="st-fp-h2"),
+                  html.Span(stamp or None, className="st-fp-stamp", id="home-story-stamp")], className="st-fp-shd"),
+        html.Div([story_card(c) for c in cards], className=f"st-fp-stories st-fp-n{len(cards)}"),
+    ], className="st-fp-section st-fp-storysec", id="home-story")
 
 
 def credits():
@@ -211,24 +183,15 @@ def credits():
 
 
 def create_dash_layout(app):
-    """The home page (front-page refresh, D-103)."""
-    from app.core.explore_forecasts import now, soon_count
-    from app.core.home_now import cards
+    """The home page (front-page refresh D-103; the story in numbers, owner's pick W1, 20 Dec 2026)."""
+    from app.core.explore_forecasts import now
+    from app.core.home_now import story
     from app.layouts.layout_navbar import events_links
     data = get_app_data()["data"]
     events = events_links()
-    events_href = events[0][2] if events else None
-    if "close-passes" in data.get("explore_html", {}):
-        events_href = "/events/close-passes"
-    at = now()
-    now_cards = cards(data, at, soon_count(data.get("forecasts"), at))
-    has_close = any(c["key"] == "close-passes" for c in now_cards)
-    has_orbit = "orbit-changes" in data.get("explore_html", {})
+    events_href = "/events" if events else None   # the Events page, which offers each kind of event (owner, 22 Dec 2026)
     return html.Div([
         hero(data, events_href),
-        right_now(now_cards),
-        kinds(data.get("home_tiles")),
-        ways_in(events_href, has_close, has_orbit),
-        audiences(),
+        story_section(story(data, now()), _stamp(data.get("tle_metadata"))),
         credits(),
     ], className="st-home st-fp")

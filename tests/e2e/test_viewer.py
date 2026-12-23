@@ -47,6 +47,12 @@ BUDGET_VISITS = 3                        # cold visits for the fixed budgets; th
 # Fixed budgets: the same on any machine. Bytes are as sent (Brotli), from the first request to the first positions.
 BYTES_BEFORE_FIRST_POSITIONS_MB = 5.0     # measured 3.95-4.03 MB on 24 Nov 2026
 HEAP_MB = 80
+# D-027's main-thread budget a drawn frame, as CI judges it (D-110): the median frame over at least BUDGET_FRAMES
+# drawn frames, with the slowest frame reported. Idle, the globe draws about 4-5 times a second (request-render,
+# D-052), so 120 frames take about 25-30 s on CI's software WebGL.
+MAIN_MS_PER_FRAME = 5
+BUDGET_FRAMES = 120
+BUDGET_FRAMES_TIMEOUT_S = 120
 PHASES = (("data", "Data fetched + parsed"), ("cesium", "Cesium loaded"), ("viewer", "Globe created"),
           ("ready", "Records built + first samples"), ("firstPositions", "First positions"))
 LONG_TASKS = """
@@ -481,9 +487,14 @@ def synthetic_catalogue(n_payload=19_742, n_rb=2_219, n_debris=10_179, n_unknown
 
 
 def heap_mb(page):
+    """Live JS heap in MB (D-117): a full garbage collection first, so the reading is the memory the page keeps, not
+    garbage the collector hasn't reached yet (without it the same code read 51 to 81 MB on CI)."""
     cdp = page.context.new_cdp_session(page)
+    cdp.send("HeapProfiler.enable")
+    cdp.send("HeapProfiler.collectGarbage")
     cdp.send("Performance.enable")
     metrics = {m["name"]: m["value"] for m in cdp.send("Performance.getMetrics")["metrics"]}
+    cdp.detach()
     return metrics["JSHeapUsedSize"] / 1e6
 
 
@@ -526,6 +537,18 @@ def median_profile(profiles):
     return dict(ranked[len(ranked) // 2]["phases"])
 
 
+def frame_budget(page):
+    """D-110: clear the viewer's timing series, wait for at least BUDGET_FRAMES drawn frames, and return the viewer's
+    metrics plus the main thread's per-frame times over them: median (judged against the budget), slowest and mean
+    (reported). The metrics and the series are read in one evaluate, so they cover the same frames."""
+    page.evaluate("for (const k of ['frameMs', 'applyMs', 'workerMs']) window.sattrackViewer[k].length = 0")
+    wait_until(page, f"() => window.sattrackViewer.applyMs.length >= {BUDGET_FRAMES}", BUDGET_FRAMES_TIMEOUT_S)
+    got = page.evaluate("() => ({ m: window.sattrackViewer.metrics(), main: window.sattrackViewer.applyMs.slice() })")
+    m, main = got["m"], got["main"]
+    m.update(mainFrames=len(main), mainMsMedian=statistics.median(main), mainMsSlowest=max(main))
+    return m
+
+
 def job_summary(markdown):
     """The CI job summary (GITHUB_STEP_SUMMARY) when there is one, and the pytest warnings summary always."""
     path = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -538,16 +561,15 @@ def job_summary(markdown):
 def test_budget_full_catalogue(page, browser, budget_url):
     """D-027 budget and D-042's fixed start-up budgets, the parts CI can check without a GPU, with payloads (the
     default view) of a full-size catalogue served by the app (Brotli): bytes and records before the first positions,
-    first positions under the ceiling (median of 3 first visits), main thread <= 5 ms a frame, heap <= 80 MB. Then
-    space junk mode (main thread checked)."""
+    first positions under the ceiling (median of 3 first visits), main thread <= 5 ms a frame (the median of at least
+    120 drawn frames, D-110; the slowest frame reported), heap <= 80 MB after a garbage collection (D-117). Then space junk mode (main thread checked the
+    same way)."""
     profiles = [startup_profile(browser, budget_url) for _ in range(BUDGET_VISITS)]
     med = median_profile(profiles)
     m = open_viewer(page, budget_url)
     assert m["count"] == 32_652
     payloads = 19_742
-    page.evaluate("for (const k of ['frameMs', 'applyMs', 'workerMs']) window.sattrackViewer[k].length = 0")
-    page.wait_for_timeout(8000)
-    m = page.evaluate("window.sattrackViewer.metrics()")
+    m = frame_budget(page)
     heap = heap_mb(page)
     mb = statistics.median(p["bytes"] for p in profiles) / 1e6
     built = profiles[0]["built"]
@@ -562,18 +584,20 @@ def test_budget_full_catalogue(page, browser, budget_url):
         f"| Bytes before first positions | {mb:.2f} MB | {BYTES_BEFORE_FIRST_POSITIONS_MB} MB | "
         f"{ok(mb <= BYTES_BEFORE_FIRST_POSITIONS_MB)} |\n"
         f"| Records built before first positions | {built:,} | {payloads:,} (payloads only) | {ok(built == payloads)} |\n"
-        f"| Heap after load | {heap:.1f} MB | {HEAP_MB} MB | {ok(heap <= HEAP_MB)} |\n"
-        f"| Main thread per frame | {m['mainMsPerFrame']:.2f} ms | 5 ms | {ok(m['mainMsPerFrame'] <= 5)} |\n"
+        f"| Heap after load (after garbage collection, D-117) | {heap:.1f} MB | {HEAP_MB} MB | {ok(heap <= HEAP_MB)} |\n"
+        f"| Main thread per frame (median of {m['mainFrames']} frames, D-110) | {m['mainMsMedian']:.2f} ms | "
+        f"{MAIN_MS_PER_FRAME} ms | {ok(m['mainMsMedian'] <= MAIN_MS_PER_FRAME)} |\n"
+        f"| Main thread, slowest frame | {m['mainMsSlowest']:.2f} ms | reported only | |\n"
         f"| First positions (ceiling) | {med['firstPositions']:,.0f} ms | {FIRST_POSITIONS_CEILING_MS:,} ms | "
         f"{ok(med['firstPositions'] <= FIRST_POSITIONS_CEILING_MS)} |\n"
         f"| Long main-thread tasks before first positions | {long_tasks:.0f} (longest {longest:.0f} ms) | "
         f"reported only | |\n\n"
         f"| Phase (ms after the viewer started, the median visit) | |\n|---|---|\n{rows}")
-    report(f"budget, payloads ({m['shown']:,} shown): main {m['mainMsPerFrame']:.2f} ms/frame over {m['frames']} "
-           f"frames, worker {m['workerMsPerPass']:.1f} ms/pass, step {m['step']} s, frame {m['frameMs']:.0f} ms "
-           f"(software WebGL)")
-    assert m["frames"] >= 10
-    assert m["mainMsPerFrame"] <= 5
+    report(f"budget, payloads ({m['shown']:,} shown): main median {m['mainMsMedian']:.2f} ms/frame, slowest "
+           f"{m['mainMsSlowest']:.2f} ms, mean {m['mainMsPerFrame']:.2f} ms over {m['mainFrames']} frames, worker "
+           f"{m['workerMsPerPass']:.1f} ms/pass, step {m['step']} s, frame {m['frameMs']:.0f} ms (software WebGL)")
+    assert m["frames"] >= BUDGET_FRAMES and m["mainFrames"] >= BUDGET_FRAMES
+    assert m["mainMsMedian"] <= MAIN_MS_PER_FRAME
     assert mb <= BYTES_BEFORE_FIRST_POSITIONS_MB
     assert built == payloads, "the worker must build only the shown types' records before the first positions"
     assert med["firstPositions"] <= FIRST_POSITIONS_CEILING_MS
@@ -581,12 +605,12 @@ def test_budget_full_catalogue(page, browser, budget_url):
     open_filters(page)
     page.get_by_label("Space junk mode").check()   # the panel's switch (3.3a): all types, Active + Inactive
     wait_until(page, "() => window.sattrackViewer.shownCount > 30000")
-    page.evaluate("for (const k of ['frameMs', 'applyMs', 'workerMs']) window.sattrackViewer[k].length = 0")
-    page.wait_for_timeout(5000)
-    m = page.evaluate("window.sattrackViewer.metrics()")
-    report(f"budget, space junk mode ({m['shown']:,} shown): main {m['mainMsPerFrame']:.2f} ms/frame, worker "
-          f"{m['workerMsPerPass']:.1f} ms/pass, step {m['step']} s, heap {heap_mb(page):.1f} MB")
-    assert m["mainMsPerFrame"] <= 5
+    m = frame_budget(page)
+    report(f"budget, space junk mode ({m['shown']:,} shown): main median {m['mainMsMedian']:.2f} ms/frame, slowest "
+           f"{m['mainMsSlowest']:.2f} ms, mean {m['mainMsPerFrame']:.2f} ms over {m['mainFrames']} frames, worker "
+           f"{m['workerMsPerPass']:.1f} ms/pass, step {m['step']} s, heap {heap_mb(page):.1f} MB")
+    assert m["frames"] >= BUDGET_FRAMES and m["mainFrames"] >= BUDGET_FRAMES
+    assert m["mainMsMedian"] <= MAIN_MS_PER_FRAME
     assert page.errors == []
 
 

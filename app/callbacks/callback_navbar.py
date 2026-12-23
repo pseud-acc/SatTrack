@@ -58,13 +58,16 @@ def view_key(pathname):
 
 # Callback wrapper function
 def page_for(pathname):
-    """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, explore (the summary,
-    its views and the Events pages under /events/), sources, faq, about; anything else is the home page."""
+    """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, events (the Events page
+    at /events and Orbit changes), explore (the summary, its views and the other Events pages under /events/),
+    sources, faq, about; anything else is the home page."""
     path = (pathname or "/").rstrip("/") or "/"
     if path == "/sat_visualisation":
         return "tracker"
     if path == "/passes":
         return "passes"
+    if path == "/events":
+        return "events"   # the Events page (owner's pick A, 22 Dec 2026; D-112): one card per kind of event
     if path.startswith("/events/") and _first(path[len("/events/"):]) in ORBIT_VIEWS:
         return "events"   # Events > Orbit changes (D-107): drawn by create_events_layout, no /explore/ address
     if path == "/explore" or path.startswith("/explore/") or path.startswith("/events/"):
@@ -75,14 +78,15 @@ def page_for(pathname):
 
 
 def section_for(pathname):
-    """Which of the top bar's sections a path belongs to (look refresh): the re-entry pages are Events, the other
-    Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
+    """Which of the top bar's sections a path belongs to (look refresh): every Events page under /events/ is Events,
+    the other Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
-        # the dated records are Events; the aggregate page, Re-entries in numbers (/events/reentries since D-108), is
-        # in the Explore menu (owner, 12 Dec 2026)
-        return "events" if path.startswith("/events/") and view_key(path) and path != "/events/reentries" else "explore"
+        # every page under /events/ lights Events, Re-entries in numbers (/events/reentries) included: it is still listed
+        # in the Explore menu, but its address and crumbs say Events (owner, 22 Dec 2026; D-115 supersedes D-108's
+        # "lights Explore"). An /events/ address that is no Events page shows the Explore summary, so lights Explore.
+        return "events" if path.startswith("/events/") and view_key(path) else "explore"
     if page == "events":
         return "events"
     return "data" if page == "sources" else "site" if page in ("faq", "about") else page

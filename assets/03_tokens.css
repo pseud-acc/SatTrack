@@ -69,6 +69,7 @@
 
   /* States */
   --st-ok: #4cc38a;
+  --st-hist: #cbd5e1;       /* the home page's History card (owner's pick W1, 20 Dec 2026): slate, the past */
   --st-warn: #f2c46b;
   --st-error: #ff7a7a;
 

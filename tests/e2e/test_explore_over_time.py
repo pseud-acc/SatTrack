@@ -2,7 +2,9 @@
 on Countries, at 1280 px and at a 390 px phone: the tabs switch and follow the address (?view=over-time), the measure
 chips switch the chart, the hover card's figures for a year match the sample's history_yearly (worked out here with
 plain json, not the app's code), the arrow keys step through the years, the small charts read "YEAR: N", nothing
-overlaps, there is no sideways scrolling, and every control does something. Headless Chromium only."""
+overlaps, there is no sideways scrolling, and every control does something. Then Missions, and Launches with its By
+rocket rows (the order they first led, the shared tooltip on focus and pointer, the arrow keys, and no overflow at
+eight widths with a 24-character rocket name). Headless Chromium only."""
 import gzip
 import json
 import re
@@ -404,3 +406,304 @@ def test_missions_human_spaceflight_reads_and_hovers(pg, base_url):
     _, rows = card_rows(pg)
     assert rows["Human spaceflight"] == f"{by[2000]['Human spaceflight']:,} · {pct(by[2000]['Human spaceflight'], tot[2000])}"
     assert pg.errors == []
+
+
+# ---------------------------------------------------------------------------------------------------- Launches
+# The third page with the tab: orbital launches each year, by country launched from and By rocket (the owner's pick B,
+# 22 Dec 2026: a row per rocket that led a year, then Other rockets). Expected figures from the sample's records with
+# plain json.
+L_PATH = "/explore/launches"
+
+
+def launch_counts():
+    """{year: {name: launches}} by the country launched from, and {year: total launches}, from the sample's records."""
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "history_yearly.json.gz").read_bytes()))
+    by, tot = defaultdict(lambda: defaultdict(int)), defaultdict(int)
+    for r in doc["records"]:
+        if r["measure"] != "orbital_launches":
+            continue
+        if r["breakdown"] == "launch_site_country":
+            by[r["year"]][LABEL.get(r["group_name"], r["group_name"])] += r["object_count"]
+        elif r["breakdown"] == "all":
+            tot[r["year"]] += r["object_count"]
+    return by, tot
+
+
+def open_launches(page, base_url):
+    page.goto(base_url + L_PATH + "?view=over-time", wait_until="domcontentloaded")
+    expect(page.locator("#pane-launches-over")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#pane-launches-over svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
+
+
+def test_launches_tab_is_there_and_switches(pg, base_url):
+    pg.goto(base_url + L_PATH, wait_until="domcontentloaded")
+    over = pg.locator("#tab-launches-over")
+    expect(over).to_be_visible(timeout=TIMEOUT)
+    expect(over).to_have_text("Over time")
+    expect(pg.locator("#pane-launches-over")).to_be_hidden()
+    over.click()
+    expect(pg.locator("#pane-launches-over")).to_be_visible()
+    expect(pg.locator("#pane-launches-now")).to_be_hidden()
+    assert "view=over-time" in pg.url
+    expect(pg.locator("#pane-launches-over svg.x-ot-svg path.x-ot-band").first).to_be_attached()
+    pane = pg.locator("#pane-launches-over")
+    expect(pane.locator(".x-ot-ab")).to_contain_text("countries and territories have hosted an orbital launch since 1957")
+    expect(pane.locator(".x-ot-title span:visible")).to_contain_text("has hosted the most launches every year since")
+    expect(pane.locator(".x-srcline")).to_contain_text("GCAT (J. McDowell, planet4589.org)")
+    pg.locator("#tab-launches-now").click()
+    expect(pg.locator("#pane-launches-now")).to_be_visible()
+    expect(pg.locator("#pane-launches-over")).to_be_hidden()
+    no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+def test_launches_chips_switch_between_country_and_rocket(pg, base_url):
+    """Two chips: By country launched from (the stacked chart, its key and six small charts) and By rocket (the rows;
+    the stacked chart, key and small charts hidden). Each shows its own title and caption."""
+    open_launches(pg, base_url)
+    pane = pg.locator("#pane-launches-over")
+    country, rocket = pg.locator("#ot-launches-country"), pg.locator("#ot-launches-rocket")
+    expect(pane.locator("button.x-ot-chip")).to_have_count(2)
+    expect(country).to_have_text("By country launched from")
+    expect(rocket).to_have_text("By rocket")
+    expect(country).to_have_attribute("aria-pressed", "true")
+    expect(pane.locator(".x-ot-rk")).to_be_hidden()
+    expect(pg.locator("#pane-launches-over svg.x-ot-svg")).to_contain_text("Total launches, each year")
+    assert len(pane.locator(".x-ot-sm:visible .x-ot-box").all()) == 6
+    rocket.click()
+    expect(rocket).to_have_attribute("aria-pressed", "true")
+    expect(country).to_have_attribute("aria-pressed", "false")
+    expect(pane.locator(".x-ot-rk")).to_be_visible()
+    expect(pane.locator(".x-ot-wrap")).to_be_hidden()
+    expect(pane.locator(".x-ot-key")).to_be_hidden()
+    expect(pane.locator(".x-ot-grow")).to_be_hidden()
+    expect(pane.locator(".x-ot-title span:visible")).to_have_text(re.compile(r"^\w[\w ]* made the most launches in \d+ years, more than any other rocket; "))
+    expect(pane.locator(".x-ot-cap:visible")).to_contain_text("square-root scale")
+    country.click()
+    expect(pane.locator(".x-ot-rk")).to_be_hidden()
+    expect(pane.locator(".x-ot-wrap")).to_be_visible()
+    expect(pane.locator(".x-ot-grow")).to_be_visible()
+    expect(pane.locator(".x-ot-title span:visible")).to_contain_text("has hosted the most launches every year since")
+    no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+@pytest.mark.parametrize("year", [1975, 2020])
+def test_launches_hover_card_matches_the_data(pg, base_url, year):
+    """The card names the page's countries with the sample's counts; only those with launches that year."""
+    open_launches(pg, base_url)
+    point_at_year(pg, year)
+    by, tot = launch_counts()
+    head, rows = card_rows(pg)
+    assert head == str(year)
+    assert rows.pop("Total launches") == f"{tot[year]:,}"
+    assert rows == expected_rows(named_labels(pg), by, tot, year)
+    assert "Russia" in rows or "Kazakhstan" in rows
+    assert pg.errors == []
+
+
+def test_launches_nothing_overlaps_and_text_stays_readable(pg, base_url):
+    open_launches(pg, base_url)
+    texts = pg.evaluate("""() => [...document.querySelectorAll('svg.x-ot-svg text')].map(t => {
+        const r = t.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height,
+        size: parseFloat(getComputedStyle(t).fontSize), text: t.textContent}; })""")
+    assert texts and min(t["size"] for t in texts) >= 12
+    assert overlaps(texts) is None, overlaps(texts)
+    vw = pg.viewport_size["width"]
+    assert all(t["x"] >= -1 and t["x"] + t["width"] <= vw + 1 for t in texts), "a label runs off the screen"
+    by, tot = launch_counts()
+    last = max(tot)
+    keys = [s.bounding_box() for s in pg.locator('.x-ot-key[data-m="country"] > span').all()]
+    assert len(keys) == len(expected_rows(named_labels(pg), by, tot, last)) and overlaps(keys) is None
+    no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+def test_launches_every_control_in_the_pane_does_something(pg, base_url):
+    open_launches(pg, base_url)
+    controls = pg.evaluate("""() => [...document.querySelectorAll('#pane-launches-over button, #pane-launches-over a, '
+        + '#pane-launches-over summary, #pane-launches-over [tabindex]')].filter(e => e.getClientRects().length)
+        .map(e => e.id || e.className.baseVal || e.className || e.tagName)""")
+    assert sorted(set(controls)) == sorted({"ot-launches-country", "ot-launches-rocket", "x-ot-svg", "x-ot-spark", "SUMMARY"}), controls
+    pg.locator("#ot-launches-rocket").click()   # By rocket: the chips, a cell per year with a value (tooltips), the method
+    controls = pg.evaluate("""() => [...document.querySelectorAll('#pane-launches-over button, #pane-launches-over a, '
+        + '#pane-launches-over summary, #pane-launches-over [tabindex]')].filter(e => e.getClientRects().length)
+        .map(e => e.id || e.className.baseVal || e.className || e.tagName)""")
+    assert sorted(set(controls)) == sorted({"ot-launches-country", "ot-launches-rocket", "x-ot-rh", "SUMMARY"}), controls
+    pg.locator("#pane-launches-over details.x-how summary").click()
+    expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("not the country or company that launched it")
+    expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("At sea")
+    expect(pg.locator("#pane-launches-over details.x-how p")).to_contain_text("Other rockets holds every launch")
+    assert pg.errors == []
+
+
+# ------------------------------------------------------------------------------------------- Launches: By rocket
+def brand_counts():
+    """{year: {rocket: launches}} from the sample's launch_vehicle_brand records, {year: total}, and {year: leader}
+    (the most launches that year, ties by name), with plain json."""
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "history_yearly.json.gz").read_bytes()))
+    by, tot = defaultdict(lambda: defaultdict(int)), defaultdict(int)
+    for r in doc["records"]:
+        if r["measure"] == "orbital_launches" and r["breakdown"] == "launch_vehicle_brand":
+            by[r["year"]][r["group_name"]] += r["object_count"]
+        elif r["measure"] == "orbital_launches" and r["breakdown"] == "all":
+            tot[r["year"]] += r["object_count"]
+    lead = {y: min((g for g in row if row[g] > 0), key=lambda g: (-row[g], g)) for y, row in by.items() if any(row.values())}
+    return by, tot, lead
+
+
+def open_by_rocket(page, base_url):
+    open_launches(page, base_url)
+    page.locator("#ot-launches-rocket").click()
+    expect(page.locator("#pane-launches-over .x-ot-rk")).to_be_visible()
+
+
+def test_by_rocket_rows_render_in_the_order_they_first_led(pg, base_url):
+    open_by_rocket(pg, base_url)
+    by, tot, lead = brand_counts()
+    first = {}
+    for y in sorted(lead):
+        first.setdefault(lead[y], y)
+    expected = sorted(first, key=lambda g: -first[g]) + ["Other rockets"]
+    rows = pg.locator("#pane-launches-over .x-ot-rr[data-r]")
+    assert [r.get_attribute("data-r") for r in rows.all()] == expected
+    names = [b.inner_text() for b in pg.locator("#pane-launches-over .x-ot-rl b").all()]
+    assert names == expected
+    soyuz = pg.locator('.x-ot-rr[data-r="Soyuz"] .x-ot-rl span').inner_text()
+    assert soyuz == f"{sum(row.get('Soyuz', 0) for row in by.values()):,} launches, led {sum(1 for g in lead.values() if g == 'Soyuz')} yr"
+    # every row is drawn: a faint shape, and a full-colour block for each year it led
+    for r in expected[:-1]:
+        assert pg.locator(f'.x-ot-rr[data-r="{r}"] path.x-ot-rf').count() == 1
+    assert pg.locator('.x-ot-rr[data-r="Other rockets"] path.x-ot-rled').count() == 0
+    no_sideways_scroll(pg)
+    assert pg.errors == []
+
+
+def tip_text(page):
+    tip = page.locator("#st-x-tip")
+    expect(tip).to_be_visible()
+    return [n.inner_text() for n in tip.locator("b, span").all()]
+
+
+def test_by_rocket_tooltip_on_keyboard_focus_and_arrow_keys(pg, base_url):
+    """Tab reaches one cell per row (its latest year); the shared Explore tooltip shows by the focused cell with the
+    sample's figures; left and right step through the years, up and down move between rows."""
+    open_by_rocket(pg, base_url)
+    by, tot, lead = brand_counts()
+    last = max(tot)
+    pg.locator("#ot-launches-rocket").focus()
+    pg.keyboard.press("Tab")   # into the first row (Falcon), at its latest year
+    focused = pg.evaluate("[document.activeElement.closest('.x-ot-rr').dataset.r, document.activeElement.dataset.y]")
+    assert focused == ["Falcon", str(last)]
+    share = lambda a, b: f"{round(100 * a / b)}%" if a / b >= 0.005 else "<1%"
+    v = by[last]["Falcon"]
+    assert tip_text(pg) == [f"Falcon, {last} (to 21 Dec)", f"{v:,} of {tot[last]:,} launches ({share(v, tot[last])})"]\
+        + (["the most that year"] if lead[last] == "Falcon" else [])
+    pg.keyboard.press("ArrowLeft")
+    y = last - 1
+    v = by[y]["Falcon"]
+    assert tip_text(pg) == [f"Falcon, {y}", f"{v:,} of {tot[y]:,} launches ({share(v, tot[y])})"] + (["the most that year"] if lead[y] == "Falcon" else [])
+    pg.keyboard.press("ArrowDown")   # the next row, the same year
+    nxt = pg.evaluate("[document.activeElement.closest('.x-ot-rr').dataset.r, document.activeElement.dataset.y]")
+    assert nxt[1] == str(y) and nxt[0] != "Falcon"
+    v = by[y][nxt[0]]
+    assert tip_text(pg)[1] == f"{v:,} of {tot[y]:,} launches ({share(v, tot[y])})"
+    # one tab stop per row: Tab leaves the row for the next one
+    pg.keyboard.press("Tab")
+    assert pg.evaluate("document.activeElement.closest('.x-ot-rr') && document.activeElement.closest('.x-ot-rr').dataset.r") not in (None, nxt[0])
+    pg.keyboard.press("Escape")
+    expect(pg.locator("#st-x-tip")).to_be_hidden()
+    assert pg.errors == []
+
+
+def test_by_rocket_other_rockets_tooltip_on_pointer(pg, base_url):
+    """Other rockets reads "N launches by K other rockets", the sample's figures (pointer or tap)."""
+    open_by_rocket(pg, base_url)
+    by, tot, lead = brand_counts()
+    leaders = set(lead.values())
+    y = 1975
+    cell = pg.locator(f'.x-ot-rr[data-r="Other rockets"] rect.x-ot-rh[data-y="{y}"]')
+    # Scroll first and let the page's scroll event arrive before pointing: any scroll hides the shared tooltip
+    # (09_explore.js), and on a slow runner a scroll event delivered after the pointer moved hid the card it had just
+    # opened (CI, 23 Dec 2026). Then point at the cell's settled box.
+    cell.scroll_into_view_if_needed()
+    box = None
+    for _ in range(50):
+        pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        now = cell.bounding_box()
+        if now and now == box:
+            break
+        box = now
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    if pg.width < 500:
+        pg.touchscreen.tap(cx, cy)
+    else:
+        pg.mouse.move(cx, cy)
+    n_other = tot[y] - sum(by[y][g] for g in leaders if g in by[y])
+    k = sum(1 for g, v in by[y].items() if g not in leaders and v > 0)
+    assert tip_text(pg) == [f"Other rockets, {y}", f"{n_other:,} launches by {k} other rockets"]
+    assert pg.errors == []
+
+
+# The worst case (text never overflows, owner 22 Dec 2026): a copy of the sample with Soyuz's records renamed to the
+# longest name the layout must hold, 24 characters with no space to break on, at eight widths.
+WIDTHS = [1440, 1280, 1024, 768, 412, 390, 360, 320]
+LONG = "DB-PRECISIONFLIGHTWORKSP"
+
+
+@pytest.fixture(scope="module")
+def long_rocket_url(tmp_path_factory, vendor_dir):
+    import os
+    import shutil
+    from conftest import _serve
+    data_dir = tmp_path_factory.mktemp("long-rocket")
+    shutil.copytree(APP_DATA_DIR, data_dir, dirs_exist_ok=True)
+    path = data_dir / "history_yearly.json.gz"
+    doc = json.loads(gzip.decompress(path.read_bytes()))
+    for r in doc["records"]:
+        if r["breakdown"] == "launch_vehicle_brand" and r["group_name"] == "Soyuz":
+            r["group_name"] = LONG
+    path.write_bytes(gzip.compress(json.dumps(doc).encode()))
+    (data_dir / "history_yearly.json.br").unlink(missing_ok=True)   # the app reads .br first: keep one copy
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir))
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_by_rocket_never_overflows_at_eight_widths_with_a_long_name(browser, long_rocket_url, width):
+    context = browser.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500, is_mobile=width < 500)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    page = context.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.width = width
+    try:
+        open_by_rocket(page, long_rocket_url)
+        expect(page.locator(f'.x-ot-rr[data-r="{LONG}"] .x-ot-rl b')).to_have_text(LONG)
+        got = page.evaluate("""() => [...document.querySelectorAll('#pane-launches-over .x-ot-rr')].map(r => {
+            const box = e => { if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.x, y: b.y, width: b.width, height: b.height}; };
+            const l = r.querySelector('.x-ot-rl'), s = r.querySelector('svg.x-ot-rs');
+            const texts = [...r.querySelectorAll('.x-ot-rl b, .x-ot-rl span, .x-ot-rt i')].filter(e => e.getClientRects().length);
+            return {name: r.dataset.r || 'axis', label: box(l), svg: box(s), row: box(r),
+                    over: texts.concat(l ? [l] : []).filter(e => getComputedStyle(e).display !== 'inline'
+                                                         && e.scrollWidth > e.clientWidth + 1).length,
+                    texts: texts.map(e => Object.assign(box(e), {size: parseFloat(getComputedStyle(e).fontSize)}))}; })""")
+        vw = page.viewport_size["width"]
+        rows = [r for r in got if r["svg"]]
+        assert len(rows) >= 10
+        for r in rows:
+            assert overlaps([r["label"], r["svg"]]) is None, (width, r["name"])   # the label never meets its row
+            assert r["over"] == 0, (width, r["name"])
+            for t in r["texts"]:
+                assert t["x"] >= -1 and t["x"] + t["width"] <= vw + 1 and t["size"] >= 12, (width, r["name"], t)
+            assert r["label"]["x"] + r["label"]["width"] <= vw + 1 and r["svg"]["x"] + r["svg"]["width"] <= vw + 1
+        # rows stack without overlapping each other, the long name's row included
+        assert overlaps([r["row"] for r in got]) is None, width
+        long_row = next(r for r in rows if r["name"] == LONG)
+        assert all(t["x"] + t["width"] <= long_row["row"]["x"] + long_row["row"]["width"] + 1 for t in long_row["texts"])
+        axis = next(r for r in got if r["name"] == "axis")
+        assert axis["texts"] and overlaps(axis["texts"]) is None
+        no_sideways_scroll(page)
+        assert page.errors == []
+    finally:
+        context.close()

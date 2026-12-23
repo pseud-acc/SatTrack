@@ -1154,10 +1154,14 @@ HISTORY_ROWS = [
     lifecycle_row("S00001", "R", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R"),
     lifecycle_row("S45731", launch=datetime(2020, 6, 13), end="came_down_to_earth", earth=0, status="R",
                   name="Starlink", name_source="celestrak_program_majority"),
-    lifecycle_row("S44714", launch=datetime(2019, 5, 24), name="Starlink", name_source="celestrak_program_majority"),
-    lifecycle_row("S99001", launch=datetime(2026, 11, 26), name="Starlink", name_source="celestrak_family_majority"),
-    lifecycle_row("S45131", launch=datetime(2020, 2, 7), name="OneWeb", name_source="celestrak_program_majority"),
-    lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family"),   # not CelesTrak's
+    lifecycle_row("S44714", launch=datetime(2019, 5, 24), name="Starlink", name_source="celestrak_program_majority",
+                  owner="United States"),
+    lifecycle_row("S99001", launch=datetime(2026, 11, 26), name="Starlink", name_source="celestrak_family_majority",
+                  owner="United States"),
+    lifecycle_row("S45131", launch=datetime(2020, 2, 7), name="OneWeb", name_source="celestrak_program_majority",
+                  owner="United Kingdom"),
+    lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family"),   # not CelesTrak's;
+    # no owner State, so counted in the public-orbit list's 'all' only
     lifecycle_row("S00004", launch=datetime(1958, 2, 1), end="came_down_to_earth", earth=0, status="AR"),  # attached
     lifecycle_row("S24796", launch=datetime(1997, 5, 5), end="lost", earth=0, name="Iridium", name_source="gcat_family"),
     lifecycle_row("S00114", launch=datetime(1959, 9, 12), end="other_end", earth=0),                # impacted the Moon
@@ -1165,23 +1169,30 @@ HISTORY_ROWS = [
     lifecycle_row("S99003", None, end="came_down_to_earth", earth=0, status="R"),   # a spurious entry: left out
 ]
 HISTORY_KEY = ["sat_type_class", "orbit_end_kind", "flag_earth_orbit", "flag_attached"]
+# The Space-Track GP feed, as the master mart holds it: the ISS (S25544) and Starlink S44714 have a public orbit; the
+# other working payloads in Earth orbit (S99001, S45131) do not.
+HISTORY_GP = ([master_row(25544), master_row(44714, jcat="S44714")], [gp_row(25544), gp_row(44714)])
 
 
-def history_record(t, kind, earth, attached, count, first, last, constellations=()):
+def history_record(t, kind, earth, attached, count, first, last, constellations=(), public_orbit=()):
     return {"sat_type_class": t, "orbit_end_kind": kind, "flag_earth_orbit": earth, "flag_attached": attached,
             "object_count": count, "first_launch_date": first, "last_launch_date": last,
             "constellation_object_counts": [{"celestrak_constellation_name": n, "object_count": c}
-                                            for n, c in constellations]}
+                                            for n, c in constellations],
+            "working_public_orbit_counts": [{"breakdown": b, "group_name": g, "flag_space_track_orbit": f,
+                                             "object_count": c} for b, g, f, c in public_orbit]}
 
 
 def test_history_summary_counts_every_object_by_type_and_end(run_export):
-    files = run_export(*ISS, reentries=[reentry_row("S70001")], lifecycle=HISTORY_ROWS)
+    files = run_export(*HISTORY_GP, reentries=[reentry_row("S70001")], lifecycle=HISTORY_ROWS)
     doc = read_dataset(files, "history_summary")
     assert doc["records"] == [
         history_record("D", "in_orbit", 0, 0, 1, None, None),
         history_record("P", "came_down_to_earth", 0, 0, 2, "1957-10-04", "2020-06-13", [("Starlink", 1)]),
         history_record("P", "came_down_to_earth", 0, 1, 1, "1958-02-01", "1958-02-01"),
-        history_record("P", "in_orbit", 1, 0, 4, "1998-11-20", "2026-11-26", [("OneWeb", 1), ("Starlink", 2)]),
+        history_record("P", "in_orbit", 1, 0, 4, "1998-11-20", "2026-11-26", [("OneWeb", 1), ("Starlink", 2)],
+                       [("all", "all", 0, 2), ("all", "all", 1, 2), ("owner_state", "United Kingdom", 0, 1),
+                        ("owner_state", "United States", 0, 1), ("owner_state", "United States", 1, 1)]),
         history_record("P", "lost", 0, 0, 1, "1997-05-05", "1997-05-05"),
         history_record("P", "other_end", 0, 0, 1, "1959-09-12", "1959-09-12"),
         history_record("R", "came_down_to_earth", 0, 0, 1, "1957-10-04", "1957-10-04"),
@@ -1195,16 +1206,47 @@ def test_history_summary_counts_every_object_by_type_and_end(run_export):
     assert sum(r["object_count"] for r in records if r["flag_earth_orbit"] == 1) == 4
     assert sum(c["object_count"] for r in records if r["sat_type_class"] == "P"
                for c in r["constellation_object_counts"] if c["celestrak_constellation_name"] == "Starlink") == 3
+    # the landing's "working now, of them N with no public orbit", summed from the 'all' entries
+    public = [c for r in records for c in r["working_public_orbit_counts"] if c["breakdown"] == "all"]
+    assert sum(c["object_count"] for c in public) == 4
+    assert sum(c["object_count"] for c in public if c["flag_space_track_orbit"] == 0) == 2
 
 
-def test_history_summary_envelope_cites_gcat_credits_celestrak_and_the_enrichment_run(run_export):
-    files = run_export(*ISS, reentries=[reentry_row("S70001")], lifecycle=HISTORY_ROWS)
+def test_history_summary_public_orbit_counts_only_working_payloads_in_earth_orbit(run_export):
+    """Inactive payloads, rocket stages and payloads out of Earth orbit are not in the list, even when the GP feed has
+    them; a GP object GCAT has no record for (no jcat) matches nothing; the record's object_count is unchanged."""
+    rows = [lifecycle_row("S25544", owner="United States"),                              # working, public orbit
+            lifecycle_row("S19976", owner="United States"),                              # working, no public orbit
+            lifecycle_row("S20000", owner="United States", op_end=datetime(2020, 1, 1)),  # inactive, public orbit
+            lifecycle_row("S30000", "R", owner="United States"),                         # rocket stage, public orbit
+            lifecycle_row("S40000", owner="United States", end="lost", earth=0)]         # lost, public orbit
+    master = [master_row(25544), master_row(20000, jcat="S20000"), master_row(30000, jcat="S30000"),
+              master_row(40000, jcat="S40000"), master_row(50000, jcat=None, jcat_link_method="none")]
+    files = run_export(master, [gp_row(n) for n in (25544, 20000, 30000, 40000, 50000)],
+                       reentries=[reentry_row("S70001")], lifecycle=rows)
+    records = read_dataset(files, "history_summary")["records"]
+    lists = {(r["sat_type_class"], r["orbit_end_kind"]): r["working_public_orbit_counts"] for r in records}
+    assert lists == {
+        ("P", "in_orbit"): [
+            {"breakdown": "all", "group_name": "all", "flag_space_track_orbit": 0, "object_count": 1},
+            {"breakdown": "all", "group_name": "all", "flag_space_track_orbit": 1, "object_count": 1},
+            {"breakdown": "owner_state", "group_name": "United States", "flag_space_track_orbit": 0, "object_count": 1},
+            {"breakdown": "owner_state", "group_name": "United States", "flag_space_track_orbit": 1, "object_count": 1}],
+        ("P", "lost"): [],
+        ("R", "in_orbit"): [],
+    }
+    assert next(r["object_count"] for r in records if r["sat_type_class"] == "P" and r["orbit_end_kind"] == "in_orbit") == 3
+
+
+def test_history_summary_envelope_cites_gcat_celestrak_space_track_and_the_enrichment_run(run_export):
+    files = run_export(*HISTORY_GP, reentries=[reentry_row("S70001")], lifecycle=HISTORY_ROWS)
     doc = read_dataset(files, "history_summary")
     assert doc["dataset"] == "history_summary" and doc["schema"] == 1 and doc["count"] == len(doc["records"]) == 7
     assert doc["key"] == HISTORY_KEY
     assert doc["attribution"] == ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
-                                  "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
-    assert doc["caution"] is None                 # no Space-Track field
+                                  "Constellation groups: CelesTrak (Dr T.S. Kelso)",
+                                  "Public orbits: USSPACECOM via Space-Track.org"]
+    assert doc["caution"] is None                 # no Space-Track field (no element set), only GP-feed membership
     assert doc["run_id"] == ENRICH_RUN
     listed = {f["file"]: f for f in json.loads(files["manifest.json"].read_text(encoding="utf-8"))["files"]}
     assert listed["history_summary.json.br"]["dataset"] == "history_summary"

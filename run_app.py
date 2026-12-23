@@ -186,11 +186,11 @@ def explore_fragment(view):
         count = explore_forecasts.soon_count(data.get("forecasts"))
         fragment = fragment.replace(
             "<!--fx-soon-->", f'<span class="x-fx-soon" id="explore-card-forecasts">{count} coming down soon</span>' if count else "")
-        # Look refresh: the card carries the name its page and the menu have, "Re-entries in numbers", when that page
+        # Look refresh: the Re-entries row carries the name its page and the menu have, "Re-entries in numbers", when that page
         # is the one shown (forecasts published)
         if (data.get("forecasts") is not None
                 and "reentries_numbers" in data.get("explore_html", {})):
-            fragment = fragment.replace('x-ctitle">Re-entries<span', 'x-ctitle">Re-entries in numbers<span', 1)
+            fragment = fragment.replace('x-lname">Re-entries</strong>', 'x-lname">Re-entries in numbers</strong>', 1)
     return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
 
 
@@ -232,6 +232,7 @@ def display_page(pathname, search=None):
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
         /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
+        /events - the Events page: one card per kind of event (D-112)
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
@@ -242,8 +243,8 @@ def display_page(pathname, search=None):
         return create_passes_layout()
     if page == "explore":   # /explore is the summary; /explore/<view> one view, /events/<view> an Events page (D-108)
         return create_explore_layout(view_key(pathname))   # an unknown view shows the summary
-    if page == "events":    # /events/orbit-changes, /events/orbit-history[/<id>]: Events > Orbit changes (D-107)
-        return create_events_layout((pathname or "").rstrip("/").split("/events/", 1)[-1])
+    if page == "events":    # /events: the Events page (D-112); /events/orbit-changes, /events/orbit-history[/<id>] (D-107)
+        return create_events_layout((pathname or "").rstrip("/")[len("/events"):].lstrip("/"))
     if page == "sources":
         return create_sources_layout()
     if page == "faq":
