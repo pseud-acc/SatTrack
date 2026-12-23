@@ -61,7 +61,7 @@ def test_a_launch_year_shows_each_kind_and_the_total_on_hover(page, base_url, ob
 @pytest.mark.parametrize("key", list(PAGES))
 def test_every_fold_opens_and_no_removed_control_remains(page, base_url, key):
     open_page(page, base_url, key)
-    now = page.locator(".x-tabpane")
+    now = page.locator(".x-tabpane:not([hidden])")   # the Now pane: Launches and Missions also hold a hidden Over time pane
     folds = now.locator("details:not(.x-faq details)")
     assert folds.count() >= 1
     for i in range(folds.count()):
