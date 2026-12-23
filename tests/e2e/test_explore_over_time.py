@@ -623,12 +623,22 @@ def test_by_rocket_other_rockets_tooltip_on_pointer(pg, base_url):
     leaders = set(lead.values())
     y = 1975
     cell = pg.locator(f'.x-ot-rr[data-r="Other rockets"] rect.x-ot-rh[data-y="{y}"]')
+    # Scroll first and let the page's scroll event arrive before pointing: any scroll hides the shared tooltip
+    # (09_explore.js), and on a slow runner a scroll event delivered after the pointer moved hid the card it had just
+    # opened (CI, 23 Dec 2026). Then point at the cell's settled box.
     cell.scroll_into_view_if_needed()
-    box = cell.bounding_box()
+    box = None
+    for _ in range(50):
+        pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        now = cell.bounding_box()
+        if now and now == box:
+            break
+        box = now
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     if pg.width < 500:
-        pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        pg.touchscreen.tap(cx, cy)
     else:
-        pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        pg.mouse.move(cx, cy)
     n_other = tot[y] - sum(by[y][g] for g in leaders if g in by[y])
     k = sum(1 for g, v in by[y].items() if g not in leaders and v > 0)
     assert tip_text(pg) == [f"Other rockets, {y}", f"{n_other:,} launches by {k} other rockets"]
