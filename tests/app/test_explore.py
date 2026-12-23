@@ -297,6 +297,24 @@ def test_names_are_escaped(agg):
         assert "<img" not in text and 'onerror=1>"' not in text, view
 
 
+def test_system_cards_never_break_a_word_at_its_hyphen(agg):
+    """A narrow card wrapped "Sentinel-3" as "Sentinel-" / "3" (owner, 22 Dec: no word split mid-word): every hyphenated
+    word in a system card's name, owners and constellations is kept whole, and still escaped."""
+    import copy
+    from app.core.explore_render import render
+    from _support import REPO_ROOT
+    bad = copy.deepcopy(agg)
+    old = bad["systems"][0]["name"]
+    bad["systems"][0]["name"] = "Test-Sat <b>"
+    info = dict(bad["system_info"].get(old, {}), countries=["Indo-Pacific & Co", "France"], constellations=["Sentinel-1", "Sentinel-2"])
+    bad["system_info"]["Test-Sat <b>"] = info
+    world = json.loads((REPO_ROOT / "app/core/data/world_110m.json").read_text(encoding="utf-8"))
+    text = render(bad, world)["systems"]
+    for whole in ("Test-Sat", "Indo-Pacific", "Sentinel-1,", "Sentinel-2"):
+        assert f'<span class="x-nobr">{whole}</span>' in text, whole
+    assert "&lt;b&gt;" in text and "<b>" not in text and "Indo-Pacific</span> &amp; Co and France" in text
+
+
 def test_a_thin_catalogue_falls_back_instead_of_failing(capsys):
     from app.core.state import draw_explore
     objects, details = read("objects.json.gz"), read("object_detail.json.gz")
