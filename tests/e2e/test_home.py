@@ -4,13 +4,16 @@
   active payloads with a position, counted here with plain pandas over the objects dataset), and the canvas has
   drawn frames. It takes no input: a wheel over it scrolls the page, and a click opens the tracker.
 - The hero's search box finds a satellite from the search list and opens the tracker with it selected.
-- Every control on the home page leads somewhere (no dead controls): each link and button is followed.
-- At 1366, 390 and 360 px: no sideways scrolling; the globe spans the window behind the hero's text and, once the
-  opening ends, the Earth sits clear of the text (beside it on desktop, above it on a phone).
+- Every control on the home page leads somewhere (no dead controls), on one load: each link answers, each story-card
+  control is visible and clickable (not covered), and "See today's events" opens the Events page. Where each story
+  link lands (its page's heading) is checked over HTTP in tests/app/test_home.py.
+- Hero and globe, one load per width (1600, 1366, 1024, 768, 390, 360 px): at 1366, 390 and 360 no sideways
+  scrolling, the buttons under the search box fill its width, and the globe spans the window behind the hero's text
+  with the Earth, once the opening ends, beside the text on desktop and above it on a phone; at 768 to 1600 no part of
+  the hero's text column meets the Earth's disc; on a phone the dots are smaller.
 - "The story in numbers" at 1280 and 390 px: History, Now and Next in that order; no sideways scrolling; no text
   overlapping other text or leaving its card; on a laptop the cards share rows (figures, rows and buttons line up)
-  and each small figure is a full-width row, its icon beside its number; each button opens its page (every other link
-  in the cards: test_production_controls.py).
+  and each small figure is a full-width row, its icon beside its number.
 - The cards' heights (owner, 22 Dec 2026): on the sample, the sample without close passes and the worst case
   (conftest.py worst_case_url) at every width from 1440 to 320 px. Side by side (from 1000 px) every card is one
   height, each block (picture, figure, sentence, rows, button) is the same height in every card and level across them,
@@ -39,22 +42,6 @@ def wait_globe(page, timeout_s=90):
             return state
         page.wait_for_timeout(250)
     raise AssertionError("the home globe never became ready")
-
-
-def globe_settled(page, quiet_ms=1000, timeout_s=90):
-    """The globe is ready and has stopped fetching (its sky pictures load after its first frame): no new resource
-    for `quiet_ms`. Leaving the page before then aborts its requests, which the page fixture counts as failures."""
-    assert wait_globe(page, timeout_s)["error"] is None
-    count, since = -1, 0
-    for _ in range(timeout_s * 10):
-        n = page.evaluate("performance.getEntriesByType('resource').length")
-        if n != count:
-            count, since = n, 0
-        else:
-            since += 100
-            if since >= quiet_ms:
-                return
-        page.wait_for_timeout(100)
 
 
 def active_payloads():
@@ -108,12 +95,11 @@ def test_the_globe_draws_the_trackers_opening_objects_and_opens_the_tracker(page
         page.wait_for_timeout(100)
     assert page.evaluate("window.scrollY") > 0
     page.evaluate("window.scrollTo(0, 0)")
-    # the opening move loads finer imagery as it closes in: let it end and settle, so leaving aborts no request
+    # the opening move ends on the turning view, so the Earth's place on screen is where the click lands
     for _ in range(100):
         if page.evaluate("window.sattrackHomeGlobe.phase") == "turning":
             break
         page.wait_for_timeout(250)
-    globe_settled(page)
     # a click on the Earth (the hero's text sits over the globe's left part) opens the tracker
     earth = page.evaluate("window.sattrackHomeGlobe.onScreen().earth")
     page.locator("#home-globe").click(position={"x": earth[0], "y": earth[1]})
@@ -125,7 +111,6 @@ def test_the_hero_search_opens_the_tracker_on_the_chosen_satellite(page, base_ur
     page.goto(base_url + "/", wait_until="domcontentloaded")
     box = page.locator("#home-search-input")
     expect(box).to_be_visible(timeout=TIMEOUT)
-    globe_settled(page)   # its requests done before the page is left
     name = sorted(n for n in active_payloads()["object_name"].dropna() if n.isascii() and len(n) > 4)[0]
     box.fill(name)
     row = page.locator("#home-search-list .st-search-row").first
@@ -137,11 +122,15 @@ def test_the_hero_search_opens_the_tracker_on_the_chosen_satellite(page, base_ur
 
 
 def test_every_home_control_leads_somewhere(page, base_url):
-    """No dead controls: every link and button on the home page (outside the top bar) is followed and reaches a page
-    with content."""
+    """No dead controls, on one load (23 Dec 2026: four tests and five loads before): every link on the home page
+    (outside the top bar) answers; there is no visible button but the links; every control in the story cards is
+    visible and can be clicked, nothing covering it (a trial click: visible, stable, receiving the pointer); and "See
+    today's events" opens the Events page with its cards. Where each story link lands is checked over HTTP
+    (tests/app/test_home.py test_every_story_link_lands_on_its_own_page); a real click on a story control:
+    test_journeys.py (History's button), test_explore_forecasts.py (Next's figure)."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    globe_settled(page)
+    expect(page.locator("#home-story-next")).to_be_visible(timeout=TIMEOUT)
     hrefs = page.evaluate("""() => [...document.querySelectorAll('.st-fp a[href]')].map(a => a.getAttribute('href'))""")
     assert "/sat_visualisation" in hrefs and "/explore" in hrefs
     for href in sorted(set(hrefs) - {"/sat_visualisation"}):
@@ -151,53 +140,21 @@ def test_every_home_control_leads_somewhere(page, base_url):
         assert r.status == 200, href
     # no visible button but the page's links (the search box's phone opener is hidden: the box is always open here)
     assert page.locator(".st-fp button:visible").count() == 0
+    assert page.locator("#home-story button").count() == 0
+    story = page.locator("#home-story a")
+    controls = page.evaluate("""() => [...document.querySelectorAll('#home-story a')].map(e => ({
+        id: e.id, href: e.getAttribute('href'), shown: e.offsetParent !== null}))""")
+    assert controls and all(c["shown"] and c["href"] for c in controls), controls
+    for go in ("history", "now", "next"):
+        assert f"home-story-{go}-go" in {c["id"] for c in controls}, controls
+    for i in range(story.count()):
+        story.nth(i).click(trial=True, timeout=TIMEOUT)   # visible, stable, and nothing on top of it
     page.locator("#home-events").click()
     expect(page).to_have_url(base_url + "/events", timeout=TIMEOUT)
     expect(page.locator("#events-cards")).to_be_visible(timeout=TIMEOUT)
+    assert page.locator("#page-content").inner_text().strip() != ""
+    assert "404" not in page.title()
     assert page.errors == []
-
-
-@pytest.mark.parametrize("width,height", [(1366, 900), (390, 844), (360, 780)])
-def test_the_home_page_fits_each_width(browser, base_url, width, height):
-    phone = width < 500
-    context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
-    try:
-        pg = context.new_page()
-        errors = []
-        pg.on("pageerror", lambda e: errors.append(str(e)))
-        pg.goto(base_url + "/", wait_until="domcontentloaded")
-        state = wait_globe(pg)
-        assert state["error"] is None and state["points"] > 0, state
-        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
-        # the buttons under the search box fill exactly its width, edge to edge (owner, 19 Dec 2026)
-        row = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
-            const s = r('#home-search .st-topsearch-input'), b = [...document.querySelectorAll('.st-fp-actions .btn')].map(e => e.getBoundingClientRect());
-            return {sl: s.left, sr: s.right, bl: Math.min(...b.map(x => x.left)), br: Math.max(...b.map(x => x.right)), n: b.length,
-                    rows: new Set(b.map(x => Math.round(x.top))).size}; }""")
-        assert row["n"] == 2 and abs(row["bl"] - row["sl"]) <= 1 and abs(row["br"] - row["sr"]) <= 1, row
-        assert row["rows"] == (2 if phone else 1), row          # a phone stacks them, each the full width
-        # full-bleed hero (owner, 18 Dec 2026): the globe spans the window's width behind the text, and once the
-        # opening move ends the Earth sits clear of the text (beside it on desktop, above it on a phone)
-        for _ in range(120):
-            if pg.evaluate("window.sattrackHomeGlobe.phase") == "turning":
-                break
-            pg.wait_for_timeout(250)
-        assert pg.evaluate("window.sattrackHomeGlobe.phase") == "turning"
-        geo = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
-            const g = r('#home-globe'), t = r('#home-title'), l = r('#home-lede');
-            const e = window.sattrackHomeGlobe.onScreen().earth;
-            return {left: g.left, right: g.right, top: g.top, height: g.height, width: document.documentElement.clientWidth,
-                    titleTop: t.top, titleBottom: t.bottom, ledeRight: l.right, earth: e && [e[0] + g.left, e[1] + g.top]}; }""")
-        assert geo["left"] <= 0.5 and geo["right"] >= geo["width"] - 0.5 and geo["height"] >= 300, geo
-        assert geo["top"] <= geo["titleTop"] < geo["top"] + geo["height"], geo
-        assert geo["earth"], geo
-        if phone:
-            assert geo["earth"][1] < geo["titleTop"], geo
-        else:
-            assert geo["earth"][0] > geo["ledeRight"], geo
-        assert errors == []
-    finally:
-        context.close()
 
 
 def test_a_home_flag_in_the_link_changes_nothing(page, base_url):
@@ -206,7 +163,6 @@ def test_a_home_flag_in_the_link_changes_nothing(page, base_url):
     state = wait_globe(page)
     n = len(home_globe_objects())
     assert state["error"] is None and 0.8 * n <= state["points"] <= n and "variant" not in state, state
-    globe_settled(page)
     assert page.errors == []
 
 
@@ -252,40 +208,69 @@ def test_reduced_motion_keeps_the_first_view_still(browser, base_url):
         context.close()
 
 
-@pytest.mark.parametrize("width,height", [(768, 1024), (1024, 768), (1366, 900), (1600, 900)])
-def test_the_hero_text_keeps_clear_of_the_earth(browser, base_url, width, height):
-    """Owner, 18 Dec 2026: the lede ran onto the globe at a laptop width. Once the opening ends, no part of the hero's
-    text column (the union of its children's boxes) meets the Earth's projected disc."""
-    context = browser.new_context(viewport={"width": width, "height": height})
+# Which hero checks run at each width (each width loaded once, 23 Dec 2026; before, 1366 was loaded twice and 390 three
+# times by three tests): FITS at 1366, 390 and 360 px, CLEAR at 768 to 1600 px.
+FITS = {1366, 390, 360}
+CLEAR = {768, 1024, 1366, 1600}
+
+
+@pytest.mark.parametrize("width,height", [(1600, 900), (1366, 900), (1024, 768), (768, 1024), (390, 844), (360, 780)])
+def test_the_hero_fits_each_width_and_keeps_clear_of_the_earth(browser, base_url, width, height):
+    """FITS: no sideways scrolling; the buttons under the search box fill its width; full-bleed hero (owner, 18 Dec 2026):
+    the globe spans the window's width behind the text, and once the opening move ends the Earth sits clear of the
+    text (beside it on desktop, above it on a phone).
+    CLEAR (owner, 18 Dec 2026: the lede ran onto the globe at a laptop width): once the opening ends, no part of the
+    hero's text column (the union of its children's boxes) meets the Earth's projected disc.
+    On a phone (owner, 18 Dec 2026: "dots slightly smaller"): the dots are 1.6 px, all still alike."""
+    phone = width < 500
+    context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
     try:
         pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(base_url + "/", wait_until="domcontentloaded")
-        assert wait_globe(pg)["error"] is None
+        state = wait_globe(pg)
+        assert state["error"] is None and state["points"] > 0, state
+        if phone:
+            assert state["outlined"] == 0 and state["sizes"] == [1.6], state
+        if width in FITS:
+            assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+            # the buttons under the search box fill exactly its width, edge to edge (owner, 19 Dec 2026)
+            row = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+                const s = r('#home-search .st-topsearch-input'), b = [...document.querySelectorAll('.st-fp-actions .btn')].map(e => e.getBoundingClientRect());
+                return {sl: s.left, sr: s.right, bl: Math.min(...b.map(x => x.left)), br: Math.max(...b.map(x => x.right)), n: b.length,
+                        rows: new Set(b.map(x => Math.round(x.top))).size}; }""")
+            assert row["n"] == 2 and abs(row["bl"] - row["sl"]) <= 1 and abs(row["br"] - row["sr"]) <= 1, row
+            assert row["rows"] == (2 if phone else 1), row          # a phone stacks them, each the full width
         for _ in range(120):
             if pg.evaluate("window.sattrackHomeGlobe.phase") == "turning":
                 break
             pg.wait_for_timeout(250)
-        geo = pg.evaluate("""() => { const g = document.querySelector('#home-globe').getBoundingClientRect();
-            const o = window.sattrackHomeGlobe.onScreen();
-            const boxes = [...document.querySelectorAll('.st-fp-copy > *')].map(e => e.getBoundingClientRect()).filter(b => b.width && b.height);
-            return {earth: [o.earth[0] + g.left, o.earth[1] + g.top], r: o.earthPx,
-                    box: [Math.min(...boxes.map(b => b.left)), Math.min(...boxes.map(b => b.top)),
-                          Math.max(...boxes.map(b => b.right)), Math.max(...boxes.map(b => b.bottom))]}; }""")
-        (cx, cy), r, (x0, y0, x1, y1) = geo["earth"], geo["r"], geo["box"]
-        nx, ny = min(max(cx, x0), x1), min(max(cy, y0), y1)   # the box's nearest point to the Earth's centre
-        assert r > 50 and (nx - cx) ** 2 + (ny - cy) ** 2 > r ** 2, geo
-    finally:
-        context.close()
-
-
-def test_the_dots_are_smaller_on_a_phone(browser, base_url):
-    """Owner, 18 Dec 2026: "dots slightly smaller" on a phone; all still alike."""
-    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    try:
-        pg = context.new_page()
-        pg.goto(base_url + "/", wait_until="domcontentloaded")
-        state = wait_globe(pg)
-        assert state["error"] is None and state["outlined"] == 0 and state["sizes"] == [1.6], state
+        assert pg.evaluate("window.sattrackHomeGlobe.phase") == "turning"
+        if width in FITS:
+            geo = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+                const g = r('#home-globe'), t = r('#home-title'), l = r('#home-lede');
+                const e = window.sattrackHomeGlobe.onScreen().earth;
+                return {left: g.left, right: g.right, top: g.top, height: g.height, width: document.documentElement.clientWidth,
+                        titleTop: t.top, titleBottom: t.bottom, ledeRight: l.right, earth: e && [e[0] + g.left, e[1] + g.top]}; }""")
+            assert geo["left"] <= 0.5 and geo["right"] >= geo["width"] - 0.5 and geo["height"] >= 300, geo
+            assert geo["top"] <= geo["titleTop"] < geo["top"] + geo["height"], geo
+            assert geo["earth"], geo
+            if phone:
+                assert geo["earth"][1] < geo["titleTop"], geo
+            else:
+                assert geo["earth"][0] > geo["ledeRight"], geo
+        if width in CLEAR:
+            geo = pg.evaluate("""() => { const g = document.querySelector('#home-globe').getBoundingClientRect();
+                const o = window.sattrackHomeGlobe.onScreen();
+                const boxes = [...document.querySelectorAll('.st-fp-copy > *')].map(e => e.getBoundingClientRect()).filter(b => b.width && b.height);
+                return {earth: [o.earth[0] + g.left, o.earth[1] + g.top], r: o.earthPx,
+                        box: [Math.min(...boxes.map(b => b.left)), Math.min(...boxes.map(b => b.top)),
+                              Math.max(...boxes.map(b => b.right)), Math.max(...boxes.map(b => b.bottom))]}; }""")
+            (cx, cy), r, (x0, y0, x1, y1) = geo["earth"], geo["r"], geo["box"]
+            nx, ny = min(max(cx, x0), x1), min(max(cy, y0), y1)   # the box's nearest point to the Earth's centre
+            assert r > 50 and (nx - cx) ** 2 + (ny - cy) ** 2 > r ** 2, geo
+        assert errors == []
     finally:
         context.close()
 
@@ -293,14 +278,6 @@ def test_the_dots_are_smaller_on_a_phone(browser, base_url):
 # ---- "The story in numbers" (owner's pick W1, 20 Dec 2026) ----------------------------------------------------------
 
 STORY = ["home-story-history", "home-story-now", "home-story-next"]
-# where each control of the cards leads on the sample: the page's heading there (an unknown address would draw the
-# home page or the Explore summary instead, so the heading proves the link did something)
-LANDS = {"/explore": "Everything put in orbit since 1957", "/explore/launches": "Launch sites and vehicles",
-         "/explore/constellations": "Satellite constellations", "/explore/junk": "Space junk",
-         "/events/reentries/history": "Re-entered objects", "/events/reentries/soon": "forecasts",
-         "/events/close-passes": "Close passes", "/events": "Events"}
-# the Next card's button opens the Events page (owner's pick "next-card-button=events", 22 Dec 2026; D-112)
-BUTTONS = {"history": "/explore", "now": "/sat_visualisation", "next": "/events"}
 
 # every text box in a card, each checked against every other in its card and against the card's edges
 TEXT_BOXES = """(cardSel) => {
@@ -388,39 +365,6 @@ def test_the_story_cards_in_order_without_overlap_or_sideways_scroll(browser, ba
         assert errors == []
     finally:
         context.close()
-
-
-def test_each_story_button_opens_its_page(page, base_url):
-    for key, href in BUTTONS.items():
-        page.goto(base_url + "/", wait_until="domcontentloaded")
-        # leaving the home globe mid-request aborts it, which the page fixture counts: let the opening move (which
-        # loads finer imagery as it closes in) end, then wait for quiet
-        assert wait_globe(page)["error"] is None
-        for _ in range(100):
-            if page.evaluate("window.sattrackHomeGlobe.phase") == "turning":
-                break
-            page.wait_for_timeout(250)
-        globe_settled(page)
-        page.locator(f"#home-story-{key}-go").click()
-        expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
-        if href == "/sat_visualisation":
-            expect(page.locator("#page-content")).not_to_have_text("", timeout=TIMEOUT)
-            page.wait_for_function("() => !!(window.sattrackViewer && window.sattrackViewer.ready)", timeout=TIMEOUT)
-        else:
-            expect(page.locator(".x-ptitle").first).to_contain_text(LANDS[href], timeout=TIMEOUT)
-        resources_quiet(page)
-    assert page.errors == []
-
-
-def resources_quiet(page, quiet_ms=1500, timeout_s=60):
-    """No new resource request for `quiet_ms`, so leaving the page aborts none (the page fixture counts those)."""
-    count, since = -1, 0
-    for _ in range(timeout_s * 10):
-        n = page.evaluate("performance.getEntriesByType('resource').length")
-        count, since = (n, 0) if n != count else (count, since + 100)
-        if since >= quiet_ms:
-            return
-        page.wait_for_timeout(100)
 
 
 # Every button on the home page keeps its text well inside its border (owner, 22 Dec 2026: "Be careful with padding

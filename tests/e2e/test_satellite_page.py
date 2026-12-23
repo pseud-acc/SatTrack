@@ -30,20 +30,18 @@ def with_details(object_type):
 
 
 def test_the_page_reads_in_full_without_javascript(browser, base_url):
-    rec, det = with_details("PAYLOAD")
+    rec, _ = with_details("PAYLOAD")
     context = browser.new_context(java_script_enabled=False)
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     try:
         pg = context.new_page()
         response = pg.goto(f"{base_url}/satellite/{rec['satcat_id']}")
         assert response.status == 200
-        expect(pg.locator("h1")).to_have_text(rec["object_name"])
-        assert pg.title() == f"{rec['object_name']} (SATCAT {rec['satcat_id']}) · SatTrack"
-        expect(pg.locator("#sat-sec-identity")).to_contain_text(str(rec["satcat_id"]))
-        expect(pg.locator("#sat-sec-organisations")).to_contain_text(det["owner_org_names"][0])
-        expect(pg.locator("#sat-sec-orbit")).to_contain_text("USSPACECOM via Space-Track.org")
-        expect(pg.locator("#sat-credits")).to_contain_text("must not be used for conjunction (collision) assessment")
-        expect(pg.locator("#sat-citation")).to_contain_text(f"{SITE}/satellite/{rec['satcat_id']}")
+        # what the page says (name, title, sections, credits, citation) is checked in the served HTML for every object
+        # by tests/app/test_satellite_page.py; here, what only a browser shows: with no script the page is shown, the
+        # open-globe link is there and the copy buttons, which need a script, are not (23 Dec 2026)
+        for section in ("h1", "#sat-sec-identity", "#sat-sec-orbit", "#sat-credits", "#sat-citation"):
+            expect(pg.locator(section).first).to_be_visible()
         expect(pg.locator("#sat-open-globe")).to_be_visible()
         expect(pg.locator("#sat-copy-link")).to_be_hidden()    # a button that could do nothing is not shown
         expect(pg.locator("#sat-copy-cite")).to_be_hidden()

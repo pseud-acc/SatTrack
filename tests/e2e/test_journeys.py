@@ -47,12 +47,6 @@ def wait_for_globe(page):
     page.wait_for_function("() => window.sattrackViewer && window.sattrackViewer.ready", timeout=TIMEOUT)
 
 
-def home_globe_ready(page):
-    """The home page's live globe has loaded (D-103): its requests are done, so leaving the page aborts none."""
-    from test_home import globe_settled
-    globe_settled(page)
-
-
 def open_tracker(page, base_url):
     page.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
     wait_for_globe(page)
@@ -65,7 +59,6 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator("#home-quick .st-fp-chip").first).to_be_visible(timeout=TIMEOUT)
-    home_globe_ready(page)   # leaving while the globe loads would abort its requests, which the page fixture counts
     for key, heading in (("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("countries", "Ownership by country"),
                          ("missions", "Missions and operators"), ("orbits", "Orbits and altitudes"),
@@ -79,7 +72,6 @@ def test_explore_menu_leads_to_each_view_and_back(page, base_url):
         expect(page.locator(f"{lit} .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
     expect(page.locator(".x-lrow")).to_have_count(8)   # the landing's rows, with Re-entries (D-109); Operators share Missions (D-114)
     page.locator("#nav-home").click()
-    home_globe_ready(page)
     page.locator("#home-story-history-go").click()                  # the History card's button
     expect(page).to_have_url(re.compile(r"/explore$"))
     page.locator('.x-lrow[href="/explore/systems"]').click()
@@ -272,7 +264,6 @@ def start_selection(sample_df, t_ref):
 def test_home_leads_to_the_tracker(page, base_url):
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_contain_text("See what’s up there", timeout=TIMEOUT)
-    home_globe_ready(page)
     page.locator("#get-started-button").click()
     expect(page).to_have_url(re.compile(r"/sat_visualisation$"))
     wait_for_globe(page)
@@ -589,24 +580,9 @@ EXPLORE_PAGES = ["/explore/countries", "/explore/launches", "/explore/orbits", "
 OVER_TIME_PAGES = {"/explore/countries", "/explore/missions", "/explore/launches"}
 
 
-def test_each_explore_page_has_its_finding_and_tab_row(page, base_url):
-    """Head, one finding and the Now tab (alone, as a label, until Over time is built; then Now and Over time as
-    tabs); no Data button until the data workbench ships (owner, 22 Dec 2026)."""
-    for path in EXPLORE_PAGES:
-        page.goto(base_url + path, wait_until="domcontentloaded")
-        row = page.locator(".x-tabrow")
-        expect(row).to_be_visible(timeout=TIMEOUT)
-        expect(page.locator(".x-finding")).to_have_count(1)
-        assert page.locator(".x-finding").inner_text().strip(), path
-        if path in OVER_TIME_PAGES:
-            expect(row.locator(".x-xtab")).to_have_text(["Now", "Over time"])
-            expect(row.locator("a")).to_have_count(0)
-            expect(row.locator("button[role=tab]")).to_have_count(2)
-            continue
-        expect(row.locator(".x-xtab")).to_have_text(["Now"])
-        expect(row.locator("button, a")).to_have_count(0)
-        expect(page.get_by_text("Over time", exact=True)).to_have_count(0)
-    assert page.errors == []
+# Each page's one finding and its tab row are checked in a browser by test_production_controls.py
+# test_explore_tab_rows_hold_no_dead_control and in the served HTML by tests/app/test_explore.py
+# test_every_view_page_has_the_head_and_tab_row (23 Dec 2026: this file's copy folded in there).
 
 
 def hover_tip(page, target):
