@@ -9,7 +9,9 @@ radial (up), in-track (along the path) and cross-track (sideways).
 How a pass gets its range (owner, 16 Dec 2026: no collision probability, "just provide an evaluation of how close two
 objects will potentially get"):
 1. Each object's error at the closest moment is looked up by its class, its height band and the age of its element
-   set at that moment. A cell measured on too few comparisons gives no figure ("not measured"), never a guess.
+   set at that moment. The age is signed: a set dated after the moment (a re-screen, D-111) is run backwards and has
+   its own measured buckets, by how long after the moment it is dated (D-119). A cell measured on too few comparisons
+   gives no figure ("not measured"), never a guess.
 2. The two objects' errors are treated as independent and added as covariances (the combined-covariance convention of
    conjunction analysis: Foster & Estes 1992, NASA JSC-25898; NASA CARA handbook), each first turned from its own
    orbit's axes into a common frame, using a level's spread on each axis as that axis's size.
@@ -34,14 +36,31 @@ LEVELS = ("p68", "p95")
 MIN_PAIRS = 50          # a cell measured on fewer comparisons gives no figure
 MIN_OBJECTS = 5         # ... or on fewer objects
 AGE_EDGES_H = (0, 6, 12, 24, 48, 72, 120, 264)   # element-set age at the pass, hours (the screen keeps sets <= 10 days)
+# A set dated AFTER the pass (a re-screen, D-111: the earliest set dated at or after the slice's end) is run backwards
+# to it. Its "age" at the pass is negative; the bench measures that case by how long after the pass the set is dated
+# (D-119), in these buckets, named after_<lo>_<hi> (hours after the moment). 72 h covers a re-screen after a 48-hour
+# outage (D-111 catch-up).
+AFTER_EDGES_H = (0, 6, 12, 24, 48, 72)
+FORWARD_BUCKETS = tuple(f"{lo}_{hi}" for lo, hi in zip(AGE_EDGES_H, AGE_EDGES_H[1:]))
+BACKWARD_BUCKETS = tuple(f"after_{lo}_{hi}" for lo, hi in zip(AFTER_EDGES_H, AFTER_EDGES_H[1:]))
 BANDS = (("lt450", 0, 450), ("450_650", 450, 650), ("650_1000", 650, 1000), ("1000_2000", 1000, 2000))
 RE_WGS72 = 6378.135
 MU = 398600.8
 
 
 def age_bucket(age_h):
-    """'0_6', '6_12', ... for an element-set age in hours; None outside the measured range (negative or past 264 h)."""
-    if age_h is None or age_h < 0:
+    """The table's bucket for an element set's signed age at the moment, in hours (moment minus the set's epoch).
+    0 or more (a set dated at or before the moment, run forwards): '0_6', '6_12', ... '120_264'.
+    Negative (a set dated after the moment, run backwards, D-119): 'after_0_6', 'after_6_12', ... 'after_48_72', by
+    how many hours after the moment the set is dated (lower edge included: dated exactly 6 h after is 'after_6_12').
+    None outside the measured range (past 264 h before, or 72 h or more after)."""
+    if age_h is None:
+        return None
+    if age_h < 0:
+        after = -age_h
+        for lo, hi in zip(AFTER_EDGES_H, AFTER_EDGES_H[1:]):
+            if after < hi:
+                return f"after_{lo}_{hi}"
         return None
     for lo, hi in zip(AGE_EDGES_H, AGE_EDGES_H[1:]):
         if age_h < hi:

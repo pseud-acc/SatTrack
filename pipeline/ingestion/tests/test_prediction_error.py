@@ -71,7 +71,7 @@ def _pos(sat, t):
 
 def test_buckets_bands_and_classes():
     assert [cpe.age_bucket(h) for h in (0, 5.9, 6, 30, 263.9)] == ["0_6", "0_6", "6_12", "24_48", "120_264"]
-    assert cpe.age_bucket(-1) is None and cpe.age_bucket(264) is None and cpe.age_bucket(None) is None
+    assert cpe.age_bucket(264) is None and cpe.age_bucket(None) is None
     assert cpe.height_band(400, 420) == "lt450" and cpe.height_band(540, 560) == "450_650"
     assert cpe.height_band(700, 900) == "650_1000" and cpe.height_band(1100, 1300) == "1000_2000"
     assert cpe.height_band(300, 35000) == "eccentric" and cpe.height_band(20000, 20200) is None
@@ -80,6 +80,33 @@ def test_buckets_bands_and_classes():
     assert cpe.object_class("PAYLOAD", "Inactive", None) == "payload_inactive"
     assert cpe.object_class("ROCKET BODY", "Inactive", None) == "rocket_body"
     assert cpe.object_class("DEBRIS", None, None) == "debris" and cpe.object_class("UNKNOWN", None, None) == "unknown"
+
+
+# Written out by hand (D-119), not from the module's edges: signed age (moment minus the set's epoch) -> bucket.
+SIGNED_AGES = [(0.0, "0_6"), (1e-9, "0_6"), (-1e-9, "after_0_6"), (-0.5, "after_0_6"), (-5.999, "after_0_6"),
+               (-6.0, "after_6_12"), (-11.9, "after_6_12"), (-12.0, "after_12_24"), (-18.0, "after_12_24"),
+               (-24.0, "after_24_48"), (-47.99, "after_24_48"), (-48.0, "after_48_72"), (-71.99, "after_48_72"),
+               (-72.0, None), (-500.0, None), (263.99, "120_264"), (264.0, None)]
+
+
+@pytest.mark.parametrize("age_h, bucket", SIGNED_AGES)
+def test_signed_ages_pick_the_right_bucket(age_h, bucket):
+    assert cpe.age_bucket(age_h) == bucket
+
+
+@pytest.mark.parametrize("set_after_h, bucket", [(-30.0, "24_48"), (0.0, "0_6"), (3.0, "after_0_6"), (20.0, "after_12_24"),
+                                                 (30.0, "after_24_48"), (80.0, None)])
+def test_the_screen_takes_the_bucket_from_the_signed_age(set_after_h, bucket):
+    """screen_close_passes passes moment minus epoch: a set dated after the pass (a re-screen, D-111 E1) gets a backward
+    bucket and, where measured, a figure; a set dated before it the forward bucket, as before."""
+    recs = json.loads(gzip.decompress(SAMPLE.read_bytes()))["records"]
+    r = next(x for x in recs if x.get("object_type") == "DEBRIS"
+             and cpe.height_band(*cpe.perigee_apogee(x["mean_motion"], x["eccentricity"])) == "650_1000")
+    epoch = datetime.fromisoformat(r["epoch"].replace("Z", "")).replace(tzinfo=timezone.utc)
+    when = epoch - timedelta(hours=set_after_h)
+    (cls, band, got), row = screen_mod._obj_error(r, (when - epoch).total_seconds() / 3600.0)
+    assert (cls, band, got) == ("debris", "650_1000", bucket)
+    assert (row is not None) == (bucket is not None)     # debris at 650-1,000 km is measured in every bucket
 
 
 # ---- the bench --------------------------------------------------------------------------------------------------
@@ -155,6 +182,70 @@ def test_the_bench_reads_the_store_and_measures_what_sgp4_gives(tiny_store):
     assert {g[1] for g in got if g[0] == 99001} == {"debris"}
 
 
+def test_the_bench_measures_backwards_what_sgp4_gives(tiny_store):
+    """Backward (D-119): each chosen source set (an even stride over sets 1..k-1) run back to the nearest EARLIER set in
+    each 'hours after' bucket, against that set at its own epoch. Worked out independently with sgp4 + numpy."""
+    store, rows = tiny_store
+    src = bench.GpStoreSource(str(store), 2025)
+    classes = {25544: "payload_active", 99001: "debris"}
+    got = bench.measure(src, bench.GpStoreReference(), classes, 4, log=lambda *_: None, directions=("backward",))
+    expect = []
+    for n in (25544, 99001):
+        mine = sorted((r for r in rows if r["NORAD_CAT_ID"] == n and not r["flag_without_checksum"]), key=lambda r: r["EPOCH"])
+        idx = sorted({int(round(x)) for x in np.linspace(1, len(mine) - 1, 4)})
+        for i in idx:
+            seen = set()
+            for j in range(i - 1, -1, -1):
+                after = (mine[i]["EPOCH"] - mine[j]["EPOCH"]).total_seconds() / 3600
+                edges = [0, 6, 12, 24, 48, 72]
+                b = next((f"after_{lo}_{hi}" for lo, hi in zip(edges, edges[1:]) if after < hi), None)
+                if b is None or b in seen:
+                    continue
+                seen.add(b)
+                r1, _ = _pos(_sgp4_omm(mine[i]), mine[j]["EPOCH"])
+                r2, _ = _pos(_sgp4_omm(mine[j]), mine[j]["EPOCH"])
+                expect.append((n, b, -after, float(np.linalg.norm(r1 - r2))))
+    assert expect and len(got) == len(expect)
+    got_tot = sorted((g[0], g[3], round(g[4], 6), math.sqrt(g[5] ** 2 + g[6] ** 2 + g[7] ** 2)) for g in got)
+    exp_tot = sorted((e[0], e[1], round(e[2], 6), e[3]) for e in expect)
+    assert [g[:3] for g in got_tot] == [e[:3] for e in exp_tot]
+    for g, e in zip(got_tot, exp_tot):
+        assert g[3] == pytest.approx(e[3], rel=1e-7, abs=1e-6)
+    assert all(g[4] < 0 for g in got)
+    # sets every 8 h over 5 days: 0-6 h is never reached, 6-12 / 12-24 / 24-48 / 48-72 are
+    assert {g[3] for g in got} == {"after_6_12", "after_12_24", "after_24_48", "after_48_72"}
+
+
+def test_adding_backward_leaves_the_forward_rows_as_they_were(tiny_store):
+    store, _ = tiny_store
+    src, ref = bench.GpStoreSource(str(store), 2025), bench.GpStoreReference()
+    classes = {25544: "payload_active", 99001: "debris"}
+    fwd = bench.measure(src, ref, classes, 6, log=lambda *_: None)
+    both = bench.measure(src, ref, classes, 6, log=lambda *_: None, directions=bench.DIRECTIONS)
+    assert [r for r in both if r[4] >= 0] == fwd
+    a, b = bench.summarise(fwd), bench.summarise(both)
+    assert [r for r in b if r["age_bucket"] in cpe.FORWARD_BUCKETS] == a
+
+
+def test_keep_forward_copies_method_1_numbers_and_refuses_another_table(tmp_path):
+    cols = ["object_class", "height_band", "age_bucket", "n_pairs", "n_objects", "total_p50_km"]
+    v1 = "m1-s-vs-r-2025-o5-s4"
+    old = tmp_path / "m1.csv"
+    with open(old, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["table_version"] + cols)
+        w.writerow([v1, "debris", "lt450", "0_6", "60", "9", "0.0151"])
+    measured = [{"object_class": "debris", "height_band": "lt450", "age_bucket": "0_6", "n_pairs": 99, "n_objects": 9,
+                 "total_p50_km": 7.0},
+                {"object_class": "debris", "height_band": "lt450", "age_bucket": "after_6_12", "n_pairs": 70,
+                 "n_objects": 8, "total_p50_km": 0.5}]
+    got = bench.keep_forward(str(old), measured, "s", "r", 2025, 5, 4)
+    assert got[0]["total_p50_km"] == "0.0151" and got[0]["n_pairs"] == "60"   # method 1's text, not re-measured
+    assert got[1]["age_bucket"] == "after_6_12" and got[1]["total_p50_km"] == 0.5
+    with pytest.raises(SystemExit):
+        bench.keep_forward(str(old), measured, "s", "r", 2025, 250, 60)       # another sample: refused
+
+
 def test_the_bench_is_deterministic_and_its_table_is_well_formed(tiny_store, tmp_path):
     store, _ = tiny_store
     src, ref = bench.GpStoreSource(str(store), 2025), bench.GpStoreReference()
@@ -176,13 +267,43 @@ def test_sampling_is_a_fixed_hash_draw():
 
 # ---- the committed table ------------------------------------------------------------------------------------------
 
+# The method-1 table's forward numbers (D-099, 17 Dec 2026): sha256 of its columns from object_class on (header
+# included, LF line ends), as `git show 0e6738a:pipeline/reference/prediction_error.csv | cut -d, -f6- | sha256sum`. D-119 keeps them as they were, so the live
+# forward screen's ranges do not move.
+M1_FORWARD_SHA256 = "625cf2ef4e36ec95dcfb5b774bf1f1a4fec25fd55ce5da909d144d370a703696"
+TABLE_VERSION = "m2-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60"
+
+
+def test_the_committed_tables_forward_rows_are_method_1s_unchanged():
+    import hashlib
+    lines = TABLE.read_text(encoding="utf-8").splitlines()     # line ends as checked out do not matter
+    i = lines[0].split(",").index("object_class")
+    kept = [lines[0]] + [ln for ln in lines[1:] if not ln.split(",")[i + 2].startswith("after_")]
+    text = "".join(",".join(ln.split(",")[i:]) + "\n" for ln in kept)
+    assert hashlib.sha256(text.encode("utf-8")).hexdigest() == M1_FORWARD_SHA256
+
+
+def test_the_committed_table_names_its_version_and_has_backward_cells():
+    rows = list(csv.DictReader(open(TABLE, encoding="utf-8")))
+    assert {r["table_version"] for r in rows} == {TABLE_VERSION}
+    assert {r["method_version"] for r in rows} == {"2"}
+    assert TABLE_VERSION == bench.table_version(2, "spacetrack_gp", "spacetrack_gp_at_epoch", 2025, 250, 60)
+    cells, version = cpe.load_table(str(TABLE))
+    assert version == TABLE_VERSION
+    back = {k for k in cells if k[2].startswith("after_")}
+    assert {k[2] for k in back} == {"after_0_6", "after_6_12", "after_12_24", "after_24_48", "after_48_72"}
+    # every class measured forwards in a band is measured backwards there too
+    assert {k[:2] for k in back} == {k[:2] for k in cells if not k[2].startswith("after_")}
+
+
 def test_the_committed_table_is_well_formed():
     rows = list(csv.DictReader(open(TABLE, encoding="utf-8")))
     assert len({r["table_version"] for r in rows}) == 1
     keys = [(r["object_class"], r["height_band"], r["age_bucket"]) for r in rows]
     assert len(keys) == len(set(keys))
     for r in rows:
-        assert r["age_bucket"] in {f"{lo}_{hi}" for lo, hi in zip(cpe.AGE_EDGES_H, cpe.AGE_EDGES_H[1:])}
+        assert r["age_bucket"] in {"0_6", "6_12", "12_24", "24_48", "48_72", "72_120", "120_264", "after_0_6",
+                                   "after_6_12", "after_12_24", "after_24_48", "after_48_72"}
         for axis in ("total", "radial", "intrack", "crosstrack"):
             assert 0 <= float(r[f"{axis}_p50_km"]) <= float(r[f"{axis}_p68_km"]) <= float(r[f"{axis}_p95_km"])
     cells, version = cpe.load_table(str(TABLE))
