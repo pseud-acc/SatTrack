@@ -29,7 +29,7 @@
 .x-frame .fl-chart .fl-wline { fill: none; stroke: var(--w); stroke-width: 2; }
 .x-frame .fl-chart .fl-i, .x-frame .fl-sw-i { fill: var(--i); background: var(--i); }
 .x-frame .fl-chart .fl-i { opacity: .45; }
-.x-frame .fl-chart .fl-add, .x-frame .fl-sw-add { fill: var(--st-cat-1); background: var(--st-cat-1); }
+.x-frame .fl-chart .fl-add, .x-frame .fl-sw-add { fill: var(--st-cat-5); background: var(--st-cat-5); }   /* apart from Working's blue */
 .x-frame .fl-chart .fl-down, .x-frame .fl-sw-down { fill: var(--st-cat-3); background: var(--st-cat-3); }
 .x-frame .fl-chart .fl-hit { fill: transparent; }
 .x-frame .fl-chart .fl-hit:hover, .x-frame .fl-chart .fl-hit:focus { fill: var(--hover); fill-opacity: .35; outline: none; }
