@@ -413,7 +413,8 @@ def test_a_group_with_nothing_in_the_latest_year_leaves_the_key_but_keeps_its_ba
 
 
 # ---------------------------------------------------------------------------------------------------- Launches
-# By country launched from only, for now: a by-rocket view comes back after its redesign (owner, 22 Dec 2026).
+# By country launched from (stacked shares) and By rocket (the owner's pick B, 22 Dec 2026: a row per yearly leader,
+# then Other rockets).
 LAUNCHES = ("orbital_launches", ("orbital_launch",))
 SITE = "launch_site_country"
 SHORT = {"Russian Federation": "Russia"}   # the page's short name (explore_ui.OWNER_SHORT), written out here
@@ -429,7 +430,7 @@ def test_launches_names_six_countries_launched_from_and_counts_every_year(frame,
     """The country each launch site lies in, with the decade-leader rule; the totals are the dataset's own 'all'
     launches, and All others is the rest."""
     table, total = wide(frame, LAUNCHES, SITE), totals(frame, LAUNCHES)
-    assert len(launches["measures"]) == 1
+    assert [m["key"] for m in launches["measures"]] == ["country", "rocket"]
     m = launches["measures"][0]
     assert launches["groups"] == expected_groups(table)
     assert launches["labels"] == [SHORT.get(g, g) for g in launches["groups"]]
@@ -482,13 +483,15 @@ def test_launches_figures_row(frame, launches):
     assert icons == [("past", ot.ICON["globe"]), ("now", ot.ICON["rocket"])]
 
 
-def test_launches_pane_has_no_lone_chip_and_keys_method_and_credit(doc, launches):
-    """One measure, so no chip row (no lone chip; By rocket returns after its redesign); the key lists only groups
-    with launches in the latest year."""
+def test_launches_pane_has_two_chips_keys_method_and_credit(doc, launches):
+    """Two measures, so the chip row is back: By country launched from (pressed) and By rocket. The stacked chart's
+    key lists only groups with launches in the latest year; the payload the browser draws from holds the stacked
+    measure only (By rocket is drawn in the HTML)."""
     from app.core import explore_over_time as ot
     pane = ot.render(ot.LAUNCHES, launches, ot.index(doc))
-    assert 'class="ot-chip"' not in pane and "ot-chips" not in pane and "By rocket" not in pane
-    assert '<div class="ot-mrow"><h2 class="ot-title"><span data-m="country">' in pane
+    chips = re.findall(r'<button type="button" class="ot-chip" data-m="(\w+)" id="ot-launches-\w+" aria-pressed="(\w+)">([^<]+)</button>', pane)
+    assert chips == [("country", "true", "By country launched from"), ("rocket", "false", "By rocket")]
+    assert '<div class="ot-chips" role="group" aria-label="Measure">' in pane
     payload = json.loads(html.unescape(re.search(r'data-ot="([^"]+)"', pane).group(1)))
     m = launches["measures"][0]
     assert [g["key"] for g in payload["measures"]] == ["country"] and payload["measures"][0]["series"] == m["series"]
@@ -499,9 +502,13 @@ def test_launches_pane_has_no_lone_chip_and_keys_method_and_credit(doc, launches
     small = re.search(r'<div class="ot-sm" data-m="country">(.*?)</div></section>', pane).group(1)
     assert all(f"<strong>{html.escape(label)}</strong>" in small for label in launches["labels"])
     assert pane.count('class="ot-box"') == 6
+    # the stacked chart and the small charts belong to By country; the rows to By rocket (hidden until chosen)
+    assert '<div class="ot-wrap" data-m="country">' in pane and 'class="panel ot-grow" id="ot-launches-grow" data-m="country"' in pane
+    assert '<div class="ot-rk" data-m="rocket" role="group" aria-label="By rocket" hidden>' in pane
+    assert pane.count('class="ot-key"') == 1 and pane.count('class="ot-sm"') == 1
     how = re.search(r"<details.*?</details>", pane, re.S).group(0)
     assert "launch site lies in today, not the country or company that launched it" in how
-    assert "Kazakhstan" in how and "At sea" in how and "All others" in how and "rocket" not in how
+    assert "Kazakhstan" in how and "At sea" in how and "All others" in how
     assert "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0" in pane and "CelesTrak" not in pane
     assert "Published 21 December 2026" in pane
 
@@ -530,3 +537,160 @@ def test_draw_explore_gives_launches_its_over_time_tab(doc):
     assert 'id="tab-launches-over"' in with_it["launches"] and 'id="ot-launches" ' in with_it["launches"] and 'class="x-ot"' in with_it["launches"]
     without = draw_explore(objects, details, None, None)
     assert 'id="tab-launches-over"' not in without["launches"]
+
+
+# ------------------------------------------------------------------------------------------- Launches: By rocket
+# The owner's pick B (22 Dec 2026): one row per rocket that made the most launches in at least one year, ordered by
+# the year it first led (most recent at the top), then "Other rockets" with every other launch. Expected values from
+# plain pandas over the sample's launch_vehicle_brand records.
+BRAND = "launch_vehicle_brand"
+
+
+def brand_leaders(frame):
+    """{year: leader}: the rocket with the most launches each year, ties by name (pandas sort, then the first row)."""
+    rows = frame[(frame.measure == "orbital_launches") & (frame.breakdown == BRAND) & (frame.object_count > 0)]
+    top = rows.sort_values(["year", "object_count", "group_name"], ascending=[True, False, True]).groupby("year").head(1)
+    return dict(zip(top.year.astype(int), top.group_name))
+
+
+def rocket(launches):
+    return next(m for m in launches["measures"] if m["key"] == "rocket")
+
+
+def test_by_rocket_rows_are_the_years_leaders_in_the_order_they_first_led(frame, launches):
+    lead = brand_leaders(frame)
+    first = {}
+    for year in sorted(lead):
+        first.setdefault(lead[year], year)
+    expected = sorted(first, key=lambda g: -first[g])
+    m = rocket(launches)
+    assert m["rows"] is True and m["chip"] == "By rocket"
+    assert [r["name"] for r in m["leaders"]] == expected
+    # the sample's story: Falcon leads now, the oldest leaders at the foot (no hand list: this is what the data says)
+    assert expected[0] == "Falcon" and expected[-2:] == ["Jupiter", "Sputnik"] and "Soyuz" in expected
+    table = wide(frame, LAUNCHES, BRAND)
+    for r in m["leaders"]:
+        g = r["name"]
+        assert r["series"] == [int(v) for v in table.loc[g]], g
+        assert r["count"] == int(table.loc[g].sum())
+        assert r["led_years"] == sum(1 for y in lead if lead[y] == g)
+        assert r["first"] == first[g]
+        assert [y for y, on in zip(years_of(frame), r["led"]) if on] == sorted(y for y in lead if lead[y] == g)
+
+
+def test_other_rockets_is_the_total_minus_the_leaders(frame, launches):
+    m = rocket(launches)
+    table, total = wide(frame, LAUNCHES, BRAND), totals(frame, LAUNCHES)
+    leaders = sorted(set(brand_leaders(frame).values()))
+    rest = table.drop(index=leaders)
+    o = m["others_row"]
+    assert o["series"] == [int(v) for v in (total - table.loc[leaders].sum())]
+    assert o["count"] == int(total.sum() - table.loc[leaders].sum().sum())
+    assert o["rockets"] == [int(v) for v in (rest > 0).sum()]
+    assert o["rockets_ever"] == int((rest.sum(axis=1) > 0).sum())
+    # the rows add up to every launch, every year
+    sums = [sum(r["series"][i] for r in m["leaders"]) + o["series"][i] for i in range(len(total))]
+    assert sums == [int(v) for v in total] == m["total"]
+    assert m["scale"] == max(int(table.loc[leaders].max().max()), max(o["series"]))
+
+
+def test_by_rocket_title_is_worked_out_from_the_data(frame, launches):
+    lead = brand_leaders(frame)
+    counts = pd.Series(lead).value_counts()
+    best = sorted(counts.index, key=lambda g: (-counts[g], g))[0]
+    last = max(lead)
+    now = lead[last]
+    since = last
+    while since - 1 in lead and lead[since - 1] == now:
+        since -= 1
+    assert rocket(launches)["title"] == (f"{best} made the most launches in {counts[best]} years, more than any other rocket; "
+                                         f"{now} has made the most every year since {since}")
+    assert (best, now) == ("Soyuz", "Falcon")   # the sample's story
+
+
+def test_by_rocket_rows_html_labels_tooltips_and_order(doc, frame, launches):
+    from app.core import explore_over_time as ot
+    pane = ot.render(ot.LAUNCHES, launches, ot.index(doc))
+    rk = re.search(r'<div class="ot-rk" data-m="rocket"[^>]*>(.*?)</div><div class="ot-key"', pane, re.S).group(1)
+    table, total = wide(frame, LAUNCHES, BRAND), totals(frame, LAUNCHES)
+    lead = brand_leaders(frame)
+    m = rocket(launches)
+    names = re.findall(r'<div class="ot-rr" data-r="([^"]+)">', rk)
+    assert names == [r["name"] for r in m["leaders"]] + ["Other rockets"]
+    labels = re.findall(r'<div class="ot-rl"><b>([^<]+)</b> <span>([^<]+)</span></div>', rk)
+    for (name, sub), r in zip(labels, m["leaders"]):
+        g = r["name"]
+        assert (name, sub) == (g, f"{int(table.loc[g].sum()):,} launches, led {sum(1 for y in lead if lead[y] == g)} yr")
+    leaders = sorted(set(lead.values()))
+    rest = table.drop(index=leaders)
+    other_total = int(total.sum() - table.loc[leaders].sum().sum())
+    assert labels[-1] == ("Other rockets", f"{other_total:,} launches by {int((rest.sum(axis=1) > 0).sum())} rockets")
+    # a cell per year with a value, with the shared tooltip and an accessible label
+    pct = lambda a, b: "<1%" if 0 < a / b < 0.005 else f"{round(100 * a / b)}%"
+    year_label = lambda y: f"{y} (to 21 Dec)" if y == years_of(frame)[-1] else str(y)
+    rows = re.split(r'<div class="ot-rr', rk)[1:-1]   # the last is the decade axis
+    soyuz = next(r for r in rows if 'data-r="Soyuz"' in r)
+    cells = re.findall(r'data-y="(\d+)" tabindex="(-?\d)" role="img" aria-label="([^"]+)" data-tip="([^"]+)"', soyuz)
+    assert [int(c[0]) for c in cells] == [int(y) for y in table.columns if table.loc["Soyuz", y] > 0]
+    assert [c[1] for c in cells].count("0") == 1 and cells[-1][1] == "0"   # one tab stop per row: its latest year
+    for y, _, aria, tip in cells:
+        y = int(y)
+        v, t = int(table.loc["Soyuz", y]), int(total[y])
+        line = f"{v:,} of {t:,} launches ({pct(v, t)})"
+        most = lead[y] == "Soyuz"
+        assert html.unescape(tip) == f"Soyuz, {year_label(y)}|{line}" + ("|the most that year" if most else ""), y
+        assert html.unescape(aria) == f"Soyuz, {year_label(y)}: {line}" + (", the most that year" if most else ""), y
+    other = rows[-1]
+    cells = re.findall(r'data-y="(\d+)" tabindex="-?\d" role="img" aria-label="([^"]+)" data-tip="([^"]+)"', other)
+    for y, aria, tip in cells:
+        y = int(y)
+        n_launches = int(total[y] - table.loc[leaders, y].sum())
+        k = int((rest[y] > 0).sum())
+        assert html.unescape(tip) == f"Other rockets, {year_label(y)}|{n_launches:,} launches by {k} other rocket{'' if k == 1 else 's'}"
+        assert html.unescape(aria) == f"Other rockets, {year_label(y)}: {n_launches:,} launches by {k} other rocket{'' if k == 1 else 's'}"
+    # full colour only in the years a rocket led: one block per led year
+    for row, r in zip(rows, m["leaders"]):
+        assert row.count("V100Z") == sum(1 for y in lead if lead[y] == r["name"]), r["name"]
+    assert "ot-rled" not in other and "ot-co ot-ro" in other
+    # the palette tokens' classes in turn (at most eight), and the decade axis
+    colours = re.findall(r'<svg class="ot-rs (ot-c\d)', rk)
+    assert colours == [f"ot-c{k % 8 + 1}" for k in range(len(m["leaders"]))]
+    assert re.findall(r'>(\d{4})</i>', rk) == [str(y) for y in range(1960, years_of(frame)[-1] + 1, 10)]
+
+
+def test_by_rocket_method_and_caption(doc, frame, launches):
+    from app.core import explore_over_time as ot
+    pane = ot.render(ot.LAUNCHES, launches, ot.index(doc))
+    how = html.unescape(re.search(r"<details.*?</details>", pane, re.S).group(0))
+    assert "By rocket counts a launch under its rocket's brand, the family name SatTrack derives from GCAT's vehicle name" in how
+    counts = pd.Series(brand_leaders(frame)).value_counts()
+    one = [g for g in [r["name"] for r in rocket(launches)["leaders"]] if counts[g] == 1]
+    assert f"even one that led for a single year ({' and '.join([', '.join(one[:-1]), one[-1]])} here)" in how
+    assert "Other rockets holds every launch by the rockets that never made the most in a year" in how
+    assert "each is counted once, in the year it lifted off" in how and "2026 runs to 21 Dec." in how
+    cap = re.search(r'<p class="cap ot-cap" data-m="rocket" hidden>(.*?)</p>', pane).group(1)
+    assert "square-root scale" in cap and "2026 runs to 21 Dec" in cap and "Other rockets" in cap
+
+
+def test_by_rocket_escapes_names_and_survives_a_long_name(doc):
+    """A 24-character brand with markup in it: escaped in the label, the tooltip and the accessible label; a "|"
+    (the tooltip's line break) never splits a name."""
+    from app.core import explore_over_time as ot
+    worst = "<b>DB-PRECISION|FLIGHTWO"
+    assert len(worst) == 24
+    records = [dict(r, group_name=worst) if r["breakdown"] == BRAND and r["group_name"] == "Soyuz" else r for r in doc["records"]]
+    pane = ot.render(ot.LAUNCHES, ot.build(ot.index(dict(doc, records=records)), ot.LAUNCHES), ot.index(doc))
+    assert "<b>DB-" not in pane.replace("<b>&lt;b&gt;DB-", "")
+    assert f"<b>{html.escape(worst)}</b>" in pane
+    assert html.escape("<b>DB-PRECISION/FLIGHTWO, 1980|") in pane   # "|" in the name turned to "/" in the tip
+
+
+def test_by_rocket_fails_closed_without_its_breakdown(doc):
+    """Without launch_vehicle_brand records the page keeps By country launched from, alone and without chips."""
+    from app.core import explore_over_time as ot
+    records = [r for r in doc["records"] if r["breakdown"] != BRAND]
+    built = ot.build(ot.index(dict(doc, records=records)), ot.LAUNCHES)
+    assert [m["key"] for m in built["measures"]] == ["country"]
+    pane = ot.render(ot.LAUNCHES, built)
+    assert "ot-chip" not in pane and "ot-rk" not in pane and 'class="ot-wrap">' in pane
+    assert "By rocket" not in re.search(r"<details.*?</details>", pane, re.S).group(0)
