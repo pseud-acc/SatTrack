@@ -6,6 +6,11 @@ and the difference is split into radial, in-track and cross-track parts in the r
 Today both are Space-Track GP sets from SatTrack's orbit-history store (D-087): the reference is the later set at its
 own epoch, where a set is most accurate.
 
+Backwards (D-119, method 2): a re-screen (D-111) runs a set dated AFTER the pass back to it. The same method, mirrored:
+each sampled source set is run backwards to the epochs of EARLIER sets of the same object (the nearest earlier set in
+each "hours after" bucket: 0-6, 6-12, 12-24, 24-48, 48-72), against that earlier set at its own epoch. Those rows
+carry a negative age and the buckets after_0_6 ... after_48_72. The forward rows are unchanged from method 1.
+
 Limits, stated in D-099:
 - A later GP set is not the truth: its own error at epoch (ESA: about 0.1 / 0.5 / 0.1 km radial / in-track /
   cross-track, 1-sigma, LEO; Flohrer et al. 2009) is inside every figure, and errors the two sets share are missed.
@@ -23,6 +28,9 @@ each age bucket. Same store and arguments, same table.
 Run (pipeline environment: numpy, sgp4, duckdb):
     python pipeline/scripts/analysis/prediction_error.py --store DIR --objects OBJECTS.json(.gz|.br) --year 2025 \\
         --out pipeline/reference/prediction_error.csv [--objects-per-cell 60] [--sources-per-object 40]
+        [--forward-only] [--forward-from METHOD1.csv --measured-out BOTH.csv]
+The committed table (D-119) was made with --forward-from the method-1 table: its forward cells are method 1's numbers
+as committed (the store has gained sets since, so re-measuring would move them slightly), its backward cells this run's.
 """
 import argparse
 import csv
@@ -42,7 +50,7 @@ from sgp4.api import WGS72, Satrec
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import close_pass_error as cpe  # noqa: E402
 
-METHOD_VERSION = 1
+METHOD_VERSION = 2      # 1: forward only (D-099); 2: forward unchanged + backward buckets (D-119)
 SALT = "sattrack-prediction-error-v1"
 _EPOCH0 = datetime(1949, 12, 31, tzinfo=timezone.utc)
 ELEMENT_COLUMNS = ("NORAD_CAT_ID", "EPOCH", "MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
@@ -126,6 +134,24 @@ class GpStoreReference:
             out.append((age, sets[j]["EPOCH"], sets[j]))
         return out
 
+    def points_before(self, sets, i):
+        """(signed age hours, epoch, row) for the nearest EARLIER set in each 'hours after' bucket before set i: set i
+        is then dated that long after the reference moment (a re-screen's case, D-119). The age is negative."""
+        t0 = sets[i]["EPOCH"]
+        seen, out = set(), []
+        for j in range(i - 1, -1, -1):
+            age = (sets[j]["EPOCH"] - t0).total_seconds() / 3600.0
+            b = cpe.age_bucket(age) if age < 0 else None
+            if b is None:
+                if -age >= cpe.AFTER_EDGES_H[-1]:
+                    break
+                continue
+            if b in seen:
+                continue
+            seen.add(b)
+            out.append((age, sets[j]["EPOCH"], sets[j]))
+        return out
+
 
 def stable_rank(norad):
     return hashlib.sha256(f"{SALT}:{int(norad)}".encode()).hexdigest()
@@ -176,27 +202,41 @@ def ric_errors(src, ref_sat, t):
     return b.T @ (np.array(r1) - r2)
 
 
-def measure(source, reference, classes, sources_per_object, batch=150, log=print):
+DIRECTIONS = ("forward", "backward")
+
+
+def measure(source, reference, classes, sources_per_object, batch=150, log=print, directions=("forward",)):
     """Comparison rows: (norad, class, band at the source set, age bucket, age_h, radial, in-track, cross-track).
-    Objects are read `batch` at a time, so memory stays flat however many are sampled."""
+    Forward rows first, exactly as method 1 made them; then, with "backward" in `directions`, the backward rows
+    (negative age_h). Objects are read `batch` at a time, so memory stays flat however many are sampled."""
     rows, n_obj = [], 0
     ids = sorted(classes)
     for b0 in range(0, len(ids), batch):
         sets_by_obj = source.element_sets(ids[b0:b0 + batch])
         n_obj += len(sets_by_obj)
-        rows.extend(_measure_batch(sets_by_obj, reference, classes, sources_per_object))
-    log(f"comparisons: {len(rows):,} from {n_obj:,} objects")
+        for d in directions:
+            rows.extend(_measure_batch(sets_by_obj, reference, classes, sources_per_object, d))
+    log(f"comparisons: {len(rows):,} from {n_obj:,} objects ({', '.join(directions)})")
     return rows
 
 
-def _measure_batch(sets_by_obj, reference, classes, sources_per_object):
+def _measure_batch(sets_by_obj, reference, classes, sources_per_object, direction="forward"):
+    """Forward: an even stride over sets 0..k-2, each against later sets (method 1, unchanged). Backward: the mirror,
+    an even stride over sets 1..k-1, each against earlier sets."""
+    if direction not in DIRECTIONS:
+        raise ValueError(direction)
     rows = []
     for n in sorted(sets_by_obj):
         sets = sets_by_obj[n]
         if len(sets) < 2:
             continue
         k = len(sets)
-        idx = sorted({int(round(x)) for x in np.linspace(0, k - 2, min(sources_per_object, k - 1))})
+        if direction == "forward":
+            idx = sorted({int(round(x)) for x in np.linspace(0, k - 2, min(sources_per_object, k - 1))})
+            points = reference.points_after
+        else:
+            idx = sorted({int(round(x)) for x in np.linspace(1, k - 1, min(sources_per_object, k - 1))})
+            points = reference.points_before
         for i in idx:
             s = sets[i]
             per, apo = cpe.perigee_apogee(s["MEAN_MOTION"], s["ECCENTRICITY"])
@@ -207,7 +247,7 @@ def _measure_batch(sets_by_obj, reference, classes, sources_per_object):
                 src = satrec(s)
             except (ValueError, ZeroDivisionError):
                 continue
-            for age, t, refrow in reference.points_after(sets, i):
+            for age, t, refrow in points(sets, i):
                 try:
                     err = ric_errors(src, satrec(refrow), t)
                 except (ValueError, ZeroDivisionError):
@@ -235,7 +275,7 @@ def summarise(rows):
                        ("radial", "abs(radial)"), ("intrack", "abs(intrack)"), ("crosstrack", "abs(crosstrack)")):
         for name, p in QUANTILES:
             q.append(f"round(quantile_cont({expr}, {p}), 4) as {axis}_{name}_km")
-    order = {f"{lo}_{hi}": i for i, (lo, hi) in enumerate(zip(cpe.AGE_EDGES_H, cpe.AGE_EDGES_H[1:]))}
+    order = {b: i for i, b in enumerate(cpe.FORWARD_BUCKETS + cpe.BACKWARD_BUCKETS)}
     out = con.execute(f"""select object_class, height_band, age_bucket, count(*) as n_pairs,
                                  count(distinct norad) as n_objects, {', '.join(q)}
                           from c group by all""").fetchall()
@@ -248,10 +288,10 @@ def summarise(rows):
 
 def nasa_check(rows):
     """The sanity check against NASA's published band (CA Handbook Vol. 2, App. E: public TLE errors "from 600 m to
-    3 km", epoch to 72 h, LEO above 500 km): percentiles of the total error over every comparison in the circular
-    bands above 450 km (450_650, 650_1000, 1000_2000; the nearest our bands come to "above 500 km") up to 72 h, all
-    classes pooled, and per age bucket."""
-    keep = [r for r in rows if r[2] in ("450_650", "650_1000", "1000_2000") and r[4] < 72]
+    3 km", epoch to 72 h, LEO above 500 km): percentiles of the total error over every forward comparison in the
+    circular bands above 450 km (450_650, 650_1000, 1000_2000; the nearest our bands come to "above 500 km") up to 72 h,
+    all classes pooled, and per age bucket. Backward rows (negative age) are left out: NASA's band is for predictions."""
+    keep = [r for r in rows if r[2] in ("450_650", "650_1000", "1000_2000") and 0 <= r[4] < 72]
     if not keep:
         return {}
     tot = lambda rs: np.sqrt(np.array([x[5] ** 2 + x[6] ** 2 + x[7] ** 2 for x in rs]))  # noqa: E731
@@ -275,6 +315,30 @@ def write_table(path, summary, meta):
             w.writerow({**meta, **r})
 
 
+def keep_forward(path, summary, source, reference, year, objects_per_cell, sources_per_object):
+    """The forward cells of a method-1 table (the one the live screen uses) with their numbers as written, then this
+    run's backward cells: so the forward ranges stay exactly as they were. The method-1 table must be of the same
+    source, reference, year and sample; anything else is an error, not a silent mix."""
+    want = table_version(1, source, reference, year, objects_per_cell, sources_per_object)
+    with open(path, newline="", encoding="utf-8") as fh:
+        old = list(csv.DictReader(fh))
+    if not old or {r["table_version"] for r in old} != {want}:
+        raise SystemExit(f"--forward-from: expected a table of version {want}")
+    cols = list(summary[0])
+    fwd = [{c: r[c] for c in cols} for r in old if r["age_bucket"] in cpe.FORWARD_BUCKETS]
+    back = [r for r in summary if r["age_bucket"] in cpe.BACKWARD_BUCKETS]
+    order = {b: i for i, b in enumerate(cpe.FORWARD_BUCKETS + cpe.BACKWARD_BUCKETS)}
+    out = fwd + back
+    out.sort(key=lambda r: (r["object_class"], r["height_band"], order[r["age_bucket"]]))
+    return out
+
+
+def table_version(method, source, reference, year, objects_per_cell, sources_per_object):
+    """The table's version string: method, source, reference, year, sample (e.g.
+    'm2-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60')."""
+    return f"m{method}-{source}-vs-{reference}-{year}-o{objects_per_cell}-s{sources_per_object}"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--store", required=True, help="orbit-history store root (the folder holding source=... folders)")
@@ -283,16 +347,31 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--objects-per-cell", type=int, default=60)
     ap.add_argument("--sources-per-object", type=int, default=40)
+    ap.add_argument("--forward-only", action="store_true",
+                    help="method 1's table: no backward rows (for checking the forward rows are unchanged)")
+    ap.add_argument("--forward-from", help="a method-1 table whose forward cells are kept as they are (numbers copied, "
+                    "not re-measured); only the backward cells come from this run (D-119)")
+    ap.add_argument("--measured-out", help="with --forward-from: also write this run's own table, both directions "
+                    "measured, for comparing forward and backward on the same store")
     a = ap.parse_args(argv)
     t0 = time.time()
     classes = sample_objects(read_objects(a.objects), a.objects_per_cell)
     print(f"sampled {len(classes):,} objects")
     source, reference = GpStoreSource(a.store, a.year), GpStoreReference()
-    rows = measure(source, reference, classes, a.sources_per_object)
+    directions = ("forward",) if a.forward_only else DIRECTIONS
+    method = 1 if a.forward_only else METHOD_VERSION
+    rows = measure(source, reference, classes, a.sources_per_object, directions=directions)
     summary = summarise(rows)
-    meta = {"table_version": f"m{METHOD_VERSION}-{source.name}-vs-{reference.name}-{a.year}-"
-                             f"o{a.objects_per_cell}-s{a.sources_per_object}",
-            "method_version": METHOD_VERSION, "source": source.name, "reference": reference.name, "year": a.year}
+    if a.forward_from:
+        if a.measured_out:
+            write_table(a.measured_out, summary, {"table_version": "measured-" + table_version(
+                method, source.name, reference.name, a.year, a.objects_per_cell, a.sources_per_object),
+                "method_version": method, "source": source.name, "reference": reference.name, "year": a.year})
+        summary = keep_forward(a.forward_from, summary, source.name, reference.name, a.year, a.objects_per_cell,
+                               a.sources_per_object)
+    meta = {"table_version": table_version(method, source.name, reference.name, a.year, a.objects_per_cell,
+                                           a.sources_per_object),
+            "method_version": method, "source": source.name, "reference": reference.name, "year": a.year}
     write_table(a.out, summary, meta)
     print("check against NASA's 600 m to 3 km (km):", json.dumps(nasa_check(rows)))
     print(f"wrote {len(summary)} cells to {a.out} in {time.time() - t0:.0f} s")

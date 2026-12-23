@@ -49,7 +49,9 @@ on the 22 Dec 2026 15:18 UTC data with Orbit changes on: 21 forecast, 1,108 pair
   D-115, which also points the Re-entries card at Coming down soon).
 
 ## Revisit when
-- A fourth kind of event arrives (three cards side by side is the most the laptop row holds well).
+- A fourth kind of event arrives (three cards side by side is the most the laptop row holds well). *Fired 23 Dec 2026:
+  upcoming launches (D-118) take a full-width Coming up strip above the three cards (owner's layout B), so the row stays
+  at three.*
 - The close-pass screen stops running in every pipeline run, or the schedule changes from every 6 hours.
 - The sections' own pages gain an overview that duplicates this page.
 

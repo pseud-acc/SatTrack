@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.22.0] - 2026-12-23
+
+The start of a close-pass history: SatTrack now keeps every close pass it predicts and checks each one again about a
+day later with newer orbit data. The Close passes page does not show the history yet; it comes in a later release.
+
+### Added
+
+- Each run keeps the close passes it predicts, labelled as predictions with the time the orbit data was collected,
+  instead of replacing them. About a day after each pass, SatTrack works it out again from the orbit data it has by
+  then (most of it dated after the pass) and keeps that result beside the prediction, never over it.
+- The history is published one day at a time, for analysts and journalists who want the record: a list of the days
+  at `/data/close_pass_history_index.json`, and each day at `/data/close_passes/history/YYYY-MM-DD.json`, with the
+  prediction and the later check of each pass, why a pass was not checked again, and the sources and caution. A day
+  is final once its check is done. Close passes are SatTrack's own screening of public orbit data, not collision
+  predictions.
+- The current close passes file (`/data/close_passes.json`) now says when its orbit data was collected and labels
+  each pass a prediction.
+
 ## [2.21.1] - 2026-12-23
 
 Pages load faster on a return visit, and Google Analytics no longer competes with the page while it loads.
@@ -868,6 +886,8 @@ numbers: a version belongs to a change visitors can see, listed above. The list 
 maintenance is in the versions above and in the commits on `main`.
 
 - 2026-12-23: Pipeline: a satellite system's history counts only payloads whose GCAT orbit category is an Earth orbit, so the 1989 Galileo Jupiter probe (GCAT S20298, Earth escape) no longer counts as a Galileo launch in `history_yearly`; new error test `assert__fct__satellite_lifecycle__system_members_in_earth_orbit` (#237)
+- 2026-12-23: Decision record D-118 (Accepted: owner's picks): upcoming launches from Launch Library 2 (The Space Devs) as the third recorded exception, upcoming only, credited, one pipeline request per run on the free tier; `/events` gets a Coming up strip (fires D-112's fourth-kind trigger); CLAUDE.md records the exception (#234)
+- 2026-12-23: Close-pass error bench measures element sets run backwards (D-119, Accepted: owner approved): the table `pipeline/reference/prediction_error.csv` is now `m2-...`, method 1's forward cells unchanged plus backward cells `after_0_6` to `after_48_72` for sets dated after the moment, so re-screened passes (D-111) get a measured ±; the live forward screen's ± does not change (#235)
 - 2026-12-23: Browser tests walk duplicate tracker states once, same checks: Orbit history at 1366 px is one walk (shells labels, stop buttons, never an empty view, ISS in range) with a subtest per check, stop words now also in the five-year span; the laptop map-tools test zooms once per mode; the phone sheet's walk and the laptop on-screen checks run on the floating-controls load at the sizes they share; recorded test times updated (#233)
 - 2026-12-23: Browser tests trimmed with the same coverage: the home page's link checks are one test on one load (where each story link lands now checked over HTTP in `tests/app/test_home.py`), the hero checks one load per width, the CSP page checks one browser context with a subtest per page, the five filter controls `test_viewer.py` already checks mapped to it, the Over time chip clicks and the Explore finding check folded into the tab-row test, and waits that only kept the old request recorder quiet removed (#232)
 - 2026-12-23: Decision record D-117 (Accepted: owner approved): the viewer's CI heap budget is read after a full garbage collection, so uncollected garbage no longer fails it at random (the same code read 51 to 81 MB on CI); the 80 MB limit kept. `tests/e2e/test_viewer.py`.
