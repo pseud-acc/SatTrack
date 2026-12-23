@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.17.0] - 2026-12-23
+
+Rockets are grouped into their families, using the families of Jonathan McDowell's GCAT (D-116). A rocket whose name
+starts with its GCAT family's name now counts as that family, so the Thor Agena, Thor Delta and Thorad Agena count as
+Thor, and the Atlas Agena and Atlas Centaur as Atlas. Thor now shows as the leading rocket of the 1960s, with 264
+launches. Shows on the site after the next scheduled data update.
+
+### Changed
+
+- Launches history "by rocket" and the Launch vehicle filter: 138 rockets become 113. Thor gains 9 versions, Atlas 10,
+  Mu 5 (Mu-3S-II and others), R-36 2 (R-36O), and N-1 11A52, Vulcan Centaur and Astra Rocket become N-1, Vulcan and
+  Astra. Rockets known by their own names stay as they were: Delta, Soyuz, Vostok, Voskhod, Molniya, Chang Zheng and
+  Falcon.
+
 ## [2.16.1] - 2026-12-23
 
 On the Events page, Re-entries now opens the re-entry events, not a page that said it was part of Explore.
