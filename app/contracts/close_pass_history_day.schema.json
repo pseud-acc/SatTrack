@@ -96,7 +96,8 @@
               "reason": {
                 "enum": [
                   "more_than_48_h_uncovered",
-                  "budget_failed_twice"
+                  "budget_failed_twice",
+                  "no_store_data"
                 ]
               },
               "detail": {
@@ -233,6 +234,14 @@
         },
         "caution": {
           "type": "string"
+        },
+        "rescreened_backfill": {
+          "type": "string",
+          "description": "Label for a re-screen made by the one-off backfill (rescreened.method 'backfill'; D-111 \"Backfill (owner, 23 Dec 2026)\")."
+        },
+        "no_predictions": {
+          "type": "string",
+          "description": "Why a day before 18 Dec 2026 has re-screens only: SatTrack kept no predictions before then."
         }
       },
       "description": "The page's labels (D-111 section 4); {element_pull_utc} stands for the prediction's pull time."
@@ -749,6 +758,20 @@
                   }
                 },
                 "description": "The object at this part's closest moment: element-set epoch and age, place, Earth-fixed position and velocity, measured error (D-099), as in the close_passes dataset."
+              },
+              "prediction_source": {
+                "enum": [
+                  "stored_by_run",
+                  "recovered_from_published_file"
+                ],
+                "description": "stored_by_run: appended by the forward screen's own run; recovered_from_published_file: the run's published close_passes file (an earlier S3 object version, D-069), loaded by the one-off backfill with the run's own run_id and window. Either way a prediction."
+              },
+              "generated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "For a recovered prediction, the generated_at of the published file it came from (UTC); null otherwise."
               }
             }
           },
@@ -1144,6 +1167,13 @@
                   }
                 },
                 "description": "As for the prediction, plus which element set the re-screen used and the two flags (D-111)."
+              },
+              "method": {
+                "enum": [
+                  "scheduled",
+                  "backfill"
+                ],
+                "description": "scheduled: the pipeline's daily re-screen; backfill: the one-off backfill of days before the scheduled re-screen started (\"re-screened (backfill)\"), same method and element choice, made later."
               }
             }
           },
@@ -1164,9 +1194,10 @@
               "no_set_within_10_days",
               "catalogue_number_gone",
               "not_in_low_orbit",
-              "not_found"
+              "not_found",
+              "no_store_data"
             ],
-            "description": "Why it was not re-screened: the gap's reason, or the object's (no element set within 10 days at the window end, catalogue number no longer in the objects dataset, no longer in low orbit); not_found: neither matched nor re-checked."
+            "description": "Why it was not re-screened: the gap's reason, or the object's (no element set within 10 days at the window end, catalogue number no longer in the objects dataset, no longer in low orbit); not_found: neither matched nor re-checked. no_store_data: a backfill span with no element sets captured in it or in the 18 hours after (a re-screen gap)."
           },
           "rescreen_due_after_utc": {
             "type": [
