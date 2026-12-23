@@ -627,7 +627,6 @@ ui.OVER_TIME["missions"] = draw_missions
 # owner's pick B of 22 Dec 2026 ("Should show other rockets as well (in single bucket)"): one row per rocket that made
 # the most launches in a year, then Other rockets (leader_rows), replacing the stacked chart whose big grey All others
 # band did not say enough.
-AT_SEA = "At sea"   # the dataset's name for launches from ships and sea platforms: a place, not a country
 LAUNCHES_BY_COUNTRY = Measure(
     key="country", chip="By country launched from", measure="orbital_launches", kinds=("orbital_launch",),
     unit="orbital launches each year", total="Total launches", flow=True,
@@ -645,7 +644,7 @@ def _launches_figures(built: dict, spec: PageSpec) -> str:
     """Countries (and territories) that have hosted an orbital launch since 1957, those that hosted one in the latest
     year, and the one whose share fell most from all launches since 1957 to the latest year's."""
     by = built["measures"][0]
-    groups = {g: row for g, row in by["all_groups"].items() if g != AT_SEA}
+    groups = by["all_groups"]   # sea sites count under their operator's country (D-113)
     ever = {g: sum(row) for g, row in groups.items() if sum(row) > 0}
     now = {g: row[-1] for g, row in groups.items() if row[-1] > 0}
     ever_all, now_all, first, last = sum(by["total"]), by["total"][-1], built["years"][0], built["years"][-1]
@@ -665,7 +664,8 @@ def _launches_method(built: dict) -> str:
                "1957; each is counted once, in the year it lifted off. By country launched from counts a launch under the "
                "country its launch site lies in today, not the country or company that launched it: launches from Baikonur "
                "count under Kazakhstan and those from Plesetsk under Russia, before 1991 as well as after, and launches from "
-               "Kourou under French Guiana. Launches from ships and sea platforms are At sea. The six named are the six with "
+               "Kourou under French Guiana. A launch from a ship or sea platform counts under the country of the organisation "
+               "that runs the site (Sea Launch's Pacific launches under the United States). The six named are the six with "
                "the most launches in the latest year, except that one that had the most or second most at the end of any "
                "decade takes the place of the smallest. Every other, and launches with no site on record, are in All others.")
     rocket = next((m for m in built["measures"] if m.get("rows")), None)

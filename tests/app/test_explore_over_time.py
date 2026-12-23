@@ -467,7 +467,8 @@ def test_launches_findings_are_computed_from_the_data(frame, launches):
 def test_launches_figures_row(frame, launches):
     from app.core import explore_over_time as ot
     head = ot._launches_figures(launches, ot.LAUNCHES)
-    table = wide(frame, LAUNCHES, SITE).drop(index="At sea")   # a place, not a country
+    table = wide(frame, LAUNCHES, SITE)
+    assert "At sea" not in table.index   # sea sites take their operator's country (D-113)
     last = table.columns[-1]
     ever, now = table.index[table.sum(axis=1) > 0], table.index[table[last] > 0]
     assert re.findall(r"<b>([\d,]+)</b>", head)[:2] == [f"{len(ever):,}", f"{len(now):,}"]
@@ -508,7 +509,8 @@ def test_launches_pane_has_two_chips_keys_method_and_credit(doc, launches):
     assert pane.count('class="ot-key"') == 1 and pane.count('class="ot-sm"') == 1
     how = re.search(r"<details.*?</details>", pane, re.S).group(0)
     assert "launch site lies in today, not the country or company that launched it" in how
-    assert "Kazakhstan" in how and "At sea" in how and "All others" in how
+    assert "Kazakhstan" in how and "All others" in how and "At sea" not in how
+    assert "counts under the country of the organisation that runs the site" in how
     assert "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0" in pane and "CelesTrak" not in pane
     assert "Published 21 December 2026" in pane
 

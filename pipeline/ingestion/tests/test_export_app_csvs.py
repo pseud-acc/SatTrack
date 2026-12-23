@@ -262,7 +262,9 @@ def add_lifecycle_mart(con, lifecycle: list[dict]) -> None:
 # The launch marts, as the history_yearly analysis reads them: launch events (one per payload of a launch) and sites.
 LAUNCH_COLS = "launch_tag, launch_datetime, launch_category, site_code, launch_vehicle_brand"
 SITES = [dict(site_code="TTMTR", site_display_name="Baikonur", site_location_country="Kazakhstan"),
-         dict(site_code="AFETR", site_display_name="Cape Canaveral", site_location_country="United States")]
+         dict(site_code="AFETR", site_display_name="Cape Canaveral", site_location_country="United States"),
+         # A sea site takes the country of its operator's state (D-113): Sea Launch's Kiritimati area, GCAT Parent BOSL.
+         dict(site_code="KLA", site_display_name="Kirimati", site_location_country="United States")]
 
 
 def launch_row(tag, when, category="O", site="AFETR", brand="Falcon"):
@@ -1403,6 +1405,16 @@ def test_history_yearly_counts_orbital_launches_once_each(run_export):
     assert d[("orbital_launches", "launch_site", "Baikonur", 1957)] == 1
     assert d[("orbital_launches", "launch_site_country", "United States", 2020)] == 1
     assert d[("orbital_launches", "launch_vehicle_brand", "Falcon", 2020)] == 1
+
+
+def test_history_yearly_counts_a_sea_launch_under_its_operators_country(run_export):
+    # D-113: Sea Launch's Kiritimati area reads United States (its operator's state), so its launches join Cape
+    # Canaveral's under one country, and no "At sea" group appears.
+    launches = YEARLY_LAUNCHES + [launch_row("2020-SEA", datetime(2020, 5, 1), site="KLA", brand="Zenit")]
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=launches))
+    assert d[("orbital_launches", "launch_site_country", "United States", 2020)] == 2
+    assert d[("orbital_launches", "launch_site", "Kirimati", 2020)] == 1
+    assert not any(k[1] == "launch_site_country" and k[2] == "At sea" for k in d)
 
 
 def test_history_yearly_envelope_and_key(run_export):

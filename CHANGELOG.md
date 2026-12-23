@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.21.0] - 2026-12-23
+
+Launches from the sea now count under a country instead of "At sea", so every launch on the Launches pages belongs
+to a launching country.
+
+### Changed
+
+- A launch site at sea takes the country of the organisation that runs it (GCAT's site operator and that
+  organisation's state, D-113). Sea Launch's 36 launches from the Pacific (1999-2014) now count for the United
+  States, and China's two 2026 launches from the East China Sea count for China, as its Yellow Sea launches already
+  did. Land sites are unchanged.
+- Explore, Launches, Over time: "By country launched from" no longer has an "At sea" group, and "How this is
+  counted" says a launch from a ship or sea platform counts under the country of the organisation that runs the site.
+
 ## [2.20.0] - 2026-12-23
 
 Missions and Operators become one page, Missions and operators: who runs the working satellites and what they do,
