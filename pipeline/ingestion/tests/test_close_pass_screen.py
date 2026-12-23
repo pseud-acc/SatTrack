@@ -173,7 +173,10 @@ def test_the_stored_screen_round_trips_and_meets_the_contract(tmp_path, sample, 
     with duckdb.connect(str(tmp_path / "w.duckdb")) as con:
         screen_mod.store(con, passes, _run(start, passes))
         doc = screen_mod.stored_document(con, "2026-12-16T00:00:00+00:00")
+    # every published record is labelled a prediction (D-111); otherwise exactly what was stored
+    assert {r.pop("record_kind") for r in doc["records"]} == {"prediction"}
     assert doc["records"] == passes
+    assert "element_pull_utc" not in doc   # no pull time recorded for this run: the optional field is left out
     assert (doc["count"], doc["scope"], doc["element_source"], doc["window_hours"], doc["threshold_km"]) == \
         (len(passes), "all", "spacetrack_gp", HOURS, THRESHOLD)
     assert doc["window_start"] == start.strftime("%Y-%m-%dT%H:%M:%SZ") and doc["run_id"] == "run_test"

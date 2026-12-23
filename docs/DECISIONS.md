@@ -2629,6 +2629,14 @@ manoeuvres back).
 the screen, 9.4 min after (`gh run list`); one screen 1,226 passes, 166,395 B Brotli. Laptop: 301 s (D-098). The owner's
 answers are in the record's decisions log.
 
+**As built (23 Dec 2026, PR 1: pipeline).** As accepted, plus two tables (`screen.close_pass_prediction_run`,
+`screen.close_pass_history_day`, the never-deleted index state), day files built before the swap by their own stage,
+and run rows kept for skipped and budget-failed re-screens (the two-failures rule reads them). Measured on the laptop
+(2 workers, 29,888 objects): 6-hour slice 76 s, 24-hour sub-window 354 s; 92 days about +85 MB; one day 193 KB
+Brotli. A day file that fails its check holds back only the history (the pointer keeps the previous index; the
+next good run republishes what S3 lacks), owner 23 Dec 2026; the route is public from merge. Detail in the
+record's "As built" section.
+
 ## D-112 /events is the Events page: one card per kind of event
 **Status:** Accepted, 2026-12-22 (owner: "events-entry=A", "next-card-button=events"). Fires D-108's `/events`
 revisit trigger; nothing else in D-108 changes. **Component:** the router (`page_for`, `display_page`,
@@ -2790,3 +2798,54 @@ at 81.0 and passing on re-run).
 
 **Evidence.** 23 Dec 2026: heap readings from the CI logs of main's last five merges and of #213's, #218's and #228's PR
 runs (table in the record); readings after the change in the PR.
+
+## D-118 Upcoming launches come from Launch Library 2, a third recorded exception, credited; past launches stay GCAT and Space-Track
+**Status:** Accepted, 2026-12-23 (owner's picks: "source=B", "exception=yes", "permission=go", "key=free",
+"horizon=30+later", "layout=B", "payload=show", "crosscheck=later"). Fires D-112's "fourth kind of event" trigger, answered
+by layout B. **Component:** a new pipeline ingestion step and dataset, the Events page, a new page `/events/launches`,
+CLAUDE.md "Security and data". Record: [D-118](decisions/D-118-upcoming-launches-source.md).
+
+**Context.** The owner wants upcoming launches as a companion to Events. No original publisher issues a world launch
+schedule: providers publish their own (most as web pages), China and Russia publish none, and the lists that cover every
+launch are compiled by others. CLAUDE.md allows only original publishers unless an exception is recorded.
+
+**Decision.** Upcoming launches from The Space Devs' Launch Library 2 (API 2.3.0, `launches/upcoming`), fetched only by
+the pipeline, one request per run on the free tier, no retry, last good data kept on any failure; upcoming launches only;
+credited "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time wherever shown. `/events` gets a
+full-width Coming up strip above its three cards; `/events/launches` lists the next 30 days by day and later launches
+grouped by month, quarter, half and fiscal year; times only as exact as LL2's `net_precision`; LL2's status in plain words;
+"Unknown Payload" launches listed as "payload not announced".
+
+**Rejected.** A composite of providers' pages and hazard notices (at most 9 of next month's 14 launches, none for China or
+Russia, six or more scrapers); a hybrid with provider cross-checks (kept as a revisit trigger); not doing it.
+
+**Consequences.** CLAUDE.md records the third exception. Permission rests on "The whole database is open to everyone, for
+free" with no published licence; if The Space Devs object, the strip and page are switched off.
+
+**Evidence.** 23 Dec 2026: LL2 listed 14 launches in the next 30 days and 471 upcoming; its 27 November 2026 launches
+matched GCAT's 27 orbital launches one for one; providers' own sites covered at most 9 of the 14 (2 confirmed that day);
+thespacedevs.com/llapi and the LL2 FAQ read for limits and terms.
+
+## D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ±
+**Status:** Accepted, 2026-12-23 (#235; owner, 23 Dec 2026: "Extend the error bench", then (1) "D119 accepted"; (2) "Yes - stay at today's figures" (forward cells kept until the yearly refresh); (3) re-screen ± worded "measured for re-screens" and the new buckets listed in the contract, in the D-111 page PR, "but minimise visual clutter. There should be an indicator but it shouldnt dominate"). Amends D-099; serves D-111. Revisit: the yearly refresh re-measures the forward cells.
+**Component:** `pipeline/scripts/analysis/prediction_error.py`, `pipeline/reference/prediction_error.csv`,
+`pipeline/scripts/close_pass_error.py`. Record: [D-119](decisions/D-119-close-pass-error-backward.md).
+
+**Context.** D-111's re-screens run, per object, the earliest set dated after the slice's end back to the pass: a
+negative age, which D-099's forward-only table did not cover, so re-screened passes had no ±.
+
+**Decision.** Bench method 2: forward unchanged; backward, each sampled set run back to the nearest earlier set in each
+"hours after" bucket (`after_0_6`, `after_6_12`, `after_12_24`, `after_24_48`, `after_48_72`), same classes, bands,
+percentiles and minimum cell. The lookup takes the bucket from the signed age. Table
+`m2-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60`: method 1's 156 forward cells as committed, 110 backward.
+
+**Why.** A measured figure for the re-screen's own case, from the same data and method; forward cells kept so the live
+screen's ± does not move.
+
+**Rejected.** The forward figure at the same hours (1.5-5 times too wide for most objects at 12-24 h); "–" on
+re-screens (owner); the forward 0-6 h figure for every later set (not measured for the case); re-measuring the forward
+cells now (left for the yearly refresh).
+
+**Evidence.** 23 Dec 2026, 2025 store, 5,007 objects sampled: 756,627 backward comparisons, 280 s for both directions.
+95th percentile at 12-24 h, forward / backward: debris 650-1,000 km 2.29 / 0.62 km; rocket bodies 650-1,000 km 0.36 /
+0.25 km; working satellites 450-650 km 5.8 / 1.8 km; Starlink 450-650 km 26 / 14 km; Starlink under 450 km 140 / 93 km.

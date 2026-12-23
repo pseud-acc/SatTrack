@@ -1167,18 +1167,21 @@ def test_a_stored_close_pass_screen_is_published_with_its_window(run_export):
     assert json.loads(brotli.decompress(files["close_passes.json.br"].read_bytes())) == doc
     assert (doc["dataset"], doc["count"], doc["run_id"], doc["window_start"], doc["window_hours"], doc["scope"]) == \
         ("close_passes", 2, "run_screen", "2026-11-18T04:00:00Z", 24.0, "all")
-    assert doc["records"] == passes
+    assert doc["records"] == [{**p, "record_kind": "prediction"} for p in passes]   # labelled predictions (D-111)
     assert doc["attribution"][0] == "Orbital data: USSPACECOM via Space-Track.org" and "conjunction" in doc["caution"]
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     entry = {f["file"]: f for f in manifest["files"]}["close_passes.json.gz"]
     assert (entry["dataset"], entry["schema"], entry["rows"]) == ("close_passes", 1, 2)
-    assert manifest["skipped_datasets"] == []
+    # the history's index is left out until the history step has built a day (D-111)
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_pass_history_index", "no history yet")]
 
 
 def test_without_a_stored_screen_only_close_passes_is_left_out(run_export, capsys):
     files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=lambda db: None)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
-    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [("close_passes", "no stored screen")]
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_passes", "no stored screen"), ("close_pass_history_index", "no history yet")]
     assert "close_passes.json.br" not in files and "objects.json.br" in files and "satcat_tle.csv" in files
 
 
@@ -1186,8 +1189,56 @@ def test_a_stored_screen_that_breaks_its_checks_is_left_out_alone(run_export):
     files = run_export(*ISS, reentries=[reentry_row("S70001")],
                        close_passes=_store_screen([_pass("2026-11-18T05:00:00.000Z", 25544, 20580)], pass_count=2))
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
-    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [("close_passes", "failed its checks")]
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_passes", "failed its checks"), ("close_pass_history_index", "no history yet")]
     assert "close_passes.json.br" not in files and "objects.json.br" in files
+
+
+def _store_history_days(rows):
+    """A function that writes rows of screen.close_pass_history_day (the table the history step keeps, D-111)."""
+    def go(db):
+        hist = export_app_csvs._history_module()
+        with duckdb.connect(str(db)) as con:
+            hist.ensure_tables(con)
+            hist._insert(con, "screen.close_pass_history_day", hist.DAY_COLUMNS, rows)
+    return go
+
+
+def _day_row(day, status="frozen", events=3):
+    return {"day": day, "status": status, "events": events, "predicted": 2, "rescreened": 2, "sat_sat": 1, "sat_deb": 1,
+            "deb_deb": 1, "predicted_h": 24.0, "rescreened_h": 24.0 if status == "frozen" else 6.0, "gap_h": 0.0,
+            "content_sha256": "c" * 64, "br_sha256": "a" * 64, "br_bytes": 100, "gz_sha256": "b" * 64, "gz_bytes": 120,
+            "updated_by_run_id": "run_1", "frozen_by_run_id": "run_1" if status == "frozen" else None}
+
+
+def test_the_close_pass_history_index_lists_every_day_in_the_table(run_export):
+    """Every row of the day table is published, sorted by day, with its file checksums (D-111); content_sha256 (the
+    pipeline's own change check) is not."""
+    rows = [_day_row("2026-11-19", "open", 1), _day_row("2026-11-17"), _day_row("2026-11-18")]
+
+    def both(db):
+        _store_screen([_pass("2026-11-18T05:00:00.000Z", 25544, 20580)])(db)
+        _store_history_days(rows)(db)
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=both)
+    doc = json.loads(gzip.decompress(files["close_pass_history_index.json.gz"].read_bytes()))
+    assert json.loads(brotli.decompress(files["close_pass_history_index.json.br"].read_bytes())) == doc
+    assert [r["day"] for r in doc["records"]] == ["2026-11-17", "2026-11-18", "2026-11-19"]
+    want = {k: v for k, v in rows[0].items() if k != "content_sha256"}
+    assert doc["records"][2] == want
+    assert (doc["dataset"], doc["schema"], doc["count"], doc["key"]) == ("close_pass_history_index", 1, 3, "day")
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    entry = {f["file"]: f for f in manifest["files"]}["close_pass_history_index.json.gz"]
+    assert (entry["dataset"], entry["schema"], entry["rows"]) == ("close_pass_history_index", 1, 3)
+    assert manifest["skipped_datasets"] == []
+
+
+def test_a_history_index_that_breaks_its_contract_is_left_out_alone(run_export):
+    bad = {**_day_row("2026-11-17"), "status": "maybe"}
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=_store_history_days([bad]))
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert ("close_pass_history_index", "failed its checks") in \
+        [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]]
+    assert "close_pass_history_index.json.gz" not in files and "objects.json.br" in files
 
 
 # ---- history_summary: whole-history counts from the lifecycle mart (D-086, home page History card)

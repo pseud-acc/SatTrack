@@ -29,7 +29,10 @@ Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
 wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
-optional), manifest.json.
+optional), close_pass_history_index.json.{br,gz} (D-111: one record per close-pass history day, from
+screen.close_pass_history_day; optional until the first day exists, then published by every run, as the app refuses
+a reload that drops it), manifest.json. The history's day files themselves are written before the swap by
+scripts/close_pass_history.py days (into DATA_DIR/app_close_pass_history) and uploaded by the state script.
 
 Why read the analyses directly rather than `dbt compile`: the only Jinja allowed is ref(), which resolves to a
 table in the live DB, so no dbt run (and no project-wide parse) is needed at export time. `dbt parse` still sees
@@ -164,6 +167,9 @@ DATASETS = {
 # dataset it serves.
 CLOSE_PASSES = "close_passes"
 PUBLISH_CLOSE_PASSES = True   # tests of the other datasets switch it off, as they leave REFERENCE_FILES empty
+# The close-pass history's index (D-111 section 6): published from the day table the history step keeps; schema 1.
+HISTORY_INDEX = "close_pass_history_index"
+HISTORY_INDEX_SCHEMA = 1
 
 # The reference datasets (D-082, amended): dataset -> the envelope's schema version and the credit line's label
 REFERENCE = {"zones": {"schema": 1, "label": "Time zones"}, "places": {"schema": 1, "label": "Place names"},
@@ -345,6 +351,33 @@ def build_close_passes(con, generated_at: str) -> tuple[bytes, int, int]:
     return body, len(records), envelope["schema"]
 
 
+def _history_module():
+    import importlib.util
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    spec = importlib.util.spec_from_file_location("close_pass_history", Path(__file__).with_name("close_pass_history.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def build_history_index(con, generated_at: str, run_id: str | None) -> tuple[bytes, int]:
+    """The close_pass_history_index dataset (D-111): every row of screen.close_pass_history_day, sorted by day.
+    Raises MissingMart when there is no day table yet, ExportError when it fails its contract or key check."""
+    try:
+        mod = _history_module()
+    except Exception as exc:  # noqa: BLE001 - e.g. numpy or sgp4 missing
+        raise ExportError(f"{HISTORY_INDEX}: history module not loadable: {type(exc).__name__}: {exc}") from None
+    records = mod.index_records(con)
+    if records is None:
+        raise MissingMart(f"{HISTORY_INDEX}: no history day table (the history step has not run yet)")
+    envelope = {"dataset": HISTORY_INDEX, "schema": HISTORY_INDEX_SCHEMA, "count": len(records),
+                "generated_at": generated_at, "run_id": run_id, "key": "day", "attribution": mod.scp.ATTRIBUTION,
+                "caution": mod.scp.CAUTION, "records": records}
+    return check_envelope(HISTORY_INDEX, envelope, "day", 0), len(records)
+
+
 def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: str) -> tuple[bytes, int]:
     """Run a dataset analysis and return (the envelope as UTF-8 JSON, record count) after checking it against the
     contract: every record valid under app/contracts/<name>.schema.json, the key (one field, or several taken
@@ -477,6 +510,23 @@ def export(out_dir: Path, db: Path) -> Path:
                     tmp.write_bytes(data)
                     files.append({"file": file_name, "rows": rows, "sha256": sha256(tmp), "dataset": CLOSE_PASSES,
                                   "schema": schema_version, "source": "scripts/screen_close_passes.py"})
+            # the close-pass history's index (D-111): optional until the day table exists; then every run publishes it
+            if PUBLISH_CLOSE_PASSES:
+                try:
+                    body, rows = build_history_index(con, generated_at, pos[1])
+                except ExportError as exc:
+                    reason = "no history yet" if isinstance(exc, MissingMart) else "failed its checks"
+                    skipped.append({"dataset": HISTORY_INDEX, "reason": reason, "detail": str(exc)[:500]})
+                    print(f"app export: {HISTORY_INDEX} left out ({reason}): {exc}", file=sys.stderr)
+                else:
+                    encoded = {f"{HISTORY_INDEX}.json.br": brotli.compress(body, quality=11, lgwin=24),
+                               f"{HISTORY_INDEX}.json.gz": gzip.compress(body, compresslevel=9, mtime=0)}
+                    for file_name, data in encoded.items():
+                        tmp = out_dir / f".{file_name}.tmp"
+                        temps[file_name] = tmp
+                        tmp.write_bytes(data)
+                        files.append({"file": file_name, "rows": rows, "sha256": sha256(tmp), "dataset": HISTORY_INDEX,
+                                      "schema": HISTORY_INDEX_SCHEMA, "source": "scripts/close_pass_history.py"})
         manifest = {
             "generated_at": generated_at,
             "source_db": db.name,
