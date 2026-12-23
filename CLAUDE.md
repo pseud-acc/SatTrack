@@ -105,6 +105,10 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   tracker's positions), dropped once Space-Track's 2026 yearly file is loaded; wherever shown it carries "2026
   element sets: USSPACECOM via Space-Track.org, retrieved through the IAU CPS SatHub SatChecker" and SatChecker's
   acknowledgement, verbatim as in D-096.
+  Third (D-118): upcoming orbital launches from The Space Devs' Launch Library 2 (`ll.thespacedevs.com/2.3.0/launches/
+  upcoming/`), fetched only by the pipeline, one request per run on the free tier (15 an hour), never retried, last good
+  data kept on any failure; launches that have not happened only (past launches, objects and orbits stay GCAT and
+  Space-Track); credited "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time wherever shown.
   CelesTrak is the golden source for constellations and systems; a hand-written grouping (the ad-hoc seed
   `manual_satellite_grouping`) is allowed only for one CelesTrak lacks, with a clear quote from its publisher.
 

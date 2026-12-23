@@ -2791,6 +2791,33 @@ at 81.0 and passing on re-run).
 **Evidence.** 23 Dec 2026: heap readings from the CI logs of main's last five merges and of #213's, #218's and #228's PR
 runs (table in the record); readings after the change in the PR.
 
+## D-118 Upcoming launches come from Launch Library 2, a third recorded exception, credited; past launches stay GCAT and Space-Track
+**Status:** Accepted, 2026-12-23 (owner's picks: "source=B", "exception=yes", "permission=go", "key=free",
+"horizon=30+later", "layout=B", "payload=show", "crosscheck=later"). Fires D-112's "fourth kind of event" trigger, answered
+by layout B. **Component:** a new pipeline ingestion step and dataset, the Events page, a new page `/events/launches`,
+CLAUDE.md "Security and data". Record: [D-118](decisions/D-118-upcoming-launches-source.md).
+
+**Context.** The owner wants upcoming launches as a companion to Events. No original publisher issues a world launch
+schedule: providers publish their own (most as web pages), China and Russia publish none, and the lists that cover every
+launch are compiled by others. CLAUDE.md allows only original publishers unless an exception is recorded.
+
+**Decision.** Upcoming launches from The Space Devs' Launch Library 2 (API 2.3.0, `launches/upcoming`), fetched only by
+the pipeline, one request per run on the free tier, no retry, last good data kept on any failure; upcoming launches only;
+credited "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time wherever shown. `/events` gets a
+full-width Coming up strip above its three cards; `/events/launches` lists the next 30 days by day and later launches
+grouped by month, quarter, half and fiscal year; times only as exact as LL2's `net_precision`; LL2's status in plain words;
+"Unknown Payload" launches listed as "payload not announced".
+
+**Rejected.** A composite of providers' pages and hazard notices (at most 9 of next month's 14 launches, none for China or
+Russia, six or more scrapers); a hybrid with provider cross-checks (kept as a revisit trigger); not doing it.
+
+**Consequences.** CLAUDE.md records the third exception. Permission rests on "The whole database is open to everyone, for
+free" with no published licence; if The Space Devs object, the strip and page are switched off.
+
+**Evidence.** 23 Dec 2026: LL2 listed 14 launches in the next 30 days and 471 upcoming; its 27 November 2026 launches
+matched GCAT's 27 orbital launches one for one; providers' own sites covered at most 9 of the 14 (2 confirmed that day);
+thespacedevs.com/llapi and the LL2 FAQ read for limits and terms.
+
 ## D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ±
 **Status:** Accepted, 2026-12-23 (#235; owner, 23 Dec 2026: "Extend the error bench", then (1) "D119 accepted"; (2) "Yes - stay at today's figures" (forward cells kept until the yearly refresh); (3) re-screen ± worded "measured for re-screens" and the new buckets listed in the contract, in the D-111 page PR, "but minimise visual clutter. There should be an indicator but it shouldnt dominate"). Amends D-099; serves D-111. Revisit: the yearly refresh re-measures the forward cells.
 **Component:** `pipeline/scripts/analysis/prediction_error.py`, `pipeline/reference/prediction_error.csv`,
