@@ -2791,8 +2791,8 @@ at 81.0 and passing on re-run).
 **Evidence.** 23 Dec 2026: heap readings from the CI logs of main's last five merges and of #213's, #218's and #228's PR
 runs (table in the record); readings after the change in the PR.
 
-## D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ± (PROPOSED)
-**Status:** Proposed, 2026-12-23 (#235; owner, 23 Dec 2026: "Extend the error bench"). Amends D-099; serves D-111.
+## D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ±
+**Status:** Accepted, 2026-12-23 (#235; owner, 23 Dec 2026: "Extend the error bench", then (1) "D119 accepted"; (2) "Yes - stay at today's figures" (forward cells kept until the yearly refresh); (3) re-screen ± worded "measured for re-screens" and the new buckets listed in the contract, in the D-111 page PR, "but minimise visual clutter. There should be an indicator but it shouldnt dominate"). Amends D-099; serves D-111. Revisit: the yearly refresh re-measures the forward cells.
 **Component:** `pipeline/scripts/analysis/prediction_error.py`, `pipeline/reference/prediction_error.csv`,
 `pipeline/scripts/close_pass_error.py`. Record: [D-119](decisions/D-119-close-pass-error-backward.md).
 

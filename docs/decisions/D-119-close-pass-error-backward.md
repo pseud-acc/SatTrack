@@ -1,6 +1,6 @@
 # D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ±
 
-**Status:** Proposed · **Date:** 2026-12-23 · **PRs:** #235 (draft)
+**Status:** Accepted (owner, 23 Dec 2026) · **Date:** 2026-12-23 · **PRs:** #235
 **Component:** `pipeline/scripts/analysis/prediction_error.py` (the bench), `pipeline/reference/prediction_error.csv`
 (its table), `pipeline/scripts/close_pass_error.py` (`age_bucket`) · **Tier:** light (a table and a lookup; the
 forward screen's figures are unchanged)
@@ -41,7 +41,7 @@ D-111's 48-hour catch-up can reach about 72 h. (69 s on this laptop; the query i
 0-6 h: 1,975 comparisons now against 1,947), moving many figures in the fourth decimal and a few by a few per cent —
 left for the yearly refresh (D-099's revisit trigger).
 
-## Decision (proposed)
+## Decision
 1. **The bench, method 2.** Forward exactly as method 1 (D-099). Backward, the mirror: for each sampled object an even
    stride of its sets (60 by default, over sets 2..k rather than 1..k-1), each run back with SGP4 to the epoch of the
    **nearest earlier set** in each "hours after" bucket, and compared with that earlier set at its own epoch, in its
@@ -108,8 +108,12 @@ left for the yearly refresh (D-099's revisit trigger).
   forward buckets only; its description should list the new ones in the D-111 page PR (a change to an app file).
 - The bench's yearly refresh takes about 5 minutes instead of 2-3.
 
+## Decisions log
+- **Decided, owner, 23 Dec 2026:** (1) "D119 accepted"; (2) "Yes - stay at today's figures" (forward cells kept until the yearly refresh); (3) re-screen ± worded "measured for re-screens" and the new buckets listed in the contract, in the D-111 page PR, "but minimise visual clutter. There should be an indicator but it shouldnt dominate".
+
 ## Revisit when
-- The yearly refresh (D-099): re-measure both directions on the year's store; the forward cells then move (A2).
+- **The yearly refresh re-measures the forward cells** (decided 23 Dec 2026: today's figures stay until then): run
+  both directions on the year's store without `--forward-from`, and record how far the forward cells moved.
 - D-111's re-screen lag or catch-up changes so sets dated more than 72 h after a moment are used.
 - More than about 10% of re-screened passes come out "not measured".
 - A SupGP source or operator ephemerides are measured: run them both ways.
