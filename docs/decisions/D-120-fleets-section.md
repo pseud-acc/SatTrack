@@ -79,16 +79,24 @@ it lists as working. GPS: tracker 37 working, GCAT 35. NRO: tracker 0 (none has 
    bar) is a separate PR that waits for these pages.
 10. **What the words mean** (owner: "should be some kind of description/about to tell a user what constellation,
    satellite system and operator actually means"): about 30 words each with real examples, on `/fleets` (each kind's
-   tab) and one line on each page, quoting a published source and linking to it: constellation, Wikipedia
-   "Satellite constellation" ("working together as a system"); satellite system, EUSPA "What is GNSS" ("any
-   satellite constellation that provides global positioning"); operator, GCAT's column descriptions ("the
-   owner/operator of this object").
+   tab) and one line on each page, each from a space source (a space agency or space-data publisher), never a
+   third-party reference such as Wikipedia (owner, 23 Dec 2026: "Only verified space sources - never wikipedia").
+   Satellite system: EUSPA "What is GNSS" ("any satellite constellation that provides global positioning");
+   operator: GCAT's column descriptions ("the owner/operator of this object"). No space agency page defines
+   "constellation" word for word (ESA, UNOOSA, NASA checked 23 Dec 2026), so that one is SatTrack's own plain wording,
+   supported by CelesTrak, whose groups SatTrack uses. Each source sits behind a small ⓘ bubble, opened by click, tap,
+   keyboard or hover (owner: "a clickable hovertext info bubble at most"). A test fails if any Fleets page, CSV or
+   this record links to wikipedia.org.
 11. **Renamed groups** (owner: "Yes, keep old addresses and redirect"): an old address answers 301 with the current
    one, never from a hand list. The app half is built: a groupings record's `former_grouping_names` give the old
    slugs (a live page's slug is never taken over). *Proposed*, a pipeline follow-up: fill `former_grouping_names`
    automatically, keyed by CelesTrak's own group code (`celestrak_group`, which a title change leaves alone): each
    run compares each code's display name with the one in the last published groupings file and carries the list
-   forward. Until then no group has former names, so nothing redirects (no rename has happened).
+   forward. Until then no group has former names, so nothing redirects (no rename has happened). It is a separate
+   pipeline PR, not part of the app PR (#240): it needs state carried from one run to the next, which the pipeline
+   has never kept (every model is rebuilt from the day's sources), so how that state is stored is its own decision;
+   it also has to export `celestrak_group`, which the app datasets do not carry today, and it is tested and deployed
+   by the pipeline's checks, not the app's.
 9. **Sitemap**: `/fleets`, every fleet page and every operator page.
 
 ## Evidence
@@ -121,6 +129,7 @@ it lists as working. GPS: tracker 37 working, GCAT 35. NRO: tracker 0 (none has 
 | 23 Dec 2026 | CelesTrak renames a group? | "YEs, keep old addresses and redirect" | decision 11 |
 | 23 Dec 2026 | (addition) | "the operator tab - should have clickable rows similar to constellations that open out into an over time tab and now" | decision 5 |
 | 23 Dec 2026 | (addition) | "should be some kind of description/about to tell a user what constellation, satellite system and operator actually means" | decision 10 |
+| 23 Dec 2026 | (addition) | "Remove any wikipedia source. Only verified space sources - never wikipedia (as its a 3rd party reference). Also, the citation is too obtrusive. Should be a clickable hovertext info bubble at most." | decision 10 |
 
 ## Revisit when
 - The lifecycle dataset (D-086) reaches the app: operator pages for every operator (Q6), by current operator (Q7),
