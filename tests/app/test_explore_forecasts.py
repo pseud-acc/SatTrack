@@ -184,7 +184,8 @@ def test_no_bar_chart_and_no_dead_buttons_on_the_forecast_pages(client, soon):
                 # opened in a new tab
                 assert 'target="_blank"' in tag and "noopener" in tag, tag
                 continue
-            assert re.fullmatch(r"/explore|/events/reentries(/soon(/\d+)?|/history)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
+            # /events: the crumbs' Events link (D-115)
+            assert re.fullmatch(r"/explore|/events|/events/reentries(/soon(/\d+)?|/history)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
 
 
 def test_an_objects_page_gives_its_latest_forecast_and_every_message(client, latest):
@@ -230,9 +231,10 @@ def test_history_is_the_re_entered_objects_page_under_the_events_tabs(client):
     months (the sample's dataset), newest first, with GCAT's place where it has one."""
     from tests.app.test_explore_reentries import records
     html = fragment(client, "history")
-    tabs = re.findall(r'<a href="([^"]+)"( class="x-fx-on" aria-current="page")?>([^<]+)</a>', html.split("</nav>")[0])
+    tabs = re.findall(r'<a href="([^"]+)"( class="x-fx-on" aria-current="page")?>([^<]+)</a>', html.split("</nav>")[0].split("<nav", 1)[1])
     assert [(href, label, bool(on)) for href, on, label in tabs] == [
         ("/events/reentries/soon", "Coming down soon", False), ("/events/reentries/history", "Re-entered objects", True)]
+    assert '<a href="/events">Events</a> <span>/</span> Re-entries' in html   # the crumbs open the Events page (D-115)
     assert 'id="x-fx-to-numbers" href="/events/reentries"' in html or 'class="x-fx-numlink" id="fx-to-numbers" href="/events/reentries"' in html
     body = html.split("</nav>", 1)[1]
     assert body.index("Re-entered objects</h1>") < body.index("x-rx-evlede") < body.index('id="rx-about"') < body.index('id="rx-ev2"')
@@ -341,7 +343,6 @@ def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypat
     """An export without reentry_predictions (or one that cannot be read): the D-075 view at every address under
     /events/reentries, no forecast fragments, no line on the card or the home page."""
     from app.core.state import get_app_data
-    from tests.app.test_explore_reentries import records
     monkeypatch.setitem(get_app_data()["data"], "forecasts", None)
     for part in ("overview", "soon", "history", "soon/38248"):
         fragment(client, part, status=404)
@@ -349,11 +350,10 @@ def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypat
         assert by_id(page(callbacks, path), "page-explore-reentries")["props"]["data-st-fragment"] == "/explore/fragment/reentries"
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert "coming down soon" not in summary and "fx-soon" not in summary
-    card = by_id(page(callbacks, "/"), "home-now-reentries")   # the home page's "Right now" card (D-103)
+    card = by_id(page(callbacks, "/"), "home-story-next")   # the home page's Next card: led by the close passes
     words = " ".join(text(card).split())
-    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months" in words
-    assert "forecast" not in words.replace("Forecasts: Space-Track", "").replace("A forecast is a window", "")
-    assert links(card) == ["/events/reentries"]
+    assert "forecast" not in words and "next down" not in words
+    assert not [h for h in links(card) if "reentries" in h]
 
 
 def test_a_dataset_that_cannot_be_read_is_left_out():
@@ -371,7 +371,7 @@ def test_the_explore_card_and_the_home_row_count_the_forecasts(client, callbacks
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert f'<span class="x-fx-soon" id="explore-card-forecasts">{len(soon)} coming down soon</span>' in summary
     assert "<!--fx-soon-->" not in summary
-    words = " ".join(text(by_id(page(callbacks, "/"), "home-now-reentries")).split())   # "Right now" (D-103)
+    words = " ".join(text(by_id(page(callbacks, "/"), "home-story-next")).split())   # the home page's Next card
     assert f"{len(soon)} objects forecast to come down soon" in words
 
 

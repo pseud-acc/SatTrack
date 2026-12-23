@@ -69,6 +69,7 @@
 
   /* States */
   --st-ok: #4cc38a;
+  --st-hist: #cbd5e1;       /* the home page's History card (owner's pick W1, 20 Dec 2026): slate, the past */
   --st-warn: #f2c46b;
   --st-error: #ff7a7a;
 
@@ -90,6 +91,10 @@
   --st-cat-4: #E8564A;       /* red */
   --st-cat-5: #B8F2A0;       /* pale green */
   --st-cat-6: #CC79A7;       /* pink */
+  /* Two more for a view that names eight groups (Explore Missions Over time, owner 22 Dec 2026): chosen for 3:1 or more
+     on the panel and to stay apart from 1 to 6 and the grey under deutan, protan and tritan simulation (no teal) */
+  --st-cat-7: #4C6FFF;       /* royal blue */
+  --st-cat-8: #C8A27A;       /* sand */
   --st-cat-other: #5B6B85;   /* the rest */
   /* Gradual climbs and descents on the orbit-history height charts (D-107; owner's pick, 19 Dec 2026): a faint band
      of this amber and its tooltip's first line */

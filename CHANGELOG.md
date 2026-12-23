@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.18.0] - 2026-12-22
+## [2.21.0] - 2026-12-23
 
 Launches from the sea now count under a country instead of "At sea", so every launch on the Launches pages belongs
 to a launching country.
@@ -66,6 +66,282 @@ to a launching country.
   organisation's state, D-113). Sea Launch's 36 launches from the Pacific (1999-2014) now count for the United
   States, and China's two 2026 launches from the East China Sea count for China, as its Yellow Sea launches already
   did. Land sites are unchanged.
+
+## [2.20.0] - 2026-12-23
+
+Missions and Operators become one page, Missions and operators: who runs the working satellites and what they do,
+in one grid (D-114, the owner's pick "B2").
+
+### Changed
+
+- The Missions page (`/explore/missions`) is now "Missions and operators". Its Now view opens with the working
+  satellites and how many operators run them, one strip under them split by kind of operator (point at, tap or tab to
+  a part for its share and count; a small kind keeps a thin sliver so it stays visible), and a card per kind
+  (commercial, civil, defence, academic and non-profit) edged in its colour, leading with its share, then its
+  satellites and operators. Under it, a grid with faint row and column lines: one
+  column per mission, named over the column with its icon and ordered by size (GCAT's two meteorology categories are
+  one Weather column; missions past the eleventh share Other missions), and one row per operator, grouped by kind:
+  the largest operators of each kind, then the rest of that kind together (dashed dots), and a row of totals. Each dot
+  is sized by its satellites and coloured by kind; point at, tap or tab to one for the operator, the count and the
+  mission (the whole cell answers, so it is easy to tap). Where the full grid does not fit (below 1,008 px of page
+  width), the same grid is squeezed to fit with no sideways scrolling: mission names upright over the columns, smaller
+  dots, operator names wrapping onto a second line, and the totals upright. "How this is
+  counted" gives the one rule: each operator counts under the ownership class most of its working satellites carry,
+  so the strip adds up to the grid's groups. The Over time tab is unchanged.
+- The separate Operators page is gone: `/explore/operators` redirects permanently to `/explore/missions`. The Explore
+  menu, the FAQ link and the Explore page's list of views (one "Missions and operators" row, no Operators
+  row) name the combined page. The Missions page's lead card and
+  "Other missions" tiles, and the Operators page's dot field and list of the twelve largest, are replaced by the grid;
+  the "View as a table" fold under it lists every GCAT mission category.
+
+## [2.19.0] - 2026-12-23
+
+Launches, Missions, Constellations, Satellite systems and Re-entries in numbers are tidied to the new Explore style
+(D-109): each panel's title states what it shows, figures are not repeated, and the method sits under "How this is
+counted".
+
+### Changed
+
+- Launches: the rocket drawings are unchanged. One figures strip (launches that left something in orbit, launch
+  sites, the share of working satellites launched since 2020). On phones each row of rockets is only as tall as its
+  tallest rocket, and the site map zooms in on North America to East Asia, with larger labels and the sites outside
+  it listed under the map. The launch-site map has filled circles with a thin
+  outline, labels for the main sites that never overlap (a label that does not fit is left out), and figures on hover
+  for every site; its title names the two largest sites and their share. The launch-year chart has even ticks, a faint
+  grid, every kind and the total on hover for each year, and notes for the Fengyun 1C break-up and the first Starlink
+  launches.
+- Missions: the lead card no longer repeats the page's finding; it says how much of it is the largest constellation.
+  The other missions' title names the largest of them.
+- Constellations: one figures strip that does not repeat the finding; the dot key sits beside a title comparing the
+  two largest; launches per year have figures on hover.
+- Satellite systems: a title saying which purpose has the most systems, the dot key beside it, tidier group headings,
+  and owners' names shortened as on the other pages ("ESA", "Russia").
+- Re-entries in numbers: the three figures above the charts are gone (the head now gives the total since 1957, and
+  the share still in orbit is the decade chart's title); captions are one line, with the method under "How this is
+  counted".
+
+## [2.18.0] - 2026-12-23
+
+Launches Over time gets a second view, By rocket: the life of every rocket that has made the most launches in a year,
+with every other rocket in one row (the owner's pick B of 22 Dec 2026). Numbered 2.18.0 because 2.17.0 is taken by
+an open pipeline pull request; it takes the next free number when it merges.
+
+### Added
+
+- Two buttons above the Launches Over time chart again: "By country launched from" (as before) and "By rocket".
+- By rocket draws one row per rocket that has made the most orbital launches in at least one year, worked out from
+  the data each time, the most recent leader at the top (Falcon, Chang Zheng, ... down to Sputnik), then one row,
+  "Other rockets", with every launch by every other rocket, so the rows add up to every launch. Each row shows the
+  rocket's launches each year since 1957 as a faint shape on one shared square-root scale, in full colour for the
+  years it led, with its total and how many years it led beside it (above it on a phone). The title is worked out
+  from the data, e.g. "Soyuz made the most launches in 28 years, more than any other rocket; Falcon has made the most
+  every year since 2022".
+- Point at, tap or focus any year for its figures ("Falcon, 2025: 162 of 324 launches (50%), the most that year";
+  "Other rockets, 1975: 58 launches by 15 other rockets"). The keyboard reaches one year per row; the arrow keys
+  move between years and rows. "How this is counted" explains rockets (GCAT's vehicle name as SatTrack's brand) and
+  the rows.
+
+### Changed
+
+- Explore's shared hover card now also opens when a year or bar that has one is reached with the keyboard.
+
+## [2.17.0] - 2026-12-23
+
+Rockets are grouped into their families, using the families of Jonathan McDowell's GCAT (D-116). A rocket whose name
+starts with its GCAT family's name now counts as that family, so the Thor Agena, Thor Delta and Thorad Agena count as
+Thor, and the Atlas Agena and Atlas Centaur as Atlas. Thor now shows as the leading rocket of the 1960s, with 264
+launches. Shows on the site after the next scheduled data update.
+
+### Changed
+
+- Launches history "by rocket" and the Launch vehicle filter: 138 rockets become 113. Thor gains 9 versions, Atlas 10,
+  Mu 5 (Mu-3S-II and others), R-36 2 (R-36O), and N-1 11A52, Vulcan Centaur and Astra Rocket become N-1, Vulcan and
+  Astra. Rockets known by their own names stay as they were: Delta, Soyuz, Vostok, Voskhod, Molniya, Chang Zheng and
+  Falcon.
+
+## [2.16.1] - 2026-12-23
+
+On the Events page, Re-entries now opens the re-entry events, not a page that said it was part of Explore.
+
+### Fixed
+
+- The Events page's Re-entries card: its button now reads "See what's coming down" and, like its big figure, opens
+  Coming down soon. "Objects have come back down since 1957" opens Re-entered objects; "came down in 2025" still opens
+  Re-entries in numbers.
+- Re-entries in numbers (/events/reentries) is an Events page: its breadcrumb reads "Events / Re-entries in numbers"
+  and the top bar lights Events there, not Explore. It is still listed in the Explore menu.
+- On every Events page (the re-entry pages, a forecast's own page, Close passes, Orbit changes) the breadcrumb's
+  "Events" now opens the Events page. Explore pages keep "Explore".
+
+## [2.16.0] - 2026-12-23
+
+Countries, Missions and Launches each get an Over time tab: how ownership, purpose and launch sites have changed every
+year since 1957 (D-109).
+
+### Added
+
+- An "Over time" tab beside "Now" on the Countries page (also opened by the address `/explore/countries?view=over-time`).
+  It shows each year's share of satellites by owner at launch, so satellites launched for the Soviet Union stay under
+  the USSR: one coloured band per owner for the six largest (and any owner that led at the end of a decade), the rest
+  as All others, drawn from the real figure for every year with straight joins and faint dashed lines at each decade.
+  Labels on the right give each owner's share and count; a strip underneath shows the total each year, with its peak
+  and the latest year. Two buttons switch between satellites in orbit at each year end and satellites launched each
+  year. Point at, tap or use the arrow keys on the chart for any year's card: every owner's count and share and that
+  year's total. Small charts show how each owner grew, each on its own scale; point at one for any year's figure.
+- An "Over time" tab on the Missions page (`/explore/missions?view=over-time`), drawn the same way. It shows each year's
+  share of satellites by purpose (SatTrack's broad purposes from GCAT's mission categories, one per satellite): one
+  coloured band, with its icon in the key, for each of the eight named purposes, Weather and Human spaceflight included,
+  and All others for the rest. The same two buttons switch between satellites in orbit and satellites launched each
+  year.
+- An "Over time" tab on the Launches page (`/explore/launches?view=over-time`), drawn the same way. It shows each year's
+  orbital launches from GCAT's launch log, split by the country the launch site lies in, so launches from Baikonur
+  count under Kazakhstan and those from Plesetsk under Russia, before 1991 as well as after; launches from ships are
+  "At sea". "How this is counted" says plainly that a launch counts where it lifted off, not who launched it. It has
+  one view for now, so no buttons; a view by rocket comes back after a redesign.
+- The titles and the figures rows are worked out from the data when the page is drawn ("The United States has had the
+  most satellites in orbit since 2007; the USSR had the most from 1976 to 2006"; "Communications satellites rose from
+  65% of all satellites ever launched to 79% of those in orbit now"; "Russia hosted 1 in 4 orbital launches since 1957,
+  but 4% of those in 2026 so far"). The latest year is marked as a part year with the date the data runs to. Figures
+  from GCAT (J. McDowell, planet4589.org), credited on each page.
+- On every Over time tab, the key and the labels beside the chart list only the groups with something in the latest
+  year, and a year's hover card lists only the groups with something that year: no "0 0%" rows (on Countries, the USSR
+  leaves the Launched key). A group's band and small chart stay, as its real history.
+- Two more chart colours, royal blue and sand, for a view that names eight groups. Both stand out on the dark panels and
+  stay distinct from the other chart colours for people with colour-blindness.
+
+## [2.15.1] - 2026-12-22
+
+On a phone, the Explore cards for satellite systems and constellations no longer cut off their text.
+
+### Fixed
+
+- Satellite systems: on a narrow phone the orbit lines ran past the card's edge ("6 geosynchronou"), and so could a
+  long owner's name. An orbit line now wraps between its words when it can't fit on one line, its coloured dot beside
+  the first line; below a 386px-wide page the picture becomes a band across the top of the card and the facts take
+  the card's full width; between 701px and 820px two cards share a row instead of three. A hyphenated name such as
+  Sentinel-3 is never broken at its hyphen. Laptop widths look as before.
+- Constellations: at 340px wide and below the smaller cards are one to a row, the picture beside the text, so a long
+  operator's name can't run past a card's edge.
+
+## [2.15.0] - 2026-12-22
+
+Explore > Countries and Explore > Orbits are cleaned up as the owner chose on 22 Dec 2026 (D-109): every panel's title
+now states its finding, worked out from the latest data, with the longer explanations folded under "How this is
+counted".
+
+### Added
+
+- Countries: four small world maps, one per kind of object (working satellites, inactive satellites, rocket bodies,
+  debris), each shaded in its kind's colour on a log scale, with the kind's total above and its three largest owners
+  below. Point at a country for its figure. Owners with no country (the USSR, ESA, Intelsat and others) are listed
+  once under the maps.
+- Countries: "Show all" under "What each owner has in orbit" opens the rest of the owners.
+- Orbits: "All tracked objects by orbit" shows one bar per kind in each band, all on one scale, with the figures on
+  the bars; select a band to see its objects on the globe.
+
+### Changed
+
+- Countries: "What each owner has in orbit" has its legend in the panel's head, hover figures on every row, and every
+  kind an owner has shows at least one square.
+- Orbits: the to-scale drawing keeps its colours; each band's number of working satellites is now in its band's colour,
+  and the labels on the right keep clear of the geostationary arc. Its text is larger on phones.
+- Orbits: the altitude chart has even ticks, a fainter grid and four notes (Starlink shells, OneWeb, Navigation,
+  Geostationary); its title names the busiest altitude.
+
+### Removed
+
+- Countries: the single map shaded by working satellites, the boxed owner tiles and the area chart of owners.
+
+## [2.14.0] - 2026-12-22
+
+The Explore page now tells the story of everything put in orbit since Sputnik 1 in 1957 and what became of it,
+in place of the nine summary tiles (D-109, History mock round 3).
+
+### Changed
+
+- Explore (`/explore`) is the lifecycle page: a title and one finding counted from the data; a chart of the objects
+  in orbit at the end of each year since 1957 by kind (working and inactive satellites, rocket stages, debris) above a
+  ground line, and everything that has come down so far below it, from the real yearly figures. Point at or tap a year,
+  or select the chart and use the arrow keys, for a card with that year's figures and a note on key years (Sputnik 1,
+  the first person in orbit, the Moon landing, the first GPS satellite, the end of the USSR, the ISS, the 2007
+  anti-satellite test, the 2009 collision, the first Starlink batch, and the year with the most launches, found from
+  the data).
+- Four stage counts with line icons: put in orbit since 1957, working now, left in orbit, came back down.
+- The views are grouped by stage (going up, at work, left in orbit, came down), each a row with its icon and one fact
+  comparing since 1957 with now, e.g. "Communications is 65% of all satellites ever launched and 79% of those up now".
+- Reads the `history_yearly` and `history_summary` datasets (#208, #209). Without them the page keeps the tracked
+  catalogue's counts and leaves out what it cannot count.
+
+## [2.13.0] - 2026-12-22
+
+Every Explore page now opens with the one finding that matters, worked out from the latest data ("SpaceX runs 2 in 3
+working satellites"), and a tab row ready for the Over time views (D-109). Space junk and Operators are rebuilt.
+
+### Added
+
+- A head on every Explore view page (Countries, Launches, Orbits, Missions, Constellations, Satellite systems,
+  Operators, Space junk, Re-entries in numbers): breadcrumb, title, one finding sentence with its figures, then the
+  tab row. "Now" is the only view for the moment; "Over time" appears page by page as it is built. The Data button
+  D-109 places at the end of the row stays hidden until the data workbench exists (owner, 22 Dec 2026).
+
+### Changed
+
+- Space junk is rebuilt: one strip of inactive satellites, rocket bodies and debris (each with its share of the
+  junk) replaces the three top figures and the three repeated cards; then three panels of counted squares, each
+  titled with its finding: junk by orbit band, the objects that left the most debris (names in normal case, "Fengyun
+  1C" not "FENGYUN 1C") and junk by owner (the eight largest and the rest). Every row shows its figures on hover and
+  every row with objects shows at least one square. The "Show space junk on the globe" button is gone; the band and
+  owner rows still open the globe filtered.
+- Operators is rebuilt: a strip of the four kinds of operator with their share of working satellites, a field of
+  working satellites (one dot per 10, a block for each of the nine largest operators and one for the rest, coloured by
+  kind of operator, figures on hover), then the twelve largest. The area chart and the separate kind-of-operator
+  tiles are gone, as they repeated the same figures.
+
+## [2.12.0] - 2026-12-22
+
+Under the front page's globe, three cards now tell the story in numbers: History, Now and Next. Events has its own
+page, at /events, with one card for each kind of event, and the front page's ways into Events open it.
+
+### Added
+
+- "The story in numbers": three picture cards in story order. History (slate) gives every object catalogued since
+  1957 and how many have come back down, from GCAT's whole catalogue. Now (green) gives the objects in orbit today,
+  the working satellites, the debris and Starlink's share. Next (amber) gives the objects forecast to come down soon,
+  a countdown to the next one due ("in 40 min", with its time in UTC and the object underneath), how many are due in
+  the next 24 hours, the closest pass still to come and how many pairs pass close. Each card has one big figure, one
+  sentence, up to three small figures as full-width rows that link to their pages, and one button. Every figure is
+  worked out from the data; anything the data can't give is left out rather than typed in. The heading names the
+  sources the cards draw on.
+- Side by side, the cards are all the same size and each kind of content (picture, big figure, sentence, rows,
+  button) has a set height, so the parts line up across the cards. Stacked on a phone, each card fits its content,
+  with no empty space above its button. The cards sit side by side from 1000 px wide and
+  stack below that. Text keeps well clear of the rows' edges at every width, and an object's name is never broken
+  or cut, even the longest names Space-Track gives.
+- The Events page (/events): one card each for Re-entries (amber), Close passes (red) and, once its pages are switched
+  on, Orbit changes (green), in the front page's card style. Re-entries gives the objects forecast to come down soon,
+  the next one due, every object that has come back down since 1957 and how many came down last year. Close passes
+  gives the pairs still to pass within the cut-off in SatTrack's latest screen, the closest of them, the screened
+  window and the cut-off. Orbit changes gives this week's orbit changes and the satellites that moved, with links to
+  its two tabs. Every figure is worked out from the data; a card whose page or data is missing is left out, and with
+  none the page says so. Its small figures are full-width rows, and the cards have the front page's set
+  heights side by side, so they are one height and their parts line up; stacked, each fits its content.
+- The Events menu starts with "All events", which opens the page; the page is in the sitemap.
+
+### Changed
+
+- The front page's opening section is shorter, so the cards start straight under it; on a phone the globe sits on
+  top, smaller, with the text below. Its words, search box, buttons and "Jump to" links are unchanged; "Jump to" is
+  now in sentence case.
+- Buttons keep their text well clear of their edges at every width; on narrow phones the two front-page buttons
+  stack, each the full width.
+- The front page's Next card button now reads "See all events" and opens the Events page. Its big figure and small
+  figures still open the pages they count.
+- The front page's "See today's events" button now opens the Events page (/events) rather than one kind of event.
+
+### Removed
+
+- The "Right now" cards, the "Explore by kind" picture tiles, "Four ways in" and the two audience bands. The cards
+  above and the top bar's menus lead to the same pages.
 
 ## [2.11.4] - 2026-12-20
 
@@ -573,6 +849,11 @@ changes with no effect on the site. One line per pull request, newest first, dat
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
 
+- 2026-12-23: Browser tests trimmed with the same coverage: the home page's link checks are one test on one load (where each story link lands now checked over HTTP in `tests/app/test_home.py`), the hero checks one load per width, the CSP page checks one browser context with a subtest per page, the five filter controls `test_viewer.py` already checks mapped to it, the Over time chip clicks and the Explore finding check folded into the tab-row test, and waits that only kept the old request recorder quiet removed (#232)
+- 2026-12-23: Decision record D-117 (Accepted: owner approved): the viewer's CI heap budget is read after a full garbage collection, so uncollected garbage no longer fails it at random (the same code read 51 to 81 MB on CI); the 80 MB limit kept. `tests/e2e/test_viewer.py`.
+- 2026-12-22: Decision record D-110 (Accepted: owner approved): the viewer's CI frame budget is judged on the median main-thread time over at least 120 drawn frames (was the mean of about 38), the 5 ms limit kept, the slowest frame reported; implemented in `test_budget_full_catalogue` (#220)
+- 2026-12-22: E2E tests no longer fail on requests the browser cancelled because the page moved on (an image or globe tile still loading when a test navigates); one shared recorder in `tests/e2e/conftest.py`, tests for it, and seven tests that dropped every failed-request line now assert none (#219)
+- 2026-12-22: Decision record D-111 (Accepted, owner 22 Dec 2026, route B with a 48-hour catch-up and a light Predicted / Re-screened indicator): close-pass history: every run's predictions kept and labelled with their element-set pull time, and the previous day re-screened once per moment, one slice per run 18 hours behind, with newer element sets already held (no new Space-Track request), paired with the last prediction within 600 s; day files on demand plus an index dataset; a record only, nothing built (#223)
 - 2026-12-22: history_summary app dataset counts the working satellites in Earth orbit with and without a public Space-Track orbit, for all owners and per owner at launch, so the Explore landing can say why GCAT's "working now" is larger than the tracker's (#216)
 - 2026-12-22: Decision record D-109 (Accepted: owner's picks, 21 and 22 Dec 2026): Explore pages get Now and Over time tabs and a Data button; Now keeps today's pictures with a common clean-up (Countries as four small maps, Operators as a dot field, Orbits' all-objects card as grouped bars); the landing becomes the lifecycle page; a record only, the build follows in separate PRs (#210)
 - 2026-12-21: history_yearly app dataset (yearly counts since 1957 for the History Over time tabs: working and inactive satellites, owner and orbit class for every object, satellite systems, ownership class, top operators); lifecycle mart gains GCAT separation date, mission group, orbit class, ownership class and satellite system, so debris is dated from its break-up (#209)

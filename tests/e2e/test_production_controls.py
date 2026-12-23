@@ -230,6 +230,13 @@ def all_effects():
     return out
 
 
+# Filter controls whose exact effect on the globe is checked in tests/e2e/test_viewer.py, on this same production server
+# (viewer_url is base_url), against plain-Python expected ids: the status segment's All, the orbit segment's LEO, the
+# orbit chip's remove button and Clear all in test_panel_count_chips_and_clear_all_drive_the_globe, Space junk mode in
+# test_panel_type_switches_and_space_junk_mode_filter_the_globe_without_reloading (23 Dec 2026: no longer run twice).
+# Their effects stay in effects() as the preparation for the chip and type checks that use them.
+VIEWER_CHECKED = {"status-filter-checkbox", "orbit-filter-checkbox", "chip-x-orbit", "filter-clear-all", "junk-mode-switch"}
+
 # Controls whose effect isn't a different set of objects, checked elsewhere: the search box narrows the search list and
 # its toggle opens and closes it (tests/e2e/test_journeys.py test_search_list_browses_narrows_and_picks); on the globe a
 # pick from the list selects the object and flies to it without changing the filters, and its group links jump
@@ -241,7 +248,10 @@ OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-s
               # the drawer's Close and (phones) More / Less open and close the drawer, filtering nothing: checked in
               # tests/e2e/test_panel_tabs.py (look refresh)
               "sheet-done", "drawer-size",
-              *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "operator", "constellation", "system"))}
+              *(f"colour-by-{v}" for v in ("status", "type", "orbit", "owner", "operator", "constellation", "system")),
+              *VIEWER_CHECKED}
+# The controls checked by test_each_visible_control_changes_the_view_as_asked below: every effect but VIEWER_CHECKED's.
+EFFECT_CHECKED = [c for c in all_effects() if c not in VIEWER_CHECKED]
 
 
 def test_every_visible_control_has_an_effect_check(page, base_url):
@@ -252,7 +262,7 @@ def test_every_visible_control_has_an_effect_check(page, base_url):
     open_sections(page)
     visible = set(page.evaluate(VISIBLE_CONTROLS))
     assert visible, "found no controls: the selector is out of date"
-    unchecked = visible - set(all_effects()) - OWN_CHECKS
+    unchecked = visible - set(EFFECT_CHECKED) - OWN_CHECKS
     assert not unchecked, f"controls offered in production with no effect check: {sorted(unchecked)}"
 
 
@@ -270,7 +280,7 @@ def wait_for_redraw(page, changes):
     return shown(page)
 
 
-@pytest.mark.parametrize("control", list(all_effects()))
+@pytest.mark.parametrize("control", EFFECT_CHECKED)
 def test_each_visible_control_changes_the_view_as_asked(page, base_url, t_ref, control):
     """The globe's change must match the request's exactly: shown objects plus those in the filter it can't place,
     so a control whose request the globe can only partly draw fails too."""
@@ -363,7 +373,7 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     assert page.url.startswith(base_url + "/sat_visualisation")
     # Chromium reports a form post that turns into a download as an aborted navigation: that one entry is the
     # download itself, which arrived whole (checked above). Nothing else may fail.
-    assert [e for e in page.errors if e != f"request failed: {base_url}/download/objects.csv"] == []
+    assert [e for e in page.errors if e != f"request failed: {base_url}/download/objects.csv (net::ERR_ABORTED)"] == []
 
 
 def test_the_lists_controls_are_all_checked_and_there_is_no_other_export(page, base_url):
@@ -407,69 +417,61 @@ def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url
         assert errors == [], (width, errors)
         context.close()
 
-# ---- the home page's links into the tracker and Events (D-103; owner, 17 Dec 2026) --------------------------------
-
-def home_tile_groups(df):
-    """{tile key: satcat_ids the tracker opens on for it}: working payloads (the tracker's opening filter) in each group
-    the home page's "Explore by kind" tiles name, worked out with plain pandas from the groups the data holds."""
-    w = df[(df["object_type"] == "PAYLOAD") & (df["operational_status"] == "Active")]
-    has = lambda labels: w["mission_category_labels"].map(lambda ls: ls is not None and bool(set(ls) & set(labels)))
-    groups = {"stations": w[w["flag_space_station"] == 1]}
-    sizes = w["satellite_constellation_name"].dropna().value_counts()
-    if len(sizes):
-        groups["constellation"] = w[w["satellite_constellation_name"] == sizes.index[0]]
-    for key, labels in {"navigation": ["Navigation"],
-                        "weather": ["Meteorology (imaging)", "Meteorology (radio occultation)"],
-                        "imaging": ["Imaging (optical)", "Imaging (radar)"],
-                        "science": ["Scientific studies", "Earth observing science", "Astronomy"]}.items():
-        groups[key] = w[has(labels)]
-    return {k: set(int(i) for i in g["satcat_id"]) for k, g in groups.items() if len(g)}
+# The home page's links (the story cards and "See today's events") are checked in tests/e2e/test_home.py
+# test_every_home_control_leads_somewhere, and where each story link lands in tests/app/test_home.py (23 Dec 2026).
 
 
-def resources_quiet(page, quiet_ms=1500, timeout_s=60):
-    """No new resource request for `quiet_ms`, so leaving the page aborts none (the page fixture counts those)."""
-    count, since = -1, 0
-    for _ in range(timeout_s * 10):
-        n = page.evaluate("performance.getEntriesByType('resource').length")
-        count, since = (n, 0) if n != count else (count, since + 100)
-        if since >= quiet_ms:
-            return
-        page.wait_for_timeout(100)
+# Over time pages with one measure have no chips (no lone chip); none has one today (Launches has By rocket again)
+ONE_MEASURE: set = set()
 
 
-def test_each_home_tile_opens_the_tracker_filtered_to_its_group(page, base_url):
-    """Every "Explore by kind" tile offered in production lands on the tracker showing exactly its group: no tile
-    leads to an unfiltered or empty tracker, and no group the data holds is missing a tile."""
-    from test_home import globe_settled
-    expected = home_tile_groups(objects())
-    page.goto(base_url + "/", wait_until="domcontentloaded")
-    expect(page.locator("#home-kinds a.st-fp-tile").first).to_be_visible(timeout=CHANGE_TIMEOUT)
-    offered = page.evaluate("() => [...document.querySelectorAll('#home-kinds a.st-fp-tile')].map(a => a.id)")
-    assert sorted(i.removeprefix("home-tile-") for i in offered) == sorted(expected), offered
-    globe_settled(page)
-    for tile in offered:
-        key = tile.removeprefix("home-tile-")
-        page.goto(base_url + "/", wait_until="domcontentloaded")
-        globe_settled(page)
-        page.locator(f"#{tile}").click()
-        expect(page).to_have_url(re.compile(r"/sat_visualisation\?."), timeout=CHANGE_TIMEOUT)
-        wait_until(page, "() => !!(window.sattrackViewer && window.sattrackViewer.ready)")
-        settle(page, "() => window.sattrackViewer.shownCount + window.sattrackViewer.hiddenFailed")
-        assert shown(page) == len(expected[key]), f"{tile}: the tracker shows {shown(page)}, the group has {len(expected[key])}"
-        resources_quiet(page)   # the tracker fetches Cesium workers lazily: leaving mid-fetch would abort them
-    assert page.errors == []
-
-
-def test_see_todays_events_opens_an_events_page(page, base_url):
-    """"See today's events" is not a dead control: in production it opens the Events menu's first page (Close passes
-    once its dataset and page exist, else Re-entries), and that page draws its content."""
-    from test_home import globe_settled
-    page.goto(base_url + "/", wait_until="domcontentloaded")
-    globe_settled(page)
-    resources_quiet(page)   # leaving the home globe mid-request aborts it, which the page fixture counts
-    page.locator("#home-events").click()
-    expect(page).to_have_url(re.compile(r"/events/(reentries|close-passes)$"), timeout=CHANGE_TIMEOUT)
-    expect(page.locator("#page-content h1").first).to_be_visible(timeout=CHANGE_TIMEOUT)
-    assert page.locator("#page-content").inner_text().strip() != ""
-    assert "404" not in page.title()
+def test_explore_tab_rows_hold_no_dead_control(page, base_url):
+    """D-109: on every Explore view page the tab row draws no control while it has nothing to switch to: Now is a label
+    until a page has Over time, and the Data button stays hidden until the data workbench ships (owner, 22 Dec 2026).
+    Each page has one finding sentence, with words in it. A page with Over time has exactly the two tabs, and each
+    shows its own pane; every measure chip on its Over time tab redraws the chart with its own figures (its strip label
+    and a chart unlike the other chip's), and a page with one measure shows no chip at all.
+    (23 Dec 2026: folded in test_journeys.py's finding-and-tab-row test and this file's chip test, one load per page.)"""
+    from test_journeys import EXPLORE_PAGES, OVER_TIME_PAGES
+    for path in EXPLORE_PAGES:
+        page.goto(base_url + path, wait_until="domcontentloaded")
+        expect(page.locator(".x-tabrow")).to_be_visible(timeout=CHANGE_TIMEOUT)
+        expect(page.locator(".x-finding")).to_have_count(1)
+        assert page.locator(".x-finding").inner_text().strip(), path
+        controls = page.evaluate("""() => [...document.querySelectorAll('.x-tabrow a, .x-tabrow button, .x-tabrow [role=tab], .x-tabrow input')]
+            .filter(e => e.getBoundingClientRect().width > 0).map(e => e.id)""")
+        if path not in OVER_TIME_PAGES:
+            assert controls == [], (path, controls)
+            continue
+        view = path.rsplit("/", 1)[1]
+        assert controls == [f"tab-{view}-now", f"tab-{view}-over"], (path, controls)
+        for key, other in (("over", "now"), ("now", "over")):
+            page.locator(f"#tab-{view}-{key}").click()
+            expect(page.locator(f"#pane-{view}-{key}")).to_be_visible()
+            expect(page.locator(f"#pane-{view}-{other}")).to_be_hidden()
+        page.locator(f"#tab-{view}-over").click()
+        expect(page.locator(f"#pane-{view}-over svg.x-ot-svg path").first).to_be_attached(timeout=CHANGE_TIMEOUT)
+        chips = page.locator(f"#pane-{view}-over button.x-ot-chip")
+        if path in ONE_MEASURE:
+            assert chips.count() == 0 and page.locator(f"#pane-{view}-over .x-ot-chips").count() == 0, path
+            expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text("Total launches, each year")
+            continue
+        assert chips.count() == 2, path
+        seen = set()
+        for i in reversed(range(chips.count())):
+            chips.nth(i).click()
+            expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
+            key = chips.nth(i).get_attribute("data-m")
+            if key == "rocket":   # Launches by rocket: its own rows, drawn in the page, in place of the stacked chart
+                expect(page.locator(f"#pane-{view}-over .x-ot-rk")).to_be_visible()
+                expect(page.locator(f"#pane-{view}-over .x-ot-wrap")).to_be_hidden()
+                assert page.locator(f"#pane-{view}-over .x-ot-rk .x-ot-rr[data-r]").count() >= 2, path
+                continue
+            expect(page.locator(f"#pane-{view}-over .x-ot-wrap")).to_be_visible()
+            drawn = page.locator(f"#pane-{view}-over svg.x-ot-svg").inner_html()
+            assert drawn not in seen, path
+            seen.add(drawn)
+            label = {"up": "Total in orbit, each year", "launched": "Total launched, each year",
+                     "country": "Total launches, each year"}[key]
+            expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text(label)
     assert page.errors == []

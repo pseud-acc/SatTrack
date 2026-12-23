@@ -48,7 +48,7 @@ def test_the_recent_page_gets_cesium_and_satellite_js(client, pages_on):
     assert 'data-cesium=""' not in text and re.search(r'data-cesium="/static/vendor/cesium-[^"]+/"', text)
     assert 'data-satjs=""' not in text and re.search(r'data-satjs="/static/vendor/satellite\.js-[^"]+/"', text)
     assert 'data-oc-view="recent"' in text
-    assert "Events <span>/</span> Orbit changes" in text
+    assert '<a href="/events">Events</a> <span>/</span> Orbit changes' in text
 
 
 def test_the_history_page_and_its_address_per_satellite(client, pages_on):

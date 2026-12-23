@@ -137,11 +137,11 @@ def html_unescape(s):
     return html.unescape(s)
 
 
-def test_the_view_credits_gcat_and_links_only_inside_explore(client):
+def test_the_view_credits_gcat_and_links_only_to_the_events_page(client):
     text = fragment(client)
     assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in text
     view = text[:text.index('<section class="x-pagefaq"')] if 'x-pagefaq' in text else text   # the page's own questions follow
-    assert re.findall(r'href="([^"]+)"', view) == ["/explore"]
+    assert re.findall(r'href="([^"]+)"', view) == ["/events"]   # the crumbs: the view lives at /events/reentries (D-115)
 
 
 def test_without_the_summary_there_is_no_view_and_no_menu_entry():
@@ -171,17 +171,13 @@ def test_the_debris_question_quotes_the_last_12_months(client, frames):
     assert 'href="/events/reentries"' in text
 
 
-def test_the_explore_card_previews_with_pictures_not_bars(client, frames):
-    """Owner, 5 Dec 2026: "needs an icon/preview figure. Never use basic bar charts". The card shows how they came
-    down as three pictures with GCAT's names and all-time counts."""
-    _, summary, _ = frames
+def test_the_explore_landing_row_leads_to_the_view(client):
+    """D-109: the Explore landing's Re-entries row (no chart preview: owner, 5 Dec 2026, never a basic bar chart)
+    opens the view; its figures are tested in tests/app/test_explore_landing.py."""
     text = client.get("/explore/fragment/summary").get_data(as_text=True)
-    card = text[text.index('<a class="x-card" href="/events/reentries">'):]
-    card = card[:card.index("</a>")]
-    assert "<rect" not in card.replace('<rect x="9.500" y="18"', "") and "x-spark" not in card
-    for code, name in (("R", "Reentered"), ("L", "Landed"), ("D", "Deorbited")):
-        count = int(summary.loc[summary["reentry_status_code"] == code, "object_count"].sum())
-        assert f"<b>{count:,}</b><small>{name}</small>" in card
+    row = text[text.index('<a class="x-lrow" id="explore-view-reentries" href="/events/reentries">'):]
+    row = row[:row.index("</a>")]
+    assert "<rect" not in row and "x-spark" not in row and "have come down" in row
 
 
 def test_gcats_wording_needs_no_hover_and_each_share_is_shown(client, built):

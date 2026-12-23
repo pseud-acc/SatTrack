@@ -16,6 +16,20 @@
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("DOMContentLoaded", scan);
 
+  // An Explore page's Now and Over time tabs (D-109, app/core/explore_ui.py): shown as buttons only once a page has
+  // an Over time view; a tab shows its pane and hides the other
+  document.addEventListener("click", function (e) {
+    var tab = e.target.closest ? e.target.closest(".x-tabrow button[role=tab]") : null;
+    if (!tab) return;
+    tab.closest(".x-xtabs").querySelectorAll("button[role=tab]").forEach(function (b) {
+      var on = b === tab;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.classList.toggle("x-on", on);
+      var pane = document.getElementById(b.getAttribute("aria-controls"));
+      if (pane) pane.hidden = !on;
+    });
+  });
+
   // FAQ: a topic heading opens and closes its questions
   document.addEventListener("click", function (e) {
     var head = e.target.closest ? e.target.closest(".x-thead") : null;
@@ -174,9 +188,7 @@
   });
 
   var tip = null;
-  function show(e) {
-    var el = e.target.closest ? e.target.closest("[data-tip]") : null;
-    if (!el) { if (tip) tip.hidden = true; return; }
+  function tipFill(el) {
     if (!tip) { tip = document.createElement("div"); tip.id = "st-x-tip"; document.body.appendChild(tip); }
     tip.textContent = "";
     el.getAttribute("data-tip").split("|").forEach(function (part, i) {
@@ -185,13 +197,40 @@
       tip.appendChild(node);
     });
     tip.hidden = false;
-    var x = e.clientX + 14, y = e.clientY + 14, r = tip.getBoundingClientRect();
-    if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - 10;
-    if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - 10;
+  }
+  function tipPlace(cx, cy) {
+    var x = cx + 14, y = cy + 14, r = tip.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 8) x = cx - r.width - 10;
+    if (y + r.height > window.innerHeight - 8) y = cy - r.height - 10;
     tip.style.left = Math.max(8, x) + "px";
     tip.style.top = Math.max(8, y) + "px";
   }
+  function show(e) {
+    var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!el) { if (tip && !tip._focus) tip.hidden = true; return; }
+    tipFill(el);
+    tip._focus = false;
+    tipPlace(e.clientX, e.clientY);
+  }
   document.addEventListener("pointermove", show);
   document.addEventListener("pointerdown", show);
-  document.addEventListener("scroll", function () { if (tip) tip.hidden = true; }, true);
+  // keyboard focus on an element with a tooltip shows it too, by the element (Launches by rocket's year cells; Missions
+  // and operators' strip and grid cells, D-114)
+  // (a mouse click or a tap is not keyboard focus: its tooltip stays where the pointer put it)
+  function tipByElement(el) { var r = el.getBoundingClientRect(); tipPlace(r.left + r.width / 2, r.bottom); }
+  function tipKeyFocus(el) { try { return el.matches(":focus-visible"); } catch (err) { return true; } }
+  document.addEventListener("focusin", function (e) {
+    var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!el || !el.hasAttribute("tabindex") || !tipKeyFocus(el)) return;
+    tipFill(el);
+    tip._focus = el;
+    tipByElement(el);
+  });
+  document.addEventListener("focusout", function () { if (tip && tip._focus) { tip.hidden = true; tip._focus = false; } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && tip) tip.hidden = true; });
+  document.addEventListener("scroll", function () {
+    if (!tip) return;
+    if (tip._focus && tip._focus === document.activeElement) tipByElement(tip._focus);   // focus scrolled the page: follow it
+    else tip.hidden = true;
+  }, true);
 })();

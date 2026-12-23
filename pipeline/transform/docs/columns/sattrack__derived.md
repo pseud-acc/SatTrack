@@ -769,9 +769,9 @@ Source: SatTrack-derived: see `int__jsr__satellite_launch_details`, `fct__satell
 {% enddocs %}
 
 {% docs col__launch_vehicle_brand %}
-A brand-level rocket name SatTrack derives from GCAT's vehicle name by dropping upper stages and variant suffixes. E.g. `Falcon` for Falcon 9; `Chang Zheng` for Chang Zheng 6A.
+A rocket name SatTrack derives from GCAT's vehicle name (upper stages and variant words dropped), then GCAT lv `LV_Family` when the name starts with it. E.g. `Thor` for Thor Delta and Thor Agena; `Falcon` for Falcon 9.
 
-Source: SatTrack-derived: see `helper__derive_lv_brand`, `int__jsr__launch_events`, `int__jsr__launch_vehicles`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 8).
+Source: SatTrack-derived: see `helper__derive_lv_brand`, `helper__derive_lv_family_brand`, `int__jsr__launch_vehicles`, `int__jsr__launch_events`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 8).
 {% enddocs %}
 
 {% docs col__launch_vehicle_manufacturer_codes %}
