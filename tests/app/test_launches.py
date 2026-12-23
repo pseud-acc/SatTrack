@@ -58,6 +58,26 @@ def expected():
             "fetched": t(doc["records"][0]["fetched_at"])}
 
 
+NAMES = {"Q1": "First quarter", "Q2": "Second quarter", "Q3": "Third quarter", "Q4": "Fourth quarter",
+         "H1": "First half", "H2": "Second half", "FY": "Fiscal year"}
+
+
+def row_when(r):
+    """A row's date and time, worked out here: never a bare time (owner, 23 Dec 2026)."""
+    net, p = t(r["ll2_net"]), r["ll2_net_precision"]
+    day = f"{net:%a} {net.day} {net:%b}"
+    if p == "M":
+        return f"{MONTHS[net.month - 1]} {net.year} · day not set"
+    if p in NAMES:
+        return f"{NAMES[p]} {net.year}"
+    return day + " · " + {"SEC": f"{net:%H:%M} UTC", "MIN": f"{net:%H:%M} UTC", "HR": f"about {net:%H:%M} UTC",
+                          "DAY": "time not set"}[p]
+
+
+def plural(n):
+    return f"{n} launch" if n == 1 else f"{n} launches"
+
+
 def rows(tree):
     return [n for n in walk(tree) if (n.get("props", {}).get("className") or "") == "st-ev-lrow"]
 
@@ -174,8 +194,7 @@ def test_the_next_30_days_are_listed_by_day_soonest_first(callbacks, expected):
     assert len(got) == len(expected["soon"]) + len(expected["months"])
     for g, r in zip(got, expected["soon"] + expected["months"]):
         net = t(r["ll2_net"])
-        assert g["time"] == {"SEC": f"{net:%H:%M} UTC", "MIN": f"{net:%H:%M} UTC", "HR": f"about {net:%H:%M} UTC",
-                             "DAY": "Time not set", "M": "Day not set"}[r["ll2_net_precision"]]
+        assert g["time"] == row_when(r)
         assert g["status"] == {"Go": "Confirmed", "TBC": "Expected", "TBD": "Rough date",
                                "Hold": "On hold"}.get(r["ll2_status_code"], r["ll2_status_name"])
         assert g["what"][0].startswith(r["ll2_rocket_full_name"])
@@ -206,10 +225,13 @@ def test_later_is_grouped_by_month_then_quarter_half_and_year(callbacks, expecte
             periods[(ends(r), p, net.year)] += 1
         else:
             months[(net.year, net.month)] = months.get((net.year, net.month), 0) + 1
-    want = [f"{MONTHS[m - 1]} {y} {n}" for (y, m), n in sorted(months.items())]
-    want += [f"{names[p]} {y} {n}" for (_, p, y), n in sorted(periods.items())]
+    want = [f"{MONTHS[m - 1]} {y} {plural(n)}" for (y, m), n in sorted(months.items())]
+    want += [f"{names[p]} {y} {plural(n)}" for (_, p, y), n in sorted(periods.items())]
     assert heads == want
     assert len(rows(section)) == len(expected["later"])
+    # every row carries its own date (owner, 23 Dec 2026: "launch has time but not date"), never a bare time
+    # (rows come in group order, so compare as a multiset)
+    assert sorted(row_parts(x)["time"] for x in rows(section)) == sorted(row_when(r) for r in expected["later"])
 
 
 def test_the_page_credits_launch_library_2_and_explains_the_status_words(callbacks):
@@ -288,6 +310,15 @@ def test_words_follow_the_precision():
              for p in ("SEC", "MIN", "HR", "DAY", "M", "Q2", "H2", "FY")]
     assert words == ["14:25 UTC", "14:25 UTC", "about 14:25 UTC", "Time not set", "Day not set", "Second quarter",
                      "Second half", "Fiscal year"]
+
+
+def test_a_row_never_shows_a_bare_time_and_counts_are_words():
+    want = {"MIN": "Mon 8 Feb · 03:30 UTC", "HR": "Mon 8 Feb · about 03:30 UTC", "DAY": "Mon 8 Feb · time not set",
+            "M": "February 2027 · day not set", "Q1": "First quarter 2027", "H2": "Second half 2027",
+            "FY": "Fiscal year 2027"}
+    ls = launch_list.Launches({"records": [rec("2027-02-08T03:30:00", p, id=p) for p in want]})
+    assert {r["id"]: launch_list.row_words(r) for r in ls.records} == want
+    assert launch_list.count_words(1) == "1 launch" and launch_list.count_words(8) == "8 launches"
 
 
 def test_an_unknown_status_shows_ll2s_own_name_and_an_unknown_orbit_none():

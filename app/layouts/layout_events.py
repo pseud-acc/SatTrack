@@ -104,7 +104,7 @@ def _launch_row(r, i):
     LL2's status in plain words."""
     where = " · ".join(x for x in (r["site"] or "Site not given", r["orbit"]) if x)
     return html.Div([
-        html.Div(launch_list.time_words(r), className="st-ev-ltime"),
+        html.Div(launch_list.row_words(r), className="st-ev-ltime"),
         html.Div([html.Div([html.Span(r["rocket"], className="st-ev-lrocket"),
                             html.Span(f" · {r['provider']}", className="st-ev-lprov") if r["provider"] else None]),
                   html.Div(launch_list.mission_words(r), className="st-ev-lmission"),
@@ -169,7 +169,7 @@ def create_launches_layout():
         blocks = [html.P(f"No launch is announced for the next {launch_list.AHEAD_DAYS} days.", className="st-tile-note")]
     after = []
     for heading, rs in launch_list.later_groups(later):
-        after.append(html.Div([html.H3([heading, html.Span(f"{len(rs):,}", className="st-ev-lcount")],
+        after.append(html.Div([html.H3([heading, html.Span(launch_list.count_words(len(rs)), className="st-ev-lcount")],
                                        className="st-ev-lday")]
                               + [_launch_row(r, n + i) for i, r in enumerate(rs)], className="st-ev-lgroup"))
         n += len(rs)

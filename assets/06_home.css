@@ -322,8 +322,9 @@
 .st-ev-lgroup { display: grid; gap: var(--st-1); min-width: 0; }
 .st-ev-lday { display: flex; gap: var(--st-2); align-items: baseline; margin: var(--st-2) 0 0; color: var(--st-fg);
   font-size: var(--st-fs-md); font-weight: 600; }
-.st-ev-lcount { color: var(--st-muted); font-size: var(--st-fs-sm); font-weight: 400; font-variant-numeric: tabular-nums; }
-.st-ev-lrow { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) auto; gap: var(--st-1) var(--st-3);
+/* the count after a Later heading, in words ("8 launches"): a quiet label beside the heading, not a figure */
+.st-ev-lcount { color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 400; }
+.st-ev-lrow { display: grid; grid-template-columns: 12.5em minmax(0, 1fr) auto; gap: var(--st-1) var(--st-3);
   align-items: start; padding: var(--st-2) var(--st-3); min-width: 0; background: var(--st-panel);
   border: 1px solid var(--st-line); border-radius: 10px; }
 .st-ev-ltime { color: var(--st-accent-hi); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

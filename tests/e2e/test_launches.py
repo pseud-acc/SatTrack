@@ -77,6 +77,11 @@ def test_the_list_page_text_stays_inside_its_rows(browser, base_url, width, heig
         assert pg.evaluate(INSIDE, ".st-ev-lrow") == [], width
         assert pg.evaluate(INSIDE, "#launches-sources") == [], width
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        # every row shows its date, never a bare time; each Later count is words ("8 launches")
+        times = pg.evaluate("[...document.querySelectorAll('.st-ev-ltime')].map(e => e.textContent)")
+        assert not [x for x in times if re.fullmatch(r"(about )?\d\d:\d\d UTC", x)], width
+        counts = pg.evaluate("[...document.querySelectorAll('.st-ev-lcount')].map(e => e.textContent)")
+        assert counts and all(re.fullmatch(r"[\d,]+ launch(es)?", c) for c in counts), counts
         # the status pill keeps to one line and to its row
         pills = pg.evaluate("""() => [...document.querySelectorAll('.st-ev-lstatus')].map(p => p.getClientRects().length)""")
         assert set(pills) == {1}, width

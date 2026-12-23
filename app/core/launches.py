@@ -135,6 +135,24 @@ def time_words(r):
     return PERIOD.get(p, (p,))[0]
 
 
+def row_words(r):
+    """A list row's date and time, as exactly as LL2 knows them, never a bare time (owner, 23 Dec 2026: "launch has time
+    but not date"): "Mon 8 Feb · 03:30 UTC", "Mon 8 Feb · about 14:25 UTC", "Mon 8 Feb · time not set", "January 2027 ·
+    day not set", "Second quarter 2027"."""
+    net, p = r["net"], r["precision"]
+    if p == "M":
+        return f"{MON[net.month - 1]} {net.year} · day not set"
+    if p in PERIOD:
+        return f"{PERIOD[p][0]} {net.year}"
+    day = f"{net:%a} {net.day} {net:%b}"
+    return f"{day} · {'time not set' if p == 'DAY' else time_words(r)}"
+
+
+def count_words(n):
+    """"1 launch", "8 launches"."""
+    return f"{n:,} {'launch' if n == 1 else 'launches'}"
+
+
 def when_words(r, at):
     """Where a launch sits in time for the strip: "Today, 22:49 UTC", "Sat 26 Dec, about 05:15 UTC"."""
     if r["precision"] == "M":
