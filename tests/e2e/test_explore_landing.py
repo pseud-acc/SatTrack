@@ -89,7 +89,7 @@ def test_the_arrow_keys_move_the_year(page, base_url, rows):
     assert page.errors == []
 
 
-VIEWS = (("launches", "/explore/launches"), ("countries", "/explore/countries"), ("operators", "/explore/operators"),
+VIEWS = (("launches", "/explore/launches"), ("countries", "/explore/countries"),
          ("missions", "/explore/missions"), ("orbits", "/explore/orbits"), ("constellations", "/explore/constellations"),
          ("systems", "/explore/systems"), ("junk", "/explore/junk"), ("reentries", "/events/reentries"))
 

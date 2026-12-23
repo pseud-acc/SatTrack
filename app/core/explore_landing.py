@@ -28,7 +28,6 @@ ICON = {
     "orbits": '<circle cx="12" cy="12" r="3.500"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-25 12 12)"/><circle cx="20.300" cy="6.600" r="1.300"/>',
     "constellations": '<circle cx="5" cy="6" r="1.600"/><circle cx="12" cy="4" r="1.600"/><circle cx="19" cy="7" r="1.600"/><circle cx="7" cy="14" r="1.600"/><circle cx="15" cy="13" r="1.600"/><circle cx="11" cy="20" r="1.600"/><path d="M6.500 6l4-1.500M13.500 4.500l4 2M5.500 7.500l1 5M8.500 14l5-.700M16 11.500l2.500-3M8 15.500l2.500 3.500M14.500 14.500l-3 4.500"/>',
     "systems": '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2M15 12h2M12 9V6.500M10.500 5h3M12 15v2.500"/><path d="M8.500 20.500a5 5 0 0 1 7 0"/>',
-    "operators": '<path d="M4 21V7l8-4v18M12 9l8 3v9M2.500 21h19M7 9.500v.5M7 13v.5M7 16.500v.5M16 14.500v.5M16 17.500v.5"/>',
     "missions": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.300"/>',
     "junk": '<path d="M4 6l4-2 2 3.500-3.500 2zM14 4.500l5 1-1.500 4-3.500-1zM11 12l3.500 1.500-1.500 3.500-3-2zM4.500 15l3 1-1 3.500-3-1zM17 14.500l3.500 2-2 3-2.500-1.500z"/>',
     "reentries": '<path d="M2.500 21a13 13 0 0 1 19 0"/><path d="M5 3.500c6.500.5 11 5 11.500 12M14 13.500l2.500 2.500 2.500-2.500"/>',
@@ -56,15 +55,16 @@ NOTES = {
 # The two notes written on the wide chart itself (the mock's); the rest are in the year card
 MARKED = (1991, 2019)
 
-VIEW_HREF = {"launches": "/explore/launches", "countries": "/explore/countries", "operators": "/explore/operators",
+# Operators share the Missions page, "Missions and operators" (D-114); /explore/operators redirects there
+VIEW_HREF = {"launches": "/explore/launches", "countries": "/explore/countries",
              "missions": "/explore/missions", "orbits": "/explore/orbits", "constellations": "/explore/constellations",
              "systems": "/explore/systems", "junk": "/explore/junk", "reentries": "/events/reentries"}
-VIEW_NAME = {"launches": "Launches", "countries": "Countries", "operators": "Operators", "missions": "Missions",
+VIEW_NAME = {"launches": "Launches", "countries": "Countries", "missions": "Missions and operators",
              "orbits": "Orbits", "constellations": "Constellations", "systems": "Satellite systems",
              "junk": "Space junk", "reentries": "Re-entries"}
 STAGES = (("up", "Going up", "how often things are launched, and from where", ("launches",)),
           ("work", "At work", "who owns and runs them, what for, and where they fly",
-           ("countries", "operators", "missions", "orbits", "constellations", "systems")),
+           ("countries", "missions", "orbits", "constellations", "systems")),
           ("left", "Left in orbit", "what stays up when the work is done", ("junk",)),
           ("down", "Came down", "how, when and where things come back", ("reentries",)))
 TRACKER_WORKING = "/sat_visualisation?status=Active"
@@ -97,7 +97,7 @@ def figures(yearly_doc, summary_doc):
         return None
     out = {"years": None, "rows": None, "last_year": None, "ever": None, "ever_source": None, "in_orbit": None,
            "working": None, "left": None, "came_down": None, "launches": None, "launch_peak": None,
-           "owners_ever": None, "owners_now": None, "missions": None, "orbits": None, "operators": None,
+           "owners_ever": None, "owners_now": None, "missions": None, "orbits": None,
            "constellations": None, "systems": None, "junk": None, "came_down_year": None, "no_public_orbit": None,
            "attribution": []}
     for doc in (yearly_doc, summary_doc):
@@ -225,7 +225,6 @@ def _yearly(records, out):
         return (best, pct(total("entered_orbit", breakdown, best, ever_kinds), ever_whole), pct(now, now_whole))
 
     out["missions"] = largest_now("purpose_group", ("payload_working", "payload_inactive"), ("payload",), pay_ever, pay_now)
-    out["operators"] = largest_now("operator_group", ("payload_working",), ("payload",), pay_ever, w[-1])
     orb = largest_now("orbit_class", up_kinds, ("payload", "rocket_stage", "debris", "component"), all_ever,
                       out["in_orbit"])
     out["orbits"] = (ORBIT_NAMES.get(orb[0], orb[0]),) + orb[1:] if orb else None
@@ -414,11 +413,6 @@ def _facts(A, hist, T):
                           f'{b(h["owners_now"])} have one in orbit now')
     else:
         f["countries"] = f'{b(sum(1 for c in A["countries"] if c["w"]))} countries and organisations own a working satellite'
-    if h.get("operators"):
-        name, a, z = h["operators"]
-        f["operators"] = f'{esc(name)}: {b(a)} of all satellites ever launched, {b(z)} of those working now'
-    else:
-        f["operators"] = f'{b(n(A["operator_count"]))} operators run a working satellite'
     if h.get("missions"):
         name, a, z = h["missions"]
         f["missions"] = f'{esc(name)} is {b(a)} of all satellites ever launched and {b(z)} of those up now'

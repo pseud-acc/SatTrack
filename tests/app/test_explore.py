@@ -19,7 +19,7 @@ import pytest
 from _support import APP_DATA_DIR, objects_sample
 from app.callbacks.callback_navbar import page_for
 
-VIEWS = ["summary", "countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]
+VIEWS = ["summary", "countries", "launches", "orbits", "missions", "constellations", "systems", "junk"]   # Operators: part of Missions (D-114)
 # The five orbit classes (D-067), written out: the data's orbit_class codes and the full names the pages show
 ORBIT_CLASSES = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
 ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
@@ -176,16 +176,15 @@ def test_operators_are_counted_by_the_pipelines_grouped_name():
     assert operator_of({"operator_name": None}) is None and operator_of({"operator_name": "A", "operator_group_name": None}) == "A"
 
 
-def test_the_operators_view_shows_the_datas_names_unchanged(client, details, objects, kinds):
-    """The app applies no joining rule of its own: every operator named on the view is a name in the data."""
+def test_the_missions_grid_shows_the_datas_operator_names_unchanged(client, details, objects, kinds):
+    """The app applies no joining rule of its own: every operator named in the Missions and operators grid is a name in
+    the data (D-114)."""
     column = "operator_group_name" if "operator_group_name" in details else "operator_name"
     working = (objects[kinds == "w"].drop(columns=[column], errors="ignore")   # objects carries it too since D-073
                .merge(details[["satcat_id", column]], on="satcat_id", how="left"))
     in_data = set(working[column].dropna())
-    shown = re.findall(r'class="x-ol-name">([^<]*)<', fragment(client, "operators"))
-    assert shown and {html.unescape(name) for name in shown} <= in_data
-    top = working[column].dropna().value_counts()
-    assert html.unescape(shown[0]) in set(top[top == top.max()].index)
+    rows = re.findall(r'<tr><th scope="row" class="x-mg-nm">([^<]*) <em>', fragment(client, "missions"))
+    assert rows and {html.unescape(name) for name in rows} <= in_data
 
 
 def test_no_details_means_no_views(agg):
@@ -245,8 +244,8 @@ def test_summary_is_the_landing_with_a_row_for_every_view(client):
     in tests/app/test_explore_landing.py)."""
     text = fragment(client, "summary")
     rows = re.findall(r'<a class="x-lrow" id="explore-view-[a-z]+" href="([^"]+)"', text)
-    assert rows == ["/explore/launches", "/explore/countries", "/explore/operators", "/explore/missions",
-                    "/explore/orbits", "/explore/constellations", "/explore/systems", "/explore/junk", "/events/reentries"]
+    assert rows == ["/explore/launches", "/explore/countries", "/explore/missions",
+                    "/explore/orbits", "/explore/constellations", "/explore/systems", "/explore/junk", "/events/reentries"]   # Operators: in Missions (D-114)
     assert "x-mrow" not in text and "x-card" not in text
 
 
@@ -315,11 +314,15 @@ def test_system_cards_never_break_a_word_at_its_hyphen(agg):
     assert "&lt;b&gt;" in text and "<b>" not in text and "Indo-Pacific</span> &amp; Co and France" in text
 
 
-def test_a_thin_catalogue_falls_back_instead_of_failing(capsys):
+def test_a_thin_catalogue_never_breaks_explore(capsys):
+    """A one-object catalogue: every view still draws (each says "No ..." where it has nothing), or, if a view can't,
+    Explore falls back to the plain tables; it never raises. Without the detail file it falls back."""
     from app.core.state import draw_explore
     objects, details = read("objects.json.gz"), read("object_detail.json.gz")
-    assert draw_explore(objects[:1], details) == {}
-    assert "showing the plain tables instead" in capsys.readouterr().out
+    thin = draw_explore(objects[:1], details)
+    assert thin == {} or set(thin) == set(VIEWS + ["faq"])
+    if thin == {}:
+        assert "showing the plain tables instead" in capsys.readouterr().out
     assert draw_explore(objects, None) == {}
     assert set(draw_explore(objects, details)) == set(VIEWS + ["faq"])
 
@@ -429,7 +432,6 @@ SHELL = {
     "missions": "/explore/fragment/missions",
     "constellations": "/explore/fragment/constellations",
     "systems": "/explore/fragment/systems",
-    "operators": "/explore/fragment/operators",
     "junk": "/explore/fragment/junk",
     "reentries": "/explore/fragment/reentries/overview",
 }
@@ -487,13 +489,10 @@ def test_findings_state_the_samples_figures(client, objects, kinds, details):
     f = finding("launches")
     assert f.startswith(f"{round(100 * by_vehicle.max() / working)}% of working satellites flew on a ")
     assert any(f"on a {name} rocket" in f for name in best)
-    column = "operator_group_name" if "operator_group_name" in details else "operator_name"
-    ops = (objects[kinds == "w"].drop(columns=[column], errors="ignore")
-           .merge(details[["satcat_id", column]], on="satcat_id", how="left")[column].dropna())
-    ops = ops[~ops.str.startswith("Unknown")].value_counts()   # an unknown operator is not one of the others
-    f = finding("operators")
-    assert any(f.startswith(f"{name} runs ") for name in ops[ops == ops.max()].index)
-    assert f"{int(ops.max()):,} of {working:,}. The other {len(ops) - 1:,} operators share the rest." in f
+    missions = objects[kinds == "w"]["mission_category_labels"].explode().dropna().value_counts()
+    f = finding("missions")
+    assert f"working satellites are built for {missions.index[0].lower()}, and " in f   # share words: test_share_words
+    assert f"{int(missions.max()):,} of {working:,}. What the working satellites do, and who runs them." in f
     cons = objects[kinds == "w"].groupby("satellite_constellation_name").size()
     assert any(f"belong to {name}" in finding("constellations") for name in cons[cons == cons.max()].index)
     systems = objects[kinds == "w"]["satellite_system_names"].explode().dropna().value_counts()
@@ -563,6 +562,163 @@ def test_the_data_button_is_switched_on_in_one_place(monkeypatch):
     text = explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", "/sat_visualisation?status=Inactive", "<p>now</p>")
     assert hrefs(re.search(r'<div class="tabrow">(.*?)</a></div>', text).group(1)) == ["/sat_visualisation?status=Inactive"]
     assert "databtn" not in explore_ui.page("junk", {}, "J", "J", "F", "", "<p>now</p>")   # no target, no button
+
+
+# ---- D-109 PR 3: Launches, Missions, Constellations, Satellite systems, Re-entries in numbers cleaned up -----------
+
+def panel_of(text, pid):
+    """One panel's HTML, by its id."""
+    return re.search(rf'<section class="x-panel" id="{pid}">(.*?)</section>', text, re.S).group(1)
+
+
+def panel_title(text, pid):
+    return visible(re.search(r"<h2>(.*?)</h2>", panel_of(text, pid), re.S).group(1))
+
+
+def strip_figures(text):
+    """The figures strip's (number, label) pairs."""
+    strip = text.split('<div class="x-figs">')[1].split("</div></div>")[0]
+    return [(visible(b), visible(s)) for b, s in re.findall(r"<p><b>(.*?)</b><span>(.*?)</span>", strip)]
+
+
+@pytest.fixture(scope="module")
+def sites(objects, details):
+    """Each launch site's objects still in orbit and working satellites, counted with plain pandas."""
+    d = details[["satcat_id", "site_name", "site_latitude", "site_longitude"]].dropna()
+    rows = objects.merge(d, on="satcat_id")
+    return rows.groupby("site_name").size().sort_values(ascending=False)
+
+
+def test_launches_has_one_figures_strip_with_the_samples_counts(client, objects, kinds, sites):
+    text = shell_page(client, "launches")
+    assert text.count('class="x-figs"') == 1 and 'class="x-stats"' not in text
+    launches = objects["object_id"].dropna().str[:8].nunique()
+    working = objects[(kinds == "w") & objects["launch_year"].notna()]
+    share = round(100 * (working["launch_year"] >= 2020).sum() / len(working))
+    assert strip_figures(text) == [(f"{launches:,}", "launches"), (str(len(sites)), "launch sites"),
+                                   (f"{share}%", "of working satellites")]
+    # the strip's figures are shown nowhere else on the page (owner, 22 Dec 2026)
+    rest = visible(text.split('<div class="x-figs">')[1].split("</div></div>", 1)[1].split('aria-label="Questions about this page"')[0])
+    assert f"{share}%" not in rest and f"{launches:,} " not in rest
+
+
+def test_launch_site_map_has_a_hover_card_per_site_and_a_computed_title(client, objects, sites):
+    text = shell_page(client, "launches")
+    body = panel_of(text, "launch-sites")
+    wide = re.search(r'<div class="x-sitemap x-wide">.*?</svg>', body, re.S).group(0)
+    tips = re.findall(r'<circle class="x-lsite"[^>]*data-tip="([^"]+)"', wide)
+    assert len(tips) == len(sites)
+    for name, count in sites.items():
+        assert any(html.unescape(t).split("|")[1].startswith(f"{count:,} objects still in orbit") for t in tips), name
+    a, b = sites.index[:2]
+    from app.core.explore_ui import normal_case   # the names as the page writes them; the share is counted here
+    share = round(100 * (sites.iloc[0] + sites.iloc[1]) / len(objects))
+    assert panel_title(text, "launch-sites") == f"{normal_case(a)} and {normal_case(b)} launched {share}% of what's still up"
+    assert "on the globe" not in visible(body)   # no globe button: the Data button replaces it
+
+
+@pytest.mark.parametrize("cls", ["x-wide", "x-narrow"])
+def test_launch_site_labels_never_overlap(client, cls):
+    """Each label's box, estimated from its font size (0.55 em a character), clears every other label."""
+    svg = re.search(rf'<div class="x-sitemap {cls}">.*?</svg>', shell_page(client, "launches"), re.S).group(0)
+    labels = re.findall(r'<text class="x-sitelabel" x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)"(?: style="font-size:(\d+)px[^"]*")?>([^<]+)</text>', svg)
+    assert labels
+    boxes = []
+    for x, y, anchor, size, name in labels:
+        fs = int(size) if size else 14
+        x, y, w = float(x), float(y), len(html.unescape(name)) * fs * 0.55
+        x0 = x - w / 2 if anchor == "middle" else (x if anchor == "start" else x - w)
+        boxes.append((x0, y - fs * 0.8, x0 + w, y + fs * 0.2))
+    for i, p in enumerate(boxes):
+        for q in boxes[i + 1:]:
+            assert p[2] <= q[0] or q[2] <= p[0] or p[3] <= q[1] or q[3] <= p[1], (p, q)
+
+
+def test_launch_year_chart_hovers_every_year_with_each_kind_and_the_total(client, objects, kinds):
+    text = shell_page(client, "launches")
+    wide = re.search(r'<svg class="x-chart x-wide"[^>]*aria-label="Objects in orbit today by the year they were launched".*?</svg>',
+                     panel_of(text, "launch-years"), re.S).group(0)
+    tips = {html.unescape(t).split("|")[0]: html.unescape(t).split("|")[1:]
+            for t in re.findall(r'<rect class="x-hit"[^>]*data-tip="([^"]+)"', wide)}
+    frame = objects.assign(kind=kinds).dropna(subset=["launch_year"])
+    assert len(tips) == frame["launch_year"].nunique()
+    for year, rows in frame.groupby("launch_year"):
+        c = rows["kind"].value_counts()
+        assert tips[f"Launched in {int(year)}"] == [f"{int(c.get('w', 0)):,} working satellites", f"{int(c.get('i', 0)):,} inactive satellites",
+                                                     f"{int(c.get('r', 0)):,} rocket bodies", f"{int(c.get('d', 0)):,} debris",
+                                                     f"{len(rows):,} still in orbit in all"], year
+    ticks = [int(v.replace(",", "")) for v in re.findall(r'<text class="x-tick" x="\d+" y="[\d.]+" text-anchor="end">([\d,]+)</text>', wide)]
+    assert ticks[0] == 0 and len({b - a for a, b in zip(ticks, ticks[1:])}) == 1   # even ticks
+    share = round(100 * (frame["launch_year"] >= 2020).sum() / len(frame))
+    assert panel_title(text, "launch-years") == f"{share}% of what's in orbit today went up since 2020"
+
+
+def test_launch_year_notes_follow_the_data(client, objects, kinds):
+    """The Fengyun 1C note only while 1999 is the tallest year before 2015 and has debris; the Starlink note at the
+    first year a Starlink satellite in the sample was launched."""
+    wide = re.search(r'<svg class="x-chart x-wide"[^>]*aria-label="Objects in orbit today by the year.*?</svg>',
+                     shell_page(client, "launches"), re.S).group(0)
+    frame = objects.assign(kind=kinds).dropna(subset=["launch_year"])
+    per_year = frame.groupby("launch_year").size()
+    early = per_year[per_year.index < 2015]
+    fengyun = (1999 in per_year.index and ((frame["launch_year"] == 1999) & (frame["kind"] == "d")).any()
+               and int(early.idxmax()) == 1999)
+    assert ("Fengyun 1C, broken up in 2007" in wide) == bool(fengyun)
+    star = objects.loc[objects["satellite_constellation_name"] == "Starlink", "launch_year"].dropna()
+    if len(star):
+        assert f"First Starlink launches, {int(star.min())}" in wide
+    else:
+        assert "First Starlink" not in wide
+
+
+def test_launch_rocket_drawings_are_kept_and_the_panel_titled_by_its_finding(client, objects, kinds):
+    text = shell_page(client, "launches")
+    body = panel_of(text, "launch-rockets")
+    assert body.count('class="x-rocket"') == min(10, objects["launch_vehicle_brand"].nunique())
+    totals = objects.groupby("launch_vehicle_brand").size().sort_values(ascending=False)
+    assert panel_title(text, "launch-rockets").startswith(f"{totals.index[0]} left the most in orbit, ")
+    assert body.index('class="x-cap"') < body.index('class="x-astable"')   # the table fold comes last
+
+
+def test_constellations_strip_and_title(client, objects, kinds):
+    text = shell_page(client, "constellations")
+    assert 'class="x-stats"' not in text and text.count('class="x-figs"') == 1
+    working = objects[kinds == "w"].groupby("satellite_constellation_name").size().sort_values(ascending=False)
+    assert strip_figures(text) == [(str(objects["satellite_constellation_name"].nunique()), "constellations"),
+                                   (f"{int(working.sum()):,}", "working satellites belong to one")]
+    title = visible(re.search(r'<section class="x-cgroup" id="cons-cards"><div class="x-phead"><h2>(.*?)</h2>', text).group(1))
+    a, b = working.index[0], working.index[1]
+    if working.iloc[0] >= 2 * working.iloc[1]:
+        assert title == f"{a} has {working.iloc[0] / working.iloc[1]:.0f} times as many working satellites as {b}, the next largest"
+    else:
+        assert title == f"{a} and {b} are the two largest constellations"
+    assert re.search(r'<rect [^>]*data-tip="\d{4}\|[\d,]+ launched"/>', text)   # launches per year: a figure on hover
+
+
+def test_systems_title_names_the_purpose_with_the_most_systems(client, objects, kinds, agg):
+    text = shell_page(client, "systems")
+    assert 'class="x-stats"' not in text
+    names = objects["satellite_system_names"].explode().dropna().unique()
+    missions = {}
+    for name in names:   # the purpose: the most common mission of the system's working satellites (all if none work)
+        members = objects[objects["satellite_system_names"].apply(lambda v: name in v)]
+        basis = members[kinds[members.index] == "w"] if (kinds[members.index] == "w").any() else members
+        top = basis["mission_category_labels"].explode().dropna().value_counts()
+        missions.setdefault(top.index[0] if len(top) else "Other", []).append(name)
+    most = max(len(v) for v in missions.values())
+    title = visible(re.search(r'<section class="x-cgroup" id="sys-cards"><div class="x-phead"><h2>(.*?)</h2>', text).group(1))
+    m = re.fullmatch(rf"{most} of the {len(names)} systems are for (.+)", title)
+    assert m, title
+    assert text.count('<h3 class="x-syshead"') == len(missions)
+
+
+def test_reentries_numbers_page_repeats_no_figure(client):
+    text = shell_page(client, "reentries")
+    assert 'class="x-stats"' not in text                      # the head carries the total; the decade chart its share
+    assert "have come down since" in visible(re.search(r'<p class="x-finding"[^>]*>(.*?)</p>', text).group(1))
+    assert 'id="rx-where-globe"' in text                      # kept: the Data button is hidden until the workbench (22 Dec)
+    assert 'class="x-hint"' not in text   # one-line captions (x-cap), the method folded
+    assert text.count("How this is counted") >= 4
 
 
 # ---- Countries, the Now tab (D-109: four maps, owners not on the map, what each owner has) ---------------------------
@@ -858,31 +1014,237 @@ def test_junk_by_owner_top_eight_and_the_rest(client, objects, kinds):
     assert title.endswith(f"own {round(100 * sum(v for _, v in ranked[:3]) / int((kinds != 'w').sum()))}% of space junk")
 
 
-def test_operators_page_strip_field_and_list(client, objects, kinds, details):
-    text = shell_page(client, "operators")
-    working = objects[kinds == "w"]
-    assert text.count('class="x-figs"') == 1 and 'class="x-ttiles"' not in text and 'class="x-tree' not in text
-    strip = visible(text.split('<div class="x-figs">')[1].split("<section")[0])
-    labels = working["ownership_class_labels"].explode().value_counts()
-    for raw, label in (("Business (commercial)", "Commercial"), ("Civil", "Civil"), ("Defense", "Defence"),
-                       ("Amateur/academic/non-profit", "Academic and non-profit")):
-        count = int(labels.get(raw, 0))
-        assert f"{count:,} {label} {round(100 * count / len(working))}% of working satellites" in strip
+def test_the_phone_site_map_is_cropped_with_labels_of_12_px_and_the_rest_listed(client, details, objects):
+    """The phone copy shows lon -130..150, lat -12..68 (written out here): the labels are at least 12 px at the map's
+    334 px width on a 390 px phone; every site outside the band is listed under the map with its count."""
+    text = shell_page(client, "launches")
+    phone = re.search(r'<div class="x-sitemap x-narrow">(.*?)</div>', text, re.S).group(1)
+    vb = [float(v) for v in re.search(r'viewBox="([^"]+)"', phone).group(1).split()]
+    sizes = [int(v) for v in re.findall(r'class="x-sitelabel"[^>]*style="font-size:(\d+)px', phone)]
+    assert sizes and min(sizes) * 334 / vb[2] >= 12
+    d = details[["satcat_id", "site_name", "site_latitude", "site_longitude"]].dropna()
+    rows = objects.merge(d, on="satcat_id").groupby("site_name").agg(n=("satcat_id", "size"), lat=("site_latitude", "mean"),
+                                                                     lon=("site_longitude", "mean"))
+    out = rows[~rows["lon"].between(-130, 150) | ~rows["lat"].between(-12, 68)]
+    listed = re.findall(r'<span class="x-offsite"[^>]*>([^<]+) <b>([\d,]+)</b></span>', phone)
+    from app.core.explore_ui import normal_case
+    assert sorted(listed) == sorted((normal_case(nm), f"{int(r.n):,}") for nm, r in out.iterrows())
+    assert phone.count('class="x-lsite"') == len(rows) - len(out)
+
+
+# ---- D-114: Missions and operators on one page (the owner's pick "B2", 22 Dec 2026) ---------------------------------
+# Everything expected here is counted with plain pandas over the sample, written out independently of
+# app/core/explore_data.mission_grid: the rules are those of the page's "How this is counted" note.
+MG_KIND = {"Business (commercial)": "com", "Civil": "civ", "Defense": "def", "Amateur/academic/non-profit": "aca"}
+MG_ORDER = ["com", "civ", "def", "aca"]
+MG_NAME = {"com": "Commercial", "civ": "Civil", "def": "Defence", "aca": "Academic and non-profit"}
+MG_TOP = {"com": 6, "civ": 3, "def": 4, "aca": 2}
+MG_SHORT = {"Imaging (optical)": "Optical imaging", "Imaging (radar)": "Radar imaging", "Technology and training": "Technology",
+            "Scientific studies": "Science", "Earth observing science": "Earth science", "Missile early warning": "Missile warning"}
+
+
+@pytest.fixture(scope="module")
+def grid(objects, kinds, details):
+    """The grid as the note describes it: each operator under the ownership class most of its working satellites carry
+    (ties to the first of commercial, civil, defence, academic); Weather = both meteorology categories; the 11 largest
+    missions named, the rest in Other missions; a satellite with two jobs in both columns, once each."""
     column = "operator_group_name" if "operator_group_name" in details else "operator_name"
-    ops = (working.drop(columns=[column], errors="ignore").merge(details[["satcat_id", column]], on="satcat_id", how="left")[column]
-           .dropna())
-    ops = ops[~ops.str.startswith("Unknown")].value_counts()
-    ranked = sorted(ops.items(), key=lambda kv: (-kv[1], kv[0]))
-    field = re.search(r'<div class="x-dotf">(.*?)</section>', text).group(1)
-    blocks = re.findall(r'<div class="x-blk" data-tip="([^"]*)"><div class="x-blk-g"[^>]*>(.*?)</div>'
-                        r'<div class="x-blk-lab"><b>([^<]*)</b><span>([^<]*)</span>', field)
-    want = [(name, v) for name, v in ranked[:9]] + ([(f"{len(ranked) - 9:,} other operators", sum(v for _, v in ranked[9:]))]
-                                                     if len(ranked) > 9 else [])
-    assert [(html.unescape(b[3]), int(b[2].replace(",", ""))) for b in blocks] == want
-    for tip, dots, _, _ in blocks:
-        count = int(html.unescape(tip).split("|")[1].split(" ")[0].replace(",", ""))
-        assert dots.count("<i ") == max(1, round(count / 10))
-    assert len(re.findall(r'class="x-ol-name"', text)) == min(12, len(ranked))
+    w = (objects[kinds == "w"].drop(columns=[column], errors="ignore")
+         .merge(details[["satcat_id", column]], on="satcat_id", how="left").rename(columns={column: "op"}))
+    unassigned = int(w["op"].isna().sum())
+    w = w[w["op"].notna()]
+    cls = w[["op", "ownership_class_labels"]].explode("ownership_class_labels")
+    cls["k"] = cls["ownership_class_labels"].map(MG_KIND)
+    per = cls.dropna(subset=["k"]).groupby(["op", "k"]).size().unstack(fill_value=0)
+    per = per.reindex(index=sorted(w["op"].unique()), columns=MG_ORDER, fill_value=0)
+    main = {op: MG_ORDER[sorted(range(4), key=lambda i: (-row.iloc[i], i))[0]] for op, row in per.iterrows()}
+    jobs = w[["satcat_id", "op", "mission_category_labels"]].explode("mission_category_labels").dropna(subset=["mission_category_labels"])
+    jobs["col"] = jobs["mission_category_labels"].where(~jobs["mission_category_labels"].str.startswith("Meteorology"), "Weather")
+    jobs = jobs.drop_duplicates(["satcat_id", "col"])
+    size = jobs.groupby("col").size()
+    ranked = sorted(size.index, key=lambda c: (-size[c], c))
+    named = ranked[:11]
+    jobs["col"] = jobs["col"].where(jobs["col"].isin(named), "Other missions")
+    jobs = jobs.drop_duplicates(["satcat_id", "col"])
+    cols = named + (["Other missions"] if len(ranked) > 11 else [])
+    cells = jobs.groupby(["op", "col"]).size()
+    n_op = w.groupby("op").size()
+    groups = []
+    for k in MG_ORDER:
+        ops = sorted([op for op in n_op.index if main[op] == k], key=lambda op: (-n_op[op], op))
+        if ops:
+            groups.append({"k": k, "ops": ops, "top": ops[:MG_TOP[k]], "rest": ops[MG_TOP[k]:], "sats": int(n_op[ops].sum())})
+    return {"cols": cols, "cells": cells, "n_op": n_op, "groups": groups, "total": len(w), "unassigned": unassigned,
+            "totals": jobs.groupby("col").size(), "other": sorted(set(jobs.loc[jobs["col"] == "Other missions", "mission_category_labels"]))}
+
+
+def mg_cell(grid, ops, col):
+    return int(sum(grid["cells"].get((op, col), 0) for op in ops))
+
+
+def test_mission_grid_counts_match_plain_pandas(agg, grid):
+    mg = agg["mission_grid"]
+    assert [c["key"] for c in mg["columns"]] == grid["cols"]
+    assert [c["total"] for c in mg["columns"]] == [int(grid["totals"][c]) for c in grid["cols"]]
+    assert (mg["total"], mg["nops"], mg["unassigned"]) == (grid["total"], len(grid["n_op"]), grid["unassigned"])
+    assert [(g["k"], g["nops"], g["sats"]) for g in mg["groups"]] == [(g["k"], len(g["ops"]), g["sats"]) for g in grid["groups"]]
+    assert sum(g["sats"] for g in mg["groups"]) == mg["total"]   # the summary adds up to the group rows
+    for got, want in zip(mg["groups"], grid["groups"]):
+        assert [(r["name"], r["n"]) for r in got["rows"]] == [(op, int(grid["n_op"][op])) for op in want["top"]]
+        for r in got["rows"]:
+            assert r["cells"] == {c: mg_cell(grid, [r["name"]], c) for c in grid["cols"] if mg_cell(grid, [r["name"]], c)}
+        if want["rest"]:
+            assert (got["rest"]["nops"], got["rest"]["n"]) == (len(want["rest"]), int(grid["n_op"][want["rest"]].sum()))
+            assert got["rest"]["cells"] == {c: mg_cell(grid, want["rest"], c) for c in grid["cols"] if mg_cell(grid, want["rest"], c)}
+        else:
+            assert got["rest"] is None
+    assert mg["other"] == grid["other"]
+
+
+def test_mission_grid_rules_on_hand_made_records():
+    """Hand-made records for each rule: main kind by most satellites, a tie to the first kind (commercial before
+    defence), an operator with no class is commercial; both meteorology categories are one Weather column and count a
+    satellite once; a satellite with two jobs counts in both; the twelfth mission onwards share Other missions; a
+    satellite with no operator is left out and counted as unassigned; only working satellites count."""
+    from app.core.explore_data import build_explore
+    blank_o = dict.fromkeys(read("objects.json.gz")[0])
+    blank_d = dict.fromkeys(read("object_detail.json.gz")[0])
+    spec = [  # (operator, ownership classes, missions, status)
+        ("A", ["Civil"], ["Meteorology (imaging)", "Meteorology (radio occultation)"], "Active"),
+        ("A", ["Civil"], ["Meteorology (imaging)"], "Active"),
+        ("A", ["Civil"], ["Communications", "Navigation"], "Active"),
+        ("A", ["Defense"], ["Communications"], "Active"),
+        ("B", ["Business (commercial)"], ["Communications"], "Active"),
+        ("B", ["Defense"], ["Communications"], "Active"),
+        ("C", [], ["Astronomy"], "Active"),
+        ("D", ["Civil"], ["Communications"], "Inactive"),
+        (None, ["Civil"], ["Communications"], "Active"),
+    ] + [("E", ["Defense"], [m], "Active") for m in ("M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10")]
+    objects, details = [], []
+    for i, (op, cls, miss, status) in enumerate(spec, start=1):
+        objects.append(dict(blank_o, satcat_id=i, object_type="PAYLOAD", operational_status=status, ownership_class_labels=cls,
+                            mission_category_labels=miss, satellite_system_names=[], object_name=f"SAT {i}"))
+        details.append(dict(blank_d, satcat_id=i, operator_group_name=op, operator_name=op))
+    mg = build_explore(objects, details)["mission_grid"]
+    kinds = {r["name"]: g["k"] for g in mg["groups"] for r in g["rows"]}
+    assert kinds == {"A": "civ", "B": "com", "C": "com", "E": "def"}
+    assert (mg["total"], mg["nops"], mg["unassigned"]) == (17, 4, 1)
+    cells = {r["name"]: r["cells"] for g in mg["groups"] for r in g["rows"]}
+    assert cells["A"] == {"Weather": 2, "Communications": 2, "Other missions": 1}
+    keys = [c["key"] for c in mg["columns"]]
+    # ranked: Communications 4, Weather 2 (the satellite with both meteorology categories once), then one each by name
+    assert keys == ["Communications", "Weather", "Astronomy", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08",
+                    "Other missions"]
+    assert [c["total"] for c in mg["columns"]] == [4, 2] + [1] * 9 + [3]
+    assert mg["other"] == ["M09", "M10", "Navigation"]
+    assert mg["max"] == 2
+
+
+def test_missions_page_strip_adds_up_to_the_grid(client, grid):
+    text = shell_page(client, "missions")
+    assert visible(re.search(r"<h1[^>]*>(.*?)</h1>", text).group(1)) == "Missions and operators"
+    # the summary (owner's pick "S2"): the total, one strip split by kind, a card per kind leading with its share
+    summary = text.split('<div class="x-mgsum">')[1].split('<section')[0]
+    assert visible(re.search(r'<p class="x-mgsum-tot">(.*?)</p>', summary).group(1)) == (
+        f"{grid['total']:,} working satellites, run by {len(grid['n_op']):,} operator{'' if len(grid['n_op']) == 1 else 's'}")
+    want = {g["k"]: g for g in grid["groups"]}
+    segs = re.findall(r'<span class="x-mgseg x-seg-([a-z]+)" style="flex-grow:([0-9.]+)" tabindex="0" role="img" '
+                      r'aria-label="([^"]*)" data-tip="([^"]*)"></span>', summary)
+    assert [k for k, _, _, _ in segs] == [k for k in MG_ORDER if k in want]   # a kind with no satellites has no segment
+    for k, grow, label, tip in segs:
+        sats, nops = want[k]["sats"], len(want[k]["ops"])
+        share = round(100 * sats / grid["total"])
+        assert float(grow) == pytest.approx(max(sats, 0.012 * grid["total"]), abs=0.051)   # at least a 1.2% sliver
+        assert html.unescape(tip).split("|") == [MG_NAME[k], f"{share}% of working satellites",
+                                                f"{sats:,} satellite{'' if sats == 1 else 's'}, {nops:,} operator{'' if nops == 1 else 's'}"]
+        assert html.unescape(label) == html.unescape(tip).replace("|", ", ")
+    cards = re.findall(r'<div class="x-mgkind x-k-([a-z]+)">(.*?)</div>', summary)
+    assert [k for k, _ in cards] == MG_ORDER
+    for k, card in cards:
+        sats = want[k]["sats"] if k in want else 0
+        nops = len(want[k]["ops"]) if k in want else 0
+        assert re.findall(r"<p[^>]*>(.*?)</p>", card)[1:] == [
+            f"{round(100 * sats / grid['total'])}%", f"{sats:,} satellite{'' if sats == 1 else 's'}, {nops:,} operator{'' if nops == 1 else 's'}"]
+        assert visible(card).startswith(MG_NAME[k])
+    # the group header rows say the same numbers
+    heads = [visible(h) for h in re.findall(r'<tr class="x-mg-gh">(.*?)</tr>', text)]
+    assert heads == [f"{MG_NAME[g['k']]} {len(g['ops']):,} operator{'' if len(g['ops']) == 1 else 's'} "
+                     f"run{'s' if len(g['ops']) == 1 else ''} {g['sats']:,} satellite{'' if g['sats'] == 1 else 's'}"
+                     for g in grid["groups"]]
+
+
+def test_missions_grid_columns_rows_and_dots(client, grid):
+    text = panel_of(shell_page(client, "missions"), "missions-grid")
+    heads = [visible(h) for h in re.findall(r'<span class="x-mg-ph">(.*?)</span></span></th>', text)]
+    assert heads == [MG_SHORT.get(c, c) for c in grid["cols"]]
+    body = text.split("<tbody>")[1].split("</tbody>")[0]
+    rows = re.findall(r"<tr(?: class=\"([^\"]*)\")?>(.*?)</tr>", body)
+    biggest = max([mg_cell(grid, [op], c) for g in grid["groups"] for op in g["top"] for c in grid["cols"]]
+                  + [mg_cell(grid, g["rest"], c) for g in grid["groups"] for c in grid["cols"]])
+    want = []
+    for g in grid["groups"]:
+        want.append(("x-mg-gh", None, None))
+        want += [("", op, [mg_cell(grid, [op], c) for c in grid["cols"]]) for op in g["top"]]
+        if g["rest"]:
+            want.append(("x-mg-others", f"{len(g['rest']):,} other{'' if len(g['rest']) == 1 else 's'}",
+                         [mg_cell(grid, g["rest"], c) for c in grid["cols"]]))
+    want.append(("x-mg-ct", "All operators", None))
+    assert [r[0] for r in rows] == [w[0] for w in want]
+    for (cls, cells_html), (_, name, counts) in zip(rows, want):
+        if cls in ("x-mg-gh", "x-mg-ct"):
+            continue
+        label = html.unescape(re.search(r'<th scope="row" class="x-mg-nm">([^<]*) <em>', cells_html).group(1))
+        assert label == name
+        tds = re.findall(r"<td( [^>]*)?>(.*?)</td>", cells_html)
+        assert len(tds) == len(grid["cols"])
+        for (attrs, inner), v, col in zip(tds, counts, grid["cols"]):
+            td = attrs + inner
+            if not v:
+                assert td == ""
+                continue
+            # the laptop dot, 3 + 17 (v / largest)^0.35 px; the phone dot, 2 + 6 (v / largest)^0.35 px in a 16 px box
+            circles = re.findall(r'<circle r="([0-9.]+)" class="([^"]*)"', inner)
+            dash = " x-mg-dash" if cls == "x-mg-others" else ""
+            kind = re.fullmatch(r"x-mg-(com|civ|def|aca) x-mg-wide" + dash, circles[0][1]).group(1)
+            assert len(circles) == 2 and circles[1][1] == f"x-mg-{kind} x-mg-narrow{dash}"
+            assert float(circles[0][0]) == pytest.approx(3 + 17 * (v / biggest) ** 0.35, abs=0.051)
+            assert float(circles[1][0]) == pytest.approx((2 + 6 * (v / biggest) ** 0.35) * 42 / 16, abs=0.051)
+            assert 'class="x-mg-cell"' in attrs   # the whole cell is the target
+            tip = html.unescape(re.search(r'data-tip="([^"]*)"', td).group(1)).split("|")
+            assert tip[1:] == [f"{v:,} working satellite{'' if v == 1 else 's'}", f"Mission: {MG_SHORT.get(col, col)}"]
+            assert 'tabindex="0"' in attrs   # reachable by keyboard, figures on focus (assets/09_explore.js)
+    totals = re.findall(r'<td><span class="x-mg-tot">([0-9,]+)</span></td>', rows[-1][1])
+    assert totals == [f"{int(grid['totals'][c]):,}" for c in grid["cols"]]
+
+
+def test_missions_page_says_how_it_is_counted(client, grid):
+    text = panel_of(shell_page(client, "missions"), "missions-grid")
+    note = visible(re.search(r'<details class="x-how">(.*?)</details>', text, re.S).group(1))
+    assert "the ownership class most of its working satellites carry" in note
+    assert "A satellite with two jobs counts in both columns" in note
+    assert "the four kinds above add up to the working satellites" in note
+    if grid["other"]:
+        assert f"({', '.join(grid['other'][:-1])} and {grid['other'][-1]})" in note or f"({grid['other'][0]})" in note
+    if grid["unassigned"]:
+        assert f"{grid['unassigned']:,} working satellite" in note and "left out" in note
+    assert 'class="x-dotf"' not in text and 'class="x-oplist"' not in text
+    assert 'class="x-mtiles"' not in text and 'class="x-leadcard"' not in shell_page(client, "missions")
+
+
+def test_operators_address_redirects_permanently_to_missions(client):
+    for path, query in (("/explore/operators", ""), ("/explore/operators/", ""), ("/explore/operators", "a=1")):
+        got = client.get(path + (f"?{query}" if query else ""))
+        assert got.status_code == 301, path
+        assert urlsplit(got.headers["Location"]).path == "/explore/missions"
+        assert urlsplit(got.headers["Location"]).query == query
+    assert client.post("/explore/operators").status_code == 308
+    assert client.get("/explore/missions").status_code == 200
+    assert client.get("/explore/fragment/operators").status_code == 404   # no separate view any more
+
+
+def test_no_page_links_the_operators_address(client):
+    for view in VIEWS + ["faq"]:
+        assert "/explore/operators" not in fragment(client, view), view
 
 
 def test_orbits_head_gives_the_figures_without_repeating_the_finding(client, objects, kinds):

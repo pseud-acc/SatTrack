@@ -421,8 +421,8 @@ def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url
 # test_every_home_control_leads_somewhere, and where each story link lands in tests/app/test_home.py (23 Dec 2026).
 
 
-# Over time pages with one measure have no chips (no lone chip): Launches, until By rocket returns after its redesign
-ONE_MEASURE = {"/explore/launches"}
+# Over time pages with one measure have no chips (no lone chip); none has one today (Launches has By rocket again)
+ONE_MEASURE: set = set()
 
 
 def test_explore_tab_rows_hold_no_dead_control(page, base_url):
@@ -461,9 +461,17 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
         for i in reversed(range(chips.count())):
             chips.nth(i).click()
             expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
+            key = chips.nth(i).get_attribute("data-m")
+            if key == "rocket":   # Launches by rocket: its own rows, drawn in the page, in place of the stacked chart
+                expect(page.locator(f"#pane-{view}-over .x-ot-rk")).to_be_visible()
+                expect(page.locator(f"#pane-{view}-over .x-ot-wrap")).to_be_hidden()
+                assert page.locator(f"#pane-{view}-over .x-ot-rk .x-ot-rr[data-r]").count() >= 2, path
+                continue
+            expect(page.locator(f"#pane-{view}-over .x-ot-wrap")).to_be_visible()
             drawn = page.locator(f"#pane-{view}-over svg.x-ot-svg").inner_html()
             assert drawn not in seen, path
             seen.add(drawn)
-            label = {"up": "Total in orbit, each year", "launched": "Total launched, each year"}[chips.nth(i).get_attribute("data-m")]
+            label = {"up": "Total in orbit, each year", "launched": "Total launched, each year",
+                     "country": "Total launches, each year"}[key]
             expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text(label)
     assert page.errors == []

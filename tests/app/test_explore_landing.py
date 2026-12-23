@@ -106,7 +106,6 @@ def expected(yearly, summary):
     all_kinds = ["payload", "rocket_stage", "debris", "component"]
     all_ever = entered[(entered.breakdown == "all") & entered.object_kind.isin(all_kinds)]["object_count"].sum()
     e["missions"] = top_share("purpose_group", ["payload_working", "payload_inactive"], ["payload"], pay_ever, w + i)
-    e["operators"] = top_share("operator_group", ["payload_working"], ["payload"], pay_ever, w)
     name, a, b = top_share("orbit_class", ["payload_working", "payload_inactive", "rocket_stage", "debris", "component"],
                            all_kinds, all_ever, w + i + r + d)
     e["orbits"] = (ORBIT_NAMES[name], a, b)
@@ -145,8 +144,7 @@ def test_each_view_row_states_its_change_since_1957(page, expected):
             f"Launches {e['launches']:,} orbital launches since 1957; {e['peak'][1]:,} in {e['peak'][0]}, the most in a year",
             f"Countries {e['owners'][0]} countries and organisations have owned a satellite since 1957; "
             f"{e['owners'][1]} have one in orbit now",
-            "Operators {}: {} of all satellites ever launched, {} of those working now".format(*e["operators"]),
-            "Missions {} is {} of all satellites ever launched and {} of those up now".format(*e["missions"]),
+            "Missions and operators {} is {} of all satellites ever launched and {} of those up now".format(*e["missions"]),
             "Orbits {}: {} of everything put in orbit since 1957, {} of what is up now".format(*e["orbits"]),
             "Constellations {} of all satellites ever launched belong to a constellation; {} of those working now do"
             .format(*e["constellations"]),
@@ -217,7 +215,7 @@ def test_without_the_history_the_landing_keeps_the_tracked_catalogue(inputs, his
     assert f"{left:,} inactive satellites, rocket bodies and debris tracked now" in text
     assert "explore-stage-ever" not in text_html and "explore-stage-down" not in text_html
     rows = re.findall(r'id="explore-view-([a-z]+)"', text_html)
-    assert rows == ["launches", "countries", "operators", "missions", "orbits", "constellations", "systems", "junk", "reentries"]
+    assert rows == ["launches", "countries", "missions", "orbits", "constellations", "systems", "junk", "reentries"]
     assert "Open the data" not in text and "None" not in text
 
 
@@ -256,9 +254,9 @@ def test_names_from_the_data_are_escaped():
          "year": 2026, "object_count": 5},
         {"measure": "entered_orbit", "breakdown": "all", "group_name": "all", "object_kind": "payload", "year": 2026,
          "object_count": 5},
-        {"measure": "in_orbit_end_of_year", "breakdown": "operator_group", "group_name": hostile,
+        {"measure": "in_orbit_end_of_year", "breakdown": "purpose_group", "group_name": hostile,
          "object_kind": "payload_working", "year": 2026, "object_count": 5},
-        {"measure": "entered_orbit", "breakdown": "operator_group", "group_name": hostile, "object_kind": "payload",
+        {"measure": "entered_orbit", "breakdown": "purpose_group", "group_name": hostile, "object_kind": "payload",
          "year": 2026, "object_count": 5}]
     hist = figures({"dataset": "history_yearly", "attribution": ["GCAT"], "records": records}, None)
     agg = {"totals": {"w": 1, "i": 1, "r": 1, "d": 1}, "tracked": 4, "countries": [], "operator_count": 1, "missions": [],

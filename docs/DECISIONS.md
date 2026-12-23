@@ -39,7 +39,7 @@ Read the records a feature touches before scoping it.
 | [D-024](#d-024-shareable-links-carry-the-core-view-in-the-url-hash) | Shareable links carry the core view in the URL hash | Accepted | 2026-11-22 | [record](decisions/D-024-shareable-links-url-hash.md) |
 | [D-025](#d-025-bottom-sheet-on-phones) | Bottom sheet on phones | Accepted | 2026-11-22 | [record](decisions/D-025-mobile-bottom-sheet.md) |
 | [D-026](#d-026-constellations-from-celestraks-group-lists-credited) | Constellations from CelesTrak's group lists, credited | Accepted; partly superseded by D-043; amended by D-046; `constellation` field and operator groups superseded by D-047 | 2026-11-22 | [record](decisions/D-026-constellations-from-celestrak-groups.md) |
-| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted; how CI measures the main-thread budget superseded by D-110 | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
+| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted; how CI measures the main-thread budget superseded by D-110, the heap budget by D-117 | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
 | [D-028](#d-028-phase-3-scope-the-core-plus-four-extensions) | Phase 3 scope: the core plus four extensions | Accepted | 2026-11-22 | [record](decisions/D-028-phase-3-scope.md) |
 | [D-029](#d-029-javascript-sgp4-in-the-worker-now-wasm-when-shadow-dimming-lands) | JavaScript SGP4 in the worker now; WASM when shadow dimming lands | Accepted | 2026-11-22 | [record](decisions/D-029-worker-engine-js-then-wasm.md) |
 | [D-030](#d-030-filter-spec-field-names-are-the-objects-datasets-labels-come-from-dbt-meta) | Filter spec field names are the objects dataset's; labels come from dbt `meta` | Accepted | 2026-11-22 | [record](decisions/D-030-filter-spec-field-names-and-labels.md) |
@@ -484,7 +484,8 @@ local testing, because the owner's IP is blocked by CelesTrak.
 
 ## D-027 A measured performance budget for the viewer
 **Status:** Accepted, 2026-11-23 (plan 3.1; provisional on 22 Nov until the real-phone run); how CI measures the
-main-thread budget superseded by D-110 (median of at least 120 frames; the 5 ms limit stands). **Component:** the viewer;
+main-thread budget superseded by D-110 (median of at least 120 frames; the 5 ms limit stands), the heap budget by D-117
+(read after a full garbage collection; the 80 MB limit stands). **Component:** the viewer;
 its tests.
 
 **Decision.** Laptop (reference: Intel Iris Xe): 60 fps, main thread ≤ 5 ms a frame, first positions ≤ 1.5 s, heap
@@ -2650,6 +2651,41 @@ sitemap.
 **Evidence.** 22 Dec 2026: `tests/app/test_events_entry.py`, `tests/e2e/test_events_entry.py` (equal tiles on a laptop,
 text inside tiles and buttons at 1280 to 360 px, every link answers).
 
+## D-114 Missions and operators on one page: a labelled grid of operators by kind against missions
+**Status:** Accepted, 2026-12-22 (owner's pick "B2" in the Missions and operators mock round 3). Replaces D-109's
+Missions and Operators Now designs; the rest of D-109 stands. **Component:** `app/core/explore_render.py` (the Missions
+page), `app/core/explore_data.py` (`mission_grid`), the router (`app/callbacks/callback_navbar.py` `MERGED_VIEWS`,
+`moved_to`), the Explore menu (`app/layouts/layout_pages.py`). Record: [D-114](decisions/D-114-missions-and-operators.md).
+
+**Context.** Missions and Operators each answered half of one question: who runs the working satellites, what kind of
+operator they are, and what the satellites do. One operator (SpaceX) runs two in three working satellites and hundreds
+run one to five, which defeats area-based pictures.
+
+**Decision.** `/explore/missions` becomes "Missions and operators". Now view: a figures strip (working satellites and
+their operators; the four kinds with satellites, share and operators), then a grid with mission names over the columns
+(ordered by satellites; both meteorology categories as Weather; the eleven largest named, the rest as Other missions),
+rows grouped by kind (6, 3, 4 and 2 named operators, then "N others" with dashed dots) and a totals row; dots of radius
+3 + 17·(v / largest cell)^0.35 px coloured by kind, with figures on hover, tap and keyboard focus. One counting rule:
+each operator counts, with all its working satellites, under the ownership class most of them carry (ties to the first
+of commercial, civil, defence, academic), so the strip adds up to the grid's groups; a satellite with two jobs counts
+in both columns. `/explore/operators` redirects permanently to `/explore/missions` (301, or 308 for other methods, as
+D-108). Amended 23 Dec 2026 (owner, round 4): the summary is the total, one strip split by kind (a 1.2% minimum
+sliver per kind, figures on hover, tap and focus) and four colour-edged cards leading with the share; below 1,008 px
+of page width the same grid is squeezed to fit with no sideways scrolling (upright mission names, smaller dots,
+wrapping names, whole-cell targets); faint grid lines at every width.
+
+**Rejected.** A mosaic (the long tail becomes unlabelled slivers); Parallel Sets (small operators' bands are hairlines,
+labels collide, hard on phones); keeping two pages; on phones, a card per operator listing its jobs (round 4 A) and
+a sideways-scrolling grid (the first build); a hundred-square waffle for the summary (round 4 S1).
+
+**Consequences.** One fewer Explore page; the Operators dot field and list and the Missions lead card and tiles go. Per
+kind counts follow the operator, not each satellite's own class. A browser test fails if any text in the strip or grid
+overflows its box at 1440 to 320 px.
+
+**Evidence.** Live data of 22 Dec 2026: Commercial 434 operators / 14,711 satellites, Civil 102 / 910, Defence 59 / 735,
+Academic and non-profit 160 / 273, adding up to 16,629 working satellites. Tests: `tests/app/test_explore.py`,
+`tests/e2e/test_explore_missions_operators.py`.
+
 ## D-115 Every page under /events/ is an Events page; Re-entries on /events opens the dated pages
 **Status:** Accepted, 2026-12-22 (owner: "its odd that clicking on reentries take you to explore", then approved the
 fix). Supersedes D-108's menu bullet ("`/events/reentries` lights Explore"); the rest of D-108 stands. **Component:**
@@ -2668,3 +2704,51 @@ Explore pages keep "Explore". Re-entries in numbers keeps its address and its pl
 
 **Evidence.** 22 Dec 2026: `tests/app/test_events_urls.py`, `tests/app/test_events_entry.py`,
 `tests/e2e/test_events_entry.py`, `tests/e2e/test_journeys.py`.
+
+## D-116 Rocket families: a brand that starts with its GCAT launch-vehicle family takes the family
+**Status:** Accepted, 2026-12-22 (owner: "yes build rule D with Thor Delta as Thor"). Changes the 2026-10-25 brand rule
+(dbt migration plan): its name step stays, a family step follows. **Component:** `launch_vehicle_brand`
+(`helper__derive_lv_brand`, `helper__derive_lv_family_brand`, `int__jsr__launch_vehicles`, `int__jsr__launch_events`),
+so `history_yearly`, `objects`, `satcat_tle.csv` and the Launch vehicle filter. Record:
+[D-116](decisions/D-116-rocket-families-from-gcat-lv-family.md).
+
+**Context.** The name rule kept 9 Thor and 11 Atlas brands apart (Thor Agena, Thor Delta, Atlas Centaur, ...), hiding
+that Thor led the 1960s with 264 orbital launches. GCAT's `LV_Family` is "Launch vehicle family - base stage"
+(https://planet4589.org/space/gcat/web/lvs/lv/index.html); its families page groups "launch vehicles into families based
+on their first stage type".
+
+**Decision.** After the name step, a brand that starts with the vehicle's own GCAT `LV_Family` (plain, case-sensitive
+prefix) becomes the family: Thor Delta, Thor Agena, Thorad SLV-2G Agena → Thor; Atlas Centaur → Atlas; Mu-3S-II → Mu;
+R-36O 8K69 → R-36; Vulcan Centaur → Vulcan. Other brands are kept (Delta, Soyuz, Vostok, Voskhod, Chang Zheng, Falcon).
+138 orbital groups become 113.
+
+**Rejected.** `LV_Family` as is (merges Soyuz with Vostok, Voskhod and Molniya, Delta with Thor, PSLV with GSLV; splits
+Chang Zheng and Falcon; code labels); `GenericName` (undocumented, never forms Thor or Atlas); a whole-word prefix
+(leaves Thorad and R-36O apart); a hand-made mapping (CLAUDE.md: no lists).
+
+**Consequences.** The Launch vehicle filter loses the merged names after the next pipeline run; no field, header or
+breakdown name changes. `tests/app_data` brand values relabelled by the same rule.
+
+**Evidence.** 22 Dec 2026, GCAT lv.tsv and launchlog.tsv (data update 21 Dec): per-decade counts for all four options in
+the record; local dbt build of the launch models on those files with all their tests passing;
+`pipeline/ingestion/tests/test_launch_vehicle_brand.py`.
+
+## D-117 CI reads the heap budget after a full garbage collection
+**Status:** Accepted, 2026-12-23 (owner: "yes make the memory-check fix PR"). Supersedes in part D-027 (how CI measures
+"heap ≤ 80 MB"; the limit and the laptop release checks stand). **Component:** the viewer's CI budget check
+(`tests/e2e/test_viewer.py::test_budget_full_catalogue`, `heap_mb`). Record:
+[D-117](decisions/D-117-heap-budget-after-garbage-collection.md).
+
+**Context.** The check read Chromium's used JS heap straight after load, garbage included, so the figure followed the
+collector's timing: the same code read 51 to 81 MB on CI (main 51.0–55.5 MB; #228, links only, 75.1 and 81.0 MB, failing
+at 81.0 and passing on re-run).
+
+**Decision.** The test asks Chromium for a full garbage collection, then reads the heap; the 80 MB limit is kept.
+
+**Why.** The budget is about the memory the page keeps; uncollected garbage made the check fail at random.
+
+**Rejected.** A median of readings (still reads collector timing); a higher CI limit (weakens D-027); retrying the test
+(hides regressions too).
+
+**Evidence.** 23 Dec 2026: heap readings from the CI logs of main's last five merges and of #213's, #218's and #228's PR
+runs (table in the record); readings after the change in the PR.
