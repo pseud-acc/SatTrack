@@ -793,7 +793,7 @@ Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satelli
 {% enddocs %}
 
 {% docs col__lifecycle_satellite_system_name %}
-The satellite system a payload belongs to over its whole life: a system named by CelesTrak (or SatTrack's manual list) for today's members, carried to every payload of the same GCAT programme family (`Program`), retired or re-entered. E.g. "GPS" for Navstar 1 (NORAD 10684, launched 1978); "GLONASS" for Kosmos-1413 (NORAD 13603, 1982).
+The satellite system a payload belongs to over its whole life: a system named by CelesTrak (or SatTrack's manual list) for today's members, carried to every payload of the same GCAT programme family (`Program`), retired or re-entered, when GCAT's orbit category (`OpOrbit`) is an Earth orbit. E.g. "GPS" for Navstar 1 (NORAD 10684, launched 1978); "GLONASS" for Kosmos-1413 (NORAD 13603, 1982); none for the Galileo Jupiter probe (GCAT S20298, `OpOrbit` EEO, "Earth Escape"), though GCAT files it under the Galileo family.
 
 Source: SatTrack-derived: see `int__xsrc__satellite_program_family_system`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 24).
 {% enddocs %}
