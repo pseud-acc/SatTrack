@@ -3,7 +3,7 @@
 
     python pipeline/scripts/close_pass_backfill.py fetch                 # with AWS credentials: read-only downloads
     python pipeline/scripts/close_pass_backfill.py run --from 2026-11-16 --to 2026-12-05 [--workers 4] [--budget-min 270]
-    python pipeline/scripts/close_pass_backfill.py stage-predictions     # ADMIN only, optional (see below)
+    python pipeline/scripts/close_pass_backfill.py stage-predictions --profile P --bucket B [--dry-run]   # owner, once
 
 `fetch` (read-only, the pipeline role): the orbit history store's months the backfill reads (Space-Track's own sets
 only: `spacetrack_gp`, `spacetrack_gp_history`) into $SATTRACK_DATA_DIR/orbit_history_cache/store, and the earlier
@@ -39,9 +39,17 @@ sub-window starts after the budget). Days at or after 18 Dec wait for the predic
 --without-predictions is given. Days the scheduled re-screen covers, and frozen days, are never touched. Days of the
 plan stay open (never frozen) until the backfill has done them. Deterministic: same inputs and run id, same rows.
 
-`stage-predictions` (optional, ADMIN credentials, run by the owner only if the pipeline role is not given version
-access): copies the same versions to `warehouse/close_pass_backfill/predictions/` (which the pipeline role can read),
-with a manifest. It writes nothing else.
+`stage-predictions` (the owner's one-off, from the laptop with their own admin AWS profile; owner, 23 Dec 2026: "it
+only needs to be done once, no? So its not an ongoing violation of the rule - strictly just a backfill"): lists and
+reads the versions of `app/close_passes.json.gz` since 18 Dec (read-only) and copies them, create-only, to
+`warehouse/close_pass_backfill/predictions/` with a manifest. The pipeline role already reads `warehouse/*`, so no IAM
+change. Idempotent (versions already staged are kept); --dry-run only lists what it would copy. The versions expire
+about 17 Jan 2027 (RollbackDays, 30).
+
+Objects that came down since (owner, 23 Dec 2026: "any historic passes should be captured"): the re-screen screens every
+object with element sets in the store, not only today's objects records. An object no longer in them takes its
+catalogue facts from marts.fct__satellite_master, and its passes are kept only before its descent (GCAT's descent date
+in marts.fct__satellite_reentry, the end of its range when given; without one, a day after its newest element set).
 """
 from __future__ import annotations
 
@@ -113,7 +121,8 @@ def list_versions(client, bucket, key, since):
             lm = v["LastModified"]
             lm = lm if lm.tzinfo else lm.replace(tzinfo=UTC)
             if v["Key"] == key and lm >= since:
-                out.append({"version_id": v["VersionId"], "last_modified": lm.astimezone(UTC).isoformat()})
+                out.append({"version_id": v["VersionId"], "last_modified": lm.astimezone(UTC).isoformat(),
+                            "size": v.get("Size")})
         if not resp.get("IsTruncated"):
             break
         kw.update(KeyMarker=resp["NextKeyMarker"], VersionIdMarker=resp["NextVersionIdMarker"])
@@ -219,26 +228,63 @@ def cmd_fetch(args) -> int:
     return 0
 
 
-def cmd_stage_predictions(args) -> int:
-    """ADMIN only: copy the versions to STAGED_PREFIX with a manifest (create-only), for a pipeline role without
-    version access. Reads app/, writes warehouse/close_pass_backfill/ only."""
+def stage_predictions(client, bucket, dry_run=False, since=None, log=print):
+    """The owner's one-off (D-111 backfill, owner 23 Dec 2026: "it only needs to be done once"): copy the published
+    versions of PREDICTIONS_KEY since 18 Dec to STAGED_PREFIX (under warehouse/, which the pipeline role already reads),
+    with a manifest. Read-only on app/; writes only under STAGED_PREFIX. Idempotent: versions already staged are kept
+    (create-only uploads), and the manifest lists every version staged so far. With dry_run, only lists what it would
+    copy. Returns {"listed", "new", "already", "versions"}."""
     import tempfile
-    import boto3
-    bucket = os.environ["SATTRACK_S3_BUCKET"]
-    client = boto3.client("s3")
+    since = since or PREDICTIONS_FROM
+    versions = list_versions(client, bucket, PREDICTIONS_KEY, since)
+    try:
+        staged = json.loads(client.get_object(Bucket=bucket, Key=STAGED_PREFIX + "manifest.json")["Body"].read())
+    except Exception as exc:  # noqa: BLE001
+        if _code(exc) not in ("NoSuchKey", "404"):
+            raise
+        staged = {"versions": []}
+    have = {v["version_id"]: v for v in staged.get("versions", [])}
+    new = [v for v in versions if v["version_id"] not in have]
+    out = {"listed": len(versions), "new": len(new), "already": len(versions) - len(new),
+           "first": versions[0]["last_modified"] if versions else None,
+           "last": versions[-1]["last_modified"] if versions else None}
+    for v in versions:
+        log(f"  {'stage' if v in new else 'have '}  {v['last_modified']}  {v.get('size') or 0:>9,} B  {v['version_id']}")
+    if dry_run or not new:
+        log(f"stage-predictions{' (dry run)' if dry_run else ''}: {out['listed']} versions of {PREDICTIONS_KEY} since "
+            f"{since:%Y-%m-%d} ({out['first']} to {out['last']}); {out['new']} to copy, {out['already']} already staged")
+        return out
     with tempfile.TemporaryDirectory() as tmp:
-        got = fetch_predictions(client, bucket, Path(tmp) / "p")
-        if got["status"] != "ok" or got["source"] != "s3_versions":
-            print(f"stage-predictions: nothing staged ({got['status']}: {got['detail']})")
-            return 1
-        for v in got["versions"]:
-            client.put_object(Bucket=bucket, Key=STAGED_PREFIX + v["file"], Body=(Path(tmp) / "p" / v["file"]).read_bytes(),
-                              IfNoneMatch="*")
-        client.put_object(Bucket=bucket, Key=STAGED_PREFIX + "manifest.json", ContentType="application/json",
-                          Body=json.dumps({"key": PREDICTIONS_KEY, "since": got["since"], "versions": got["versions"]},
-                                          indent=1).encode())
-    print(f"stage-predictions: {len(got['versions'])} versions staged under {STAGED_PREFIX}")
-    return 0
+        for v in new:
+            body = client.get_object(Bucket=bucket, Key=PREDICTIONS_KEY, VersionId=v["version_id"])["Body"].read()
+            name = _safe(v["version_id"]) + ".json.gz"
+            entry = {**v, "file": name, "sha256": hashlib.sha256(body).hexdigest(), "bytes": len(body)}
+            try:
+                client.put_object(Bucket=bucket, Key=STAGED_PREFIX + name, Body=body, IfNoneMatch="*")
+            except Exception as exc:  # noqa: BLE001 - already there from an interrupted earlier run: keep it
+                if _code(exc) not in ("PreconditionFailed", "412"):
+                    raise
+            have[v["version_id"]] = entry
+    manifest = {"key": PREDICTIONS_KEY, "since": since.isoformat(),
+                "note": "one-off copy for the close-pass backfill (D-111, owner 23 Dec 2026)",
+                "versions": sorted(have.values(), key=lambda v: (v["last_modified"], v["version_id"]))}
+    client.put_object(Bucket=bucket, Key=STAGED_PREFIX + "manifest.json", ContentType="application/json",
+                      Body=json.dumps(manifest, indent=1).encode())
+    log(f"stage-predictions: {out['new']} copied, {out['already']} already staged; {len(have)} in "
+        f"{STAGED_PREFIX}manifest.json")
+    return out
+
+
+def cmd_stage_predictions(args) -> int:
+    """The owner runs this once from the laptop with their own admin profile (never the pipeline role, never CI)."""
+    import boto3
+    bucket = args.bucket or os.environ.get("SATTRACK_S3_BUCKET")
+    if not bucket:
+        print("stage-predictions: give --bucket (or set SATTRACK_S3_BUCKET)")
+        return 2
+    session = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
+    out = stage_predictions(session.client("s3"), bucket, dry_run=args.dry_run)
+    return 0 if out["listed"] else 1
 
 
 # ---- (a) predictions -------------------------------------------------------------------------------------------------
@@ -429,6 +475,67 @@ def masked_records(records, hi):
     return out
 
 
+DECAYED_GRACE_H = 24   # no descent date: passes kept up to a day after the object's newest element set
+
+
+def _table_exists(con, schema, table):
+    return con.execute("select count(*) from duckdb_tables() where database_name = current_database() "
+                       "and schema_name = ? and table_name = ?", [schema, table]).fetchone()[0] > 0
+
+
+def decayed_records(con, records, files):
+    """Records for the objects with element sets in the store that are not in today's objects records (most came down
+    since): catalogue facts from marts.fct__satellite_master (None when it lacks them), no element set of their own
+    (E1 picks one from the store). Returns (records, {satcat_id: the moment its passes stop being kept})."""
+    if not files:
+        return [], {}
+    known = {int(r["satcat_id"]) for r in records}
+    paths = "[" + ", ".join("'" + Path(f).as_posix().replace("'", "''") + "'" for f in files) + "]"
+    last = {int(i): cph._aware(e) for i, e in con.execute(
+        f"select NORAD_CAT_ID::integer, max(EPOCH::timestamp) from read_parquet({paths}, union_by_name = true) "
+        "where NORAD_CAT_ID is not null group by 1").fetchall() if int(i) not in known}
+    if not last:
+        return [], {}
+    ids = sorted(last)
+    facts, descent = {}, {}
+    con.execute("create or replace temp table _backfill_ids (satcat_id integer)")
+    con.executemany("insert into _backfill_ids values (?)", [[i] for i in ids])
+    if _table_exists(con, "marts", "fct__satellite_master"):
+        cur = con.execute("select m.satcat_id, " + ", ".join(f"m.{c}" for c in cph.CATALOGUE_FIELDS[1:]) +
+                          " from marts.fct__satellite_master as m join _backfill_ids as i on m.satcat_id = i.satcat_id")
+        for row in cur.fetchall():
+            facts[int(row[0])] = dict(zip(cph.CATALOGUE_FIELDS, row))
+    if _table_exists(con, "marts", "fct__satellite_reentry"):
+        for i, d, e in con.execute("select r.satcat_id, max(r.descent_date), max(r.descent_date_end) from "
+                                   "marts.fct__satellite_reentry as r join _backfill_ids as b on r.satcat_id = b.satcat_id "
+                                   "group by 1").fetchall():
+            t = e or d
+            if t is not None:
+                descent[int(i)] = cph._aware(t)
+    con.execute("drop table _backfill_ids")
+    out, cutoff = [], {}
+    for i in ids:
+        rec = {**dict.fromkeys(cph.CATALOGUE_FIELDS), **facts.get(i, {}), "satcat_id": i, "epoch": None,
+               **{v: None for v in cph.ELEMENT_FIELDS.values()}}
+        rec["flag_space_station"] = int(rec.get("flag_space_station") or 0)
+        out.append(rec)
+        cutoff[i] = descent.get(i) or (last[i] + timedelta(hours=DECAYED_GRACE_H))
+    return out, cutoff
+
+
+def until_descent(screen_fn, cutoff):
+    """The screen, keeping a pass only while both objects were still in orbit (before each one's cutoff)."""
+    fn = screen_fn or scp.screen_parallel
+
+    def screen(records, start, hours, **kw):
+        passes, n = fn(records, start, hours, **kw)
+        t = lambda p: scp.parse_utc(p["closest_utc"])  # noqa: E731
+        keep = [p for p in passes if all(t(p) < cutoff.get(int(p[o]["satcat_id"]), t(p) + timedelta(seconds=1))
+                                         for o in ("a", "b"))]
+        return keep, n
+    return screen
+
+
 def _commit_day(con, rows, run_row, gap):
     """One backfill sub-window: its rows and run row, or its gap; append only, refused when the window is done."""
     con.execute("begin transaction")
@@ -498,6 +605,10 @@ def run_backfill(db, run_id, started, store_dirs, predictions_dir=None, ops_db=N
             try:
                 if records is None:
                     records = records_fn() if records_fn else scp.records_from_db(con, export_mod)
+                    gone, cutoff = decayed_records(con, records, files)
+                    records = records + gone
+                    screen = until_descent(screen_fn, cutoff)
+                    stage["objects_not_in_todays_records"] = len(gone)
                 lo_set = ws - timedelta(days=scp.MAX_SET_AGE_DAYS + 1)
                 sets = cph.candidate_sets(con, files, False, lo_set, vhi)
                 recs = cph.chosen_records(masked_records(records, vhi), sets, we)
@@ -505,7 +616,7 @@ def run_backfill(db, run_id, started, store_dirs, predictions_dir=None, ops_db=N
                 previous = [r for r in cph.rescreen_rows_between(con, ws - timedelta(seconds=cph.MATCH_S), ws)
                             if r["found_by"] == "screen"]
                 remaining = None if budget_s is None else max(60.0, budget_s - (time.time() - t0))
-                rows, counts = cph.rescreen_window(recs, ws, we, preds, previous, workers, remaining, screen_fn, log)
+                rows, counts = cph.rescreen_window(recs, ws, we, preds, previous, workers, remaining, screen, log)
                 pull = captured[-1] if captured else None
                 for r in rows:
                     r.update(rescreen_run_id=run_id, sub_window=k, window_start=ws, window_end=we, element_pull_utc=pull)
@@ -624,7 +735,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("fetch", help="read-only downloads (pipeline role)")
-    sub.add_parser("stage-predictions", help="ADMIN only: stage the versions under warehouse/close_pass_backfill/")
+    sp = sub.add_parser("stage-predictions", help="the owner's one-off, admin profile: stage the versions under "
+                                                  "warehouse/close_pass_backfill/predictions/")
+    sp.add_argument("--profile", default=None, help="the AWS CLI profile with admin rights on the bucket")
+    sp.add_argument("--bucket", default=None, help="the data bucket (default $SATTRACK_S3_BUCKET)")
+    sp.add_argument("--dry-run", action="store_true", help="only list the versions it would copy")
     r = sub.add_parser("run", help="the backfill (no AWS access)")
     r.add_argument("--from", dest="from_day", default=None, help="first UTC day to do (default the plan's start)")
     r.add_argument("--to", dest="to_day", default=None, help="day to stop before (default the plan's end)")

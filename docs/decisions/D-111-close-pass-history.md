@@ -430,11 +430,26 @@ no new secrets; the owner's go for the workflow is this decision, as section 9 r
   export, `sattrack_state.py push`), with one new push flag, `--keep-run-gate`, which leaves `last_promoted_at` /
   `last_ok_at` as they were so the next scheduled run's 3-hour gate (D-078) is not moved by a job that never calls
   Space-Track.
-- **Known limit:** the objects are today's objects records (as the scheduled stage uses its run's), so an object that
-  came down between the day and the backfill is not re-screened.
+- **Objects that came down since** (owner, 23 Dec 2026: "Yes, fix that - any historic passes should be captured"):
+  every object with element sets in the store is screened, not only today's objects records. One no longer in them
+  takes its catalogue facts from `marts.fct__satellite_master`, and its passes are kept only before its descent (GCAT's
+  descent date in `marts.fct__satellite_reentry`, the end of its range when given; without one, a day after its newest
+  element set).
 - **Found while building:** the pipeline role cannot read the versions: it has no `s3:ListBucketVersions` and no read of
-  `app/close_passes.json.*` (only `app/history/index.json` under `app/`). The workflow records `access_denied` and the
-  days from 18 Dec wait. Options are in the build PR; no IAM change was made.
+  `app/close_passes.json.*` (only `app/history/index.json` under `app/`). No IAM change was made.
+- **One-off exception (owner, 23 Dec 2026):** "For 1b - it only needs to be done once, no? So its not an ongoing
+  violation of the rule - strictly just a backfill". The owner runs `close_pass_backfill.py stage-predictions` **once**,
+  from the laptop with their own admin AWS profile: it lists and reads the versions of `app/close_passes.json.gz` since
+  18 Dec (read-only) and copies them, create-only, to `warehouse/close_pass_backfill/predictions/` with a manifest,
+  which the pipeline role already reads (no IAM change). Idempotent; `--dry-run` only lists. It must run before the
+  versions expire, about **17 Jan 2027** (`RollbackDays`, 30). This is a one-off human step for a one-off backfill, not
+  something the scheduled pipeline depends on (CLAUDE.md "Pipeline design" is unaffected). The days from 18 Dec wait
+  for it.
 
 **Decisions log (backfill).** 23 Dec 2026, owner: "backfill from 16 Nov, plus predictions since 18 Dec" (decision 7
 changed from "none for now" to section 9 (a) and (b)).
+23 Dec 2026, owner, on the four questions in PR #242: (1) the predictions since 18 Dec come from a one-off copy the owner
+makes from the laptop ("For 1b - it only needs to be done once, no? So its not an ongoing violation of the rule -
+strictly just a backfill"); (2) "Yes, change to publish step is fine" (`push --keep-run-gate`); (3) the day-file
+wording: "provisionally yes, wording is fine" (18 Dec 2026 is when the close passes went live, #186); (4) objects that
+came down since: "Yes, fix that - any historic passes should be captured".

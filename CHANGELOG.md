@@ -66,8 +66,8 @@ The close-pass history reaches back to 16 November 2026, once the one-off backfi
   never mistaken for the daily check. Days before 18 December 2026 have only this later check: SatTrack kept no
   predictions before then, and each of those days says so.
 - From 18 December 2026, the predictions SatTrack published at the time are restored to the history from its own
-  earlier files, still labelled as predictions, with the run and the time each one was published. (They need the
-  owner to allow the pipeline to read those earlier files; until then those days wait.)
+  earlier files, still labelled as predictions, with the run and the time each one was published.
+- The backfill includes objects that have come down since, up to the day they came down, so no past pass is missed.
 - Each day file now says where a prediction came from and which check (daily or backfill) a re-screen was.
 
 ## [2.22.0] - 2026-12-23

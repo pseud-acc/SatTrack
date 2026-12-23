@@ -172,10 +172,21 @@ class FakeS3:
         i = 0 if VersionIdMarker is None else next(k for k, v in enumerate(items) if v["VersionId"] == VersionIdMarker) + 1
         page = items[i:i + 2]
         more = i + 2 < len(items)
-        out = {"Versions": [{k: v[k] for k in ("Key", "VersionId", "LastModified")} for v in page], "IsTruncated": more}
+        out = {"Versions": [{**{k: v[k] for k in ("Key", "VersionId", "LastModified")}, "Size": len(v["body"])}
+                            for v in page], "IsTruncated": more}
         if more:
             out.update(NextKeyMarker=page[-1]["Key"], NextVersionIdMarker=page[-1]["VersionId"])
         return out
+
+    def put_object(self, Bucket, Key, Body, IfNoneMatch=None, ContentType=None):
+        self.calls.append(("put", Key))
+        if not Key.startswith(bf.STAGED_PREFIX):
+            raise AssertionError(f"wrote outside the staging prefix: {Key}")
+        if IfNoneMatch == "*" and Key in self.staged:
+            err = Exception("exists")
+            err.response = {"Error": {"Code": "PreconditionFailed"}}
+            raise err
+        self.staged[Key] = Body
 
     def get_object(self, Bucket, Key, VersionId=None):
         if VersionId is not None:
@@ -219,6 +230,23 @@ def test_an_admin_staged_copy_is_read_when_the_versions_are_denied(versions, tmp
     again = bf.fetch_predictions(FakeS3(versions[0], deny={"list"}, staged=files), "b", tmp_path / "p", log=QUIET)
     assert again["status"] == "ok" and again["source"] == "staged_copy" and "AccessDenied" in again["detail"]
     assert [v["sha256"] for v in again["versions"]] == [v["sha256"] for v in got["versions"]]
+
+
+def test_the_owners_one_off_stages_the_versions_idempotently_and_the_workflow_reads_them(versions, tmp_path):
+    s3 = FakeS3(versions[0])
+    dry = bf.stage_predictions(s3, "b", dry_run=True, since=PRED_FROM, log=QUIET)
+    assert dry["listed"] == 5 and dry["new"] == 5 and s3.staged == {}             # a dry run copies nothing
+    assert not [c for c in s3.calls if c[0] == "put"]
+    first = bf.stage_predictions(s3, "b", since=PRED_FROM, log=QUIET)
+    assert first["new"] == 5 and len(s3.staged) == 6                               # 5 files and the manifest
+    puts = len([c for c in s3.calls if c[0] == "put"])
+    again = bf.stage_predictions(s3, "b", since=PRED_FROM, log=QUIET)
+    assert again == {**again, "new": 0, "already": 5}
+    assert len([c for c in s3.calls if c[0] == "put"]) == puts                    # nothing written the second time
+    # the pipeline role cannot list versions: the workflow's fetch reads the staged copy instead
+    role = FakeS3(versions[0], deny={"list", "get"}, staged=s3.staged)
+    got = bf.fetch_predictions(role, "b", tmp_path / "p", since=PRED_FROM, log=QUIET)
+    assert got["status"] == "ok" and got["source"] == "staged_copy" and len(got["versions"]) == 5
 
 
 def test_no_versions_since_the_date_is_none_found(versions, tmp_path):
@@ -486,6 +514,41 @@ def test_the_scheduled_stage_never_reads_backfill_runs(done):
     with duckdb.connect(str(db), read_only=True) as con:
         assert [r["rescreen_run_id"] for r in cph.recent_runs(con)] == ["run_2026-11-26T000000Z"]
         assert cph.covered_until(con) == HISTORY_START                    # the backfill never moves the coverage
+
+
+def test_objects_that_came_down_since_are_rescreened_until_their_descent(world, done, tmp_path):
+    """An object missing from today's records (it came down) is still screened from the store's sets, with its
+    catalogue facts from the satellite mart, and its passes are kept only before its descent date."""
+    rows = [r for r in _table(done[0], "close_pass_rescreen") if r["found_by"] == "screen"
+            and r["window_end"] == datetime(2026, 11, 24)]
+    gone = rows[len(rows) // 2]["satcat_id_low"]
+    with_gone = sorted(scp.parse_utc(r["moment_utc"]) for r in rows if gone in (r["satcat_id_low"], r["satcat_id_high"]))
+    descent = with_gone[0] + timedelta(seconds=30) if len(with_gone) > 1 else with_gone[0] + timedelta(seconds=1)
+    db = _copy(world, tmp_path)
+    by = {r["satcat_id"]: r for r in world["records"]}
+    with duckdb.connect(str(db)) as con:
+        con.execute("create schema marts")
+        con.execute("create table marts.fct__satellite_master as select * from (values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)) "
+                    "as t(" + ", ".join(cph.CATALOGUE_FIELDS) + ")", [by[gone].get(k) for k in cph.CATALOGUE_FIELDS])
+        con.execute("create table marts.fct__satellite_reentry (satcat_id integer, descent_date timestamp, "
+                    "descent_date_end timestamp)")
+        con.execute("insert into marts.fct__satellite_reentry values (?, ?, null)", [gone, descent.replace(tzinfo=None)])
+    stage = _run(world, db, records_fn=lambda: [r for r in world["records"] if r["satcat_id"] != gone],
+                 hi=utc(2026, 11, 24))
+    assert stage["status"] == "ok" and stage["objects_not_in_todays_records"] == 1
+    got = [r for r in _table(db, "close_pass_rescreen") if r["found_by"] == "screen"
+           and gone in (r["satcat_id_low"], r["satcat_id_high"])]
+    assert sorted(scp.parse_utc(r["moment_utc"]) for r in got) == [t for t in with_gone if t < descent]
+    assert got and all(o["object_type"] == by[gone]["object_type"] for r in got for o in (r["a"], r["b"])
+                       if o["satcat_id"] == gone)
+
+
+def test_without_a_descent_date_passes_stop_a_day_after_the_newest_set():
+    cutoff = {7: utc(2026, 11, 23, 12)}
+    passes = [{"closest_utc": f"2026-11-23T{h:02d}:00:00.000Z", "a": {"satcat_id": 7}, "b": {"satcat_id": 8}}
+              for h in (11, 12, 13)]
+    kept, _ = bf.until_descent(lambda *a, **k: (passes, 2), cutoff)([], utc(2026, 11, 23), 24)
+    assert [p["closest_utc"][11:13] for p in kept] == ["11"]
 
 
 # ---- day files -------------------------------------------------------------------------------------------------------
