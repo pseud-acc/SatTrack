@@ -193,14 +193,12 @@ def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, bas
     expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries")
     expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
     expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    quiet(page)
     page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle").first).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries in numbers")
     expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
     expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    quiet(page)
     page.locator(".x-crumbs a").first.click()
     expect(page).to_have_url(re.compile(r"/events$"), timeout=TIMEOUT)
     expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
-    assert [e for e in page.errors if not e.startswith("request failed: ")] == []
+    assert page.errors == []   # requests cut short by the navigations are skipped by conftest.watch_requests
