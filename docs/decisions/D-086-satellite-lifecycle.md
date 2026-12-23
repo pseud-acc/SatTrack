@@ -523,6 +523,54 @@ reading of it; confirmed by the owner on 20 Dec 2026, "Accept all"):
 9. *App dataset* (decision 4) is not in this build: it belongs with the fleet growth view and needs the phone parse
    test first. The mart is ready for it.
 
+## As built: the app dataset (23 Dec 2026)
+Decision 4's per-object file, built on branch `feature/lifecycle-export` after the owner's "yes, start the lifecycle
+data export" (23 Dec 2026); the pages that read it (the Data section's "Full history", the Fleets section's current
+operators) come later. Named `satellite_lifecycle`, shown as "Full history" ("everything catalogued since 1957", the
+owner's data workbench picks of 23 Dec 2026).
+
+**What was built.** The analysis `app__satellite_lifecycle` (one record per row of `fct__satellite_lifecycle`: every
+column but the audit fields, the mart's names and order, dates as text: launch dates to the day, the others to the
+second); the contract `app/contracts/satellite_lifecycle.schema.json` (schema 1, key `jcat`); an optional dataset in
+`scripts/export_app_csvs.py` with a new check, `rows_of`, that the record count equals the mart's row count; GCAT's
+citation and CelesTrak's credit, no caution (no Space-Track field). The column definitions are the mart's existing doc
+blocks (no new column). The publish step (`infra/state/sattrack_state.py`) needed no change: it publishes every file
+the export's manifest lists.
+
+**Measured** on the 21 Dec 2026 local build of the warehouse (GCAT files of 27 Nov 2026; nothing fetched, the
+pipeline not run): 71,886 records, 60 fields; 139 MB of JSON, 4.13 MB gzip, **1.64 MB Brotli** (under the 3 MB
+revisit trigger). Export time on the laptop: 51 s to query, validate every record and serialise, 67 s for Brotli
+(quality 11, window 24, as every dataset; quality 9 would take 4 s for 1.81 MB), 3 s for gzip: about 2 minutes more
+per run. The draft measured on 10 Dec (21 fields, 42 MB of JSON) left out the date ranges, separation date, both
+owners' codes and names, status wording and the programme display name; the field names repeating in every record are
+most of the size.
+
+**The app serves it and never parses it.** Parsing the file in Python peaks at about 400 MB (tracemalloc: 409 MB
+peak, 254 MB held), against 512 MB for the dyno's two workers, and the reload check (D-069) used to parse every
+dataset whole. So `app/core/data_reload.py` lists it in `SERVED_ONLY`: its check streams the gzip copy, reads and
+checks the envelope's fields before `records` against the contract, and counts the records by `{"jcat":` (only a
+record can hold it: a quote inside a JSON string is escaped), so `jcat` must stay the first field. Measured: 0.35 s,
+14 MB peak. The app keeps the two compressed copies, as for every dataset: at start-up on the 22 Dec live files the
+Python heap held 140 MB against 135 MB without the file (peak 331 against 326 MB), so about 5 MB per worker and
+11 MB per dyno. `/data/satellite_lifecycle.json` serves it like any dataset; the uncompressed copy (a client that
+accepts neither Brotli nor gzip) is now decompressed as it is sent, a chunk at a time, for every dataset. A reload that
+drops the file is refused (D-069's rule), so the address never disappears once published.
+
+**Owner and operator fields, for the pages that follow.**
+- *Current operator* is `current_operator_group_name`: D-061's operator-group rule applied to the first organisation
+  of GCAT's currentcat `Owner` ("the organization which currently owns the object if it is still in space, otherwise
+  the organization which owned the object at the time of reentry", curcols.html); its code is `current_owner_code`.
+  `operator_group_name` is the owner at launch (satcat `Owner`). They differ for 775 objects on the 27 Nov files.
+- *Owner field of "Full history".* The mart carries no Space-Track field, so objects that came down have no
+  Space-Track country code (the pipeline loads only Space-Track's GP feed of objects in orbit). The owner fields are
+  GCAT's: `owner_state_name` (at launch, satcat `State`) and `current_owner_state_name` (now, currentcat `State`), each
+  with `flag_*_is_org` for international bodies. They must be labelled apart from the tracker's `owner_country`
+  (Space-Track's code with GCAT for CIS and TBD).
+
+**Not built here** (each its own change): the pages; the "cite as" line and dated copies (a later PR with its own
+record); the phone parse test of decision 4, which this file's size (139 MB of JSON) makes unlikely to pass on a phone:
+a page that needs counts should get them from the pipeline or the server, not by parsing this file in the browser.
+
 ## Related
 D-002, D-009 to D-011, D-026, D-047, D-060, D-061, D-064, D-075, D-084; roadmap 7.3, 7.5b; the planned fleet growth
 Explore tab.

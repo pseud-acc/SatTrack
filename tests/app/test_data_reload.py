@@ -452,6 +452,118 @@ def layout_text(client):
     return json.dumps(client.get("/_dash-layout").get_json(), ensure_ascii=False)
 
 
+# ---- datasets the app serves but never parses (SERVED_ONLY: satellite_lifecycle, "Full history") ----------------
+
+LIFECYCLE_SAMPLE = APP_DATA_DIR / "satellite_lifecycle.json.gz"
+
+
+def lifecycle_doc(records, **override):
+    return envelope("satellite_lifecycle", records, **{
+        "attribution": ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                        "Constellation groups: CelesTrak (Dr T.S. Kelso)"], **override})
+
+
+def lifecycle_records(n):
+    """n records shaped like the dataset's (jcat first); values vary so the gzip stream is not trivially small."""
+    return [{"jcat": f"S{i:05d}", "satcat_id": i, "gcat_name": f"Object {i * 7919 % 100003}", "mass_kg": i * 0.37,
+             "current_status": "In Earth orbit" if i % 3 else "Reentered Earth atmosphere \u00e9"}
+            for i in range(1, n + 1)]
+
+
+def gz(doc, **dumps):
+    return gzip.compress(json.dumps(doc, **dumps).encode("utf-8"), mtime=0)
+
+
+def test_the_served_only_datasets_list_their_key_first():
+    """The streamed check counts records by `{"<key>":`, so the key must be each record's first field."""
+    assert data_reload.SERVED_ONLY == {"satellite_lifecycle"}
+    for name in data_reload.SERVED_ONLY:
+        contract = json.loads((CONTRACTS / f"{name}.schema.json").read_text(encoding="utf-8"))
+        assert contract["$defs"]["record"]["required"][0] == contract["properties"]["key"]["const"]
+
+
+@pytest.mark.parametrize("dumps", [{"separators": (",", ":")}, {"separators": (",", ":"), "ensure_ascii": False},
+                                   {"separators": (", ", ": ")}])
+def test_the_streamed_envelope_matches_a_full_parse(dumps, monkeypatch):
+    """Compact as the pipeline writes it, with non-ASCII kept or escaped, or with spaces after the separators (the
+    header's layout is free): the streamed header is the envelope without its records and the count is the number of
+    records, with chunks small enough that the header and the markers fall across chunk boundaries."""
+    monkeypatch.setattr(data_reload, "STREAM_CHUNK", 7)
+    doc = lifecycle_doc(lifecycle_records(40))
+    header, count = data_reload.stream_envelope(gz(doc, **dumps))
+    assert header == {**doc, "records": []} and count == 40
+
+
+def test_records_written_with_another_layout_are_refused_not_miscounted():
+    """Each record must open with `{"jcat":` (no line break or space after the brace), as the pipeline writes it; an
+    indented file counts no record, so the count check refuses it rather than letting it through unchecked."""
+    body = gz(lifecycle_doc(lifecycle_records(3)), indent=2)
+    assert data_reload.dataset_problems({"satellite_lifecycle": {"gzip": {"body": body, "sha256": "x"}}}) == [
+        "satellite_lifecycle: count 3 but 0 records"]
+
+
+def test_the_committed_sample_passes_the_streamed_check():
+    body = LIFECYCLE_SAMPLE.read_bytes()
+    full = json.loads(gzip.decompress(body))     # independent: the whole document
+    header, count = data_reload.stream_envelope(body)
+    assert count == len(full["records"]) == full["count"] and header == {**full, "records": []}
+    assert data_reload.dataset_problems({"satellite_lifecycle": state._dataset_entry(
+        "satellite_lifecycle", {"gzip": body})}) == []
+
+
+@pytest.mark.parametrize("body, why", [
+    (gz(lifecycle_doc(lifecycle_records(3), count=4)), "satellite_lifecycle: count 4 but 3 records"),
+    (gz(lifecycle_doc(lifecycle_records(3), schema=2)), "satellite_lifecycle: envelope breaks its contract at schema"),
+    (gz(lifecycle_doc(lifecycle_records(3)))[:-12], "satellite_lifecycle: unreadable"),          # truncated
+    (gz(lifecycle_doc(lifecycle_records(3))) + b"junk", "satellite_lifecycle: unreadable"),      # trailing data
+    (gzip.compress(b'{"records":[],"dataset":"satellite_lifecycle"}'), "satellite_lifecycle: unreadable"),   # not last
+    (b"not gzip", "satellite_lifecycle: unreadable"),
+])
+def test_a_broken_served_only_dataset_is_refused(body, why):
+    problems = data_reload.dataset_problems({"satellite_lifecycle": {"gzip": {"body": body, "sha256": "x"}}})
+    assert len(problems) == 1 and problems[0].startswith(why)
+
+
+def test_a_header_that_never_reaches_the_records_is_refused(monkeypatch):
+    monkeypatch.setattr(data_reload, "HEADER_LIMIT", 1000)
+    monkeypatch.setattr(data_reload, "STREAM_CHUNK", 100)
+    doc = lifecycle_doc([], attribution=[hashlib.sha256(str(i).encode()).hexdigest() for i in range(200)])
+    with pytest.raises(ValueError, match="header too long"):
+        data_reload.stream_envelope(gz(doc))
+
+
+def test_the_streamed_check_never_holds_the_document():
+    """The point of SERVED_ONLY: the full Full history file is about 140 MB of JSON and about 400 MB at its peak to
+    parse (D-086 as built). Here a 20 MB document: the streamed check's peak stays a small fraction of the JSON, where
+    a full parse needs several times it."""
+    import tracemalloc
+    doc = lifecycle_doc(lifecycle_records(160_000))
+    raw = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    body = gzip.compress(raw, mtime=0)
+    del doc
+    tracemalloc.start()
+    try:
+        header, count = data_reload.stream_envelope(body)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert count == 160_000 and header["count"] == 160_000
+    assert len(raw) > 15_000_000 and peak < len(raw) / 5
+
+
+def test_a_reload_that_drops_the_full_history_is_refused(shared, capsys):
+    """Once published, satellite_lifecycle is never dropped by a reload: links to /data/satellite_lifecycle.json and
+    citations rely on it."""
+    with_history = {"objects": held(OBJECTS_OK), "satellite_lifecycle": held(lifecycle_doc(lifecycle_records(2)))}
+    source = FakeSource({"a": with_history, "b": GOOD})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    source.now = "b"
+    assert reloader.check_now() == "refused"
+    assert "satellite_lifecycle: served now but missing from the new data" in capsys.readouterr().out
+    assert "satellite_lifecycle" in holder.snapshot["data"]["datasets"]
+
+
 def copy_sample_before_reentries(folder):
     """The sample as an export from before the re-entry datasets (D-064): the tests below publish reentry_summary as
     the new dataset. (The sample itself has held the re-entry datasets since D-075.)"""

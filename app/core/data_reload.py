@@ -28,8 +28,10 @@ key or the bucket.
 State shared by the workers of one dyno lives in a small folder (SATTRACK_RELOAD_STATE_DIR, default: the system temp
 folder): the reload slot (one worker at a time), refused pointers, and the last good pointer.
 """
+import codecs
 import gc
 import gzip
+import itertools
 import hashlib
 import json
 import os
@@ -38,6 +40,7 @@ import sys
 import tempfile
 import threading
 import time
+import zlib
 from pathlib import Path
 from typing import NamedTuple
 
@@ -50,6 +53,17 @@ CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 REQUIRED_FILES = ("satcat_tle.csv", "last_data_update.csv", "objects.json.gz")
 BUILT_BY_APP = {"search", "home_globe"}   # datasets the app derives itself (app/core/search_index.py,
 #                                          home_globe_data.py): no published contract
+# Datasets the app only serves as files (/data/<name>.json, app/core/data_files.py) and never parses (D-086 as built,
+# 23 Dec 2026): satellite_lifecycle, "Full history", is about 140 MB of JSON, which takes about 400 MB at its peak to
+# parse in Python, against 512 MB for the dyno's two workers. Their check streams the gzip copy instead: the envelope's
+# fields before `records` are read and checked against the contract, and the records are counted by the start of each
+# one, `{"<key>":`, which only a record can hold (a quote inside a JSON string is always escaped), so the key must be
+# each record's first field (the contract lists it first; tests/app/test_data_reload.py checks), right after the brace
+# as the pipeline writes every dataset (an indented file counts none, so it is refused). The pipeline validated
+# every record before publishing, and the pointer pins the file's SHA-256.
+SERVED_ONLY = {"satellite_lifecycle"}
+STREAM_CHUNK = 1 << 16       # compressed bytes per step of a streamed check
+HEADER_LIMIT = 1 << 20       # an envelope whose fields before `records` run past this is refused
 
 
 def log(message):
@@ -182,11 +196,118 @@ def _envelope_validator(name):
     return jsonschema.Draft202012Validator(contract)
 
 
+class _Stream:
+    """A gzip body decompressed a chunk at a time: never more than a chunk of output in memory beyond what the
+    caller keeps."""
+
+    def __init__(self, body):
+        self.body = memoryview(body)
+        self.offset = 0
+        self.inflate = zlib.decompressobj(16 + zlib.MAX_WBITS)   # gzip framing: the trailer's CRC and size are checked
+
+    def chunks(self):
+        while self.offset < len(self.body):
+            piece = self.body[self.offset:self.offset + STREAM_CHUNK]
+            self.offset += STREAM_CHUNK
+            out = self.inflate.decompress(piece)
+            if out:
+                yield out
+        tail = self.inflate.flush()
+        if tail:
+            yield tail
+        if not self.inflate.eof or self.inflate.unused_data:
+            raise ValueError("gzip stream truncated or followed by other data")
+
+
+def stream_envelope(body):
+    """(the envelope's fields before `records`, with `records` empty; the number of records counted by their first
+    field) from a dataset's gzip copy, read as a stream. Raises ValueError when the stream is not one gzip member, the
+    document is not an object whose last field is `records`, or the header runs past HEADER_LIMIT."""
+    decoder = json.JSONDecoder()
+    utf8 = codecs.getincrementaldecoder("utf-8")()
+    chunks = _Stream(body).chunks()
+    raw, text, pos = bytearray(), "", 0
+
+    def more():
+        nonlocal text
+        if len(raw) > HEADER_LIMIT:   # more than this read and the fields before `records` still not done
+            raise ValueError("envelope header too long")
+        try:
+            piece = next(chunks)
+        except StopIteration:
+            return False
+        raw.extend(piece)
+        text += utf8.decode(piece)
+        return True
+
+    def skip_space():
+        nonlocal pos
+        while True:
+            while pos < len(text) and text[pos] in " \t\r\n":
+                pos += 1
+            if pos < len(text) or not more():
+                return
+
+    def expect(char):
+        nonlocal pos
+        skip_space()
+        if pos >= len(text) or text[pos] != char:
+            raise ValueError(f"expected {char!r} in the envelope")
+        pos += 1
+
+    def value():
+        """The JSON value at pos; one that ends the text read so far may be cut short (a number), so read on."""
+        nonlocal pos
+        skip_space()
+        while True:
+            try:
+                parsed, end = decoder.raw_decode(text, pos)
+                if end < len(text):
+                    pos = end
+                    return parsed
+            except json.JSONDecodeError:
+                pass
+            if not more():
+                parsed, pos = decoder.raw_decode(text, pos)   # raises if the document ends inside the value
+                return parsed
+
+    header = {}
+    expect("{")
+    while True:
+        key = value()
+        if not isinstance(key, str):
+            raise ValueError("envelope field name is not a string")
+        expect(":")
+        if key == "records":
+            expect("[")
+            break
+        header[key] = value()
+        expect(",")
+    header["records"] = []
+    # count the records in the bytes after `[`, carrying a marker's length across chunk boundaries
+    start = len(text[:pos].encode("utf-8"))
+    marker = b'{"' + str(header.get("key")).encode("utf-8") + b'":'
+    rest = bytes(raw[start:])
+    del raw, text
+    count, carry, last = 0, b"", rest[-16:]
+    for piece in itertools.chain([rest], chunks):
+        window = carry + piece
+        count += window.count(marker)
+        carry = window[-(len(marker) - 1):] if len(window) >= len(marker) else window
+        if piece:
+            last = (last + piece)[-16:]
+        del window
+    if not b"".join(last.split()).endswith(b"]}"):
+        raise ValueError("document does not end with the records")
+    return header, count
+
+
 def dataset_problems(datasets):
     """Problems with the browser datasets as the app holds them ({name: {encoding: {"body", "sha256"}}}): each must
     have a contract (app/contracts/<name>.schema.json), a gzip copy that parses, an envelope that matches the contract
     (dataset name, schema number, key, attribution, ...) and a count equal to its records. One dataset is parsed at
-    a time and dropped again, so the check never holds more than the largest one."""
+    a time and dropped again, so the check never holds more than the largest one; a SERVED_ONLY dataset is read as a
+    stream and never held whole (stream_envelope)."""
     problems = []
     for name in sorted(set(datasets) - BUILT_BY_APP):
         validator = _envelope_validator(name)
@@ -197,18 +318,21 @@ def dataset_problems(datasets):
             problems.append(f"{name}: no gzip copy")
             continue
         try:
-            doc = json.loads(gzip.decompress(datasets[name]["gzip"]["body"]))
+            if name in SERVED_ONLY:
+                doc, found = stream_envelope(datasets[name]["gzip"]["body"])
+            else:
+                doc = json.loads(gzip.decompress(datasets[name]["gzip"]["body"]))
+                found = len(doc["records"]) if isinstance(doc, dict) and isinstance(doc.get("records"), list) else None
         except Exception as exc:   # noqa: BLE001 - reported by type
             problems.append(f"{name}: unreadable ({type(exc).__name__})")
             continue
-        records = doc.get("records") if isinstance(doc, dict) else None
         errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
         if errors:
             where = "/".join(str(p) for p in errors[0].absolute_path) or "envelope"
             problems.append(f"{name}: envelope breaks its contract at {where}")
-        elif doc.get("count") != len(records):
-            problems.append(f"{name}: count {doc.get('count')} but {len(records)} records")
-        del doc, records
+        elif doc.get("count") != found:
+            problems.append(f"{name}: count {doc.get('count')} but {found} records")
+        del doc
     return problems
 
 

@@ -16,7 +16,8 @@ checked, and the file is written pre-compressed twice: <dataset>.json.br (Brotli
 Only when every file passes are the temp files renamed over the published ones (os.replace), followed by
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
-A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary and history_yearly) never stops the files the tracker needs: when its
+A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary, history_yearly
+and satellite_lifecycle) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
@@ -27,7 +28,8 @@ and SHA-256.
 
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
-reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
+reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz},
+satellite_lifecycle.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
 wmm.json.{br,gz}, close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), manifest.json.
 
@@ -84,7 +86,8 @@ GCAT_ATTRIBUTION = ["Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY
 #   min_records: a sanity floor like MIN_SATELLITE_ROWS;
 #   attribution, caution: the header's citation and caution (default: ATTRIBUTION and CAUTION);
 #   run: whose run id the header carries, "tracking" (default) or "details" (the enrichment unit's);
-#   optional: a feature dataset that is left out, not fatal, when its marts are missing or its checks fail.
+#   optional: a feature dataset that is left out, not fatal, when its marts are missing or its checks fail;
+#   rows_of: a mart the dataset has one record per row of: the record count must equal its row count.
 # Re-entry forecasts (D-064, D-076): Space-Track's TIP messages. Its own caution about the location fields, verbatim
 # (https://www.space-track.org/documentation).
 TIP_ATTRIBUTION = ["Re-entry forecasts: USSPACECOM via Space-Track.org (TIP messages)"]
@@ -146,6 +149,14 @@ DATASETS = {
     "history_yearly": {"schema": 1, "key": ["measure", "breakdown", "group_name", "object_kind", "year"],
                        "min_records": 200, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
                        "optional": True},
+    # Full history, "everything catalogued since 1957" (D-086 decision 4): one record per object of GCAT's standard
+    # catalogue, every column of the lifecycle mart but its audit fields, keyed by jcat, one record per mart row (checked
+    # against the mart's row count). From the enrichment unit; optional. About 72,000 records (71,886 on GCAT's 27 Nov
+    # 2026 files): fewer than 50,000 means a break. Large (about 136 MB of JSON, 1.6 MB Brotli): the app serves the file
+    # and never parses it (app/core/data_reload.py, SERVED_ONLY).
+    "satellite_lifecycle": {"schema": 1, "key": "jcat", "min_records": 50_000, "attribution": HISTORY_ATTRIBUTION,
+                            "caution": None, "run": "details", "optional": True,
+                            "rows_of": "fct__satellite_lifecycle"},
 }
 
 
@@ -339,12 +350,17 @@ def build_close_passes(con, generated_at: str) -> tuple[bytes, int, int]:
 def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: str) -> tuple[bytes, int]:
     """Run a dataset analysis and return (the envelope as UTF-8 JSON, record count) after checking it against the
     contract: every record valid under app/contracts/<name>.schema.json, the key (one field, or several taken
-    together) unique and sorted, the count above the dataset's floor. Raises ExportError with the first few
-    problems."""
+    together) unique and sorted, the count above the dataset's floor, and (rows_of) one record per row of its mart.
+    Raises ExportError with the first few problems."""
     spec = DATASETS[name]
     cur = con.execute(sql)
     cols = [d[0] for d in cur.description]
     records = [dict(zip(cols, row)) for row in cur.fetchall()]
+    if spec.get("rows_of"):
+        mart = resolve_refs(con, "{{ ref('" + spec["rows_of"] + "') }}")
+        (mart_rows,) = con.execute(f"select count(*) from {mart}").fetchone()
+        if mart_rows != len(records):
+            raise ExportError(f"{name}: {len(records)} records but {spec['rows_of']} has {mart_rows} rows")
     envelope = {
         "dataset": name,
         "schema": spec["schema"],

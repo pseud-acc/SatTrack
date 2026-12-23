@@ -55,6 +55,19 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.22.0] - 2026-12-23
+
+A new public data file: "Full history", everything catalogued since 1957.
+
+### Added
+
+- `/data/satellite_lifecycle.json`: one record for every object in the satellite catalogue since Sputnik 1 in 1957,
+  about 72,000 of them, including the roughly 36,000 that have come down. Each record gives when the object was
+  launched, when it stopped working and transmitting, when and how its time in orbit ended (still in orbit, lost,
+  came down to Earth, or another end such as hitting the Moon), its owner at launch and its owner now, its mass, its
+  programme and its orbit. The data is GCAT's (J. McDowell, planet4589.org), CC BY 4.0, with constellation and system
+  names from CelesTrak. It is a download (1.6 MB compressed); the pages that use it come later.
+
 ## [2.21.1] - 2026-12-23
 
 Pages load faster on a return visit, and Google Analytics no longer competes with the page while it loads.

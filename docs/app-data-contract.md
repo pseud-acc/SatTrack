@@ -30,7 +30,7 @@ to the same envelope.
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Radio frequencies (SatNOGS DB, CC BY-SA, so its own file) | One object or whole file | With plan 7 |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
-| `catalogue_history` | Feature | Every object ever catalogued, decayed ones included | Whole file | With the replay / statistics |
+| `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded; the app serves it and never parses it | **Published** (D-086 decision 4); the Data and Fleets pages that use it follow |
 | `launch_sites`, `organisations` | Feature | Reference lists | Whole file | With plan 5.2 |
 | `events` | Feature | Launched this week, newly catalogued, re-entered | Whole file | With event pages |
 
@@ -387,6 +387,39 @@ launch-log launches to orbit (category `O`) once per `launch_tag`.
 | `object_kind` | string | no | `payload`, `payload_working`, `payload_inactive` (in orbit at a year end only), `rocket_stage`, `component`, `debris`; `orbital_launch` for launches |
 | `year` | integer | no | Calendar year, 1957 to the latest entry year |
 | `object_count` | integer | no | Objects counted (launches for `orbital_launches`); at least 1 |
+
+## `satellite_lifecycle` (published, D-086): "Full history"
+
+Everything catalogued since 1957: one record per object of GCAT's standard catalogue (the objects of the US SATCAT),
+in orbit or not, from the lifecycle mart `fct__satellite_lifecycle`, one record per mart row (the export checks the
+count against the mart's row count). Key `jcat` (GCAT has not numbered a few hundred objects: `satcat_id` null),
+schema 1, optional (rules above). Query: `analyses/app_export/app__satellite_lifecycle.sql`; contract:
+`app/contracts/satellite_lifecycle.schema.json`. `run_id` is the enrichment unit's run. Attribution as `history_summary`
+without its Space-Track line: GCAT's citation and CelesTrak's credit for the programme display names and satellite
+systems; `caution` is `null` (no Space-Track field).
+
+**Fields.** Every column of the mart but its audit fields, under the mart's names and in its order (their definitions
+are the dbt docs blocks the analysis's YAML names): identity, GCAT's launch, separation, end of operations, end of
+transmissions and descent dates, each with its range (`_start`, `_end`), GCAT's precision and the monthly band
+(D-086 decision 2), `orbit_end_kind` and `flag_earth_orbit` (decisions 9 and 11), status, owner, mass, programme
+(with its CelesTrak display name, decisions 1 and 10), satellite system, ownership classes and orbit category.
+Dates are text: launch dates to the day (`YYYY-MM-DD`; GCAT's launch dates carry no time), every other date to the
+second (`YYYY-MM-DDTHH:MM:SS`); the precision says how much of it GCAT knows.
+
+**Owners.** Two owners per record, both GCAT's, never Space-Track's country code (the mart carries no Space-Track
+field, so objects that came down have none): the owner at launch (`owner_code`, `operator_name`,
+`operator_group_name`, `owner_state_code`, `owner_state_name`; GCAT satcat `Owner` and `State`) and the current owner,
+or the owner when it came down (`current_owner_code`, `current_operator_group_name`, `current_owner_state_code`,
+`current_owner_state_name`; GCAT currentcat `Owner` and `State`). The tracker's `owner_country` (`objects`) is
+Space-Track's country code with two GCAT rules: pages label the two differently.
+
+**Size and delivery.** 71,886 records on the 27 Nov 2026 GCAT files: about 139 MB of JSON, 4.1 MB gzip, 1.6 MB
+Brotli. The app keeps the two compressed copies (5.8 MB per worker) and serves them at
+`/data/satellite_lifecycle.json`; it never parses the file, which would take about 400 MB at its peak in Python against
+512 MB for the dyno's two workers. Its reload check (`app/core/data_reload.py`, `SERVED_ONLY`) reads the gzip copy as a
+stream: the envelope's fields before `records` against the contract, and the records counted by `{"jcat":`, so `jcat`
+stays each record's first field. A page that needs counts from it should not parse it in a phone's browser either
+(D-086's revisit trigger on the phone parse test).
 
 ## The reference datasets: `zones`, `places`, `wmm` (published, plan 7.1, D-082 amended 8 Dec 2026)
 

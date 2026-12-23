@@ -12,10 +12,12 @@ from the same run (app/core/state.py).
   sent "public, max-age=31536000, immutable" instead: that URL's content never changes (a new run gives a new
   version), so a return visit uses the browser's copy without asking. Any other ?v= gets the current data, no-cache.
 - Vary: Accept-Encoding, because the body depends on it.
+- Uncompressed (identity) is decompressed from the gzip copy as it is sent, a chunk at a time, so even the largest
+  dataset (satellite_lifecycle, about 140 MB of JSON) never sits whole in a worker's memory.
 gunicorn runs threaded workers (Procfile): the file is larger than Heroku's 1 MB router buffer, so a slow download
 occupies one thread, not a whole worker.
 """
-import gzip
+import zlib
 
 from flask import Response, abort, request
 from werkzeug.http import parse_etags
@@ -66,6 +68,20 @@ def choose_encoding(accept_encoding, available):
 
 
 IMMUTABLE = "public, max-age=31536000, immutable"
+INFLATE_CHUNK = 1 << 16   # compressed bytes per step when sending a dataset uncompressed
+
+
+def _inflate(body):
+    """The gzip bytes `body`, decompressed a chunk at a time (a generator, for a streamed response)."""
+    inflate = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    view = memoryview(body)
+    for offset in range(0, len(view), INFLATE_CHUNK):
+        out = inflate.decompress(view[offset:offset + INFLATE_CHUNK])
+        if out:
+            yield out
+    tail = inflate.flush()
+    if tail:
+        yield tail
 
 
 def dataset_response(name, accept_encoding, if_none_match, version=None):
@@ -87,8 +103,8 @@ def dataset_response(name, accept_encoding, if_none_match, version=None):
     headers = {"ETag": f'"{etag}"', "Cache-Control": cache, "Vary": "Accept-Encoding"}
     if if_none_match and parse_etags(if_none_match).contains_weak(etag):
         return Response(status=304, headers=headers)   # before any decompression: a 304 costs nothing
-    # identity: decompress the gzip copy for this request only (rare; browsers accept br or gzip)
-    body = gzip.decompress(source["body"]) if enc == "identity" else source["body"]
+    # identity: decompress the gzip copy for this request only, as it is sent (rare; browsers accept br or gzip)
+    body = _inflate(source["body"]) if enc == "identity" else source["body"]
     if enc != "identity":
         headers["Content-Encoding"] = enc   # also tells flask-compress to leave the body alone
     return Response(body, status=200, mimetype="application/json", headers=headers)
