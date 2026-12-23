@@ -254,10 +254,11 @@ def sample_ids():
     return sorted(int(p.name.split(".")[0]) for p in (APP_DATA_DIR / "history" / "frozen").iterdir() if p.name.split(".")[0].isdigit())
 
 
-@pytest.mark.parametrize("width", [1366, 390, 360])
+@pytest.mark.parametrize("width", [390, 360])
 def test_shells_labels_never_overlap(page, orbit_url, width, objs):
     """At Now, at the slider's start and at every stop, in every span: no label overlaps or is cut off, the scale is
-    even and whole, the satellite's label sits by its dot, and the busy heights' names never move."""
+    even and whole, the satellite's label sits by its dot, and the busy heights' names never move. On a phone the
+    panels stack; at 1366 px (side by side) the same checks run in test_where_it_flies_at_every_stop_on_a_laptop's walk."""
     page.set_viewport_size({"width": width, "height": 900})
     with_iss(page, objs)
     seen = 0
@@ -290,8 +291,6 @@ def test_shells_labels_never_overlap(page, orbit_url, width, objs):
                 seen += 1
     assert seen > 0                                                                # the sample has stops to check
     assert len({v[0] for v in heights.values()}) == 1 and len({v[1] for v in heights.values()}) == 1, sorted(set(heights.values()))
-    if width > 900:                                                                # side by side: the two panels equal
-        assert all(abs(a - b) < 1 for a, b in heights.values()), sorted(set(heights.values()))
     assert not page.errors, page.errors
 
 
@@ -1017,50 +1016,6 @@ def test_the_slider_steps_by_keyboard_and_reads_out_the_day(page, orbit_url, rec
     assert not page.errors, page.errors
 
 
-def test_stop_buttons_step_through_manoeuvres_steady_spells_and_gradual_changes(page, orbit_url, recent, objs):
-    """Owner, 19 Dec 2026: the ‹ › buttons step, in date order, through each manoeuvre, each steady spell and each gradual
-    change in the span, with plain words for each; disabled at the ends; a tick per manoeuvre, a thin bar per steady spell."""
-    now = history_now(recent)
-    checked = 0
-    for sid in sample_ids():
-        open_history(page, orbit_url, sid)
-        for span in ("life", "year"):
-            page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
-            m = slider_model(sample_doc(sid), span, now, height_of(objs.get(sid, {})))
-            sh = page.locator(".x-oc-hsec-shells")
-            prev, nxt, count = sh.locator('.x-oc-slbtn[aria-label="Previous stop"]'), sh.locator('.x-oc-slbtn[aria-label="Next stop"]'), sh.locator(".x-oc-slct")
-            stops = list(m["stops"])
-            expect(sh.locator(".x-oc-slm")).to_have_count(sum(any(k == "man" for k, _ in m["stops"][d]) for d in stops))
-            expect(sh.locator(".x-oc-slh")).to_have_count(len(m["holds"]))
-            if not stops:
-                expect(prev).to_have_count(0)
-                expect(sh.locator(".x-oc-slnone")).to_have_text("Nothing to step through in this span")
-                continue
-            expect(nxt).to_be_disabled()                                             # at Now, nothing after
-            for k, d in reversed(list(enumerate(stops))):
-                if d == m["end"]:
-                    expect(count).to_have_text(f"Stop {k + 1} of {len(stops)}")      # Now is itself a stop
-                    continue
-                prev.click()
-                r1, r2 = page.evaluate(READ)
-                assert r1.startswith(fday(d) + " · ") and r2 == stop_words(m["stops"][d]), (sid, span, d, r1, r2)
-                expect(count).to_have_text(f"Stop {k + 1} of {len(stops)}")
-                checked += 1
-            expect(prev).to_be_disabled()                                            # the first stop: nothing before
-            expect(nxt).to_be_enabled()
-            for k, d in list(enumerate(stops))[1:]:
-                nxt.click()
-                r1, r2 = page.evaluate(READ)
-                assert r1.startswith("Now · " if d == m["end"] else fday(d) + " · ") and r2 == stop_words(m["stops"][d]), (sid, span, d, r1, r2)
-            expect(nxt).to_be_disabled()
-            page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
-            page.keyboard.press("ArrowLeft")
-            if m["end"] - timedelta(days=1) not in m["stops"]:
-                expect(count).to_have_text(f"{len(stops)} stop{'s' if len(stops) != 1 else ''}")
-    assert checked > 0
-    assert not page.errors, page.errors
-
-
 def test_stops_cover_the_span(page, orbit_url, recent, objs):
     """Owner, 19 Dec 2026: clicking through should not cover only a small part of the slider. For every sample satellite
     and span, no two consecutive stops are more than 40% of the span apart, and a long steady spell is a stop: STARLINK-5820
@@ -1090,49 +1045,124 @@ def test_stops_cover_the_span(page, orbit_url, recent, objs):
     assert not page.errors, page.errors
 
 
-def test_where_it_flies_never_shows_an_empty_view(page, orbit_url, recent, objs):
-    """For every sample satellite and span the drawn range covers every height the slider can reach (each day's mean
-    height in the span, the height held at its start and the height now), stays the same as the slider moves, and the
-    satellite's dot stays inside the drawing at the slider's start, its end and every manoeuvre stop."""
+SHELLS_SVG = ".x-oc-hsec-shells .x-oc-shells"
+
+
+def test_where_it_flies_at_every_stop_on_a_laptop(page, orbit_url, recent, objs, subtests):
+    """At 1366 px (the chart and "Where it flies" side by side), one walk through every sample satellite, every span and
+    every stop, each check reported on its own (pytest subtests). Until 23 Dec 2026 four tests walked these same states
+    one after another; each of their checks runs here at every state it ran at before:
+
+    - the shells' labels (test_shells_labels_never_overlap at 1366, owner 18-19 Dec 2026): at Now, at the slider's start
+      and at every stop, no label overlaps or is cut off, the scale is even and whole, the satellite's label sits by its
+      dot, the busy heights' names never move, and both panels keep one height, equal side by side;
+    - the stop buttons (owner, 19 Dec 2026): ‹ › step, in date order, through each manoeuvre, each steady spell and each
+      gradual change in the span, with plain words for each (read once, stepping back from Now; stepping forward again
+      checks the counter and the Now reading), disabled at the ends; a tick per manoeuvre, a thin bar per steady spell.
+      Now in the five-year span too (it was life and year);
+    - never an empty view: the drawn range covers every height the slider can reach, stays the same as the slider moves,
+      and the satellite's dot stays inside the drawing at Now, at the slider's start and at every stop;
+    - the ISS is drawn only when in range (now checked in the five-year span too), and the shipped rule draws it for a
+      space station whatever its own heights.
+
+    The ISS is added to the catalogue (with_iss) for the whole walk, as the labels test always did; production's
+    catalogue has it. The sample has no space station, so no satellite's drawing range depends on it."""
+    page.set_viewport_size({"width": 1366, "height": 900})
+    iss = height_of(with_iss(page, objs)[25544])
     now = history_now(recent)
+    sh = page.locator(".x-oc-hsec-shells")
+    prev, nxt, counter = (sh.locator('.x-oc-slbtn[aria-label="Previous stop"]'), sh.locator('.x-oc-slbtn[aria-label="Next stop"]'),
+                          sh.locator(".x-oc-slct"))
+    slider = sh.locator(".x-oc-slin")
+    heights = {}            # owner, 19 Dec 2026: both panels keep one height, whatever the satellite, span or day
+    iss_seen = {True: 0, False: 0}
+    words_read = 0
     for sid in sample_ids():
         open_history(page, orbit_url, sid)
+        expect(page.locator(".x-oc-flies")).to_contain_text("Flies at")
         for span in ("life", "five", "year"):
             page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
             m = slider_model(sample_doc(sid), span, now, height_of(objs.get(sid, {})))
-            s0 = page.evaluate(SVG_STATE)
-            assert s0["lo"] <= min(m["reach"]) and s0["hi"] >= max(m["reach"]), (sid, span, s0, min(m["reach"]), max(m["reach"]))
-            states = [s0]
-            page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
+            stops, n = list(m["stops"]), len(m["stops"])
+            names = {}      # the busy heights' names as drawn at Now: they stay put (owner, 19 Dec 2026)
+            s0 = page.evaluate(SVG_STATE)   # the drawn range at Now
+
+            def drawing(at):
+                """The labels and the range checks at the slider's current state."""
+                where = (sid, span, at)
+                with subtests.test(msg="shells: labels clear, scale whole, names fixed", sat=sid, span=span, at=at):
+                    assert page.evaluate(LABELS_CLEAR, SHELLS_SVG) == [], where
+                    fixed = check_shells(page, SHELLS_SVG, where)["fixed"]
+                    assert names.setdefault("fixed", fixed) == fixed, where
+                a, b = page.locator(".x-oc-hsec-chart").bounding_box(), page.locator(".x-oc-hsec-shells").bounding_box()
+                heights[where] = (round(a["height"], 1), round(b["height"], 1))
+                with subtests.test(msg="never an empty view", sat=sid, span=span, at=at):
+                    st = page.evaluate(SVG_STATE)
+                    assert st["inside"] and st["lo"] <= st["h"] <= st["hi"], (where, st)
+                    assert (st["lo"], st["hi"]) == (s0["lo"], s0["hi"]), (where, st, s0)
+
+            # ---- at Now
+            with subtests.test(msg="never an empty view: the range covers every height the slider reaches", sat=sid, span=span):
+                assert s0["lo"] <= min(m["reach"]) and s0["hi"] >= max(m["reach"]), (sid, span, s0, min(m["reach"]), max(m["reach"]))
+            drawing("now")
+            inside = s0["lo"] <= iss - 1.5 and iss + 1.5 <= s0["hi"]
+            iss_seen[inside] += 1
+            with subtests.test(msg="the ISS only when in range", sat=sid, span=span):
+                assert sh.locator('.x-oc-ref[data-kind="iss"]').count() == (1 if inside else 0), (sid, span, s0, iss)
+                assert sh.locator('.x-oc-hit[data-t="ISS"]').count() == (1 if inside else 0)
+                assert sh.locator('.x-oc-ref[data-kind="geo"]').count() == 0   # far from every sample satellite
+            with subtests.test(msg="stop buttons at Now", sat=sid, span=span):
+                expect(sh.locator(".x-oc-slm")).to_have_count(sum(any(k == "man" for k, _ in m["stops"][d]) for d in stops))
+                expect(sh.locator(".x-oc-slh")).to_have_count(len(m["holds"]))
+                if not stops:
+                    expect(prev).to_have_count(0)
+                    expect(sh.locator(".x-oc-slnone")).to_have_text("Nothing to step through in this span")
+                else:
+                    expect(nxt).to_be_disabled()                                     # at Now, nothing after
+                    if stops[-1] == m["end"]:
+                        expect(counter).to_have_text(f"Stop {n} of {n}")             # Now is itself a stop
+            if stops:
+                # ---- back from Now to the first stop: each stop's words, its counter, and the drawing
+                for k in reversed(range(n)):
+                    d = stops[k]
+                    if d == m["end"]:
+                        continue
+                    prev.click()
+                    with subtests.test(msg="the stop's words", sat=sid, span=span, at=fday(d)):
+                        r1, r2 = page.evaluate(READ)
+                        assert r1.startswith(fday(d) + " · ") and r2 == stop_words(m["stops"][d]), (sid, span, d, r1, r2)
+                        expect(counter).to_have_text(f"Stop {k + 1} of {n}")
+                    words_read += 1
+                    drawing(fday(d))
+                with subtests.test(msg="stop buttons at the first stop", sat=sid, span=span):
+                    expect(prev).to_be_disabled()                                    # the first stop: nothing before
+                    expect(nxt).to_be_enabled()
+                # ---- forward again to Now: the counter and the reading's day (the words were read on the way back)
+                for k in range(1, n):
+                    d = stops[k]
+                    nxt.click()
+                    with subtests.test(msg="stepping forward", sat=sid, span=span, at=fday(d)):
+                        expect(counter).to_have_text(f"Stop {k + 1} of {n}")
+                        r1 = page.evaluate(READ)[0]
+                        assert r1.startswith("Now · " if d == m["end"] else fday(d) + " · "), (sid, span, d, r1)
+                with subtests.test(msg="stop buttons at the last stop", sat=sid, span=span):
+                    expect(nxt).to_be_disabled()
+                    slider.focus()
+                    page.keyboard.press("ArrowLeft")                                 # off the stops: the counter says how many
+                    if m["end"] - timedelta(days=1) not in m["stops"]:
+                        expect(counter).to_have_text(f"{n} stop{'s' if n != 1 else ''}")
+            # ---- the slider's start
+            slider.focus()
             page.keyboard.press("Home")
-            states.append(page.evaluate(SVG_STATE))
-            nxt = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Next stop"]')
-            while nxt.count() and nxt.is_enabled():
-                nxt.click()
-                states.append(page.evaluate(SVG_STATE))
-            for st in states:
-                assert st["inside"] and st["lo"] <= st["h"] <= st["hi"], (sid, span, st)
-                assert (st["lo"], st["hi"]) == (s0["lo"], s0["hi"]), (sid, span, st, s0)
-    assert not page.errors, page.errors
-
-
-def test_the_iss_is_drawn_only_when_in_range(page, orbit_url, recent, objs):
-    iss = height_of(with_iss(page, objs)[25544])
-    seen = {True: 0, False: 0}
-    for sid in sample_ids():
-        open_history(page, orbit_url, sid)
-        for span in ("life", "year"):
-            page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
-            st = page.evaluate(SVG_STATE)
-            inside = st["lo"] <= iss - 1.5 and iss + 1.5 <= st["hi"]
-            assert page.locator('.x-oc-hsec-shells .x-oc-ref[data-kind="iss"]').count() == (1 if inside else 0), (sid, span, st, iss)
-            assert page.locator('.x-oc-hsec-shells .x-oc-hit[data-t="ISS"]').count() == (1 if inside else 0)
-            for kind in ("geo",):   # far from every sample satellite
-                assert page.locator(f'.x-oc-hsec-shells .x-oc-ref[data-kind="{kind}"]').count() == 0
-            seen[inside] += 1
-    assert seen[True] and seen[False], seen                                       # the sample shows both cases
-    # a space station's drawing takes in the ISS even when its own heights are far from it (the shipped rule)
-    rg = page.evaluate("""() => { const refs = [{ kind: 'iss', v: 418, h0: 416.5, h1: 419.5 }];
-      return [window.sattrackOrbitChanges.shellsRange([300, 310], refs, true), window.sattrackOrbitChanges.shellsRange([300, 310], refs, false)]; }""")
-    assert rg[0]["lo"] <= 300 and rg[0]["hi"] >= 418 and rg[1]["hi"] < 418, rg
+            drawing("start")
+    with subtests.test(msg="the walk saw stops, and the ISS both in and out of range"):
+        assert words_read > 0                                                        # the sample has stops to check
+        assert iss_seen[True] and iss_seen[False], iss_seen                          # the sample shows both cases
+    with subtests.test(msg="both panels keep one height, equal side by side"):
+        assert len({v[0] for v in heights.values()}) == 1 and len({v[1] for v in heights.values()}) == 1, sorted(set(heights.values()))
+        assert all(abs(a - b) < 1 for a, b in heights.values()), sorted(set(heights.values()))
+    with subtests.test(msg="a space station's drawing takes in the ISS (the shipped rule)"):
+        rg = page.evaluate("""() => { const refs = [{ kind: 'iss', v: 418, h0: 416.5, h1: 419.5 }];
+          return [window.sattrackOrbitChanges.shellsRange([300, 310], refs, true), window.sattrackOrbitChanges.shellsRange([300, 310], refs, false)]; }""")
+        assert rg[0]["lo"] <= 300 and rg[0]["hi"] >= 418 and rg[1]["hi"] < 418, rg
     assert not page.errors, page.errors

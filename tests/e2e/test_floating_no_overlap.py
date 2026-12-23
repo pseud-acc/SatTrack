@@ -16,6 +16,10 @@ Speed (14 Dec 2026, owner: cheaper, never by losing coverage): each size is one 
 (Globe, its Filter drawer, the List, the List in full screen, the Flat map, a selection on each, the folded pill), each
 state reported on its own (pytest subtests). The colour key is loaded fresh with one ?colour= per size and switched
 in the page to the other six, as a visitor does. The card's More list is checked in test_selection.py's footer test.
+Since 23 Dec 2026 the same load also runs, at the sizes they share and with the same page options, the phone sheet's
+walk (test_phone_sheet_fits.py, on the Globe right after the first check, the page then given back as it was) and the
+on-screen checks of test_bottom_controls_on_screen.py (1366x768: the Globe and the Flat map, in the page and in full
+screen, each right after that view's first check), so those sizes load the tracker once, not two or three times.
 """
 import pytest
 from playwright.sync_api import expect
@@ -139,10 +143,17 @@ def test_floating_controls_never_overlap(browser, viewer_url, size, zoom, subtes
     Globe and the Flat map (at rest, then a satellite selected) and the List. "Globe, selected" is now reached by
     switching back from the Flat map with the satellite still selected. New then: the Filter drawer open, the List in
     full screen and the folded selection pill on both views."""
+    from tests.e2e.test_bottom_controls_on_screen import ON_FLOATING_LOAD as ON_SCREEN, on_screen_in_page_and_full_screen
+    from tests.e2e.test_phone_sheet_fits import ON_FLOATING_LOAD as SHEET, sheet_walk
+    on_screen = (size, {}) in ON_SCREEN and zoom == 1
     pg = open_tracker(browser, viewer_url, size, zoom)
     touch = min(size) < 600
     with subtests.test(view="Globe", state="at rest"):
         check(pg, (size, zoom, "Globe", "at rest"))
+    if (size, zoom) in SHEET:          # the phone sheet opens inside the visible screen (test_phone_sheet_fits.py)
+        sheet_walk(pg, size, zoom, subtests, restore=True)
+    if on_screen:                      # every control on the screen (test_bottom_controls_on_screen.py)
+        on_screen_in_page_and_full_screen(pg, touch, "Globe", (size, {}), subtests)
     # the floating controls keep apart with the Filter drawer (on phones, the sheet) open too (new, 14 Dec 2026); the
     # drawer itself may cover the rail and the strip by design (a landscape phone's sheet: owner, 13 Dec 2026). Esc
     # closes it, whatever it covers.
@@ -170,6 +181,8 @@ def test_floating_controls_never_overlap(browser, viewer_url, size, zoom, subtes
     with subtests.test(view="Flat map", state="at rest"):
         to_scene(pg, "Flat map", "2d")
         check(pg, (size, zoom, "Flat map", "at rest"))
+    if on_screen:
+        on_screen_in_page_and_full_screen(pg, touch, "Flat map", (size, {}), subtests)
     # a satellite selected: on a phone its card peeks at the bottom; on a laptop it is a card at the side
     with subtests.test(view="Flat map", state="selected"):
         sid = pg.evaluate("window.sattrackViewer.shownIds()")[0]

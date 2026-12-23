@@ -12,7 +12,10 @@ key, the time bar) must lie inside the visible viewport less its safe areas, and
 key. Safe areas are emulated (DevTools' Emulation.setSafeAreaInsetsOverride): none, an Android cut-out and gesture
 bar (top 34, bottom 24) on portrait phones, and a side cut-out on a landscape phone. A browser toolbar is emulated by
 a shorter viewport: that is what the page sees while the toolbar shows (headless Chromium has no toolbar of its own).
-Each size is one load that walks the Globe and the Flat map, in the page and in full screen (pytest subtests).
+Each size is one load that walks the Globe and the Flat map, in the page and in full screen (pytest subtests). The two
+cases with no safe area whose page options match test_floating_no_overlap.py's (1366x768; 390x844 differs: this file
+opens phones at device scale 3, that one at 1) run on that test's load at the same size since 23 Dec 2026
+(ON_FLOATING_LOAD, on_screen_in_page_and_full_screen).
 """
 import pytest
 
@@ -29,8 +32,9 @@ CASES = [
     ((390, 700), {}),          # the browser's toolbar showing (844 px screen, about 144 px of bars)
     ((360, 640), CUTOUT),      # a short phone with its toolbar showing
     ((740, 360), SIDE_CUTOUT),
-    ((1366, 768), {}),         # a laptop
 ]
+# Walked on test_floating_no_overlap.py's load at the same size (the same page options: no safe area, device scale 1)
+ON_FLOATING_LOAD = [((1366, 768), {})]   # a laptop
 
 # The visible viewport and the safe areas, as the page's CSS sees them
 SCREEN = """() => { const p = document.createElement('div');
@@ -82,6 +86,19 @@ def open_with_insets(browser, url, size, insets):
     return pg, touch
 
 
+def on_screen_in_page_and_full_screen(pg, touch, view, where, subtests):
+    """check_on_screen on the view shown, in the page and then in full screen, each reported on its own; back in the
+    page afterwards."""
+    with subtests.test(view=view, state="on screen, in the page"):
+        check_on_screen(pg, (*where, view, "in the page"))
+    with subtests.test(view=view, state="on screen, full screen"):
+        toggle_full_screen(pg, True, touch)
+        try:
+            check_on_screen(pg, (*where, view, "full screen"))
+        finally:   # back to the page whatever the check found, so the next state starts from it
+            toggle_full_screen(pg, False, touch)
+
+
 def case_id(case):
     (w, h), insets = case
     return f"{w}x{h}" + ("-" + "-".join(f"{k}{v}" for k, v in insets.items()) if insets else "")
@@ -96,13 +113,6 @@ def test_bottom_controls_stay_on_screen(browser, viewer_url, size, insets, subte
     for view, mode in (("Globe", "3d"), ("Flat map", "2d")):
         if view == "Flat map":
             to_scene(pg, view, mode)
-        with subtests.test(view=view, state="in the page"):
-            check_on_screen(pg, (size, insets, view, "in the page"))
-        with subtests.test(view=view, state="full screen"):
-            toggle_full_screen(pg, True, touch)
-            try:
-                check_on_screen(pg, (size, insets, view, "full screen"))
-            finally:   # back to the page whatever the check found, so the next state starts from it
-                toggle_full_screen(pg, False, touch)
+        on_screen_in_page_and_full_screen(pg, touch, view, (size, insets), subtests)
     assert pg.errors == [], pg.errors
     pg.close()

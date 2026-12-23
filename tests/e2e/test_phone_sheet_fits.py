@@ -12,13 +12,17 @@ URL bar comes back) and the sheet follows.
 
 Speed (14 Dec 2026): the page and full screen run on one load per size (the page first, then the visible screen is
 given back its height and full screen is tapped), each reported on its own (pytest subtests); each reading waits for
-the sheet to stop moving instead of a fixed 350 ms.
+the sheet to stop moving instead of a fixed 350 ms. Since 23 Dec 2026 the sizes test_floating_no_overlap.py also loads
+(412x915, 390x844, 360x800, 360 with 115% text, 740x360: the same page options) run this walk (sheet_walk) on that
+test's load, right after its first check, and give the page back as it was; only 375x667 loads here.
 """
 import pytest
 
 from tests.e2e.test_viewer import settle, wait_until
 
-SIZES = [((412, 915), 1), ((390, 844), 1), ((375, 667), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
+# The sizes walked on test_floating_no_overlap.py's load (FLOATING_SIZES there), and the one walked only here
+ON_FLOATING_LOAD = [((412, 915), 1), ((390, 844), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
+SIZES = [((375, 667), 1)]
 
 FITS = """(tab) => { const s = document.getElementById('tool-drawer'), r = s.getBoundingClientRect(), vv = window.visualViewport;
   const first = document.getElementById({ filter: 'type-filter', colour: 'colour-by-status', find: 'sat-search' }[tab]);
@@ -36,27 +40,26 @@ def check(pg, tab, where):
     return fit
 
 
-@pytest.mark.parametrize("size,zoom", SIZES, ids=[f"{w}x{h}" + ("-text115" if z != 1 else "") for (w, h), z in SIZES])
-def test_the_phone_sheet_opens_inside_the_visible_screen(browser, viewer_url, size, zoom, subtests):
+def sheet_walk(pg, size, zoom, subtests, restore=False):
+    """The sheet's checks on a phone page already open on the tracker (Globe, nothing selected, no sheet open), in the
+    page and then in full screen, each reported on its own. restore: close the sheet, give the page its full height
+    back and leave full screen afterwards, so the caller's own checks go on from the page as it was."""
     w, h = size
-    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
-    errors = []
-    pg.on("pageerror", lambda e: errors.append(str(e)))
-    if zoom != 1:
-        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
-    pg.goto(viewer_url + "/sat_visualisation", wait_until="domcontentloaded")
-    wait_until(pg, "() => !!(window.sattrackViewer && window.sattrackViewer.ready)")
     # through the device emulation, not the window: headless Chrome refuses to resize a window in full screen
     cdp = pg.context.new_cdp_session(pg)
     inner, vvh = pg.evaluate("[window.innerHeight, window.visualViewport.height]")
+
+    def full_height():
+        """The sheet closed and the visible screen given back its full height (as the page pass started)."""
+        pg.locator("#sheet-done").tap()
+        pg.locator("#tool-drawer").wait_for(state="hidden")
+        cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": True})
+        wait_until(pg, f"() => window.innerHeight === {inner} && window.visualViewport.height === {vvh}")
+
     for full in (False, True):
-        with subtests.test(mode="full-screen" if full else "page"):
+        with subtests.test(sheet="full-screen" if full else "page"):
             if full:
-                # back to the full visible height with the sheet closed (as the page pass started), then full screen
-                pg.locator("#sheet-done").tap()
-                pg.locator("#tool-drawer").wait_for(state="hidden")
-                cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": True})
-                wait_until(pg, f"() => window.innerHeight === {inner} && window.visualViewport.height === {vvh}")
+                full_height()
                 pg.locator("#sattrack-fullscreen").tap()
                 wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
             for tab in ("filter", "colour", "find"):
@@ -78,5 +81,28 @@ def test_the_phone_sheet_opens_inside_the_visible_screen(browser, viewer_url, si
             pg.locator("#drawer-size").tap()
             fit = check(pg, "filter", (size, zoom, full, "more"))
             assert fit["height"] >= min(0.85 * fit["vvh"], fit["vvh"] - 9) - 1, fit
+    if restore:
+        if pg.locator("#tool-drawer").is_visible():
+            full_height()
+        else:   # a check above failed with the sheet closed: the height still goes back
+            cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": True})
+            wait_until(pg, f"() => window.innerHeight === {inner} && window.visualViewport.height === {vvh}")
+        if pg.evaluate("window.sattrackViewer.fullWindow"):
+            pg.locator("#sattrack-fullscreen").tap()
+            wait_until(pg, "() => window.sattrackViewer.fullWindow === false")
+    cdp.detach()
+
+
+@pytest.mark.parametrize("size,zoom", SIZES, ids=[f"{w}x{h}" + ("-text115" if z != 1 else "") for (w, h), z in SIZES])
+def test_the_phone_sheet_opens_inside_the_visible_screen(browser, viewer_url, size, zoom, subtests):
+    w, h = size
+    pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    if zoom != 1:
+        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
+    pg.goto(viewer_url + "/sat_visualisation", wait_until="domcontentloaded")
+    wait_until(pg, "() => !!(window.sattrackViewer && window.sattrackViewer.ready)")
+    sheet_walk(pg, size, zoom, subtests)
     assert errors == [], errors
     pg.close()
