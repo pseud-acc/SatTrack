@@ -393,15 +393,19 @@ def _slice_job(job):
 
 
 def screen_parallel(records, start, hours, workers=DEFAULT_WORKERS, threshold_km=THRESHOLD_KM, step_s=STEP_S,
-                    scope="working", budget_s=None, log=print):
+                    scope="working", budget_s=None, log=print, age_at=None):
     """screen() over `hours` from `start`, cut into `workers` equal slices run in separate processes. Gives the same
-    passes as one screen() over the whole window (element-set ages are judged at the window's start in every slice).
-    Raises TimeoutError past `budget_s` seconds (the workers are stopped)."""
+    passes as one screen() over the whole window (element-set ages are judged at `age_at`, default the window's
+    start, in every slice; the re-screen judges them at its window's end, D-111). Raises TimeoutError past `budget_s`
+    seconds (the workers are stopped)."""
     workers = max(1, int(workers))
+    age_at = age_at or start
     if workers == 1:
-        return screen(records, start, hours, threshold_km=threshold_km, step_s=step_s, scope=scope, log=log)
+        return screen(records, start, hours, threshold_km=threshold_km, step_s=step_s, scope=scope, log=log,
+                      age_at=age_at)
     span = hours / workers
-    jobs = [(records, start + timedelta(hours=span * k), span, threshold_km, step_s, scope, start) for k in range(workers)]
+    jobs = [(records, start + timedelta(hours=span * k), span, threshold_km, step_s, scope, age_at)
+            for k in range(workers)]
     t0 = time.time()
     # spawn, not fork: the same on Windows and Linux, and no copy of the parent's open DuckDB handles. A spawned worker
     # finds _slice_job by importing this module by name (or re-running it as the main script), so its folder must be on
@@ -445,7 +449,88 @@ OBJECT_STRUCT = ("STRUCT(satcat_id INTEGER, object_name VARCHAR, object_type VAR
                  "error_p50_km DOUBLE, error_p95_km DOUBLE)")
 RUN_FIELDS = ("run_id", "screened_at", "window_start", "window_hours", "threshold_km", "step_s",
               "min_relative_speed_km_s", "objects_screened", "scope", "element_source", "pass_count", "workers",
-              "duration_s", "error_table_version")
+              "duration_s", "error_table_version", "element_pull_utc")
+
+# Close-pass history (D-111 section 1): every run's forward passes are also APPENDED, in the same transaction, to
+# screen.close_pass_prediction (one row per pass, the dataset's record plus who predicted it, from which pull and how
+# far ahead), with one row per run in screen.close_pass_prediction_run (its window, so a run that found no passes
+# still counts as having predicted its window). Nothing in them is updated; rows older than RETENTION_DAYS (by the
+# pass's moment, or the run's window start) are deleted in the same transaction.
+RETENTION_DAYS = 92
+PREDICTION_COLUMNS = {"run_id": "VARCHAR", "element_pull_utc": "TIMESTAMP", "pass_key": "VARCHAR", "lead_h": "DOUBLE",
+                      **PASS_COLUMNS}
+PREDICTION_RUN_COLUMNS = {"run_id": "VARCHAR", "window_start": "TIMESTAMP", "window_hours": "DOUBLE",
+                          "element_pull_utc": "TIMESTAMP", "pass_count": "INTEGER", "objects_screened": "INTEGER",
+                          "screen_rules_version": "VARCHAR", "error_table_version": "VARCHAR"}
+
+
+def screen_rules_version(scope=STAGE_SCOPE):
+    """The screen's rules as one string, for the history's method versions (D-111 section 6)."""
+    return (f"s1-threshold_{THRESHOLD_KM:g}km-step_{STEP_S:g}s-min_speed_{MIN_RELATIVE_SPEED:g}km_s-"
+            f"max_set_age_{MAX_SET_AGE_DAYS:g}d-leo_perigee_{LEO_PERIGEE_KM:g}km-scope_{scope}-no_same_constellation")
+
+
+def parse_utc(text):
+    """A record's closest_utc ('2026-12-22T17:03:41.123Z') as an aware datetime."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def pass_key(p):
+    """D-111: the closest moment rounded to the whole second (UTC) + the lower catalogue number + the higher one, e.g.
+    '2026-12-22T17:03:41Z|25544|48274'. Unique within a run (the screen keeps one pass per pair per 10 minutes)."""
+    t = parse_utc(p["closest_utc"])
+    t = (t + timedelta(microseconds=500_000)).replace(microsecond=0)   # half a second up: to the nearest second
+    lo, hi = sorted((int(p["a"]["satcat_id"]), int(p["b"]["satcat_id"])))
+    return f"{t:%Y-%m-%dT%H:%M:%SZ}|{lo}|{hi}"
+
+
+def type_spec(columns):
+    """A DuckDB column list and read_json `columns` spec for a {name: type} mapping (None = the object struct)."""
+    cols = ", ".join(f"{k} {OBJECT_STRUCT if v is None else v}" for k, v in columns.items())
+    spec = "{" + ", ".join(f"'{k}': '{OBJECT_STRUCT if v is None else v}'" for k, v in columns.items()) + "}"
+    return cols, spec
+
+
+def insert_rows(con, table, columns, rows):
+    """Append `rows` (dicts) to `table` through a JSON lines file read with the declared types: typed columns, no
+    per-row inserts. Times are written as ISO text (TIMESTAMP columns: UTC, no zone)."""
+    import tempfile
+    if not rows:
+        return
+    _, spec = type_spec(columns)
+    fd, path = tempfile.mkstemp(suffix=".jsonl")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            for p in rows:
+                fh.write(json.dumps({k: _json_value(p.get(k)) for k in columns}, ensure_ascii=False,
+                                    allow_nan=False) + "\n")
+        con.execute(f"insert into {table} select * from read_json(?, format = 'newline_delimited', "
+                    f"columns = {spec})", [path.replace(chr(92), "/")])
+    finally:
+        os.unlink(path)
+
+
+def _json_value(v):
+    if isinstance(v, datetime):
+        return _utc_naive(v).isoformat()
+    return v
+
+
+def ensure_prediction_tables(con):
+    con.execute(f"create schema if not exists {DB_SCHEMA}")
+    con.execute(f"create table if not exists {DB_SCHEMA}.close_pass_prediction ({type_spec(PREDICTION_COLUMNS)[0]})")
+    con.execute(f"create table if not exists {DB_SCHEMA}.close_pass_prediction_run "
+                f"({type_spec(PREDICTION_RUN_COLUMNS)[0]})")
+
+
+def prediction_rows(passes, run):
+    """screen.close_pass_prediction rows for one run's passes."""
+    pull = run.get("element_pull_utc")
+    out = []
+    for p in passes:
+        lead = None if pull is None else round((parse_utc(p["closest_utc"]) - pull).total_seconds() / 3600.0, 3)
+        out.append({**p, "run_id": run["run_id"], "element_pull_utc": pull, "pass_key": pass_key(p), "lead_h": lead})
+    return out
 
 
 def _pipeline_imports():
@@ -481,35 +566,42 @@ def _utc_naive(t):
 
 
 def store(con, passes, run):
-    """Replace screen.close_pass and screen.close_pass_run in one transaction (all or nothing)."""
-    import tempfile
-    cols = ", ".join(f"{k} {OBJECT_STRUCT if v is None else v}" for k, v in PASS_COLUMNS.items())
+    """Replace screen.close_pass and screen.close_pass_run, and append the run's passes to the history's
+    screen.close_pass_prediction (D-111), in one transaction (all or nothing): a failed forward screen appends
+    nothing and keeps the last good screen."""
+    cols, _ = type_spec(PASS_COLUMNS)
     con.execute("begin transaction")
     try:
         con.execute(f"create schema if not exists {DB_SCHEMA}")
         con.execute(f"create or replace table {DB_SCHEMA}.close_pass ({cols})")
-        if passes:
-            # through a JSON lines file read with the declared types: typed columns, no per-row inserts
-            fd, path = tempfile.mkstemp(suffix=".jsonl")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                    for p in passes:
-                        fh.write(json.dumps({k: p.get(k) for k in PASS_COLUMNS}, ensure_ascii=False, allow_nan=False) + "\n")
-                spec = "{" + ", ".join(f"'{k}': '{OBJECT_STRUCT if v is None else v}'" for k, v in PASS_COLUMNS.items()) + "}"
-                con.execute(f"insert into {DB_SCHEMA}.close_pass select * from read_json(?, format = 'newline_delimited', "
-                            f"columns = {spec})", [path.replace(chr(92), "/")])
-            finally:
-                os.unlink(path)
+        insert_rows(con, f"{DB_SCHEMA}.close_pass", PASS_COLUMNS, passes)
         # times in UTC as plain TIMESTAMPs (the warehouse's convention; TIMESTAMPTZ would need pytz to read back)
         con.execute(f"create or replace table {DB_SCHEMA}.close_pass_run (run_id VARCHAR, screened_at TIMESTAMP, "
                     "window_start TIMESTAMP, window_hours DOUBLE, threshold_km DOUBLE, step_s DOUBLE, "
                     "min_relative_speed_km_s DOUBLE, objects_screened INTEGER, scope VARCHAR, element_source VARCHAR, "
-                    "pass_count INTEGER, workers INTEGER, duration_s DOUBLE, error_table_version VARCHAR)")
+                    "pass_count INTEGER, workers INTEGER, duration_s DOUBLE, error_table_version VARCHAR, "
+                    "element_pull_utc TIMESTAMP)")
         con.execute(f"insert into {DB_SCHEMA}.close_pass_run values ({', '.join('?' * len(RUN_FIELDS))})",
-                    [_utc_naive(run[k]) if k in ("screened_at", "window_start") else run.get(k) for k in RUN_FIELDS])
+                    [_utc_naive(run[k]) if k in ("screened_at", "window_start", "element_pull_utc") and run.get(k)
+                     else run.get(k) for k in RUN_FIELDS])
         n = con.execute(f"select count(*) from {DB_SCHEMA}.close_pass").fetchone()[0]
         if n != len(passes):
             raise RuntimeError(f"stored {n} passes, expected {len(passes)}")
+        # the history (D-111 section 1): this run's predictions, appended, and the retention rule
+        ensure_prediction_tables(con)
+        if con.execute(f"select count(*) from {DB_SCHEMA}.close_pass_prediction_run where run_id = ?",
+                       [run["run_id"]]).fetchone()[0]:
+            raise RuntimeError(f"run {run['run_id']} has already appended its predictions")
+        insert_rows(con, f"{DB_SCHEMA}.close_pass_prediction", PREDICTION_COLUMNS, prediction_rows(passes, run))
+        insert_rows(con, f"{DB_SCHEMA}.close_pass_prediction_run", PREDICTION_RUN_COLUMNS, [{
+            "run_id": run["run_id"], "window_start": run["window_start"], "window_hours": run["window_hours"],
+            "element_pull_utc": run.get("element_pull_utc"), "pass_count": len(passes),
+            "objects_screened": run.get("objects_screened"), "screen_rules_version": screen_rules_version(run["scope"]),
+            "error_table_version": run.get("error_table_version")}])
+        cutoff = run["window_start"] - timedelta(days=RETENTION_DAYS)
+        con.execute(f"delete from {DB_SCHEMA}.close_pass_prediction where closest_utc < ?",
+                    [cutoff.strftime("%Y-%m-%dT%H:%M:%S.000Z")])
+        con.execute(f"delete from {DB_SCHEMA}.close_pass_prediction_run where window_start < ?", [_utc_naive(cutoff)])
         con.execute("commit")
     except BaseException:
         con.execute("rollback")
@@ -545,11 +637,17 @@ def stored_document(con, generated_at):
                    run["scope"], run["element_source"], error_table_version=run["error_table_version"])
     doc["threshold_km"], doc["step_s"] = run["threshold_km"], run["step_s"]
     doc["min_relative_speed_km_s"] = run["min_relative_speed_km_s"]
+    # D-111 section 6: when the element sets were collected, and every record labelled a prediction (optional
+    # fields: a screen stored before the history has no pull time and is published without it)
+    if run.get("element_pull_utc") is not None:
+        doc["element_pull_utc"] = run["element_pull_utc"].strftime("%Y-%m-%dT%H:%M:%SZ")
+    for p in doc["records"]:
+        p["record_kind"] = "prediction"
     return doc
 
 
 def run_stage(db, run_id, now=None, hours=WINDOW_HOURS, workers=None, budget_s=STAGE_BUDGET_S, scope=STAGE_SCOPE,
-              screen_fn=None, log=print):
+              screen_fn=None, log=print, element_pull_utc=None):
     """The pipeline step. Returns a stage dict for the run log. Never raises: any failure, or the budget running out,
     leaves the stored screen as it was (the last good one) and returns status 'warn' with the reason."""
     t0 = time.time()
@@ -567,7 +665,7 @@ def run_stage(db, run_id, now=None, hours=WINDOW_HOURS, workers=None, budget_s=S
                "threshold_km": THRESHOLD_KM, "step_s": STEP_S, "min_relative_speed_km_s": MIN_RELATIVE_SPEED,
                "objects_screened": screened, "scope": scope, "element_source": ELEMENT_SOURCE,
                "pass_count": len(passes), "workers": workers, "duration_s": round(time.time() - t0, 1),
-               "error_table_version": error_table()[1]}
+               "error_table_version": error_table()[1], "element_pull_utc": element_pull_utc}
         with connect(db) as con:
             store(con, passes, run)
         stage.update(passes=len(passes), objects_screened=screened, window_start=start.isoformat(),
@@ -598,6 +696,8 @@ def main(argv=None):
     ap.add_argument("--start", help="window start, UTC, e.g. 2026-12-15T00:00:00Z")
     ap.add_argument("--hours", type=float, default=None, help=f"window length (default 72; {WINDOW_HOURS:g} with --stage)")
     ap.add_argument("--run-id", default=None)
+    ap.add_argument("--element-pull-utc", default=None,
+                    help="with --stage: when this run's element sets were collected from Space-Track (UTC, ISO)")
     ap.add_argument("--scope", choices=SCOPES, default=None,
                     help=f"working: at least one working payload; all: any two objects (default working; "
                          f"{STAGE_SCOPE} with --stage)")
@@ -611,7 +711,9 @@ def main(argv=None):
             db = BUILD_DB
         else:
             db = a.db
-        stage = run_stage(db, a.run_id, hours=a.hours or WINDOW_HOURS, workers=a.workers, scope=a.scope or STAGE_SCOPE)
+        pull = parse_utc(a.element_pull_utc) if a.element_pull_utc else None
+        stage = run_stage(db, a.run_id, hours=a.hours or WINDOW_HOURS, workers=a.workers, scope=a.scope or STAGE_SCOPE,
+                          element_pull_utc=pull)
         print(json.dumps(stage))
         return 0 if stage["status"] == "ok" else 2
     if not (a.objects and a.out_dir and a.start):

@@ -17,6 +17,13 @@ Layout in the private bucket (versioning on):
   app/history/...                orbit history for the app (D-106): frozen/<id>.json.br, recent/<n>.json.br,
                                  recent_manoeuvres.json.{br,gz}, then index.json LAST. Only when the run made them
   orbit_history/_derived/...     daily summary, noise and manoeuvre events per closed month: write-once (D-106)
+  app/close_passes/history/YYYY-MM-DD.json.{br,gz}   close-pass history day files (D-111): only the days the run
+                                 changed, uploaded BEFORE the pointer, each checked against the run's
+                                 close_pass_history_index dataset (which the pointer names), so the app never sees an
+                                 index naming a file that is not there. If they disagree, only the history is held
+                                 back: the pointer names the previous index and the rest goes live
+  warehouse/close_pass_history_published.json   what the history has in S3 (day -> SHA-256s, the index's pointer
+                                 entries); written after the pointer, copied into the data dir by pull
   logs/YYYY/MM/DD/<run_id>.log   the run's summary log (command, stage results; never printed to the
                                  public Actions log). <run_tag>_console.log only if the pipeline wrote none.
 
@@ -187,7 +194,7 @@ def live_db_ok(path: Path) -> bool:
     return True
 
 
-def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
+def publish_app(client, export: Path, run_id: str, now: datetime, history=None) -> None:
     """Publish the export so the app always sees every file (the CSVs and the browser datasets) from the same run.
 
     Fixed keys + S3 versioning: each file the export's manifest lists is uploaded (new VersionId), then
@@ -196,6 +203,10 @@ def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
     fetches those exact versions, so it can never pair one run's satellites with another run's freshness row.
     A failed or partial upload leaves the old pointer in place; superseded versions stay readable for the
     rollback window (noncurrent-version lifecycle rule), and the current versions never expire.
+    `history` (the close-pass history, D-111) runs once the export has passed its checks and before any of its files
+    is uploaded, and returns a HistoryPlan. When the plan holds the history back, the export's history index is not
+    uploaded and the pointer names the previous one instead (so the app keeps serving it and the day files it names);
+    everything else is published as usual (owner, 23 Dec 2026: "Hold back history files").
     """
     try:
         export_manifest = json.loads((export / "manifest.json").read_text(encoding="utf-8"))
@@ -208,14 +219,21 @@ def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
     except Exception as exc:  # noqa: BLE001 - reported by type only
         log(f"no valid app export ({type(exc).__name__}) - app data left unchanged")
         return
+    plan = history() if history is not None else None
+    held = plan is not None and not plan.ok
     files = {}
     for name in APP_CSVS + sorted(set(listed) - set(APP_CSVS)):
+        if held and name in CLOSE_PASS_HISTORY_INDEX_FILES:
+            continue
         entry = put_file(client, APP_PREFIX + name, export / name)
         files[name] = {"key": entry["key"], "version_id": entry["version_id"], "sha256": entry["sha256"],
                        "rows": listed[name]["rows"]}
         for extra in ("dataset", "schema"):
             if extra in listed[name]:
                 files[name][extra] = listed[name][extra]
+    if plan is not None:   # the previous index, while this run's is held back or missing from the export
+        for name, entry in (plan.carried or {}).items():
+            files.setdefault(name, entry)
     put_file(client, APP_PREFIX + "manifest.json", export / "manifest.json")
     pointer = {"schema": 1, "run_id": run_id, "export_run_id": export_manifest.get("run_id"),
                "generated_at": export_manifest.get("generated_at"), "published_at": now.isoformat(),
@@ -223,6 +241,118 @@ def publish_app(client, export: Path, run_id: str, now: datetime) -> None:
     client.put_object(Bucket=bucket(), Key=APP_POINTER_KEY, Body=json.dumps(pointer, indent=1).encode(),
                       ContentType="application/json")
     log("app pointer written (app/current.json)")
+    if plan is not None and plan.ok and plan.after is not None:
+        try:
+            plan.after(files)
+        except Exception as exc:  # noqa: BLE001 - the next run publishes the days again
+            log(f"WARNING: close-pass history record not written ({type(exc).__name__}); the next run republishes")
+
+
+CLOSE_PASS_HISTORY_DIR = "app_close_pass_history"   # written by pipeline/scripts/close_pass_history.py days
+CLOSE_PASS_HISTORY_PREFIX = "app/close_passes/history/"
+CLOSE_PASS_HISTORY_INDEX = "close_pass_history_index.json.gz"   # in the export (DATA_DIR/app), gzip copy
+
+
+CLOSE_PASS_HISTORY_INDEX_FILES = ("close_pass_history_index.json.br", "close_pass_history_index.json.gz")
+# What the history has put in S3: {"days": {day: {br_sha256, gz_sha256}}, "index_files": {name: pointer entry}}.
+# Under warehouse/, which the pipeline role can read and write (it cannot read app/); pull copies it into the data
+# dir so the day step can publish again any day whose files never reached S3.
+CLOSE_PASS_HISTORY_STATE_KEY = "warehouse/close_pass_history_published.json"
+CLOSE_PASS_HISTORY_STATE_LOCAL = ".state/close_pass_history_published.json"
+
+
+class HistoryMismatch(Exception):
+    """The run's day files and its history index do not agree: the history is held back this run."""
+
+
+class HistoryPlan:
+    """ok: publish this run's index (its day files are already up). carried: pointer entries of the previous index,
+    named when this run's is not published. after: called with the pointer's files once the pointer is written."""
+
+    def __init__(self, ok, carried=None, after=None, reason=None):
+        self.ok, self.carried, self.after, self.reason = ok, carried, after, reason
+
+
+def read_history_state(client) -> dict:
+    """The history's published record; {} before the first publish. Raises on any other read error."""
+    from botocore.exceptions import ClientError
+    try:
+        return json.loads(client.get_object(Bucket=bucket(), Key=CLOSE_PASS_HISTORY_STATE_KEY)["Body"].read())
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
+            return {}
+        raise
+
+
+def publish_close_pass_history(client, d: Path) -> HistoryPlan:
+    """The close-pass history's part of the app publish (D-111). Every day in the run's close_pass_history_index
+    must have both files either in this run's DATA_DIR/app_close_pass_history with the SHA-256 the index names, or
+    already in S3 with it (the published record); every local file must be a day of the index. Then the local files
+    are uploaded (before the pointer) and the plan publishes the index; the record is written after the pointer.
+    Otherwise nothing of the history is uploaded and the plan names the previous index, so the app keeps serving it
+    and its day files while the rest of the run's data goes live (owner, 23 Dec 2026). The next good run catches up:
+    the day step writes out again every day the record lacks. Never raises."""
+    import gzip
+    try:
+        state = read_history_state(client)
+    except Exception as exc:  # noqa: BLE001 - reported by type only
+        log(f"WARNING: close-pass history held back: its published record is unreadable ({type(exc).__name__})")
+        return HistoryPlan(False, None, reason="record unreadable")
+    carried = state.get("index_files") or None
+    folder = d / CLOSE_PASS_HISTORY_DIR
+    files = sorted(p for p in folder.glob("*.json.*")) if folder.exists() else []
+    index_path = d / "app" / CLOSE_PASS_HISTORY_INDEX
+    try:
+        try:
+            listed = {f["file"] for f in json.loads((d / "app" / "manifest.json").read_text(encoding="utf-8"))["files"]}
+        except Exception:  # noqa: BLE001 - publish_app reports a bad export
+            listed = set()
+        if not index_path.exists() or not set(CLOSE_PASS_HISTORY_INDEX_FILES) <= listed:   # a stale file is not the run's
+            if files:
+                raise HistoryMismatch("day files but no close_pass_history_index in the export")
+            return HistoryPlan(False, carried, reason="no index in the export")
+        index = json.loads(gzip.decompress(index_path.read_bytes()))
+        by_day = {r["day"]: r for r in index.get("records", [])}
+        local = {}
+        for f in files:
+            day, _, enc = f.name.partition(".json.")
+            row = by_day.get(day)
+            if row is None or enc not in ("br", "gz") or sha256_file(f) != row[f"{enc}_sha256"]:
+                raise HistoryMismatch(f"{f.name} does not match the run's history index")
+            local.setdefault(day, set()).add(enc)
+        days = state.get("days", {})
+        for day, row in by_day.items():
+            want = {"br_sha256": row["br_sha256"], "gz_sha256": row["gz_sha256"]}
+            if local.get(day) != {"br", "gz"} and days.get(day) != want:
+                raise HistoryMismatch(f"{day} is in the index but its files are neither in this run nor in S3")
+        for f in files:
+            put_file(client, CLOSE_PASS_HISTORY_PREFIX + f.name, f, quiet=True)
+    except Exception as exc:  # noqa: BLE001 - reported by type only; a part-done upload is redone next run
+        log(f"WARNING: close-pass history held back ({type(exc).__name__}: {str(exc)[:200]}) - the previous history "
+            f"index stays; the rest of the app data is published")
+        return HistoryPlan(False, carried, reason=type(exc).__name__)
+    log(f"close-pass history: {len(files)} day files uploaded (before the pointer)")
+
+    def after(pointer_files):
+        record = {"schema": 1, "days": {day: {"br_sha256": r["br_sha256"], "gz_sha256": r["gz_sha256"]}
+                                        for day, r in sorted(by_day.items())},
+                  "index_files": {n: pointer_files[n] for n in CLOSE_PASS_HISTORY_INDEX_FILES if n in pointer_files}}
+        client.put_object(Bucket=bucket(), Key=CLOSE_PASS_HISTORY_STATE_KEY,
+                          Body=json.dumps(record, indent=1).encode(), ContentType="application/json")
+    return HistoryPlan(True, None, after)
+
+
+def pull_history_state(client, d: Path) -> None:
+    """Copy the history's published record into the data dir for the day step. Never fails the pull."""
+    try:
+        state = read_history_state(client)
+    except Exception as exc:  # noqa: BLE001
+        log(f"WARNING: close-pass history record unreadable ({type(exc).__name__}); the day step builds as usual")
+        return
+    if state:
+        path = d / CLOSE_PASS_HISTORY_STATE_LOCAL
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(state), encoding="utf-8")
 
 
 ORBIT_HISTORY_PREFIX = "orbit_history/"
@@ -313,6 +443,7 @@ def cmd_pull(args) -> int:
     marker = {"etag": etag, "pulled_at": utcnow().isoformat(), "prior_run_id": prior_run_id, "manifest": manifest}
     (d / ".state").mkdir(parents=True, exist_ok=True)
     (d / ".state" / "pull.json").write_text(json.dumps(marker), encoding="utf-8")
+    pull_history_state(client, d)
     github_output(run="true")
     return 0
 
@@ -386,7 +517,9 @@ def cmd_push(args) -> int:
                           (d / "reports" / "data_summary.html", "reports/data_summary.html")]:
             if page.exists():
                 put_file(client, key, page)
-        publish_app(client, d / "app", run_id, now)
+        # D-111: the close-pass history's day files go up after the export is checked and before its files and the
+        # pointer; a problem with them holds back only the history (the pointer names the previous index)
+        publish_app(client, d / "app", run_id, now, history=lambda: publish_close_pass_history(client, d))
         try:   # the orbit-history step is on by default (D-106): a failure here never fails a committed run
             publish_history(client, d)
         except Exception as exc:  # noqa: BLE001 - the last published history build stays
