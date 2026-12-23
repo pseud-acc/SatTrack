@@ -71,6 +71,14 @@ def orbit_change_links():
     return [("events-orbit-changes", "Orbit changes", "/events/orbit-changes")]
 
 
+def launch_links():
+    """(key, title, href) for Events > Upcoming launches (D-118), when the launches dataset is held. The page itself says
+    when the list is out of date, so the link stays while the dataset is held."""
+    if get_app_data()["data"].get("launches") is None:
+        return []
+    return [("events-launches", "Upcoming launches", "/events/launches")]
+
+
 def _counts(f):
     """A fleet's working satellites and, quietly before it, how many more are inactive (owner, 12 Dec: true to
     source); nothing extra when none are."""
@@ -141,7 +149,7 @@ def create_navbar():
         id="nav-freshness",
     ) if freshness else None
     events = events_links()
-    event_items = events[1:] + close_pass_links() + orbit_change_links()
+    event_items = events[1:] + close_pass_links() + orbit_change_links() + launch_links()
     explore = [(key, "All views" if key == "summary" else title, href)
                for key, title, href, _ in explore_links() if key != "reentries"]
 
