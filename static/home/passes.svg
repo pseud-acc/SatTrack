@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 150" preserveAspectRatio="xMidYMid slice">
+  <!-- The Events page's Close passes card (owner's pick A, 22 Dec 2026; D-112): two orbits crossing over the Earth's
+       limb, the meeting point in the danger colour. Colours are the design tokens' (assets/03_tokens.css). Carries no data. -->
+  <defs>
+    <radialGradient id="earth" cx="0.5" cy="0" r="0.8"><stop offset="0" stop-color="#2b6a9e"/><stop offset="0.5" stop-color="#123456"/><stop offset="1" stop-color="#0b111c"/></radialGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ff7a7a" stop-opacity=".9"/><stop offset="1" stop-color="#ff7a7a" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <g fill="#f1f5f9"><circle cx="40" cy="20" r="1"/><circle cx="420" cy="16" r="1.1" opacity=".7"/><circle cx="300" cy="30" r=".9" opacity=".6"/><circle cx="120" cy="44" r=".8" opacity=".5"/></g>
+  <ellipse cx="240" cy="520" rx="430" ry="390" fill="#8fdcff" opacity=".3" filter="url(#soft)"/>
+  <ellipse cx="240" cy="520" rx="424" ry="386" fill="url(#earth)"/>
+  <g stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".7">
+    <path d="M70 118 C150 90 300 46 420 22"/><path d="M60 26 C170 40 320 80 420 116"/>
+  </g>
+  <circle cx="242" cy="66" r="16" fill="url(#glow)" filter="url(#soft)"/>
+  <circle cx="242" cy="66" r="4" fill="#ff7a7a"/>
+  <circle cx="242" cy="66" r="12" fill="none" stroke="#ff7a7a" stroke-width="1.2" opacity=".55"/>
+</svg>

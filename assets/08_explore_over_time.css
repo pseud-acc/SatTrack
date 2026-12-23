@@ -1,0 +1,110 @@
+/* The Explore pages' Over time tab (D-109, History mock round 6; app/core/explore_over_time.py,
+   assets/09_explore_over_time.js). Every colour from the tokens: the groups take the categorical palette in order. */
+.x-frame .x-ot { --ot-c1: var(--st-cat-1); --ot-c2: var(--st-cat-2); --ot-c3: var(--st-cat-3); --ot-c4: var(--st-cat-4);
+  --ot-c5: var(--st-cat-5); --ot-c6: var(--st-cat-6); --ot-c7: var(--st-cat-7); --ot-c8: var(--st-cat-8);
+  --ot-co: var(--st-cat-other); }
+.x-frame .x-ot-c1 { --c: var(--ot-c1); } .x-frame .x-ot-c2 { --c: var(--ot-c2); } .x-frame .x-ot-c3 { --c: var(--ot-c3); }
+.x-frame .x-ot-c4 { --c: var(--ot-c4); } .x-frame .x-ot-c5 { --c: var(--ot-c5); } .x-frame .x-ot-c6 { --c: var(--ot-c6); }
+.x-frame .x-ot-c7 { --c: var(--ot-c7); } .x-frame .x-ot-c8 { --c: var(--ot-c8); }
+.x-frame .x-ot-co { --c: var(--ot-co); }
+
+/* the figures row: a line icon per figure (explore_over_time.ICON, the Explore icon style), and the finding */
+.x-frame .x-ot-ab { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 28px; margin: 4px 0 20px; align-items: center; }
+.x-frame .x-ot-ab div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; }
+.x-frame .x-ico.x-ot-fico { grid-row: span 2; width: 30px; height: 30px; fill: none; stroke-width: 1.7; }
+.x-frame .x-ot-fico.x-ot-past { stroke: var(--fg); }
+.x-frame .x-ot-fico.x-ot-now { stroke: var(--w); }
+.x-frame .x-ot-ab b { font-size: 30px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.x-frame .x-ot-ab span { font-size: var(--st-fs-sm); color: var(--muted); }
+.x-frame .x-ot-ab p { margin: 0; font-size: var(--st-fs-md); color: var(--fg); }
+.x-frame .x-ot-ab p b { font-size: inherit; line-height: inherit; }
+
+/* the chart panel: finding title and the measure chips on one row */
+.x-frame .x-ot-mrow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.x-frame .x-ot-title { margin: 0; font-size: var(--st-fs-lg); line-height: 1.3; max-width: 62ch; text-wrap: pretty; }
+.x-frame .x-ot-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.x-frame .x-ot-chip { font: inherit; font-size: var(--st-fs-sm); min-height: 36px; padding: 5px 14px; border-radius: var(--st-r-pill);
+  border: 1px solid var(--control); background: transparent; color: var(--muted); cursor: pointer; }
+.x-frame .x-ot-chip:hover { border-color: var(--accent-hi); color: var(--fg); }
+.x-frame .x-ot-chip[aria-pressed="true"] { background: var(--st-fg); border-color: var(--st-fg); color: var(--st-bg); font-weight: 600; }
+.x-frame .x-ot-chip:focus-visible, .x-frame .x-ot-svg:focus-visible, .x-frame .x-ot-spark:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 3px; border-radius: 4px; }
+.x-frame .x-ot-cap { margin: 6px 0 10px; }
+
+/* the drawing */
+.x-frame .x-ot-wrap { position: relative; margin-top: 8px; }
+.x-frame .x-ot-svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; cursor: crosshair; }
+.x-frame .x-ot-svg text, .x-frame .x-ot-spark text { font-family: var(--st-font); }
+.x-frame .x-ot-band { fill: var(--c); fill-opacity: .82; stroke: var(--st-bg); stroke-width: .5; }
+.x-frame .x-ot-band.x-ot-co { fill-opacity: .75; }
+.x-frame .x-ot-tarea { fill: var(--st-fg); fill-opacity: .14; }
+.x-frame .x-ot-tline { fill: none; stroke: var(--st-fg); stroke-opacity: .8; stroke-width: 1.5; }
+.x-frame .x-ot-base { stroke: var(--line); }
+.x-frame .x-ot-dot { fill: var(--st-fg); }
+.x-frame .x-ot-dec { stroke: var(--st-fg); stroke-opacity: .35; stroke-dasharray: 3 4; }
+.x-frame .x-ot-spark .x-ot-dec { stroke-opacity: .28; stroke-dasharray: 2 3; }
+.x-frame .x-ot-ax { fill: var(--muted); font-size: var(--st-fs-xs); }
+.x-frame .x-ot-lb { fill: var(--fg); font-size: 13px; font-weight: 600; }
+.x-frame .x-ot-lbm { fill: var(--muted); font-size: var(--st-fs-xs); font-weight: 400; }
+.x-frame .x-ot-lead { stroke: var(--c); stroke-opacity: .6; fill: none; }
+.x-frame .x-ot-swr { fill: var(--c); }
+.x-frame .x-ot-guide { stroke: var(--st-fg); stroke-width: 1; }
+
+/* the hover card: one per year */
+.x-frame .x-ot-tip { position: absolute; z-index: 3; pointer-events: none; background: var(--bar); border: 1px solid var(--control);
+  border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.45; min-width: 200px; box-shadow: 0 6px 18px var(--st-shadow); }
+.x-frame .x-ot-tip b { display: block; font-size: var(--st-fs-sm); margin-bottom: 2px; }
+.x-frame .x-ot-tr { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+.x-frame .x-ot-ttot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+
+/* the key under the chart: name, count, share */
+.x-frame .x-ot-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); flex: none; }
+.x-frame .x-ot-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+.x-frame .x-ot-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.x-frame .x-ot-key b { color: var(--fg); font-weight: 600; }
+.x-frame .x-ico.x-ot-ico { width: 18px; height: 18px; stroke: var(--c); margin-right: 4px; }
+
+/* How each grew: one boxed small chart per group */
+.x-frame .x-ot-sm { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; margin-top: 12px; }
+.x-frame .x-ot-box { padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); min-width: 0; }
+.x-frame .x-ot-box strong { display: flex; align-items: center; font-size: var(--st-fs-sm); }
+.x-frame .x-ot-spark { display: block; width: 100%; height: 52px; margin: 6px 0 2px; overflow: visible; touch-action: pan-y; }
+.x-frame .x-ot-sarea { fill: var(--c); opacity: .3; }
+.x-frame .x-ot-sline { fill: none; stroke: var(--c); stroke-width: 1.6; }
+.x-frame .x-ot-sdot { fill: var(--c); stroke: var(--st-fg); }
+.x-frame .x-ot-sc { font-size: var(--st-fs-xs); color: var(--muted); }
+.x-frame .x-ot-sc.x-ot-on { color: var(--fg); font-weight: 600; }
+
+@container (max-width: 700px) {
+  .x-frame .x-ot-ab { grid-template-columns: 1fr; gap: 12px; }
+  .x-frame .x-ot-title { font-size: var(--st-fs-md); }
+  .x-frame .x-ot-key { gap: 6px 14px; font-size: 13px; }
+  .x-frame .x-ot-key span { white-space: normal; }
+}
+
+/* Launches by rocket (the owner's pick B, 22 Dec 2026; explore_over_time._rows): one row per rocket that made the most
+   launches in a year, then Other rockets. The label is HTML in its own column (above the row on a phone), so a long
+   name wraps instead of running into the drawing; the drawing is stretched to the row's width and holds no text. */
+.x-frame .x-ot-rk { margin-top: 12px; }
+.x-frame .x-ot-rr { display: grid; grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr); gap: 2px 14px; align-items: end; padding: 3px 0; }
+.x-frame .x-ot-rl { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; padding-bottom: 1px; }
+.x-frame .x-ot-rl b { display: block; font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.x-frame .x-ot-rl span { display: block; font-size: var(--st-fs-xs); color: var(--muted); }
+.x-frame .x-ot-rs { display: block; width: 100%; height: 36px; overflow: hidden; border-bottom: 1px solid var(--line); touch-action: pan-y; }
+.x-frame .x-ot-rr.x-ot-ro { margin-top: 6px; }
+.x-frame .x-ot-rg { stroke: var(--st-fg); stroke-opacity: .13; stroke-width: 1; }
+.x-frame .x-ot-rf { fill: var(--c); fill-opacity: .32; }
+.x-frame .x-ot-ro .x-ot-rf { fill-opacity: .8; }
+.x-frame .x-ot-rled { fill: var(--c); }
+.x-frame .x-ot-rh { fill: transparent; cursor: crosshair; outline: none; }
+.x-frame .x-ot-rh:hover { fill: var(--st-fg); fill-opacity: .1; }
+.x-frame .x-ot-rh:focus-visible { fill: var(--st-fg); fill-opacity: .16; stroke: var(--accent-hi); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.x-frame .x-ot-rax { padding-top: 0; align-items: start; }
+.x-frame .x-ot-rt { position: relative; height: 20px; }
+.x-frame .x-ot-rt i { position: absolute; top: 3px; width: 0; display: flex; justify-content: center; font-style: normal; font-size: var(--st-fs-xs); color: var(--muted); white-space: nowrap; }
+
+@container (max-width: 560px) {
+  .x-frame .x-ot-rr { grid-template-columns: minmax(0, 1fr); padding: 5px 0 2px; }
+  .x-frame .x-ot-rl b, .x-frame .x-ot-rl span { display: inline; }
+  .x-frame .x-ot-rl span { margin-left: 6px; }
+  .x-frame .x-ot-rax > span, .x-frame .x-ot-rt .x-ot-rodd { display: none; }
+}

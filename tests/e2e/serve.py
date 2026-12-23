@@ -22,6 +22,23 @@ import app.helper.helper__app_data as app_data_helper  # noqa: E402
 app_data_helper.datetime = frozen_datetime(reference_time())
 explore_forecasts.datetime = frozen_datetime(forecast_time())   # the forecast pages' own clock (D-077)
 
+if os.environ.get("SATTRACK_E2E_WORST_CASE"):
+    # the worst case's Now card (tests/e2e/conftest.py worst_case_url): six-digit figures the 341-row sample can't give,
+    # and 10,000 orbit changes in the week, set on the loaded data
+    import app.core.state as state  # noqa: E402
+    _load = state._load
+
+    def _worst_case_load():
+        loaded = _load()
+        data = loaded["data"]
+        data["home_figures"] = {"tracked": 100_000, "debris": 100_000, "starlink_share": 0.05}
+        data["summary"]["totals"]["working"] = 100_000
+        if data.get("orbit_change_summary"):
+            made = data["orbit_change_summary"]["generated_at"]
+            data["orbit_change_summary"]["events"] = [(made, i) for i in range(10_000)]
+        return loaded
+    state._load = _worst_case_load
+
 import run_app  # noqa: E402
 
 if __name__ == "__main__":

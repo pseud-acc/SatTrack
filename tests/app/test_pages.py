@@ -94,7 +94,7 @@ def test_every_link_leads_somewhere(callbacks, path):
             assert re.fullmatch(r"/sat_visualisation#v=1&sat=[1-9][0-9]*", href), href
 
 
-DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]
+DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "junk"]
 
 
 @pytest.mark.parametrize("path,view", [("/explore", "summary"), ("/faq", "faq")] + [(f"/explore/{k}", k) for k in DRAWN])
@@ -105,11 +105,20 @@ def test_a_page_fetches_its_view(callbacks, path, view):
     assert hosts == [f"/explore/fragment/{view}"]
 
 
+def test_the_old_operators_page_shows_missions_and_operators_inside_the_app(callbacks):
+    """D-114: the server redirects /explore/operators; reached by a link inside the app, it draws the Missions page."""
+    hosts = [n["props"]["data-st-fragment"] for n in walk({"props": {"children": page(callbacks, "/explore/operators")}})
+             if "data-st-fragment" in n.get("props", {})]
+    assert hosts == ["/explore/fragment/missions"]
+
+
 def test_explore_menu_lists_every_view():
     from app.layouts.layout_pages import explore_links
     assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/explore")] + [
-        (k, f"/explore/{k}") for k in ("constellations", "systems", "operators", "countries", "missions", "orbits",
+        (k, f"/explore/{k}") for k in ("constellations", "systems", "countries", "missions", "orbits",
                                        "launches", "junk")] + [("reentries", "/events/reentries")]   # D-108
+    # Operators share the Missions page (D-114): one item, named for both
+    assert [title for key, title, _, _ in explore_links() if key == "missions"] == ["Missions and operators"]
 
 
 def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):

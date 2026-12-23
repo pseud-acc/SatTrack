@@ -89,12 +89,12 @@ def test_an_events_address_that_is_no_events_page_shows_the_explore_summary(app_
         assert as_json(app_module.display_page(path)) == summary
 
 
+# /events/reentries and /events/reentries/history: tests/app/test_callback_navbar.py test_active_link checks every
+# menu's state for them, these two included (23 Dec 2026: no longer checked twice)
 @pytest.mark.parametrize("path, events, explore", [
-    ("/events/reentries", False, True),           # Re-entries in numbers is an aggregate: the Explore menu (12 Dec)
-    ("/events/reentries/", False, True),
+    ("/events/reentries/", True, False),          # Re-entries in numbers: an /events/ page lights Events (D-115)
     ("/events/reentries/soon", True, False),
     ("/events/reentries/soon/58000", True, False),
-    ("/events/reentries/history", True, False),
     ("/events/close-passes", True, False),
     ("/events/countries", False, True),           # no Events page: the Explore summary is shown, Explore is lit
     ("/explore/junk", False, True),
@@ -115,7 +115,7 @@ def test_the_menus_link_to_the_new_addresses(callbacks):
 
 # ---- no link to an old address anywhere --------------------------------------------------------------------------
 
-PAGES = ["/", "/sat_visualisation", "/passes", "/explore", "/explore/countries", "/explore/launches", "/explore/junk",
+PAGES = ["/", "/sat_visualisation", "/passes", "/events", "/explore", "/explore/countries", "/explore/launches", "/explore/junk",
          "/events/reentries", "/events/reentries/soon", "/events/reentries/history", "/events/close-passes",
          "/sources", "/faq", "/about"]
 
@@ -161,3 +161,67 @@ def soon_ids(client):
     ids = re.findall(r'href="/events/reentries/soon/(\d+)"', html)
     assert ids
     return list(dict.fromkeys(ids))
+
+
+# ---- crumbs: the Events pages say Events, the Explore pages Explore (D-115) -------------------------------------
+
+CRUMBS = re.compile(r'<div class="x-crumbs">(.*?)</div>', re.S)
+
+
+def crumbs_of(client, path):
+    """The crumbs line of a fragment as (its text with tags stripped, the links in it)."""
+    resp = client.get(path)
+    assert resp.status_code == 200, path
+    line = CRUMBS.search(resp.get_data(as_text=True))
+    assert line, path
+    return re.sub(r"<[^>]+>", "", line.group(1)).strip(), re.findall(r'href="([^"]+)"', line.group(1))
+
+
+@pytest.mark.parametrize("fragment, words", [
+    ("reentries", "Events / Re-entries"),             # the D-075 view: /events/reentries with no forecasts published
+    ("reentries/overview", "Events / Re-entries in numbers"),   # /events/reentries (owner, 22 Dec 2026)
+    ("reentries/soon", "Events / Re-entries"),
+    ("reentries/history", "Events / Re-entries"),
+    ("close-passes", "Events / Close passes"),
+])
+def test_every_events_page_says_events_and_links_to_the_events_page(client, fragment, words):
+    assert crumbs_of(client, f"/explore/fragment/{fragment}") == (words, ["/events"])
+
+
+def test_a_forecast_page_says_events(client, soon_ids):
+    for sid in soon_ids[:2]:
+        assert crumbs_of(client, f"/explore/fragment/reentries/soon/{sid}") == ("Events / Re-entries", ["/events"])
+
+
+def test_re_entries_without_forecasts_says_events():
+    """The D-075 view, drawn at /events/reentries when no forecasts are published, carries the same Events crumbs."""
+    from app.core.explore_reentries import CRUMBS as RX
+    assert RX == '<div class="crumbs"><a href="/events">Events</a> <span>/</span> Re-entries</div>'
+
+
+@pytest.mark.parametrize("view, name", [("countries", "Countries"), ("launches", "Launches"), ("junk", "Space junk")])
+def test_explore_pages_still_say_explore(client, view, name):
+    assert crumbs_of(client, f"/explore/fragment/{view}") == (f"Explore / {name}", ["/explore"])
+
+
+def test_re_entries_in_numbers_is_served_only_under_events(client):
+    """No copy at an /explore/ address: the old one redirects to /events/reentries (D-108), so the Explore crumbs
+    have nowhere to show it."""
+    resp = client.get("/explore/reentries")
+    assert (resp.status_code, resp.headers["Location"]) == (301, "/events/reentries")
+
+
+@pytest.mark.parametrize("path", ["/events/reentries", "/events/reentries/soon", "/events/reentries/soon/58000",
+                                  "/events/reentries/history", "/events/close-passes", "/events/orbit-changes",
+                                  "/events/orbit-history"])
+def test_every_events_page_lights_events_not_explore(callbacks, path):
+    status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
+    assert status == 200
+    assert (out["nav-events.toggleClassName"], out["nav-explore.toggleClassName"]) == ("active", "")
+
+
+@pytest.mark.parametrize("path", ["/explore", "/explore/countries", "/explore/junk/", "/explore/orbit-changes"])
+def test_explore_pages_light_explore_not_events(callbacks, path):
+    status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
+    assert status == 200
+    assert (out["nav-events.toggleClassName"], out["nav-explore.toggleClassName"]) == ("", "active")

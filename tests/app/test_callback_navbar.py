@@ -29,12 +29,12 @@ def test_choosing_a_page_closes_the_menu(callbacks):
 @pytest.mark.parametrize("path, active", [
     ("/", "home"), ("/sat_visualisation", "viz"), ("/no-such-page", "home"),
     ("/explore", "explore"), ("/explore/constellations", "explore"), ("/explore/", "explore"),
-    ("/events/reentries", "explore"), ("/events/reentries/history", "events"), ("/events/reentries/soon/", "events"),
+    ("/events/reentries", "events"), ("/events/reentries/history", "events"), ("/events/reentries/soon/", "events"),
     ("/sources", "sources"), ("/faq", "faq"), ("/about", "about"), ("/explorer", "home"),
     ("/passes", "passes"), ("/passes/", "passes"), ("/passes/x", "home")])
 def test_active_link(callbacks, path, active):
     """The look refresh's menu (owner, 12 Dec 2026): Tracker, Fleets, Events, Tools, Explore, Data, Site info. A menu
-    is lit for the pages under it: Events for the two dated re-entry pages, Tools for Passes over me, Data for Sources,
+    is lit for the pages under it: Events for every re-entry page under /events/ (D-115), Tools for Passes over me, Data for Sources,
     Site info for FAQ and About; the brand (nav-home) for the home page."""
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
@@ -58,6 +58,6 @@ def test_the_bar_has_the_menus_of_the_look_refresh(callbacks):
     assert [callbacks.initial(i, "href") for i in links] == ["/sat_visualisation", "/passes", "/sources", "/faq", "/about"]
     menus = ("nav-fleets", "nav-events", "nav-tools", "nav-explore", "nav-data", "nav-site")
     assert [callbacks.initial(i, "label") for i in menus] == ["Fleets", "Events", "Tools", "Explore", "Data", "Site info"]
-    keys = ["summary", "constellations", "systems", "operators", "countries", "missions", "orbits"]
+    keys = ["summary", "constellations", "systems", "countries", "missions", "orbits"]   # Operators: in Missions (D-114)
     hrefs = [callbacks.initial(f"nav-explore-{k}", "href") for k in keys]
     assert hrefs == ["/explore"] + [f"/explore/{k}" for k in keys[1:]]

@@ -358,3 +358,28 @@
 .x-frame .x-offmap .x-lt { grid-column: 1 / -1; }
 .x-frame .x-offmap .x-chip { display: flex; justify-content: space-between; gap: 10px; min-width: 0; border-radius: 6px; padding: 6px 12px; }
 .x-frame .x-offmap .x-chip > :first-child, .x-frame .x-offmap .x-chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* D-109 PR 3: Launches, Missions, Constellations, Satellite systems (app/core/explore_render.py). Colours from tokens. */
+.x-frame .x-lsite { fill: var(--w); fill-opacity: .35; stroke: var(--w); stroke-width: 1; vector-effect: non-scaling-stroke; cursor: default; }
+.x-frame .x-lsite:hover { fill-opacity: .7; }
+.x-frame .x-sitelabel { fill: var(--fg); font-size: 14px; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.x-frame .x-sitemap.x-narrow { display: none; }
+.x-frame .x-offsites { margin: 8px 0 0; font-size: var(--st-fs-sm); color: var(--muted); }
+.x-frame .x-offsite b { color: var(--fg); font-weight: 600; }
+.x-frame .x-grid.x-faint { stroke-width: .6; stroke-opacity: .6; }
+.x-frame .x-ynote { pointer-events: none; font-size: 13px; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.x-frame .x-cgroup { margin: 4px 0 14px; }
+.x-frame .x-cgroup > .x-phead { margin-bottom: 12px; }
+.x-frame .x-cgroup > .x-cap { margin-top: 12px; }
+.x-frame h3.x-syshead { font-size: var(--st-fs-md); font-weight: 600; margin: 22px 0 10px; }
+.x-frame .x-phead + h3.x-syshead { margin-top: 6px; }
+.x-frame .x-phead .x-lt { font-size: var(--st-fs-sm); color: var(--muted); }
+@container (max-width: 700px) {
+  .x-frame .x-sitemap.x-wide { display: none; }
+  .x-frame .x-sitemap.x-narrow { display: block; }
+  .x-frame .x-offsites { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  /* rocket line-up: each row as tall as its tallest rocket (zoom scales the layout box, unlike transform) */
+  .x-frame .x-lu-art { height: auto; }
+  .x-frame .x-lu-art .x-rocket { transform: none; zoom: .76; }
+  .x-frame .x-ynote { font-size: 13px; }
+}

@@ -21,7 +21,7 @@ to the same envelope.
 | `reentry_launch_cohorts` | Feature | Objects by decade of launch: still in orbit, came down, ended another way (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_predictions` | Feature | Space-Track's re-entry forecasts (TIP messages) for objects forecast in the last 10 days | Whole file | **Published** (plan 7.5, D-076); no page reads it yet |
 | `groupings` | Feature | Every constellation and satellite system: kind, definition and source where its publisher gives one, member and working counts (CelesTrak groups and the ad-hoc seed, D-047) | Whole file | **Published** (plan 3.14b); no page reads it yet (the filter popovers and Explore pages follow the look refresh, #164) |
-| `history_summary` | Feature | Every object catalogued since Sputnik 1, counted by kind of object and how its time in orbit ended (in orbit, lost, came down, other end), with launch date range and CelesTrak constellation counts (GCAT, D-086) | Whole file, with the home page | **Published** (D-086, home page History card); the app PR that reads it follows |
+| `history_summary` | Feature | Every object catalogued since Sputnik 1, counted by kind of object and how its time in orbit ended (in orbit, lost, came down, other end), with launch date range, CelesTrak constellation counts and the working payloads with and without a public Space-Track orbit by owner (GCAT, D-086) | Whole file, with the home page | **Published** (D-086, home page History card); the app PR that reads it follows |
 | `history_yearly` | Feature | Yearly counts since 1957: objects in Earth orbit at each year end, entering orbit and coming down each year (by type, payloads working or inactive; every object by owner at launch and orbit class; payloads by mission group, CelesTrak constellation, satellite system, ownership class and the 30 biggest operator groups) and orbital launches (by site, site country, vehicle brand) (GCAT, D-086) | Whole file, with the History pages | **Published** (D-086, History "Over time" tabs); the app PR that reads it follows |
 | `zones` | Feature | Each time zone name with its principal place and coordinates (IANA Time Zone Database) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `places` | Feature | Cities and towns with country and population (Natural Earth's populated places) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
@@ -318,10 +318,12 @@ Whole-history counts for the home page's History card: every object of GCAT's st
 Space-Track catalogue) since 4 Oct 1957, from the lifecycle mart `fct__satellite_lifecycle` (D-086; GCAT's Current
 Catalog, one row per object, whatever its end). Key `["sat_type_class", "orbit_end_kind", "flag_earth_orbit",
 "flag_attached"]`, schema 1, optional (rules above). Query: `analyses/app_export/app__history_summary.sql`, reading
-`fct__satellite_lifecycle` and `dim__reentry_status`; contract: `app/contracts/history_summary.schema.json`. `run_id`
-is the enrichment unit's run. Attribution: "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0" and
-"Constellation groups: CelesTrak (Dr T.S. Kelso)" (the constellation names); `caution` is `null` (no Space-Track
-field). 21 records, 0.6 kB Brotli on the 27 Nov 2026 GCAT files.
+`fct__satellite_lifecycle`, `dim__reentry_status` and `fct__satellite_master`; contract:
+`app/contracts/history_summary.schema.json`. `run_id` is the enrichment unit's run. Attribution: "Catalogue history:
+GCAT (J. McDowell, planet4589.org), CC BY 4.0", "Constellation groups: CelesTrak (Dr T.S. Kelso)" (the constellation
+names) and "Public orbits: USSPACECOM via Space-Track.org" (which objects the GP feed carries); `caution` is `null` (no
+Space-Track field: no element set or orbit, only whether the feed has the object). 21 records, 1.7 kB Brotli on the
+27 Nov 2026 GCAT files.
 
 **What counts.** Every object of the mart except GCAT's 5 spurious entries (type `Z`, no broad type), left out as
 `reentry_summary` leaves them out. Objects that came down attached to or inside another object stay in with
@@ -333,6 +335,14 @@ catalogue); `sat_type_class` `P` (payloads launched); `orbit_end_kind` `came_dow
 (lost); `flag_earth_orbit` 1 (in Earth orbit); `constellation_object_counts` entries named `Starlink` in `P` records
 (Starlink payloads); the earliest `first_launch_date` and latest `last_launch_date` of the `P` records (the years).
 
+**Public orbits.** A working payload in Earth orbit (`P`, `flag_earth_orbit` 1, GCAT still operating: psatcat `TOp`
+`*`) has a public orbit when its JCAT is in `fct__satellite_master`, the mart with one row per object in the Space-Track
+GP feed the pipeline loads (the newest element set of each object not decayed, epoch in the last 10 days), linked to
+GCAT by `jcat_link_method`. The tracker shows only those, so GCAT's "working now" is larger than the tracker's count;
+`working_public_orbit_counts` says by how much and whose: 17,099 working, 598 with no public orbit, 553 of them United
+States (sample build: GCAT 27 Nov, GP feed 7 Dec 2026). Sums: the `breakdown` `all` entries (all working), those with
+`flag_space_track_orbit` 0 (no public orbit); `owner_state` entries per owner at launch. Other records' lists are `[]`.
+
 | Field | Type | Null | Meaning |
 |---|---|---|---|
 | `sat_type_class` | string | no | `P` payload, `R` rocket stage, `C` component, `D` debris (the first letter of GCAT's `Type`) |
@@ -342,6 +352,7 @@ catalogue); `sat_type_class` `P` (payloads launched); `orbit_end_kind` `came_dow
 | `object_count` | integer | no | Number of objects |
 | `first_launch_date`, `last_launch_date` | string | yes | Earliest and latest GCAT launch date (`%Y-%m-%d`, UTC) of the record's objects; null when none has one |
 | `constellation_object_counts` | list | no | `{celestrak_constellation_name, object_count}` for each CelesTrak constellation among the record's objects, sorted by name; `[]` when none. The name is the mart's `satellite_program_display_name` where it comes from CelesTrak (D-086 decisions 1 and 10), so a Starlink that has come down still counts as Starlink |
+| `working_public_orbit_counts` | list | no | `{breakdown, group_name, flag_space_track_orbit, object_count}` for the record's working payloads in Earth orbit: `breakdown` `all` (`group_name` `all`) or `owner_state` (`group_name` the owner at launch, `owner_state_name`, as in `history_yearly`); `flag_space_track_orbit` 1 when the object is in the Space-Track GP feed (public orbit), 0 when not (e.g. USA 37, NORAD 19976); zero counts left out, payloads without an owner State in `all` only; sorted by the first three; `[]` for every record but `P`, `in_orbit`, Earth orbit |
 
 ## `history_yearly` (published, D-086)
 
