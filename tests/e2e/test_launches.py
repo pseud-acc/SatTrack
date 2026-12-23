@@ -76,6 +76,7 @@ def test_the_list_page_text_stays_inside_its_rows(browser, base_url, width, heig
         expect(pg.locator("#launches-later")).to_be_visible()
         assert pg.evaluate(INSIDE, ".st-ev-lrow") == [], width
         assert pg.evaluate(INSIDE, "#launches-sources") == [], width
+        assert pg.evaluate(INSIDE, "#launches-asof") == [], width
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
         # Later's rows carry their date (their headings name only a month or period), never a bare time; the next 30
         # days' rows show the time only, their day heading carrying the date (owner, 23 Dec 2026)

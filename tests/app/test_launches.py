@@ -164,6 +164,22 @@ def test_a_list_older_than_48_hours_is_not_shown(callbacks, monkeypatch, expecte
     assert "events-launches" in strip_ids(callbacks)
 
 
+def test_the_as_of_line_turns_amber_after_12_hours(callbacks, monkeypatch, expected):
+    """The page always says when the schedule was fetched; past 12 hours (two missed 6-hourly fetches) the line is
+    amber and says for how long, and the strip shows it too; at 48 hours the list goes (test above)."""
+    p = page(callbacks, "/events/launches")
+    line = by_id(p, "launches-asof")
+    assert prose(line) == "Schedule as of 23 Dec 2026, 17:33 UTC" and "st-ev-lasof-late" not in line["props"]["className"]
+    assert "events-launches-asof" not in strip_ids(callbacks)
+    monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=12)))
+    assert "st-ev-lasof-late" not in by_id(page(callbacks, "/events/launches"), "launches-asof")["props"]["className"]
+    monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=14, minutes=5)))
+    line = by_id(page(callbacks, "/events/launches"), "launches-asof")
+    assert "st-ev-lasof-late" in line["props"]["className"]
+    assert prose(line) == "Schedule as of 23 Dec 2026, 17:33 UTC, not updated for 14 hours"
+    assert prose(by_id(page(callbacks, "/events"), "events-launches-asof")) == prose(line)
+
+
 # ---- Events > Upcoming launches -----------------------------------------------------------------------------------
 
 def test_the_page_has_its_breadcrumb_title_and_lede(callbacks):
@@ -197,7 +213,7 @@ def test_the_next_30_days_are_listed_by_day_soonest_first(callbacks, expected):
         # the day heading carries the date, so the row shows the time only (owner, 23 Dec 2026: no duplication)
         assert g["time"] == {"SEC": f"{net:%H:%M} UTC", "MIN": f"{net:%H:%M} UTC", "HR": f"about {net:%H:%M} UTC",
                              "DAY": "Time not set", "M": "Day not set"}[r["ll2_net_precision"]]
-        assert g["status"] == {"Go": "Confirmed", "TBC": "Expected", "TBD": "Rough date",
+        assert g["status"] == {"Go": "Confirmed", "TBC": "Expected", "TBD": "Not confirmed",
                                "Hold": "On hold"}.get(r["ll2_status_code"], r["ll2_status_name"])
         assert g["what"][0].startswith(r["ll2_rocket_full_name"])
         assert g["what"][1] == (r["ll2_mission_name"] if r["flag_payload_announced"] else "Payload not announced")
@@ -246,7 +262,7 @@ def test_later_is_grouped_by_month_then_quarter_half_and_year(callbacks, expecte
 def test_the_page_credits_launch_library_2_and_explains_the_status_words(callbacks):
     credit = prose(by_id(page(callbacks, "/events/launches"), "launches-credit"))
     assert credit.startswith("Upcoming launches: Launch Library 2 (The Space Devs), as of 23 Dec 2026, 17:33 UTC.")
-    for words in ("“Confirmed” is its status Go", "“Expected” is TBC", "“Rough date” is TBD", "Times are UTC"):
+    for words in ("“Confirmed” is its status Go", "“Expected” is TBC", "“Not confirmed” is TBD", "Times are UTC"):
         assert words in credit
     assert "https://thespacedevs.com/llapi" in links(by_id(page(callbacks, "/events/launches"), "launches-sources"))
 
@@ -280,10 +296,13 @@ def test_the_sitemap_lists_the_page(client):
     assert "<loc>https://www.sattrackapp.com/events/launches</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
 
 
-def test_sources_names_launch_library_2_as_the_one_compiled_schedule(callbacks):
-    p = prose(page(callbacks, "/sources"))
-    assert "Upcoming launches Launch Library 2 (The Space Devs)." in p
-    assert "only data here not taken from its original publisher" in p
+def test_sources_keeps_its_promise_and_names_launch_library_2_on_its_own_line(callbacks):
+    """Owner's wording option (b), 23 Dec 2026: the promise is unchanged, the compiled schedule on a line of its own."""
+    p = page(callbacks, "/sources")
+    assert "SatTrack takes its data only from the original publishers" in prose(p)
+    line = by_id(p, "sources-launches")
+    assert prose(line).startswith("Upcoming launches: Launch Library 2 (The Space Devs), a compiled schedule.")
+    assert links(line) == ["https://thespacedevs.com"]
 
 
 def test_page_for_routes_only_the_launches_page_to_events():

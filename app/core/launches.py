@@ -20,13 +20,16 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 STALE_HOURS = 48
+# the "as of" line turns amber once the list is older than this: the pipeline fetches every 6 hours, so 12 hours means
+# two fetches in a row have kept the last copy (owner, 23 Dec 2026)
+LATE_HOURS = 12
 AHEAD_DAYS = 30
 CREDIT = "Upcoming launches: Launch Library 2 (The Space Devs)"
 LL2_URL = "https://thespacedevs.com/llapi"
 MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
        "December"]
 # LL2's status codes in plain words; their meaning, from LL2's own descriptions, is said under the list
-STATUS_WORDS = {"Go": "Confirmed", "TBC": "Expected", "TBD": "Rough date", "Hold": "On hold"}
+STATUS_WORDS = {"Go": "Confirmed", "TBC": "Expected", "TBD": "Not confirmed", "Hold": "On hold"}   # owner, 23 Dec 2026
 TIMED = ("SEC", "MIN", "HR")
 PERIOD = {"Q1": ("First quarter", 3), "Q2": ("Second quarter", 6), "Q3": ("Third quarter", 9),
           "Q4": ("Fourth quarter", 12), "H1": ("First half", 6), "H2": ("Second half", 12), "FY": ("Fiscal year", 12)}
@@ -83,6 +86,10 @@ class Launches:
     def fresh(self, at):
         """True when the list was fetched within STALE_HOURS of `at`."""
         return self.fetched_at is not None and at - self.fetched_at <= timedelta(hours=STALE_HOURS)
+
+    def late(self, at):
+        """True when the list is older than LATE_HOURS (but may still be shown, up to STALE_HOURS)."""
+        return self.fetched_at is not None and at - self.fetched_at > timedelta(hours=LATE_HOURS)
 
     def upcoming(self, at):
         """The launches still to come at `at`, soonest first."""
@@ -184,6 +191,15 @@ def later_groups(later):
     ordered = sorted(periods.items(), key=lambda kv: (kv[0][0], kv[0][1]))
     out += [(f"{PERIOD[p][0]} {y}", rs) for (_, p, y), rs in ordered]
     return out
+
+
+def as_of_line(launches, at):
+    """("Schedule as of 23 Dec 2026, 17:33 UTC", late?), with "not updated for 14 hours" added once it is late."""
+    words = f"Schedule as of {as_of_words(launches)}"
+    if launches.late(at):
+        hours = int((at - launches.fetched_at).total_seconds() // 3600)
+        words += f", not updated for {hours} hours"
+    return words, launches.late(at)
 
 
 def as_of_words(launches):

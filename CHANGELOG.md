@@ -66,13 +66,14 @@ Upcoming launches on the Events page, and a page that lists them (D-118).
 - Events > Upcoming launches (/events/launches) lists every launch in the next 30 days by day, then later launches by
   month, then by quarter, half and year for those whose date is known only that far. Each time is shown only as
   exactly as it is known ("22:49 UTC", "about 14:00 UTC", "Time not set", "Day not set"), with how sure the date is
-  (Confirmed, Expected, Rough date). In the next 30 days each day has its heading and each row its time; under a
-  later month each row adds only its day and time ("Mon 8 Feb · 03:30 UTC", "Day not set"), and each later group says how many launches it holds ("8 launches"). A launch whose payload hasn't been
-  announced says so.
+  (Confirmed, Expected, Not confirmed). Each row adds only what its heading doesn't say: a time under a day, a day
+  and time ("Mon 8 Feb · 03:30 UTC") or "Day not set" under a later month. Each later group says how many launches it
+  holds ("8 launches"). A launch whose payload hasn't been announced says so.
 - The schedule comes from The Space Devs' Launch Library 2, the one compiled source SatTrack shows (a recorded
-  exception, D-118). It is credited, with the time it was fetched, wherever launches are shown, and on the Sources
-  page. A schedule more than 48 hours old is not shown. Once a launch has happened its objects still come from
-  Space-Track and GCAT.
+  exception, D-118). It is credited wherever launches are shown, and on its own line on the Sources page. The page
+  says when the schedule was fetched; once that is more than 12 hours ago (two missed updates) the line turns amber
+  and also shows on the Events strip, and after 48 hours the schedule is not shown. Once a launch has happened its
+  objects still come from Space-Track and GCAT.
 
 ## [2.22.0] - 2026-12-23
 

@@ -344,3 +344,6 @@
   .st-ev-lstatus { grid-column: 2; grid-row: 1; }
   .st-ev-lwhat-block { grid-column: 1 / -1; }
 }
+/* the "Schedule as of" line: quiet; amber once the list is more than 12 hours old (two missed fetches) */
+.st-ev-lasof { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); overflow-wrap: anywhere; }
+.st-ev-lasof-late { color: var(--st-warn); }

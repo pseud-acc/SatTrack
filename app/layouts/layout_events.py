@@ -70,6 +70,7 @@ def coming_up(launches, at):
                          href="/events/launches", className="st-ev-lhead", id="events-launches-figure")],
                  className="st-ev-lstrip-head"),
         html.Div(cells, className="st-ev-lnext"),
+        _as_of(launches, at, "events-launches-asof") if launches.late(at) else None,   # only once late on the strip
         html.A(["See all upcoming launches", html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})],
                href="/events/launches", className="btn btn-primary st-fp-sgo st-ev-lgo", id="events-launches-go"),
     ], className="st-ev-lstrip st-fp-tense-launch", id="events-launches")
@@ -114,12 +115,18 @@ def _launch_row(r, i, dated=False):
     ], className="st-ev-lrow st-ev-lrow-dated" if dated else "st-ev-lrow", id=f"launch-row-{i}")
 
 
+def _as_of(launches, at, cid):
+    """The "Schedule as of ..." line: quiet, amber once the list is older than LATE_HOURS (two missed fetches)."""
+    words, late = launch_list.as_of_line(launches, at)
+    return html.P(words, className="st-ev-lasof st-ev-lasof-late" if late else "st-ev-lasof", id=cid)
+
+
 def _launch_credits(launches):
     lines = [html.P([launch_list.CREDIT + (f", as of {launch_list.as_of_words(launches)}" if launches else "")
                      + ". Launch Library 2 gathers each launch from its provider and agencies, from established space "
                        "journalists and from community reports, and says how sure each date is: “Confirmed” is its "
                        "status Go (“Current T-0 confirmed by official or reliable sources.”), “Expected” is TBC "
-                       "(“Awaiting official confirmation - current date is known with some certainty.”), “Rough date” "
+                       "(“Awaiting official confirmation - current date is known with some certainty.”), “Not confirmed” "
                        "is TBD (“Current date is a placeholder or rough estimation based on unreliable or interpreted "
                        "sources.”). Times are UTC. ",
                      html.A("Launch Library 2", href=launch_list.LL2_URL, target="_blank", rel="noopener noreferrer",
@@ -182,5 +189,6 @@ def create_launches_layout():
                                       html.P("Launches further ahead, grouped by how exactly their date is known.",
                                              className="st-tile-note"), *after],
                                      className="st-ev-lsection", id="launches-later"))
-    return html.Div([head, *sections, _launch_credits(launches)], className="st-home st-page st-events",
+    return html.Div([head, _as_of(launches, at, "launches-asof"), *sections, _launch_credits(launches)],
+                    className="st-home st-page st-events",
                     id="page-events-launches")
