@@ -138,12 +138,15 @@ def test_tile_and_button_text_keeps_clear_of_the_borders(browser, orbit_url, wid
 def test_each_button_opens_its_section(page, orbit_url):
     for key, href in GOES.items():
         page.goto(orbit_url + "/events", wait_until="domcontentloaded")
+        page.wait_for_load_state("networkidle")   # the page's data has arrived before the button moves on (see below)
         page.locator(f"#events-card-{key}-go").click()
         expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
         expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
         assert page.locator("#events-title").count() == 0
-    # a request cut short because the test moved on is skipped by the page fixture (conftest.watch_requests); any other
-    # failure counts
+        page.wait_for_load_state("networkidle")   # and the section's, before the next goto leaves it
+    # Every failure counts here. The page fixture skips a request cut short by a page change (conftest.watch_requests),
+    # but on a slow runner Chromium can report the cancelled data request (close_passes.json) a moment before the page
+    # change registers (CI, 23 Dec 2026), so the test lets each page's data finish before leaving it.
     assert page.errors == []
 
 
