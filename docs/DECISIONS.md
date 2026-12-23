@@ -2790,3 +2790,27 @@ at 81.0 and passing on re-run).
 
 **Evidence.** 23 Dec 2026: heap readings from the CI logs of main's last five merges and of #213's, #218's and #228's PR
 runs (table in the record); readings after the change in the PR.
+
+## D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ±
+**Status:** Accepted, 2026-12-23 (#235; owner, 23 Dec 2026: "Extend the error bench", then (1) "D119 accepted"; (2) "Yes - stay at today's figures" (forward cells kept until the yearly refresh); (3) re-screen ± worded "measured for re-screens" and the new buckets listed in the contract, in the D-111 page PR, "but minimise visual clutter. There should be an indicator but it shouldnt dominate"). Amends D-099; serves D-111. Revisit: the yearly refresh re-measures the forward cells.
+**Component:** `pipeline/scripts/analysis/prediction_error.py`, `pipeline/reference/prediction_error.csv`,
+`pipeline/scripts/close_pass_error.py`. Record: [D-119](decisions/D-119-close-pass-error-backward.md).
+
+**Context.** D-111's re-screens run, per object, the earliest set dated after the slice's end back to the pass: a
+negative age, which D-099's forward-only table did not cover, so re-screened passes had no ±.
+
+**Decision.** Bench method 2: forward unchanged; backward, each sampled set run back to the nearest earlier set in each
+"hours after" bucket (`after_0_6`, `after_6_12`, `after_12_24`, `after_24_48`, `after_48_72`), same classes, bands,
+percentiles and minimum cell. The lookup takes the bucket from the signed age. Table
+`m2-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60`: method 1's 156 forward cells as committed, 110 backward.
+
+**Why.** A measured figure for the re-screen's own case, from the same data and method; forward cells kept so the live
+screen's ± does not move.
+
+**Rejected.** The forward figure at the same hours (1.5-5 times too wide for most objects at 12-24 h); "–" on
+re-screens (owner); the forward 0-6 h figure for every later set (not measured for the case); re-measuring the forward
+cells now (left for the yearly refresh).
+
+**Evidence.** 23 Dec 2026, 2025 store, 5,007 objects sampled: 756,627 backward comparisons, 280 s for both directions.
+95th percentile at 12-24 h, forward / backward: debris 650-1,000 km 2.29 / 0.62 km; rocket bodies 650-1,000 km 0.36 /
+0.25 km; working satellites 450-650 km 5.8 / 1.8 km; Starlink 450-650 km 26 / 14 km; Starlink under 450 km 140 / 93 km.
