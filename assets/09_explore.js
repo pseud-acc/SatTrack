@@ -214,7 +214,8 @@
   }
   document.addEventListener("pointermove", show);
   document.addEventListener("pointerdown", show);
-  // keyboard focus on an element with a tooltip shows it too, by the element (Launches by rocket's year cells)
+  // keyboard focus on an element with a tooltip shows it too, by the element (Launches by rocket's year cells; Missions
+  // and operators' strip and grid cells, D-114)
   // (a mouse click or a tap is not keyboard focus: its tooltip stays where the pointer put it)
   function tipByElement(el) { var r = el.getBoundingClientRect(); tipPlace(r.left + r.width / 2, r.bottom); }
   function tipKeyFocus(el) { try { return el.matches(":focus-visible"); } catch (err) { return true; } }

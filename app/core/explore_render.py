@@ -18,8 +18,8 @@ LOW, MED, GSYN, GSTAT, VHIGH = ORBIT_CLASSES   # the data's orbit_class codes (D
 
 TR = "/sat_visualisation"
 CARD = {"Countries": "/explore/countries", "Launches": "/explore/launches", "Orbits": "/explore/orbits",
-        "Constellations": "/explore/constellations", "Satellite systems": "/explore/systems", "Operators": "/explore/operators",
-        "Missions": "/explore/missions", "Space junk": "/explore/junk", "Re-entries": "/events/reentries"}
+        "Constellations": "/explore/constellations", "Satellite systems": "/explore/systems",
+        "Missions and operators": "/explore/missions", "Space junk": "/explore/junk", "Re-entries": "/events/reentries"}
 
 
 def flt(**kw):
@@ -229,7 +229,7 @@ def render(A, topo):
 
 
     def icon(name, cls="ico"):
-        key = "Meteorology" if name.startswith("Meteorology") else name
+        key = "Meteorology" if name.startswith("Meteorology") or name == "Weather" else name
         body = ICON.get(key, '<circle cx="12" cy="12" r="8"/>')
         return f'<svg class="{cls}" viewBox="0 0 24 24" aria-hidden="true">{body}</svg>'
 
@@ -285,37 +285,7 @@ def render(A, topo):
     orbits = frame("orbits", "explore", ui.page("orbits", A, "Orbits", "Orbits and altitudes", op["finding"],
                                                 flt(status="All", types="all", view="list"), op["now"], sub=op["sub"]))
 
-    # ---------------------------------------------------------------- 6 missions
-    # Cleaned up (D-109): each picture says something the others do not (owner, 22 Dec 2026). The finding states the
-    # lead mission's share; the lead card no longer repeats it and says what is in it; the tiles' title names the next.
-    lead = miss[0] if miss else {"name": "Communications", "w": 0, "i": 0}
-    rest = miss[1:12]
-    scale = rest[0]["w"] if rest else 1
-    tiles = "".join(
-        f'<a class="mtile" href="{flt(purpose=m["name"])}" data-tip="{esc(m["name"])}|{n(m["w"])} working satellites|{n(m["i"])} inactive still in orbit">{icon(m["name"], "ico big")}'
-        f'<div class="mt-name">{esc(m["name"])}</div><div class="mt-num">{n(m["w"])}</div>'
-        f'<div class="mtrack"><span class="seg w" style="width:{max(100 * m["w"] / max(scale, 1), 1.5):.1f}%"></span></div></a>' for m in rest)
-    missions_finding = esc(ui.sentence(ui.share_of(lead["w"], T["w"], "working satellites")) + f' are built for {lead["name"].lower()}')
-    # what the lead mission is made of: its largest constellation, when that constellation is built for this mission
-    lead_cons = [c for c in A["constellations"] if (CI_ALL.get(c["name"], {}).get("mission") or "") == lead["name"]]
-    lead_sub = (f'{n(lead_cons[0]["w"])} of them are {esc(lead_cons[0]["name"])}, {ui.pct(lead_cons[0]["w"], lead["w"])}% '
-                f'of the {esc(lead["name"].lower())} total.' if lead_cons and lead["w"] else
-                f'{n(lead["i"])} more are inactive, still in orbit.')
-    others_title = (f'{esc(rest[0]["name"])} leads the other missions, with {n(rest[0]["w"])} working satellites' if rest else
-                    "No other mission on record")
-    missions = frame("missions", "explore", ui.page(
-                     "missions", A, "Missions", "What satellites do", missions_finding, flt(view="list"),
-                     f'<a class="leadcard" href="{flt(purpose=lead["name"])}" data-tip="{esc(lead["name"])}|{n(lead["w"])} working satellites|'
-                     f'{n(lead["i"])} inactive still in orbit">{icon(lead["name"], "ico huge")}<div><div class="lc-num">{n(lead["w"])}</div>'
-                     f'<div class="lc-name">{esc(lead["name"])} satellites</div><div class="lc-sub">{lead_sub}</div></div></a>'
-                     + with_table(ui.panel(others_title, f'<div class="mtiles">{tiles}</div>',
-                                f'<span class="lt">Bars drawn to a scale of {n(scale)}</span>',
-                                "Working satellites by mission. Select one to see it on the globe.",
-                                "Mission categories are GCAT's. A satellite with two jobs is counted in both, so the tiles add up to "
-                                "more than the working satellites. Each tile's hover adds the inactive satellites of that mission "
-                                "still in orbit.", pid="missions-other"), table(miss, "wi", "Mission", 14))
-                     + '<p class="srcline">Mission categories from GCAT.</p>',
-                     sub=f'{n(lead["w"])} of {n(T["w"])}. Working satellites by the job they were built for.'))
+    # ---------------------------------------------------------------- 6 missions: drawn with the operators, below (D-114)
 
     # ---------------------------------------------------------------- 7 constellations and operators
     cn = A["constellations"]
@@ -575,7 +545,6 @@ def render(A, topo):
 
 
     # ---- headings, plainer
-    missions = retitle(missions, [("What satellites do", "Satellites by mission")])
 
     # ---- lopsided scales: three more ways, on the owner figures
     def squarify(items, x, y, w, h):
@@ -630,17 +599,11 @@ def render(A, topo):
     countries = frame("countries", "explore", ui.page("countries", A, "Countries", "Ownership by country", cp["finding"],
                                                       flt(status="All", types="all", view="list"), cp["now"], sub=cp["sub"]))
 
-    # ---- operators: one row per operator, as the pipeline groups them (operator_group_name, D-061); type icons
-    joined = {}
-    for o in A["operators_all"]:
-        if o["name"].startswith("Unknown"):
-            continue
-        j = joined.setdefault(o["name"], {"name": o["name"], "w": 0, "cls": C_()})
-        j["w"] += o["w"]; j["cls"][o["cls"]] += o["w"]
-    TKEY = {"Business (commercial)": "com", "Civil": "civ", "Defense": "def", "Amateur/academic/non-profit": "aca"}
+    # ---- Missions and operators (D-114, the owner's pick "B2" of 22 Dec 2026), the Missions page's Now view; it replaces
+    # the Operators page. A figures strip (working satellites; the four kinds of operator), then a grid: mission names
+    # over their columns, operators in rows grouped by kind, one dot per cell sized by its satellites, coloured by kind.
+    # Counting (explore_data.mission_grid): each operator under its main kind, so the strip adds up to the group rows.
     TNAME = {"com": "Commercial", "civ": "Civil", "def": "Defence", "aca": "Academic and non-profit"}
-    ops = sorted(({"name": v["name"], "w": v["w"], "t": v["w"], "key": TKEY.get(v["cls"].most_common(1)[0][0], "com")}
-                  for v in joined.values()), key=lambda x: -x["w"])
     TICON = {
         "com": '<rect x="4" y="8" width="16" height="12" rx="1.5"/><path d="M9 8V5.500h6V8M4 13h16M11 13v2h2v-2"/>',
         "civ": '<path d="M3 9.500L12 4l9 5.500zM5 20h14M6.500 10v7M10.200 10v7M13.800 10v7M17.500 10v7M4 17.500h16"/>',
@@ -648,36 +611,114 @@ def render(A, topo):
         "aca": '<path d="M2.500 9.500L12 5l9.500 4.500L12 14zM6.500 11.500v4.500c1.500 1.500 3.500 2.200 5.500 2.200s4-.7 5.500-2.200v-4.500M21.500 9.500v5.500"/>',
     }
     ticon = lambda k, cls="ico": f'<svg class="{cls} t-{k}" viewBox="0 0 24 24" aria-hidden="true">{TICON[k]}</svg>'
-    own_by = {TKEY[o["name"]]: o["w"] for o in own}
-    toplist = '<ol class="oplist">' + "".join(
-        f'<li><a>{ticon(o["key"])}<span class="ol-name">{esc(o["name"])}</span><span class="ol-num">{n(o["w"])}</span></a></li>' for o in ops[:12]) + "</ol>"
-    top_op = ops[0] if ops else {"name": "No operator", "w": 0}
-    operators_finding = esc(top_op["name"] + " runs " + ui.share_of(top_op["w"], T["w"], "working satellites"))
-    # Operators, Now (D-109, the owner's pick of 22 Dec 2026): a strip of the four kinds of operator, a field of working
-    # satellites (one dot per 10, a block per operator, coloured by kind), then the twelve largest
-    op_strip = ui.figures([(ticon(k), k, n(own_by.get(k, 0)), TNAME[k], f"{ui.pct(own_by.get(k, 0), T['w'])}% of working satellites")
-                           for k in ("com", "civ", "def", "aca")])
-    shown_ops, rest_ops = ops[:9], ops[9:]
-    blocks = [(o["name"], o["w"], o["key"], f'{o["name"]}|{n(o["w"])} working satellites|{TNAME[o["key"]]}|'
-               f'{ui.pct(o["w"], T["w"])}% of working satellites') for o in shown_ops]
-    if rest_ops:
-        rest_w = sum(o["w"] for o in rest_ops)
-        blocks.append((f"{n(len(rest_ops))} other operators", rest_w, "oth",
-                       f"{n(len(rest_ops))} other operators|{n(rest_w)} working satellites between them"))
-    others_w = sum(o["w"] for o in ops[1:])
-    field_title = (f'{top_op["name"]} runs more working satellites than every other operator together'
-                   if ops and top_op["w"] > others_w else
-                   f'The {len(shown_ops)} largest operators run {ui.pct(sum(o["w"] for o in shown_ops), T["w"])}% of working satellites')
-    field_panel = ui.panel(esc(field_title), ui.dot_field(blocks), ui.chips([(k, TNAME[k]) for k in ("com", "civ", "def", "aca")]),
-                           "One dot is 10 working satellites, coloured by kind of operator. Point at a block for its figures.",
-                           "An operator's kind is GCAT's ownership class held by most of its working satellites. A satellite "
-                           "with no operator on record is left out of the blocks.", pid="op-field")
-    operators = frame("operators", "explore", ui.page(
-                      "operators", A, "Operators", "Satellite operators", operators_finding, flt(view="list"),
-                      op_strip + field_panel
-                      + ui.panel("The twelve largest", toplist, pid="op-top")
-                      + '<p class="srcline">Operator and ownership class from GCAT. An organisation GCAT lists under several names, over time or by site, is shown as one operator.</p>',
-                      sub=f'{n(top_op["w"])} of {n(T["w"])}. The other {n(max(len(ops) - 1, 0))} operators share the rest.'))
+    KINDS4 = ("com", "civ", "def", "aca")
+    MG = A["mission_grid"]
+    by_kind = {g["k"]: g for g in MG["groups"]}
+    plural = lambda v, word: f"{n(v)} {word}{'' if v == 1 else 's'}"
+    # shorter column names for GCAT's mission categories (presentation only)
+    SHORT = {"Imaging (optical)": "Optical imaging", "Imaging (radar)": "Radar imaging", "Technology and training": "Technology",
+             "Scientific studies": "Science", "Earth observing science": "Earth science", "Missile early warning": "Missile warning"}
+    col_label = lambda c: SHORT.get(c, c)
+    OTHER_ICON = '<circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/>'
+    SAT_ICON = ('<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2'
+                'M15 12h2M12 9V6.500M10.500 5h3"/>')
+    col_icon = lambda c: icon_svg(OTHER_ICON) if c == "Other missions" else icon(c)
+    mg_total = MG["total"]
+    # The summary (the owner's pick "S2", 23 Dec 2026): the total, one strip split by kind (each kind at least
+    # MIN_SLIVER of its length, so a small kind stays visible; its figures on hover, tap or focus), then a card per kind
+    # edged in its colour, leading with its share
+    MIN_SLIVER = 0.012
+    kind_sats = {k: by_kind[k]["sats"] if k in by_kind else 0 for k in KINDS4}
+    kind_ops = {k: by_kind[k]["nops"] if k in by_kind else 0 for k in KINDS4}
+    kind_tip = {k: f'{TNAME[k]}|{ui.pct(kind_sats[k], mg_total)}% of working satellites|{plural(kind_sats[k], "satellite")}, '
+                   f'{plural(kind_ops[k], "operator")}' for k in KINDS4}
+    mg_strip = (
+        f'<div class="mgsum"><p class="mgsum-tot"><b>{n(mg_total)}</b> <span>working satellites, run by '
+        f'{plural(MG["nops"], "operator")}</span></p>'
+        '<div class="mgstrip" role="group" aria-label="Working satellites by kind of operator">'
+        + "".join(f'<span class="mgseg seg-{k}" style="flex-grow:{max(kind_sats[k], mg_total * MIN_SLIVER):.1f}" tabindex="0" '
+                  f'role="img" aria-label="{esc(kind_tip[k].replace("|", ", "))}" data-tip="{esc(kind_tip[k])}"></span>'
+                  for k in KINDS4 if kind_sats[k])
+        + '</div><div class="mgkinds">'
+        + "".join(f'<div class="mgkind k-{k}"><p class="mgk-name">{ticon(k)}<span>{TNAME[k]}</span></p>'
+                  f'<p class="mgk-pct">{ui.pct(kind_sats[k], mg_total)}%</p>'
+                  f'<p class="mgk-sub">{plural(kind_sats[k], "satellite")}, {plural(kind_ops[k], "operator")}</p></div>'
+                  for k in KINDS4)
+        + "</div></div>")
+    mx = max(MG["max"], 1)
+    cols = MG["columns"]
+
+    def mg_dot(v, k, who, c, rest=False):
+        """One cell: a dot of radius 3 + 17 (v / largest cell)^0.35 px, and on a phone (the CSS shows the other circle)
+        2 + 6 (v / largest cell)^0.35 px. The whole cell is the target: focusable, its figures on hover, tap or focus."""
+        if not v:
+            return "<td></td>"
+        tip = f"{who}|{plural(v, 'working satellite')}|Mission: {col_label(c)}"
+        f = (v / mx) ** 0.35
+        dash = " mg-dash" if rest else ""
+        return (f'<td class="mg-cell" tabindex="0" aria-label="{esc(tip.replace("|", ", "))}" data-tip="{esc(tip)}">'
+                f'<svg class="mgdot" viewBox="-21 -21 42 42" width="42" height="42" aria-hidden="true">'
+                f'<circle r="{3 + 17 * f:.1f}" class="mg-{k} mg-wide{dash}" vector-effect="non-scaling-stroke"/>'
+                f'<circle r="{(2 + 6 * f) * 42 / 16:.1f}" class="mg-{k} mg-narrow{dash}" vector-effect="non-scaling-stroke"/>'
+                f'</svg></td>')
+
+    if MG["groups"]:
+        rows_html = []
+        for g in MG["groups"]:
+            k = g["k"]
+            rows_html.append(f'<tr class="mg-gh"><th colspan="{len(cols) + 1}" scope="rowgroup"><span>{ticon(k)}<b>{TNAME[k]}</b>'
+                             f'<em>{plural(g["nops"], "operator")} run{"s" if g["nops"] == 1 else ""} '
+                             f'{plural(g["sats"], "satellite")}</em></span></th></tr>')
+            for row in g["rows"]:
+                rows_html.append(f'<tr><th scope="row" class="mg-nm">{esc(row["name"])} <em>{n(row["n"])}</em></th>'
+                                 + "".join(mg_dot(row["cells"].get(c["key"], 0), k, row["name"], c["key"]) for c in cols) + "</tr>")
+            if g["rest"]:
+                rest = g["rest"]
+                who = f'{n(rest["nops"])} other {TNAME[k].lower()} operator{"" if rest["nops"] == 1 else "s"}'
+                rows_html.append(f'<tr class="mg-others"><th scope="row" class="mg-nm">{n(rest["nops"])} other{"" if rest["nops"] == 1 else "s"} '
+                                 f'<em>{n(rest["n"])}</em></th>'
+                                 + "".join(mg_dot(rest["cells"].get(c["key"], 0), k, who, c["key"], True) for c in cols) + "</tr>")
+        rows_html.append('<tr class="mg-ct"><th scope="row" class="mg-nm">All operators</th>'
+                         + "".join(f'<td><span class="mg-tot">{n(c["total"])}</span></td>' for c in cols) + "</tr>")
+        grid = (f'<div class="mgscroll"><table class="mgrid" style="--mg-cols:{len(cols)}">'
+                '<caption class="mg-cap">Working satellites by operator and mission</caption>'
+                '<thead><tr><th class="mg-nm" scope="col">Operator, working satellites</th>'
+                + "".join(f'<th scope="col"><span class="mg-ph">{col_icon(c["key"])}<span>{esc(col_label(c["key"]))}</span></span></th>'
+                          for c in cols)
+                + "</tr></thead><tbody>" + "".join(rows_html) + "</tbody></table></div>")
+    else:
+        grid = '<p class="cap">No working satellite has an operator on record.</p>'
+    tops = sorted((row for g in MG["groups"] for row in g["rows"]), key=lambda row: (-row["n"], row["name"]))
+    top_op = tops[0] if tops else {"name": "No operator", "n": 0}
+    grid_title = (f'{esc(top_op["name"])} runs {ui.share_of(top_op["n"], mg_total, "working satellites")}; the other '
+                  f'{plural(max(MG["nops"] - 1, 0), "operator")} share the rest')
+    other_note = (f' Other missions joins the mission categories with the fewest satellites ({esc(ui.and_list(MG["other"]))}).'
+                  if MG["other"] else "")
+    unassigned_note = (f' {plural(MG["unassigned"], "working satellite")} with no operator on record '
+                       f'{"is" if MG["unassigned"] == 1 else "are"} left out.' if MG["unassigned"] else "")
+    mg_method = ("Working satellites are payloads with the status Active. Operator, ownership class and mission categories "
+                 "are GCAT's. Each operator is counted under its main kind: the ownership class most of its working "
+                 "satellites carry (a tie goes to the first of commercial, civil, defence, and academic and non-profit). "
+                 "All of its satellites count there, so the four kinds above add up to the working satellites, and each "
+                 "group's row matches its figure. A satellite with two jobs counts in both columns, so a row's dots can add "
+                 "up to more than its satellites. Weather joins GCAT's two meteorology categories, imaging and radio "
+                 f"occultation.{other_note} In the strip under the total each kind is drawn at least {round(100 * MIN_SLIVER, 1)}% of its length, so a small kind stays visible; the cards give the true shares. Dashed dots are the rest of that kind's operators together. A dot's size "
+                 "grows with its count, up to the largest cell." + unassigned_note)
+    lead = miss[0] if miss else {"name": "Communications", "w": 0, "i": 0}
+    lead_kind = max(MG["groups"], key=lambda g: (g["sats"], -KINDS4.index(g["k"]))) if MG["groups"] else None
+    missions_finding = esc(ui.sentence(ui.share_of(lead["w"], T["w"], "working satellites")) + f' are built for {lead["name"].lower()}'
+                           + (f', and {ui.share_of(lead_kind["sats"], mg_total, "working satellites")} are run by '
+                              f'{TNAME[lead_kind["k"]].lower()} operators' if lead_kind else ""))
+    missions = frame("missions", "explore", ui.page(
+                     "missions", A, "Missions and operators", "Missions and operators", missions_finding, flt(view="list"),
+                     mg_strip
+                     + with_table(ui.panel(grid_title, grid, "",
+                                           "A bigger dot means more working satellites; dashed dots are the rest of that kind "
+                                           "together. Point at, tap or tab to a dot for its figures.",
+                                           mg_method, pid="missions-grid"), table(miss, "wi", "Mission", len(miss)))
+                     + '<p class="srcline">Operator, ownership class and mission categories from GCAT (J. McDowell, planet4589.org). '
+                       'An organisation GCAT lists under several names, over time or by site, is shown as one operator.</p>',
+                     sub=f'{n(lead["w"])} of {n(T["w"])}. What the working satellites do, and who runs them.'))
 
     # ---- constellations: one card each, satellites as dots around the Earth
     def swarm(count_w, count_i, per=10, gap=4.6):
@@ -908,7 +949,7 @@ def render(A, topo):
     summary = render_landing(A, A.get("history"))
 
     views = {"summary": summary, "countries": countries, "launches": launches, "orbits": orbits, "missions": missions,
-             "constellations": constellations, "operators": operators, "systems": systems, "junk": junkpage}
+             "constellations": constellations, "systems": systems, "junk": junkpage}
     if RX:
         from app.core.explore_reentries import render as render_reentries
         views["reentries"] = render_reentries(RX, topo)

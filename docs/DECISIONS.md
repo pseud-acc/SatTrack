@@ -2651,6 +2651,41 @@ sitemap.
 **Evidence.** 22 Dec 2026: `tests/app/test_events_entry.py`, `tests/e2e/test_events_entry.py` (equal tiles on a laptop,
 text inside tiles and buttons at 1280 to 360 px, every link answers).
 
+## D-114 Missions and operators on one page: a labelled grid of operators by kind against missions
+**Status:** Accepted, 2026-12-22 (owner's pick "B2" in the Missions and operators mock round 3). Replaces D-109's
+Missions and Operators Now designs; the rest of D-109 stands. **Component:** `app/core/explore_render.py` (the Missions
+page), `app/core/explore_data.py` (`mission_grid`), the router (`app/callbacks/callback_navbar.py` `MERGED_VIEWS`,
+`moved_to`), the Explore menu (`app/layouts/layout_pages.py`). Record: [D-114](decisions/D-114-missions-and-operators.md).
+
+**Context.** Missions and Operators each answered half of one question: who runs the working satellites, what kind of
+operator they are, and what the satellites do. One operator (SpaceX) runs two in three working satellites and hundreds
+run one to five, which defeats area-based pictures.
+
+**Decision.** `/explore/missions` becomes "Missions and operators". Now view: a figures strip (working satellites and
+their operators; the four kinds with satellites, share and operators), then a grid with mission names over the columns
+(ordered by satellites; both meteorology categories as Weather; the eleven largest named, the rest as Other missions),
+rows grouped by kind (6, 3, 4 and 2 named operators, then "N others" with dashed dots) and a totals row; dots of radius
+3 + 17·(v / largest cell)^0.35 px coloured by kind, with figures on hover, tap and keyboard focus. One counting rule:
+each operator counts, with all its working satellites, under the ownership class most of them carry (ties to the first
+of commercial, civil, defence, academic), so the strip adds up to the grid's groups; a satellite with two jobs counts
+in both columns. `/explore/operators` redirects permanently to `/explore/missions` (301, or 308 for other methods, as
+D-108). Amended 23 Dec 2026 (owner, round 4): the summary is the total, one strip split by kind (a 1.2% minimum
+sliver per kind, figures on hover, tap and focus) and four colour-edged cards leading with the share; below 1,008 px
+of page width the same grid is squeezed to fit with no sideways scrolling (upright mission names, smaller dots,
+wrapping names, whole-cell targets); faint grid lines at every width.
+
+**Rejected.** A mosaic (the long tail becomes unlabelled slivers); Parallel Sets (small operators' bands are hairlines,
+labels collide, hard on phones); keeping two pages; on phones, a card per operator listing its jobs (round 4 A) and
+a sideways-scrolling grid (the first build); a hundred-square waffle for the summary (round 4 S1).
+
+**Consequences.** One fewer Explore page; the Operators dot field and list and the Missions lead card and tiles go. Per
+kind counts follow the operator, not each satellite's own class. A browser test fails if any text in the strip or grid
+overflows its box at 1440 to 320 px.
+
+**Evidence.** Live data of 22 Dec 2026: Commercial 434 operators / 14,711 satellites, Civil 102 / 910, Defence 59 / 735,
+Academic and non-profit 160 / 273, adding up to 16,629 working satellites. Tests: `tests/app/test_explore.py`,
+`tests/e2e/test_explore_missions_operators.py`.
+
 ## D-115 Every page under /events/ is an Events page; Re-entries on /events opens the dated pages
 **Status:** Accepted, 2026-12-22 (owner: "its odd that clicking on reentries take you to explore", then approved the
 fix). Supersedes D-108's menu bullet ("`/events/reentries` lights Explore"); the rest of D-108 stands. **Component:**

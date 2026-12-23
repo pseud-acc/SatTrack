@@ -55,6 +55,33 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.20.0] - 2026-12-23
+
+Missions and Operators become one page, Missions and operators: who runs the working satellites and what they do,
+in one grid (D-114, the owner's pick "B2").
+
+### Changed
+
+- The Missions page (`/explore/missions`) is now "Missions and operators". Its Now view opens with the working
+  satellites and how many operators run them, one strip under them split by kind of operator (point at, tap or tab to
+  a part for its share and count; a small kind keeps a thin sliver so it stays visible), and a card per kind
+  (commercial, civil, defence, academic and non-profit) edged in its colour, leading with its share, then its
+  satellites and operators. Under it, a grid with faint row and column lines: one
+  column per mission, named over the column with its icon and ordered by size (GCAT's two meteorology categories are
+  one Weather column; missions past the eleventh share Other missions), and one row per operator, grouped by kind:
+  the largest operators of each kind, then the rest of that kind together (dashed dots), and a row of totals. Each dot
+  is sized by its satellites and coloured by kind; point at, tap or tab to one for the operator, the count and the
+  mission (the whole cell answers, so it is easy to tap). Where the full grid does not fit (below 1,008 px of page
+  width), the same grid is squeezed to fit with no sideways scrolling: mission names upright over the columns, smaller
+  dots, operator names wrapping onto a second line, and the totals upright. "How this is
+  counted" gives the one rule: each operator counts under the ownership class most of its working satellites carry,
+  so the strip adds up to the grid's groups. The Over time tab is unchanged.
+- The separate Operators page is gone: `/explore/operators` redirects permanently to `/explore/missions`. The Explore
+  menu, the FAQ link and the Explore page's list of views (one "Missions and operators" row, no Operators
+  row) name the combined page. The Missions page's lead card and
+  "Other missions" tiles, and the Operators page's dot field and list of the twelve largest, are replaced by the grid;
+  the "View as a table" fold under it lists every GCAT mission category.
+
 ## [2.19.0] - 2026-12-23
 
 Launches, Missions, Constellations, Satellite systems and Re-entries in numbers are tidied to the new Explore style

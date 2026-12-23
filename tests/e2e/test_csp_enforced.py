@@ -13,7 +13,7 @@ from test_viewer import TIMEOUT_S, check_security, wait_until
 SETTLE_MS = 1500   # after the page is ready: late fetches (fragments, workers, images) have time to be blocked
 
 EXPLORE = ["/explore", "/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
-           "/explore/systems", "/explore/operators", "/explore/missions", "/explore/junk"]
+           "/explore/systems", "/explore/missions", "/explore/junk"]
 REENTRIES = ["/events/reentries", "/events/reentries/soon", "/events/reentries/history"]
 OTHER = ["/", "/faq", "/about", "/sources"]
 
