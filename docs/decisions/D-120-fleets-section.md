@@ -1,8 +1,9 @@
 # D-120 The Fleets section: /fleets and a server-written page per fleet
 
 **Status:** Accepted for the parts the owner decided (23 Dec 2026, mock round "Fleet dashboards mocks", picks
-`fleet1-*` and answers Q5 to Q10); Proposed for the parts marked *Proposed* below · **Date:** 2026-12-23 ·
-**PRs:** #239 (this record), the pages (`feature/fleets-pages`), the Galileo family rule (#237)
+`fleet1-*` and answers Q5 to Q10; the four follow-up questions and two additions, same day, quoted in the Decisions
+log); Proposed for the parts marked *Proposed* below · **Date:** 2026-12-23 ·
+**PRs:** #239 (this record), the pages (#240), the Galileo family rule (#237)
 **Component:** `app/core/fleet_pages.py`, `app/core/page_shell.py` (the shared page shell, moved out of
 `app/core/satellite_page.py`), `static/pages/fleets.js`, `assets/08_fleets.css`, the sitemap, the Fleets menu ·
 **Tier:** full (URLs and the count rule are hard to reverse once cited)
@@ -47,31 +48,48 @@ it lists as working. GPS: tracker 37 working, GCAT 35. NRO: tracker 0 (none has 
 2. **Server-written pages** like the page per object (D-062): the whole document from the server, readable with no
    script; `static/pages/fleets.js` adds tabs, sorting, the chart and the copy buttons; ETag and `no-cache` with
    304s. **D-062's revisit trigger fired** ("a second kind of server-written page arrives"): `Shell` moves to
-   `app/core/page_shell.py`, shared by both kinds; the Dash pages keep their own shell (*Proposed*: whether they
-   should share it is left for the minimalist nav PR, which changes the bar anyway).
+   `app/core/page_shell.py`, shared by both kinds. The Dash pages keep their own shell for now; they adopt the shared
+   one in the minimalist top-bar PR (owner: "Yes, leave for now and wait for minimalist redesign").
 3. **Pages**: a page per constellation and satellite system with at least one working payload in the objects
-   dataset, tabs **Now** (headline figure, change this year, who runs it, orbit, first launch, a link to the globe),
+   dataset, tabs **Now** (headline figure, change this year, who runs it, orbit, first launch),
    **Over time** (yearly: in orbit at each year end, working and not; entered orbit and came down each year) and
    **Data** (the yearly table, the CSV, a citation to copy). Fleets with no `history_yearly` rows get a now-only page
-   (Now and Data, no chart).
+   (Now and Data, no chart). "See these on the globe" sits above the tabs, on every tab, at every width (owner: "have
+   a see on globe button in easy reach").
 4. **The count rule** (owner, pick `fleet1-count: B`): the headline is GCAT's working payloads at the end of the latest
    year in `history_yearly` (the year to date, labelled "(to DD Mon)"), with the change since the end of the year
    before set small beside it. Where a fleet has no history, the tracker's count of working payloads with public
    orbits is shown and marked (†, "the tracker's count") so the two are never mixed silently.
-5. **Operators**: the index lists `history_yearly`'s operator groups now, by the **operator at launch**, with a note
-   saying so. The owner chose the **current operator** (Q7): that needs a pipeline field (an operator-group breakdown
-   by current operator in the lifecycle export), so operator pages wait for it and for the lifecycle dataset (Q6).
-   *Proposed*: until then the index shows the launch-operator figures with the note, and operators get no pages.
+5. **Operators**: `history_yearly`'s operator groups (the 30 largest), counted by the **operator at launch** with a
+   note saying so (owner's answer (a)), until the lifecycle data's current-operator field lands (Q7); then they
+   switch. Each operator row opens `/fleets/operator/<slug>` with Now, Over time and Data like a fleet (owner: "the
+   operator tab - should have clickable rows similar to constellations that open out into an over time tab and
+   now"); its Now tab lists the fleets it runs, linked to their pages. An operator page has no globe button: the
+   tracker has no operator filter, and a button that cannot work is not shown. Every operator gets a page once the
+   lifecycle dataset lands (Q6).
 6. **Sources on every page**: "GCAT (J. McDowell, planet4589.org), CC BY 4.0" for status, history, operators and
    missions; "Constellation groups: CelesTrak (Dr T.S. Kelso)" for the groupings (or the publisher of a recorded
    manual grouping, D-047); "USSPACECOM via Space-Track.org" for orbits, with "Public element sets must not be used
    for conjunction (collision) assessment." The citation and each copied figure carry their source and date.
 7. **Memory**: the store keeps only the figures it draws (no records, no history index after start-up) and renders
    each page once, on its first request, then serves it from a per-worker cache.
-8. **Navigation**: Fleets > "All fleets" opens `/fleets`; the server pages' top bar links to it. The minimalist nav
-   (redesign B, Fleets second in the bar) is a separate PR that waits for these pages. *Proposed*: the Fleets menu's
-   fleet entries keep opening the tracker filtered (3.20) rather than the new pages.
-9. **Sitemap**: `/fleets` and every fleet page.
+8. **Navigation**: Fleets > "All fleets" opens `/fleets`; the server pages' top bar links to it; each fleet in the
+   Fleets menu opens its `/fleets/<slug>` page (owner: "Yes, but have a see on globe button in easy reach"), whose
+   top button opens the tracker filtered as the menu did (3.20). The minimalist nav (redesign B, Fleets second in the
+   bar) is a separate PR that waits for these pages.
+10. **What the words mean** (owner: "should be some kind of description/about to tell a user what constellation,
+   satellite system and operator actually means"): about 30 words each with real examples, on `/fleets` (each kind's
+   tab) and one line on each page, quoting a published source and linking to it: constellation, Wikipedia
+   "Satellite constellation" ("working together as a system"); satellite system, EUSPA "What is GNSS" ("any
+   satellite constellation that provides global positioning"); operator, GCAT's column descriptions ("the
+   owner/operator of this object").
+11. **Renamed groups** (owner: "Yes, keep old addresses and redirect"): an old address answers 301 with the current
+   one, never from a hand list. The app half is built: a groupings record's `former_grouping_names` give the old
+   slugs (a live page's slug is never taken over). *Proposed*, a pipeline follow-up: fill `former_grouping_names`
+   automatically, keyed by CelesTrak's own group code (`celestrak_group`, which a title change leaves alone): each
+   run compares each code's display name with the one in the last published groupings file and carries the list
+   forward. Until then no group has former names, so nothing redirects (no rename has happened).
+9. **Sitemap**: `/fleets`, every fleet page and every operator page.
 
 ## Evidence
 - Mock round, 23 Dec 2026: "Fleet dashboards mocks" artifact, Starlink, GPS, an operator and the index on the live
@@ -87,11 +105,22 @@ it lists as working. GPS: tracker 37 working, GCAT 35. NRO: tracker 0 (none has 
 
 ## Consequences
 - A second page kind shares `page_shell.py`; a third (countries, orbits: 7.16) adds a module, not a copy.
-- Fleet URLs are public and cited: a renamed CelesTrak group changes a slug. *Proposed*: keep a redirect from an old
-  slug only when it happens (none so far), not a hand list in advance.
+- Fleet URLs are public and cited: a renamed CelesTrak group changes a slug, and the old one redirects (decision 11).
 - GCAT's figures and the tracker's differ on purpose; every page says which it shows.
 - New tests: unit and HTTP (`tests/app/test_fleet_pages.py`), browser journeys and widths
   (`tests/e2e/test_fleet_pages.py`), and every control mapped to its effect check (`test_production_controls.py`).
+
+## Decisions log
+| Date | Question | Owner's answer (quoted) | Recorded as |
+|---|---|---|---|
+| 23 Dec 2026 | Layout, index, count, cadence (round 1 picks) | `fleet1-layout: A`, `fleet1-index: A`, `fleet1-count: B` (one headline, the change small beside it), `fleet1-cadence: A` | decisions 3, 4 |
+| 23 Dec 2026 | Q5 to Q10 | own section at /fleets; every operator once the lifecycle dataset lands; current operator with a note about the operator at launch; Galileo Earth orbit only; now-only pages; "wait for the fleet pages, go with server-written" | decisions 1, 2, 3, 5 |
+| 23 Dec 2026 | Operators counted by launch operator until the current-operator field exists? | "go with (a)" | decision 5 |
+| 23 Dec 2026 | Fleets menu entries open the fleet pages? | "Yes, but have a see on globe button in easy reach" | decisions 3, 8 |
+| 23 Dec 2026 | Dash pages share the page frame? | "Yes, leave for now and wait for minimalist redesign" | decision 2 |
+| 23 Dec 2026 | CelesTrak renames a group? | "YEs, keep old addresses and redirect" | decision 11 |
+| 23 Dec 2026 | (addition) | "the operator tab - should have clickable rows similar to constellations that open out into an over time tab and now" | decision 5 |
+| 23 Dec 2026 | (addition) | "should be some kind of description/about to tell a user what constellation, satellite system and operator actually means" | decision 10 |
 
 ## Revisit when
 - The lifecycle dataset (D-086) reaches the app: operator pages for every operator (Q6), by current operator (Q7),
