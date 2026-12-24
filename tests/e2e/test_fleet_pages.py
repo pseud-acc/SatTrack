@@ -7,8 +7,12 @@
   sort it (the order worked out here, from the rows' own figures); "See these on the globe" opens the tracker with
   the fleet set; "Download CSV" saves the yearly series; the copy buttons copy the figure, the citation and the link.
 - The Over time chart is drawn from the page's series, with every label inside the chart.
-- Text never overflows (owner, 22 Dec 2026), at 1440/1280/1024/768/390/360, on the index and on the fleet with the
-  longest name in the sample, "Tracking and Data Relay Satellite System (TDRSS)", and on Starlink (the biggest figures).
+- Text never overflows (owner, 22 Dec 2026), at 1440/1366/1280/1024/768/390/360, on the index and on the fleet with the
+  longest name in the sample, "Tracking and Data Relay Satellite System (TDRSS)", on Starlink (the biggest figures), on
+  the operator with the longest name, and on every operator's list (/fleets/operator, over a thousand rows).
+- Operators by today's operator (D-120 as built, current operator): the index's 50 largest lead to every operator's
+  list, which sorts (including by the count by operator at launch) and opens each page; an operator page whose count by
+  operator at launch differs says so in one line, whose "Data" link opens the yearly table with both counts.
 - No JavaScript or console error, no failed request, no off-site request beyond the page shell's, no CSP report.
 """
 import re
@@ -21,17 +25,30 @@ from tests.e2e.test_viewer import check_security, wait_until
 
 SITE = "https://www.sattrackapp.com"
 TIMEOUT = 20_000
-WIDTHS = (1440, 1280, 1024, 768, 390, 360)
+WIDTHS = (1440, 1366, 1280, 1024, 768, 390, 360)
 LONGEST = "tracking-and-data-relay-satellite-system-tdrss"
+LONGEST_OPERATOR = "operator/eutelsat-americas"   # the longest operator name fleet_yearly's sample has (17 characters)
+LONGEST_NAMES = "operator/telesat-skynet"           # the longest satellite name in the sample, "TELSTAR 4 (TELSTAR 402R)"
+DIFFERS = "operator/nro"                          # by operator at launch: 324 working against 322 today (the sample)
 
 # Each control the pages show, by id (or id pattern), and the test below that checks what it does
 CONTROLS = {
-    r"tab-fleet-(now|over|data)": "test_the_tabs_show_one_pane_and_follow_the_address",
+    r"tab-fleet-(now|over|sats|data)": "test_the_tabs_show_one_pane_and_follow_the_address",
+    r"fleet-sats-sort-(name|id|status|launch|orbit|operator)": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
+    r"fleet-sats-(prev|next)": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
+    r"fleet-sat-\d+": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
+    r"fleet-sats-csv(-more)?": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
+    r"fleet-sats-src-info": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"tab-fleet-(constellations|systems|operators)": "test_the_tabs_show_one_pane_and_follow_the_address",
     r"fleet-table-(constellation|system|operator)-sort-(name|working|change|inactive)": "test_the_league_table_sorts",
+    r"fleet-table-operator-all-sort-(name|working|change|inactive|launch)": "test_every_operators_list_sorts_and_opens_pages",
+    r"fleet-all-operators": "test_every_operators_list_sorts_and_opens_pages",
+    r"fleet-launch-data": "test_the_operator_at_launch_note_leads_to_both_counts",
     r"fleet-link-.+": "test_the_league_table_sorts",
     r"fleet-open-globe": "test_see_these_on_the_globe_opens_the_tracker_with_the_fleet_set",
-    r"fleet-open-list": "test_see_these_on_the_globe_opens_the_tracker_with_the_fleet_set",
+    r"fleet-show-table": "test_show_as_table_opens_the_charts_figures",
+    r"fleet-all-data": "test_show_as_table_opens_the_charts_figures",
+    r"fleet-cite-info": "test_the_copy_buttons_copy_the_figure_citation_and_link",
     r"fleet-csv": "test_download_csv_saves_the_yearly_series",
     r"fleet-cite-working|fleet-copy-cite|fleet-copy-link": "test_the_copy_buttons_copy_the_figure_citation_and_link",
     r"fleet-crumb-.+": "test_the_tabs_show_one_pane_and_follow_the_address",
@@ -53,13 +70,14 @@ def test_the_pages_read_in_full_without_javascript(browser, base_url):
     try:
         pg = context.new_page()
         assert pg.goto(f"{base_url}/fleets/starlink").status == 200
-        for pane in ("#pane-fleet-now", "#pane-fleet-over", "#pane-fleet-data", "#fleet-sources", "#fleet-citation"):
+        for pane in ("#pane-fleet-now", "#pane-fleet-over", "#fleet-sources", "#fleet-citation", "#fleet-all-data"):
             expect(pg.locator(pane)).to_be_visible()
-        expect(pg.locator("#fleet-yearly")).to_be_visible()          # the figures as a table, for a reader with no script
         expect(pg.locator("#fleet-copy-cite")).to_be_hidden()
         expect(pg.locator("#fleet-cite-working")).to_be_hidden()
-        pg.locator("#tab-fleet-data").click()
-        assert pg.url.endswith("#pane-fleet-data")
+        pg.locator("#fleet-show-table").click()                      # the figures as a table: a native toggle, no script
+        expect(pg.locator("#fleet-yearly")).to_be_visible()
+        pg.locator("#tab-fleet-over").click()
+        assert pg.url.endswith("#pane-fleet-over")
         assert pg.goto(f"{base_url}/fleets").status == 200
         for pane in ("#pane-fleet-constellations", "#pane-fleet-systems", "#pane-fleet-operators"):
             expect(pg.locator(pane)).to_be_visible()
@@ -69,7 +87,8 @@ def test_the_pages_read_in_full_without_javascript(browser, base_url):
 
 def test_the_tabs_show_one_pane_and_follow_the_address(page, base_url):
     page.goto(f"{base_url}/fleets/starlink", wait_until="load")
-    panes = ["#pane-fleet-now", "#pane-fleet-over", "#pane-fleet-data"]
+    panes = ["#pane-fleet-now", "#pane-fleet-over", "#pane-fleet-sats"]
+    expect(page.locator("#tab-fleet-data")).to_have_count(0)   # no Data tab (owner, 24 Dec 2026: "Happy with recommendation A")
 
     def only(shown):
         for p in panes:
@@ -81,11 +100,16 @@ def test_the_tabs_show_one_pane_and_follow_the_address(page, base_url):
     assert page.url.endswith("#pane-fleet-over")
     wait_until(page, "() => !!document.querySelector('#fleet-chart svg')")
     page.locator("#tab-fleet-over").press("ArrowRight")
-    only("#pane-fleet-data")
-    expect(page.locator("#tab-fleet-data")).to_be_focused()
+    only("#pane-fleet-sats")
+    expect(page.locator("#tab-fleet-sats")).to_be_focused()
+    page.locator("#tab-fleet-sats").press("ArrowRight")
+    only("#pane-fleet-now")
+    expect(page.locator("#tab-fleet-now")).to_be_focused()
     # a link to a tab opens it
-    page.goto(f"{base_url}/fleets/starlink#pane-fleet-data", wait_until="load")
-    only("#pane-fleet-data")
+    page.goto(f"{base_url}/fleets/starlink#pane-fleet-sats", wait_until="load")
+    only("#pane-fleet-sats")
+    page.goto(f"{base_url}/fleets/starlink#pane-fleet-data", wait_until="load")   # an old link to the Data tab: Now
+    only("#pane-fleet-now")
     page.goto(f"{base_url}/fleets#pane-fleet-systems", wait_until="load")
     expect(page.locator("#pane-fleet-systems")).to_be_visible()
     expect(page.locator("#pane-fleet-constellations")).to_be_hidden()
@@ -146,11 +170,10 @@ def test_see_these_on_the_globe_opens_the_tracker_with_the_fleet_set(page, base_
     wait_for_globe(page)
     open_panel_tab(page, "filter")
     expect(page.locator("#chip-constellation-text")).to_contain_text("Starlink", timeout=TIMEOUT)
-    # a system's page sets the system; the Data tab's list link also shows those no longer working
-    page.goto(f"{base_url}/fleets/sdcm#pane-fleet-data", wait_until="load")
-    expect(page.locator("#fleet-open-list")).to_have_attribute("href", "/sat_visualisation?system=SDCM&status=All")
-    page.locator("#fleet-open-list").click()
-    expect(page).to_have_url(re.compile(r"/sat_visualisation\?system=SDCM&status=All$"))
+    # a system's page sets the system
+    page.goto(f"{base_url}/fleets/sdcm", wait_until="load")
+    page.locator("#fleet-open-globe").click()
+    expect(page).to_have_url(re.compile(r"/sat_visualisation\?system=SDCM"))
     wait_for_globe(page)
     open_panel_tab(page, "filter")
     expect(page.locator("#chip-system-text")).to_contain_text("SDCM", timeout=TIMEOUT)
@@ -158,7 +181,9 @@ def test_see_these_on_the_globe_opens_the_tracker_with_the_fleet_set(page, base_
 
 
 def test_download_csv_saves_the_yearly_series(page, base_url):
-    page.goto(f"{base_url}/fleets/gps#pane-fleet-data", wait_until="load")
+    page.goto(f"{base_url}/fleets/gps#pane-fleet-over", wait_until="load")
+    expect(page.locator("#fleet-csv")).to_have_text("Download this chart's data (CSV)")
+    page.locator("#fleet-show-table").click()
     with page.expect_download() as info:
         page.locator("#fleet-csv").click()
     download = info.value
@@ -186,7 +211,12 @@ def test_the_copy_buttons_copy_the_figure_citation_and_link(page, base_url):
     assert "Source: GCAT (J. McDowell, planet4589.org), CC BY 4.0" in copied["text"]
     assert copied["text"].endswith(f"{SITE}/fleets/starlink")
     expect(figure).to_have_text("Copied")
-    page.locator("#tab-fleet-data").click()
+    page.locator("#tab-fleet-over").click()
+    page.locator("#fleet-cite-info").scroll_into_view_if_needed()   # (a scroll closes an open bubble)
+    page.wait_for_timeout(200)
+    page.locator("#fleet-cite-info").click()   # the citation behind its ⓘ, under the chart
+    expect(page.locator("#fleet-citation")).to_be_visible()
+    page.locator("#fleet-cite-info").click()
     page.locator("#fleet-copy-cite").click()
     wait_until(page, "() => window.sattrackPage.copied.id === 'fleet-copy-cite'")
     cite = page.evaluate("window.sattrackPage.copied")
@@ -231,10 +261,15 @@ OVERFLOW_JS = """() => {
 
 @pytest.mark.parametrize("path, panes", [
     ("/fleets", ("constellations", "systems", "operators")),
-    (f"/fleets/{LONGEST}", ("now", "over", "data")),
-    ("/fleets/starlink", ("now", "over", "data")),
-    ("/fleets/search-rescue-sarsat", ("now", "data")),
-    ("/fleets/operator/spacex", ("now", "over", "data")),
+    (f"/fleets/{LONGEST}", ("now", "over", "sats")),
+    ("/fleets/starlink", ("now", "over", "sats")),
+    ("/fleets/search-rescue-sarsat", ("now", "sats")),
+    ("/fleets/operator/spacex", ("now", "over", "sats")),
+    (f"/fleets/{LONGEST_OPERATOR}", ("now", "over")),
+    (f"/fleets/{DIFFERS}", ("now", "over")),
+    (f"/fleets/{LONGEST_NAMES}", ("now", "over", "sats")),
+    ("/fleets/operator", ()),
+    ("/fleets/operator/contel", ("now", "over")),   # an operator found only at launch
 ])
 def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
     context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
@@ -248,10 +283,16 @@ def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
         for width in WIDTHS:
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
+            if not panes:   # a page with no tabs (every operator's list)
+                result = pg.evaluate(OVERFLOW_JS)
+                assert result["bad"] == [], (path, width, result["bad"])
             for pane in panes:
                 pg.locator(f"#tab-fleet-{pane}").click()
+                if pane == "sats":   # the whole list, loaded when the tab opens
+                    pg.wait_for_function("() => window.sattrackPage.sats || window.sattrackPage.satsError")
                 if pane == "over":
                     pg.wait_for_function("() => { const s = document.querySelector('#fleet-chart svg'); return s && Math.abs(s.getBoundingClientRect().width - document.querySelector('#fleet-chart').clientWidth) < 2; }")
+                    pg.evaluate("document.getElementById('fleet-table-toggle').open = true")   # with its table showing
                 result = pg.evaluate(OVERFLOW_JS)
                 assert result["bad"] == [], (path, width, pane, result["bad"])
         assert errors == []
@@ -270,8 +311,8 @@ def test_the_chart_is_drawn_from_the_series(page, base_url):
 
 
 def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url):
-    """Operators (owner, 23 Dec 2026): a row opens its page, with Now, Over time and Data, said to count by the operator
-    at launch, and no globe button (the tracker has no operator filter); its fleets link to their pages. Each kind's
+    """Operators (owner, 23 Dec 2026): a row opens its page, with Now, Over time and Data, said to count by today's
+    operator, with its globe button (the tracker's Operator filter); its fleets link to their pages. Each kind's
     definition names its source, a link to the publisher's own page."""
     page.goto(f"{base_url}/fleets#pane-fleet-operators", wait_until="load")
     expect(page.locator("#fleet-what-operator")).to_be_visible()
@@ -281,8 +322,8 @@ def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url
     assert href.startswith("/fleets/operator/")
     row.click()
     page.wait_for_url(f"**{href}")
-    expect(page.locator("#fleet-operator-note")).to_contain_text("operator at launch")
-    expect(page.locator("#fleet-open-globe")).to_have_count(0)
+    expect(page.locator("#fleet-operator-note")).to_contain_text("Counted by today's operator")
+    expect(page.locator("#fleet-open-globe")).to_be_visible()   # the tracker's Operator filter (owner, 24 Dec 2026)
     page.locator("#tab-fleet-over").click()
     wait_until(page, "() => !!document.querySelector('#fleet-chart svg')")
     page.locator("#tab-fleet-now").click()
@@ -292,7 +333,7 @@ def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url
         fleets.first.click()
         page.wait_for_url(f"**{target}")
         expect(page.locator("#fleet-open-globe")).to_be_visible()   # near the top, on the Now tab and every other
-        page.locator("#tab-fleet-data").click()
+        page.locator("#tab-fleet-sats").click()
         expect(page.locator("#fleet-open-globe")).to_be_visible()
     for kind in ("constellation", "system"):
         page.goto(f"{base_url}/fleets#pane-fleet-{kind}s", wait_until="load")
@@ -334,8 +375,9 @@ def check_tip(tip, series, i):
     assert 0 <= tip["left"] and tip["right"] <= tip["vw"] and 0 <= tip["top"] and tip["bottom"] <= tip["vh"], tip
 
 
-@pytest.mark.parametrize("width", [1366, 390])
-def test_the_chart_has_a_hover_card_for_every_year(browser, base_url, width):
+@pytest.mark.parametrize("width, path", [(1366, "starlink"), (390, "starlink"), (1366, LONGEST_OPERATOR),
+                                         (390, LONGEST_OPERATOR)])
+def test_the_chart_has_a_hover_card_for_every_year(browser, base_url, width, path):
     """Mouse at 1366, touch at 390: the card names the year, each series with its value (entered orbit signed) and the
     total in orbit; it stays inside the window, flipping left near the right edge; a tap elsewhere hides it; the arrow
     keys step through the years."""
@@ -346,7 +388,7 @@ def test_the_chart_has_a_hover_card_for_every_year(browser, base_url, width):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        pg.goto(f"{base_url}/fleets/starlink#pane-fleet-over", wait_until="load")
+        pg.goto(f"{base_url}/fleets/{path}#pane-fleet-over", wait_until="load")
         pg.wait_for_function("() => !!document.querySelector('#fleet-chart svg')")
         series = pg.evaluate("JSON.parse(document.querySelector('#fleet-chart').dataset.series)")
         n = len(series["years"])
@@ -525,3 +567,187 @@ def test_the_source_bubbles_open_and_close(browser, base_url, width):
         assert errors == []
     finally:
         context.close()
+
+
+def test_every_operators_list_sorts_and_opens_pages(page, base_url):
+    """The index shows the 50 largest operators by today's operator; "All N operators" opens /fleets/operator, every
+    operator, whose headings sort it (the order worked out here, from the rows' own figures) and whose rows open their
+    pages. The count by operator at launch is a column of its own."""
+    page.goto(f"{base_url}/fleets#pane-fleet-operators", wait_until="load")
+    assert len(rows(page, "fleet-table-operator")) == 50
+    link = page.locator("#fleet-all-operators")
+    total = int(re.search(r"All ([\d,]+) operators", link.inner_text()).group(1).replace(",", ""))
+    link.click()
+    page.wait_for_url("**/fleets/operator")
+    table = "fleet-table-operator-all"
+    start = page.evaluate(f"""() => [...document.querySelectorAll('#{table} tbody tr')].map(r => ({{
+        name: r.dataset.name, working: r.dataset.working, change: r.dataset.change, inactive: r.dataset.inactive,
+        launch: r.dataset.launch}}))""")
+    assert len(start) == total > 1000
+    num = lambda v: float("-inf") if v == "" else float(v)
+    for key in ("launch", "name", "change", "inactive", "working"):
+        page.locator(f"#{table}-sort-{key}").click()
+        expect(page.locator(f"#{table}-sort-{key}")).to_have_attribute("aria-pressed", "true")
+        got = page.evaluate(f"() => [...document.querySelectorAll('#{table} tbody tr')].map(r => r.dataset.name)")
+        if key == "name":
+            assert got == sorted(got, key=lambda v: v) or got == page.evaluate(
+                "names => [...names].sort((a, b) => a.localeCompare(b))", got), key
+        else:
+            figures = {r["name"]: num(r[key]) for r in start}
+            assert [figures[nm] for nm in got] == sorted((figures[nm] for nm in got), reverse=True), key
+    row = page.locator(f"#{table} tbody tr").nth(3).locator("a")
+    href = row.get_attribute("href")
+    row.click()
+    page.wait_for_url(f"**{href}")
+    expect(page.locator("#fleet-working")).to_be_visible()
+    page.locator("#fleet-crumb-kind").click()   # the breadcrumb goes back to every operator
+    page.wait_for_url("**/fleets/operator")
+    assert page.errors == []
+    check_security(page)
+
+
+def test_the_operator_at_launch_note_leads_to_both_counts(page, base_url):
+    """Owner, 23 Dec 2026: "Current operator - but leave a note re. operator at launch". Where the two counts differ, one
+    quiet line under the headline gives the other count; its "Over time" link opens the yearly table, whose last column is
+    the count by operator at launch, and that column's latest figure is the line's."""
+    page.goto(f"{base_url}/fleets/{DIFFERS}", wait_until="load")
+    note = page.locator("#fleet-launch-basis")
+    expect(note).to_be_visible()
+    launch = re.search(r"By operator at launch: ([\d,]+) working", note.inner_text()).group(1)
+    assert launch != page.locator("#fleet-working").inner_text()
+    page.locator("#fleet-launch-data").click()   # opens Over time and its "Show as table"
+    expect(page.locator("#pane-fleet-over")).to_be_visible()
+    expect(page.locator("#pane-fleet-now")).to_be_hidden()
+    expect(page.locator("#tab-fleet-over")).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#fleet-launch-col")).to_be_visible()
+    latest = page.locator("#fleet-yearly tbody tr").first.locator("td").last.inner_text()
+    assert latest == launch
+    page.goto(f"{base_url}/fleets/operator/spacex", wait_until="load")   # the same both ways: no line
+    expect(page.locator("#fleet-launch-basis")).to_have_count(0)
+    assert page.errors == []
+
+
+def sat_rows(page):
+    return page.evaluate("""() => [...document.querySelectorAll('#fleet-sats tbody tr')].map(r => ({
+        id: Number(r.cells[1].textContent), name: r.cells[0].textContent, status: r.cells[2].textContent,
+        launch: r.cells[3].textContent, href: r.querySelector('a').getAttribute('href')}))""")
+
+
+def test_the_satellites_tab_sorts_pages_and_opens_satellites(page, base_url):
+    """Owner, 24 Dec 2026: "would it make sense to have a list of the satellites in a fleet somewhere?". The Satellites
+    tab loads the whole list when it opens: newest launch first, each heading sorts (again to reverse), Previous and
+    Next page through it (the sample's largest fleet has 34, so the check sets a page of 10 on the table, the attribute
+    the script reads its page size from), each row opens its satellite's page, the CSV downloads, the source sits
+    behind its ⓘ."""
+    import json as json_mod
+    page.goto(f"{base_url}/fleets/operator/ussf-ssc", wait_until="load")
+    page.evaluate("document.getElementById('fleet-sats').setAttribute('data-page', '10')")
+    page.locator("#tab-fleet-sats").click()
+    wait_until(page, "() => !!window.sattrackPage.sats")
+    full = json_mod.loads(page.evaluate("fetch('/fleets/operator/ussf-ssc/satellites.json').then(r => r.text())"))["rows"]
+    total = len(full)
+    assert total > 20
+    st = page.evaluate("window.sattrackPage.sats")
+    assert st["count"] == total and st["at"] == 0 and len(st["ids"]) == 10
+    assert st["ids"] == [r[0] for r in sorted(full, key=lambda r: (r[3], r[0]), reverse=True)][:10]
+    expect(page.locator("#fleet-sats-prev")).to_be_hidden()
+    expect(page.locator("#fleet-sats-range")).to_have_text(f"1–10 of {total}")
+    seen = []
+    while True:   # Next walks every row once, then hides itself
+        seen += page.evaluate("window.sattrackPage.sats.ids")
+        if page.locator("#fleet-sats-next").is_hidden():
+            break
+        page.locator("#fleet-sats-next").click()
+    assert sorted(seen) == sorted(r[0] for r in full) and len(seen) == total
+    page.locator("#fleet-sats-prev").click()
+    assert page.evaluate("window.sattrackPage.sats.at") == ((total - 1) // 10 - 1) * 10
+    by = {"name": lambda r: r[1], "id": lambda r: r[0], "status": lambda r: r[2], "operator": lambda r: r[6]}
+    for key in ("name", "id", "status", "operator"):
+        page.locator(f"#fleet-sats-sort-{key}").click()
+        expect(page.locator(f"#fleet-sats-sort-{key}")).to_have_attribute("aria-pressed", "true")
+        st = page.evaluate("window.sattrackPage.sats")
+        assert st["at"] == 0 and st["key"] == key
+        got = [next(r for r in full if r[0] == i) for i in st["ids"]]
+        vals = [by[key](r) for r in got]
+        if key == "id":
+            assert vals == sorted(vals, reverse=True)       # numbers and dates start highest
+        else:
+            ordered = page.evaluate("v => [...v].sort((a, b) => String(a).localeCompare(String(b)))", vals)
+            assert vals == ordered, key
+    page.locator("#fleet-sats-sort-id").click()
+    page.locator("#fleet-sats-sort-id").click()   # again: the other way
+    st = page.evaluate("window.sattrackPage.sats")
+    assert st["desc"] is False and st["ids"] == sorted(r[0] for r in full)[:10]
+    # the source behind its ⓘ
+    info = page.locator("#fleet-sats-src-info")
+    info.click()
+    expect(page.locator("#fleet-sats-src-pop")).to_contain_text("USSPACECOM via Space-Track.org")
+    page.keyboard.press("Escape")
+    expect(page.locator("#fleet-sats-src-pop")).to_be_hidden()
+    # the CSV: every row, with the definitions
+    with page.expect_download() as dl:
+        page.locator("#fleet-sats-csv").click()
+    text = open(dl.value.path(), encoding="utf-8").read()
+    body = [ln for ln in text.splitlines() if not ln.startswith("#")]
+    assert body[0].startswith("satcat_id,object_name,status") and len(body) - 1 == total
+    assert "# satcat_id: " in text
+    # a row opens its satellite's page
+    first = page.locator("#fleet-sats tbody tr").first.locator("a")
+    href = first.get_attribute("href")
+    assert re.fullmatch(r"/satellite/\d+", href)
+    first.click()
+    page.wait_for_url(f"**{href}")
+    assert page.errors == []
+    check_security(page)
+
+
+def test_the_satellites_tab_reads_without_javascript(browser, base_url):
+    context = browser.new_context(java_script_enabled=False)
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        assert pg.goto(f"{base_url}/fleets/starlink").status == 200
+        expect(pg.locator("#fleet-sats")).to_be_visible()
+        assert pg.locator("#fleet-sats tbody tr").count() == min(100, int(pg.locator("#fleet-sats").get_attribute("data-count")))
+        expect(pg.locator("#fleet-sats-pager")).to_be_hidden()
+        expect(pg.locator("#fleet-sats-csv")).to_be_visible()
+    finally:
+        context.close()
+
+
+def test_an_operator_opens_the_tracker_with_its_operator(page, base_url):
+    """Owner, 24 Dec 2026: "no click through to tracker" on an operator page. "See these on the globe" sits above the
+    tabs and opens the tracker with the panel's Operator filter set to it."""
+    page.goto(f"{base_url}/fleets/operator/spacex", wait_until="load")
+    button = page.locator("#fleet-open-globe")
+    expect(button).to_be_visible()
+    page.locator("#tab-fleet-over").click()
+    expect(button).to_be_visible()   # on every tab
+    button.click()
+    expect(page).to_have_url(re.compile(r"/sat_visualisation\?operator=SpaceX$"))
+    wait_for_globe(page)
+    open_panel_tab(page, "filter")
+    expect(page.locator("#chip-operator-text")).to_have_text("Operator: SpaceX", timeout=TIMEOUT)
+    assert page.errors == []
+
+
+def test_show_as_table_opens_the_charts_figures(page, base_url):
+    """Owner, 24 Dec 2026 ("Happy with recommendation A"): no Data tab. Under the chart, "Show as table" opens the yearly
+    figures (by mouse and by keyboard), next to the chart's CSV and the citation; one quiet "All SatTrack data" link
+    leads to the site's Data entry, the Sources page for now."""
+    page.goto(f"{base_url}/fleets/starlink#pane-fleet-over", wait_until="load")
+    table = page.locator("#fleet-yearly")
+    expect(table).to_be_hidden()
+    page.locator("#fleet-show-table").click()
+    expect(table).to_be_visible()
+    series = page.evaluate("JSON.parse(document.querySelector('#fleet-chart').dataset.series)")
+    first = page.locator("#fleet-yearly tbody tr").first.locator("td")
+    assert first.nth(1).inner_text().replace(",", "") == str(series["w"][-1])
+    page.locator("#fleet-show-table").click()
+    expect(table).to_be_hidden()
+    page.locator("#fleet-show-table").focus()
+    page.keyboard.press("Enter")
+    expect(table).to_be_visible()
+    page.locator("#fleet-all-data").click()
+    page.wait_for_url("**/sources")
+    assert page.errors == []
