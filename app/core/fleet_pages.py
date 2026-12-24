@@ -193,6 +193,7 @@ class Fleet:
         self.launch: dict[str, list[int]] = {}             # an operator's series by operator at launch (fleet_yearly)
         self.fleets = Counter()                            # an operator's fleets: {(kind, name): working today}
         self.members = array("i")                          # its payloads in the objects dataset (SATCAT numbers)
+        self.launch_only = False                           # an operator with satellites by operator at launch only
 
     @property
     def launch_working(self):
@@ -216,7 +217,7 @@ class Fleet:
     def change(self):
         """Working at the latest year end minus the year before; None without history."""
         w = self.series.get("w") or []
-        return w[-1] - w[-2] if self.has_history and len(w) >= 2 else None
+        return w[-1] - w[-2] if self.has_history and len(w) >= 2 and not self.launch_only else None
 
     def trend(self, count=TREND_YEARS):
         w = self.series.get("w") or []
@@ -330,6 +331,18 @@ class FleetStore:
             slugs = operator_slugs(names)
             for name in names:
                 self._add_operator(Fleet(name, "operator", f"operator/{slugs[name]}"), by_operator.get(name, []))
+            # operators found only at launch (owner, 24 Dec 2026: "give launch-only operators pages"): every satellite
+            # they launched has come down, stopped or passed to another operator. Their addresses never take one of the
+            # operators above (a clash takes the name's SHA-1 digits), so adding them moves no page.
+            only = sorted(launch_names - set(names), key=lambda v: (v.lower(), v))
+            taken = set(slugs.values())
+            for name, slug in operator_slugs(only).items():
+                if slug in taken:
+                    slug = f"{slugify(name)}-{hashlib.sha1(name.encode('utf-8')).hexdigest()[:6]}"
+                op = Fleet(name, "operator", f"operator/{slug}")
+                op.launch_only = True
+                self._add_operator(op, by_operator.get(name, []))
+            self.operators.sort(key=lambda f: (f.name.lower(), f.name))
             # operators whose count by operator at launch differs from today's at the latest year end (both directions)
             last = yearly["years"][-1]
             latest = lambda k, name: yearly["cells"].get((k, name), {}).get(last, (0, 0, 0, 0))[3]
@@ -502,6 +515,11 @@ class FleetStore:
                 f"Sources: {GCAT_CREDIT}; {CELESTRAK_CREDIT}; {SPACE_TRACK_CREDIT}. {SITE}{ROUTE}/{f.slug}")
 
     def finding(self, f):
+        if f.launch_only:
+            still = f.launch_working or 0
+            return (f"{esc(f.name)} no longer runs any satellite in GCAT's catalogue: the satellites it launched have "
+                    "come down, stopped working or passed to other operators"
+                    + (f"; {n(still)} of them still work, run by others." if still else "."))
         if f.has_history:
             ch = f.change
             change = ("the same as at the end of " if ch == 0 else (f"{n(ch)} more than at the end of " if ch and ch > 0
@@ -764,7 +782,7 @@ class FleetStore:
                 + info(f"{ident}-src", f'Source: <a id="{ident}-src" href="{esc(d["url"])}">{esc(d["source"])}</a>') + '</p>')
 
     def over_time(self, f):
-        s = f.series
+        s = f.launch if f.launch_only else f.series   # an operator with nothing today: the satellites it launched
         peak = max(range(len(f.years)), key=lambda i: (s["w"][i], f.years[i]))
         most_add = max(range(len(f.years)), key=lambda i: (s["add"][i], -f.years[i]))
         down_total = sum(s["down"])
@@ -775,8 +793,9 @@ class FleetStore:
             bits.append(f"most came down: {n(s['down'][most_down])} in {f.years[most_down]}")
         data = {"years": list(f.years), "w": list(s["w"]), "i": list(s["i"]), "add": list(s["add"]), "down": list(s["down"]),
                 "part": self.part}
-        return (f'<section class="x-panel" id="fleet-chart-panel"><div class="x-phead"><h2>Satellites in orbit at each '
-                f'year end since {f.years[0]}, and each year\'s flows</h2>'
+        title = (f"Satellites it launched, in orbit at each year end since {f.years[0]}, and each year's flows"
+                 if f.launch_only else f"Satellites in orbit at each year end since {f.years[0]}, and each year's flows")
+        return (f'<section class="x-panel" id="fleet-chart-panel"><div class="x-phead"><h2>{esc(title)}</h2>'
                 '<div class="x-legend"><span><i class="x-sw fl-sw-w"></i>Working</span><span><i class="x-sw fl-sw-i"></i>'
                 'In orbit, not working</span><span><i class="x-sw fl-sw-add"></i>Entered orbit</span>'
                 '<span><i class="x-sw fl-sw-down"></i>Came down</span></div></div>'

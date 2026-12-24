@@ -179,7 +179,7 @@ def test_the_index_lists_every_fleet_with_its_count(client, expected):
         if name.lower() in {nm for nm, _ in rows}:
             assert f"/fleets/operator/{slug}" in links, name
     assert links["/fleets/operator"]["id"] == "fleet-all-operators"
-    assert p.by_id["fleet-all-operators"] == f"All {len(ops):,} operators"
+    assert p.by_id["fleet-all-operators"] == f"All {len(ops) + len(launch_only_expected()):,} operators"
     assert "Counted by today's operator" in p.visible and "operator at launch" in p.visible
     for credit in CREDITS:
         assert credit in p.by_id["fleet-sources"]
@@ -481,6 +481,7 @@ def test_every_operator_is_listed_with_both_counts(client):
                      r'data-launch="(\d+)"><td class="fl-name"><a id="[^"]+" href="/fleets/operator/([^"]+)"', table)
     # change: against the year before; none for an operator whose first figure is this year
     want = {slug: (r[-1][1], r[-1][1] - r[-2][1] if len(r) > 1 else None, r[-1][2], lr[-1][1]) for slug, (_, r, lr) in ops.items()}
+    want.update({slug: (0, None, 0, lr[-1][1]) for slug, (_, lr) in launch_only_expected().items()})
     assert {g[5]: (int(g[1]), int(g[2]) if g[2] else None, int(g[3]), int(g[4])) for g in got} == want
     assert [int(g[1]) for g in got] == sorted((int(g[1]) for g in got), reverse=True)
     differ = sum(1 for (_, r, lr) in ops.values() if r[-1][1] != lr[-1][1])
@@ -532,7 +533,9 @@ def test_operators_count_by_todays_operator_with_the_launch_count_beside_it():
             ("current_operator", "Gone Co", 1990, 2, 0, 2, 2), ("current_operator", "Gone Co", 2000, 0, 2, 0, 0),
             ("constellation", "Alpha", 2026, 2, 0, 5, 4)]
     store = made_up_yearly([payload(1, constellation="Alpha", operator_group_name="Old Owner")], rows)
-    assert [o.name for o in store.operators] == ["Gone Co", "New Owner"]    # by today's operator: Old Owner has none
+    assert [o.name for o in store.operators] == ["Gone Co", "New Owner", "Old Owner"]
+    old = store.get("operator/old-owner")   # by today's operator Old Owner has none: a page that says so
+    assert old.launch_only and (old.working, old.change, old.launch_working) == (0, None, 3)
     new = store.get("operator/new-owner")
     assert (new.working, new.change, new.launch_working) == (4, 1, 1)
     assert list(new.years) == [2025, 2026] and list(new.launch["w"]) == [0, 1]
@@ -816,3 +819,49 @@ def test_the_tracker_opens_on_an_operator(app_module):
     assert preset_from("?operator=Nobody%20at%20all", options) == {}
     spec = sidebar_filter_spec("All", list(DEFAULT_ORBITS), None, None, [], [], [], [1957, 2100], operator=[name])
     assert {"field": "operator_group_name", "op": "in", "value": [name]} in spec["clauses"]
+
+
+# ---- operators found only at launch (owner, 24 Dec 2026: "give launch-only operators pages") ---------------------------
+
+def launch_only_expected():
+    """{slug: (name, rows by operator at launch)} for operator groups fleet_yearly has at launch but not today, their
+    addresses by the same rule (a clash with an operator of today takes the SHA-1 digits), worked out here."""
+    import hashlib
+    yearly = read("fleet_yearly.json.gz")["records"]
+    cells = defaultdict(dict)
+    for y in yearly:
+        cells[(y["fleet_kind"], y["fleet_name"])][y["year"]] = y
+    last = max(y["year"] for y in yearly)
+    current = {nm for (k, nm) in cells if k == "current_operator"}
+    only = {nm for (k, nm) in cells if k == "launch_operator"} - current
+    taken = set(operator_slug_rule(current).values())
+    out = {}
+    for nm, slug in operator_slug_rule(only).items():
+        if slug in taken:
+            slug = f"{slug_of(nm)}-{hashlib.sha1(nm.encode()).hexdigest()[:6]}"
+        got = cells[("launch_operator", nm)]
+        z = {"working_end_of_year": 0, "in_orbit_end_of_year": 0, "entered_orbit": 0, "came_down": 0}
+        out[slug] = (nm, [(yr, got.get(yr, z)["working_end_of_year"],
+                           got.get(yr, z)["in_orbit_end_of_year"] - got.get(yr, z)["working_end_of_year"],
+                           got.get(yr, z)["entered_orbit"], got.get(yr, z)["came_down"]) for yr in range(min(got), last + 1)])
+    assert len(out) == len(only) > 10
+    return out
+
+
+def test_launch_only_operators_have_pages_that_say_so(client):
+    locs = re.findall(r"<loc>([^<]+)</loc>", client.get("/sitemap.xml").get_data(as_text=True))
+    for slug, (name, rows) in launch_only_expected().items():
+        response, p = page(client, f"/fleets/operator/{slug}")
+        assert p.h1 == name and p.by_id["fleet-working"] == "0"
+        assert p.by_id["fleet-finding"].startswith(f"{name} no longer runs any satellite in GCAT's catalogue")
+        if rows[-1][1]:
+            assert f"{rows[-1][1]:,} of them still work, run by others" in p.by_id["fleet-finding"]
+            assert p.by_id["fleet-launch-basis"].startswith(f"By operator at launch: {rows[-1][1]:,} working.")
+        assert "fleet-change" not in p.by_id
+        text = response.get_data(as_text=True)
+        series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
+        assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == rows
+        assert p.by_id["fleet-chart-panel"].startswith("Satellites it launched")
+        assert not re.search(r"D-\d{3}", p.visible)
+        assert locs.count(f"{SITE}/fleets/operator/{slug}") == 1
+    assert client.get("/fleets/operator/contel").status_code == 200
