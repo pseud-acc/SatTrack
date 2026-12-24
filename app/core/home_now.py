@@ -326,11 +326,12 @@ def figures_row(data, at):
         left = ceil((end - at).total_seconds() / 3600) if end is not None and end > at else None
         within = f"close passes within {_km(km)}" if km else "close passes"
         # owner, 24 Dec 2026: "maybe it can just say '.. in the next 24 hours'"; no "screen" wording (it "adds bloat").
-        # The hours are those left of the window, so every pass counted is inside them; a short form for narrow cells.
+        # A short form for narrow cells.
         if left:   # the window still running: the pairs still to come in it
             ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
             misses = [m for m in ahead if m is not None]
-            label, short = f"{within} in the next {left} hours", f"{within}, next {left} h"
+            # owner's pick, 24 Dec 2026: a fixed "next 24 hours" (every pass counted is due within it)
+            label, short = f"{within} in the next 24 hours", f"{within}, next 24 h"
             line = f"closest {_dist(min(misses))}" if misses else None
         else:      # the window is over (stale data): its pairs and when it ended, never a bare 0
             ahead = cp.get("passes", [])

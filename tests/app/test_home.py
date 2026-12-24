@@ -162,13 +162,11 @@ def parts(c):
 def test_four_figures_in_story_order_and_nothing_else_below_but_the_credits(callbacks):
     home = page(callbacks, "/")
     section = by_id(home, "home-story")
-    # the stamp: the element sets' time (last_data_update.csv) and the publishers the figures draw on
-    import pandas as pd
-    from _support import APP_DATA_DIR
-    meta = pd.read_csv(APP_DATA_DIR / "last_data_update.csv")
-    t = datetime.strptime(meta.loc[meta["Source"] == "SpaceTrack_GP", "Last Update"].iloc[0], "%d/%m/%Y, %H:%M:%S")
-    assert prose(by_id(section, "home-figures-stamp")) == (
-        f"Updated {t.day} {MON[t.month - 1]} {t.year}, {t:%H:%M} · Space-Track, GCAT")
+    # no "Updated ... · sources" line under the row (owner, 24 Dec 2026): the top bar has the update time and the
+    # credits name the figures' publishers
+    assert not [n for n in walk(section) if n.get("props", {}).get("id") == "home-figures-stamp"]
+    credits = prose(by_id(home, "home-sources"))
+    assert "Space-Track" in credits and "GCAT" in credits
     cells = [n["props"]["id"] for n in walk(section) if n.get("type") == "A"]
     assert cells == ["home-fig-now", "home-fig-down", "home-fig-close", "home-fig-history"]
     # the page is the hero, the figures and the credits: no story cards, kinds, ways in or audience bands
@@ -242,8 +240,8 @@ def test_next_reads_the_forecasts_and_the_close_passes(callbacks, soon, close_pa
     c = cell(callbacks, "close")
     assert parts(c)[:2] == ("Next", f"{len(ahead):,}") and parts(c)[3:] == (f"closest {dist}", "/events/close-passes")
     label = [k for k in c["props"]["children"] if k][2]
-    assert [text(k) for k in label["props"]["children"]] == [f"close passes within 1 km in the next {hours} hours",
-                                                            f"close passes within 1 km, next {hours} h"]
+    assert [text(k) for k in label["props"]["children"]] == ["close passes within 1 km in the next 24 hours",
+                                                            "close passes within 1 km, next 24 h"]
 
 
 def test_without_history_summary_the_history_figure_is_left_out(callbacks, monkeypatch):
@@ -662,7 +660,7 @@ def test_each_figure_has_its_small_icon_in_the_tag(callbacks):
 
 
 def test_close_passes_when_the_screens_window_is_over_or_has_none_left():
-    """Owner, 24 Dec 2026 ("maybe it can just say '.. in the next 24 hours'"): a running window says the hours left,
+    """Owner, 24 Dec 2026 ("maybe it can just say '.. in the next 24 hours'"): a running window says "in the next 24 hours" (the owner's pick over the hours left),
     with a short form for narrow cells; one that has ended (stale data) counts its pairs (never a bare 0) and says when
     it ended. No "screen" wording."""
     end = AT - timedelta(hours=2)
@@ -672,8 +670,8 @@ def test_close_passes_when_the_screens_window_is_over_or_has_none_left():
                                                                 None, None)
     cp = {**cp, "window_end": AT + timedelta(hours=3)}
     f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]
-    assert (f["figure"], f["label"], f["short"], f["line"]) == ("0", "close passes within 1 km in the next 3 hours",
-                                                                "close passes within 1 km, next 3 h", None)
+    assert (f["figure"], f["label"], f["short"], f["line"]) == ("0", "close passes within 1 km in the next 24 hours",
+                                                                "close passes within 1 km, next 24 h", None)
     assert "screen" not in " ".join(str(v) for v in f.values())
 
 

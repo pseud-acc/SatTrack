@@ -81,8 +81,8 @@ GO = {"now": "Open the tracker", "down": "See what's coming down", "close": "See
       "history": "Explore the history"}
 
 
-def figures_strip(figs, updated):
-    """One row of four figures under the hero, each a link to its page (home pick B), dated by the run they come from."""
+def figures_strip(figs):
+    """One row of four figures under the hero, each a link to its page (home pick B)."""
     if not figs:
         return None
     def cell(f):
@@ -99,20 +99,10 @@ def figures_strip(figs, updated):
                        html.Span([GO.get(f["key"], "Open"), html.Span(" →", **{"aria-hidden": "true"})],
                                  className="st-fh-go")],
                       href=f["href"], className=f"st-fh-cell st-fp-tense-{f['key']}", id=f"home-fig-{f['key']}")
-    from app.core.home_now import sources
-    stamp = " · ".join(([f"Updated {updated}"] if updated else []) + [", ".join(sources(figs))] * bool(sources(figs)))
-    return html.Section([html.Div([cell(f) for f in figs], className=f"st-fh-row st-fh-n{len(figs)}", id="home-figures"),
-                         html.P(stamp, className="st-fp-stamp", id="home-figures-stamp") if stamp else None],
+    # no "Updated ... · sources" line under the row (owner, 24 Dec 2026): the top bar shows when the data was updated
+    # and the credits below name every publisher the figures draw on
+    return html.Section([html.Div([cell(f) for f in figs], className=f"st-fh-row st-fh-n{len(figs)}", id="home-figures")],
                         className="st-fp-section st-fh", id="home-story")
-
-
-def _stamp(value):
-    """'26 Nov 2026, 03:17' from the app's 'dd/mm/yyyy, HH:MM:SS' element-set stamp; None when it can't be read."""
-    from app.core.home_now import day
-    text = str(value or "")
-    d = day(text)
-    hm = text.split(",")[1].strip()[:5] if "," in text else ""
-    return f"{d}, {hm}" if d and hm else d
 
 
 def credits():
@@ -132,6 +122,6 @@ def create_dash_layout(app):
     data = get_app_data()["data"]
     return html.Div([
         hero(data),
-        figures_strip(figures_row(data, now()), _stamp(data.get("tle_metadata"))),
+        figures_strip(figures_row(data, now())),
         credits(),
     ], className="st-home st-fp")
