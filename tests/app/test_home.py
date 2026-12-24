@@ -156,7 +156,7 @@ def parts(c):
     """(tense, figure, label, line or None, href) of one figure in the row."""
     kids = [k for k in c["props"]["children"] if k]
     line = " ".join(prose(kids[3]).split()) if len(kids) > 3 else None
-    return (text(kids[0]), text(kids[1]), " ".join(prose(kids[2]).split()).rstrip(" ›"), line, c["props"]["href"])
+    return (text(kids[0]).strip(), text(kids[1]), " ".join(prose(kids[2]).split()).rstrip(" ›"), line, c["props"]["href"])
 
 
 def test_four_figures_in_story_order_and_nothing_else_below_but_the_credits(callbacks):
@@ -647,3 +647,25 @@ def test_every_story_link_lands_on_its_own_page(client, callbacks):
     for href in sorted(set(hrefs) - {"/sat_visualisation"}):
         assert href in LANDS, f"{href}: add where it lands to LANDS"
         assert LANDS[href] in landing_heading(client, callbacks, href), href
+
+
+def test_each_figure_has_its_small_icon_in_the_tag(callbacks):
+    """Owner, 24 Dec 2026: "Small icons for cards would also look nice - but keep it relatively small and minimalist":
+    each figure's tag leads with the Events rows' line icon for its kind, hidden from screen readers."""
+    for key, icon in (("now", "now"), ("down", "reentries"), ("close", "close"), ("history", "history")):
+        tag = cell(callbacks, key)["props"]["children"][0]
+        first = tag["props"]["children"][0]
+        assert first["props"]["className"] == f"st-fp-tic st-fp-tic-{icon}" and first["props"]["aria-hidden"] == "true"
+
+
+def test_close_passes_when_the_screens_window_is_over_or_has_none_left():
+    """A screen older than its window (data a day or more old) counts its pairs and says it is the latest screen, never
+    a bare 0; a running window with none left says so."""
+    end = AT - timedelta(hours=2)
+    cp = {"threshold_km": 1.0, "window_end": end, "passes": [(AT - timedelta(hours=5), 0.4), (AT - timedelta(hours=3), 0.8)]}
+    f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]
+    assert (f["figure"], f["label"], f["line"]) == ("2", "close passes within 1 km in the latest screen",
+                                                    f"screened to {end.day} {end:%b}, {end:%H:%M} UTC")
+    cp = {**cp, "window_end": AT + timedelta(hours=3)}
+    f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]
+    assert (f["figure"], f["label"], f["line"]) == ("0", "close passes within 1 km", "none left in this screen, next 3 h")

@@ -246,7 +246,15 @@
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-st-menu]");
-    if (b) { closeMenus(b); setMenu(b, b.getAttribute("aria-expanded") !== "true", e.detail === 0); return; }
+    if (b) {
+      // Phones (the labels are tabs along the bottom): while a menu holds one entry its tab goes straight there
+      // (owner, 24 Dec 2026: "go straight to Passes for now"); it opens as a list once a second tool exists
+      var items = menuOf(b) ? menuOf(b).querySelectorAll("a[href]") : [];
+      if (items.length === 1 && window.matchMedia("(max-width: 767.98px) and (min-height: 500px)").matches) {
+        closeMenus(); items[0].click(); return;
+      }
+      closeMenus(b); setMenu(b, b.getAttribute("aria-expanded") !== "true", e.detail === 0); return;
+    }
     if (e.target.closest && e.target.closest(".st-nav-pop a")) { closeMenus(); return; }
     if (!(e.target.closest && e.target.closest(".st-nav-pop"))) closeMenus();
   });

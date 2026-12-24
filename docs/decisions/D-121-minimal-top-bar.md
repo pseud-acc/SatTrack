@@ -51,8 +51,9 @@ compare and the embed builder (7.17). Round 1 B moved Passes into Events; the ow
   Sources; none for FAQ and About. A lit link carries `aria-current="page"`.
 - **Widths.** One line from 768 px: brand, search box (160 to 480 px), the labels, update time. Below 900 px the search is
   an icon; below 1100 px the time reads "Updated 22 Dec, 15:18 UTC". On phones (under 768 px) the labels and Tools are six
-  tabs along the bottom (56 px, an icon over each name); the Tools tab opens its list above the tabs (one tap to open, one
-  to choose: the lightest, the same control as on a laptop). A phone on its side (under 500 px tall) keeps the labels in
+  tabs along the bottom (56 px, an icon over each name). While Tools holds one entry its tab goes straight to Passes over
+  me (owner, 24 Dec 2026: "go straight to Passes for now"); with a second tool it opens its list above the tabs (one tap
+  to open, one to choose, the same control as on a laptop; built and tested now, assets/13_topsearch.js). A phone on its side (under 500 px tall) keeps the labels in
   the bar. The tracker's full screen covers the bar and the tabs.
 - **Search** (`13_topsearch.js`): before anything is typed, five first suggestions (home pick B: the old "Jump to"
   links): ISS, Hubble, Tiangong (each only when the data holds it; they open the tracker with it selected), Starlink's
@@ -117,7 +118,9 @@ footer and tracker control has an effect check). Click counts for the round-2 se
 
 ## Revisit when
 - A question-answering search ships (the placeholder becomes "Search or ask").
-- A Data page with the catalogue download exists (the Data label moves to it).
+- A Data page with the catalogue download exists (the Data label moves to it; owner, 24 Dec 2026: "Build data section
+  first", in its own PR).
+- A second tool joins Tools: the phone's Tools tab then opens its list instead of going straight to Passes.
 - A fourth tool joins Tools (check the phone's six tabs and the list's length), or a proposed entry isn't a tool by the
   ROADMAP rule.
 - Click counts or a first-click test show visitors missing Space stations, Passes or the Show chip.

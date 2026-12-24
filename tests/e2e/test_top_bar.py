@@ -121,7 +121,11 @@ def test_each_label_opens_its_page_lit_with_aria_current(page, base_url):
 
 @pytest.mark.parametrize("width", [1366, 390])
 def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(browser, base_url, width):
+    """Laptop: Tools opens its list by click and keyboard (Enter on its first entry, Escape back on the button, a click
+    elsewhere closes it), and Passes over me opens /passes with Tools lit. Phone: while Passes is the only tool the
+    Tools tab goes straight to it (owner, 24 Dec 2026: "go straight to Passes for now")."""
     context = context_for(browser, width)
+    phone = width < 768
     try:
         pg = context.new_page()
         errors = []
@@ -132,7 +136,13 @@ def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(brow
             expect(button).to_be_visible(timeout=TIMEOUT)
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
             expect(menu).to_be_hidden()
-            button.tap() if width < 768 else button.click()
+            if phone:
+                button.tap()
+                expect(pg).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
+                expect(menu).to_be_hidden()
+                expect(pg.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
+                continue
+            button.click()
             expect(menu).to_be_visible(timeout=TIMEOUT)
             expect(button).to_have_attribute("aria-expanded", "true")
             box, vw, vh = item.bounding_box(), pg.viewport_size["width"], pg.viewport_size["height"]
@@ -140,17 +150,17 @@ def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(brow
             assert box["height"] >= 44   # a thumb's target
             pg.mouse.click(5, vh // 2)   # a click elsewhere closes it
             expect(menu).to_be_hidden(timeout=TIMEOUT)
-            if width >= 768:   # the keyboard: Enter opens it on its first entry, Escape closes it back on the button
-                button.focus()
-                pg.keyboard.press("Enter")
-                expect(item).to_be_focused(timeout=TIMEOUT)
-                pg.keyboard.press("Escape")
-                expect(menu).to_be_hidden(timeout=TIMEOUT)
-                expect(button).to_be_focused()
-        button.tap() if width < 768 else button.click()
-        item.tap() if width < 768 else item.click()
-        expect(pg).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
-        expect(pg.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
+            button.focus()               # the keyboard: Enter opens it on its first entry, Escape closes it on the button
+            pg.keyboard.press("Enter")
+            expect(item).to_be_focused(timeout=TIMEOUT)
+            pg.keyboard.press("Escape")
+            expect(menu).to_be_hidden(timeout=TIMEOUT)
+            expect(button).to_be_focused()
+        if not phone:
+            pg.locator("#nav-tools").click()
+            pg.locator("#nav-tools-passes").click()
+            expect(pg).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
+            expect(pg.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
         expect(pg.locator("#nav-events")).not_to_have_class(re.compile(r"\bactive\b"))
         assert errors == []
     finally:

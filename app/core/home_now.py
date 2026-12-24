@@ -322,14 +322,20 @@ def figures_row(data, at):
                     "href": "/events/reentries/soon", "sources": ["Space-Track"]})
     cp = data.get("close_pass_summary")
     if cp and "close-passes" in drawn:
-        ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
         km, end = cp.get("threshold_km"), cp.get("window_end")
-        misses = [m for m in ahead if m is not None]
         left = ceil((end - at).total_seconds() / 3600) if end is not None and end > at else None
-        bits = ([f"closest {_dist(min(misses))}"] if misses else []) + ([f"next {left} h"] if left else [])
-        out.append({"key": "close", "tense": "Next", "figure": _n(len(ahead)),
-                    "label": f"close passes within {_km(km)}" if km else "close passes",
-                    "line": ", ".join(bits) or None, "href": "/events/close-passes", "sources": ["Space-Track"]})
+        label = f"close passes within {_km(km)}" if km else "close passes"
+        if left:   # the screen's window still running: the pairs still to come in it
+            ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
+            misses = [m for m in ahead if m is not None]
+            line = (f"closest {_dist(min(misses))}, next {left} h" if misses
+                    else f"none left in this screen, next {left} h")
+        else:      # the window is over (the data is older than a day): the latest screen's pairs, said so
+            ahead = cp.get("passes", [])
+            label += " in the latest screen"
+            line = f"screened to {end.day} {end:%b}, {end:%H:%M} UTC" if end is not None else None
+        out.append({"key": "close", "tense": "Next", "figure": _n(len(ahead)), "label": label,
+                    "line": line, "href": "/events/close-passes", "sources": ["Space-Track"]})
     h = data.get("lifecycle_figures")
     if h and h.get("catalogued"):
         words = one_in(h["came_down"] / h["catalogued"]) if h.get("came_down") else None

@@ -63,7 +63,8 @@ tracker whose globe fills the screen.
 ### Changed
 - The top bar: Tracker, Fleets, Events, History (the Explore pages), Tools and Data. Each label opens a page; Tools is
   the one menu, for things that work out an answer from what you give them, starting with Passes over me. On a phone
-  they are six tabs along the bottom of the screen (on a phone turned on its side they stay in the top bar).
+  they are six tabs along the bottom of the screen, and the Tools tab opens Passes over me straight away (on a phone
+  turned on its side they stay in the top bar).
 - The search box finds fleets (each opens its page) and pages as well as satellites, grouped Fleets, Satellites and
   Pages. Before you type it suggests the ISS, Hubble, Tiangong, Starlink and Space stations. Between 768 and 900 px
   wide it is an icon.

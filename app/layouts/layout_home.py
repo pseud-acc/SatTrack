@@ -74,6 +74,10 @@ def hero(data, events_href=None):
     ], className="st-fp-hero", id="home-hero")
 
 
+# each figure's small line icon, the set the Events rows use (owner, 24 Dec 2026: "small and minimalist")
+ICON = {"now": "now", "down": "reentries", "close": "close", "history": "history"}
+
+
 def figures_strip(figs, updated):
     """One row of four figures under the hero, each a link to its page (home pick B), dated by the run they come from."""
     if not figs:
@@ -83,7 +87,8 @@ def figures_strip(figs, updated):
         if line and f.get("name"):   # an object's name is one unbreakable piece (owner, 22 Dec 2026)
             head, _, tail = line.partition(f["name"])
             line = [head, html.Span(f["name"], className="st-fp-name"), tail]
-        return html.A([html.Span(f["tense"], className=f"st-fp-tense st-fp-tense-{f['key']}"),
+        icon = html.Span(className=f"st-fp-tic st-fp-tic-{ICON.get(f['key'], f['key'])}", **{"aria-hidden": "true"})
+        return html.A([html.Span([icon, f["tense"]], className=f"st-fp-tense st-fp-tense-{f['key']}"),
                        html.B(f["figure"], className="st-fh-big"),
                        html.Span([f["label"], html.Span(" ›", **{"aria-hidden": "true"})], className="st-fh-label"),
                        html.Span(line, className="st-fh-line") if line else None],

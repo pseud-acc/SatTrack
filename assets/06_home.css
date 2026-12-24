@@ -376,6 +376,10 @@
 .st-fh-cell:first-child { border-left: 0; }
 .st-fh-cell:hover, .st-fh-cell:focus-visible { background: var(--st-hover); color: var(--st-fg); }
 .st-fh-cell .st-fp-tense { position: static; color: var(--st-fp-t); font-size: var(--st-fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+/* one rule above the row (owner, 24 Dec 2026: "double divider looks odd"): the row's own, not the section's too */
+.st-fh.st-fp-section { border-top: 0; padding-top: var(--st-3); }
+.st-fh-cell .st-fp-tense { display: inline-flex; align-items: center; gap: 6px; }
+.st-fh-cell .st-fp-tic { width: 14px; height: 14px; flex: none; }
 .st-fh-big { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .st-fh-label { font-size: var(--st-fs-sm); color: var(--st-fg); }
 .st-fh-line { font-size: var(--st-fs-xs); color: var(--st-muted); }
