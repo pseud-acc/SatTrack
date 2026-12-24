@@ -70,7 +70,7 @@ def open_tracker(page, base_url):
 
 def test_history_leads_to_each_view_and_back(page, base_url):
     """The History label (D-121; the Explore menu's place) opens the summary, whose rows open each view's page, History
-    lit (Events for Re-entries in numbers, which lives under /events/, D-115); the home page's History figure and a
+    lit (Re-entries in numbers too, under History since D-123); the home page's History card and a
     landing row do too; the footer's FAQ opens with its topics closed, the Data label opens Sources, the footer's About
     opens with no label lit; nothing in the bar or the footer is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
@@ -87,7 +87,7 @@ def test_history_leads_to_each_view_and_back(page, base_url):
             href = "/explore/reentries" if key == "reentries" else f"/explore/{key}"
             page.locator(f'.x-lrow[href="{href}"]').click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
-        lit = "#nav-events" if key == "reentries" else "#nav-history"
+        lit = "#nav-history"   # Re-entries in numbers too, under History since D-123
         expect(page.locator(lit)).to_have_class(re.compile(r"\bactive\b"))
     page.locator("#nav-history").click()
     expect(page.locator(".x-lrow")).to_have_count(8)   # the landing's rows, with Re-entries (D-109); Operators share Missions (D-114)

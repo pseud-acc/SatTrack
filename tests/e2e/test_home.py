@@ -349,8 +349,8 @@ def test_the_story_cards_in_order_whole_and_level_at_every_width(request, browse
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
             check_cards(pg.evaluate(CARDS), width, STORY)
             # the shorter placeholder at 360 px and under; Jump to in two columns under 380 px
-            ph = pg.evaluate("document.getElementById('home-search-input').placeholder")
-            assert ph == ("Search satellites and fleets" if width <= 360 else "Search satellites, fleets and pages"), (width, ph)
+            want = "Search satellites and fleets" if width <= 360 else "Search satellites, fleets and pages"
+            pg.wait_for_function("w => document.getElementById('home-search-input').placeholder === w", arg=want, timeout=5000)
             cols = pg.evaluate("getComputedStyle(document.querySelector('.st-fp-qrow')).gridTemplateColumns")
             assert (len(cols.split()) == 2) == (width < 380), (width, cols)
         assert errors == []
