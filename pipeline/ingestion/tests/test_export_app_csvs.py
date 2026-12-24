@@ -419,7 +419,7 @@ def run_export(tmp_path, monkeypatch):
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
-           lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),)):
+           lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),), copy_run_id=None):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them.
         close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
@@ -440,7 +440,7 @@ def run_export(tmp_path, monkeypatch):
                 reference_data.ingest_reference_data(con, None, RunContext("run_ref", "x"), pins=pins,
                                                      fetch=lambda pin: reference[pin.dataset])
         out = out or tmp_path / "app"
-        export_app_csvs.export(out, db)
+        export_app_csvs.export(out, db, copy_run_id)
         return {f.name: f for f in out.iterdir()}
     return go
 
@@ -1843,3 +1843,44 @@ def test_fleet_yearly_envelope_and_floor(run_export):
 def test_the_fleet_yearly_floor_is_set():
     """About 33,000 records on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break."""
     assert export_app_csvs.DATASETS["fleet_yearly"]["min_records"] == 1_000
+
+
+# ---- D-122: the "cite as" line in every envelope ------------------------------------------------------------------
+API = "https://www.sattrackapp.com/data/v1"
+PUBLISHING_RUN = "run_2026-11-18T091702Z"
+
+
+def test_every_dataset_cites_the_publishing_runs_dated_copy(run_export):
+    """Each envelope's citation_url is its own dated address under /data/v1 for the run that publishes it (not the run
+    that built the mart), placed before records; the citation is built from the envelope's own credits."""
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], copy_run_id=PUBLISHING_RUN)
+    objects = read_dataset(files)
+    assert objects["run_id"] == TRACK_RUN                                       # unchanged: who built the data
+    assert objects["citation_url"] == f"{API}/objects/runs/2026-11-18T0917Z.json"
+    assert list(objects)[-3:] == ["citation_url", "citation", "records"]
+    assert objects["citation"] == (
+        f"SatTrack (2026). objects, run 2026-11-18T0917Z [data set]. {API}/objects/runs/2026-11-18T0917Z.json. "
+        + " ".join(a + "." for a in objects["attribution"]) + " " + objects["caution"])
+    lifecycle = read_dataset(files, "satellite_lifecycle")                      # day copies only: cites the day
+    assert lifecycle["citation_url"] == f"{API}/satellite_lifecycle/daily/2026-11-18.json"
+    assert lifecycle["citation"].startswith("SatTrack (2026). satellite_lifecycle, 2026-11-18 [data set].")
+    assert "conjunction" not in lifecycle["citation"]                           # no caution in its envelope
+    summary = read_dataset(files, "reentry_summary")                            # no dated copies: latest
+    assert summary["citation_url"] == f"{API}/reentry_summary/latest.json"
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert manifest["copy_run_id"] == PUBLISHING_RUN and manifest["run_id"] == TRACK_RUN
+
+
+def test_without_a_publishing_run_the_citation_names_the_tracking_run(run_export):
+    files = run_export(*ISS)
+    assert read_dataset(files)["citation_url"] == f"{API}/objects/runs/2026-11-18T0317Z.json"
+    assert json.loads(files["manifest.json"].read_text(encoding="utf-8"))["copy_run_id"] == TRACK_RUN
+
+
+def test_the_zipped_csv_carries_the_cite_as_line(run_export):
+    import zipfile
+    files = run_export(*ISS, copy_run_id=PUBLISHING_RUN)
+    with zipfile.ZipFile(files["satellite_lifecycle.csv.zip"]) as zf:
+        readme = zf.read("README.txt").decode("utf-8")
+    assert f"Cite as:\nSatTrack (2026). satellite_lifecycle, 2026-11-18 [data set]. {API}/satellite_lifecycle/daily/" \
+           "2026-11-18.json." in readme

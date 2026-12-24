@@ -35,6 +35,8 @@ from pathlib import Path
 import brotli
 import duckdb
 
+from sattrack_ingest.citation import with_citation
+
 RE_KM = 6378.135  # WGS-72, as SGP4 and Space-Track's derived fields use (D-092)
 GROUP_DAYS = 1.5  # D-092 item 6: flags less than 1.5 days apart are one event
 WINDOW_LEAD_HOURS = 24  # D-092 item 6: the window starts 24 h before the last set showing the old orbit
@@ -1094,6 +1096,7 @@ def _recent_part(con, src: LocalStore, out: Path, *, bands, version: str, now: d
     sc = con.execute("select coalesce(bool_or(src = ?), false) from sets", [SATCHECKER]).fetchone()[0]
     doc = recent_manoeuvres_doc(con, bands, now=now, generated_at=generated_at, run_id=run_id,
                                 thresholds_version=version, from_satchecker=bool(sc))
+    doc = with_citation(doc, run_id)   # D-122: the "cite as" line names this run's dated copy
     report["recent_manoeuvres"] = write_dataset(doc, out, "recent_manoeuvres")
     report["recent_s"] = round(time.time() - t0, 1)
     write_index(out, generated_at=generated_at, run_id=run_id, through=frozen_through, thresholds_version=version,

@@ -336,6 +336,24 @@ skipped and listed, never filled from another day.
   which answer 410 with a pointer.
 - A data licence for SatTrack's own derived fields is not decided here (the credits follow each source's terms).
 
+## As built (pipeline half, 24 Dec 2026)
+Choices the build made within the decision, for review in its PR:
+- **The day copy is chosen per dataset:** the first run of a UTC day that writes a dataset's copy becomes that
+  dataset's day copy, so a dataset an optional step left out of the day's first run still gets one later that day.
+- **The citation names the publishing run** (`run_pipeline.py` passes its run id to the export, recorded as the export
+  manifest's `copy_run_id`), not the run that built the mart (`run_id`, unchanged); the publish step refuses (holds back
+  the copies) when a file's `citation_url` is not the address it is about to write.
+- **Datasets without dated copies** (the reference and summary datasets) cite `/data/v1/{dataset}/latest.json`, with
+  "latest, generated ..." in the line.
+- **The index holds no S3 key:** each record has its public `address` and a `store` (`runs` or `kept`); the app builds
+  the key. An ETag is recorded per encoding; it is null only for a "before v1" copy whose key was already taken (an
+  earlier attempt that stopped before its record), and the app then checks the copy's stored SHA-256 instead.
+- **"Before v1" promotion:** up to 7 staged days per run, oldest first, only days before the first v1 day copy; a
+  staged file failing its SHA-256 skips the promotion for that run, never the run's own copies.
+- `citation_url` and `citation` are optional in the contracts (envelope fields; schema numbers unchanged), so data
+  published before the build still passes the app's checks.
+- `recent_manoeuvres` is copied when the orbit-history step made it that run (it is published under `app/history/`).
+
 ## Revisit when
 - Heroku shows more than 500 GB a month of bandwidth (a quarter of the 2 TB soft limit), the download cap returns 503
   on more than 1 % of `/data/v1` requests, or page response times rise during downloads: move dated copies (then
