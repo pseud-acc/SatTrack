@@ -494,7 +494,7 @@ def test_every_fleets_page_control_has_an_effect_check(page, base_url):
     assert page.errors == []
 
 
-# The top bar's and the footer's controls (D-121: five labels, the search, the footer's site links), each with the test
+# The top bar's and the footer's controls (D-121: five labels, the Tools menu, the search, the footer's site links), each with the test
 # that checks what it does. A control added to either without an entry here fails the coverage check below.
 BAR_CONTROLS = {
     "nav-home": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
@@ -503,6 +503,8 @@ BAR_CONTROLS = {
     "nav-events": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
     "nav-history": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
     "nav-data": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-tools": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-tools-passes": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
     "top-search-input": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
     "top-search-open": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
     "foot-sources": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
@@ -521,7 +523,7 @@ BAR_CONTROLS_JS = """() => [...document.querySelectorAll('nav.st-topbar a[href],
 def test_every_bar_and_footer_control_has_an_effect_check(browser, base_url, width):
     """On a Dash page and the server-written pages, at a laptop's and a phone's width: every control in the top bar
     and the footer is in BAR_CONTROLS, which names the test that checks what it does (the file and the test exist).
-    The menus' controls are gone (D-121): no <summary>, no menu button."""
+    One menu is left (D-121): Tools, its button and its one entry; no <summary>."""
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
     for where in set(BAR_CONTROLS.values()):

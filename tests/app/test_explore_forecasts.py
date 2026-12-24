@@ -22,7 +22,7 @@ import pandas as pd
 import pytest
 
 from _support import APP_DATA_DIR, forecast_time, sgp4_teme_object
-from tests.app.test_pages import by_id, links, page, text
+from tests.app.test_pages import by_id, links, page, text, walk
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 BASE = "/explore/fragment/reentries/"
@@ -350,10 +350,9 @@ def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypat
         assert by_id(page(callbacks, path), "page-explore-reentries")["props"]["data-st-fragment"] == "/explore/fragment/reentries"
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert "coming down soon" not in summary and "fx-soon" not in summary
-    card = by_id(page(callbacks, "/"), "home-story-next")   # the home page's Next card: led by the close passes
-    words = " ".join(text(card).split())
-    assert "forecast" not in words and "next down" not in words
-    assert not [h for h in links(card) if "reentries" in h]
+    home = page(callbacks, "/")   # the home page's row of figures (D-121): no "coming down soon" figure
+    assert not any(n.get("props", {}).get("id") == "home-fig-down" for n in walk(home))
+    assert not [h for h in links(by_id(home, "home-figures")) if "reentries" in h]
 
 
 def test_a_dataset_that_cannot_be_read_is_left_out():
@@ -371,8 +370,9 @@ def test_the_explore_card_and_the_home_row_count_the_forecasts(client, callbacks
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert f'<span class="x-fx-soon" id="explore-card-forecasts">{len(soon)} coming down soon</span>' in summary
     assert "<!--fx-soon-->" not in summary
-    words = " ".join(text(by_id(page(callbacks, "/"), "home-story-next")).split())   # the home page's Next card
-    assert f"{len(soon)} objects forecast to come down soon" in words
+    cell = by_id(page(callbacks, "/"), "home-fig-down")   # the home page's row of figures (D-121)
+    assert " ".join(text(cell).split()).startswith(f"Next {len(soon)} coming down soon")
+    assert cell["props"]["href"] == "/events/reentries/soon"
 
 
 def test_the_satellite_page_section(forecasts, latest):

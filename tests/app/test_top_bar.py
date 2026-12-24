@@ -4,7 +4,8 @@ footer.
 
 The old menus (look refresh, 12 Dec 2026, to 2.23.0) linked, on the sample data: Tracker; Fleets (each fleet's page,
 Space stations, All fleets, All constellations, All satellite systems); Events (All events, Coming down soon,
-Re-entered objects, Close passes, Upcoming launches, and Orbit changes behind its flag); Tools (Passes over me); Explore (the summary, six
+Re-entered objects, Close passes, Upcoming launches, and Orbit changes behind its flag); Tools (Passes over me, the
+Tools menu again since 24 Dec 2026); Explore (the summary, six
 views, Launches, Space junk, Re-entries in numbers); Data (Sources, Data definitions); Site info (About, FAQ, the
 changelog, Report a problem). OLD_MENU is that list as it was, written out here rather than read from the app, so a
 page dropped from the app fails here.
@@ -39,18 +40,36 @@ def hrefs_in_html(text):
 
 # ---- the definition -----------------------------------------------------------------------------------------------------
 
-def test_five_labels_in_the_owners_order():
+def test_five_labels_and_the_tools_menu_in_the_owners_order():
+    """Tools before Data, the bar's one menu (owner, 24 Dec 2026: "It should go back to tools > passes")."""
     from app.layouts.layout_navbar import bar_model
-    assert [(s["label"], s["href"]) for s in bar_model()] == [
+    model = bar_model()
+    assert [(s["label"], s.get("href")) for s in model] == [
         ("Tracker", "/sat_visualisation"), ("Fleets", "/fleets"), ("Events", "/events"), ("History", "/explore"),
-        ("Data", "/sources")]
+        ("Tools", None), ("Data", "/sources")]
+    tools = model[4]
+    assert tools["menu"] == "nav-tools-menu" and tools["items"] == [
+        {"id": "nav-tools-passes", "label": "Passes over me", "href": "/passes"}]
+
+
+def test_the_tools_menu_is_a_button_and_a_list_on_both_kinds_of_page(client):
+    from app.layouts.layout_navbar import create_navbar
+    text = client.get("/fleets").get_data(as_text=True)
+    assert re.search(r'<button type="button" class="nav-link st-nav-tools" id="nav-tools" aria-expanded="false" '
+                     r'aria-controls="nav-tools-menu" data-st-menu="nav-tools-menu">', text)
+    assert re.search(r'<div class="st-nav-pop" id="nav-tools-menu" hidden><a href="/passes" class="st-nav-pop-item" '
+                     r'id="nav-tools-passes">Passes over me</a></div>', text)
+    dash = json.dumps(create_navbar(), cls=PlotlyJSONEncoder)
+    assert '"aria-controls": "nav-tools-menu"' in dash and '"id": "nav-tools-passes"' in dash
 
 
 def test_each_labels_section_is_what_its_pages_light():
     from app.callbacks.callback_navbar import section_for
     from app.layouts.layout_navbar import bar_model
+    from app.layouts.layout_navbar import TOOLS
+    assert all(section_for(href) == "tools" for _, _, href in TOOLS)
     for s in bar_model():
-        if s["href"] != "/fleets":   # the Fleets pages are the server's, which mark the label themselves
+        if s.get("href") and s["href"] != "/fleets":   # the Fleets pages are the server's, which mark the label themselves
             assert section_for(s["href"]) == s["section"], s
 
 
@@ -110,14 +129,34 @@ def test_search_offers_every_fleet_and_operator_page(client):
         assert client.get(f["href"]).status_code == 200
 
 
-def test_search_offers_space_stations_only_when_the_data_has_some(monkeypatch):
+def test_search_offers_space_stations_first_always(monkeypatch):
+    """Owner, 24 Dec 2026: "Space stations is far too hidden". First among the fleets, with or without working ones
+    (the ISS is always up), found by "iss" and "station"."""
     from app.core.state import get_app_data
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "fleet_stations", {"working": 0, "inactive": 0, "href": "/sat_visualisation?stations=1"})
-    assert "Space stations" not in [f["name"] for f in extras()["fleets"]]
+    assert extras()["fleets"][0] == {"name": "Space stations", "href": "/sat_visualisation?stations=1",
+                                     "words": "iss tiangong station stations crewed", "meta": "On the globe"}
     monkeypatch.setitem(data, "fleet_stations", {"working": 2, "inactive": 1, "href": "/sat_visualisation?stations=1"})
-    assert extras()["fleets"][-1] == {"name": "Space stations", "href": "/sat_visualisation?stations=1",
-                                      "meta": "On the globe · 2 working"}
+    assert extras()["fleets"][0]["meta"] == "On the globe · 2 working"
+
+
+def test_the_first_suggestions_are_the_old_jump_to_links(monkeypatch):
+    """Home pick B: ISS, Hubble and Tiangong when the data holds them (open the tracker with it selected), Starlink's
+    fleet page and Space stations."""
+    import pandas as pd
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    names = [x["name"] for x in extras()["suggest"]]
+    assert names[-2:] == ["Starlink", "Space stations"] and "ISS" not in names   # the sample has no ISS
+    df = data["objects_df"]
+    extra = pd.DataFrame({c: [None, None, None] for c in df.columns})
+    extra["satcat_id"] = [25544, 20580, 48274]
+    monkeypatch.setitem(data, "objects_df", pd.concat([df, extra], ignore_index=True))
+    got = extras()["suggest"]
+    assert [x["name"] for x in got] == ["ISS", "Hubble", "Tiangong", "Starlink", "Space stations"]
+    assert got[0] == {"name": "ISS", "id": "25544", "meta": "On the globe"}
+    assert got[3]["href"] == "/fleets/starlink"
 
 
 def test_search_falls_back_to_the_datas_fleets_without_the_store(monkeypatch):
@@ -134,7 +173,7 @@ def test_search_offers_every_page_and_each_answers(client):
     assert set(OLD_MENU) <= set(hrefs)   # every page the old menus had (the fleets are in "fleets")
     assert len(hrefs) == len(set(hrefs))
     passes = next(p for p in pages if p["href"] == "/passes")
-    assert passes["name"] == "Passes over you" and "passes over me" in passes["words"]   # its old menu name finds it
+    assert passes["name"] == "Passes over me" and "tools" in passes["words"]   # its old menu name finds it
     for href in hrefs:
         if href.startswith("/"):
             assert client.get(href).status_code == 200, href
@@ -146,7 +185,7 @@ def test_search_extras_never_break_the_bar(monkeypatch):
     def broken():
         raise RuntimeError("no data")
     monkeypatch.setattr(nav, "_fleet_entries", broken)
-    assert json.loads(nav.search_extras()) == {"fleets": [], "pages": []}
+    assert json.loads(nav.search_extras()) == {"fleets": [], "pages": [], "suggest": []}
 
 
 def test_the_search_box_carries_its_extras_on_both_kinds_of_page(client):
@@ -182,12 +221,13 @@ def test_every_old_fleet_entry_answers(client):
 
 def test_every_old_menu_address_is_one_click_from_a_label_or_the_footer(client):
     """The feature map of the minimalist mocks (round 1, "where every feature goes"): what the menus held is on the page
-    a label opens (Events: its cards and the Passes link; History: its page list; Fleets: its rows and links) or in the
+    a label opens (Events: its rows and its Also line; Tools: Passes; History: its page list; Fleets: its rows and links) or in the
     footer."""
     from app.core.state import get_app_data
     from app.layouts.layout_events import create_events_entry_layout
     from app.layouts.layout_navbar import FOOTER_LINKS, bar_model
-    reach = {s["href"] for s in bar_model()} | {href for _, _, href, _ in FOOTER_LINKS}
+    reach = {s.get("href") for s in bar_model()} | {href for _, _, href, _ in FOOTER_LINKS}
+    reach |= {i["href"] for s in bar_model() for i in s.get("items", [])}                   # Tools
     reach |= hrefs_in(create_events_entry_layout())                                       # Events
     reach |= hrefs_in_html(client.get("/explore/fragment/summary").get_data(as_text=True))  # History
     reach |= hrefs_in_html(client.get("/fleets").get_data(as_text=True))                  # Fleets

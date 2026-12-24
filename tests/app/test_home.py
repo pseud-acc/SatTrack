@@ -1,9 +1,12 @@
 """The home page: the front-page refresh (owner's pick B · Balanced, split hero L1, 17 Dec 2026; D-103) and "The
 story in numbers" (owner's pick W1, 20 Dec 2026), through the router callback, on the sample data.
 
-Scope: the hero's figures are the sample's own, worked out here with plain pandas; the quick links, the search box and
-the globe's host; the three story cards, History, Now and Next, each figure and sentence worked out here from the
-sample's files (history_summary, objects, the forecasts through test_explore_forecasts.py's pandas fixtures, the close
+Home pick B of the minimalist redesign (D-121, 24 Dec 2026): the hero with the search and one button, then one row of
+four linked figures (Now, Next: coming down, Next: close passes, History) in place of the story cards.
+
+Scope: the hero's figures are the sample's own, worked out here with plain pandas; the search box and one button (the
+old Jump to links are the search's first suggestions: tests/app/test_top_bar.py) and the globe's host; the row's
+figures, worked out here from the sample's files (history_summary, objects, the forecasts through test_explore_forecasts.py's pandas fixtures, the close
 passes) and each "left out when the data can't give it" case; the credits and the conjunction caution. The globe's
 drawing and the cards' layout are checked in a browser (tests/e2e/test_home.py).
 """
@@ -44,13 +47,13 @@ def test_hero_is_the_tagline_the_samples_own_numbers_and_the_two_ways_in(callbac
     promise = by_id(home, "home-promise")
     assert prose(promise) == "Free · Open source · Every figure sourced" and links(promise) == ["/about"]
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
-    # "today's events" opens the Events page, which offers each kind of event, not one kind straight away
-    assert by_id(home, "home-events")["props"]["href"] == "/events"
+    # one button (home pick B): "See today's events" is gone, the row's figures open the events
+    buttons = [n for n in walk(by_id(home, "home-hero")) if "btn" in (n.get("props", {}).get("className") or "").split()]
+    assert [b["props"]["id"] for b in buttons] == ["get-started-button"] and "home-events" not in ids(home)
 
 
-def test_without_close_passes_todays_events_is_still_the_events_page(callbacks, without_close_passes):
-    """Without the Close passes page, "today's events" still opens the Events page (it shows the kinds there are)."""
-    assert by_id(page(callbacks, "/"), "home-events")["props"]["href"] == "/events"
+def test_without_close_passes_the_row_has_no_close_pass_figure(callbacks, without_close_passes):
+    assert "home-fig-close" not in ids(page(callbacks, "/"))
 
 
 def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):
@@ -62,15 +65,8 @@ def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):
     assert '["top-search", "home-search"]' in js and 'input.id = pre + "-input"' in js
 
 
-def test_quick_links_are_only_objects_and_groups_the_sample_holds(callbacks, objects):
-    chips = by_id(page(callbacks, "/"), "home-quick")
-    hrefs = [h for h in links(chips)]
-    present = set(objects["satcat_id"])
-    expect = [f"/sat_visualisation#v=1&sat={i}" for i in (25544, 20580, 48274) if i in present]
-    working = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
-    if "Starlink" in set(working["satellite_constellation_name"].dropna()):
-        expect.append("/sat_visualisation?constellation=Starlink")
-    assert hrefs == expect and expect
+def test_no_quick_links_they_are_the_searchs_first_suggestions(callbacks):
+    assert "home-quick" not in ids(page(callbacks, "/"))
 
 
 def test_the_globe_host_carries_its_own_dataset_and_same_origin_files(callbacks):
@@ -152,91 +148,60 @@ def close_passes():
     return {"ahead": ahead, "threshold_km": doc["threshold_km"], "end": end}
 
 
-def card(callbacks, key):
-    return by_id(page(callbacks, "/"), f"home-story-{key}")
+def cell(callbacks, key):
+    return by_id(page(callbacks, "/"), f"home-fig-{key}")
 
 
-def smalls(c):
-    """[(figure, words, href)] of a card's small figures (its rows), in order; a stacked row's words are its time then
-    the words under it ("18:04 UTC next down: NAME")."""
-    block = next(n for n in walk(c) if (n.get("props", {}).get("className") or "") == "st-fp-rows")
-    out = []
-    for a in walk(block):
-        if a.get("type") == "A":
-            kids = a["props"]["children"]
-            assert a["props"]["className"] in ("st-fp-row", "st-fp-row st-fp-row-stack"), a["props"]["className"]
-            assert kids[-1]["props"]["className"] == "st-fp-rwords"
-            out.append((text(kids[1]), " ".join(prose(k) for k in kids[2:]), a["props"]["href"]))
-    return out
+def parts(c):
+    """(tense, figure, label, line or None, href) of one figure in the row."""
+    kids = [k for k in c["props"]["children"] if k]
+    line = " ".join(prose(kids[3]).split()) if len(kids) > 3 else None
+    return (text(kids[0]), text(kids[1]), " ".join(prose(kids[2]).split()).rstrip(" ›"), line, c["props"]["href"])
 
 
-def test_three_cards_in_story_order_and_nothing_else_below_but_the_credits(callbacks):
+def test_four_figures_in_story_order_and_nothing_else_below_but_the_credits(callbacks):
     home = page(callbacks, "/")
     section = by_id(home, "home-story")
-    # the stamp: the element sets' time (last_data_update.csv) and the publishers the shown cards draw on
+    # the stamp: the element sets' time (last_data_update.csv) and the publishers the figures draw on
     import pandas as pd
     from _support import APP_DATA_DIR
     meta = pd.read_csv(APP_DATA_DIR / "last_data_update.csv")
     t = datetime.strptime(meta.loc[meta["Source"] == "SpaceTrack_GP", "Last Update"].iloc[0], "%d/%m/%Y, %H:%M:%S")
-    assert prose(by_id(section, "home-story-stamp")) == (
-        f"Updated {t.day} {MON[t.month - 1]} {t.year}, {t:%H:%M} · Space-Track, GCAT, CelesTrak")
-    cards = [n["props"]["id"] for n in walk(section) if n.get("type") == "Article"]
-    assert cards == ["home-story-history", "home-story-now", "home-story-next"]
-    # the page is the hero, the story and the credits: no "Explore by kind", "Four ways in" or audience bands
+    assert prose(by_id(section, "home-figures-stamp")) == (
+        f"Updated {t.day} {MON[t.month - 1]} {t.year}, {t:%H:%M} · Space-Track, GCAT")
+    cells = [n["props"]["id"] for n in walk(section) if n.get("type") == "A"]
+    assert cells == ["home-fig-now", "home-fig-down", "home-fig-close", "home-fig-history"]
+    # the page is the hero, the figures and the credits: no story cards, kinds, ways in or audience bands
     top = home["props"]["children"]
     assert [n["props"]["id"] for n in top] == ["home-hero", "home-story", "home-sources"]
-    for gone in ("home-kinds", "home-ways", "home-now", "home-auds"):
+    for gone in ("home-kinds", "home-ways", "home-now", "home-auds", "home-story-history", "home-story-now",
+                 "home-story-next"):
         assert gone not in ids(home), gone
-    # no tiles: every small figure is a full-width row (owner's pick B, 22 Dec 2026)
-    assert not [n for n in walk(home) if re.search(r"st-fp-(tile|small|span)", n.get("props", {}).get("className") or "")]
+    assert not [n for n in walk(home) if n.get("type") == "Article"]
 
 
-def test_each_card_has_its_tense_picture_one_big_figure_and_one_button(callbacks):
-    for key, tense, art in (("history", "History", "launch"), ("now", "Now", "orbit"), ("next", "Next", "reentry")):
-        c = card(callbacks, key)
-        assert f"st-fp-tense-{key}" in c["props"]["className"]
-        pill = next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-tense")
-        assert prose(pill).startswith(tense)
-        assert pill["props"]["children"][0]["props"]["className"] == f"st-fp-tic st-fp-tic-{key}"   # the tense's icon
-        pic = next(n for n in walk(c) if "st-fp-art " in (n.get("props", {}).get("className") or "") + " ")
-        assert f"st-fp-art-{art}" in pic["props"]["className"] and pic["props"]["aria-hidden"] == "true"
-        assert not re.search(r"\d", text(pic)), "the picture carries no data"
-        assert len([n for n in walk(c) if "st-fp-sbig" in (n.get("props", {}).get("className") or "")]) == 1
-        buttons = [n for n in walk(c) if "btn" in (n.get("props", {}).get("className") or "").split()]
-        assert [b["props"]["id"] for b in buttons] == [f"home-story-{key}-go"]
-        assert len(smalls(c)) <= 3
-        # no data or download icon on any card (owner, 20 Dec 2026)
-        assert not [n for n in walk(c) if re.search(r"download|data-ic", n.get("props", {}).get("className") or "")]
+def test_each_figure_is_one_link_with_its_tense_and_one_big_number(callbacks):
+    for key, tense in (("now", "Now"), ("down", "Next"), ("close", "Next"), ("history", "History")):
+        c = cell(callbacks, key)
+        assert c["type"] == "A" and c["props"]["className"] == f"st-fh-cell st-fp-tense-{key}"
+        assert parts(c)[0] == tense
+        assert re.fullmatch(r"[\d,]+", parts(c)[1])
+        assert not [n for n in walk(c) if n.get("type") in ("A", "Link") and n is not c]   # one link: the figure
+        assert not [n for n in walk(c) if "st-fp-art" in (n.get("props", {}).get("className") or "")]   # no picture
 
 
 def test_history_reads_the_lifecycle_summary(callbacks, lifecycle):
-    c = card(callbacks, "history")
-    words = prose(c)
-    assert f"History since {lifecycle['first_year']}" in words
-    assert f"{lifecycle['catalogued']:,} objects catalogued since Sputnik 1" in words
     share = lifecycle["came_down"] / lifecycle["catalogued"]
-    assert 0.45 <= share <= 0.55, "the sample's share is about half: the sentence says so"
-    assert "Half of them have already come back down." in words
-    assert smalls(c) == [(f"{lifecycle['payloads']:,}", "payloads launched", "/explore/launches"),
-                         (f"{lifecycle['came_down']:,}", "back down to Earth", "/events/reentries/history"),
-                         (f"{round(100 * lifecycle['starlink'])}%", "of all satellites were Starlinks", "/explore/constellations")]
-    go = by_id(c, "home-story-history-go")
-    assert prose(go) == "See the whole story" and go["props"]["href"] == "/explore"
+    assert 0.45 <= share <= 0.55, "the sample's share is about half: the line says so"
+    assert parts(cell(callbacks, "history")) == (
+        "History", f"{lifecycle['catalogued']:,}", f"catalogued since {lifecycle['first_year']}",
+        "Half have come back down", "/explore")
 
 
-def test_now_reads_the_objects_dataset(callbacks, objects, working):
-    c = card(callbacks, "now")
-    words = prose(c)
-    assert f"Now live {len(objects):,} objects in orbit right now" in words
-    starlink = int((objects["satellite_constellation_name"] == "Starlink").sum())
-    n = round(len(objects) / starlink)
-    assert starlink / len(objects) < 0.45 and n <= 20
-    assert f"1 in {n} of them is a Starlink." in words
+def test_now_reads_the_objects_dataset(callbacks, objects):
     debris = int((objects["object_type"] == "DEBRIS").sum())
-    assert smalls(c) == [(f"{len(working):,}", "working satellites", "/sat_visualisation"),
-                         (f"{debris:,}", "pieces of debris", "/explore/junk")]   # orbit changes: page off here
-    go = by_id(c, "home-story-now-go")
-    assert prose(go) == "Open the tracker" and go["props"]["href"] == "/sat_visualisation"
+    assert parts(cell(callbacks, "now")) == ("Now", f"{len(objects):,}", "objects in orbit now",
+                                             f"{debris:,} of them debris", "/sat_visualisation")
 
 
 def expected_when(t, at):
@@ -261,49 +226,30 @@ def expected_countdown(t, at):
 
 def test_next_reads_the_forecasts_and_the_close_passes(callbacks, soon, close_passes):
     at = forecast_time()
-    c = card(callbacks, "next")
-    words = prose(c)
-    assert f"Next soon {len(soon)} objects forecast to come down soon" in words
+    future = soon[soon["predicted_decay_epoch"] >= at]
+    assert len(future) < len(soon) and soon.iloc[0]["predicted_decay_epoch"] < at   # two already due come first
+    first = future.iloc[0]
+    tense, figure, label, line, href = parts(cell(callbacks, "down"))
+    assert (tense, figure, label, href) == ("Next", f"{len(soon)}", "coming down soon", "/events/reentries/soon")
+    assert line.startswith(f"Next: {first['object_name']}, about ")
+    # the object's name is one unbreakable piece (never cut, so no tooltip)
+    name = next(n for n in walk(cell(callbacks, "down")) if n.get("props", {}).get("className") == "st-fp-name")
+    assert text(name) == first["object_name"] and "title" not in name["props"]
     ahead = close_passes["ahead"]
     hours = int(-(-(close_passes["end"] - at).total_seconds() // 3600))   # rounded up: every pass counted is inside it
-    # the sentence gives the forecasts due within a day (the pairs have their own row, so it doesn't repeat them)
-    day = soon[(soon["predicted_decay_epoch"] >= at) & (soon["predicted_decay_epoch"] < at + timedelta(hours=24))]
-    assert f"{len(day)} of them {'is' if len(day) == 1 else 'are'} due in the next 24 hours." in words
-    assert "of each other" not in words
-    # the next down is the first forecast still in the future (the sample has two already due, which come first)
-    future = soon[soon["predicted_decay_epoch"] >= at]
-    assert len(future) < len(soon) and soon.iloc[0]["predicted_decay_epoch"] < at
-    first = future.iloc[0]
-    due = first["predicted_decay_epoch"].to_pydatetime()
     closest = min(r["miss_km"] for r in ahead)
-    assert smalls(c) == [
-        (expected_countdown(due, at), f"{expected_when(due, at)} next down: {first['object_name']}",
-         "/events/reentries/soon"),
-        (f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km", "closest pass still to come",
-         "/events/close-passes"),
-        (f"{len(ahead):,}", f"pairs within 1 km, next {hours} h", "/events/close-passes")]
-    # the object's name is one unbreakable piece (never cut, so no tooltip); the countdown is a stacked row, the others
-    # plain rows
-    name = next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-name")
-    assert text(name) == first["object_name"] and "title" not in name["props"]
-    assert by_id(c, "home-story-next-0")["props"]["className"] == "st-fp-row st-fp-row-stack"
-    assert by_id(c, "home-story-next-1")["props"]["className"] == "st-fp-row"
-    assert by_id(c, "home-story-next-2")["props"]["className"] == "st-fp-row"
-    # the big figure opens the "Soon" list it counts; the button opens the Events page (owner's pick
-    # "next-card-button=events", 22 Dec 2026; D-112)
-    assert by_id(c, "home-story-next-figure")["props"]["href"] == "/events/reentries/soon"
-    go = by_id(c, "home-story-next-go")
-    assert prose(go) == "See all events" and go["props"]["href"] == "/events"
+    dist = f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km"
+    assert parts(cell(callbacks, "close")) == ("Next", f"{len(ahead):,}", "close passes within 1 km",
+                                               f"closest {dist}, next {hours} h", "/events/close-passes")
 
 
-def test_without_history_summary_the_history_card_is_left_out(callbacks, monkeypatch):
+def test_without_history_summary_the_history_figure_is_left_out(callbacks, monkeypatch):
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "lifecycle_figures", None)
     home = page(callbacks, "/")
-    assert "home-story-history" not in ids(home)
-    assert [n["props"]["id"] for n in walk(by_id(home, "home-story")) if n.get("type") == "Article"] == [
-        "home-story-now", "home-story-next"]
-    assert "st-fp-n2" in by_id(home, "home-story")["props"]["children"][1]["props"]["className"]
+    assert [n["props"]["id"] for n in walk(by_id(home, "home-story")) if n.get("type") == "A"] == [
+        "home-fig-now", "home-fig-down", "home-fig-close"]
+    assert by_id(home, "home-figures")["props"]["className"] == "st-fh-row st-fh-n3"
 
 
 def test_the_stamp_names_only_the_publishers_of_the_cards_shown():
@@ -316,12 +262,12 @@ def test_the_stamp_names_only_the_publishers_of_the_cards_shown():
     assert home_now.sources([]) == []
 
 
-def test_each_sentence_colours_its_key_phrase(callbacks):
-    """The comparison in each sentence is the bold part, drawn in the card's tense colour (.st-fp-say strong)."""
-    bold = {k: [text(n) for n in walk(card(callbacks, k)) if n.get("type") == "Strong"] for k in ("history", "now", "next")}
-    assert bold["history"] == ["come back down"]
-    assert re.fullmatch(r"1 in \d+", bold["now"][0]) and len(bold["now"]) == 1
-    assert re.fullmatch(r"[\d,]+|None", bold["next"][0]) and len(bold["next"]) == 1
+def test_the_row_leaves_out_lines_the_data_cant_give():
+    f = home_now.figures_row({"home_figures": {"tracked": 5}, "explore_html": {},
+                              "lifecycle_figures": {"catalogued": 9, "came_down": None, "first_year": None}}, AT)
+    assert [(x["key"], x["label"], x["line"]) for x in f] == [("now", "objects in orbit now", None),
+                                                               ("history", "catalogued", None)]
+    assert home_now.figures_row({"explore_html": {}}, AT) == []
 
 
 def test_lifecycle_figures_from_a_missing_or_empty_dataset():
@@ -494,7 +440,10 @@ def test_now_counts_the_orbit_changes_of_the_last_7_days(callbacks, monkeypatch)
     week = [r for r in doc["records"]
             if made - timedelta(days=7) <= datetime.strptime(r["window_end"], "%Y-%m-%dT%H:%M:%SZ") <= made]
     assert week, "the sample needs a manoeuvre in its last 7 days"
-    assert smalls(card(callbacks, "now"))[-1] == (f"{len(week):,}", "orbit changes this week", "/events/orbit-changes")
+    # the old Now card's count (still the Events page's figure); the home row leaves it to Events
+    assert home_now.now_card(data)["small"][-1] == {"icon": "move", "figure": f"{len(week):,}",
+                                                    "words": "orbit changes this week", "href": "/events/orbit-changes"}
+    assert not [h for h in links(page(callbacks, "/")) if "orbit-changes" in h]
 
 
 def test_no_orbit_changes_without_the_page_or_the_file(callbacks, monkeypatch):
@@ -531,7 +480,7 @@ def test_no_close_pass_figure_link_or_words_without_the_feature(callbacks, witho
     home = page(callbacks, "/")
     assert not [h for h in links(home) if "close-passes" in h]
     assert "close" not in prose(by_id(home, "home-lede")).lower()
-    assert "pass" not in prose(by_id(home, "home-story-next")).lower()
+    assert "pass" not in prose(by_id(home, "home-figures")).lower()
 
 
 def test_no_story_section_without_any_card(callbacks, monkeypatch):

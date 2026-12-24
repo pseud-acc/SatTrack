@@ -4,28 +4,20 @@
 The SatTrack top bar (D-044, roadmap 3.12; the minimalist redesign, D-121): one definition, drawn by the Dash pages
 (create_navbar) and by the pages the server writes in full (bar_html, used by app/core/page_shell.py).
 
-The owner's picks (minimalist mocks, 23 Dec 2026, round 1 direction B and round 2):
-- Five plain labels, each opening a page, no drop-down menus: Tracker, Fleets (second, right after Tracker:
-  min2-fleets=A), Events, History (the Explore pages, renamed 20 Dec 2026) and Data. On phones they are five tabs
-  along the bottom of the screen.
-- One search box that finds satellites (as before), fleets and pages (assets/13_topsearch.js). Between 768 and 900 px
-  it shrinks to an icon so the five labels fit; on phones it is an icon too.
-- "Data updated <time>" as a thin line at the right of the bar (min2-stamp=B), shortened below 1100 px and on phones.
-  In full screen the tracker covers the bar, so the time goes with it (accepted).
-- Site info (Sources, FAQ, About, the changelog, report a problem) moves to the footer (FOOTER_LINKS,
-  app/layouts/components/footer.py).
+The owner's picks (minimalist mocks, 23 Dec 2026, round 1 direction B and round 2; first preview, 24 Dec 2026):
+- Five labels, each opening a page: Tracker, Fleets (second: min2-fleets=A), Events, History (the Explore pages) and
+  Data; and before Data the bar's one menu, Tools ("It should go back to tools > passes (as other tools may pop up)"),
+  whose rule is ROADMAP's: a tool takes the visitor's input and works out an answer (Passes over me now). On phones they
+  are six tabs along the bottom of the screen.
+- One search box that finds satellites, fleets and pages (assets/13_topsearch.js), with first suggestions before
+  anything is typed (search_extras "suggest"). Between 768 and 900 px and on phones it is an icon.
+- "Data updated <time>" as a thin line at the right of the bar (min2-stamp=B); the tracker's full screen covers it.
+- Site info (Sources, FAQ, About, the changelog, report a problem) is in the footer (FOOTER_LINKS).
 
-Where each old menu entry went (every page stays reachable; tests/app/test_top_bar.py checks each one):
-- Fleets menu: each fleet and Space stations are rows or links on /fleets and search results; All constellations
-  and All satellite systems are linked from /fleets and stay in History's own page list.
-- Events menu: every entry is a card on /events (Upcoming launches: the Coming up strip, or a plain link when the
-  strip is not drawn). Tools > Passes over me: a link on /events (Passes joins Events).
-- Explore menu: the History label opens /explore, whose page list names every view.
-- Data menu: the Data label opens Sources and credits (which links the data definitions); both are in the footer too.
-
-Ids kept from before: nav-home (the brand), nav-viz (Tracker), nav-fleets, nav-events, nav-data, nav-freshness,
-top-search. New: nav-history. Gone with their menus: navbar-toggler, navbar-collapse, nav-tools, nav-explore, nav-site
-and every menu entry's id (nav-passes, nav-sources, nav-faq, nav-about, nav-events-*, nav-explore-*, nav-fleet-*).
+Where each old menu entry went: docs/decisions/D-121-minimal-top-bar.md (tests/app/test_top_bar.py checks each one).
+Ids kept from before: nav-home, nav-viz, nav-fleets, nav-events, nav-tools, nav-data, nav-freshness, top-search. New:
+nav-history, nav-tools-menu, nav-tools-passes. Gone with their menus: navbar-toggler, navbar-collapse, nav-explore,
+nav-site and every other menu entry's id.
 """
 
 ## Packages

@@ -341,15 +341,16 @@ def test_every_link_leads_somewhere(client, objects):
 
 
 def test_every_button_is_wired_by_the_pages_script(client, objects):
-    """The page's buttons: the two copy buttons (the bar has no menu button since D-121). Each names what it acts on, that element is in
+    """The page's buttons: the two copy buttons (and the bar's Tools button, D-121, wired by the bar's own script). Each names what it acts on, that element is in
     the page, and the copy buttons stay hidden until the script (which un-hides and wires them) has loaded. Their
     effect in a browser is checked in tests/e2e/test_satellite_page.py."""
     page = get(client, int(objects.index[0]))
     script = (REPO_ROOT / "static" / "pages" / "satellite.js").read_text(encoding="utf-8")
-    assert {b["id"] for b in page.buttons} == {"sat-copy-link", "sat-copy-cite"}
-    for b in page.buttons:
+    assert {b["id"] for b in page.buttons} - {"nav-tools"} == {"sat-copy-link", "sat-copy-cite"}
+    own = [b for b in page.buttons if b["id"] != "nav-tools"]
+    for b in own:
         assert "hidden" in b and ("data-copy" in b or b["data-copy-from"] in page.by_id)
-    assert page.buttons[0]["data-copy"] == f"{SITE}/satellite/{int(objects.index[0])}"
+    assert own[0]["data-copy"] == f"{SITE}/satellite/{int(objects.index[0])}"
     assert "button[data-copy], button[data-copy-from]" in script and "button.hidden = false" in script
 
 
@@ -409,7 +410,7 @@ def test_names_from_the_data_are_escaped(app_module):
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
         "inline", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
-    assert {b["id"] for b in page.buttons} == {"sat-copy-link", "sat-copy-cite"}
+    assert {b["id"] for b in page.buttons} - {"nav-tools"} == {"sat-copy-link", "sat-copy-cite"}
     assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "title"} for a in page.links)
 
 

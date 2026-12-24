@@ -32,7 +32,11 @@
     TABS.forEach(function (key) {
       var b = document.getElementById("panel-tab-" + key);
       if (b) b.setAttribute("aria-expanded", String(open && key === tab));
+      var d = document.getElementById("drawer-tab-" + key);
+      if (d) d.setAttribute("aria-pressed", String(open && key === tab));
     });
+    var show = document.getElementById("sattrack-show-btn");
+    if (show) show.setAttribute("aria-expanded", String(open));
     if (open) {   // the record card gives way (it stays where there is room for both)
       if (!both()) foldCard();
       var drawer = document.getElementById("tool-drawer");
@@ -84,6 +88,13 @@
       return;
     }
     if (t.closest("#sheet-done")) { setOpen(false); return; }
+    // the drawer's own tabs (tracker pick B, D-121): the rail's tab for that pane, unless it is the one open
+    var pane = t.closest(".st-drawer-tab");
+    if (pane) {
+      var key2 = pane.getAttribute("data-pane"), railTab = document.getElementById("panel-tab-" + key2);
+      if (railTab && body.dataset.drawer !== key2) railTab.click();
+      return;
+    }
     if (t.closest("#drawer-size")) body.classList.toggle("st-drawer-tall");
   }, true);
 
@@ -182,4 +193,22 @@
   window.addEventListener("resize", queueFit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
   watch();
+
+  // The Show chip says when filters are changed, as the rail's Filter tab did (its badge, set by the panel's callback)
+  function badge() {
+    var src = document.getElementById("panel-tab-badge"), dst = document.querySelector(".sattrack-show-badge");
+    if (!dst) return;
+    var on = !!(src && !src.hidden && src.textContent.trim());
+    dst.hidden = !on; dst.textContent = on ? src.textContent : "";
+    if (on) dst.title = "Filters changed";
+  }
+  var badgeSeen = null, badgeWatch = new MutationObserver(badge);
+  new MutationObserver(function () {   // watch only the badge itself, never the whole page's attributes
+    var src = document.getElementById("panel-tab-badge");
+    if (src && src !== badgeSeen) {
+      badgeSeen = src; badgeWatch.disconnect();
+      badgeWatch.observe(src, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    }
+    badge();
+  }).observe(body, { subtree: true, childList: true });
 })();

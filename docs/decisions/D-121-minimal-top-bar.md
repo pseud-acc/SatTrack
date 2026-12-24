@@ -1,98 +1,127 @@
-# D-121 The top bar: five labels, each a page, one search, no menus; site info in the footer
+# D-121 Minimalist redesign, direction B: five labels and a Tools menu, one search; home, Events and tracker picks
 
-**Status:** Accepted · **Date:** 2026-12-23 · **PRs:** this PR (feature/minimal-top-bar)
+**Status:** Accepted · **Date:** 2026-12-24 · **PRs:** #244 (feature/minimal-top-bar)
 **Component:** the top bar (`app/layouts/layout_navbar.py`, `app/callbacks/callback_navbar.py`,
 `app/core/page_shell.py`, `assets/13_topsearch.js`, `assets/04_shell.css`), the footer
-(`app/layouts/components/footer.py`), the Events page's Passes link (`app/layouts/layout_events.py`), the Fleets index's
-links (`app/core/fleet_pages.py`) · **Tier:** light (contained: no address moves, every page stays; the bar can change
-again in one PR)
+(`app/layouts/components/footer.py`), the home page (`app/layouts/layout_home.py`, `app/core/home_now.py`
+`figures_row`), the Events page (`app/layouts/layout_events.py`), the Fleets index's Space stations card
+(`app/core/fleet_pages.py`), the tracker's controls (`static/viewer/viewer.js`, `static/viewer/timebar.js`,
+`static/viewer/viewer.css`, `assets/11_rail.js`, `app/layouts/components/filter_sidebar.py`) · **Tier:** light
+(contained: no address moves, every page stays reachable; each part can change again in one PR)
 **Supersedes:** D-059's top-bar option N2 and the look refresh's menu (owner's menu B, 12 Dec 2026: Tracker, Fleets,
-Events, Tools, Explore, Data, Site info, each but Tracker a drop-down). The rest of D-059 and D-090 stands.
+Events, Tools, Explore, Data, Site info, each but Tracker a drop-down); D-103's home "Jump to" row and the W1 story
+cards on home; D-112's Events cards (the page and its address stay). The rest of D-059, D-090, D-103 and D-112 stands.
 
 ## Context
 The bar had seven labels, six opening drop-downs with 39 entries between them: Fleets (18), Explore (9), Events (5), Site
-info (4), Data (2), Tools (1). Constellations and systems were listed twice (Fleets and Explore); Tools held one entry; a
-phone needed three taps (menu, label, entry) to reach any page. The owner's minimalist redesign (mocks artifact
-"Minimalist SatTrack mocks", 23 Dec 2026) chose, in round 1, direction B "Globe and search" (four labels and a search
-that finds satellites, fleets and pages; site info and the update time in the footer), and in round 2: Fleets as its own
-label, second after Tracker (min2-fleets=A, "Fleets expected here, re. fleet lifecycle and growth"), and the data-updated
-time as a thin line in the top bar (min2-stamp=B, accepting that full screen hides it). The owner had also asked that the
-tracker and the other Dash pages share the server pages' frame and bar ("Yes, leave for now and wait for minimalist
-redesign"); D-120 had made the server pages' bar the Dash bar's twin, drawn from one definition.
+info (4), Data (2), Tools (1). Constellations and systems were listed twice; a phone needed three taps (menu, label,
+entry) to reach any page. The owner's minimalist redesign (mocks artifact "Minimalist SatTrack mocks", 23 Dec 2026)
+chose direction B "Globe and search" for every screen in round 1 (top bar, home, tracker, Events) and in round 2 Fleets
+as its own label, second after Tracker (min2-fleets=A, "Fleets expected here, re. fleet lifecycle and growth"), and the
+data-updated time as a thin line in the top bar (min2-stamp=B, accepting that full screen hides it). The owner had also
+asked that the tracker and the other Dash pages share the server pages' frame and bar ("Yes, leave for now and wait for
+minimalist redesign"); D-120 made the server pages' bar the Dash bar's twin.
+
+On the first preview of this PR (24 Dec 2026) the owner said: "Passes is now buried - almost impossible to find. It
+should go back to tools > passes (as other tools may pop up)"; "Space stations is far too hidden - no way a user finds
+it unless specifically told about it"; and that the home and Events picks were missing.
+
+**Where Passes has sat.** D-081 gave Passes its own tab. The 20 Dec navigation research (artifact "SatTrack
+navigation", 20 Dec 2026) argued "No vague containers (Tools, Explore, Site info)" and the owner chose content labels
+with Passes among them. D-103 lists "Tools › Passes". `docs/ROADMAP.md` (Tools) defines a tool as something that takes
+the visitor's input (a place, a satellite, a date) and works out an answer: Passes now; later height history (7.3),
+compare and the embed builder (7.17). Round 1 B moved Passes into Events; the owner reversed that on 24 Dec.
 
 ## Options
 | Option | For | Against | Fit with planned features |
 |---|---|---|---|
 | Keep the menus (look refresh) | No work | 39 entries in drop-downs; three taps on a phone; duplicates | Every new page lengthens a menu |
-| A · Quiet bar: six plain labels (Tracker, Fleets, Passes, Events, History, Data), labels on show on phones | Each label a page; no search change | Six labels crowd 768-900 px; a phone shows labels in two rows | Passes keeps a label of its own |
-| **B · Globe and search, round 2: five labels (Tracker, Fleets, Events, History, Data), a search that also finds fleets and pages, tabs on phones** (owner's pick, chosen) | Fewest controls; one tap to any label on a phone; search reaches every page and fleet | Passes moves one click deeper (via Events or search); the search's fleets and pages travel with each page (about 10 KB uncompressed) | New pages join a label's page and the search list, never the bar |
+| A · Quiet bar: six plain labels (Tracker, Fleets, Passes, Events, History, Data) | Each label a page | Six labels crowd 768-900 px; phone labels in two rows | Passes keeps a label; later tools have no home |
+| B as first built: five labels, Passes inside Events | Fewest controls | Passes "almost impossible to find" (owner, 24 Dec) | Later tools have no home |
+| **B with Tools: five labels plus one Tools menu holding Passes over me** (owner, 24 Dec; chosen) | Passes one tap from the bar; later tools slot in under a defined rule (ROADMAP), so Tools is no vague container | The bar's only drop-down; six tabs on a phone (60 px each at 360) | Height history, compare and the embed builder join Tools |
 
 ## Decision
-- **One definition** (`layout_navbar.py` `SECTIONS`): Tracker `/sat_visualisation`, Fleets `/fleets`, Events `/events`,
-  History `/explore`, Data `/sources`, in that order; the brand goes home. The Dash bar (`create_navbar`) and the server
-  pages' bar (`topbar_html`, through `page_shell.Shell.topbar`) draw it with the same ids, classes and links. No
-  drop-downs: each label opens a page. The lit label is the page's (`section_for`): Events for `/events`, every Events
-  page under `/events/` (D-115) and Passes; History for the Explore pages; Data for Sources; none for FAQ and About. The
-  lit label carries `aria-current="page"` (server pages write it; on Dash pages `13_topsearch.js` sets it from the class).
-- **Widths.** One line from 768 px: brand, search box (160 to 480 px), labels, update time. Below 900 px the search is an
-  icon that opens the box under the bar; below 1100 px the time reads "Updated 22 Dec, 15:18 UTC" instead of "Data
-  updated 22 Dec 2026, 15:18 UTC" (screen readers get the full line at every width). On phones (under 768 px) the labels
-  are five tabs along the bottom (56 px, an icon over each name; `--st-tabs-h`, which the tracker's height subtracts) and
-  the bar keeps the brand, the short time and the search icon. A phone on its side (under 500 px tall, e.g. 740 x 360)
-  keeps the labels in the bar as from 768 px instead: tabs would take a sixth of the screen and squeeze the tracker's
-  card. The tracker's full screen covers the bar and the tabs; the tracker's card and sheets sit on the tabs.
-- **Search** (`13_topsearch.js`): results grouped Fleets (up to 3), Satellites (up to 8, as before), Pages (up to 3);
-  names that start with what was typed first. Fleets: each constellation, system and operator with a page on `/fleets`,
-  largest first, and Space stations (the tracker's filter) when any is working; choosing one opens its page (round 2's
-  knock-on change). Pages: every page the bar, the footer and their pages lead to, only those the data has, each with a
-  few more words (its old menu name among them, e.g. "passes over me"). The fleets and pages travel in the box's
-  `data-extra` attribute (`search_extras`), so they show before the satellite list loads. The placeholder says "Search
-  satellites, fleets and pages" (see the open question in Consequences).
-- **Footer** on every page, Dash and server-written: Sources, FAQ, About, Data definitions, Changelog, Report a problem
-  (`FOOTER_LINKS`), above the version line.
-- **Where each old menu entry went** (no address moves, so nothing redirects; every old address still answers 200):
+- **One definition** (`layout_navbar.py` `SECTIONS`, `TOOLS`, `bar_model`): Tracker `/sat_visualisation`, Fleets
+  `/fleets`, Events `/events`, History `/explore`, Tools (a menu: Passes over me `/passes`), Data `/sources`; the brand
+  goes home. The Dash bar (`create_navbar`) and the server pages' bar (`topbar_html`) draw it with the same ids. Tools is
+  the bar's **only drop-down**: a button (`aria-expanded`, `aria-controls`) opening a short list; Enter, Space or a tap
+  opens it and moves to the first entry, the arrow keys move, Esc or a tap elsewhere closes it (`13_topsearch.js`). Its
+  rule: a tool takes the visitor's input and works out an answer (ROADMAP). The lit label is the page's (`section_for`):
+  Events for `/events` and every page under `/events/` (D-115); Tools for Passes; History for the Explore pages; Data for
+  Sources; none for FAQ and About. A lit link carries `aria-current="page"`.
+- **Widths.** One line from 768 px: brand, search box (160 to 480 px), the labels, update time. Below 900 px the search is
+  an icon; below 1100 px the time reads "Updated 22 Dec, 15:18 UTC". On phones (under 768 px) the labels and Tools are six
+  tabs along the bottom (56 px, an icon over each name); the Tools tab opens its list above the tabs (one tap to open, one
+  to choose: the lightest, the same control as on a laptop). A phone on its side (under 500 px tall) keeps the labels in
+  the bar. The tracker's full screen covers the bar and the tabs.
+- **Search** (`13_topsearch.js`): before anything is typed, five first suggestions (home pick B: the old "Jump to"
+  links): ISS, Hubble, Tiangong (each only when the data holds it; they open the tracker with it selected), Starlink's
+  fleet page and Space stations. Typed: Fleets (up to 3), Satellites (up to 8), Pages (up to 3); names that start with
+  the text first, then a word that does ("iss" or "station" finds Space stations first). Placeholder "Search satellites,
+  fleets and pages".
+- **Space stations, always shown** (owner, 24 Dec): pinned card at the top of `/fleets` above the tabs; first fleet in
+  search; the "Space stations only" switch moves to the top of the tracker's Show drawer (Filter). All three open or set
+  D-103's existing filter (`?stations=1`, `preset_from`) from CelesTrak's station list (`flag_space_station`, D-043).
+  The switch and the flag were already in the filter spec (12 Dec preview), so no filter-contract change is needed here.
+  The "only when one is working" rule is gone: the ISS is always up.
+- **Home pick B**: the hero keeps the headline, the line of live figures, a bigger search and one button (Open the
+  tracker); "See today's events" and the Jump to row go (the row of figures and the search's suggestions replace them).
+  Under it, one row of four figures, each a link: Now, objects in orbit (and how many are debris); Next, coming down
+  soon (and the next one); Next, close passes within the screen's cut-off (closest, hours left); History, catalogued
+  since 1957 (how many have come back down). Each only while its data and page exist, counted as before
+  (`home_now.figures_row`), dated by the run. The story cards leave home.
+- **Events pick B**: one list of rows (icon, name, one line, figure; the whole row is the link): Coming down soon, Close
+  passes, Orbit changes. The Coming up launches strip (D-118) stays above them. The cards' other links (Re-entered
+  objects since 1957, Re-entries in numbers, one satellite's orbit over time) and Passes over me (in Tools) are one quiet
+  "Also:" line under the rows, so nothing the cards linked is lost.
+- **Tracker pick B**: the globe fills the screen. The rail (Filter, Colour, Find) leaves the view: Find is the top bar's
+  search; Filter and Colour are one **Show** chip at the bottom left that carries the colour key and opens the drawer,
+  whose head has its own Filter, Colour and Find tabs (the browsable Find list stays: browse-first UX); the chip shows the
+  "filters changed" count the rail's tab showed. **One time chip** at the bottom centre: pause, LIVE and the time; a tap
+  on the time opens the day back and forward, the date, the speed and the tape. A **slim column at the top right**:
+  Globe, Flat map, List, Full screen and More, which opens zoom in and out (mouse screens; touch screens pinch), Reset
+  view and Sources. The data-updated line stays in the top bar (min2-stamp=B), hidden in full screen.
+- **Footer** on every page: Sources, FAQ, About, Data definitions, Changelog, Report a problem, above the version line.
 
-| Old menu entry | Now |
+| Old place | Now |
 |---|---|
-| Tracker | Tracker label |
-| Fleets › each fleet, Space stations | Rows on `/fleets` (Fleets label) and search results; Space stations linked on `/fleets` when the data has any |
-| Fleets › All fleets | Fleets label |
-| Fleets › All constellations, All satellite systems | Linked on `/fleets` ("compared in History") and rows on History's page |
-| Events › All events | Events label |
-| Events › Coming down soon, Re-entered objects, Close passes, Orbit changes | Cards on `/events` (as before) and search |
-| Events › Upcoming launches | The Coming up strip on `/events`, or a plain link there when the strip is not drawn; search |
-| Tools › Passes over me | "Passes over you" link on `/events` (Passes joins Events) and search; Passes lights Events |
-| Explore › summary and each view, Re-entries in numbers | History label (the summary), whose rows open each view; search |
-| Data › Sources | Data label and footer |
-| Data › Data definitions | Footer; linked on Sources; search |
-| Site info › About, FAQ, Changelog, Report a problem | Footer; search |
+| Fleets menu › each fleet | Rows on `/fleets` (Fleets label); search |
+| Fleets menu › Space stations | Pinned card on `/fleets`; first in search; switch at the top of the tracker's Show drawer |
+| Fleets menu › All constellations, All satellite systems | Linked on `/fleets`; History's rows |
+| Events menu › every entry | Rows on `/events` (Events label); search; Upcoming launches via the Coming up strip or a plain link |
+| Events cards' small figures (Re-entered objects, Re-entries in numbers, orbit history) | "Also:" line on `/events`; the event pages' own tabs |
+| Tools › Passes over me | Tools › Passes over me (kept); search |
+| Explore menu › summary and views | History label; its rows open each view; search |
+| Data menu › Sources, Data definitions | Data label; footer; search |
+| Site info menu › About, FAQ, Changelog, Report a problem | Footer; search |
+| Home › Jump to ISS, Hubble, Tiangong, Starlink | The search box's first suggestions |
+| Home › See today's events, story cards | The row of four figures (each opens its page) |
+| Tracker › rail Filter, Colour | Show chip (bottom left) and its drawer's tabs |
+| Tracker › rail Find | Top bar search; Find tab in the Show drawer |
+| Tracker › zoom, Reset view, Sources | More in the top-right column |
+| Tracker › −1 day, +1 day, date, speed | Tap the time chip |
 
 ## Evidence
-23 Dec 2026, on the sample data and the 22 Dec live copy: `tests/app/test_top_bar.py` (the definition, the time's
-wording, the footer on both kinds of page, the search's fleets and pages, every old menu address answering and one click
-from a label or the footer), `tests/app/test_callback_navbar.py` (the lit label per address),
-`tests/app/test_fleet_pages.py` (the server bar and footer are the Dash ones), E2E `tests/e2e/test_top_bar.py` (at
-1440, 1366, 1280, 1024, 900, 768, 390 and 360 px on a Dash and a server page: nothing off the side, the five labels on
-screen, uncovered and not cut off, 44 px tall or more on phones, the search box or icon by width, the time on screen;
-each label opens its page lit with `aria-current`; the search finds a fleet, a page and a satellite by mouse, touch and
-keyboard; the time goes in full screen and comes back; the footer's links lead somewhere),
-`tests/e2e/test_production_controls.py` (every bar and footer control has an effect check).
+24 Dec 2026, on the sample data and the 22 Dec live copy: `tests/app/test_top_bar.py` (the definition with Tools, the
+time's wording, the footer, the search's fleets, pages and suggestions, every old menu address answering and one click
+from a label, Tools or the footer), `tests/app/test_callback_navbar.py`, `tests/app/test_fleet_pages.py`; E2E
+`tests/e2e/test_top_bar.py` (1440 to 360 px and a phone on its side: nothing off the side, labels on screen and not cut
+off, 44 px tabs; the search; the time hidden in full screen), `tests/e2e/test_production_controls.py` (every bar,
+footer and tracker control has an effect check). Click counts for the round-2 seven tasks: in the PR description.
 
 ## Consequences
-- Passes is one click deeper than when it had a label in the 20 Dec order; the search finds it by "passes over me".
-- History's page is the Explore summary at `/explore`; the address stays (no redirect needed). The Data label opens
-  "Sources and credits" until a Data page with downloads exists.
-- The placeholder does not say "ask": the search matches names, it does not answer questions. "Search or ask" waits for
-  the question feature (roadmap direction, 12 Dec 2026).
-- Later PRs of the redesign (not here): the tracker's full-screen globe with corner controls, the home page's row of
-  four figures, the Events list redesign.
+- Tools is a drop-down again, but with one rule for what goes in it; anything that isn't a tool joins a label's page.
+- History's page is the Explore summary at `/explore`; the Data label opens Sources until a Data page exists.
+- The story cards' pictures are no longer on home or Events; the event pages keep their own figures.
+- The tracker's controls moved but none was removed: each has one place (table above).
 
 ## Revisit when
 - A question-answering search ships (the placeholder becomes "Search or ask").
-- A Data page with the catalogue download exists (the Data label moves to it; Sources stays in the footer).
-- A sixth top-level area is proposed: it joins a label's page or the search, or this record is superseded.
-- Click counts or a first-click test show visitors missing Passes under Events.
+- A Data page with the catalogue download exists (the Data label moves to it).
+- A fourth tool joins Tools (check the phone's six tabs and the list's length), or a proposed entry isn't a tool by the
+  ROADMAP rule.
+- Click counts or a first-click test show visitors missing Space stations, Passes or the Show chip.
 
 ## Related
-D-059 (top-bar option N2 superseded here), D-090 (the look refresh), D-108 and D-115 (Events addresses and lit label),
-D-112 (the Events page), D-120 (the Fleets section and the shared page frame), D-044 (design tokens).
+D-059, D-081 (Passes), D-090 (look refresh), D-103 (front page, Tools › Passes, Space stations link), D-043
+(`flag_space_station`), D-108, D-112, D-115 (Events), D-118 (Coming up strip), D-120 (Fleets, shared page frame).

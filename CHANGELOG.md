@@ -57,24 +57,33 @@ version is deployed.
 
 ## [2.27.0] - 2026-12-24
 
-A simpler top bar: five labels, one search, nothing hidden in drop-down menus.
+A simpler SatTrack: a top bar with five labels and a Tools menu, one search, a lighter home page and Events page, and a
+tracker whose globe fills the screen.
 
 ### Changed
-- The top bar has five labels, each opening a page: Tracker, Fleets, Events, History (the Explore pages) and Data
-  (Sources and credits). The drop-down menus are gone; on a phone the five labels are tabs along the bottom of the
-  screen, one tap each (on a phone turned on its side they stay in the top bar).
-- The search box finds fleets (each opens its page on `/fleets`) and pages as well as satellites, grouped Fleets,
-  Satellites and Pages. Between 768 and 900 px wide it is an icon, so the five labels fit.
-- "Data updated" stays at the right of the top bar at every width, shortened on narrower screens and phones. The
-  tracker's full screen covers it.
-- Passes over you is part of Events: the Events page links to it, and Events is lit on the Passes page.
+- The top bar: Tracker, Fleets, Events, History (the Explore pages), Tools and Data. Each label opens a page; Tools is
+  the one menu, for things that work out an answer from what you give them, starting with Passes over me. On a phone
+  they are six tabs along the bottom of the screen (on a phone turned on its side they stay in the top bar).
+- The search box finds fleets (each opens its page) and pages as well as satellites, grouped Fleets, Satellites and
+  Pages. Before you type it suggests the ISS, Hubble, Tiangong, Starlink and Space stations. Between 768 and 900 px
+  wide it is an icon.
+- "Data updated" stays at the right of the top bar at every width, shortened on narrower screens; the tracker's full
+  screen covers it.
+- Space stations are easy to find: a card at the top of Fleets, first in search for "ISS" or "station", and the "Space
+  stations only" switch first in the tracker's filters. Shown whenever the data has them.
+- The home page: the headline, a bigger search and one button, Open the tracker, then one row of four figures, each a
+  link: objects in orbit now, coming down soon, close passes, and objects catalogued since 1957.
+- The Events page is one list: Coming down soon, Close passes and Orbit changes, each row a link, under the Coming up
+  launches.
+- The tracker: the globe fills the screen. Filter and Colour are one Show button at the bottom left, with the colour key
+  (its panel also has Find); the time is one small chip (tap the time for a day back or forward, the date and the
+  speed); Globe, Flat map, List, Full screen and More (zoom, Reset view, Sources) are a slim column at the top right.
 - Sources, FAQ, About, Data definitions, Changelog and Report a problem are in the footer of every page.
-- `/fleets` links Space stations on the globe (when any is working) and all constellations and satellite systems
-  compared in History, which the Fleets menu used to hold.
 
 ### Removed
-- The Fleets, Events, Tools, Explore, Data and Site info menus and the phone menu button. Every page they listed is one
-  click from a label or the footer, and every old address still works.
+- The Fleets, Events, Explore, Data and Site info menus and the phone menu button. Every page they listed is one click
+  from a label, Tools or the footer, and every old address still works.
+- The home page's Jump to row, its "See today's events" button and its story cards; the Events page's cards.
 
 ## [2.26.0] - 2026-12-24
 

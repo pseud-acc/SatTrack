@@ -238,10 +238,10 @@ def test_look_now_says_fists_and_never_height_or_altitude():
 
 
 def test_satellite_pages_and_the_sitemap_link_to_passes(client):
-    # Passes joins Events (D-121): the satellite page's bar opens Events, and search offers "Passes over you"
+    # Tools > Passes over me (D-121, owner 24 Dec 2026): in the satellite page's bar, and search offers it
     text = client.get("/satellite/12").get_data(as_text=True)
-    assert '<a href="/events" class="nav-link st-nav-events" id="nav-events">' in text
-    assert "&quot;Passes over you&quot;,&quot;href&quot;:&quot;/passes&quot;" in text
+    assert '<a href="/passes" class="st-nav-pop-item" id="nav-tools-passes">Passes over me</a>' in text
+    assert "&quot;Passes over me&quot;,&quot;href&quot;:&quot;/passes&quot;" in text
     assert "<loc>https://www.sattrackapp.com/passes</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
 
 

@@ -115,8 +115,8 @@ def test_each_page_has_its_tabs_and_panes_and_no_dead_control(client, expected):
             assert a["href"] == "#" + a["aria-controls"] and a["aria-controls"] in p.by_id
         assert ("fleet-chart" in p.by_id) == e["history"] and ("fleet-csv" in p.by_id) == e["history"]
         # buttons that need the script are hidden until it loads (static/pages/fleets.js shows them)
-        for b in p.buttons:
-            assert "hidden" in b, (slug, b)
+        for b in p.buttons:   # the top bar's Tools button works from the bar's own script (13_topsearch.js)
+            assert "hidden" in b or b.get("id") == "nav-tools", (slug, b)
         globe = next(a for a in p.links if a.get("id") == "fleet-open-globe")
         field = "constellation" if e["kind"] == "constellation" else "system"
         assert globe["href"].startswith(f"/sat_visualisation?{field}=")
@@ -265,19 +265,19 @@ def test_the_fleets_label_links_to_the_section(client):
 
 
 def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
-    """D-121: the Fleets menu's Space stations (when any is working, as the menu showed it), All constellations and
-    All satellite systems are on /fleets."""
+    """D-121: the Fleets menu's All constellations and All satellite systems are on /fleets, and Space stations is a
+    card pinned above the fleets, always (owner, 24 Dec 2026: "far too hidden"; the ISS is always up)."""
     from app.core.state import get_app_data
     _, p = page(client, "/fleets")
     hrefs = {a.get("id"): a.get("href") for a in p.links}
     assert hrefs["fleet-more-constellations"] == "/explore/constellations"
     assert hrefs["fleet-more-systems"] == "/explore/systems"
+    assert hrefs["fleet-stations"] == "/sat_visualisation?stations=1"
+    text = client.get("/fleets").get_data(as_text=True)
+    assert text.index('id="fleet-stations"') < text.index('role="tab"')   # above the tabs
     data = get_app_data()["data"]
-    assert ("fleet-more-stations" in hrefs) == bool(data["fleet_stations"]["working"])
     monkeypatch.setitem(data, "fleet_stations", {"working": 3, "inactive": 0, "href": "/sat_visualisation?stations=1"})
-    more = Page(data["fleet_pages"].render_index())
-    link = next(a for a in more.links if a.get("id") == "fleet-more-stations")
-    assert link["href"] == "/sat_visualisation?stations=1" and "(3 working)" in more.by_id["fleet-more"]
+    assert "3 working" in Page(data["fleet_pages"].render_index()).by_id["fleet-stations"]
 
 
 # ---- the store's rules, on small made-up data (independent of the sample) ------------------------------------------------
@@ -369,8 +369,8 @@ def test_names_from_the_data_are_escaped(app_module):
         assert "<script>alert" not in text and "<img" not in text and "onerror=alert(1)>" not in text
     p = Page(texts[0])
     assert p.h1 == HOSTILE and p.title.startswith(HOSTILE)
-    assert {b["id"] for b in p.buttons} == {"fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
-                                            "fleet-what-src-info"}
+    assert {b["id"] for b in p.buttons} - {"nav-tools"} == {"fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
+                                                            "fleet-what-src-info"}
 
 
 # ---- operators (owner, 23 Dec 2026: rows that open a page with Now and Over time, by the operator at launch) -------------
@@ -504,7 +504,7 @@ def dash_bar(client):
             return
         props = node.get("props") or {}
         ident = props.get("id")
-        if isinstance(ident, str) and ident.startswith(("nav-", "foot-")) and ident != "nav-freshness":
+        if isinstance(ident, str) and ident.startswith(("nav-", "foot-")) and ident != "nav-freshness" and props.get("href"):
             out.append((ident, " ".join(text(props.get("children")).split()), props.get("href")))
         for v in props.values():
             walk(v)
@@ -543,7 +543,8 @@ def test_the_server_bar_is_the_dash_bars_twin(client, expected):
     """Same labels, order, ids and addresses as the Dash bar, and the same footer links, on both kinds of server page;
     the search box (with the same fleets and pages) and "Data updated" too."""
     want = dash_bar(client)
-    assert [w[0] for w in want] == ["nav-home", "nav-viz", "nav-fleets", "nav-events", "nav-history", "nav-data",
+    assert [w[0] for w in want] == ["nav-home", "nav-viz", "nav-fleets", "nav-events", "nav-history",
+                                    "nav-tools-passes", "nav-data",
                                     "foot-sources", "foot-faq", "foot-about", "foot-data-docs", "foot-changelog",
                                     "foot-issues"]
     sid = read("objects.json.gz")["records"][0]["satcat_id"]

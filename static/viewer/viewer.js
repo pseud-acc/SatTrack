@@ -118,6 +118,8 @@ const ICON = {
   filter: { d: ["M4 5h16l-6 8v5l-4 2v-7z"] },
   info: { d: ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 11v6"] , dot: true },
   close: { d: ["M6 6l12 12M18 6L6 18"] },
+  more: { d: ["M5.5 12h.01M12 12h.01M18.5 12h.01"], w: 3 },
+  show: { d: ["M4 6h16M7 12h10M10 18h4"] },
 };
 const SVG_NS = "http://www.w3.org/2000/svg";
 function drawIcon({ d, w = 1.8, cls, dot }) {
@@ -1040,6 +1042,18 @@ class Viewer {
       () => this.setSources(this.sourcesEl.hidden));
     info.setAttribute("aria-haspopup", "dialog"); info.setAttribute("aria-expanded", "false");
     info.setAttribute("aria-controls", "sattrack-sources");
+    // Tracker pick B (minimalist redesign, D-121): the view switch is a slim column at the top right, Globe, Flat map,
+    // List, then Full screen and More; zoom, Reset view and Sources open from More (scroll, pinch and the + and - keys
+    // still zoom). More opens on a tap or the keyboard; a tap elsewhere or Esc closes it.
+    const more = this.moreBtn = tool("sattrack-more", [ICON.more], "More: zoom, reset view, sources",
+      () => this.setMore(!tabTools.classList.contains("is-more")), "sattrack-tabtool-more");
+    more.setAttribute("aria-expanded", "false");
+    document.addEventListener("click", (e) => {
+      if (tabTools.classList.contains("is-more") && !tabTools.contains(e.target)) this.setMore(false);
+    });
+    tabTools.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && tabTools.classList.contains("is-more")) { e.stopPropagation(); this.setMore(false); more.focus(); }
+    });
     this.attachTabTools();
     // The colour key (roadmap 3.13): bottom left, above the time bar
     this.keyEl = el("div", "sattrack-viewer-key st-key");
@@ -1055,9 +1069,26 @@ class Viewer {
       if (t) t.setAttribute("aria-expanded", String(!this.keyFolded));
       S.keyFolded = this.keyFolded;
     });
+    // Tracker pick B (D-121): Filter and Colour are one "Show" chip at the bottom left that carries the key; it opens
+    // the drawer (Filter, Colour and Find, assets/11_rail.js) on Filter. Find is also the top bar's search.
+    const show = this.showEl = el("div", "sattrack-show");
+    show.id = "sattrack-show";
+    const showBtn = el("button", "sattrack-show-btn");
+    showBtn.type = "button"; showBtn.id = "sattrack-show-btn";
+    showBtn.setAttribute("aria-label", "Show: filter and colour the satellites");
+    showBtn.setAttribute("aria-controls", "tool-drawer");
+    showBtn.append(drawIcon(ICON.show), el("span", "sattrack-show-word", "Show"));
+    this.showBadge = el("span", "sattrack-show-badge");
+    this.showBadge.hidden = true;
+    showBtn.append(this.showBadge);
+    showBtn.addEventListener("click", () => {
+      const rail = window.sattrackRail;
+      if (rail && rail.open) rail.close(); else { const t = document.getElementById("panel-tab-filter"); if (t) t.click(); }
+    });
+    show.append(showBtn, this.keyEl);
     // One column down the left edge (status box, zoom, key at the foot): they stack, never overlap (viewer.css)
     const corner = el("div", "sattrack-viewer-corner");
-    corner.append(panel, this.keyEl);
+    corner.append(panel, show);
     this.container.append(corner, ...credits);
     this.onKey = (e) => {
       if (e.key !== "Escape" || !document.body.classList.contains("st-fullwindow")) return;
@@ -1158,6 +1189,12 @@ class Viewer {
 
   // The tools go at the end of the view tabs' row (D-079). Dash re-renders that row when a tab changes, so this is
   // checked again every second (updateStatus); without the row (never on the tracker) they sit on the map's corner.
+  setMore(on) {
+    if (!this.tabToolsEl) return;
+    this.tabToolsEl.classList.toggle("is-more", on);
+    this.moreBtn.setAttribute("aria-expanded", String(on));
+  }
+
   attachTabTools() {
     const el2 = this.tabToolsEl;
     if (!el2) return;

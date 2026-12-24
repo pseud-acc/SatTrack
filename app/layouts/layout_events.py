@@ -1,14 +1,13 @@
-"""The Events page at /events (owner's pick A of the Events entry options, 22 Dec 2026; D-112).
+"""The Events page at /events (owner's pick A of the Events entry options, 22 Dec 2026; D-112), as rows (D-121).
 
-The breadcrumb, the title and one line on what Events holds, then one card per kind of event (app/core/events_entry.py
-cards), drawn with the front page's story cards (app/layouts/layout_home.py story_card, assets/06_home.css): picture
-with its pill, big figure, label, one sentence, two small figures as full-width rows and a full-width button, every
-block the front page's set height (the sentence three lines here), so the cards are one height and line up, side by
-side from 1000 px and stacked below (owner, 22 Dec 2026). With no card to draw the page says so plainly. Then the
-sources line.
+The breadcrumb, the title and one line on what Events holds, then one row per kind of event (app/core/events_entry.py
+cards; Events pick B of the minimalist redesign, 24 Dec 2026; D-121): its icon, name, one line and figure, the whole
+row one link (Coming down soon, Close passes, Orbit changes). The old cards' other links (Re-entered objects, Re-entries
+in numbers, one satellite's orbit) and a quiet "Passes over me (in Tools)" are on the Also line under the rows. With no
+row to draw the page says so plainly. Then the sources line.
 
-Above the cards, the Coming up strip (owner's pick layout=B, 23 Dec 2026; D-118, which fires D-112's "fourth kind of
-event" trigger): upcoming launches from Launch Library 2, full width, so the cards' row stays at three. It is drawn only
+Above the rows, the Coming up strip (owner's pick layout=B, 23 Dec 2026; D-118, which fires D-112's "fourth kind of
+event" trigger): upcoming launches from Launch Library 2, full width, so the rows stay at three. It is drawn only
 while the launches dataset is held, is no older than app/core/launches.py STALE_HOURS and has a launch in the next 30
 days. Events > Upcoming launches (/events/launches) lists them: the next 30 days by day, then Later.
 """

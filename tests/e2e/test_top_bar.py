@@ -4,6 +4,8 @@
   screen, none covers another or the brand, the search or the update time, and a tap or click at a label's middle lands
   on it; the search is a box from 900 px and an icon below; on phones the labels are tabs along the bottom.
 - Each label opens its page and is lit there, with aria-current for screen readers.
+- Tools, the bar's one menu (owner, 24 Dec 2026: "It should go back to tools > passes"), opens by mouse, touch and
+  keyboard, and its Passes over me opens /passes with Tools lit.
 - The search finds a fleet (and opens its page), a page, and a satellite, by mouse and by keyboard, on a laptop and a
   phone.
 - "Data updated" shows at every width and goes in the tracker's full screen (the owner accepted that, min2-stamp=B).
@@ -21,6 +23,7 @@ WIDTHS = [1440, 1366, 1280, 1024, 900, 768, 390, 360]
 LANDSCAPE = (740, 360)   # a phone on its side: the labels stay in the bar, no tabs (too short a screen for them)
 LABELS = [("nav-viz", "Tracker", "/sat_visualisation"), ("nav-fleets", "Fleets", "/fleets"),
           ("nav-events", "Events", "/events"), ("nav-history", "History", "/explore"), ("nav-data", "Data", "/sources")]
+BAR = ["Tracker", "Fleets", "Events", "History", "Tools", "Data"]   # the labels in the bar, Tools (a menu) before Data
 
 # Boxes of the bar's parts, and whether a point in each label's middle lands on that label
 LAYOUT_JS = """() => {
@@ -67,7 +70,7 @@ def test_the_bar_fits_at_every_width(browser, base_url, width, height):
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the search script has run
             m = pg.evaluate(LAYOUT_JS)
             assert m["sw"] <= m["vw"], (path, width, "runs off the side")
-            assert [x["text"] for x in m["labels"]] == [t for _, t, _ in LABELS], (path, width)
+            assert [x["text"] for x in m["labels"]] == BAR, (path, width)
             parts = [m["brand"], m["fresh"], m["input"] if m["input"]["shown"] else m["opener"]]
             for i, x in enumerate(m["labels"]):
                 b = x["box"]
@@ -114,6 +117,44 @@ def test_each_label_opens_its_page_lit_with_aria_current(page, base_url):
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator(".st-topbar .st-nav .nav-link[aria-current=page]")).to_have_count(0)
     assert page.errors == []
+
+
+@pytest.mark.parametrize("width", [1366, 390])
+def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(browser, base_url, width):
+    context = context_for(browser, width)
+    try:
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        for path in ("/events", "/fleets"):   # a Dash page and a server-written one
+            pg.goto(base_url + path, wait_until="load")
+            button, menu, item = pg.locator("#nav-tools"), pg.locator("#nav-tools-menu"), pg.locator("#nav-tools-passes")
+            expect(button).to_be_visible(timeout=TIMEOUT)
+            expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
+            expect(menu).to_be_hidden()
+            button.tap() if width < 768 else button.click()
+            expect(menu).to_be_visible(timeout=TIMEOUT)
+            expect(button).to_have_attribute("aria-expanded", "true")
+            box, vw, vh = item.bounding_box(), pg.viewport_size["width"], pg.viewport_size["height"]
+            assert box["x"] >= 0 and box["x"] + box["width"] <= vw and box["y"] >= 0 and box["y"] + box["height"] <= vh
+            assert box["height"] >= 44   # a thumb's target
+            pg.mouse.click(5, vh // 2)   # a click elsewhere closes it
+            expect(menu).to_be_hidden(timeout=TIMEOUT)
+            if width >= 768:   # the keyboard: Enter opens it on its first entry, Escape closes it back on the button
+                button.focus()
+                pg.keyboard.press("Enter")
+                expect(item).to_be_focused(timeout=TIMEOUT)
+                pg.keyboard.press("Escape")
+                expect(menu).to_be_hidden(timeout=TIMEOUT)
+                expect(button).to_be_focused()
+        button.tap() if width < 768 else button.click()
+        item.tap() if width < 768 else item.click()
+        expect(pg).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
+        expect(pg.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
+        expect(pg.locator("#nav-events")).not_to_have_class(re.compile(r"\bactive\b"))
+        assert errors == []
+    finally:
+        context.close()
 
 
 def rows(pg):
