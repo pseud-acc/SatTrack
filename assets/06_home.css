@@ -290,31 +290,11 @@
 @media (min-width: 1000px) and (max-width: 1099px) { .st-fp-stories { --st-fp-row-h: 80px; } }
 
 /* ---- Upcoming launches (D-118; owner's picks layout=B, horizon=30+later, payload=show, 23 Dec 2026) ----
-   The Coming up strip on /events: full width above the three cards (so their row stays at three), the pill, the 30-day
-   figure, the next four launches side by side (two by two under 1000 px, one column under 560 px) and the button.
-   Every text cell may wrap: names are LL2's own and can be long ("Soyuz 2.1b/Fregat", "Kosmos (EKS 7/Tundra 7?)"). */
+   On /events, a row like the others (D-121: every event gets equal billing); its colour and icon here. Every text cell
+   may wrap: names are LL2's own and can be long ("Soyuz 2.1b/Fregat", "Kosmos (EKS 7/Tundra 7?)"). */
 .st-fp-tense-launch { --st-fp-t: var(--st-accent-hi); }
 .st-fp-tic-launch { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2c3 2.5 4 6 4 10l-1.5 4h-5L8 12c0-4 1-7.5 4-10z'/%3E%3Ccircle cx='12' cy='9' r='1.6'/%3E%3Cpath d='M8.5 14L6 17v3l3.5-2M15.5 14L18 17v3l-3.5-2M12 18v4'/%3E%3C/svg%3E"); }
-.st-ev-lstrip { display: grid; gap: var(--st-3); padding: var(--st-4); min-width: 0; background: var(--st-panel);
-  border: 1px solid var(--st-line); border-radius: 14px; }
-.st-ev-lstrip-head { display: flex; flex-wrap: wrap; gap: var(--st-2) var(--st-4); align-items: baseline; min-width: 0; }
-.st-ev-ltense { position: static; align-self: center; }
-.st-ev-lhead { display: inline-flex; flex-wrap: wrap; gap: 0 var(--st-2); align-items: baseline; min-width: 0;
-  color: var(--st-fg); text-decoration: none; }
-.st-ev-lhead:hover .st-ev-llabel { color: var(--st-link-hover); }
-.st-ev-lbig { font-size: var(--st-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
-.st-ev-llabel { color: var(--st-muted); overflow-wrap: anywhere; }
-.st-ev-lnext { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--st-2); }
-.st-ev-lcell { display: grid; align-content: start; gap: 2px; min-width: 0; padding: var(--st-2) var(--st-3);
-  border: 1px solid var(--st-line); border-radius: 10px; color: var(--st-fg); text-decoration: none; }
-.st-ev-lcell:hover { border-color: var(--st-control); color: var(--st-fg); }
-.st-ev-lwhen { color: var(--st-fp-t); font-size: var(--st-fs-xs); font-weight: 600; overflow-wrap: anywhere; }
 .st-ev-lrocket { font-weight: 600; overflow-wrap: anywhere; }
-.st-ev-lwhat { color: var(--st-muted); font-size: var(--st-fs-sm); overflow-wrap: anywhere; }
-.st-ev-lgo { justify-self: start; height: auto; min-height: 44px; margin: 0; }
-@media (max-width: 999px) { .st-ev-lnext { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 559px) { .st-ev-lnext { grid-template-columns: minmax(0, 1fr); } .st-ev-lgo { justify-self: stretch; } }
-.st-events > .st-ev-lstrip { margin-bottom: var(--st-2); }
 
 /* Events > Upcoming launches (/events/launches): day headings, then one row per launch: its time (as exact as LL2
    knows it), what and where, and LL2's status in plain words. On a phone the time sits above the rest. */
@@ -350,23 +330,25 @@
 
 /* Events pick B (minimalist redesign, D-121): one list of rows; each row is the link to its page */
 .st-ev-rows { border-top: 1px solid var(--st-line); margin-top: var(--st-5); }
-.st-ev-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 20px; gap: var(--st-4); align-items: center;
+.st-ev-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 140px 150px;   /* the figures and "See" links line up row to row */ gap: var(--st-4); align-items: center;
   min-height: 92px; padding: var(--st-4) var(--st-1); border-bottom: 1px solid var(--st-line); color: var(--st-fg); text-decoration: none; }
 .st-ev-row:hover, .st-ev-row:focus-visible { background: var(--st-hover); color: var(--st-fg); }
 .st-ev-ri { width: 44px; height: 44px; border-radius: 10px; background: var(--st-panel); display: flex; align-items: center; justify-content: center; }
-.st-ev-ri .st-fp-tic { width: 24px; height: 24px; }
+.st-ev-ri .st-fp-tic { width: 18px; height: 18px; }   /* small line icons, as the home figures (18 px) */
 .st-ev-rtitle { font-size: 18px; font-weight: 600; margin: 0 0 3px; line-height: 1.25; }
 .st-ev-rline { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: 1.4; }
 .st-ev-rline strong { color: var(--st-fp-t); font-weight: 600; }
 .st-ev-rfig { display: flex; flex-direction: column; align-items: flex-end; text-align: right; min-width: 90px; }
 .st-ev-rfig b { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .st-ev-rfig small { color: var(--st-muted); font-size: var(--st-fs-xs); }
-.st-ev-rchev { width: 10px; height: 10px; border-right: 2px solid var(--st-muted); border-top: 2px solid var(--st-muted); transform: rotate(45deg); }
+/* "See ... ->": the row's destination, in words (owner, 24 Dec 2026) */
+.st-ev-rsee { display: inline-flex; align-items: center; justify-self: end; gap: var(--st-1); color: var(--st-accent-hi); font-size: var(--st-fs-sm);
+  font-weight: 600; white-space: nowrap; }
 @media (max-width: 599.98px) {
-  .st-ev-row { grid-template-columns: 40px minmax(0, 1fr) 16px; row-gap: 4px; min-height: 0; }
+  .st-ev-row { grid-template-columns: 40px minmax(0, 1fr); row-gap: 4px; min-height: 0; }
   .st-ev-rfig { grid-column: 2; grid-row: 2; flex-direction: row; align-items: baseline; gap: 6px; text-align: left; min-width: 0; }
   .st-ev-rfig b { font-size: 24px; }
-  .st-ev-rchev { grid-column: 3; grid-row: 1; }
+  .st-ev-rsee { grid-column: 2; grid-row: 3; justify-self: start; }
 }
 
 /* Home pick B (D-121): one row of four figures, each a link to its page */

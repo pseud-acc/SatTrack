@@ -61,10 +61,8 @@ def orbit_change_links():
 
 
 def launch_links():
-    """(key, title, href) for Upcoming launches (D-118), when the launches dataset is held. The page itself says when
-    the list is out of date, so the link stays while the dataset is held."""
-    if get_app_data()["data"].get("launches") is None:
-        return []
+    """(key, title, href) for Upcoming launches (D-118), always: the page says plainly when the schedule is missing or
+    out of date (owner, 24 Dec 2026: Events must never lose its launches)."""
     return [("events-launches", "Upcoming launches", "/events/launches")]
 
 
@@ -132,10 +130,13 @@ def _fleets_preview():
 
 
 def _events_preview():
-    """Upcoming launches, Coming down soon (else Re-entries), Close passes and Orbit changes: those the data has."""
+    """The Events page's rows in its order: Upcoming launches, Coming down soon (else Re-entries), Re-entered objects,
+    Close passes and Orbit changes, those the data has."""
     events = events_links()
     down = [e for e in events if e[0] == "events-soon"] or events[:1]
-    picks = launch_links() + down + close_pass_links() + orbit_change_links()
+    history = [e for e in events if e[1] == "Re-entered objects" and e not in down
+               and get_app_data()["data"].get("reentry_totals")]   # as the page's row: only with GCAT's totals
+    picks = launch_links() + down + history + close_pass_links() + orbit_change_links()
     return [_item("nav-events", key.replace("events-", "").replace("explore-", ""), title, href)
             for key, title, href in picks]
 

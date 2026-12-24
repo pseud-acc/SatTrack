@@ -16,16 +16,18 @@ import pytest
 from playwright.sync_api import expect
 
 TIMEOUT = 60_000
-SAMPLE = ["events-card-reentries-go", "events-card-close-go"]
+# every kind of event, one row each at the same level, launches first (owner, 24 Dec 2026: "all events should get equal
+# billing on the entry point"); the test fails if any kind is missing
+SAMPLE = ["events-card-launch-go", "events-card-reentries-go", "events-card-history-go", "events-card-close-go"]
 ORBIT_ON = SAMPLE + ["events-card-orbit-go"]
 # Coming down soon opens the dated list (owner, 22 Dec 2026; D-115)
-GOES = {"reentries": "/events/reentries/soon", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
+GOES = {"launch": "/events/launches", "reentries": "/events/reentries/soon", "history": "/events/reentries/history", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
 WIDTHS = [(1440, 900), (1366, 768), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
 
 # each row's box and its parts' boxes, and whether any text is cut or runs out of it
 ROWS = """() => [...document.querySelectorAll('#events-cards .st-ev-row')].map(a => {
     const o = a.getBoundingClientRect();
-    const parts = [...a.querySelectorAll('.st-ev-ri, .st-ev-rtitle, .st-ev-rline, .st-ev-rfig')].map(e => {
+    const parts = [...a.querySelectorAll('.st-ev-ri, .st-ev-rtitle, .st-ev-rline, .st-ev-rfig, .st-ev-rsee')].map(e => {
         const r = e.getBoundingClientRect();
         return {cls: e.className, l: r.left - o.left, r: o.right - r.right, t: r.top - o.top, b: o.bottom - r.bottom,
                 cut: e.scrollWidth > e.clientWidth + 1}; });
@@ -55,6 +57,8 @@ def test_the_rows_in_order_one_column_nothing_cut(request, browser, server, expe
         assert [r["id"] for r in rows] == expected
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
         assert len({round(r["left"]) for r in rows}) == 1 and max(r["width"] for r in rows) - min(r["width"] for r in rows) <= 1
+        # the same structure in every row: icon, name, line, figure and "See ... ->"
+        assert all(len(r["parts"]) == 5 for r in rows), (width, [len(r["parts"]) for r in rows])
         for r in rows:
             assert r["height"] >= 44, (width, r["id"], r["height"])
             assert r["figureLines"] == 1, (width, r["id"])
@@ -92,7 +96,7 @@ def test_every_control_on_the_page_works(page, orbit_url):
     hrefs = {c["href"] for c in controls}
     assert {"/", "/sources", "/events/reentries", "/events/reentries/soon", "/events/reentries/history",
             "/events/close-passes", "/events/orbit-changes", "/events/orbit-history",
-            "/events/launches", "/passes"} == hrefs, hrefs   # the Coming up strip (D-118); Passes (D-121)
+            "/events/launches", "/passes"} == hrefs, hrefs   # the Upcoming launches row (D-118); Passes (D-121)
     for href in sorted(hrefs):
         assert page.request.get(orbit_url + href).status == 200, href
     page.locator("#events-crumbs a").click()

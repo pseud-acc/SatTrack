@@ -71,8 +71,14 @@ compare and the embed builder (7.17). Round 1 B moved Passes into Events; the ow
   soon (and the next one); Next, close passes within the screen's cut-off (closest, hours left); History, catalogued
   since 1957 (how many have come back down). Each only while its data and page exist, counted as before
   (`home_now.figures_row`), dated by the run. The story cards leave home.
-- **Events pick B**: one list of rows (icon, name, one line, figure; the whole row is the link): Coming down soon, Close
-  passes, Orbit changes. The Coming up launches strip (D-118) stays above them. The cards' other links (Re-entered
+- **Events pick B**: one list of rows (18 px icon, name, one line, figure with its unit, "See … →"; the whole row is the
+  link), every kind of event at the same level (owner, 24 Dec 2026, after the first preview: "all events should get
+  equal billing on the entry point. Doesn't make sense to hide functionality in this way"): Upcoming launches, Coming
+  down soon, Re-entered objects (GCAT's record since 1957, a row of its own rather than a link under the rows), Close
+  passes, Orbit changes (when its pages are on). Re-entries in numbers and one satellite's orbit over time stay on the
+  Also line, as views of those rows' pages. The Coming up strip (D-118) is replaced by the
+  launches row, which is always drawn: without the schedule, or with one older than 48 hours, its line says so ("Schedule
+  not available right now") and it still opens `/events/launches`. The Events preview menu lists them in the same order. The cards' other links (Re-entered
   objects since 1957, Re-entries in numbers, one satellite's orbit over time) and Passes over me (in Tools) are one quiet
   "Also:" line under the rows, so nothing the cards linked is lost.
 - **Tracker pick B**: the globe fills the screen. The rail (Filter, Colour, Find) stays at the top left, the colour key
@@ -102,7 +108,7 @@ compare and the embed builder (7.17). Round 1 B moved Passes into Events; the ow
 | Fleets menu › each fleet | Rows on `/fleets` (Fleets label); search |
 | Fleets menu › Space stations | Pinned card on `/fleets`; first in search; switch at the top of the tracker's Filter panel |
 | Fleets menu › All constellations, All satellite systems | Linked on `/fleets`; History's rows |
-| Events menu › every entry | Rows on `/events` (Events label); search; Upcoming launches via the Coming up strip or a plain link |
+| Events menu › every entry | Equal rows on `/events` (Events label), Upcoming launches first; the Events preview menu; search |
 | Events cards' small figures (Re-entered objects, Re-entries in numbers, orbit history) | "Also:" line on `/events`; the event pages' own tabs |
 | Tools › Passes over me | Tools › Passes over me (kept); search |
 | Explore menu › summary and views | History label; its rows open each view; search |

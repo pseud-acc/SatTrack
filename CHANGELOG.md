@@ -78,8 +78,9 @@ tracker whose globe fills the screen.
   stations only" switch first in the tracker's filters. Shown whenever the data has them.
 - The home page: the headline, a bigger search and one button, Open the tracker, then one row of four figures, each a
   link: objects in orbit now, coming down soon, close passes, and objects catalogued since 1957.
-- The Events page is one list: Coming down soon, Close passes and Orbit changes, each row a link, under the Coming up
-  launches.
+- The Events page is one list of equal rows: Upcoming launches, Coming down soon, Re-entered objects (since 1957),
+  Close passes and Orbit changes, each
+  with its figure and a "See …" link. Upcoming launches is always there; when the schedule can't be shown it says so.
 - The tracker: the globe fills the screen. Filter, Colour and Find stay at the top left, the colour key under
   them, with a Space stations only switch at the top of Filter; the time is one small chip (tap the time for a day back or forward, the date and the
   speed); Globe, Flat map, List, Full screen and More (zoom, Reset view, Sources) are a slim column at the top right.
@@ -88,7 +89,8 @@ tracker whose globe fills the screen.
 ### Removed
 - The Fleets, Events, Explore, Data and Site info menus and the phone menu button. Every page they listed is one click
   from a label, Tools or the footer, and every old address still works.
-- The home page's Jump to row, its "See today's events" button and its story cards; the Events page's cards.
+- The home page's Jump to row, its "See today's events" button and its story cards; the Events page's cards and its
+  Coming up strip (Upcoming launches is now one of its rows).
 
 ## [2.29.0] - 2026-12-24
 

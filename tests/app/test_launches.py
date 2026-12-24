@@ -97,41 +97,29 @@ def test_the_sample_is_the_23_dec_list_with_every_kind_of_date(expected):
     assert any(r["flag_payload_announced"] == 0 for r in expected["soon"])
 
 
-# ---- the Coming up strip on /events --------------------------------------------------------------------------------
+# ---- the Upcoming launches row on /events (D-121: every kind of event one row, launches first, always shown) --------
 
-def test_the_strip_sits_above_the_cards_with_the_30_day_figure(callbacks, expected):
+def launch_row(callbacks):
+    return by_id(page(callbacks, "/events"), "events-card-launch-go")
+
+
+def row_text(callbacks):
+    r = launch_row(callbacks)
+    return prose(r["props"]["children"][1]), prose(r["props"]["children"][2]), r["props"]["href"]
+
+
+def test_the_launches_row_leads_with_the_30_day_figure_and_the_next_launch(callbacks, expected):
     p = page(callbacks, "/events")
-    kids = [c["props"].get("id") for c in p["props"]["children"] if isinstance(c, dict)]
-    assert kids.index("events-launches") < kids.index("events-cards")   # full width above the three cards (layout B)
+    rows = [n["props"]["id"] for n in walk(p) if (n.get("props", {}).get("className") or "").startswith("st-ev-row ")]
+    assert rows[0] == "events-card-launch-go"   # first, at the same level as the others
+    line, fig, href = row_text(callbacks)
     n = len(expected["soon"]) + len(expected["months"])
-    confirmed = sum(r["flag_date_confirmed"] for r in expected["soon"] + expected["months"])
-    fig = by_id(p, "events-launches-figure")
-    assert prose(fig) == f"{n} launches in the next 30 days · {confirmed} dates confirmed"
-    assert fig["props"]["href"] == "/events/launches"
-    assert "Coming up" in prose(by_id(p, "events-launches"))
+    r = expected["soon"][0]
+    mission = r["ll2_mission_name"] if r["flag_payload_announced"] else "Payload not announced"
+    assert line.startswith("Upcoming launches Next: ") and line.endswith(f", {r['ll2_rocket_full_name']}, {mission}")
+    assert fig == f"{n:,} launches in 30 days" and href == "/events/launches"
     assert prose(by_id(p, "events-lede")) == (
         "What is going up, what is coming down, what is passing close, and which satellites changed orbit.")
-
-
-def test_the_strip_shows_the_next_four_launches_as_exactly_as_ll2_knows_them(callbacks, expected):
-    p = page(callbacks, "/events")
-    at = expected["at"]
-    for i, r in enumerate(expected["soon"][:4]):
-        cell = by_id(p, f"events-launch-{i}")
-        when, rocket, what = [prose(c) for c in cell["props"]["children"]]
-        net = t(r["ll2_net"])
-        days = (net.date() - at.date()).days
-        day = "Today" if days == 0 else "Tomorrow" if days == 1 else f"{net:%a} {net.day} {net:%b}"
-        clock = {"SEC": f"{net:%H:%M} UTC", "MIN": f"{net:%H:%M} UTC", "HR": f"about {net:%H:%M} UTC",
-                 "DAY": "time not set"}[r["ll2_net_precision"]]
-        assert when == f"{day}, {clock}"
-        assert rocket == r["ll2_rocket_full_name"]
-        mission = r["ll2_mission_name"] if r["flag_payload_announced"] else "Payload not announced"
-        assert what == f"{mission} · {r['ll2_location_name']}"
-        assert cell["props"]["href"] == "/events/launches"
-    assert "events-launch-4" not in {n.get("props", {}).get("id") for n in walk(p)}
-    go = by_id(p, "events-launches-go")
-    assert prose(go) == "See all upcoming launches" and go["props"]["href"] == "/events/launches"
 
 
 def test_the_events_credits_name_launch_library_2_with_the_fetch_time(callbacks):
@@ -139,45 +127,41 @@ def test_the_events_credits_name_launch_library_2_with_the_fetch_time(callbacks)
     assert "Upcoming launches: Launch Library 2 (The Space Devs), as of 23 Dec 2026, 17:33 UTC" in credit
 
 
-def strip_ids(callbacks):
-    return {n.get("props", {}).get("id") for n in walk(page(callbacks, "/events"))}
-
-
-def test_without_the_dataset_there_is_no_strip_and_no_credit(callbacks, monkeypatch):
+def test_without_the_dataset_the_row_stays_and_says_so(callbacks, monkeypatch):
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "launches", None)
     p = page(callbacks, "/events")
-    assert "events-launches" not in strip_ids(callbacks)
+    assert row_text(callbacks) == ("Upcoming launches Schedule not available right now", "\u2013 launches in 30 days",
+                                   "/events/launches")
     assert "Launch Library 2" not in prose(by_id(p, "events-sources"))
-    assert prose(by_id(p, "events-lede")) == (
-        "What is coming down, what is passing close, and which satellites changed orbit.")
+    assert prose(by_id(page(callbacks, "/events/launches"), "launches-none")) == "The launch schedule isn't available right now."
 
 
 def test_a_list_older_than_48_hours_is_not_shown(callbacks, monkeypatch, expected):
     monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=48, minutes=1)))
-    assert "events-launches" not in strip_ids(callbacks)
+    assert row_text(callbacks)[0] == "Upcoming launches Schedule not shown: last fetched 23 Dec 2026, 17:33 UTC"
     p = page(callbacks, "/events/launches")
     assert prose(by_id(p, "launches-none")) == (
         "The launch schedule is out of date: it was last fetched on 23 Dec 2026, 17:33 UTC, so it isn't shown.")
     assert not rows(p)
     monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=47)))
-    assert "events-launches" in strip_ids(callbacks)
+    assert row_text(callbacks)[0].startswith("Upcoming launches Next: ")
 
 
 def test_the_as_of_line_turns_amber_after_12_hours(callbacks, monkeypatch, expected):
     """The page always says when the schedule was fetched; past 12 hours (two missed 6-hourly fetches) the line is
-    amber and says for how long, and the strip shows it too; at 48 hours the list goes (test above)."""
+    amber and says for how long, and the Events row says how old its schedule is; at 48 hours the list goes (above)."""
     p = page(callbacks, "/events/launches")
     line = by_id(p, "launches-asof")
     assert prose(line) == "Schedule as of 23 Dec 2026, 17:33 UTC" and "st-ev-lasof-late" not in line["props"]["className"]
-    assert "events-launches-asof" not in strip_ids(callbacks)
+    assert "schedule as of" not in row_text(callbacks)[0]
     monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=12)))
     assert "st-ev-lasof-late" not in by_id(page(callbacks, "/events/launches"), "launches-asof")["props"]["className"]
     monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=14, minutes=5)))
     line = by_id(page(callbacks, "/events/launches"), "launches-asof")
     assert "st-ev-lasof-late" in line["props"]["className"]
     assert prose(line) == "Schedule as of 23 Dec 2026, 17:33 UTC, not updated for 14 hours"
-    assert prose(by_id(page(callbacks, "/events"), "events-launches-asof")) == prose(line)
+    assert row_text(callbacks)[0].endswith("(schedule as of 23 Dec 2026, 17:33 UTC)")
 
 
 # ---- Events > Upcoming launches -----------------------------------------------------------------------------------
@@ -288,19 +272,19 @@ def test_the_page_lights_the_events_label(callbacks):
 
 
 def test_upcoming_launches_is_one_click_from_events_and_in_search(monkeypatch):
-    """D-121: the Events menu's entry is gone; the Coming up strip links the page, and without the strip (no launch in
-    the next 30 days, or stale data) a plain link on /events does; the search offers it while the dataset is held."""
+    """Its row on /events, its entry in the Events preview menu and in search: always, data or not (owner, 24 Dec 2026)."""
     import json
     from plotly.utils import PlotlyJSONEncoder
     import app.layouts.layout_events as layout_events
-    from app.layouts.layout_navbar import search_extras
+    from app.core.state import get_app_data
+    from app.layouts.layout_navbar import preview_items, search_extras
+    monkeypatch.setitem(get_app_data()["data"], "launches", None)
     assert {"name": "Upcoming launches", "href": "/events/launches", "words": "launches rockets coming up schedule"} \
         in json.loads(search_extras())["pages"]
+    assert preview_items("nav-events", "/events")[0] == {"id": "nav-events-pv-launches", "label": "Upcoming launches",
+                                                         "href": "/events/launches"}
     tree = json.dumps(layout_events.create_events_entry_layout(), cls=PlotlyJSONEncoder)
-    assert '"/events/launches"' in tree
-    monkeypatch.setattr(layout_events, "coming_up", lambda launches, when: None)
-    tree = json.dumps(layout_events.create_events_entry_layout(), cls=PlotlyJSONEncoder)
-    assert '"id": "events-launches-link"' in tree and '"/events/launches"' in tree
+    assert '"id": "events-card-launch-go"' in tree and '"/events/launches"' in tree
 
 
 def test_the_sitemap_lists_the_page(client):

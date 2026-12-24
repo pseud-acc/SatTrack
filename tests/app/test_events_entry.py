@@ -116,14 +116,16 @@ def test_the_page_has_its_breadcrumb_title_and_subtitle(callbacks):
 
 def test_the_sample_shows_re_entries_and_close_passes_in_the_menus_order(callbacks):
     p = page(callbacks, "/events")
-    assert cards(p) == ["events-card-reentries", "events-card-close"]   # Orbit changes: its pages are off here
+    assert cards(p) == ["events-card-launch", "events-card-reentries", "events-card-history",
+                        "events-card-close"]   # Orbit changes: its pages are off here
     assert by_id(p, "events-cards")["props"]["className"] == "st-ev-rows"
     assert "events-none" not in ids(p)
 
 
 def test_each_row_is_one_link_with_its_icon_name_line_and_figure(callbacks, orbit_on):
     p = page(callbacks, "/events")
-    assert cards(p) == ["events-card-reentries", "events-card-close", "events-card-orbit"]
+    assert cards(p) == ["events-card-launch", "events-card-reentries", "events-card-history", "events-card-close",
+                        "events-card-orbit"]
     # Coming down soon opens the dated list, not the numbers page (owner, 22 Dec 2026; D-115)
     for key, name, unit, href in (("reentries", "Coming down soon", "forecasts", "/events/reentries/soon"),
                                   ("close", "Close passes", "pairs", "/events/close-passes"),
@@ -156,7 +158,11 @@ def test_re_entries_reads_the_forecasts_and_gcats_history(callbacks, soon, histo
         (f"{int(history.sum()):,}", f"objects have come back down since {int(history.index.min())}",
          "/events/reentries/history"),   # Re-entered objects (D-115)
         (f"{int(history[year]):,}", f"came down in {year}", "/events/reentries")]
-    assert also(p)["/events/reentries/history"] == "Re-entered objects since 1957"
+    # Re-entered objects is a row of its own (owner, 24 Dec 2026: equal billing); the numbers page stays on the Also line
+    h = row(p, "history")
+    assert h["props"]["href"] == "/events/reentries/history"
+    assert figure(h) == (f"{int(history.sum()):,}", f"since {int(history.index.min())}")
+    assert "/events/reentries/history" not in also(p)
     assert also(p)["/events/reentries"] == "Re-entries in numbers"
 
 
@@ -211,17 +217,17 @@ def test_without_close_passes_one_card_and_no_close_pass_words(callbacks, monkey
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "close-passes"})
     p = page(callbacks, "/events")
-    assert cards(p) == ["events-card-reentries"]
+    assert cards(p) == ["events-card-launch", "events-card-reentries", "events-card-history"]
     assert not [h for h in links(p) if "close-passes" in h]
     monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "close-passes": "x"})
     monkeypatch.setitem(data, "close_pass_summary", None)    # the page drawn but its dataset not held: fail closed
-    assert cards(page(callbacks, "/events")) == ["events-card-reentries"]
+    assert cards(page(callbacks, "/events")) == ["events-card-launch", "events-card-reentries", "events-card-history"]
 
 
 def test_without_forecasts_no_re_entries_card(callbacks, monkeypatch):
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "forecasts", None)
-    assert cards(page(callbacks, "/events")) == ["events-card-close"]
+    assert cards(page(callbacks, "/events")) == ["events-card-launch", "events-card-close"]
 
 
 def test_without_gcats_history_the_re_entries_row_keeps_its_figure_and_drops_the_history_links(callbacks, monkeypatch):
@@ -243,15 +249,15 @@ def test_orbit_changes_needs_its_page_and_its_file(callbacks, monkeypatch):
     assert "events-card-orbit" not in cards(page(callbacks, "/events"))     # the page on, the file not read
 
 
-def test_with_no_card_the_page_says_so_plainly(callbacks, monkeypatch):
+def test_with_no_other_event_data_upcoming_launches_still_shows(callbacks, monkeypatch):
+    """Owner, 24 Dec 2026: Events never hides a kind of event it always has; with nothing else, launches still lead."""
     from app.core.state import get_app_data
     data = get_app_data()["data"]
-    for key in ("forecasts", "close_pass_summary", "orbit_change_summary"):
+    for key in ("forecasts", "close_pass_summary", "orbit_change_summary", "launches"):
         monkeypatch.setitem(data, key, None)
     p = page(callbacks, "/events")
-    assert cards(p) == [] and "events-cards" not in ids(p)
-    assert prose(by_id(p, "events-none")) == (
-        "There are no events to show right now: today's data has no re-entry forecasts, close passes or orbit changes.")
+    assert cards(p) == ["events-card-launch"]
+    assert prose(row(p, "launch")).startswith("Upcoming launches Schedule not available right now")
 
 
 # ---- the helpers' edge cases (hand-made inputs) ------------------------------------------------------------------
@@ -346,7 +352,7 @@ def test_without_any_events_page_the_label_still_opens_events(monkeypatch):
                                                if k not in ("reentries", "close-passes", "orbit-changes")})
     monkeypatch.setitem(data, "launches", None)   # Upcoming launches (D-118) is an Events page too
     tree = json.loads(json.dumps(create_events_entry_layout(), cls=__import__("plotly").utils.PlotlyJSONEncoder))
-    assert {"events-passes"} <= ids(tree) and "events-launches-link" not in ids(tree)
+    assert {"events-passes", "events-card-launch-go"} <= ids(tree)   # Upcoming launches always, its page says why
 
 
 def test_the_sitemap_lists_the_events_page(client):
@@ -359,7 +365,8 @@ def test_events_page_answers_200(client):
 
 def test_re_entries_opens_the_dated_pages_not_the_numbers_page(callbacks):
     """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the row opens Coming down
-    soon; Re-entered objects and the numbers page are on the Also line."""
+    soon; Re-entered objects is its own row and the numbers page is on the Also line."""
     p = page(callbacks, "/events")
     assert row(p, "reentries")["props"]["href"] == "/events/reentries/soon"
-    assert {"/events/reentries/history", "/events/reentries"} <= set(also(p))
+    assert row(p, "history")["props"]["href"] == "/events/reentries/history"
+    assert "/events/reentries" in set(also(p))

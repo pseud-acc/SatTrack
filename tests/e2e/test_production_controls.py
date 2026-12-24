@@ -540,10 +540,11 @@ BAR_CONTROLS_JS = """() => [...document.querySelectorAll('nav.st-topbar a[href],
 
 
 @pytest.mark.parametrize("width", [1366, 390])
-def test_every_bar_and_footer_control_has_an_effect_check(browser, base_url, width):
+def test_every_bar_and_footer_control_has_an_effect_check(browser, orbit_url, width):
     """On a Dash page and the server-written pages, at a laptop's and a phone's width: every control in the top bar
     and the footer is in BAR_CONTROLS, which names the test that checks what it does (the file and the test exist).
-    One menu is left (D-121): Tools, its button and its one entry; no <summary>."""
+    One menu is left (D-121): Tools, its button and its one entry; no <summary>. Run as production is configured, with
+    Orbit changes switched on (SATTRACK_ORBIT_CHANGES=1), so the Events preview lists it."""
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
     for where in set(BAR_CONTROLS.values()) | set(PREVIEW_TESTS):
@@ -555,7 +556,7 @@ def test_every_bar_and_footer_control_has_an_effect_check(browser, base_url, wid
         pg = context.new_page()
         seen = set()
         for path in ("/sources", "/fleets", "/fleets/starlink", "/satellite/25544"):
-            pg.goto(base_url + path, wait_until="load")
+            pg.goto(orbit_url + path, wait_until="load")
             if pg.locator("#nav-viz").count() == 0:   # an object the sample lacks: its 404 page still has the bar
                 expect(pg.locator("#nav-viz")).to_be_attached(timeout=CHANGE_TIMEOUT)
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=CHANGE_TIMEOUT)
@@ -566,5 +567,7 @@ def test_every_bar_and_footer_control_has_an_effect_check(browser, base_url, wid
             seen |= set(found)
         assert set(BAR_CONTROLS) <= seen   # and every entry is a control somewhere
         assert {f"nav-{k}-pv-all" for k in ("fleets", "events", "history", "data")} <= seen   # the four preview menus
+        assert {"nav-events-pv-launches", "nav-events-pv-soon", "nav-events-pv-history", "nav-events-pv-close-passes",
+                "nav-events-pv-orbit-changes"} <= seen   # every kind of event, as on /events (orbit changes is live)
     finally:
         context.close()

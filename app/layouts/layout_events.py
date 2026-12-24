@@ -6,10 +6,10 @@ row one link (Coming down soon, Close passes, Orbit changes). The old cards' oth
 in numbers, one satellite's orbit) and a quiet "Passes over me (in Tools)" are on the Also line under the rows. With no
 row to draw the page says so plainly. Then the sources line.
 
-Above the rows, the Coming up strip (owner's pick layout=B, 23 Dec 2026; D-118, which fires D-112's "fourth kind of
-event" trigger): upcoming launches from Launch Library 2, full width, so the rows stay at three. It is drawn only
-while the launches dataset is held, is no older than app/core/launches.py STALE_HOURS and has a launch in the next 30
-days. Events > Upcoming launches (/events/launches) lists them: the next 30 days by day, then Later.
+Every kind of event is one row at the same level (owner, 24 Dec 2026: "all events should get equal billing on the entry
+point"): Upcoming launches first (D-118's Launch Library 2 list; the old Coming up strip above the rows is gone), then
+Coming down soon, Close passes and Orbit changes. The launches row is always there: without the dataset, or with one
+older than app/core/launches.py STALE_HOURS, it says so plainly and still opens /events/launches, which says the same.
 """
 from dash import dcc, html
 
@@ -18,13 +18,10 @@ from app.core import launches as launch_list
 from app.core.state import get_app_data
 
 TITLE = "Events"
-SUBTITLE = "What is coming down, what is passing close, and which satellites changed orbit."
 SUBTITLE_LAUNCHES = "What is going up, what is coming down, what is passing close, and which satellites changed orbit."
 LAUNCHES_TITLE = "Upcoming launches"
 LAUNCHES_LEDE = ("Every launch announced for the next 30 days, soonest first, then what is planned after that. A date "
                  "says how sure it is.")
-NONE = ("There are no events to show right now: today's data has no re-entry forecasts, close passes or orbit "
-        "changes.")
 
 
 def credits(cards, launches=None):
@@ -42,43 +39,49 @@ def credits(cards, launches=None):
     return html.Footer(lines, className="st-fp-credits", id="events-sources")
 
 
-def coming_up(launches, at):
-    """The Coming up strip (owner's pick layout=B, D-118): the pill, how many launches in the next 30 days and how many
-    of their dates are confirmed, the next four (when, rocket, mission and site), and the button to the launches page.
-    None when there is nothing to show (no dataset, too old, or no launch in the next 30 days)."""
+def launch_card(held, at):
+    """The Upcoming launches row (D-118, D-121), always drawn: how many launches in the next 30 days and the next one;
+    a plain line instead when the schedule is missing, too old to show, or empty for the next 30 days."""
+    out = {"key": "launch", "href": "/events/launches", "tense": "Next", "say": None, "figure": "\u2013"}
+    launches = launch_list.shown(held, at)
     if launches is None:
-        return None
+        out["label"] = (f"Schedule not shown: last fetched {launch_list.as_of_words(held)}"
+                        if held is not None and held.fetched_at else "Schedule not available right now")
+        return out
     soon, months, _ = launches.split(at)
     ahead = soon + months
+    out["figure"] = f"{len(ahead):,}"
     if not ahead:
-        return None
-    confirmed = sum(r["confirmed"] for r in ahead)
-    cells = [html.A([html.Span(launch_list.when_words(r, at), className="st-ev-lwhen"),
-                     html.Span(r["rocket"], className="st-ev-lrocket"),
-                     html.Span(f"{launch_list.mission_words(r)} · {r['site'] or 'Site not given'}",
-                               className="st-ev-lwhat")],
-                    href="/events/launches", className="st-ev-lcell", id=f"events-launch-{i}")
-             for i, r in enumerate(soon[:4] if soon else months[:4])]
-    return html.Section([
-        html.Div([html.P([html.Span(className="st-fp-tic st-fp-tic-launch", **{"aria-hidden": "true"}), "Coming up"],
-                         className="st-fp-tense st-ev-ltense"),
-                  html.A([html.Span(f"{len(ahead):,}", className="st-ev-lbig"),
-                          html.Span(f"{'launch' if len(ahead) == 1 else 'launches'} in the next "
-                                    f"{launch_list.AHEAD_DAYS} days · {confirmed:,} "
-                                    f"{'date' if confirmed == 1 else 'dates'} confirmed", className="st-ev-llabel")],
-                         href="/events/launches", className="st-ev-lhead", id="events-launches-figure")],
-                 className="st-ev-lstrip-head"),
-        html.Div(cells, className="st-ev-lnext"),
-        _as_of(launches, at, "events-launches-asof") if launches.late(at) else None,   # only once late on the strip
-        html.A(["See all upcoming launches", html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})],
-               href="/events/launches", className="btn btn-primary st-fp-sgo st-ev-lgo", id="events-launches-go"),
-    ], className="st-ev-lstrip st-fp-tense-launch", id="events-launches")
+        out["label"] = f"No launch announced for the next {launch_list.AHEAD_DAYS} days"
+        return out
+    r = ahead[0]
+    out["label"] = f"Next: {launch_list.when_words(r, at)}, {r['rocket']}, {launch_list.mission_words(r)}"
+    if launches.late(at):
+        out["label"] += f" (schedule as of {launch_list.as_of_words(launches)})"
+    return out
 
 
 # Events pick B (minimalist mocks, round 1, 23 Dec 2026): one list of rows, each an icon, its name, one line and the
 # figure; the whole row is the link to its page
-ROW_TITLE = {"reentries": "Coming down soon", "close": "Close passes", "orbit": "Orbit changes"}
-ROW_UNIT = {"reentries": "forecasts", "close": "pairs", "orbit": "changes"}
+ROW_TITLE = {"launch": "Upcoming launches", "reentries": "Coming down soon", "history": "Re-entered objects",
+             "close": "Close passes", "orbit": "Orbit changes"}
+ROW_UNIT = {"launch": "launches in 30 days", "reentries": "forecasts", "close": "pairs", "orbit": "changes"}
+ROW_SEE = {"launch": "See launches", "reentries": "See forecasts", "history": "See re-entries", "close": "See close passes",
+           "orbit": "See changes"}
+HISTORY = "/events/reentries/history"
+
+
+def history_card(cards):
+    """Re-entered objects (GCAT's record since 1957) as a row of its own beside Coming down soon (owner, 24 Dec 2026:
+    "why are reentries nestled below"): from the Re-entries card's first small figure, so only when the data has it."""
+    for c in cards:
+        for f in c.get("small", []):
+            if c["key"] == "reentries" and f["href"] == HISTORY:
+                since = f["words"].rsplit(" ", 1)[-1]
+                return {"key": "history", "href": HISTORY, "tense": "History", "figure": f["figure"],
+                        "unit": f"since {since}", "say": None,
+                        "label": "Every object that has come back down, on a globe and year by year"}
+    return None
 ROW_ALSO = {"/events/reentries/history": "re-entered objects since 1957", "/events/reentries": "re-entries in numbers"}
 
 
@@ -93,8 +96,9 @@ def event_row(c):
         html.Span(html.Span(className=f"st-fp-tic st-fp-tic-{c['key']}"), className="st-ev-ri", **{"aria-hidden": "true"}),
         html.Span([html.H2(ROW_TITLE.get(c["key"], c["tense"]), className="st-ev-rtitle"),
                    html.P(words, className="st-ev-rline")], className="st-ev-rtext"),
-        html.Span([html.B(c["figure"]), html.Small(ROW_UNIT.get(c["key"], ""))], className="st-ev-rfig"),
-        html.Span(className="st-ev-rchev", **{"aria-hidden": "true"}),
+        html.Span([html.B(c["figure"]), html.Small(c.get("unit") or ROW_UNIT.get(c["key"], ""))], className="st-ev-rfig"),
+        html.Span([ROW_SEE.get(c["key"], "See more"), html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})],
+                  className="st-ev-rsee"),
     ], href=c["href"], className=f"st-ev-row st-fp-tense-{c['key']}", id=f"events-card-{c['key']}-go")
 
 
@@ -106,19 +110,23 @@ def create_events_entry_layout():
     cards = event_cards(data, at)
     when = launch_list.now()   # the launches' own clock (tests freeze it to the sample's fetch time)
     launches = launch_list.shown(data.get("launches"), when)
-    strip = coming_up(launches, when)
+    # every kind of event, one row each at the same level, launches first; Re-entered objects beside Coming down soon
+    history = history_card(cards)
+    rows = [launch_card(data.get("launches"), when)]
+    for c in cards:
+        rows += [c] + ([history] if history and c["key"] == "reentries" else [])
+    own = {r["href"] for r in rows}
     head = html.Section([
         html.P([dcc.Link("SatTrack", href="/", className="st-home-link"), " / Events"], className="st-ev-crumbs",
                id="events-crumbs"),
         # x-ptitle: the class every Events and Explore page's heading has (the E2E checks find a page's heading by it)
         html.H1(TITLE, className="st-page-title x-ptitle", id="events-title"),
-        html.P(SUBTITLE_LAUNCHES if strip else SUBTITLE, className="st-home-lede", id="events-lede"),
+        html.P(SUBTITLE_LAUNCHES, className="st-home-lede", id="events-lede"),
     ], className="st-page-head")
-    body = (html.Div([event_row(c) for c in cards], className="st-ev-rows", id="events-cards")
-            if cards else html.P(NONE, className="st-home-lede", id="events-none"))
+    body = html.Div([event_row(c) for c in rows], className="st-ev-rows", id="events-cards")
     # the cards' small figures linked these pages; they stay one click from here (no-dead-controls; D-121)
     also = [(f["href"], f["words"] if f["figure"] == "History" else ROW_ALSO.get(f["href"]))
-            for c in cards for f in c.get("small", []) if f["href"] != c["href"]]
+            for c in cards for f in c.get("small", []) if f["href"] not in own]
     seen, links = set(), []
     for href, words in also:
         if words and href not in seen:
@@ -129,13 +137,7 @@ def create_events_entry_layout():
                     + [" · " if links else "", dcc.Link("Passes over me", href="/passes", className="st-home-link",
                                                         id="events-passes"), " (in Tools)"],
                     className="st-ev-passes", id="events-passes-line")
-    # Upcoming launches had an Events menu entry whenever its dataset is held; the strip shows only with a launch in
-    # the next 30 days and fresh data, so without the strip a plain link keeps the page one click away (D-121)
-    later = (html.P([dcc.Link("Upcoming launches", href="/events/launches", className="st-home-link",
-                              id="events-launches-link"), ": the launch schedule, and how sure each date is."],
-                    className="st-ev-passes", id="events-launches-line")
-             if strip is None and data.get("launches") is not None else None)
-    return html.Div([head, strip, body, passes, later, credits(cards, launches if strip else None)],
+    return html.Div([head, body, passes, credits(cards, launches)],
                     className="st-home st-page st-events", id="page-events")
 
 
