@@ -94,6 +94,31 @@ analyses:
       CelesTrak's groups and GCAT (working status) and carries no Space-Track caution (no Space-Track field).
       Validated against app/contracts/groupings.schema.json; optional (left out, not fatal, if its mart is missing
       or a check fails).
+  - name: app__fleet_yearly
+    description: >-
+      The fleet_yearly dataset for the app (fleet_yearly.json.br / .gz; docs/app-data-contract.md, decisions D-010 and
+      D-086): the small summary the Fleets pages read instead of the Full history file. One record per fleet_kind,
+      fleet_name and year: payloads that entered orbit and came down that year, and those in Earth orbit and working
+      on 31 December, by the counting rules of app__history_yearly. Fleets: CelesTrak constellations, satellite
+      systems, and every operator group both by GCAT's current owner (current_operator_group_name, the basis the
+      Fleets pages count by) and by its owner at launch (operator_group_name), side by side. Payloads only; years with
+      all counts 0 left out. The envelope cites GCAT and credits CelesTrak's names; no Space-Track field, so no
+      caution. Validated against app/contracts/fleet_yearly.schema.json; optional.
+    columns:
+      - name: fleet_kind
+        description: '{{ doc("col__fleet_kind") }}'
+      - name: fleet_name
+        description: '{{ doc("col__fleet_name") }}'
+      - name: year
+        description: '{{ doc("col__fleet_year") }}'
+      - name: entered_orbit
+        description: '{{ doc("col__fleet_entered_orbit") }}'
+      - name: came_down
+        description: '{{ doc("col__fleet_came_down") }}'
+      - name: in_orbit_end_of_year
+        description: '{{ doc("col__fleet_in_orbit_end_of_year") }}'
+      - name: working_end_of_year
+        description: '{{ doc("col__fleet_working_end_of_year") }}'
   - name: app__history_summary
     description: >-
       The history_summary dataset for the app (history_summary.json.br / .gz; docs/app-data-contract.md, decisions
@@ -156,6 +181,140 @@ analyses:
         description: '{{ doc("col__history_year") }}'
       - name: object_count
         description: '{{ doc("col__history_yearly_object_count") }}'
+  - name: app__satellite_lifecycle
+    description: >-
+      The satellite_lifecycle dataset for the app, "Full history: everything catalogued since 1957"
+      (satellite_lifecycle.json.br / .gz; docs/app-data-contract.md, decisions D-010 and D-086 decision 4). One record
+      per object of GCAT's standard catalogue (the objects of the US SATCAT), in orbit or not, keyed by jcat: every
+      column of fct__satellite_lifecycle but its audit fields, under the mart's names, dates as text (launch dates to
+      the day, the others to the second) with their GCAT precision and month band. The export checks the record count
+      against the mart's row count. Owner fields: owner_*, operator_name and operator_group_name are GCAT's owner at
+      launch (satcat Owner, State); current_owner_* and current_operator_group_name GCAT's current owner (currentcat
+      Owner, State); none is Space-Track's country code. The envelope cites GCAT and credits CelesTrak's constellation
+      and system names; no Space-Track field, so no caution. Validated against
+      app/contracts/satellite_lifecycle.schema.json; optional (left out, not fatal, if its mart is missing or a check
+      fails). The app serves the file at /data/satellite_lifecycle.json and never parses it.
+    columns:
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+      - name: cospar_id
+        description: '{{ doc("col__cospar_id") }}'
+      - name: gcat_name
+        description: '{{ doc("col__gcat_name") }}'
+      - name: sat_type
+        description: '{{ doc("col__sat_type") }}'
+      - name: sat_type_class
+        description: '{{ doc("col__sat_type_class") }}'
+      - name: gcat_launch_date
+        description: '{{ doc("col__gcat_launch_date") }}'
+      - name: gcat_launch_date_start
+        description: '{{ doc("col__gcat_launch_date_start") }}'
+      - name: gcat_launch_date_end
+        description: '{{ doc("col__gcat_launch_date_end") }}'
+      - name: gcat_launch_date_precision
+        description: '{{ doc("col__gcat_launch_date_precision") }}'
+      - name: gcat_launch_date_month_band
+        description: '{{ doc("col__gcat_launch_date_month_band") }}'
+      - name: first_separation_date
+        description: '{{ doc("col__first_separation_date") }}'
+      - name: first_separation_date_precision
+        description: '{{ doc("col__first_separation_date_precision") }}'
+      - name: flag_still_operating
+        description: '{{ doc("col__flag_still_operating") }}'
+      - name: end_operation_date
+        description: '{{ doc("col__end_operation_date") }}'
+      - name: end_operation_date_start
+        description: '{{ doc("col__end_operation_date_start") }}'
+      - name: end_operation_date_end
+        description: '{{ doc("col__end_operation_date_end") }}'
+      - name: end_operation_date_precision
+        description: '{{ doc("col__end_operation_date_precision") }}'
+      - name: end_operation_date_month_band
+        description: '{{ doc("col__end_operation_date_month_band") }}'
+      - name: flag_still_transmitting
+        description: '{{ doc("col__flag_still_transmitting") }}'
+      - name: end_transmission_date
+        description: '{{ doc("col__end_transmission_date") }}'
+      - name: end_transmission_date_start
+        description: '{{ doc("col__end_transmission_date_start") }}'
+      - name: end_transmission_date_end
+        description: '{{ doc("col__end_transmission_date_end") }}'
+      - name: end_transmission_date_precision
+        description: '{{ doc("col__end_transmission_date_precision") }}'
+      - name: end_transmission_date_month_band
+        description: '{{ doc("col__end_transmission_date_month_band") }}'
+      - name: operational_status
+        description: '{{ doc("col__operational_status") }}'
+      - name: flag_gcat_in_orbit
+        description: '{{ doc("col__flag_gcat_in_orbit") }}'
+      - name: descent_date
+        description: '{{ doc("col__descent_date") }}'
+      - name: descent_date_start
+        description: '{{ doc("col__descent_date_start") }}'
+      - name: descent_date_end
+        description: '{{ doc("col__descent_date_end") }}'
+      - name: descent_date_precision
+        description: '{{ doc("col__descent_date_precision") }}'
+      - name: descent_date_month_band
+        description: '{{ doc("col__descent_date_month_band") }}'
+      - name: orbit_end_kind
+        description: '{{ doc("col__orbit_end_kind") }}'
+      - name: flag_earth_orbit
+        description: '{{ doc("col__flag_earth_orbit") }}'
+      - name: reentry_status_code
+        description: '{{ doc("col__reentry_status_code") }}'
+      - name: current_status
+        description: '{{ doc("col__current_status") }}'
+      - name: owner_code
+        description: '{{ doc("col__owner_code") }}'
+      - name: operator_name
+        description: '{{ doc("col__operator_name") }}'
+      - name: operator_group_name
+        description: '{{ doc("col__operator_group_name") }}'
+      - name: owner_state_code
+        description: '{{ doc("col__owner_state_code") }}'
+      - name: owner_state_name
+        description: '{{ doc("col__owner_state_name") }}'
+      - name: flag_owner_state_is_org
+        description: '{{ doc("col__flag_owner_state_is_org") }}'
+      - name: current_owner_code
+        description: '{{ doc("col__current_owner_code") }}'
+      - name: current_operator_group_name
+        description: '{{ doc("col__current_operator_group_name") }}'
+      - name: current_owner_state_code
+        description: '{{ doc("col__current_owner_state_code") }}'
+      - name: current_owner_state_name
+        description: '{{ doc("col__current_owner_state_name") }}'
+      - name: flag_current_owner_state_is_org
+        description: '{{ doc("col__flag_current_owner_state_is_org") }}'
+      - name: mass_kg
+        description: '{{ doc("col__mass_kg") }}'
+      - name: flag_mass_estimated
+        description: '{{ doc("col__flag_mass_estimated") }}'
+      - name: satellite_program
+        description: '{{ doc("col__satellite_program") }}'
+      - name: purpose_group
+        description: '{{ doc("col__purpose_group") }}'
+      - name: satellite_program_family
+        description: '{{ doc("col__satellite_program_family") }}'
+      - name: satellite_program_display_name
+        description: '{{ doc("col__satellite_program_display_name") }}'
+      - name: satellite_program_display_name_source
+        description: '{{ doc("col__satellite_program_display_name_source") }}'
+      - name: mission_details_source
+        description: '{{ doc("col__mission_details_source") }}'
+      - name: lifecycle_satellite_system_name
+        description: '{{ doc("col__lifecycle_satellite_system_name") }}'
+      - name: ownership_class_labels
+        description: '{{ doc("col__ownership_class_labels") }}'
+      - name: orbit_regime
+        description: '{{ doc("col__orbit_regime") }}'
+      - name: operational_orbit_class
+        description: '{{ doc("col__operational_orbit_class") }}'
+      - name: gcat_updated_at
+        description: '{{ doc("col__gcat_updated_at") }}'
   - name: app__last_data_update
     description: >-
       last_data_update.csv for the app: Source, Last Download, Last Update (dd/mm/YYYY, HH:MM:SS); rows SpaceTrack_GP
