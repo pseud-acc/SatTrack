@@ -19,6 +19,7 @@ test's load, right after its first check, and give the page back as it was; only
 import pytest
 
 from tests.e2e.test_viewer import settle, wait_until
+from test_journeys import open_pane
 
 # The sizes walked on test_floating_no_overlap.py's load (FLOATING_SIZES there), and the one walked only here
 ON_FLOATING_LOAD = [((412, 915), 1), ((390, 844), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
@@ -73,7 +74,7 @@ def sheet_walk(pg, size, zoom, subtests, restore=False):
                 pg.locator("#sheet-done").tap()
                 pg.locator("#tool-drawer").wait_for(state="hidden")
             # the visible screen gets shorter with the sheet open (Android's URL bar back): the sheet follows it
-            pg.locator("#panel-tab-filter").tap()
+            open_pane(pg, "filter", tap=True)
             pg.locator("#panel-pane-filter").wait_for(state="visible")
             cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h - 56, "deviceScaleFactor": 1, "mobile": True})
             check(pg, "filter", (size, zoom, full, "shorter"))

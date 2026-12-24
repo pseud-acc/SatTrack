@@ -23,6 +23,7 @@ import _passes_reference as reference
 from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, big_cities, clock,
                              expected, firm, low_orbit_ids, nearest_place_name, place_list, records, star, stations,
                              which, without_brightness)
+from test_journeys import open_pane
 
 
 def rect(page, selector):
@@ -800,7 +801,7 @@ def test_the_trackers_own_search_still_selects_on_the_globe(visit):
     expect(page.locator(".st-search-row").first).to_be_visible(timeout=TIMEOUT)
     page.locator("#nav-viz").click()
     v.wait("window.sattrackViewer && window.sattrackViewer.ready")
-    page.locator("#panel-tab-find").click()
+    open_pane(page, "find")
     page.locator("#sat-search-input").click()
     expect(page.locator(".st-search-row").first).to_be_visible(timeout=TIMEOUT)
     page.locator(".st-search-row").first.click()

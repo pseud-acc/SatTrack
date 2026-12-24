@@ -26,6 +26,7 @@ from playwright.sync_api import expect
 
 from test_selection import geodetic, phone, python_state
 from test_viewer import check_security, open_viewer, python_positions, report, sample_records, settle, wait_until
+from test_journeys import open_pane
 
 CLOCK = re.compile(r"^LIVE · \d{1,2} [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d UTC$")
 STATE = "window.sattrackViewer.timeState()"
@@ -806,7 +807,7 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
         box = bar.bounding_box()
         assert bar_floats_over_the_canvas(pg)
         assert box["y"] + box["height"] <= 844 + 1 and no_sideways_scroll(pg)
-        pg.locator("#panel-tab-filter").tap()
+        open_pane(pg, "filter", tap=True)
         expect(pg.locator("#type-filter-checkbox")).to_be_visible()
         pg.wait_for_timeout(500)
         sheet = pg.locator(".st-panel-col").bounding_box()

@@ -17,7 +17,7 @@ import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
-from test_journeys import TIMEOUT, open_list, open_tracker
+from test_journeys import open_pane, TIMEOUT, open_list, open_tracker
 
 ALL_ROWS = "() => { const out = []; window.sattrackList.api.forEachNode(n => out.push(n.data)); return out; }"
 SHOWN_IDS = ("() => { const out = []; window.sattrackList.api.forEachNodeAfterFilterAndSort(n => out.push(n.data.id));"
@@ -33,7 +33,7 @@ def page(warm_page):
 def tracker_list(page, base_url, junk=True):
     open_tracker(page, base_url)
     if junk:   # every type, so the filters have debris and rocket bodies to work on
-        page.locator("#panel-tab-filter").click()
+        open_pane(page, "filter")
         page.get_by_label("Space junk mode").check()
     open_list(page)
     if junk:

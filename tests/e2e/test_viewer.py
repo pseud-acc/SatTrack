@@ -31,6 +31,7 @@ from playwright.sync_api import expect
 
 from app.core.viewer import SHELL_THIRD_PARTIES
 from startup_stats import REGRESSION_FLOOR_MS, REGRESSION_LIMIT, STARTUP_VISITS, decide, failed_phases, spread
+from test_journeys import open_pane
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = REPO_ROOT / "tests" / "app_data" / "objects.json.gz"
@@ -129,7 +130,7 @@ def open_filters(page):
     """Open the filter drawer as a visitor does since the look refresh: the tool rail's Filter button (assets/11_rail.js).
     Pressing it again would close the drawer, so it is pressed only when the Filter pane is not showing."""
     if not page.locator("#panel-pane-filter").is_visible():
-        page.locator("#panel-tab-filter").click()
+        open_pane(page, "filter")
     page.locator("#panel-pane-filter").wait_for(state="visible", timeout=20_000)
 
 
@@ -866,7 +867,7 @@ def test_phone_budget(browser, budget_url):
         busy = sum(min(st + d, t1) - max(st, t0) for st, d in page.evaluate("window.__longTasks")
                    if st + d > t0 and st < t1) / (t1 - t0)
         start = time.time()
-        page.locator("#panel-tab-filter").click()   # the rail's Filter opens the drawer (look refresh)
+        open_pane(page, "filter")   # the rail's Filter opens the drawer (look refresh)
         expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=30_000)
         panel_s = time.time() - start
         page.wait_for_timeout(1500)

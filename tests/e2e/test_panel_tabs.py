@@ -18,6 +18,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.test_viewer import open_viewer, sample_records, wait_until
+from test_journeys import open_pane
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT = 20_000
@@ -180,25 +181,29 @@ def phone(browser):
     return context, pg
 
 
-def test_phone_rail_and_sheet(browser, viewer_url):
-    """Look refresh (owner, 12 Dec 2026): on a phone the tool rail stays a column at the left edge and replaces the old
-    bar; Filter opens the drawer as a sheet at the bottom of the screen, tall enough to show its first group (owner,
+def test_phone_show_chip_and_sheet(browser, viewer_url):
+    """Tracker pick B (D-121): on a phone the Show chip (bottom left, carrying the key) opens the drawer, whose own tabs
+    switch Filter, Colour and Find (the rail is out of view on the globe). Show opens the drawer as a sheet at the bottom of the screen, tall enough to show its first group (owner,
     phone review 13 Dec 2026: at least 55% of the screen, as test_phone_sheet_fits.py asserts at six sizes); More makes
     it taller (at least 85%), Close closes it; Colour opens it on the Colour pane and a choice recolours the globe."""
     context, pg = phone(browser)
     try:
         open_viewer(pg, viewer_url)
-        for key in ("filter", "colour", "find"):
-            tab = pg.locator(f"#panel-tab-{key}")
-            expect(tab).to_be_visible()
-            b = tab.bounding_box()
-            assert b["width"] >= 40 and b["height"] >= 40, (key, b)   # finger-sized, as elsewhere in these tests
+        expect(pg.locator("#tool-rail")).to_be_hidden()
+        show = pg.locator("#sattrack-show-btn")
+        expect(show).to_be_visible()
+        b = show.bounding_box()
+        assert b["width"] >= 40 and b["height"] >= 40, b   # finger-sized, as elsewhere in these tests
         expect(pg.locator(".st-panel-col")).to_be_hidden()
-        pg.locator("#panel-tab-filter").tap()
+        open_pane(pg, "filter", tap=True)
         sheet = pg.locator(".st-panel-col")
         expect(sheet).to_be_visible(timeout=TIMEOUT)
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
-        expect(pg.locator("#panel-tab-filter")).to_have_attribute("aria-expanded", "true")
+        expect(show).to_have_attribute("aria-expanded", "true")
+        for key in ("filter", "colour", "find"):   # the drawer's own tabs, finger-sized
+            t = pg.locator(f"#drawer-tab-{key}").bounding_box()
+            assert t["height"] >= 40, (key, t)
+        expect(pg.locator("#drawer-tab-filter")).to_have_attribute("aria-pressed", "true")
         expect(pg.locator("#filter-count")).to_be_visible()
         small = sheet.bounding_box()
         assert abs(small["y"] + small["height"] - 844) <= 1 and small["height"] >= min(0.55 * 844, 844 - 9) - 1, small
@@ -210,13 +215,13 @@ def test_phone_rail_and_sheet(browser, viewer_url):
         # Close closes it; Colour opens it on the Colour pane
         pg.locator("#sheet-done").tap()
         expect(sheet).to_be_hidden(timeout=TIMEOUT)
-        pg.locator("#panel-tab-colour").tap()
+        open_pane(pg, "colour", tap=True)
         expect(pg.locator("#panel-pane-colour")).to_be_visible(timeout=TIMEOUT)
         pg.locator("#colour-by-orbit").tap()
         wait_until(pg, "() => window.sattrackViewer.legend.mode === 'orbit'")
         expect(pg.locator("#sattrack-key")).to_contain_text("Coloured by orbit")
-        # pressing the open pane's button again closes the drawer
-        pg.locator("#panel-tab-colour").tap()
+        # pressing Show again closes the drawer
+        show.tap()
         expect(sheet).to_be_hidden(timeout=TIMEOUT)
         assert pg.evaluate("document.documentElement.scrollWidth") <= 390
         assert pg.errors == []
@@ -256,7 +261,7 @@ def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url)
     try:
         open_viewer(pg, viewer_url)
         # the rail's Filter opens the sheet; More makes it tall enough to have something to scroll (look refresh)
-        pg.locator("#panel-tab-filter").tap()
+        open_pane(pg, "filter", tap=True)
         sheet = pg.locator(".st-panel-col")
         expect(sheet).to_be_visible(timeout=TIMEOUT)
         pg.locator("#drawer-size").tap()
@@ -269,7 +274,7 @@ def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url)
         expect(sheet).to_be_hidden(timeout=TIMEOUT)
         pg.locator("#sattrack-fullscreen").tap()
         wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
-        pg.locator("#panel-tab-filter").tap()   # the rail opens the drawer in full screen too
+        open_pane(pg, "filter", tap=True)   # Show opens the drawer in full screen too
         drawer = pg.locator(".st-panel-col")
         expect(drawer).to_be_visible(timeout=TIMEOUT)
         expect(pg.locator("#panel-pane-filter")).to_be_visible()

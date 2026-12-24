@@ -416,7 +416,7 @@ body[data-drawer="colour"] .st-panel-top, body[data-drawer="find"] .st-panel-top
 
 /* Tracker pick B (D-121): the drawer's own tabs, Filter, Colour and Find, in its head (the rail is gone from view) */
 .st-drawer-tabs { display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; }
-.st-drawer-tab { min-height: 36px; padding: 0 12px; border: 1px solid var(--st-line); border-radius: 99px; background: none;
+.st-drawer-tab { min-height: 40px; padding: 0 12px; border: 1px solid var(--st-line); border-radius: 99px; background: none;
   color: var(--st-muted); font: inherit; font-size: var(--st-fs-sm); white-space: nowrap; }
 .st-drawer-tab:hover { color: var(--st-fg); background: var(--st-hover); }
 .st-drawer-tab:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }

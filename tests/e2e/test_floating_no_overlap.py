@@ -26,6 +26,7 @@ from playwright.sync_api import expect
 
 from tests.e2e.test_viewer import settle, wait_until
 from tests.e2e.test_zoom_clear_of_key import assert_tools_clear, rotated, switch_colour
+from test_journeys import open_pane
 
 GAP = 4
 
@@ -158,7 +159,7 @@ def test_floating_controls_never_overlap(browser, viewer_url, size, zoom, subtes
     # drawer itself may cover the rail and the strip by design (a landscape phone's sheet: owner, 13 Dec 2026). Esc
     # closes it, whatever it covers.
     with subtests.test(view="Globe", state="Filter drawer open"):
-        pg.locator("#panel-tab-filter").click()
+        open_pane(pg, "filter")
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
         check(pg, (size, zoom, "Globe", "Filter drawer open"))
         pg.keyboard.press("Escape")

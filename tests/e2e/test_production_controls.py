@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import expect, TimeoutError as PlaywrightTimeout
 
 from _support import APP_DATA_DIR
-from test_journeys import choose_in_dropdown, open_tracker
+from test_journeys import open_pane, choose_in_dropdown, open_tracker
 from test_viewer import settle, wait_until
 
 CHANGE_TIMEOUT = 20_000   # ms for the view to change after a control is used
@@ -57,7 +57,7 @@ def open_sections(page):
     # since the look refresh the panel sits in a drawer the tool rail's Filter button opens (assets/11_rail.js):
     # a visitor opens it the same way
     if not page.locator("#panel-pane-filter").is_visible():
-        page.locator("#panel-tab-filter").click()
+        open_pane(page, "filter")
     expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=CHANGE_TIMEOUT)
     for button in page.locator("#filter-collapse .accordion-button.collapsed").all():
         button.click()

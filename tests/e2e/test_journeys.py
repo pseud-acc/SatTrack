@@ -47,6 +47,31 @@ def wait_for_globe(page):
     page.wait_for_function("() => window.sattrackViewer && window.sattrackViewer.ready", timeout=TIMEOUT)
 
 
+def open_pane(page, key="filter", tap=False):
+    """Open the tracker's drawer on one pane as a visitor does: on the globe the Show chip, then the drawer's own tab
+    (tracker pick B, D-121); in List view (no globe, no Show chip) the rail's tab."""
+    press = (lambda loc: loc.tap()) if tap else (lambda loc: loc.click())
+    rail = page.locator(f"#panel-tab-{key}")
+    if rail.is_visible():
+        if rail.get_attribute("aria-expanded") != "true":
+            press(rail)
+        return
+    if not page.evaluate("document.body.classList.contains('st-drawer-open')"):
+        press(page.locator("#sattrack-show-btn"))
+    tab = page.locator(f"#drawer-tab-{key}")
+    tab.wait_for(state="visible", timeout=20_000)
+    if tab.get_attribute("aria-pressed") != "true":
+        press(tab)
+    page.locator(f"#panel-pane-{key}").wait_for(state="visible", timeout=20_000)
+
+
+def open_more(page, tap=False):
+    """Open the slim column's More (zoom, reset view, sources: tracker pick B, D-121) unless it is open."""
+    more = page.locator("#sattrack-more")
+    if more.get_attribute("aria-expanded") != "true":
+        more.tap() if tap else more.click()
+
+
 def open_tracker(page, base_url):
     page.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
     wait_for_globe(page)
@@ -552,7 +577,7 @@ def test_filters_open_on_a_phone_without_a_server_request(browser, base_url):
         page.on("request", lambda r: sent.append(r.url) if "_dash-update-component" in r.url else None)
         # since the look refresh the tool rail's Filter button opens the drawer (assets/11_rail.js, in the browser)
         expect(page.locator("#panel-pane-filter")).to_be_hidden()
-        page.locator("#panel-tab-filter").click()
+        open_pane(page, "filter")
         expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=TIMEOUT)
         page.wait_for_timeout(500)
         assert sent == [], f"opening Filters called the server: {sent}"

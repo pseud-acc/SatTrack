@@ -23,6 +23,7 @@ from playwright.sync_api import expect
 from tests.e2e.test_explore_reentries import LABELS_FIT, VALUES_WRAP_AT_SPACES
 
 from tests.e2e.test_viewer import open_viewer, sample_records, settle, wait_until, check_security
+from test_journeys import open_more, open_pane
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DETAIL = REPO_ROOT / "tests" / "app_data" / "object_detail.json.gz"
@@ -314,7 +315,7 @@ def test_a_search_pick_selects_and_flies_to_the_object_without_changing_the_filt
     open_viewer(page, viewer_url)
     changes = page.evaluate("window.sattrackViewer.filterChanges")
     shown = page.evaluate("window.sattrackViewer.shownCount")
-    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
+    open_pane(page, "find")   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     first = page.locator(".st-search-row").first
     first.wait_for()
@@ -335,7 +336,7 @@ def test_the_search_list_follows_the_filters_and_typing_finds_the_rest(page, vie
     open_viewer(page, viewer_url)
     records = sample_records()["records"]
     matched = set(page.evaluate("[...window.sattrackViewer.matchedIds()]"))
-    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
+    open_pane(page, "find")   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     page.locator(".st-search-row").first.wait_for()
     expect(page.locator(".st-search-status")).to_contain_text(f"{len(matched):,} on the globe")
@@ -354,13 +355,13 @@ def test_the_search_list_follows_the_filters_and_typing_finds_the_rest(page, vie
 def test_browsing_shows_groups_and_jumps_to_debris(page, viewer_url):
     """Owner's option A: headings with counts in the list's order, and links that jump to each group."""
     open_viewer(page, viewer_url)
-    page.locator("#panel-tab-filter").click()                         # the rail opens the filters (look refresh)
+    open_pane(page, "filter")                         # the rail opens the filters (look refresh)
     page.locator(".st-junk-switch input").click()                     # payloads, rocket bodies and debris
     wait_until(page, "() => window.sattrackViewer.filterChanges > 0")
     matched = set(page.evaluate("[...window.sattrackViewer.matchedIds()]"))
     records = {r["satcat_id"]: r for r in sample_records()["records"]}
     n_debris = sum(1 for i in matched if records[i]["object_type"] == "DEBRIS" and records[i]["flag_space_station"] != 1)
-    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
+    open_pane(page, "find")   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     jump = page.locator(".st-search-jump-link", has_text="Debris")
     expect(jump).to_have_text(f"Debris {n_debris:,}")
@@ -617,7 +618,7 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     assert globe["width"] >= vp["width"] - 2 and globe["height"] >= vp["height"] - 60
     expect(page.locator(".st-panel-col")).to_be_hidden()
     expect(page.locator("#sattrack-filters-drawer")).to_be_hidden()
-    page.locator("#panel-tab-filter").click()
+    open_pane(page, "filter")
     drawer = page.locator(".st-panel-col")
     expect(drawer).to_be_visible()
     d, tools = drawer.bounding_box(), page.locator("#sattrack-fullscreen").bounding_box()
@@ -632,7 +633,7 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     assert page.evaluate("window.sattrackViewer.fullWindow") is True
     page.keyboard.press("Escape")
     assert page.evaluate("window.sattrackViewer.fullWindow") is False
-    expect(page.locator("#tool-rail")).to_be_visible()                     # back on the page, the rail still there
+    expect(page.locator("#sattrack-show-btn")).to_be_visible()             # back on the page, the Show chip still there
     page.locator("#sattrack-fullscreen").click()
     wait_until(page, "() => window.sattrackViewer.fullWindow === true")
     page.wait_for_timeout(500)                                             # the browser's own full screen settles
@@ -651,7 +652,7 @@ def test_full_screen_on_a_phone_opens_the_drawer_unfolded(browser, viewer_url):
         open_viewer(pg, viewer_url)
         pg.locator("#sattrack-fullscreen").tap()
         wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
-        pg.locator("#panel-tab-filter").tap()
+        open_pane(pg, "filter", tap=True)
         expect(pg.locator("#type-filter-checkbox")).to_be_visible()
         assert pg.evaluate("getComputedStyle(document.querySelector('.st-panel')).marginBottom") == "0px"
         pg.locator("#drawer-size").tap()
@@ -678,6 +679,7 @@ def test_reset_view_returns_to_the_whole_earth_and_stops_follow(page, viewer_url
     page.locator("#sattrack-select-follow").click()
     page.wait_for_timeout(500)
     assert page.evaluate("window.sattrackViewer.cameraHeight()") < start / 2      # follow moved in close
+    open_more(page)                                                        # Reset view is under More (pick B)
     page.locator("#sattrack-reset-view").click()
     wait_until(page, f"() => Math.abs(window.sattrackViewer.cameraHeight() - {start}) < {start} * 0.05")
     assert page.evaluate("window.sattrackViewer.selection.toggles.follow") is False
@@ -690,6 +692,7 @@ def test_zoom_buttons_move_the_camera_in_and_out(page, viewer_url):
     """Owner, 28 Nov 2026: + and - zoom by 40% of the camera's height per press (in, then back out)."""
     open_viewer(page, viewer_url)
     start = page.evaluate("window.sattrackViewer.cameraHeight()")
+    open_more(page)                                                        # zoom is under More (pick B)
     page.locator("#sattrack-zoom-in").click()
     wait_until(page, f"() => Math.abs(window.sattrackViewer.cameraHeight() - {start * 0.6}) < {start * 0.02}")
     page.locator("#sattrack-zoom-out").click()
@@ -705,11 +708,39 @@ GLOBE_CONTROLS = {
     "sattrack-zoom-out": "test_zoom_buttons_move_the_camera_in_and_out",
     "sattrack-reset-view": "test_reset_view_returns_to_the_whole_earth_and_stops_follow",
     "sattrack-fullscreen": "test_full_screen_fills_the_window_with_a_filter_drawer",
+    # tracker pick B (D-121): More opens zoom, Reset view and Sources; Show opens the drawer
+    "sattrack-more": "test_more_opens_and_closes_the_columns_extra_tools",
+    "sattrack-show-btn": "test_panel_tabs.test_phone_show_chip_and_sheet",
     "sattrack-key-toggle": "test_the_colour_keys_title_folds_it_and_opens_it_again",
     # the (i) in the view strip (look refresh, owner's sources-placement B): opens Sources and credits; x, Esc and a
     # press outside close it
     "sattrack-sources-btn": "test_viewer.test_credits_replace_cesiums",
 }
+
+
+def test_more_opens_and_closes_the_columns_extra_tools(page, viewer_url):
+    """Tracker pick B (D-121): the slim column shows the views and Full screen; More opens zoom, Reset view and Sources
+    under it, and a second press, Escape (back on More) or a click on the globe closes them."""
+    open_viewer(page, viewer_url)
+    more, reset = page.locator("#sattrack-more"), page.locator("#sattrack-reset-view")
+    expect(more).to_be_visible()
+    expect(reset).to_be_hidden()
+    more.click()
+    expect(more).to_have_attribute("aria-expanded", "true")
+    for sel in ("#sattrack-reset-view", "#sattrack-sources-btn", "#sattrack-zoom-in", "#sattrack-zoom-out"):
+        expect(page.locator(sel)).to_be_visible()
+    more.click()
+    expect(reset).to_be_hidden()
+    more.click()
+    page.keyboard.press("Escape")
+    expect(reset).to_be_hidden()
+    expect(more).to_be_focused()
+    more.click()
+    box = page.locator("#globe").bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    expect(reset).to_be_hidden()
+    expect(more).to_have_attribute("aria-expanded", "false")
+    assert page.errors == []
 
 
 def test_the_colour_keys_title_folds_it_and_opens_it_again(page, viewer_url):
@@ -736,7 +767,8 @@ def test_every_globe_control_has_an_effect_check(page, base_url):
     bar is listed above with its test (the Filters drawer button shows only in full screen and is checked by the
     full-screen test; the time bar's controls have the same check in tests/e2e/test_timebar.py)."""
     open_viewer(page, base_url)
-    seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button, .sattrack-tabtools button')]
+    open_more(page)   # zoom, Reset view and Sources show under More
+    seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button, .sattrack-tabtools button, #sattrack-show button')]
         .filter(e => !e.closest('#sattrack-select') && !e.closest('#sattrack-timebar') && e.id !== 'sattrack-select-pill'
                      && e.getBoundingClientRect().width > 0)
         .map(e => e.id)"""))
@@ -914,6 +946,7 @@ def test_follow_on_the_flat_map_keeps_the_object_centred_and_the_zoom_free(page,
     page.wait_for_timeout(500)
     assert centred()
     wide = page.evaluate("window.sattrackViewer.cameraHeight()")
+    open_more(page)
     page.locator("#sattrack-zoom-in").click()
     wait_until(page, f"() => window.sattrackViewer.cameraHeight() < {wide} * 0.7")
     near = page.evaluate("window.sattrackViewer.cameraHeight()")
@@ -947,6 +980,7 @@ def test_on_a_phone_the_flat_map_fills_the_viewer_and_stops_at_the_poles(browser
         e = edges()
         assert abs((e["top"] - e["bottom"]) / 2 - e["widest"]) < 1                 # out to the whole world, no further
         assert abs(e["top"] + e["bottom"]) < 1                                     # and centred
+        open_more(pg, tap=True)
         pg.locator("#sattrack-reset-view").tap()
         pg.wait_for_timeout(500)
         e = edges()
@@ -1072,7 +1106,7 @@ def open_card(browser, viewer_url, size, zoom, drawer):
         pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
     open_viewer(pg, viewer_url)
     if drawer and not pg.locator("#panel-pane-filter").is_visible():
-        pg.locator("#panel-tab-filter").click()
+        open_pane(pg, "filter")
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
     shown = set(pg.evaluate("window.sattrackViewer.shownIds()"))
     sid = next((s for s in LONG_ROCKETS if s in shown), min(shown))
