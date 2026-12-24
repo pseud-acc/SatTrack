@@ -18,10 +18,12 @@ from playwright.sync_api import expect
 TIMEOUT = 60_000
 # every kind of event, one row each at the same level, launches first (owner, 24 Dec 2026: "all events should get equal
 # billing on the entry point"); the test fails if any kind is missing
-SAMPLE = ["events-card-launch-go", "events-card-reentries-go", "events-card-history-go", "events-card-close-go"]
+SAMPLE = ["events-card-launch-go", "events-card-reentries-go", "events-card-history-go", "events-card-numbers-go",
+          "events-card-close-go"]
 ORBIT_ON = SAMPLE + ["events-card-orbit-go"]
 # Coming down soon opens the dated list (owner, 22 Dec 2026; D-115)
-GOES = {"launch": "/events/launches", "reentries": "/events/reentries/soon", "history": "/events/reentries/history", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
+GOES = {"launch": "/events/launches", "reentries": "/events/reentries/soon", "history": "/events/reentries/history",
+        "numbers": "/events/reentries", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
 WIDTHS = [(1440, 900), (1366, 768), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
 
 # each row's box and its parts' boxes, and whether any text is cut or runs out of it

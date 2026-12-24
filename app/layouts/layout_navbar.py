@@ -137,6 +137,8 @@ def _events_preview():
     history = [e for e in events if e[1] == "Re-entered objects" and e not in down
                and get_app_data()["data"].get("reentry_totals")]   # as the page's row: only with GCAT's totals
     picks = launch_links() + down + history + close_pass_links() + orbit_change_links()
+    # Re-entries in numbers has a row on the page too but not here: the menu holds PREVIEW_MAX entries with "All
+    # events", and the page (one click on that) lists every row
     return [_item("nav-events", key.replace("events-", "").replace("explore-", ""), title, href)
             for key, title, href in picks]
 

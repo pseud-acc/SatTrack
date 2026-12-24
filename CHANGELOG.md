@@ -79,7 +79,7 @@ tracker whose globe fills the screen.
 - The home page: the headline, a bigger search and one button, Open the tracker, then one row of four figures, each a
   link: objects in orbit now, coming down soon, close passes, and objects catalogued since 1957.
 - The Events page is one list of equal rows: Upcoming launches, Coming down soon, Re-entered objects (since 1957),
-  Close passes and Orbit changes, each
+  Re-entries in numbers, Close passes and Orbit changes, each
   with its figure and a "See …" link. Upcoming launches is always there; when the schedule can't be shown it says so.
 - The tracker: the globe fills the screen. Filter, Colour and Find stay at the top left, the colour key under
   them, with a Space stations only switch at the top of Filter; the time is one small chip (tap the time for a day back or forward, the date and the

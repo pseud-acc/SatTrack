@@ -74,9 +74,10 @@ compare and the embed builder (7.17). Round 1 B moved Passes into Events; the ow
 - **Events pick B**: one list of rows (18 px icon, name, one line, figure with its unit, "See … →"; the whole row is the
   link), every kind of event at the same level (owner, 24 Dec 2026, after the first preview: "all events should get
   equal billing on the entry point. Doesn't make sense to hide functionality in this way"): Upcoming launches, Coming
-  down soon, Re-entered objects (GCAT's record since 1957, a row of its own rather than a link under the rows), Close
-  passes, Orbit changes (when its pages are on). Re-entries in numbers and one satellite's orbit over time stay on the
-  Also line, as views of those rows' pages. The Coming up strip (D-118) is replaced by the
+  down soon, Re-entered objects (GCAT's record since 1957) and Re-entries in numbers (each a row of its own rather than
+  a link under the rows), Close passes, Orbit changes (live in production, SATTRACK_ORBIT_CHANGES=1). One satellite's
+  orbit over time stays on the Also line with Passes over me. The Events preview menu holds six entries, so it leaves
+  out Re-entries in numbers (the page, "All events", lists it). The Coming up strip (D-118) is replaced by the
   launches row, which is always drawn: without the schedule, or with one older than 48 hours, its line says so ("Schedule
   not available right now") and it still opens `/events/launches`. The Events preview menu lists them in the same order. The cards' other links (Re-entered
   objects since 1957, Re-entries in numbers, one satellite's orbit over time) and Passes over me (in Tools) are one quiet

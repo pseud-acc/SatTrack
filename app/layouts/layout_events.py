@@ -64,11 +64,12 @@ def launch_card(held, at):
 # Events pick B (minimalist mocks, round 1, 23 Dec 2026): one list of rows, each an icon, its name, one line and the
 # figure; the whole row is the link to its page
 ROW_TITLE = {"launch": "Upcoming launches", "reentries": "Coming down soon", "history": "Re-entered objects",
-             "close": "Close passes", "orbit": "Orbit changes"}
+             "numbers": "Re-entries in numbers", "close": "Close passes", "orbit": "Orbit changes"}
 ROW_UNIT = {"launch": "launches in 30 days", "reentries": "forecasts", "close": "pairs", "orbit": "changes"}
-ROW_SEE = {"launch": "See launches", "reentries": "See forecasts", "history": "See re-entries", "close": "See close passes",
-           "orbit": "See changes"}
+ROW_SEE = {"launch": "See launches", "reentries": "See forecasts", "history": "See re-entries", "numbers": "See numbers",
+           "close": "See close passes", "orbit": "See changes"}
 HISTORY = "/events/reentries/history"
+NUMBERS = "/events/reentries"
 
 
 def history_card(cards):
@@ -80,7 +81,18 @@ def history_card(cards):
                 since = f["words"].rsplit(" ", 1)[-1]
                 return {"key": "history", "href": HISTORY, "tense": "History", "figure": f["figure"],
                         "unit": f"since {since}", "say": None,
-                        "label": "Every object that has come back down, on a globe and year by year"}
+                        "label": "Every object that has come back down, on a globe"}
+    return None
+
+
+def numbers_card(cards):
+    """Re-entries in numbers as a row of its own too (owner, 24 Dec 2026, rule N1): last full year's count from the
+    Re-entries card's second small figure, so only when the data has it."""
+    for c in cards:
+        for f in c.get("small", []):
+            if c["key"] == "reentries" and f["href"] == NUMBERS:
+                return {"key": "numbers", "href": NUMBERS, "tense": "History", "figure": f["figure"],
+                        "unit": f["words"], "say": None, "label": "How many come down each year, and what they were"}
     return None
 ROW_ALSO = {"/events/reentries/history": "re-entered objects since 1957", "/events/reentries": "re-entries in numbers"}
 
@@ -111,10 +123,10 @@ def create_events_entry_layout():
     when = launch_list.now()   # the launches' own clock (tests freeze it to the sample's fetch time)
     launches = launch_list.shown(data.get("launches"), when)
     # every kind of event, one row each at the same level, launches first; Re-entered objects beside Coming down soon
-    history = history_card(cards)
+    extra = [x for x in (history_card(cards), numbers_card(cards)) if x]
     rows = [launch_card(data.get("launches"), when)]
     for c in cards:
-        rows += [c] + ([history] if history and c["key"] == "reentries" else [])
+        rows += [c] + (extra if c["key"] == "reentries" else [])
     own = {r["href"] for r in rows}
     head = html.Section([
         html.P([dcc.Link("SatTrack", href="/", className="st-home-link"), " / Events"], className="st-ev-crumbs",
