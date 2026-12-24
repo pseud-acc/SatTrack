@@ -1,7 +1,8 @@
 # D-122 Dated data copies and the open JSON API under /data/v1
 
-**Status:** Proposed (record written 24 Dec 2026; the owner's data workbench answers of 23 Dec 2026 are its
-decisions so far, the rest awaits the owner) · **Date:** 2026-12-24 · **PRs:** #246 (record only; no code)
+**Status:** Accepted, 24 Dec 2026 (owner's picks on the review page, round 1: q1 B, q2 to q7 A; with the data
+workbench answers of 23 Dec 2026). **The API's launch waits for CelesTrak's usage policy to be read** (q1 B): the build
+may proceed, with the `/data/v1` routes switched off until then · **Date:** 2026-12-24 · **PRs:** #246 (record only; no code)
 **Component:** `infra/state/sattrack_state.py` (the publish step), `pipeline/scripts/export_app_csvs.py` (the
 envelope's citation), `app/core/data_files.py` and a new `/data/v1` route module, `app/contracts/` (D-010 envelope),
 `infra/aws/sattrack-core.yaml` (one lifecycle rule) · **Tier:** full (public addresses people will cite are
@@ -52,7 +53,7 @@ Today (main at `3f91741`, 24 Dec 2026):
 8. **CelesTrak group names go into bulk files and the API only once CelesTrak's usage policy has been read.**
 9. **Bulk files may move to S3 + CDN** if load measurements show trouble (an infra change: the owner's go).
 
-## CelesTrak usage policy: still unread (24 Dec 2026)
+## CelesTrak usage policy: still unread (24 Dec 2026), so the API waits (q1)
 A web search finds the page at `https://celestrak.org/usage-policy.php`; the search snippet dates it 15 May 2026,
 updated 16 Nov 2026, and says it exists to limit overuse. **The page itself could not be read:** every request to
 celestrak.org from this machine timed out on 24 Dec 2026 (`usage-policy.php`, `webmaster.php`, `columns/`: connection
@@ -61,7 +62,7 @@ disagree with each other and are not evidence. So decision 8's condition is **no
 the v1 API must not carry CelesTrak-derived names (the `groupings` dataset; `satellite_constellation_name`,
 `primary_satellite_system_name`, `satellite_system_names`, `flag_space_station` in `objects`; the programme display
 name in `satellite_lifecycle`). The owner's home IP is blocked by CelesTrak (D-008), so reading it may need another
-network (a phone's mobile data). Open question 1.
+network (a phone's mobile data). Owner, 24 Dec 2026 (q1 B): the whole API waits until the page has been read.
 
 ## Operations (what has to happen for each copy)
 1. **Export** (`export_app_csvs.py`, each run): every dataset's envelope gains the citation (below); nothing else
@@ -198,7 +199,7 @@ Headers: dated copies `Cache-Control: public, max-age=31536000, immutable` (thei
 **Dataset names in the URL.** The mock used friendlier names (`current`, `current_details`, `history`). The robust
 choice is the envelope's own name (`objects`, `object_detail`, `satellite_lifecycle`, ...): a file's address and its
 `dataset` field then always agree, with no mapping table (owner rule: self-describing records, no lookup layers); the
-Data pages give each dataset its plain title. Open question 2.
+Data pages give each dataset its plain title. Owner, 24 Dec 2026 (q2 A): the envelope's names.
 
 ### 5. Immutability
 | Option | For | Against |
@@ -234,7 +235,7 @@ hold the same GCAT records (GCAT and CelesTrak are fetched once a day) under a d
 `objects` is at 5). Recommended policy, stated on the API page:
 - **Additive changes** (a new field, a new dataset) at any time, with the dataset's schema number raised.
 - **Breaking changes** (a field renamed, removed or retyped) raise the schema number and are announced on the API page
-  and in `CHANGELOG.md` at least 30 days ahead where SatTrack controls the timing (open question 4); a source that
+  and in `CHANGELOG.md` at least 30 days ahead where SatTrack controls the timing (owner, q4 A); a source that
   changes without notice is handled the same day and noted.
 - Dated copies never change, so old schemas stay readable for good; each dataset's contract for each schema number is
   served at `/data/v1/{dataset}/schema/{n}.json`.
@@ -264,32 +265,53 @@ Plus `NoncurrentVersionExpiration: 1` on `app/copies/v1/kept/`. An infra change:
 with the owner's go. Until it is deployed, per-run copies simply stay (about 11 GB a year, $0.25 a month per year), and
 the app's routes still answer 410 after 7 days, so the public behaviour does not depend on the rule.
 
-## Recommendation
+## Decision
 Copies as real S3 objects under `app/copies/v1/{runs|kept}/` in the existing bucket (1A), written create-only by the
 publish step before the pointer with "hold back only the copies" on failure (2A); served by app routes, `latest` from
 memory and dated copies streamed from S3 with `If-Match` (3A), with CloudFront as the agreed path when a trigger fires;
 `/data/<name>.json` kept unchanged (4A); create-only immutability without Object Lock (5A); a citation naming the
 file's run address with a 410 that points to the day copy (6A); the schema policy in section 7; indexes as a pinned
-dataset (8); caching headers, a per-worker download cap and `robots.txt` (9); the lifecycle rule (10) on the owner's
-go. The first build PR should be the pipeline half (copies, index, citation), so day copies start to accrue as early as
+dataset (8); caching headers, a per-worker download cap and `robots.txt` (9); the lifecycle rule (10), go given by
+the owner (q7). Addresses use each file's own dataset name (q2): `/data/v1/objects/...`, `/data/v1/satellite_lifecycle/...`;
+no mapping table. Breaking changes get 30 days' notice (q4). Every dated copy keeps both Brotli and gzip (q5). The last
+30 days of published versions are backfilled once into day copies marked "before v1" (q6, below). The `/data/v1`
+routes stay switched off until CelesTrak's usage policy has been read (q1). The first build PR should be the pipeline half (copies, index, citation), so day copies start to accrue as early as
 possible: a day not copied is lost for good, except from the 30-day `app/` versions.
 
-## Open questions for the owner
-1. **CelesTrak:** until its usage policy is read, should v1 launch without the `groupings` dataset and without the
-   CelesTrak-derived fields, or should the API wait until the policy has been read? (Reading it may need a network other
-   than your home connection, which CelesTrak blocks.)
-2. **Names in the address:** the envelope's own dataset names (`objects`, `object_detail`, `satellite_lifecycle`), or
-   the mock's friendlier names (`current`, `current_details`, `history`) with a mapping table?
-3. **Citation address:** should each file cite its own run address, byte-identical everywhere, with a 410 pointing to
-   that day's copy after 7 days (6A); should day copies cite `daily/{date}` at the cost of a second compression a day
-   (6B); or should every per-run copy be kept for good, about 11 GB a year more, with no lifecycle rule needed (6C)?
-4. **Notice for breaking changes:** is 30 days on the API page and in the changelog the right notice period?
-5. **Both encodings:** keep Brotli and gzip for every dated copy (4.9 GB a year), or one only?
-6. **Backfill:** should the build copy the last 30 days of published versions into day copies once (an admin step, like
-   D-111's), even though those files carry no citation field, or should copies start from the first build?
-7. **Go-ahead for the lifecycle rule** (section 10) when the build PR proposes it?
+## Decisions log
+24 Dec 2026, owner, review page "D-122 data copies review", round 1 (quoted from the pasted picks):
+- `d122-q1 (CelesTrak in v1): B`: **hold the whole API until CelesTrak's usage policy has been read.** The build (copies,
+  index, citation, routes) may go ahead and day copies start accruing; the `/data/v1` routes and the API page stay
+  switched off until someone has read `celestrak.org/usage-policy.php` and recorded the result here. If the policy then
+  rules out CelesTrak's names in bulk files, the owner decides how v1 launches without them.
+- `d122-q2 (Names in the address): A`: the file's own dataset names (`objects`, `object_detail`, `satellite_lifecycle`,
+  ...); no mapping table.
+- `d122-q3 (Which address the cite-as line names): A`: the file's run address; byte-identical copies; after 7 days a
+  410 pointing to that day's copy. Full history (day copies only) cites `daily/{date}`.
+- `d122-q4 (Notice for breaking changes): A`: 30 days' notice on the API page and in `CHANGELOG.md`.
+- `d122-q5 (Both encodings for dated copies): A`: keep Brotli and gzip (4.9 GB a year).
+- `d122-q6 (Backfill from the 30-day versions): A`: backfill once, marked as "before v1" copies (below).
+- `d122-q7 (Go-ahead for the lifecycle rule): A`: yes, when the build PR proposes it (deployed on that PR's merge, by the
+  owner, as for every infra change).
 
-## Consequences (if recommended)
+**The provisional choices become decided** with these answers: copies under `app/copies/v1/{runs|kept}/` (1A); written
+by the publish step before the pointer, create-only, holding back only the copies on failure (2A); app routes with
+`If-Match` streaming, CloudFront as the agreed path (3A); `/data/<name>.json` unchanged (4A); no Object Lock (5A); the
+schema policy (7); the indexes (8); caching headers, the download cap and `robots.txt` (9).
+
+**Backfill ("before v1" copies, q6).** A one-off step run **by the owner from the laptop with the admin AWS profile**
+(the pipeline role cannot list versions; D-111's backfill set the precedent): for each UTC day before the first build's
+own day copy, take the earliest `app/current.json` version published that day and copy the dataset file versions it
+pins, create-only, to `app/copies/v1/kept/`; the index marks them `before_v1: true` (no `citation` field: those files
+predate it) and serves them at `daily/{date}` and `monthly/{YYYY-MM}`. Idempotent; a dry run only lists. **Deadline:** a
+version expires 30 days after it was superseded (`RollbackDays`), and each day's first run is superseded by the next
+run about 6 hours later, so the days go one by one, oldest first: on 24 Dec 2026 the oldest day still held is about
+25 Nov (gone about 25 Dec), 18 Dec goes about 17 Jan 2027, and every day before the first build is gone 30 days after
+that build. **Run it as soon as the build PR provides it; each day's wait loses a day.** It can run in the same sitting
+as D-111's `stage-predictions` step (due before 17 Jan 2027). A day whose pointer or pinned files have already expired is
+skipped and listed, never filled from another day.
+
+## Consequences
 - The publish step writes 16 to 18 more objects a run; a copy failure never blocks the latest data.
 - The D-010 envelope gains `citation` and `citation_url`; every contract and D-069's check change in one PR.
 - The app gains `/data/v1` routes, a download cap and S3 reads on demand (third use after D-102 and D-111).
@@ -303,7 +325,8 @@ possible: a day not copied is lost for good, except from the 30-day `app/` versi
   `latest`) to CloudFront (option 3C, the owner's go).
 - Storage passes 50 GB or $2 a month: review keeping both encodings for day copies.
 - Any copies index passes 2 MB of JSON: split it by year.
-- CelesTrak's policy is read: record the result here and settle open question 1.
+- CelesTrak's usage policy is read (q1): record what it says here, then switch the `/data/v1` routes and the API page on,
+  or bring the owner the choice of launching without CelesTrak's names if the policy rules them out.
 - A paid key for bulk files is wanted (decision 2): revisit section 9.
 - `RollbackDays` changes, or the bucket gets Object Lock for another reason: re-check sections 1 and 5.
 
