@@ -471,15 +471,28 @@ day files through the routes of PR 1.
 - **The ±** of a re-screened figure is worded "measured for re-screens" (D-119, replacing section 4's interim
   "measured for predictions; likely smaller here"); the contracts' `error_age_bucket` descriptions list D-119's
   backward buckets (descriptions only: the schema numbers are unchanged, as no field or meaning changed).
-- **Loading (owner, 24 Dec 2026: counts that ignore the Filter "will be misleading"):** a range loads all its day files,
-  newest first, so the summary under the row, the filter's counts, the band, the list and the globe always cover the
-  same passes; with a filter or search on, the summary reads "14 of 36,289 close passes match your filter (…)" with a
-  Clear filter button. While days load the summary says how many are in. "Last day" is the newest day with re-screens,
-  its date on the button. Measured on the live files of 24 Dec 2026 (Brotli, as the index gives them): a day is
-  0.18–0.41 MB; Last 7 days 2.17 MB, Last 30 days 6.6 MB (9.9 MB where the browser takes gzip only); 30 days load in
-  about 4 s on the laptop and hold about 240 MB of browser memory (36,289 passes). Per-day aggregates in the index
-  (counts by pair, distance and uncertainty band) would let long ranges count without loading every file: a pipeline
-  export and contract change, not made here.
+- **Loading and counting (owner, 24 Dec 2026: counts that ignore the Filter "will be misleading"; coordinator: a month
+  must not stall a phone).** Every count on the page (the summary under the row, the filter's counts, the band, the
+  section counts) covers the same passes as the list and the globe; with a filter or search on, the summary reads "14 of
+  36,289 close passes match your filter (…)" with a Clear filter button. "Last day" is the newest day with re-screens,
+  its date on the button.
+  - Up to a week (by the calendar) the browser loads every day file of the range and counts in the page.
+  - Over a week the app counts: `GET /data/close_passes/history/query.json?from&to&grp&dist&unc&q&sort&dir&n&thr`
+    (`app/core/close_pass_query.py`) returns the range's totals, the matching totals, each filter choice's count with
+    the other filters applied, each section's count, and that section's first rows in the chosen order (each the day
+    file's own record). The page asks again on every filter, search, order or "Show more". The rules repeat the page
+    script's (the pass's kind, best figure, distance bands from the screen's threshold, uncertainty caps, order); tests
+    work them out again from the sample.
+  - Server cost: a compact copy of each day (numpy columns plus the search text and where each record starts, about
+    0.17 MB a day) per worker, LRU-capped at 6 MB, keyed by the day file's SHA-256; rows are read from the day files
+    through the 4 MB history cache. Ranges are capped at 31 days (the calendar disables days further away). Measured
+    on the laptop, live files of 24 Dec: first request for 30 days about 1 s (building the compact days), then about
+    0.01–0.13 s a request; 5.2 MB of compact days for 30 days.
+  - Phone (390 px headless Chromium, live files of 24 Dec): Last 7 days 2.41 MB downloaded, JS heap 86 MB in all;
+    Last 30 days 0.15 MB downloaded (two answers, about 7 KB gzip each), JS heap 59 MB in all (+3 MB for the range).
+    Loading every file for 30 days had been 6.6 MB and about 240 MB.
+  - Rejected: per-day aggregates in the index (a pipeline export and contract change): counts by pair x band x
+    uncertainty cannot answer the search box, and the list still needs rows across the range in order.
 - **The globe** for ranges longer than 3 days shows only the passes listed in the table (its billboards are made when
   first shown and cleared on a new range), never a whole month.
 - **Past ranges open the uncertainty filter on "Any"** (the forward screen keeps ±5 km): a record of what happened

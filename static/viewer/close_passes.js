@@ -333,7 +333,13 @@ export async function mount(root) {
   const inGroup = (p, k) => FG[k].some(([key, , fn]) => st.f[k].has(key) && fn(p));
   const found = (p) => !st.q || p.q.includes(st.q);
   const match = (p, skip) => found(p) && Object.keys(FG).every((k) => k === skip || inGroup(p, k));
-  const rows = (skip) => PASSES.filter((p) => match(p, skip));
+  const rows = (skip) => MODE.server ? PASSES : PASSES.filter((p) => match(p, skip));
+  // the counts: a long range's come from the app (every pass of the range counted there, MODE.res); otherwise from the
+  // passes in hand. Either way they cover the same passes as the list and the globe.
+  const resIn = () => MODE.server && MODE.res;
+  const totalN = () => resIn() ? MODE.res.total : PASSES.length;
+  const matchN = () => resIn() ? MODE.res.matched : rows().length;
+  const optN = (k, key, fn) => resIn() ? ((MODE.res.options[k] || {})[key] || 0) : rows(k).filter(fn).length;
   const changed = (k) => st.f[k].size !== DEF[k].size || [...DEF[k]].some((x) => !st.f[k].has(x));
 
   const uncTxt = (p) => p.E === null ? "not measured" : `±${kmTxt(p.E)}`;
@@ -359,17 +365,17 @@ export async function mount(root) {
   function setDrawer(open) { drawer.hidden = !open; railBtn.setAttribute("aria-expanded", String(open)); if (open) { paintDrawer(); const f = drawer.querySelector("input"); if (f) f.focus(); } }
   function paintDrawer() {
     const fieldset = (k) => {
-      const base = rows(k);
+      const base = MODE.server ? [] : rows(k);
       return h("fieldset", { class: "x-cp-fg", "data-g": k }, h("legend", { text: FG_TITLE[k] }),
         ...FG[k].filter(([key]) => key !== "d4" || MODE.past).map(([key, label, fn]) => {
           const radio = k === "unc";       // one choice at a time: the most the range may span
           const inp = h("input", radio ? { type: "radio", name: "cp-unc", "data-k": key } : { type: "checkbox", "data-k": key }); inp.checked = st.f[k].has(key);
           inp.addEventListener("change", () => { if (radio) st.f[k] = new Set([key]); else if (inp.checked) st.f[k].add(key); else st.f[k].delete(key); update(); });
-          return h("label", { class: "x-cp-frow" }, inp, k === "grp" ? h("span", { class: "x-cp-fico" }, pairIcon(key)) : null, h("span", { class: "x-cp-fname", text: label }), h("span", { class: "x-cp-fct", text: n0(base.filter(fn).length) }));
+          return h("label", { class: "x-cp-frow" }, inp, k === "grp" ? h("span", { class: "x-cp-fico" }, pairIcon(key)) : null, h("span", { class: "x-cp-fname", text: label }), h("span", { class: "x-cp-fct", text: n0(MODE.server ? optN(k, key, fn) : base.filter(fn).length) }));
         }));
     };
     drawer.replaceChildren(
-      h("div", { class: "x-cp-dhead" }, h("b", { text: "Filter" }), h("span", { class: "x-cp-dcount", text: `${n0(rows().length)} of ${n0(PASSES.length)}` }),
+      h("div", { class: "x-cp-dhead" }, h("b", { text: "Filter" }), h("span", { class: "x-cp-dcount", text: `${n0(matchN())} of ${n0(totalN())}` }),
         h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the filter", onclick: () => { setDrawer(false); railBtn.focus(); } }, ICON.close())),
       ...Object.keys(FG).filter((k) => k !== "when" || PASSES.some((p) => p.past) && PASSES.some((p) => !p.past)).map(fieldset),
       h("p", { class: "x-cp-dnote", text: MODE.past ? "Uncertainty: the typical (68%) error in the closest distance. Past passes open on “Any”, so every pass shows." : UNC_DEFAULT === "u5" ? "Uncertainty: the typical (68%) error in the closest distance. It opens at ±5 km; passes not measured show only with “Any”." : "Uncertainty: the typical (68%) error in the closest distance. No pass in this run is measured within ±5 km, so it opens on “Any”." }));
@@ -450,10 +456,10 @@ export async function mount(root) {
       const off = k === "unc" && !changed(k) ? new Set(["uany"]) : new Set(DEF[k]);   // the default range filter's ✕ shows every range
       chips.push(h("span", { class: "x-cp-chip", "data-g": k }, label, h("button", { type: "button", class: "x-cp-chipx", "aria-label": `Remove filter: ${label}`, onclick: () => { st.f[k] = off; update(); } }, ICON.close())));
     }
-    const n = rows().length;
+    const n = matchN();
     band.replaceChildren(
-      h("span", { class: "x-cp-bn" }, h("b", { class: "x-cp-total", text: n0(n) }), ` of ${n0(PASSES.length)} close passes`,
-        MODE.past && MODE.loaded.size < MODE.days.length ? ` (${MODE.loaded.size} of ${MODE.days.length} days loaded)` : ""),
+      h("span", { class: "x-cp-bn" }, h("b", { class: "x-cp-total", text: n0(n) }), ` of ${n0(totalN())} close passes`,
+        MODE.past && !MODE.server && MODE.loaded.size < MODE.days.length ? ` (${MODE.loaded.size} of ${MODE.days.length} days loaded)` : ""),
       chips.length ? h("span", { class: "x-cp-bchips" }, h("span", { class: "x-cp-blab", text: "Filtered by" }), ...chips,
         h("button", { type: "button", class: "x-cp-clear", onclick: () => { for (const k of Object.keys(FG)) st.f[k] = new Set(DEF[k]); update(); } }, "Clear all"))
         : h("span", { class: "x-cp-bhint", text: st.sel ? "Close the card to see every pass again." : MODE.pageGlobe ? "The globe shows the passes listed below. Tap one, or a row." : "Tap a crossing on the globe, or a row below." }));
@@ -476,19 +482,21 @@ export async function mount(root) {
       if (!f) return h("th", { scope: "col", text: label });
       const on = st.sort.k === k;
       return h("th", { scope: "col", class: num ? "x-rx-num" : null, "aria-sort": on ? (st.sort.dir > 0 ? "ascending" : "descending") : "none" },
-        h("button", { type: "button", class: "x-cp-sort", "data-k": k, onclick: () => { st.sort = on ? { k, dir: -st.sort.dir } : { k, dir: 1 }; paintTable(); } }, label));
+        h("button", { type: "button", class: "x-cp-sort", "data-k": k, onclick: () => { st.sort = on ? { k, dir: -st.sort.dir } : { k, dir: 1 }; resort(); } }, label));
     })));
   }
   function paintTable() {
     const R = rows(), out = [];
     st.onPage = new Set();
     for (const [g, title, sub] of GROUPS) {
-      const gr = ordered(R.filter((p) => p.g === g)), on = st.f.grp.has(g), lim = st.n[g] || ROWS0;
-      const ct = !on ? "hidden" : n0(gr.length);
+      // a long range: the app sends each section's first rows in order, with the section's count
+      const gr = MODE.server ? (MODE.grp[g] || []) : ordered(R.filter((p) => p.g === g)), on = st.f.grp.has(g), lim = st.n[g] || ROWS0;
+      const cnt = resIn() ? MODE.res.groups[g].count : gr.length;
+      const ct = !on ? "hidden" : n0(cnt);
       const sec = h("section", { class: "x-cp-tsec" + (on ? "" : " x-cp-off"), "data-g": g, "aria-label": title },
         h("header", { class: "x-cp-tsh" }, pairIcon(g, true), h("div", {}, h("h3", { text: title }), h("p", { text: sub })), h("span", { class: "x-cp-tct", text: ct })));
       if (!on) { sec.append(h("p", { class: "x-cp-none", text: "Hidden by the filter." })); out.push(sec); continue; }
-      if (!gr.length) { sec.append(h("p", { class: "x-cp-none", text: st.q ? `None involving “${st.qRaw}”.` : GROUP_COUNT[g] ? "None with these filters." : MODE.past && MODE.loaded.size < MODE.days.length ? "None in the days loaded so far." : MODE.past ? "None in these days." : "None in this window." })); out.push(sec); continue; }
+      if (!cnt) { sec.append(h("p", { class: "x-cp-none", text: st.q ? `None involving “${st.qRaw}”.` : MODE.server ? (Object.keys(FG).some(changed) ? "None with these filters." : MODE.res ? "None in these days." : "Counting…") : GROUP_COUNT[g] ? "None with these filters." : MODE.past && MODE.loaded.size < MODE.days.length ? "None in the days loaded so far." : MODE.past ? "None in these days." : "None in this window." })); out.push(sec); continue; }
       const body = h("tbody");
       for (const p of gr.slice(0, lim)) {
         const open = () => { select(p); stage.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); };
@@ -501,7 +509,7 @@ export async function mount(root) {
         if (MODE.pageGlobe) st.onPage.add(p.i);
       }
       sec.append(h("div", { class: "tscroll" }, h("table", { class: "x-rx-table x-cp-tbl" }, h("caption", { class: "x-cp-sr", text: `${title}: close passes` }), head(), body)));
-      if (gr.length > lim) sec.append(h("button", { type: "button", class: "x-cp-btn x-cp-tmore", onclick: () => { st.n[g] = lim + ROWS_MORE; paintTable(); } }, `Show ${Math.min(ROWS_MORE, gr.length - lim)} more of ${n0(gr.length - lim)}`));
+      if (cnt > lim) sec.append(h("button", { type: "button", class: "x-cp-btn x-cp-tmore", disabled: !!MODE.busy, onclick: () => { st.n[g] = lim + ROWS_MORE; resort(); } }, `Show ${Math.min(ROWS_MORE, cnt - lim)} more of ${n0(cnt - lim)}`));
       out.push(sec);
     }
     const f = document.activeElement && document.activeElement.classList.contains("x-cp-sort") ? document.activeElement.dataset.k : null;
@@ -524,7 +532,9 @@ export async function mount(root) {
     paintCard(); requestAnimationFrame(() => RP.show(p)); paintTable(); paintBand();
     live.textContent = `${p.A} and ${p.B}: ${kmTxt(p.miss)} apart, ${fdt(p.tca)}`;
   }
-  function update() {
+  function update() { if (MODE.server) requery(); else render(); }
+  function resort() { if (MODE.server) requery(); else paintTable(); }
+  function render() {
     const R = rows();
     if (!MODE.pageGlobe) G.setShown(new Set(R.map((p) => p.i)));
     if (st.sel && !R.includes(st.sel)) select(null);
@@ -559,12 +569,14 @@ export async function mount(root) {
   const qIn = h("input", { type: "search", class: "x-cp-q", placeholder: "Find a satellite, number or operator", "aria-label": "Find a satellite, catalogue number or operator", autocomplete: "off" });
   let qT = 0;
   qIn.addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() => { st.qRaw = qIn.value.trim(); st.q = st.qRaw.toUpperCase(); st.n = {}; update(); }, 200); });
-  const sortB = (k, dir, t) => h("button", { type: "button", "data-sort": k, "aria-pressed": "false", onclick: () => { st.sort = { k, dir }; st.n = {}; paintSort(); paintTable(); } }, t);
+  const sortB = (k, dir, t) => h("button", { type: "button", "data-sort": k, "aria-pressed": "false", onclick: () => { st.sort = { k, dir }; st.n = {}; paintSort(); resort(); } }, t);
   const sortSeg = h("div", { class: "x-cp-seg x-cp-sortseg", role: "group", "aria-label": "Order of the list" }, sortB("t", -1, "Newest first"), sortB("miss", 1, "Closest first"));
   const paintSort = () => sortSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(st.sort.k === b.dataset.sort && (b.dataset.sort !== "t" || st.sort.dir < 0))));
   const tools = h("div", { class: "x-cp-tools", hidden: true }, qIn, sortSeg);
   const more2 = h("div", { class: "x-cp-more2", "aria-live": "polite" });
 
+  const LOCAL_DAYS = 7;   // ranges up to a week load every pass; longer ones ask the app (app/core/close_pass_query.py)
+  const MAX_DAYS = 31;    // the longest range the app counts
   const inRange = (d) => rng.from && d >= rng.from && d <= rng.to;
   const sum = (rs, k) => rs.reduce((s2, r) => s2 + (r[k] || 0), 0);
   function choose(k) {
@@ -596,15 +608,20 @@ export async function mount(root) {
     const tok = ++loadToken;
     rng.sel = sel; rng.from = from; rng.to = to;
     const days = IDX.filter((r) => inRange(r.day)).map((r) => r.day).reverse();   // newest first
-    MODE = { past: true, token: tok, days, rows: days.map((d) => IDXD[d]), loaded: new Set(), dayInfo: {}, cases: {}, busy: false, error: null, pageGlobe: days.length > 3 };
+    // over a week (by the calendar): counted and paged by the app, so a phone never holds a month of passes
+    const server = (Date.parse(to) - Date.parse(from)) / 864e5 + 1 > LOCAL_DAYS;
+    MODE = { past: true, server, token: tok, days, rows: days.map((d) => IDXD[d]), loaded: new Set(), dayInfo: {}, cases: {}, busy: false, error: null,
+      pageGlobe: days.length > 3 || server, res: null, grp: {}, cache: new Map() };
     PASSES = []; st.sort = { k: "t", dir: -1 }; defaults(); qIn.value = ""; st.qRaw = "";
     if (st.sel) select(null);
     G.reset(); paintKey(); paintPresets(); paintSort(); setUrl();
     tools.hidden = false;
     const lab = from === to ? dayLong(from) : `${dayTxt(from)}${from.slice(0, 4) !== to.slice(0, 4) ? " " + from.slice(0, 4) : ""} – ${dayLong(to)}`;
     if (ledeEl) ledeEl.textContent = `Close passes on ${from === to ? dayLong(from) : `the ${days.length} days ${lab}`}, each labelled Predicted or Re-screened. Screening of public element sets, not collision predictions.`;
-    MODE.lab = lab; update();
-    loadMore(Infinity);   // the whole range, so every count on the page (summary, filter, list, globe) covers the same passes
+    MODE.lab = lab;
+    if (server) { render(); requery(); return; }
+    render();
+    loadMore(Infinity);   // a week or less: every pass, so the counts, the list and the globe cover the same passes
   }
   // The range's summary. Every count on the page covers the same passes: the whole range once its days are in (while
   // they load, the line says how many days are in so far), narrowed by the filter and the search when either is on.
@@ -617,10 +634,14 @@ export async function mount(root) {
     const notes = [];
     if (open.length) notes.push(`${open.length === 1 ? dayTxt(open[0]) : `${dayTxt(open[0])}–${dayTxt(open[open.length - 1])}`}: still being re-screened, so the latest passes show their prediction.`);
     if (nopred) notes.push("No predictions were kept before 18 Dec, so earlier days show re-screened passes only.");
-    const all = MODE.loaded.size === MODE.days.length, filtered = !!st.q || Object.keys(FG).some(changed), R = rows();
+    const filtered = !!st.q || Object.keys(FG).some(changed), r = MODE.res;
+    const all = MODE.server ? !!r : MODE.loaded.size === MODE.days.length, R = MODE.server ? [] : rows();
     const cnt = (list) => `${n0(list.filter(isPred).length)} predicted, ${n0(list.filter(isRs).length)} re-screened`;
     let line;
-    if (!all) line = ` · Loading the passes: ${MODE.loaded.size} of ${MODE.days.length} days in, ${n0(sum(rs, "events"))} close passes in all…`;
+    if (MODE.server) line = !r ? (MODE.error ? " · The passes could not be counted just now." : " · Counting the passes…")
+      : filtered ? ` · ${n0(r.matched)} of ${n0(r.total)} close passes match your filter (${n0(r.matched_predicted)} predicted, ${n0(r.matched_rescreened)} re-screened).`
+      : ` · ${n0(r.total)} close passes: ${n0(r.total_predicted)} predicted, ${n0(r.total_rescreened)} re-screened.`;
+    else if (!all) line = ` · Loading the passes: ${MODE.loaded.size} of ${MODE.days.length} days in, ${n0(sum(rs, "events"))} close passes in all…`;
     else if (filtered) line = ` · ${n0(R.length)} of ${n0(PASSES.length)} close passes match your filter (${cnt(R)}).`;
     else line = ` · ${n0(PASSES.length)} close passes: ${cnt(PASSES)}.`;
     rlab.hidden = false;
@@ -659,9 +680,38 @@ export async function mount(root) {
       if (tok === MODE.token) { MODE.busy = false; S0.loading = false; S0.loadedDays = MODE.loaded.size; paintMore(); paintBand(); paintLabel(); }
     }
   }
-  function paintMore() {   // only when a day failed to load: say so, with a way to try again
+  function paintMore() {   // only when passes failed to load: say so, with a way to try again
     more2.replaceChildren(...(MODE.error ? [h("p", { class: "x-cp-merr", text: MODE.error }),
-      h("button", { type: "button", class: "x-cp-btn", "data-act": "retry", disabled: MODE.busy, onclick: () => loadMore(Infinity) }, "Try again")] : []));
+      h("button", { type: "button", class: "x-cp-btn", "data-act": "retry", disabled: MODE.busy, onclick: () => (MODE.server ? requery() : loadMore(Infinity)) }, "Try again")] : []));
+  }
+  // A long range: ask the app for the counts and each section's first rows under the filter, search and order in force.
+  // Rows keep their pass object (by day and event) from one answer to the next, so the globe and the card stay put.
+  let qTok = 0;
+  async function requery() {
+    const tok = ++qTok, mt = MODE.token;
+    const u = new URLSearchParams({ from: rng.from, to: rng.to, grp: [...st.f.grp].join(","), dist: [...st.f.dist].join(","), unc: [...st.f.unc][0] || "uany",
+      q: st.q || "", sort: st.sort.k, dir: String(st.sort.dir < 0 ? -1 : 1), n: GROUPS.map(([g]) => st.n[g] || ROWS0).join(","), thr: String(THR) });
+    MODE.busy = true; S0.loading = true;
+    try {
+      const res = await fetch(`/data/close_passes/history/query.json?${u}`, { credentials: "same-origin" });
+      if (!res.ok) throw new Error(String(res.status));
+      const r = await res.json();
+      if (tok !== qTok || mt !== MODE.token) return;
+      const info = Object.fromEntries(r.days.map((d) => [d.day, d])), list = [];
+      MODE.grp = {};
+      for (const [g] of GROUPS) MODE.grp[g] = r.groups[g].rows.map(({ day, event }) => {
+        const key = `${day}|${event.event_id}`;
+        let p = MODE.cache.get(key);
+        if (!p) { p = fromHistory(event, info[day]); MODE.cache.set(key, p); }
+        list.push(p); return p;
+      });
+      MODE.res = r; MODE.error = null; PASSES = list; S0.passes = r.total;
+      paintKey();
+    } catch (e) {
+      if (tok === qTok && mt === MODE.token) MODE.error = "The passes could not be loaded just now. Try again in a minute.";
+    } finally {
+      if (tok === qTok && mt === MODE.token) { MODE.busy = false; S0.loading = false; render(); paintMore(); }
+    }
   }
 
   // the calendar: one month, Monday first; each day its number of passes; a day still being re-screened dashed
@@ -676,7 +726,9 @@ export async function mount(root) {
     for (let d = 1; d <= n; d++) {
       const id = `${rng.calM}-${pad2(d)}`, r = IDXD[id];
       const lo = rng.pick || rng.from, hi = rng.pick || rng.to, ends = id === lo || id === hi, mid = lo && id > lo && id < hi;
-      cells.push(r ? h("button", { type: "button", "data-day": id, class: (r.status === "open" ? "x-cp-open" : "") + (mid ? " x-cp-inr" : ""), "aria-pressed": String(!!ends),
+      const far = rng.pick && Math.abs(Date.parse(id) - Date.parse(rng.pick)) / 864e5 + 1 > MAX_DAYS;   // a range is at most 31 days
+      cells.push(r && far ? h("button", { type: "button", disabled: true, "aria-label": `${dayLong(id)}: more than ${MAX_DAYS} days from the first day` }, String(d), h("small", { text: n0(r.events) }))
+        : r ? h("button", { type: "button", "data-day": id, class: (r.status === "open" ? "x-cp-open" : "") + (mid ? " x-cp-inr" : ""), "aria-pressed": String(!!ends),
         "aria-label": `${dayLong(id)}: ${n0(r.events)} passes${r.status === "open" ? ", still being re-screened" : ""}`, onclick: () => pickDay(id) }, String(d), h("small", { text: n0(r.events) }))
         : h("button", { type: "button", disabled: true, "aria-label": `${dayLong(id)}: no data` }, String(d), h("small", { text: " " })));
     }
@@ -686,7 +738,7 @@ export async function mount(root) {
         h("b", { text: `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1]} ${y}` }),
         h("button", { type: "button", class: "x-cp-cm", "aria-label": "Month after", disabled: rng.calM >= LAST.slice(0, 7), onclick: () => mon(1) }, "›")),
       h("div", { class: "x-cp-cg" }, ...["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => h("span", { class: "x-cp-cw", text: w })), ...cells),
-      h("p", { class: "x-cp-cn", text: rng.pick ? "Now tap the last day (the same day again for one day)." : "Tap the first day, then the last. Each day shows its number of passes; dashed: still being re-screened." }));
+      h("p", { class: "x-cp-cn", text: rng.pick ? `Now tap the last day, at most ${MAX_DAYS} days in all (the same day again for one day).` : "Tap the first day, then the last. Each day shows its number of passes; dashed: still being re-screened." }));
   }
   function pickDay(id) {
     if (!rng.pick) { rng.pick = id; paintCal(); const b = cal.querySelector(`button[data-day="${id}"]`); if (b) b.focus({ preventScroll: true }); return; }
@@ -713,11 +765,12 @@ export async function mount(root) {
     if (p) { for (const k of Object.keys(FG)) st.f[k] = new Set(FG[k].map((x) => x[0])); update(); select(p); } } }
   // a shared link to a past range (?days=YYYY-MM-DD..YYYY-MM-DD) opens on it
   { const m = (new URL(location.href).searchParams.get("days") || "").match(/^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/);
-    if (m && IDX.length && m[1] <= m[2]) { const a = m[1] < FIRST ? FIRST : m[1], b = m[2] > LAST ? LAST : m[2]; if (a <= b) showRange(a, b, "dates"); } }
+    if (m && IDX.length && m[1] <= m[2]) { const b = m[2] > LAST ? LAST : m[2]; let a = m[1] < FIRST ? FIRST : m[1];
+      if (a < dayAdd(b, -(MAX_DAYS - 1))) a = dayAdd(b, -(MAX_DAYS - 1)); if (a <= b) showRange(a, b, "dates"); } }
   S0.ready = true;
   const byI = (i) => PASSES.find((p) => p.i === i) || null;
   Object.assign(S0, { selectIndex: (i) => select(byI(i)), passInfo: (i) => { const p = byI(i); return p ? { tca: p.tca, vrel: p.vrel } : null; }, rows: () => S0.shown, replay: RP,
-    history: () => ({ past: !!MODE.past, days: MODE.past ? MODE.days.slice() : [], loaded: MODE.past ? [...MODE.loaded] : [], pageGlobe: !!MODE.pageGlobe, onGlobe: G.shown.size,
+    history: () => ({ past: !!MODE.past, server: !!MODE.server, days: MODE.past ? MODE.days.slice() : [], loaded: MODE.past ? [...MODE.loaded] : [], pageGlobe: !!MODE.pageGlobe, onGlobe: G.shown.size,
       listed: PASSES.filter((p) => st.onPage && st.onPage.has(p.i)).map((p) => ({ i: p.i, k: p.k, tag: p.tag, dm: p.dm, day: p.day })) }),
     setFilter: (g, k, on) => { const inp = drawer.hidden ? null : drawer.querySelector(`fieldset[data-g="${g}"] input[data-k="${k}"]`); if (on === undefined) on = !st.f[g].has(k); if (on) st.f[g].add(k); else st.f[g].delete(k); update(); return !!inp; } });
 

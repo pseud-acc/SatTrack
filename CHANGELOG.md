@@ -67,7 +67,9 @@ version is deployed.
   re-screen yet or at all.
 - Past ranges: a summary of the range that follows the Filter and the search ("14 of 36,289 close passes match your
   filter", with Clear filter); a search box for a satellite, catalogue number or operator; Newest first or Closest
-  first. "Last day" is the newest day with re-screens, its date on the button. For ranges longer than three days the globe shows only the passes listed below it. A link with
+  first. "Last day" is the newest day with re-screens, its date on the button.
+- Ranges over a week are counted by the app and listed a page at a time (a month is about 0.15 MB on a phone, not
+  6.6 MB); ranges up to 31 days. For ranges longer than three days the globe shows only the passes listed below it. A link with
   `?days=YYYY-MM-DD..YYYY-MM-DD` opens on that range.
 
 ### Changed

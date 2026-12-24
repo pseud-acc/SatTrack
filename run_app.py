@@ -152,6 +152,8 @@ from app.core.orbit_history import register_history_routes  # noqa: E402
 register_history_routes(server)   # 404 unless SATTRACK_ORBIT_CHANGES=1 (D-106)
 from app.core.close_pass_history import register_close_pass_history_routes  # noqa: E402
 register_close_pass_history_routes(server)   # D-111: day files listed in the close_pass_history_index dataset
+from app.core.close_pass_query import register_close_pass_query_route  # noqa: E402
+register_close_pass_query_route(server)   # long history ranges: counts and one page of passes (app/core/close_pass_query.py)
 
 # Newly published data without a restart (roadmap 4.1, D-069): a cheap check of the pointer before requests, at most
 # once per SATTRACK_DATA_CHECK_SECONDS per worker, in the background

@@ -73,6 +73,7 @@ def show_all_rows(page):
         if not more.count():
             return
         more.first.click()
+        settled(page)
 
 
 def test_the_range_row_opens_on_next_24_hours_and_leaves_that_page_as_it_was(page, base_url):
@@ -110,37 +111,64 @@ def test_last_day_lists_every_pass_with_its_tag_and_amber_when_farther(page, bas
     assert page.errors == []
 
 
-def test_a_long_range_loads_every_day_and_every_count_agrees_with_the_filter(page, base_url):
-    """Owner, 24 Dec 2026: the counts under the range must follow the Filter. The summary, the filter's own count, the
-    band and the list all cover the same passes: the whole range, narrowed by the filter."""
-    open_page(page, base_url)
-    page.click('[data-preset="30"]')
-    h = settled(page)
-    rs = index()
-    assert h["days"] == DAYS[::-1] and sorted(h["loaded"]) == DAYS and h["pageGlobe"] is True
-    total = sum(r["events"] for r in rs)
-    assert page.evaluate("window.sattrackClosePasses.passes") == total
+def _filter_check(page, days, total):
+    """Debris x debris only: the summary, the band and the drawer's count all give the matching passes of `days`, worked
+    out here from the sample's files; Clear filter puts them back."""
     lab = page.locator(".x-cp-rlab")
-    expect(lab).to_contain_text(f"{total} close passes: {sum(r['predicted'] for r in rs)} predicted, {sum(r['rescreened'] for r in rs)} re-screened.")
-    expect(lab).to_contain_text("No predictions were kept before 18 Dec")
-    expect(lab.locator(".x-cp-rclear")).to_have_count(0)
-    # a filter: debris x debris only. Worked out here from the sample's files
-    evs = events(DAYS)
-    want = [(ev, k) for ev, k in evs if ev["group"] == "deb_deb"]
+    want = [(ev, k) for ev, k in events(days) if ev["group"] == "deb_deb"]
     page.evaluate("for (const g of ['sat-sat', 'sat-deb']) window.sattrackClosePasses.setFilter('grp', g, false)")
+    settled(page)
     pred = sum(1 for ev, _ in want if ev["predicted"])
     rsc = sum(1 for ev, k in want if ev["rescreened"] and ev["rescreen_state"] == "rescreened" and ev["rescreened"]["outcome"] != "not_rescreened")
     expect(lab).to_contain_text(f"{len(want)} of {total} close passes match your filter ({pred} predicted, {rsc} re-screened).")
     expect(page.locator(".x-cp-total")).to_have_text(str(len(want)))
     page.locator(".x-cp-railbtn").click()
     expect(page.locator(".x-cp-dcount")).to_have_text(f"{len(want)} of {total}")
+    expect(page.locator('fieldset[data-g="grp"] input[data-k="deb-deb"] ~ .x-cp-fct')).to_have_text(str(len(want)))
     page.locator(".x-cp-railbtn").click()
     show_all_rows(page)
     h = page.evaluate("window.sattrackClosePasses.history()")
     assert h["onGlobe"] == len(h["listed"]) == len(want)            # the globe shows the rows listed, no more
     lab.locator(".x-cp-rclear").click()
+    settled(page)
     expect(lab).to_contain_text(f"{total} close passes: ")
     expect(page.locator(".x-cp-total")).to_have_text(str(total))
+
+
+def test_a_week_loads_every_pass_and_every_count_agrees_with_the_filter(page, base_url):
+    """Owner, 24 Dec 2026: the counts under the range must follow the Filter. Up to a week, every pass is loaded."""
+    open_page(page, base_url)
+    page.click('[data-preset="7"]')
+    h = settled(page)
+    days = [d for d in DAYS if d >= "2026-12-17"]
+    assert h["server"] is False and sorted(h["loaded"]) == days
+    rs = [r for r in index() if r["day"] in days]
+    total = sum(r["events"] for r in rs)
+    expect(page.locator(".x-cp-rlab")).to_contain_text(f"{total} close passes: {sum(r['predicted'] for r in rs)} predicted, {sum(r['rescreened'] for r in rs)} re-screened.")
+    _filter_check(page, days, total)
+    assert page.errors == []
+
+
+def test_a_month_is_counted_by_the_app_and_every_count_agrees_with_the_filter(page, base_url):
+    """Over a week the phone holds no more than the rows listed: the app counts the range (query.json), and the summary,
+    the drawer, the band, the sections and the globe still describe the same passes."""
+    open_page(page, base_url)
+    with page.expect_response(re.compile(r"/data/close_passes/history/query\.json\?")) as q:
+        page.click('[data-preset="30"]')
+    assert q.value.ok
+    h = settled(page)
+    rs = index()
+    total = sum(r["events"] for r in rs)
+    assert h["server"] is True and h["loaded"] == [] and h["pageGlobe"] is True
+    lab = page.locator(".x-cp-rlab")
+    expect(lab).to_contain_text(f"{total} close passes: {sum(r['predicted'] for r in rs)} predicted, {sum(r['rescreened'] for r in rs)} re-screened.")
+    expect(lab).to_contain_text("No predictions were kept before 18 Dec")
+    expect(lab.locator(".x-cp-rclear")).to_have_count(0)
+    assert len(h["listed"]) <= 3 * 8 < total                       # only the first rows of each section are in hand
+    by_group = {g: sum(1 for ev, _ in events(DAYS) if ev["group"] == g) for g in ("sat_sat", "sat_deb", "deb_deb")}
+    for g, n in by_group.items():
+        expect(page.locator(f'.x-cp-tsec[data-g="{g.replace("_", "-")}"] .x-cp-tct')).to_have_text(str(n))
+    _filter_check(page, DAYS, total)
     assert "backfill" not in page.locator("body").inner_text().lower()
     assert page.errors == []
 
