@@ -2,7 +2,8 @@
 -- GCAT: "Sequence numbers in the S catalog are in one-to-one correspondence with the US SATCAT catalog numbers",
 -- so link by 'S' + lpad(NORAD, 5) first, then by a COSPAR ID that identifies one GCAT object (decided 2026-10-25).
 -- Owner country: the Space-Track country code resolved through int__xsrc__geo_owner_country, with two GCAT State rules:
---   CIS  -> the country of the GCAT State when the State is SU or RU; the split rows are countries, not organisations (decided 2026-10-25);
+--   CIS  -> the country of the GCAT State when it resolves, whatever the State (decided 2026-10-25 for SU and RU, widened
+--           2026-12-24: the ISS, CIS with State US, read "Commonwealth Of Independent States"); these rows are countries, not organisations;
 --   TBD  -> the country of the GCAT State when it resolves (decided 2026-11-08).
 -- The State country is resolved by int__xsrc__geo_state_country, so the labels are the ISO names (Russian Federation; USSR for the former country).
 -- Every other owner, organisations included, keeps the Space-Track result.
@@ -140,7 +141,7 @@ with cte_int__spacetrack__satellite_catalogue as (
         , gp.country_code as spacetrack_country_code
         -- owner country rule, then the owner fields that follow it (aliases read by the lines below)
         , case
-            when gp.country_code = 'CIS' and cat.owner_state_code in ('SU', 'RU') and gst.owner_state_code is not null then 'gcat_state'
+            when gp.country_code = 'CIS' and gst.owner_state_code is not null then 'gcat_state'
             when gp.country_code = 'TBD' and gst.owner_state_code is not null then 'gcat_state_tbd'
             when geo.country_code is not null then geo.owner_country_method
             else 'none'
