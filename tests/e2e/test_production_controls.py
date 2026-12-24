@@ -85,7 +85,7 @@ def start_state():
     """The panel as production opens it: active payloads, every orbit class, the whole launch-year range."""
     return {"types": ["PAYLOAD"], "status": ["Active"], "orbit": ALL_ORBITS,
             "name": None, "satcat": None, "owner": [], "vehicle": [], "purpose": [],
-            "constellation": [], "system": [], "primary": False, "stations": False,
+            "constellation": [], "system": [], "primary": False, "stations": False, "operator": [],
             "year": [1958, datetime.now(timezone.utc).year]}
 
 
@@ -110,6 +110,8 @@ def asked_for(df, s):
     if s["system"]:   # every system the object is part of, or only the one it was built for (roadmap 3.14)
         keep &= (df["primary_satellite_system_name"].isin(s["system"]) if s["primary"]
                  else df["satellite_system_names"].map(lambda v: bool(set(v or []) & set(s["system"]))))
+    if s.get("operator"):   # the operator group (D-061; the Fleets operator pages, D-120 as built)
+        keep &= df["operator_group_name"].isin(s["operator"])
     if s["stations"]:   # CelesTrak's space station list (flag_space_station)
         keep &= df["flag_space_station"] == 1
     return int(keep.sum())
@@ -164,7 +166,10 @@ def effects():
     vehicle = most_common("launch_vehicle_brand", active_payloads)
     constellation = most_common("satellite_constellation_name", active_payloads)
     system = hosted_system(active_payloads)
+    operator = most_common("operator_group_name", active_payloads)
     return {
+        "operator-filter-multi-dropdown": (_pick("operator-filter-multi-dropdown", operator),
+                                           lambda s: {**s, "operator": [operator]}),
         # Constellations and satellite systems (roadmap 3.14). The switch narrows a picked system to the objects built
         # for it, so its check picks a system first.
         "constellation-filter-multi-dropdown": (_pick("constellation-filter-multi-dropdown", constellation),
@@ -209,7 +214,7 @@ CHIP_CONTROLS = {"status": "status-filter-checkbox", "orbit": "orbit-filter-chec
                  "constellation": "constellation-filter-multi-dropdown", "system": "system-filter-multi-dropdown",
                  "owner": "owner-filter-multi-dropdown", "launchvehicle": "launchvehicle-filter-multi-dropdown",
                  "purpose": "purpose-filter-multi-dropdown", "year": "launchyear-filter-slider",
-                 "stations": "stations-only-switch"}
+                 "stations": "stations-only-switch", "operator": "operator-filter-multi-dropdown"}
 
 
 def all_effects():
@@ -486,7 +491,8 @@ def test_every_fleets_page_control_has_an_effect_check(page, base_url):
     assert all(callable(getattr(fleet_tests, name, None)) for name in CONTROLS.values())
     for path in ("/fleets", "/fleets#pane-fleet-systems", "/fleets#pane-fleet-operators", "/fleets/starlink",
                  "/fleets/starlink#pane-fleet-over", "/fleets/starlink#pane-fleet-data", "/fleets/sdcm#pane-fleet-data",
-                 "/fleets/operator/spacex", "/fleets/operator/spacex#pane-fleet-data", "/fleets/gps"):
+                 "/fleets/operator/spacex", "/fleets/operator/spacex#pane-fleet-data", "/fleets/gps",
+                 "/fleets/operator", "/fleets/operator/nro", "/fleets/operator/nro#pane-fleet-data"):
         page.goto(base_url + path, wait_until="load")
         page.wait_for_timeout(100)
         for ident in page.evaluate(CONTROLS_JS):

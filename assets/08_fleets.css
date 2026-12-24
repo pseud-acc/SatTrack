@@ -57,6 +57,18 @@
   .x-frame .fl-table .fl-wide { display: none; }
   .x-frame .fl-table th, .x-frame .fl-table td { padding: 8px 4px; }
 }
+/* an operator's yearly table has a sixth column (by operator at launch): tighter on a phone, so it never scrolls */
+@media (max-width: 480px) {
+  .x-frame .fl-table.fl-six th, .x-frame .fl-table.fl-six td { padding: 6px 2px; font-size: var(--st-fs-xs); }
+}
+/* the Satellites tab (static/pages/fleets.js pages it); long names wrap rather than widen the table */
+.x-frame .fl-sats .fl-name { overflow-wrap: anywhere; min-width: 8ch; }
+.x-frame .fl-sats th button { white-space: normal; }
+.x-frame .fl-sats .fl-d { white-space: nowrap; }   /* a launch day never breaks across lines */
+.x-frame .fl-pager { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.x-frame .fl-pager[hidden], .x-frame .fl-pager button[hidden] { display: none; }
+.x-frame .fl-pager button { cursor: pointer; min-height: 36px; background: transparent; }
+.x-frame .fl-pager span { color: var(--muted); font-size: var(--st-fs-sm); }
 /* the hover card (static/pages/fleets.js): Explore's Over time card, fixed to the window so a table's scroll never cuts it */
 .x-frame .fl-tip { position: fixed; z-index: 1050; max-width: calc(100vw - 16px); }
 .x-frame .fl-chart svg:focus-visible, .x-frame .fl-spark:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
