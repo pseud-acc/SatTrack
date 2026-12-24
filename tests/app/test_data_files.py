@@ -80,7 +80,7 @@ def test_identity_304_does_not_decompress(client, monkeypatch):
     import app.core.data_files as data_files
     def no_decompress(_):
         raise AssertionError("decompressed for a 304")
-    monkeypatch.setattr(data_files.gzip, "decompress", no_decompress)
+    monkeypatch.setattr(data_files, "_inflate", no_decompress)
     again = client.get(URL, headers={"Accept-Encoding": "identity", "If-None-Match": first.headers["ETag"]})
     assert again.status_code == 304 and again.headers["ETag"] == first.headers["ETag"]
 
@@ -167,6 +167,68 @@ def test_the_detail_sample_follows_the_contract_and_is_served(client, sample_obj
     assert all(isinstance(r[k], list) for r in d["records"] for k in required if k.endswith(("_names", "_codes")))
     r = client.get("/data/object_detail.json", headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200 and json.loads(gzip.decompress(r.data)) == d
+
+
+def test_the_full_history_sample_follows_the_contract_and_is_served(client):
+    """satellite_lifecycle, "Full history" (D-086 decision 4): the committed sample is a cut of a real export, every
+    record valid under the contract with its fields in the contract's order, and the app serves it in all three
+    encodings like any dataset, the uncompressed one streamed from the gzip copy."""
+    import jsonschema
+    gz_body = (APP_DATA_DIR / "satellite_lifecycle.json.gz").read_bytes()
+    d = json.loads(gzip.decompress(gz_body))
+    schema = json.loads((REPO_ROOT / "app" / "contracts" / "satellite_lifecycle.schema.json").read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(d)
+    assert d["dataset"] == "satellite_lifecycle" and d["key"] == "jcat" and d["count"] == len(d["records"]) > 0
+    assert all(list(r) == schema["$defs"]["record"]["required"] for r in d["records"])
+    assert {r["orbit_end_kind"] for r in d["records"]} == {"in_orbit", "lost", "came_down_to_earth", "other_end"}
+    br = client.get("/data/satellite_lifecycle.json", headers={"Accept-Encoding": "br"})
+    assert br.status_code == 200 and br.data == (APP_DATA_DIR / "satellite_lifecycle.json.br").read_bytes()
+    gz = client.get("/data/satellite_lifecycle.json", headers={"Accept-Encoding": "gzip"})
+    assert gz.status_code == 200 and gz.data == gz_body
+    plain = client.get("/data/satellite_lifecycle.json", headers={"Accept-Encoding": "identity"})
+    assert plain.status_code == 200 and plain.is_streamed and "Content-Encoding" not in plain.headers
+    assert json.loads(plain.data) == d
+
+
+def test_the_full_history_csv_zip_is_served_as_an_attachment(client):
+    """satellite_lifecycle.csv.zip (the owner, 23 Dec 2026): the same records as the JSON sample, as a CSV with one
+    definition per column, sent exactly as published, as a download, with an ETag for revalidation."""
+    import csv as csv_module
+    import io
+    import zipfile
+    body = (APP_DATA_DIR / "satellite_lifecycle.csv.zip").read_bytes()
+    r = client.get("/data/satellite_lifecycle.csv.zip")
+    assert r.status_code == 200 and r.data == body and r.headers["Content-Type"] == "application/zip"
+    assert r.headers["Content-Disposition"] == 'attachment; filename="satellite_lifecycle.csv.zip"'
+    again = client.get("/data/satellite_lifecycle.csv.zip", headers={"If-None-Match": r.headers["ETag"]})
+    assert again.status_code == 304
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "satellite_lifecycle.json.gz").read_bytes()))
+    with zipfile.ZipFile(io.BytesIO(r.data)) as zf:
+        rows = list(csv_module.reader(io.StringIO(zf.read("satellite_lifecycle.csv").decode("utf-8"))))
+        definitions = list(csv_module.DictReader(io.StringIO(zf.read("satellite_lifecycle_definitions.csv").decode())))
+    assert rows[0] == list(doc["records"][0]) and [r[0] for r in rows[1:]] == [r["jcat"] for r in doc["records"]]
+    assert [d["column"] for d in definitions] == rows[0]
+    assert client.get("/data/objects.csv.zip").status_code == 404          # only datasets the pipeline zips
+
+
+def test_the_fleet_yearly_sample_follows_the_contract_and_is_served(client):
+    import jsonschema
+    d = json.loads(gzip.decompress((APP_DATA_DIR / "fleet_yearly.json.gz").read_bytes()))
+    schema = json.loads((REPO_ROOT / "app" / "contracts" / "fleet_yearly.schema.json").read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(d)
+    assert {r["fleet_kind"] for r in d["records"]} == {"constellation", "satellite_system", "current_operator",
+                                                      "launch_operator"}
+    r = client.get("/data/fleet_yearly.json", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and json.loads(gzip.decompress(r.data)) == d
+
+
+def test_uncompressed_is_sent_in_chunks_not_decompressed_whole(monkeypatch):
+    """The uncompressed copy of a large dataset is decompressed as it is sent, a chunk at a time."""
+    from app.core import data_files
+    body = json.dumps({"records": list(range(200_000))}).encode()
+    monkeypatch.setattr(data_files, "INFLATE_CHUNK", 1000)
+    pieces = list(data_files._inflate(gzip.compress(body, mtime=0)))
+    assert b"".join(pieces) == body and len(pieces) > 10 and max(map(len, pieces)) < len(body) / 10
 
 
 @pytest.mark.parametrize("header, available, expected", [

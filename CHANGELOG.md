@@ -55,6 +55,37 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.26.1] - 2026-12-24
+
+Owner country credits now name both of their sources, and a fleet page's source bubble stays open when you
+hover back onto it.
+
+### Fixed
+- Explore's Countries page, the Satellite systems page, the fleet pages and the questions and answers said each
+  object's owner comes from GCAT. It comes from Space-Track (USSPACECOM), except where Space-Track lists Soviet and
+  Russian objects together (as CIS) or the owner as to be decided (TBD): for those the owner is GCAT's, which keeps
+  the USSR apart from Russia. The pages now say so.
+- On the fleet pages, moving the pointer off a source's ⓘ and straight back onto it opened its bubble and then
+  closed it a moment later. It now stays open.
+
+## [2.26.0] - 2026-12-24
+
+A new public data file: "Full history", everything catalogued since 1957.
+
+### Added
+
+- `/data/satellite_lifecycle.json`: one record for every object in the satellite catalogue since Sputnik 1 in 1957,
+  about 72,000 of them, including the roughly 36,000 that have come down. Each record gives when the object was
+  launched, when it stopped working and transmitting, when and how its time in orbit ended (still in orbit, lost,
+  came down to Earth, or another end such as hitting the Moon), its owner at launch and its owner now, its mass, its
+  programme and its orbit. The data is GCAT's (J. McDowell, planet4589.org), CC BY 4.0, with constellation and system
+  names from CelesTrak. It is a download (1.8 MB compressed); the pages that use it come later.
+- The same Full history as a spreadsheet: `/data/satellite_lifecycle.csv.zip` (2.3 MB), a CSV with one row per object
+  and a second file that explains every column and where it comes from.
+- `/data/fleet_yearly.json`: a small summary for the coming fleet pages. For each constellation, satellite system and
+  operator, year by year since 1957: satellites launched, satellites that came down, and those in orbit and working at
+  the end of the year. Operators are counted both by who owns each satellite now and by who owned it at launch.
+
 ## [2.25.0] - 2026-12-24
 
 A new Fleets section, for anyone who needs a constellation's or a satellite system's figures with their source.
@@ -947,6 +978,8 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-24: Pipeline: one-off `scripts/data_copies_backfill.py stage` for D-122's "before v1" backfill (q6 A): the owner, with the admin profile, copies each UTC day's first-run dataset files from the 30-day `app/` versions to `warehouse/data_copies_backfill/v0/` with a manifest, before they expire (#250)
+- 2026-12-24: CI: the pipeline checks now run `build_docs_registry.py --check`, so a hand edit to the generated column docs, or a yml column with no sourced definition, fails the pull request instead of slipping through (as in #216 and #241)
 
 - 2026-12-24: Decision record D-122 (Accepted: owner's picks; CelesTrak's usage policy read the same day, no restriction on republishing, so its names go into v1 with its credit): dated data copies and the open JSON API under `/data/v1` (S3 copies written create-only by the publish step before the pointer, per-run copies 7 days, a day copy kept for good, a "cite as" line in every file, app-served with CloudFront as the agreed path), with storage, bandwidth and publish-time measurements and the owner's seven answers as its decisions log, including a one-off backfill of the 30-day versions as "before v1" day copies (#246)
 - 2026-12-23: Roadmap brought up to date: status at 23 Dec 2026 (2.21.0 to 2.25.0 live, what is in progress, what is designed); D-086 shown as accepted; 7.3, 7.20 and 7.6 (screen and history) marked built; 7.13 and the fleet part of 7.16 covered by the Fleets section; 3.19 done and superseded by the minimalist redesign (new 3.22); 3.21 front page recorded; new 7.24 Data section (designed) and ideas 7.25 to 7.27 (fragmentation events, space news summary, ham radio pass helper) (#243)
