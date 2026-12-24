@@ -27,7 +27,7 @@
 
 /* "Get this satellite's data" (Data section round 5, B): the button beside "Show it on the globe" opens the box under
    the row. With no script the button is a link to the box, shown while it is the address's target */
-.x-frame .x-getbox { margin: 8px 0 14px; max-width: 520px; }
+.x-frame .x-panel.x-getbox { position: static; margin-top: 12px; }   /* the same width, corners and padding as the cards below */
 .x-frame .x-getbox:not(:target):not(.is-open) { display: none; }
 .x-frame .x-getbox .dt-g:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .x-frame #sat-getdata-open::after { content: "▾"; font-weight: 400; color: var(--muted); }

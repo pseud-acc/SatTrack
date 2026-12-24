@@ -559,7 +559,7 @@ def test_get_this_satellites_data_opens_its_addresses_in_place(client, objects):
     link (one field, one copy button), Cite (one button) and Use in code. Each address answers."""
     sid = int(objects.index[0])
     text = client.get(f"/satellite/{sid}").get_data(as_text=True)
-    box = re.search(r'<div class="x-getbox dt-get" id="sat-getdata".*?(?=<section class="x-panel" id="sat-headline")', text,
+    box = re.search(r'<div class="x-panel x-getbox dt-get" id="sat-getdata".*?(?=<section class="x-panel" id="sat-headline")', text,
                     flags=re.S).group(0)
     row = re.search(r'<div class="x-sat-actions">.*?</div>', text, flags=re.S).group(0)
     # one row of buttons of one kind under the title: the globe filled, the others outline; the box opens under it

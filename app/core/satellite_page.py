@@ -404,7 +404,7 @@ def data_box(sid, cite):
         day = (f'<p class="dt-gsmall"><a id="sat-data-day" href="{html.escape(f"{data_api.API_PATH}/objects/{sid}/daily/{d}.json")}">'
                f'The {html.escape(d)} copy</a>, which never changes</p>')
     alt = f' data-csv="{html.escape(csv_url[len(SITE):])}" data-json="{html.escape(json_url[len(SITE):])}"'
-    return ('<div class="x-getbox dt-get" id="sat-getdata" role="region" aria-label="Get this satellite\'s data">'
+    return ('<div class="x-panel x-getbox dt-get" id="sat-getdata" role="region" aria-label="Get this satellite\'s data">'
             '<section class="dt-g" aria-labelledby="sat-g-dl"><h3 id="sat-g-dl">Download</h3>'
             f'<div class="dt-grow">{format_switch("sat", True)}'
             f'<a class="dt-btn dt-main" id="sat-data-dl" href="{html.escape(csv_url[len(SITE):])}"{alt} download>Download</a></div></section>'
