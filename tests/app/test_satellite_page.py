@@ -498,4 +498,6 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
         assert path == "/" or path.startswith("/fleets") or page_for(path) != "home", url   # /fleets: server pages (D-120)
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.mimetype == "text/plain"
-    assert robots.get_data(as_text=True).splitlines() == ["User-agent: *", "Allow: /", f"Sitemap: {SITE}/sitemap.xml"]
+    assert robots.get_data(as_text=True).splitlines() == [
+        "User-agent: *", "Allow: /", "Disallow: /data/v1/*/runs/", "Disallow: /data/v1/*/daily/",
+        "Disallow: /data/v1/*/monthly/", f"Sitemap: {SITE}/sitemap.xml"]

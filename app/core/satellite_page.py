@@ -438,7 +438,9 @@ def sitemap_xml(store, site_paths, more_paths=()):
             + "".join(f"<url><loc>{html.escape(u)}</loc></url>\n" for u in urls) + "</urlset>\n")
 
 
-ROBOTS = f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n"
+# Crawlers are kept off the years of dated data copies (D-122 section 9); the latest files and indexes stay open
+ROBOTS = ("User-agent: *\nAllow: /\nDisallow: /data/v1/*/runs/\nDisallow: /data/v1/*/daily/\n"
+          f"Disallow: /data/v1/*/monthly/\nSitemap: {SITE}/sitemap.xml\n")
 
 
 def register_satellite_routes(app):
