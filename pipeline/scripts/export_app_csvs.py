@@ -16,7 +16,8 @@ checked, and the file is written pre-compressed twice: <dataset>.json.br (Brotli
 Only when every file passes are the temp files renamed over the published ones (os.replace), followed by
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
-A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary and history_yearly) never stops the files the tracker needs: when its
+A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary, history_yearly,
+fleet_yearly and satellite_lifecycle) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
@@ -27,7 +28,9 @@ and SHA-256.
 
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
-reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz}, zones.json.{br,gz}, places.json.{br,gz},
+reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz},
+fleet_yearly.json.{br,gz}, satellite_lifecycle.json.{br,gz} and satellite_lifecycle.csv.zip (the same records as a CSV
+with their definitions), zones.json.{br,gz}, places.json.{br,gz},
 wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), close_pass_history_index.json.{br,gz} (D-111: one record per close-pass history day, from
 screen.close_pass_history_day; optional until the first day exists, then published by every run, as the app refuses
@@ -45,12 +48,15 @@ Run with the pipeline venv's Python:
 from __future__ import annotations
 
 import argparse
+import csv
 import gzip
 import hashlib
+import io
 import json
 import os
 import re
 import sys
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -87,7 +93,10 @@ GCAT_ATTRIBUTION = ["Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY
 #   min_records: a sanity floor like MIN_SATELLITE_ROWS;
 #   attribution, caution: the header's citation and caution (default: ATTRIBUTION and CAUTION);
 #   run: whose run id the header carries, "tracking" (default) or "details" (the enrichment unit's);
-#   optional: a feature dataset that is left out, not fatal, when its marts are missing or its checks fail.
+#   optional: a feature dataset that is left out, not fatal, when its marts are missing or its checks fail;
+#   rows_of: a mart the dataset has one record per row of: the record count must equal its row count;
+#   brotli_quality: Brotli's quality for this dataset (default 11, the smallest file; a large file may take a faster one);
+#   csv_zip: also publish <name>.csv.zip: the same records as a CSV, with their definitions (build_csv_zip).
 # Re-entry forecasts (D-064, D-076): Space-Track's TIP messages. Its own caution about the location fields, verbatim
 # (https://www.space-track.org/documentation).
 TIP_ATTRIBUTION = ["Re-entry forecasts: USSPACECOM via Space-Track.org (TIP messages)"]
@@ -153,12 +162,32 @@ DATASETS = {
     "history_yearly": {"schema": 1, "key": ["measure", "breakdown", "group_name", "object_kind", "year"],
                        "min_records": 200, "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details",
                        "optional": True},
+    # Full history, "everything catalogued since 1957" (D-086 decision 4): one record per object of GCAT's standard
+    # catalogue, every column of the lifecycle mart but its audit fields, keyed by jcat, one record per mart row (checked
+    # against the mart's row count). From the enrichment unit; optional. About 72,000 records (71,886 on GCAT's 27 Nov
+    # 2026 files): fewer than 50,000 means a break. Large (about 139 MB of JSON): the app serves the file and never parses
+    # it (app/core/data_reload.py, SERVED_ONLY). Brotli quality 9 (the owner, 23 Dec 2026): 1.81 MB in about 4 s, where
+    # 11 gives 1.64 MB in about 67 s. Also published as a zipped CSV with its definitions (the owner, 23 Dec 2026).
+    "satellite_lifecycle": {"schema": 1, "key": "jcat", "min_records": 50_000, "attribution": HISTORY_ATTRIBUTION,
+                            "caution": None, "run": "details", "optional": True,
+                            "rows_of": "fct__satellite_lifecycle", "brotli_quality": 9, "csv_zip": True},
+    # Yearly payload counts per fleet (D-086, the Fleets pages; the owner, 23 Dec 2026): CelesTrak constellations,
+    # satellite systems and every operator group, by GCAT's current owner and by its owner at launch side by side, so no
+    # page parses the Full history file. From the lifecycle mart (enrichment unit); optional. About 33,000 records
+    # (94 kB Brotli) on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break.
+    "fleet_yearly": {"schema": 1, "key": ["fleet_kind", "fleet_name", "year"], "min_records": 1_000,
+                     "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
     # Upcoming launches (D-118): one record per launch in Launch Library 2's upcoming list that has not happened, keyed by
     # LL2's id, built by the enrichment unit. Optional, no floor: a missing mart or a failed check leaves only this
     # dataset out, and the app then shows no launches.
     "launches_upcoming": {"schema": 1, "key": "ll2_launch_id", "min_records": 0, "attribution": LAUNCHES_ATTRIBUTION,
                           "caution": None, "run": "details", "optional": True},
 }
+
+# The zipped CSV of a dataset (csv_zip): its definitions come from the dbt docs blocks its analysis's YAML names
+DOCS_DIR = ROOT / "transform" / "docs"
+_DOC_REF = re.compile(r"-\s+name:\s+([a-z_0-9]+)\s*\n\s+description:\s*'\{\{\s*doc\(\s*\"([a-z_0-9]+)\"\s*\)\s*\}\}'")
+_DOC_BLOCK = re.compile(r"\{%\s*docs\s+([a-z_0-9]+)\s*%\}(.*?)\{%\s*enddocs\s*%\}", re.S)
 
 
 # The close-pass screen (D-097): stored in the warehouse by scripts/screen_close_passes.py --stage (run_pipeline.py
@@ -378,15 +407,92 @@ def build_history_index(con, generated_at: str, run_id: str | None) -> tuple[byt
     return check_envelope(HISTORY_INDEX, envelope, "day", 0), len(records)
 
 
-def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: str) -> tuple[bytes, int]:
-    """Run a dataset analysis and return (the envelope as UTF-8 JSON, record count) after checking it against the
-    contract: every record valid under app/contracts/<name>.schema.json, the key (one field, or several taken
-    together) unique and sorted, the count above the dataset's floor. Raises ExportError with the first few
-    problems."""
+def query_records(con, sql: str, name: str) -> list[dict]:
+    """A dataset analysis's rows as records, after checking (rows_of) one record per row of its mart."""
     spec = DATASETS[name]
     cur = con.execute(sql)
     cols = [d[0] for d in cur.description]
     records = [dict(zip(cols, row)) for row in cur.fetchall()]
+    if spec.get("rows_of"):
+        mart = resolve_refs(con, "{{ ref('" + spec["rows_of"] + "') }}")
+        (mart_rows,) = con.execute(f"select count(*) from {mart}").fetchone()
+        if mart_rows != len(records):
+            raise ExportError(f"{name}: {len(records)} records but {spec['rows_of']} has {mart_rows} rows")
+    return records
+
+
+def column_definitions(name: str) -> list[tuple[str, str, str]]:
+    """(column, definition, source) for each column of analysis app__<name>, in the YAML's order, from the dbt docs
+    block its description names (transform/docs). Raises ExportError when a column has none."""
+    yml = ANALYSES_YML.read_text(encoding="utf-8").replace("\r\n", "\n")
+    start = yml.index(f"- name: {PREFIX}{name}\n")
+    nxt = re.search(r"\n  - name: ", yml[start + 1:])
+    entry = yml[start:start + 1 + nxt.start()] if nxt else yml[start:]
+    blocks = {}
+    for f in sorted(DOCS_DIR.rglob("*.md")):
+        for block, text in _DOC_BLOCK.findall(f.read_text(encoding="utf-8").replace("\r\n", "\n")):
+            blocks[block] = text.strip()
+    out = []
+    for column, block in _DOC_REF.findall(entry):
+        if block not in blocks:
+            raise ExportError(f"{name}: no docs block {block} for column {column}")
+        text = blocks[block]
+        definition, _, source = text.rpartition("\n\nSource:")
+        out.append((column, " ".join((definition or text).split()), source.strip() if definition else ""))
+    return out
+
+
+def _csv_value(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        return "; ".join(str(v) for v in value)
+    return str(value)
+
+
+def build_csv_zip(name: str, records: list[dict], envelope_head: dict) -> bytes:
+    """<name>.csv.zip: <name>.csv (the dataset's records, the same fields in the same order; a list joined with '; ',
+    null as an empty cell), <name>_definitions.csv (column, definition, source, from the dbt docs blocks) and README.txt
+    (the dataset, its count, run and citation). Deterministic for the same records and generated_at."""
+    columns = list(records[0]) if records else []
+    definitions = column_definitions(name)
+    if [c for c, _, _ in definitions] != columns:
+        raise ExportError(f"{name}: the definitions' columns do not match the records' fields")
+    data = io.StringIO(newline="")
+    writer = csv.writer(data, lineterminator="\n")
+    writer.writerow(columns)
+    for r in records:
+        writer.writerow([_csv_value(r[c]) for c in columns])
+    defs = io.StringIO(newline="")
+    writer = csv.writer(defs, lineterminator="\n")
+    writer.writerow(["column", "definition", "source"])
+    writer.writerows(definitions)
+    readme = "\n".join([
+        f"{name}.csv: {envelope_head['count']} records, one per object, keyed by {envelope_head['key']}.",
+        f"Generated {envelope_head['generated_at']} by pipeline run {envelope_head['run_id']} (SatTrack, sattrackapp.com).",
+        f"Column definitions: {name}_definitions.csv. The same records as JSON: /data/{name}.json.",
+        "", "Sources:", *envelope_head["attribution"], ""])
+    when = datetime.fromisoformat(envelope_head["generated_at"]).timetuple()[:6]
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as zf:
+        for member, text in ((f"{name}.csv", data.getvalue()), (f"{name}_definitions.csv", defs.getvalue()),
+                             ("README.txt", readme)):
+            info = zipfile.ZipInfo(member, date_time=when)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            zf.writestr(info, text.encode("utf-8"), compresslevel=9)
+    return out.getvalue()
+
+
+def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: str,
+                  records: list[dict] | None = None) -> tuple[bytes, int]:
+    """Run a dataset analysis (or take its records, already queried by query_records) and return (the envelope as
+    UTF-8 JSON, record count) after checking it against the contract: every record valid under
+    app/contracts/<name>.schema.json, the key (one field, or several taken together) unique and sorted, the count above
+    the dataset's floor, and (rows_of) one record per row of its mart. Raises ExportError with the first few
+    problems."""
+    spec = DATASETS[name]
+    if records is None:
+        records = query_records(con, sql, name)
     envelope = {
         "dataset": name,
         "schema": spec["schema"],
@@ -445,9 +551,16 @@ def export(out_dir: Path, db: Path) -> Path:
                 spec = DATASETS.get(output, {})
                 try:
                     sql = resolve_refs(con, raw)
+                    zipped = None
                     if output in DATASETS:
                         run_id = det[1] if spec.get("run") == "details" else pos[1]
-                        body, rows = build_dataset(con, sql, output, run_id, generated_at)
+                        records = query_records(con, sql, output)
+                        body, rows = build_dataset(con, sql, output, run_id, generated_at, records=records)
+                        if spec.get("csv_zip"):
+                            zipped = build_csv_zip(output, records, {
+                                "count": rows, "key": spec["key"], "generated_at": generated_at, "run_id": run_id,
+                                "attribution": spec.get("attribution", ATTRIBUTION)})
+                        del records
                 except ExportError as exc:
                     if not spec.get("optional"):
                         raise
@@ -457,8 +570,11 @@ def export(out_dir: Path, db: Path) -> Path:
                     print(f"app export: {output} left out ({reason}): {exc}", file=sys.stderr)
                     continue
                 if output in DATASETS:
-                    encoded = {f"{output}.json.br": brotli.compress(body, quality=11, lgwin=24),
+                    encoded = {f"{output}.json.br": brotli.compress(body, quality=spec.get("brotli_quality", 11),
+                                                                    lgwin=24),
                                f"{output}.json.gz": gzip.compress(body, compresslevel=9, mtime=0)}
+                    if zipped is not None:
+                        encoded[f"{output}.csv.zip"] = zipped
                     for file_name, data in encoded.items():
                         tmp = out_dir / f".{file_name}.tmp"
                         temps[file_name] = tmp
