@@ -75,6 +75,9 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/venv-bouncer/bin/python" -m pytest bouncer/tests -q -ra -p no:cacheprovider
 
+      - name: Column docs match their sources (build_docs_registry.py --check)
+        run: python pipeline/scripts/build_docs_registry.py --check
+
       - name: dbt parse (empty database)
         working-directory: pipeline/transform
         env:
