@@ -241,3 +241,8 @@ th[aria-sort="descending"] .x-cp-sort::after { content: "\2193"; opacity: 1; }
 .x-cp-pop { display: block; color: var(--muted); font-size: var(--st-fs-xs); }
 .x-cp-pop[hidden] { display: none; }
 .x-cp-pop.x-cp-pop-on { margin: 4px 0 8px; padding: 8px 10px; border: 1px solid var(--control); border-radius: 8px; background: var(--bar); font-size: 13px; overflow-wrap: anywhere; }
+/* a past pass's time and its tag: the tag drops under the time when the column has no room for both (never off screen) */
+.x-frame table.x-cp-tbl .x-cp-c-when.x-cp-c-tagged { white-space: normal; }
+.x-cp-c-tagged .x-cp-t { white-space: nowrap; }
+.x-cp-c-tagged .x-cp-tag { margin-left: 0; margin-right: 0; }
+.x-cp-c-tagged .x-cp-t + .x-cp-tag { margin-left: 8px; }

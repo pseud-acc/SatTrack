@@ -499,7 +499,7 @@ export async function mount(root) {
             h("i", { class: "x-cp-dot", style: `background:${COL[p.ca]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.cb]}` }), h("b", { text: p.B }))),
           h("td", { class: "x-rx-num x-cp-c-miss" + (p.far ? " x-cp-far" : ""), "data-l": "Closest distance", text: p.hist ? distTxt(p) : kmTxt(p.miss) }),
           h("td", { class: "x-rx-num x-cp-c-unc", "data-l": "Uncertainty", text: p.k === "gone" ? "–" : uncTxt(p) }),
-          h("td", { class: "x-cp-c-when", "data-l": "Time (UTC)" }, fdt(p.tca), p.past ? h("em", { text: "past" }) : null, p.hist ? h("span", { class: "x-cp-tag", text: p.tag }) : null)));
+          h("td", { class: "x-cp-c-when" + (p.hist ? " x-cp-c-tagged" : ""), "data-l": "Time (UTC)" }, p.hist ? h("span", { class: "x-cp-t", text: fdt(p.tca) }) : fdt(p.tca), p.past ? h("em", { text: "past" }) : null, p.hist ? h("span", { class: "x-cp-tag", text: p.tag }) : null)));
         if (MODE.pageGlobe) st.onPage.add(p.i);
       }
       sec.append(h("div", { class: "tscroll" }, h("table", { class: "x-rx-table x-cp-tbl" }, h("caption", { class: "x-cp-sr", text: `${title}: close passes` }), head(), body)));
