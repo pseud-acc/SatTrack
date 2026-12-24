@@ -124,7 +124,7 @@ def page(view: str, agg: dict, crumb: str, title: str, finding: str, data_href: 
          section: tuple[str, str] = ("Explore", "/explore")) -> str:
     """One Explore view page: head, tab row, then the Now pane (and the Over time pane once one is registered).
     finding and sub are HTML (callers escape names); data_href is already escaped (explore_render.flt). section: the
-    crumbs' first item, its name and address; Explore, or Events for Re-entries in numbers at /events/reentries (D-115)."""
+    crumbs' first item, its name and address; Explore (Re-entries in numbers too, under History since D-123), or Events."""
     over = OVER_TIME.get(view)
     over_html = over(agg) if over else ""
     head = (f'<div class="crumbs"><a href="{section[1]}">{section[0]}</a> <span>/</span> {crumb}</div>'

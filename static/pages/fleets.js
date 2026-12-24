@@ -1,7 +1,6 @@
 // SatTrack: the Fleets section, /fleets and /fleets/<slug> (D-120; app/core/fleet_pages.py).
 // The pages are plain HTML from the server and read in full without this file: every pane is shown, the tab links
 // jump to them, and the yearly figures are a table. This file adds:
-// - the top bar's menu button on phones (as static/pages/satellite.js does);
 // - tabs: the tab links show one pane at a time (the address's #pane-... picks one, so a tab can be linked to);
 // - the league table's column headings become sort buttons;
 // - the Over time chart, drawn at the width it has, so its text keeps its size on a phone;
@@ -13,14 +12,6 @@
   var state = window.sattrackPage = { copied: null, sorted: null, drawn: 0 };
   var charts = Array.prototype.slice.call(document.querySelectorAll(".fl-chart[data-series]"));
   var widths = new WeakMap();   // the width each chart was last drawn at
-
-  var toggler = document.getElementById("navbar-toggler"), menu = document.getElementById("navbar-collapse");
-  if (toggler && menu) {
-    toggler.addEventListener("click", function () {
-      var open = menu.classList.toggle("show");
-      toggler.setAttribute("aria-expanded", String(open));
-    });
-  }
 
   // ---- copy ---------------------------------------------------------------------------------------------------
   function fallback(text) {

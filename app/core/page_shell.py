@@ -7,10 +7,10 @@ page" fired with the Fleets section, so the head, the top bar and the cached HTM
 - The head carries the same analytics snippet as the Dash pages, byte for byte (so the Content-Security-Policy hash
   covers it), the app's own stylesheets (assets/*.css, each with a content version) and one page script from
   static/pages/.
-- The top bar is the Dash bar's twin (owner, 23 Dec 2026: the menus must not change between pages): the same sections,
-  menus, entries and ids, drawn from the one definition both use (app/layouts/layout_navbar.py bar_model), the same
-  search box (assets/13_topsearch.js, which needs no Dash) and the same "Data updated" time. Each menu is a <details>
-  (opens with no script; static/pages/bar.js closes the others, and closes on Escape or a click outside).
+- The top bar is the Dash bar's twin (owner, 23 Dec 2026: the bar must not change between pages): the same five labels
+  and ids, drawn from the one definition both use (app/layouts/layout_navbar.py, D-121: no menus), the same search box
+  (assets/13_topsearch.js, which needs no Dash) and the same "Data updated" time. The footer is the Dash pages' too
+  (app/layouts/components/footer.py).
 - html_response(): a page's bytes with a strong ETag and "Cache-Control: no-cache", answering 304 when the browser
   already holds the same bytes.
 """
@@ -27,10 +27,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PAGES = REPO_ROOT / "static" / "pages"     # one script per kind of page, served at /static/pages/<name>
 TRACKER = "/sat_visualisation"
 
-# The scripts every server-written page loads besides its own: the bar's menus and the top search box (the Dash pages
-# load the same search script from assets/)
-BAR_SCRIPTS = (("/static/pages/bar.js", PAGES / "bar.js"),
-               ("/assets/13_topsearch.js", REPO_ROOT / "assets" / "13_topsearch.js"))
+# The script every server-written page loads besides its own: the top search box (the Dash pages load the same file
+# from assets/)
+BAR_SCRIPTS = (("/assets/13_topsearch.js", REPO_ROOT / "assets" / "13_topsearch.js"),)
 
 
 def _versioned(url, path):
@@ -68,23 +67,17 @@ class Shell:
         return self._scripts[name]
 
     def topbar(self, current=None):
-        """The bar, drawn per page from the data in use (its menus follow a data reload, D-069). current: the id of
-        the section the page belongs to (e.g. "nav-fleets"), marked as the Dash bar marks its own."""
-        from app.layouts.layout_navbar import bar_html, data_freshness
-        fresh = data_freshness()
-        return ('<nav class="st-topbar navbar navbar-expand-md navbar-dark bg-primary sticky-top">'
-                '<div class="st-topbar-inner container-fluid">'
-                '<a href="/" class="st-brand navbar-brand nav-link" id="nav-home"><span class="st-mark" aria-hidden="true">'
-                '</span>SatTrack</a>'
-                '<div id="top-search" class="st-topsearch" data-src="/data/search.json"></div>'
-                '<button type="button" class="st-toggler navbar-toggler collapsed" id="navbar-toggler" '
-                'aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">'
-                '<span class="navbar-toggler-icon"></span></button>'
-                '<div class="navbar-collapse collapse" id="navbar-collapse"><div class="st-nav navbar-nav">'
-                + bar_html(current) + "</div></div>"
-                + (f'<span class="st-fresh d-none d-md-inline-flex" id="nav-freshness"><span class="st-dot" '
-                   f'aria-hidden="true"></span>{html.escape(fresh)}</span>' if fresh else "")
-                + "</div></nav>")
+        """The bar, drawn per page from the data in use (the search's fleets and the update time follow a data
+        reload, D-069). current: the id of the label the page belongs to (e.g. "nav-fleets"), marked as the Dash bar
+        marks its own."""
+        from app.layouts.layout_navbar import topbar_html
+        return topbar_html(current)
+
+    @staticmethod
+    def footer():
+        """The footer every page has: the site's links (moved out of the bar, D-121) and the version line."""
+        from app.layouts.components.footer import footer_html
+        return footer_html()
 
     def document(self, title, body, description=None, canonical=None, index=True, script=None, current=None):
         esc = html.escape
@@ -103,7 +96,7 @@ class Shell:
                 f'{self.analytics}<meta charset="UTF-8">'
                 '<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">'
                 f'{"".join(meta)}<link rel="icon" type="image/x-icon" href="/_favicon.ico">{self.css}</head>'
-                f'<body>{self.topbar(current)}{body}{self.bar_scripts}{self.script_tag(script or self.default_script)}</body></html>')
+                f'<body>{self.topbar(current)}{body}{self.footer()}{self.bar_scripts}{self.script_tag(script or self.default_script)}</body></html>')
 
 
 def html_response(text, if_none_match=None, status=200, mimetype="text/html", extra_headers=None):

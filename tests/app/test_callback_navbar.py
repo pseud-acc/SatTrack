@@ -1,63 +1,36 @@
-"""Callback tests: the navigation bar (app/callbacks/callback_navbar.py), through /_dash-update-component.
+"""Callback tests: the top bar (app/callbacks/callback_navbar.py), through /_dash-update-component.
 
-Scope: the mobile menu button opens and closes the menu; the link for the current page is highlighted (the Explore
-menu for its summary and every view), and any unknown path highlights Overview (the router shows the home page for
-it).
+Scope (minimalist redesign, D-121): the bar's five labels, each a page, and its one menu, Tools; the label lit for the
+current page: Events for every Events page, Tools for Passes (Tools > Passes over me, owner 24 Dec 2026), History for the Explore summary and its views, Data for
+Sources, none for FAQ and About (their links are in the footer), the brand for the home page and any unknown path
+(the router shows the home page for it). The bar has no menu button.
 """
 import pytest
 
 
-def test_menu_button(callbacks):
-    status, out = callbacks.call("navbar-collapse", "navbar-toggler.n_clicks",
-                                 **{"navbar-toggler.n_clicks": 1, "url.pathname": "/", "navbar-collapse.is_open": False})
-    assert status == 200 and out == {"navbar-collapse.is_open": True}
-    _, out = callbacks.call("navbar-collapse", "navbar-toggler.n_clicks",
-                            **{"navbar-toggler.n_clicks": 2, "url.pathname": "/", "navbar-collapse.is_open": True})
-    assert out == {"navbar-collapse.is_open": False}
-    _, out = callbacks.call("navbar-collapse", None, **{"navbar-toggler.n_clicks": None, "url.pathname": "/",
-                                                        "navbar-collapse.is_open": False})
-    assert out == {"navbar-collapse.is_open": False}
-
-
-def test_choosing_a_page_closes_the_menu(callbacks):
-    """Owner, 7 Dec 2026: on a phone the open menu stayed open after a page was chosen in it."""
-    status, out = callbacks.call("navbar-collapse", "url.pathname",
-                                 **{"navbar-toggler.n_clicks": 1, "url.pathname": "/faq", "navbar-collapse.is_open": True})
-    assert status == 200 and out == {"navbar-collapse.is_open": False}
-
-
-@pytest.mark.parametrize("path, active", [
+@pytest.mark.parametrize("path, lit", [
     ("/", "home"), ("/sat_visualisation", "viz"), ("/no-such-page", "home"),
-    ("/explore", "explore"), ("/explore/constellations", "explore"), ("/explore/", "explore"),
-    ("/events/reentries", "events"), ("/events/reentries/history", "events"), ("/events/reentries/soon/", "events"),
-    ("/sources", "sources"), ("/faq", "faq"), ("/about", "about"), ("/explorer", "home"),
-    ("/passes", "passes"), ("/passes/", "passes"), ("/passes/x", "home")])
-def test_active_link(callbacks, path, active):
-    """The look refresh's menu (owner, 12 Dec 2026): Tracker, Fleets, Events, Tools, Explore, Data, Site info. A menu
-    is lit for the pages under it: Events for every re-entry page under /events/ (D-115), Tools for Passes over me, Data for Sources,
-    Site info for FAQ and About; the brand (nav-home) for the home page."""
+    ("/explore", "history"), ("/explore/constellations", "history"), ("/explore/", "history"),
+    ("/events", "events"), ("/explore/reentries", "history"), ("/events/reentries/history", "events"),
+    ("/events/reentries/soon/", "events"), ("/sources", "data"), ("/faq", None), ("/about", None),
+    ("/explorer", "home"), ("/passes", "tools"), ("/passes/", "tools"), ("/passes/x", "home")])
+def test_active_link(callbacks, path, lit):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert out == {"nav-home.active": active == "home", "nav-viz.active": active == "viz",
-                   "nav-explore.toggleClassName": "active" if active == "explore" else "",
-                   "nav-sources.active": active == "sources", "nav-faq.active": active == "faq",
-                   "nav-about.active": active == "about", "nav-passes.active": active == "passes",
-                   "nav-events.toggleClassName": "active" if active == "events" else "",
-                   "nav-data.toggleClassName": "active" if active == "sources" else "",
-                   "nav-tools.toggleClassName": "active" if active == "passes" else "",
-                   "nav-site.toggleClassName": "active" if active in ("faq", "about") else ""}
+    want = {f"nav-{k}.active": k == lit for k in ("home", "viz", "events", "history", "data")}
+    want["nav-tools.className"] = "nav-link st-nav-tools" + (" active" if lit == "tools" else "")
+    assert out == want
 
 
-def test_the_bar_has_the_menus_of_the_look_refresh(callbacks):
-    """Owner's menu B (12 Dec 2026): the brand goes home; Tracker; then the menus Fleets, Events, Tools, Explore, Data
-    and Site info. Passes over me is under Tools, Sources under Data, About and FAQ under Site info; Explore lists the
-    summary and the six views."""
+def test_the_bar_has_five_labels_each_a_page_and_the_tools_menu(callbacks):
+    """Owner's picks (minimalist mocks, 23 Dec 2026): Tracker, Fleets (second), Events, History, Data; the brand goes
+    home. One menu, Tools, holding Passes over me (owner, 24 Dec 2026)."""
     assert callbacks.initial("nav-home", "href") == "/"
-    links = ("nav-viz", "nav-passes", "nav-sources", "nav-faq", "nav-about")
-    assert [callbacks.initial(i, "children") for i in links] == ["Tracker", "Passes over me", "Sources", "FAQ", "About"]
-    assert [callbacks.initial(i, "href") for i in links] == ["/sat_visualisation", "/passes", "/sources", "/faq", "/about"]
-    menus = ("nav-fleets", "nav-events", "nav-tools", "nav-explore", "nav-data", "nav-site")
-    assert [callbacks.initial(i, "label") for i in menus] == ["Fleets", "Events", "Tools", "Explore", "Data", "Site info"]
-    keys = ["summary", "constellations", "systems", "countries", "missions", "orbits"]   # Operators: in Missions (D-114)
-    hrefs = [callbacks.initial(f"nav-explore-{k}", "href") for k in keys]
-    assert hrefs == ["/explore"] + [f"/explore/{k}" for k in keys[1:]]
+    labels = ("nav-viz", "nav-fleets", "nav-events", "nav-history", "nav-data")
+    assert [callbacks.initial(i, "href") for i in labels] == ["/sat_visualisation", "/fleets", "/events", "/explore",
+                                                              "/sources"]
+    assert callbacks.initial("nav-tools", "aria-controls") == "nav-tools-menu"
+    assert callbacks.initial("nav-tools-passes", "href") == "/passes"
+    gone = {"navbar-toggler", "navbar-collapse", "nav-explore", "nav-site", "nav-passes", "nav-sources",
+            "nav-faq", "nav-about", "nav-events-all", "nav-explore-summary"}
+    assert not gone & set(callbacks.components)

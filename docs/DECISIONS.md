@@ -2920,6 +2920,30 @@ kept as former names; `--full-refresh` left the 3,169 rows as they were); tests 
 `pipeline/ingestion/tests/test_fleet_names.py`, `test_export_app_csvs.py` and `tests/app/test_fleet_pages.py`.
 Full detail: the record's "As built (rename redirects)".
 
+## D-121 Minimalist redesign, direction B: five labels and a Tools menu, one search; home, Events and tracker picks
+**Status:** Accepted, 2026-12-24 (owner's minimalist mocks: round 1 direction B for the bar, home, tracker and Events;
+round 2 min2-fleets=A, min2-stamp=B; on the first preview, 24 Dec: "It should go back to tools > passes (as other tools
+may pop up)", "Space stations is far too hidden"). Supersedes D-059's top-bar option N2, the look refresh's menu (12 Dec
+2026), D-103's home Jump to row and story cards on home, D-112's Events cards. **Component:** the top bar, footer, home,
+Events page, Fleets index's Space stations card, tracker controls. Record: [D-121](decisions/D-121-minimal-top-bar.md).
+
+**Context.** Seven labels, six drop-downs, 39 entries; three taps to any page on a phone. D-081 gave Passes a tab; the
+20 Dec research argued against vague containers; ROADMAP defines a tool (takes the visitor's input, works out an answer).
+
+**Decision.** One definition drawn by the Dash and the server pages: Tracker, Fleets, Events, History (`/explore`), Tools
+(the bar's only drop-down, by ROADMAP's rule: Passes over me) and Data (`/sources`); a search that finds satellites,
+fleets and pages, with ISS, Hubble, Tiangong, Starlink and Space stations as its first suggestions; "Data updated" in
+the bar (hidden in full screen); six tabs on phones. Space stations always shown: pinned on `/fleets`, first in search,
+its switch at the top of the tracker's Filter panel (already in the filter spec). Home: hero with one button and one row of
+four linked figures. Events: one list of equal rows, Upcoming launches first (always shown). Tracker: the rail and key stay top left (the
+first build's Show chip withdrawn, owner 24 Dec), one time chip bottom centre, a slim column top right with More (zoom, reset, Sources). Site info in
+the footer. No address moves.
+
+**Rejected.** Keeping the menus; option A's six plain labels; Passes inside Events (the owner found it buried).
+
+**Evidence.** 24 Dec 2026: `tests/app/test_top_bar.py`, `tests/app/test_callback_navbar.py`, `tests/app/test_fleet_pages.py`,
+`tests/e2e/test_top_bar.py`, `tests/e2e/test_production_controls.py`.
+
 ## D-122 Dated data copies and the open JSON API under /data/v1
 **Status:** Accepted, 2026-12-24 (owner's picks, review page round 1: q1 B "hold the whole API until CelesTrak's usage
 policy has been read"; q2 A the file's own dataset names; q3 A cite the run address, 410 to the day copy after 7 days;

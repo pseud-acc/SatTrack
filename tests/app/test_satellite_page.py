@@ -364,8 +364,10 @@ def test_wording_avoids_the_words_the_owner_ruled_out(client, objects):
 def test_every_link_leads_somewhere(client, objects):
     for sid in list(objects.index[:40]) + [int(objects.index[-1])]:
         page = get(client, sid)
-        # the page's own links; the top bar's (ids nav-*) are the Dash bar's, checked in tests/app/test_fleet_pages.py
-        hrefs = [a.get("href") for a in page.links if not (a.get("id") or "").startswith("nav-")]
+        # the page's own links; the top bar's (ids nav-*) and the footer's (foot-*, app-version) are the Dash pages',
+        # checked in tests/app/test_fleet_pages.py and tests/app/test_top_bar.py
+        hrefs = [a.get("href") for a in page.links
+                 if not (a.get("id") or "").startswith(("nav-", "foot-")) and a.get("id") != "app-version"]
         assert f"/sat_visualisation#v=1&sat={sid}" in hrefs, sid   # into the tracker with this object selected
         for href in hrefs:
             assert href and not href.startswith("#"), (sid, href)
@@ -381,18 +383,16 @@ def test_every_link_leads_somewhere(client, objects):
 
 
 def test_every_button_is_wired_by_the_pages_script(client, objects):
-    """The page's buttons: the phone menu and the two copy buttons. Each names what it acts on, that element is in
+    """The page's buttons: the two copy buttons (and the bar's Tools button, D-121, wired by the bar's own script). Each names what it acts on, that element is in
     the page, and the copy buttons stay hidden until the script (which un-hides and wires them) has loaded. Their
     effect in a browser is checked in tests/e2e/test_satellite_page.py."""
     page = get(client, int(objects.index[0]))
     script = (REPO_ROOT / "static" / "pages" / "satellite.js").read_text(encoding="utf-8")
-    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite"}
-    for b in page.buttons:
-        if b["id"] == "navbar-toggler":
-            assert b["aria-controls"] in page.by_id and '"navbar-toggler"' in script
-        else:
-            assert "hidden" in b and ("data-copy" in b or b["data-copy-from"] in page.by_id)
-    assert page.buttons[1]["data-copy"] == f"{SITE}/satellite/{int(objects.index[0])}"
+    assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {"sat-copy-link", "sat-copy-cite"}
+    own = [b for b in page.buttons if b["id"] != "nav-tools" and not b["id"].endswith("-more")]
+    for b in own:
+        assert "hidden" in b and ("data-copy" in b or b["data-copy-from"] in page.by_id)
+    assert own[0]["data-copy"] == f"{SITE}/satellite/{int(objects.index[0])}"
     assert "button[data-copy], button[data-copy-from]" in script and "button.hidden = false" in script
 
 
@@ -403,10 +403,11 @@ def test_the_analytics_snippet_is_the_app_shells_own(client, app_module, objects
     inline = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", text, flags=re.S)
     shell = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", app_module.app.index_string, flags=re.S)
     assert inline == shell and len(inline) == 1
-    from app.layouts.layout_navbar import bar_model
-    bar = {e["href"] for s in bar_model() if s["kind"] == "menu" for e in s["items"] if e.get("external")}
+    from app.core.version import CHANGELOG_URL
+    from app.layouts.layout_navbar import FOOTER_LINKS
+    bar = {href for _, _, href, new_tab in FOOTER_LINKS if new_tab} | {CHANGELOG_URL}
     outside = [s for s in re.findall(r'(?:src|href)="(https?://[^"]+)"', text) if not s.startswith(SITE) and s not in bar]
-    assert outside == re.findall(r'src="(https?://[^"]+)"', app_module.app.index_string)   # the bar's own links aside
+    assert outside == re.findall(r'src="(https?://[^"]+)"', app_module.app.index_string)   # the footer's own links aside
 
 
 # ---- escaping ---------------------------------------------------------------------------------------------------------
@@ -450,9 +451,9 @@ def test_names_from_the_data_are_escaped(app_module):
     assert page.terms["sat-sec-launch"]["Site"].startswith(HOSTILE)
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
-        "inline", "/static/pages/bar.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
-    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite"}
-    assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current"} for a in page.links)
+        "inline", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
+    assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {"sat-copy-link", "sat-copy-cite"}
+    assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "title"} for a in page.links)
 
 
 # ---- what is not a page ---------------------------------------------------------------------------------------------

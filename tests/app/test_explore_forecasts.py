@@ -22,7 +22,7 @@ import pandas as pd
 import pytest
 
 from _support import APP_DATA_DIR, forecast_time, sgp4_teme_object
-from tests.app.test_pages import by_id, links, page, text
+from tests.app.test_pages import by_id, links, page, prose, text, walk
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 BASE = "/explore/fragment/reentries/"
@@ -235,7 +235,7 @@ def test_history_is_the_re_entered_objects_page_under_the_events_tabs(client):
     assert [(href, label, bool(on)) for href, on, label in tabs] == [
         ("/events/reentries/soon", "Coming down soon", False), ("/events/reentries/history", "Re-entered objects", True)]
     assert '<a href="/events">Events</a> <span>/</span> Re-entries' in html   # the crumbs open the Events page (D-115)
-    assert 'id="x-fx-to-numbers" href="/events/reentries"' in html or 'class="x-fx-numlink" id="fx-to-numbers" href="/events/reentries"' in html
+    assert 'id="x-fx-to-numbers" href="/explore/reentries"' in html or 'class="x-fx-numlink" id="fx-to-numbers" href="/explore/reentries"' in html
     body = html.split("</nav>", 1)[1]
     assert body.index("Re-entered objects</h1>") < body.index("x-rx-evlede") < body.index('id="rx-about"') < body.index('id="rx-ev2"')
     assert re.search(r'<details class="x-rx-about" id="rx-about">', body)          # folded: no "open"
@@ -253,7 +253,7 @@ def test_history_is_the_re_entered_objects_page_under_the_events_tabs(client):
 
 
 def test_each_address_fetches_its_part(callbacks, soon):
-    for path, cid, part in (("/events/reentries", "page-explore-reentries", "overview"),
+    for path, cid, part in (("/explore/reentries", "page-explore-reentries", "overview"),   # under History (D-123)
                             ("/events/reentries/soon", "page-explore-reentries-soon", "soon"),
                             ("/events/reentries/history", "page-explore-reentries-history", "history"),
                             (f"/events/reentries/soon/{soon.index[0]}", "page-explore-reentries-forecast", f"soon/{soon.index[0]}")):
@@ -346,14 +346,13 @@ def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypat
     monkeypatch.setitem(get_app_data()["data"], "forecasts", None)
     for part in ("overview", "soon", "history", "soon/38248"):
         fragment(client, part, status=404)
-    for path in ("/events/reentries", "/events/reentries/soon", "/events/reentries/history"):
+    for path in ("/explore/reentries", "/events/reentries/soon", "/events/reentries/history"):
         assert by_id(page(callbacks, path), "page-explore-reentries")["props"]["data-st-fragment"] == "/explore/fragment/reentries"
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert "coming down soon" not in summary and "fx-soon" not in summary
-    card = by_id(page(callbacks, "/"), "home-story-next")   # the home page's Next card: led by the close passes
-    words = " ".join(text(card).split())
-    assert "forecast" not in words and "next down" not in words
-    assert not [h for h in links(card) if "reentries" in h]
+    home = page(callbacks, "/")   # the home page's story cards: no forecasts counted, no link to them
+    assert "come down soon" not in prose(by_id(home, "home-story"))
+    assert not [h for h in links(by_id(home, "home-story")) if "reentries" in h]
 
 
 def test_a_dataset_that_cannot_be_read_is_left_out():
@@ -371,8 +370,9 @@ def test_the_explore_card_and_the_home_row_count_the_forecasts(client, callbacks
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert f'<span class="x-fx-soon" id="explore-card-forecasts">{len(soon)} coming down soon</span>' in summary
     assert "<!--fx-soon-->" not in summary
-    words = " ".join(text(by_id(page(callbacks, "/"), "home-story-next")).split())   # the home page's Next card
-    assert f"{len(soon)} objects forecast to come down soon" in words
+    cell = by_id(page(callbacks, "/"), "home-story-next-figure")   # the home page's Next card (owner's pick home1 A)
+    assert " ".join(text(cell).split()) == f"{len(soon)} objects forecast to come down soon"
+    assert cell["props"]["href"] == "/events/reentries/soon"
 
 
 def test_the_satellite_page_section(forecasts, latest):

@@ -58,9 +58,9 @@ def test_recent_manoeuvres_load_with_the_globe_and_the_menu(page, orbit_url, rec
     assert page.evaluate("window.sattrackOrbitChanges.globeError") is None
     assert page.evaluate("window.sattrackOrbitChanges.trails") >= 1
     expect(page.locator('.x-oc-tab[aria-selected="true"]')).to_have_text("Recent manoeuvres")
-    # the menu entry under Events
+    # the Events label opens the Events page, whose Orbit changes card leads here (D-121: no menu)
     page.locator("#nav-events").click()
-    expect(page.locator('a[href="/events/orbit-changes"]').first).to_be_visible()
+    expect(page.locator('#events-cards a[href="/events/orbit-changes"]').first).to_be_visible()
     assert not page.errors, page.errors
 
 

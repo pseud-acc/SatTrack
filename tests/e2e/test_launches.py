@@ -1,12 +1,11 @@
-"""E2E: upcoming launches (D-118; owner's picks layout=B, horizon=30+later, payload=show, 23 Dec 2026): the Coming up
-strip on /events and Events > Upcoming launches (/events/launches), on the sample (Launch Library 2's list of 23 Dec
+"""E2E: upcoming launches (D-118; owner's picks horizon=30+later, payload=show, 23 Dec 2026): the Upcoming launches row
+on /events (D-121: a row like the other events) and Events > Upcoming launches (/events/launches), on the sample (Launch Library 2's list of 23 Dec
 2026, the launches' clock frozen 20 minutes after it: tests/e2e/serve.py).
 
-- At 1280, 1024, 768, 390 and 360 px: the strip sits full width above the cards (layout B: the cards' row stays at
-  three), its next-four cells four, two or one to a row, and every text in the strip and on the list page stays inside
-  its box (no word runs past a border; LL2's names can be long), with no sideways scrolling and no page errors.
-- Every control works (no dead controls): the strip's figure, cells and button open the list page; the page's
-  breadcrumb returns to Events; the Events menu's "Upcoming launches" item opens it, with Events lit; every link answers.
+- At 1380 to 360 px: the launches row lines up with the other Events rows, and every text in it and on the list page
+  stays inside its box (no word runs past a border; LL2's names can be long), with no sideways scrolling or page errors.
+- Every control works (no dead controls): the row opens the list page; the page's breadcrumb returns to Events; the
+  Events label then the row leads there, with Events lit; every link answers.
 Runs headless (conftest), offline.
 """
 import re
@@ -49,19 +48,15 @@ def open_page(browser, url, path, width, height, title):
 
 
 @pytest.mark.parametrize("width,height", WIDTHS)
-def test_the_strip_is_full_width_above_the_cards_and_its_text_stays_inside(browser, base_url, width, height):
+def test_the_launches_row_is_a_row_like_the_others_and_its_text_stays_inside(browser, base_url, width, height):
+    """D-121: Upcoming launches is the first of the Events rows, the same size and structure as the rest."""
     context, pg = open_page(browser, base_url, "/events", width, height, "Events")
     try:
-        geo = pg.evaluate("""() => { const b = (s) => document.querySelector(s).getBoundingClientRect();
-            const cells = [...document.querySelectorAll('#events-launches .st-ev-lcell')].map(c => Math.round(c.getBoundingClientRect().top));
-            return {strip: b('#events-launches'), cards: b('#events-cards'), cells}; }""")
-        assert geo["strip"]["bottom"] <= geo["cards"]["top"]
-        assert abs(geo["strip"]["width"] - geo["cards"]["width"]) <= 1, geo   # full width, as the cards' row
-        assert len(geo["cells"]) == 4
-        per_row = 4 if width >= 1000 else 2 if width >= 560 else 1
-        assert len(set(geo["cells"])) == 4 // per_row, (width, geo["cells"])
-        for sel in ("#events-launches", "#events-launches .st-ev-lcell", "#events-launches .btn"):
-            assert pg.evaluate(INSIDE, sel) == [], (width, sel)
+        geo = pg.evaluate("""() => [...document.querySelectorAll('#events-cards .st-ev-row')].map(a => {
+            const r = a.getBoundingClientRect(); return {id: a.id, l: r.left, w: r.width}; })""")
+        assert geo[0]["id"] == "events-card-launch-go"
+        assert all(abs(g["l"] - geo[0]["l"]) <= 1 and abs(g["w"] - geo[0]["w"]) <= 1 for g in geo), geo
+        assert pg.evaluate(INSIDE, "#events-card-launch-go") == [], width
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
         assert pg.errors == []
     finally:
@@ -105,26 +100,24 @@ def test_the_list_page_text_stays_inside_its_rows(browser, base_url, width, heig
         context.close()
 
 
-def test_every_control_in_the_strip_opens_the_list(page, base_url):
+def test_the_launches_row_opens_the_list(page, base_url):
     page.goto(base_url + "/events", wait_until="domcontentloaded")
-    expect(page.locator("#events-launches")).to_be_visible(timeout=TIMEOUT)
-    hrefs = page.evaluate("[...document.querySelectorAll('#events-launches a')].map(a => a.getAttribute('href'))")
-    assert len(hrefs) == 6 and set(hrefs) == {"/events/launches"}   # figure, four cells, button
-    page.locator("#events-launches-go").click()
+    row = page.locator("#events-card-launch-go")
+    expect(row).to_be_visible(timeout=TIMEOUT)
+    expect(row).to_contain_text("See launches")
+    row.click()
     expect(page).to_have_url(re.compile(r"/events/launches$"), timeout=TIMEOUT)
     expect(page.locator("#launches-title")).to_have_text("Upcoming launches", timeout=TIMEOUT)
-    expect(page.locator("#nav-events .dropdown-toggle")).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))
     page.locator("#launches-crumbs a").click()
     expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
-    page.locator("#events-launch-0").click()
-    expect(page.locator("#launches-title")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
 
-def test_every_link_on_the_list_page_answers_and_the_menu_leads_here(page, base_url):
+def test_every_link_on_the_list_page_answers_and_the_events_label_leads_here(page, base_url):
     page.goto(base_url + "/sources", wait_until="domcontentloaded")
-    page.locator("#nav-events").click()
-    page.locator("#nav-events-launches").click()
+    page.locator("#nav-events").click()   # the Events label, then the Upcoming launches row (D-121)
+    page.locator("#events-card-launch-go").click()
     expect(page).to_have_url(re.compile(r"/events/launches$"), timeout=TIMEOUT)
     expect(page.locator("#launches-title")).to_be_visible(timeout=TIMEOUT)
     controls = page.evaluate("""() => [...document.querySelectorAll('#page-events-launches a, #page-events-launches button')]

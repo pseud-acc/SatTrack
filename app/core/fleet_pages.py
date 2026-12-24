@@ -159,6 +159,14 @@ def info(ident, inner_html, label="Source"):
             f'aria-label="{label}" hidden>\u24d8</button><span class="fl-pop" id="{ident}-pop">{inner_html}</span>')
 
 
+def sources_line(credits_html, caution=True):
+    """The credits behind a small ⓘ with the All sources link (owner, 24 Dec 2026: "visible citation blocks are clunky
+    and should be avoided"; UX rule D1); visible stays only the Space-Track caution, where Space-Track orbits are used."""
+    pop = f'{credits_html} <a id="fleet-src-all" href="/sources">All sources</a>.'
+    return (f'<p class="x-cap fl-srcline" id="fleet-sources">{CAUTION + " " if caution else ""}Sources '
+            f'{info("fleet-src", pop, label="Sources")}</p>')
+
+
 # ------------------------------------------------------------------------------------------------------- the data
 class Packed:
     """A fleet's four yearly series (w, i, add, down) in one integer array: with well over a thousand operators per
@@ -521,9 +529,8 @@ class FleetStore:
                         + f"; completed from GCAT. {CELESTRAK_CREDIT} for the other groups.")
         else:
             grouping = f"{CELESTRAK_CREDIT}, completed from GCAT."
-        return (f'<p class="x-srcline" id="fleet-sources">Working status, history, operators and missions: {GCAT_CREDIT}. '
-                f'{grouping} Orbits: {SPACE_TRACK_CREDIT}. {CAUTION} '
-                f'<a id="fleet-src-all" href="/sources">All sources</a>.</p>')
+        return sources_line(f'Working status, history, operators and missions: {GCAT_CREDIT}. '
+                            f'{grouping} Orbits: {SPACE_TRACK_CREDIT}.')
 
     def citation(self, f):
         count = (f"{n(f.working)} working satellites at the end of {self.year_label(f)} (GCAT)" if f.has_history
@@ -1014,20 +1021,41 @@ class FleetStore:
         more = (f'<div class="x-sat-actions"><a class="x-chip" id="fleet-all-operators" href="{ROUTE}/{OPERATOR_LIST}">'
                 f'All {n(len(self.operators))} operators</a></div>' if self.current else "")
         panes = "".join(f'<div class="x-tabpane fl-pane" id="pane-fleet-{k}s" role="tabpanel" aria-labelledby="tab-fleet-{k}s">'
-                        f'<h2 class="fl-h2">{KIND_PLURAL[k]}</h2>{self.what(k, f"fleet-what-{k}")}'
+                        f'{self._heading(k, len(shown[k]))}{self.what(k, f"fleet-what-{k}")}'
                         f'<p class="x-cap">{esc(notes[k])}</p>{self._table(k, shown[k])}{more if k == "operator" else ""}</div>'
                         for k, g in groups)
-        foot = ('<p class="x-cap" id="fleet-count-note">Working: GCAT\'s catalogue at the end of '
-                f'{esc(self._last_year())} {esc(self.part)} (satellites working on that date, whether or not their orbits '
-                'are public); change: against the end of the year before. † Not yet in SatTrack\'s yearly history: '
-                "the tracker's count of satellites with public orbits.</p>")
-        credits = (f'<p class="x-srcline" id="fleet-sources">Working status, history and operators: {GCAT_CREDIT}. '
-                   f'{CELESTRAK_CREDIT}, completed from GCAT. Orbits: {SPACE_TRACK_CREDIT}. {CAUTION} '
-                   '<a id="fleet-src-all" href="/sources">All sources</a>.</p>')
+        foot = (f'<p class="x-cap" id="fleet-count-note">Working at the end of {esc(self._last_year())} {esc(self.part)}, '
+                'change against the year before. † The tracker\'s count (public orbits only).</p>')
+        credits = sources_line(f'Working status, history and operators: {GCAT_CREDIT}. '
+                               f'{CELESTRAK_CREDIT}, completed from GCAT. Orbits: {SPACE_TRACK_CREDIT}.')
         return ('<div class="x-frame"><main class="x-page x-sat fl-page fl-index" id="page-fleets">'
                 '<h1 class="x-ptitle">Fleets</h1>'
-                f'<p class="x-finding" id="fleet-finding">{finding}</p>{tabs}{panes}{foot}{credits}</main></div>')
+                f'<p class="x-finding" id="fleet-finding">{finding}</p>{self._stations()}{tabs}{panes}{foot}'
+                f'{credits}</main></div>')
 
+    def _stations(self):
+        """Space stations, pinned above the fleets (owner, 24 Dec 2026: "Space stations is far too hidden"): always
+        shown, since the ISS and Tiangong are always up; it opens the tracker's Space stations only filter (D-103's
+        quick link, CelesTrak's station list, flag_space_station: D-043)."""
+        stations = (get_app_data()["data"].get("fleet_stations") or {})
+        href = stations.get("href") or "/sat_visualisation?stations=1"
+        count = (f'<span class="fl-pin-n">{n(stations["working"])} working</span>' if stations.get("working") else "")
+        return (f'<a class="fl-pin" id="fleet-stations" href="{esc(href)}"><span class="fl-pin-ic" aria-hidden="true"></span>'
+                '<span class="fl-pin-txt"><b>Space stations</b><span>The ISS, Tiangong and the crews on board, live on '
+                f'the globe</span></span>{count}<span class="fl-pin-go">On the globe ›</span></a>')
+
+    COMPARE = {"constellation": ("fleet-more-constellations", "/explore/constellations"),
+               "system": ("fleet-more-systems", "/explore/systems")}
+
+    def _heading(self, k, count):
+        """A tab's heading with its count, and for constellations and systems the way to compare them all in History on
+        the right, a text link like the stations card's (owner, 24 Dec 2026: "move the compare links into the tab
+        headings - make sure not to stack different controls on top of each other")."""
+        if k not in self.COMPARE:
+            return f'<h2 class="fl-h2">{KIND_PLURAL[k]}</h2>'
+        ident, href = self.COMPARE[k]
+        return (f'<div class="fl-hrow"><h2 class="fl-h2">{KIND_PLURAL[k]} ({n(count)})</h2>'
+                f'<a class="fl-hlink" id="{ident}" href="{href}">Compare all in History \u203a</a></div>')
 
     def render_operator_list(self):
         """/fleets/operator: every operator, sortable, with the count by operator at launch beside today's (no small
@@ -1036,8 +1064,7 @@ class FleetStore:
         working = sum(1 for f in self.operators if f.working)
         finding = (f"GCAT's catalogue names {n(len(self.operators))} operators that have ever had a satellite in orbit; "
                    f"{n(working)} of them have at least one working at the end of {esc(self._last_year())} {esc(self.part)}.")
-        credits = (f'<p class="x-srcline" id="fleet-sources">Working status, history and operators: {GCAT_CREDIT}. '
-                   '<a id="fleet-src-all" href="/sources">All sources</a>.</p>')
+        credits = sources_line(f'Working status, history and operators: {GCAT_CREDIT}.', caution=False)
         return ('<div class="x-frame"><main class="x-page x-sat fl-page fl-index" id="page-fleet-operators">'
                 f'{crumbs}<h1 class="x-ptitle">Every operator</h1><p class="x-finding" id="fleet-finding">{finding}</p>'
                 f'{self.what("operator", "fleet-what-operator")}<p class="x-cap" id="fleet-operator-note">{esc(self.operator_note())}</p>'

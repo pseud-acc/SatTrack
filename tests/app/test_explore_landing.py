@@ -317,16 +317,17 @@ def no_orbit(summary_records):
 
 
 def test_the_working_count_notes_those_with_no_public_orbit(page, expected):
-    """Owner, 22 Dec 2026 (#216): beside "working now", how many have no public orbit and, if one owner has more
-    than half of them, which. The sample: 598, of them 553 the United States."""
+    """Owner, 22 Dec 2026 (#216): how many working satellites have no public orbit and, if one owner has more than half
+    of them, which. The sample: 598, of them 553 the United States. Since 24 Dec 2026 it is in "How this is counted",
+    not under the figure ("remove the text below working now as it means the numbers arent aligned")."""
     total, owners = no_orbit(doc("history_summary")["records"])
     top, top_n = max(owners.items(), key=lambda kv: kv[1])
     assert (total, top, top_n) == (598, "United States", 553) and top_n > total / 2
     block = page[page.index('id="explore-stage-working"'):]
     block = block[:block.index("</a>")]
-    assert visible(block).endswith(f"{expected['working']:,} working now including about 600 with no public orbit, "
-                                   "mostly owned by the United States")
+    assert visible(block).endswith(f"{expected['working']:,} working now") and "explore-working-note" not in page
     text = visible(page)
+    assert ("The working count includes about 600 with no public orbit, mostly owned by the United States.") in text
     assert "GCAT counts" not in text            # the note replaces the fold's second figure
     assert text.count("Public orbits: USSPACECOM via Space-Track.org") == 1
 

@@ -506,9 +506,13 @@ def test_look_now_fits_the_screen_and_keeps_controls_off_the_drawing(opened, wid
     v = opened(p["start"] + (p["end"] - p["start"]) * 0.4, width=width, height=height, label=label)
     page = v.page
     assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1
-    d = page.locator("#p-look-compass").bounding_box()
+    # the drawing and the controls read in one go, once the page has stopped scrolling (read apart, a scroll between
+    # the two readings moved one and not the other: seen on CI only, 24 Dec 2026)
+    page.wait_for_function("""() => new Promise((ok) => { const y = scrollY; requestAnimationFrame(() => requestAnimationFrame(() => ok(scrollY === y))); })""")
+    d, boxes = page.evaluate("""() => { const c = document.getElementById('p-look-compass').getBoundingClientRect();
+      return [{ x: c.left, y: c.top, width: c.width, height: c.height },
+              [...document.querySelectorAll('#p-look button, #p-look input')].map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.left, r.top, r.right, r.bottom]; })]; }""")
     assert d["width"] <= width and abs(d["width"] / d["height"] - 300 / 312) < 0.02
-    boxes = page.evaluate("""() => [...document.querySelectorAll('#p-look button, #p-look input')].map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.left, r.top, r.right, r.bottom]; })""")
     if label == "Look now":
         assert {b[0] for b in boxes} >= {"p-look-back", "p-look-night", "p-look-face-N", "p-look-face-E", "p-look-face-S", "p-look-face-W"}
     else:
