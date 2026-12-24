@@ -101,6 +101,16 @@
     "caution": {
       "type": "string"
     },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
     "records": {
       "type": "array",
       "items": {
@@ -125,9 +135,11 @@
           },
           "relative_speed_km_s": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "description": "How fast the two move relative to each other at the closest moment, km/s, worked out by SatTrack from both element sets (SGP4)."
           },
           "a": {
+            "description": "The first object of the pair (the lower catalogue number): who and what it is, as in the objects dataset, and where SatTrack's SGP4 places it at the closest moment.",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -281,7 +293,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264 for a set dated before the moment; for a set dated after it (run backwards, as most re-screens are; D-119) how long after: after_0_6, after_6_12, after_12_24, after_24_48 or after_48_72 (lower edge included). Null outside those ranges."
               },
               "error_p50_km": {
                 "type": [
@@ -302,6 +314,7 @@
             }
           },
           "b": {
+            "description": "The second object of the pair (the higher catalogue number), with the same fields as a.",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -455,7 +468,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264 for a set dated before the moment; for a set dated after it (run backwards, as most re-screens are; D-119) how long after: after_0_6, after_6_12, after_12_24, after_24_48 or after_48_72 (lower edge included). Null outside those ranges."
               },
               "error_p50_km": {
                 "type": [

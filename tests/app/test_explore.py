@@ -245,7 +245,7 @@ def test_summary_is_the_landing_with_a_row_for_every_view(client):
     text = fragment(client, "summary")
     rows = re.findall(r'<a class="x-lrow" id="explore-view-[a-z]+" href="([^"]+)"', text)
     assert rows == ["/explore/launches", "/explore/countries", "/explore/missions",
-                    "/explore/orbits", "/explore/constellations", "/explore/systems", "/explore/junk", "/events/reentries"]   # Operators: in Missions (D-114)
+                    "/explore/orbits", "/explore/constellations", "/explore/systems", "/explore/junk", "/explore/reentries"]   # Operators: in Missions (D-114)
     assert "x-mrow" not in text and "x-card" not in text
 
 

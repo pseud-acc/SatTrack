@@ -37,8 +37,6 @@ def create_advanced_filters(options, summary):
     rows = summary["rows"]
     return html.Div([
         html.Label("More filters", className="st-lbl"),
-        # Space stations only (preview, 12 Dec 2026): CelesTrak's space station list (flag_space_station)
-        dbc.Switch(id="stations-only-switch", label="Space stations only", value=False, className="st-stations-only"),
         # Constellations and satellite systems first (roadmap 3.14; owner, 28 Nov 2026: a priority). One line under
         # each says what it is, in D-047's words. A system matches every object that is part of it, hosted payloads
         # included; the switch keeps only the objects built for it.
@@ -53,6 +51,10 @@ def create_advanced_filters(options, summary):
             dbc.Switch(id="system-primary-switch", label="Only satellites built for the system", value=False,
                        className="st-system-primary"),
         ])),
+        # Operator group (D-061): who runs the satellite, as GCAT names its operator at launch; the Fleets operator
+        # pages open the tracker with one picked (D-120 as built, 24 Dec 2026)
+        _row("operator", rows["operator"],
+             _dropdown(options["operator"], "Select operators...", "operator-filter-multi-dropdown")),
         _row("owner", rows["owner"],
              _dropdown(options["owner"], "Select owners...", "owner-filter-multi-dropdown")),
         _row("launchvehicle", rows["launchvehicle"],

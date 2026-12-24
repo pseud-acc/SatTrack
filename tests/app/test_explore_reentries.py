@@ -150,10 +150,10 @@ def test_without_the_summary_there_is_no_view_and_no_menu_entry():
     details = json.loads(gzip.decompress((APP_DATA_DIR / "object_detail.json.gz").read_bytes()))["records"]
     views = draw_explore(objects, details, {"reentries_recent": records("reentries_recent"), "reentry_summary": None})
     assert "reentries" not in views and "summary" in views and "junk" in views
-    assert "/events/reentries" not in views["summary"]
+    assert "/explore/reentries" not in views["summary"]
     full = draw_explore(objects, details, {name: records(name) for name in
                                            ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")})
-    assert "reentries" in full and "/events/reentries" in full["summary"]
+    assert "reentries" in full and "/explore/reentries" in full["summary"]
 
 
 def test_without_the_recent_list_the_view_keeps_the_history():
@@ -168,14 +168,14 @@ def test_the_debris_question_quotes_the_last_12_months(client, frames):
     recent, _, _ = frames
     text = client.get("/explore/fragment/faq").get_data(as_text=True)
     assert f"{num(len(recent))} tracked objects came down in the last 12 months" in text
-    assert 'href="/events/reentries"' in text
+    assert 'href="/explore/reentries"' in text
 
 
 def test_the_explore_landing_row_leads_to_the_view(client):
     """D-109: the Explore landing's Re-entries row (no chart preview: owner, 5 Dec 2026, never a basic bar chart)
     opens the view; its figures are tested in tests/app/test_explore_landing.py."""
     text = client.get("/explore/fragment/summary").get_data(as_text=True)
-    row = text[text.index('<a class="x-lrow" id="explore-view-reentries" href="/events/reentries">'):]
+    row = text[text.index('<a class="x-lrow" id="explore-view-reentries" href="/explore/reentries">'):]
     row = row[:row.index("</a>")]
     assert "<rect" not in row and "x-spark" not in row and "have come down" in row
 

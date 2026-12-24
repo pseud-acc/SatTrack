@@ -785,6 +785,167 @@ models:
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
 
+  - name: int__xsrc__fleet_group_identity
+    description: "One row per fleet SatTrack names this run (D-120 decision 11, as built: rename redirects): every constellation and satellite system (int__xsrc__satellite_grouping_definition) and every operator group (int__xsrc__org_operator_group), with the key its publisher keeps when only the name changes: CelesTrak's group code (celestrak:<group>, or celestrak:sbas:<token> for a system named by an SBAS member's token), the seed's name for a seed grouping (seed:<name>), GCAT's operator group code (gcat:<code>). The input of the name history."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__fleet_group_identity__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - fleet_group_kind
+              - fleet_group_code
+      - model_health:
+          name: mh__int__xsrc__fleet_group_identity__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - fleet_group_kind
+              - fleet_group_code
+      - dbt_utils.expression_is_true:
+          name: celestrak_grouping_matched_a_group__int__xsrc__fleet_group_identity
+          arguments:
+            expression: "fleet_group_code not like 'celestrak-title:%'"
+          config: {severity: warn}
+    columns:
+      - name: fleet_group_kind
+        description: '{{ doc("col__fleet_group_kind") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__fleet_group_identity__fleet_group_kind
+              arguments:
+                values:
+                  - constellation
+                  - system
+                  - operator
+      - name: fleet_group_code
+        description: '{{ doc("col__fleet_group_code") }}'
+      - name: fleet_group_name
+        description: '{{ doc("col__fleet_group_name") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: int__xsrc__fleet_group_name_history
+    description: "Every name each fleet has had, one row per fleet key and name, kept from run to run (D-120 decision 11, as built): the pipeline's only model with state. Incremental (delete+insert on kind, key and name; full_refresh false): each run adds the names int__xsrc__fleet_group_identity shows for the first time and moves the last seen run of the names it shows again; no row is ever deleted. A failed enrichment unit is put back from the live warehouse, so an error leaves the table as the last good run left it."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__fleet_group_name_history__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - fleet_group_kind
+              - fleet_group_code
+              - fleet_group_name
+      - model_health:
+          name: mh__int__xsrc__fleet_group_name_history__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - fleet_group_kind
+              - fleet_group_code
+              - fleet_group_name
+      - dbt_utils.expression_is_true:
+          name: first_seen_not_after_last_seen__int__xsrc__fleet_group_name_history
+          arguments:
+            expression: "first_seen_at <= last_seen_at"
+    columns:
+      - name: fleet_group_kind
+        description: '{{ doc("col__fleet_group_kind") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__fleet_group_name_history__fleet_group_kind
+              arguments:
+                values:
+                  - constellation
+                  - system
+                  - operator
+      - name: fleet_group_code
+        description: '{{ doc("col__fleet_group_code") }}'
+      - name: fleet_group_name
+        description: '{{ doc("col__fleet_group_name") }}'
+      - name: first_seen_at
+        description: '{{ doc("col__fleet_group_name_first_seen_at") }}'
+        data_tests:
+          - not_null:
+              name: not_null__int__xsrc__fleet_group_name_history__first_seen_at
+      - name: first_seen_run_id
+        description: '{{ doc("col__fleet_group_name_first_seen_run_id") }}'
+      - name: last_seen_at
+        description: '{{ doc("col__fleet_group_name_last_seen_at") }}'
+      - name: last_seen_run_id
+        description: '{{ doc("col__fleet_group_name_last_seen_run_id") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: int__xsrc__fleet_group_name
+    description: "Every name each fleet has had (int__xsrc__fleet_group_name_history) with the fleet's current name beside it: the name the latest run saw (the largest last_seen_at). The other names are former names, whose addresses the app redirects to the current one. A fleet the latest run did not see has no current name."
+    data_tests:
+      - model_health:
+          name: mh__int__xsrc__fleet_group_name__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - fleet_group_kind
+              - fleet_group_code
+              - fleet_group_name
+      - model_health:
+          name: mh__int__xsrc__fleet_group_name__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - fleet_group_kind
+              - fleet_group_code
+              - fleet_group_name
+      - dbt_utils.expression_is_true:
+          name: current_flag_matches_current_name__int__xsrc__fleet_group_name
+          arguments:
+            expression: "flag_current_name = case when fleet_group_name = current_fleet_group_name then 1 else 0 end"
+    columns:
+      - name: fleet_group_kind
+        description: '{{ doc("col__fleet_group_kind") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__fleet_group_name__fleet_group_kind
+              arguments:
+                values:
+                  - constellation
+                  - system
+                  - operator
+      - name: fleet_group_code
+        description: '{{ doc("col__fleet_group_code") }}'
+      - name: fleet_group_name
+        description: '{{ doc("col__fleet_group_name") }}'
+      - name: current_fleet_group_name
+        description: '{{ doc("col__current_fleet_group_name") }}'
+      - name: flag_current_name
+        description: '{{ doc("col__flag_current_name") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__xsrc__fleet_group_name__flag_current_name
+              arguments:
+                values:
+                  - 0
+                  - 1
+      - name: first_seen_at
+        description: '{{ doc("col__fleet_group_name_first_seen_at") }}'
+        data_tests:
+          - not_null:
+              name: not_null__int__xsrc__fleet_group_name__first_seen_at
+      - name: first_seen_run_id
+        description: '{{ doc("col__fleet_group_name_first_seen_run_id") }}'
+      - name: last_seen_at
+        description: '{{ doc("col__fleet_group_name_last_seen_at") }}'
+      - name: last_seen_run_id
+        description: '{{ doc("col__fleet_group_name_last_seen_run_id") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
   - name: int__xsrc__satellite_grouping_purpose
     description: "One row per constellation or satellite system that names an object in the GP feed (D-088): its working and inactive satellite counts (the master's status rule: GCAT's Active, rocket bodies and debris always Inactive, D-053), whether it is a hosted system (no member has it as its primary system, D-047), and the purpose group most of its working satellites are in, by the first mission category GCAT lists for each. Equal counts are flagged and settled by the group more working satellites name in any category, then by name. Hosted systems get no purpose group."
     data_tests:

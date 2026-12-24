@@ -5,6 +5,8 @@
 .x-frame .x-sat .x-plede { margin-bottom: 6px; }
 .x-frame .x-sat-status { margin: 0 0 6px; color: var(--muted); }
 .x-frame .x-sat-actions { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin: 18px 0 6px; }
+@media (max-width: 480px) { .x-frame .x-sat-actions { flex-direction: column; align-items: stretch; }
+  .x-frame .x-sat-actions .st-btn { width: 100%; } }   /* a narrow phone: the buttons stack, each label on one line */
 .x-frame .x-sat-actions button.x-chip, .x-frame .x-sat-sec button.x-chip { background: transparent; cursor: pointer; min-height: 32px; }
 .x-frame .x-sat-actions button.x-chip:focus-visible, .x-frame .x-sat-sec button.x-chip:focus-visible,
 .x-frame .x-sat .x-cta:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
@@ -20,3 +22,13 @@
   .x-frame .x-sat-dl dt { font-size: var(--st-fs-sm); margin-top: 10px; }
   .x-frame .x-sat-dl dt:first-child { margin-top: 0; }
 }
+/* a note on its own line under the value: "Launched by ..." under today's operator */
+.x-frame .x-sat-below { display: block; overflow-wrap: anywhere; }
+
+/* "Get this satellite's data" (Data section round 5, B): the button beside "Show it on the globe" opens the box under
+   the row. With no script the button is a link to the box, shown while it is the address's target */
+.x-frame .x-panel.x-getbox { position: static; margin-top: 12px; }   /* the same width, corners and padding as the cards below */
+.x-frame .x-getbox:not(:target):not(.is-open) { display: none; }
+.x-frame .x-getbox .dt-g:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.x-frame #sat-getdata-open::after { content: "▾"; font-weight: 400; color: var(--muted); }
+.x-frame #sat-getdata-open[aria-expanded="true"]::after { content: "▴"; }

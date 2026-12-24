@@ -34,6 +34,7 @@ to the same envelope.
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
 | `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded (also as `satellite_lifecycle.csv.zip`); the app serves it and never parses it | **Published** (D-086 decision 4); the Data page that offers it follows |
 | `fleet_yearly` | Feature | Yearly payload counts per CelesTrak constellation, satellite system and operator group (by current owner and by owner at launch): launched, came down, in orbit and working at year end (GCAT, D-086) | Whole file, with the Fleets pages | **Published** (the owner, 23 Dec 2026); the Fleets pages that read it follow |
+| `fleet_names` | Feature | Every name each constellation, satellite system and operator group has had, by the code its publisher keeps (CelesTrak's group code, GCAT's operator group code), with the current name; for the Fleets pages' rename redirects (D-120 as built) | Whole file, at start-up (server only) | **Published** (owner, 24 Dec 2026: "start the automatic rename redirects") |
 | `launch_sites`, `organisations` | Feature | Reference lists | Whole file | With plan 5.2 |
 | `events` | Feature | Launched this week, newly catalogued, re-entered | Whole file | With event pages |
 
@@ -72,6 +73,7 @@ Every dataset is one JSON document:
 | `run_id` | The pipeline run that built the data (the tracking mart's run, for `objects`) |
 | `key` | The field that identifies a record and joins datasets: `satcat_id`. The re-entry datasets differ (D-064, amending D-010): `jcat` for `reentries_recent`, because an object can come down before Space-Track numbers it; and for an aggregate, the list of fields that identify a record together, e.g. `["launch_decade", "sat_type_class"]` |
 | `attribution`, `caution` | The citation and the Space-Track caution every public output carries; each dataset has its own, so licences never mix. A dataset with no Space-Track field (the re-entry datasets: GCAT only) cites GCAT alone and has `caution` `null` |
+| `citation_url`, `citation` | D-122: the file's own address for citing it and a ready-made "cite as" line, placed just before `records`. A dataset with dated copies names its run's copy, `https://www.sattrackapp.com/data/v1/<dataset>/runs/<YYYY-MM-DDTHHMMZ>.json` (the run that publishes the file; the minute of its run id), the Full history (`satellite_lifecycle`, day copies only) its day, `.../daily/<YYYY-MM-DD>.json`, any other dataset `.../latest.json`. The line is "SatTrack (year). dataset, run [data set]. address." followed by the `attribution` lines and the `caution`, nothing else (`pipeline/ingestion/sattrack_ingest/citation.py`). Envelope fields, not record fields, so the `schema` numbers stay; optional in the contracts, as files published before 24 Dec 2026 lack them |
 | `records` | One record per object (per group, in an aggregate dataset), sorted by the key, which is unique and never null |
 
 **Rules**
@@ -87,7 +89,7 @@ Every dataset is one JSON document:
   before it built them) or its records fail their checks, it alone is left out of that run's files and named, with
   the reason, in the export manifest's `skipped_datasets`. A reader of an optional dataset must cope with a 404.
 
-## `objects` (schema 5)
+## `objects` (schema 6)
 
 Written by `pipeline/transform/analyses/app_export/app__objects.sql` through `scripts/export_app_csvs.py`.
 One record per object in the Space-Track GP feed with a full element set, of every type (D-011). Elements come
@@ -121,6 +123,7 @@ enrichment next succeeds.
 | `flag_highly_elliptical` | integer | no | `fct__satellite_master.flag_highly_elliptical`: 1 when the eccentricity is 0.50 or more (GCAT's boundary for its Highly Elliptical class), at any period, else 0; 0 without a satellite-mart row (D-067) |
 | `owner_country` | string | yes | `fct__satellite_master.owner_country` |
 | `operator_group_name` | string | yes | `fct__satellite_master.operator_group_name`: the operating organisation, one name per organisation across its phases and sites (D-061), e.g. `SpaceX` for every Starlink; null when GCAT lists no owner (D-073) |
+| `current_operator_group_name` | string | yes | `fct__satellite_master.current_operator_group_name` (from `int__jsr__satellite_lifecycle` by `jcat`, through `int__jsr__org_satellite_org_lists`): the organisation that owns the object now (or owned it when it came down), GCAT currentcat `Owner` grouped the same way, e.g. `SpaceX` for Starlink 1465; null when GCAT lists no current owner or does not catalogue the object (schema 6, D-120 as built) |
 | `launch_year` | integer | yes | `fct__satellite_master.launch_year` |
 | `mission_category_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.mission_category_labels` |
 | `ownership_class_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.ownership_class_labels` |
@@ -150,6 +153,11 @@ Schema 5 (D-084, 7 Dec 2026) added GCAT's size (`length_m`, `diameter_m`, `span_
 `estimated_standard_magnitude`, which the Passes page (roadmap 7.1) uses to rank passes by brightness; it is not shown
 to users or in the list download for now (owner: "Rank only, for now"). Nothing else changed. The apparent magnitude during a pass follows from it, the range and the phase angle (formula in D-084). A
 reader of an older file finds the fields absent and must cope (no estimate).
+
+Schema 6 (D-120 as built, 24 Dec 2026; owner: "yes add today's operator") added `current_operator_group_name`, which
+the tracker's Operator filter, the globe's "Colour by operator" and the Fleets operator pages read. Nothing else changed. A reader of a schema 5 file
+uses `operator_group_name` in its place (`app/core/state.py` `upgrade_pre_today_operator`, `static/viewer/worker.js`),
+as the app did before; to be removed 14 days after schema 6 data, as `upgrade_pre_d067` was.
 
 **Using it in the browser.** satellite.js's `json2satrec` takes the OMM keywords in capitals. The element fields'
 names are those keywords in lower case, so the browser builds the OMM record by uppercasing them (`mean_motion` →
@@ -182,7 +190,9 @@ query: `pipeline/transform/analyses/app_export/app__object_detail.sql`. Field gr
 - **Identity:** `satcat_id`, `jcat`, `object_name`, `object_id`, `satellite_program`, `satellite_program_family`,
   `constellation_plane`.
 - **Organisations:** `owner_org_codes` / `owner_org_names`, `operator_name`, `operator_group_name` (schema 2, D-061:
-  one name for every GCAT phase or site of the operator, e.g. "SpaceX" for "SpaceX/Seattle"), `manufacturer_org_codes` /
+  one name for every GCAT phase or site of the operator, e.g. "SpaceX" for "SpaceX/Seattle"),
+  `current_operator_group_name` (today's operator group, as in `objects` schema 6; added in schema 2 as an additive
+  field: readers fall back to `objects`' value, then `operator_group_name`, for files before it), `manufacturer_org_codes` /
   `manufacturer_org_names`, `launch_agency_org_codes` / `launch_agency_org_names` (ordered lists), and
   `owner_country_codes`.
 - **Launch:** `launch_date` with `launch_datetime_precision`, `site_code`, `site_name`, `site_latitude`,
@@ -204,7 +214,8 @@ Also, so every panel section can name its source and date: `apoapsis`, `periapsi
 
 `POST /download/objects.csv` is not a dataset: it is the two core datasets joined on `satcat_id` and written as CSV
 for the objects a filter spec selects. Its columns are these contracts' field names, unchanged: every `objects`
-field, then every `object_detail` field but the key. Its notes repeat the envelope's `attribution` and `caution` in
+field, then every `object_detail` field but the key (`current_operator_group_name`, in both, is given once, in
+`object_detail`'s place, with the `objects` value). Its notes repeat the envelope's `attribution` and `caution` in
 the Sources page's wording. Details: [app/README.md](../app/README.md).
 
 ## The re-entry datasets (published, plan 7.5b, D-064)
@@ -459,6 +470,29 @@ owner when the payload came down; the basis the Fleets pages count operators by)
 31 December `in_orbit_end_of_year` (in Earth orbit; lost payloads count in no past year) and `working_end_of_year`
 (GCAT says still operating). A year with all four counts 0 has no record. The export tests check every count against
 the Full history records counted again with plain Python.
+
+## `fleet_names` (published, D-120 decision 11 as built): the Fleets pages' rename redirects
+
+Every name each fleet has had since the history started (the first run after this dataset), so an address made from a
+former name keeps working. From the mart `dim__fleet_group_name`, kept from run to run by the incremental model
+`int__xsrc__fleet_group_name_history` and never deleted; key `["fleet_group_kind", "fleet_group_code",
+"fleet_group_name"]`, schema 1, optional. Query: `analyses/app_export/app__fleet_names.sql`; contract:
+`app/contracts/fleet_names.schema.json`; reader: `app/core/fleet_redirects.py` (`load` returns `None` when absent or
+inconsistent, and nothing is redirected). Attribution: CelesTrak's credit and GCAT's citation; `caution` is `null`.
+About 3,200 records (3,136 operator groups and 31 groupings on the 7 Dec 2026 warehouse).
+
+| Field | Meaning |
+|---|---|
+| `fleet_group_kind` | `constellation`, `system` (pages at `/fleets/<slug>`) or `operator` (`/fleets/operator/<slug>`) |
+| `fleet_group_code` | The code kept when only the name changes: `celestrak:<GROUP>` (`celestrak:sbas:<token>` for an SBAS system), `gcat:<UCode>`, `seed:<name>` |
+| `fleet_group_name` | A name the fleet has had, as the app shows it and makes its slug from |
+| `current_fleet_group_name` | The fleet's name in the latest run; `null` when the latest run did not see the fleet |
+| `flag_current_name` | 1 for the current name, 0 for a former one |
+| `first_seen_at`, `last_seen_at` | When the name was first and last seen, UTC (`YYYY-MM-DDTHH:MM:SS`) |
+
+The app answers a former name's slug with a 301 to the current page. A live page's slug is never redirected (the fleet
+that has the name now wins), a fleet with no live page has no target, and an old slug two fleets once had goes to the
+most recent holder (`last_seen_at`, then the smaller code), so every redirect is one hop.
 
 ## The reference datasets: `zones`, `places`, `wmm` (published, plan 7.1, D-082 amended 8 Dec 2026)
 

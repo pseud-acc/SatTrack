@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.26.2] - 2026-12-24
+## [2.34.1] - 2026-12-24
 
 The Orbit changes pages explain their method in plain words, without internal reference numbers.
 
@@ -63,6 +63,196 @@ The Orbit changes pages explain their method in plain words, without internal re
 - Orbit changes: "How a likely manoeuvre is found" and each satellite's "How sure" line ended with an internal
   decision number (D-092). They now just say what was measured. A new check stops decision numbers, "Decided
   (owner, ...)" lines and internal table names from reaching the pages it covers.
+
+## [2.34.0] - 2026-12-24
+
+A Data section, reached from the top bar's Data menu.
+
+### Added
+- /data: every dataset as a card of the same size in three groups (The catalogue, Events, History and groups), each
+  with its rows, fields and a CSV download. Working satellites is a ready-made download inside the current catalogue's
+  card; the catalogue includes each object's details (operator, maker, launch, mass and size).
+- A page per dataset at /data/<dataset>: counts you can click to narrow the preview table, and a "Get this data"
+  panel in four sections: Download (the rows that match, a CSV | JSON switch and one Download button, with the ZIP
+  with definitions and every row as small links), Your link (the address of exactly those rows, with a copy button),
+  Cite (a Copy citation button, the citation in its ⓘ) and Use in code.
+- Each satellite's page has "Get this satellite's data" beside "Show it on the globe": it opens the same sections
+  for the one object.
+- Buttons on the satellite and Data pages share one size and shape (6 px corners, one line each; on a narrow phone
+  they stack).
+- /data/dictionary/<dataset>: what each field means, one dataset at a time, with "Find a field" and each field's
+  source behind ⓘ; downloadable as CSV or JSON. The catalogue's list includes its detail fields, and marks the few
+  fields only its JSON holds.
+- /data/api: a three-step quick start, the address of each copy (dated copies kept for good), curl and Python
+  examples; no key needed. /data/cite: how to cite, and the publishers each citation credits.
+- Every Data page has a side list of the section's parts: Datasets, Dictionary, API, How to cite.
+- The two catalogues side by side at the top of /data, each with its count: Objects in orbit now and Every object
+  since 1957 (with how many came down to Earth); a switch above the table goes between them. A catalogue the site
+  doesn't hold right now says so rather than disappearing.
+
+### Changed
+- The top bar's Data label opens the Data section (/data); its menu lists Datasets, Data dictionary and Sources, and
+  the rest is a click away on the Data pages. The menu's link to the external data definitions site is replaced by
+  the Data dictionary (the footer keeps it).
+
+## [2.33.0] - 2026-12-24
+
+### Added
+- An open data API with no key: every dataset's latest file at `/data/v1/<dataset>/latest.json`, and dated copies that
+  never change and are kept for good, so a citation points at exactly the data used: each run's copy
+  (`/data/v1/<dataset>/runs/<YYYY-MM-DDTHHMMZ>.json`), the first run of each day
+  (`/data/v1/<dataset>/daily/<YYYY-MM-DD>.json`) and the first day of each month (`/data/v1/<dataset>/monthly/<YYYY-MM>.json`).
+  `/data/v1/index.json` lists the datasets, `/data/v1/<dataset>/index.json` the last 31 days' copies and
+  `/data/v1/<dataset>/index/<YYYY-MM>.json` each older month's, with sizes and SHA-256 checksums; each dataset's field
+  definitions are at `/data/v1/<dataset>/schema/<n>.json`. The site's own `/data/<dataset>.json` addresses are unchanged.
+- Downloads as addresses, by what you want. One satellite: `/data/v1/objects/<catalogue number>.json` (its catalogue
+  and detail records, whole) or `.csv` (its catalogue row), also from any dated copy
+  (`/data/v1/objects/<catalogue number>/daily/<YYYY-MM-DD>.json`, `/runs/...`, `/monthly/...`). A fleet or operator:
+  `/data/v1/fleets/<name>/satellites.csv` or `.json`. Any other group: filters on the catalogue's address, named as the
+  file's own columns, e.g. `/data/v1/objects/latest.csv?satellite_constellation_name=Starlink&operational_status=Active`;
+  a name twice means either, an empty value means no value, and a filter that can't work answers with a plain message.
+
+## [2.32.0] - 2026-12-24
+
+A simpler SatTrack: a top bar with five labels and a Tools menu, one search, a lighter home page and Events page, and a
+tracker whose globe fills the screen.
+
+### Changed
+- The top bar: Tracker, Fleets, Events, History (the Explore pages), Tools and Data. Each label opens a page; Tools is
+  the one menu, for things that work out an answer from what you give them, starting with Passes over me. On a phone
+  they are six tabs along the bottom of the screen, and the Tools tab opens Passes over me straight away (on a phone
+  turned on its side they stay in the top bar).
+- Fleets, Events, History and Data each have a short menu beside the label: hover the label with a mouse, or use the
+  small arrow beside it (keyboard or touch), for their most used pages, ending with "All …". The label itself still
+  opens its page. Fleets lists Space stations and the four fleets with the most working satellites; Events lists
+  Upcoming launches, Coming down soon, Close passes and Orbit changes. Phones keep plain tabs.
+- The search box finds fleets (each opens its page) and pages as well as satellites, grouped Fleets, Satellites and
+  Pages. Before you type it suggests the ISS, Hubble, Tiangong, Starlink and Space stations. Between 768 and 900 px
+  wide it is an icon.
+- "Data updated" stays at the right of the top bar at every width, shortened on narrower screens; the tracker's full
+  screen covers it.
+- Space stations are easy to find: a card at the top of Fleets, first in search for "ISS" or "station", and the "Space
+  stations only" switch first in the tracker's filters. Shown whenever the data has them.
+- The home page: the headline, the search, Open the tracker and See today's events, the Jump to row, then three story
+  cards, History, Now and Next, each with its picture, one figure, one line and one link. The top bar's search is
+  hidden on the home page, which has its own; the credits sit behind a small ⓘ under the cards.
+- The Events page is one list of equal rows in three groups, each under a heading and a divider: Coming up (Upcoming
+  launches), Coming down (Coming down soon, Re-entered objects since 1957) and In orbit now (Close passes, Orbit
+  changes). Each row has its figure and a "See …" link. Upcoming launches is always there; when the schedule can't be
+  shown it says so. Close passes counts the pairs passing within 1 km in the next 24 hours.
+- Fleets: the Constellations and Satellite systems tabs each show their count in the heading and a "Compare all in
+  History" link beside it, instead of a line of links under the table. The sources sit behind a small ⓘ on every Fleets page; the caution about public orbits
+  stays visible, and the note under the table is one short line.
+- History: the four figures line up; the note on working satellites with no public orbit moves into "How this is
+  counted".
+- Re-entries in numbers moves to History, at `/explore/reentries`; its old address `/events/reentries` takes you there.
+  The re-entry pages under Events still link to it.
+- The tracker: the globe fills the screen. Filter, Colour and Find stay at the top left, the colour key under
+  them, with a Space stations only switch at the top of Filter; the time is one small chip (tap the time for a day back or forward, the date and the
+  speed); Globe, Flat map, List, Full screen and More (zoom, Reset view, Sources) are a slim column at the top right.
+- Sources, FAQ, About, Data definitions, Changelog and Report a problem are in the footer of every page.
+
+### Removed
+- The Fleets, Events, Explore, Data and Site info menus and the phone menu button. Every page they listed is one click
+  from a label, Tools or the footer, and every old address still works.
+- The home page's small figures and big buttons inside the story cards; the Events page's cards and its
+  Coming up strip (Upcoming launches is now one of its rows).
+
+## [2.31.1] - 2026-12-24
+
+### Fixed
+- The International Space Station and 14 other objects showed their owner as "Commonwealth Of Independent States"
+  instead of a country. Where Space-Track gives the owner as the Commonwealth of Independent States, SatTrack now
+  always uses the country in Jonathan McDowell's GCAT catalogue, as it already did for Soviet and Russian objects:
+  the ISS reads "United States", GORIZONT 29 and 30 "United States", the SERVIS 2 debris "Japan".
+
+## [2.31.0] - 2026-12-24
+
+A satellite's details now name who runs it today.
+
+### Changed
+- The tracker's details card and each satellite's page show the satellite's operator today. Where another operator
+  launched it, "Launched by" that operator shows underneath, so the card agrees with the Operator filter and
+  "Colour by operator".
+
+## [2.30.0] - 2026-12-24
+
+### Added
+- Events > Close passes shows past passes. One row of buttons picks what to see: Next 24 hours (the page as before),
+  Last day, Last 7 days, Last 30 days, or Choose dates, which opens a calendar under the buttons: tap the first day,
+  then the last. Each day in the calendar shows its number of passes; a day still being re-screened is outlined dashed.
+- Each past pass shows the best distance SatTrack has, and whether the whole row is Predicted (worked out ahead of
+  time) or Re-screened (worked out again about a day later with newer element sets), in a Status column right after
+  the time, on every list (Next 24 hours too, where every pass is Predicted). A distance in amber means the pass turned out farther apart than 1 km. Its card gives what was predicted, what the
+  re-screen found, or why there is no re-screen yet or at all.
+- Past ranges: a summary of the range that follows the Filter and the search ("14 of 36,289 close passes match your
+  filter", with Clear filter); a search box for a satellite, catalogue number or operator; Newest first or Closest
+  first. "Last day" is the newest day with re-screens, its date on the button.
+- Ranges over a week are counted by the app and listed a page at a time (a month is about 0.15 MB on a phone, not
+  6.6 MB); ranges up to 31 days. For ranges longer than three days the globe shows only the passes listed below it. A link with
+  `?days=YYYY-MM-DD..YYYY-MM-DD` opens on that range.
+
+### Changed
+- A re-screened pass's uncertainty is worded "measured for re-screens": it comes from SatTrack's measurement of element
+  sets run backwards to an earlier moment, as a re-screen does.
+- "How this is worked out" explains Predicted and Re-screened, puts the sources behind an ⓘ, and no longer shows
+  internal notes (who decided what, and the error table's version).
+- The close-pass data contracts list the error buckets for element sets dated after the pass (`after_0_6` to
+  `after_48_72`).
+
+## [2.29.0] - 2026-12-24
+
+Operator pages, their satellite lists and the tracker's Operator filter now all go by who runs each satellite today.
+
+### Added
+- The app's objects file names each object's operator today (`current_operator_group_name`, from GCAT's current
+  owner), beside the operator at launch. The file moves to schema 6.
+
+### Changed
+- An operator's page lists the satellites it runs today, and "See these on the globe" shows exactly those. Where a
+  satellite was launched by another operator, that name shows under today's, and the list's CSV has both.
+- The tracker's Operator filter picks satellites by today's operator, and "Colour by operator" on the globe colours
+  them the same way, so the colours and the filter agree.
+
+## [2.28.0] - 2026-12-24
+
+Fleet pages keep their old addresses when a fleet is renamed.
+
+### Added
+
+- When CelesTrak retitles a constellation or satellite system, or GCAT gives an operator a new name, the fleet's old
+  address (`/fleets/<old name>`, `/fleets/operator/<old name>`) now sends you to its page under the new name, for
+  good, so links and citations keep working. It happens automatically: each pipeline run records every name each
+  fleet has had, by the code its publisher keeps (D-120). An address that a different fleet uses now shows that fleet.
+- `/data/fleet_names.json`: every name each constellation, satellite system and operator group has had, with its
+  current name and when each name was first and last seen. Constellation groups: CelesTrak (Dr T.S. Kelso); operator
+  groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0.
+
+## [2.27.0] - 2026-12-24
+
+Operators are now counted by who runs their satellites today, every operator has its own page, and every fleet and
+operator page lists its satellites.
+
+### Added
+- A page for every operator in GCAT's catalogue (over 1,300), not only the 30 largest, and a list of them all at
+  /fleets/operator that sorts by any column. The Fleets index shows the 50 with the most working satellites and links
+  to the full list.
+- A Satellites tab on every constellation, satellite system and operator page: each satellite with its catalogue
+  number, status, launch day, orbit and operator, sortable, 100 to a page, each opening its own page, and a "Download
+  this list (CSV)" with what every column means and where it comes from.
+- "See these on the globe" on operator pages, which opens the tracker with the new Operator filter set. The filter is
+  also in the tracker's "More filters".
+- Pages for operators that no longer run any satellite in GCAT's catalogue, such as Contel, saying so, with a chart
+  of the satellites they launched.
+
+### Changed
+- Operators are counted by today's operator (the current owner GCAT records), so satellites that were sold or handed
+  on count for their new operator. Where the count by the operator that launched them differs, one line under the
+  headline says so, and the yearly table and CSV give both.
+- Each operator's yearly table has a column for the count by operator at launch.
+- Fleet and operator pages no longer have a Data tab. The yearly figures are under the Over time chart, behind "Show
+  as table", with "Download this chart's data (CSV)" and the citation beside them, and each page ends with an "All
+  SatTrack data" link.
 
 ## [2.26.1] - 2026-12-24
 
@@ -987,7 +1177,14 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-24: Tests: browser tests no longer fail when Chromium reports a data request cancelled by navigation a moment before the navigation itself (the flaky failures on the #255 and #256 merges) (#261)
+- 2026-12-24: Docs: D-124, data downloads as URLs organised by intent: one satellite, named groups and filtered groups, with measurements (#259)
+- 2026-12-24: Pipeline: D-122 dated data copies: the publish step writes each run's dataset copies create-only under `app/copies/v1/runs/` (the UTC day's first under `kept/`, the Full history only then) before the pointer, holding back only the copies on any problem; every copy is kept for good (no 7-day rule, owner 24 Dec 2026): a `data_copies_index` dataset lists the last 31 days' copies and names monthly files listing the older ones; staged "before v1" days are promoted to `kept/`, 7 a run; every dataset envelope gains `citation_url` and `citation` (#254)
+- 2026-12-24: Docs: `docs/UX_RULES.md`, the UX rulebook built from the owner's design feedback (46 rules, a pre-review checklist), and a Design and UX rule in `CLAUDE.md` pointing every agent to it (#258)
+- 2026-12-24: Pipeline: one-off `scripts/data_copies_backfill.py stage` for D-122's "before v1" backfill (q6 A): the owner, with the admin profile, copies each UTC day's first-run dataset files from the 30-day `app/` versions to `warehouse/data_copies_backfill/v0/` with a manifest, before they expire (#250)
+- 2026-12-24: CI: the pipeline checks now run `build_docs_registry.py --check`, so a hand edit to the generated column docs, or a yml column with no sourced definition, fails the pull request instead of slipping through (as in #216 and #241)
 
+- 2026-12-24: Decision record D-122 (Accepted: owner's picks; CelesTrak's usage policy read the same day, no restriction on republishing, so its names go into v1 with its credit): dated data copies and the open JSON API under `/data/v1` (S3 copies written create-only by the publish step before the pointer, per-run copies 7 days, a day copy kept for good, a "cite as" line in every file, app-served with CloudFront as the agreed path), with storage, bandwidth and publish-time measurements and the owner's seven answers as its decisions log, including a one-off backfill of the 30-day versions as "before v1" day copies (#246)
 - 2026-12-23: Roadmap brought up to date: status at 23 Dec 2026 (2.21.0 to 2.25.0 live, what is in progress, what is designed); D-086 shown as accepted; 7.3, 7.20 and 7.6 (screen and history) marked built; 7.13 and the fleet part of 7.16 covered by the Fleets section; 3.19 done and superseded by the minimalist redesign (new 3.22); 3.21 front page recorded; new 7.24 Data section (designed) and ideas 7.25 to 7.27 (fragmentation events, space news summary, ham radio pass helper) (#243)
 - 2026-12-23: Decision record D-120, the Fleets section (`/fleets`, a server-written page per constellation and system, GCAT's count everywhere, sources on every page), with the owner's answers from the fleet mock round as its decisions log (#239)
 - 2026-12-23: Pipeline: a satellite system's history counts only payloads whose GCAT orbit category is an Earth orbit, so the 1989 Galileo Jupiter probe (GCAT S20298, Earth escape) no longer counts as a Galileo launch in `history_yearly`; new error test `assert__fct__satellite_lifecycle__system_members_in_earth_orbit` (#237)

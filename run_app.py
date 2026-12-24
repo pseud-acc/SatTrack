@@ -148,10 +148,16 @@ register_all_callbacks(app)
 # Browser data files (docs/app-data-contract.md): GET /data/<dataset>.json, pre-compressed, with an ETag
 from app.core.data_files import register_data_routes  # noqa: E402
 register_data_routes(server)
+from app.core.data_api import register_api_routes  # noqa: E402
+register_api_routes(server)   # D-122: the open JSON API under /data/v1 (latest, dated copies, indexes)
+from app.core.data_select import register_select_routes  # noqa: E402
+register_select_routes(server)   # D-124: one satellite, named groups and filtered groups, as URLs
 from app.core.orbit_history import register_history_routes  # noqa: E402
 register_history_routes(server)   # 404 unless SATTRACK_ORBIT_CHANGES=1 (D-106)
 from app.core.close_pass_history import register_close_pass_history_routes  # noqa: E402
 register_close_pass_history_routes(server)   # D-111: day files listed in the close_pass_history_index dataset
+from app.core.close_pass_query import register_close_pass_query_route  # noqa: E402
+register_close_pass_query_route(server)   # long history ranges: counts and one page of passes (app/core/close_pass_query.py)
 
 # Newly published data without a restart (roadmap 4.1, D-069): a cheap check of the pointer before requests, at most
 # once per SATTRACK_DATA_CHECK_SECONDS per worker, in the background
@@ -188,6 +194,9 @@ register_satellite_routes(app)
 # the page per object
 from app.core.fleet_pages import register_fleet_routes  # noqa: E402
 register_fleet_routes(app)
+# The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads
+from app.core.data_pages import register_data_pages  # noqa: E402
+register_data_pages(app)
 
 ## >>>>>>>> Define Page Routing + Layouts <<<<<<<<<<<<
 
@@ -262,7 +271,7 @@ def display_page(pathname, search=None):
         /sat_visualisation - Live satellite tracking (3D/2D/Table)
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
-        /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
+        /events/reentries/..., /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect; D-123)
         /events - the Events page: one card per kind of event (D-112)
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
         /events/launches - Events > Upcoming launches (D-118)

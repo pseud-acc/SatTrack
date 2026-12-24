@@ -101,3 +101,24 @@ def test_a_refused_connection_is_caught_even_for_a_static_file_and_when_navigati
     assert failed.value.failure == "net::ERR_CONNECTION_REFUSED"
     rec.goto(site + "/two")
     assert rec.errors == [f"request failed: {closed} (net::ERR_CONNECTION_REFUSED)"]
+
+
+def test_a_data_request_cancelled_just_before_the_navigation_is_reported_is_skipped(rec, site):
+    """The race seen in CI: the cancellation arrives before the navigation that caused it. Here the fetch is aborted by
+    the page itself and the navigation follows at once, well inside the grace period."""
+    with rec.expect_event("requestfailed", lambda r: r.url.endswith("/api/slow")):
+        rec.evaluate("""(u) => { const c = new AbortController(); fetch(u, {signal: c.signal}).catch(() => {});
+                                 setTimeout(() => c.abort(), 50); }""", site + "/api/slow")
+    rec.goto(site + "/two")
+    assert rec.errors == []
+
+
+def test_a_data_request_cancelled_long_before_a_navigation_is_still_caught(rec, site):
+    """Outside the grace period the navigation is not its cause: the failure stays."""
+    from conftest import ABORT_GRACE_S
+    with rec.expect_event("requestfailed", lambda r: r.url.endswith("/api/slow")):
+        rec.evaluate("""(u) => { const c = new AbortController(); fetch(u, {signal: c.signal}).catch(() => {});
+                                 setTimeout(() => c.abort(), 50); }""", site + "/api/slow")
+    rec.wait_for_timeout(int(ABORT_GRACE_S * 1000) + 500)
+    rec.goto(site + "/two")
+    assert rec.errors == [f"request failed: {site}/api/slow (net::ERR_ABORTED)"]

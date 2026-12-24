@@ -23,10 +23,16 @@ from playwright.sync_api import expect
 from tests.e2e.test_explore_reentries import LABELS_FIT, VALUES_WRAP_AT_SPACES
 
 from tests.e2e.test_viewer import open_viewer, sample_records, settle, wait_until, check_security
+from test_journeys import open_more as open_tools_more, open_pane   # open_more here is the card's More
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DETAIL = REPO_ROOT / "tests" / "app_data" / "object_detail.json.gz"
 
+
+
+def tabs_top(pg):
+    """Where the phone's five tabs begin (D-121): the screen's bottom edge for the tracker's sheets."""
+    return pg.evaluate("document.querySelector('.st-topbar .st-nav').getBoundingClientRect().top")
 
 def detail_records():
     return {r["satcat_id"]: r for r in json.loads(gzip.decompress(DETAIL.read_bytes()))["records"]}
@@ -116,6 +122,7 @@ def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
     regrouped = [d for d in detail_records().values()
                  if d["operator_group_name"] and d["operator_group_name"] != d["operator_name"]
                  and d["operator_group_name"] not in " ".join(d["owner_org_names"])
+                 and d.get("current_operator_group_name") in (None, d["operator_group_name"])   # not sold or handed on
                  and records[d["satcat_id"]]["object_type"] == "PAYLOAD"]
     assert regrouped, "the sample has no payload whose grouped operator name differs from GCAT's own"
     det = regrouped[0]
@@ -129,7 +136,62 @@ def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
     if orgs.get_attribute("open") is None:
         orgs.locator("summary").click()
     expect(orgs.locator("dl")).to_contain_text(det["operator_group_name"])   # Operator: grouped
+    expect(orgs.locator("dl")).not_to_contain_text("Launched by")              # same operator today: no second line
     assert page.errors == []
+
+
+def changed_hands():
+    """The sample's payload that changed hands (today's operator differs from the one at launch) with the longest two
+    names together: the worst case for the card's Operator line."""
+    records = {r["satcat_id"]: r for r in sample_records()["records"]}
+    moved = [d for d in detail_records().values()
+             if d.get("current_operator_group_name") and d["operator_group_name"]
+             and d["current_operator_group_name"] != d["operator_group_name"]
+             and records[d["satcat_id"]]["object_type"] == "PAYLOAD"]
+    assert moved, "the sample has satellites that changed hands"
+    return max(moved, key=lambda d: (len(d["current_operator_group_name"]) + len(d["operator_group_name"]), -d["satcat_id"]))
+
+
+# What the Operator line shows, its pieces' boxes and whether anything runs out of the card
+OPERATOR_LINE = """() => { const c = document.getElementById('sattrack-select').getBoundingClientRect();
+  const dt = [...document.querySelectorAll('#sattrack-select-sec-organisations dt')].find(e => e.textContent === 'Operator');
+  if (!dt) return null; const dd = dt.nextElementSibling, below = dd.querySelector('.sattrack-select-below');
+  const r = dd.getBoundingClientRect(), b = below && below.getBoundingClientRect();
+  const first = document.createRange(); first.setStart(dd.firstChild, 0); first.setEnd(dd.firstChild, 1);
+  return { text: dd.textContent, below: below && below.textContent.trim(), firstTop: first.getBoundingClientRect().top,
+           belowTop: b && b.top, inCard: r.left >= c.left - 0.5 && r.right <= c.right + 0.5,
+           fits: dd.scrollWidth <= dd.clientWidth + 1 && (!below || below.scrollWidth <= below.clientWidth + 1) }; }"""
+
+
+@pytest.mark.parametrize("width,height", [(1440, 900), (1366, 768), (1280, 800), (1024, 768), (768, 1024), (390, 844),
+                                          (360, 800)])
+def test_a_satellite_that_changed_hands_shows_todays_operator_then_who_launched_it(browser, viewer_url, width, height):
+    """Owner, 24 Dec 2026: the details card shows today's operator, with "Launched by X" on its own line underneath
+    only when it differs, in the line under the name too, at every width from 1440 to 360 px with the longest names in
+    the sample: nothing runs out of the card and values wrap only between words."""
+    det = changed_hands()
+    today, launch = det["current_operator_group_name"], det["operator_group_name"]
+    touch = width < 600
+    pg = browser.new_page(viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch)
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    try:
+        open_viewer(pg, viewer_url)
+        pg.evaluate(f"window.sattrackViewer.selectSatcat({det['satcat_id']}, {{fly: false}})")
+        wait_detail(pg)
+        if touch and pg.locator("#sattrack-select-expand").is_visible():
+            pg.locator("#sattrack-select-expand").click()
+        expect(pg.locator("#sattrack-select .sattrack-select-desc")).to_contain_text(today)
+        pg.evaluate("document.querySelectorAll('#sattrack-select details').forEach(d => d.open = true)")
+        line = pg.evaluate(OPERATOR_LINE)
+        assert line and line["text"].startswith(today) and line["below"] == f"Launched by {launch}", line
+        assert line["belowTop"] > line["firstTop"] + 2, line          # on its own line, under today's operator
+        assert line["inCard"] and line["fits"], line
+        bad = pg.evaluate(VALUES_WRAP_AT_SPACES, "#sattrack-select dd")
+        assert bad == [], bad
+        assert pg.errors == []
+    finally:
+        pg.close()
 
 
 def geodetic(x, y, z):
@@ -309,7 +371,7 @@ def test_a_search_pick_selects_and_flies_to_the_object_without_changing_the_filt
     open_viewer(page, viewer_url)
     changes = page.evaluate("window.sattrackViewer.filterChanges")
     shown = page.evaluate("window.sattrackViewer.shownCount")
-    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
+    open_pane(page, "find")   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     first = page.locator(".st-search-row").first
     first.wait_for()
@@ -330,7 +392,7 @@ def test_the_search_list_follows_the_filters_and_typing_finds_the_rest(page, vie
     open_viewer(page, viewer_url)
     records = sample_records()["records"]
     matched = set(page.evaluate("[...window.sattrackViewer.matchedIds()]"))
-    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
+    open_pane(page, "find")   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     page.locator(".st-search-row").first.wait_for()
     expect(page.locator(".st-search-status")).to_contain_text(f"{len(matched):,} on the globe")
@@ -349,13 +411,13 @@ def test_the_search_list_follows_the_filters_and_typing_finds_the_rest(page, vie
 def test_browsing_shows_groups_and_jumps_to_debris(page, viewer_url):
     """Owner's option A: headings with counts in the list's order, and links that jump to each group."""
     open_viewer(page, viewer_url)
-    page.locator("#panel-tab-filter").click()                         # the rail opens the filters (look refresh)
+    open_pane(page, "filter")                         # the rail opens the filters (look refresh)
     page.locator(".st-junk-switch input").click()                     # payloads, rocket bodies and debris
     wait_until(page, "() => window.sattrackViewer.filterChanges > 0")
     matched = set(page.evaluate("[...window.sattrackViewer.matchedIds()]"))
     records = {r["satcat_id"]: r for r in sample_records()["records"]}
     n_debris = sum(1 for i in matched if records[i]["object_type"] == "DEBRIS" and records[i]["flag_space_station"] != 1)
-    page.locator("#panel-tab-find").click()   # the search is the panel's Find tab (D-072)
+    open_pane(page, "find")   # the search is the panel's Find tab (D-072)
     page.locator("#sat-search-input").click()
     jump = page.locator(".st-search-jump-link", has_text="Debris")
     expect(jump).to_have_text(f"Debris {n_debris:,}")
@@ -457,9 +519,9 @@ def test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view(bro
         wait_until(pg, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
         panel = pg.locator("#sattrack-select")
         globe, box = pg.locator("#globe").bounding_box(), panel.bounding_box()
-        # a sheet at the very bottom of the screen, the full width (look refresh: it lies over the time bar while open;
+        # a sheet at the bottom of the screen, on the tabs (D-121), the full width (look refresh: it lies over the time bar while open;
         # the pill gives the bar back, tests/e2e/test_timebar.py)
-        assert box["width"] >= globe["width"] - 2 and abs(box["y"] + box["height"] - 844) <= 1
+        assert box["width"] >= globe["width"] - 2 and abs(box["y"] + box["height"] - tabs_top(pg)) <= 1
         assert box["height"] < globe["height"] * 0.3                    # small: the globe stays visible
         expect(pg.locator(".sattrack-select-peek-live")).to_contain_text(" km · LEO · ")
         expect(pg.locator(".sattrack-select-facts")).to_be_hidden()
@@ -612,7 +674,7 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     assert globe["width"] >= vp["width"] - 2 and globe["height"] >= vp["height"] - 60
     expect(page.locator(".st-panel-col")).to_be_hidden()
     expect(page.locator("#sattrack-filters-drawer")).to_be_hidden()
-    page.locator("#panel-tab-filter").click()
+    open_pane(page, "filter")
     drawer = page.locator(".st-panel-col")
     expect(drawer).to_be_visible()
     d, tools = drawer.bounding_box(), page.locator("#sattrack-fullscreen").bounding_box()
@@ -646,7 +708,7 @@ def test_full_screen_on_a_phone_opens_the_drawer_unfolded(browser, viewer_url):
         open_viewer(pg, viewer_url)
         pg.locator("#sattrack-fullscreen").tap()
         wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
-        pg.locator("#panel-tab-filter").tap()
+        open_pane(pg, "filter", tap=True)
         expect(pg.locator("#type-filter-checkbox")).to_be_visible()
         assert pg.evaluate("getComputedStyle(document.querySelector('.st-panel')).marginBottom") == "0px"
         pg.locator("#drawer-size").tap()
@@ -673,6 +735,7 @@ def test_reset_view_returns_to_the_whole_earth_and_stops_follow(page, viewer_url
     page.locator("#sattrack-select-follow").click()
     page.wait_for_timeout(500)
     assert page.evaluate("window.sattrackViewer.cameraHeight()") < start / 2      # follow moved in close
+    open_tools_more(page)                                                        # Reset view is under More (pick B)
     page.locator("#sattrack-reset-view").click()
     wait_until(page, f"() => Math.abs(window.sattrackViewer.cameraHeight() - {start}) < {start} * 0.05")
     assert page.evaluate("window.sattrackViewer.selection.toggles.follow") is False
@@ -685,6 +748,7 @@ def test_zoom_buttons_move_the_camera_in_and_out(page, viewer_url):
     """Owner, 28 Nov 2026: + and - zoom by 40% of the camera's height per press (in, then back out)."""
     open_viewer(page, viewer_url)
     start = page.evaluate("window.sattrackViewer.cameraHeight()")
+    open_tools_more(page)                                                        # zoom is under More (pick B)
     page.locator("#sattrack-zoom-in").click()
     wait_until(page, f"() => Math.abs(window.sattrackViewer.cameraHeight() - {start * 0.6}) < {start * 0.02}")
     page.locator("#sattrack-zoom-out").click()
@@ -700,11 +764,38 @@ GLOBE_CONTROLS = {
     "sattrack-zoom-out": "test_zoom_buttons_move_the_camera_in_and_out",
     "sattrack-reset-view": "test_reset_view_returns_to_the_whole_earth_and_stops_follow",
     "sattrack-fullscreen": "test_full_screen_fills_the_window_with_a_filter_drawer",
+    # tracker pick B (D-121): More opens zoom, Reset view and Sources
+    "sattrack-more": "test_more_opens_and_closes_the_columns_extra_tools",
     "sattrack-key-toggle": "test_the_colour_keys_title_folds_it_and_opens_it_again",
     # the (i) in the view strip (look refresh, owner's sources-placement B): opens Sources and credits; x, Esc and a
     # press outside close it
     "sattrack-sources-btn": "test_viewer.test_credits_replace_cesiums",
 }
+
+
+def test_more_opens_and_closes_the_columns_extra_tools(page, viewer_url):
+    """Tracker pick B (D-121): the slim column shows the views and Full screen; More opens zoom, Reset view and Sources
+    under it, and a second press, Escape (back on More) or a click on the globe closes them."""
+    open_viewer(page, viewer_url)
+    more, reset = page.locator("#sattrack-more"), page.locator("#sattrack-reset-view")
+    expect(more).to_be_visible()
+    expect(reset).to_be_hidden()
+    more.click()
+    expect(more).to_have_attribute("aria-expanded", "true")
+    for sel in ("#sattrack-reset-view", "#sattrack-sources-btn", "#sattrack-zoom-in", "#sattrack-zoom-out"):
+        expect(page.locator(sel)).to_be_visible()
+    more.click()
+    expect(reset).to_be_hidden()
+    more.click()
+    page.keyboard.press("Escape")
+    expect(reset).to_be_hidden()
+    expect(more).to_be_focused()
+    more.click()
+    box = page.locator("#globe").bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    expect(reset).to_be_hidden()
+    expect(more).to_have_attribute("aria-expanded", "false")
+    assert page.errors == []
 
 
 def test_the_colour_keys_title_folds_it_and_opens_it_again(page, viewer_url):
@@ -731,6 +822,7 @@ def test_every_globe_control_has_an_effect_check(page, base_url):
     bar is listed above with its test (the Filters drawer button shows only in full screen and is checked by the
     full-screen test; the time bar's controls have the same check in tests/e2e/test_timebar.py)."""
     open_viewer(page, base_url)
+    open_tools_more(page)   # zoom, Reset view and Sources show under More
     seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button, .sattrack-tabtools button')]
         .filter(e => !e.closest('#sattrack-select') && !e.closest('#sattrack-timebar') && e.id !== 'sattrack-select-pill'
                      && e.getBoundingClientRect().width > 0)
@@ -909,6 +1001,7 @@ def test_follow_on_the_flat_map_keeps_the_object_centred_and_the_zoom_free(page,
     page.wait_for_timeout(500)
     assert centred()
     wide = page.evaluate("window.sattrackViewer.cameraHeight()")
+    open_tools_more(page)
     page.locator("#sattrack-zoom-in").click()
     wait_until(page, f"() => window.sattrackViewer.cameraHeight() < {wide} * 0.7")
     near = page.evaluate("window.sattrackViewer.cameraHeight()")
@@ -942,6 +1035,7 @@ def test_on_a_phone_the_flat_map_fills_the_viewer_and_stops_at_the_poles(browser
         e = edges()
         assert abs((e["top"] - e["bottom"]) / 2 - e["widest"]) < 1                 # out to the whole world, no further
         assert abs(e["top"] + e["bottom"]) < 1                                     # and centred
+        open_tools_more(pg, tap=True)
         pg.locator("#sattrack-reset-view").tap()
         pg.wait_for_timeout(500)
         e = edges()
@@ -1067,7 +1161,7 @@ def open_card(browser, viewer_url, size, zoom, drawer):
         pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
     open_viewer(pg, viewer_url)
     if drawer and not pg.locator("#panel-pane-filter").is_visible():
-        pg.locator("#panel-tab-filter").click()
+        open_pane(pg, "filter")
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
     shown = set(pg.evaluate("window.sattrackViewer.shownIds()"))
     sid = next((s for s in LONG_ROCKETS if s in shown), min(shown))

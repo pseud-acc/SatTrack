@@ -17,7 +17,7 @@ import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
-from test_journeys import TIMEOUT, open_list, open_tracker
+from test_journeys import open_pane, TIMEOUT, open_list, open_tracker
 
 ALL_ROWS = "() => { const out = []; window.sattrackList.api.forEachNode(n => out.push(n.data)); return out; }"
 SHOWN_IDS = ("() => { const out = []; window.sattrackList.api.forEachNodeAfterFilterAndSort(n => out.push(n.data.id));"
@@ -33,7 +33,7 @@ def page(warm_page):
 def tracker_list(page, base_url, junk=True):
     open_tracker(page, base_url)
     if junk:   # every type, so the filters have debris and rocket bodies to work on
-        page.locator("#panel-tab-filter").click()
+        open_pane(page, "filter")
         page.get_by_label("Space junk mode").check()
     open_list(page)
     if junk:
@@ -430,7 +430,7 @@ def test_the_grid_loads_only_when_the_list_opens(page, base_url):
     """Owner, 18 Dec 2026: the grid's script only on the tracker, not on every page. The home page and the Events
     page don't fetch it; the tracker fetches it only when the List tab opens; moving between pages (no reload) and
     back still shows the list, and the CSP blocks nothing."""
-    for path in ("/", "/events/reentries"):
+    for path in ("/", "/explore/reentries"):
         page.goto(base_url + path, wait_until="networkidle")
         assert page.evaluate(GRID_REQUESTS) == 0 and page.evaluate("typeof window.dash_ag_grid") == "undefined"
         assert page.locator("meta[name='st-grid-script']").count() == 1

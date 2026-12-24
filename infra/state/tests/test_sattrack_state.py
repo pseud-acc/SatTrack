@@ -837,3 +837,271 @@ def test_no_day_files_change_nothing_about_the_app_publish(env):
     push()
     assert env.s3.writes[-1] == state.APP_POINTER_KEY
     assert not [k for k in env.s3.writes if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX)]
+
+
+# ---- D-122: dated data copies ----------------------------------------------------------------------------------
+import gzip as _gzip
+
+API = "https://www.sattrackapp.com/data/v1"
+SMALL = ("objects", "groupings", "satellite_lifecycle")   # a run copy, a second run copy and a day-only dataset
+
+
+def _envelope(ds, run_id, address=None, count=2):
+    stamp = state.copy_stamp(run_id)
+    url = address or (f"{API}/{ds}/daily/{stamp[:10]}.json" if ds in state.DAY_ONLY else f"{API}/{ds}/runs/{stamp}.json")
+    return {"dataset": ds, "schema": 3, "count": count, "generated_at": NOW.isoformat(), "run_id": run_id, "key": "id",
+            "attribution": ["Orbital data: USSPACECOM via Space-Track.org"], "caution": None,
+            "citation_url": url, "citation": f"SatTrack (2026). {ds} [data set]. {url}.",
+            "records": [{"id": i} for i in range(count)]}
+
+
+def add_copies_export(env, run_id, datasets=SMALL, address=None, manoeuvres=False):
+    """The export as D-122 leaves it: real gzip + Brotli envelopes with their citation, and copy_run_id."""
+    import brotli
+    app = env.data / "app"
+    m = json.loads((app / "manifest.json").read_text(encoding="utf-8"))
+    m["copy_run_id"] = run_id
+    for ds in datasets:
+        body = json.dumps(_envelope(ds, run_id, address=address if ds == "objects" else None)).encode()
+        (app / f"{ds}.json.gz").write_bytes(_gzip.compress(body, mtime=0))
+        (app / f"{ds}.json.br").write_bytes(brotli.compress(body))
+        m["files"] = [f for f in m["files"] if f.get("dataset") != ds]
+        m["files"] += [{"file": f"{ds}.json.{e}", "rows": 2, "sha256": state.sha256_file(app / f"{ds}.json.{e}"),
+                        "dataset": ds, "schema": 3} for e in ("br", "gz")]
+    (app / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    if manoeuvres:
+        hist = env.data / "app_history"
+        hist.mkdir(parents=True, exist_ok=True)
+        body = json.dumps(_envelope("recent_manoeuvres", run_id)).encode()
+        (hist / "recent_manoeuvres.json.gz").write_bytes(_gzip.compress(body, mtime=0))
+        (hist / "recent_manoeuvres.json.br").write_bytes(brotli.compress(body))
+
+
+def _index(env):
+    p = env.s3.json(state.APP_POINTER_KEY)["files"]
+    entry = p["data_copies_index.json.gz"]
+    body = next(d for v, d, _ in env.s3.objects["app/data_copies_index.json.gz"] if v == entry["version_id"])
+    return json.loads(_gzip.decompress(body))
+
+
+def _copy_keys(s3):
+    return sorted(k for k in s3.writes if k.startswith(state.COPIES_PREFIX))
+
+
+def test_copied_datasets_match_the_citation_module():
+    spec_c = importlib.util.spec_from_file_location(
+        "citation", SCRIPT.parents[2] / "pipeline" / "ingestion" / "sattrack_ingest" / "citation.py")
+    citation = importlib.util.module_from_spec(spec_c)
+    spec_c.loader.exec_module(citation)
+    assert citation.COPIED == state.COPIED and citation.DAY_ONLY == state.DAY_ONLY
+    assert state.copy_stamp("run_2026-12-22T151829Z") == citation.copy_stamp("run_2026-12-22T151829Z") == \
+        "2026-12-22T1518Z"
+    assert state.copy_stamp("manual") is None
+
+
+def test_the_days_first_run_writes_kept_copies_before_the_pointer_and_the_index(env):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id, manoeuvres=True)
+    push()
+    w = env.s3.writes
+    want = sorted(f"app/copies/v1/kept/{ds}/2026-11-19T0317Z.json.{e}"
+                  for ds in (*SMALL, "recent_manoeuvres") for e in ("br", "gz"))
+    assert _copy_keys(env.s3) == want
+    assert max(w.index(k) for k in want) < w.index("app/data_copies_index.json.gz") < w.index(state.APP_POINTER_KEY)
+    assert w.index(state.APP_POINTER_KEY) < w.index(state.COPIES_STATE_KEY)   # the record after the pointer
+    assert env.s3.body("app/copies/v1/kept/objects/2026-11-19T0317Z.json.gz") == \
+        (env.data / "app" / "objects.json.gz").read_bytes()                   # byte-identical to latest
+    index = _index(env)
+    assert index["dataset"] == "data_copies_index" and index["count"] == 4
+    by = {r["dataset"]: r for r in index["records"]}
+    assert by["objects"]["address"] == f"{API}/objects/runs/2026-11-19T0317Z.json"
+    assert by["satellite_lifecycle"]["address"] == f"{API}/satellite_lifecycle/daily/2026-11-19.json"
+    assert by["objects"]["kind"] == "day" and by["objects"]["store"] == "kept" and not by["objects"]["before_v1"]
+    gz = env.s3.body("app/copies/v1/kept/objects/2026-11-19T0317Z.json.gz")
+    assert by["objects"]["gz_sha256"] == hashlib.sha256(gz).hexdigest() and by["objects"]["gz_bytes"] == len(gz)
+    assert by["objects"]["gz_etag"] == env.s3.objects["app/copies/v1/kept/objects/2026-11-19T0317Z.json.gz"][-1][2]
+    assert by["objects"]["count"] == 2 and by["objects"]["schema"] == 3
+    entry = env.s3.json(state.APP_POINTER_KEY)["files"]["data_copies_index.json.br"]
+    assert entry["dataset"] == "data_copies_index" and entry["rows"] == 4
+    assert env.s3.json(state.COPIES_STATE_KEY)["index_files"]["data_copies_index.json.br"] == entry
+
+
+def test_a_later_run_that_day_writes_run_copies_and_no_full_history(env):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    later = next_run(env, "run_2026-11-19T091702Z")
+    add_copies_export(env, later)
+    env.s3.writes.clear()
+    push()
+    assert _copy_keys(env.s3) == sorted(f"app/copies/v1/runs/{ds}/2026-11-19T0917Z.json.{e}"
+                                        for ds in ("groupings", "objects") for e in ("br", "gz"))
+    index = _index(env)
+    assert [(r["dataset"], r["stamp"], r["kind"]) for r in index["records"]] == [
+        ("groupings", "2026-11-19T0317Z", "day"), ("groupings", "2026-11-19T0917Z", "run"),
+        ("objects", "2026-11-19T0317Z", "day"), ("objects", "2026-11-19T0917Z", "run"),
+        ("satellite_lifecycle", "2026-11-19T0317Z", "day")]
+
+
+def test_a_copy_that_cannot_be_written_holds_back_only_the_copies(env, capsys):
+    """D-122 2A: a taken key (or any upload failure) leaves the previous index; the run's latest data goes live."""
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    first_index = env.s3.json(state.APP_POINTER_KEY)["files"]["data_copies_index.json.gz"]
+    later = next_run(env, "run_2026-11-19T091702Z")
+    add_copies_export(env, later)
+    env.s3.put_object(Bucket=BUCKET, Key="app/copies/v1/runs/objects/2026-11-19T0917Z.json.gz", Body=b"squatter")
+    push()
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == later                                            # the run went live
+    assert p["files"]["data_copies_index.json.gz"] == first_index          # with the previous index
+    assert env.s3.body("app/copies/v1/runs/objects/2026-11-19T0917Z.json.gz") == b"squatter"   # never overwritten
+    assert "data copies held back" in capsys.readouterr().out
+
+
+def test_a_citation_that_names_another_address_holds_back_the_copies(env, capsys):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id, address=f"{API}/objects/runs/2026-11-18T2319Z.json")
+    push()
+    assert _copy_keys(env.s3) == []
+    assert "data_copies_index.json.gz" not in env.s3.json(state.APP_POINTER_KEY)["files"]
+    assert "citation_url is not this run's copy address" in capsys.readouterr().out
+
+
+def test_an_export_without_a_copy_run_publishes_no_copies(env, capsys):
+    pull()
+    run_pipeline(env)
+    push()
+    assert _copy_keys(env.s3) == [] and env.s3.json(state.APP_POINTER_KEY)["files"]["objects.json.gz"]
+    assert "copy_run_id" in capsys.readouterr().out
+
+
+def test_every_copy_is_kept_and_older_ones_move_to_month_files(env, monkeypatch):
+    """Owner, 24 Dec 2026: "Yes - drop the 7 day rule". Every copy stays listed for good: the index the app holds keeps
+    the last 31 days, and a month file (named by version and checksum) lists the older ones."""
+    import jsonschema
+    contracts = SCRIPT.parents[2] / "app" / "contracts"
+    index_contract = json.loads((contracts / "data_copies_index.schema.json").read_text(encoding="utf-8"))
+    month_contract = json.loads((contracts / "data_copies_month.schema.json").read_text(encoding="utf-8"))
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    later = next_run(env, "run_2026-11-19T091702Z")
+    add_copies_export(env, later)
+    push()
+    first = _index(env)
+    jsonschema.Draft202012Validator(index_contract).validate(first)
+    assert first["recent_days"] == 31 and first["months"] == [] and first["count"] == 5
+    weeks_later = NOW + timedelta(days=40)
+    monkeypatch.setattr(state, "utcnow", lambda: weeks_later)
+    newest = next_run(env, "run_2026-12-29T031702Z")
+    add_copies_export(env, newest, datasets=("objects",))
+    push()
+    index = _index(env)
+    jsonschema.Draft202012Validator(index_contract).validate(index)
+    assert [(r["dataset"], r["stamp"]) for r in index["records"]] == [("objects", "2026-12-29T0317Z")]
+    [month] = index["months"]
+    assert month["month"] == "2026-11" and month["count"] == 5
+    body = next(b for v, b, _ in env.s3.objects["app/copies/v1/index/2026-11.json.gz"] if v == month["gz_version_id"])
+    assert hashlib.sha256(body).hexdigest() == month["gz_sha256"] and len(body) == month["gz_bytes"]
+    doc = json.loads(_gzip.decompress(body))
+    jsonschema.Draft202012Validator(month_contract).validate(doc)
+    assert [(r["dataset"], r["stamp"], r["kind"]) for r in doc["records"]] == [
+        r for r in [(r["dataset"], r["stamp"], r["kind"]) for r in first["records"]]]   # nothing dropped, run copies too
+    # an unchanged month is not written again
+    env.s3.writes.clear()
+    again = next_run(env, "run_2026-12-29T091702Z")
+    add_copies_export(env, again, datasets=("objects",))
+    push()
+    assert not [k for k in env.s3.writes if k.startswith(state.MONTHS_PREFIX)]
+    assert _index(env)["months"] == [month]
+    assert env.s3.json(state.COPIES_STATE_KEY)["months"]["2026-11"] == month
+
+
+def test_a_month_file_that_cannot_be_written_holds_back_only_the_copies(env, monkeypatch, capsys):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    first_index = env.s3.json(state.APP_POINTER_KEY)["files"]["data_copies_index.json.gz"]
+    monkeypatch.setattr(state, "utcnow", lambda: NOW + timedelta(days=40))
+    newest = next_run(env, "run_2026-12-29T031702Z")
+    add_copies_export(env, newest, datasets=("objects",))
+    real = env.s3.put_object
+
+    def refuse(**kw):
+        if kw["Key"].startswith(state.MONTHS_PREFIX):
+            raise RuntimeError("no")
+        return real(**kw)
+    monkeypatch.setattr(env.s3, "put_object", refuse)
+    push()
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == newest and p["files"]["data_copies_index.json.gz"] == first_index
+    assert "a month file could not be written" in capsys.readouterr().out
+
+
+def _stage_backfill(env, days):
+    """The owner's staging (pipeline/scripts/data_copies_backfill.py) for `days`: {day: run_id}."""
+    manifest = {"schema": 1, "before_v1": True, "days": {}}
+    for day, run_id in days.items():
+        files = {}
+        for ds in ("objects", "groupings"):
+            for e in ("br", "gz"):
+                body = f"{ds} {day} {e}".encode()
+                key = f"{state.BACKFILL_PREFIX}{ds}/{day}.json.{e}"
+                env.s3.put_object(Bucket=BUCKET, Key=key, Body=body)
+                files[f"{ds}.json.{e}"] = {"dataset": ds, "schema": 2, "rows": 9, "sha256": hashlib.sha256(body).hexdigest(),
+                                           "staged_key": key, "before_v1": True}
+        manifest["days"][day] = {"run_id": run_id, "before_v1": True, "files": files}
+    env.s3.put_object(Bucket=BUCKET, Key=state.BACKFILL_MANIFEST_KEY, Body=json.dumps(manifest).encode())
+
+
+def test_staged_before_v1_days_become_kept_day_copies(env, monkeypatch):
+    _stage_backfill(env, {"2026-11-16": "run_2026-11-16T031700Z", "2026-11-17": "run_2026-11-17T091700Z",
+                          "2026-11-18": "run_2026-11-18T031700Z", "2026-11-19": "run_2026-11-19T000100Z"})
+    monkeypatch.setattr(state, "BACKFILL_DAYS_PER_RUN", 2)
+    env.s3.put_object(Bucket=BUCKET, Key="app/copies/v1/kept/objects/2026-11-16T0317Z.json.gz",
+                      Body=b"objects 2026-11-16 gz")                       # an earlier attempt stopped part-way
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    before = [r for r in _index(env)["records"] if r["before_v1"]]
+    assert sorted({r["date"] for r in before}) == ["2026-11-16", "2026-11-17"]   # 2 a run, oldest first
+    r = next(r for r in before if r["dataset"] == "objects" and r["date"] == "2026-11-16")
+    assert r["address"] == f"{API}/objects/daily/2026-11-16.json" and r["kind"] == "day" and r["store"] == "kept"
+    assert r["stamp"] == "2026-11-16T0317Z" and r["count"] == 9 and r["schema"] == 2
+    assert r["gz_etag"] is None and r["br_etag"]                            # taken key: only the SHA-256 is known
+    assert env.s3.body("app/copies/v1/kept/groupings/2026-11-17T0917Z.json.br") == b"groupings 2026-11-17 br"
+    next_run(env, "run_2026-11-19T091702Z")
+    add_copies_export(env, "run_2026-11-19T091702Z")
+    push()
+    dates = sorted({r["date"] for r in _index(env)["records"] if r["before_v1"]})
+    assert dates == ["2026-11-16", "2026-11-17", "2026-11-18"]          # never the first v1 day (19 Nov) or after
+
+
+def test_a_staged_file_that_fails_its_checksum_promotes_nothing_and_publishes_the_run(env, capsys):
+    _stage_backfill(env, {"2026-11-16": "run_2026-11-16T031700Z"})
+    env.s3.put_object(Bucket=BUCKET, Key=f"{state.BACKFILL_PREFIX}objects/2026-11-16.json.br", Body=b"changed")
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    assert not [r for r in _index(env)["records"] if r["before_v1"]]
+    assert {r["dataset"] for r in _index(env)["records"]} == set(SMALL)
+    assert "not promoted this run" in capsys.readouterr().out
+
+
+def test_envelope_head_reads_only_the_header_of_a_large_file(tmp_path):
+    doc = _envelope("satellite_lifecycle", "run_2026-11-19T031752Z", count=200_000)
+    path = tmp_path / "big.json.gz"
+    path.write_bytes(_gzip.compress(json.dumps(doc).encode(), mtime=0))
+    head = state.envelope_head(path)
+    assert head == {"dataset": "satellite_lifecycle", "schema": 3, "count": 200_000,
+                    "citation_url": f"{API}/satellite_lifecycle/daily/2026-11-19.json"}

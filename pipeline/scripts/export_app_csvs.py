@@ -17,7 +17,7 @@ Only when every file passes are the temp files renamed over the published ones (
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
 A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary, history_yearly,
-fleet_yearly and satellite_lifecycle) never stops the files the tracker needs: when its
+fleet_yearly, fleet_names and satellite_lifecycle) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
@@ -29,7 +29,7 @@ and SHA-256.
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz},
-fleet_yearly.json.{br,gz}, satellite_lifecycle.json.{br,gz} and satellite_lifecycle.csv.zip (the same records as a CSV
+fleet_yearly.json.{br,gz}, fleet_names.json.{br,gz}, satellite_lifecycle.json.{br,gz} and satellite_lifecycle.csv.zip (the same records as a CSV
 with their definitions), zones.json.{br,gz}, places.json.{br,gz},
 wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), close_pass_history_index.json.{br,gz} (D-111: one record per close-pass history day, from
@@ -66,6 +66,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ingestion"))
 from sattrack_ingest import reference_data  # noqa: E402
+from sattrack_ingest.citation import citation_line, with_citation  # noqa: E402
 from sattrack_ingest.config import DATA_DIR, LIVE_DB, REFERENCE_FILES, connect  # noqa: E402
 
 ANALYSES_DIR = ROOT / "transform" / "analyses" / "app_export"
@@ -124,13 +125,20 @@ HISTORY_SUMMARY_ATTRIBUTION = [
     "Public orbits: USSPACECOM via Space-Track.org",
 ]
 
+# The fleet_names dataset (D-120 decision 11, as built): CelesTrak's group codes and titles (credited, D-026) and GCAT's
+# operator group codes and names (cited); no Space-Track field, so no caution (null).
+FLEET_NAMES_ATTRIBUTION = [
+    "Constellation groups: CelesTrak (Dr T.S. Kelso)",
+    "Operator groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+]
+
 # Upcoming launches (D-118): Launch Library 2's list, the third recorded exception to "take data only from its original
 # publishers", credited wherever shown. No Space-Track field, so no caution (null).
 LAUNCHES_ATTRIBUTION = ["Upcoming launches: Launch Library 2 (The Space Devs)"]
 
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
-    "objects": {"schema": 5, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084
+    "objects": {"schema": 6, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084; 6: D-120
     "object_detail": {"schema": 2, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 3.4, D-054; 2: D-061
     # Re-entry history (7.5b, D-064): GCAT only, keyed by GCAT's JCAT or by the fields of an aggregate
     "reentries_recent": {**REENTRY, "key": "jcat", "min_records": 1},
@@ -177,6 +185,14 @@ DATASETS = {
     # (94 kB Brotli) on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break.
     "fleet_yearly": {"schema": 1, "key": ["fleet_kind", "fleet_name", "year"], "min_records": 1_000,
                      "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
+    # Every name each constellation, satellite system and operator group has had (D-120 decision 11, as built): one
+    # record per fleet code and name, kept from run to run, so the app can redirect a former name's address to the
+    # current one. From the enrichment unit; optional: a missing mart or a failed check leaves only this dataset out
+    # (and the app, which refuses a reload that drops a dataset it serves, keeps the last good copy). About 3,200
+    # records (3,136 operator groups, 31 groupings on the 7 Dec 2026 warehouse): fewer than 10 means a break.
+    "fleet_names": {"schema": 1, "key": ["fleet_group_kind", "fleet_group_code", "fleet_group_name"],
+                    "min_records": 10, "attribution": FLEET_NAMES_ATTRIBUTION, "caution": None, "run": "details",
+                    "optional": True},
     # Upcoming launches (D-118): one record per launch in Launch Library 2's upcoming list that has not happened, keyed by
     # LL2's id, built by the enrichment unit. Optional, no floor: a missing mart or a failed check leaves only this
     # dataset out, and the app then shows no launches.
@@ -320,7 +336,7 @@ def check_envelope(name: str, envelope: dict, key, min_records: int) -> bytes:
     return json.dumps(envelope, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
-def build_reference(con, name: str, generated_at: str) -> tuple[bytes, int, dict]:
+def build_reference(con, name: str, generated_at: str, copy_run: str | None = None) -> tuple[bytes, int, dict]:
     """A reference dataset from the warehouse's copy of its publisher's file: (envelope JSON, records, source).
     Raises MissingMart when the ingest step has not stored the file yet, ExportError when it fails its checks."""
     have = reference_data.stored(con, name)
@@ -339,6 +355,7 @@ def build_reference(con, name: str, generated_at: str) -> tuple[bytes, int, dict
                 "attribution": [f"{REFERENCE[name]['label']}: {have['publisher']}, {have['title']} {have['version']} "
                                 f"({have['licence']})"],
                 "caution": None, "source": source, **extra, "records": records}
+    envelope = with_citation(envelope, copy_run)
     return check_envelope(name, envelope, key, 1), len(records), source
 
 
@@ -350,7 +367,7 @@ def _screen_module():
     return mod
 
 
-def build_close_passes(con, generated_at: str) -> tuple[bytes, int, int]:
+def build_close_passes(con, generated_at: str, copy_run: str | None = None) -> tuple[bytes, int, int]:
     """The close_passes dataset from the stored screen: (envelope JSON, records, schema version). Raises MissingMart
     when no screen is stored yet, ExportError when it fails its checks: the contract
     (app/contracts/close_passes.schema.json), the count, and the key (closest_utc, a.satcat_id, b.satcat_id) unique
@@ -365,6 +382,7 @@ def build_close_passes(con, generated_at: str) -> tuple[bytes, int, int]:
         raise ExportError(f"{CLOSE_PASSES}: {exc}") from None
     if envelope is None:
         raise MissingMart(f"{CLOSE_PASSES}: no stored screen (the screen stage has not run yet)")
+    envelope = with_citation(envelope, copy_run or envelope.get("run_id"))
     schema = json.loads((CONTRACTS_DIR / f"{CLOSE_PASSES}.schema.json").read_text(encoding="utf-8"))
     errors = sorted(Draft202012Validator(schema).iter_errors(envelope), key=lambda e: list(e.absolute_path))
     if errors:
@@ -391,7 +409,7 @@ def _history_module():
     return mod
 
 
-def build_history_index(con, generated_at: str, run_id: str | None) -> tuple[bytes, int]:
+def build_history_index(con, generated_at: str, run_id: str | None, copy_run: str | None = None) -> tuple[bytes, int]:
     """The close_pass_history_index dataset (D-111): every row of screen.close_pass_history_day, sorted by day.
     Raises MissingMart when there is no day table yet, ExportError when it fails its contract or key check."""
     try:
@@ -404,6 +422,7 @@ def build_history_index(con, generated_at: str, run_id: str | None) -> tuple[byt
     envelope = {"dataset": HISTORY_INDEX, "schema": HISTORY_INDEX_SCHEMA, "count": len(records),
                 "generated_at": generated_at, "run_id": run_id, "key": "day", "attribution": mod.scp.ATTRIBUTION,
                 "caution": mod.scp.CAUTION, "records": records}
+    envelope = with_citation(envelope, copy_run or run_id)
     return check_envelope(HISTORY_INDEX, envelope, "day", 0), len(records)
 
 
@@ -471,7 +490,8 @@ def build_csv_zip(name: str, records: list[dict], envelope_head: dict) -> bytes:
         f"{name}.csv: {envelope_head['count']} records, one per object, keyed by {envelope_head['key']}.",
         f"Generated {envelope_head['generated_at']} by pipeline run {envelope_head['run_id']} (SatTrack, sattrackapp.com).",
         f"Column definitions: {name}_definitions.csv. The same records as JSON: /data/{name}.json.",
-        "", "Sources:", *envelope_head["attribution"], ""])
+        "", "Sources:", *envelope_head["attribution"], "",
+        *(["Cite as:", envelope_head["citation"], ""] if envelope_head.get("citation") else [])])
     when = datetime.fromisoformat(envelope_head["generated_at"]).timetuple()[:6]
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as zf:
@@ -484,12 +504,12 @@ def build_csv_zip(name: str, records: list[dict], envelope_head: dict) -> bytes:
 
 
 def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: str,
-                  records: list[dict] | None = None) -> tuple[bytes, int]:
+                  records: list[dict] | None = None, copy_run: str | None = None) -> tuple[bytes, int]:
     """Run a dataset analysis (or take its records, already queried by query_records) and return (the envelope as
     UTF-8 JSON, record count) after checking it against the contract: every record valid under
     app/contracts/<name>.schema.json, the key (one field, or several taken together) unique and sorted, the count above
     the dataset's floor, and (rows_of) one record per row of its mart. Raises ExportError with the first few
-    problems."""
+    problems. `copy_run`: the publishing run, whose dated address the citation names (default `run_id`)."""
     spec = DATASETS[name]
     if records is None:
         records = query_records(con, sql, name)
@@ -504,6 +524,7 @@ def build_dataset(con, sql: str, name: str, run_id: str | None, generated_at: st
         "caution": spec.get("caution", CAUTION),
         "records": records,
     }
+    envelope = with_citation(envelope, copy_run or run_id)
     return check_envelope(name, envelope, spec["key"], spec["min_records"]), len(records)
 
 
@@ -519,7 +540,9 @@ def _iso(ts) -> str | None:
     return ts.isoformat() if ts else None
 
 
-def export(out_dir: Path, db: Path) -> Path:
+def export(out_dir: Path, db: Path, copy_run_id: str | None = None) -> Path:
+    """Write the app files into out_dir. `copy_run_id`: the pipeline run publishing them (run_pipeline.py passes its
+    own run id), whose dated addresses the datasets' citations name (D-122); default the tracking build's run."""
     analyses = load_analyses()
     out_dir.mkdir(parents=True, exist_ok=True)
     temps: dict[str, Path] = {}
@@ -546,6 +569,7 @@ def export(out_dir: Path, db: Path) -> Path:
                     , max(inserted_date_time) as built_at
                 from {details}
             """).fetchone()
+            copy_run = copy_run_id or pos[1]
             for output, raw in analyses.items():
                 analysis = f"transform/analyses/app_export/{PREFIX}{output.removesuffix('.csv')}.sql"
                 spec = DATASETS.get(output, {})
@@ -555,11 +579,15 @@ def export(out_dir: Path, db: Path) -> Path:
                     if output in DATASETS:
                         run_id = det[1] if spec.get("run") == "details" else pos[1]
                         records = query_records(con, sql, output)
-                        body, rows = build_dataset(con, sql, output, run_id, generated_at, records=records)
+                        body, rows = build_dataset(con, sql, output, run_id, generated_at, records=records,
+                                                   copy_run=copy_run)
                         if spec.get("csv_zip"):
                             zipped = build_csv_zip(output, records, {
                                 "count": rows, "key": spec["key"], "generated_at": generated_at, "run_id": run_id,
-                                "attribution": spec.get("attribution", ATTRIBUTION)})
+                                "attribution": spec.get("attribution", ATTRIBUTION),
+                                "citation": citation_line(output, copy_run, generated_at,
+                                                          spec.get("attribution", ATTRIBUTION),
+                                                          spec.get("caution", CAUTION))})
                         del records
                 except ExportError as exc:
                     if not spec.get("optional"):
@@ -592,7 +620,7 @@ def export(out_dir: Path, db: Path) -> Path:
             for pin in REFERENCE_FILES:
                 name = pin.dataset
                 try:
-                    body, rows, source = build_reference(con, name, generated_at)
+                    body, rows, source = build_reference(con, name, generated_at, copy_run)
                 except ExportError as exc:
                     reason = "not fetched yet" if isinstance(exc, MissingMart) else "failed its checks"
                     skipped.append({"dataset": name, "reason": reason, "detail": str(exc)[:500]})
@@ -611,7 +639,7 @@ def export(out_dir: Path, db: Path) -> Path:
             close = None
             if PUBLISH_CLOSE_PASSES:
                 try:
-                    close = build_close_passes(con, generated_at)
+                    close = build_close_passes(con, generated_at, copy_run)
                 except ExportError as exc:
                     reason = "no stored screen" if isinstance(exc, MissingMart) else "failed its checks"
                     skipped.append({"dataset": CLOSE_PASSES, "reason": reason, "detail": str(exc)[:500]})
@@ -629,7 +657,7 @@ def export(out_dir: Path, db: Path) -> Path:
             # the close-pass history's index (D-111): optional until the day table exists; then every run publishes it
             if PUBLISH_CLOSE_PASSES:
                 try:
-                    body, rows = build_history_index(con, generated_at, pos[1])
+                    body, rows = build_history_index(con, generated_at, pos[1], copy_run)
                 except ExportError as exc:
                     reason = "no history yet" if isinstance(exc, MissingMart) else "failed its checks"
                     skipped.append({"dataset": HISTORY_INDEX, "reason": reason, "detail": str(exc)[:500]})
@@ -647,6 +675,9 @@ def export(out_dir: Path, db: Path) -> Path:
             "generated_at": generated_at,
             "source_db": db.name,
             "run_id": pos[1],
+            # D-122: the run whose dated addresses the datasets' citations name; the publish step writes the copies
+            # at those addresses (infra/state/sattrack_state.py)
+            "copy_run_id": copy_run,
             "mart_built_at": _iso(pos[2]),
             "positions_as_of": _iso(pos[0]),
             "details_run_id": det[1],
@@ -672,9 +703,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, default=DATA_DIR / "app", help="output directory (default DATA_DIR/app)")
     ap.add_argument("--db", type=Path, default=LIVE_DB, help="DuckDB file to read, read-only (default the live DB)")
+    ap.add_argument("--run-id", default=None, help="the pipeline run publishing these files (run_pipeline.py passes "
+                                                   "its own): the datasets' citations name its dated addresses (D-122)")
     args = ap.parse_args()
     try:
-        print(f"app export: {export(args.out, args.db)}")
+        print(f"app export: {export(args.out, args.db, args.run_id)}")
         return 0
     except Exception as exc:  # noqa: BLE001 - reported; the last good files are kept
         print(f"app export: FAILED - {type(exc).__name__}: {exc}", file=sys.stderr)

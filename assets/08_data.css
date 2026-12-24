@@ -1,0 +1,205 @@
+/* The Data section, /data, /data/<dataset>, /data/dictionary/<dataset>, /data/api and /data/cite
+   (app/core/data_pages.py), built to docs/UX_RULES.md. On the Fleets pages' styles (assets/08_fleets.css: tables,
+   ⓘ bubbles) and the design tokens; no colours of its own. Every class is dt-, scoped to .x-frame. Site font
+   throughout; monospace only inside code (S4). Corners 6 px, never pills (L4); about 16 px inside cards (L3). Long
+   names, addresses and code wrap: text never overflows (L1). */
+
+/* the section's side list and the page beside it */
+.x-frame .dt-wrap { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 28px; max-width: 1400px;
+  margin: 0 auto; padding: 0 16px; }
+.x-frame .dt-sections { padding-top: 24px; }
+.x-frame .dt-sections ul { list-style: none; margin: 0; padding: 0; position: sticky; top: 72px; }
+.x-frame .dt-sec { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 6px;
+  color: var(--muted); text-decoration: none; font-size: var(--st-fs-sm); }
+.x-frame .dt-sec:hover { background: var(--hover); color: var(--fg); }
+.x-frame .dt-sec.dt-on { background: var(--panel); color: var(--fg); font-weight: 600; }
+.x-frame .dt-sub { display: flex; align-items: center; min-height: 34px; padding: 4px 10px 4px 38px; color: var(--fg);
+  font-size: var(--st-fs-sm); text-decoration: none; overflow-wrap: anywhere; border-radius: 6px; }
+.x-frame .dt-sub:hover { background: var(--hover); }
+.x-frame .dt-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--accent-hi); stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; }
+.x-frame .dt-wrap .dt-page { max-width: none; width: auto; margin: 0; min-width: 0; }
+.x-frame .dt-page code { overflow-wrap: anywhere; word-break: break-word; }
+.x-frame .dt-page a { color: var(--accent-hi); }
+.x-frame .dt-crumb { margin: 0 0 6px; font-size: var(--st-fs-sm); color: var(--muted); }
+
+/* the landing page's groups of equal cards */
+.x-frame .dt-group { margin: 22px 0 0; }
+.x-frame .dt-gh { font-size: var(--st-fs-lg); font-weight: 600; margin: 0 0 10px; }
+.x-frame .dt-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.x-frame .dt-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px;
+  display: flex; flex-direction: column; gap: 8px; min-height: 210px; min-width: 0; }
+.x-frame .dt-ch { display: flex; align-items: center; gap: 8px; font-size: var(--st-fs-md); font-weight: 600; margin: 0; }
+.x-frame .dt-ch span, .x-frame .dt-cd { overflow-wrap: anywhere; }
+.x-frame .dt-cd { margin: 0; color: var(--muted); font-size: var(--st-fs-sm); }
+.x-frame .dt-cm { margin: 0; color: var(--muted); font-size: var(--st-fs-xs); }
+.x-frame .dt-slices { border-top: 1px solid var(--line); padding-top: 8px; }
+.x-frame .dt-slh { margin: 0 0 4px; color: var(--muted); font-size: var(--st-fs-xs); }
+.x-frame .dt-slices ul { list-style: none; margin: 0; padding: 0; }
+.x-frame .dt-slices li { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: var(--st-fs-sm); }
+.x-frame .dt-slices li > a:first-child { min-width: 0; overflow-wrap: anywhere; }
+.x-frame .dt-slices .dt-c { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.x-frame .dt-cf { margin: auto 0 0; padding-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.x-frame .dt-go { margin-left: auto; white-space: nowrap; font-size: var(--st-fs-sm); }
+
+/* buttons and chips: the site's look, gentle corners */
+.x-frame .dt-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--st-btn-h);
+  padding: 0 var(--st-btn-px); border: 1px solid var(--control); border-radius: var(--st-btn-r); background: transparent;
+  color: var(--fg) !important; font: inherit; font-size: var(--st-btn-fs); font-weight: 600; line-height: 1.2;
+  white-space: nowrap; text-decoration: none; cursor: pointer; text-align: center; }   /* the same as .st-btn (04_shell.css) */
+.x-frame .dt-btn:hover { background: var(--hover); }
+.x-frame .dt-btn.dt-main { background: var(--accent); border-color: var(--accent); color: var(--on-accent) !important; font-weight: 600; }
+.x-frame .dt-btn:focus-visible, .x-frame .dt-sec:focus-visible, .x-frame .dt-count:focus-visible,
+.x-frame .dt-tab:focus-visible, .x-frame .dt-chip:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .dt-csv { display: inline-flex; align-items: center; min-height: 32px; padding: 2px 10px; border: 1px solid var(--control);
+  border-radius: 6px; font-size: var(--st-fs-xs); color: var(--fg) !important; text-decoration: none; }
+.x-frame .dt-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 10px;
+  border: 1px solid var(--accent-hi); border-radius: 6px; background: var(--raised); color: var(--fg) !important;
+  text-decoration: none; max-width: 100%; overflow-wrap: anywhere; font-size: var(--st-fs-sm); }
+
+/* a dataset page: the table and its controls, and the "Get this data" panel */
+.x-frame .dt-facts { color: var(--muted); font-size: var(--st-fs-sm); margin: 0 0 12px; display: flex; align-items: center;
+  flex-wrap: wrap; gap: 2px; }
+.x-frame .dt-ds { display: grid; gap: 4px 20px; grid-template-columns: 210px minmax(0, 1fr) 300px;
+  grid-template-areas: "facets chosen get" "facets table get"; align-items: start; }
+.x-frame .dt-ds.dt-nofacets { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "chosen get" "table get"; }
+.x-frame .dt-a-chosen { grid-area: chosen; min-width: 0; }
+.x-frame .dt-a-facets { grid-area: facets; min-width: 0; }
+.x-frame .dt-a-get { grid-area: get; min-width: 0; }
+.x-frame .dt-a-table { grid-area: table; min-width: 0; }
+.x-frame .dt-chosen { font-size: var(--st-fs-sm); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
+.x-frame .dt-facets > summary { display: none; }
+.x-frame .dt-facet { margin: 0 0 14px; }
+.x-frame .dt-fh { font-size: var(--st-fs-sm); font-weight: 600; margin: 0 0 4px; display: flex; align-items: center; gap: 2px;
+  overflow-wrap: anywhere; }
+.x-frame .dt-counts { list-style: none; margin: 0; padding: 0; }
+.x-frame .dt-count { display: flex; justify-content: space-between; gap: 10px; min-height: 32px; align-items: center;
+  padding: 2px 8px; border-radius: 6px; color: var(--fg) !important; text-decoration: none; font-size: var(--st-fs-sm); }
+.x-frame .dt-count:hover { background: var(--hover); }
+.x-frame .dt-count.dt-on { background: var(--raised); outline: 1px solid var(--accent-hi); }
+.x-frame .dt-count .dt-v { min-width: 0; overflow-wrap: anywhere; }
+.x-frame .dt-count .dt-c { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.x-frame .dt-allv summary { cursor: pointer; font-size: var(--st-fs-sm); color: var(--accent-hi); min-height: 32px;
+  display: flex; align-items: center; padding: 0 8px; }
+.x-frame .dt-table td { overflow-wrap: break-word; word-break: normal; max-width: 260px; }
+.x-frame .dt-table th { white-space: nowrap; }
+.x-frame .dt-table th, .x-frame .dt-table td { font-size: var(--st-fs-xs); }
+.x-frame .dt-scroll { overflow-x: auto; max-width: 100%; }
+.x-frame .dt-scroll:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .dt-get { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px;
+  position: sticky; top: 64px; display: flex; flex-direction: column; gap: 4px; }
+.x-frame .dt-geth { font-size: var(--st-fs-md); font-weight: 600; margin: 0; }
+.x-frame .dt-g { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 8px; }
+.x-frame .dt-g h3 { font-size: var(--st-fs-sm); font-weight: 600; margin: 0 0 6px; color: var(--muted); }
+.x-frame .dt-gwhat { margin: 6px 0 4px; font-size: var(--st-fs-sm); }
+.x-frame .dt-gbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; align-items: center; }
+.x-frame .dt-gnote { font-size: var(--st-fs-xs); color: var(--muted); margin: 4px 0 0; overflow-wrap: anywhere; }
+.x-frame .dt-cite { font-size: var(--st-fs-sm); overflow-wrap: anywhere; margin: 0 0 8px; max-width: 90ch; }
+.x-frame .dt-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--raised);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin: 4px 0 8px; max-width: 100%; }
+
+/* the dictionary */
+.x-frame .dt-tabs { display: flex; flex-wrap: wrap; gap: 2px 4px; border-bottom: 1px solid var(--line); margin: 6px 0 12px; }
+.x-frame .dt-tab { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 10px; color: var(--muted) !important;
+  text-decoration: none; font-size: var(--st-fs-sm); }
+.x-frame .dt-tab.dt-on { color: var(--fg) !important; box-shadow: inset 0 -2px var(--accent-hi); }
+.x-frame .dt-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.x-frame .dt-find label { font-size: var(--st-fs-sm); color: var(--muted); }
+.x-frame .dt-find input { min-height: 40px; padding: 6px 10px; border: 1px solid var(--control); border-radius: 6px;
+  background: var(--raised); color: var(--fg); font: inherit; font-size: 16px; width: 280px; max-width: 100%; }
+.x-frame .dt-dict th.dt-fname { font-weight: 600; white-space: nowrap; vertical-align: top; }
+.x-frame .dt-dict td { vertical-align: top; overflow-wrap: anywhere; font-size: var(--st-fs-sm); }
+.x-frame .dt-fid { display: block; font-weight: 400; color: var(--muted); font-size: var(--st-fs-xs); }
+.x-frame .dt-dict tr:target { background: var(--raised); }
+.x-frame .dt-dictdl { margin-top: 12px; }
+
+/* the API and How to cite */
+.x-frame .dt-key { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--raised); color: var(--st-ok); font-size: var(--st-fs-sm); white-space: nowrap; }
+.x-frame .dt-steps { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.x-frame .dt-step { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; min-width: 0; }
+.x-frame .dt-step h2 { font-size: var(--st-fs-md); font-weight: 600; margin: 8px 0 4px; }
+.x-frame .dt-step p { margin: 0; color: var(--muted); font-size: var(--st-fs-sm); overflow-wrap: anywhere; }
+.x-frame .dt-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px;
+  background: var(--raised); color: var(--accent-hi); font-weight: 600; font-size: var(--st-fs-sm); }
+.x-frame .dt-api th[scope=row] { white-space: nowrap; font-weight: 600; }
+.x-frame .dt-api td { overflow-wrap: anywhere; font-size: var(--st-fs-sm); }
+.x-frame .dt-addr { font-size: var(--st-fs-sm); }
+.x-frame .dt-credits { padding-left: 18px; font-size: var(--st-fs-sm); }
+.x-frame .dt-credits li { margin: 4px 0; overflow-wrap: anywhere; }
+
+@media (max-width: 1280px) {
+  .x-frame .dt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .x-frame .dt-ds { grid-template-columns: 200px minmax(0, 1fr) 270px; }
+  .x-frame .dt-ds.dt-nofacets { grid-template-columns: minmax(0, 1fr) 270px; }
+}
+@media (max-width: 1100px) {   /* the side list becomes a row of links above the page */
+  .x-frame .dt-wrap { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .x-frame .dt-sections { padding-top: 12px; border-bottom: 1px solid var(--line); }
+  .x-frame .dt-sections ul { position: static; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+  .x-frame .dt-sub { display: none; }
+  .x-frame .dt-ds, .x-frame .dt-ds.dt-nofacets { grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-areas: "chosen get" "facets get" "table table"; }
+  .x-frame .dt-ds.dt-nofacets { grid-template-areas: "chosen get" "table get"; }
+  .x-frame .dt-facets > summary { display: flex; align-items: center; min-height: 40px; cursor: pointer; font-weight: 600;
+    font-size: var(--st-fs-sm); }
+  .x-frame .dt-facetlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 16px; }
+  .x-frame .dt-get { position: static; }
+}
+@media (max-width: 760px) {    /* phone: one column; the panel directly under the table's controls */
+  .x-frame .dt-wrap { padding: 0 4px; }
+  .x-frame .dt-cards, .x-frame .dt-steps { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .dt-card { min-height: 0; }
+  .x-frame .dt-ds, .x-frame .dt-ds.dt-nofacets { grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "chosen" "facets" "get" "table"; }
+  .x-frame .dt-ds.dt-nofacets { grid-template-areas: "chosen" "get" "table"; }
+  .x-frame .dt-dict th.dt-fname { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* "Get this data" (round 5, B; owner 24 Dec: sectioned, one row of controls each): Download, Your link, Cite, Use in
+   code. The same classes draw each satellite page's "Get this satellite's data" box. */
+.x-frame .dt-get .dt-g h3 { display: block; }
+.x-frame .dt-grow { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0 0 6px; }
+.x-frame .dt-gsmall { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 4px 0 0; font-size: var(--st-fs-sm); }
+.x-frame .dt-seg { display: inline-flex; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; }
+.x-frame .dt-seg[hidden] { display: none; }
+.x-frame .dt-seg button { background: transparent; border: 0; color: var(--fg); min-height: 40px; padding: 6px 14px; cursor: pointer;
+  font-size: var(--st-fs-sm); }
+.x-frame .dt-seg button + button { border-left: 1px solid var(--control); }
+.x-frame .dt-seg button[aria-checked="true"] { background: var(--raised); font-weight: 600; }
+.x-frame .dt-seg button:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+.x-frame .dt-field { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--control); border-radius: 6px;
+  background: var(--raised); }
+.x-frame .dt-field:focus-within { border-color: var(--accent-hi); }
+.x-frame .dt-url { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--fg); font: inherit;
+  font-size: var(--st-fs-sm); padding: 8px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-frame .dt-url:focus { outline: none; text-overflow: clip; }
+.x-frame .dt-iconbtn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; min-height: 38px;
+  border: 0; border-left: 1px solid var(--control); background: transparent; color: var(--muted); cursor: pointer; }
+.x-frame .dt-iconbtn[hidden] { display: none; }
+.x-frame .dt-iconbtn:hover, .x-frame .dt-iconbtn[data-done="ok"] { color: var(--accent-hi); }
+.x-frame .dt-iconbtn:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+.x-frame .dt-iconbtn .dt-ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.x-frame .dt-code > summary { cursor: pointer; font-size: var(--st-fs-sm); font-weight: 600; color: var(--muted); }
+.x-frame .dt-code[open] > summary { margin-bottom: 6px; }
+.x-frame .dt-foot { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--st-fs-xs); color: var(--muted); }
+.x-frame .dt-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px;
+  font-size: var(--st-fs-xs); font-weight: 400; color: var(--muted); }
+.x-frame .dt-dict tr.dt-sub th { background: var(--raised); font-weight: 600; padding-top: 12px; }
+.x-frame .dt-glinks { flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* The two catalogue choices: the count in the card's title area, and the switch above the table (one segmented
+   control of two links); a dataset not held right now is drawn, saying so */
+.x-frame .dt-cnum { margin-left: auto; font-size: var(--st-fs-md); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.x-frame .dt-off .dt-cm { color: var(--muted); }
+.x-frame .dt-scope { display: inline-flex; flex-wrap: wrap; max-width: 100%; margin: 0 0 10px; border: 1px solid var(--control); border-radius: var(--st-btn-r); overflow: hidden; }
+.x-frame .dt-scope > a, .x-frame .dt-scope > span { display: inline-flex; align-items: center; gap: 8px; min-height: var(--st-btn-h); padding: 0 14px;
+  font-size: var(--st-btn-fs); color: var(--fg); text-decoration: none; white-space: nowrap; }
+.x-frame .dt-scope > * + * { border-left: 1px solid var(--control); }
+.x-frame .dt-scope > a[aria-current] { background: var(--raised); font-weight: 600; }
+.x-frame .dt-scope > a:hover { background: var(--hover); }
+.x-frame .dt-scope > a:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+.x-frame .dt-scope .dt-c { color: var(--muted); font-variant-numeric: tabular-nums; }
+.x-frame .dt-scope-off { color: var(--muted); }
+@media (max-width: 420px) { .x-frame .dt-scope { display: flex; flex-direction: column; }
+  .x-frame .dt-scope > * + * { border-left: 0; border-top: 1px solid var(--control); } }

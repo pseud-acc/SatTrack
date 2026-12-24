@@ -16,30 +16,27 @@ object selected (D-024's hash) and the card links to the page.
 - Also here: /sitemap.xml (the site's pages and every object's page) and /robots.txt (which names the sitemap).
 """
 import html
-import json
 import re
-import zlib
-from array import array
-from bisect import bisect_right
 
 from flask import Response, request
 
+from app.core.data_select import BLOCK as DATA_BLOCK, RecordStore
 from app.core.page_shell import SITE, Shell, html_response  # noqa: F401  (Shell: re-exported for callers of this module)
 from app.core.state import get_app_data
 
 TRACKER = "/sat_visualisation"
 ROUTE = "/satellite/"
-BLOCK = 32                                # objects per compressed block
+BLOCK = DATA_BLOCK                        # objects per compressed block (the shared record store's)
 SATCAT = re.compile(r"[1-9][0-9]{0,8}")   # the same rule as the share link's hash (selection.js parseHash)
 
 # The fields the page reads, written out (docs/app-data-contract.md names them all)
 OBJECT_FIELDS = ("satcat_id", "object_id", "object_name", "object_type", "epoch", "orbital_period", "inclination",
                  "eccentricity", "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year",
                  "mission_category_labels", "satellite_constellation_name", "primary_satellite_system_name",
-                 "flag_space_station")
+                 "flag_space_station", "current_operator_group_name")
 DETAIL_FIELDS = ("jcat", "flag_catalog_match_uncertain", "object_type_source", "satellite_program",
                  "mission_details_source", "owner_org_names", "owner_country_codes", "operator_name",
-                 "operator_group_name", "manufacturer_org_names", "launch_agency_org_names", "launch_datetime",
+                 "operator_group_name", "current_operator_group_name", "manufacturer_org_names", "launch_agency_org_names", "launch_datetime",
                  "launch_datetime_precision", "launch_details_source", "launch_vehicle_type", "launch_vehicle_family",
                  "site_name", "site_latitude", "site_longitude", "flight_id", "apoapsis", "periapsis",
                  "flag_orbit_conflict", "mass_kg", "flag_mass_estimated", "dry_mass_kg", "span_m", "rcs_size",
@@ -107,6 +104,23 @@ def operator_of(det):
     return (det or {}).get("operator_group_name") or (det or {}).get("operator_name") or None
 
 
+def operator_today(rec, det):
+    """Who runs it today (owner, 24 Dec 2026): object_detail's current_operator_group_name, else the objects record's
+    (the operator at launch in files before it), else the operator at launch. As static/viewer/selection.js."""
+    return (det or {}).get("current_operator_group_name") or (rec or {}).get("current_operator_group_name") or operator_of(det)
+
+
+def launched_by(rec, det):
+    """The operator at launch, only when it is not today's operator (sold or handed on)."""
+    today, at_launch = operator_today(rec, det), operator_of(det)
+    return at_launch if today and at_launch and at_launch != today else None
+
+
+def operator_row(rec, det):
+    by = launched_by(rec, det)
+    return ("Operator", operator_today(rec, det), f"Launched by {by}" if by else None, "below")
+
+
 def name_list(names, limit=3):
     xs = [x for x in (names or []) if x]
     if not xs:
@@ -117,7 +131,7 @@ def name_list(names, limit=3):
 def describe(rec, det):
     """The line under the name: status and kind, GCAT's first mission category as written, and who runs it; for
     rocket bodies and debris, the launch year."""
-    who = operator_of(det) or next(iter((det or {}).get("owner_org_names") or []), None) or rec.get("owner_country")
+    who = operator_today(rec, det) or next(iter((det or {}).get("owner_org_names") or []), None) or rec.get("owner_country")
     if rec["object_type"] == "PAYLOAD":
         noun = "space station" if rec.get("flag_space_station") == 1 else "satellite"
         status = rec.get("operational_status") or ""
@@ -167,47 +181,39 @@ def citation(rec, det, generated_at):
 # ---- the records -------------------------------------------------------------------------------------------------
 
 class PageStore:
-    """The page's fields for every object, compressed in blocks; one block is read per page."""
+    """The page's fields for every object. The records themselves are the open data's own store (D-124:
+    data_select.RecordStore, every field, compressed in blocks; one block is read per page), shared with
+    /data/v1/objects/<id>.json so the app holds them once; this adds only the group counts."""
 
     def __init__(self, objects_doc, detail_records):
-        details = {r["satcat_id"]: r for r in (detail_records or [])}
-        records = sorted(objects_doc["records"], key=lambda r: r["satcat_id"])
-        self.has_details = bool(details)
+        self.records = RecordStore(objects_doc, detail_records)
+        self.has_details = bool(detail_records)
         self.generated_at = objects_doc.get("generated_at")
         self.attribution = list(objects_doc.get("attribution") or [])
         self.caution = objects_doc.get("caution") or ""
-        self.ids = array("I", (r["satcat_id"] for r in records))
+        self.ids = self.records.ids
         self.groups = {}   # (field, name) -> [objects, of which Active]: "One of 6,617 Starlink (6,601 active)"
-        self.firsts, self.blocks = [], []
-        for start in range(0, len(records), BLOCK):
-            rows = []
-            for r in records[start:start + BLOCK]:
-                for field in GROUP_FIELDS:
-                    if r.get(field):
-                        count = self.groups.setdefault((field, r[field]), [0, 0])
-                        count[0] += 1
-                        count[1] += r.get("operational_status") == "Active"
-                det = details.get(r["satcat_id"])
-                # values only, in the order of the field lists: the names are not repeated 33,000 times
-                rows.append([[r.get(k) for k in OBJECT_FIELDS], [det.get(k) for k in DETAIL_FIELDS] if det else None])
-            self.firsts.append(records[start]["satcat_id"])
-            self.blocks.append(zlib.compress(json.dumps(rows, separators=(",", ":")).encode("utf-8"), 6))
+        for r in objects_doc["records"]:
+            for field in GROUP_FIELDS:
+                if r.get(field):
+                    count = self.groups.setdefault((field, r[field]), [0, 0])
+                    count[0] += 1
+                    count[1] += r.get("operational_status") == "Active"
 
     def __len__(self):
         return len(self.ids)
 
     def size(self):
-        return sum(len(b) for b in self.blocks)
+        return self.records.size()
 
     def get(self, satcat_id):
         """(objects fields, object_detail fields or None) for one object, or None when it isn't tracked."""
-        i = bisect_right(self.firsts, satcat_id) - 1
-        if i < 0:
+        pair = self.records.get(satcat_id)
+        if pair is None:
             return None
-        for rec, det in json.loads(zlib.decompress(self.blocks[i])):
-            if rec[0] == satcat_id:   # OBJECT_FIELDS[0] is satcat_id
-                return dict(zip(OBJECT_FIELDS, rec)), dict(zip(DETAIL_FIELDS, det)) if det else None
-        return None
+        rec, det = pair
+        return ({k: rec.get(k) for k in OBJECT_FIELDS},
+                {k: det.get(k) for k in DETAIL_FIELDS} if det else None)
 
 
 # ---- drawing -----------------------------------------------------------------------------------------------------
@@ -240,8 +246,11 @@ def _rows(rows):
         if value is None or value == "":
             continue
         note, kind = (rest + [None, None])[:2]
-        extra = (f' <span class="{"x-sat-from" if kind == "info" else "x-sat-unsure"}">{html.escape(note)}</span>'
-                 if note else "")
+        if note and kind == "below":   # on its own line under the value
+            extra = f' <span class="x-sat-from x-sat-below">{html.escape(note)}</span>'
+        else:
+            extra = (f' <span class="{"x-sat-from" if kind == "info" else "x-sat-unsure"}">{html.escape(note)}</span>'
+                     if note else "")
         out.append(f"<dt>{html.escape(term)}</dt><dd>{html.escape(str(value))}{extra}</dd>")
     return "".join(out)
 
@@ -277,7 +286,7 @@ def sections(rec, det, group):
         out.append(_section("Organisations", [
             ("Owners", name_list(d.get("owner_org_names"), 10)),
             ("Owner country", ", ".join(d.get("owner_country_codes") or []) or rec.get("owner_country")),
-            ("Operator", operator_of(d)),
+            operator_row(rec, d),
             ("Manufacturers", name_list(d.get("manufacturer_org_names"), 10)),
             ("Launch agency", name_list(d.get("launch_agency_org_names"), 10)),
         ], gcat))
@@ -346,7 +355,7 @@ def headline(rec, det, group):
     how = " ".join(x for x in (f"on {d['launch_vehicle_type']}" if d.get("launch_vehicle_type") else None,
                                f"from {d['site_name']}" if d.get("site_name") else None) if x)
     rows = [("Owner", (name_list(d.get("owner_org_names")) if det else None) or rec.get("owner_country")),
-            ("Operator", operator_of(d)),
+            operator_row(rec, d),
             ("Built by", name_list(d.get("manufacturer_org_names"))),
             ("Launched", f"{launched}{f' {how}' if how else ''}" if launched else None),
             ("Orbit", orbit_words(rec))]
@@ -373,6 +382,40 @@ def description(rec, det):
     return ". ".join(parts) + "."
 
 
+def data_box(sid, cite):
+    """"Get this satellite's data" (owner's pick, Data section round 5, B): the button beside "Show it on the globe"
+    opens, under the row, the same sections as the Data pages' panel for one record (owner, 24 Dec: one row of controls each):
+    Download (CSV | JSON switch, one Download button), Your link (one field with a copy button, plus the newest day
+    copy, which never changes, as a small link), Cite (one button: the citation is the page's own, below) and Use in
+    code (closed). With no script the button is a link to the box, which CSS shows while it is the target; the
+    switch and copy buttons need the script."""
+    from app.core import data_api
+    from app.core.data_controls import code_block, format_switch, link_field
+    base = f"{SITE}{data_api.API_PATH}/objects/{sid}"
+    csv_url, json_url = f"{base}.csv", f"{base}.json"
+    try:
+        days = [r["date"] for r in data_api.copies(get_app_data()["data"].get("datasets", {})).get("objects", [])
+                if r.get("kind") == "day" and not r.get("before_v1")]
+    except Exception:   # noqa: BLE001 - no index: the box simply has no dated link
+        days = []
+    day = ""
+    if days:
+        d = max(days)
+        day = (f'<p class="dt-gsmall"><a id="sat-data-day" href="{html.escape(f"{data_api.API_PATH}/objects/{sid}/daily/{d}.json")}">'
+               f'The {html.escape(d)} copy</a>, which never changes</p>')
+    alt = f' data-csv="{html.escape(csv_url[len(SITE):])}" data-json="{html.escape(json_url[len(SITE):])}"'
+    return ('<div class="x-panel x-getbox dt-get" id="sat-getdata" role="region" aria-label="Get this satellite\'s data">'
+            '<section class="dt-g" aria-labelledby="sat-g-dl"><h3 id="sat-g-dl">Download</h3>'
+            f'<div class="dt-grow">{format_switch("sat", True)}'
+            f'<a class="dt-btn dt-main" id="sat-data-dl" href="{html.escape(csv_url[len(SITE):])}"{alt} download>Download</a></div></section>'
+            '<section class="dt-g" aria-labelledby="sat-g-link"><h3 id="sat-g-link">Your link</h3>'
+            f'{link_field("sat", csv_url, json_url)}{day}</section>'
+            '<section class="dt-g" aria-labelledby="sat-g-cite"><h3 id="sat-g-cite">Cite</h3>'
+            f'<div class="dt-grow"><button type="button" class="dt-btn" id="sat-data-cite" data-copy="{html.escape(cite)}" hidden>'
+            'Copy citation</button></div></section>'
+            f'{code_block("sat", f"satellite-{sid}", csv_url, json_url)}</div>')
+
+
 def render_body(store, rec, det):
     """The page's content (everything between the top bar and the script)."""
     sid, name = rec["satcat_id"], display_name(rec)
@@ -392,10 +435,13 @@ def render_body(store, rec, det):
         f'<p class="x-plede" id="sat-desc">{html.escape(describe(rec, det))}</p>'
         + (f'<p class="x-sat-status" id="sat-status">{html.escape(status)}</p>' if status else "")
         + '<div class="x-sat-actions">'
-        f'<a class="x-cta" id="sat-open-globe" href="{TRACKER}#v=1&amp;sat={sid}">Show it on the globe</a>'
-        f'<button type="button" class="x-chip" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
-        'Copy link</button></div>'
-        f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
+        f'<a class="st-btn st-btn-primary" id="sat-open-globe" href="{TRACKER}#v=1&amp;sat={sid}">Show it on the globe</a>'
+        f'<a class="st-btn" id="sat-getdata-open" href="/satellite/{sid}#sat-getdata" role="button" aria-controls="sat-getdata" '
+        'aria-expanded="false">Get this satellite&#x27;s data</a>'
+        f'<button type="button" class="st-btn" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
+        'Copy page link</button></div>'
+        + data_box(sid, cite)
+        + f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
         + note + forecast + sections(rec, det, group)
         + '<section class="x-panel x-sat-sec" id="sat-sec-cite"><div class="x-phead"><h2>Cite this page</h2></div>'
         f'<p class="x-sat-cite" id="sat-citation">{html.escape(cite)}</p>'
@@ -438,7 +484,9 @@ def sitemap_xml(store, site_paths, more_paths=()):
             + "".join(f"<url><loc>{html.escape(u)}</loc></url>\n" for u in urls) + "</urlset>\n")
 
 
-ROBOTS = f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n"
+# Crawlers are kept off the years of dated data copies (D-122 section 9); the latest files and indexes stay open
+ROBOTS = ("User-agent: *\nAllow: /\nDisallow: /data/v1/*/runs/\nDisallow: /data/v1/*/daily/\n"
+          f"Disallow: /data/v1/*/monthly/\nSitemap: {SITE}/sitemap.xml\n")
 
 
 def register_satellite_routes(app):

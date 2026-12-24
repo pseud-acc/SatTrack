@@ -285,6 +285,8 @@ ABORTED = {"net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled"}
 # Files served as they are (images, Cesium's code, tiles and workers, the app's own CSS and JS): nothing on the page
 # depends on one finishing once the view that asked for it is gone.
 STATIC_PATHS = ("/static/", "/assets/", "/_dash-component-suites/")
+# How long after a cancelled data request a main-frame navigation still counts as its cause (see watch_requests).
+ABORT_GRACE_S = 1.0
 
 
 def watch_requests(pg):
@@ -300,31 +302,47 @@ def watch_requests(pg):
         or the request is for a static file (STATIC_PATHS) rather than the page itself or the app's data and callbacks.
     Everything else still fails the test: 404s and 500s (they arrive as responses), refused connections, DNS and CORS
     failures, timeouts, net::ERR_FAILED, and a cancelled data or callback request while the page stayed put
-    (tests/e2e/test_request_recorder.py checks both sides)."""
+    (tests/e2e/test_request_recorder.py checks both sides).
+
+    The order of the two events is not fixed: on a slow runner Chromium can report the cancelled request a moment
+    BEFORE it reports the navigation that caused it (seen in CI on the merges of #255 and #256, 24 Dec 2026). So a
+    cancelled data request recorded while no navigation had happened yet is withdrawn again if the main frame
+    navigates within ABORT_GRACE_S of the cancellation. A cancellation with no navigation after it stays an error."""
     pg.navigations = 0
     started = {}   # request -> pg.navigations when it was sent
+    pending = []   # (time of the cancellation, its error line) for cancelled data requests not yet explained
+
+    def navigated():
+        pg.navigations += 1
+        now = time.monotonic()
+        for at, line in list(pending):
+            if now - at <= ABORT_GRACE_S and line in pg.errors:
+                pg.errors.remove(line)
+        pending.clear()
 
     def on_request(req):
         try:
             if req.is_navigation_request() and req.frame == pg.main_frame:
-                pg.navigations += 1
+                navigated()
         except Exception:   # a service-worker request has no frame
             pass
         started[req] = pg.navigations
 
     def on_framenavigated(frame):
         if frame == pg.main_frame:
-            pg.navigations += 1
+            navigated()
 
     def on_failed(req):
         since = started.pop(req, pg.navigations)
         if not req.url.startswith(LOCAL):
             return
         reason = req.failure or ""
+        line = f"request failed: {req.url} ({reason})"
         if reason in ABORTED:
             if pg.navigations > since or urlsplit(req.url).path.startswith(STATIC_PATHS):
                 return
-        pg.errors.append(f"request failed: {req.url} ({reason})")
+            pending.append((time.monotonic(), line))
+        pg.errors.append(line)
 
     def on_response(resp):
         if resp.url.startswith(LOCAL) and resp.status >= 400:

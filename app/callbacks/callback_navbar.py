@@ -14,8 +14,7 @@ Todo:
 """
 
 ## Packages
-from dash import ctx
-from dash.dependencies import Input, Output, State
+from dash.dependencies import Input, Output
 
 
 # The Events pages (D-108, owner 19 Dec 2026: "Move to /events/, redirect old"). They began as Explore views, so they
@@ -34,10 +33,21 @@ def _first(rest):
     return rest.split("/", 1)[0]
 
 
+# Re-entries in numbers moved back under History (owner, 24 Dec 2026: "Yes - move it asap"; D-123): its old Events
+# address (that exact page; the /soon and /history pages under it stay under Events) answers with a permanent redirect
+NUMBERS = "/explore/reentries"
+OLD_NUMBERS = "/events" + NUMBERS[len("/explore"):]   # built from its parts, so no source names the old address
+
+
 def moved_to(path, query=""):
     """The new address for an old /explore/<Events page> address (any sub-path and trailing slash kept, the query
-    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; None for any
-    other path."""
+    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; Re-entries in numbers'
+    old Events address to its History one; None for any other path."""
+    tail = f"?{query}" if query else ""
+    if (path or "").rstrip("/") == OLD_NUMBERS:
+        return NUMBERS + tail
+    if (path or "").rstrip("/") == NUMBERS:
+        return None   # its home now; only the pages under it moved to /events/reentries/
     merged = MERGED_VIEWS.get((path or "").rstrip("/")[len("/explore/"):]) if (path or "").startswith("/explore/") else None
     if merged:
         return f"/explore/{merged}" + (f"?{query}" if query else "")
@@ -81,97 +91,42 @@ def page_for(pathname):
 
 
 def section_for(pathname):
-    """Which of the top bar's sections a path belongs to (look refresh): every Events page under /events/ is Events,
-    the other Explore pages Explore, Sources is Data, and FAQ and About are Site info ("site"). Otherwise as page_for."""
+    """Which of the top bar's labels a path belongs to (D-121): "tracker"; "events" for the Events page, every Events
+    page under /events/ (D-115); "tools" for Passes (Tools > Passes over me); "history" for the Explore summary and its views;
+    "data" for Sources; "home" for the home page; None for FAQ and About (their links are in the footer)."""
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
-        # every page under /events/ lights Events, Re-entries in numbers (/events/reentries) included: it is still listed
-        # in the Explore menu, but its address and crumbs say Events (owner, 22 Dec 2026; D-115 supersedes D-108's
-        # "lights Explore"). An /events/ address that is no Events page shows the Explore summary, so lights Explore.
-        return "events" if path.startswith("/events/") and view_key(path) else "explore"
+        # every page under /events/ lights Events (D-115); Re-entries in numbers is under History (/explore/reentries,
+        # D-122). An /events/ address that is no Events page shows the Explore summary, so lights History.
+        return "events" if path.startswith("/events/") and view_key(path) else "history"
+    if page == "passes":
+        return "tools"    # Tools > Passes over me (owner, 24 Dec 2026)
     if page == "events":
         return "events"
-    return "data" if page == "sources" else "site" if page in ("faq", "about") else page
+    if page == "sources":
+        return "data"
+    return None if page in ("faq", "about") else page
 
 
 def register(app):
-    '''
-    Wrapper function that defines navbar callbacks using app instantiation.
-
-    @param app: (dash app object) instantiated app object
-
-    @return:
-    '''
-
-    # >>> Define Callbacks <
-
-    '''
-    ------------------------
-    Navbar collapse toggle 
-    -------------------------
-    Interactive Inputs: navbar-toggler button clicks
-    Outputs: navbar-collapse state (open/closed)
-    '''
-
-    @app.callback(
-        Output("navbar-collapse", "is_open"),
-        [Input("navbar-toggler", "n_clicks"), Input("url", "pathname")],
-        [State("navbar-collapse", "is_open")],
-    )
-    def toggle_navbar_collapse(n_clicks, pathname, is_open):
-        """
-        Toggle the navbar collapse state when toggler is clicked, and close it when a link in it goes to another page
-        (owner, 7 Dec 2026: on a phone the menu stayed open after choosing a page, so it took a third tap).
-
-        @param n_clicks: (int) number of times toggler has been clicked
-        @param pathname: (str) the page's path; a change means a page was chosen
-        @param is_open: (bool) current state of navbar collapse
-
-        @return: (bool) new state of navbar collapse
-        """
-        if ctx.triggered_id == "url":
-            return False
-        if n_clicks:
-            return not is_open
-        return is_open
-
-    '''
-    ------------------------
-    Active page highlighting 
-    -------------------------
-    Interactive Inputs: URL pathname changes
-    Outputs: active state for each nav link
-    '''
+    """The navbar's callback: the label of the page shown is lit (its page's section, section_for). The bar has no
+    menu button any more (D-121: five labels and the Tools menu, tabs on phones)."""
 
     @app.callback(
         [
             Output("nav-home", "active"),
             Output("nav-viz", "active"),
-            Output("nav-explore", "toggleClassName"),
-            Output("nav-sources", "active"),
-            Output("nav-faq", "active"),
-            Output("nav-about", "active"),
-            Output("nav-passes", "active"),
-            Output("nav-events", "toggleClassName"),
-            Output("nav-data", "toggleClassName"),
-            Output("nav-tools", "toggleClassName"),
-            Output("nav-site", "toggleClassName"),
+            Output("nav-events", "active"),
+            Output("nav-history", "active"),
+            Output("nav-data", "active"),
+            Output("nav-tools", "className"),
         ],
         [Input("url", "pathname")],
     )
     def toggle_active_links(pathname):
-        """
-        Highlight the active navigation link based on current pathname.
-
-        @param pathname: (str) current URL pathname
-
-        @return: (tuple) active state for each nav link (home, viz)
-        """
-        page, section = page_for(pathname), section_for(pathname)
-        return (page == "home", page == "tracker", "active" if section == "explore" else "", page == "sources",
-                page == "faq", page == "about", page == "passes",
-                "active" if section == "events" else "",
-                "active" if section == "data" else "",
-                "active" if page == "passes" else "",   # Passes over me is under Tools
-                "active" if section == "site" else "")
+        """Light the label of the current page (the Fleets label's pages are the server's, which light it
+        themselves)."""
+        section = section_for(pathname)
+        return (section == "home", section == "tracker", section == "events", section == "history", section == "data",
+                "nav-link st-nav-tools" + (" active" if section == "tools" else ""))

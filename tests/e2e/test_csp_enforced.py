@@ -16,7 +16,7 @@ SETTLE_MS = 1500   # after the page is ready: late fetches (fragments, workers, 
 
 EXPLORE = ["/explore", "/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
            "/explore/systems", "/explore/missions", "/explore/junk"]
-REENTRIES = ["/events/reentries", "/events/reentries/soon", "/events/reentries/history"]
+REENTRIES = ["/explore/reentries", "/events/reentries/soon", "/events/reentries/history"]
 OTHER = ["/", "/faq", "/about", "/sources"]
 
 

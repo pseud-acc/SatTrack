@@ -2889,3 +2889,120 @@ for monthly history (owner: yearly now).
 
 **Evidence.** 22 Dec 2026 live data: 31 fleets (19 with history), 29 operator groups; store 0.40 MB per worker with
 every page cached, build 144 ms, 0.4 ms per page (tracemalloc).
+
+**As built (current operator), 24 Dec 2026** (appended; the entry above is unchanged; the record's section of that
+name has the detail). With `fleet_yearly` (#241) operators count by GCAT's current owner, with the count by operator
+at launch beside it (a line on Now where they differ, a column on Data, both in the CSV); every operator it covers
+(1,374 on the sample) has a page and /fleets/operator lists them all; pages and CSVs sit in a 1.5 MiB least-recently-
+used cache (store at most about 4.8 MB per worker). Operator pages open the tracker through a new Operator filter
+(`operator_group_name`, `?operator=`), which supersedes decision 5's "no globe button"; every fleet and operator page
+has a Satellites tab (first 100 rows written by the server, the rest loaded, sorted and paged by the page script, CSV
+with definitions). Later the same day (owner's answers): operators found only at launch get pages too; the Data tab gave way
+to "Show as table", the chart's CSV and the citation under the chart plus one "All SatTrack data" link
+(recommendation A); and the objects file gained `current_operator_group_name` (schema 6), so operator pages, their
+Satellites tab and the Operator filter all go by today's operator.
+
+**As built (24 Dec 2026, rename redirects; owner: "start the automatic rename redirects").** Decision 11's pipeline
+half, automatic and with no hand list. Each fleet is keyed by the code its publisher keeps when only the name changes:
+CelesTrak's `GROUP` (`celestrak:gps-ops`), GCAT's operator group code (`gcat:ONEWEB`, D-061), a seed grouping's name
+(`seed:QZSS`). State between runs: one dbt incremental model, `int__xsrc__fleet_group_name_history` (delete+insert on
+kind, code and name; `full_refresh: false`; dbt-bouncer MAT-06 allows exactly this model), which adds each new name
+and moves each seen name's last run, never deletes; it lives in the warehouse with the enrichment unit, so a failed
+unit is restored from the live file and a failed run is never promoted (fail closed). Published as a new optional
+dataset `fleet_names` (one record per fleet code and name, with the current name on the record) rather than a list
+inside `groupings`, because operators are not in `groupings`. The app (`app/core/fleet_redirects.py`) answers a former
+name's slug with a 301 to the current page; a live page's slug is never redirected (the fleet that has a name now
+wins), a fleet with no live page has no target (404), and an old slug two fleets once had goes to the most recent
+holder, so every redirect is one hop. Rejected: a Python state table written after dbt (outside dbt's tests and
+lineage); slugs in the history (the slug rule lives in the app, and a second copy could drift). Evidence: two simulated
+runs on a copy of the 7 Dec warehouse with dbt 2.0.8 (a CelesTrak title and a GCAT phase name changed; the old names
+kept as former names; `--full-refresh` left the 3,169 rows as they were); tests in
+`pipeline/ingestion/tests/test_fleet_names.py`, `test_export_app_csvs.py` and `tests/app/test_fleet_pages.py`.
+Full detail: the record's "As built (rename redirects)".
+
+## D-121 Minimalist redesign, direction B: five labels and a Tools menu, one search; home, Events and tracker picks
+**Status:** Accepted, 2026-12-24 (owner's minimalist mocks: round 1 direction B for the bar, home, tracker and Events;
+round 2 min2-fleets=A, min2-stamp=B; on the first preview, 24 Dec: "It should go back to tools > passes (as other tools
+may pop up)", "Space stations is far too hidden"). Supersedes D-059's top-bar option N2, the look refresh's menu (12 Dec
+2026), D-103's home Jump to row and story cards on home, D-112's Events cards. **Component:** the top bar, footer, home,
+Events page, Fleets index's Space stations card, tracker controls. Record: [D-121](decisions/D-121-minimal-top-bar.md).
+
+**Context.** Seven labels, six drop-downs, 39 entries; three taps to any page on a phone. D-081 gave Passes a tab; the
+20 Dec research argued against vague containers; ROADMAP defines a tool (takes the visitor's input, works out an answer).
+
+**Decision.** One definition drawn by the Dash and the server pages: Tracker, Fleets, Events, History (`/explore`), Tools
+(the bar's only drop-down, by ROADMAP's rule: Passes over me) and Data (`/sources`); a search that finds satellites,
+fleets and pages, with ISS, Hubble, Tiangong, Starlink and Space stations as its first suggestions; "Data updated" in
+the bar (hidden in full screen); six tabs on phones. Space stations always shown: pinned on `/fleets`, first in search,
+its switch at the top of the tracker's Filter panel (already in the filter spec). Home: hero with one button and one row of
+four linked figures. Events: one list of equal rows, Upcoming launches first (always shown). Tracker: the rail and key stay top left (the
+first build's Show chip withdrawn, owner 24 Dec), one time chip bottom centre, a slim column top right with More (zoom, reset, Sources). Site info in
+the footer. No address moves.
+
+**Rejected.** Keeping the menus; option A's six plain labels; Passes inside Events (the owner found it buried).
+
+**Evidence.** 24 Dec 2026: `tests/app/test_top_bar.py`, `tests/app/test_callback_navbar.py`, `tests/app/test_fleet_pages.py`,
+`tests/e2e/test_top_bar.py`, `tests/e2e/test_production_controls.py`.
+
+## D-122 Dated data copies and the open JSON API under /data/v1
+**Status:** Accepted, 2026-12-24 (owner's picks, review page round 1: q1 B "hold the whole API until CelesTrak's usage
+policy has been read"; q2 A the file's own dataset names; q3 A cite the run address, 410 to the day copy after 7 days;
+q4 A 30 days' notice for breaking changes; q5 A keep Brotli and gzip; q6 A backfill the 30-day versions once as "before
+v1" day copies, an owner-run admin step, oldest day lost first (25 Nov goes about 25 Dec 2026); q7 A go for the 7-day
+lifecycle rule when the build PR proposes it; with the data workbench answers of 23 Dec 2026). CelesTrak's usage policy
+was read the same day ("by Dr. T.S. Kelso, 2026 May 15, Updated 2026 Nov 16"): an access policy only, silent on
+republishing, attribution and commercial use, so q1's hold is lifted and v1 carries CelesTrak's names with its credit.
+Revisit: the policy changes to address redistribution; Heroku bandwidth over 500 GB a month or the download cap refusing over 1 %
+of requests (move to CloudFront).
+**Component:** `infra/state/sattrack_state.py`, `pipeline/scripts/export_app_csvs.py`, `app/core/data_files.py` and a
+new `/data/v1` route module, `app/contracts/`, `infra/aws/sattrack-core.yaml` (one lifecycle rule).
+Record: [D-122](decisions/D-122-dated-data-copies-and-api.md).
+**Amended 2026-12-24** (owner: "Yes - drop the 7 day rule"): every copy is kept for good, with no lifecycle rule and no 410. This reverses q3's 410 and q7. The index the app holds lists the last 31 days and names one month file per older month. See the record's amendment section.
+
+**Context.** The owner wants citable, downloadable data. The pointer and S3 versions (D-069) keep superseded files only
+30 days (`RollbackDays`, shared with the warehouse) and give them no address, so dated copies must be real objects.
+
+**Decision.** Copies as S3 objects under `app/copies/v1/runs/` (expire after 7 days by a lifecycle rule) and
+`app/copies/v1/kept/` (the day's first run; never expire), both encodings, written create-only by the publish step
+before the pointer; a copy failure holds back only the copies (D-111's pattern). An index dataset in the pointer maps
+`/data/v1/{dataset}/latest|runs|daily|monthly` addresses to keys. The app serves `latest` from memory (same bytes as
+`/data/<name>.json`, which stays) and streams dated copies from S3 with `If-Match` on the recorded ETag, immutable
+caching, a per-worker download cap and `robots.txt`; addresses use each file's own dataset name. Each envelope gains `citation` and `citation_url` (its run address;
+a run past 7 days answers 410 naming the day copy). CloudFront is the agreed path if load triggers fire.
+
+**Why.** No IAM change (the pipeline writes and the app reads `app/*`), the bucket stays private, addresses stay on
+`www.sattrackapp.com` so a later CDN is a redirect, and the copies are the export's own bytes (no extra compression).
+
+**Rejected.** S3 versions as copies (expire, no address); dyno disk or memory; a public bucket; committing data; a
+Lambda or second workflow as writer (a second actor); presigned links (D-012); Object Lock (irreversible settings).
+
+**Evidence.** 24 Dec 2026, live run of 22 Dec: one run's copies 7.6 MB (Brotli + gzip), one day copy 13.5 MB (with Full
+history), 4.9 GB a year kept, about $0.12 a month after a year and $0.60 after five at S3 Standard; publish adds 16 to
+18 PUTs a run (est. 1 to 3 s, not measured on the runner). Heroku soft limit 2 TB a month; uncompressed bodies are the
+risk (33 MB `objects`, 139 MB Full history). CelesTrak's usage policy (`celestrak.org/usage-policy.php`, read 24 Dec 2026)
+asks for compressed CSV requests, one download per update and a stop on any non-200; the pipeline already does all
+three.
+
+## D-124 Data downloads as URLs, organised by intent
+**Status:** Accepted, 2026-12-24 (owner: "Yes - should go in as URLs", on two intents: one satellite, where a specific
+link per satellite "is generally the expectation", and a group of satellites; round 5 picks dw5-sat B, a "Get this
+satellite's data" button under the title, and dw5-group B, "Your link" at the top of the side panel). Filter names
+(the columns' own) are provisional: the owner has not answered that question.
+**Component:** `app/core/data_api.py` (`/data/v1`), `app/core/data_pages.py`, `app/core/list_download.py`,
+`app/core/fleet_pages.py`, the satellite pages.
+Record: [D-124](decisions/D-124-data-downloads-as-urls-by-intent.md).
+
+**Decision.** One satellite at `/data/v1/objects/{satcat_id}.json|csv` (catalogue and detail fields, each
+dataset's record kept whole in JSON), with D-122's dated forms. Fleets and operators at
+`/data/v1/fleets/{slug}/satellites.json|csv` and `/data/v1/fleets/operator/{slug}/satellites.json|csv`. Any other group
+as query filters on the dataset's address by the fields' own names (the tracker's filterable fields), exact match,
+repeat a name for either, unknown names or values answer 400 with a plain message, fixed column order. Pages show
+"Your link" and "Get this satellite's data". Object details stops being a separate dataset in the Data section (its
+`/data/v1` addresses stay). No upcoming-launches dataset (D-118).
+
+**Rejected.** Filters in a POST body (not linkable, citable or cacheable; the tracker's export keeps it for long
+specs); static files per satellite (tens of thousands of files a run); short filter aliases (a second set of names).
+
+**Evidence.** 22 Dec data, one loaded app process: one satellite 6 ms, Starlink 11,136 rows 35 ms, working satellites
+16,629 rows 59 ms, about 1 MB added at most; filtering uses only what the app already holds.
+

@@ -215,6 +215,18 @@ def import_app_data(raw=None, kind=None):
 
     return satcat, tle_metadata, data_source, datasets
 
+def upgrade_pre_today_operator(records):
+    """Objects files before schema 6 have no current_operator_group_name (today's operator, D-120 as built): until the
+    pipeline's first schema 6 run after the merge, each record takes its operator at launch, as the app counted
+    before. The browser's worker does the same (static/viewer/worker.js). Remove 14 days after schema 6 data, as
+    upgrade_pre_d067 was."""
+    if records and "current_operator_group_name" not in records[0]:
+        for r in records:
+            r["current_operator_group_name"] = r.get("operator_group_name")
+        return True
+    return False
+
+
 def initialise_app_data(raw=None, source=None, origin=None):
     '''
         Run functions to initialise app
@@ -241,6 +253,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     except filter_spec.MissingObjectsDataset as exc:
         print(f" - FATAL: {exc}", flush=True)
         raise
+    today_published = not upgrade_pre_today_operator(objects_doc["records"])
     filter_table = filter_spec.table_from_records(objects_doc["records"])
     options.update(group_options(filter_table))   # constellations and satellite systems (roadmap 3.14)
     # The list view's rows: every object type, with its element set (owner, 27 Nov 2026: debris and rocket bodies in
@@ -266,6 +279,9 @@ def initialise_app_data(raw=None, source=None, origin=None):
     objects_df["launch_date"] = launch_dates(objects_df["satcat_id"], detail_records)
     # ... and its Operator column, searched too (owner, 18 Dec 2026): GCAT's operator_name, also a category
     objects_df["operator_name"] = operator_names(objects_df["satcat_id"], detail_records)
+    # each payload's operator group today and at launch, for the Fleets Satellites tab (D-120 as built)
+    for col in ("current_operator_group_name", "operator_group_name"):
+        objects_df[col] = pd.Series([r.get(col) for r in objects_doc["records"]], dtype="category")
     objects_df["satellite_constellation_name"] = objects_df["satellite_constellation_name"].astype("category")
     summary = build_summary(objects_doc["records"], detail_records)
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
@@ -280,17 +296,24 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
     # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
     from app.core.fleet_pages import build_store as build_fleet_pages
+    # fleet_yearly (D-086 as built; D-120 as built, current operator): operators by today's operator, every one with a
+    # page; parsed here and dropped once the store has taken its series
     fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
-                                    objects_doc.get("generated_at"), tle_metadata)
+                                    objects_doc.get("generated_at"), tle_metadata,
+                                    _dataset_doc(datasets.get("fleet_yearly"), "fleet_yearly"), objects_df,
+                                    today=today_published, fleet_names_dataset=datasets.get("fleet_names"))
     if fleet_pages is not None:
-        print(f" - Fleets section: {len(fleet_pages)} fleets, {len(fleet_pages.operators)} operators with history")
+        basis = "today's operator" if fleet_pages.current else "operator at launch"
+        print(f" - Fleets section: {len(fleet_pages)} fleets, {len(fleet_pages.operators)} operators by {basis}; "
+              f"satellites by {'today' if fleet_pages.today else 'launch'}'s operator")
     del history
     # Events > Close passes (design round 19; PROVISIONAL dataset, pipeline/scripts/screen_close_passes.py): drawn only
     # when the close_passes dataset is published with passes in it; the browser reads the passes from /data/close_passes.json
     from app.core import close_passes
     try:
         close_doc = _dataset_doc(datasets.get("close_passes"), "close_passes")
-        close_html = close_passes.page(close_doc)
+        from app.core.close_pass_history import index_days
+        close_html = close_passes.page(close_doc, history=bool(index_days(datasets)))   # past passes published (D-111)
         if close_html:
             explore_html["close-passes"] = close_html
             print(f" - Close passes: {len(close_doc['records']):,} passes from {close_doc.get('window_start')}")
@@ -343,6 +366,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
+    records = satellite_pages.records   # D-124: the same store answers /data/v1/objects/<id>.json
     print(f" - Satellite pages: {len(satellite_pages):,} objects, {satellite_pages.size():,} bytes compressed")
     # The list download's rows (roadmap 5.5, D-063): every object's CSV row rendered once, from the same two parses
     download = build_download_table(objects_doc, detail_records, tle_metadata)
@@ -398,6 +422,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     from app.core.events_entry import reentry_totals
     app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"))
                                           if "reentries" in explore_html else None)
+    app_data['data']['records'] = records
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['fleet_pages'] = fleet_pages   # app/core/fleet_pages.py, served at /fleets (None: not built)
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)

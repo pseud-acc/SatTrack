@@ -514,3 +514,57 @@ body.st-fullwindow .st-credits { display: none; }
   .sattrack-timebar-play, .sattrack-timebar-skip { width: 31px; }
 }
 
+
+/* ---- Tracker pick B (minimalist redesign, D-121) ----------------------------------------------------------------
+   The globe fills the screen: the tool rail (Filter, Colour, Find) stays at the top left as before (owner, 24 Dec 2026:
+   "I much prefer the old positioning of the filter"), the colour key under it; one time chip bottom centre (pause, LIVE,
+   the time; tap the time for a day back and forward, the date and the speed) and a slim column top right (Globe, Flat
+   map, List, Full screen, More: zoom, Reset view, Sources). */
+/* Phones, globe and map: the view switch is the column at the right, so the rail starts at the top (not under a strip) */
+@media (max-width: 767.98px) {
+  .st-tracker-row:not(:has(.st-list-pane.active)) .st-tabs.st-rail { top: var(--st-edge); }
+}
+/* Phones, List view: the view switch goes back across the top and the rail down the left, as before pick B (a column at
+   the right and the rail at the left left too narrow a list) */
+@media (max-width: 767.98px) {
+  .st-tracker-row:has(.st-list-pane.active) #sat-viz-tabs.nav-tabs { flex-direction: row; align-items: center;
+    left: max(var(--st-edge), env(safe-area-inset-left, 0px)); padding: 1px 2px; gap: 0; }
+  .st-tracker-row:has(.st-list-pane.active) #sat-viz-tabs .nav-link.st-tab-ico { font-size: inherit; gap: 4px; width: auto; height: auto;
+    padding: 5px 6px; }
+  .st-tracker-row:has(.st-list-pane.active) #sat-viz-tabs .nav-link.active { box-shadow: inset 0 -2px 0 var(--st-accent); border-radius: 4px 4px 0 0; }
+  .st-tracker-row:has(.st-list-pane.active) .st-list-pane.st-list-pane {
+    padding: 58px var(--st-edge) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 2px); }
+}
+#sat-viz-tabs.nav-tabs { flex-direction: column; align-items: stretch; left: auto; max-width: none; padding: 3px; gap: 2px; }
+#sat-viz-tabs .nav-link.st-tab-ico { font-size: 0; gap: 0; width: 40px; height: 40px; padding: 0; justify-content: center; }
+#sat-viz-tabs .st-tab-ico::before { width: 18px; height: 18px; }
+#sat-viz-tabs .nav-link.active { box-shadow: inset 2px 0 0 var(--st-accent); border-radius: 0 4px 4px 0; color: var(--st-fg); }
+#sat-viz-tabs .sattrack-tabtools { flex-direction: column; margin: 2px 0 0; padding: 2px 0 0; border-left: 0; border-top: 1px solid var(--st-line); }
+#sat-viz-tabs .sattrack-tabtool { width: 40px; height: 40px; }
+#sat-viz-tabs .sattrack-tabtools-sep { display: none; }
+#sattrack-fullscreen { order: 1; }
+#sattrack-more { order: 2; }
+#sattrack-zoom-in, #sattrack-zoom-out, #sattrack-reset-view, #sattrack-sources-btn { order: 3; display: none; }
+.sattrack-tabtools.is-more #sattrack-reset-view, .sattrack-tabtools.is-more #sattrack-sources-btn { display: inline-flex; }
+@media (hover: hover), (pointer: fine) {   /* touch screens pinch to zoom (owner, 6 Dec 2026) */
+  .sattrack-tabtools.is-more #sattrack-zoom-in, .sattrack-tabtools.is-more #sattrack-zoom-out { display: inline-flex; }
+}
+.sattrack-tabtools.is-more #sattrack-zoom-in { border-top: 1px solid var(--st-line); border-radius: 0; }
+/* The time chip, closed: pause, LIVE and the time only */
+.sattrack-timebar:not(.is-expanded) #sattrack-time-back, .sattrack-timebar:not(.is-expanded) #sattrack-time-forward,
+.sattrack-timebar:not(.is-expanded) #sattrack-time-speed, .sattrack-timebar:not(.is-expanded) .sattrack-timebar-date { display: none; }
+/* The list keeps clear of the rail at the left and the column at the right, not a strip at the top */
+.st-list-pane { padding: var(--st-edge) calc(var(--st-edge) + 56px) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 10px); }
+@media (min-width: 768px) {
+  body.st-drawer-open .st-list-pane { padding-left: calc(var(--st-edge) + var(--st-rail-w) + 6px + var(--st-drawer-w) + 10px); }
+}
+.sattrack-timebar:not(.is-expanded) { width: max-content; container-type: normal; }
+/* The record card and its pill sit beside the column at the top right, not under it (pick B: the column replaced the
+   strip they used to sit below); a phone's card is a bottom sheet and keeps its own place */
+@media (min-width: 576.02px) {
+  .sattrack-select, .sattrack-select-pill { top: var(--st-edge, 10px);
+    right: calc(max(var(--st-edge, 10px), env(safe-area-inset-right, 0px)) + 56px); }
+  .sattrack-select { max-width: calc(100% - 2 * var(--st-edge, 10px) - 56px); }
+}
+/* a note on its own line under the value: "Launched by ..." under today's operator */
+.sattrack-select-below { display: block; font-size: 0.92em; overflow-wrap: anywhere; }

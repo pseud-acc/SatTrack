@@ -194,7 +194,7 @@ def test_owner_operator_and_manufacturer(client, objects, details):
         page = get(client, sid)
         orgs = page.terms.get("sat-sec-organisations", {})
         assert orgs.get("Owners") == (", ".join(det["owner_org_names"][:10]) or None) or len(det["owner_org_names"]) > 10, sid
-        operator = det["operator_group_name"] or det["operator_name"]
+        operator = expected_operator(objects.loc[sid] if sid in objects.index else {}, det)
         assert orgs.get("Operator") == operator, sid
         assert page.terms["sat-headline"].get("Operator") == operator, sid
         assert orgs.get("Manufacturers") == (", ".join(det["manufacturer_org_names"][:10]) or None), sid
@@ -202,9 +202,51 @@ def test_owner_operator_and_manufacturer(client, objects, details):
             assert orgs["Owner country"] == ", ".join(det["owner_country_codes"]), sid
 
 
+def expected_operator(rec, det):
+    """The Operator line's text, worked out here: today's operator (object_detail's, else the objects record's, else
+    the operator at launch), then "Launched by <operator at launch>" when that differs (owner, 24 Dec 2026)."""
+    at_launch = det["operator_group_name"] or det["operator_name"] or None
+    today = det.get("current_operator_group_name") or rec.get("current_operator_group_name") or at_launch
+    return f"{today} Launched by {at_launch}" if today and at_launch and at_launch != today else today
+
+
+def test_a_satellite_that_changed_hands_shows_todays_operator_then_who_launched_it(client, objects, details):
+    """Owner, 24 Dec 2026: the details card shows today's operator, with "Launched by X" underneath only when it
+    differs; on the headline and in Organisations, and in the line under the name."""
+    moved = details[details["current_operator_group_name"].notna() & details["operator_group_name"].notna()
+                    & (details["current_operator_group_name"] != details["operator_group_name"])]
+    same = details[details["current_operator_group_name"].notna()
+                   & (details["current_operator_group_name"] == details["operator_group_name"])]
+    assert len(moved) > 10 and len(same) > 10
+    for sid, det in moved.iterrows():
+        page = get(client, sid)
+        want = f"{det['current_operator_group_name']} Launched by {det['operator_group_name']}"
+        assert page.terms["sat-sec-organisations"]["Operator"] == want, sid
+        assert page.terms["sat-headline"]["Operator"] == want, sid
+    for sid, det in same.head(20).iterrows():
+        page = get(client, sid)
+        assert page.terms["sat-sec-organisations"]["Operator"] == det["operator_group_name"], sid
+        assert "Launched by" not in " ".join(page.text), sid
+
+
+def test_details_before_todays_operator_fall_back_to_the_objects_file_then_the_one_at_launch():
+    """Until the next pipeline run publishes the field, a details record without it takes the objects record's today's
+    operator, and with neither, the operator at launch (no "Launched by" line then)."""
+    from app.core import satellite_page as sp
+    det = {"operator_group_name": "INTELSAT", "operator_name": "Intelsat"}
+    assert sp.operator_today({"current_operator_group_name": "Intelsat SA (US)"}, det) == "Intelsat SA (US)"
+    assert sp.launched_by({"current_operator_group_name": "Intelsat SA (US)"}, det) == "INTELSAT"
+    assert sp.operator_today({}, det) == "INTELSAT" and sp.launched_by({}, det) is None
+    assert sp.operator_today({}, {"operator_name": "Old Co"}) == "Old Co"
+    assert sp.operator_today({}, None) is None and sp.launched_by({}, None) is None
+    assert sp.operator_row({}, det) == ("Operator", "INTELSAT", None, "below")
+
+
 def test_operator_is_the_grouped_name_and_owners_keep_gcats_names(client, details):
     """D-061: "OneWeb" for GCAT's "One Web (NAA)" on the Operator lines; the Owners line keeps GCAT's own name."""
-    grouped = details[details["operator_group_name"].notna() & (details["operator_group_name"] != details["operator_name"])]
+    grouped = details[details["operator_group_name"].notna() & (details["operator_group_name"] != details["operator_name"])
+                      & (details["current_operator_group_name"].isna()
+                         | (details["current_operator_group_name"] == details["operator_group_name"]))]
     assert len(grouped) > 0
     for sid, det in grouped.iterrows():
         page = get(client, sid)
@@ -322,35 +364,43 @@ def test_wording_avoids_the_words_the_owner_ruled_out(client, objects):
 def test_every_link_leads_somewhere(client, objects):
     for sid in list(objects.index[:40]) + [int(objects.index[-1])]:
         page = get(client, sid)
-        # the page's own links; the top bar's (ids nav-*) are the Dash bar's, checked in tests/app/test_fleet_pages.py
-        hrefs = [a.get("href") for a in page.links if not (a.get("id") or "").startswith("nav-")]
+        # the page's own links; the top bar's (ids nav-*) and the footer's (foot-*, app-version) are the Dash pages',
+        # checked in tests/app/test_fleet_pages.py and tests/app/test_top_bar.py
+        hrefs = [a.get("href") for a in page.links
+                 if not (a.get("id") or "").startswith(("nav-", "foot-")) and a.get("id") != "app-version"]
         assert f"/sat_visualisation#v=1&sat={sid}" in hrefs, sid   # into the tracker with this object selected
         for href in hrefs:
             assert href and not href.startswith("#"), (sid, href)
             parts = urlsplit(href)
             assert not parts.netloc, href   # the page's links are all to the app itself
             # /fleets is the Fleets section, written by the server (D-120; tests/app/test_fleet_pages.py)
+            # /data/v1/... are the open data addresses ("Get this satellite's data"), answered by the server
             assert parts.path == "/" or (parts.path == "/fleets" and client.get("/fleets").status_code == 200) \
+                or (parts.path.startswith("/data") and client.get(parts.path).status_code == 200) \
+                or parts.path == f"/satellite/{sid}" \
                 or page_for(parts.path) != "home", href
-            if parts.fragment:
-                assert parts.path == "/sat_visualisation" and parts.fragment == f"v=1&sat={sid}", href
+            if parts.fragment:   # into the tracker, or this page's own "Get this satellite's data" box
+                assert (parts.path == "/sat_visualisation" and parts.fragment == f"v=1&sat={sid}") or \
+                    (parts.path == f"/satellite/{sid}" and parts.fragment == "sat-getdata"), href
     for src in page.sheets + [s["src"] for s in page.scripts if s.get("src", "").startswith("/")]:
         assert client.get(src).status_code == 200, src
 
 
 def test_every_button_is_wired_by_the_pages_script(client, objects):
-    """The page's buttons: the phone menu and the two copy buttons. Each names what it acts on, that element is in
+    """The page's buttons: the two copy buttons (and the bar's Tools button, D-121, wired by the bar's own script). Each names what it acts on, that element is in
     the page, and the copy buttons stay hidden until the script (which un-hides and wires them) has loaded. Their
     effect in a browser is checked in tests/e2e/test_satellite_page.py."""
     page = get(client, int(objects.index[0]))
     script = (REPO_ROOT / "static" / "pages" / "satellite.js").read_text(encoding="utf-8")
-    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite"}
-    for b in page.buttons:
-        if b["id"] == "navbar-toggler":
-            assert b["aria-controls"] in page.by_id and '"navbar-toggler"' in script
+    assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {
+        "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
+    own = [b for b in page.buttons if b["id"] != "nav-tools" and not b["id"].endswith("-more")]
+    for b in own:
+        if b.get("role") == "radio":   # the CSV | JSON switch: its group starts hidden; the script shows and wires it
+            assert b["data-fmt"] in ("csv", "json") and '"[data-seg]"' in script
         else:
             assert "hidden" in b and ("data-copy" in b or b["data-copy-from"] in page.by_id)
-    assert page.buttons[1]["data-copy"] == f"{SITE}/satellite/{int(objects.index[0])}"
+    assert next(b for b in own if b["id"] == "sat-copy-link")["data-copy"] == f"{SITE}/satellite/{int(objects.index[0])}"
     assert "button[data-copy], button[data-copy-from]" in script and "button.hidden = false" in script
 
 
@@ -361,10 +411,11 @@ def test_the_analytics_snippet_is_the_app_shells_own(client, app_module, objects
     inline = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", text, flags=re.S)
     shell = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", app_module.app.index_string, flags=re.S)
     assert inline == shell and len(inline) == 1
-    from app.layouts.layout_navbar import bar_model
-    bar = {e["href"] for s in bar_model() if s["kind"] == "menu" for e in s["items"] if e.get("external")}
+    from app.core.version import CHANGELOG_URL
+    from app.layouts.layout_navbar import FOOTER_LINKS
+    bar = {href for _, _, href, new_tab in FOOTER_LINKS if new_tab} | {CHANGELOG_URL}
     outside = [s for s in re.findall(r'(?:src|href)="(https?://[^"]+)"', text) if not s.startswith(SITE) and s not in bar]
-    assert outside == re.findall(r'src="(https?://[^"]+)"', app_module.app.index_string)   # the bar's own links aside
+    assert outside == re.findall(r'src="(https?://[^"]+)"', app_module.app.index_string)   # the footer's own links aside
 
 
 # ---- escaping ---------------------------------------------------------------------------------------------------------
@@ -408,9 +459,11 @@ def test_names_from_the_data_are_escaped(app_module):
     assert page.terms["sat-sec-launch"]["Site"].startswith(HOSTILE)
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
-        "inline", "/static/pages/bar.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
-    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite"}
-    assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current"} for a in page.links)
+        "inline", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
+    assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {
+        "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
+    assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "title", "role", "aria-controls",
+                          "aria-expanded", "download", "data-csv", "data-json"} for a in page.links)
 
 
 # ---- what is not a page ---------------------------------------------------------------------------------------------
@@ -498,4 +551,37 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
         assert path == "/" or path.startswith("/fleets") or page_for(path) != "home", url   # /fleets: server pages (D-120)
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.mimetype == "text/plain"
-    assert robots.get_data(as_text=True).splitlines() == ["User-agent: *", "Allow: /", f"Sitemap: {SITE}/sitemap.xml"]
+    assert robots.get_data(as_text=True).splitlines() == [
+        "User-agent: *", "Allow: /", "Disallow: /data/v1/*/runs/", "Disallow: /data/v1/*/daily/",
+        "Disallow: /data/v1/*/monthly/", f"Sitemap: {SITE}/sitemap.xml"]
+
+
+def test_get_this_satellites_data_opens_its_addresses_in_place(client, objects):
+    """Data section round 5, B: a button under the title (a details element: it opens with no script) holding the
+    same sections as the Data pages' panel for one record: Download (CSV | JSON switch, one Download button), Your
+    link (one field, one copy button), Cite (one button) and Use in code. Each address answers."""
+    sid = int(objects.index[0])
+    text = client.get(f"/satellite/{sid}").get_data(as_text=True)
+    box = re.search(r'<div class="x-panel x-getbox dt-get" id="sat-getdata".*?(?=<section class="x-panel" id="sat-headline")', text,
+                    flags=re.S).group(0)
+    row = re.search(r'<div class="x-sat-actions">.*?</div>', text, flags=re.S).group(0)
+    # one row of buttons of one kind under the title: the globe filled, the others outline; the box opens under it
+    assert re.findall(r'class="(st-btn[^"]*)" id="([a-z-]+)"', row) == [
+        ("st-btn st-btn-primary", "sat-open-globe"), ("st-btn", "sat-getdata-open"), ("st-btn", "sat-copy-link")]
+    assert re.search(r'id="sat-copy-link" data-copy="[^"]+/satellite/\d+" hidden>Copy page link</button>', row)   # the page's address
+    assert (f'id="sat-getdata-open" href="/satellite/{sid}#sat-getdata" role="button" aria-controls="sat-getdata" '
+            'aria-expanded="false">Get this satellite&#x27;s data</a>') in row
+    assert text.index('id="sat-name"') < text.index('class="x-sat-actions"') < text.index('id="sat-getdata"') \
+        < text.index('id="sat-headline"')
+    assert re.findall(r'<h3 id="sat-g-[a-z]+">([^<]+)</h3>', box) == ["Download", "Your link", "Cite"]
+    csv_url, json_url = f"{SITE}/data/v1/objects/{sid}.csv", f"{SITE}/data/v1/objects/{sid}.json"
+    assert (f'id="sat-data-dl" href="/data/v1/objects/{sid}.csv" data-csv="/data/v1/objects/{sid}.csv" '
+            f'data-json="/data/v1/objects/{sid}.json" download>Download</a>') in box
+    assert f'id="sat-link" type="text" readonly value="{csv_url}"' in box and f'data-json="{json_url}"' in box
+    assert box.count('class="dt-btn dt-main"') == 1 and 'id="sat-code-box"' in box
+    assert 'id="sat-data-cite" data-copy="' in box and 'href="/data/api"' in box
+    for url in (csv_url, json_url):
+        resp = client.get(url[len(SITE):])
+        assert resp.status_code == 200, url
+        resp.close()
+    assert "sat-data-day" not in box     # the sample has no dated copies: no link that leads nowhere

@@ -176,7 +176,7 @@ def test_a_type_change_that_keeps_the_switch_state_changes_nothing(callbacks):
 
 SUMMARY = "filter-count"   # update_panel_summary's first output
 CHIP_NAMES = ["types", "status", "orbit", "satname", "satcatid", "owner", "launchvehicle", "purpose", "constellation",
-              "system", "year"]
+              "system", "operator", "year"]
 
 
 def text(children):
@@ -300,7 +300,8 @@ def test_clear_all_restores_the_opening_values(callbacks):
                    "owner-filter-multi-dropdown.value": [], "launchvehicle-filter-multi-dropdown.value": [],
                    "purpose-filter-multi-dropdown.value": [], "launchyear-filter-slider.value": [lo, hi],
                    "constellation-filter-multi-dropdown.value": [], "system-filter-multi-dropdown.value": [],
-                   "system-primary-switch.value": False, "stations-only-switch.value": False}
+                   "system-primary-switch.value": False, "stations-only-switch.value": False,
+                   "operator-filter-multi-dropdown.value": []}
 
 
 def test_search_list_follows_the_picked_value_in_the_browser(dependencies):
@@ -387,3 +388,25 @@ def test_group_filters_count_chip_and_row(callbacks, objects):
 def test_a_group_chips_remove_button_clears_only_its_dropdown(callbacks, chip, control):
     status, out = callbacks.call(CONTROLS_OUT, f"chip-x-{chip}.n_clicks", **{f"chip-x-{chip}.n_clicks": 1})
     assert status == 200 and out == {control: []}
+
+
+# ---- Operators (D-120 as built, 24 Dec 2026: the Fleets operator pages open the tracker on one) --------------------
+
+OPERATOR = "operator-filter-multi-dropdown.value"
+
+
+def test_the_operator_filter_goes_into_the_spec_and_counts(callbacks, objects):
+    """The Operator row lists the dataset's operator groups; picking one adds an "in" clause on current_operator_group_name (today's operator) and
+    the live count, chip and row follow (worked out here with plain pandas)."""
+    operators = sorted(objects["current_operator_group_name"].dropna().unique(), key=lambda v: (v.lower(), v))
+    assert callbacks.initial("operator-filter-multi-dropdown", "options") == operators
+    name = objects.loc[objects["object_type"] == "PAYLOAD", "current_operator_group_name"].value_counts().index[0]
+    status, out = callbacks.call(SPEC, OPERATOR, **{OPERATOR: [name]})
+    assert status == 200
+    assert {"field": "current_operator_group_name", "op": "in", "value": [name]} in out[f"{SPEC}.data"]["clauses"]
+    base = (objects["object_type"] == "PAYLOAD") & objects["orbit_class"].isin(ALL_ORBITS) & objects["launch_year"].notna()
+    out = summary(callbacks, **{STATUS: "All", OPERATOR: [name]})
+    want = int((base & (objects["current_operator_group_name"] == name)).sum())
+    assert want > 0 and count_of(out) == want
+    assert shown_chips(out)["operator"] == f"Operator: {name}"
+    assert out["more-operator-summary.children"] == name

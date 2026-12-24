@@ -1,9 +1,10 @@
 """The Fleets section (D-120): /fleets, /fleets/<slug> and /fleets/<slug>.csv, written by the server.
 
-Expected figures come from plain Python over the sample's own files (objects, history_yearly), never from
+Expected figures come from plain Python over the sample's own files (objects, fleet_yearly), never from
 app/core/fleet_pages.py: which fleets exist (a constellation or system with a working payload today), each page's
-headline count (history_yearly's latest payload_working where the fleet has history: the owner's "GCAT's count
-everywhere", 23 Dec 2026; else the tracker's working payloads), the change since the year before, the CSV rows, the
+headline count (fleet_yearly's latest working_end_of_year where the fleet has history: the owner's "GCAT's count
+everywhere", 23 Dec 2026; else the tracker's working payloads), every operator by today's operator (D-120 as built,
+current operator) with the count by operator at launch beside it, the change since the year before, the CSV rows, the
 league table, the credits, 404s, caching (one render per page, a 304 for a page the browser has), the sitemap, the
 shared page shell (D-062's Shell, moved to app/core/page_shell.py) and escaping of hostile names.
 """
@@ -12,6 +13,8 @@ import html
 import json
 import re
 from collections import defaultdict
+
+from urllib.parse import quote
 
 import pytest
 
@@ -31,7 +34,7 @@ def slug_of(name):
 def expected():
     """{slug: {...}} worked out here from the sample: membership, tracker counts, and history_yearly's series."""
     objects = read("objects.json.gz")["records"]
-    history = read("history_yearly.json.gz")
+    yearly = read("fleet_yearly.json.gz")["records"]
     members = defaultdict(list)
     for r in objects:
         if r["object_type"] != "PAYLOAD":
@@ -41,19 +44,19 @@ def expected():
         for s in r["satellite_system_names"] or []:
             members[("system", s)].append(r)
     cells = defaultdict(dict)
-    for h in history["records"]:
-        cells[(h["measure"], h["breakdown"], h["group_name"], h["object_kind"])][h["year"]] = h["object_count"]
-    last = max(h["year"] for h in history["records"])
+    for y in yearly:
+        cells[(y["fleet_kind"], y["fleet_name"])][y["year"]] = y
+    last = max(y["year"] for y in yearly)
     out = {}
     for (kind, name), rows in members.items():
         working = sum(r["operational_status"] == "Active" for r in rows)
         if not working:
             continue
-        b = "constellation" if kind == "constellation" else "satellite_system"
-        w = cells.get(("in_orbit_end_of_year", b, name, "payload_working"), {})
-        i = cells.get(("in_orbit_end_of_year", b, name, "payload_inactive"), {})
-        add = cells.get(("entered_orbit", b, name, "payload"), {})
-        down = cells.get(("came_down", b, name, "payload"), {})
+        got = cells.get(("constellation" if kind == "constellation" else "satellite_system", name), {})
+        w = {y: r["working_end_of_year"] for y, r in got.items()}
+        i = {y: r["in_orbit_end_of_year"] - r["working_end_of_year"] for y, r in got.items()}
+        add = {y: r["entered_orbit"] for y, r in got.items()}
+        down = {y: r["came_down"] for y, r in got.items()}
         years = sorted({y for d in (w, i, add, down) for y, v in d.items() if v})
         hist = bool(years)
         out[slug_of(name)] = {
@@ -107,16 +110,26 @@ def test_every_fleet_has_a_page_with_its_headline_count(client, expected):
 
 def test_each_page_has_its_tabs_and_panes_and_no_dead_control(client, expected):
     for slug, e in expected.items():
-        _, p = page(client, f"/fleets/{slug}")
+        response, p = page(client, f"/fleets/{slug}")
         tabs = [a for a in p.links if a.get("role") == "tab"]
-        keys = ["now", "over", "data"] if e["history"] else ["now", "data"]
+        keys = ["now", "over", "sats"] if e["history"] else ["now", "sats"]   # no Data tab (owner, 24 Dec 2026: A)
         assert [a["id"] for a in tabs] == [f"tab-fleet-{k}" for k in keys], slug
         for a in tabs:   # each tab is a link to its own pane, so it works without the script
             assert a["href"] == "#" + a["aria-controls"] and a["aria-controls"] in p.by_id
         assert ("fleet-chart" in p.by_id) == e["history"] and ("fleet-csv" in p.by_id) == e["history"]
+        # the Data tab's content sits by what it describes: the table and the CSV under the chart, the citation under
+        # the chart (or under Now with no chart), and one quiet link to the site's Data entry
+        assert ("fleet-show-table" in p.by_id) == e["history"] and "pane-fleet-data" not in p.by_id
+        assert p.by_id.get("fleet-csv", "Download this chart's data (CSV)") == "Download this chart's data (CSV)"
+        cite_in = "pane-fleet-over" if e["history"] else "pane-fleet-now"
+        panes = dict(re.findall(r'<div class="x-tabpane fl-pane" id="(pane-fleet-\w+)"(.*?)(?=<div class="x-tabpane|<p class="fl-what")',
+                                response.get_data(as_text=True), re.S))
+        assert [k for k, v in panes.items() if 'id="fleet-cite-line"' in v] == [cite_in], slug
+        data = next(a for a in p.links if a.get("id") == "fleet-all-data")
+        assert data["href"] == "/sources" and p.by_id["fleet-all-data"] == "All SatTrack data \u203a"
         # buttons that need the script are hidden until it loads (static/pages/fleets.js shows them)
-        for b in p.buttons:
-            assert b["id"] == "navbar-toggler" or "hidden" in b, (slug, b)
+        for b in p.buttons:   # the top bar's Tools and preview buttons work from the bar's own script (13_topsearch.js)
+            assert "hidden" in b or b.get("id") == "nav-tools" or b.get("id", "").endswith("-more"), (slug, b)
         globe = next(a for a in p.links if a.get("id") == "fleet-open-globe")
         field = "constellation" if e["kind"] == "constellation" else "system"
         assert globe["href"].startswith(f"/sat_visualisation?{field}=")
@@ -166,15 +179,18 @@ def test_the_index_lists_every_fleet_with_its_count(client, expected):
         want = sorted(((e["name"].lower(), e["working"]) for e in expected.values() if e["kind"] == kind),
                       key=lambda r: (-r[1], r[0]))
         assert [(html.unescape(nm), int(w)) for nm, w in rows] == want, kind
-    # operators: history_yearly's operator groups, by the operator at launch, said so
-    ops = {h["group_name"] for h in read("history_yearly.json.gz")["records"] if h["breakdown"] == "operator_group"}
+    # operators: the 50 with the most working satellites by today's operator, and a link to every operator
+    ops = operators_expected()
     table = re.search(r'id="fleet-table-operator">(.*?)</table>', text, re.S).group(1)
-    shown = {html.unescape(nm) for nm in re.findall(r'<tr data-name="([^"]*)"', table)}
-    assert shown and shown <= {o.lower() for o in ops}
-    for name in ops:   # every operator row opens its page (owner, 23 Dec 2026)
-        if name.lower() in shown:
-            assert f"/fleets/operator/{slug_of(name)}" in links, name
-    assert "operator at launch" in p.visible
+    rows = [(html.unescape(nm), int(w)) for nm, w in re.findall(r'<tr data-name="([^"]*)" data-working="(\d+)"', table)]
+    want = sorted(((name.lower(), r[-1][1]) for name, r, _ in ops.values()), key=lambda r: (-r[1], r[0]))[:50]
+    assert [w for _, w in rows] == [w for _, w in want] and len(rows) == 50
+    for slug, (name, _, _) in ops.items():   # every operator row opens its page (owner, 23 Dec 2026)
+        if name.lower() in {nm for nm, _ in rows}:
+            assert f"/fleets/operator/{slug}" in links, name
+    assert links["/fleets/operator"]["id"] == "fleet-all-operators"
+    assert p.by_id["fleet-all-operators"] == f"All {len(ops) + len(launch_only_expected()):,} operators"
+    assert "Counted by today's operator" in p.visible and "operator at launch" in p.visible
     for credit in CREDITS:
         assert credit in p.by_id["fleet-sources"]
 
@@ -212,8 +228,9 @@ def test_pages_are_rendered_once_and_a_known_page_is_not_sent_again(client, app_
     slug = next(iter(expected))
     first = client.get(f"/fleets/{slug}")
     assert first.headers["Cache-Control"] == "no-cache" and first.headers["ETag"]
-    kept = store._pages[slug]
-    assert client.get(f"/fleets/{slug}").data == first.data and store._pages[slug] is kept   # served from the cache
+    kept, renders = store._cache[("page", slug)], store.renders
+    assert client.get(f"/fleets/{slug}").data == first.data and store._cache[("page", slug)] is kept   # from the cache
+    assert store.renders == renders
     again = client.get(f"/fleets/{slug}", headers={"If-None-Match": first.headers["ETag"]})
     assert again.status_code == 304 and again.data == b""
     assert client.get(f"/fleets/{slug}", headers={"If-None-Match": '"other"'}).status_code == 200
@@ -224,6 +241,7 @@ def test_the_sitemap_lists_the_fleets_section(client, expected):
     assert f"{SITE}/fleets" in locs
     for slug in expected:
         assert locs.count(f"{SITE}/fleets/{slug}") == 1
+    assert locs.count(f"{SITE}/fleets/operator") == 1
     for slug in operators_expected():
         assert locs.count(f"{SITE}/fleets/operator/{slug}") == 1
 
@@ -239,22 +257,21 @@ def test_the_page_shell_is_shared_and_names_the_fleets_section(client, expected)
     assert [s.get("src", "inline").split("?")[0] for s in sp.scripts][-1] == "/static/pages/satellite.js"
     assert p.sheets == sp.sheets
     assert any(s.split("?")[0].endswith("/08_fleets.css") for s in p.sheets)
-    assert 'id="nav-fleets"' in response.get_data(as_text=True)
-    fleets_toggle = re.search(r'id="nav-fleets"><details class="st-srv-dd"><summary class="([^"]+)"', response.get_data(as_text=True))
-    assert fleets_toggle and "active" in fleets_toggle.group(1).split()   # the Fleets section marked, as Dash marks its own
+    fleets_link = re.search(r'<a href="/fleets" class="([^"]+)" id="nav-fleets" aria-current=page>', response.get_data(as_text=True))
+    assert fleets_link and "active" in fleets_link.group(1).split()   # the Fleets label marked, as Dash marks its own
     assert 'aria-current' not in sat.get_data(as_text=True)
     assert client.get("/static/pages/fleets.js").status_code == 200
 
 
-def test_the_fleets_menu_links_to_the_section(client):
-    text = client.get("/sat_visualisation").get_data(as_text=True)
+def test_the_fleets_label_links_to_the_section(client):
+    """The Dash bar's Fleets label (D-121: a label, no menu) opens /fleets with a full page load (the server writes it)."""
     layout = json.loads(client.get("/_dash-layout").data)
     found = []
 
     def walk(node):
         if isinstance(node, dict):
             props = node.get("props") or {}
-            if props.get("id") == "nav-fleets-all":
+            if props.get("id") == "nav-fleets":
                 found.append(props)
             for v in props.values():
                 walk(v)
@@ -262,7 +279,38 @@ def test_the_fleets_menu_links_to_the_section(client):
             for v in node:
                 walk(v)
     walk(layout)
-    assert text and found and found[0]["href"] == "/fleets" and found[0].get("external_link") is True
+    assert found and found[0]["href"] == "/fleets" and found[0].get("external_link") is True
+
+
+def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
+    """D-121: the Fleets menu's All constellations and All satellite systems are on /fleets, and Space stations is a
+    card pinned above the fleets, always (owner, 24 Dec 2026: "far too hidden"; the ISS is always up)."""
+    from app.core.state import get_app_data
+    _, p = page(client, "/fleets")
+    hrefs = {a.get("id"): a.get("href") for a in p.links}
+    assert hrefs["fleet-more-constellations"] == "/explore/constellations"
+    assert hrefs["fleet-more-systems"] == "/explore/systems"
+    assert hrefs["fleet-stations"] == "/sat_visualisation?stations=1"
+    text = client.get("/fleets").get_data(as_text=True)
+    assert text.index('id="fleet-stations"') < text.index('role="tab"')   # above the tabs
+    # the History comparisons in their own tab's heading row, none on Operators, no control row between the stations card
+    # and the tabs (owner, 24 Dec 2026: "move the compare links into the tab headings")
+    for kind, ident in (("constellations", "fleet-more-constellations"), ("systems", "fleet-more-systems")):
+        pane = re.search(rf'id="pane-fleet-{kind}"(.*?)</table>', text, re.S).group(1)
+        row = re.search(r'<div class="fl-hrow">(.*?)</div>', pane, re.S).group(1)
+        assert f'id="{ident}"' in row and p.by_id[ident] == "Compare all in History ›", kind
+        heading = re.search(r'<h2 class="fl-h2">([^<]*)</h2>', row).group(1)
+        count = len(re.findall(r'<tr data-name=', re.search(r'<table.*?</table>', pane + "</table>", re.S).group(0)))
+        assert re.fullmatch(r".+ \((\d+)\)", heading) and heading.endswith(f"({count})"), (heading, count)
+    operators = re.search(r'id="pane-fleet-operators"(.*?)</table>', text, re.S).group(1)
+    assert "fl-hrow" not in operators and "Also:" not in p.visible
+    between = text[text.index('id="fleet-stations"'):text.index('role="tablist"')]
+    assert between.count("<a ") == 0 and between.count("<button") == 0   # nothing after the stations card
+    # the credits behind a ⓘ, the caution visible (UX rule D1)
+    assert 'id="fleet-src-info"' in text and text.index('id="fleet-src-pop"') < text.index('id="fleet-src-all"')
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "fleet_stations", {"working": 3, "inactive": 0, "href": "/sat_visualisation?stations=1"})
+    assert "3 working" in Page(data["fleet_pages"].render_index()).by_id["fleet-stations"]
 
 
 # ---- the store's rules, on small made-up data (independent of the sample) ------------------------------------------------
@@ -354,52 +402,232 @@ def test_names_from_the_data_are_escaped(app_module):
         assert "<script>alert" not in text and "<img" not in text and "onerror=alert(1)>" not in text
     p = Page(texts[0])
     assert p.h1 == HOSTILE and p.title.startswith(HOSTILE)
-    assert {b["id"] for b in p.buttons} == {"navbar-toggler", "fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
-                                            "fleet-what-src-info"}
+    assert {b["id"] for b in p.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {"fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
+                                                            "fleet-cite-info", "fleet-what-src-info", "fleet-src-info"}
 
 
-# ---- operators (owner, 23 Dec 2026: rows that open a page with Now and Over time, by the operator at launch) -------------
+# ---- operators (owner, 23 Dec 2026: rows that open a page with Now and Over time; "Current operator - but leave a note
+# re. operator at launch"; "Every operator once the dataset lands") ---------------------------------------------------------
+
+def operator_slug_rule(names):
+    """The address rule, written out here: the name as a slug, "-uncertain" for GCAT's "?", a clash left takes six hex
+    digits of the name's SHA-1."""
+    import hashlib
+    base = {nm: slug_of(nm) + ("-uncertain" if "?" in nm else "") for nm in names}
+    seen = defaultdict(int)
+    for v in base.values():
+        seen[v] += 1
+    return {nm: v if seen[v] == 1 else f"{v}-{hashlib.sha1(nm.encode()).hexdigest()[:6]}" for nm, v in base.items()}
+
+
+_OPS = {}
+_LAUNCHED = {}
+_RUNS = {}
+
+
+def run_by():
+    """{operator group: [payload records]} from the objects sample by today's operator (schema 6,
+    current_operator_group_name; owner, 24 Dec 2026: "yes add today's operator"), worked out here."""
+    if not _RUNS:
+        for r in read("objects.json.gz")["records"]:
+            if r["object_type"] == "PAYLOAD" and r.get("current_operator_group_name"):
+                _RUNS.setdefault(r["current_operator_group_name"], []).append(r)
+    return _RUNS
+
+
+def launched_by():
+    """{operator group: [payload records]} from the objects sample (the operator at launch, D-061), worked out here."""
+    if not _LAUNCHED:
+        for r in read("objects.json.gz")["records"]:
+            if r["object_type"] == "PAYLOAD" and r.get("operator_group_name"):
+                _LAUNCHED.setdefault(r["operator_group_name"], []).append(r)
+    return _LAUNCHED
+
 
 def operators_expected():
-    """{slug: (name, rows)} for each operator group history_yearly breaks down, worked out here."""
-    history = read("history_yearly.json.gz")
+    """{slug: (name, rows by today's operator, rows by operator at launch)} for every operator group fleet_yearly counts
+    by today's operator, worked out here; rows (year, working, not working, entered, came down) from the first year
+    with a figure (either way) to the latest."""
+    if _OPS:
+        return _OPS
+    yearly = read("fleet_yearly.json.gz")["records"]
     cells = defaultdict(dict)
-    for h in history["records"]:
-        if h["breakdown"] == "operator_group":
-            cells[(h["measure"], h["group_name"], h["object_kind"])][h["year"]] = h["object_count"]
-    last = max(h["year"] for h in history["records"])
-    out = {}
-    for name in {g for (_, g, _) in cells}:
-        w = cells.get(("in_orbit_end_of_year", name, "payload_working"), {})
-        i = cells.get(("in_orbit_end_of_year", name, "payload_inactive"), {})
-        add = cells.get(("entered_orbit", name, "payload"), {})
-        down = cells.get(("came_down", name, "payload"), {})
-        years = sorted({y for d in (w, i, add, down) for y, v in d.items() if v})
-        if not years or not (w.get(last, 0) + i.get(last, 0)):
-            continue
-        out[slug_of(name)] = (name, [(y, w.get(y, 0), i.get(y, 0), add.get(y, 0), down.get(y, 0)) for y in range(years[0], last + 1)])
-    assert out
-    return out
+    for y in yearly:
+        cells[(y["fleet_kind"], y["fleet_name"])][y["year"]] = y
+    last = max(y["year"] for y in yearly)
+    names = {nm for (k, nm) in cells if k == "current_operator"}
+    slugs = operator_slug_rule(names)
+
+    def rows(got, first):
+        z = {"working_end_of_year": 0, "in_orbit_end_of_year": 0, "entered_orbit": 0, "came_down": 0}
+        out = []
+        for yr in range(first, last + 1):
+            r = got.get(yr, z)
+            out.append((yr, r["working_end_of_year"], r["in_orbit_end_of_year"] - r["working_end_of_year"],
+                        r["entered_orbit"], r["came_down"]))
+        return out
+    for nm in names:
+        cur, launch = cells[("current_operator", nm)], cells.get(("launch_operator", nm), {})
+        first = min(list(cur) + list(launch))
+        _OPS[slugs[nm]] = (nm, rows(cur, first), rows(launch, first))
+    assert len(_OPS) == len(names) > 1000 and len(set(_OPS)) == len(names)
+    return _OPS
 
 
-def test_every_operator_has_a_page_by_the_operator_at_launch(client):
-    for slug, (name, rows) in operators_expected().items():
+def test_every_operator_has_a_page_by_todays_operator(client):
+    for slug, (name, rows, launch) in operators_expected().items():
         response, p = page(client, f"/fleets/operator/{slug}")
         assert p.h1 == name and p.canonical == f"{SITE}/fleets/operator/{slug}"
-        assert p.by_id["fleet-working"] == f"{rows[-1][1]:,}"
-        assert "counted by the operator at launch" in p.by_id["fleet-finding"]
-        assert p.by_id["fleet-operator-note"].startswith("Counted by the operator at launch")
-        assert "fleet-open-globe" not in p.by_id   # the tracker has no operator filter: no button that cannot work
+        working = rows[-1][1]
+        assert p.by_id["fleet-working"] == f"{working:,}"
+        assert "counted by today's operator" in p.by_id["fleet-finding"]
+        assert p.by_id["fleet-operator-note"].startswith("Counted by today's operator")
+        # the note on the operator at launch: one quiet line, only when that count differs
+        if launch[-1][1] != working:
+            assert p.by_id["fleet-launch-basis"].startswith(f"By operator at launch: {launch[-1][1]:,} working.")
+        else:
+            assert "fleet-launch-basis" not in p.by_id
+        # the globe (owner, 24 Dec 2026: "no click through to tracker"): the tracker's Operator filter, which is
+        # today's operator, so only where the tracker has satellites it runs today
+        launched = run_by().get(name, [])
+        globe = [a["href"] for a in p.links if a.get("id") == "fleet-open-globe"]
+        assert "fleet-globe-basis" not in p.by_id   # one basis: no "the satellites it launched" beside the button
+        if launched:
+            want = f"/sat_visualisation?operator={quote(name)}" + ("" if any(r["operational_status"] == "Active" for r in launched) else "&status=All")
+            assert globe == [want], slug
+        else:
+            assert globe == [], slug
         tabs = [a["id"] for a in p.links if a.get("role") == "tab"]
-        assert tabs == ["tab-fleet-now", "tab-fleet-over", "tab-fleet-data"]
-        assert "by operator at launch" in p.by_id["fleet-citation"]
+        assert tabs == ["tab-fleet-now", "tab-fleet-over"] + (["tab-fleet-sats"] if launched else [])
+        assert "by current operator" in p.by_id["fleet-citation"]
+        assert [a["href"] for a in p.links if a.get("id") == "fleet-crumb-kind"] == ["/fleets/operator"]
+        text = response.get_data(as_text=True)
+        series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
+        assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == rows
+        launch_col = re.findall(r"<td class=fl-n>([\d,]+)</td></tr>", re.search(r'id="fleet-yearly">(.*?)</table>', text, re.S).group(1))
+        assert [int(v.replace(",", "")) for v in launch_col] == [r[1] for r in reversed(launch)]
+
+
+def test_every_operator_csv_has_both_counts(client):
+    for slug, (name, rows, launch) in operators_expected().items():
         csv = client.get(f"/fleets/operator/{slug}.csv")
+        assert csv.status_code == 200 and csv.mimetype == "text/csv", slug
         assert csv.headers["Content-Disposition"] == f'attachment; filename="sattrack-operator-{slug}-yearly.csv"'
-        body = [ln for ln in csv.get_data(as_text=True).splitlines() if not ln.startswith("#")]
-        assert [tuple(int(v) for v in r.split(",")) for r in body[1:]] == rows
-        for a in p.links:   # its fleets link to their pages, which exist
-            if (a.get("id") or "").startswith("fleet-op-fleet-"):
-                assert client.get(a["href"]).status_code == 200, a["href"]
+        lines = csv.get_data(as_text=True).splitlines()
+        assert "by current operator" in lines[0]
+        body = [ln for ln in lines if not ln.startswith("#")]
+        assert body[0] == ("year,working_end_of_year,not_working_end_of_year,entered_orbit,came_down,"
+                           "launch_operator_working_end_of_year,launch_operator_not_working_end_of_year,"
+                           "launch_operator_entered_orbit,launch_operator_came_down")
+        assert [tuple(int(v) for v in r.split(",")) for r in body[1:]] == [a + b[1:] for a, b in zip(rows, launch)]
+
+
+def test_every_operator_is_listed_with_both_counts(client):
+    ops = operators_expected()
+    response, p = page(client, "/fleets/operator")
+    assert client.get("/fleets/operator/").data == response.data
+    assert p.h1 == "Every operator" and p.canonical == f"{SITE}/fleets/operator"
+    text = response.get_data(as_text=True)
+    table = re.search(r'id="fleet-table-operator-all">(.*?)</table>', text, re.S).group(1)
+    got = re.findall(r'<tr data-name="([^"]*)" data-working="(\d+)" data-change="(-?\d*)" data-inactive="(\d+)" '
+                     r'data-launch="(\d+)"><td class="fl-name"><a id="[^"]+" href="/fleets/operator/([^"]+)"', table)
+    # change: against the year before; none for an operator whose first figure is this year
+    want = {slug: (r[-1][1], r[-1][1] - r[-2][1] if len(r) > 1 else None, r[-1][2], lr[-1][1]) for slug, (_, r, lr) in ops.items()}
+    want.update({slug: (0, None, 0, lr[-1][1]) for slug, (_, lr) in launch_only_expected().items()})
+    assert {g[5]: (int(g[1]), int(g[2]) if g[2] else None, int(g[3]), int(g[4])) for g in got} == want
+    assert [int(g[1]) for g in got] == sorted((int(g[1]) for g in got), reverse=True)
+    differ = sum(1 for (_, r, lr) in ops.values() if r[-1][1] != lr[-1][1])
+    # launch-only operators (no satellite under their name today) differ too: from the dataset, worked out here
+    yearly = read("fleet_yearly.json.gz")["records"]
+    last = max(y["year"] for y in yearly)
+    latest = defaultdict(lambda: [0, 0])
+    for y in yearly:
+        if y["year"] == last and y["fleet_kind"] in ("current_operator", "launch_operator"):
+            latest[y["fleet_name"]][y["fleet_kind"] == "launch_operator"] = y["working_end_of_year"]
+    names = {y["fleet_name"] for y in yearly if y["fleet_kind"] in ("current_operator", "launch_operator")}
+    n_differ = sum(1 for nm in names if latest[nm][0] != latest[nm][1])
+    assert n_differ >= differ > 0
+    assert f"Counted by the operator at launch instead, {n_differ:,} operators' figures differ" in p.by_id["fleet-operator-note"]
+
+
+@pytest.mark.parametrize("path", ["/fleets/operator/nope", "/fleets/operator/spacex/extra", "/fleets/operator/SpaceX",
+                                  "/fleets/operator.csv", "/fleets/operator//spacex", "/fleets/operators"])
+def test_anything_else_under_operators_is_a_404(client, path):
+    response = client.get(path)
+    assert response.status_code == 404, path
+    assert Page(response.get_data(as_text=True)).meta["robots"] == "noindex"
+
+
+def test_operator_addresses_never_clash_and_never_depend_on_order():
+    from app.core.fleet_pages import operator_slugs
+    names = ["CAS", "CAS?", "A.B", "A B", "SpaceX"]
+    got = operator_slugs(names)
+    assert got["CAS"] == "cas" and got["CAS?"] == "cas-uncertain" and got["SpaceX"] == "spacex"
+    assert got["A.B"] != got["A B"] and got["A.B"].startswith("a-b-") and len(set(got.values())) == len(names)
+    assert operator_slugs(list(reversed(names))) == got
+
+
+def yearly_doc(rows, year=2026):
+    return {"dataset": "fleet_yearly", "generated_at": f"{year}-12-23T15:00:00", "records": [
+        {"fleet_kind": k, "fleet_name": nm, "year": y, "entered_orbit": a, "came_down": d, "in_orbit_end_of_year": o,
+         "working_end_of_year": w} for k, nm, y, a, d, o, w in rows]}
+
+
+def made_up_yearly(records, rows):
+    from app.core.fleet_pages import FleetStore, yearly_index
+    return FleetStore(records, None, None, "2026-12-23T15:00:00", "2026-12-23 15:00", yearly_index(yearly_doc(rows)))
+
+
+def test_operators_count_by_todays_operator_with_the_launch_count_beside_it():
+    rows = [("current_operator", "New Owner", 2025, 3, 0, 3, 3), ("current_operator", "New Owner", 2026, 1, 0, 4, 4),
+            ("launch_operator", "Old Owner", 2025, 3, 0, 3, 3), ("launch_operator", "Old Owner", 2026, 0, 0, 3, 3),
+            ("launch_operator", "New Owner", 2026, 1, 0, 1, 1),
+            ("current_operator", "Gone Co", 1990, 2, 0, 2, 2), ("current_operator", "Gone Co", 2000, 0, 2, 0, 0),
+            ("constellation", "Alpha", 2026, 2, 0, 5, 4)]
+    store = made_up_yearly([payload(1, constellation="Alpha", operator_group_name="Old Owner")], rows)
+    assert [o.name for o in store.operators] == ["Gone Co", "New Owner", "Old Owner"]
+    old = store.get("operator/old-owner")   # by today's operator Old Owner has none: a page that says so
+    assert old.launch_only and (old.working, old.change, old.launch_working) == (0, None, 3)
+    new = store.get("operator/new-owner")
+    assert (new.working, new.change, new.launch_working) == (4, 1, 1)
+    assert list(new.years) == [2025, 2026] and list(new.launch["w"]) == [0, 1]
+    gone = store.get("operator/gone-co")
+    assert (gone.working, gone.inactive, gone.years[0], len(gone.years)) == (0, 0, 1990, 37)
+    assert list(gone.series["down"])[10] == 2
+    alpha = store.get("alpha")
+    assert (alpha.working, alpha.inactive) == (4, 1)   # in orbit less working
+    assert store.basis_differ == 2                     # New Owner (4 against 1) and Old Owner (0 against 3)
+    assert store.paths()[:2] == ["/fleets", "/fleets/operator"]
+    assert "no working satellites" in store.finding(gone)
+
+
+def test_without_fleet_yearly_operators_fall_back_to_the_operator_at_launch(app_module):
+    from app.core.fleet_pages import Shell, fleet_response
+    rows = [h("in_orbit_end_of_year", "operator_group", "Op A", "payload_working", 2026, 3)]
+    store = made_up([payload(1, constellation="Alpha")], rows)
+    assert store.current is False and [o.slug for o in store.operators] == ["operator/op-a"]
+    shell = Shell(app_module.app, script="fleets.js")
+    with app_module.server.test_request_context("/fleets/operator/op-a"):
+        text = fleet_response(store, shell, "operator/op-a").get_data(as_text=True)
+        listing = fleet_response(store, shell, "operator")
+    assert "Counted by the operator at launch" in text and "by operator at launch" in text
+    assert listing.status_code == 404 and "/fleets/operator" not in store.paths()
+
+
+def test_the_page_cache_is_bounded_and_a_page_rendered_again_is_the_same(app_module, monkeypatch):
+    from app.core import fleet_pages
+    from app.core.fleet_pages import Shell, fleet_response
+    rows = [("current_operator", f"Operator {i}", 2026, 1, 0, 1, 1) for i in range(40)]
+    store = made_up_yearly([payload(1, constellation="Alpha")], rows)
+    shell = Shell(app_module.app, script="fleets.js")
+    with app_module.server.test_request_context("/fleets"):
+        first = fleet_response(store, shell, "operator/operator-0")
+        monkeypatch.setattr(fleet_pages, "PAGE_CACHE_BYTES", len(first.data) * 5)
+        for i in range(1, 40):
+            fleet_response(store, shell, f"operator/operator-{i}")
+        assert store.size() <= len(first.data) * 6 and ("page", "operator/operator-0") not in store._cache
+        again = fleet_response(store, shell, "operator/operator-0")
+    assert again.data == first.data and again.headers["ETag"] == first.headers["ETag"]
 
 
 # ---- what the words mean ----------------------------------------------------------------------------------------------
@@ -418,9 +646,9 @@ def test_the_words_are_defined_with_their_sources(client, expected):
         assert fp.by_id["fleet-what"].startswith({"constellation": "Constellation:", "system": "Satellite system:"}[e["kind"]])
 
 
-# ---- the Fleets menu opens the pages ------------------------------------------------------------------------------------
+# ---- each fleet the data has opens its page (they were the Fleets menu's entries; now rows and search results) -----------
 
-def test_the_fleets_menu_entries_open_their_pages(client):
+def test_the_fleets_entries_open_their_pages(client):
     from app.core.state import get_app_data
     groups = get_app_data()["data"]["fleets"]
     entries = [f for g in groups for f in g["fleets"]]
@@ -433,41 +661,133 @@ def test_the_fleets_menu_entries_open_their_pages(client):
         assert globe["href"] == f["globe"]   # "See these on the globe" at the top of the page
 
 
-# ---- renamed groups: the old address redirects (owner, 23 Dec 2026) -----------------------------------------------------
+# ---- renamed fleets: the old address redirects (owner, 23 Dec 2026; D-120 decision 11, as built) ------------------------
+# The fleet_names dataset (every name each fleet has had, by its publisher's code) drives the redirects. Expected
+# addresses are written out by hand.
 
-class FakeGroupings:
-    def __init__(self, records):
-        self._by = {(r["grouping_kind"], r["grouping_name"]): r for r in records}
-
-    def get(self, kind, name):
-        return self._by.get((kind, name))
+def fleet_name(kind, code, name, current, last="2026-12-24T07:00:00", first="2026-12-24T01:00:00"):
+    return {"fleet_group_kind": kind, "fleet_group_code": code, "fleet_group_name": name,
+            "current_fleet_group_name": current, "flag_current_name": int(name == current),
+            "first_seen_at": first, "last_seen_at": last}
 
 
-def test_a_renamed_groups_old_address_redirects_to_the_new_one(app_module):
-    from app.core.fleet_pages import FleetStore, Shell, fleet_response
+def renamed_store(names, extra_records=(), extra_rows=()):
+    """Nova Net (constellation, with history), Other (constellation), Orbiter (system, no history) and the operator
+    New Op (with history), plus whatever a test adds; the fleet_names records given."""
     from app.core import explore_over_time
-    records = [payload(1, constellation="Nova Net"), payload(2, constellation="Other")]
-    rows = [h("in_orbit_end_of_year", "constellation", "Nova Net", "payload_working", 2026, 1)]
+    from app.core.fleet_pages import FleetStore
+    records = [payload(1, constellation="Nova Net", operator_group_name="New Op"), payload(2, constellation="Other"),
+               payload(3, systems=("Orbiter",)), *extra_records]
+    rows = [h("in_orbit_end_of_year", "constellation", "Nova Net", "payload_working", 2026, 1),
+            h("in_orbit_end_of_year", "operator_group", "New Op", "payload_working", 2026, 1), *extra_rows]
     doc = {"dataset": "history_yearly", "generated_at": "2026-12-23T15:00:00", "attribution": [], "records": rows}
-    groupings = FakeGroupings([{"grouping_kind": "constellation", "grouping_name": "Nova Net",
-                                "former_grouping_names": ["NovaNet Phase 1", "Other"]}])
-    store = FleetStore(records, explore_over_time.index(doc), groupings)
-    assert store.aliases.keys() == {"novanet-phase-1"}   # "Other" is a live page: never taken over
+    return FleetStore(records, explore_over_time.index(doc), None, fleet_names=names)
+
+
+NAMES = [
+    fleet_name("constellation", "celestrak:nova", "NovaNet Phase 1", "Nova Net"),   # renamed once
+    fleet_name("constellation", "celestrak:nova", "Nova Net", "Nova Net"),
+    fleet_name("constellation", "celestrak:other", "Other", "Other"),
+    fleet_name("system", "celestrak:orb", "Orbiter Ops", "Orbiter"),                # no history: no CSV
+    fleet_name("system", "celestrak:orb", "Orbiter", "Orbiter"),
+    fleet_name("operator", "gcat:NEWOP", "Old Op", "New Op"),                       # GCAT named a new phase
+    fleet_name("operator", "gcat:NEWOP", "New Op", "New Op"),
+]
+
+
+def responses(app_module, store, *slugs):
+    from app.core.fleet_pages import Shell, fleet_response
     shell = Shell(app_module.app, script="fleets.js")
-    with app_module.server.test_request_context("/fleets/novanet-phase-1"):
-        page_ = fleet_response(store, shell, "novanet-phase-1")
-        csv = fleet_response(store, shell, "novanet-phase-1.csv")
-        live = fleet_response(store, shell, "other")
-        gone = fleet_response(store, shell, "never-was")
+    with app_module.server.test_request_context("/fleets"):
+        return [fleet_response(store, shell, s) for s in slugs]
+
+
+def test_a_former_name_redirects_to_the_current_page_and_unknown_slugs_are_404(app_module):
+    store = renamed_store(NAMES)
+    assert {k: f.slug for k, f in store.aliases.items()} == {
+        "novanet-phase-1": "nova-net", "orbiter-ops": "orbiter", "operator/old-op": "operator/new-op"}
+    page_, csv, sys_, sys_csv, op, op_csv, live, gone, gone_op = responses(
+        app_module, store, "novanet-phase-1", "novanet-phase-1.csv", "orbiter-ops", "orbiter-ops.csv",
+        "operator/old-op", "operator/old-op.csv", "other", "never-was", "operator/never-was")
     assert page_.status_code == 301 and page_.headers["Location"].endswith("/fleets/nova-net")
     assert csv.status_code == 301 and csv.headers["Location"].endswith("/fleets/nova-net.csv")
-    assert live.status_code == 200 and gone.status_code == 404
+    assert sys_.status_code == 301 and sys_.headers["Location"].endswith("/fleets/orbiter")
+    assert sys_csv.status_code == 404   # the current page has no CSV either: never a redirect to a 404
+    assert op.status_code == 301 and op.headers["Location"].endswith("/fleets/operator/new-op")
+    assert op_csv.status_code == 301 and op_csv.headers["Location"].endswith("/fleets/operator/new-op.csv")
+    assert live.status_code == 200 and gone.status_code == 404 and gone_op.status_code == 404
 
 
-# ---- the top bar is the Dash bar's twin (owner, 23 Dec 2026: "drop down no longer visible at top") ------------------------
+def test_a_reused_name_belongs_to_the_fleet_that_has_it_now(app_module):
+    """Collision: Other's group was once called Nova Net, a name another group carries today. The current holder wins:
+    /fleets/nova-net stays Nova Net's page and is never redirected to Other."""
+    names = [*NAMES, fleet_name("constellation", "celestrak:other", "Nova Net", "Other", last="2026-12-20T01:00:00")]
+    store = renamed_store(names)
+    assert "nova-net" not in store.aliases
+    (live,) = responses(app_module, store, "nova-net")
+    assert live.status_code == 200 and "Nova Net" in live.get_data(as_text=True)
+
+
+def test_an_old_slug_two_fleets_once_had_goes_to_the_most_recent_holder():
+    names = [*NAMES,
+             fleet_name("constellation", "celestrak:nova", "Shared", "Nova Net", last="2026-12-01T01:00:00"),
+             fleet_name("constellation", "celestrak:other", "Shared", "Other", last="2026-12-10T01:00:00")]
+    assert renamed_store(names).aliases["shared"].slug == "other"
+    tied = [*NAMES,
+            fleet_name("constellation", "celestrak:other", "Shared", "Other", last="2026-12-10T01:00:00"),
+            fleet_name("constellation", "celestrak:nova", "Shared", "Nova Net", last="2026-12-10T01:00:00")]
+    assert renamed_store(tied).aliases["shared"].slug == "nova-net"   # a tie: the smaller code (deterministic)
+
+
+def test_redirects_are_one_hop_never_to_themselves_and_never_from_a_live_page():
+    names = [*NAMES,
+             fleet_name("constellation", "celestrak:nova", "NOVA NET", "Nova Net"),        # same slug as the current
+             fleet_name("constellation", "celestrak:gone", "Gone Net", None),              # latest run did not see it
+             fleet_name("constellation", "celestrak:quiet", "Quiet Old", "Quiet")]         # no live page (no work)
+    store = renamed_store(names, extra_records=[payload(9, status="Inactive", constellation="Quiet")])
+    live = {f.slug for f in store.fleets + store.operators}
+    assert set(store.aliases) == {"novanet-phase-1", "orbiter-ops", "operator/old-op"}
+    assert not set(store.aliases) & live                                  # a live page is never redirected
+    assert all(f.slug in live for f in store.aliases.values())            # every target is a live page: one hop
+
+
+def test_no_fleet_names_or_a_broken_dataset_means_no_redirects(app_module):
+    import gzip as gz
+    from app.core import fleet_redirects
+    assert renamed_store(None).aliases == {}
+    body = {"dataset": "fleet_names", "schema": 1, "count": 2, "records": NAMES[:1]}   # count does not match
+    assert fleet_redirects.load({"gzip": {"body": gz.compress(json.dumps(body).encode())}}) is None
+    good = {**body, "count": 1}
+    assert fleet_redirects.load({"gzip": {"body": gz.compress(json.dumps(good).encode())}}) == NAMES[:1]
+    assert fleet_redirects.load({"gzip": {"body": gz.compress(json.dumps({**good, "schema": 2}).encode())}}) is None
+    assert fleet_redirects.load(None) is None
+
+
+def test_the_redirect_over_http(client, monkeypatch):
+    """The live route: the app's own store with a fleet_names dataset whose GPS once had another title."""
+    import gzip as gz
+    from app.core import fleet_pages, state
+    data = state.get_app_data()["data"]
+    current = data["fleet_pages"]
+    gps = next(f for f in current.fleets if f.kind == "system" and f.name == "GPS")
+    names = [fleet_name("system", "celestrak:gps-ops", "NAVSTAR GPS", "GPS"),
+             fleet_name("system", "celestrak:gps-ops", "GPS", "GPS")]
+    doc = {"dataset": "fleet_names", "schema": 1, "count": 2, "records": names}
+    objects = read("objects.json.gz")
+    store = fleet_pages.build_store(objects["records"], read("history_yearly.json.gz"), None,
+                                    objects.get("generated_at"), None,
+                                    fleet_names_dataset={"gzip": {"body": gz.compress(json.dumps(doc).encode())}})
+    monkeypatch.setitem(data, "fleet_pages", store)
+    old = client.get("/fleets/navstar-gps")
+    assert old.status_code == 301 and old.headers["Location"].endswith(f"/fleets/{gps.slug}")
+    assert client.get(old.headers["Location"]).status_code == 200
+    assert client.get("/fleets/navstar-gps-2").status_code == 404
+
+
+# ---- the top bar is the Dash bar's twin (owner, 23 Dec 2026: "drop down no longer visible at top"; D-121) ---------------
 
 def dash_bar(client):
-    """(id, label or title, href) in order for everything with a nav-* id inside the Dash bar's collapse."""
+    """(id, label, href) in order for every link with a nav-* id in the Dash bar, and the footer's links."""
     layout = json.loads(client.get("/_dash-layout").data)
     out = []
 
@@ -480,23 +800,20 @@ def dash_bar(client):
             return text((node.get("props") or {}).get("children"))
         return ""
 
-    def walk(node, inside):
+    def walk(node):
         if isinstance(node, list):
             for x in node:
-                walk(x, inside)
+                walk(x)
             return
         if not isinstance(node, dict):
             return
         props = node.get("props") or {}
         ident = props.get("id")
-        if ident == "navbar-collapse":
-            inside = True
-        if inside and isinstance(ident, str) and ident.startswith("nav-"):
-            label = props.get("label") or text(props.get("children"))
-            out.append((ident, " ".join(label.split()) if node.get("type") != "Details" else "", props.get("href")))
+        if isinstance(ident, str) and ident.startswith(("nav-", "foot-")) and ident != "nav-freshness" and props.get("href"):
+            out.append((ident, " ".join(text(props.get("children")).split()), props.get("href")))
         for v in props.values():
-            walk(v, inside)
-    walk(layout, False)
+            walk(v)
+    walk(layout)
     return out
 
 
@@ -504,48 +821,42 @@ def server_bar(text):
     from html.parser import HTMLParser
 
     class Bar(HTMLParser):
-        """In order: each element with a nav-* id; a link's label is its text, a menu's its <summary>'s."""
+        """In order: each link with a nav-* or foot-* id, its text and address."""
         def __init__(self):
             super().__init__(convert_charrefs=True)
-            self.out, self.inside, self.capture, self.menu = [], False, None, None
+            self.out, self.capture = [], None
 
         def handle_starttag(self, tag, attrs):
             a = dict(attrs)
-            if a.get("id") == "navbar-collapse":
-                self.inside = True
-            if not self.inside:
-                return
-            if (a.get("id") or "").startswith("nav-"):
+            if tag == "a" and (a.get("id") or "").startswith(("nav-", "foot-")):
                 self.out.append([a["id"], "", a.get("href")])
-                if tag == "a":
-                    self.capture = len(self.out) - 1
-                elif tag == "div":
-                    self.menu = len(self.out) - 1
-            elif tag == "summary" and self.menu is not None:
-                self.capture, self.menu = self.menu, None
+                self.capture = len(self.out) - 1
 
         def handle_endtag(self, tag):
-            if tag in ("a", "summary"):
+            if tag == "a":
                 self.capture = None
 
         def handle_data(self, data):
             if self.capture is not None:
                 self.out[self.capture][1] += data
     b = Bar()
-    b.feed(text[:text.index("</nav>")])
-    return [(i, " ".join(label.split()), href) for i, label, href in b.out if i != "nav-freshness"]   # after the menus
+    b.feed(text)
+    return [(i, " ".join(label.split()), href) for i, label, href in b.out]
 
 
 def test_the_server_bar_is_the_dash_bars_twin(client, expected):
-    """Same sections, labels, order, menu entries, ids and addresses as the Dash bar, on both kinds of server page;
-    the search box and "Data updated" too."""
+    """Same labels, order, ids and addresses as the Dash bar, and the same footer links, on both kinds of server page;
+    the search box (with the same fleets and pages) and "Data updated" too."""
     want = dash_bar(client)
-    assert [w[0] for w in want][:3] == ["nav-viz", "nav-fleets", "nav-fleet-group-0"]
+    assert [w[0] for w in want if "-pv-" not in w[0]] == ["nav-home", "nav-viz", "nav-fleets", "nav-events", "nav-history",
+                                    "nav-tools-passes", "nav-data",
+                                    "foot-sources", "foot-faq", "foot-about", "foot-data-docs", "foot-changelog",
+                                    "foot-issues"]
     sid = read("objects.json.gz")["records"][0]["satcat_id"]
     for path in ("/fleets", f"/fleets/{next(iter(expected))}", f"/satellite/{sid}"):
         text = client.get(path).get_data(as_text=True)
         assert server_bar(text) == want, path
-        assert 'id="top-search"' in text and 'id="nav-freshness"' in text and 'id="navbar-toggler"' in text
+        assert 'id="top-search"' in text and 'id="nav-freshness"' in text and "navbar-toggler" not in text
 
 
 def test_no_page_or_record_of_the_section_cites_wikipedia(client):
@@ -564,3 +875,229 @@ def test_no_page_or_record_of_the_section_cites_wikipedia(client):
         assert not re.search(r"https?://[^\s)\]>\"']*wikipedia\.org", record.read_text(encoding="utf-8"), re.I)
     hosts = {d["url"].split("/")[2] for d in DEFINITIONS.values()}
     assert hosts == {"celestrak.org", "www.euspa.europa.eu", "planet4589.org"}
+
+
+# ---- the Satellites tab (owner, 24 Dec 2026: "would it make sense to have a list of the satellites in a fleet somewhere?")
+
+def members_of(kind, name):
+    out = []
+    for r in read("objects.json.gz")["records"]:
+        if r["object_type"] != "PAYLOAD":
+            continue
+        if (kind == "constellation" and r["satellite_constellation_name"] == name) or \
+           (kind == "system" and name in (r["satellite_system_names"] or [])) or \
+           (kind == "operator" and r.get("current_operator_group_name") == name):
+            out.append(r)
+    return out
+
+
+def test_every_fleet_lists_its_satellites(client, expected):
+    detail = {r["satcat_id"]: r for r in read("object_detail.json.gz")["records"]}
+    for slug, e in expected.items():
+        members = members_of(e["kind"], e["name"])
+        _, p = page(client, f"/fleets/{slug}")
+        assert p.by_id["fleet-sats-count"].startswith(f"{len(members):,} payloads"), slug
+        doc = client.get(f"/fleets/{slug}/satellites.json")
+        assert doc.status_code == 200 and doc.mimetype == "application/json"
+        rows = doc.get_json()["rows"]
+        assert sorted(r[0] for r in rows) == sorted(m["satcat_id"] for m in members)
+        by_id = {m["satcat_id"]: m for m in members}
+        for sid, name, status, launch, orbit, alt, operator, launch_operator in rows:
+            m = by_id[sid]
+            assert name == m["object_name"] and orbit == (m["orbit_class"] or "")
+            assert status == ("Working" if m["operational_status"] == "Active" else "Not working")
+            # today's operator group, and the one at launch beside it (schema 6)
+            assert (operator, launch_operator) == (m["current_operator_group_name"] or "", m["operator_group_name"] or "")
+            # GCAT's launch day, or blank where GCAT gives no day (app/core/list_view.py's rule, D-105)
+            assert launch in ("", (detail.get(sid, {}).get("launch_datetime") or "")[:10])
+        # newest launch first, then the highest catalogue number; the server writes the first 100 rows
+        assert [(r[3], r[0]) for r in rows] == sorted(((r[3], r[0]) for r in rows), reverse=True)
+        shown = [int(a["href"].rsplit("/", 1)[1]) for a in p.links if (a.get("id") or "").startswith("fleet-sat-")]
+        assert shown == [r[0] for r in rows[:100]]
+        csv = client.get(f"/fleets/{slug}/satellites.csv")
+        assert csv.headers["Content-Disposition"] == f'attachment; filename="sattrack-{slug}-satellites.csv"'
+        lines = csv.get_data(as_text=True).splitlines()
+        comments = [ln for ln in lines if ln.startswith("#")]
+        for col in ("satcat_id", "object_name", "status", "launch_date", "orbit_class", "mean_altitude_km", "operator",
+                    "launch_operator"):
+            assert any(ln.startswith(f"# {col}: ") for ln in comments), col
+        assert any("USSPACECOM via Space-Track.org" in ln for ln in comments) and any("GCAT" in ln for ln in comments)
+        import csv as csv_mod
+        body = list(csv_mod.reader([ln for ln in lines if not ln.startswith("#")]))
+        assert body[0][0] == "satcat_id" and [int(r[0]) for r in body[1:]] == [r[0] for r in rows]
+        assert body[0][-2:] == ["operator", "launch_operator"] and [r[-2:] for r in body[1:]] == [r[-2:] for r in rows]
+
+
+def test_operator_satellites_are_those_it_runs_today(client):
+    """An operator's Satellites tab lists the payloads it runs today; where one was launched by another operator, that
+    name shows under today's (sold or handed on)."""
+    ops = operators_expected()
+    moved = 0
+    for name, runs in run_by().items():
+        slug = next((s for s, (nm, _, _) in ops.items() if nm == name), None)
+        if slug is None:
+            continue
+        rows = client.get(f"/fleets/operator/{slug}/satellites.json").get_json()["rows"]
+        assert sorted(r[0] for r in rows) == sorted(r["satcat_id"] for r in runs), name
+        _, p = page(client, f"/fleets/operator/{slug}")
+        assert "payloads it runs today in the tracker" in p.by_id["fleet-sats-count"]
+        text = page(client, f"/fleets/operator/{slug}")[0].get_data(as_text=True)
+        for r in rows[:100]:
+            if r[7] and r[7] != r[6]:
+                moved += 1
+                assert f'<small class="fl-from fl-launchop">launched by {html.escape(r[7])}</small>' in text, (name, r)
+        assert text.count('class="fl-from fl-launchop"') == sum(1 for r in rows[:100] if r[7] and r[7] != r[6])
+        if any(r[7] and r[7] != r[6] for r in rows):
+            assert "Where another operator launched one, its name is under today's operator." in p.by_id["fleet-sats-count"]
+    assert moved > 10   # the sample has satellites sold or handed on (INTELSAT to Intelsat SA (US), ...)
+
+
+@pytest.mark.parametrize("path", ["/fleets/nope/satellites.json", "/fleets/starlink/satellites", "/fleets/starlink/satellites.xml",
+                                  "/fleets/starlink/satellites.json/x", "/fleets/operator/satellites.json"])
+def test_satellite_lists_that_do_not_exist_are_404s(client, path):
+    assert client.get(path).status_code == 404, path
+
+
+def test_the_tracker_opens_on_an_operator(app_module):
+    """?operator= from an operator page picks the panel's Operator filter (preset_from), which filters on the operator
+    group (sidebar_filter_spec); a name the panel doesn't offer is ignored."""
+    from app.helper.helper__app_data import sidebar_filter_spec, DEFAULT_ORBITS
+    from app.layouts.layout_sat_visualisations import preset_from
+    from app.core.state import get_app_data
+    options = get_app_data()["filter"]["options"]
+    name = sorted(run_by(), key=lambda k: -len(run_by()[k]))[0]
+    assert name in options["operator"]
+    assert preset_from(f"?operator={quote(name)}", options) == {"operator": [name]}
+    assert preset_from("?operator=Nobody%20at%20all", options) == {}
+    spec = sidebar_filter_spec("All", list(DEFAULT_ORBITS), None, None, [], [], [], [1957, 2100], operator=[name])
+    assert {"field": "current_operator_group_name", "op": "in", "value": [name]} in spec["clauses"]
+
+
+# ---- operators found only at launch (owner, 24 Dec 2026: "give launch-only operators pages") ---------------------------
+
+def launch_only_expected():
+    """{slug: (name, rows by operator at launch)} for operator groups fleet_yearly has at launch but not today, their
+    addresses by the same rule (a clash with an operator of today takes the SHA-1 digits), worked out here."""
+    import hashlib
+    yearly = read("fleet_yearly.json.gz")["records"]
+    cells = defaultdict(dict)
+    for y in yearly:
+        cells[(y["fleet_kind"], y["fleet_name"])][y["year"]] = y
+    last = max(y["year"] for y in yearly)
+    current = {nm for (k, nm) in cells if k == "current_operator"}
+    only = {nm for (k, nm) in cells if k == "launch_operator"} - current
+    taken = set(operator_slug_rule(current).values())
+    out = {}
+    for nm, slug in operator_slug_rule(only).items():
+        if slug in taken:
+            slug = f"{slug_of(nm)}-{hashlib.sha1(nm.encode()).hexdigest()[:6]}"
+        got = cells[("launch_operator", nm)]
+        z = {"working_end_of_year": 0, "in_orbit_end_of_year": 0, "entered_orbit": 0, "came_down": 0}
+        out[slug] = (nm, [(yr, got.get(yr, z)["working_end_of_year"],
+                           got.get(yr, z)["in_orbit_end_of_year"] - got.get(yr, z)["working_end_of_year"],
+                           got.get(yr, z)["entered_orbit"], got.get(yr, z)["came_down"]) for yr in range(min(got), last + 1)])
+    assert len(out) == len(only) > 10
+    return out
+
+
+def test_launch_only_operators_have_pages_that_say_so(client):
+    locs = re.findall(r"<loc>([^<]+)</loc>", client.get("/sitemap.xml").get_data(as_text=True))
+    for slug, (name, rows) in launch_only_expected().items():
+        response, p = page(client, f"/fleets/operator/{slug}")
+        assert p.h1 == name and p.by_id["fleet-working"] == "0"
+        assert p.by_id["fleet-finding"].startswith(f"{name} no longer runs any satellite in GCAT's catalogue")
+        if rows[-1][1]:
+            assert f"{rows[-1][1]:,} of them still work, run by others" in p.by_id["fleet-finding"]
+            assert p.by_id["fleet-launch-basis"].startswith(f"By operator at launch: {rows[-1][1]:,} working.")
+        assert "fleet-change" not in p.by_id
+        text = response.get_data(as_text=True)
+        series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
+        assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == rows
+        assert p.by_id["fleet-chart-panel"].startswith("Satellites it launched")
+        # the tracker's Operator filter is today's operator: nothing to open; its Satellites tab, where the tracker
+        # has any, lists the satellites it launched
+        assert "fleet-open-globe" not in p.by_id
+        launched = launched_by().get(name, [])
+        if launched:
+            got = client.get(f"/fleets/operator/{slug}/satellites.json").get_json()["rows"]
+            assert sorted(r[0] for r in got) == sorted(r["satcat_id"] for r in launched)
+            assert "it launched, all now run by others or no longer working" in p.by_id["fleet-sats-count"]
+        table = re.search(r'id="fleet-yearly">(.*?)</table>', text, re.S).group(1)
+        cells = [[int(v.replace(",", "")) for v in re.findall(r"<td class=fl-n>([\d,]+)</td>", r)]
+                 for r in re.findall(r"<tr><td>\d{4}.*?</tr>", table)]
+        assert cells == [list(r[1:]) for r in reversed(rows)] and "fleet-launch-col" not in table
+        assert not re.search(r"D-\d{3}", p.visible)
+        assert locs.count(f"{SITE}/fleets/operator/{slug}") == 1
+    assert client.get("/fleets/operator/contel").status_code == 200
+
+
+def test_operator_renames_redirect_under_todays_operator_addresses(app_module):
+    """With fleet_yearly (#248): every operator by today's operator has a page, and launch-only operators too. A former
+    GCAT name of each redirects to the current page by the same address rule (D-120 as built, rename redirects): a
+    current operator, a launch-only one, and an uncertain-owner name (GCAT's "?", "-uncertain"). A hash-suffixed clash
+    address is a live page's, never an alias."""
+    rows = [("current_operator", "New Owner", 2026, 1, 0, 4, 4), ("launch_operator", "New Owner", 2026, 1, 0, 1, 1),
+            ("launch_operator", "Old Launcher", 2025, 3, 0, 3, 3),            # launch-only today
+            ("current_operator", "CAS?", 2026, 1, 0, 1, 1)]
+    names = [fleet_name("operator", "gcat:NEW", "Owner Ltd", "New Owner"),
+             fleet_name("operator", "gcat:NEW", "New Owner", "New Owner"),
+             fleet_name("operator", "gcat:OLDL", "Launcher Co", "Old Launcher"),
+             fleet_name("operator", "gcat:OLDL", "Old Launcher", "Old Launcher"),
+             fleet_name("operator", "gcat:CASQ", "CAS Old?", "CAS?"),
+             fleet_name("operator", "gcat:CASQ", "CAS?", "CAS?")]
+    from app.core.fleet_pages import FleetStore, yearly_index
+    store = FleetStore([payload(1, operator_group_name="Old Launcher")], None, None, "2026-12-23T15:00:00",
+                       "2026-12-23 15:00", yearly_index(yearly_doc(rows)), fleet_names=names)
+    assert store.current and store.get("operator/old-launcher").launch_only
+    assert {k: f.slug for k, f in store.aliases.items()} == {
+        "operator/owner-ltd": "operator/new-owner", "operator/launcher-co": "operator/old-launcher",
+        "operator/cas-old-uncertain": "operator/cas-uncertain"}
+    a, b, c, lst, gone = responses(app_module, store, "operator/owner-ltd", "operator/launcher-co",
+                                   "operator/cas-old-uncertain", "operator/owner-ltd/satellites.csv", "operator/cas-old")
+    assert a.status_code == 301 and a.headers["Location"].endswith("/fleets/operator/new-owner")
+    assert b.status_code == 301 and b.headers["Location"].endswith("/fleets/operator/old-launcher")
+    assert c.status_code == 301 and c.headers["Location"].endswith("/fleets/operator/cas-uncertain")
+    assert gone.status_code == 404   # the certain name's address was never this operator's
+    assert lst.status_code == 404   # no list rows here, so the current page has no list: never a redirect to a 404
+
+
+def test_former_names_still_resolve_with_satellites_keyed_on_todays_operator(app_module):
+    """Schema 6 (today's operator in the objects file): a satellite launched by Old Launcher and run today by New Owner
+    is New Owner's. A former name of New Owner still redirects to its page, whose members and globe go by today's
+    operator; Old Launcher (launch-only) keeps its page and its former name's redirect, with no globe button."""
+    rows = [("current_operator", "New Owner", 2026, 1, 0, 4, 4), ("launch_operator", "New Owner", 2026, 0, 0, 0, 0),
+            ("launch_operator", "Old Launcher", 2025, 3, 0, 3, 3)]
+    names = [fleet_name("operator", "gcat:NEW", "Owner Ltd", "New Owner"),
+             fleet_name("operator", "gcat:NEW", "New Owner", "New Owner"),
+             fleet_name("operator", "gcat:OLDL", "Launcher Co", "Old Launcher"),
+             fleet_name("operator", "gcat:OLDL", "Old Launcher", "Old Launcher")]
+    from app.core.fleet_pages import FleetStore, yearly_index
+    rec = payload(1, operator_group_name="Old Launcher", current_operator_group_name="New Owner")
+    store = FleetStore([rec], None, None, "2026-12-23T15:00:00", "2026-12-23 15:00", yearly_index(yearly_doc(rows)),
+                       fleet_names=names)
+    assert store.today
+    new, old = store.get("operator/new-owner"), store.get("operator/old-launcher")
+    assert list(new.members) == [1] and new.working_now == 1 and old.launch_only
+    assert {k: f.slug for k, f in store.aliases.items()} == {
+        "operator/owner-ltd": "operator/new-owner", "operator/launcher-co": "operator/old-launcher"}
+    a, b, page_new, page_old = responses(app_module, store, "operator/owner-ltd", "operator/launcher-co",
+                                         "operator/new-owner", "operator/old-launcher")
+    assert a.status_code == 301 and a.headers["Location"].endswith("/fleets/operator/new-owner")
+    assert b.status_code == 301 and b.headers["Location"].endswith("/fleets/operator/old-launcher")
+    assert "/sat_visualisation?operator=New%20Owner" in page_new.get_data(as_text=True)
+    assert 'id="fleet-open-globe"' not in page_old.get_data(as_text=True)
+
+
+def test_a_former_names_satellites_list_redirects_over_http(client, monkeypatch):
+    """The app's own store (with the list view's rows): an alias of GPS's page also sends its Satellites list on."""
+    from app.core import fleet_redirects, state
+    current = state.get_app_data()["data"]["fleet_pages"]
+    gps = next(f for f in current.fleets if f.kind == "system" and f.name == "GPS")
+    names = [fleet_name("system", "celestrak:gps-ops", "NAVSTAR GPS", "GPS"),
+             fleet_name("system", "celestrak:gps-ops", "GPS", "GPS")]
+    aliases = fleet_redirects.aliases(names, {(f.kind, f.name): f for f in current.fleets}, lambda k, n: slug_of(n))
+    monkeypatch.setattr(current, "aliases", aliases)
+    for ext in ("json", "csv"):
+        r = client.get(f"/fleets/navstar-gps/satellites.{ext}")
+        assert r.status_code == 301 and r.headers["Location"].endswith(f"/fleets/{gps.slug}/satellites.{ext}")
+        assert client.get(r.headers["Location"]).status_code == 200
