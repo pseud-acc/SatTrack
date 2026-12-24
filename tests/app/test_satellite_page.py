@@ -565,6 +565,7 @@ def test_get_this_satellites_data_opens_its_addresses_in_place(client, objects):
     # one row of buttons of one kind under the title: the globe filled, the others outline; the box opens under it
     assert re.findall(r'class="(st-btn[^"]*)" id="([a-z-]+)"', row) == [
         ("st-btn st-btn-primary", "sat-open-globe"), ("st-btn", "sat-getdata-open"), ("st-btn", "sat-copy-link")]
+    assert re.search(r'id="sat-copy-link" data-copy="[^"]+/satellite/\d+" hidden>Copy page link</button>', row)   # the page's address
     assert (f'id="sat-getdata-open" href="/satellite/{sid}#sat-getdata" role="button" aria-controls="sat-getdata" '
             'aria-expanded="false">Get this satellite&#x27;s data</a>') in row
     assert text.index('id="sat-name"') < text.index('class="x-sat-actions"') < text.index('id="sat-getdata"') \

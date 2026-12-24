@@ -3,7 +3,7 @@
 - The page reads in full with JavaScript switched off (what a search engine or a link preview gets), and its copy
   buttons, which need a script, are not shown then.
 - Every control does something (no dead controls): "Show it on the globe" opens the tracker with the object selected,
-  even one the opening filters hide; "Copy link" and "Copy citation" copy the page's address and its citation; on a
+  even one the opening filters hide; "Copy page link" and "Copy citation" copy the page's address and its citation; on a
   phone the top bar's menu button opens the links, and a link in it goes to its page.
 - The tracker's details card has a "Page" link that opens the selected object's page: tests/e2e/test_selection.py.
 - No JavaScript or console error, no failed request to the app, no off-site request beyond the page shell's existing
@@ -68,7 +68,7 @@ def test_copy_link_and_copy_citation(page, base_url):
     copied = page.evaluate("window.sattrackPage.copied")
     assert copied["ok"] and copied["text"] == f"{SITE}/satellite/{rec['satcat_id']}"
     expect(link).to_have_text("Copied")
-    expect(link).to_have_text("Copy link", timeout=5000)
+    expect(link).to_have_text("Copy page link", timeout=5000)
     page.locator("#sat-copy-cite").click()
     wait_until(page, "() => window.sattrackPage.copied.id === 'sat-copy-cite'")
     cite = page.evaluate("window.sattrackPage.copied")

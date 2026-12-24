@@ -439,7 +439,7 @@ def render_body(store, rec, det):
         f'<a class="st-btn" id="sat-getdata-open" href="/satellite/{sid}#sat-getdata" role="button" aria-controls="sat-getdata" '
         'aria-expanded="false">Get this satellite&#x27;s data</a>'
         f'<button type="button" class="st-btn" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
-        'Copy link</button></div>'
+        'Copy page link</button></div>'
         + data_box(sid, cite)
         + f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
         + note + forecast + sections(rec, det, group)
