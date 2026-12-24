@@ -978,6 +978,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-24: Pipeline: one-off `scripts/data_copies_backfill.py stage` for D-122's "before v1" backfill (q6 A): the owner, with the admin profile, copies each UTC day's first-run dataset files from the 30-day `app/` versions to `warehouse/data_copies_backfill/v0/` with a manifest, before they expire (#PR)
 - 2026-12-24: CI: the pipeline checks now run `build_docs_registry.py --check`, so a hand edit to the generated column docs, or a yml column with no sourced definition, fails the pull request instead of slipping through (as in #216 and #241)
 
 - 2026-12-23: Roadmap brought up to date: status at 23 Dec 2026 (2.21.0 to 2.25.0 live, what is in progress, what is designed); D-086 shown as accepted; 7.3, 7.20 and 7.6 (screen and history) marked built; 7.13 and the fleet part of 7.16 covered by the Fleets section; 3.19 done and superseded by the minimalist redesign (new 3.22); 3.21 front page recorded; new 7.24 Data section (designed) and ideas 7.25 to 7.27 (fragmentation events, space news summary, ham radio pass helper) (#243)
