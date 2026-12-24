@@ -134,7 +134,12 @@ def test_every_home_control_leads_somewhere(page, base_url):
         assert r.status == 200, href
     # no visible button but the page's links (the search box's phone opener is hidden: the box is always open here)
     assert page.locator(".st-fp button:visible").count() == 0
-    assert [b.get_attribute("id") for b in page.locator(".st-fp .btn:visible").all()] == ["get-started-button"]
+    assert [b.get_attribute("id") for b in page.locator(".st-fp .btn:visible").all()] == ["get-started-button",
+                                                                                         "home-events"]
+    chips = page.locator("#home-quick a")
+    assert chips.count() >= 1   # the sample holds the ISS; the rest only when the data does
+    for i in range(chips.count()):
+        chips.nth(i).click(trial=True, timeout=TIMEOUT)
     cells = page.locator("#home-figures a")
     ids = [c.get_attribute("id") for c in cells.all()]
     assert ids == ["home-fig-now", "home-fig-down", "home-fig-close", "home-fig-history"], ids
@@ -143,6 +148,13 @@ def test_every_home_control_leads_somewhere(page, base_url):
     page.locator("#home-fig-history").click()
     expect(page).to_have_url(base_url + "/explore", timeout=TIMEOUT)
     expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    page.locator("#home-events").click()
+    expect(page).to_have_url(base_url + "/events", timeout=TIMEOUT)
+    expect(page.locator("#events-title")).to_be_visible(timeout=TIMEOUT)
+    page.go_back()
+    page.locator("#home-quick a").first.click()
+    expect(page).to_have_url(re.compile(r"/sat_visualisation[?#]"), timeout=TIMEOUT)   # the sample: Starlink
     assert page.errors == []
 
 
@@ -229,7 +241,9 @@ def test_the_hero_fits_each_width_and_keeps_clear_of_the_earth(browser, base_url
                 const s = r('#home-search .st-topsearch-input'), b = [...document.querySelectorAll('.st-fp-actions .btn')].map(e => e.getBoundingClientRect());
                 return {sl: s.left, sr: s.right, bl: Math.min(...b.map(x => x.left)), br: Math.max(...b.map(x => x.right)), n: b.length,
                         rows: new Set(b.map(x => Math.round(x.top))).size}; }""")
-            assert row["n"] == 1 and abs(row["bl"] - row["sl"]) <= 1 and abs(row["br"] - row["sr"]) <= 1, row   # one button
+            # the tracker and See today's events (back as on the live site: owner, 24 Dec 2026)
+            assert row["n"] == 2 and abs(row["bl"] - row["sl"]) <= 1 and abs(row["br"] - row["sr"]) <= 1, row
+            assert row["rows"] == (2 if phone else 1), row          # a phone stacks them, each the full width
         for _ in range(120):
             if pg.evaluate("window.sattrackHomeGlobe.phase") == "turning":
                 break
@@ -343,7 +357,7 @@ BUTTON_TEXT = """() => [...document.querySelectorAll('.st-fp .btn')].filter(b =>
 })"""
 
 
-@pytest.mark.parametrize("width,height", [(1280, 800), (768, 1024), (390, 844), (360, 780)])
+@pytest.mark.parametrize("width,height", [(1440, 900), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)])
 def test_button_text_keeps_clear_of_the_border(browser, base_url, width, height):
     phone = width < 500
     context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
@@ -353,9 +367,19 @@ def test_button_text_keeps_clear_of_the_border(browser, base_url, width, height)
         expect(pg.locator("#get-started-button")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
         buttons = pg.evaluate(BUTTON_TEXT)
-        assert [b["id"] for b in buttons] == ["get-started-button"], buttons   # one button (home pick B, D-121)
+        # the tracker and See today's events, back as on the live site (owner, 24 Dec 2026)
+        assert [b["id"] for b in buttons] == ["get-started-button", "home-events"], buttons
         for b in buttons:
             assert b["left"] >= 12 and b["right"] >= 12 and b["top"] >= 8 and b["bottom"] >= 8, (width, b)
             assert b["lines"] == 1, (width, b)                                  # one line at these widths
+        hero = {b["id"]: b["height"] for b in buttons}
+        assert abs(hero["get-started-button"] - hero["home-events"]) <= 0.5, (width, hero)
+        # side by side, or on a phone stacked, the tracker first; the Jump to row in sentence case, nothing wider
+        # than the screen
+        a, e = (pg.locator(f"#{i}").bounding_box() for i in ("get-started-button", "home-events"))
+        assert (e["y"] >= a["y"] + a["height"] - 1) if phone else (abs(a["y"] - e["y"]) <= 1 and e["x"] > a["x"]), (a, e)
+        expect(pg.locator("#home-quick-label")).to_have_text("Jump to")
+        assert pg.evaluate("getComputedStyle(document.querySelector('#home-quick-label')).textTransform") == "none"
+        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
     finally:
         context.close()

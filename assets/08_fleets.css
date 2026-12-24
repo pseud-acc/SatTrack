@@ -109,3 +109,8 @@
   .fl-pin { grid-template-columns: 44px minmax(0, 1fr); row-gap: 2px; }
   .fl-pin-n, .fl-pin-go { grid-column: 2; }
 }
+/* a tab's heading with its History comparison on the right; on a narrow phone the link goes under it (owner, 24 Dec 2026) */
+.x-frame .fl-hrow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 18px 0 4px; }
+.x-frame .fl-hrow .fl-h2 { margin: 0; }
+.x-frame .fl-hlink { color: var(--st-accent-hi); font-weight: 600; white-space: nowrap; text-decoration: none; font-size: var(--st-fs-sm); }
+.x-frame .fl-hlink:hover, .x-frame .fl-hlink:focus-visible { text-decoration: underline; }

@@ -422,7 +422,7 @@ def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url
         assert errors == [], (width, errors)
         context.close()
 
-# The home page's links (the story cards and "See today's events") are checked in tests/e2e/test_home.py
+# The home page's links (the figures, "See today's events" and Jump to) are checked in tests/e2e/test_home.py
 # test_every_home_control_leads_somewhere, and where each story link lands in tests/app/test_home.py (23 Dec 2026).
 
 

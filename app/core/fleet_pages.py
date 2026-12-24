@@ -1021,7 +1021,7 @@ class FleetStore:
         more = (f'<div class="x-sat-actions"><a class="x-chip" id="fleet-all-operators" href="{ROUTE}/{OPERATOR_LIST}">'
                 f'All {n(len(self.operators))} operators</a></div>' if self.current else "")
         panes = "".join(f'<div class="x-tabpane fl-pane" id="pane-fleet-{k}s" role="tabpanel" aria-labelledby="tab-fleet-{k}s">'
-                        f'<h2 class="fl-h2">{KIND_PLURAL[k]}</h2>{self.what(k, f"fleet-what-{k}")}'
+                        f'{self._heading(k, len(shown[k]))}{self.what(k, f"fleet-what-{k}")}'
                         f'<p class="x-cap">{esc(notes[k])}</p>{self._table(k, shown[k])}{more if k == "operator" else ""}</div>'
                         for k, g in groups)
         foot = (f'<p class="x-cap" id="fleet-count-note">Working at the end of {esc(self._last_year())} {esc(self.part)}, '
@@ -1030,7 +1030,7 @@ class FleetStore:
                                f'{CELESTRAK_CREDIT}, completed from GCAT. Orbits: {SPACE_TRACK_CREDIT}.')
         return ('<div class="x-frame"><main class="x-page x-sat fl-page fl-index" id="page-fleets">'
                 '<h1 class="x-ptitle">Fleets</h1>'
-                f'<p class="x-finding" id="fleet-finding">{finding}</p>{self._stations()}{self._more()}{tabs}{panes}{foot}'
+                f'<p class="x-finding" id="fleet-finding">{finding}</p>{self._stations()}{tabs}{panes}{foot}'
                 f'{credits}</main></div>')
 
     def _stations(self):
@@ -1044,16 +1044,18 @@ class FleetStore:
                 '<span class="fl-pin-txt"><b>Space stations</b><span>The ISS, Tiangong and the crews on board, live on '
                 f'the globe</span></span>{count}<span class="fl-pin-go">On the globe ›</span></a>')
 
-    def _more(self):
-        """The links the top bar's Fleets menu had besides the fleets (D-121: the menu is gone): Space stations on the
-        globe, and the constellations and systems compared in History."""
-        # two equal link buttons above the table, not an "Also" line after the notes (owner, 24 Dec 2026: History was
-        # "effectively hidden in these links")
-        return ('<div class="x-sat-actions fl-compare" id="fleet-more">'
-                '<a class="x-chip" id="fleet-more-constellations" href="/explore/constellations">Compare all constellations →</a>'
-                '<a class="x-chip" id="fleet-more-systems" href="/explore/systems">Compare all satellite systems →</a></div>')
+    COMPARE = {"constellation": ("fleet-more-constellations", "/explore/constellations"),
+               "system": ("fleet-more-systems", "/explore/systems")}
 
-
+    def _heading(self, k, count):
+        """A tab's heading with its count, and for constellations and systems the way to compare them all in History on
+        the right, a text link like the stations card's (owner, 24 Dec 2026: "move the compare links into the tab
+        headings - make sure not to stack different controls on top of each other")."""
+        if k not in self.COMPARE:
+            return f'<h2 class="fl-h2">{KIND_PLURAL[k]}</h2>'
+        ident, href = self.COMPARE[k]
+        return (f'<div class="fl-hrow"><h2 class="fl-h2">{KIND_PLURAL[k]} ({n(count)})</h2>'
+                f'<a class="fl-hlink" id="{ident}" href="{href}">Compare all in History \u203a</a></div>')
 
     def render_operator_list(self):
         """/fleets/operator: every operator, sortable, with the count by operator at launch beside today's (no small

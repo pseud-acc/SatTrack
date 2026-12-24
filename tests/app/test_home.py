@@ -47,9 +47,11 @@ def test_hero_is_the_tagline_the_samples_own_numbers_and_the_two_ways_in(callbac
     promise = by_id(home, "home-promise")
     assert prose(promise) == "Free · Open source · Every figure sourced" and links(promise) == ["/about"]
     assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
-    # one button (home pick B): "See today's events" is gone, the row's figures open the events
+    # two buttons, the tracker first ("See today's events" back as on the live site: owner, 24 Dec 2026)
     buttons = [n for n in walk(by_id(home, "home-hero")) if "btn" in (n.get("props", {}).get("className") or "").split()]
-    assert [b["props"]["id"] for b in buttons] == ["get-started-button"] and "home-events" not in ids(home)
+    assert [b["props"]["id"] for b in buttons] == ["get-started-button", "home-events"]
+    assert "btn-primary" in buttons[0]["props"]["className"] and "btn-outline-light" in buttons[1]["props"]["className"]
+    assert by_id(home, "home-events")["props"]["href"] == "/events"
 
 
 def test_without_close_passes_the_row_has_no_close_pass_figure(callbacks, without_close_passes):
@@ -65,8 +67,17 @@ def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):
     assert '["top-search", "home-search"]' in js and 'input.id = pre + "-input"' in js
 
 
-def test_no_quick_links_they_are_the_searchs_first_suggestions(callbacks):
-    assert "home-quick" not in ids(page(callbacks, "/"))
+def test_quick_links_are_only_objects_and_groups_the_sample_holds(callbacks, objects):
+    """The Jump to row, back as on the live site (owner, 24 Dec 2026: "Retain the 'Jump to' options")."""
+    chips = by_id(page(callbacks, "/"), "home-quick")
+    assert text(by_id(chips, "home-quick-label")) == "Jump to"
+    hrefs = [h for h in links(chips)]
+    present = set(objects["satcat_id"])
+    expect = [f"/sat_visualisation#v=1&sat={i}" for i in (25544, 20580, 48274) if i in present]
+    working = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
+    if "Starlink" in set(working["satellite_constellation_name"].dropna()):
+        expect.append("/sat_visualisation?constellation=Starlink")
+    assert hrefs == expect and expect
 
 
 def test_the_globe_host_carries_its_own_dataset_and_same_origin_files(callbacks):

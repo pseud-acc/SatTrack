@@ -76,14 +76,14 @@ tracker whose globe fills the screen.
   screen covers it.
 - Space stations are easy to find: a card at the top of Fleets, first in search for "ISS" or "station", and the "Space
   stations only" switch first in the tracker's filters. Shown whenever the data has them.
-- The home page: the headline, a bigger search and one button, Open the tracker, then one row of four figures, each a
-  link: objects in orbit now, coming down soon, close passes, and objects catalogued since 1957.
+- The home page: the headline, a bigger search, Open the tracker and See today's events, the Jump to row, then one
+  row of four figures, each a link: objects in orbit now, coming down soon, close passes, and objects catalogued since 1957.
 - The Events page is one list of equal rows in three groups, each under a heading and a divider: Coming up (Upcoming
   launches), Coming down (Coming down soon, Re-entered objects since 1957) and In orbit now (Close passes, Orbit
   changes). Each row has its figure and a "See …" link. Upcoming launches is always there; when the schedule can't be
   shown it says so. Close passes counts the pairs passing within 1 km in the next 24 hours.
-- Fleets: "Compare all constellations" and "Compare all satellite systems" are two buttons above the table, instead
-  of a line of links under it. The sources sit behind a small ⓘ on every Fleets page; the caution about public orbits
+- Fleets: the Constellations and Satellite systems tabs each show their count in the heading and a "Compare all in
+  History" link beside it, instead of a line of links under the table. The sources sit behind a small ⓘ on every Fleets page; the caution about public orbits
   stays visible, and the note under the table is one short line.
 - History: the four figures line up; the note on working satellites with no public orbit moves into "How this is
   counted".
@@ -97,7 +97,7 @@ tracker whose globe fills the screen.
 ### Removed
 - The Fleets, Events, Explore, Data and Site info menus and the phone menu button. Every page they listed is one click
   from a label, Tools or the footer, and every old address still works.
-- The home page's Jump to row, its "See today's events" button and its story cards; the Events page's cards and its
+- The home page's story cards; the Events page's cards and its
   Coming up strip (Upcoming launches is now one of its rows).
 
 ## [2.31.0] - 2026-12-24

@@ -293,10 +293,19 @@ def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
     assert hrefs["fleet-stations"] == "/sat_visualisation?stations=1"
     text = client.get("/fleets").get_data(as_text=True)
     assert text.index('id="fleet-stations"') < text.index('role="tab"')   # above the tabs
-    # the History comparisons: two equal buttons above the table, not an "Also" line after the notes (owner, 24 Dec 2026)
-    assert p.by_id["fleet-more-constellations"] == "Compare all constellations →"
-    assert p.by_id["fleet-more-systems"] == "Compare all satellite systems →"
-    assert text.index('id="fleet-more-systems"') < text.index('role="tab"') and "Also:" not in p.visible
+    # the History comparisons in their own tab's heading row, none on Operators, no control row between the stations card
+    # and the tabs (owner, 24 Dec 2026: "move the compare links into the tab headings")
+    for kind, ident in (("constellations", "fleet-more-constellations"), ("systems", "fleet-more-systems")):
+        pane = re.search(rf'id="pane-fleet-{kind}"(.*?)</table>', text, re.S).group(1)
+        row = re.search(r'<div class="fl-hrow">(.*?)</div>', pane, re.S).group(1)
+        assert f'id="{ident}"' in row and p.by_id[ident] == "Compare all in History ›", kind
+        heading = re.search(r'<h2 class="fl-h2">([^<]*)</h2>', row).group(1)
+        count = len(re.findall(r'<tr data-name=', re.search(r'<table.*?</table>', pane + "</table>", re.S).group(0)))
+        assert re.fullmatch(r".+ \((\d+)\)", heading) and heading.endswith(f"({count})"), (heading, count)
+    operators = re.search(r'id="pane-fleet-operators"(.*?)</table>', text, re.S).group(1)
+    assert "fl-hrow" not in operators and "Also:" not in p.visible
+    between = text[text.index('id="fleet-stations"'):text.index('role="tablist"')]
+    assert between.count("<a ") == 0 and between.count("<button") == 0   # nothing after the stations card
     # the credits behind a ⓘ, the caution visible (UX rule D1)
     assert 'id="fleet-src-info"' in text and text.index('id="fleet-src-pop"') < text.index('id="fleet-src-all"')
     data = get_app_data()["data"]

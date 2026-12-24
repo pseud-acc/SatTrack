@@ -360,10 +360,15 @@ def test_the_fleets_label_opens_the_section_and_its_links_lead_on(page, base_url
     page.wait_for_url("**/fleets")
     expect(page.locator("#page-fleets h1")).to_have_text("Fleets")
     expect(page.locator("#nav-fleets")).to_have_attribute("aria-current", "page")
-    for ident, heading in (("fleet-more-constellations", "Satellite constellations"),
-                           ("fleet-more-systems", "Satellite systems")):
+    # each tab's heading carries its History comparison (owner, 24 Dec 2026), the Operators tab none
+    for ident, heading, pane in (("fleet-more-constellations", "Satellite constellations", "constellations"),
+                                 ("fleet-more-systems", "Satellite systems", "systems")):
         page.goto(base_url + "/fleets", wait_until="load")
-        page.locator(f"#{ident}").click()
+        page.locator(f"#tab-fleet-{pane}").click()
+        link = page.locator(f"#pane-fleet-{pane} .fl-hrow #{ident}")
+        expect(link).to_be_visible()
+        expect(link).to_have_text("Compare all in History \u203a")
+        link.click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
         expect(page.locator("#nav-history")).to_have_class(re.compile(r"\bactive\b"))
         page.wait_for_load_state("networkidle")

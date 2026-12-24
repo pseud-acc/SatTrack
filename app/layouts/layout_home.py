@@ -3,8 +3,8 @@
 The home page: home pick B of the minimalist redesign (owner, 23 Dec 2026; D-121), on the front-page refresh (D-103).
 
 - The hero: the headline, one line on what SatTrack is (its figures read from the data), the bigger search box
-  (assets/13_topsearch.js; its first suggestions are the old "Jump to" links, ISS, Hubble, Tiangong, Starlink and
-  Space stations) and one button, Open the tracker; on the right the live globe (static/viewer/home_globe.js). On a
+  (assets/13_topsearch.js; its first suggestions are ISS, Hubble, Tiangong, Starlink and Space stations), Open the
+  tracker and See today's events, and the Jump to row; on the right the live globe (static/viewer/home_globe.js). On a
   phone the globe sits on top, smaller.
 - One row of four figures, each a link to its page (app/core/home_now.py figures_row): Now, objects in orbit; Next,
   coming down soon; Next, close passes; History, catalogued since 1957; dated by the run they come from.
@@ -18,11 +18,31 @@ from dash import html, dcc
 from app.core.state import get_app_data
 
 TRACKER = "/sat_visualisation"
+QUICK_SATS = ((25544, "ISS", "stations"), (20580, "Hubble", "science"), (48274, "Tiangong", "module"))
+QUICK_GROUPS = (("constellation", "Starlink", "constellation"),)   # (filter, name, icon)
+EVENTS = "/events"
 TAGLINE = "See what’s up there, and what it’s doing."
 
 
 def n(value):
     return f"{int(value):,}"
+
+
+def quick_links(summary):
+    """The hero's "Jump to" row: well-known objects and groups, each an icon and its name, each only if the data holds
+    it, so none can lead nowhere. Objects open the tracker with the object selected (D-024); a group opens it filtered.
+    A labelled row with icons, not loose pills (owner's pick Q3, 18 Dec 2026)."""
+    def chip(label, href, icon):
+        return html.A([html.Span(className=f"st-fp-qic st-fp-pic-{icon}", **{"aria-hidden": "true"}), label],
+                      href=href, className="st-fp-chip")
+    present = {o["satcat_id"] for o in summary.get("well_known", [])}
+    chips = [chip(label, f"{TRACKER}#v=1&sat={sid}", icon) for sid, label, icon in QUICK_SATS if sid in present]
+    views = summary.get("views", {})
+    for key, name, icon in QUICK_GROUPS:
+        names = {e["name"] for e in views.get(key + "s", {}).get("entries", [])}
+        if name in names:
+            chips.append(chip(name, f"{TRACKER}?{key}={name}", icon))
+    return chips
 
 
 def lede(totals):
@@ -54,21 +74,31 @@ def globe(totals):
     ], className="st-fp-visual")
 
 
-def hero(data, events_href=None):
+def hero(data):
     """Home pick B (minimalist mocks, round 1, 23 Dec 2026; D-121): the headline, the line, the bigger search (its
-    first suggestions are the old Jump to links: ISS, Hubble, Tiangong, Starlink, Space stations) and one button."""
+    first suggestions are the old Jump to links: ISS, Hubble, Tiangong, Starlink, Space stations), Open the tracker and
+    See today's events, and the Jump to row (both back as on the live site: owner, 24 Dec 2026)."""
     from app.layouts.layout_navbar import SEARCH_PLACEHOLDER
     t = data["summary"]["totals"]
+    chips = quick_links(data["summary"])
     return html.Section([
         html.Div([
             html.H1(TAGLINE, id="home-title"),
             html.P(lede(t), className="st-fp-lede", id="home-lede"),
             html.Div(id="home-search", className="st-topsearch st-homesearch",
                      **{"data-src": "/data/search.json", "data-placeholder": SEARCH_PLACEHOLDER}),
-            html.Div([html.A("Open the tracker", href=TRACKER, className="btn btn-primary btn-lg st-fp-cta",
-                             id="get-started-button")], className="st-fp-actions"),
+            html.Div([
+                html.A("Open the tracker", href=TRACKER, className="btn btn-primary btn-lg st-fp-cta",
+                       id="get-started-button"),
+                # a plain link (a full page load), as the tracker button; the Events page always has its launches
+                html.A("See today’s events", href=EVENTS, className="btn btn-outline-light btn-lg st-fp-ghost",
+                       id="home-events"),
+            ], className="st-fp-actions"),
             html.P(["Free · ", html.A("Open source", href="/about", className="st-fp-promise-link"), " · Every figure sourced"],
                    className="st-fp-promise", id="home-promise"),
+            html.Nav([html.P("Jump to", className="st-fp-qlab", id="home-quick-label"),
+                      html.Div(chips, className="st-fp-qrow")], className="st-fp-quick", id="home-quick",
+                     **{"aria-labelledby": "home-quick-label"}) if chips else None,
         ], className="st-fp-copy"),
         globe(t),
     ], className="st-fp-hero", id="home-hero")
