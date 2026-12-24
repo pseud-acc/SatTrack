@@ -55,6 +55,16 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.25.1] - 2026-12-24
+
+Owner country credits now name both of their sources.
+
+### Fixed
+- Explore's Countries page, the Satellite systems page, the fleet pages and the questions and answers said each
+  object's owner comes from GCAT. It comes from Space-Track (USSPACECOM), except where Space-Track lists Soviet and
+  Russian objects together (as CIS) or the owner as to be decided (TBD): for those the owner is GCAT's, which keeps
+  the USSR apart from Russia. The pages now say so.
+
 ## [2.25.0] - 2026-12-24
 
 A new Fleets section, for anyone who needs a constellation's or a satellite system's figures with their source.

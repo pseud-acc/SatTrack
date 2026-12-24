@@ -113,7 +113,9 @@ def page_parts(A: dict, shapes: dict, alias: dict, width: float, height: float, 
         esc(ui.sentence(map_finding(cs, T))),
         defs + '<div class="mm4">' + "".join(card(k) for k in KEYS) + "</div>" + offmap,
         cap="Each map shows one kind of object. Darker means more. Point at a country for its figure.",
-        method=("Owner is the country or organisation on record as the object's owner (GCAT). Debris is counted under the "
+        method=("Owner is the country or organisation Space-Track (USSPACECOM) records for the object. Space-Track lists "
+                "Soviet and Russian objects together (as CIS), and some owners as to be decided (TBD): for those, SatTrack "
+                "takes the owner from GCAT, which keeps the USSR apart from Russia. Debris is counted under the "
                 "owner of the object it came from. Former states (the USSR) and international organisations (ESA, "
                 "Intelsat) have no country on the map, so they are listed under it. Shading uses a log scale, so owners "
                 "with a handful of objects still show; each map is shaded to its own largest owner."),
@@ -133,6 +135,7 @@ def page_parts(A: dict, shapes: dict, alias: dict, width: float, height: float, 
         cap=(f"One square is {PER} objects; any kind an owner has shows at least one square. Point at a row for its "
              "figures; select it to see that owner's objects on the globe."),
         pid="countries-owners")
-    src = ('<p class="srcline">Owner from GCAT (J. McDowell, planet4589.org); object type from USSPACECOM via '
-           'Space-Track.org. An object with several owners is counted under the first on record.</p>')
+    src = ('<p class="srcline">Owner and object type from USSPACECOM via Space-Track.org; owner for Space-Track\'s CIS '
+           '(USSR or Russia) and TBD objects from GCAT (J. McDowell, planet4589.org). An object with several owners is '
+           'counted under the first on record.</p>')
     return {"finding": finding, "sub": sub, "now": maps + owners + src}
