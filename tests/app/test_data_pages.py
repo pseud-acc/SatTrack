@@ -96,14 +96,15 @@ def test_every_data_page_has_the_four_sections_in_its_side_list(client):
 def test_the_top_bar_data_menu_is_datasets_dictionary_and_sources(client):
     """Owner, 24 Dec: "limit to sources, dictionary and datasets - everything else can be options once clicked
     through"."""
-    from app.layouts.layout_navbar import data_links
-    assert [(i["key"], i["title"], i["href"]) for i in data_links()] == [
-        ("data-datasets", "Datasets", "/data"), ("data-dictionary", "Data dictionary", "/data/dictionary"),
-        ("sources", "Sources", "/sources")]
+    from app.layouts.layout_navbar import SECTIONS, data_links
+    assert [(i["id"], i["label"], i["href"]) for i in data_links()] == [
+        ("nav-data-pv-datasets", "Datasets", "/data"), ("nav-data-pv-dictionary", "Data dictionary", "/data/dictionary"),
+        ("nav-data-pv-sources", "Sources", "/sources")]
+    assert ("nav-data", "Data", "/data", "data") in SECTIONS      # the label opens the Data section
     text = page(client, "/data")
-    for key, href in (("data-datasets", "/data"), ("data-dictionary", "/data/dictionary"), ("sources", "/sources")):
-        assert re.search(rf'id="nav-{key}"[^>]*href="{href}"|href="{href}"[^>]*id="nav-{key}"', text), key
-    assert not re.search(r'id="nav-data-(?:objects|satellite_lifecycle|api|all)"', text)
+    for i in data_links():
+        assert re.search(rf'id="{i["id"]}"[^>]*href="{i["href"]}"|href="{i["href"]}"[^>]*id="{i["id"]}"', text), i["id"]
+    assert not re.search(r'id="nav-data-pv-(?:objects|satellite_lifecycle|api|all|docs)"', text)
 
 
 def test_the_two_catalogue_choices_sit_side_by_side_with_their_counts(client):

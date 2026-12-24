@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import expect, TimeoutError as PlaywrightTimeout
 
 from _support import APP_DATA_DIR
-from test_journeys import choose_in_dropdown, open_tracker
+from test_journeys import open_pane, choose_in_dropdown, open_tracker
 from test_viewer import settle, wait_until
 
 CHANGE_TIMEOUT = 20_000   # ms for the view to change after a control is used
@@ -57,7 +57,7 @@ def open_sections(page):
     # since the look refresh the panel sits in a drawer the tool rail's Filter button opens (assets/11_rail.js):
     # a visitor opens it the same way
     if not page.locator("#panel-pane-filter").is_visible():
-        page.locator("#panel-tab-filter").click()
+        open_pane(page, "filter")
     expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=CHANGE_TIMEOUT)
     for button in page.locator("#filter-collapse .accordion-button.collapsed").all():
         button.click()
@@ -422,7 +422,7 @@ def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url
         assert errors == [], (width, errors)
         context.close()
 
-# The home page's links (the story cards and "See today's events") are checked in tests/e2e/test_home.py
+# The home page's links (the figures, "See today's events" and Jump to) are checked in tests/e2e/test_home.py
 # test_every_home_control_leads_somewhere, and where each story link lands in tests/app/test_home.py (23 Dec 2026).
 
 
@@ -500,17 +500,75 @@ def test_every_fleets_page_control_has_an_effect_check(page, base_url):
     assert page.errors == []
 
 
-def test_the_server_pages_top_bar_has_no_dead_control(page, base_url):
-    """The bar on /fleets and /satellite/<id> (the Dash bar's twin, D-120): every control in it is one of the Dash bar's
-    (same id) or a menu's name, which opens its menu; each is checked in tests/e2e/test_fleet_pages.py
-    (test_the_bars_menus_open_fit_and_lead_somewhere) and the Dash bar's own in test_journeys.py."""
-    page.goto(base_url + "/fleets", wait_until="load")
-    controls = page.evaluate("""() => [...document.querySelectorAll('nav.st-topbar a[href], nav.st-topbar summary, nav.st-topbar button')]
-        .map(e => e.tagName === 'SUMMARY' ? 'summary:' + e.closest('.dropdown').id : (e.id || '(no id)'))""")
-    page.goto(base_url + "/sources", wait_until="domcontentloaded")
-    expect(page.locator("#nav-fleets")).to_be_visible(timeout=CHANGE_TIMEOUT)
-    dash_ids = set(page.evaluate("() => [...document.querySelectorAll('nav.st-topbar [id]')].map(e => e.id)"))
-    menus = {"nav-fleets", "nav-events", "nav-tools", "nav-explore", "nav-data", "nav-site"}
-    for c in controls:
-        assert c in dash_ids or (c.startswith("summary:") and c[len("summary:"):] in menus), c
-    assert page.errors == []
+# The top bar's and the footer's controls (D-121: five labels, the Tools menu, the search, the footer's site links), each with the test
+# that checks what it does. A control added to either without an entry here fails the coverage check below.
+BAR_CONTROLS = {
+    "nav-home": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-viz": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-fleets": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-events": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-history": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-data": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-tools": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-tools-passes": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "top-search-input": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
+    "top-search-open": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
+    "foot-sources": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
+    "foot-faq": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
+    "foot-about": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
+    "foot-data-docs": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
+    "foot-changelog": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
+    "foot-issues": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
+    "app-version": "tests/app/test_version.py::test_footer_is_on_every_page_and_links_to_the_changelog",   # D-066
+}
+# The labels' preview menus (owner, 24 Dec 2026): each chevron and each entry (the fleets in them come from the data, so
+# they are matched by their ids' pattern) open by mouse, keyboard and touch in these two tests
+PREVIEW_TESTS = ("tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_mouse_and_keyboard",
+                 "tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone")
+PREVIEW_ID = re.compile(r"^nav-(fleets|events|history|data)-(more|pv-[a-z0-9-]+)$")
+
+
+def bar_check(ident):
+    """The test that checks a bar or footer control, or None."""
+    if ident in BAR_CONTROLS:
+        return BAR_CONTROLS[ident]
+    return PREVIEW_TESTS[0] if PREVIEW_ID.match(ident) else None
+
+
+BAR_CONTROLS_JS = """() => [...document.querySelectorAll('nav.st-topbar a[href], nav.st-topbar button, nav.st-topbar input,'
+    + ' nav.st-topbar summary, #app-footer a[href], #app-footer button')].map(e => e.id || '(no id) ' + e.outerHTML.slice(0, 80))"""
+
+
+@pytest.mark.parametrize("width", [1366, 390])
+def test_every_bar_and_footer_control_has_an_effect_check(browser, orbit_url, width):
+    """On a Dash page and the server-written pages, at a laptop's and a phone's width: every control in the top bar
+    and the footer is in BAR_CONTROLS, which names the test that checks what it does (the file and the test exist).
+    One menu is left (D-121): Tools, its button and its one entry; no <summary>. Run as production is configured, with
+    Orbit changes switched on (SATTRACK_ORBIT_CHANGES=1), so the Events preview lists it."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    for where in set(BAR_CONTROLS.values()) | set(PREVIEW_TESTS):
+        path, _, name = where.partition("::")
+        text = (root / path).read_text(encoding="utf-8")
+        assert not name or f"def {name}(" in text, where
+    context = browser.new_context(viewport={"width": width, "height": 900})
+    try:
+        pg = context.new_page()
+        seen = set()
+        for path in ("/sources", "/fleets", "/fleets/starlink", "/satellite/25544"):
+            pg.goto(orbit_url + path, wait_until="load")
+            if pg.locator("#nav-viz").count() == 0:   # an object the sample lacks: its 404 page still has the bar
+                expect(pg.locator("#nav-viz")).to_be_attached(timeout=CHANGE_TIMEOUT)
+            expect(pg.locator("#top-search-open")).to_be_attached(timeout=CHANGE_TIMEOUT)
+            expect(pg.locator("#app-footer a").first).to_be_attached(timeout=CHANGE_TIMEOUT)
+            found = pg.evaluate(BAR_CONTROLS_JS)
+            for ident in found:
+                assert bar_check(ident), (path, ident)
+            seen |= set(found)
+        assert set(BAR_CONTROLS) <= seen   # and every entry is a control somewhere
+        assert {f"nav-{k}-pv-all" for k in ("fleets", "events", "history")} <= seen   # the preview menus
+        assert {"nav-data-pv-docs", "nav-data-pv-sources"} <= seen   # the Data menu: data_links() alone
+        assert {"nav-events-pv-launches", "nav-events-pv-soon", "nav-events-pv-history", "nav-events-pv-close-passes",
+                "nav-events-pv-orbit-changes"} <= seen   # every kind of event, as on /events (orbit changes is live)
+    finally:
+        context.close()

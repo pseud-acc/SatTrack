@@ -81,6 +81,8 @@ def test_every_link_leads_somewhere(callbacks, path):
         if href.startswith("https://"):
             continue
         target = href.split("#")[0].split("?")[0]
+        if target == "/fleets":   # a server-written page (app/core/fleet_pages.py), not the router's: tested over HTTP
+            continue          # in tests/app/test_fleet_pages.py and tests/app/test_home.py
         assert target == "/" or page_for(target) != "home", href
         if target.startswith("/explore/"):
             from app.core.state import get_app_data
@@ -116,7 +118,7 @@ def test_explore_menu_lists_every_view():
     from app.layouts.layout_pages import explore_links
     assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/explore")] + [
         (k, f"/explore/{k}") for k in ("constellations", "systems", "countries", "missions", "orbits",
-                                       "launches", "junk")] + [("reentries", "/events/reentries")]   # D-108
+                                       "launches", "junk")] + [("reentries", "/explore/reentries")]   # D-123
     # Operators share the Missions page (D-114): one item, named for both
     assert [title for key, title, _, _ in explore_links() if key == "missions"] == ["Missions and operators"]
 

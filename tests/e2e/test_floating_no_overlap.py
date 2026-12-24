@@ -26,6 +26,7 @@ from playwright.sync_api import expect
 
 from tests.e2e.test_viewer import settle, wait_until
 from tests.e2e.test_zoom_clear_of_key import assert_tools_clear, rotated, switch_colour
+from test_journeys import open_pane
 
 GAP = 4
 
@@ -107,15 +108,20 @@ def check(pg, where):
     boxes = settled(pg)
     sheet = pg.evaluate(SHEET_OVER_BAR)
     names = [b[0] for b in boxes]
-    assert "view strip" in names and "tool rail" in names and "time bar" in names, (where, names)
+    opener = "tool rail" in names
+    assert "view strip" in names and opener and "time bar" in names, (where, names)
     bad = [o for o in overlaps(boxes) if not (sheet and {o[0], o[1]} == {"time bar", "selection card"})]
     assert bad == [], (where, bad, boxes)
-    strip, rail = next(b for b in boxes if b[0] == "view strip"), next(b for b in boxes if b[0] == "tool rail")
-    if rail[2] > strip[2] + 1:   # on phones the rail is under the strip (on wider screens it is beside it): 12 px clear (owner: 8 was "too small")
+    strip = next(b for b in boxes if b[0] == "view strip")
+    rail = next((b for b in boxes if b[0] == "tool rail"), None)
+    if rail and rail[2] > strip[2] + 1:   # on phones the rail is under the strip: 12 px clear (owner: 8 was "too small")
         assert rail[2] - strip[4] >= 11.5, (where, rail[2] - strip[4])
     fit = pg.evaluate(STRIP_FITS)
     assert fit["bad"] == [], (where, fit)
-    if fit["vw"] < 768:       # phones: edge to edge, the page's own margins at both ends
+    column = strip[4] - strip[2] > strip[3] - strip[1]   # pick B: a slim column at the top right
+    if column:
+        assert fit["right"] <= 12, (where, fit)
+    elif fit["vw"] < 768:     # phones: edge to edge, the page's own margins at both ends
         assert abs(fit["left"] - fit["right"]) <= 1 and fit["left"] <= 12, (where, fit)
 
 
@@ -158,7 +164,7 @@ def test_floating_controls_never_overlap(browser, viewer_url, size, zoom, subtes
     # drawer itself may cover the rail and the strip by design (a landscape phone's sheet: owner, 13 Dec 2026). Esc
     # closes it, whatever it covers.
     with subtests.test(view="Globe", state="Filter drawer open"):
-        pg.locator("#panel-tab-filter").click()
+        open_pane(pg, "filter")
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
         check(pg, (size, zoom, "Globe", "Filter drawer open"))
         pg.keyboard.press("Escape")
@@ -211,8 +217,14 @@ def test_floating_controls_never_overlap(browser, viewer_url, size, zoom, subtes
 # the table) may sit under either (found 13 Dec 2026: on phones the rail covered Download CSV and the table's edge)
 UNDER_FLOATERS = """() => { const bad = [], f = ['sat-viz-tabs', 'tool-rail'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetParent);
   const pane = document.querySelector('.st-list-pane'); if (!pane) return ['no list pane'];
+  // what is drawn: each box cut to its scrolling/clipping ancestors (the table scrolls sideways under its own edge;
+  // its off-screen columns are not under the column at the right, D-121)
+  const shown = (e) => { const b = e.getBoundingClientRect(); let l = b.left, t = b.top, r = b.right, w = b.bottom;
+    for (let a = e.parentElement; a && a !== pane.parentElement; a = a.parentElement) { if (getComputedStyle(a).overflow === 'visible') continue;
+      const q = a.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); r = Math.min(r, q.right); w = Math.min(w, q.bottom); }
+    return { left: l, top: t, right: r, bottom: w, width: r - l, height: w - t }; };
   for (const e of pane.querySelectorAll('*')) {
-    if (!e.offsetParent || e.closest('[hidden]')) continue; const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    if (!e.offsetParent || e.closest('[hidden]')) continue; const r = shown(e); if (r.width < 1 || r.height < 1) continue;
     for (const g of f) { const q = g.getBoundingClientRect();
       if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) bad.push([g.id, e.tagName + '.' + String(e.className).slice(0, 30), (e.textContent || '').trim().slice(0, 20)]); } }
   return bad.slice(0, 5); }"""

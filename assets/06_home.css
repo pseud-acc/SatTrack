@@ -266,7 +266,8 @@
 .st-fp-sic-move, .st-fp-tic-orbit { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='13' rx='9' ry='4.5'/%3E%3Cpath d='M12 3v6M9.5 5.5L12 3l2.5 2.5'/%3E%3C/svg%3E"); }
 .st-fp-sic-clock { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
 .st-fp-sic-cross, .st-fp-tic-close { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18L21 6M3 7l18 11'/%3E%3Ccircle cx='12' cy='12.3' r='2.2'/%3E%3C/svg%3E"); }
-.st-fp-sic-calendar { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E"); }
+.st-fp-tense-numbers { --st-fp-t: var(--st-hist); }
+.st-fp-sic-calendar, .st-fp-tic-numbers { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E"); }
 .st-fp-sic-target { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Ccircle cx='12' cy='12' r='7.5' stroke-dasharray='3 3'/%3E%3C/svg%3E"); }
 .st-fp-sic-chart { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 18l5-6 4 3 7-9'/%3E%3Cpath d='M4 4v16h16'/%3E%3C/svg%3E"); }
 
@@ -290,31 +291,11 @@
 @media (min-width: 1000px) and (max-width: 1099px) { .st-fp-stories { --st-fp-row-h: 80px; } }
 
 /* ---- Upcoming launches (D-118; owner's picks layout=B, horizon=30+later, payload=show, 23 Dec 2026) ----
-   The Coming up strip on /events: full width above the three cards (so their row stays at three), the pill, the 30-day
-   figure, the next four launches side by side (two by two under 1000 px, one column under 560 px) and the button.
-   Every text cell may wrap: names are LL2's own and can be long ("Soyuz 2.1b/Fregat", "Kosmos (EKS 7/Tundra 7?)"). */
+   On /events, a row like the others (D-121: every event gets equal billing); its colour and icon here. Every text cell
+   may wrap: names are LL2's own and can be long ("Soyuz 2.1b/Fregat", "Kosmos (EKS 7/Tundra 7?)"). */
 .st-fp-tense-launch { --st-fp-t: var(--st-accent-hi); }
 .st-fp-tic-launch { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2c3 2.5 4 6 4 10l-1.5 4h-5L8 12c0-4 1-7.5 4-10z'/%3E%3Ccircle cx='12' cy='9' r='1.6'/%3E%3Cpath d='M8.5 14L6 17v3l3.5-2M15.5 14L18 17v3l-3.5-2M12 18v4'/%3E%3C/svg%3E"); }
-.st-ev-lstrip { display: grid; gap: var(--st-3); padding: var(--st-4); min-width: 0; background: var(--st-panel);
-  border: 1px solid var(--st-line); border-radius: 14px; }
-.st-ev-lstrip-head { display: flex; flex-wrap: wrap; gap: var(--st-2) var(--st-4); align-items: baseline; min-width: 0; }
-.st-ev-ltense { position: static; align-self: center; }
-.st-ev-lhead { display: inline-flex; flex-wrap: wrap; gap: 0 var(--st-2); align-items: baseline; min-width: 0;
-  color: var(--st-fg); text-decoration: none; }
-.st-ev-lhead:hover .st-ev-llabel { color: var(--st-link-hover); }
-.st-ev-lbig { font-size: var(--st-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
-.st-ev-llabel { color: var(--st-muted); overflow-wrap: anywhere; }
-.st-ev-lnext { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--st-2); }
-.st-ev-lcell { display: grid; align-content: start; gap: 2px; min-width: 0; padding: var(--st-2) var(--st-3);
-  border: 1px solid var(--st-line); border-radius: 10px; color: var(--st-fg); text-decoration: none; }
-.st-ev-lcell:hover { border-color: var(--st-control); color: var(--st-fg); }
-.st-ev-lwhen { color: var(--st-fp-t); font-size: var(--st-fs-xs); font-weight: 600; overflow-wrap: anywhere; }
 .st-ev-lrocket { font-weight: 600; overflow-wrap: anywhere; }
-.st-ev-lwhat { color: var(--st-muted); font-size: var(--st-fs-sm); overflow-wrap: anywhere; }
-.st-ev-lgo { justify-self: start; height: auto; min-height: 44px; margin: 0; }
-@media (max-width: 999px) { .st-ev-lnext { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 559px) { .st-ev-lnext { grid-template-columns: minmax(0, 1fr); } .st-ev-lgo { justify-self: stretch; } }
-.st-events > .st-ev-lstrip { margin-bottom: var(--st-2); }
 
 /* Events > Upcoming launches (/events/launches): day headings, then one row per launch: its time (as exact as LL2
    knows it), what and where, and LL2's status in plain words. On a phone the time sits above the rest. */
@@ -347,3 +328,79 @@
 /* the "Schedule as of" line: quiet; amber once the list is more than 12 hours old (two missed fetches) */
 .st-ev-lasof { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); overflow-wrap: anywhere; }
 .st-ev-lasof-late { color: var(--st-warn); }
+
+/* Events pick B (minimalist redesign, D-121): one list of rows; each row is the link to its page. The rows sit in three
+   groups (owner, 24 Dec 2026: "the list format was fine, it just needed separators for the different groupings"): one
+   divider above each group, 32 px above it, the group's heading 12 px under it and 12 px over its first row; inside a
+   group the rows keep their separators. */
+.st-ev-rows { margin-top: var(--st-8); }
+.st-ev-group + .st-ev-group { margin-top: var(--st-8); }
+.st-ev-group { border-top: 1px solid var(--st-line); padding-top: var(--st-3); }
+.st-ev-gtitle { margin: 0 0 var(--st-3); color: var(--st-muted); font-size: var(--st-fs-sm); font-weight: 600; }
+.st-ev-gcards > .st-ev-row + .st-ev-row { border-top: 1px solid var(--st-line); }
+.st-ev-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 140px 150px;   /* the figures and "See" links line up row to row */ gap: var(--st-4); align-items: center;
+  min-height: 92px; padding: var(--st-4) var(--st-1); color: var(--st-fg); text-decoration: none; }
+.st-ev-row:hover, .st-ev-row:focus-visible { background: var(--st-hover); color: var(--st-fg); }
+.st-ev-ri { width: 44px; height: 44px; border-radius: 10px; background: var(--st-panel); display: flex; align-items: center; justify-content: center; }
+.st-ev-ri .st-fp-tic { width: 18px; height: 18px; }   /* small line icons, as the home figures (18 px) */
+.st-ev-rtitle { font-size: 18px; font-weight: 600; margin: 0 0 3px; line-height: 1.25; }
+.st-ev-rline { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: 1.4; }
+.st-ev-rline strong { color: var(--st-fp-t); font-weight: 600; }
+.st-ev-rfig { display: flex; flex-direction: column; align-items: flex-end; text-align: right; min-width: 90px; }
+.st-ev-rfig b { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-ev-rfig small { color: var(--st-muted); font-size: var(--st-fs-xs); }
+/* "See ... ->": the row's destination, in words (owner, 24 Dec 2026) */
+.st-ev-rsee { display: inline-flex; align-items: center; justify-self: end; gap: var(--st-1); color: var(--st-accent-hi); font-size: var(--st-fs-sm);
+  font-weight: 600; white-space: nowrap; }
+@media (max-width: 599.98px) {
+  .st-ev-row { grid-template-columns: 40px minmax(0, 1fr); row-gap: 4px; min-height: 0; }
+  .st-ev-rfig { grid-column: 2; grid-row: 2; flex-direction: row; align-items: baseline; gap: 6px; text-align: left; min-width: 0; }
+  .st-ev-rfig b { font-size: 24px; }
+  .st-ev-rsee { grid-column: 2; grid-row: 3; justify-self: start; }
+}
+
+/* Home pick home1 A (owner, 24 Dec 2026): three story cards, History, Now, Next; each its picture, figure, one line and
+   one link at the foot, no small figures and no big button. Side by side from 1000 px, one height; stacked below. */
+.st-hs.st-fp-section { gap: var(--st-4); }
+.st-hs-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--st-4); }
+.st-hs-cards.st-hs-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-hs-cards.st-hs-n1 { grid-template-columns: minmax(0, 1fr); }
+.st-hs-card { position: relative; display: grid; grid-template-rows: 112px 1fr auto; min-width: 0; overflow: hidden;
+  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r); }
+.st-hs-card .st-fp-art { height: 112px; }
+.st-hs-body { display: grid; align-content: start; gap: var(--st-2); padding: var(--st-4) 18px 0; min-width: 0; }
+.st-hs-foot { margin: var(--st-4) 18px 0; padding: 14px 0 var(--st-4); border-top: 1px solid var(--st-line); }
+.st-hs-go { display: inline-flex; align-items: center; gap: 6px; color: var(--st-accent-hi); font-weight: 600; text-decoration: none; }
+.st-hs-go:hover, .st-hs-go:focus-visible { text-decoration: underline; color: var(--st-accent-hi); }
+@media (max-width: 999.98px) { .st-hs-cards, .st-hs-cards.st-hs-n2 { grid-template-columns: minmax(0, 1fr); } }
+/* the credits behind a ⓘ (assets/14_home.js opens it) */
+.st-info { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; margin-left: 2px;
+  border: 0; background: transparent; color: var(--st-muted); font-size: 15px; line-height: 1; cursor: pointer; vertical-align: middle; border-radius: var(--st-r); }
+.st-info:hover, .st-info[aria-expanded="true"] { color: var(--st-fg); }
+.st-info-pop { display: block; max-width: min(520px, 100%); margin-top: var(--st-2); padding: var(--st-2) var(--st-3); background: var(--st-bar);
+  border: 1px solid var(--st-line); border-radius: var(--st-r); color: var(--st-fg); }
+.st-info-pop[hidden] { display: none; }
+/* Jump to as a 2 by 2 grid on the narrowest phones (owner's pick, 24 Dec 2026) */
+@media (max-width: 379.98px) { .st-fp-qrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.st-fh-line { font-size: var(--st-fs-xs); color: var(--st-muted); }
+.st-fh-line .st-fp-name { color: var(--st-warn); font-weight: 600; white-space: nowrap; }
+.st-fp-tense-down { --st-fp-t: var(--st-warn); }
+@media (max-width: 1099.98px) {
+  .st-fh-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-fh-cell:nth-child(3) { border-left: 0; }
+  .st-fh-cell:nth-child(n+3) { border-top: 1px solid var(--st-line); }
+}
+@media (max-width: 599.98px) {
+  .st-fh-row { grid-template-columns: minmax(0, 1fr); }
+  .st-fh-cell { border-left: 0; min-height: 0; padding: var(--st-3) var(--st-4); }
+  .st-fh-cell + .st-fh-cell { border-top: 1px solid var(--st-line); }
+  .st-fh-big { font-size: 26px; }
+}
+/* Owner, 24 Dec 2026: every card has the same 16 px inside its hover background, and the row is pulled out by those
+   16 px so the first card's content lines up with the hero above (the background reaches past the content, never cuts
+   it). The tag's hover highlight: 4 px by 10 px around the icon and label, a 6 px corner, inside the card, its text in
+   line with the content. */
+.st-fh-row { margin-inline: calc(-1 * var(--st-4)); }
+.st-fh-cell { padding: var(--st-4); }
+.st-fh-cell .st-fp-tense { align-self: flex-start; padding: 4px 10px; margin-left: -10px; border-radius: var(--st-r); background: transparent; }
+.st-fh-cell:hover .st-fp-tense, .st-fh-cell:focus-visible .st-fp-tense { background: var(--st-glass); }

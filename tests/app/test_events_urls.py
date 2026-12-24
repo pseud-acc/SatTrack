@@ -17,11 +17,13 @@ import pytest
 from _support import REPO_ROOT
 from tests.app.test_pages import by_id, links, page
 
-OLD = re.compile(r"/explore/(?:reentries|close-passes)(?![\w-])")
+# old addresses: the Events pages' /explore/ ones (D-108), and /events/reentries itself, now Re-entries in numbers at
+# /explore/reentries under History (owner, 24 Dec 2026; D-123)
+OLD = re.compile(r"/explore/(?:reentries/[\w-]|close-passes(?![\w-]))|/events/reentries(?![\w/-])")
 
 MOVES = [
-    ("/explore/reentries", "/events/reentries"),
-    ("/explore/reentries/", "/events/reentries/"),
+    ("/events/reentries", "/explore/reentries"),    # Re-entries in numbers, under History (D-123)
+    ("/events/reentries/", "/explore/reentries"),
     ("/explore/reentries/soon", "/events/reentries/soon"),
     ("/explore/reentries/soon/", "/events/reentries/soon/"),
     ("/explore/reentries/soon/58000", "/events/reentries/soon/58000"),
@@ -31,7 +33,7 @@ MOVES = [
     # query strings go through as sent (not re-quoted)
     ("/explore/reentries/soon?sort=window&q=ISS%20%28ZARYA%29", "/events/reentries/soon?sort=window&q=ISS%20%28ZARYA%29"),
     ("/explore/close-passes?pair=25544-48274&km=5", "/events/close-passes?pair=25544-48274&km=5"),
-    ("/explore/reentries?", "/events/reentries"),
+    ("/events/reentries?sort=year", "/explore/reentries?sort=year"),
 ]
 
 
@@ -52,7 +54,8 @@ def test_head_is_redirected_with_301_and_post_with_308(client, old, new):
 @pytest.mark.parametrize("path", [
     "/explore", "/explore/", "/explore/countries", "/explore/junk", "/explore/reentriesx", "/explore/close-passes-x",
     "/explore/fragment/summary", "/explore/fragment/reentries/overview", "/explore/fragment/reentries/soon",
-    "/explore/fragment/close-passes", "/events/reentries", "/events/close-passes"])
+    "/explore/fragment/close-passes", "/explore/reentries", "/explore/reentries/", "/events/reentries/soon",
+    "/events/close-passes"])
 def test_other_addresses_are_not_redirected(client, path):
     resp = client.get(path)
     assert resp.status_code == 200 and "Location" not in resp.headers
@@ -69,8 +72,7 @@ def test_plain_http_goes_to_https_first(client):
 
 
 @pytest.mark.parametrize("path, cid", [
-    ("/events/reentries", "page-explore-reentries"),
-    ("/events/reentries/", "page-explore-reentries"),
+    ("/explore/reentries", "page-explore-reentries"),   # Re-entries in numbers (D-123)
     ("/events/reentries/soon", "page-explore-reentries-soon"),
     ("/events/reentries/history", "page-explore-reentries-history"),
     ("/events/close-passes", "page-explore-close-passes"),
@@ -90,33 +92,32 @@ def test_an_events_address_that_is_no_events_page_shows_the_explore_summary(app_
 
 
 # /events/reentries and /events/reentries/history: tests/app/test_callback_navbar.py test_active_link checks every
-# menu's state for them, these two included (23 Dec 2026: no longer checked twice)
-@pytest.mark.parametrize("path, events, explore", [
+# label's state for them, these two included (23 Dec 2026: no longer checked twice)
+@pytest.mark.parametrize("path, events, history", [
     ("/events/reentries/", True, False),          # Re-entries in numbers: an /events/ page lights Events (D-115)
     ("/events/reentries/soon", True, False),
     ("/events/reentries/soon/58000", True, False),
     ("/events/close-passes", True, False),
-    ("/events/countries", False, True),           # no Events page: the Explore summary is shown, Explore is lit
+    ("/events/countries", False, True),           # no Events page: the Explore summary is shown, History is lit
     ("/explore/junk", False, True),
 ])
-def test_the_right_menu_is_lit(callbacks, path, events, explore):
+def test_the_right_label_is_lit(callbacks, path, events, history):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert out["nav-events.toggleClassName"] == ("active" if events else "")
-    assert out["nav-explore.toggleClassName"] == ("active" if explore else "")
+    assert out["nav-events.active"] is events and out["nav-history.active"] is history
 
 
-def test_the_menus_link_to_the_new_addresses(callbacks):
-    assert callbacks.initial("nav-events-soon", "href") == "/events/reentries/soon"
-    assert callbacks.initial("nav-events-history", "href") == "/events/reentries/history"
-    assert callbacks.initial("nav-events-close-passes", "href") == "/events/close-passes"
-    assert callbacks.initial("nav-explore-reentries", "href") == "/events/reentries"
+def test_the_links_to_events_pages_use_the_new_addresses():
+    """The Events pages' links (now the Events page's cards and the search's pages, D-121) use /events/ addresses."""
+    from app.layouts.layout_navbar import close_pass_links, events_links
+    assert [href for _, _, href in events_links() + close_pass_links()] == [
+        "/explore/reentries", "/events/reentries/soon", "/events/reentries/history", "/events/close-passes"]
 
 
 # ---- no link to an old address anywhere --------------------------------------------------------------------------
 
 PAGES = ["/", "/sat_visualisation", "/passes", "/events", "/explore", "/explore/countries", "/explore/launches", "/explore/junk",
-         "/events/reentries", "/events/reentries/soon", "/events/reentries/history", "/events/close-passes",
+         "/explore/reentries", "/events/reentries/soon", "/events/reentries/history", "/events/close-passes",
          "/sources", "/faq", "/about"]
 
 
@@ -140,7 +141,7 @@ def test_no_fragment_links_to_an_old_address(client, app_module, soon_ids):
         assert resp.status_code == 200, path
         assert not OLD.findall(resp.get_data(as_text=True)), path
     sitemap = client.get("/sitemap.xml").get_data(as_text=True)
-    assert "/events/reentries</loc>" in sitemap and not OLD.findall(sitemap)
+    assert "/explore/reentries</loc>" in sitemap and not OLD.findall(sitemap)
 
 
 def test_no_source_file_names_an_old_address():
@@ -179,7 +180,6 @@ def crumbs_of(client, path):
 
 @pytest.mark.parametrize("fragment, words", [
     ("reentries", "Events / Re-entries"),             # the D-075 view: /events/reentries with no forecasts published
-    ("reentries/overview", "Events / Re-entries in numbers"),   # /events/reentries (owner, 22 Dec 2026)
     ("reentries/soon", "Events / Re-entries"),
     ("reentries/history", "Events / Re-entries"),
     ("close-passes", "Events / Close passes"),
@@ -204,24 +204,27 @@ def test_explore_pages_still_say_explore(client, view, name):
     assert crumbs_of(client, f"/explore/fragment/{view}") == (f"Explore / {name}", ["/explore"])
 
 
-def test_re_entries_in_numbers_is_served_only_under_events(client):
-    """No copy at an /explore/ address: the old one redirects to /events/reentries (D-108), so the Explore crumbs
-    have nowhere to show it."""
-    resp = client.get("/explore/reentries")
-    assert (resp.status_code, resp.headers["Location"]) == (301, "/events/reentries")
+def test_re_entries_in_numbers_is_served_under_history(client, callbacks):
+    """An aggregate, so a History page (owner, 24 Dec 2026: "Yes - move it asap"; D-123): /explore/reentries, Explore
+    crumbs as the other History views, History lit; its old address /events/reentries redirects there."""
+    assert crumbs_of(client, "/explore/fragment/reentries/overview") == ("Explore / Re-entries in numbers", ["/explore"])
+    status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": "/explore/reentries"})
+    assert (out["nav-events.active"], out["nav-history.active"]) == (False, True)
+    resp = client.get("/events/reentries")
+    assert (resp.status_code, resp.headers["Location"]) == (301, "/explore/reentries")
 
 
-@pytest.mark.parametrize("path", ["/events/reentries", "/events/reentries/soon", "/events/reentries/soon/58000",
+@pytest.mark.parametrize("path", ["/events/reentries/soon", "/events/reentries/soon/58000",
                                   "/events/reentries/history", "/events/close-passes", "/events/orbit-changes",
                                   "/events/orbit-history"])
-def test_every_events_page_lights_events_not_explore(callbacks, path):
+def test_every_events_page_lights_events_not_history(callbacks, path):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert (out["nav-events.toggleClassName"], out["nav-explore.toggleClassName"]) == ("active", "")
+    assert (out["nav-events.active"], out["nav-history.active"]) == (True, False)
 
 
 @pytest.mark.parametrize("path", ["/explore", "/explore/countries", "/explore/junk/", "/explore/orbit-changes"])
-def test_explore_pages_light_explore_not_events(callbacks, path):
+def test_explore_pages_light_history_not_events(callbacks, path):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert (out["nav-events.toggleClassName"], out["nav-explore.toggleClassName"]) == ("", "active")
+    assert (out["nav-events.active"], out["nav-history.active"]) == (False, True)

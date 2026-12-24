@@ -33,7 +33,7 @@ def recent():
 # ---- Re-entries in numbers -----------------------------------------------------------------------------------------
 
 def open_numbers(page, base_url):
-    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
+    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
 
 
@@ -83,7 +83,7 @@ def test_land_or_sea_switches_its_figures_and_the_glow_names_nearby_places(page,
 
 def test_the_numbers_page_fits_a_phone(browser, base_url):
     pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    pg.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
+    pg.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
     expect(pg.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     assert pg.evaluate("document.documentElement.scrollWidth") <= 390
     expect(pg.locator(".x-chart.x-narrow").first).to_be_visible()

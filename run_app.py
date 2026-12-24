@@ -271,7 +271,7 @@ def display_page(pathname, search=None):
         /sat_visualisation - Live satellite tracking (3D/2D/Table)
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
-        /events/reentries[/...], /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect)
+        /events/reentries/..., /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect; D-123)
         /events - the Events page: one card per kind of event (D-112)
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
         /events/launches - Events > Upcoming launches (D-118)

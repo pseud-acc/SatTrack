@@ -120,6 +120,7 @@ const ICON = {
   filter: { d: ["M4 5h16l-6 8v5l-4 2v-7z"] },
   info: { d: ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 11v6"] , dot: true },
   close: { d: ["M6 6l12 12M18 6L6 18"] },
+  more: { d: ["M5.5 12h.01M12 12h.01M18.5 12h.01"], w: 3 },
 };
 const SVG_NS = "http://www.w3.org/2000/svg";
 function drawIcon({ d, w = 1.8, cls, dot }) {
@@ -1042,6 +1043,18 @@ class Viewer {
       () => this.setSources(this.sourcesEl.hidden));
     info.setAttribute("aria-haspopup", "dialog"); info.setAttribute("aria-expanded", "false");
     info.setAttribute("aria-controls", "sattrack-sources");
+    // Tracker pick B (minimalist redesign, D-121): the view switch is a slim column at the top right, Globe, Flat map,
+    // List, then Full screen and More; zoom, Reset view and Sources open from More (scroll, pinch and the + and - keys
+    // still zoom). More opens on a tap or the keyboard; a tap elsewhere or Esc closes it.
+    const more = this.moreBtn = tool("sattrack-more", [ICON.more], "More: zoom, reset view, sources",
+      () => this.setMore(!tabTools.classList.contains("is-more")), "sattrack-tabtool-more");
+    more.setAttribute("aria-expanded", "false");
+    document.addEventListener("click", (e) => {
+      if (tabTools.classList.contains("is-more") && !tabTools.contains(e.target) && !(e.target.closest && e.target.closest("#sattrack-sources"))) this.setMore(false);
+    });
+    tabTools.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && tabTools.classList.contains("is-more")) { e.stopPropagation(); this.setMore(false); more.focus(); }
+    });
     this.attachTabTools();
     // The colour key (roadmap 3.13): bottom left, above the time bar
     this.keyEl = el("div", "sattrack-viewer-key st-key");
@@ -1160,6 +1173,12 @@ class Viewer {
 
   // The tools go at the end of the view tabs' row (D-079). Dash re-renders that row when a tab changes, so this is
   // checked again every second (updateStatus); without the row (never on the tracker) they sit on the map's corner.
+  setMore(on) {
+    if (!this.tabToolsEl) return;
+    this.tabToolsEl.classList.toggle("is-more", on);
+    this.moreBtn.setAttribute("aria-expanded", String(on));
+  }
+
   attachTabTools() {
     const el2 = this.tabToolsEl;
     if (!el2) return;
