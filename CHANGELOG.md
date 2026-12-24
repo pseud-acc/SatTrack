@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.28.0] - 2026-12-24
+## [2.29.0] - 2026-12-24
 
 Operator pages, their satellite lists and the tracker's Operator filter now all go by who runs each satellite today.
 
@@ -68,6 +68,20 @@ Operator pages, their satellite lists and the tracker's Operator filter now all 
   satellite was launched by another operator, that name shows under today's, and the list's CSV has both.
 - The tracker's Operator filter picks satellites by today's operator, and "Colour by operator" on the globe colours
   them the same way, so the colours and the filter agree.
+
+## [2.28.0] - 2026-12-24
+
+Fleet pages keep their old addresses when a fleet is renamed.
+
+### Added
+
+- When CelesTrak retitles a constellation or satellite system, or GCAT gives an operator a new name, the fleet's old
+  address (`/fleets/<old name>`, `/fleets/operator/<old name>`) now sends you to its page under the new name, for
+  good, so links and citations keep working. It happens automatically: each pipeline run records every name each
+  fleet has had, by the code its publisher keeps (D-120). An address that a different fleet uses now shows that fleet.
+- `/data/fleet_names.json`: every name each constellation, satellite system and operator group has had, with its
+  current name and when each name was first and last seen. Constellation groups: CelesTrak (Dr T.S. Kelso); operator
+  groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0.
 
 ## [2.27.0] - 2026-12-24
 

@@ -121,6 +121,30 @@ analyses:
         description: '{{ doc("col__fleet_in_orbit_end_of_year") }}'
       - name: working_end_of_year
         description: '{{ doc("col__fleet_working_end_of_year") }}'
+  - name: app__fleet_names
+    description: >-
+      The fleet_names dataset for the app (fleet_names.json.br / .gz; docs/app-data-contract.md, decisions D-010 and
+      D-120 decision 11, as built): every name each constellation, satellite system and operator group has had since
+      the history started, one record per fleet key and name, with the fleet's current name and when each name was
+      first and last seen. The key is the one the publisher keeps when only the name changes (CelesTrak's group code,
+      GCAT's operator group code), so the app can answer a former name's address with a 301 to the current one. From
+      dim__fleet_group_name, kept from run to run and never deleted. The envelope credits CelesTrak and cites GCAT; no
+      Space-Track field, so no caution. Validated against app/contracts/fleet_names.schema.json; optional.
+    columns:
+      - name: fleet_group_kind
+        description: '{{ doc("col__fleet_group_kind") }}'
+      - name: fleet_group_code
+        description: '{{ doc("col__fleet_group_code") }}'
+      - name: fleet_group_name
+        description: '{{ doc("col__fleet_group_name") }}'
+      - name: current_fleet_group_name
+        description: '{{ doc("col__current_fleet_group_name") }}'
+      - name: flag_current_name
+        description: '{{ doc("col__flag_current_name") }}'
+      - name: first_seen_at
+        description: '{{ doc("col__fleet_group_name_first_seen_at") }}'
+      - name: last_seen_at
+        description: '{{ doc("col__fleet_group_name_last_seen_at") }}'
   - name: app__history_summary
     description: >-
       The history_summary dataset for the app (history_summary.json.br / .gz; docs/app-data-contract.md, decisions

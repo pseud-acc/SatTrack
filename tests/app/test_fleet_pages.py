@@ -631,35 +631,127 @@ def test_the_fleets_menu_entries_open_their_pages(client):
         assert globe["href"] == f["globe"]   # "See these on the globe" at the top of the page
 
 
-# ---- renamed groups: the old address redirects (owner, 23 Dec 2026) -----------------------------------------------------
+# ---- renamed fleets: the old address redirects (owner, 23 Dec 2026; D-120 decision 11, as built) ------------------------
+# The fleet_names dataset (every name each fleet has had, by its publisher's code) drives the redirects. Expected
+# addresses are written out by hand.
 
-class FakeGroupings:
-    def __init__(self, records):
-        self._by = {(r["grouping_kind"], r["grouping_name"]): r for r in records}
-
-    def get(self, kind, name):
-        return self._by.get((kind, name))
+def fleet_name(kind, code, name, current, last="2026-12-24T07:00:00", first="2026-12-24T01:00:00"):
+    return {"fleet_group_kind": kind, "fleet_group_code": code, "fleet_group_name": name,
+            "current_fleet_group_name": current, "flag_current_name": int(name == current),
+            "first_seen_at": first, "last_seen_at": last}
 
 
-def test_a_renamed_groups_old_address_redirects_to_the_new_one(app_module):
-    from app.core.fleet_pages import FleetStore, Shell, fleet_response
+def renamed_store(names, extra_records=(), extra_rows=()):
+    """Nova Net (constellation, with history), Other (constellation), Orbiter (system, no history) and the operator
+    New Op (with history), plus whatever a test adds; the fleet_names records given."""
     from app.core import explore_over_time
-    records = [payload(1, constellation="Nova Net"), payload(2, constellation="Other")]
-    rows = [h("in_orbit_end_of_year", "constellation", "Nova Net", "payload_working", 2026, 1)]
+    from app.core.fleet_pages import FleetStore
+    records = [payload(1, constellation="Nova Net", operator_group_name="New Op"), payload(2, constellation="Other"),
+               payload(3, systems=("Orbiter",)), *extra_records]
+    rows = [h("in_orbit_end_of_year", "constellation", "Nova Net", "payload_working", 2026, 1),
+            h("in_orbit_end_of_year", "operator_group", "New Op", "payload_working", 2026, 1), *extra_rows]
     doc = {"dataset": "history_yearly", "generated_at": "2026-12-23T15:00:00", "attribution": [], "records": rows}
-    groupings = FakeGroupings([{"grouping_kind": "constellation", "grouping_name": "Nova Net",
-                                "former_grouping_names": ["NovaNet Phase 1", "Other"]}])
-    store = FleetStore(records, explore_over_time.index(doc), groupings)
-    assert store.aliases.keys() == {"novanet-phase-1"}   # "Other" is a live page: never taken over
+    return FleetStore(records, explore_over_time.index(doc), None, fleet_names=names)
+
+
+NAMES = [
+    fleet_name("constellation", "celestrak:nova", "NovaNet Phase 1", "Nova Net"),   # renamed once
+    fleet_name("constellation", "celestrak:nova", "Nova Net", "Nova Net"),
+    fleet_name("constellation", "celestrak:other", "Other", "Other"),
+    fleet_name("system", "celestrak:orb", "Orbiter Ops", "Orbiter"),                # no history: no CSV
+    fleet_name("system", "celestrak:orb", "Orbiter", "Orbiter"),
+    fleet_name("operator", "gcat:NEWOP", "Old Op", "New Op"),                       # GCAT named a new phase
+    fleet_name("operator", "gcat:NEWOP", "New Op", "New Op"),
+]
+
+
+def responses(app_module, store, *slugs):
+    from app.core.fleet_pages import Shell, fleet_response
     shell = Shell(app_module.app, script="fleets.js")
-    with app_module.server.test_request_context("/fleets/novanet-phase-1"):
-        page_ = fleet_response(store, shell, "novanet-phase-1")
-        csv = fleet_response(store, shell, "novanet-phase-1.csv")
-        live = fleet_response(store, shell, "other")
-        gone = fleet_response(store, shell, "never-was")
+    with app_module.server.test_request_context("/fleets"):
+        return [fleet_response(store, shell, s) for s in slugs]
+
+
+def test_a_former_name_redirects_to_the_current_page_and_unknown_slugs_are_404(app_module):
+    store = renamed_store(NAMES)
+    assert {k: f.slug for k, f in store.aliases.items()} == {
+        "novanet-phase-1": "nova-net", "orbiter-ops": "orbiter", "operator/old-op": "operator/new-op"}
+    page_, csv, sys_, sys_csv, op, op_csv, live, gone, gone_op = responses(
+        app_module, store, "novanet-phase-1", "novanet-phase-1.csv", "orbiter-ops", "orbiter-ops.csv",
+        "operator/old-op", "operator/old-op.csv", "other", "never-was", "operator/never-was")
     assert page_.status_code == 301 and page_.headers["Location"].endswith("/fleets/nova-net")
     assert csv.status_code == 301 and csv.headers["Location"].endswith("/fleets/nova-net.csv")
-    assert live.status_code == 200 and gone.status_code == 404
+    assert sys_.status_code == 301 and sys_.headers["Location"].endswith("/fleets/orbiter")
+    assert sys_csv.status_code == 404   # the current page has no CSV either: never a redirect to a 404
+    assert op.status_code == 301 and op.headers["Location"].endswith("/fleets/operator/new-op")
+    assert op_csv.status_code == 301 and op_csv.headers["Location"].endswith("/fleets/operator/new-op.csv")
+    assert live.status_code == 200 and gone.status_code == 404 and gone_op.status_code == 404
+
+
+def test_a_reused_name_belongs_to_the_fleet_that_has_it_now(app_module):
+    """Collision: Other's group was once called Nova Net, a name another group carries today. The current holder wins:
+    /fleets/nova-net stays Nova Net's page and is never redirected to Other."""
+    names = [*NAMES, fleet_name("constellation", "celestrak:other", "Nova Net", "Other", last="2026-12-20T01:00:00")]
+    store = renamed_store(names)
+    assert "nova-net" not in store.aliases
+    (live,) = responses(app_module, store, "nova-net")
+    assert live.status_code == 200 and "Nova Net" in live.get_data(as_text=True)
+
+
+def test_an_old_slug_two_fleets_once_had_goes_to_the_most_recent_holder():
+    names = [*NAMES,
+             fleet_name("constellation", "celestrak:nova", "Shared", "Nova Net", last="2026-12-01T01:00:00"),
+             fleet_name("constellation", "celestrak:other", "Shared", "Other", last="2026-12-10T01:00:00")]
+    assert renamed_store(names).aliases["shared"].slug == "other"
+    tied = [*NAMES,
+            fleet_name("constellation", "celestrak:other", "Shared", "Other", last="2026-12-10T01:00:00"),
+            fleet_name("constellation", "celestrak:nova", "Shared", "Nova Net", last="2026-12-10T01:00:00")]
+    assert renamed_store(tied).aliases["shared"].slug == "nova-net"   # a tie: the smaller code (deterministic)
+
+
+def test_redirects_are_one_hop_never_to_themselves_and_never_from_a_live_page():
+    names = [*NAMES,
+             fleet_name("constellation", "celestrak:nova", "NOVA NET", "Nova Net"),        # same slug as the current
+             fleet_name("constellation", "celestrak:gone", "Gone Net", None),              # latest run did not see it
+             fleet_name("constellation", "celestrak:quiet", "Quiet Old", "Quiet")]         # no live page (no work)
+    store = renamed_store(names, extra_records=[payload(9, status="Inactive", constellation="Quiet")])
+    live = {f.slug for f in store.fleets + store.operators}
+    assert set(store.aliases) == {"novanet-phase-1", "orbiter-ops", "operator/old-op"}
+    assert not set(store.aliases) & live                                  # a live page is never redirected
+    assert all(f.slug in live for f in store.aliases.values())            # every target is a live page: one hop
+
+
+def test_no_fleet_names_or_a_broken_dataset_means_no_redirects(app_module):
+    import gzip as gz
+    from app.core import fleet_redirects
+    assert renamed_store(None).aliases == {}
+    body = {"dataset": "fleet_names", "schema": 1, "count": 2, "records": NAMES[:1]}   # count does not match
+    assert fleet_redirects.load({"gzip": {"body": gz.compress(json.dumps(body).encode())}}) is None
+    good = {**body, "count": 1}
+    assert fleet_redirects.load({"gzip": {"body": gz.compress(json.dumps(good).encode())}}) == NAMES[:1]
+    assert fleet_redirects.load({"gzip": {"body": gz.compress(json.dumps({**good, "schema": 2}).encode())}}) is None
+    assert fleet_redirects.load(None) is None
+
+
+def test_the_redirect_over_http(client, monkeypatch):
+    """The live route: the app's own store with a fleet_names dataset whose GPS once had another title."""
+    import gzip as gz
+    from app.core import fleet_pages, state
+    data = state.get_app_data()["data"]
+    current = data["fleet_pages"]
+    gps = next(f for f in current.fleets if f.kind == "system" and f.name == "GPS")
+    names = [fleet_name("system", "celestrak:gps-ops", "NAVSTAR GPS", "GPS"),
+             fleet_name("system", "celestrak:gps-ops", "GPS", "GPS")]
+    doc = {"dataset": "fleet_names", "schema": 1, "count": 2, "records": names}
+    objects = read("objects.json.gz")
+    store = fleet_pages.build_store(objects["records"], read("history_yearly.json.gz"), None,
+                                    objects.get("generated_at"), None,
+                                    fleet_names_dataset={"gzip": {"body": gz.compress(json.dumps(doc).encode())}})
+    monkeypatch.setitem(data, "fleet_pages", store)
+    old = client.get("/fleets/navstar-gps")
+    assert old.status_code == 301 and old.headers["Location"].endswith(f"/fleets/{gps.slug}")
+    assert client.get(old.headers["Location"]).status_code == 200
+    assert client.get("/fleets/navstar-gps-2").status_code == 404
 
 
 # ---- the top bar is the Dash bar's twin (owner, 23 Dec 2026: "drop down no longer visible at top") ------------------------
@@ -916,3 +1008,75 @@ def test_launch_only_operators_have_pages_that_say_so(client):
         assert not re.search(r"D-\d{3}", p.visible)
         assert locs.count(f"{SITE}/fleets/operator/{slug}") == 1
     assert client.get("/fleets/operator/contel").status_code == 200
+
+
+def test_operator_renames_redirect_under_todays_operator_addresses(app_module):
+    """With fleet_yearly (#248): every operator by today's operator has a page, and launch-only operators too. A former
+    GCAT name of each redirects to the current page by the same address rule (D-120 as built, rename redirects): a
+    current operator, a launch-only one, and an uncertain-owner name (GCAT's "?", "-uncertain"). A hash-suffixed clash
+    address is a live page's, never an alias."""
+    rows = [("current_operator", "New Owner", 2026, 1, 0, 4, 4), ("launch_operator", "New Owner", 2026, 1, 0, 1, 1),
+            ("launch_operator", "Old Launcher", 2025, 3, 0, 3, 3),            # launch-only today
+            ("current_operator", "CAS?", 2026, 1, 0, 1, 1)]
+    names = [fleet_name("operator", "gcat:NEW", "Owner Ltd", "New Owner"),
+             fleet_name("operator", "gcat:NEW", "New Owner", "New Owner"),
+             fleet_name("operator", "gcat:OLDL", "Launcher Co", "Old Launcher"),
+             fleet_name("operator", "gcat:OLDL", "Old Launcher", "Old Launcher"),
+             fleet_name("operator", "gcat:CASQ", "CAS Old?", "CAS?"),
+             fleet_name("operator", "gcat:CASQ", "CAS?", "CAS?")]
+    from app.core.fleet_pages import FleetStore, yearly_index
+    store = FleetStore([payload(1, operator_group_name="Old Launcher")], None, None, "2026-12-23T15:00:00",
+                       "2026-12-23 15:00", yearly_index(yearly_doc(rows)), fleet_names=names)
+    assert store.current and store.get("operator/old-launcher").launch_only
+    assert {k: f.slug for k, f in store.aliases.items()} == {
+        "operator/owner-ltd": "operator/new-owner", "operator/launcher-co": "operator/old-launcher",
+        "operator/cas-old-uncertain": "operator/cas-uncertain"}
+    a, b, c, lst, gone = responses(app_module, store, "operator/owner-ltd", "operator/launcher-co",
+                                   "operator/cas-old-uncertain", "operator/owner-ltd/satellites.csv", "operator/cas-old")
+    assert a.status_code == 301 and a.headers["Location"].endswith("/fleets/operator/new-owner")
+    assert b.status_code == 301 and b.headers["Location"].endswith("/fleets/operator/old-launcher")
+    assert c.status_code == 301 and c.headers["Location"].endswith("/fleets/operator/cas-uncertain")
+    assert gone.status_code == 404   # the certain name's address was never this operator's
+    assert lst.status_code == 404   # no list rows here, so the current page has no list: never a redirect to a 404
+
+
+def test_former_names_still_resolve_with_satellites_keyed_on_todays_operator(app_module):
+    """Schema 6 (today's operator in the objects file): a satellite launched by Old Launcher and run today by New Owner
+    is New Owner's. A former name of New Owner still redirects to its page, whose members and globe go by today's
+    operator; Old Launcher (launch-only) keeps its page and its former name's redirect, with no globe button."""
+    rows = [("current_operator", "New Owner", 2026, 1, 0, 4, 4), ("launch_operator", "New Owner", 2026, 0, 0, 0, 0),
+            ("launch_operator", "Old Launcher", 2025, 3, 0, 3, 3)]
+    names = [fleet_name("operator", "gcat:NEW", "Owner Ltd", "New Owner"),
+             fleet_name("operator", "gcat:NEW", "New Owner", "New Owner"),
+             fleet_name("operator", "gcat:OLDL", "Launcher Co", "Old Launcher"),
+             fleet_name("operator", "gcat:OLDL", "Old Launcher", "Old Launcher")]
+    from app.core.fleet_pages import FleetStore, yearly_index
+    rec = payload(1, operator_group_name="Old Launcher", current_operator_group_name="New Owner")
+    store = FleetStore([rec], None, None, "2026-12-23T15:00:00", "2026-12-23 15:00", yearly_index(yearly_doc(rows)),
+                       fleet_names=names)
+    assert store.today
+    new, old = store.get("operator/new-owner"), store.get("operator/old-launcher")
+    assert list(new.members) == [1] and new.working_now == 1 and old.launch_only
+    assert {k: f.slug for k, f in store.aliases.items()} == {
+        "operator/owner-ltd": "operator/new-owner", "operator/launcher-co": "operator/old-launcher"}
+    a, b, page_new, page_old = responses(app_module, store, "operator/owner-ltd", "operator/launcher-co",
+                                         "operator/new-owner", "operator/old-launcher")
+    assert a.status_code == 301 and a.headers["Location"].endswith("/fleets/operator/new-owner")
+    assert b.status_code == 301 and b.headers["Location"].endswith("/fleets/operator/old-launcher")
+    assert "/sat_visualisation?operator=New%20Owner" in page_new.get_data(as_text=True)
+    assert 'id="fleet-open-globe"' not in page_old.get_data(as_text=True)
+
+
+def test_a_former_names_satellites_list_redirects_over_http(client, monkeypatch):
+    """The app's own store (with the list view's rows): an alias of GPS's page also sends its Satellites list on."""
+    from app.core import fleet_redirects, state
+    current = state.get_app_data()["data"]["fleet_pages"]
+    gps = next(f for f in current.fleets if f.kind == "system" and f.name == "GPS")
+    names = [fleet_name("system", "celestrak:gps-ops", "NAVSTAR GPS", "GPS"),
+             fleet_name("system", "celestrak:gps-ops", "GPS", "GPS")]
+    aliases = fleet_redirects.aliases(names, {(f.kind, f.name): f for f in current.fleets}, lambda k, n: slug_of(n))
+    monkeypatch.setattr(current, "aliases", aliases)
+    for ext in ("json", "csv"):
+        r = client.get(f"/fleets/navstar-gps/satellites.{ext}")
+        assert r.status_code == 301 and r.headers["Location"].endswith(f"/fleets/{gps.slug}/satellites.{ext}")
+        assert client.get(r.headers["Location"]).status_code == 200

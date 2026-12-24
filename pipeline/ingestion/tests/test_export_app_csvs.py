@@ -221,6 +221,38 @@ def add_grouping_mart(con, groupings: list[dict]) -> None:
                     [r[c] for c in cols])
 
 
+# The fleet names mart (D-120 decision 11, as built): every name each fleet has had, by the code its publisher keeps.
+# GPS was renamed once (a former name and the current one); SpaceX has had one name.
+FLEET_NAME_COLS = ("fleet_group_kind, fleet_group_code, fleet_group_name, current_fleet_group_name, flag_current_name, "
+                   "first_seen_at, first_seen_run_id, last_seen_at, last_seen_run_id")
+
+
+def fleet_name_row(kind="system", code="celestrak:gps-ops", name="GPS", current="GPS", first=datetime(2026, 12, 24, 1),
+                   last=datetime(2026, 12, 24, 7)):
+    return dict(fleet_group_kind=kind, fleet_group_code=code, fleet_group_name=name, current_fleet_group_name=current,
+                flag_current_name=int(name == current), first_seen_at=first,
+                first_seen_run_id="run_" + first.strftime("%Y-%m-%dT%H%M%SZ"), last_seen_at=last,
+                last_seen_run_id="run_" + last.strftime("%Y-%m-%dT%H%M%SZ"))
+
+
+FLEET_NAMES = [
+    fleet_name_row(name="NAVSTAR GPS", current="GPS", last=datetime(2026, 12, 24, 1)),
+    fleet_name_row(),
+    fleet_name_row("operator", "gcat:SPX", "SpaceX", "SpaceX"),
+]
+
+
+def add_fleet_name_mart(con, rows: list[dict]) -> None:
+    con.execute("""create table marts.dim__fleet_group_name (fleet_group_kind varchar, fleet_group_code varchar,
+        fleet_group_name varchar, current_fleet_group_name varchar, flag_current_name integer, first_seen_at timestamp,
+        first_seen_run_id varchar, last_seen_at timestamp, last_seen_run_id varchar, inserted_date_time timestamp,
+        inserted_by varchar)""")
+    cols = [c.strip() for c in FLEET_NAME_COLS.split(",")]
+    for r in rows:
+        con.execute(f"insert into marts.dim__fleet_group_name ({FLEET_NAME_COLS}) values ({', '.join('?' * len(cols))})",
+                    [r[c] for c in cols])
+
+
 # The lifecycle mart (D-086), every column, as fct__satellite_lifecycle builds it: one row per standard-catalogue
 # object. history_summary and history_yearly read a few columns, satellite_lifecycle all of them.
 LIFECYCLE_TYPES = {
@@ -358,7 +390,7 @@ def add_upcoming_mart(con, rows: list[dict]) -> None:
 def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None,
              predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
              lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES,
-             upcoming: list[dict] | None = (upcoming_row(),)) -> Path:
+             upcoming: list[dict] | None = (upcoming_row(),), fleet_names: list[dict] | None = FLEET_NAMES) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
     there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
@@ -366,7 +398,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
     lifecycle fact (one object by default; history_summary also needs dim__reentry_status, a re-entry mart); None
     leaves the mart out. launches: rows of the launch event fact, with the two sites above (one launch by default;
     history_yearly reads them); None leaves both launch marts out. upcoming: rows of the upcoming-launches mart (one
-    by default, D-118); None leaves it out."""
+    by default, D-118); None leaves it out. fleet_names: rows of the fleet names mart (three by default); None leaves it
+    out."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -402,6 +435,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         add_launch_marts(con, list(launches))
     if upcoming is not None:
         add_upcoming_mart(con, list(upcoming))
+    if fleet_names is not None:
+        add_fleet_name_mart(con, list(fleet_names))
     con.close()
     return path
 
@@ -419,13 +454,13 @@ def run_export(tmp_path, monkeypatch):
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
-           lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),)):
+           lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),), fleet_names=FLEET_NAMES):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them.
         close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
         close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
-                      groupings, lifecycle, launches, upcoming)
+                      groupings, lifecycle, launches, upcoming, fleet_names)
         monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
         if close_passes is not None:
             close_passes(db)
@@ -486,7 +521,8 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           "satellite_lifecycle.csv.zip": 1,
                                                           # the ISS under its current operator, 1998
                                                           "fleet_yearly.json.br": 1, "fleet_yearly.json.gz": 1,
-                                                          "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1}
+                                                          "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1,
+                                                          "fleet_names.json.br": 3, "fleet_names.json.gz": 3}
 
 
 def test_scope(run_export):
@@ -568,7 +604,7 @@ def test_analyses_follow_the_export_rules():
                                                     "object_detail", "reentries_recent", "reentry_summary",
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
                                                     "history_summary", "history_yearly", "satellite_lifecycle",
-                                                    "fleet_yearly", "launches_upcoming"}
+                                                    "fleet_yearly", "launches_upcoming", "fleet_names"}
 
 
 def read_dataset(files, name="objects"):
@@ -752,7 +788,7 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
                                   "reentry_launch_cohorts", "reentry_predictions", "groupings", "history_summary",
-                                  "history_yearly", "satellite_lifecycle", "fleet_yearly"])
+                                  "history_yearly", "satellite_lifecycle", "fleet_yearly", "fleet_names"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
     same names (the marts' own)."""
@@ -939,7 +975,8 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "history_yearly.json.br", "history_yearly.json.gz",   # reads no re-entry mart
                           "satellite_lifecycle.json.br", "satellite_lifecycle.json.gz", "satellite_lifecycle.csv.zip",
                           "fleet_yearly.json.br", "fleet_yearly.json.gz",
-                          "launches_upcoming.json.br", "launches_upcoming.json.gz"}   # nor these (D-118)
+                          "launches_upcoming.json.br", "launches_upcoming.json.gz",   # nor these (D-118)
+                          "fleet_names.json.br", "fleet_names.json.gz"}               # nor these (D-120)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
         (name, "marts not built yet") for name in ["history_summary", *sorted(REENTRY_DATASETS)]]
@@ -965,7 +1002,7 @@ def test_a_core_dataset_is_never_optional():
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
         *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly",
-        "satellite_lifecycle", "fleet_yearly", "launches_upcoming"}
+        "satellite_lifecycle", "fleet_yearly", "launches_upcoming", "fleet_names"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -1860,3 +1897,58 @@ def test_fleet_yearly_envelope_and_floor(run_export):
 def test_the_fleet_yearly_floor_is_set():
     """About 33,000 records on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break."""
     assert export_app_csvs.DATASETS["fleet_yearly"]["min_records"] == 1_000
+
+
+# ---- fleet_names: every name each fleet has had, for the rename redirects (D-120 decision 11, as built) --------------
+
+def test_fleet_names_carry_every_name_with_the_current_one_and_their_credit(run_export):
+    files = run_export(*ISS)
+    doc = read_dataset(files, "fleet_names")
+    assert (doc["dataset"], doc["schema"], doc["count"]) == ("fleet_names", 1, 3)
+    assert doc["key"] == ["fleet_group_kind", "fleet_group_code", "fleet_group_name"] and doc["caution"] is None
+    assert doc["attribution"] == ["Constellation groups: CelesTrak (Dr T.S. Kelso)",
+                                  "Operator groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0"]
+    assert doc["records"] == [   # sorted by the key; the run ids stay in the warehouse
+        {"fleet_group_kind": "operator", "fleet_group_code": "gcat:SPX", "fleet_group_name": "SpaceX",
+         "current_fleet_group_name": "SpaceX", "flag_current_name": 1, "first_seen_at": "2026-12-24T01:00:00",
+         "last_seen_at": "2026-12-24T07:00:00"},
+        {"fleet_group_kind": "system", "fleet_group_code": "celestrak:gps-ops", "fleet_group_name": "GPS",
+         "current_fleet_group_name": "GPS", "flag_current_name": 1, "first_seen_at": "2026-12-24T01:00:00",
+         "last_seen_at": "2026-12-24T07:00:00"},
+        {"fleet_group_kind": "system", "fleet_group_code": "celestrak:gps-ops", "fleet_group_name": "NAVSTAR GPS",
+         "current_fleet_group_name": "GPS", "flag_current_name": 0, "first_seen_at": "2026-12-24T01:00:00",
+         "last_seen_at": "2026-12-24T01:00:00"}]
+    assert doc["run_id"] == ENRICH_RUN   # the enrichment unit builds the mart
+
+
+def test_a_fleet_the_latest_run_did_not_see_is_published_with_no_current_name(run_export):
+    gone = fleet_name_row("constellation", "celestrak:old-group", "Old Group", None, last=datetime(2026, 12, 24, 1))
+    doc = read_dataset(run_export(*ISS, fleet_names=[*FLEET_NAMES, gone]), "fleet_names")
+    (rec,) = [r for r in doc["records"] if r["fleet_group_code"] == "celestrak:old-group"]
+    assert rec["current_fleet_group_name"] is None and rec["flag_current_name"] == 0
+
+
+def test_without_the_fleet_names_mart_only_that_dataset_is_left_out(run_export):
+    files = run_export(*ISS, fleet_names=None)
+    assert "fleet_names.json.gz" not in files and {"objects.json.gz", "groupings.json.gz", "fleet_yearly.json.gz"} <= set(files)
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped if s["dataset"] == "fleet_names"] == [
+        ("fleet_names", "marts not built yet")]
+    assert {s["dataset"] for s in skipped} - {"fleet_names"} == {*REENTRY_DATASETS, "history_summary"}   # as without it
+
+
+def test_a_fleet_code_without_its_publisher_prefix_leaves_fleet_names_out(run_export):
+    """The contract names who sets each code (celestrak:, gcat:, seed:); a bare code fails it, and only this dataset
+    is left out."""
+    files = run_export(*ISS, fleet_names=[*FLEET_NAMES, fleet_name_row("operator", "SPX2", "SpaceX 2", "SpaceX 2")])
+    assert "fleet_names.json.gz" not in files and "objects.json.gz" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped if s["dataset"] == "fleet_names"] == [
+        ("fleet_names", "failed its checks")]
+    assert {s["dataset"] for s in skipped} - {"fleet_names"} == {*REENTRY_DATASETS, "history_summary"}
+
+
+def test_the_fleet_names_floor_is_set():
+    """About 3,200 records (3,136 operator groups and 31 groupings on the 7 Dec 2026 warehouse): fewer than 10 is a
+    break, and leaves the dataset out."""
+    assert export_app_csvs.DATASETS["fleet_names"]["min_records"] == 10

@@ -34,6 +34,7 @@ to the same envelope.
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
 | `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded (also as `satellite_lifecycle.csv.zip`); the app serves it and never parses it | **Published** (D-086 decision 4); the Data page that offers it follows |
 | `fleet_yearly` | Feature | Yearly payload counts per CelesTrak constellation, satellite system and operator group (by current owner and by owner at launch): launched, came down, in orbit and working at year end (GCAT, D-086) | Whole file, with the Fleets pages | **Published** (the owner, 23 Dec 2026); the Fleets pages that read it follow |
+| `fleet_names` | Feature | Every name each constellation, satellite system and operator group has had, by the code its publisher keeps (CelesTrak's group code, GCAT's operator group code), with the current name; for the Fleets pages' rename redirects (D-120 as built) | Whole file, at start-up (server only) | **Published** (owner, 24 Dec 2026: "start the automatic rename redirects") |
 | `launch_sites`, `organisations` | Feature | Reference lists | Whole file | With plan 5.2 |
 | `events` | Feature | Launched this week, newly catalogued, re-entered | Whole file | With event pages |
 
@@ -465,6 +466,29 @@ owner when the payload came down; the basis the Fleets pages count operators by)
 31 December `in_orbit_end_of_year` (in Earth orbit; lost payloads count in no past year) and `working_end_of_year`
 (GCAT says still operating). A year with all four counts 0 has no record. The export tests check every count against
 the Full history records counted again with plain Python.
+
+## `fleet_names` (published, D-120 decision 11 as built): the Fleets pages' rename redirects
+
+Every name each fleet has had since the history started (the first run after this dataset), so an address made from a
+former name keeps working. From the mart `dim__fleet_group_name`, kept from run to run by the incremental model
+`int__xsrc__fleet_group_name_history` and never deleted; key `["fleet_group_kind", "fleet_group_code",
+"fleet_group_name"]`, schema 1, optional. Query: `analyses/app_export/app__fleet_names.sql`; contract:
+`app/contracts/fleet_names.schema.json`; reader: `app/core/fleet_redirects.py` (`load` returns `None` when absent or
+inconsistent, and nothing is redirected). Attribution: CelesTrak's credit and GCAT's citation; `caution` is `null`.
+About 3,200 records (3,136 operator groups and 31 groupings on the 7 Dec 2026 warehouse).
+
+| Field | Meaning |
+|---|---|
+| `fleet_group_kind` | `constellation`, `system` (pages at `/fleets/<slug>`) or `operator` (`/fleets/operator/<slug>`) |
+| `fleet_group_code` | The code kept when only the name changes: `celestrak:<GROUP>` (`celestrak:sbas:<token>` for an SBAS system), `gcat:<UCode>`, `seed:<name>` |
+| `fleet_group_name` | A name the fleet has had, as the app shows it and makes its slug from |
+| `current_fleet_group_name` | The fleet's name in the latest run; `null` when the latest run did not see the fleet |
+| `flag_current_name` | 1 for the current name, 0 for a former one |
+| `first_seen_at`, `last_seen_at` | When the name was first and last seen, UTC (`YYYY-MM-DDTHH:MM:SS`) |
+
+The app answers a former name's slug with a 301 to the current page. A live page's slug is never redirected (the fleet
+that has the name now wins), a fleet with no live page has no target, and an old slug two fleets once had goes to the
+most recent holder (`last_seen_at`, then the smaller code), so every redirect is one hop.
 
 ## The reference datasets: `zones`, `places`, `wmm` (published, plan 7.1, D-082 amended 8 Dec 2026)
 

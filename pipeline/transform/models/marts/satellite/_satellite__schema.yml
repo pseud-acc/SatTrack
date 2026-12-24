@@ -730,6 +730,86 @@ models:
         data_type: varchar
         description: '{{ doc("col__inserted_by") }}'
 
+  - name: dim__fleet_group_name
+    description: "One row per name each fleet has had (D-120 decision 11, as built: rename redirects): every constellation, satellite system and operator group, by the key its publisher keeps when only the name changes (CelesTrak's group code, GCAT's operator group code), with the fleet's current name and when each name was first and last seen. Kept from run to run and never deleted (int__xsrc__fleet_group_name_history). Published to the app as the fleet_names dataset, whose former names the app answers with a 301 to the current address."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__dim__fleet_group_name__pk_unique
+          arguments:
+            check: pk_unique
+            columns:
+              - fleet_group_kind
+              - fleet_group_code
+              - fleet_group_name
+      - model_health:
+          name: mh__dim__fleet_group_name__pk_not_null
+          arguments:
+            check: pk_not_null
+            columns:
+              - fleet_group_kind
+              - fleet_group_code
+              - fleet_group_name
+    columns:
+      - name: fleet_group_kind
+        data_type: varchar
+        description: '{{ doc("col__fleet_group_kind") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__fleet_group_name__fleet_group_kind
+              arguments:
+                values:
+                  - constellation
+                  - system
+                  - operator
+      - name: fleet_group_code
+        data_type: varchar
+        description: '{{ doc("col__fleet_group_code") }}'
+        constraints:
+          - type: not_null
+      - name: fleet_group_name
+        data_type: varchar
+        description: '{{ doc("col__fleet_group_name") }}'
+        constraints:
+          - type: not_null
+      - name: current_fleet_group_name
+        data_type: varchar
+        description: '{{ doc("col__current_fleet_group_name") }}'
+      - name: flag_current_name
+        data_type: integer
+        description: '{{ doc("col__flag_current_name") }}'
+        constraints:
+          - type: not_null
+      - name: first_seen_at
+        data_type: timestamp
+        description: '{{ doc("col__fleet_group_name_first_seen_at") }}'
+        constraints:
+          - type: not_null
+      - name: first_seen_run_id
+        data_type: varchar
+        description: '{{ doc("col__fleet_group_name_first_seen_run_id") }}'
+        constraints:
+          - type: not_null
+      - name: last_seen_at
+        data_type: timestamp
+        description: '{{ doc("col__fleet_group_name_last_seen_at") }}'
+        constraints:
+          - type: not_null
+      - name: last_seen_run_id
+        data_type: varchar
+        description: '{{ doc("col__fleet_group_name_last_seen_run_id") }}'
+        constraints:
+          - type: not_null
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'
+
   - name: dim__satellite_grouping
     description: "One row per constellation and per satellite system SatTrack shows (roadmap 3.14b), for the filter rows' definition and source popovers and the Explore pages: kind, name, origin (CelesTrak or the ad-hoc seed, D-047), the publisher's definition with its source and quote where one exists (manual rows only; CelesTrak publishes a group's title only, so its rows leave the definition fields null), who names or lists the grouping (always given), and how many objects in the GP feed it names and how many are working. Published to the app as the groupings dataset."
     config:
