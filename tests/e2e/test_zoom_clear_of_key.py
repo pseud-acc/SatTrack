@@ -124,6 +124,9 @@ def test_on_a_laptop_the_map_tools_sit_in_the_corner_clear_of_the_key(page, view
             assert_tools_clear(page)
             if i == 0:
                 zoom_in_works(page)
+            if page.locator("#sattrack-more").get_attribute("aria-expanded") == "true":
+                page.keyboard.press("Escape")   # Esc closes the open More first (D-121), then leaves full screen
+                expect(page.locator("#sattrack-more")).to_have_attribute("aria-expanded", "false")
             page.keyboard.press("Escape")
             wait_until(page, "() => window.sattrackViewer.fullWindow === false")
             if i == 0:

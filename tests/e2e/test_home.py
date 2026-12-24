@@ -108,7 +108,7 @@ def test_the_hero_search_opens_the_tracker_on_the_chosen_satellite(page, base_ur
     expect(box).to_be_visible(timeout=TIMEOUT)
     name = sorted(n for n in active_payloads()["object_name"].dropna() if n.isascii() and len(n) > 4)[0]
     box.fill(name)
-    row = page.locator("#home-search-list .st-search-row").first
+    row = page.locator("#home-search-list .st-search-row[data-id]").first   # a satellite (fleets and pages list too, D-121)
     expect(row).to_be_visible(timeout=TIMEOUT)
     sat = row.get_attribute("data-id")
     row.click()
