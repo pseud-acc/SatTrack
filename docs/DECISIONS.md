@@ -2889,3 +2889,37 @@ for monthly history (owner: yearly now).
 
 **Evidence.** 22 Dec 2026 live data: 31 fleets (19 with history), 29 operator groups; store 0.40 MB per worker with
 every page cached, build 144 ms, 0.4 ms per page (tracemalloc).
+
+## D-122 Dated data copies and the open JSON API under /data/v1
+**Status:** Proposed, 2026-12-24 (record only; the owner's data workbench answers of 23 Dec 2026 are its decisions so
+far: Data pages as the entry point, open JSON with no key, CSVs as click downloads, `latest` + per-run copies 7 days +
+one a day kept indefinitely + the first of each month for good, a "cite as" line with its own dated address in every
+file, the mocked address patterns, Full history daily only, CelesTrak names in the API only once its usage policy is
+read, S3 + CDN if load demands). Seven questions open (record, "Open questions"). Revisit: Heroku bandwidth over
+500 GB a month or the download cap refusing over 1 % of requests (move to CloudFront); CelesTrak's policy read.
+**Component:** `infra/state/sattrack_state.py`, `pipeline/scripts/export_app_csvs.py`, `app/core/data_files.py` and a
+new `/data/v1` route module, `app/contracts/`, `infra/aws/sattrack-core.yaml` (one lifecycle rule).
+Record: [D-122](decisions/D-122-dated-data-copies-and-api.md).
+
+**Context.** The owner wants citable, downloadable data. The pointer and S3 versions (D-069) keep superseded files only
+30 days (`RollbackDays`, shared with the warehouse) and give them no address, so dated copies must be real objects.
+
+**Decision (proposed).** Copies as S3 objects under `app/copies/v1/runs/` (expire after 7 days by a lifecycle rule) and
+`app/copies/v1/kept/` (the day's first run; never expire), both encodings, written create-only by the publish step
+before the pointer; a copy failure holds back only the copies (D-111's pattern). An index dataset in the pointer maps
+`/data/v1/{dataset}/latest|runs|daily|monthly` addresses to keys. The app serves `latest` from memory (same bytes as
+`/data/<name>.json`, which stays) and streams dated copies from S3 with `If-Match` on the recorded ETag, immutable
+caching, a per-worker download cap and `robots.txt`. Each envelope gains `citation` and `citation_url` (its run address;
+a run past 7 days answers 410 naming the day copy). CloudFront is the agreed path if load triggers fire.
+
+**Why.** No IAM change (the pipeline writes and the app reads `app/*`), the bucket stays private, addresses stay on
+`www.sattrackapp.com` so a later CDN is a redirect, and the copies are the export's own bytes (no extra compression).
+
+**Rejected.** S3 versions as copies (expire, no address); dyno disk or memory; a public bucket; committing data; a
+Lambda or second workflow as writer (a second actor); presigned links (D-012); Object Lock (irreversible settings).
+
+**Evidence.** 24 Dec 2026, live run of 22 Dec: one run's copies 7.6 MB (Brotli + gzip), one day copy 13.5 MB (with Full
+history), 4.9 GB a year kept, about $0.12 a month after a year and $0.60 after five at S3 Standard; publish adds 16 to
+18 PUTs a run (est. 1 to 3 s, not measured on the runner). Heroku soft limit 2 TB a month; uncompressed bodies are the
+risk (33 MB `objects`, 139 MB Full history). CelesTrak's usage policy (`celestrak.org/usage-policy.php`) could not be
+read: the site timed out from this machine on 24 Dec 2026.
