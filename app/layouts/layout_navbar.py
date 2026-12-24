@@ -33,7 +33,7 @@ from datetime import datetime
 from html import escape as html_escape
 import json
 
-from dash import html
+from dash import dcc, html
 import dash_bootstrap_components as dbc
 
 from app.core.state import get_app_data
@@ -88,6 +88,13 @@ SECTIONS = (
 )
 SERVER_PAGES = ("/fleets",)   # labels whose page the server writes in full (a full page load from a Dash page)
 
+# The one menu in the bar (owner, 24 Dec 2026: "It should go back to tools > passes (as other tools may pop up)").
+# Its rule, so it is no vague container (docs/ROADMAP.md, Tools): a tool takes the visitor's input (a place, a
+# satellite, a date) and works out an answer. Passes now; later height history (7.3), compare and the embed builder
+# (7.17). (id, label, href); it sits before Data.
+TOOLS = (("nav-tools-passes", "Passes over me", "/passes"),)
+TOOLS_MENU = {"id": "nav-tools", "label": "Tools", "section": "tools", "menu": "nav-tools-menu"}
+
 # The footer's links on every page (site info, moved out of the bar): (id, label, href, opens in a new tab)
 FOOTER_LINKS = (
     ("foot-sources", "Sources", "/sources", False),
@@ -100,8 +107,11 @@ FOOTER_LINKS = (
 
 
 def bar_model():
-    """The bar's labels in order: [{"id", "label", "href", "section"}]."""
-    return [{"id": i, "label": label, "href": href, "section": section} for i, label, href, section in SECTIONS]
+    """The bar's labels in order: [{"id", "label", "href", "section"}], and the Tools menu before Data as
+    {"id", "label", "section", "menu", "items": [{"id", "label", "href"}]}."""
+    out = [{"id": i, "label": label, "href": href, "section": section} for i, label, href, section in SECTIONS]
+    tools = dict(TOOLS_MENU, items=[{"id": i, "label": label, "href": href} for i, label, href in TOOLS])
+    return out[:-1] + [tools] + out[-1:]
 
 
 # ---- what the search box finds besides satellites ----------------------------------------------------------------------
@@ -121,10 +131,29 @@ def _fleet_entries():
         for group in data.get("fleets") or []:
             for f in group["fleets"]:
                 out.append({"name": f["name"], "href": f["href"], "meta": f"{f['working']:,} working"})
-    stations = data.get("fleet_stations")
-    if stations and stations.get("working"):
-        out.append({"name": "Space stations", "href": stations["href"],
-                    "meta": f"On the globe · {stations['working']:,} working"})
+    # Space stations first, always (owner, 24 Dec 2026: "far too hidden"): the ISS and Tiangong are always up
+    stations = data.get("fleet_stations") or {"href": "/sat_visualisation?stations=1"}
+    working = stations.get("working")
+    out.insert(0, {"name": "Space stations", "href": stations["href"], "words": "iss tiangong station stations crewed",
+                   "meta": "On the globe" + (f" · {working:,} working" if working else "")})
+    return out
+
+
+# The box's first suggestions before anything is typed (home pick B: the hero's "Jump to" links move here)
+SUGGEST_SATS = ((25544, "ISS"), (20580, "Hubble"), (48274, "Tiangong"))
+
+
+def _suggestions():
+    data = get_app_data()["data"]
+    df = data.get("objects_df")
+    held = set(df["satcat_id"].tolist()) if df is not None else set()
+    out = [{"name": name, "id": str(sid), "meta": "On the globe"} for sid, name in SUGGEST_SATS if sid in held]
+    store = data.get("fleet_pages")
+    star = next((f for f in (store.fleets if store is not None else []) if f.slug == "starlink"), None)
+    if star is not None:
+        out.append({"name": "Starlink", "href": "/fleets/starlink", "meta": f"Constellation · {star.working_now:,} working"})
+    out.append({"name": "Space stations", "href": (data.get("fleet_stations") or {}).get("href", "/sat_visualisation?stations=1"),
+                "meta": "On the globe"})
     return out
 
 
@@ -140,7 +169,7 @@ def _page_entries():
     pages += [(title, href, "re-entries reentries events") for _, title, href in events[1:]]
     pages += [(title, href, "events conjunctions") for _, title, href in close_pass_links() + orbit_change_links()]
     pages += [(title, href, "launches rockets coming up schedule") for _, title, href in launch_links()]
-    pages.append(("Passes over you", "/passes", "passes over me when can i see the iss tonight sky"))
+    pages.append(("Passes over me", "/passes", "tools passes over you when can i see the iss tonight sky"))
     pages += [("History" if key == "summary" else f"{title} in History", href, "explore history summary catalogue")
               for key, title, href, _ in explore_links() if key != "reentries"]
     pages += [("Data: sources and credits", "/sources", "data sources credits citation"),
@@ -155,10 +184,10 @@ def search_extras():
     """{"fleets": [...], "pages": [...]} as the search box's data-extra attribute (JSON). Small (about 100 entries),
     so it travels with the page and the box finds fleets and pages before the satellite list has loaded."""
     try:
-        return json.dumps({"fleets": _fleet_entries(), "pages": _page_entries()}, separators=(",", ":"),
-                          ensure_ascii=False)
+        return json.dumps({"fleets": _fleet_entries(), "pages": _page_entries(), "suggest": _suggestions()},
+                          separators=(",", ":"), ensure_ascii=False)
     except Exception:   # the bar must render even if the data didn't load
-        return json.dumps({"fleets": [], "pages": []})
+        return json.dumps({"fleets": [], "pages": [], "suggest": []})
 
 
 SEARCH_PLACEHOLDER = "Search satellites, fleets and pages"
@@ -196,12 +225,28 @@ def bar_html(current=None):
     esc = html_escape
     out = []
     for s in bar_model():
+        if "menu" in s:
+            out.append(menu_html(s, current))
+            continue
         on = s["id"] == current
         out.append(f'<div class="nav-item"><a href="{esc(s["href"])}" class="nav-link st-nav-{esc(s["section"])}'
                    f'{" active" if on else ""}" id="{esc(s["id"])}"{" aria-current=page" if on else ""}>'
                    f'<span class="st-nav-ic" aria-hidden="true"></span><span class="st-nav-label">{esc(s["label"])}'
                    '</span></a></div>')
     return "".join(out)
+
+
+def menu_html(s, current=None):
+    """The Tools menu for a server page: a button that opens a short list (assets/13_topsearch.js opens and closes it)."""
+    esc = html_escape
+    on = current == s["id"]
+    items = "".join(f'<a href="{esc(i["href"])}" class="st-nav-pop-item" id="{esc(i["id"])}">{esc(i["label"])}</a>'
+                    for i in s["items"])
+    return (f'<div class="nav-item st-nav-menu"><button type="button" class="nav-link st-nav-{esc(s["section"])}'
+            f'{" active" if on else ""}" id="{esc(s["id"])}" aria-expanded="false" aria-controls="{esc(s["menu"])}" '
+            f'data-st-menu="{esc(s["menu"])}"><span class="st-nav-ic" aria-hidden="true"></span>'
+            f'<span class="st-nav-label">{esc(s["label"])}</span><span class="st-nav-caret" aria-hidden="true"></span>'
+            f'</button><div class="st-nav-pop" id="{esc(s["menu"])}" hidden>{items}</div></div>')
 
 
 def freshness_html():
@@ -232,7 +277,21 @@ def topbar_html(current=None):
 
 
 # ---- the Dash bar ------------------------------------------------------------------------------------------------------
+def _dash_menu(s):
+    return html.Div([
+        html.Button([html.Span(className="st-nav-ic", **{"aria-hidden": "true"}),
+                     html.Span(s["label"], className="st-nav-label"),
+                     html.Span(className="st-nav-caret", **{"aria-hidden": "true"})],
+                    type="button", id=s["id"], className=f"nav-link st-nav-{s['section']}", n_clicks=0,
+                    **{"aria-expanded": "false", "aria-controls": s["menu"], "data-st-menu": s["menu"]}),
+        html.Div([dcc.Link(i["label"], href=i["href"], id=i["id"], className="st-nav-pop-item") for i in s["items"]],
+                 id=s["menu"], className="st-nav-pop", hidden=True),
+    ], className="nav-item st-nav-menu")
+
+
 def _dash_link(s):
+    if "menu" in s:
+        return _dash_menu(s)
     extra = {"external_link": True} if s["href"] in SERVER_PAGES else {}
     return dbc.NavItem(dbc.NavLink([html.Span(className="st-nav-ic", **{"aria-hidden": "true"}),
                                     html.Span(s["label"], className="st-nav-label")],

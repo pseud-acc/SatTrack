@@ -71,3 +71,19 @@
   border: 1px solid var(--control); border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px var(--st-shadow);
   font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .x-frame .fl-pop[hidden] { display: none; }
+
+/* Space stations, pinned above the fleets on /fleets (owner, 24 Dec 2026: far too hidden) */
+.fl-pin { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: var(--st-4); align-items: center; margin: var(--st-4) 0;
+  padding: var(--st-3) var(--st-4); border: 1px solid var(--st-line); border-radius: 12px; background: var(--st-panel); color: var(--st-fg);
+  text-decoration: none; min-height: 72px; }
+.fl-pin:hover, .fl-pin:focus-visible { background: var(--st-hover); color: var(--st-fg); }
+.fl-pin-ic { width: 44px; height: 44px; border-radius: 10px; background: var(--st-raised, #1f2937) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237ab0ff' stroke-width='1.6'%3E%3Crect x='9' y='9' width='6' height='6' rx='1'/%3E%3Cpath d='M3 10h5v4H3zM16 10h5v4h-5zM12 4v5M12 15v5'/%3E%3C/svg%3E") center / 26px no-repeat; }
+.fl-pin-txt { display: flex; flex-direction: column; min-width: 0; }
+.fl-pin-txt b { font-size: var(--st-fs-md); }
+.fl-pin-txt span { color: var(--st-muted); font-size: var(--st-fs-sm); }
+.fl-pin-n { color: var(--st-muted); font-size: var(--st-fs-sm); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fl-pin-go { color: var(--st-accent-hi, #7ab0ff); font-weight: 600; white-space: nowrap; }
+@media (max-width: 599.98px) {
+  .fl-pin { grid-template-columns: 44px minmax(0, 1fr); row-gap: 2px; }
+  .fl-pin-n, .fl-pin-go { grid-column: 2; }
+}

@@ -298,3 +298,43 @@ def story(data, at):
 # 2026: "show only LEO and GEO/GSO -> MEO makes it look messy"), all drawn alike (static/viewer/home_globe.js): the
 # data's own orbit classes (D-067: by period, GCAT's edges and codes), as the tracker's orbit filter applies them.
 HOME_ORBITS = ["LEO", "GSO", "GEO"]
+
+
+# ---- home pick B (minimalist mocks, round 1, 23 Dec 2026; D-121): one row of four linked figures ---------------------
+def figures_row(data, at):
+    """The home page's row of four figures, each a link to its page, in the order Now, Next (coming down), Next (close
+    passes), History; each only while the data gives it and its page is drawn: [{"key", "tense", "figure", "label",
+    "line", "href", "sources"}]. Counted as the old story cards counted them (now_card, next_card, history_card)."""
+    out = []
+    f = data.get("home_figures") or {}
+    if f.get("tracked"):
+        out.append({"key": "now", "tense": "Now", "figure": _n(f["tracked"]), "label": "objects in orbit now",
+                    "line": f"{_n(f['debris'])} of them debris" if f.get("debris") else None,
+                    "href": "/sat_visualisation", "sources": ["Space-Track"]})
+    drawn = data.get("explore_html", {})
+    forecasts = data.get("forecasts")
+    if forecasts is not None and "reentries" in drawn:
+        soon = forecasts.soon(at)
+        nxt = next((o for o in soon if o["last"]["due"] >= at), None)
+        out.append({"key": "down", "tense": "Next", "figure": _n(len(soon)), "label": "coming down soon",
+                    "line": f"Next: {nxt['name']}, about {_when(nxt['last']['due'], at)}" if nxt else None,
+                    "name": nxt["name"] if nxt else None,
+                    "href": "/events/reentries/soon", "sources": ["Space-Track"]})
+    cp = data.get("close_pass_summary")
+    if cp and "close-passes" in drawn:
+        ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
+        km, end = cp.get("threshold_km"), cp.get("window_end")
+        misses = [m for m in ahead if m is not None]
+        left = ceil((end - at).total_seconds() / 3600) if end is not None and end > at else None
+        bits = ([f"closest {_dist(min(misses))}"] if misses else []) + ([f"next {left} h"] if left else [])
+        out.append({"key": "close", "tense": "Next", "figure": _n(len(ahead)),
+                    "label": f"close passes within {_km(km)}" if km else "close passes",
+                    "line": ", ".join(bits) or None, "href": "/events/close-passes", "sources": ["Space-Track"]})
+    h = data.get("lifecycle_figures")
+    if h and h.get("catalogued"):
+        words = one_in(h["came_down"] / h["catalogued"]) if h.get("came_down") else None
+        out.append({"key": "history", "tense": "History", "figure": _n(h["catalogued"]),
+                    "label": f"catalogued since {h['first_year']}" if h.get("first_year") else "catalogued",
+                    "line": f"{words[0].upper()}{words[1:]} have come back down" if words else None,
+                    "href": "/explore", "sources": ["GCAT"]})
+    return out

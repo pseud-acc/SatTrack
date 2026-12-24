@@ -611,16 +611,24 @@ class FleetStore:
                    '<a id="fleet-src-all" href="/sources">All sources</a>.</p>')
         return ('<div class="x-frame"><main class="x-page x-sat fl-page fl-index" id="page-fleets">'
                 '<h1 class="x-ptitle">Fleets</h1>'
-                f'<p class="x-finding" id="fleet-finding">{finding}</p>{tabs}{panes}{foot}{self._more()}{credits}</main></div>')
+                f'<p class="x-finding" id="fleet-finding">{finding}</p>{self._stations()}{tabs}{panes}{foot}{self._more()}'
+                f'{credits}</main></div>')
+
+    def _stations(self):
+        """Space stations, pinned above the fleets (owner, 24 Dec 2026: "Space stations is far too hidden"): always
+        shown, since the ISS and Tiangong are always up; it opens the tracker's Space stations only filter (D-103's
+        quick link, CelesTrak's station list, flag_space_station: D-043)."""
+        stations = (get_app_data()["data"].get("fleet_stations") or {})
+        href = stations.get("href") or "/sat_visualisation?stations=1"
+        count = (f'<span class="fl-pin-n">{n(stations["working"])} working</span>' if stations.get("working") else "")
+        return (f'<a class="fl-pin" id="fleet-stations" href="{esc(href)}"><span class="fl-pin-ic" aria-hidden="true"></span>'
+                '<span class="fl-pin-txt"><b>Space stations</b><span>The ISS, Tiangong and the crews on board, live on '
+                f'the globe</span></span>{count}<span class="fl-pin-go">On the globe ›</span></a>')
 
     def _more(self):
         """The links the top bar's Fleets menu had besides the fleets (D-121: the menu is gone): Space stations on the
         globe, and the constellations and systems compared in History."""
-        stations = (get_app_data()["data"].get("fleet_stations") or {})
-        links = []
-        if stations.get("working"):
-            links.append(f'<a id="fleet-more-stations" href="{esc(stations["href"])}">Space stations on the globe</a> '
-                         f'({n(stations["working"])} working)')
+        links = []   # Space stations: pinned at the top (_stations)
         links.append('<a id="fleet-more-constellations" href="/explore/constellations">All constellations</a> and '
                      '<a id="fleet-more-systems" href="/explore/systems">all satellite systems</a> compared in History')
         return f'<p class="x-cap" id="fleet-more">Also: {"; ".join(links)}.</p>'

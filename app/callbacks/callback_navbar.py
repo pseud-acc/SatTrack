@@ -81,7 +81,7 @@ def page_for(pathname):
 
 def section_for(pathname):
     """Which of the top bar's labels a path belongs to (D-121): "tracker"; "events" for the Events page, every Events
-    page under /events/ (D-115) and Passes (Passes joins Events); "history" for the Explore summary and its views;
+    page under /events/ (D-115); "tools" for Passes (Tools > Passes over me); "history" for the Explore summary and its views;
     "data" for Sources; "home" for the home page; None for FAQ and About (their links are in the footer)."""
     page = page_for(pathname)
     if page == "explore":
@@ -89,7 +89,9 @@ def section_for(pathname):
         # every page under /events/ lights Events, Re-entries in numbers (/events/reentries) included (owner, 22 Dec
         # 2026; D-115). An /events/ address that is no Events page shows the Explore summary, so lights History.
         return "events" if path.startswith("/events/") and view_key(path) else "history"
-    if page in ("events", "passes"):
+    if page == "passes":
+        return "tools"    # Tools > Passes over me (owner, 24 Dec 2026)
+    if page == "events":
         return "events"
     if page == "sources":
         return "data"
@@ -98,7 +100,7 @@ def section_for(pathname):
 
 def register(app):
     """The navbar's callback: the label of the page shown is lit (its page's section, section_for). The bar has no
-    menu button any more (D-121: five labels, tabs on phones)."""
+    menu button any more (D-121: five labels and the Tools menu, tabs on phones)."""
 
     @app.callback(
         [
@@ -107,6 +109,7 @@ def register(app):
             Output("nav-events", "active"),
             Output("nav-history", "active"),
             Output("nav-data", "active"),
+            Output("nav-tools", "className"),
         ],
         [Input("url", "pathname")],
     )
@@ -114,4 +117,5 @@ def register(app):
         """Light the label of the current page (the Fleets label's pages are the server's, which light it
         themselves)."""
         section = section_for(pathname)
-        return (section == "home", section == "tracker", section == "events", section == "history", section == "data")
+        return (section == "home", section == "tracker", section == "events", section == "history", section == "data",
+                "nav-link st-nav-tools" + (" active" if section == "tools" else ""))

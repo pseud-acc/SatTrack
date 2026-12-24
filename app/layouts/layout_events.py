@@ -76,10 +76,32 @@ def coming_up(launches, at):
     ], className="st-ev-lstrip st-fp-tense-launch", id="events-launches")
 
 
+# Events pick B (minimalist mocks, round 1, 23 Dec 2026): one list of rows, each an icon, its name, one line and the
+# figure; the whole row is the link to its page
+ROW_TITLE = {"reentries": "Coming down soon", "close": "Close passes", "orbit": "Orbit changes"}
+ROW_UNIT = {"reentries": "forecasts", "close": "pairs", "orbit": "changes"}
+ROW_ALSO = {"/events/reentries/history": "re-entered objects since 1957", "/events/reentries": "re-entries in numbers"}
+
+
+def event_row(c):
+    line = [p[0] if isinstance(p, tuple) else p for p in c["say"]] if c.get("say") else []
+    label = c["label"][0].upper() + c["label"][1:]
+    words = [html.Span(label, className="st-ev-rlabel")]
+    if line:
+        words += [". " if not label.endswith(".") else " ",
+                  html.Span([html.Strong(p[0]) if isinstance(p, tuple) else p for p in c["say"]], className="st-ev-rsay")]
+    return dcc.Link([
+        html.Span(html.Span(className=f"st-fp-tic st-fp-tic-{c['key']}"), className="st-ev-ri", **{"aria-hidden": "true"}),
+        html.Span([html.H2(ROW_TITLE.get(c["key"], c["tense"]), className="st-ev-rtitle"),
+                   html.P(words, className="st-ev-rline")], className="st-ev-rtext"),
+        html.Span([html.B(c["figure"]), html.Small(ROW_UNIT.get(c["key"], ""))], className="st-ev-rfig"),
+        html.Span(className="st-ev-rchev", **{"aria-hidden": "true"}),
+    ], href=c["href"], className=f"st-ev-row st-fp-tense-{c['key']}", id=f"events-card-{c['key']}-go")
+
+
 def create_events_entry_layout():
     from app.core.events_entry import cards as event_cards
     from app.core.explore_forecasts import now
-    from app.layouts.layout_home import story_card
     data = get_app_data()["data"]
     at = now()
     cards = event_cards(data, at)
@@ -93,12 +115,20 @@ def create_events_entry_layout():
         html.H1(TITLE, className="st-page-title x-ptitle", id="events-title"),
         html.P(SUBTITLE_LAUNCHES if strip else SUBTITLE, className="st-home-lede", id="events-lede"),
     ], className="st-page-head")
-    body = (html.Div([story_card(c, "events-card") for c in cards],
-                     className=f"st-fp-stories st-ev-cards st-fp-n{len(cards)}", id="events-cards")
+    body = (html.Div([event_row(c) for c in cards], className="st-ev-rows", id="events-cards")
             if cards else html.P(NONE, className="st-home-lede", id="events-none"))
-    # Passes joins Events (minimalist redesign, D-121): the Tools menu that held Passes over me is gone
-    passes = html.P([dcc.Link("Passes over you", href="/passes", className="st-home-link", id="events-passes"),
-                     ": when the ISS and other satellites cross your sky, worked out for your place."],
+    # the cards' small figures linked these pages; they stay one click from here (no-dead-controls; D-121)
+    also = [(f["href"], f["words"] if f["figure"] == "History" else ROW_ALSO.get(f["href"]))
+            for c in cards for f in c.get("small", []) if f["href"] != c["href"]]
+    seen, links = set(), []
+    for href, words in also:
+        if words and href not in seen:
+            seen.add(href)
+            links.append(dcc.Link(words[0].upper() + words[1:], href=href, className="st-home-link",
+                                  id="events-also-" + href.rstrip("/").split("/")[-1]))
+    passes = html.P(["Also: "] + [x for k, link in enumerate(links) for x in ((" · ",) if k else ()) + (link,)]
+                    + [" · " if links else "", dcc.Link("Passes over me", href="/passes", className="st-home-link",
+                                                        id="events-passes"), " (in Tools)"],
                     className="st-ev-passes", id="events-passes-line")
     # Upcoming launches had an Events menu entry whenever its dataset is held; the strip shows only with a launch in
     # the next 30 days and fresh data, so without the strip a plain link keeps the page one click away (D-121)

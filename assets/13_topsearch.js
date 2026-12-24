@@ -44,18 +44,22 @@
     try {
       var doc = JSON.parse(src || "{}");
       return {
-        fleets: (doc.fleets || []).map(function (f) { return { f: f, key: f.name.toLowerCase() }; }),
+        fleets: (doc.fleets || []).map(function (f) { return { f: f, key: (f.name + " " + (f.words || "")).toLowerCase() }; }),
+        suggest: doc.suggest || [],
         pages: (doc.pages || []).map(function (p) { return { f: p, key: (p.name + " " + (p.words || "")).toLowerCase() }; })
       };
-    } catch (e) { return { fleets: [], pages: [] }; }
+    } catch (e) { return { fleets: [], pages: [], suggest: [] }; }
   }
   function findIn(list, q, max) {
-    var starts = [], inside = [];
+    var starts = [], words = [], inside = [];
     for (var i = 0; i < list.length; i++) {
       var at = list[i].key.indexOf(q);
-      if (at === 0) starts.push(list[i].f); else if (at > 0) inside.push(list[i].f);
+      if (at === 0) starts.push(list[i].f);
+      else if (at > 0 && (" " + list[i].key).indexOf(" " + q) >= 0) words.push(list[i].f);
+      else if (at > 0) inside.push(list[i].f);
     }
-    return starts.concat(inside).slice(0, max);   // names that start with what was typed first, then the rest
+    // names that start with what was typed first, then a word that does ("iss" finds Space stations), then the rest
+    return starts.concat(words, inside).slice(0, max);
   }
   function open(id) {
     var v = window.sattrackViewer, globe = document.getElementById("globe");
@@ -118,7 +122,13 @@
     }
     function render() {
       var q = input.value.trim().toLowerCase();
-      if (!q) { show(false); return; }
+      if (!q) {   // before anything is typed: the first suggestions (ISS, Hubble, Tiangong, Starlink, Space stations)
+        list.textContent = "";
+        if (!extras.suggest.length) { show(false); return; }
+        heading("Suggestions");
+        extras.suggest.forEach(function (x, k) { row(k, x.name, x.meta || "", x.href ? { href: x.href } : { id: x.id }); });
+        active = -1; show(true); mark(); return;
+      }
       var fleets = findIn(extras.fleets, q, MAX_FLEETS), pages = findIn(extras.pages, q, MAX_PAGES), i = 0;
       var found = records ? find(q) : { rows: [], total: 0 };
       list.textContent = "";
@@ -204,7 +214,7 @@
       navSeen = nav; navWatch.disconnect();
       navWatch.observe(nav, { subtree: true, attributes: true, attributeFilter: ["class"] });
     }
-    var links = nav.querySelectorAll(".nav-link");
+    var links = nav.querySelectorAll("a.nav-link");
     for (var i = 0; i < links.length; i++) {
       var on = links[i].classList.contains("active");
       if (on && links[i].getAttribute("aria-current") !== "page") links[i].setAttribute("aria-current", "page");
@@ -220,4 +230,37 @@
   }
   check();
   new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+
+  // The bar's one menu, Tools (owner, 24 Dec 2026): a button that opens a short list of links, on the Dash pages and
+  // the server's alike. Enter, Space or a tap opens it and moves to its first entry; Escape or a tap elsewhere closes
+  // it (Escape gives the focus back to the button); the arrow keys move through the entries; choosing one closes it.
+  function menuOf(b) { return document.getElementById(b.getAttribute("data-st-menu")); }
+  function setMenu(b, on, focus) {
+    var m = menuOf(b); if (!m) return;
+    m.hidden = !on; b.setAttribute("aria-expanded", String(on));
+    if (on && focus) { var first = m.querySelector("a"); if (first) first.focus(); }
+  }
+  function closeMenus(except) {
+    var open = document.querySelectorAll("[data-st-menu][aria-expanded=true]");
+    for (var i = 0; i < open.length; i++) if (open[i] !== except) setMenu(open[i], false);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-st-menu]");
+    if (b) { closeMenus(b); setMenu(b, b.getAttribute("aria-expanded") !== "true", e.detail === 0); return; }
+    if (e.target.closest && e.target.closest(".st-nav-pop a")) { closeMenus(); return; }
+    if (!(e.target.closest && e.target.closest(".st-nav-pop"))) closeMenus();
+  });
+  document.addEventListener("keydown", function (e) {
+    var m = e.target.closest && e.target.closest(".st-nav-pop");
+    if (e.key === "Escape") {
+      var b = m ? document.querySelector('[data-st-menu="' + m.id + '"]') : (e.target.closest && e.target.closest("[data-st-menu]"));
+      if (b && b.getAttribute("aria-expanded") === "true") { setMenu(b, false); b.focus(); }
+      return;
+    }
+    if (m && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      var items = m.querySelectorAll("a"), k = Array.prototype.indexOf.call(items, e.target);
+      e.preventDefault();
+      items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+    }
+  });
 })();
