@@ -284,7 +284,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # page; parsed here and dropped once the store has taken its series
     fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
                                     objects_doc.get("generated_at"), tle_metadata,
-                                    _dataset_doc(datasets.get("fleet_yearly"), "fleet_yearly"), objects_df)
+                                    _dataset_doc(datasets.get("fleet_yearly"), "fleet_yearly"), objects_df,
+                                    fleet_names_dataset=datasets.get("fleet_names"))
     if fleet_pages is not None:
         basis = "today's operator" if fleet_pages.current else "operator at launch"
         print(f" - Fleets section: {len(fleet_pages)} fleets, {len(fleet_pages.operators)} operators by {basis}")

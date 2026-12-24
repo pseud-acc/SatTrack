@@ -2899,6 +2899,24 @@ used cache (store at most about 4.8 MB per worker). Operator pages open the trac
 has a Satellites tab (first 100 rows written by the server, the rest loaded, sorted and paged by the page script, CSV
 with definitions).
 
+**As built (24 Dec 2026, rename redirects; owner: "start the automatic rename redirects").** Decision 11's pipeline
+half, automatic and with no hand list. Each fleet is keyed by the code its publisher keeps when only the name changes:
+CelesTrak's `GROUP` (`celestrak:gps-ops`), GCAT's operator group code (`gcat:ONEWEB`, D-061), a seed grouping's name
+(`seed:QZSS`). State between runs: one dbt incremental model, `int__xsrc__fleet_group_name_history` (delete+insert on
+kind, code and name; `full_refresh: false`; dbt-bouncer MAT-06 allows exactly this model), which adds each new name
+and moves each seen name's last run, never deletes; it lives in the warehouse with the enrichment unit, so a failed
+unit is restored from the live file and a failed run is never promoted (fail closed). Published as a new optional
+dataset `fleet_names` (one record per fleet code and name, with the current name on the record) rather than a list
+inside `groupings`, because operators are not in `groupings`. The app (`app/core/fleet_redirects.py`) answers a former
+name's slug with a 301 to the current page; a live page's slug is never redirected (the fleet that has a name now
+wins), a fleet with no live page has no target (404), and an old slug two fleets once had goes to the most recent
+holder, so every redirect is one hop. Rejected: a Python state table written after dbt (outside dbt's tests and
+lineage); slugs in the history (the slug rule lives in the app, and a second copy could drift). Evidence: two simulated
+runs on a copy of the 7 Dec warehouse with dbt 2.0.8 (a CelesTrak title and a GCAT phase name changed; the old names
+kept as former names; `--full-refresh` left the 3,169 rows as they were); tests in
+`pipeline/ingestion/tests/test_fleet_names.py`, `test_export_app_csvs.py` and `tests/app/test_fleet_pages.py`.
+Full detail: the record's "As built (rename redirects)".
+
 ## D-122 Dated data copies and the open JSON API under /data/v1
 **Status:** Accepted, 2026-12-24 (owner's picks, review page round 1: q1 B "hold the whole API until CelesTrak's usage
 policy has been read"; q2 A the file's own dataset names; q3 A cite the run address, 410 to the day copy after 7 days;

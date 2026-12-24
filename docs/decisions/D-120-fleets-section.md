@@ -218,3 +218,84 @@ both by GCAT's current owner (`current_operator`) and by the owner at launch (`l
 D-062 (server-written page per object; its trigger fired here), D-026, D-047 (CelesTrak groupings), D-061
 (operator group), D-069 (memory), D-073, D-086 (lifecycle mart), D-088 (Fleets menu purpose groups), D-109
 (Explore Over time), D-114 (Missions and operators), D-116; roadmap 7.13, 7.16, 3.20.
+
+## As built (rename redirects)
+*24 Dec 2026, PR `feature/fleet-rename-redirects` (owner, 24 Dec 2026: "start the automatic rename redirects"). Decision
+11's pipeline half, built as proposed with these choices; decision 11's accepted text above is unchanged.*
+
+**What a fleet's identity is.** `int__xsrc__fleet_group_identity`, one row per fleet the run names, with a code its
+publisher keeps when only the name changes, prefixed by who sets it:
+
+| Fleet | Code | Example |
+|---|---|---|
+| CelesTrak constellation or system | `celestrak:` + CelesTrak's `GROUP` query parameter | `celestrak:gps-ops` (GPS) |
+| System named by an SBAS member's token (D-047 step 4) | `celestrak:` + umbrella group + token | `celestrak:sbas:EGNOS` |
+| Seed grouping (D-047) | `seed:` + its name (the seed has no code) | `seed:QZSS` |
+| Operator group (D-061) | `gcat:` + GCAT's UCode, or the seed's group | `gcat:ONEWEB` |
+
+On the 7 Dec 2026 warehouse: 12 constellations, 19 systems, 3,136 operator groups, every code unique (a test). Every
+operator group is listed, not only those with a page, so a group that gains a page later already has its history.
+
+**State between runs** (the decision this record left open). One dbt model keeps state:
+`int__xsrc__fleet_group_name_history`, `materialized: incremental`, `delete+insert` on (kind, code, name),
+`full_refresh: false`, `on_schema_change: append_new_columns` (D-087's lesson with dbt 2.0.8). Each run adds the names
+it sees for the first time (`first_seen_at`, `first_seen_run_id`) and moves the last seen run of the names it sees again
+(`last_seen_at`, `last_seen_run_id`); no row is ever deleted. `int__xsrc__fleet_group_name` marks the latest run's names
+as current (the largest `last_seen_at`; every row a run touches carries the same UTC timestamp), and the mart
+`dim__fleet_group_name` (contract, public) carries them to the export. dbt-bouncer: MAT-02 excludes this one model and
+MAT-06 allows it `incremental` and requires `full_refresh: false`.
+
+| Failure | What happens |
+|---|---|
+| A model or test of the enrichment unit fails | The unit is put back from the live warehouse (`restore_unit_from_live`): the history as the last good run left it |
+| The run fails as a whole | The state script never promotes the warehouse: the same |
+| CelesTrak refuses or is skipped (D-039, D-040) | The last landed group list is used: same names, nothing changes |
+| A run sees no fleets at all (not expected) | Nothing is added, so the previous run's names stay current |
+| `dbt build --full-refresh` | The model is skipped by `full_refresh: false`: the table stays |
+| The export fails its checks | `fleet_names` alone is left out; the app refuses a reload that drops a dataset it serves, so it keeps the last good copy |
+
+| Options for the state | For | Against |
+|---|---|---|
+| **dbt incremental model (chosen)** | In the warehouse already carried run to run; dbt's tests, docs and lineage; restored with its unit | A named exception to "intermediate models are tables" |
+| A Python table written after dbt | No dbt exception | Outside dbt's tests and lineage; a second write path into the warehouse |
+| Compare with the last published groupings file in S3 (this record's first idea) | No warehouse state | Needs the bucket at build time; operators are not in that file; the file is replaced each run, so names older than one run are lost |
+
+**What is published.** A new optional dataset `fleet_names` (schema 1, key kind + code + name): every name each fleet
+has had, with `current_fleet_group_name` and `flag_current_name` on each record and when each name was first and last
+seen. About 3,200 records. Not `former_grouping_names` inside `groupings`, as proposed: operators are not in
+`groupings`, and one flat, self-describing record per name needs no lookup to say where an old address goes. The
+history keeps names, not slugs: the slug rule lives in the app (with the constellation/system clash suffix), and a
+second copy in SQL could drift from it; the app makes each former name's slug by the same rule as the live pages'.
+
+**How the app answers** (`app/core/fleet_redirects.py`, called by `FleetStore`; the route code in `fleet_pages.py` is
+unchanged but for the CSV and Satellites-list rules):
+- `/fleets/<old slug>` and `/fleets/operator/<old slug>` answer 301 with the current page; `<old slug>.csv` answers 301
+  with the current CSV only where the current fleet has one;
+- a slug a live page has is never redirected: **the fleet that has a name now wins**. A reused name (group A renamed
+  away from "X", group B later called "X") shows B at `/fleets/x`; A's old links then reach B's page, which is what the
+  address now means;
+- a fleet whose current name has no page (no working satellite today, or the latest run did not see it) has no target,
+  so its old addresses stay 404s; so does any slug never seen;
+- a former name whose slug equals the current one (a change of case) needs no redirect;
+- an old slug two fleets once had goes to the one that had it most recently (`last_seen_at`), then the smaller code;
+- every target is a live page and no live slug is an alias, so a redirect is always one hop and never loops.
+
+**Limits.** The history starts at the first run after this merges: renames before then were never recorded. A seed
+grouping's code is its name, so renaming a seed row (a PR) reads as a new fleet. If CelesTrak changes a group's code
+(a config change, D-026) the code changes too; usually the title, and so the address, stays. A seed change that moves
+a UCode into another operator group (D-061) retires the old group: its pages, if any, are not redirected.
+
+**Evidence.** On a copy of the 7 Dec 2026 warehouse with dbt 2.0.8: first build 3,167 names, all current; a second run
+after changing gps-ops's title to "NAVSTAR GPS Operational" and Planet's current GCAT phase name to "Planet Labs PBC"
+gave 3,169 rows, "GPS" and "Planet" kept as former names of `celestrak:gps-ops` and `gcat:COSMOG`; the models' 19 data
+tests passed; `dbt run --full-refresh` left the 3,169 rows as they were. Tests: `pipeline/ingestion/tests/
+test_fleet_names.py` (the models' SQL run by DuckDB over simulated runs: a CelesTrak rename, an operator rename, a
+rename and back, a reused name, a fleet gone, determinism), `test_export_app_csvs.py` (the envelope, left out alone
+when missing or broken), `tests/app/test_fleet_pages.py` (redirects for each kind, the collision rule, one hop, 404s,
+a broken dataset, and the live route over HTTP).
+
+**With the current-operator pages (#248, merged first).** Every operator `fleet_yearly` covers has a page, including
+those that only launched satellites (launch-only operators), all D-061 operator groups and so all in the history. A
+former operator name's slug is made by `operator_slugs([name])` (the name as a slug, `-uncertain` for GCAT's "?"); a
+clash slug with a hash suffix belongs to a live page, so it is never an alias. A former name's Satellites list
+(`/fleets/<old slug>/satellites.json|csv`) redirects to the current page's list too.

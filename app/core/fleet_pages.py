@@ -29,9 +29,10 @@ The data, all already published (no new dataset):
   Operator filter (?operator=, the operator at launch, the only one the objects dataset names).
 - Satellites (owner, 24 Dec 2026): a tab on every fleet and operator page listing its payloads from the list view's
   rows, the first SATS_PAGE written here, the rest from /fleets/<slug>/satellites.json, and a CSV with definitions.
-- Renamed groups (owner, 23 Dec 2026: "keep old addresses and redirect"): a groupings record's
-  former_grouping_names, when the data carries them, give its old slugs, and /fleets/<old slug> answers 301 with the
-  current address. Never a hand list.
+- Renamed groups (owner, 23 Dec 2026: "keep old addresses and redirect"): the fleet_names dataset, which the pipeline
+  fills run after run with every name each fleet has had (D-120 decision 11, as built), gives the old slugs, and
+  /fleets/<old slug> and /fleets/operator/<old slug> answer 301 with the current address (app/core/fleet_redirects.py:
+  the rules). Never a hand list.
 - What the words mean (owner, same day): a short definition of constellation, satellite system and operator on the
   index and one line on each page, quoted from published sources (DEFINITIONS).
 
@@ -58,7 +59,7 @@ from urllib.parse import quote
 
 from flask import redirect, request
 
-from app.core import explore_over_time
+from app.core import explore_over_time, fleet_redirects
 from app.core.explore_data import kind
 from app.core.explore_ui import and_list, owner_label, share_of
 from app.core.fleet_menu import fleet_slug, hosted_systems, slugify
@@ -283,7 +284,7 @@ class FleetStore:
     PAGE_CACHE_BYTES)."""
 
     def __init__(self, records, history=None, groupings=None, objects_generated_at=None, tle_as_of=None, yearly=None,
-                 list_rows=None):
+                 list_rows=None, fleet_names=None):
         self.history = history     # explore_over_time.index(...) or None; only its fleet series are kept below
         self.yearly = yearly       # yearly_index(fleet_yearly) or None; the same
         src = yearly or history
@@ -356,13 +357,13 @@ class FleetStore:
                     self._add_operator(op, by_operator.get(name, []), attached=True)
         self.total_working = self._total_working(records, history)
         self._by_slug = {f.slug: f for f in self.fleets + self.operators}
-        # renamed groups: each former name's slug answers with a redirect to the current page, unless a live page has it
-        self.aliases = {}
-        for f in self.fleets:
-            for old in (f.grouping or {}).get("former_grouping_names") or []:
-                old_slug = fleet_slug(f.kind, old, constellation_slugs)
-                if old_slug not in self._by_slug and old_slug not in self.aliases:
-                    self.aliases[old_slug] = f
+        # renamed fleets (fleet_names, D-120 as built): each former name's slug answers with a redirect to the current
+        # page, unless a live page has it. A former operator name's slug follows operator_slugs (with "-uncertain" for
+        # GCAT's "?"); a hash-suffixed clash slug is a live page's, so never an alias
+        self.aliases = fleet_redirects.aliases(
+            fleet_names, {(f.kind, f.name): f for f in self.fleets + self.operators},
+            lambda kind_, name: f"operator/{operator_slugs([name])[name]}" if kind_ == "operator"
+            else fleet_slug(kind_, name, constellation_slugs))
         self._fixed: dict[str, bytes] = {}                         # the index and the operator list, always kept
         self._cache: OrderedDict[tuple, bytes] = OrderedDict()     # ("page" | "csv", slug): bytes, least recent first
         self._cache_bytes = 0
@@ -1021,6 +1022,9 @@ def fleet_response(store, shell, slug, if_none_match=None):
     m = re.fullmatch(r"(.+)/satellites\.(json|csv)", slug)
     if m:
         f = store.get(m.group(1)) if SLUG.fullmatch(m.group(1)) else None
+        old = store.aliases.get(m.group(1)) if f is None else None
+        if old is not None and store.has_list(old):   # a former name's satellites list: the current one (D-120)
+            return redirect(f"{ROUTE}/{old.slug}/satellites.{m.group(2)}", code=301)
         if f is not None and store.has_list(f):
             if m.group(2) == "json":
                 return html_response(store.sats_json(f), if_none_match, mimetype="application/json")
@@ -1029,8 +1033,8 @@ def fleet_response(store, shell, slug, if_none_match=None):
     csv = slug.endswith(".csv")
     base = slug[:-4] if csv else slug
     f = store.get(base) if SLUG.fullmatch(base) else None
-    if f is None and SLUG.fullmatch(base) and base in store.aliases:
-        # a group's former name (D-120): the current address, for good, so old links and citations keep working
+    if f is None and SLUG.fullmatch(base) and base in store.aliases and (not csv or store.aliases[base].has_history):
+        # a fleet's former name (D-120): the current address, for good, so old links and citations keep working
         return redirect(f"{ROUTE}/{store.aliases[base].slug}{'.csv' if csv else ''}", code=301)
     if f is not None and csv and f.has_history:
         return html_response(store.csv(f), if_none_match, mimetype="text/csv",
@@ -1059,15 +1063,17 @@ def register_fleet_routes(app):
 
 
 def build_store(records, history_doc=None, groupings_dataset=None, objects_generated_at=None, tle_as_of=None,
-                yearly_doc=None, list_rows=None):
+                yearly_doc=None, list_rows=None, fleet_names_dataset=None):
     """The FleetStore for one data copy (app/core/state.py), or None when it cannot be built. history_doc, the
-    groupings dataset and fleet_yearly (yearly_doc) are optional (D-064): without them the pages fall back as described
-    above."""
+    groupings dataset, fleet_yearly (yearly_doc) and fleet_names are optional (D-064): without them the pages fall back
+    as described above (no fleet_names: no redirects)."""
     from app.core import groupings as groupings_mod
     try:
         history = explore_over_time.index(history_doc)
         groups = groupings_mod.load(groupings_dataset) if groupings_dataset else None
-        return FleetStore(records, history, groups, objects_generated_at, tle_as_of, yearly_index(yearly_doc), list_rows)
+        names = fleet_redirects.load(fleet_names_dataset) if fleet_names_dataset else None
+        return FleetStore(records, history, groups, objects_generated_at, tle_as_of, yearly_index(yearly_doc), list_rows,
+                          fleet_names=names)
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Fleets section not built ({type(error).__name__}: {error})")
         return None
