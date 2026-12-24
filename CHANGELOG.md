@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.35.0] - 2026-12-24
+
+Every History page now has a "Get this data" button that opens the data behind it in the Data section.
+
+### Added
+- History pages: a "Get this data" button at the right of the Now and Over time tabs opens the matching dataset page
+  in the Data section, with the page's filter already chosen and the matching rows counted. Space junk opens the
+  objects in orbit that no longer work; Missions and operators the working satellites; Countries, Launches and Orbits
+  every object in orbit now; Constellations and Satellite systems their lists of groups; Re-entries in numbers the
+  yearly counts of objects that came down. On a page's Over time tab the button opens the yearly history instead.
+
 ## [2.34.1] - 2026-12-24
 
 The Orbit changes pages explain their method in plain words, without internal reference numbers.

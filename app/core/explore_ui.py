@@ -1,8 +1,9 @@
 """The shared pieces of the Explore pages' layout (D-109, the owner's picks of 22 Dec 2026).
 
 Every Explore view page has the same head: breadcrumb, title, one sentence stating the page's main finding (computed
-from the data when the page is drawn, never typed in), then a tab row, "Now" and "Over time", with a "Data" button at
-the right end (hidden until the data workbench ships: SHOW_DATA, owner 22 Dec 2026). Under it, the clean-up rules every Now page
+from the data when the page is drawn, never typed in), then a tab row, "Now" and "Over time", with a "Get this data"
+button at the right end: it opens the Data section's page for the dataset behind the page, with the page's filter
+already chosen (data_link). With an Over time tab it follows the tab (assets/09_explore.js). Under it, the clean-up rules every Now page
 follows: at most one figures strip, panels whose title states the finding with the legend in their header, a one-line
 caption, longer method text folded under "How this is counted", names in normal case, and hover figures on every row.
 
@@ -29,9 +30,9 @@ def n(value) -> str:
 
 KINDS = {"w": "Working satellites", "i": "Inactive satellites", "r": "Rocket bodies", "d": "Debris"}
 
-# The Data button at the end of the tab row (D-109): hidden until the data workbench ships (owner, 22 Dec 2026). Set
-# True to draw it again on every page; each page already passes its data_href. While False no button is drawn.
-SHOW_DATA = False
+# The "Get this data" button at the end of the tab row (D-109; shown since the Data section shipped, v2.35.0): a link to
+# a Data section page, /data/<dataset>, with only the count fields that page accepts as its query (data_pages.FACETS).
+DATA_ROUTE = "/data"
 
 # view key -> draw(agg) -> the Over time pane's HTML. Empty until the Over time PRs (D-109's build order).
 OVER_TIME: dict[str, Callable[[dict], str]] = {}
@@ -120,10 +121,22 @@ def sentence(text: str) -> str:
 
 
 # ---------------------------------------------------------------- the page head and its tabs
+def data_link(available, dataset: str, **filters: str) -> str:
+    """The escaped address of a Data section page with these filters chosen, e.g. /data/objects?operational_status=
+    Inactive; "" when `available` (the dataset names the app holds; None: not known) lacks the dataset, so a page
+    never links to a missing one (no button is drawn then)."""
+    from urllib.parse import urlencode
+    if available is not None and dataset not in available:
+        return ""
+    query = urlencode(filters)
+    return esc(f"{DATA_ROUTE}/{dataset}" + (f"?{query}" if query else ""))
+
+
 def page(view: str, agg: dict, crumb: str, title: str, finding: str, data_href: str, now: str, sub: str = "",
-         section: tuple[str, str] = ("Explore", "/explore")) -> str:
+         section: tuple[str, str] = ("Explore", "/explore"), data_over_href: str = "") -> str:
     """One Explore view page: head, tab row, then the Now pane (and the Over time pane once one is registered).
-    finding and sub are HTML (callers escape names); data_href is already escaped (explore_render.flt). section: the
+    finding and sub are HTML (callers escape names); data_href (the Now view's data) and data_over_href (the Over time
+    view's, if different) are already escaped (data_link). section: the
     crumbs' first item, its name and address; Explore (Re-entries in numbers too, under History since D-123), or Events."""
     over = OVER_TIME.get(view)
     over_html = over(agg) if over else ""
@@ -131,11 +144,11 @@ def page(view: str, agg: dict, crumb: str, title: str, finding: str, data_href: 
             f'<h1 class="ptitle">{title}</h1>'
             f'<p class="finding" id="finding-{view}">{finding}{f"<em>{sub}</em>" if sub else ""}</p>')
     tabbed = bool(over_html)
-    return head + tab_row(view, data_href, tabbed) + pane(view, "now", now, tabbed) + (
+    return head + tab_row(view, data_href, tabbed, data_over_href) + pane(view, "now", now, tabbed) + (
         pane(view, "over", over_html, tabbed) if tabbed else "")
 
 
-def tab_row(view: str, data_href: str, with_over_time: bool) -> str:
+def tab_row(view: str, data_href: str, with_over_time: bool, data_over_href: str = "") -> str:
     if with_over_time:
         tabs = ('<div class="xtabs" role="tablist" aria-label="Views of this page">'
                 + "".join(f'<button type="button" role="tab" class="xtab{" on" if key == "now" else ""}" id="tab-{view}-{key}" '
@@ -143,8 +156,13 @@ def tab_row(view: str, data_href: str, with_over_time: bool) -> str:
                           for key, label in (("now", "Now"), ("over", "Over time"))) + "</div>")
     else:   # one view only: a label, not a control
         tabs = f'<div class="xtabs"><span class="xtab on" id="tab-{view}-now" aria-current="page">Now</span></div>'
-    data = (f'<a class="databtn" id="data-{view}" href="{data_href}" title="Open the rows behind this page">{DATA_ICON}Data</a>'
-            if SHOW_DATA and data_href else "")
+    # the shared button (.st-btn, kept unprefixed by explore_render._prefix); with an Over time tab, the tab switch
+    # swaps the address between the two views' datasets (assets/09_explore.js)
+    swap = (f' data-now-href="{data_href}" data-over-href="{data_over_href}"'
+            if with_over_time and data_over_href and data_over_href != data_href else "")
+    data = (f'<a class="st-btn databtn" id="data-{view}" href="{data_href}"{swap} '
+            f'title="Open the data behind this page in the Data section">{DATA_ICON}Get this data</a>'
+            if data_href else "")
     return f'<div class="tabrow">{tabs}{data}</div>'
 
 

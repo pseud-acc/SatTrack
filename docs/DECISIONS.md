@@ -2545,7 +2545,9 @@ footprint in space since 1957, for casual and specialist readers. The nine Explo
 
 **Decision.** Every Explore view page gets a finding sentence, two tabs (Now, Over time) and a Data button that opens
 the rows behind the page (the tracker list with filters set; later the data workbench). The landing is the lifecycle
-page from History round 3. Amended 22 Dec 2026: the Data button stays hidden until the data workbench ships (owner).
+page from History round 3. Amended 22 Dec 2026: the Data button stays hidden until the data workbench ships (owner). Amended 24 Dec 2026
+(v2.35.0, owner's go-ahead): shown again as "Get this data", opening the Data section page of the dataset behind
+the page with its filter chosen (D-122, D-124); on Over time it opens the yearly history.
 Over time uses the History round 6 style, counts countries by owner at launch, and dates
 debris from its break-up. Now keeps today's pictures with a common clean-up (finding titles, one figures strip,
 legend in the panel header, one-line caption plus "How this is counted", normal-case names, hover on every mark), with
