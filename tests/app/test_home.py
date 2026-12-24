@@ -203,7 +203,7 @@ def test_history_reads_the_lifecycle_summary(callbacks, lifecycle):
     share = lifecycle["came_down"] / lifecycle["catalogued"]
     assert 0.45 <= share <= 0.55, "the sample's share is about half: the line says so"
     assert parts(cell(callbacks, "history")) == (
-        "History", f"{lifecycle['catalogued']:,}", f"catalogued since {lifecycle['first_year']}",
+        "History", f"{lifecycle['catalogued']:,}", f"objects catalogued since {lifecycle['first_year']}",
         "Half have come back down", "/explore")
 
 
@@ -278,7 +278,7 @@ def test_the_row_leaves_out_lines_the_data_cant_give():
     f = home_now.figures_row({"home_figures": {"tracked": 5}, "explore_html": {},
                               "lifecycle_figures": {"catalogued": 9, "came_down": None, "first_year": None}}, AT)
     assert [(x["key"], x["label"], x["line"]) for x in f] == [("now", "objects in orbit now", None),
-                                                               ("history", "catalogued", None)]
+                                                               ("history", "objects catalogued", None)]
     assert home_now.figures_row({"explore_html": {}}, AT) == []
 
 

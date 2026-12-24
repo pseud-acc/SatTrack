@@ -7,7 +7,7 @@ The home page: home pick B of the minimalist redesign (owner, 23 Dec 2026; D-121
   tracker and See today's events, and the Jump to row; on the right the live globe (static/viewer/home_globe.js). On a
   phone the globe sits on top, smaller.
 - One row of four figures, each a link to its page (app/core/home_now.py figures_row): Now, objects in orbit; Next,
-  coming down soon; Next, close passes; History, catalogued since 1957; dated by the run they come from.
+  coming down soon; Next, close passes; History, objects catalogued since 1957; dated by the run they come from.
 - Then the sources and credits line.
 No figure on this page is typed in. The story cards that were here (W1) are gone with pick B.
 """

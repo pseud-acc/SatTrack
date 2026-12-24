@@ -345,7 +345,7 @@ def figures_row(data, at):
     if h and h.get("catalogued"):
         words = one_in(h["came_down"] / h["catalogued"]) if h.get("came_down") else None
         out.append({"key": "history", "tense": "History", "figure": _n(h["catalogued"]),
-                    "label": f"catalogued since {h['first_year']}" if h.get("first_year") else "catalogued",
+                    "label": f"objects catalogued since {h['first_year']}" if h.get("first_year") else "objects catalogued",
                     "line": f"{words[0].upper()}{words[1:]} have come back down" if words else None,
                     "href": "/explore", "sources": ["GCAT"]})
     return out
