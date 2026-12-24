@@ -35,7 +35,7 @@
 
 /* the four stage counts */
 .x-frame .x-lstages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
-.x-frame .x-lstage { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; align-content: center; padding: 12px;
+.x-frame .x-lstage { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; align-content: start; padding: 12px;   /* figures level when a label wraps (owner, 24 Dec 2026) */
   border-radius: 6px; color: var(--fg); text-decoration: none; }
 .x-frame a.x-lstage:hover { background: var(--hover); }
 .x-frame .x-lstage .x-lico { grid-row: span 2; width: 34px; height: 34px; }

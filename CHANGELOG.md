@@ -55,6 +55,52 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.32.0] - 2026-12-24
+
+A simpler SatTrack: a top bar with five labels and a Tools menu, one search, a lighter home page and Events page, and a
+tracker whose globe fills the screen.
+
+### Changed
+- The top bar: Tracker, Fleets, Events, History (the Explore pages), Tools and Data. Each label opens a page; Tools is
+  the one menu, for things that work out an answer from what you give them, starting with Passes over me. On a phone
+  they are six tabs along the bottom of the screen, and the Tools tab opens Passes over me straight away (on a phone
+  turned on its side they stay in the top bar).
+- Fleets, Events, History and Data each have a short menu beside the label: hover the label with a mouse, or use the
+  small arrow beside it (keyboard or touch), for their most used pages, ending with "All …". The label itself still
+  opens its page. Fleets lists Space stations and the four fleets with the most working satellites; Events lists
+  Upcoming launches, Coming down soon, Close passes and Orbit changes. Phones keep plain tabs.
+- The search box finds fleets (each opens its page) and pages as well as satellites, grouped Fleets, Satellites and
+  Pages. Before you type it suggests the ISS, Hubble, Tiangong, Starlink and Space stations. Between 768 and 900 px
+  wide it is an icon.
+- "Data updated" stays at the right of the top bar at every width, shortened on narrower screens; the tracker's full
+  screen covers it.
+- Space stations are easy to find: a card at the top of Fleets, first in search for "ISS" or "station", and the "Space
+  stations only" switch first in the tracker's filters. Shown whenever the data has them.
+- The home page: the headline, the search, Open the tracker and See today's events, the Jump to row, then three story
+  cards, History, Now and Next, each with its picture, one figure, one line and one link. The top bar's search is
+  hidden on the home page, which has its own; the credits sit behind a small ⓘ under the cards.
+- The Events page is one list of equal rows in three groups, each under a heading and a divider: Coming up (Upcoming
+  launches), Coming down (Coming down soon, Re-entered objects since 1957) and In orbit now (Close passes, Orbit
+  changes). Each row has its figure and a "See …" link. Upcoming launches is always there; when the schedule can't be
+  shown it says so. Close passes counts the pairs passing within 1 km in the next 24 hours.
+- Fleets: the Constellations and Satellite systems tabs each show their count in the heading and a "Compare all in
+  History" link beside it, instead of a line of links under the table. The sources sit behind a small ⓘ on every Fleets page; the caution about public orbits
+  stays visible, and the note under the table is one short line.
+- History: the four figures line up; the note on working satellites with no public orbit moves into "How this is
+  counted".
+- Re-entries in numbers moves to History, at `/explore/reentries`; its old address `/events/reentries` takes you there.
+  The re-entry pages under Events still link to it.
+- The tracker: the globe fills the screen. Filter, Colour and Find stay at the top left, the colour key under
+  them, with a Space stations only switch at the top of Filter; the time is one small chip (tap the time for a day back or forward, the date and the
+  speed); Globe, Flat map, List, Full screen and More (zoom, Reset view, Sources) are a slim column at the top right.
+- Sources, FAQ, About, Data definitions, Changelog and Report a problem are in the footer of every page.
+
+### Removed
+- The Fleets, Events, Explore, Data and Site info menus and the phone menu button. Every page they listed is one click
+  from a label, Tools or the footer, and every old address still works.
+- The home page's small figures and big buttons inside the story cards; the Events page's cards and its
+  Coming up strip (Upcoming launches is now one of its rows).
+
 ## [2.31.1] - 2026-12-24
 
 ### Fixed

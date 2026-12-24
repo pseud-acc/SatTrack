@@ -28,6 +28,7 @@ from playwright.sync_api import expect
 from tests.e2e.test_panel_tabs import choose_colour, phone
 from tests.e2e.test_timebar import boxes_overlap
 from tests.e2e.test_viewer import settle, wait_until
+from test_journeys import open_more
 
 COLOURS = ["status", "type", "orbit", "owner", "operator", "constellation", "system"]
 TOOLS_BOX = "JSON.stringify(document.querySelector('.sattrack-tabtools').getBoundingClientRect())"
@@ -59,11 +60,15 @@ def open_coloured(pg, url, colour):
 
 
 def assert_tools_clear(pg, touch=False):
+    open_more(pg, tap=touch)   # zoom and Reset view sit under More in the slim column (tracker pick B, D-121)
     tools = pg.locator(".sattrack-tabtools")
     assert pg.evaluate("document.querySelector('.sattrack-tabtools').closest('#sat-viz-tabs') !== null")   # in the tabs' row
     box, globe = tools.bounding_box(), pg.locator("#globe").bounding_box()
-    # in the globe's top right corner (the floating view switch, look refresh)
-    assert box["y"] <= globe["y"] + 70 and box["x"] + box["width"] >= globe["x"] + globe["width"] - 30, (box, globe)
+    # in the globe's top right corner: the slim column starts there and the tools sit in it, under the views (D-121)
+    col = pg.locator("#sat-viz-tabs").bounding_box()
+    assert col["y"] <= globe["y"] + 70 and col["x"] + col["width"] >= globe["x"] + globe["width"] - 30, (col, globe)
+    assert col["y"] <= box["y"] and box["y"] + box["height"] <= col["y"] + col["height"] + 0.5, (box, col)
+    assert box["x"] + box["width"] >= globe["x"] + globe["width"] - 30, (box, globe)
     for other in ("#sattrack-key", "#tool-rail", "#sattrack-timebar"):
         assert not boxes_overlap(box, pg.locator(other).bounding_box()), other
     shown = ["#sattrack-reset-view", "#sattrack-fullscreen"] + ([] if touch else ["#sattrack-zoom-in", "#sattrack-zoom-out"])
@@ -81,6 +86,7 @@ def assert_tools_clear(pg, touch=False):
 
 def zoom_in_works(pg):
     before = pg.evaluate("window.sattrackViewer.cameraHeight()")
+    open_more(pg)
     pg.locator("#sattrack-zoom-in").click()
     wait_until(pg, f"() => window.sattrackViewer.cameraHeight() < {before} * 0.9")
 
@@ -118,10 +124,14 @@ def test_on_a_laptop_the_map_tools_sit_in_the_corner_clear_of_the_key(page, view
             assert_tools_clear(page)
             if i == 0:
                 zoom_in_works(page)
+            if page.locator("#sattrack-more").get_attribute("aria-expanded") == "true":
+                page.keyboard.press("Escape")   # Esc closes the open More first (D-121), then leaves full screen
+                expect(page.locator("#sattrack-more")).to_have_attribute("aria-expanded", "false")
             page.keyboard.press("Escape")
             wait_until(page, "() => window.sattrackViewer.fullWindow === false")
             if i == 0:
                 # back to the whole Earth, as a fresh load starts, before the next colourings
+                open_more(page)
                 page.locator("#sattrack-reset-view").click()
                 wait_until(page, f"() => window.sattrackViewer.cameraHeight() >= {home} * 0.98")
     assert page.errors == []
@@ -178,6 +188,7 @@ def test_in_full_screen_on_a_phone_the_bottom_bars_keep_clear_of_the_corners(bro
         settle(pg, "JSON.stringify(document.getElementById('sattrack-timebar').getBoundingClientRect())", timeout_ms=1000)
         vp = pg.viewport_size
         # Sources stays one tap away in full screen (the (i) in the strip, round 12), and its sheet opens from the bottom
+        open_more(pg, tap=True)
         pg.locator("#sattrack-sources-btn").tap()
         sheet = pg.locator("#sattrack-sources")
         sheet.wait_for(state="visible")

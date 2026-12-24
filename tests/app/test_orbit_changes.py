@@ -116,7 +116,7 @@ def test_the_menu_and_the_section(client, pages_on):
     assert orbit_change_links() == [("events-orbit-changes", "Orbit changes", "/events/orbit-changes")]
     for path in ("/events/orbit-changes", "/events/orbit-history", "/events/orbit-history/25544"):
         assert page_for(path) == "events" and section_for(path) == "events"
-    assert section_for("/explore/orbit-changes") == "explore"     # no /explore/ address: it is just the summary there
+    assert section_for("/explore/orbit-changes") == "history"     # no /explore/ address: it is just the summary there
 
 
 def test_the_close_pass_page_links_to_orbit_history_only_when_it_exists(client, pages_on):

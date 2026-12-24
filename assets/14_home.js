@@ -52,6 +52,31 @@
     prefetch(el);
     afterPaint(function () { waiting = null; if (document.body.contains(el) && el !== mounted) start(el); });
   }
+  // The credits' ⓘ (#home-src-info): a click or Enter opens and closes it, a mouse opens it on hover, Esc and a click
+  // elsewhere close it. Delegated, so it works however often Dash redraws the page.
+  function infoParts(btn) { return [btn, btn && document.getElementById(btn.getAttribute("aria-controls"))]; }
+  function setInfo(btn, on) {
+    var pop = infoParts(btn)[1];
+    if (!pop) return;
+    pop.hidden = !on; btn.setAttribute("aria-expanded", String(on));
+    if (!on) btn.removeAttribute("data-st-kept");
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("button.st-info");
+    document.querySelectorAll("button.st-info[aria-expanded=true]").forEach(function (b) {
+      if (b !== btn && !(e.target.closest && e.target.closest("#" + b.getAttribute("aria-controls")))) setInfo(b, false);
+    });
+    // a click keeps a hover-opened bubble open; a second click closes it
+    if (btn) { var kept = btn.hasAttribute("data-st-kept"); setInfo(btn, !kept); if (!kept) btn.setAttribute("data-st-kept", ""); }
+  });
+  document.addEventListener("mouseover", function (e) {
+    var btn = e.target.closest && e.target.closest("button.st-info");
+    if (btn && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setInfo(btn, true);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll("button.st-info[aria-expanded=true]").forEach(function (b) { setInfo(b, false); b.focus(); });
+  });
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("DOMContentLoaded", scan);
 })();

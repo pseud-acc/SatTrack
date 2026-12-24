@@ -17,7 +17,7 @@ from _support import APP_DATA_DIR, objects_sample
 
 TIMEOUT = 20_000
 PAGES = {"launches": "/explore/launches", "missions": "/explore/missions", "constellations": "/explore/constellations",
-         "systems": "/explore/systems", "reentries": "/events/reentries"}
+         "systems": "/explore/systems", "reentries": "/explore/reentries"}
 
 
 @pytest.fixture(scope="module")

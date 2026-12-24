@@ -128,8 +128,8 @@ def test_each_page_has_its_tabs_and_panes_and_no_dead_control(client, expected):
         data = next(a for a in p.links if a.get("id") == "fleet-all-data")
         assert data["href"] == "/sources" and p.by_id["fleet-all-data"] == "All SatTrack data \u203a"
         # buttons that need the script are hidden until it loads (static/pages/fleets.js shows them)
-        for b in p.buttons:
-            assert b["id"] == "navbar-toggler" or "hidden" in b, (slug, b)
+        for b in p.buttons:   # the top bar's Tools and preview buttons work from the bar's own script (13_topsearch.js)
+            assert "hidden" in b or b.get("id") == "nav-tools" or b.get("id", "").endswith("-more"), (slug, b)
         globe = next(a for a in p.links if a.get("id") == "fleet-open-globe")
         field = "constellation" if e["kind"] == "constellation" else "system"
         assert globe["href"].startswith(f"/sat_visualisation?{field}=")
@@ -257,22 +257,21 @@ def test_the_page_shell_is_shared_and_names_the_fleets_section(client, expected)
     assert [s.get("src", "inline").split("?")[0] for s in sp.scripts][-1] == "/static/pages/satellite.js"
     assert p.sheets == sp.sheets
     assert any(s.split("?")[0].endswith("/08_fleets.css") for s in p.sheets)
-    assert 'id="nav-fleets"' in response.get_data(as_text=True)
-    fleets_toggle = re.search(r'id="nav-fleets"><details class="st-srv-dd"><summary class="([^"]+)"', response.get_data(as_text=True))
-    assert fleets_toggle and "active" in fleets_toggle.group(1).split()   # the Fleets section marked, as Dash marks its own
+    fleets_link = re.search(r'<a href="/fleets" class="([^"]+)" id="nav-fleets" aria-current=page>', response.get_data(as_text=True))
+    assert fleets_link and "active" in fleets_link.group(1).split()   # the Fleets label marked, as Dash marks its own
     assert 'aria-current' not in sat.get_data(as_text=True)
     assert client.get("/static/pages/fleets.js").status_code == 200
 
 
-def test_the_fleets_menu_links_to_the_section(client):
-    text = client.get("/sat_visualisation").get_data(as_text=True)
+def test_the_fleets_label_links_to_the_section(client):
+    """The Dash bar's Fleets label (D-121: a label, no menu) opens /fleets with a full page load (the server writes it)."""
     layout = json.loads(client.get("/_dash-layout").data)
     found = []
 
     def walk(node):
         if isinstance(node, dict):
             props = node.get("props") or {}
-            if props.get("id") == "nav-fleets-all":
+            if props.get("id") == "nav-fleets":
                 found.append(props)
             for v in props.values():
                 walk(v)
@@ -280,7 +279,38 @@ def test_the_fleets_menu_links_to_the_section(client):
             for v in node:
                 walk(v)
     walk(layout)
-    assert text and found and found[0]["href"] == "/fleets" and found[0].get("external_link") is True
+    assert found and found[0]["href"] == "/fleets" and found[0].get("external_link") is True
+
+
+def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
+    """D-121: the Fleets menu's All constellations and All satellite systems are on /fleets, and Space stations is a
+    card pinned above the fleets, always (owner, 24 Dec 2026: "far too hidden"; the ISS is always up)."""
+    from app.core.state import get_app_data
+    _, p = page(client, "/fleets")
+    hrefs = {a.get("id"): a.get("href") for a in p.links}
+    assert hrefs["fleet-more-constellations"] == "/explore/constellations"
+    assert hrefs["fleet-more-systems"] == "/explore/systems"
+    assert hrefs["fleet-stations"] == "/sat_visualisation?stations=1"
+    text = client.get("/fleets").get_data(as_text=True)
+    assert text.index('id="fleet-stations"') < text.index('role="tab"')   # above the tabs
+    # the History comparisons in their own tab's heading row, none on Operators, no control row between the stations card
+    # and the tabs (owner, 24 Dec 2026: "move the compare links into the tab headings")
+    for kind, ident in (("constellations", "fleet-more-constellations"), ("systems", "fleet-more-systems")):
+        pane = re.search(rf'id="pane-fleet-{kind}"(.*?)</table>', text, re.S).group(1)
+        row = re.search(r'<div class="fl-hrow">(.*?)</div>', pane, re.S).group(1)
+        assert f'id="{ident}"' in row and p.by_id[ident] == "Compare all in History ›", kind
+        heading = re.search(r'<h2 class="fl-h2">([^<]*)</h2>', row).group(1)
+        count = len(re.findall(r'<tr data-name=', re.search(r'<table.*?</table>', pane + "</table>", re.S).group(0)))
+        assert re.fullmatch(r".+ \((\d+)\)", heading) and heading.endswith(f"({count})"), (heading, count)
+    operators = re.search(r'id="pane-fleet-operators"(.*?)</table>', text, re.S).group(1)
+    assert "fl-hrow" not in operators and "Also:" not in p.visible
+    between = text[text.index('id="fleet-stations"'):text.index('role="tablist"')]
+    assert between.count("<a ") == 0 and between.count("<button") == 0   # nothing after the stations card
+    # the credits behind a ⓘ, the caution visible (UX rule D1)
+    assert 'id="fleet-src-info"' in text and text.index('id="fleet-src-pop"') < text.index('id="fleet-src-all"')
+    data = get_app_data()["data"]
+    monkeypatch.setitem(data, "fleet_stations", {"working": 3, "inactive": 0, "href": "/sat_visualisation?stations=1"})
+    assert "3 working" in Page(data["fleet_pages"].render_index()).by_id["fleet-stations"]
 
 
 # ---- the store's rules, on small made-up data (independent of the sample) ------------------------------------------------
@@ -372,8 +402,8 @@ def test_names_from_the_data_are_escaped(app_module):
         assert "<script>alert" not in text and "<img" not in text and "onerror=alert(1)>" not in text
     p = Page(texts[0])
     assert p.h1 == HOSTILE and p.title.startswith(HOSTILE)
-    assert {b["id"] for b in p.buttons} == {"navbar-toggler", "fleet-cite-working", "fleet-copy-cite", "fleet-copy-link", "fleet-cite-info",
-                                            "fleet-what-src-info"}
+    assert {b["id"] for b in p.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {"fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
+                                                            "fleet-cite-info", "fleet-what-src-info", "fleet-src-info"}
 
 
 # ---- operators (owner, 23 Dec 2026: rows that open a page with Now and Over time; "Current operator - but leave a note
@@ -616,9 +646,9 @@ def test_the_words_are_defined_with_their_sources(client, expected):
         assert fp.by_id["fleet-what"].startswith({"constellation": "Constellation:", "system": "Satellite system:"}[e["kind"]])
 
 
-# ---- the Fleets menu opens the pages ------------------------------------------------------------------------------------
+# ---- each fleet the data has opens its page (they were the Fleets menu's entries; now rows and search results) -----------
 
-def test_the_fleets_menu_entries_open_their_pages(client):
+def test_the_fleets_entries_open_their_pages(client):
     from app.core.state import get_app_data
     groups = get_app_data()["data"]["fleets"]
     entries = [f for g in groups for f in g["fleets"]]
@@ -754,10 +784,10 @@ def test_the_redirect_over_http(client, monkeypatch):
     assert client.get("/fleets/navstar-gps-2").status_code == 404
 
 
-# ---- the top bar is the Dash bar's twin (owner, 23 Dec 2026: "drop down no longer visible at top") ------------------------
+# ---- the top bar is the Dash bar's twin (owner, 23 Dec 2026: "drop down no longer visible at top"; D-121) ---------------
 
 def dash_bar(client):
-    """(id, label or title, href) in order for everything with a nav-* id inside the Dash bar's collapse."""
+    """(id, label, href) in order for every link with a nav-* id in the Dash bar, and the footer's links."""
     layout = json.loads(client.get("/_dash-layout").data)
     out = []
 
@@ -770,23 +800,20 @@ def dash_bar(client):
             return text((node.get("props") or {}).get("children"))
         return ""
 
-    def walk(node, inside):
+    def walk(node):
         if isinstance(node, list):
             for x in node:
-                walk(x, inside)
+                walk(x)
             return
         if not isinstance(node, dict):
             return
         props = node.get("props") or {}
         ident = props.get("id")
-        if ident == "navbar-collapse":
-            inside = True
-        if inside and isinstance(ident, str) and ident.startswith("nav-"):
-            label = props.get("label") or text(props.get("children"))
-            out.append((ident, " ".join(label.split()) if node.get("type") != "Details" else "", props.get("href")))
+        if isinstance(ident, str) and ident.startswith(("nav-", "foot-")) and ident != "nav-freshness" and props.get("href"):
+            out.append((ident, " ".join(text(props.get("children")).split()), props.get("href")))
         for v in props.values():
-            walk(v, inside)
-    walk(layout, False)
+            walk(v)
+    walk(layout)
     return out
 
 
@@ -794,48 +821,42 @@ def server_bar(text):
     from html.parser import HTMLParser
 
     class Bar(HTMLParser):
-        """In order: each element with a nav-* id; a link's label is its text, a menu's its <summary>'s."""
+        """In order: each link with a nav-* or foot-* id, its text and address."""
         def __init__(self):
             super().__init__(convert_charrefs=True)
-            self.out, self.inside, self.capture, self.menu = [], False, None, None
+            self.out, self.capture = [], None
 
         def handle_starttag(self, tag, attrs):
             a = dict(attrs)
-            if a.get("id") == "navbar-collapse":
-                self.inside = True
-            if not self.inside:
-                return
-            if (a.get("id") or "").startswith("nav-"):
+            if tag == "a" and (a.get("id") or "").startswith(("nav-", "foot-")):
                 self.out.append([a["id"], "", a.get("href")])
-                if tag == "a":
-                    self.capture = len(self.out) - 1
-                elif tag == "div":
-                    self.menu = len(self.out) - 1
-            elif tag == "summary" and self.menu is not None:
-                self.capture, self.menu = self.menu, None
+                self.capture = len(self.out) - 1
 
         def handle_endtag(self, tag):
-            if tag in ("a", "summary"):
+            if tag == "a":
                 self.capture = None
 
         def handle_data(self, data):
             if self.capture is not None:
                 self.out[self.capture][1] += data
     b = Bar()
-    b.feed(text[:text.index("</nav>")])
-    return [(i, " ".join(label.split()), href) for i, label, href in b.out if i != "nav-freshness"]   # after the menus
+    b.feed(text)
+    return [(i, " ".join(label.split()), href) for i, label, href in b.out]
 
 
 def test_the_server_bar_is_the_dash_bars_twin(client, expected):
-    """Same sections, labels, order, menu entries, ids and addresses as the Dash bar, on both kinds of server page;
-    the search box and "Data updated" too."""
+    """Same labels, order, ids and addresses as the Dash bar, and the same footer links, on both kinds of server page;
+    the search box (with the same fleets and pages) and "Data updated" too."""
     want = dash_bar(client)
-    assert [w[0] for w in want][:3] == ["nav-viz", "nav-fleets", "nav-fleet-group-0"]
+    assert [w[0] for w in want if "-pv-" not in w[0]] == ["nav-home", "nav-viz", "nav-fleets", "nav-events", "nav-history",
+                                    "nav-tools-passes", "nav-data",
+                                    "foot-sources", "foot-faq", "foot-about", "foot-data-docs", "foot-changelog",
+                                    "foot-issues"]
     sid = read("objects.json.gz")["records"][0]["satcat_id"]
     for path in ("/fleets", f"/fleets/{next(iter(expected))}", f"/satellite/{sid}"):
         text = client.get(path).get_data(as_text=True)
         assert server_bar(text) == want, path
-        assert 'id="top-search"' in text and 'id="nav-freshness"' in text and 'id="navbar-toggler"' in text
+        assert 'id="top-search"' in text and 'id="nav-freshness"' in text and "navbar-toggler" not in text
 
 
 def test_no_page_or_record_of_the_section_cites_wikipedia(client):

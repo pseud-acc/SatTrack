@@ -627,7 +627,7 @@ def test_a_new_dataset_and_new_data_appear_without_a_restart(tmp_path, client, a
     assert client.get("/data/reentry_summary.json").status_code == 404
     old_etag = client.get("/data/objects.json", headers={"Accept-Encoding": "br"}).headers["ETag"]
     old_time = state.get_app_data()["data"]["tle_metadata"]
-    assert f"Data updated {old_time}" in layout_text(client)
+    assert "Data updated 15 Nov 2026, 12:49 UTC" in layout_text(client) and old_time == "15/11/2026, 12:49:39"
 
     # the pipeline publishes: a new dataset, a re-exported objects file, a new Space-Track download time
     for enc, body in encoded(envelope("reentry_summary", [REENTRY_RECORD])).items():
@@ -647,9 +647,9 @@ def test_a_new_dataset_and_new_data_appear_without_a_restart(tmp_path, client, a
     assert json.loads(gzip.decompress(r.data))["records"] == [REENTRY_RECORD]
     assert client.get("/data/objects.json", headers={"Accept-Encoding": "br"}).headers["ETag"] != old_etag
     assert state.get_app_data()["data"]["tle_metadata"] == new_time
-    assert f"Data updated {new_time}" in layout_text(client)   # the top bar
+    assert "Data updated 30 Nov 2026, 01:23 UTC" in layout_text(client)   # the top bar (D-121's wording)
     page = client.get(f"/satellite/{objects['records'][0]['satcat_id']}").get_data(as_text=True)
-    assert new_time in page                                                         # the server-written page's bar
+    assert "Data updated 30 Nov 2026, 01:23 UTC" in page                  # the server-written page's bar
     # the propagator cache holds the current copy's element sets only
     data = state.get_app_data()["data"]
     keep = set(sp._keys(data["objects_df"], sp.OMM_FIELDS_OBJECTS))

@@ -91,7 +91,7 @@ def test_the_arrow_keys_move_the_year(page, base_url, rows):
 
 VIEWS = (("launches", "/explore/launches"), ("countries", "/explore/countries"),
          ("missions", "/explore/missions"), ("orbits", "/explore/orbits"), ("constellations", "/explore/constellations"),
-         ("systems", "/explore/systems"), ("junk", "/explore/junk"), ("reentries", "/events/reentries"))
+         ("systems", "/explore/systems"), ("junk", "/explore/junk"), ("reentries", "/explore/reentries"))
 
 
 def test_each_view_row_leads_to_its_page(page, base_url):
@@ -123,3 +123,24 @@ def test_on_a_phone_the_chart_uses_its_narrow_drawing_and_a_tap_shows_a_year(bro
         assert errors == []
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("width", [1440, 768, 390])
+def test_the_four_figures_sit_level(browser, base_url, width):
+    """History's row of figures: every figure and every label on the same line as the others in its row (owner,
+    24 Dec 2026: "remove the text below working now as it means the numbers arent aligned")."""
+    pg = browser.new_page(viewport={"width": width, "height": 900})
+    pg.goto(base_url + "/explore", wait_until="domcontentloaded")
+    expect(pg.locator(".x-lstages .x-lstage").first).to_be_visible(timeout=TIMEOUT)
+    boxes = pg.evaluate("""() => [...document.querySelectorAll('.x-lstages .x-lstage')].map(s => {
+        const r = s.getBoundingClientRect(), b = s.querySelector('b').getBoundingClientRect(),
+              l = s.querySelector('span').getBoundingClientRect();
+        return {top: Math.round(r.top), fig: Math.round(b.bottom), lab: Math.round(l.top)}; })""")
+    assert len(boxes) == 4 and pg.locator("#explore-working-note").count() == 0
+    rows = {}
+    for b in boxes:
+        rows.setdefault(b["top"], []).append(b)
+    for row in rows.values():
+        assert max(b["fig"] for b in row) - min(b["fig"] for b in row) <= 1, (width, boxes)
+        assert max(b["lab"] for b in row) - min(b["lab"] for b in row) <= 1, (width, boxes)
+    pg.close()

@@ -263,6 +263,9 @@ export class TimeBar {
     const [btn, body] = row === "speed" ? [this.speedBtn, this.speedRow] : [this.clockBtn, this.tapeRow];
     btn.setAttribute("aria-expanded", String(open));
     body.hidden = !open;
+    // Tracker pick B (D-121): one time chip, pause, LIVE and the time; tapping the time opens the rest, a day back
+    // and forward, the date and the speed (viewer.css hides them while the chip is closed)
+    this.bar.classList.toggle("is-expanded", !!(this.open.tape || this.open.speed));
     this.S.timebar.open = { ...this.open };
     if (row === "tape" && open) this.ticks = null;   // drawn afresh for the time now
     this.tick();

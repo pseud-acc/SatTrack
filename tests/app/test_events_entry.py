@@ -1,8 +1,8 @@
-"""The Events page at /events (owner's pick A of the Events entry options, 22 Dec 2026; D-112), through the router
-callback, on the sample data.
+"""The Events page at /events (D-112; Events pick B of the minimalist redesign, D-121: one list of rows), through the
+router callback, on the sample data.
 
-Scope: the breadcrumb, title and subtitle; one card per kind of event in the menu's order, each drawn with the front
-page's story card (picture, pill, big figure, label, sentence, two small figures, button); every figure and sentence
+Scope: the breadcrumb, title and subtitle; one row per kind of event in the old menu's order (icon, name, one line, the
+figure; the whole row is the link), the cards' other links on the "Also" line; every figure and sentence
 worked out here from the sample's files with plain pandas and json (reentry_summary, the forecasts through
 test_explore_forecasts.py's pandas fixtures, close_passes, recent_manoeuvres), never with the app's helpers; each card
 left out when its page isn't drawn or its data isn't held; the plain sentence when no card can be drawn; the sources
@@ -37,15 +37,28 @@ def ids(tree):
 
 
 def cards(tree):
-    return [n["props"]["id"] for n in walk(tree) if n.get("type") == "Article"]
+    """The rows' ids, as events-card-<key> (each row is the link events-card-<key>-go)."""
+    return [n["props"]["id"][:-3] for n in walk(tree) if (n.get("props", {}).get("className") or "").startswith("st-ev-row ")]
 
 
-def smalls(c):
-    """[(figure, words, href)] of a card's small figures (the front page's full-width rows), in order."""
-    block = next(n for n in walk(c) if (n.get("props", {}).get("className") or "") == "st-fp-rows")
-    rows = [a for a in walk(block) if a.get("type") == "A"]
-    assert all(a["props"]["className"] == "st-fp-row" for a in rows), rows
-    return [(text(a["props"]["children"][1]), prose(a["props"]["children"][-1]), a["props"]["href"]) for a in rows]
+def row(tree, key):
+    return by_id(tree, f"events-card-{key}-go")
+
+
+def figure(r):
+    """(the figure, its unit) of a row."""
+    block = next(n for n in walk(r) if n.get("props", {}).get("className") == "st-ev-rfig")
+    return text(block["props"]["children"][0]), text(block["props"]["children"][1])
+
+
+def line(r):
+    return " ".join(prose(next(n for n in walk(r) if n.get("props", {}).get("className") == "st-ev-rline")).split())
+
+
+def also(tree):
+    """{href: words} of the links on the "Also" line under the rows."""
+    block = by_id(tree, "events-passes-line")
+    return {n["props"]["href"]: text(n) for n in walk(block) if isinstance(n.get("props", {}).get("href"), str)}
 
 
 def expected_when(t, at):
@@ -103,65 +116,72 @@ def test_the_page_has_its_breadcrumb_title_and_subtitle(callbacks):
 
 def test_the_sample_shows_re_entries_and_close_passes_in_the_menus_order(callbacks):
     p = page(callbacks, "/events")
-    assert cards(p) == ["events-card-reentries", "events-card-close"]   # Orbit changes: its pages are off here
-    assert "st-fp-n2" in by_id(p, "events-cards")["props"]["className"]
+    assert cards(p) == ["events-card-launch", "events-card-reentries", "events-card-history",
+                        "events-card-close"]   # Orbit changes: its pages are off here
+    assert by_id(p, "events-cards")["props"]["className"] == "st-ev-rows"
     assert "events-none" not in ids(p)
 
 
-def test_each_card_is_a_story_card_with_its_pill_picture_figure_two_tiles_and_one_button(callbacks, orbit_on):
+def test_each_row_is_one_link_with_its_icon_name_line_and_figure(callbacks, orbit_on):
     p = page(callbacks, "/events")
-    assert cards(p) == ["events-card-reentries", "events-card-close", "events-card-orbit"]
-    assert "st-fp-n3" in by_id(p, "events-cards")["props"]["className"]
-    # Re-entries opens Coming down soon, not the numbers page (owner, 22 Dec 2026; D-115)
-    for key, pill, art, go, href in (("reentries", "Re-entries", "reentry", "See what's coming down", "/events/reentries/soon"),
-                                     ("close", "Close passes", "passes", "See close passes", "/events/close-passes"),
-                                     ("orbit", "Orbit changes", "moves", "See orbit changes", "/events/orbit-changes")):
-        c = by_id(p, f"events-card-{key}")
-        assert c["props"]["className"] == f"st-fp-story st-fp-tense-{key}"
-        tense = next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-tense")
-        assert prose(tense) == pill
-        assert tense["props"]["children"][0]["props"]["className"] == f"st-fp-tic st-fp-tic-{key}"
-        pic = next(n for n in walk(c) if (n.get("props", {}).get("className") or "").startswith("st-fp-art "))
-        assert f"st-fp-art-{art}" in pic["props"]["className"] and pic["props"]["aria-hidden"] == "true"
-        assert len([n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-sbig"]) == 1
-        assert by_id(c, f"events-card-{key}-figure")["props"]["href"] == href
-        assert len(smalls(c)) == 2
-        buttons = [n for n in walk(c) if "btn" in (n.get("props", {}).get("className") or "").split()]
-        assert [b["props"]["id"] for b in buttons] == [f"events-card-{key}-go"]
-        assert prose(buttons[0]) == go and buttons[0]["props"]["href"] == href
-        # small figures are short: numbers, or one word for a tab
-        assert all(len(f) <= 8 for f, _, _ in smalls(c)), smalls(c)
+    assert cards(p) == ["events-card-launch", "events-card-reentries", "events-card-history",
+                        "events-card-close", "events-card-orbit"]
+    # in three groups under their headings (owner, 24 Dec 2026), each row an H3 under its group's H2
+    groups = [n for n in walk(p) if (n.get("props", {}).get("className") or "") == "st-ev-group"]
+    assert [text(next(x for x in walk(g) if x.get("type") == "H2")) for g in groups] == [
+        "Coming up", "Coming down", "In orbit now"]
+    # Coming down soon opens the dated list, not the numbers page (owner, 22 Dec 2026; D-115)
+    for key, name, unit, href in (("reentries", "Coming down soon", "forecasts", "/events/reentries/soon"),
+                                  ("close", "Close passes", "pairs", "/events/close-passes"),
+                                  ("orbit", "Orbit changes", "changes", "/events/orbit-changes")):
+        r = row(p, key)
+        assert r["type"] == "Link" and r["props"]["href"] == href
+        assert r["props"]["className"] == f"st-ev-row st-fp-tense-{key}"
+        assert text(next(n for n in walk(r) if n.get("type") == "H3")) == name
+        icon = next(n for n in walk(r) if (n.get("props", {}).get("className") or "").startswith("st-fp-tic "))
+        assert icon["props"]["className"] == f"st-fp-tic st-fp-tic-{key}"
+        assert figure(r)[1] == unit
+        assert not [n for n in walk(r) if n.get("type") in ("A", "Link") and n is not r]   # one link: the row
 
 
 def test_re_entries_reads_the_forecasts_and_gcats_history(callbacks, soon, history):
+    from app.core.state import get_app_data
     at = forecast_time()
-    c = by_id(page(callbacks, "/events"), "events-card-reentries")
-    assert prose(by_id(c, "events-card-reentries-figure")) == f"{len(soon)} objects forecast to come down soon"
+    p = page(callbacks, "/events")
+    r = row(p, "reentries")
+    assert figure(r) == (f"{len(soon)}", "forecasts")
     future = soon[soon["predicted_decay_epoch"] >= at]
     first = future.iloc[0]
     when = expected_when(first["predicted_decay_epoch"].to_pydatetime(), at)
-    say = next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-say")
-    assert prose(say) == f"Next down: {first['object_name']}, around {when}."
-    assert [text(n) for n in walk(say) if n.get("type") == "Strong"] == [first["object_name"]]
+    assert line(r) == f"Objects forecast to come down soon. Next down: {first['object_name']}, around {when}."
+    assert [text(n) for n in walk(r) if n.get("type") == "Strong"] == [first["object_name"]]
+    # the old card's small figures, from the data, and their pages on the Also line
     year = at.year - 1
-    assert smalls(c) == [
+    small = events_entry.reentries_card(get_app_data()["data"], at)["small"]
+    assert [(f["figure"], f["words"], f["href"]) for f in small] == [
         (f"{int(history.sum()):,}", f"objects have come back down since {int(history.index.min())}",
          "/events/reentries/history"),   # Re-entered objects (D-115)
-        (f"{int(history[year]):,}", f"came down in {year}", "/events/reentries")]
+        (f"{int(history[year]):,}", f"came down in {year}", "/explore/reentries")]   # in numbers, under History (D-122)
+    # Re-entered objects is a row of its own (owner, 24 Dec 2026: equal billing); the numbers page is History's (D-122)
+    h = row(p, "history")
+    assert h["props"]["href"] == "/events/reentries/history"
+    assert figure(h) == (f"{int(history.sum()):,}", f"since {int(history.index.min())}")
+    assert "events-card-numbers" not in cards(p)
+    assert not {"/events/reentries/history", "/events/reentries", "/explore/reentries"} & set(also(p))
 
 
 def test_close_passes_reads_the_screen(callbacks, passes):
     at = forecast_time()
-    c = by_id(page(callbacks, "/events"), "events-card-close")
-    n = len(passes["ahead"])
-    hours = math.ceil((passes["end"] - at).total_seconds() / 3600)
-    assert prose(by_id(c, "events-card-close-figure")) == f"{n:,} pairs pass within 1 km in the next {hours} hours"
-    closest = passes["ahead"]["miss_km"].min()
+    r = row(page(callbacks, "/events"), "close")
+    day = passes["ahead"][passes["ahead"]["t"] < at + timedelta(hours=24)]   # the next 24 hours (owner, 24 Dec 2026)
+    n = len(day)
+    assert figure(r) == (f"{n:,}", "pairs")
+    if not n:   # the sample's passes may all fall later than 24 hours from its clock
+        assert line(r) == "Pairs passing within 1 km in the next 24 hours"
+        return
+    closest = day["miss_km"].min()
     dist = f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km"
-    say = next(n for n in walk(c) if n.get("props", {}).get("className") == "st-fp-say")
-    assert prose(say) == f"The closest still to come misses by {dist}."
-    assert smalls(c) == [(f"{passes['hours']:g} h", "ahead, screened every 6 hours", "/events/close-passes"),
-                         ("1 km", "cut-off for a close pass", "/events/close-passes")]
+    assert line(r) == f"Pairs passing within 1 km in the next 24 hours. The closest still to come misses by {dist}."
 
 
 def test_orbit_changes_reads_the_recent_manoeuvres_of_the_last_7_days(callbacks, orbit_on):
@@ -171,12 +191,14 @@ def test_orbit_changes_reads_the_recent_manoeuvres_of_the_last_7_days(callbacks,
     week = df[(pd.to_datetime(df["window_end"].str[:19]) >= made - pd.Timedelta(days=7))
               & (pd.to_datetime(df["window_end"].str[:19]) <= made)]
     assert len(week), "the sample needs a manoeuvre in its last 7 days"
-    c = by_id(page(callbacks, "/events"), "events-card-orbit")
-    assert prose(by_id(c, "events-card-orbit-figure")) == (
-        f"{len(week):,} orbit change{'' if len(week) == 1 else 's'} this week")
+    p = page(callbacks, "/events")
+    r = row(p, "orbit")
+    assert figure(r) == (f"{len(week):,}", "changes")
+    assert line(r) == (f"Orbit change{'' if len(week) == 1 else 's'} this week. Satellites that raised, lowered or "
+                       "moved their orbit in the last 7 days.")
     sats = week["satcat_id"].nunique()
-    assert smalls(c) == [(f"{sats:,}", f"satellite{'' if sats == 1 else 's'} moved", "/events/orbit-changes"),
-                         ("History", "one satellite’s orbit over time", "/events/orbit-history")]
+    assert events_entry.orbit_changes_card(orbit_on)["small"][0]["figure"] == f"{sats:,}"
+    assert also(p)["/events/orbit-history"] == "One satellite’s orbit over time"
     # the same count as the front page's Now card
     now = next(f for f in home_now.now_card(orbit_on)["small"] if f["href"] == "/events/orbit-changes")
     assert now["figure"] == f"{len(week):,}"
@@ -202,24 +224,25 @@ def test_without_close_passes_one_card_and_no_close_pass_words(callbacks, monkey
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "close-passes"})
     p = page(callbacks, "/events")
-    assert cards(p) == ["events-card-reentries"] and "st-fp-n1" in by_id(p, "events-cards")["props"]["className"]
+    assert cards(p) == ["events-card-launch", "events-card-reentries", "events-card-history"]
     assert not [h for h in links(p) if "close-passes" in h]
     monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "close-passes": "x"})
     monkeypatch.setitem(data, "close_pass_summary", None)    # the page drawn but its dataset not held: fail closed
-    assert cards(page(callbacks, "/events")) == ["events-card-reentries"]
+    assert cards(page(callbacks, "/events")) == ["events-card-launch", "events-card-reentries", "events-card-history"]
 
 
 def test_without_forecasts_no_re_entries_card(callbacks, monkeypatch):
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "forecasts", None)
-    assert cards(page(callbacks, "/events")) == ["events-card-close"]
+    assert cards(page(callbacks, "/events")) == ["events-card-launch", "events-card-close"]
 
 
-def test_without_gcats_history_the_re_entries_card_keeps_its_figure_and_drops_the_tiles(callbacks, monkeypatch):
+def test_without_gcats_history_the_re_entries_row_keeps_its_figure_and_drops_the_history_links(callbacks, monkeypatch):
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "reentry_totals", None)
     p = page(callbacks, "/events")
-    assert smalls(by_id(p, "events-card-reentries")) == []
+    assert figure(row(p, "reentries"))[1] == "forecasts"
+    assert set(also(p)) == {"/passes"}
     assert "GCAT" not in prose(by_id(p, "events-sources"))
 
 
@@ -233,15 +256,15 @@ def test_orbit_changes_needs_its_page_and_its_file(callbacks, monkeypatch):
     assert "events-card-orbit" not in cards(page(callbacks, "/events"))     # the page on, the file not read
 
 
-def test_with_no_card_the_page_says_so_plainly(callbacks, monkeypatch):
+def test_with_no_other_event_data_upcoming_launches_still_shows(callbacks, monkeypatch):
+    """Owner, 24 Dec 2026: Events never hides a kind of event it always has; with nothing else, launches still lead."""
     from app.core.state import get_app_data
     data = get_app_data()["data"]
-    for key in ("forecasts", "close_pass_summary", "orbit_change_summary"):
+    for key in ("forecasts", "close_pass_summary", "orbit_change_summary", "launches"):
         monkeypatch.setitem(data, key, None)
     p = page(callbacks, "/events")
-    assert cards(p) == [] and "events-cards" not in ids(p)
-    assert prose(by_id(p, "events-none")) == (
-        "There are no events to show right now: today's data has no re-entry forecasts, close passes or orbit changes.")
+    assert cards(p) == ["events-card-launch"]
+    assert prose(row(p, "launch")).startswith("Upcoming launches Schedule not available right now")
 
 
 # ---- the helpers' edge cases (hand-made inputs) ------------------------------------------------------------------
@@ -278,8 +301,7 @@ def test_close_passes_in_the_singular_with_a_cut_off_under_a_kilometre():
     data = {"explore_html": {"close-passes": "x"},
             "close_pass_summary": home_now.close_pass_summary(passes_doc([(-30, 0.1), (10, 0.42)], km=0.5))}
     c = events_entry.close_passes_card(data, AT)
-    # 18 hours of the 24-hour window are left
-    assert c["figure"] == "1" and c["label"] == "pair passes within 500 m in the next 18 hours"
+    assert c["figure"] == "1" and c["label"] == "pair passing within 500 m in the next 24 hours"
     assert c["say"] == ["The closest still to come misses by ", ("420 m", True), "."]
     assert [f["figure"] for f in c["small"]] == ["24 h", "500 m"]
 
@@ -288,7 +310,7 @@ def test_close_passes_with_none_ahead_and_the_window_over():
     data = {"explore_html": {"close-passes": "x"},
             "close_pass_summary": home_now.close_pass_summary(passes_doc([(-30, 0.1)], hours=1))}
     c = events_entry.close_passes_card(data, AT)
-    assert c["figure"] == "0" and c["label"] == "pairs pass within 1 km in SatTrack's latest screen" and c["say"] is None
+    assert c["figure"] == "0" and c["label"] == "pairs passing within 1 km in the next 24 hours" and c["say"] is None
 
 
 def test_orbit_changes_without_the_history_tab_has_one_tile():
@@ -300,41 +322,43 @@ def test_orbit_changes_without_the_history_tab_has_one_tile():
     assert c["small"] == [{"icon": "sat", "figure": "1", "words": "satellite moved", "href": "/events/orbit-changes"}]
 
 
-# ---- routing, the menu and the sitemap ---------------------------------------------------------------------------
-
-def navbar_tree():
-    """The top bar as plain JSON (every child component serialised), as Dash sends it."""
-    from plotly.utils import PlotlyJSONEncoder
-    from app.layouts.layout_navbar import create_navbar
-    return json.loads(json.dumps(create_navbar(), cls=PlotlyJSONEncoder))
-
+# ---- routing, the top bar and the sitemap -------------------------------------------------------------------------
 
 @pytest.mark.parametrize("path", ["/events", "/events/"])
-def test_events_lights_the_events_menu(callbacks, path):
+def test_events_lights_the_events_label(callbacks, path):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})
     assert status == 200
-    assert out["nav-events.toggleClassName"] == "active" and out["nav-explore.toggleClassName"] == ""
+    assert out["nav-events.active"] is True and out["nav-history.active"] is False
     assert out["nav-home.active"] is False
 
 
-def test_the_events_menu_starts_with_all_events(callbacks):
-    assert callbacks.initial("nav-events-all", "children") == "All events"
-    assert callbacks.initial("nav-events-all", "href") == "/events"
-    menu = next(n for n in walk(navbar_tree()) if n.get("props", {}).get("id") == "nav-events")
-    items = [n["props"]["id"] for n in walk(menu) if (n.get("props", {}).get("id") or "").startswith("nav-events-")]
-    assert items[0] == "nav-events-all" and len(items) > 1
+def test_passes_lights_tools_not_events(callbacks):
+    """Tools > Passes over me (owner, 24 Dec 2026: "It should go back to tools > passes")."""
+    status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": "/passes"})
+    assert out["nav-events.active"] is False and out["nav-tools.className"] == "nav-link st-nav-tools active"
 
 
-def test_without_any_events_page_the_menu_is_hidden_and_has_no_all_events(monkeypatch):
+def test_the_events_label_opens_the_events_page(callbacks):
+    assert callbacks.initial("nav-events", "href") == "/events"
+
+
+def test_the_events_page_links_passes_over_me_quietly():
+    from app.layouts.layout_events import create_events_entry_layout
+    tree = json.loads(json.dumps(create_events_entry_layout(), cls=__import__("plotly").utils.PlotlyJSONEncoder))
+    link = next(n for n in walk(tree) if n.get("props", {}).get("id") == "events-passes")
+    assert link["props"]["href"] == "/passes" and link["props"]["children"] == "Passes over me"
+
+
+def test_without_any_events_page_the_label_still_opens_events(monkeypatch):
+    """With no Events page in the data the Events page says so plainly and still links Passes, so the label stays."""
     from app.core.state import get_app_data
+    from app.layouts.layout_events import create_events_entry_layout
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items()
                                                if k not in ("reentries", "close-passes", "orbit-changes")})
-    monkeypatch.setitem(data, "launches", None)   # Events > Upcoming launches (D-118) is an Events page too
-    tree = navbar_tree()
-    menu = next(n for n in walk(tree) if n.get("props", {}).get("id") == "nav-events")
-    assert "d-none" in menu["props"]["className"]
-    assert "nav-events-all" not in ids(tree)
+    monkeypatch.setitem(data, "launches", None)   # Upcoming launches (D-118) is an Events page too
+    tree = json.loads(json.dumps(create_events_entry_layout(), cls=__import__("plotly").utils.PlotlyJSONEncoder))
+    assert {"events-passes", "events-card-launch-go"} <= ids(tree)   # Upcoming launches always, its page says why
 
 
 def test_the_sitemap_lists_the_events_page(client):
@@ -346,12 +370,9 @@ def test_events_page_answers_200(client):
 
 
 def test_re_entries_opens_the_dated_pages_not_the_numbers_page(callbacks):
-    """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the button and the big
-    figure open Coming down soon, the since-1957 row Re-entered objects, and only the last-year row the numbers page."""
-    c = by_id(page(callbacks, "/events"), "events-card-reentries")
-    go = by_id(c, "events-card-reentries-go")
-    assert prose(go) == "See what's coming down" and go["props"]["href"] == "/events/reentries/soon"
-    assert by_id(c, "events-card-reentries-figure")["props"]["href"] == "/events/reentries/soon"
-    rows = smalls(c)
-    assert rows[0][1].startswith("objects have come back down since") and rows[0][2] == "/events/reentries/history"
-    assert rows[1][1].startswith("came down in") and rows[1][2] == "/events/reentries"
+    """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the row opens Coming down
+    soon; Re-entered objects is a row of its own; Re-entries in numbers is under History (D-122)."""
+    p = page(callbacks, "/events")
+    assert row(p, "reentries")["props"]["href"] == "/events/reentries/soon"
+    assert row(p, "history")["props"]["href"] == "/events/reentries/history"
+    assert "/explore/reentries" not in links(p)
