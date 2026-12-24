@@ -312,7 +312,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     from app.core import close_passes
     try:
         close_doc = _dataset_doc(datasets.get("close_passes"), "close_passes")
-        close_html = close_passes.page(close_doc)
+        from app.core.close_pass_history import index_days
+        close_html = close_passes.page(close_doc, history=bool(index_days(datasets)))   # past passes published (D-111)
         if close_html:
             explore_html["close-passes"] = close_html
             print(f" - Close passes: {len(close_doc['records']):,} passes from {close_doc.get('window_start')}")

@@ -48,7 +48,9 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   from the pipeline's own `int__xsrc__org_operator_group` built on GCAT's orgs table of 29 Nov (looked up by each
   record's first owner org code; 175 of the 380 records get a name different from `operator_name`); nothing else
   changed. On 7 Dec 2026 (D-084) `span_m` 0 (GCAT's "no size") was set to null in 18 records, as the export now
-  does; the schema stays 2.
+  does; the schema stays 2. On 24 Dec 2026 (D-120 as built, point 10) `current_operator_group_name` was added after
+  `operator_group_name`, copied from the objects sample's field for the same satcat_id (373 records named, 35 of
+  them differ from `operator_group_name`); the schema stays 2 (an additive field).
 
 - `launches_upcoming.json.br`, `launches_upcoming.json.gz`: upcoming launches (D-118), The Space Devs' Launch Library 2
   list of 23 Dec 2026, 17:33 UTC (`/2.3.0/launches/upcoming/?limit=100&mode=normal`, one public request on the free
@@ -114,6 +116,14 @@ satellite x satellite, 18 satellite x debris or rocket body, 16 debris x debris 
 rocket bodies), unchanged from the script's output apart from keeping the first hour. The objects are not in the
 objects sample: the page reads each pass's own facts. USSPACECOM via Space-Track.org; GCAT (J. McDowell,
 planet4589.org), CC BY 4.0.
+- `close_pass_history_index.json.br`, `.gz` and `close_passes/history/<day>.json.br`, `.gz` (24 Dec 2026, Events >
+  Close passes, past passes, D-111): five days cut from the live files of the index generated 24 Dec 2026 01:25 UTC
+  (16, 18, 20, 22 and 23 Dec 2026; 23 Dec open, the rest frozen; 16 Dec from before predictions were kept). Each day
+  keeps a few of its real events, chosen so every case the page words occurs (still within 1 km, now farther, no close
+  approach on re-screen, found on re-screen, re-screen only, re-screen due, not re-screened) and the longest name
+  (FOREST-18 MANGOSHRIKHAND); records unchanged. Each day file's `count` and `counts`, and the index's counts and
+  SHA-256s and sizes, were recomputed for the cut. USSPACECOM via Space-Track.org; GCAT (J. McDowell, planet4589.org),
+  CC BY 4.0; CelesTrak groups.
 - `history/` (18 Dec 2026, Events > Orbit changes, D-102 and D-106): the orbit-history files the app serves at
   `/data/history/<id>.json` and `/data/recent_manoeuvres.json` (only with `SATTRACK_ORBIT_CHANGES=1`), in the
   layout the pipeline publishes under `app/history/`. Cut from a local build of the orbit-history store (Space-Track's

@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.30.0] - 2026-12-24
+## [2.32.0] - 2026-12-24
 
 A simpler SatTrack: a top bar with five labels and a Tools menu, one search, a lighter home page and Events page, and a
 tracker whose globe fills the screen.
@@ -91,6 +91,40 @@ tracker whose globe fills the screen.
   from a label, Tools or the footer, and every old address still works.
 - The home page's Jump to row, its "See today's events" button and its story cards; the Events page's cards and its
   Coming up strip (Upcoming launches is now one of its rows).
+
+## [2.31.0] - 2026-12-24
+
+A satellite's details now name who runs it today.
+
+### Changed
+- The tracker's details card and each satellite's page show the satellite's operator today. Where another operator
+  launched it, "Launched by" that operator shows underneath, so the card agrees with the Operator filter and
+  "Colour by operator".
+
+## [2.30.0] - 2026-12-24
+
+### Added
+- Events > Close passes shows past passes. One row of buttons picks what to see: Next 24 hours (the page as before),
+  Last day, Last 7 days, Last 30 days, or Choose dates, which opens a calendar under the buttons: tap the first day,
+  then the last. Each day in the calendar shows its number of passes; a day still being re-screened is outlined dashed.
+- Each past pass shows the best distance SatTrack has, and whether the whole row is Predicted (worked out ahead of
+  time) or Re-screened (worked out again about a day later with newer element sets), in a Status column right after
+  the time, on every list (Next 24 hours too, where every pass is Predicted). A distance in amber means the pass turned out farther apart than 1 km. Its card gives what was predicted, what the
+  re-screen found, or why there is no re-screen yet or at all.
+- Past ranges: a summary of the range that follows the Filter and the search ("14 of 36,289 close passes match your
+  filter", with Clear filter); a search box for a satellite, catalogue number or operator; Newest first or Closest
+  first. "Last day" is the newest day with re-screens, its date on the button.
+- Ranges over a week are counted by the app and listed a page at a time (a month is about 0.15 MB on a phone, not
+  6.6 MB); ranges up to 31 days. For ranges longer than three days the globe shows only the passes listed below it. A link with
+  `?days=YYYY-MM-DD..YYYY-MM-DD` opens on that range.
+
+### Changed
+- A re-screened pass's uncertainty is worded "measured for re-screens": it comes from SatTrack's measurement of element
+  sets run backwards to an earlier moment, as a re-screen does.
+- "How this is worked out" explains Predicted and Re-screened, puts the sources behind an ⓘ, and no longer shows
+  internal notes (who decided what, and the error table's version).
+- The close-pass data contracts list the error buckets for element sets dated after the pass (`after_0_6` to
+  `after_48_72`).
 
 ## [2.29.0] - 2026-12-24
 
@@ -1069,6 +1103,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-24: Docs: `docs/UX_RULES.md`, the UX rulebook built from the owner's design feedback (46 rules, a pre-review checklist), and a Design and UX rule in `CLAUDE.md` pointing every agent to it (#258)
 - 2026-12-24: Pipeline: one-off `scripts/data_copies_backfill.py stage` for D-122's "before v1" backfill (q6 A): the owner, with the admin profile, copies each UTC day's first-run dataset files from the 30-day `app/` versions to `warehouse/data_copies_backfill/v0/` with a manifest, before they expire (#250)
 - 2026-12-24: CI: the pipeline checks now run `build_docs_registry.py --check`, so a hand edit to the generated column docs, or a yml column with no sourced definition, fails the pull request instead of slipping through (as in #216 and #241)
 

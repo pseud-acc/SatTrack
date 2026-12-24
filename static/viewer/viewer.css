@@ -566,3 +566,5 @@ body.st-fullwindow .st-credits { display: none; }
     right: calc(max(var(--st-edge, 10px), env(safe-area-inset-right, 0px)) + 56px); }
   .sattrack-select { max-width: calc(100% - 2 * var(--st-edge, 10px) - 56px); }
 }
+/* a note on its own line under the value: "Launched by ..." under today's operator */
+.sattrack-select-below { display: block; font-size: 0.92em; overflow-wrap: anywhere; }
