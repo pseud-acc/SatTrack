@@ -4,7 +4,7 @@ The data is the `reentry_predictions` dataset (D-076): Space-Track's TIP message
 object forecast in the last 10 days. Forecasts(doc, objects) groups them by object at start-up; the pages are drawn
 per request, because what they say depends on the time ("in 6 h", "due", "came down"):
 
-    /events/reentries               overview: Coming down soon | History
+    /explore/reentries              Re-entries in numbers, under History (D-122; /events/reentries redirects there)
     /events/reentries/soon          every forecast: the map, the timeline, the table, the objects that just came down
     /events/reentries/soon/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
     /events/reentries/history       the D-075 view (app/core/explore_reentries.py), unchanged
@@ -35,6 +35,9 @@ from app.core.explore_reentries import MH, MW, SOUTH, _land, proj
 esc = html.escape
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 BASE = "/events/reentries"
+# Re-entries in numbers is an aggregate, so it lives under History (owner, 24 Dec 2026: "shouldnt this be in the explore
+# page? Since it's an aggregated view of data?" ... "Yes - move it asap"; D-122); /events/reentries redirects there
+NUMBERS = "/explore/reentries"
 TYPE = {"PAYLOAD": "p", "ROCKET BODY": "r", "DEBRIS": "d"}          # Space-Track's object type -> colour class
 TYPE_NAME = {"p": "Payload", "r": "Rocket body", "d": "Debris", "u": "Type not given"}
 NARROW_MINUTES = 45        # under this the window is about half an orbit: the path is drawn at full strength
@@ -359,7 +362,7 @@ def tabs(active):
             '<nav class="fx-tabs fx-tabs2" aria-label="Re-entry events">'
             + "".join(f'<a href="{href}"{" class=\"fx-on\" aria-current=\"page\"" if key == active else ""}>{label}</a>'
                       for key, label, href in items)
-            + f'</nav><a class="fx-numlink" id="fx-to-numbers" href="{BASE}"><span><b>Re-entries in numbers</b>'
+            + f'</nav><a class="fx-numlink" id="fx-to-numbers" href="{NUMBERS}"><span><b>Re-entries in numbers</b>'
               '<small>Totals, trends, land or sea</small></span><i aria-hidden="true">›</i></a></div>')
 
 

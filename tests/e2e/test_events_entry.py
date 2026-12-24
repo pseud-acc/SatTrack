@@ -18,12 +18,11 @@ from playwright.sync_api import expect
 TIMEOUT = 60_000
 # every kind of event, one row each at the same level, launches first (owner, 24 Dec 2026: "all events should get equal
 # billing on the entry point"); the test fails if any kind is missing
-SAMPLE = ["events-card-launch-go", "events-card-reentries-go", "events-card-history-go", "events-card-numbers-go",
-          "events-card-close-go"]
+SAMPLE = ["events-card-launch-go", "events-card-reentries-go", "events-card-history-go", "events-card-close-go"]
 ORBIT_ON = SAMPLE + ["events-card-orbit-go"]
 # Coming down soon opens the dated list (owner, 22 Dec 2026; D-115)
 GOES = {"launch": "/events/launches", "reentries": "/events/reentries/soon", "history": "/events/reentries/history",
-        "numbers": "/events/reentries", "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
+        "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
 WIDTHS = [(1440, 900), (1366, 768), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
 
 # each row's box and its parts' boxes, and whether any text is cut or runs out of it
@@ -122,25 +121,29 @@ def test_the_events_label_leads_here_and_on_to_passes(page, base_url):
 
 def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, base_url):
     """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the Coming down soon row
-    opens the dated list with Events lit; Re-entries in numbers says "Events / ..." and its Events link returns to the
-    Events page, with Events lit throughout and History not."""
+    opens the dated list with Events lit. Re-entries in numbers is an aggregate, under History (owner, 24 Dec 2026; D-122):
+    its old address /events/reentries lands on /explore/reentries, "History / ...", History lit, and its link to the
+    dated forecasts returns to Events."""
     events_lit = page.locator("#nav-events")
     explore_lit = page.locator("#nav-history")
     page.goto(base_url + "/events", wait_until="domcontentloaded")
     go = page.locator("#events-card-reentries-go")
-    expect(go.locator("h2")).to_have_text("Coming down soon", timeout=TIMEOUT)
+    expect(go.locator("h3")).to_have_text("Coming down soon", timeout=TIMEOUT)
     go.click()
     expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
     expect(page.locator('.x-fx-tabs a[aria-current="page"]')).to_have_text("Coming down soon", timeout=TIMEOUT)
     expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries")
     expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
     expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
+    page.locator("#fx-to-numbers").click()   # the dated page links Re-entries in numbers
+    expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
+    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")   # the old address: a permanent redirect
+    expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle").first).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
-    expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries in numbers")
+    expect(page.locator(".x-crumbs").first).to_have_text("History / Re-entries in numbers")
+    expect(explore_lit).to_have_class(re.compile(r"\bactive\b"))
+    expect(events_lit).not_to_have_class(re.compile(r"\bactive\b"))
+    page.locator("#rx-go-soon").click()   # and links back to the dated forecasts, in Events
+    expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
     expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
-    expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    page.locator(".x-crumbs a").first.click()
-    expect(page).to_have_url(re.compile(r"/events$"), timeout=TIMEOUT)
-    expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
     assert page.errors == []   # requests cut short by the navigations are skipped by conftest.watch_requests

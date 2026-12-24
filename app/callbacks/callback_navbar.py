@@ -33,10 +33,20 @@ def _first(rest):
     return rest.split("/", 1)[0]
 
 
+# Re-entries in numbers moved back under History (owner, 24 Dec 2026: "Yes - move it asap"; D-122): /events/reentries
+# (that exact page; its /soon and /history pages stay under Events) answers with a permanent redirect to it
+NUMBERS = "/explore/reentries"
+
+
 def moved_to(path, query=""):
     """The new address for an old /explore/<Events page> address (any sub-path and trailing slash kept, the query
-    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; None for any
-    other path."""
+    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; /events/reentries
+    to Re-entries in numbers under History; None for any other path."""
+    tail = f"?{query}" if query else ""
+    if (path or "").rstrip("/") == "/events/reentries":
+        return NUMBERS + tail
+    if (path or "").rstrip("/") == NUMBERS:
+        return None   # its home now; only the pages under it moved to /events/reentries/
     merged = MERGED_VIEWS.get((path or "").rstrip("/")[len("/explore/"):]) if (path or "").startswith("/explore/") else None
     if merged:
         return f"/explore/{merged}" + (f"?{query}" if query else "")
@@ -86,8 +96,8 @@ def section_for(pathname):
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
-        # every page under /events/ lights Events, Re-entries in numbers (/events/reentries) included (owner, 22 Dec
-        # 2026; D-115). An /events/ address that is no Events page shows the Explore summary, so lights History.
+        # every page under /events/ lights Events (D-115); Re-entries in numbers is under History (/explore/reentries,
+        # D-122). An /events/ address that is no Events page shows the Explore summary, so lights History.
         return "events" if path.startswith("/events/") and view_key(path) else "history"
     if page == "passes":
         return "tools"    # Tools > Passes over me (owner, 24 Dec 2026)

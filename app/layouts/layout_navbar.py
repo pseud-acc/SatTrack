@@ -39,7 +39,7 @@ def events_links():
     data = get_app_data()["data"]
     if "reentries" not in data.get("explore_html", {}):
         return []
-    out = [("explore-reentries", "Re-entries", "/events/reentries")]
+    out = [("explore-reentries", "Re-entries", "/explore/reentries")]
     if data.get("forecasts") is not None:
         out += [("events-soon", "Coming down soon", "/events/reentries/soon"),
                 ("events-history", "Re-entered objects", "/events/reentries/history")]
@@ -144,10 +144,13 @@ def _events_preview():
 
 
 def _history_preview():
-    """History's views in their own order, leaving out the summary (the label's page), Re-entries (under Events) and
-    the views of fleets (constellations and systems: under Fleets)."""
-    skip = {"summary", "reentries", "constellations", "systems"}
-    return [_item("nav-history", key, title, href) for key, title, href, _ in explore_links() if key not in skip]
+    """Re-entries in numbers first (moved to History, owner 24 Dec 2026), then History's views in their own order,
+    leaving out the summary (the label's page) and the views of fleets (constellations and systems: under Fleets).
+    With PREVIEW_MAX the last view (Space junk) gives way; the History page lists them all."""
+    skip = {"summary", "constellations", "systems"}
+    views = [(k, "Re-entries in numbers" if k == "reentries" else t, h) for k, t, h, _ in explore_links() if k not in skip]
+    views.sort(key=lambda v: v[0] != "reentries")   # stable: the rest keep their order
+    return [_item("nav-history", key, title, href) for key, title, href in views]
 
 
 def _data_preview():

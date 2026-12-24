@@ -64,12 +64,17 @@ def launch_card(held, at):
 # Events pick B (minimalist mocks, round 1, 23 Dec 2026): one list of rows, each an icon, its name, one line and the
 # figure; the whole row is the link to its page
 ROW_TITLE = {"launch": "Upcoming launches", "reentries": "Coming down soon", "history": "Re-entered objects",
-             "numbers": "Re-entries in numbers", "close": "Close passes", "orbit": "Orbit changes"}
+             "close": "Close passes", "orbit": "Orbit changes"}
+# the rows in three groups, each under its heading with a divider between groups (owner, 24 Dec 2026: "feels v.
+# listy. The events should be grouped in someway to enable a horizontal divider - e.g. both reentries events in one
+# group"); within a group the rows sit side by side as equal cards on wide screens. The Events menu follows this order.
+GROUPS = (("up", "Coming up", ("launch",)), ("down", "Coming down", ("reentries", "history")),
+          ("orbit", "In orbit now", ("close", "orbit")))
 ROW_UNIT = {"launch": "launches in 30 days", "reentries": "forecasts", "close": "pairs", "orbit": "changes"}
-ROW_SEE = {"launch": "See launches", "reentries": "See forecasts", "history": "See re-entries", "numbers": "See numbers",
+ROW_SEE = {"launch": "See launches", "reentries": "See forecasts", "history": "See re-entries",
            "close": "See close passes", "orbit": "See changes"}
 HISTORY = "/events/reentries/history"
-NUMBERS = "/events/reentries"
+NUMBERS = "/explore/reentries"   # Re-entries in numbers: an aggregate, under History (D-122), linked from the re-entry pages
 
 
 def history_card(cards):
@@ -85,17 +90,6 @@ def history_card(cards):
     return None
 
 
-def numbers_card(cards):
-    """Re-entries in numbers as a row of its own too (owner, 24 Dec 2026, rule N1): last full year's count from the
-    Re-entries card's second small figure, so only when the data has it."""
-    for c in cards:
-        for f in c.get("small", []):
-            if c["key"] == "reentries" and f["href"] == NUMBERS:
-                return {"key": "numbers", "href": NUMBERS, "tense": "History", "figure": f["figure"],
-                        "unit": f["words"], "say": None, "label": "How many come down each year, and what they were"}
-    return None
-ROW_ALSO = {"/events/reentries/history": "re-entered objects since 1957", "/events/reentries": "re-entries in numbers"}
-
 
 def event_row(c):
     line = [p[0] if isinstance(p, tuple) else p for p in c["say"]] if c.get("say") else []
@@ -106,7 +100,7 @@ def event_row(c):
                   html.Span([html.Strong(p[0]) if isinstance(p, tuple) else p for p in c["say"]], className="st-ev-rsay")]
     return dcc.Link([
         html.Span(html.Span(className=f"st-fp-tic st-fp-tic-{c['key']}"), className="st-ev-ri", **{"aria-hidden": "true"}),
-        html.Span([html.H2(ROW_TITLE.get(c["key"], c["tense"]), className="st-ev-rtitle"),
+        html.Span([html.H3(ROW_TITLE.get(c["key"], c["tense"]), className="st-ev-rtitle"),
                    html.P(words, className="st-ev-rline")], className="st-ev-rtext"),
         html.Span([html.B(c["figure"]), html.Small(c.get("unit") or ROW_UNIT.get(c["key"], ""))], className="st-ev-rfig"),
         html.Span([ROW_SEE.get(c["key"], "See more"), html.Span(className="st-fp-arrow", **{"aria-hidden": "true"})],
@@ -122,12 +116,9 @@ def create_events_entry_layout():
     cards = event_cards(data, at)
     when = launch_list.now()   # the launches' own clock (tests freeze it to the sample's fetch time)
     launches = launch_list.shown(data.get("launches"), when)
-    # every kind of event, one row each at the same level, launches first; Re-entered objects beside Coming down soon
-    extra = [x for x in (history_card(cards), numbers_card(cards)) if x]
-    rows = [launch_card(data.get("launches"), when)]
-    for c in cards:
-        rows += [c] + (extra if c["key"] == "reentries" else [])
-    own = {r["href"] for r in rows}
+    # every kind of event, one card each at the same level, in GROUPS; Re-entered objects beside Coming down soon
+    by_key = {c["key"]: c for c in [launch_card(data.get("launches"), when)] + cards + [history_card(cards)] if c}
+    own = {c["href"] for c in by_key.values()} | {NUMBERS}   # the numbers page is History's, not an Events link
     head = html.Section([
         html.P([dcc.Link("SatTrack", href="/", className="st-home-link"), " / Events"], className="st-ev-crumbs",
                id="events-crumbs"),
@@ -135,7 +126,14 @@ def create_events_entry_layout():
         html.H1(TITLE, className="st-page-title x-ptitle", id="events-title"),
         html.P(SUBTITLE_LAUNCHES, className="st-home-lede", id="events-lede"),
     ], className="st-page-head")
-    body = html.Div([event_row(c) for c in rows], className="st-ev-rows", id="events-cards")
+    groups = []
+    for gid, heading, keys in GROUPS:
+        shown = [by_key[k] for k in keys if k in by_key]
+        if shown:
+            groups.append(html.Section([html.H2(heading, className="st-ev-gtitle", id=f"events-group-{gid}"),
+                                        html.Div([event_row(c) for c in shown], className="st-ev-gcards")],
+                                       className="st-ev-group", **{"aria-labelledby": f"events-group-{gid}"}))
+    body = html.Div(groups, className="st-ev-rows", id="events-cards")
     # the cards' small figures linked these pages; they stay one click from here (no-dead-controls; D-121)
     also = [(f["href"], f["words"] if f["figure"] == "History" else ROW_ALSO.get(f["href"]))
             for c in cards for f in c.get("small", []) if f["href"] not in own]

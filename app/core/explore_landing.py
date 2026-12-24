@@ -58,7 +58,7 @@ MARKED = (1991, 2019)
 # Operators share the Missions page, "Missions and operators" (D-114); /explore/operators redirects there
 VIEW_HREF = {"launches": "/explore/launches", "countries": "/explore/countries",
              "missions": "/explore/missions", "orbits": "/explore/orbits", "constellations": "/explore/constellations",
-             "systems": "/explore/systems", "junk": "/explore/junk", "reentries": "/events/reentries"}
+             "systems": "/explore/systems", "junk": "/explore/junk", "reentries": "/explore/reentries"}
 VIEW_NAME = {"launches": "Launches", "countries": "Countries", "missions": "Missions and operators",
              "orbits": "Orbits", "constellations": "Constellations", "systems": "Satellite systems",
              "junk": "Space junk", "reentries": "Re-entries"}
