@@ -90,12 +90,28 @@ def test_the_bar_is_there_by_default_with_live_utc_time_in_its_own_strip(page, v
     assert page.errors == []
 
 
+def chip_open(page, tap=False):
+    """Open the time chip (tracker pick B, D-121): closed it shows pause, LIVE and the time; tapping the time opens the
+    tape with a day back and forward, the date and the speed."""
+    if not page.evaluate("document.getElementById('sattrack-timebar').classList.contains('is-expanded')"):
+        clock = page.locator("#sattrack-time-clock")
+        clock.tap() if tap else clock.click()
+    expect(page.locator("#sattrack-time-back")).to_be_visible()
+
+
 def open_row(page, row):
     """Open a row of the bar if it is folded: "speed" (the fast-forward button) or "tape" (the clock)."""
+    folded = row == "speed" and not page.evaluate(
+        "document.getElementById('sattrack-timebar').classList.contains('is-expanded')")
+    if folded:
+        chip_open(page)   # the time opens the chip with its tape; the tape is folded again below, so only the speeds show
     btn = page.locator("#sattrack-time-speed" if row == "speed" else "#sattrack-time-clock")
     if btn.get_attribute("aria-expanded") != "true":
         btn.click()
     expect(btn).to_have_attribute("aria-expanded", "true")
+    if folded:
+        page.locator("#sattrack-time-clock").click()
+        expect(page.locator("#sattrack-time-clock")).to_have_attribute("aria-expanded", "false")
 
 
 def rate(page, r):
@@ -153,15 +169,20 @@ def test_pause_play_speeds_and_back_to_live(page, viewer_url):
 
 def test_the_skip_buttons_move_a_day_open_the_tape_and_stop_at_the_ends(page, viewer_url):
     """Owner, 30 Nov-1 Dec 2026: skip buttons either side of play move a day from the time shown ("same time
-    tomorrow"), stop at a day either side of now, and open the tape, so you see where you landed. Back within ten
-    minutes of now is live again."""
+    tomorrow"), stop at a day either side of now, with the tape open, so you see where you landed. Back within ten
+    minutes of now is live again. Tracker pick B (D-121): the chip starts closed (pause, LIVE, the time); tapping the
+    time opens the tape and the skip buttons, folding it closes the chip again."""
     open_viewer(page, viewer_url)
     back, fwd = page.locator("#sattrack-time-back"), page.locator("#sattrack-time-forward")
     clock, tape_row = page.locator("#sattrack-time-clock"), page.locator("#sattrack-timebar-tape-row")
     expect(tape_row).to_be_hidden()
     expect(clock).to_have_attribute("aria-expanded", "false")
+    for gone in ("#sattrack-time-back", "#sattrack-time-forward", "#sattrack-time-speed"):
+        expect(page.locator(gone)).to_be_hidden()                               # the closed chip
+    clock.click()
+    expect(tape_row).to_be_visible()
     back.click()
-    expect(tape_row).to_be_visible()                                            # a skip opens the tape
+    expect(tape_row).to_be_visible()
     expect(clock).to_have_attribute("aria-expanded", "true")
     st = settled(page)
     assert abs(st["offsetMs"] + 86400e3) < 5000 and not st["live"] and st["playing"]
@@ -189,6 +210,7 @@ def test_the_skip_buttons_move_a_day_open_the_tape_and_stop_at_the_ends(page, vi
     clock.click()                                                               # the clock folds the tape
     expect(tape_row).to_be_hidden()
     expect(clock).to_have_attribute("aria-expanded", "false")
+    expect(back).to_be_hidden()                                                 # and closes the chip
     assert page.errors == []
 
 
@@ -305,6 +327,7 @@ def test_the_tapes_marks_are_clock_times_in_the_zone_shown(browser, viewer_url):
 def test_playing_stops_at_the_end_of_the_range(page, viewer_url):
     open_viewer(page, viewer_url)
     page.locator("#sattrack-time-play").click()
+    chip_open(page)
     page.locator("#sattrack-time-forward").click()   # a day ahead: the end of the range
     page.locator("#sattrack-time-tape").focus()
     page.keyboard.press("PageDown")                  # an hour before the end
@@ -469,6 +492,7 @@ def test_the_element_sets_age_is_its_age_at_the_time_shown(page, viewer_url):
     live_age = (time.time() - epoch) / 86400
     assert abs(shown_age(r"\(([\d,.]+) days old\)") - live_age) <= 0.06
     page.locator("#sattrack-time-play").click()
+    chip_open(page)
     page.locator("#sattrack-time-forward").click()   # a day ahead
     settled(page)
     age = (page.evaluate(STATE)["ms"] / 1000 - epoch) / 86400
@@ -650,12 +674,19 @@ def set_text_scale(pg, text_scale, style=None):
 
 
 def go_not_live(pg):
+    chip_open(pg, tap=True)
     pg.locator("#sattrack-time-back").tap()
     expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
 
 
 def check_player_row(pg, text_scale):
     row = settle(pg, PLAYER_ROW, timeout_ms=2000)   # the row has stopped moving (was a fixed 200 ms)
+    if "sattrack-time-back" not in row["names"]:     # the closed chip (pick B, D-121): pause, LIVE and the time
+        assert row["names"][0] == "sattrack-time-play" and "sattrack-time-speed" not in row["names"], row["names"]
+        assert row["bottom"] - row["top"] <= row["tallest"] + 1 and row["right"] <= row["barRight"] + 0.5, row
+        assert pg.locator("#sattrack-time-play").bounding_box()["height"] >= 32 * text_scale
+        assert no_sideways_scroll(pg)
+        return
     assert row["names"][:3] == ["sattrack-time-back", "sattrack-time-play", "sattrack-time-forward"], row["names"]
     assert row["names"][-1] == "sattrack-time-speed" and len(row["names"]) == 6, row["names"]
     assert row["bottom"] - row["top"] <= row["tallest"] + 1, row          # one line, not two
@@ -725,6 +756,7 @@ def test_on_a_laptop_the_player_row_is_one_line_live_and_not(browser, viewer_url
         open_viewer(pg, viewer_url)
         for state, widest in (("live", 620.5), ("not live", 800.5)):
             if state == "not live":
+                chip_open(pg)
                 pg.locator("#sattrack-time-back").click()
                 expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
             row = settle(pg, PLAYER_ROW, timeout_ms=2000)   # the row has stopped moving (was a fixed 300 ms after the tap)
@@ -771,8 +803,8 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
         assert no_sideways_scroll(pg)
         for open_ in (True, False):
             if not open_:
+                pg.locator("#sattrack-time-speed").tap()   # fold the speeds first: the speed button goes with the tape
                 clock.tap()
-                pg.locator("#sattrack-time-speed").tap()
                 expect(pg.locator("#sattrack-time-tape")).to_be_hidden()
             pg.wait_for_timeout(300)
             box = bar.bounding_box()
@@ -828,6 +860,7 @@ def test_on_a_laptop_the_bar_keeps_clear_of_the_panel_the_footer_and_full_screen
     panel, bar = page.locator("#sattrack-select"), page.locator("#sattrack-timebar")
     expect(panel).to_be_visible()
     page.locator("#sattrack-time-play").click()                            # paused a day back: the longest line the bar shows
+    chip_open(page)
     page.locator("#sattrack-time-back").click()
     page.locator("#sattrack-time-clock").click()                           # fold the tape the skip opened
     expect(page.locator("#sattrack-time-tape")).to_be_hidden()

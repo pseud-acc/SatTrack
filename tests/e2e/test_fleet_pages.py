@@ -40,7 +40,8 @@ CONTROLS = {
     r"fleet-op-fleet-.+": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
     r"fleet-what(-(constellation|system|operator))?-src-info|fleet-src-definition-info": "test_the_source_bubbles_open_and_close",
     r"fleet-src-(grouping|definition)": "test_the_tabs_show_one_pane_and_follow_the_address",
-    r"fleet-more-(stations|constellations|systems)": "test_the_fleets_label_opens_the_section_and_its_links_lead_on",
+    r"fleet-more-(constellations|systems)": "test_the_fleets_label_opens_the_section_and_its_links_lead_on",
+    r"fleet-stations": "test_the_fleets_label_opens_the_section_and_its_links_lead_on",   # pinned card (D-121)
 }
 
 CONTROLS_JS = """() => [...document.querySelectorAll('main a[href], main button')]
@@ -320,10 +321,14 @@ def test_the_fleets_label_opens_the_section_and_its_links_lead_on(page, base_url
         expect(page.locator("#nav-history")).to_have_class(re.compile(r"\bactive\b"))
         page.wait_for_load_state("networkidle")
     page.goto(base_url + "/fleets", wait_until="load")
-    stations = page.locator("#fleet-more-stations")
-    if stations.count():   # the sample has no working space station; the live data does
-        assert stations.get_attribute("href") == "/sat_visualisation?stations=1"
-        assert page.request.get(base_url + "/sat_visualisation?stations=1").status == 200
+    # Space stations: a card pinned above the fleets, always (owner, 24 Dec 2026: "far too hidden"); it opens the tracker
+    # with the stations-only switch on
+    stations = page.locator("#fleet-stations")
+    expect(stations).to_be_visible(timeout=TIMEOUT)
+    assert stations.get_attribute("href") == "/sat_visualisation?stations=1"
+    stations.click()
+    expect(page).to_have_url(re.compile(r"/sat_visualisation\?stations=1$"), timeout=TIMEOUT)
+    expect(page.locator("#stations-only-switch")).to_be_checked(timeout=TIMEOUT)
     assert page.errors == []
 
 

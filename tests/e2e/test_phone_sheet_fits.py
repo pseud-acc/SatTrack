@@ -64,7 +64,7 @@ def sheet_walk(pg, size, zoom, subtests, restore=False):
                 pg.locator("#sattrack-fullscreen").tap()
                 wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
             for tab in ("filter", "colour", "find"):
-                pg.locator(f"#panel-tab-{tab}").tap()
+                open_pane(pg, tab, tap=True)
                 pg.locator(f"#panel-pane-{tab}").wait_for(state="visible")
                 fit = check(pg, tab, (size, zoom, full, tab))
                 # about 58% of the visible height where that shows the first group; never a sliver

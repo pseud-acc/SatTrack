@@ -79,12 +79,12 @@ def open_tracker(page, base_url):
 
 def test_history_leads_to_each_view_and_back(page, base_url):
     """The History label (D-121; the Explore menu's place) opens the summary, whose rows open each view's page, History
-    lit (Events for Re-entries in numbers, which lives under /events/, D-115); the home page's History card and a
+    lit (Events for Re-entries in numbers, which lives under /events/, D-115); the home page's History figure and a
     landing row do too; the footer's FAQ opens with its topics closed, the Data label opens Sources, the footer's About
     opens with no label lit; nothing in the bar or the footer is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#home-quick .st-fp-chip").first).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#home-figures .st-fh-cell").first).to_be_visible(timeout=TIMEOUT)
     for key, heading in (("summary", "Everything put in orbit since 1957, and what became of it"),
                          ("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("countries", "Ownership by country"),
@@ -101,7 +101,7 @@ def test_history_leads_to_each_view_and_back(page, base_url):
     page.locator("#nav-history").click()
     expect(page.locator(".x-lrow")).to_have_count(8)   # the landing's rows, with Re-entries (D-109); Operators share Missions (D-114)
     page.locator("#nav-home").click()
-    page.locator("#home-story-history-go").click()                  # the History card's button
+    page.locator("#home-fig-history").click()                      # the row's History figure (home pick B, D-121)
     expect(page).to_have_url(re.compile(r"/explore$"))
     page.locator('.x-lrow[href="/explore/systems"]').click()
     expect(page).to_have_url(re.compile(r"/explore/systems$"))
@@ -134,8 +134,8 @@ def test_fleets_and_events_lead_where_the_old_menus_did(page, base_url):
     """What the Fleets, Events and Tools menus held (owner's menu B, 12 Dec 2026), one click from a label since D-121, so
     none is a dead end: the Fleets label opens the league table, whose first row opens its fleet's page (D-120), whose
     globe button opens the tracker filtered to it (the Filter tab's badge counts the change); the Events label opens
-    the Events page, whose cards open both re-entry pages and whose Passes over you link opens Passes (the Tools menu's
-    only entry). "All constellations" and "All satellite systems": tests/e2e/test_fleet_pages.py."""
+    the Events page, whose rows and Also line open both re-entry pages and whose Passes over me link opens Passes (also
+    the Tools menu's entry). "All constellations" and "All satellite systems": tests/e2e/test_fleet_pages.py."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
     # the Fleets section is a full page load: let the home page's data requests finish first, so leaving never cancels
@@ -154,11 +154,11 @@ def test_fleets_and_events_lead_where_the_old_menus_did(page, base_url):
     globe.click()
     expect(page).to_have_url(re.compile(r"/sat_visualisation\?(constellation|system)=.+$"))
     wait_for_globe(page)
-    expect(page.locator("#panel-tab-badge")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#sattrack-show .sattrack-show-badge")).to_be_visible(timeout=TIMEOUT)   # on the Show chip (D-121)
     page.wait_for_load_state("networkidle")   # the tracker's data in, before the labels move on
     for href, heading in (("/events/reentries/soon", "forecasts"), ("/events/reentries/history", "Re-entered objects")):
         page.locator("#nav-events").click()
-        page.locator(f'#events-cards a[href="{href}"]').first.click()
+        page.locator(f'#page-events a[href="{href}"]').first.click()   # a row, or the Also line under them
         expect(page.locator(".x-ptitle")).to_contain_text(heading, timeout=TIMEOUT)
         expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))
     page.locator("#nav-events").click()
@@ -193,7 +193,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path, ready in (("/", "#home-quick .st-fp-chip"), ("/explore", "#explore-lifecycle"), ("/explore/missions", ".x-mgrid"),
+        for path, ready in (("/", "#home-figures .st-fh-cell"), ("/explore", "#explore-lifecycle"), ("/explore/missions", ".x-mgrid"),
                             ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-sqrow"),
                             ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
                             ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
@@ -214,23 +214,23 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
 
 
 @pytest.mark.parametrize("width", [320, 360, 390, 430])
-def test_home_quick_links_fit_a_phone(browser, base_url, width):
-    """Owner, 29 Nov 2026 (then on the quick-link cards; the front-page refresh's chips since D-103): on a phone every
-    quick link sits inside the page, whole (none clipped), on at most two lines, and its label on one line."""
+def test_home_figures_fit_a_phone(browser, base_url, width):
+    """Home pick B (D-121): on a phone the row of four figures stacks, every figure inside the page, whole (no text cut
+    or running out of its cell), its big number on one line."""
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     try:
         pg = context.new_page()
         pg.goto(base_url + "/", wait_until="domcontentloaded")
-        expect(pg.locator("#home-quick .st-fp-chip").first).to_be_visible(timeout=TIMEOUT)
-        chips = pg.evaluate("""() => [...document.querySelectorAll('#home-quick .st-fp-chip')].map(c => {
-            const r = c.getBoundingClientRect(), lh = parseFloat(getComputedStyle(c).lineHeight) || 20;
-            return {top: Math.round(r.top), left: r.left, right: r.right, lines: Math.round((r.height - 8) / lh),
-                    clipped: c.scrollWidth > c.clientWidth + 1}; })""")
-        assert chips, "no quick links"
-        for chip in chips:
-            assert chip["left"] >= 0 and chip["right"] <= width and not chip["clipped"] and chip["lines"] == 1, (width, chip)
-        assert len({c["top"] for c in chips}) <= 2, (width, chips)
+        expect(pg.locator("#home-figures .st-fh-cell").first).to_be_visible(timeout=TIMEOUT)
+        cells = pg.evaluate("""() => [...document.querySelectorAll('#home-figures .st-fh-cell')].map(c => {
+            const r = c.getBoundingClientRect(), big = c.querySelector('.st-fh-big');
+            const inside = [...c.children].every(k => { const q = k.getBoundingClientRect();
+                return q.left >= r.left - 0.5 && q.right <= r.right + 0.5 && k.scrollWidth <= k.clientWidth + 1; });
+            return {id: c.id, left: r.left, right: r.right, inside, bigLines: big.getClientRects().length}; })""")
+        assert len(cells) == 4, cells
+        for c in cells:
+            assert c["left"] >= 0 and c["right"] <= width and c["inside"] and c["bigLines"] == 1, (width, c)
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
     finally:
         context.close()
@@ -265,7 +265,7 @@ def open_panel_tab(page, key):
     are the tool rail's buttons and open the drawer; pressing the open tab's button again closes it, so it is pressed
     only when its pane is not showing."""
     if not page.locator(f"#panel-pane-{key}").is_visible():
-        page.locator(f"#panel-tab-{key}").click()
+        open_pane(page, key)
     expect(page.locator(f"#panel-pane-{key}")).to_be_visible(timeout=TIMEOUT)
 
 

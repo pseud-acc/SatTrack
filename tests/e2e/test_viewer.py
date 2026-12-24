@@ -31,7 +31,7 @@ from playwright.sync_api import expect
 
 from app.core.viewer import SHELL_THIRD_PARTIES
 from startup_stats import REGRESSION_FLOOR_MS, REGRESSION_LIMIT, STARTUP_VISITS, decide, failed_phases, spread
-from test_journeys import open_pane
+from test_journeys import open_more, open_pane
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = REPO_ROOT / "tests" / "app_data" / "objects.json.gz"
@@ -346,6 +346,7 @@ def test_credits_replace_cesiums(page, viewer_url):
     assert page.evaluate("document.getElementById('sattrack-sources-btn').closest('#sat-viz-tabs') !== null")   # in the strip
     assert page.locator(".sattrack-viewer-credits").count() == 0                                             # no pill
     expect(box).to_be_hidden()
+    open_more(page)   # Sources sits under More in the slim column (tracker pick B, D-121)
     btn.click()
     expect(box).to_be_visible()
     expect(btn).to_have_attribute("aria-expanded", "true")

@@ -47,7 +47,7 @@ def open_tab(page, key):
     """Open the drawer on one of the panel's panes with the tool rail's button (look refresh): pressing the open pane's
     button again closes the drawer, so it is pressed only when its pane is not showing."""
     if not page.locator(f"#panel-pane-{key}").is_visible():
-        page.locator(f"#panel-tab-{key}").click()
+        open_pane(page, key)
     expect(page.locator(f"#panel-pane-{key}")).to_be_visible(timeout=TIMEOUT)
 
 
@@ -70,11 +70,11 @@ def test_tabs_switch_in_the_browser_and_keep_the_count_and_chips(page, viewer_ur
     sent = []
     page.on("request", lambda r: sent.append(r.url) if "_dash-update-component" in r.url else None)
     for key in ("colour", "find", "filter"):
-        page.locator(f"#panel-tab-{key}").click()
+        open_pane(page, key)   # the Show chip, then the drawer's own tabs (tracker pick B, D-121)
         expect(page.locator(f"#panel-pane-{key}")).to_be_visible()
         for other in {"filter", "colour", "find"} - {key}:
             expect(page.locator(f"#panel-pane-{other}")).to_be_hidden()
-        expect(page.locator(f"#panel-tab-{key}")).to_have_attribute("aria-selected", "true")
+        expect(page.locator(f"#drawer-tab-{key}")).to_have_attribute("aria-pressed", "true")
         # the count and the chips belong to the Filter pane (look refresh): Colour and Find open on their own controls
         if key == "filter":
             expect(page.locator("#filter-count")).to_be_visible()
@@ -83,14 +83,15 @@ def test_tabs_switch_in_the_browser_and_keep_the_count_and_chips(page, viewer_ur
             expect(page.locator("#filter-count")).to_be_hidden()
     page.wait_for_timeout(300)
     assert sent == [], f"switching tabs called the server: {sent}"
-    # The badge counts what changed: status, then orbit
-    expect(page.locator("#panel-tab-badge")).to_be_hidden()
+    # The badge counts what changed: status, then orbit (shown on the Show chip, as on the rail's Filter before)
+    badge = page.locator("#sattrack-show .sattrack-show-badge")
+    expect(badge).to_be_hidden()
     page.locator("#status-filter-checkbox").get_by_text("All", exact=True).click()
-    expect(page.locator("#panel-tab-badge")).to_have_text("1", timeout=TIMEOUT)
+    expect(badge).to_have_text("1", timeout=TIMEOUT)
     page.locator("#orbit-filter-checkbox").get_by_text("LEO", exact=True).click()
-    expect(page.locator("#panel-tab-badge")).to_have_text("2", timeout=TIMEOUT)
+    expect(badge).to_have_text("2", timeout=TIMEOUT)
     page.locator("#filter-clear-all").click()
-    expect(page.locator("#panel-tab-badge")).to_be_hidden(timeout=TIMEOUT)
+    expect(badge).to_be_hidden(timeout=TIMEOUT)
     assert page.errors == []
 
 

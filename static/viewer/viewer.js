@@ -1049,7 +1049,7 @@ class Viewer {
       () => this.setMore(!tabTools.classList.contains("is-more")), "sattrack-tabtool-more");
     more.setAttribute("aria-expanded", "false");
     document.addEventListener("click", (e) => {
-      if (tabTools.classList.contains("is-more") && !tabTools.contains(e.target)) this.setMore(false);
+      if (tabTools.classList.contains("is-more") && !tabTools.contains(e.target) && !(e.target.closest && e.target.closest("#sattrack-sources"))) this.setMore(false);
     });
     tabTools.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && tabTools.classList.contains("is-more")) { e.stopPropagation(); this.setMore(false); more.focus(); }

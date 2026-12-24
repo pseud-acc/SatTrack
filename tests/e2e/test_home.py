@@ -4,22 +4,17 @@
   active payloads with a position, counted here with plain pandas over the objects dataset), and the canvas has
   drawn frames. It takes no input: a wheel over it scrolls the page, and a click opens the tracker.
 - The hero's search box finds a satellite from the search list and opens the tracker with it selected.
-- Every control on the home page leads somewhere (no dead controls), on one load: each link answers, each story-card
-  control is visible and clickable (not covered), and "See today's events" opens the Events page. Where each story
-  link lands (its page's heading) is checked over HTTP in tests/app/test_home.py.
+- Every control on the home page leads somewhere (no dead controls), on one load: each link answers, the hero has one
+  button (Open the tracker, home pick B of the minimalist redesign, D-121) and each figure in the row is visible and
+  clickable (not covered). Where each figure lands is checked over HTTP in tests/app/test_home.py.
 - Hero and globe, one load per width (1600, 1366, 1024, 768, 390, 360 px): at 1366, 390 and 360 no sideways
-  scrolling, the buttons under the search box fill its width, and the globe spans the window behind the hero's text
+  scrolling, the button under the search box fills its width, and the globe spans the window behind the hero's text
   with the Earth, once the opening ends, beside the text on desktop and above it on a phone; at 768 to 1600 no part of
   the hero's text column meets the Earth's disc; on a phone the dots are smaller.
-- "The story in numbers" at 1280 and 390 px: History, Now and Next in that order; no sideways scrolling; no text
-  overlapping other text or leaving its card; on a laptop the cards share rows (figures, rows and buttons line up)
-  and each small figure is a full-width row, its icon beside its number.
-- The cards' heights (owner, 22 Dec 2026): on the sample, the sample without close passes and the worst case
-  (conftest.py worst_case_url) at every width from 1440 to 320 px. Side by side (from 1000 px) every card is one
-  height, each block (picture, figure, sentence, rows, button) is the same height in every card and level across them,
-  and every row is one height. Stacked (below 1000 px) the cards size to their content, with no empty space: the first
-  row within 24 px of the sentence's last line, the button within 20 px of the last row, no row more than 20 px taller
-  than its text and padding. At every width no text comes within 10 px of its row's or card's edge or is cut.
+- The row of four figures (Now, Next: coming down, Next: close passes, History), on the sample, the sample without
+  close passes and the worst case (conftest.py worst_case_url) at every width from 1440 to 320 px: in order, no
+  sideways scrolling, no text overlapping other text, leaving its cell or cut, each big figure on one line, an object's
+  name never broken, cells in one row one height, each at least 44 px tall; straight under the hero.
 Runs headless (conftest), offline, with no browser errors.
 """
 import gzip
@@ -122,15 +117,14 @@ def test_the_hero_search_opens_the_tracker_on_the_chosen_satellite(page, base_ur
 
 
 def test_every_home_control_leads_somewhere(page, base_url):
-    """No dead controls, on one load (23 Dec 2026: four tests and five loads before): every link on the home page
-    (outside the top bar) answers; there is no visible button but the links; every control in the story cards is
-    visible and can be clicked, nothing covering it (a trial click: visible, stable, receiving the pointer); and "See
-    today's events" opens the Events page with its cards. Where each story link lands is checked over HTTP
-    (tests/app/test_home.py test_every_story_link_lands_on_its_own_page); a real click on a story control:
-    test_journeys.py (History's button), test_explore_forecasts.py (Next's figure)."""
+    """No dead controls, on one load: every link on the home page (outside the top bar) answers; there is no visible
+    button but the hero's one (Open the tracker, home pick B, D-121) and the links; every figure in the row is visible
+    and can be clicked, nothing covering it (a trial click: visible, stable, receiving the pointer), and the History
+    figure opens the History page. Where each figure lands is checked over HTTP (tests/app/test_home.py
+    test_every_story_link_lands_on_its_own_page)."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#home-story-next")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#home-figures")).to_be_visible(timeout=TIMEOUT)
     hrefs = page.evaluate("""() => [...document.querySelectorAll('.st-fp a[href]')].map(a => a.getAttribute('href'))""")
     assert "/sat_visualisation" in hrefs and "/explore" in hrefs
     for href in sorted(set(hrefs) - {"/sat_visualisation"}):
@@ -140,20 +134,15 @@ def test_every_home_control_leads_somewhere(page, base_url):
         assert r.status == 200, href
     # no visible button but the page's links (the search box's phone opener is hidden: the box is always open here)
     assert page.locator(".st-fp button:visible").count() == 0
-    assert page.locator("#home-story button").count() == 0
-    story = page.locator("#home-story a")
-    controls = page.evaluate("""() => [...document.querySelectorAll('#home-story a')].map(e => ({
-        id: e.id, href: e.getAttribute('href'), shown: e.offsetParent !== null}))""")
-    assert controls and all(c["shown"] and c["href"] for c in controls), controls
-    for go in ("history", "now", "next"):
-        assert f"home-story-{go}-go" in {c["id"] for c in controls}, controls
-    for i in range(story.count()):
-        story.nth(i).click(trial=True, timeout=TIMEOUT)   # visible, stable, and nothing on top of it
-    page.locator("#home-events").click()
-    expect(page).to_have_url(base_url + "/events", timeout=TIMEOUT)
-    expect(page.locator("#events-cards")).to_be_visible(timeout=TIMEOUT)
-    assert page.locator("#page-content").inner_text().strip() != ""
-    assert "404" not in page.title()
+    assert [b.get_attribute("id") for b in page.locator(".st-fp .btn:visible").all()] == ["get-started-button"]
+    cells = page.locator("#home-figures a")
+    ids = [c.get_attribute("id") for c in cells.all()]
+    assert ids == ["home-fig-now", "home-fig-down", "home-fig-close", "home-fig-history"], ids
+    for i in range(cells.count()):
+        cells.nth(i).click(trial=True, timeout=TIMEOUT)   # visible, stable, and nothing on top of it
+    page.locator("#home-fig-history").click()
+    expect(page).to_have_url(base_url + "/explore", timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
 
@@ -235,13 +224,12 @@ def test_the_hero_fits_each_width_and_keeps_clear_of_the_earth(browser, base_url
             assert state["outlined"] == 0 and state["sizes"] == [1.6], state
         if width in FITS:
             assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
-            # the buttons under the search box fill exactly its width, edge to edge (owner, 19 Dec 2026)
+            # the button under the search box fills exactly its width, edge to edge (owner, 19 Dec 2026)
             row = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
                 const s = r('#home-search .st-topsearch-input'), b = [...document.querySelectorAll('.st-fp-actions .btn')].map(e => e.getBoundingClientRect());
                 return {sl: s.left, sr: s.right, bl: Math.min(...b.map(x => x.left)), br: Math.max(...b.map(x => x.right)), n: b.length,
                         rows: new Set(b.map(x => Math.round(x.top))).size}; }""")
-            assert row["n"] == 2 and abs(row["bl"] - row["sl"]) <= 1 and abs(row["br"] - row["sr"]) <= 1, row
-            assert row["rows"] == (2 if phone else 1), row          # a phone stacks them, each the full width
+            assert row["n"] == 1 and abs(row["bl"] - row["sl"]) <= 1 and abs(row["br"] - row["sr"]) <= 1, row   # one button
         for _ in range(120):
             if pg.evaluate("window.sattrackHomeGlobe.phase") == "turning":
                 break
@@ -275,93 +263,66 @@ def test_the_hero_fits_each_width_and_keeps_clear_of_the_earth(browser, base_url
         context.close()
 
 
-# ---- "The story in numbers" (owner's pick W1, 20 Dec 2026) ----------------------------------------------------------
+# ---- The row of four figures (home pick B, D-121) ---------------------------------------------------------------------
 
-STORY = ["home-story-history", "home-story-now", "home-story-next"]
+ROW = ["home-fig-now", "home-fig-down", "home-fig-close", "home-fig-history"]
 
-# every text box in a card, each checked against every other in its card and against the card's edges
-TEXT_BOXES = """(cardSel) => {
-    const out = [];
-    for (const card of document.querySelectorAll(cardSel)) {
-        const c = card.getBoundingClientRect();
-        const boxes = [...card.querySelectorAll('.st-fp-tense, .st-fp-sbig, .st-fp-slabel, .st-fp-say, .st-fp-row b, '
-                                              + '.st-fp-at, .st-fp-rwords, .st-fp-sgo')]
-            .filter(e => e.offsetParent !== null)
-            .map(e => { const r = e.getBoundingClientRect();
-                        return {cls: e.className || e.tagName, l: r.left, t: r.top, r: r.right, b: r.bottom,
-                                clipped: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible'}; });
-        out.push({id: card.id, card: {l: c.left, t: c.top, r: c.right, b: c.bottom}, boxes});
-    }
-    return out;
-}"""
+# each cell: its box, its parts' boxes (overlap, inside, cut), its big figure's lines and any object name's lines
+CELLS = """() => ({scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    gap: document.querySelector('#home-story').getBoundingClientRect().top - document.querySelector('#home-hero').getBoundingClientRect().bottom,
+    cells: [...document.querySelectorAll('#home-figures .st-fh-cell')].map(c => {
+        const o = c.getBoundingClientRect();
+        const parts = [...c.children].filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect();
+            return {cls: e.className, l: r.left, t: r.top, r: r.right, b: r.bottom,
+                    cut: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible'}; });
+        const big = c.querySelector('.st-fh-big'), name = c.querySelector('.st-fp-name');
+        return {id: c.id, l: o.left, t: Math.round(o.top), r: o.right, b: o.bottom, height: o.height, parts,
+                bigLines: big.getClientRects().length, name: name ? name.textContent : null,
+                nameLines: name ? name.getClientRects().length : null}; })})"""
+CELL_WIDTHS = [1440, 1366, 1280, 1024, 1000, 999, 768, 390, 360, 320]
 
 
-def overlaps(cards):
-    """[(card, a, b)] for text boxes that overlap in a card, and [(card, a)] for one outside its card or clipped."""
-    bad = []
-    for c in cards:
-        for i, a in enumerate(c["boxes"]):
-            k = c["card"]
-            if a["l"] < k["l"] - 0.5 or a["r"] > k["r"] + 0.5 or a["t"] < k["t"] - 0.5 or a["b"] > k["b"] + 0.5 or a["clipped"]:
-                bad.append((c["id"], a["cls"], "outside or clipped"))
-            for b in c["boxes"][i + 1:]:
-                if min(a["r"], b["r"]) - max(a["l"], b["l"]) > 0.5 and min(a["b"], b["b"]) - max(a["t"], b["t"]) > 0.5:
-                    bad.append((c["id"], a["cls"], b["cls"]))
-    return bad
+def check_row(m, width, expected):
+    assert [c["id"] for c in m["cells"]] == expected, (width, m["cells"])
+    assert m["scroll"] <= 1, (width, "sideways scroll")
+    assert m["gap"] <= 40, (width, "a band between the hero and the row", m["gap"])
+    by_row = {}
+    for c in m["cells"]:
+        assert c["height"] >= 44 and c["bigLines"] == 1 and c["nameLines"] in (None, 1), (width, c)
+        by_row.setdefault(c["t"], []).append(c["height"])
+        for i, a in enumerate(c["parts"]):
+            assert a["l"] >= c["l"] - 0.5 and a["r"] <= c["r"] + 0.5 and a["t"] >= c["t"] - 1 and a["b"] <= c["b"] + 0.5 \
+                and not a["cut"], (width, c["id"], a)
+            for b in c["parts"][i + 1:]:
+                assert not (min(a["r"], b["r"]) - max(a["l"], b["l"]) > 0.5 and min(a["b"], b["b"]) - max(a["t"], b["t"]) > 0.5), \
+                    (width, c["id"], a["cls"], b["cls"])
+    for heights in by_row.values():   # cells side by side are one height
+        assert max(heights) - min(heights) <= 1, (width, by_row)
 
 
-@pytest.mark.parametrize("width,height", [(1280, 800), (390, 844)])
-def test_the_story_cards_in_order_without_overlap_or_sideways_scroll(browser, base_url, width, height):
-    phone = width < 500
-    context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
+@pytest.mark.parametrize("server,expected", [("base_url", ROW), ("no_close_passes_url", [k for k in ROW if k != "home-fig-close"]),
+                                             ("worst_case_url", ROW)])
+def test_the_figures_row_in_order_whole_and_level_at_every_width(request, browser, server, expected):
+    url = request.getfixturevalue(server)
+    context = browser.new_context(viewport={"width": CELL_WIDTHS[0], "height": 900})
     try:
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        pg.goto(base_url + "/", wait_until="domcontentloaded")
-        expect(pg.locator("#home-story-next")).to_be_visible(timeout=TIMEOUT)
-        assert wait_globe(pg)["error"] is None
-        pg.locator("#home-story").scroll_into_view_if_needed()
-        assert pg.evaluate("[...document.querySelectorAll('#home-story article')].map(a => a.id)") == STORY
-        assert [t.split()[0] for t in pg.locator("#home-story .st-fp-tense").all_inner_texts()] == ["History", "Now", "Next"]
-        # nothing below the cards but the credits (no "Explore by kind", "Four ways in" or audience bands)
+        pg.goto(url + "/", wait_until="domcontentloaded")
+        expect(pg.locator("#home-figures")).to_be_visible(timeout=TIMEOUT)
+        pg.evaluate("document.fonts.ready")
         assert pg.evaluate("[...document.querySelector('.st-fp').children].map(e => e.id)") == [
-            "home-hero", "home-story", "home-sources"]
-        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
-        # "Jump to" in sentence case, like the rest of the site (owner's final mock, 22 Dec 2026)
-        assert pg.evaluate("getComputedStyle(document.querySelector('#home-quick-label')).textTransform") == "none"
-        # the story starts straight under the hero: no empty band between them
-        gap = pg.evaluate("""() => document.querySelector('#home-story').getBoundingClientRect().top
-                                   - document.querySelector('#home-hero').getBoundingClientRect().bottom""")
-        assert gap <= 40, gap
-        assert overlaps(pg.evaluate(TEXT_BOXES, "#home-story article")) == []
-        # no object name breaks across lines (owner, 22 Dec 2026: not "STARLINK-" / "4548")
-        names = pg.evaluate("""() => [...document.querySelectorAll('#home-story .st-fp-name')].map(e => ({
-            text: e.textContent, rects: e.getClientRects().length, h: e.getBoundingClientRect().height,
-            line: parseFloat(getComputedStyle(e).lineHeight), cut: e.scrollWidth > e.clientWidth + 1}))""")
-        assert names, "the sample's Next card names the next object down"
-        assert all(n["rects"] == 1 and n["h"] <= 1.5 * n["line"] for n in names), names
-        assert not any(n["cut"] for n in names), names                 # the sample's names fit whole
-        geo = pg.evaluate("""() => [...document.querySelectorAll('#home-story article')].map(a => {
-            const top = (s) => { const e = a.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; };
-            const beside = [...a.querySelectorAll('.st-fp-row')].map(r => {
-                const ic = r.querySelector('.st-fp-sic').getBoundingClientRect(), b = r.querySelector('b').getBoundingClientRect();
-                return ic.right <= b.left && ic.bottom > b.top && ic.top < b.bottom; });
-            return {left: Math.round(a.getBoundingClientRect().left), figure: top('.st-fp-sbig'), smalls: top('.st-fp-rows'),
-                    go: top('.st-fp-sgo'), beside,
-                    goInset: (() => { const c = a.getBoundingClientRect(), g = a.querySelector('.st-fp-sgo').getBoundingClientRect();
-                                      return [g.left - c.left, c.right - g.right]; })()}; })""")
-        # each small figure is a row, its icon beside its number, at every width (owner's pick B, 22 Dec 2026)
-        assert all(g["beside"] and all(g["beside"]) for g in geo), geo
-        # each card's button spans the card, 18 px in from its sides
-        assert all(abs(g["goInset"][0] - 18) <= 1 and abs(g["goInset"][1] - 18) <= 1 for g in geo), geo
-        if phone:
-            assert len({g["left"] for g in geo}) == 1, geo                    # one column
-        else:
-            # three side by side, sharing rows: figures, small figures and buttons level across the cards
-            assert len({g["left"] for g in geo}) == 3, geo
-            for row in ("figure", "smalls", "go"):
-                assert len({g[row] for g in geo}) == 1, (row, geo)
+            "home-hero", "home-story", "home-sources"]   # the hero, the row and the credits: nothing else
+        for width in CELL_WIDTHS:
+            pg.set_viewport_size({"width": width, "height": 900})
+            pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
+            m = pg.evaluate(CELLS)
+            check_row(m, width, expected)
+            if server == "worst_case_url":
+                from conftest import WORST_NAME
+                down = next(c for c in m["cells"] if c["id"] == "home-fig-down")
+                assert down["name"] == WORST_NAME and down["nameLines"] == 1, (width, down)
         assert errors == []
     finally:
         context.close()
@@ -369,8 +330,7 @@ def test_the_story_cards_in_order_without_overlap_or_sideways_scroll(browser, ba
 
 # Every button on the home page keeps its text well inside its border (owner, 22 Dec 2026: "Be careful with padding
 # with text in buttons. Make sure it doesn't go too close to borders."): the text's own box (a Range over the button's
-# contents) is at least 12 px inside the border on the left and right and 8 px at the top and bottom, and the hero's
-# two buttons are the same height.
+# contents) is at least 12 px inside the border on the left and right and 8 px at the top and bottom.
 BUTTON_TEXT = """() => [...document.querySelectorAll('.st-fp .btn')].filter(b => b.offsetParent !== null).map(b => {
     const r = document.createRange(); r.selectNodeContents(b);
     const rects = [...r.getClientRects()].filter(x => x.width && x.height);
@@ -390,157 +350,12 @@ def test_button_text_keeps_clear_of_the_border(browser, base_url, width, height)
     try:
         pg = context.new_page()
         pg.goto(base_url + "/", wait_until="domcontentloaded")
-        expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
+        expect(pg.locator("#get-started-button")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
         buttons = pg.evaluate(BUTTON_TEXT)
-        ids = {b["id"] for b in buttons}
-        assert {"get-started-button", "home-events", "home-story-history-go", "home-story-now-go",
-                "home-story-next-go"} <= ids, ids
+        assert [b["id"] for b in buttons] == ["get-started-button"], buttons   # one button (home pick B, D-121)
         for b in buttons:
             assert b["left"] >= 12 and b["right"] >= 12 and b["top"] >= 8 and b["bottom"] >= 8, (width, b)
             assert b["lines"] == 1, (width, b)                                  # one line at these widths
-        hero = {b["id"]: b["height"] for b in buttons if b["id"] in ("get-started-button", "home-events")}
-        assert abs(hero["get-started-button"] - hero["home-events"]) <= 0.5, (width, hero)
-    finally:
-        context.close()
-
-
-# The cards' set heights and the rows' clearances (owner, 22 Dec 2026: "standardise the height/width of cards + height
-# at which the pills/buttons inside start or end", and text running past a tile is "an unacceptable design bug").
-# CARDS measures each card: its box, each block's top and height (picture, tense pill, big figure and label, the
-# sentence's slot, the rows, the button), whether the figure or sentence overflows its slot, each row's height and how
-# close its text comes to its edges (its own box, a Range over its text, against the row's outer edge), and the same
-# for all the card's text against the card.
-CARDS = """() => {
-    const textRects = (root) => [...root.querySelectorAll('b, span, strong, p, a')]
-        .filter(e => !/st-fp-(sic|tic|arrow|art)/.test(e.className) && e.offsetParent !== null)
-        .flatMap(e => { const r = document.createRange(); r.selectNodeContents(e);
-                        return [...r.getClientRects()].filter(x => x.width && x.height); });
-    const clearance = (box) => { const o = box.getBoundingClientRect(), rs = textRects(box);
-        return Math.min(Math.min(...rs.map(x => x.left)) - o.left, o.right - Math.max(...rs.map(x => x.right)),
-                        Math.min(...rs.map(x => x.top)) - o.top, o.bottom - Math.max(...rs.map(x => x.bottom))); };
-    const lines = (e) => { const r = document.createRange(); r.selectNodeContents(e);
-        return new Set([...r.getClientRects()].filter(x => x.width).map(x => Math.round(x.top))).size; };
-    return {scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-            cards: [...document.querySelectorAll('#home-story article')].map(a => {
-        const c = a.getBoundingClientRect(), q = (s) => a.querySelector(s), box = (e) => e.getBoundingClientRect();
-        const body = box(q('.st-fp-sbody')), head = q('.st-fp-shead'), say = q('.st-fp-say');
-        const block = (e) => ({top: box(e).top - c.top, height: box(e).height});
-        return {id: a.id, left: c.left, top: c.top, width: c.width, height: c.height, clear: clearance(a),
-                blocks: {art: block(q('.st-fp-art')), pill: block(q('.st-fp-tense')), head: block(head),
-                         say: {top: box(head).bottom + parseFloat(getComputedStyle(q('.st-fp-sbody')).rowGap) - c.top,
-                               height: body.bottom - box(head).bottom - parseFloat(getComputedStyle(q('.st-fp-sbody')).rowGap)},
-                         rows: block(q('.st-fp-rows')), go: block(q('.st-fp-sgo'))},
-                headOver: head.scrollHeight > head.clientHeight + 1,
-                sayOver: say ? say.scrollHeight > say.clientHeight + 1 || box(say).bottom > body.bottom + 0.5 : false,
-                sayLast: say ? (() => { const r = document.createRange(); r.selectNodeContents(say);
-                                        return Math.max(...[...r.getClientRects()].map(x => x.bottom)) - c.top; })() : null,
-                rows: [...a.querySelectorAll('.st-fp-row')].map(r => { const b = r.querySelector('b'), n = r.querySelector('.st-fp-name');
-                    const rs = textRects(r), cs = getComputedStyle(r), px = (k) => parseFloat(cs[k]);
-                    return {id: r.id, height: box(r).height, width: box(r).width, clear: clearance(r), text: r.innerText,
-                            top: box(r).top - c.top, bottom: box(r).bottom - c.top,
-                            content: Math.max(...rs.map(x => x.bottom)) - Math.min(...rs.map(x => x.top)),
-                            frame: px('paddingTop') + px('paddingBottom') + px('borderTopWidth') + px('borderBottomWidth'),
-                            figureLines: lines(b), cut: [...r.querySelectorAll('b, span')].some(e => e.scrollWidth > e.clientWidth + 1
-                                                                                         && getComputedStyle(e).overflow !== 'visible'),
-                            nameLines: n ? n.getClientRects().length : null, name: n ? n.textContent : null}; })}; })};
-}"""
-
-WIDTHS = [1440, 1280, 1024, 1000, 999, 901, 768, 390, 360, 320]
-BLOCKS = ("art", "pill", "head", "say", "rows", "go")
-
-
-def check_cards(m, width, rows_in_next):
-    """The height checks on one CARDS measurement (see above): set heights side by side, content-sized when stacked."""
-    cards = m["cards"]
-    assert [c["id"] for c in cards] == STORY, cards
-    assert m["scroll"] <= 1, (width, "sideways scroll")
-    side = width >= 1000                                               # side by side only from 1000 px (owner)
-    assert len({round(c["left"]) for c in cards}) == (3 if side else 1), (width, [c["left"] for c in cards])
-    # one width for every card
-    assert max(c["width"] for c in cards) - min(c["width"] for c in cards) <= 1, (width, [c["width"] for c in cards])
-    rows = [r for c in cards for r in c["rows"]]
-    assert len([r for r in rows if r["id"].startswith("home-story-next-")]) == rows_in_next, rows
-    if side:
-        # one height for every card; each block one height in every card, at the same place and level across them
-        assert max(c["height"] for c in cards) - min(c["height"] for c in cards) <= 1, (width, [c["height"] for c in cards])
-        for k in BLOCKS:
-            tops, heights = [c["blocks"][k]["top"] for c in cards], [c["blocks"][k]["height"] for c in cards]
-            assert max(heights) - min(heights) <= 1, (width, k, heights)
-            assert max(tops) - min(tops) <= 1, (width, k, tops)
-            page_tops = [c["top"] + c["blocks"][k]["top"] for c in cards]
-            assert max(page_tops) - min(page_tops) <= 1, (width, k, page_tops)
-        assert max(r["height"] for r in rows) - min(r["height"] for r in rows) <= 1, (width, [r["height"] for r in rows])
-    else:
-        # stacked: content-sized, no empty space (owner, 22 Dec 2026: "Empty space still too excessive on phone ...
-        # Should be dynamic")
-        for c in cards:
-            first, last = c["rows"][0], c["rows"][-1]
-            assert first["top"] - c["sayLast"] <= 24, (width, c["id"], "space under the sentence", first["top"] - c["sayLast"])
-            assert c["blocks"]["go"]["top"] - last["bottom"] <= 20, (width, c["id"], "space above the button",
-                                                                     c["blocks"]["go"]["top"] - last["bottom"])
-            for r in c["rows"]:
-                assert r["height"] - r["frame"] - r["content"] <= 20, (width, r, "row taller than its text")
-    for c in cards:
-        assert not c["headOver"] and not c["sayOver"], (width, c["id"], "a block's text overflows its set height")
-        assert c["clear"] >= 9.5, (width, c["id"], c["clear"])
-        for r in c["rows"]:
-            assert r["clear"] >= 9.5, (width, r)                           # text 10 px clear of the row's edges
-            assert abs(r["width"] - c["rows"][0]["width"]) <= 1, (width, r)  # full-width rows
-            assert r["figureLines"] == 1 and not r["cut"], (width, r)
-            assert r["nameLines"] in (None, 1), (width, r)                 # a name never breaks
-    return cards
-
-
-@pytest.mark.parametrize("server,rows_in_next", [("base_url", 3), ("no_close_passes_url", 1)])
-def test_the_cards_set_heights_side_by_side_and_fit_content_stacked(request, browser, server, rows_in_next):
-    url = request.getfixturevalue(server)
-    context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
-    try:
-        pg = context.new_page()
-        pg.goto(url + "/", wait_until="domcontentloaded")
-        expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
-        pg.evaluate("document.fonts.ready")
-        heights = {True: set(), False: set()}   # side by side; the narrowest (1000-1099 px) keep taller rows for a wrapped name
-        for width in WIDTHS:
-            pg.set_viewport_size({"width": width, "height": 900})
-            pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
-            cards = check_cards(pg.evaluate(CARDS), width, rows_in_next)
-            if width >= 1000:
-                heights[width <= 1099].add(round(cards[0]["height"]))
-        # side by side the set heights hold across each band: one card height where rows are 62 px, one where 80 px
-        for band in heights.values():
-            assert max(band) - min(band) <= 1, heights
-    finally:
-        context.close()
-
-
-def test_the_worst_case_fits_at_every_width(browser, worst_case_url):
-    """The worst case (conftest.py write_worst_case_data): a 24-character name with no space to break on, "in 59 min",
-    six-digit figures and "12.3 km", at every width: the name whole on one line, every row's text 10 px clear of its
-    edges; side by side the cards one height with their blocks level, stacked no empty space."""
-    from conftest import WORST_NAME
-    context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
-    try:
-        pg = context.new_page()
-        pg.goto(worst_case_url + "/", wait_until="domcontentloaded")
-        expect(pg.locator("#home-story-next-go")).to_be_visible(timeout=TIMEOUT)
-        pg.evaluate("document.fonts.ready")
-        heights = {True: set(), False: set()}   # side by side: 80 px rows at 1000-1099 px, 62 px wider
-        for width in WIDTHS:
-            pg.set_viewport_size({"width": width, "height": 900})
-            pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
-            cards = check_cards(pg.evaluate(CARDS), width, 3)
-            if width >= 1000:
-                heights[width <= 1099].add(round(cards[0]["height"]))
-            rows = {r["id"]: r for c in cards for r in c["rows"]}
-            down = rows["home-story-next-0"]
-            assert down["name"] == WORST_NAME and down["nameLines"] == 1, (width, down)
-            assert down["text"].split("\n")[0].startswith("in 59 min"), (width, down)
-            assert rows["home-story-next-1"]["text"].startswith("12.3 km"), (width, rows["home-story-next-1"])
-            assert [rows[f"home-story-{k}-0"]["text"].split("\n")[0] for k in ("history", "now")] == ["100,000"] * 2, rows
-            assert len([r for r in rows if r.startswith("home-story-now-")]) == 3, rows
-        for band in heights.values():
-            assert max(band) - min(band) <= 1, heights
     finally:
         context.close()
