@@ -98,10 +98,87 @@ FOOTER_LINKS = (
 )
 
 
+# ---- the labels' short preview menus (owner, 24 Dec 2026) ---------------------------------------------------------------
+# "yes, add the short fleets menu to the preview ... Should be similar for other tabs - events should also show preview
+# options". The label still opens its page; a small chevron beside it (and hovering, with a mouse) opens a short list of
+# its most used pages, ending with "All ... ->" (the label's page). At most PREVIEW_MAX entries, the "All" one included;
+# every entry is picked by a rule from the data, never a hand list. Phones: none (the tab opens the page).
+PREVIEW_MAX = 6
+PREVIEW_FLEETS = 4   # the largest fleets by working satellites, after Space stations
+
+
+def _item(owner, key, label, href, external=False):
+    out = {"id": f"{owner}-pv-{key}", "label": label, "href": href}
+    if external:
+        out["external"] = True
+    return out
+
+
+def _fleets_preview():
+    """Space stations, then the PREVIEW_FLEETS largest constellations and systems by satellites working now (ties by
+    name), from the Fleets section's store, else from the fleets the data has."""
+    data = get_app_data()["data"]
+    stations = (data.get("fleet_stations") or {}).get("href", "/sat_visualisation?stations=1")
+    out = [_item("nav-fleets", "stations", "Space stations", stations)]
+    store = data.get("fleet_pages")
+    if store is not None:
+        top = sorted(store.fleets, key=lambda f: (-f.working_now, f.name.lower()))[:PREVIEW_FLEETS]
+        out += [_item("nav-fleets", f.slug, f.name, f"/fleets/{f.slug}") for f in top]
+    else:
+        flat = [f for g in data.get("fleets") or [] for f in g["fleets"]]
+        top = sorted(flat, key=lambda f: (-f["working"], f["name"].lower()))[:PREVIEW_FLEETS]
+        out += [_item("nav-fleets", f["href"].rstrip("/").rsplit("/", 1)[-1], f["name"], f["href"]) for f in top]
+    return out
+
+
+def _events_preview():
+    """Upcoming launches, Coming down soon (else Re-entries), Close passes and Orbit changes: those the data has."""
+    events = events_links()
+    down = [e for e in events if e[0] == "events-soon"] or events[:1]
+    picks = launch_links() + down + close_pass_links() + orbit_change_links()
+    return [_item("nav-events", key.replace("events-", "").replace("explore-", ""), title, href)
+            for key, title, href in picks]
+
+
+def _history_preview():
+    """History's views in their own order, leaving out the summary (the label's page), Re-entries (under Events) and
+    the views of fleets (constellations and systems: under Fleets)."""
+    skip = {"summary", "reentries", "constellations", "systems"}
+    return [_item("nav-history", key, title, href) for key, title, href, _ in explore_links() if key not in skip]
+
+
+def _data_preview():
+    """Today's Data menu (until the Data section lands): the data definitions; Sources is the label's page."""
+    return [_item("nav-data", "docs", "Data definitions", DOCS, external=True)]
+
+
+PREVIEWS = {"nav-fleets": (_fleets_preview, "All fleets"), "nav-events": (_events_preview, "All events"),
+            "nav-history": (_history_preview, "All of History"), "nav-data": (_data_preview, "All data and sources")}
+
+
+def preview_items(label_id, href):
+    """The label's preview entries, at most PREVIEW_MAX with its "All ... ->" last; [] when it has none."""
+    make, all_label = PREVIEWS.get(label_id, (None, None))
+    if make is None:
+        return []
+    try:
+        items = make()[:PREVIEW_MAX - 1]
+    except Exception:   # the bar must render even if the data didn't load
+        items = []
+    return items + [_item(label_id, "all", all_label, href)]
+
+
 def bar_model():
-    """The bar's labels in order: [{"id", "label", "href", "section"}], and the Tools menu before Data as
-    {"id", "label", "section", "menu", "items": [{"id", "label", "href"}]}."""
-    out = [{"id": i, "label": label, "href": href, "section": section} for i, label, href, section in SECTIONS]
+    """The bar's labels in order: [{"id", "label", "href", "section"}] (with "preview": the menu's id and "items" for
+    the labels that have a preview menu), and the Tools menu before Data as {"id", "label", "section", "menu",
+    "items": [{"id", "label", "href"}]}."""
+    out = []
+    for i, label, href, section in SECTIONS:
+        s = {"id": i, "label": label, "href": href, "section": section}
+        items = preview_items(i, href)
+        if items:
+            s.update(preview=f"{i}-menu", more=f"{i}-more", items=items)
+        out.append(s)
     tools = dict(TOOLS_MENU, items=[{"id": i, "label": label, "href": href} for i, label, href in TOOLS])
     return out[:-1] + [tools] + out[-1:]
 
@@ -221,11 +298,36 @@ def bar_html(current=None):
             out.append(menu_html(s, current))
             continue
         on = s["id"] == current
-        out.append(f'<div class="nav-item"><a href="{esc(s["href"])}" class="nav-link st-nav-{esc(s["section"])}'
-                   f'{" active" if on else ""}" id="{esc(s["id"])}"{" aria-current=page" if on else ""}>'
-                   f'<span class="st-nav-ic" aria-hidden="true"></span><span class="st-nav-label">{esc(s["label"])}'
-                   '</span></a></div>')
+        link = (f'<a href="{esc(s["href"])}" class="nav-link st-nav-{esc(s["section"])}'
+                f'{" active" if on else ""}" id="{esc(s["id"])}"{" aria-current=page" if on else ""}>'
+                f'<span class="st-nav-ic" aria-hidden="true"></span><span class="st-nav-label">{esc(s["label"])}'
+                '</span></a>')
+        if "preview" in s:
+            out.append(f'<div class="nav-item st-nav-menu st-nav-pv">{link}{_more_html(s)}{_pop_html(s)}</div>')
+        else:
+            out.append(f'<div class="nav-item">{link}</div>')
     return "".join(out)
+
+
+def _item_html(i, all_=False):
+    esc = html_escape
+    ext = ' target="_blank" rel="noopener"' if i.get("external") else ""
+    text = esc(i["label"]) + (' <span aria-hidden="true">&rarr;</span>' if all_ else "")
+    return (f'<a href="{esc(i["href"])}" class="st-nav-pop-item{" st-nav-pop-all" if all_ else ""}" '
+            f'id="{esc(i["id"])}"{ext}>{text}</a>')
+
+
+def _pop_html(s):
+    items = s["items"]
+    return (f'<div class="st-nav-pop st-nav-pop-pv" id="{html_escape(s["preview"])}" hidden>'
+            + "".join(_item_html(i, k == len(items) - 1) for k, i in enumerate(items)) + "</div>")
+
+
+def _more_html(s):
+    esc = html_escape
+    return (f'<button type="button" class="st-nav-more" id="{esc(s["more"])}" aria-expanded="false" '
+            f'aria-controls="{esc(s["preview"])}" data-st-menu="{esc(s["preview"])}" '
+            f'aria-label="More in {esc(s["label"])}"><span class="st-nav-caret" aria-hidden="true"></span></button>')
 
 
 def menu_html(s, current=None):
@@ -281,13 +383,37 @@ def _dash_menu(s):
     ], className="nav-item st-nav-menu")
 
 
+def _dash_item(i, all_=False):
+    """A preview entry: a Dash link for a Dash page, a full page load for a server page or a link with a query (the
+    tracker reads its query on load), a new tab for the data definitions."""
+    text = [i["label"], html.Span(" \u2192", **{"aria-hidden": "true"})] if all_ else i["label"]
+    cls = "st-nav-pop-item" + (" st-nav-pop-all" if all_ else "")
+    if i.get("external"):
+        return html.A(text, href=i["href"], id=i["id"], className=cls, target="_blank", rel="noopener")
+    if "?" in i["href"] or any(i["href"].startswith(p) for p in SERVER_PAGES):
+        return html.A(text, href=i["href"], id=i["id"], className=cls)
+    return dcc.Link(text, href=i["href"], id=i["id"], className=cls)
+
+
 def _dash_link(s):
     if "menu" in s:
         return _dash_menu(s)
     extra = {"external_link": True} if s["href"] in SERVER_PAGES else {}
-    return dbc.NavItem(dbc.NavLink([html.Span(className="st-nav-ic", **{"aria-hidden": "true"}),
-                                    html.Span(s["label"], className="st-nav-label")],
-                                   href=s["href"], id=s["id"], className=f"st-nav-{s['section']}", **extra))
+    link = dbc.NavLink([html.Span(className="st-nav-ic", **{"aria-hidden": "true"}),
+                        html.Span(s["label"], className="st-nav-label")],
+                       href=s["href"], id=s["id"], className=f"st-nav-{s['section']}", **extra)
+    if "preview" not in s:
+        return dbc.NavItem(link)
+    items = s["items"]
+    return html.Div([
+        link,
+        html.Button(html.Span(className="st-nav-caret", **{"aria-hidden": "true"}), type="button", id=s["more"],
+                    className="st-nav-more", n_clicks=0,
+                    **{"aria-expanded": "false", "aria-controls": s["preview"], "data-st-menu": s["preview"],
+                       "aria-label": f"More in {s['label']}"}),
+        html.Div([_dash_item(i, k == len(items) - 1) for k, i in enumerate(items)], id=s["preview"],
+                 className="st-nav-pop st-nav-pop-pv", hidden=True),
+    ], className="nav-item st-nav-menu st-nav-pv")
 
 
 def create_navbar():

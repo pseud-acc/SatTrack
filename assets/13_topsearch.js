@@ -253,7 +253,9 @@
       if (items.length === 1 && window.matchMedia("(max-width: 767.98px) and (min-height: 500px)").matches) {
         closeMenus(); items[0].click(); return;
       }
-      closeMenus(b); setMenu(b, b.getAttribute("aria-expanded") !== "true", e.detail === 0); return;
+      var keep = b.getAttribute("data-st-kept") === "1";   // opened by the mouse, the click keeps it open
+      b.removeAttribute("data-st-kept");
+      closeMenus(b); setMenu(b, keep || b.getAttribute("aria-expanded") !== "true", e.detail === 0); return;
     }
     if (e.target.closest && e.target.closest(".st-nav-pop a")) { closeMenus(); return; }
     if (!(e.target.closest && e.target.closest(".st-nav-pop"))) closeMenus();
@@ -271,4 +273,39 @@
       items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
     }
   });
+
+  // The labels' preview menus (owner, 24 Dec 2026: "add the short fleets menu ... Should be similar for other tabs"):
+  // the label still opens its page; its chevron opens the list by click, tap or keyboard (above), and with a mouse
+  // hovering the label or the list opens it too, and leaving both closes it after a moment. One list open at a time.
+  // Phones have none (assets/04_shell.css hides the chevrons; the tab opens the page).
+  var mouse = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 768px)"), leaveTimer = null;
+  function pvButton(t) {
+    var w = t && t.closest && t.closest(".st-nav-pv");
+    return w ? w.querySelector(".st-nav-more") : null;
+  }
+  document.addEventListener("mouseover", function (e) {
+    if (!mouse.matches) return;
+    var b = pvButton(e.target);
+    if (!b) return;
+    clearTimeout(leaveTimer);
+    if (b.getAttribute("aria-expanded") !== "true") { closeMenus(b); setMenu(b, true, false); b.setAttribute("data-st-hover", "1"); }
+  });
+  document.addEventListener("mouseout", function (e) {
+    if (!mouse.matches) return;
+    var b = pvButton(e.target);
+    if (!b || pvButton(e.relatedTarget) === b) return;
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(function () {
+      if (b.getAttribute("data-st-hover") === "1" && !(document.activeElement && document.activeElement.closest &&
+          document.activeElement.closest(".st-nav-pop") === menuOf(b))) setMenu(b, false);
+      b.removeAttribute("data-st-hover");
+    }, 250);
+  });
+  // a click on the chevron of a list the mouse already opened keeps it open (and stays open after the mouse leaves)
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".st-nav-more");
+    if (b && b.getAttribute("data-st-hover") === "1") {
+      b.removeAttribute("data-st-hover"); b.setAttribute("data-st-kept", "1"); clearTimeout(leaveTimer);
+    }
+  }, true);
 })();
