@@ -2897,7 +2897,10 @@ at launch beside it (a line on Now where they differ, a column on Data, both in 
 used cache (store at most about 4.8 MB per worker). Operator pages open the tracker through a new Operator filter
 (`operator_group_name`, `?operator=`), which supersedes decision 5's "no globe button"; every fleet and operator page
 has a Satellites tab (first 100 rows written by the server, the rest loaded, sorted and paged by the page script, CSV
-with definitions).
+with definitions). Later the same day (owner's answers): operators found only at launch get pages too; the Data tab gave way
+to "Show as table", the chart's CSV and the citation under the chart plus one "All SatTrack data" link
+(recommendation A); and the objects file gained `current_operator_group_name` (schema 6), so operator pages, their
+Satellites tab and the Operator filter all go by today's operator.
 
 **As built (24 Dec 2026, rename redirects; owner: "start the automatic rename redirects").** Decision 11's pipeline
 half, automatic and with no hand list. Each fleet is keyed by the code its publisher keeps when only the name changes:

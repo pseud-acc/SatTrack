@@ -270,6 +270,7 @@ OVERFLOW_JS = """() => {
     (f"/fleets/{LONGEST_NAMES}", ("now", "over", "sats")),
     ("/fleets/operator", ()),
     ("/fleets/operator/contel", ("now", "over")),   # an operator found only at launch
+    ("/fleets/operator/intelsat-sa-us", ("now", "over", "sats")),   # satellites launched by others: "launched by ..."
 ])
 def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
     context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
@@ -750,4 +751,27 @@ def test_show_as_table_opens_the_charts_figures(page, base_url):
     expect(table).to_be_visible()
     page.locator("#fleet-all-data").click()
     page.wait_for_url("**/sources")
+    assert page.errors == []
+
+
+def test_an_operator_lists_and_opens_what_it_runs_today(page, base_url):
+    """Owner, 24 Dec 2026: "yes add today's operator". An operator's Satellites tab lists what it runs today, with the
+    operator at launch under today's where they differ, in the server's rows and the script's (after a sort); "See
+    these on the globe" opens the tracker's Operator filter on today's operator, with as many working satellites as
+    the page's tracker count."""
+    page.goto(f"{base_url}/fleets/operator/intelsat-sa-us#pane-fleet-sats", wait_until="load")
+    wait_until(page, "() => !!window.sattrackPage.sats")
+    expect(page.locator("#fleet-sats-count")).to_contain_text("Where another operator launched one")
+    assert page.locator("#fleet-sats .fl-launchop").count() > 0
+    expect(page.locator("#fleet-sats .fl-launchop").first).to_contain_text("launched by ")
+    page.locator("#fleet-sats-sort-name").click()   # rows drawn by the page script keep the line
+    wait_until(page, "() => window.sattrackPage.sats.key === 'name'")
+    assert page.locator("#fleet-sats .fl-launchop").count() > 0
+    working = re.search(r"([\d,]+) of them working", page.locator("#fleet-sats-count").inner_text()).group(1)
+    page.locator("#fleet-open-globe").click()
+    expect(page).to_have_url(re.compile(r"/sat_visualisation\?operator=Intelsat%20SA%20%28US%29$"))
+    wait_for_globe(page)
+    open_panel_tab(page, "filter")
+    expect(page.locator("#chip-operator-text")).to_have_text("Operator: Intelsat SA (US)", timeout=TIMEOUT)
+    expect(page.locator("#filter-count")).to_have_text(re.compile(rf"^\s*{working}\s*of"), timeout=TIMEOUT)
     assert page.errors == []

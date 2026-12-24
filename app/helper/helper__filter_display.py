@@ -49,7 +49,7 @@ REMOVABLE_CHIPS = [c for c in CHIPS if c != "types"]
 
 # The "More filters" rows: control -> the filter-spec field whose label (D-030) the row shows.
 ROWS = {"constellation": "satellite_constellation_name", "system": "satellite_system_names",
-        "operator": "operator_group_name", "owner": "owner_country",
+        "operator": "current_operator_group_name", "owner": "owner_country",
         "launchvehicle": "launch_vehicle_brand", "purpose": "mission_category_labels", "year": "launch_year"}
 
 
@@ -107,7 +107,7 @@ def _chips(c, name_of=lambda satcat_id: None):
         # the label says which field filters: every system, or the primary one only
         "system": (f"{lbl('primary_satellite_system_name' if c['systemprimary'] else 'satellite_system_names')}: "
                    f"{_picked(c['system'])}" if c["system"] else None),
-        "operator": f"{lbl('operator_group_name')}: {_picked(c['operator'])}" if c.get("operator") else None,
+        "operator": f"{lbl('current_operator_group_name')}: {_picked(c['operator'])}" if c.get("operator") else None,
         "stations": "Space stations only" if c.get("stations") else None,
         "year": None if years is None else f"{lbl('launch_year')}: {years}",
     }

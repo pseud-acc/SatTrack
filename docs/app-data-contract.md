@@ -88,7 +88,7 @@ Every dataset is one JSON document:
   before it built them) or its records fail their checks, it alone is left out of that run's files and named, with
   the reason, in the export manifest's `skipped_datasets`. A reader of an optional dataset must cope with a 404.
 
-## `objects` (schema 5)
+## `objects` (schema 6)
 
 Written by `pipeline/transform/analyses/app_export/app__objects.sql` through `scripts/export_app_csvs.py`.
 One record per object in the Space-Track GP feed with a full element set, of every type (D-011). Elements come
@@ -122,6 +122,7 @@ enrichment next succeeds.
 | `flag_highly_elliptical` | integer | no | `fct__satellite_master.flag_highly_elliptical`: 1 when the eccentricity is 0.50 or more (GCAT's boundary for its Highly Elliptical class), at any period, else 0; 0 without a satellite-mart row (D-067) |
 | `owner_country` | string | yes | `fct__satellite_master.owner_country` |
 | `operator_group_name` | string | yes | `fct__satellite_master.operator_group_name`: the operating organisation, one name per organisation across its phases and sites (D-061), e.g. `SpaceX` for every Starlink; null when GCAT lists no owner (D-073) |
+| `current_operator_group_name` | string | yes | `fct__satellite_master.current_operator_group_name` (from `int__jsr__satellite_lifecycle` by `jcat`, through `int__jsr__org_satellite_org_lists`): the organisation that owns the object now (or owned it when it came down), GCAT currentcat `Owner` grouped the same way, e.g. `SpaceX` for Starlink 1465; null when GCAT lists no current owner or does not catalogue the object (schema 6, D-120 as built) |
 | `launch_year` | integer | yes | `fct__satellite_master.launch_year` |
 | `mission_category_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.mission_category_labels` |
 | `ownership_class_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.ownership_class_labels` |
@@ -151,6 +152,11 @@ Schema 5 (D-084, 7 Dec 2026) added GCAT's size (`length_m`, `diameter_m`, `span_
 `estimated_standard_magnitude`, which the Passes page (roadmap 7.1) uses to rank passes by brightness; it is not shown
 to users or in the list download for now (owner: "Rank only, for now"). Nothing else changed. The apparent magnitude during a pass follows from it, the range and the phase angle (formula in D-084). A
 reader of an older file finds the fields absent and must cope (no estimate).
+
+Schema 6 (D-120 as built, 24 Dec 2026; owner: "yes add today's operator") added `current_operator_group_name`, which
+the tracker's Operator filter, the globe's "Colour by operator" and the Fleets operator pages read. Nothing else changed. A reader of a schema 5 file
+uses `operator_group_name` in its place (`app/core/state.py` `upgrade_pre_today_operator`, `static/viewer/worker.js`),
+as the app did before; to be removed 14 days after schema 6 data, as `upgrade_pre_d067` was.
 
 **Using it in the browser.** satellite.js's `json2satrec` takes the OMM keywords in capitals. The element fields'
 names are those keywords in lower case, so the browser builds the OMM record by uppercasing them (`mean_motion` →

@@ -90,6 +90,12 @@ SATS_COLUMNS = (   # the Satellites CSV: column, definition (from the publisher'
                          "in km; for an elliptical orbit, its middle height."),
     ("operator", "GCAT's owner/operator of the object (the operator at launch, as GCAT names it)."),
 )
+SATS_COLUMNS_TODAY = SATS_COLUMNS[:-1] + (   # when the objects dataset names today's operator (schema 6)
+    ("operator", "The operator group of the object's owner today: GCAT's current owner (currentcat Owner), one name per "
+                 "organisation across its phases and sites, such as SpaceX."),
+    ("launch_operator", "The operator group of the object's owner at launch (GCAT's satcat Owner), the same way; it "
+                        "differs where the satellite was sold or handed on."),
+)
 TRACKER_FIELD = {"constellation": "constellation", "system": "system"}
 SLUG = re.compile(r"(?:operator/)?[a-z0-9]+(?:-[a-z0-9]+)*")   # operators live under /fleets/operator/
 TREND_YEARS = 11   # the league table's small line: the last 11 year ends (2016 to 2026 in 2026)
@@ -225,14 +231,15 @@ class Fleet:
         return ([0] * max(0, count - len(w)) + list(w))[-count:] if self.has_history else []
 
 
-def _facts(members):
-    """Who and where, from today's objects: the main operator, owner country, purpose and orbit of the working
-    satellites (all members when none works), and the first launch year in orbit today."""
+def _facts(members, op_field="operator_group_name"):
+    """Who and where, from today's objects: the main operator (op_field: today's when the objects dataset names it),
+    owner country, purpose and orbit of the working satellites (all members when none works), and the first launch
+    year in orbit today."""
     working = [r for r in members if kind(r) == "w"] or members
     def top(values):
         c = Counter(v for v in values if v)
         return c.most_common()
-    ops = top(r.get("operator_group_name") for r in working)
+    ops = top(r.get(op_field) for r in working)
     owners = top(r.get("owner_country") for r in working)
     labels = Counter(label for r in working for label in (r.get("mission_category_labels") or []))
     orbits = top(r.get("orbit_class") for r in working)
@@ -284,7 +291,7 @@ class FleetStore:
     PAGE_CACHE_BYTES)."""
 
     def __init__(self, records, history=None, groupings=None, objects_generated_at=None, tle_as_of=None, yearly=None,
-                 list_rows=None, fleet_names=None):
+                 list_rows=None, today=None, fleet_names=None):
         self.history = history     # explore_over_time.index(...) or None; only its fleet series are kept below
         self.yearly = yearly       # yearly_index(fleet_yearly) or None; the same
         src = yearly or history
@@ -295,6 +302,10 @@ class FleetStore:
         # the list view's rows (app/core/state.py objects_df, shared, not copied): each fleet's Satellites tab reads its
         # payloads from it by SATCAT number, so the store keeps only the numbers
         self.list_rows = list_rows
+        # does the objects dataset name each satellite's operator today (schema 6; owner, 24 Dec 2026: "yes add today's
+        # operator")? Then operator pages, their Satellites tab and the tracker's Operator filter all go by it
+        self.today = bool(records) and "current_operator_group_name" in records[0] if today is None else bool(today)
+        self.op_field = "current_operator_group_name" if self.today else "operator_group_name"
         self.objects_generated_at = objects_generated_at
         self.tle_as_of = tle_as_of
         self.fleets: list[Fleet] = []
@@ -315,16 +326,21 @@ class FleetStore:
             f = Fleet(name, kind_, fleet_slug(kind_, name, constellation_slugs))
             f.working_now, f.inactive_now = counts["w"], counts["i"]
             f.hosted = kind_ == "system" and name in hosted
-            f.facts = _facts(rows)
+            f.facts = _facts(rows, self.op_field)
             f.members = _members(rows)
             f.grouping = groupings.get(kind_, name) if groupings else None
             self._attach_history(f)
             self.fleets.append(f)
         self._fleet_by_key = {(f.kind, f.name): f for f in self.fleets}
-        by_operator = defaultdict(list)   # today's payloads by the objects dataset's operator group (at launch, D-061)
+        # today's payloads by operator group: today's operator where the objects dataset names it, else at launch (D-061);
+        # by_launch, by operator at launch, for the pages of operators that run nothing today
+        by_operator, by_launch = defaultdict(list), defaultdict(list)
         for r in records:
-            if r.get("object_type") == "PAYLOAD" and r.get("operator_group_name"):
-                by_operator[r["operator_group_name"]].append(r)
+            if r.get("object_type") == "PAYLOAD":
+                if r.get(self.op_field):
+                    by_operator[r[self.op_field]].append(r)
+                if r.get("operator_group_name"):
+                    by_launch[r["operator_group_name"]].append(r)
         if yearly:
             # every operator group fleet_yearly counts by today's operator (owner: "Every operator once the dataset lands")
             names = sorted({name for (k, name) in yearly["cells"] if k == "current_operator"}, key=lambda v: (v.lower(), v))
@@ -342,7 +358,7 @@ class FleetStore:
                     slug = f"{slugify(name)}-{hashlib.sha1(name.encode('utf-8')).hexdigest()[:6]}"
                 op = Fleet(name, "operator", f"operator/{slug}")
                 op.launch_only = True
-                self._add_operator(op, by_operator.get(name, []))
+                self._add_operator(op, by_launch.get(name, []))   # the satellites it launched
             self.operators.sort(key=lambda f: (f.name.lower(), f.name))
             # operators whose count by operator at launch differs from today's at the latest year end (both directions)
             last = yearly["years"][-1]
@@ -379,7 +395,7 @@ class FleetStore:
                 return
         counts = Counter(kind(r) for r in rows)
         op.working_now, op.inactive_now = counts["w"], counts["i"]
-        op.facts = _facts(rows) if rows else {}
+        op.facts = _facts(rows, "operator_group_name" if op.launch_only else self.op_field) if rows else {}
         op.members = _members(rows)
         op.fleets = Counter((f.kind, f.name) for r in rows if kind(r) == "w" for f in self._fleets_of(r))
         self.operators.append(op)
@@ -547,37 +563,45 @@ class FleetStore:
         df = self.list_rows
         sub = df.loc[df["satcat_id"].isin(f.members)]
         out = []
-        for sid, name, status, orbit, mm, launch, operator in zip(
+        none = [None] * len(sub)
+        if self.today:   # today's operator group, and the one at launch beside it
+            ops, launch_ops = sub.get("current_operator_group_name", none), sub.get("operator_group_name", none)
+        else:
+            ops, launch_ops = sub.get("operator_name", none), none
+        text = lambda v: v if isinstance(v, str) else ""
+        for sid, name, status, orbit, mm, launch, operator, launch_op in zip(
                 sub["satcat_id"], sub["object_name"], sub["operational_status"], sub["orbit_class"], sub["mean_motion"],
-                sub["launch_date"] if "launch_date" in sub else [None] * len(sub),
-                sub["operator_name"] if "operator_name" in sub else [None] * len(sub)):
+                sub.get("launch_date", none), ops, launch_ops):
             alt = altitude_km(mm)
-            out.append((int(sid), name if isinstance(name, str) else "", "Working" if status == "Active" else "Not working",
-                        launch if isinstance(launch, str) else "", orbit if isinstance(orbit, str) else "",
-                        round(alt) if alt is not None and alt > 0 else None, operator if isinstance(operator, str) else ""))
+            row = (int(sid), text(name), "Working" if status == "Active" else "Not working", text(launch), text(orbit),
+                   round(alt) if alt is not None and alt > 0 else None, text(operator))
+            out.append(row + (text(launch_op),) if self.today else row)
         out.sort(key=lambda r: (r[3], r[0]), reverse=True)
         return out
 
     def sats_json(self, f):
         rows = self.sats(f)
         return json.dumps({"fleet": f.name, "count": len(rows),
-                           "columns": ["satcat_id", "name", "status", "launch", "orbit", "alt_km", "operator"],
+                           "columns": ["satcat_id", "name", "status", "launch", "orbit", "alt_km", "operator"]
+                           + (["launch_operator"] if self.today else []),
                            "rows": rows}, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
     def sats_csv(self, f):
         buf = io.StringIO()
         buf.write(f"# SatTrack, {f.name} ({KIND_LABEL[f.kind].lower()}): its payloads in the tracker's catalogue, "
                   f"data as of {self.tracker_as_of_text()}. {SITE}{ROUTE}/{f.slug}\n")
-        if f.kind == "operator":
-            buf.write("# Satellites by the operator at launch (the only operator the tracker's catalogue names).\n")
+        if f.kind == "operator" and (f.launch_only or not self.today):
+            buf.write("# Satellites by the operator at launch" + (": the satellites it launched.\n" if self.today else
+                      " (the only operator the tracker's catalogue names).\n"))
         buf.write(f"# Sources: {SPACE_TRACK_CREDIT} (names, catalogue numbers, orbits); {GCAT_CREDIT} (status, launch "
                   f"dates, operators); {CELESTRAK_CREDIT}. {CAUTION}\n")
-        for col, definition in SATS_COLUMNS:
+        columns = SATS_COLUMNS_TODAY if self.today else SATS_COLUMNS
+        for col, definition in columns:
             buf.write(f"# {col}: {definition}\n")
         w = csv_mod.writer(buf, lineterminator="\n")
-        w.writerow([c for c, _ in SATS_COLUMNS])
-        for sid, name, status, launch, orbit, alt, operator in self.sats(f):
-            w.writerow([sid, name, status, launch, orbit, "" if alt is None else alt, operator])
+        w.writerow([c for c, _ in columns])
+        for r in self.sats(f):
+            w.writerow([*r[:5], "" if r[5] is None else r[5], *r[6:]])
         return buf.getvalue().encode("utf-8")
 
     def sats_pane(self, f):
@@ -590,7 +614,16 @@ class FleetStore:
         head = "".join(f'<th data-key="{k}"{" class=fl-n" if k == "id" else ""}'
                        f'{" class=fl-wide" if k in ("orbit", "operator") else ""}>{label}</th>' for k, label in SATS_SORTS)
         body = "".join(self._sat_row(r) for r in rows[:SATS_PAGE])
-        whose = (" launched by it (the tracker's catalogue names the operator at launch)" if f.kind == "operator" else "")
+        if f.kind != "operator":
+            whose = ""
+        elif f.launch_only and self.today:
+            whose = " it launched, all now run by others or no longer working"
+        elif self.today:
+            whose = " it runs today"
+        else:
+            whose = " launched by it (the tracker's catalogue names the operator at launch)"
+        moved = (" Where another operator launched one, its name is under today's operator."
+                 if self.today and any(len(r) > 7 and r[7] and r[7] != r[6] for r in rows) else "")
         more = (f' The first {SATS_PAGE} are shown, newest launch first; <a id="fleet-sats-csv-more" '
                 f'href="{ROUTE}/{f.slug}/satellites.csv">the CSV</a> has them all.' if len(rows) > SATS_PAGE else "")
         src = info("fleet-sats-src", f"Names, catalogue numbers and orbits: {SPACE_TRACK_CREDIT}. Status, launch dates "
@@ -599,7 +632,7 @@ class FleetStore:
                 f'<a class="x-chip" id="fleet-sats-csv" href="{ROUTE}/{f.slug}/satellites.csv" '
                 f'download="sattrack-{f.key}-satellites.csv">Download this list (CSV)</a></div>'
                 f'<p class="x-cap" id="fleet-sats-count">{n(len(rows))} payloads{whose} in the tracker\'s catalogue, '
-                f'{n(working)} of them working (the tracker\'s count: satellites with public orbits).{more} {src}</p>'
+                f'{n(working)} of them working (the tracker\'s count: satellites with public orbits).{moved}{more} {src}</p>'
                 f'<div class="fl-scroll"><table class="fl-table fl-sats" id="fleet-sats" data-src="{ROUTE}/{f.slug}/satellites.json" '
                 f'data-count="{len(rows)}" data-page="{SATS_PAGE}"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
                 '<div class="fl-pager" id="fleet-sats-pager" hidden>'
@@ -609,11 +642,16 @@ class FleetStore:
 
     @staticmethod
     def _sat_row(r):
-        sid, name, status, launch, orbit, alt, operator = r
+        sid, name, status, launch, orbit, alt, operator = r[:7]
+        launch_op = r[7] if len(r) > 7 else ""
         where = f"{esc(orbit)}{', ' + n(alt) + ' km' if alt is not None else ''}"
+        if launch_op and launch_op != operator:   # sold or handed on: the operator at launch too, quietly
+            operator_html = f'{esc(operator)}<small class="fl-from fl-launchop">launched by {esc(launch_op)}</small>'
+        else:
+            operator_html = esc(operator)
         return (f'<tr><td class="fl-name"><a id="fleet-sat-{sid}" href="{SAT_ROUTE}{sid}">{esc(name or str(sid))}</a></td>'
                 f'<td class="fl-n">{sid}</td><td>{status}</td><td class="fl-d">{esc(launch) or "<span class=fl-none>–</span>"}</td>'
-                f'<td class="fl-wide">{where}</td><td class="fl-wide">{esc(operator)}</td></tr>')
+                f'<td class="fl-wide">{where}</td><td class="fl-wide">{operator_html}</td></tr>')
 
     # -------------------------------------------------------------------------------------------- the pages
     def page(self, f, shell):
@@ -740,7 +778,11 @@ class FleetStore:
         dl = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
         heading = "What it runs and where they fly" if f.kind == "operator" else "Who runs it and where it flies"
         whose = "the satellites working today"
-        if f.kind == "operator":
+        if f.kind == "operator" and self.today and not f.launch_only:
+            whose = f"the satellites {esc(f.name)} runs today"
+        elif f.kind == "operator" and f.launch_only and self.today:
+            whose = f"the satellites in orbit today that {esc(f.name)} launched, now run by others"
+        elif f.kind == "operator":
             # the objects dataset carries each satellite's operator at launch only, so these facts are about the
             # satellites this operator launched (said so, plainly)
             whose = f"the satellites working today that {esc(f.name)} launched (the tracker's data names the operator at launch)"
@@ -763,11 +805,13 @@ class FleetStore:
         launch, the only one the tracker's catalogue names: said beside the button when today's count differs. No
         button where the tracker would show none of its satellites."""
         if f.kind == "operator":
-            if not (f.working_now or f.inactive_now):
+            # the tracker's Operator filter is today's operator when the objects dataset names it: an operator that
+            # runs nothing today has nothing there
+            if not (f.working_now or f.inactive_now) or (f.launch_only and self.today):
                 return ""
             globe = f"{TRACKER}?operator={quote(f.name)}" + ("" if f.working_now else "&status=All")
             note = ('<span class="fl-from" id="fleet-globe-basis">the satellites it launched</span>'
-                    if f.launch_working is not None and f.launch_working != f.working else "")
+                    if not self.today and f.launch_working is not None and f.launch_working != f.working else "")
         elif f.kind in TRACKER_FIELD:
             globe, note = f"{TRACKER}?{TRACKER_FIELD[f.kind]}={quote(f.name)}", ""
         else:
@@ -1063,7 +1107,7 @@ def register_fleet_routes(app):
 
 
 def build_store(records, history_doc=None, groupings_dataset=None, objects_generated_at=None, tle_as_of=None,
-                yearly_doc=None, list_rows=None, fleet_names_dataset=None):
+                yearly_doc=None, list_rows=None, today=None, fleet_names_dataset=None):
     """The FleetStore for one data copy (app/core/state.py), or None when it cannot be built. history_doc, the
     groupings dataset, fleet_yearly (yearly_doc) and fleet_names are optional (D-064): without them the pages fall back
     as described above (no fleet_names: no redirects)."""
@@ -1073,7 +1117,7 @@ def build_store(records, history_doc=None, groupings_dataset=None, objects_gener
         groups = groupings_mod.load(groupings_dataset) if groupings_dataset else None
         names = fleet_redirects.load(fleet_names_dataset) if fleet_names_dataset else None
         return FleetStore(records, history, groups, objects_generated_at, tle_as_of, yearly_index(yearly_doc), list_rows,
-                          fleet_names=names)
+                          today, fleet_names=names)
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Fleets section not built ({type(error).__name__}: {error})")
         return None

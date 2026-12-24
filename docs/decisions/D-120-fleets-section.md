@@ -134,6 +134,8 @@ it lists as working. GPS: tracker 37 working, GCAT 35. NRO: tracker 0 (none has 
 | 24 Dec 2026 | (bug) an operator page has no way to the tracker | "no click through to tracker" | As built (current operator), point 5 |
 | 24 Dec 2026 | (addition) a list of a fleet's satellites | "would it make sense to have a list of the satellites in a fleet somewhere? At present two clicks are required (>tracker > list view)" | As built (current operator), point 6 |
 | 24 Dec 2026 | Pages for operators found only at launch; keep Satellites its own tab | "yes add today's operator, give launch-only operators pages, keep the tab" | As built (current operator), points 7 and 6 |
+| 24 Dec 2026 | Today's operator in the objects file; operator pages, Satellites and the Operator filter by it | "yes add today's operator" | As built (current operator), point 9 |
+| 24 Dec 2026 | The globe's Colour by operator by today's operator | "yes, switch colour by operator to today's operator" | As built (current operator), point 9 |
 | 24 Dec 2026 | The fleet Data tab: recommendation A (no Data tab; its contents beside what they describe; one link to the site's Data entry) | "Happy with recommendation A" | As built (current operator), point 8 |
 
 ## As built (current operator), 24 Dec 2026
@@ -202,6 +204,25 @@ both by GCAT's current owner (`current_operator`) and by the owner at launch (`l
    the table (`#fleet-table-toggle` opens Over time and the toggle). Each page ends with one "All SatTrack data ›"
    link to the site's Data entry: the Sources page, the top bar's Data menu's first entry, until the Data section
    exists. An old `#pane-fleet-data` link opens the page on Now.
+9. **Today's operator in the tracker's data** (owner, 24 Dec 2026: "yes add today's operator"; a PR stacked on the
+   one above). `fct__satellite_master` gains `current_operator_group_name` (the lifecycle intermediate's, GCAT
+   currentcat `Owner` grouped by the D-061 rule, carried by `jcat` through `int__jsr__org_satellite_org_lists`, which
+   keeps the mart within its six parent models; definition `col__current_operator_group_name`, from
+   GCAT) and the objects file carries it (schema 6). Operator pages then go by today's operator on one basis: the
+   facts ("What it runs"), the Satellites tab (its Operator column today's operator, with "launched by ..." under it
+   where the operator at launch differs; the JSON and CSV add `launch_operator`) and the tracker's Operator filter
+   (filter spec field `current_operator_group_name`, label "Operator"; `?operator=` links unchanged), so "See these
+   on the globe" opens exactly the satellites the page counts. The "By operator at launch" line and the yearly
+   table's column stay where the counts differ. An operator found only at launch (point 7) has no globe button (it
+   runs nothing in the tracker today); its Satellites tab lists the satellites it launched, said so. The globe's
+   "Colour by operator" and its key colour by today's operator too (owner, 24 Dec 2026: "yes, switch colour by
+   operator to today's operator"), so the colours and the Operator filter agree; the selection card's Operator line
+   still reads object_detail's operator at launch.
+   Deploy order: the app is merged before the pipeline publishes schema 6, so it first starts on a schema 5 file with
+   a contract warning (as for D-073 and D-084); until then every reader uses `operator_group_name` in its place
+   (`state.upgrade_pre_today_operator`, the worker's same rule), tested in
+   `tests/app/test_data_reload.py::test_schema_5_objects_load_with_operators_at_launch_then_schema_6_swaps_in`.
+   Remove the fallback 14 days after schema 6 data.
 
 ## Revisit when
 - The lifecycle dataset (D-086) reaches the app: operator pages for every operator (Q6), by current operator (Q7),

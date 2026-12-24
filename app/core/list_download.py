@@ -46,13 +46,15 @@ POSITION_YEARS = (1957, 2100)                 # a list position time outside the
 # operator_group_name and span_m: object_detail carries the same values (D-061), and the file gives each once, in
 # object_detail's place, as before objects had them (schema 4, D-073; schema 5, D-084); and but
 # estimated_standard_magnitude, used only to rank passes and not shown to users for now (owner, 7 Dec 2026: "Rank
-# only, for now", D-084). On an older objects file the newer fields' cells are empty.
+# only, for now", D-084). current_operator_group_name (today's operator, schema 6) is objects' own. On an older
+# objects file the newer fields' cells are empty.
 NOT_DOWNLOADED = ("estimated_standard_magnitude",)
 OBJECT_FIELDS = (
     "satcat_id", "object_id", "object_name", "object_type", "epoch", "mean_motion", "eccentricity", "inclination",
     "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar", "mean_motion_dot", "mean_motion_ddot",
     "rev_at_epoch", "element_set_no", "ephemeris_type", "classification_type", "orbital_period",
-    "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year", "mission_category_labels",
+    "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "current_operator_group_name", "launch_year",
+    "mission_category_labels",
     "ownership_class_labels", "launch_vehicle_brand", "site_location_country", "satellite_constellation_name",
     "primary_satellite_system_name", "satellite_system_names", "flag_space_station",
     "length_m", "diameter_m", "shape",

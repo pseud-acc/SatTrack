@@ -396,17 +396,17 @@ OPERATOR = "operator-filter-multi-dropdown.value"
 
 
 def test_the_operator_filter_goes_into_the_spec_and_counts(callbacks, objects):
-    """The Operator row lists the dataset's operator groups; picking one adds an "in" clause on operator_group_name and
+    """The Operator row lists the dataset's operator groups; picking one adds an "in" clause on current_operator_group_name (today's operator) and
     the live count, chip and row follow (worked out here with plain pandas)."""
-    operators = sorted(objects["operator_group_name"].dropna().unique(), key=lambda v: (v.lower(), v))
+    operators = sorted(objects["current_operator_group_name"].dropna().unique(), key=lambda v: (v.lower(), v))
     assert callbacks.initial("operator-filter-multi-dropdown", "options") == operators
-    name = objects.loc[objects["object_type"] == "PAYLOAD", "operator_group_name"].value_counts().index[0]
+    name = objects.loc[objects["object_type"] == "PAYLOAD", "current_operator_group_name"].value_counts().index[0]
     status, out = callbacks.call(SPEC, OPERATOR, **{OPERATOR: [name]})
     assert status == 200
-    assert {"field": "operator_group_name", "op": "in", "value": [name]} in out[f"{SPEC}.data"]["clauses"]
+    assert {"field": "current_operator_group_name", "op": "in", "value": [name]} in out[f"{SPEC}.data"]["clauses"]
     base = (objects["object_type"] == "PAYLOAD") & objects["orbit_class"].isin(ALL_ORBITS) & objects["launch_year"].notna()
     out = summary(callbacks, **{STATUS: "All", OPERATOR: [name]})
-    want = int((base & (objects["operator_group_name"] == name)).sum())
+    want = int((base & (objects["current_operator_group_name"] == name)).sum())
     assert want > 0 and count_of(out) == want
     assert shown_chips(out)["operator"] == f"Operator: {name}"
     assert out["more-operator-summary.children"] == name
