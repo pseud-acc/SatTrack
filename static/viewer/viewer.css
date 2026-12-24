@@ -522,6 +522,23 @@ body.st-fullwindow .st-credits { display: none; }
    zoom, Reset view, Sources). The rail is gone from view (its tabs still switch the drawer's pane). */
 .st-tracker-row { --st-rail-w: 0px; }
 #tool-rail { display: none !important; }
+/* List view has no globe, so no Show chip: the rail comes back there (Filter, Colour, Find), so the filters stay reachable */
+.st-tracker-row:has(.st-list-pane.active) { --st-rail-w: 56px; }
+.st-tracker-row:has(.st-list-pane.active) #tool-rail { display: flex !important; }
+.st-tracker-row:has(.st-list-pane.active) .st-list-pane { padding-left: calc(var(--st-edge) + var(--st-rail-w) + 10px); }
+body.st-drawer-open .st-tracker-row:has(.st-list-pane.active) .st-list-pane {
+  padding-left: calc(var(--st-edge) + var(--st-rail-w) + 6px + var(--st-drawer-w) + 10px); }
+/* Phones, List view: the view switch goes back across the top and the rail down the left, as before pick B (a column at
+   the right and the rail at the left left too narrow a list) */
+@media (max-width: 767.98px) {
+  .st-tracker-row:has(.st-list-pane.active) #sat-viz-tabs.nav-tabs { flex-direction: row; align-items: center;
+    left: max(var(--st-edge), env(safe-area-inset-left, 0px)); padding: 1px 2px; gap: 0; }
+  .st-tracker-row:has(.st-list-pane.active) #sat-viz-tabs .nav-link.st-tab-ico { font-size: inherit; gap: 4px; width: auto; height: auto;
+    padding: 5px 6px; }
+  .st-tracker-row:has(.st-list-pane.active) #sat-viz-tabs .nav-link.active { box-shadow: inset 0 -2px 0 var(--st-accent); border-radius: 4px 4px 0 0; }
+  .st-tracker-row:has(.st-list-pane.active) .st-list-pane.st-list-pane {
+    padding: 58px var(--st-edge) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 10px); }
+}
 .sattrack-viewer-corner { top: var(--st-edge, 10px); }
 #sat-viz-tabs.nav-tabs { flex-direction: column; align-items: stretch; left: auto; max-width: none; padding: 3px; gap: 2px; }
 #sat-viz-tabs .nav-link.st-tab-ico { font-size: 0; gap: 0; width: 40px; height: 40px; padding: 0; justify-content: center; }
