@@ -55,6 +55,14 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.31.1] - 2026-12-24
+
+### Fixed
+- The International Space Station and 14 other objects showed their owner as "Commonwealth Of Independent States"
+  instead of a country. Where Space-Track gives the owner as the Commonwealth of Independent States, SatTrack now
+  always uses the country in Jonathan McDowell's GCAT catalogue, as it already did for Soviet and Russian objects:
+  the ISS reads "United States", GORIZONT 29 and 30 "United States", the SERVIS 2 debris "Japan".
+
 ## [2.31.0] - 2026-12-24
 
 A satellite's details now name who runs it today.
