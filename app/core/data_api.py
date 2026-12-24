@@ -4,14 +4,20 @@ Addresses (each dataset by its own envelope name, q2 = A; no mapping table):
 
     /data/v1/index.json                              every dataset: latest run, schema, count, credits, links
     /data/v1/<dataset>/latest.json                   the same bytes /data/<dataset>.json serves, from memory
-    /data/v1/<dataset>/index.json                    every live dated copy of the dataset, newest first
-    /data/v1/<dataset>/runs/<YYYY-MM-DDTHHMMZ>.json  one run's copy (7 days; a day's kept run for good)
-    /data/v1/<dataset>/daily/<YYYY-MM-DD>.json       the UTC day's first run, kept for good
+    /data/v1/<dataset>/index.json                    the dataset's copies of the last 31 days, newest first, and
+                                                     the addresses of the older months' lists
+    /data/v1/<dataset>/index/<YYYY-MM>.json          the dataset's copies of an older month
+    /data/v1/<dataset>/runs/<YYYY-MM-DDTHHMMZ>.json  one run's copy
+    /data/v1/<dataset>/daily/<YYYY-MM-DD>.json       the UTC day's first run
     /data/v1/<dataset>/monthly/<YYYY-MM>.json        the month's first day copy
     /data/v1/<dataset>/schema/<n>.json               the dataset's contract (app/contracts) for its current schema
 
-Which copies exist comes from the `data_copies_index` dataset, which the publish step writes after the copies and
-before the pointer (infra/state/sattrack_state.py), held in memory with the other datasets. A dated copy is read
+Every copy is kept for good (owner, 24 Dec 2026: "Yes - drop the 7 day rule"; D-122 amendment). Which copies exist
+comes from the `data_copies_index` dataset, which the publish step writes after the copies and before the pointer
+(infra/state/sattrack_state.py), held in memory with the other datasets: the last 31 days' copies, and one
+`data_copies_month` file per older month, named by S3 version and SHA-256. A month file is read only when an older
+copy is asked for, checked against its SHA-256 and kept for the next request (MONTHS_KEPT per worker), so what a
+worker holds stays the same size however many years of copies there are. A dated copy is read
 from the private bucket on request (`app/copies/v1/<store>/<dataset>/<stamp>.json.<br|gz>`; SATTRACK_APP_DATA_DIR's
 `copies/v1/...` locally) and streamed in 64 KB chunks, never held whole. S3 is asked for the exact object the index
 names: `If-Match` on the ETag it recorded, and the stored SHA-256 (ChecksumMode) compared with the index's before a
@@ -19,9 +25,7 @@ byte is sent. Any mismatch or read error is a 503, never other data.
 
 - Encoding as /data/<name>.json (app/core/data_files.py): Brotli, else gzip, else decompressed from the gzip copy.
 - Dated copies never change: `Cache-Control: public, max-age=31536000, immutable`, ETag = SHA-256. latest: no-cache.
-- A run copy older than 7 days (or one no longer listed, older than that) answers 410 Gone with a small JSON body
-  naming that day's kept copy, so a citation never dead-ends silently; whether S3's lifecycle rule has deleted it yet
-  does not matter.
+- A "before v1" day copy has no run address (its citation never named one): only daily/ and monthly/ serve it.
 - At most DOWNLOAD_CAP bodies are sent at once per worker (SATTRACK_API_DOWNLOADS, default 3 of its 8 threads); beyond
   that, 503 with Retry-After, so the site's own pages always have threads (D-122 section 9).
 """
@@ -34,7 +38,7 @@ import os
 import re
 import threading
 import zlib
-from datetime import datetime, timedelta, timezone
+from collections import OrderedDict
 from pathlib import Path
 
 INDEX = "data_copies_index"
@@ -48,7 +52,8 @@ DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MONTH = re.compile(r"^\d{4}-\d{2}$")
 NAME = re.compile(r"^[a-z][a-z_0-9]*$")
 CHUNK = 1 << 16
-RUN_COPY_DAYS = 7
+MONTHS_KEPT = 4    # month files held per worker (a few hundred KB each)
+RECENT_DAYS = 31   # the index lists this many days of copies (infra/state/sattrack_state.py RECENT_DAYS)
 IMMUTABLE = "public, max-age=31536000, immutable"
 PUBLIC_FIELDS = ("dataset", "kind", "stamp", "date", "address", "before_v1", "schema", "count",
                  "br_bytes", "br_sha256", "gz_bytes", "gz_sha256")
@@ -65,42 +70,106 @@ class Unavailable(RuntimeError):
     """A dated copy could not be read as the index names it (reported by type only)."""
 
 
-_state = {"index": (None, None), "heads": {}, "client": None, "slots": threading.BoundedSemaphore(_cap())}
+_state = {"index": (None, None, {}), "months": OrderedDict(), "heads": {}, "client": None,
+          "slots": threading.BoundedSemaphore(_cap())}
 _lock = threading.Lock()
 
 
 def reset() -> None:
     """Forget the parsed index, headers, client and download slots (tests)."""
-    _state.update(index=(None, None), heads={}, client=None, slots=threading.BoundedSemaphore(_cap()))
-
-
-def now() -> datetime:
-    return datetime.now(timezone.utc)
+    _state.update(index=(None, None, {}), months=OrderedDict(), heads={}, client=None,
+                  slots=threading.BoundedSemaphore(_cap()))
 
 
 # ---- the copies index ---------------------------------------------------------------------------------------------
 
-def copies(datasets: dict) -> dict:
-    """{dataset: [index record, ...] newest first} from the loaded data_copies_index, parsed once per version; {} when
-    no index is published yet."""
+def _by_dataset(records: list) -> dict:
+    by = {}
+    for r in records:
+        by.setdefault(r["dataset"], []).append(r)
+    for rows in by.values():
+        rows.sort(key=lambda r: r["stamp"], reverse=True)
+    return by
+
+
+def _parsed_index(datasets: dict):
+    """(recent {dataset: rows newest first}, {month: month entry}) from the loaded data_copies_index, parsed once per
+    version; ({}, {}) when no index is published yet."""
     entry = (datasets or {}).get(INDEX, {}).get("gzip")
     if not entry:
-        return {}
+        return {}, {}
     with _lock:
-        sha, by = _state["index"]
+        sha, by, months = _state["index"]
         if sha != entry["sha256"]:
             doc = json.loads(gzip.decompress(entry["body"]))
-            by = {}
-            for r in doc.get("records", []):
-                by.setdefault(r["dataset"], []).append(r)
-            for rows in by.values():
-                rows.sort(key=lambda r: r["stamp"], reverse=True)
-            _state["index"] = (entry["sha256"], by)
-        return by
+            by = _by_dataset(doc.get("records", []))
+            months = {m["month"]: m for m in doc.get("months") or []}
+            _state["index"] = (entry["sha256"], by, months)
+        return by, months
 
 
-def _stamp_time(stamp: str) -> datetime:
-    return datetime.strptime(stamp, "%Y-%m-%dT%H%MZ").replace(tzinfo=timezone.utc)
+def copies(datasets: dict) -> dict:
+    """{dataset: [index record, ...] newest first}: the last 31 days' copies."""
+    return _parsed_index(datasets)[0]
+
+
+def months(datasets: dict) -> dict:
+    """{YYYY-MM: month entry} of the older months the index names."""
+    return _parsed_index(datasets)[1]
+
+
+def _read_month(entry: dict) -> bytes:
+    """A month file's gzip bytes, exactly the version the index names, checked against its SHA-256. Raises
+    Unavailable."""
+    import hashlib
+    rel = f"index/{entry['month']}.json.gz"
+    bucket = os.environ.get("SATTRACK_S3_BUCKET")
+    if bucket:
+        kw = {"Bucket": bucket, "Key": PREFIX + rel}
+        if entry.get("gz_version_id"):
+            kw["VersionId"] = entry["gz_version_id"]
+        try:
+            body = _client().get_object(**kw)["Body"].read()
+        except Exception as exc:  # noqa: BLE001 - reported by type only, never the bucket or key
+            raise Unavailable(type(exc).__name__) from None
+    else:
+        data_dir = os.environ.get("SATTRACK_APP_DATA_DIR")
+        path = Path(data_dir or "") / "copies" / "v1" / rel
+        if not data_dir or not path.is_file():
+            raise Unavailable("month list missing")
+        body = path.read_bytes()
+    if hashlib.sha256(body).hexdigest() != entry["gz_sha256"]:
+        raise Unavailable("month list does not match the index")
+    return body
+
+
+def month_copies(datasets: dict, month: str):
+    """{dataset: rows newest first} of an older month, or None when the index names no file for it. Raises
+    Unavailable when the file cannot be read as the index names it."""
+    entry = months(datasets).get(month)
+    if entry is None:
+        return None
+    key = entry["gz_sha256"]
+    with _lock:
+        if key in _state["months"]:
+            _state["months"].move_to_end(key)
+            return _state["months"][key]
+    doc = json.loads(gzip.decompress(_read_month(entry)))
+    if doc.get("dataset") != "data_copies_month" or doc.get("month") != month:
+        raise Unavailable("not this month's list")
+    by = _by_dataset(doc.get("records", []))
+    with _lock:
+        _state["months"][key] = by
+        while len(_state["months"]) > MONTHS_KEPT:
+            _state["months"].popitem(last=False)
+    return by
+
+
+def rows_for(datasets: dict, name: str, month: str) -> list:
+    """The dataset's copies that may fall in `month`: the older month's list (if the index names one), then the
+    recent ones, newest first within each."""
+    older = month_copies(datasets, month) or {}
+    return older.get(name, []) + copies(datasets).get(name, [])
 
 
 def find_run(rows: list, stamp: str):
@@ -114,10 +183,6 @@ def find_day(rows: list, day: str):
 def find_month(rows: list, month: str):
     days = [r for r in rows if r["kind"] == "day" and r["date"].startswith(month + "-")]
     return min(days, key=lambda r: r["date"]) if days else None
-
-
-def daily_address(dataset: str, day: str) -> str:
-    return f"{SITE}{API_PATH}/{dataset}/daily/{day}.json"
 
 
 # ---- envelope headers (for the dataset list) ----------------------------------------------------------------------
@@ -179,12 +244,19 @@ def api_index(datasets: dict, extra=None) -> dict:
                           "runs": f"{API_PATH}/{{dataset}}/runs/{{YYYY-MM-DDTHHMMZ}}.json",
                           "daily": f"{API_PATH}/{{dataset}}/daily/{{YYYY-MM-DD}}.json",
                           "monthly": f"{API_PATH}/{{dataset}}/monthly/{{YYYY-MM}}.json"},
-            "run_copy_days": RUN_COPY_DAYS}
+            "recent_days": RECENT_DAYS, "copies_kept": "for good"}
 
 
-def dataset_index(name: str, rows: list) -> dict:
-    return {"dataset": name, "run_copy_days": RUN_COPY_DAYS, "count": len(rows),
-            "copies": [{k: r.get(k) for k in PUBLIC_FIELDS} for r in rows]}
+def dataset_index(name: str, rows: list, older=(), month=None) -> dict:
+    """A dataset's list of copies: the last RECENT_DAYS days (older: the months with older lists), or one month's."""
+    out = {"dataset": name}
+    if month:
+        out["month"] = month
+    out.update({"count": len(rows), "copies": [{k: r.get(k) for k in PUBLIC_FIELDS} for r in rows]})
+    if not month:
+        out["recent_days"] = RECENT_DAYS
+        out["older_months"] = [{"month": m, "index": f"{SITE}{API_PATH}/{name}/index/{m}.json"} for m in sorted(older, reverse=True)]
+    return out
 
 
 # ---- reading a dated copy -----------------------------------------------------------------------------------------
@@ -357,7 +429,19 @@ def register_api_routes(server):
     def api_dataset_index(name):
         if not served(name):
             abort(404)
-        return json_response(dataset_index(name, copies(datasets()).get(name, [])))
+        return json_response(dataset_index(name, copies(datasets()).get(name, []), months(datasets())))
+
+    @server.route(API_PATH + "/<name>/index/<month>.json")
+    def api_month_index(name, month):
+        if not served(name) or not MONTH.match(month):
+            abort(404)
+        try:
+            by = month_copies(datasets(), month)
+        except Unavailable:
+            return json_response({"error": "this list is unavailable just now"}, 503, {"Retry-After": "60"})
+        if not by or not by.get(name):
+            abort(404)
+        return json_response(dataset_index(name, by[name], month=month))
 
     @server.route(API_PATH + "/<name>/schema/<int:n>.json")
     def api_schema(name, n):
@@ -397,37 +481,30 @@ def register_api_routes(server):
         response.call_on_close(release)
         return response
 
-    def gone(name, stamp):
-        day = find_day(copies(datasets()).get(name, []), stamp[:10])
-        if day is None:
-            return None
-        return json_response({"error": f"run copies are kept {RUN_COPY_DAYS} days; this run's day copy is kept for good",
-                              "daily": daily_address(name, stamp[:10])}, 410,
-                             {"Link": f'<{daily_address(name, stamp[:10])}>; rel="alternate"'})
+    def find_or_unavailable(name, month, find, key):
+        try:
+            return find(rows_for(datasets(), name, month), key), None
+        except Unavailable:
+            return None, json_response({"error": "this copy is unavailable just now"}, 503, {"Retry-After": "60"})
 
     @server.route(API_PATH + "/<name>/runs/<stamp>.json")
     def api_run(name, stamp):
         if not served(name) or not STAMP.match(stamp):
             abort(404)
-        try:
-            age = now() - _stamp_time(stamp)
-        except ValueError:
+        row, problem = find_or_unavailable(name, stamp[:7], find_run, stamp)
+        if problem is not None:
+            return problem
+        if row is None:
             abort(404)
-        row = find_run(copies(datasets()).get(name, []), stamp)
-        expired = age > timedelta(days=RUN_COPY_DAYS)
-        if row is not None and not (row["kind"] == "run" and expired):
-            return send_copy(row)
-        if expired:
-            response = gone(name, stamp)
-            if response is not None:
-                return response
-        abort(404)
+        return send_copy(row)
 
     @server.route(API_PATH + "/<name>/daily/<day>.json")
     def api_daily(name, day):
         if not served(name) or not DAY.match(day):
             abort(404)
-        row = find_day(copies(datasets()).get(name, []), day)
+        row, problem = find_or_unavailable(name, day[:7], find_day, day)
+        if problem is not None:
+            return problem
         if row is None:
             abort(404)
         return send_copy(row)
@@ -436,7 +513,9 @@ def register_api_routes(server):
     def api_monthly(name, month):
         if not served(name) or not MONTH.match(month):
             abort(404)
-        row = find_month(copies(datasets()).get(name, []), month)
+        row, problem = find_or_unavailable(name, month, find_month, month)
+        if problem is not None:
+            return problem
         if row is None:
             abort(404)
         return send_copy(row)

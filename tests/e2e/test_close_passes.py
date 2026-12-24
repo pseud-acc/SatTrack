@@ -135,7 +135,7 @@ def test_the_table_has_three_sections_with_full_date_times_and_uncertainty(page,
     km = lambda t: float(re.sub(r"[^\d.]", "", t)) / (1000 if t.strip().endswith(" m") else 1)
     assert unc.startswith("±") and abs(km(unc) - best.E) <= max(0.006, 0.06 * best.E)
     heads = page.locator('.x-cp-tsec[data-g="sat-sat"] thead th').all_inner_texts()
-    assert [re.sub(r"[\u2191\u2193\u2195]", "", t).strip() for t in heads] == ["Objects", "Closest distance", "Uncertainty", "Time of closest approach (UTC)"]
+    assert [re.sub(r"[\u2191\u2193\u2195]", "", t).strip() for t in heads] == ["Objects", "Closest distance", "Uncertainty", "Time of closest approach (UTC)", "Status"]   # Status: every forward pass is Predicted
     assert page.locator(".x-cp-table table.x-rx-table").count() == 3          # the re-entries table's classes
     assert "between" not in page.locator(".x-cp-table").inner_text().lower()
     assert "between" not in page.locator(".x-cp-about").text_content().lower()

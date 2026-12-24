@@ -5,7 +5,9 @@
 // - tabs: the tab links show one pane at a time (the address's #pane-... picks one, so a tab can be linked to);
 // - the league table's column headings become sort buttons;
 // - the Over time chart, drawn at the width it has, so its text keeps its size on a phone;
-// - the copy buttons (shown only once this has loaded, so a button never does nothing).
+// - the copy buttons (shown only once this has loaded, so a button never does nothing);
+// - the Satellites tab: the whole list, loaded when the tab first opens, sorted by its headings and paged 100 at a time
+//   (the server writes the first 100, so the tab reads without this file).
 (function () {
   "use strict";
   var state = window.sattrackPage = { copied: null, sorted: null, drawn: 0 };
@@ -58,6 +60,15 @@
   // ---- tabs ---------------------------------------------------------------------------------------------------
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".fl-tabs a[role=tab]"));
   function show(id, focus) {
+    // an address naming something inside a pane (the "Show as table" toggle under the chart) opens that pane,
+    // opens the toggle and brings it into view
+    var inside = id && document.getElementById(id), within = inside && inside.closest && inside.closest(".fl-pane");
+    if (within && within.id !== id) {
+      show(within.id, focus);
+      if (inside.tagName === "DETAILS") inside.open = true;
+      inside.scrollIntoView({block: "start"});
+      return;
+    }
     var found = tabs.some(function (t) { return t.getAttribute("aria-controls") === id; });
     if (!found) id = tabs.length ? tabs[0].getAttribute("aria-controls") : null;
     tabs.forEach(function (t) {
@@ -70,6 +81,7 @@
       if (on && focus) t.focus();
     });
     drawAll();
+    if (id === "pane-fleet-sats") sats.load();
   }
   tabs.forEach(function (t, i) {
     t.addEventListener("click", function (e) {
@@ -359,6 +371,102 @@
     infos.forEach(function (b) { if (b.getAttribute("aria-expanded") === "true") { closeInfo(b); b.focus(); } });
   });
   window.addEventListener("scroll", function () { infos.forEach(function (b) { if (b.getAttribute("aria-expanded") === "true") closeInfo(b); }); }, { passive: true });
+
+  // ---- the Satellites tab ----------------------------------------------------------------------------------------
+  var sats = { load: function () {} };
+  var satTable = document.getElementById("fleet-sats");
+  if (satTable) {
+    var PAGE = 100, COL = { id: 0, name: 1, status: 2, launch: 3, orbit: 5, operator: 6 };
+    var DESC_FIRST = { id: true, launch: true };
+    var all = null, sortKey = "launch", desc = true, at = 0, loading = false;
+    var pager = document.getElementById("fleet-sats-pager"), prev = document.getElementById("fleet-sats-prev"),
+        next = document.getElementById("fleet-sats-next"), range = document.getElementById("fleet-sats-range");
+    var satHeads = Array.prototype.slice.call(satTable.querySelectorAll("th[data-key]"));
+    var fmt = function (v) { return Number(v).toLocaleString("en-GB"); };
+    var compare = function (a, b) {
+      var i = COL[sortKey], x = a[i], y = b[i];
+      var blank = function (v) { return v === null || v === ""; };
+      if (blank(x) !== blank(y)) return blank(x) ? 1 : -1;   // blanks last, either way
+      var c = (typeof x === "number" && typeof y === "number") ? x - y : String(x).localeCompare(String(y));
+      return (desc ? -c : c) || (b[0] - a[0]);
+    };
+    var cell = function (tr, text, cls) {
+      var td = document.createElement("td");
+      if (cls) td.className = cls;
+      td.textContent = text;
+      tr.appendChild(td);
+      return td;
+    };
+    var render = function () {
+      var body = satTable.tBodies[0], rows = all.slice(at, at + PAGE);
+      body.textContent = "";
+      rows.forEach(function (r) {
+        var tr = document.createElement("tr"), name = document.createElement("td"), a = document.createElement("a");
+        name.className = "fl-name";
+        a.id = "fleet-sat-" + r[0];
+        a.href = "/satellite/" + r[0];
+        a.textContent = r[1] || String(r[0]);
+        name.appendChild(a);
+        tr.appendChild(name);
+        cell(tr, String(r[0]), "fl-n");
+        cell(tr, r[2]);
+        cell(tr, r[3] || "–", "fl-d");
+        cell(tr, r[4] + (r[5] !== null ? ", " + fmt(r[5]) + " km" : ""), "fl-wide");
+        var op = cell(tr, r[6], "fl-wide");
+        if (r[7] && r[7] !== r[6]) {   // sold or handed on: the operator at launch too, quietly
+          var small = document.createElement("small");
+          small.className = "fl-from fl-launchop";
+          small.textContent = "launched by " + r[7];
+          op.appendChild(small);
+        }
+        body.appendChild(tr);
+      });
+      var paged = all.length > PAGE;
+      pager.hidden = !paged;
+      prev.hidden = at === 0;
+      next.hidden = at + PAGE >= all.length;
+      range.textContent = paged ? fmt(at + 1) + "–" + fmt(Math.min(at + PAGE, all.length)) + " of " + fmt(all.length) : "";
+      state.sats = { key: sortKey, desc: desc, at: at, count: all.length, ids: rows.map(function (r) { return r[0]; }) };
+    };
+    var sortBy = function (key) {
+      desc = key === sortKey ? !desc : !!DESC_FIRST[key];
+      sortKey = key;
+      at = 0;
+      all.sort(compare);
+      satHeads.forEach(function (th) {
+        var b = th.querySelector("button");
+        b.setAttribute("aria-pressed", String(th.getAttribute("data-key") === key));
+        b.setAttribute("aria-sort", th.getAttribute("data-key") === key ? (desc ? "descending" : "ascending") : "none");
+      });
+      render();
+    };
+    sats.load = function () {
+      if (all || loading) return;
+      loading = true;
+      PAGE = Number(satTable.getAttribute("data-page")) || PAGE;   // the rows a page shows: the server's own count
+      fetch(satTable.getAttribute("data-src"), { credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then(function (doc) {
+          all = doc.rows;
+          satHeads.forEach(function (th) {   // the headings become sort buttons once every row is here
+            var key = th.getAttribute("data-key"), button = document.createElement("button");
+            button.type = "button";
+            button.id = "fleet-sats-sort-" + key;
+            button.textContent = th.textContent;
+            button.setAttribute("aria-pressed", String(key === sortKey));
+            th.textContent = "";
+            th.appendChild(button);
+            button.addEventListener("click", function () { sortBy(key); });
+          });
+          prev.addEventListener("click", function () { at = Math.max(0, at - PAGE); render(); satTable.scrollIntoView({ block: "nearest" }); });
+          next.addEventListener("click", function () { at = Math.min(all.length - 1, at + PAGE); render(); satTable.scrollIntoView({ block: "nearest" }); });
+          all.sort(compare);
+          render();
+        })
+        .catch(function (e) { state.satsError = String(e); })   // the server's first rows and the CSV stay
+        .then(function () { loading = false; });
+    };
+  }
 
   // the tab the address names (or the first), once everything above is set up
   if (tabs.length) {

@@ -6,7 +6,8 @@ publish step. A fake S3 client checks that the app asks for the exact object the
 Checked:
   * latest is the same bytes, ETag and encodings as /data/<name>.json; unknown and internal datasets are 404;
   * runs/, daily/ and monthly/ send the copy the index names, immutable, in each encoding, with 304 on the ETag;
-  * a run copy older than 7 days answers 410 naming its day copy, whether or not it is still stored;
+  * every run copy is served for good (no 7-day rule): copies older than the index's 31 days are found through the
+    month list the index names, read only when asked for and checked against its SHA-256;
   * a copy that does not match the index, or is missing, is a 503, never another file;
   * the download cap answers 503 with Retry-After once its slots are taken, and frees them when a body closes;
   * the dataset index, the API index and the schema addresses; the contract accepts the index the tests serve.
@@ -47,11 +48,35 @@ def write_copy(root, dataset, stamp, store, n=2, etag=True):
     return body, br, gz, record
 
 
-def index_doc(records):
+# the objects dataset's current schema number, from its contract (the sample data follows it)
+OBJECTS_SCHEMA = json.loads((data_api.CONTRACTS_DIR / "objects.schema.json").read_text(encoding="utf-8"))[
+    "properties"]["schema"]["const"]
+MONTH_CONTRACT = json.loads((data_api.CONTRACTS_DIR / "data_copies_month.schema.json").read_text(encoding="utf-8"))
+
+
+def index_doc(records, months=()):
     return {"dataset": "data_copies_index", "schema": 1, "count": len(records),
             "generated_at": "2026-12-24T03:20:00+00:00", "run_id": "run_2026-12-24T031702Z",
-            "key": ["dataset", "stamp"], "run_copy_days": 7, "attribution": ["Dated copies of SatTrack's datasets"],
+            "key": ["dataset", "stamp"], "recent_days": 31, "months": list(months),
+            "attribution": ["Dated copies of SatTrack's datasets"],
             "caution": None, "records": sorted(records, key=lambda r: (r["dataset"], r["stamp"]))}
+
+
+def write_month(root, month, records):
+    """An older month's list as the publish step writes it (index/<YYYY-MM>.json.{br,gz}); returns its index entry."""
+    doc = {"dataset": "data_copies_month", "schema": 1, "month": month, "count": len(records),
+           "key": ["dataset", "stamp"], "attribution": ["Dated copies of SatTrack's datasets"], "caution": None,
+           "records": sorted(records, key=lambda r: (r["dataset"], r["stamp"]))}
+    jsonschema.Draft202012Validator(MONTH_CONTRACT).validate(doc)
+    raw = json.dumps(doc).encode()
+    folder = root / "copies" / "v1" / "index"
+    folder.mkdir(parents=True, exist_ok=True)
+    entry = {"month": month, "count": len(records)}
+    for enc, data in (("br", brotli.compress(raw)), ("gz", gzip.compress(raw, mtime=0))):
+        (folder / f"{month}.json.{enc}").write_bytes(data)
+        entry.update({f"{enc}_sha256": hashlib.sha256(data).hexdigest(), f"{enc}_bytes": len(data),
+                      f"{enc}_etag": f'"{hashlib.md5(data).hexdigest()}"', f"{enc}_version_id": f"v-{month}-{enc}"})
+    return entry
 
 
 def held(doc):
@@ -64,16 +89,15 @@ def serve(client, tmp_path, monkeypatch):
     """Put a copies index in service (restoring the app's data afterwards); returns a function taking records."""
     monkeypatch.setenv("SATTRACK_APP_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("SATTRACK_S3_BUCKET", raising=False)
-    monkeypatch.setattr(data_api, "now", lambda: NOW)
     data_api.reset()
     saved = state.get_app_data()
 
-    def put(records):
+    def put(records, months=()):
         datasets = {**saved["data"].get("datasets", {})}
         if records is None:
             datasets.pop("data_copies_index", None)
         else:
-            doc = index_doc(records)
+            doc = index_doc(records, months)
             jsonschema.Draft202012Validator(CONTRACT).validate(doc)   # what the tests serve keeps the contract
             datasets["data_copies_index"] = held(doc)
         state.set_app_data({**saved, "data": {**saved["data"], "datasets": datasets}})
@@ -130,26 +154,61 @@ def test_monthly_is_the_first_day_copy_of_the_month(client, serve, tmp_path):
     serve([first, second, before])
     resp = client.get("/data/v1/objects/monthly/2026-12.json", headers={"Accept-Encoding": "br"})
     assert resp.get_data() == br3                                         # a "before v1" day copy counts
-    resp = client.get("/data/v1/objects/runs/2026-12-01T0917Z.json")      # no run address: gone, its day named
-    assert resp.status_code == 410 and resp.json["daily"] == f"{API}/objects/daily/2026-12-01.json"
+    assert client.get("/data/v1/objects/runs/2026-12-01T0917Z.json").status_code == 404   # no run address
     assert client.get("/data/v1/objects/monthly/2026-11.json").status_code == 404
 
 
-def test_a_recent_run_copy_is_served_and_an_old_one_is_gone_with_its_day_copy_named(client, serve, tmp_path):
+def test_every_run_copy_is_served_for_good_older_ones_through_their_month_list(client, serve, tmp_path):
+    """Owner, 24 Dec 2026: "Yes - drop the 7 day rule". A run copy from weeks ago is still served at its run address,
+    found through the month list the index names."""
     _, br, _, recent = write_copy(tmp_path, "objects", "2026-12-23T0917Z", "runs")
-    *_, old = write_copy(tmp_path, "objects", "2026-12-10T0917Z", "runs")   # still stored and listed: 14 days old
-    *_, day = write_copy(tmp_path, "objects", "2026-12-10T0317Z", "kept")
-    serve([recent, old, day])
+    _, old_br, _, old = write_copy(tmp_path, "objects", "2026-11-10T0917Z", "runs")
+    _, day_br, _, day = write_copy(tmp_path, "objects", "2026-11-10T0317Z", "kept")
+    month = write_month(tmp_path, "2026-11", [old, day])
+    serve([recent], [month])
     assert client.get("/data/v1/objects/runs/2026-12-23T0917Z.json",
                       headers={"Accept-Encoding": "br"}).get_data() == br
-    resp = client.get("/data/v1/objects/runs/2026-12-10T0917Z.json")
-    assert resp.status_code == 410 and resp.json["daily"] == f"{API}/objects/daily/2026-12-10.json"
-    resp = client.get("/data/v1/objects/runs/2026-12-10T1517Z.json")       # expired and dropped from the index
-    assert resp.status_code == 410 and resp.json["daily"] == f"{API}/objects/daily/2026-12-10.json"
-    assert client.get("/data/v1/objects/runs/2026-12-10T0317Z.json").status_code == 200   # the kept run stays
-    assert client.get("/data/v1/objects/runs/2026-12-23T1517Z.json").status_code == 404   # never existed
-    assert client.get("/data/v1/objects/runs/2026-11-01T1517Z.json").status_code == 404   # no day copy to name
+    resp = client.get("/data/v1/objects/runs/2026-11-10T0917Z.json", headers={"Accept-Encoding": "br"})
+    assert resp.status_code == 200 and resp.get_data() == old_br            # six weeks old: still there
+    assert resp.headers["Cache-Control"] == data_api.IMMUTABLE
+    assert client.get("/data/v1/objects/daily/2026-11-10.json", headers={"Accept-Encoding": "br"}).get_data() == day_br
+    assert client.get("/data/v1/objects/monthly/2026-11.json", headers={"Accept-Encoding": "br"}).get_data() == day_br
+    assert client.get("/data/v1/objects/runs/2026-11-10T1517Z.json").status_code == 404   # never existed
+    assert client.get("/data/v1/objects/runs/2026-10-01T1517Z.json").status_code == 404   # no list for that month
     assert client.get("/data/v1/objects/runs/2026-12-23T9917Z.json").status_code == 404   # not a time
+    listed = client.get("/data/v1/objects/index/2026-11.json").json
+    assert listed["month"] == "2026-11" and [c["stamp"] for c in listed["copies"]] == ["2026-11-10T0917Z", "2026-11-10T0317Z"]
+    assert client.get("/data/v1/reentries_recent/index/2026-11.json").status_code == 404
+    assert client.get("/data/v1/objects/index/2026-10.json").status_code == 404
+
+
+def test_a_month_list_that_does_not_match_the_index_is_503(client, serve, tmp_path):
+    *_, old = write_copy(tmp_path, "objects", "2026-11-10T0917Z", "runs")
+    month = write_month(tmp_path, "2026-11", [old])
+    (tmp_path / "copies/v1/index/2026-11.json.gz").write_bytes(gzip.compress(b'{"records": []}'))
+    serve([], [month])
+    resp = client.get("/data/v1/objects/runs/2026-11-10T0917Z.json")
+    assert resp.status_code == 503 and resp.headers["Retry-After"] == "60"
+    assert client.get("/data/v1/objects/index/2026-11.json").status_code == 503
+
+
+def test_month_lists_are_read_from_the_exact_s3_version(client, serve, tmp_path, monkeypatch):
+    *_, old = write_copy(tmp_path, "objects", "2026-11-10T0917Z", "runs")
+    month = write_month(tmp_path, "2026-11", [old])
+    body = (tmp_path / "copies/v1/index/2026-11.json.gz").read_bytes()
+    asked = []
+
+    class S3:
+        def get_object(self, **kw):
+            asked.append(kw)
+            return {"Body": io.BytesIO(body)}
+    monkeypatch.setenv("SATTRACK_S3_BUCKET", "bucket")
+    monkeypatch.setattr(data_api, "_client", lambda: S3())
+    serve([], [month])
+    assert client.get("/data/v1/objects/index/2026-11.json").status_code == 200
+    assert asked == [{"Bucket": "bucket", "Key": "app/copies/v1/index/2026-11.json.gz", "VersionId": "v-2026-11-gz"}]
+    client.get("/data/v1/objects/index/2026-11.json")
+    assert len(asked) == 1                                                   # kept for the next request
 
 
 def test_a_copy_that_does_not_match_the_index_is_503(client, serve, tmp_path):
@@ -234,7 +293,7 @@ def test_the_dataset_index_lists_live_copies_newest_first_without_storage_detail
     *_, b = write_copy(tmp_path, "objects", "2026-12-22T0917Z", "runs")
     serve([a, b])
     doc = client.get("/data/v1/objects/index.json").json
-    assert doc["dataset"] == "objects" and doc["count"] == 2 and doc["run_copy_days"] == 7
+    assert doc["dataset"] == "objects" and doc["count"] == 2 and doc["recent_days"] == 31 and doc["older_months"] == []
     assert [c["stamp"] for c in doc["copies"]] == ["2026-12-22T0917Z", "2026-12-22T0317Z"]
     assert set(doc["copies"][0]) == set(data_api.PUBLIC_FIELDS)            # no store, no ETag
     assert client.get("/data/v1/reentries_recent/index.json").json["copies"] == []
@@ -248,17 +307,18 @@ def test_the_api_index_lists_every_dataset_with_its_links(client, serve, tmp_pat
     assert "objects" in names and not {"search", "home_globe", "data_copies_index"} & set(names)
     obj = next(d for d in doc["datasets"] if d["dataset"] == "objects")
     assert obj["latest"] == f"{API}/objects/latest.json" and obj["copies"] == f"{API}/objects/index.json"
-    assert obj["copies_live"] == 1 and obj["count"] > 0 and obj["schema"] == 5
-    assert obj["schema_url"] == f"{API}/objects/schema/5.json"
+    assert obj["copies_live"] == 1 and obj["count"] > 0 and obj["schema"] == OBJECTS_SCHEMA
+    assert obj["schema_url"] == f"{API}/objects/schema/{OBJECTS_SCHEMA}.json"
     assert any("Space-Track" in a for a in obj["attribution"])
     assert doc["addresses"]["daily"] == "/data/v1/{dataset}/daily/{YYYY-MM-DD}.json"
 
 
 def test_the_schema_address_serves_the_current_contract_only(client, serve):
     serve([])
-    resp = client.get("/data/v1/objects/schema/5.json")
+    n = OBJECTS_SCHEMA
+    resp = client.get(f"/data/v1/objects/schema/{n}.json")
     assert resp.status_code == 200 and resp.json["properties"]["dataset"]["const"] == "objects"
-    assert client.get("/data/v1/objects/schema/4.json").status_code == 404
+    assert client.get(f"/data/v1/objects/schema/{n - 1}.json").status_code == 404
 
 
 def test_robots_keeps_crawlers_off_the_dated_copies(client):

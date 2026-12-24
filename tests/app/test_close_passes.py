@@ -36,12 +36,16 @@ def test_the_page_says_it_is_screening_and_cites_its_sources(client):
     assert "Screening only, not collision predictions." in text
     assert "must not be used for conjunction (collision) assessment" in text
     assert "USSPACECOM via Space-Track.org" in text and "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in text
-    assert "Decided (owner, 17 Dec 2026):" in text
+    assert "A screen, not a collision forecast." in text and "never gives a chance of a collision" in text
+    # visitor text only (owner, 24 Dec 2026): no decision-log lines, decision numbers or internal table versions
+    assert "Decided (owner" not in text and "Error table:" not in text and not re.search(r"\bD-\d{3}\b", text)
+    # the sources sit behind an ⓘ (shown by the page script), not as a visible line
+    assert 'class="x-cp-info" id="cp-src-info"' in text and 'class="x-srcline"' not in text
     # the range's method, level and NASA's published figure (D-099), and the table it came from
     assert "68% level" in text and "not a chance of a collision" in text
     assert "NASA's Conjunction Assessment Handbook gives 600 m to 3 km" in text
     d = doc()
-    assert f"Error table: {d['error_table']}." in text
+    assert d["error_table"] not in text
     assert f"{len(d['records']):,} passes" in text
 
 
