@@ -142,13 +142,20 @@ def test_a_header_sorts_and_the_launch_filter_uses_the_year(page, base_url):
 
 def test_as_filtered_download_holds_the_rows_shown_with_the_shown_columns(page, base_url):
     tracker_list(page, base_url)
+    rows = page.evaluate(ALL_ROWS)
     page.locator("#list-search").fill("a")
     open_filter(page, "type")
     page.locator(".st-lg-filter .st-lg-segb", has_text="Debris").click()
     page.locator(".st-lg-filter .st-lg-segb", has_text="Rocket body").click()
     close_filter(page)
+    # The grid applies a filter's new model on a later tick (React state), so the rows are read only once the grid
+    # shows the expected ones, worked out here from the data; reading them at once could catch "Debris" alone
+    # (CI, #238: 20 rows read, 40 in the sheet).
+    want = [r["id"] for r in rows if search_pass(r, "a") and r["type"] in ("Debris", "Rocket body")]
+    assert want
+    expect_shown(page, want)
     shown = page.evaluate(SHOWN_IDS)
-    assert shown
+    assert sorted(shown) == sorted(want)
     page.locator("#list-export-open").click()
     expect(page.locator("#list-sheet")).to_be_visible()
     expect(page.locator("#list-sheet-title")).to_be_focused()
