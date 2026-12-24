@@ -2895,9 +2895,10 @@ every page cached, build 144 ms, 0.4 ms per page (tracemalloc).
 policy has been read"; q2 A the file's own dataset names; q3 A cite the run address, 410 to the day copy after 7 days;
 q4 A 30 days' notice for breaking changes; q5 A keep Brotli and gzip; q6 A backfill the 30-day versions once as "before
 v1" day copies, an owner-run admin step, oldest day lost first (25 Nov goes about 25 Dec 2026); q7 A go for the 7-day
-lifecycle rule when the build PR proposes it; with the data workbench answers of 23 Dec 2026). The build may proceed;
-the `/data/v1` routes stay off until CelesTrak's policy is read. Revisit: the policy read (switch the API on, or
-choose a launch without CelesTrak's names); Heroku bandwidth over 500 GB a month or the download cap refusing over 1 %
+lifecycle rule when the build PR proposes it; with the data workbench answers of 23 Dec 2026). CelesTrak's usage policy
+was read the same day ("by Dr. T.S. Kelso, 2026 May 15, Updated 2026 Nov 16"): an access policy only, silent on
+republishing, attribution and commercial use, so q1's hold is lifted and v1 carries CelesTrak's names with its credit.
+Revisit: the policy changes to address redistribution; Heroku bandwidth over 500 GB a month or the download cap refusing over 1 %
 of requests (move to CloudFront).
 **Component:** `infra/state/sattrack_state.py`, `pipeline/scripts/export_app_csvs.py`, `app/core/data_files.py` and a
 new `/data/v1` route module, `app/contracts/`, `infra/aws/sattrack-core.yaml` (one lifecycle rule).
@@ -2923,5 +2924,6 @@ Lambda or second workflow as writer (a second actor); presigned links (D-012); O
 **Evidence.** 24 Dec 2026, live run of 22 Dec: one run's copies 7.6 MB (Brotli + gzip), one day copy 13.5 MB (with Full
 history), 4.9 GB a year kept, about $0.12 a month after a year and $0.60 after five at S3 Standard; publish adds 16 to
 18 PUTs a run (est. 1 to 3 s, not measured on the runner). Heroku soft limit 2 TB a month; uncompressed bodies are the
-risk (33 MB `objects`, 139 MB Full history). CelesTrak's usage policy (`celestrak.org/usage-policy.php`) could not be
-read: the site timed out from this machine on 24 Dec 2026.
+risk (33 MB `objects`, 139 MB Full history). CelesTrak's usage policy (`celestrak.org/usage-policy.php`, read 24 Dec 2026)
+asks for compressed CSV requests, one download per update and a stop on any non-200; the pipeline already does all
+three.

@@ -1,8 +1,8 @@
 # D-122 Dated data copies and the open JSON API under /data/v1
 
 **Status:** Accepted, 24 Dec 2026 (owner's picks on the review page, round 1: q1 B, q2 to q7 A; with the data
-workbench answers of 23 Dec 2026). **The API's launch waits for CelesTrak's usage policy to be read** (q1 B): the build
-may proceed, with the `/data/v1` routes switched off until then · **Date:** 2026-12-24 · **PRs:** #246 (record only; no code)
+workbench answers of 23 Dec 2026). CelesTrak's usage policy was read the same day (q1's condition met): it is an access
+policy that neither permits nor forbids republishing, so CelesTrak-derived names go into v1 with the existing credit · **Date:** 2026-12-24 · **PRs:** #246 (record only; no code)
 **Component:** `infra/state/sattrack_state.py` (the publish step), `pipeline/scripts/export_app_csvs.py` (the
 envelope's citation), `app/core/data_files.py` and a new `/data/v1` route module, `app/contracts/` (D-010 envelope),
 `infra/aws/sattrack-core.yaml` (one lifecycle rule) · **Tier:** full (public addresses people will cite are
@@ -53,16 +53,32 @@ Today (main at `3f91741`, 24 Dec 2026):
 8. **CelesTrak group names go into bulk files and the API only once CelesTrak's usage policy has been read.**
 9. **Bulk files may move to S3 + CDN** if load measurements show trouble (an infra change: the owner's go).
 
-## CelesTrak usage policy: still unread (24 Dec 2026), so the API waits (q1)
-A web search finds the page at `https://celestrak.org/usage-policy.php`; the search snippet dates it 15 May 2026,
-updated 16 Nov 2026, and says it exists to limit overuse. **The page itself could not be read:** every request to
-celestrak.org from this machine timed out on 24 Dec 2026 (`usage-policy.php`, `webmaster.php`, `columns/`: connection
-timed out, three tries), and the web archive is not reachable from here. Third-party summaries found by the search
-disagree with each other and are not evidence. So decision 8's condition is **not met**: until someone reads the page,
-the v1 API must not carry CelesTrak-derived names (the `groupings` dataset; `satellite_constellation_name`,
-`primary_satellite_system_name`, `satellite_system_names`, `flag_space_station` in `objects`; the programme display
-name in `satellite_lifecycle`). The owner's home IP is blocked by CelesTrak (D-008), so reading it may need another
-network (a phone's mobile data). Owner, 24 Dec 2026 (q1 B): the whole API waits until the page has been read.
+## CelesTrak usage policy: read 24 Dec 2026
+**First attempt (24 Dec 2026):** every request to celestrak.org from this machine timed out (`usage-policy.php`,
+`webmaster.php`, `columns/`), so the record first said "unread" and the owner chose to hold the API until it was read
+(q1 B, below).
+
+**Read later the same day** (the owner pasted the full text, and a fetch then succeeded):
+[`https://celestrak.org/usage-policy.php`](https://celestrak.org/usage-policy.php), "by Dr. T.S. Kelso, 2026 May 15,
+Updated 2026 Nov 16". It is **an access policy only**. It neither permits nor forbids republishing CelesTrak data or its
+group names and memberships, and it states no attribution requirement and no commercial restriction. What it asks of
+clients:
+- request compressed responses (gzip or Brotli);
+- download only once per update (GP data every 2 hours; SupGP no more often than every 2 hours; directory listings at
+  most once an hour);
+- use `FORMAT=csv`;
+- stop immediately on any non-200 answer and report it to a human; on 500 or 503, stop for at least 15 minutes.
+
+Its banner notes that 5-digit catalogue numbers ran out on 2026-07-11, and that `FORMAT=tle` and the legacy URLs now
+answer 404 or 301. The pipeline already meets every request: it fetches `gp.php?GROUP=...&FORMAT=csv` and
+`sup-gp.php?...&FORMAT=csv` with gzip, once per update (D-008), and stops on any non-200 (`celestrak.Refused`).
+
+**So decision 8's condition is met.** The owner's rule (23 Dec 2026) was CelesTrak names in bulk files and the API
+"once its usage policy has been read". The policy has been read and puts no restriction on republishing, so v1 carries
+the CelesTrak-derived names: the `groupings` dataset; `satellite_constellation_name`, `primary_satellite_system_name`,
+`satellite_system_names` and `flag_space_station` in `objects`; and the programme display name in `satellite_lifecycle`.
+Each carries the existing credit "Constellation groups: CelesTrak (Dr T.S. Kelso)" (D-026), which is already in each
+envelope's `attribution` and so in its citation line. q1's hold is lifted; nothing waits on it.
 
 ## Operations (what has to happen for each copy)
 1. **Export** (`export_app_csvs.py`, each run): every dataset's envelope gains the citation (below); nothing else
@@ -274,16 +290,17 @@ file's run address with a 410 that points to the day copy (6A); the schema polic
 dataset (8); caching headers, a per-worker download cap and `robots.txt` (9); the lifecycle rule (10), go given by
 the owner (q7). Addresses use each file's own dataset name (q2): `/data/v1/objects/...`, `/data/v1/satellite_lifecycle/...`;
 no mapping table. Breaking changes get 30 days' notice (q4). Every dated copy keeps both Brotli and gzip (q5). The last
-30 days of published versions are backfilled once into day copies marked "before v1" (q6, below). The `/data/v1`
-routes stay switched off until CelesTrak's usage policy has been read (q1). The first build PR should be the pipeline half (copies, index, citation), so day copies start to accrue as early as
+30 days of published versions are backfilled once into day copies marked "before v1" (q6, below). CelesTrak-derived
+names are included, with CelesTrak's credit: its usage policy, read 24 Dec 2026, does not restrict republishing (q1,
+below). The first build PR should be the pipeline half (copies, index, citation), so day copies start to accrue as early as
 possible: a day not copied is lost for good, except from the 30-day `app/` versions.
 
 ## Decisions log
 24 Dec 2026, owner, review page "D-122 data copies review", round 1 (quoted from the pasted picks):
 - `d122-q1 (CelesTrak in v1): B`: **hold the whole API until CelesTrak's usage policy has been read.** The build (copies,
-  index, citation, routes) may go ahead and day copies start accruing; the `/data/v1` routes and the API page stay
-  switched off until someone has read `celestrak.org/usage-policy.php` and recorded the result here. If the policy then
-  rules out CelesTrak's names in bulk files, the owner decides how v1 launches without them.
+  index, citation, routes) may go ahead and day copies start accruing. **Resolved the same day:** the policy was read
+  (section "CelesTrak usage policy"), and it is an access policy with no restriction on republishing. Under the owner's
+  23 Dec rule the CelesTrak-derived names therefore go into v1 with CelesTrak's credit, and the API does not wait.
 - `d122-q2 (Names in the address): A`: the file's own dataset names (`objects`, `object_detail`, `satellite_lifecycle`,
   ...); no mapping table.
 - `d122-q3 (Which address the cite-as line names): A`: the file's run address; byte-identical copies; after 7 days a
@@ -325,8 +342,8 @@ skipped and listed, never filled from another day.
   `latest`) to CloudFront (option 3C, the owner's go).
 - Storage passes 50 GB or $2 a month: review keeping both encodings for day copies.
 - Any copies index passes 2 MB of JSON: split it by year.
-- CelesTrak's usage policy is read (q1): record what it says here, then switch the `/data/v1` routes and the API page on,
-  or bring the owner the choice of launching without CelesTrak's names if the policy rules them out.
+- CelesTrak's usage policy changes to address redistribution (republishing, attribution or commercial use): bring the
+  owner the change before the next release that carries CelesTrak's names.
 - A paid key for bulk files is wanted (decision 2): revisit section 9.
 - `RollbackDays` changes, or the bucket gets Object Lock for another reason: re-check sections 1 and 5.
 
