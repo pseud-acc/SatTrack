@@ -134,7 +134,7 @@ def test_the_trackers_card_opens_passes_with_the_satellite(visit):
     expect(page.locator("#p-title")).to_have_text("Where will you be watching from?", timeout=TIMEOUT)
     expect(page.locator(".p-satpick b")).to_have_text(records()[sid]["object_name"], timeout=TIMEOUT)
     assert page.url == f"{v.base}/passes?sat={sid}"
-    expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))   # Passes joins Events (D-121)
+    expect(page.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"))   # Passes is under Tools (D-121)
     v.use_time_zone()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {records()[sid]['object_name']}")
     expect(page.locator("#p-back-tracker")).to_have_attribute("href", f"/sat_visualisation#v=1&sat={sid}")

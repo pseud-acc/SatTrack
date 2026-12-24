@@ -221,8 +221,12 @@ def test_phone_show_chip_and_sheet(browser, viewer_url):
         pg.locator("#colour-by-orbit").tap()
         wait_until(pg, "() => window.sattrackViewer.legend.mode === 'orbit'")
         expect(pg.locator("#sattrack-key")).to_contain_text("Coloured by orbit")
-        # pressing Show again closes the drawer
+        # the sheet covers the Show chip on a phone, so its own Close closes it; Show opens it again and Esc closes it
+        pg.locator("#sheet-done").tap()
+        expect(sheet).to_be_hidden(timeout=TIMEOUT)
         show.tap()
+        expect(sheet).to_be_visible(timeout=TIMEOUT)
+        pg.keyboard.press("Escape")
         expect(sheet).to_be_hidden(timeout=TIMEOUT)
         assert pg.evaluate("document.documentElement.scrollWidth") <= 390
         assert pg.errors == []

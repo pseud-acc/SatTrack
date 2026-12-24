@@ -537,7 +537,7 @@ body.st-drawer-open .st-tracker-row:has(.st-list-pane.active) .st-list-pane {
     padding: 5px 6px; }
   .st-tracker-row:has(.st-list-pane.active) #sat-viz-tabs .nav-link.active { box-shadow: inset 0 -2px 0 var(--st-accent); border-radius: 4px 4px 0 0; }
   .st-tracker-row:has(.st-list-pane.active) .st-list-pane.st-list-pane {
-    padding: 58px var(--st-edge) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 10px); }
+    padding: 58px var(--st-edge) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 2px); }
 }
 .sattrack-viewer-corner { top: var(--st-edge, 10px); }
 #sat-viz-tabs.nav-tabs { flex-direction: column; align-items: stretch; left: auto; max-width: none; padding: 3px; gap: 2px; }
