@@ -115,7 +115,8 @@ def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     check("picker")
     # a swipe inside the list scrolls the list
     lst = page.locator(".st-search-list").bounding_box()
-    swipe(page, lst["x"] + lst["width"] / 2, min(lst["y"] + lst["height"], height) - 40, lst["y"] + 30)
+    shown_to = page.locator(".st-topbar .st-nav").bounding_box()["y"]   # the screen above the phone's tabs (D-121)
+    swipe(page, lst["x"] + lst["width"] / 2, min(lst["y"] + lst["height"], height, shown_to) - 40, lst["y"] + 30)
     assert page.locator(".st-search-list").evaluate("e => e.scrollTop") > 100
     page.locator("#sat-search-input").fill(records()[star()]["object_name"].lower())
     expect(page.locator(".st-search-row").first.locator(".st-search-name")).to_have_text(records()[star()]["object_name"], timeout=TIMEOUT)

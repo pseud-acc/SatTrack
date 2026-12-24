@@ -152,7 +152,7 @@ def test_each_button_opens_its_section(page, orbit_url):
 
 def test_every_control_on_the_page_works(page, orbit_url):
     """No dead controls: every link on the page is visible and answers with a page; the figures and tiles go to the
-    card's section, the breadcrumb home, the credits to Sources."""
+    card's section, the breadcrumb home, the credits to Sources, the Passes line to Passes (D-121)."""
     page.goto(orbit_url + "/events", wait_until="domcontentloaded")
     expect(page.locator("#events-cards")).to_be_visible(timeout=TIMEOUT)
     controls = page.evaluate("""() => [...document.querySelectorAll('#page-events a, #page-events button')].map(e => ({
@@ -161,7 +161,7 @@ def test_every_control_on_the_page_works(page, orbit_url):
     assert page.locator("#page-events button").count() == 0
     hrefs = {c["href"] for c in controls}
     assert {"/", "/sources", "/events/reentries", "/events/reentries/soon", "/events/reentries/history",
-            "/events/close-passes", "/events/orbit-changes", "/events/orbit-history"} == hrefs, hrefs
+            "/events/close-passes", "/events/orbit-changes", "/events/orbit-history", "/passes"} == hrefs, hrefs
     for href in sorted(hrefs):
         assert page.request.get(orbit_url + href).status == 200, href
     page.locator("#events-crumbs a").click()
