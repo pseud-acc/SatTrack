@@ -577,3 +577,10 @@ body.st-drawer-open .st-tracker-row:has(.st-list-pane.active) .st-list-pane {
   .st-list-pane { padding: var(--st-edge) calc(var(--st-edge) + 52px) var(--st-edge) var(--st-edge); }
 }
 .sattrack-timebar:not(.is-expanded) { width: max-content; container-type: normal; }
+/* The record card and its pill sit beside the column at the top right, not under it (pick B: the column replaced the
+   strip they used to sit below); a phone's card is a bottom sheet and keeps its own place */
+@media (min-width: 576.02px) {
+  .sattrack-select, .sattrack-select-pill { top: var(--st-edge, 10px);
+    right: calc(max(var(--st-edge, 10px), env(safe-area-inset-right, 0px)) + 56px); }
+  .sattrack-select { max-width: calc(100% - 2 * var(--st-edge, 10px) - 56px); }
+}

@@ -63,11 +63,14 @@ def check_on_screen(pg, where):
     boxes = settle(pg, BOXES, timeout_ms=3000, stable_ms=200)
     screen = pg.evaluate(SCREEN)
     names = [b[0] for b in boxes]
-    assert "time bar" in names and "view strip" in names and "tool rail" in names, (where, names)
-    assert any(n.startswith("corner: sattrack-key") for n in names), (where, names)
+    # tracker pick B (D-121): the Show chip (in the corner, the colour key inside it) stands for the rail and the key
+    keyed = ("corner: sattrack-key", "corner: sattrack-show")
+    assert "time bar" in names and "view strip" in names, (where, names)
+    assert "tool rail" in names or "corner: sattrack-show" in names, (where, names)
+    assert any(n.startswith(keyed) for n in names), (where, names)
     assert off_screen(boxes, screen) == [], (where, screen, boxes)
     bar = [b for b in boxes if b[0] == "time bar"]
-    key = [b for b in boxes if b[0].startswith("corner: sattrack-key")]
+    key = [b for b in boxes if b[0].startswith(keyed)]
     assert overlaps(bar + key) == [], (where, bar, key)
 
 

@@ -152,7 +152,7 @@
 .st-row-body .st-adv-dropdown { margin-bottom: 0; }
 .st-row-note { margin: var(--st-1) 0 0; color: var(--st-muted); font-size: var(--st-fs-xs); line-height: 1.4; }
 .st-system-primary { margin: var(--st-2) 0 0; font-size: var(--st-fs-sm); }
-.st-stations-only { margin: 0 0 var(--st-2); font-size: var(--st-fs-sm); }
+.st-stations-only { margin: 0; font-size: var(--st-fs-sm); }
 
 /* ---- Active-filter chips and Clear all (roadmap 3.3b) ------------------------------------------------------------ */
 .st-chips-head { display: flex; align-items: center; justify-content: space-between; }
@@ -422,4 +422,17 @@ body[data-drawer="colour"] .st-panel-top, body[data-drawer="find"] .st-panel-top
 .st-drawer-tab:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
 .st-drawer-tab[aria-pressed="true"] { background: var(--st-accent); border-color: var(--st-accent); color: var(--st-on-accent); }
 .st-sheet-head .st-sheet-title { display: none; }
-.st-stations-top { margin-bottom: var(--st-3); }
+.st-stations-top { margin-bottom: 0; }
+/* A landscape phone's sheet: the Space stations switch (D-121) joined the Filter pane, so the spacing tightens there to
+   keep the first group (Object type) whole in the sheet's first view */
+@media (max-height: 420px) and (max-width: 900px) {
+  .st-panel .card-body { padding-top: var(--st-1); padding-bottom: var(--st-1); gap: 6px; }
+  .st-panel-top { gap: var(--st-1); }
+  .st-pane { gap: 6px; }
+}
+/* The count, then Space stations only on the same row where both fit (each wraps to its own line where not), then
+   the chips under them */
+.st-panel-top { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--st-3); }
+.st-panel-top > :first-child { flex: 1 1 auto; min-width: 0; }
+.st-panel-top > .st-stations-only { flex: none; min-height: 0; }
+.st-panel-top > :last-child { flex: 1 0 100%; }

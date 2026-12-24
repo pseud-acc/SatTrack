@@ -64,8 +64,11 @@ def assert_tools_clear(pg, touch=False):
     tools = pg.locator(".sattrack-tabtools")
     assert pg.evaluate("document.querySelector('.sattrack-tabtools').closest('#sat-viz-tabs') !== null")   # in the tabs' row
     box, globe = tools.bounding_box(), pg.locator("#globe").bounding_box()
-    # in the globe's top right corner (the floating view switch, look refresh)
-    assert box["y"] <= globe["y"] + 70 and box["x"] + box["width"] >= globe["x"] + globe["width"] - 30, (box, globe)
+    # in the globe's top right corner: the slim column starts there and the tools sit in it, under the views (D-121)
+    col = pg.locator("#sat-viz-tabs").bounding_box()
+    assert col["y"] <= globe["y"] + 70 and col["x"] + col["width"] >= globe["x"] + globe["width"] - 30, (col, globe)
+    assert col["y"] <= box["y"] and box["y"] + box["height"] <= col["y"] + col["height"] + 0.5, (box, col)
+    assert box["x"] + box["width"] >= globe["x"] + globe["width"] - 30, (box, globe)
     for other in ("#sattrack-key", "#sattrack-show", "#sattrack-timebar"):
         assert not boxes_overlap(box, pg.locator(other).bounding_box()), other
     shown = ["#sattrack-reset-view", "#sattrack-fullscreen"] + ([] if touch else ["#sattrack-zoom-in", "#sattrack-zoom-out"])

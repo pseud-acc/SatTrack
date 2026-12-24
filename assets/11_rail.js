@@ -198,9 +198,12 @@
   function badge() {
     var src = document.getElementById("panel-tab-badge"), dst = document.querySelector(".sattrack-show-badge");
     if (!dst) return;
-    var on = !!(src && !src.hidden && src.textContent.trim());
-    dst.hidden = !on; dst.textContent = on ? src.textContent : "";
-    if (on) dst.title = "Filters changed";
+    var on = !!(src && !src.hidden && src.textContent.trim()), text = on ? src.textContent : "";
+    // write only what changed: the page-wide observer sees this text change too, so an unconditional write looped
+    // forever (the tab froze) whenever a filter was set, e.g. arriving from a fleet's "See these on the globe"
+    if (dst.hidden !== !on) dst.hidden = !on;
+    if (dst.textContent !== text) dst.textContent = text;
+    if (on && dst.title !== "Filters changed") dst.title = "Filters changed";
   }
   var badgeSeen = null, badgeWatch = new MutationObserver(badge);
   new MutationObserver(function () {   // watch only the badge itself, never the whole page's attributes

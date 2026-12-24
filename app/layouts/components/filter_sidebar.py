@@ -112,13 +112,14 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
                     html.Div([
                         # Live match count (roadmap 3.3b) and the chips with Clear all (3.3b), above the tabs
                         create_match_count(summary),
+                        # Space stations only, at the top beside the count (owner, 24 Dec 2026: "far too hidden"; was
+                        # under More filters): CelesTrak's space station list (flag_space_station, D-043). On the count's
+                        # row, so a phone's sheet still shows the first group whole; this row shows on Filter only.
+                        dbc.Switch(id="stations-only-switch", label="Space stations only", value=False,
+                                   className="st-stations-only st-stations-top"),
                         create_active_filters(summary),
                     ], className="st-panel-top"),
                     _pane("filter", [
-                        # Space stations only, first (owner, 24 Dec 2026: "far too hidden"; was under More filters):
-                        # CelesTrak's space station list (flag_space_station, D-043), already in the filter spec
-                        dbc.Switch(id="stations-only-switch", label="Space stations only", value=False,
-                                   className="st-stations-only st-stations-top"),
                         # Object types (3.3a), status, orbit, then More filters
                         create_type_filter(summary, controls["types"]),
                         create_status_filter(),

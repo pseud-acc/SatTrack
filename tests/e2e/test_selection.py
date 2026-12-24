@@ -23,7 +23,7 @@ from playwright.sync_api import expect
 from tests.e2e.test_explore_reentries import LABELS_FIT, VALUES_WRAP_AT_SPACES
 
 from tests.e2e.test_viewer import open_viewer, sample_records, settle, wait_until, check_security
-from test_journeys import open_more, open_pane
+from test_journeys import open_more as open_tools_more, open_pane   # open_more here is the card's More
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DETAIL = REPO_ROOT / "tests" / "app_data" / "object_detail.json.gz"
@@ -679,7 +679,7 @@ def test_reset_view_returns_to_the_whole_earth_and_stops_follow(page, viewer_url
     page.locator("#sattrack-select-follow").click()
     page.wait_for_timeout(500)
     assert page.evaluate("window.sattrackViewer.cameraHeight()") < start / 2      # follow moved in close
-    open_more(page)                                                        # Reset view is under More (pick B)
+    open_tools_more(page)                                                        # Reset view is under More (pick B)
     page.locator("#sattrack-reset-view").click()
     wait_until(page, f"() => Math.abs(window.sattrackViewer.cameraHeight() - {start}) < {start} * 0.05")
     assert page.evaluate("window.sattrackViewer.selection.toggles.follow") is False
@@ -692,7 +692,7 @@ def test_zoom_buttons_move_the_camera_in_and_out(page, viewer_url):
     """Owner, 28 Nov 2026: + and - zoom by 40% of the camera's height per press (in, then back out)."""
     open_viewer(page, viewer_url)
     start = page.evaluate("window.sattrackViewer.cameraHeight()")
-    open_more(page)                                                        # zoom is under More (pick B)
+    open_tools_more(page)                                                        # zoom is under More (pick B)
     page.locator("#sattrack-zoom-in").click()
     wait_until(page, f"() => Math.abs(window.sattrackViewer.cameraHeight() - {start * 0.6}) < {start * 0.02}")
     page.locator("#sattrack-zoom-out").click()
@@ -767,7 +767,7 @@ def test_every_globe_control_has_an_effect_check(page, base_url):
     bar is listed above with its test (the Filters drawer button shows only in full screen and is checked by the
     full-screen test; the time bar's controls have the same check in tests/e2e/test_timebar.py)."""
     open_viewer(page, base_url)
-    open_more(page)   # zoom, Reset view and Sources show under More
+    open_tools_more(page)   # zoom, Reset view and Sources show under More
     seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button, .sattrack-tabtools button, #sattrack-show button')]
         .filter(e => !e.closest('#sattrack-select') && !e.closest('#sattrack-timebar') && e.id !== 'sattrack-select-pill'
                      && e.getBoundingClientRect().width > 0)
@@ -946,7 +946,7 @@ def test_follow_on_the_flat_map_keeps_the_object_centred_and_the_zoom_free(page,
     page.wait_for_timeout(500)
     assert centred()
     wide = page.evaluate("window.sattrackViewer.cameraHeight()")
-    open_more(page)
+    open_tools_more(page)
     page.locator("#sattrack-zoom-in").click()
     wait_until(page, f"() => window.sattrackViewer.cameraHeight() < {wide} * 0.7")
     near = page.evaluate("window.sattrackViewer.cameraHeight()")
@@ -980,7 +980,7 @@ def test_on_a_phone_the_flat_map_fills_the_viewer_and_stops_at_the_poles(browser
         e = edges()
         assert abs((e["top"] - e["bottom"]) / 2 - e["widest"]) < 1                 # out to the whole world, no further
         assert abs(e["top"] + e["bottom"]) < 1                                     # and centred
-        open_more(pg, tap=True)
+        open_tools_more(pg, tap=True)
         pg.locator("#sattrack-reset-view").tap()
         pg.wait_for_timeout(500)
         e = edges()
