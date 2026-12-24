@@ -133,6 +133,8 @@ it lists as working. GPS: tracker 37 working, GCAT 35. NRO: tracker 0 (none has 
 | 24 Dec 2026 | Start fleets on the current operator (Q6, Q7, Q9 once fleet_yearly landed, #241) | "start fleets on current operator" | As built (current operator) |
 | 24 Dec 2026 | (bug) an operator page has no way to the tracker | "no click through to tracker" | As built (current operator), point 5 |
 | 24 Dec 2026 | (addition) a list of a fleet's satellites | "would it make sense to have a list of the satellites in a fleet somewhere? At present two clicks are required (>tracker > list view)" | As built (current operator), point 6 |
+| 24 Dec 2026 | Pages for operators found only at launch; keep Satellites its own tab | "yes add today's operator, give launch-only operators pages, keep the tab" | As built (current operator), points 7 and 6 |
+| 24 Dec 2026 | The fleet Data tab: recommendation A (no Data tab; its contents beside what they describe; one link to the site's Data entry) | "Happy with recommendation A" | As built (current operator), point 8 |
 
 ## As built (current operator), 24 Dec 2026
 Appended after acceptance; the decisions above are unchanged. Built on `fleet_yearly` (D-086, "As built: the app
@@ -183,6 +185,23 @@ both by GCAT's current owner (`current_operator`) and by the owner at launch (`l
    and source. An operator's list is the satellites it launched (said so). A tab rather than Data: Data holds the
    yearly figures behind the charts and the citation; a list of thousands of rows below them would bury both on a
    phone. Object type is not a column: a fleet is its payloads only, which the tab says.
+7. **Operators found only at launch** (owner, 24 Dec 2026: "give launch-only operators pages"). The operator groups
+   `fleet_yearly` has by operator at launch but not by today's operator (50 in the 22 Dec data, such as Contel) each
+   get a page and a row in every operator's list, with 0 working today and a plain first line: it no longer runs any
+   satellite in GCAT's catalogue, the satellites it launched having come down, stopped working or passed to other
+   operators (and how many of those still work, run by others). Over time charts and tabulates the satellites it
+   launched, by operator at launch. Their addresses never take one of today's operators' (a clash takes the name's
+   SHA-1 digits), so no existing page moves.
+8. **No Data tab** (owner, 24 Dec 2026: "Happy with recommendation A"). Point 6's Data tab is gone from every fleet and
+   operator page; nothing it held is lost. The yearly table is a "Show as table" toggle (a native `<details>`, by
+   mouse, tap or keyboard, with no script) under the Over time chart, with the operator's column by operator at
+   launch and its note; "Download this chart's data (CSV)" (the same CSV, every figure both ways for an operator) and
+   one quiet "Cite this page" line (the citation behind its ⓘ, with Copy citation and Copy link) sit under it. A fleet
+   with no yearly history has the citation line under Now; its old "Open the list in the tracker" is covered by the
+   Satellites tab, its CSV and "See these on the globe". The "By operator at launch" line under the headline links to
+   the table (`#fleet-table-toggle` opens Over time and the toggle). Each page ends with one "All SatTrack data ›"
+   link to the site's Data entry: the Sources page, the top bar's Data menu's first entry, until the Data section
+   exists. An old `#pane-fleet-data` link opens the page on Now.
 
 ## Revisit when
 - The lifecycle dataset (D-086) reaches the app: operator pages for every operator (Q6), by current operator (Q7),

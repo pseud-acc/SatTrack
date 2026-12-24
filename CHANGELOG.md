@@ -69,12 +69,17 @@ operator page lists its satellites.
   this list (CSV)" with what every column means and where it comes from.
 - "See these on the globe" on operator pages, which opens the tracker with the new Operator filter set. The filter is
   also in the tracker's "More filters".
+- Pages for operators that no longer run any satellite in GCAT's catalogue, such as Contel, saying so, with a chart
+  of the satellites they launched.
 
 ### Changed
 - Operators are counted by today's operator (the current owner GCAT records), so satellites that were sold or handed
   on count for their new operator. Where the count by the operator that launched them differs, one line under the
   headline says so, and the yearly table and CSV give both.
 - Each operator's yearly table has a column for the count by operator at launch.
+- Fleet and operator pages no longer have a Data tab. The yearly figures are under the Over time chart, behind "Show
+  as table", with "Download this chart's data (CSV)" and the citation beside them, and each page ends with an "All
+  SatTrack data" link.
 
 ## [2.26.1] - 2026-12-24
 

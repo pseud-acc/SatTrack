@@ -60,6 +60,15 @@
   // ---- tabs ---------------------------------------------------------------------------------------------------
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".fl-tabs a[role=tab]"));
   function show(id, focus) {
+    // an address naming something inside a pane (the "Show as table" toggle under the chart) opens that pane,
+    // opens the toggle and brings it into view
+    var inside = id && document.getElementById(id), within = inside && inside.closest && inside.closest(".fl-pane");
+    if (within && within.id !== id) {
+      show(within.id, focus);
+      if (inside.tagName === "DETAILS") inside.open = true;
+      inside.scrollIntoView({block: "start"});
+      return;
+    }
     var found = tabs.some(function (t) { return t.getAttribute("aria-controls") === id; });
     if (!found) id = tabs.length ? tabs[0].getAttribute("aria-controls") : null;
     tabs.forEach(function (t) {

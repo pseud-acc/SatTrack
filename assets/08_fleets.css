@@ -83,3 +83,10 @@
   border: 1px solid var(--control); border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px var(--st-shadow);
   font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .x-frame .fl-pop[hidden] { display: none; }
+/* under the chart: the figures as a table, the chart's CSV and the citation (owner, 24 Dec 2026: no Data tab) */
+.x-frame .fl-astable { margin-top: 10px; }
+.x-frame .fl-astable > summary { cursor: pointer; }
+.x-frame .fl-chart-actions { margin-top: 10px; }
+.x-frame .fl-citeline { margin-top: 10px; overflow-wrap: anywhere; }
+.x-frame .fl-citeline .fl-cite { margin-left: 4px; }
+.x-frame .fl-alldata { margin: 14px 0 0; }

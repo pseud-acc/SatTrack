@@ -145,11 +145,11 @@ def signed(value: int) -> str:
     return f"+{n(value)}" if value > 0 else (f"−{n(-value)}" if value < 0 else "no change")
 
 
-def info(ident, inner_html):
+def info(ident, inner_html, label="Source"):
     """A source behind a small ⓘ button: the button (shown by the page script, so it never shows without one) opens
     the bubble; with no script the bubble's text is a plain line after the definition."""
     return (f'<button type="button" class="fl-info" id="{ident}-info" aria-expanded="false" aria-controls="{ident}-pop" '
-            f'aria-label="Source" hidden>\u24d8</button><span class="fl-pop" id="{ident}-pop">{inner_html}</span>')
+            f'aria-label="{label}" hidden>\u24d8</button><span class="fl-pop" id="{ident}-pop">{inner_html}</span>')
 
 
 # ------------------------------------------------------------------------------------------------------- the data
@@ -664,7 +664,7 @@ class FleetStore:
 
     def tabs(self, f):
         keys = ([("now", "Now")] + ([("over", "Over time")] if f.has_history else [])
-                + ([("sats", "Satellites")] if self.has_list(f) else []) + [("data", "Data")])
+                + ([("sats", "Satellites")] if self.has_list(f) else []))
         # links to the panes, so they work without the page script; fleets.js turns them into tabs
         return ('<div class="x-tabrow"><div class="x-xtabs fl-tabs" role="tablist" aria-label="Views of this page">'
                 + "".join(f'<a class="x-xtab{" x-on" if k == "now" else ""}" role="tab" id="tab-fleet-{k}" '
@@ -689,7 +689,7 @@ class FleetStore:
         # one quiet line, only when the count by operator at launch differs
         lw = f.launch_working
         launch = (f'<p class="fl-sub" id="fleet-launch-basis">By operator at launch: {n(lw)} working. Both counts, year '
-                  f'by year, are under <a id="fleet-launch-data" href="#pane-fleet-data">Data</a>.</p>'
+                  f'by year, are in the table under <a id="fleet-launch-data" href="#fleet-table-toggle">Over time</a>.</p>'
                   if lw is not None and lw != f.working else "")
         return (f'<div class="fl-head"><p class="fl-big"><b id="fleet-working">{n(f.working)}</b> '
                 f'<span class="fl-unit">working satellites</span>{change}</p>'
@@ -802,40 +802,52 @@ class FleetStore:
                 f'<div class="fl-chart" id="fleet-chart" data-series="{esc(json.dumps(data, separators=(",", ":")))}">'
                 '<p class="x-cap fl-nojs">The chart is drawn by the page\'s script; every figure is in the table under Data.</p></div>'
                 f'<p class="x-cap" id="fleet-chart-finding">{"; ".join(bits)}.</p>'
-                f'<details class="x-how"><summary>How this is counted</summary><p>{esc(HOW_WORKING)}</p></details></section>')
+                f'<details class="x-how"><summary>How this is counted</summary><p>{esc(HOW_WORKING)}</p></details>'
+                f'{self.yearly_table(f)}{self.chart_actions(f)}{self.cite_line(f)}</section>')
 
-    def data_pane(self, f):
-        cite = esc(self.citation(f))
-        table = ""
-        if f.has_history:
-            s = f.series
-            rows = "".join(f"<tr><td>{y}{' <small class=fl-part>' + esc(self.part) + '</small>' if i == len(f.years) - 1 and self.part else ''}</td>"
-                           f"<td class=fl-n>{n(s['w'][i])}</td><td class=fl-n>{n(s['i'][i])}</td><td class=fl-n>{n(s['add'][i])}</td>"
-                           f"<td class=fl-n>{n(s['down'][i])}</td>"
-                           + (f"<td class=fl-n>{n(f.launch['w'][i])}</td>" if f.launch else "") + "</tr>"
-                           for i, y in reversed(list(enumerate(f.years))))
-            launch_head = ('<th class="fl-n" id="fleet-launch-col">Working at year end, by operator at launch</th>'
-                           if f.launch else "")
+    def yearly_table(self, f):
+        """The chart's figures as a table, behind "Show as table" under the chart (owner, 24 Dec 2026: the Data tab's
+        content moves next to what it describes). A native <details>: opens by click, tap or keyboard, with no script.
+        An operator's table has a last column, working by operator at launch; the CSV carries every figure both ways."""
+        # an operator with nothing today shows what its chart shows: the satellites it launched, by operator at launch
+        s, launch = (f.launch, None) if f.launch_only else (f.series, f.launch)
+        rows = "".join(f"<tr><td>{y}{' <small class=fl-part>' + esc(self.part) + '</small>' if i == len(f.years) - 1 and self.part else ''}</td>"
+                       f"<td class=fl-n>{n(s['w'][i])}</td><td class=fl-n>{n(s['i'][i])}</td><td class=fl-n>{n(s['add'][i])}</td>"
+                       f"<td class=fl-n>{n(s['down'][i])}</td>"
+                       + (f"<td class=fl-n>{n(launch['w'][i])}</td>" if launch else "") + "</tr>"
+                       for i, y in reversed(list(enumerate(f.years))))
+        launch_head = ('<th class="fl-n" id="fleet-launch-col">Working at year end, by operator at launch</th>'
+                       if launch else "")
+        if f.launch_only:
+            launch_cap = ('<p class="x-cap" id="fleet-basis-note">Counted by the operator that launched them; '
+                          'the CSV has every figure both ways.</p>')
+        elif launch:
             launch_cap = ('<p class="x-cap" id="fleet-basis-note">Counted by today\'s operator; the last column counts '
-                          'the same satellites by the operator that launched them. The CSV has every figure both ways.</p>'
-                          if f.launch else "")
-            table = (f'<section class="x-panel" id="fleet-table-panel"><div class="x-phead"><h2>The yearly figures</h2>'
-                     f'<a class="x-chip" id="fleet-csv" href="{ROUTE}/{f.slug}.csv" download="sattrack-{f.key}-yearly.csv">Download CSV</a></div>'
-                     f'<div class="fl-scroll"><table class="fl-table{" fl-six" if f.launch else ""}" id="fleet-yearly"><thead><tr><th>Year</th>'
-                     '<th class="fl-n">Working at year end</th><th class="fl-n">In orbit, not working</th><th class="fl-n">Entered orbit</th>'
-                     f'<th class="fl-n">Came down</th>{launch_head}'
-                     f'</tr></thead><tbody>{rows}</tbody></table></div>{launch_cap}</section>')
+                          'the same satellites by the operator that launched them. The CSV has every figure both ways.</p>')
         else:
-            table = ('<section class="x-panel" id="fleet-table-panel"><div class="x-phead"><h2>The satellites</h2></div>'
-                     f'<p>SatTrack\'s yearly history does not cover {esc(f.name)} yet. Its satellites, with every field, are in '
-                     f'the tracker\'s list, which downloads as a CSV.</p><div class="x-sat-actions">'
-                     f'<a class="x-chip" id="fleet-open-list" href="{TRACKER}?{TRACKER_FIELD[f.kind]}={quote(f.name)}&amp;status=All">'
-                     'Open the list in the tracker</a></div></section>')
-        return (table + '<section class="x-panel" id="fleet-cite-panel"><div class="x-phead"><h2>Cite this page</h2></div>'
-                f'<p class="x-sat-cite" id="fleet-citation">{cite}</p><div class="x-sat-actions">'
-                '<button type="button" class="x-chip" id="fleet-copy-cite" data-copy-from="fleet-citation" hidden>Copy citation</button>'
-                f'<button type="button" class="x-chip" id="fleet-copy-link" data-copy="{SITE}{ROUTE}/{f.slug}" hidden>Copy link</button>'
-                '</div></section>')
+            launch_cap = ""
+        return ('<details class="x-how fl-astable" id="fleet-table-toggle"><summary id="fleet-show-table">Show as table</summary>'
+                f'<div class="fl-scroll"><table class="fl-table{" fl-six" if launch else ""}" id="fleet-yearly"><thead><tr><th>Year</th>'
+                '<th class="fl-n">Working at year end</th><th class="fl-n">In orbit, not working</th><th class="fl-n">Entered orbit</th>'
+                f'<th class="fl-n">Came down</th>{launch_head}</tr></thead><tbody>{rows}</tbody></table></div>{launch_cap}</details>')
+
+    def chart_actions(self, f):
+        return (f'<div class="x-sat-actions fl-chart-actions"><a class="x-chip" id="fleet-csv" href="{ROUTE}/{f.slug}.csv" '
+                f'download="sattrack-{f.key}-yearly.csv">Download this chart\'s data (CSV)</a></div>')
+
+    def cite_line(self, f):
+        """One quiet line: "Cite this page", the citation behind its ⓘ (with no script, a plain line), and the copy
+        buttons (shown by the page script, so they never do nothing)."""
+        cite = esc(self.citation(f))
+        return ('<p class="x-cap fl-citeline" id="fleet-cite-line">Cite this page '
+                f'{info("fleet-cite", f"<span id=fleet-citation>{cite}</span>", label="Citation")} '
+                '<button type="button" class="x-chip fl-cite" id="fleet-copy-cite" data-copy-from="fleet-citation" hidden>Copy citation</button> '
+                f'<button type="button" class="x-chip fl-cite" id="fleet-copy-link" data-copy="{SITE}{ROUTE}/{f.slug}" hidden>Copy link</button></p>')
+
+    def data_link(self):
+        """One quiet way to everything else (owner, 24 Dec 2026, recommendation A): the site's Data entry. Until the
+        Data section exists it is the Sources page, the top bar's Data menu's first entry, so it never leads nowhere."""
+        return '<p class="x-cap fl-alldata"><a id="fleet-all-data" href="/sources">All SatTrack data \u203a</a></p>'
 
     def render(self, f):
         crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
@@ -843,17 +855,18 @@ class FleetStore:
         tag = f'<span class="fl-tag">{KIND_LABEL[f.kind]}{" · hosted" if f.hosted else ""}</span>'
         note = (f'<p class="x-cap" id="fleet-operator-note">{esc(OPERATOR_NOTE_CURRENT if self.current else OPERATOR_NOTE)}</p>'
                 if f.kind == "operator" else "")
-        panes = [("now", self.headline(f) + self.who(f))]
+        # no Data tab (owner, 24 Dec 2026: "Happy with recommendation A"): the yearly figures, their CSV and the
+        # citation sit under the chart; a fleet with no history has its citation under Now
+        panes = [("now", self.headline(f) + self.who(f) + ("" if f.has_history else self.cite_line(f)))]
         if f.has_history:
             panes.append(("over", self.over_time(f)))
         if self.has_list(f):
             panes.append(("sats", self.sats_pane(f)))
-        panes.append(("data", self.data_pane(f)))
         body = "".join(f'<div class="x-tabpane fl-pane" id="pane-fleet-{k}" role="tabpanel" aria-labelledby="tab-fleet-{k}">'
                        f'{html_}</div>' for k, html_ in panes)
         return (f'<div class="x-frame"><main class="x-page x-sat fl-page" id="page-fleet" data-slug="{esc(f.slug)}">{crumbs}'
                 f'<h1 class="x-ptitle">{esc(f.name)}</h1>{tag}<p class="x-finding" id="fleet-finding">{self.finding(f)}</p>'
-                f'{note}{self.globe_link(f)}{self.tabs(f)}{body}{self.what(f.kind)}{self.credits(f)}</main></div>')
+                f'{note}{self.globe_link(f)}{self.tabs(f)}{body}{self.what(f.kind)}{self.data_link()}{self.credits(f)}</main></div>')
 
     def kind_href(self, kind_):
         """Where a page's breadcrumb for its kind goes: every operator's list when there is one, else the index's tab."""

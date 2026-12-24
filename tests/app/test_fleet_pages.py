@@ -110,13 +110,23 @@ def test_every_fleet_has_a_page_with_its_headline_count(client, expected):
 
 def test_each_page_has_its_tabs_and_panes_and_no_dead_control(client, expected):
     for slug, e in expected.items():
-        _, p = page(client, f"/fleets/{slug}")
+        response, p = page(client, f"/fleets/{slug}")
         tabs = [a for a in p.links if a.get("role") == "tab"]
-        keys = ["now", "over", "sats", "data"] if e["history"] else ["now", "sats", "data"]
+        keys = ["now", "over", "sats"] if e["history"] else ["now", "sats"]   # no Data tab (owner, 24 Dec 2026: A)
         assert [a["id"] for a in tabs] == [f"tab-fleet-{k}" for k in keys], slug
         for a in tabs:   # each tab is a link to its own pane, so it works without the script
             assert a["href"] == "#" + a["aria-controls"] and a["aria-controls"] in p.by_id
         assert ("fleet-chart" in p.by_id) == e["history"] and ("fleet-csv" in p.by_id) == e["history"]
+        # the Data tab's content sits by what it describes: the table and the CSV under the chart, the citation under
+        # the chart (or under Now with no chart), and one quiet link to the site's Data entry
+        assert ("fleet-show-table" in p.by_id) == e["history"] and "pane-fleet-data" not in p.by_id
+        assert p.by_id.get("fleet-csv", "Download this chart's data (CSV)") == "Download this chart's data (CSV)"
+        cite_in = "pane-fleet-over" if e["history"] else "pane-fleet-now"
+        panes = dict(re.findall(r'<div class="x-tabpane fl-pane" id="(pane-fleet-\w+)"(.*?)(?=<div class="x-tabpane|<p class="fl-what")',
+                                response.get_data(as_text=True), re.S))
+        assert [k for k, v in panes.items() if 'id="fleet-cite-line"' in v] == [cite_in], slug
+        data = next(a for a in p.links if a.get("id") == "fleet-all-data")
+        assert data["href"] == "/sources" and p.by_id["fleet-all-data"] == "All SatTrack data \u203a"
         # buttons that need the script are hidden until it loads (static/pages/fleets.js shows them)
         for b in p.buttons:
             assert b["id"] == "navbar-toggler" or "hidden" in b, (slug, b)
@@ -362,7 +372,7 @@ def test_names_from_the_data_are_escaped(app_module):
         assert "<script>alert" not in text and "<img" not in text and "onerror=alert(1)>" not in text
     p = Page(texts[0])
     assert p.h1 == HOSTILE and p.title.startswith(HOSTILE)
-    assert {b["id"] for b in p.buttons} == {"navbar-toggler", "fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
+    assert {b["id"] for b in p.buttons} == {"navbar-toggler", "fleet-cite-working", "fleet-copy-cite", "fleet-copy-link", "fleet-cite-info",
                                             "fleet-what-src-info"}
 
 
@@ -446,7 +456,7 @@ def test_every_operator_has_a_page_by_todays_operator(client):
         else:
             assert globe == [], slug
         tabs = [a["id"] for a in p.links if a.get("role") == "tab"]
-        assert tabs == ["tab-fleet-now", "tab-fleet-over"] + (["tab-fleet-sats"] if launched else []) + ["tab-fleet-data"]
+        assert tabs == ["tab-fleet-now", "tab-fleet-over"] + (["tab-fleet-sats"] if launched else [])
         assert "by current operator" in p.by_id["fleet-citation"]
         assert [a["href"] for a in p.links if a.get("id") == "fleet-crumb-kind"] == ["/fleets/operator"]
         text = response.get_data(as_text=True)
@@ -862,6 +872,10 @@ def test_launch_only_operators_have_pages_that_say_so(client):
         series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
         assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == rows
         assert p.by_id["fleet-chart-panel"].startswith("Satellites it launched")
+        table = re.search(r'id="fleet-yearly">(.*?)</table>', text, re.S).group(1)
+        cells = [[int(v.replace(",", "")) for v in re.findall(r"<td class=fl-n>([\d,]+)</td>", r)]
+                 for r in re.findall(r"<tr><td>\d{4}.*?</tr>", table)]
+        assert cells == [list(r[1:]) for r in reversed(rows)] and "fleet-launch-col" not in table
         assert not re.search(r"D-\d{3}", p.visible)
         assert locs.count(f"{SITE}/fleets/operator/{slug}") == 1
     assert client.get("/fleets/operator/contel").status_code == 200
