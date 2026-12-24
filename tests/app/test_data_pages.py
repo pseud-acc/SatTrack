@@ -105,6 +105,8 @@ def test_the_top_bar_data_menu_is_datasets_dictionary_and_sources(client):
     for i in data_links():
         assert re.search(rf'id="{i["id"]}"[^>]*href="{i["href"]}"|href="{i["href"]}"[^>]*id="{i["id"]}"', text), i["id"]
     assert not re.search(r'id="nav-data-pv-(?:objects|satellite_lifecycle|api|all|docs)"', text)
+    assert not any(i.get("external") for i in data_links())   # same tab: "external" means a new tab in the bar
+    assert not re.search(r'id="nav-data-pv-[a-z]+"[^>]*target=', text)
 
 
 def test_the_two_catalogue_choices_sit_side_by_side_with_their_counts(client):

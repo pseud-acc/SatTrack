@@ -567,7 +567,7 @@ def test_every_bar_and_footer_control_has_an_effect_check(browser, orbit_url, wi
             seen |= set(found)
         assert set(BAR_CONTROLS) <= seen   # and every entry is a control somewhere
         assert {f"nav-{k}-pv-all" for k in ("fleets", "events", "history")} <= seen   # the preview menus
-        assert {"nav-data-pv-docs", "nav-data-pv-sources"} <= seen   # the Data menu: data_links() alone
+        assert {"nav-data-pv-datasets", "nav-data-pv-dictionary", "nav-data-pv-sources"} <= seen   # the Data menu: data_links() alone
         assert {"nav-events-pv-launches", "nav-events-pv-soon", "nav-events-pv-history", "nav-events-pv-close-passes",
                 "nav-events-pv-orbit-changes"} <= seen   # every kind of event, as on /events (orbit changes is live)
     finally:

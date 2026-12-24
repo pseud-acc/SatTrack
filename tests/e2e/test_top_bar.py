@@ -198,7 +198,10 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
                 assert pg.locator(".st-nav-pop:visible").count() == 1, i   # one at a time
                 items = menu.locator("a")
                 assert 2 <= items.count() <= 6, i
-                expect(items.last).to_have_attribute("href", label.get_attribute("href"))
+                if i == "nav-data":   # Datasets (the label's page) first, then Data dictionary and Sources (owner, 24 Dec)
+                    expect(items.first).to_have_attribute("href", label.get_attribute("href"))
+                else:
+                    expect(items.last).to_have_attribute("href", label.get_attribute("href"))
                 for k in range(items.count()):
                     it = items.nth(k)
                     assert on_screen(pg, it), (i, k)
@@ -221,6 +224,14 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
         pg.locator("#nav-events-pv-close-passes").click()
         expect(pg).to_have_url(re.compile(r"/events/close-passes$"), timeout=TIMEOUT)
         expect(pg.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
+        # the Data menu's entries (data_links): each opens its page, with the Data label lit
+        for key, url, mark in (("datasets", r"/data$", "#page-data"), ("dictionary", r"/data/dictionary(/[a-z_]+)?$", "#page-data-dictionary"),
+                               ("sources", r"/sources$", "#page-sources")):
+            pg.locator("#nav-data").hover()
+            pg.locator(f"#nav-data-pv-{key}").click()
+            expect(pg).to_have_url(re.compile(url), timeout=TIMEOUT)
+            expect(pg.locator(mark)).to_be_visible(timeout=TIMEOUT)
+            expect(pg.locator("#nav-data")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
         assert errors == []
     finally:
         context.close()

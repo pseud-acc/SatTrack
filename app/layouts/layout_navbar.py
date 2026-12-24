@@ -158,8 +158,8 @@ def data_links():
     """The Data menu, its one definition (owner, 24 Dec 2026: "limit to sources, dictionary and datasets - everything
     else can be options once clicked through"): Datasets (the label's page, /data), Data dictionary and Sources. The
     datasets, the API and how to cite are reached from the Data pages' side list. No "All ..." entry is added."""
-    return [_item("nav-data", "datasets", "Datasets", "/data", external=True),
-            _item("nav-data", "dictionary", "Data dictionary", "/data/dictionary", external=True),
+    return [_item("nav-data", "datasets", "Datasets", "/data"),
+            _item("nav-data", "dictionary", "Data dictionary", "/data/dictionary"),
             _item("nav-data", "sources", "Sources", "/sources")]
 
 

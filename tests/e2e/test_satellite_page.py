@@ -96,7 +96,7 @@ def test_show_it_on_the_globe_opens_the_tracker_with_the_object_selected(page, v
 
 def test_on_a_phone_the_tabs_open_the_pages(browser, base_url):
     """The bar is the Dash bar's twin (D-120, D-121): on a phone its labels are tabs along the bottom, on screen
-    without a menu button; the Data tab opens Sources."""
+    without a menu button; the Data tab opens the Data section."""
     rec, _ = with_details("PAYLOAD")
     context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
@@ -110,8 +110,8 @@ def test_on_a_phone_the_tabs_open_the_pages(browser, base_url):
         expect(data).to_be_in_viewport()
         assert pg.locator("#navbar-toggler").count() == 0
         data.tap()
-        pg.wait_for_url("**/sources")
-        expect(pg.locator("#page-sources")).to_be_visible(timeout=20_000)
+        pg.wait_for_url("**/data")
+        expect(pg.locator("#page-data")).to_be_visible(timeout=20_000)
         expect(pg.locator("#nav-data")).to_have_class(re.compile(r"\bactive\b"))
         assert errors == []
     finally:
