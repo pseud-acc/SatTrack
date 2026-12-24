@@ -330,7 +330,8 @@ def home_story(data, at):
         within = f"within {_km(km)}" if km else "close"
         say = x["say"]
         if x["href"] != "/events/close-passes" and pairs is not None:   # the figure is the forecasts: the line, the passes
-            say = [(_n(pairs), True), f" pair{' will' if pairs == 1 else 's will'} pass {within} of each other in the "
-                   "next 24 hours."]
+            # none in the next day: no line at all, never "0 pairs" (owner, 24 Dec 2026)
+            say = ([(_n(pairs), True), f" pair{' will' if pairs == 1 else 's will'} pass {within} of each other in the "
+                    "next 24 hours."] if pairs else None)
         out.append({**x, "say": say, "go": "See all events", "go_href": "/events"})
     return out

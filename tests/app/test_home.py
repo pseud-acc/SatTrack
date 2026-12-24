@@ -251,9 +251,10 @@ def test_next_counts_the_forecasts_and_its_line_the_close_passes_of_the_next_day
     doc = sample_doc("close_passes")
     when = lambda v: datetime.strptime(v[:19], "%Y-%m-%dT%H:%M:%S")
     pairs = sum(1 for r in doc["records"] if at <= when(r["closest_utc"]) < at + timedelta(hours=24))
+    line = (f"{pairs:,} pair{' will' if pairs == 1 else 's will'} pass within 1 km of each other in the next 24 hours."
+            if pairs else None)   # none: no line, never "0 pairs" (owner, 24 Dec 2026)
     assert card_parts(card(callbacks, "next")) == (
-        "Next", f"{len(soon)}", "objects forecast to come down soon",
-        f"{pairs:,} pair{' will' if pairs == 1 else 's will'} pass within 1 km of each other in the next 24 hours.",
+        "Next", f"{len(soon)}", "objects forecast to come down soon", line,
         "/events/reentries/soon", "See all events", "/events")
 
 
@@ -292,6 +293,18 @@ def test_the_close_passes_line_counts_only_the_next_24_hours_and_reads_in_the_si
     assert home_now.pairs_next_day(data, AT) == 1
     assert home_now.pairs_next_day({"explore_html": {}, "close_pass_summary": cp}, AT) is None
     assert home_now.pairs_next_day({"explore_html": {"close-passes": "x"}}, AT) is None
+
+
+def test_the_next_line_reads_one_pair_in_the_singular_and_none_as_no_line(monkeypatch):
+    soon = [{"name": "X", "last": {"due": AT + timedelta(hours=3)}}]
+    forecasts = type("F", (), {"soon": lambda self, at: soon})()
+    for passes, say in (([(AT + timedelta(hours=2), 0.4)], ["1", " pair will pass within 1 km of each other in the next 24 hours."]),
+                        ([(AT + timedelta(hours=2), 0.4)] * 2, ["2", " pairs will pass within 1 km of each other in the next 24 hours."]),
+                        ([(AT + timedelta(hours=30), 0.4)], None)):
+        cp = {"threshold_km": 1.0, "window_end": AT + timedelta(hours=36), "window_hours": 36.0, "passes": passes}
+        data = {"explore_html": {"close-passes": "x", "reentries": "x"}, "close_pass_summary": cp, "forecasts": forecasts}
+        got = home_now.home_story(data, AT)[-1]["say"]
+        assert (got if got is None else [p[0] if isinstance(p, tuple) else p for p in got]) == say, passes
 
 
 def test_lifecycle_figures_from_a_missing_or_empty_dataset():

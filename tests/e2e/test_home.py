@@ -124,28 +124,44 @@ def test_every_home_control_leads_somewhere(page, base_url):
     test_every_story_link_lands_on_its_own_page)."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#home-figures")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#home-story")).to_be_visible(timeout=TIMEOUT)
     hrefs = page.evaluate("""() => [...document.querySelectorAll('.st-fp a[href]')].map(a => a.getAttribute('href'))""")
-    assert "/sat_visualisation" in hrefs and "/explore" in hrefs
+    assert "/sat_visualisation" in hrefs and "/explore" in hrefs and "/fleets" in hrefs
     for href in sorted(set(hrefs) - {"/sat_visualisation"}):
         if href.startswith("/sat_visualisation"):
             continue                                   # the tracker's own links: checked by the search journey
         r = page.request.get(base_url + href)
         assert r.status == 200, href
-    # no visible button but the page's links (the search box's phone opener is hidden: the box is always open here)
-    assert page.locator(".st-fp button:visible").count() == 0
+    # no visible button but the credits' ⓘ (the search box's phone opener is hidden: the box is always open here)
+    assert [b.get_attribute("id") for b in page.locator(".st-fp button:visible").all()] == ["home-src-info"]
     assert [b.get_attribute("id") for b in page.locator(".st-fp .btn:visible").all()] == ["get-started-button",
                                                                                          "home-events"]
     chips = page.locator("#home-quick a")
     assert chips.count() >= 1   # the sample holds the ISS; the rest only when the data does
     for i in range(chips.count()):
         chips.nth(i).click(trial=True, timeout=TIMEOUT)
-    cells = page.locator("#home-figures a")
+    cells = page.locator("#home-story .st-hs-card a")
     ids = [c.get_attribute("id") for c in cells.all()]
-    assert ids == ["home-fig-now", "home-fig-down", "home-fig-close", "home-fig-history"], ids
+    assert ids == [f"home-story-{k}-{p}" for k in ("history", "now", "next") for p in ("figure", "go")], ids
     for i in range(cells.count()):
         cells.nth(i).click(trial=True, timeout=TIMEOUT)   # visible, stable, and nothing on top of it
-    page.locator("#home-fig-history").click()
+    # the credits' ⓘ: a click opens it, Esc closes it and gives the focus back
+    info, pop = page.locator("#home-src-info"), page.locator("#home-src-pop")
+    expect(pop).to_be_hidden()
+    info.click()
+    expect(pop).to_be_visible()
+    expect(pop).to_contain_text("GCAT (J. McDowell, planet4589.org), CC BY 4.0")
+    expect(info).to_have_attribute("aria-expanded", "true")
+    page.keyboard.press("Escape")
+    expect(pop).to_be_hidden()
+    expect(info).to_be_focused()
+    # one search box here: the top bar's is hidden on the home page only
+    expect(page.locator("#top-search")).to_be_hidden()
+    page.locator("#home-story-now-go").click()
+    expect(page).to_have_url(base_url + "/fleets", timeout=TIMEOUT)
+    expect(page.locator("#top-search-input")).to_be_visible(timeout=TIMEOUT)
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    page.locator("#home-story-history-go").click()
     expect(page).to_have_url(base_url + "/explore", timeout=TIMEOUT)
     expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
     page.goto(base_url + "/", wait_until="domcontentloaded")
@@ -277,66 +293,66 @@ def test_the_hero_fits_each_width_and_keeps_clear_of_the_earth(browser, base_url
         context.close()
 
 
-# ---- The row of four figures (home pick B, D-121) ---------------------------------------------------------------------
+# ---- The story cards (owner's pick home1 A, 24 Dec 2026) -------------------------------------------------------------
 
-ROW = ["home-fig-now", "home-fig-down", "home-fig-close", "home-fig-history"]
+STORY = ["home-story-history", "home-story-now", "home-story-next"]
 
-# each cell: its box, its parts' boxes (overlap, inside, cut), its big figure's lines and any object name's lines
-CELLS = """() => ({scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    gap: document.querySelector('#home-story').getBoundingClientRect().top - document.querySelector('#home-hero').getBoundingClientRect().bottom,
-    cells: [...document.querySelectorAll('#home-figures .st-fh-cell')].map(c => {
+# each card: its box, its body and foot parts' boxes (inside, cut, overlap), its big figure's lines
+CARDS = """() => ({scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    cards: [...document.querySelectorAll('#home-story .st-hs-card')].map(c => {
         const o = c.getBoundingClientRect();
-        const parts = [...c.children].filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect();
-            return {cls: e.className, l: r.left, t: r.top, r: r.right, b: r.bottom,
-                    cut: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible'}; });
-        const big = c.querySelector('.st-fh-big'), name = c.querySelector('.st-fp-name');
-        return {id: c.id, l: o.left, t: Math.round(o.top), r: o.right, b: o.bottom, height: o.height, parts,
-                bigLines: big.getClientRects().length, name: name ? name.textContent : null,
-                nameLines: name ? name.getClientRects().length : null}; })})"""
-CELL_WIDTHS = [1440, 1366, 1280, 1024, 1000, 999, 768, 390, 360, 320]
+        const parts = [...c.querySelectorAll('.st-hs-body > *, .st-hs-foot > *, .st-fp-tense')].filter(e => e.offsetParent !== null)
+            .map(e => { const r = e.getBoundingClientRect();
+                return {cls: e.className, l: r.left, t: r.top, r: r.right, b: r.bottom,
+                        cut: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible'}; });
+        const go = c.querySelector('.st-hs-go').getBoundingClientRect();
+        return {id: c.id, l: o.left, t: Math.round(o.top), r: o.right, b: o.bottom, height: o.height, parts, goTop: Math.round(go.top),
+                bigLines: c.querySelector('.st-fp-sbig').getClientRects().length}; })})"""
+CARD_WIDTHS = [1440, 1366, 1280, 1024, 1000, 999, 768, 390, 360, 320]
 
 
-def check_row(m, width, expected):
-    assert [c["id"] for c in m["cells"]] == expected, (width, m["cells"])
+def check_cards(m, width, expected):
+    assert [c["id"] for c in m["cards"]] == expected, (width, m["cards"])
     assert m["scroll"] <= 1, (width, "sideways scroll")
-    assert m["gap"] <= 40, (width, "a band between the hero and the row", m["gap"])
     by_row = {}
-    for c in m["cells"]:
-        assert c["height"] >= 44 and c["bigLines"] == 1 and c["nameLines"] in (None, 1), (width, c)
-        by_row.setdefault(c["t"], []).append(c["height"])
+    for c in m["cards"]:
+        assert c["bigLines"] == 1, (width, c["id"])
+        by_row.setdefault(c["t"], []).append(c)
         for i, a in enumerate(c["parts"]):
             assert a["l"] >= c["l"] - 0.5 and a["r"] <= c["r"] + 0.5 and a["t"] >= c["t"] - 1 and a["b"] <= c["b"] + 0.5 \
                 and not a["cut"], (width, c["id"], a)
             for b in c["parts"][i + 1:]:
                 assert not (min(a["r"], b["r"]) - max(a["l"], b["l"]) > 0.5 and min(a["b"], b["b"]) - max(a["t"], b["t"]) > 0.5), \
                     (width, c["id"], a["cls"], b["cls"])
-    for heights in by_row.values():   # cells side by side are one height
-        assert max(heights) - min(heights) <= 1, (width, by_row)
+    for row in by_row.values():   # cards side by side are one height, their links on one line
+        assert max(c["height"] for c in row) - min(c["height"] for c in row) <= 1, (width, row)
+        assert max(c["goTop"] for c in row) - min(c["goTop"] for c in row) <= 1, (width, row)
+    if width >= 1000:
+        assert len(by_row) == 1, (width, "three side by side")
 
 
-@pytest.mark.parametrize("server,expected", [("base_url", ROW), ("no_close_passes_url", [k for k in ROW if k != "home-fig-close"]),
-                                             ("worst_case_url", ROW)])
-def test_the_figures_row_in_order_whole_and_level_at_every_width(request, browser, server, expected):
+@pytest.mark.parametrize("server", ["base_url", "no_close_passes_url", "worst_case_url"])
+def test_the_story_cards_in_order_whole_and_level_at_every_width(request, browser, server):
     url = request.getfixturevalue(server)
-    context = browser.new_context(viewport={"width": CELL_WIDTHS[0], "height": 900})
+    context = browser.new_context(viewport={"width": CARD_WIDTHS[0], "height": 900})
     try:
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(url + "/", wait_until="domcontentloaded")
-        expect(pg.locator("#home-figures")).to_be_visible(timeout=TIMEOUT)
+        expect(pg.locator("#home-story")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
         assert pg.evaluate("[...document.querySelector('.st-fp').children].map(e => e.id)") == [
-            "home-hero", "home-story", "home-sources"]   # the hero, the row and the credits: nothing else
-        for width in CELL_WIDTHS:
+            "home-hero", "home-story", "home-sources"]   # the hero, the cards and the credits: nothing else
+        for width in CARD_WIDTHS:
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
-            m = pg.evaluate(CELLS)
-            check_row(m, width, expected)
-            if server == "worst_case_url":
-                from conftest import WORST_NAME
-                down = next(c for c in m["cells"] if c["id"] == "home-fig-down")
-                assert down["name"] == WORST_NAME and down["nameLines"] == 1, (width, down)
+            check_cards(pg.evaluate(CARDS), width, STORY)
+            # the shorter placeholder at 360 px and under; Jump to in two columns under 380 px
+            ph = pg.evaluate("document.getElementById('home-search-input').placeholder")
+            assert ph == ("Search satellites and fleets" if width <= 360 else "Search satellites, fleets and pages"), (width, ph)
+            cols = pg.evaluate("getComputedStyle(document.querySelector('.st-fp-qrow')).gridTemplateColumns")
+            assert (len(cols.split()) == 2) == (width < 380), (width, cols)
         assert errors == []
     finally:
         context.close()
