@@ -81,6 +81,8 @@ def test_every_link_leads_somewhere(callbacks, path):
         if href.startswith("https://"):
             continue
         target = href.split("#")[0].split("?")[0]
+        if target == "/fleets":   # a server-written page (app/core/fleet_pages.py), not the router's: tested over HTTP
+            continue          # in tests/app/test_fleet_pages.py and tests/app/test_home.py
         assert target == "/" or page_for(target) != "home", href
         if target.startswith("/explore/"):
             from app.core.state import get_app_data
