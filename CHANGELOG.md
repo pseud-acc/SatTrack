@@ -55,6 +55,37 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.34.0] - 2026-12-24
+
+A Data section, reached from the top bar's Data menu.
+
+### Added
+- /data: every dataset as a card of the same size in three groups (The catalogue, Events, History and groups), each
+  with its rows, fields and a CSV download. Working satellites is a ready-made download inside the current catalogue's
+  card; the catalogue includes each object's details (operator, maker, launch, mass and size).
+- A page per dataset at /data/<dataset>: counts you can click to narrow the preview table, and a "Get this data"
+  panel in four sections: Download (the rows that match, a CSV | JSON switch and one Download button, with the ZIP
+  with definitions and every row as small links), Your link (the address of exactly those rows, with a copy button),
+  Cite (a Copy citation button, the citation in its ⓘ) and Use in code.
+- Each satellite's page has "Get this satellite's data" beside "Show it on the globe": it opens the same sections
+  for the one object.
+- Buttons on the satellite and Data pages share one size and shape (6 px corners, one line each; on a narrow phone
+  they stack).
+- /data/dictionary/<dataset>: what each field means, one dataset at a time, with "Find a field" and each field's
+  source behind ⓘ; downloadable as CSV or JSON. The catalogue's list includes its detail fields, and marks the few
+  fields only its JSON holds.
+- /data/api: a three-step quick start, the address of each copy (dated copies kept for good), curl and Python
+  examples; no key needed. /data/cite: how to cite, and the publishers each citation credits.
+- Every Data page has a side list of the section's parts: Datasets, Dictionary, API, How to cite.
+- The two catalogues side by side at the top of /data, each with its count: Objects in orbit now and Every object
+  since 1957 (with how many came down to Earth); a switch above the table goes between them. A catalogue the site
+  doesn't hold right now says so rather than disappearing.
+
+### Changed
+- The top bar's Data label opens the Data section (/data); its menu lists Datasets, Data dictionary and Sources, and
+  the rest is a click away on the Data pages. The menu's link to the external data definitions site is replaced by
+  the Data dictionary (the footer keeps it).
+
 ## [2.33.0] - 2026-12-24
 
 ### Added

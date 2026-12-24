@@ -194,6 +194,9 @@ register_satellite_routes(app)
 # the page per object
 from app.core.fleet_pages import register_fleet_routes  # noqa: E402
 register_fleet_routes(app)
+# The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads
+from app.core.data_pages import register_data_pages  # noqa: E402
+register_data_pages(app)
 
 ## >>>>>>>> Define Page Routing + Layouts <<<<<<<<<<<<
 

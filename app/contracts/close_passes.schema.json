@@ -135,9 +135,11 @@
           },
           "relative_speed_km_s": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "description": "How fast the two move relative to each other at the closest moment, km/s, worked out by SatTrack from both element sets (SGP4)."
           },
           "a": {
+            "description": "The first object of the pair (the lower catalogue number): who and what it is, as in the objects dataset, and where SatTrack's SGP4 places it at the closest moment.",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -312,6 +314,7 @@
             }
           },
           "b": {
+            "description": "The second object of the pair (the higher catalogue number), with the same fields as a.",
             "type": "object",
             "additionalProperties": false,
             "required": [

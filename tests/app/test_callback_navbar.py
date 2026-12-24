@@ -28,7 +28,7 @@ def test_the_bar_has_five_labels_each_a_page_and_the_tools_menu(callbacks):
     assert callbacks.initial("nav-home", "href") == "/"
     labels = ("nav-viz", "nav-fleets", "nav-events", "nav-history", "nav-data")
     assert [callbacks.initial(i, "href") for i in labels] == ["/sat_visualisation", "/fleets", "/events", "/explore",
-                                                              "/sources"]
+                                                              "/data"]   # Data opens the Data section (its menu: Sources)
     assert callbacks.initial("nav-tools", "aria-controls") == "nav-tools-menu"
     assert callbacks.initial("nav-tools-passes", "href") == "/passes"
     gone = {"navbar-toggler", "navbar-collapse", "nav-explore", "nav-site", "nav-passes", "nav-sources",

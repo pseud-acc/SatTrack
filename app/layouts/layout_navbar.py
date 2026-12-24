@@ -74,9 +74,9 @@ SECTIONS = (
     ("nav-fleets", "Fleets", "/fleets", "fleets"),
     ("nav-events", "Events", "/events", "events"),
     ("nav-history", "History", "/explore", "history"),
-    ("nav-data", "Data", "/sources", "data"),
+    ("nav-data", "Data", "/data", "data"),
 )
-SERVER_PAGES = ("/fleets",)   # labels whose page the server writes in full (a full page load from a Dash page)
+SERVER_PAGES = ("/fleets", "/data")   # labels whose page the server writes in full (a full page load from a Dash page)
 
 # The one menu in the bar (owner, 24 Dec 2026: "It should go back to tools > passes (as other tools may pop up)").
 # Its rule, so it is no vague container (docs/ROADMAP.md, Tools): a tool takes the visitor's input (a place, a
@@ -155,9 +155,11 @@ def _history_preview():
 
 
 def data_links():
-    """The Data menu, its one definition (the Data section's PR replaces these with Datasets, Data dictionary and
-    Sources): today the data definitions and Sources, the label's page. No "All ..." entry is added after them."""
-    return [_item("nav-data", "docs", "Data definitions", DOCS, external=True),
+    """The Data menu, its one definition (owner, 24 Dec 2026: "limit to sources, dictionary and datasets - everything
+    else can be options once clicked through"): Datasets (the label's page, /data), Data dictionary and Sources. The
+    datasets, the API and how to cite are reached from the Data pages' side list. No "All ..." entry is added."""
+    return [_item("nav-data", "datasets", "Datasets", "/data"),
+            _item("nav-data", "dictionary", "Data dictionary", "/data/dictionary"),
             _item("nav-data", "sources", "Sources", "/sources")]
 
 

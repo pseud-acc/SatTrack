@@ -46,7 +46,7 @@ def test_five_labels_and_the_tools_menu_in_the_owners_order():
     model = bar_model()
     assert [(s["label"], s.get("href")) for s in model] == [
         ("Tracker", "/sat_visualisation"), ("Fleets", "/fleets"), ("Events", "/events"), ("History", "/explore"),
-        ("Tools", None), ("Data", "/sources")]
+        ("Tools", None), ("Data", "/data")]
     tools = model[4]
     assert tools["menu"] == "nav-tools-menu" and tools["items"] == [
         {"id": "nav-tools-passes", "label": "Passes over me", "href": "/passes"}]
@@ -112,8 +112,10 @@ def test_the_history_and_data_previews_open_pages_that_answer(client):
     assert not {"Re-entries", "Constellations", "Satellite systems"} & {x["label"] for x in history}
     for x in history:
         assert client.get(x["href"]).status_code == 200, x
-    data = preview_items("nav-data", "/sources")
-    assert data[0]["href"].startswith("https://") and data[0].get("external")
+    data = preview_items("nav-data", "/data")
+    assert [x["label"] for x in data] == ["Datasets", "Data dictionary", "Sources"]   # data_links() alone, no "All"
+    for x in data:
+        assert client.get(x["href"]).status_code in (200, 302), x   # /data/dictionary opens its first dataset
 
 
 def test_a_broken_preview_still_leaves_its_all_entry(monkeypatch):
@@ -143,7 +145,7 @@ def test_each_labels_section_is_what_its_pages_light():
     from app.layouts.layout_navbar import TOOLS
     assert all(section_for(href) == "tools" for _, _, href in TOOLS)
     for s in bar_model():
-        if s.get("href") and s["href"] != "/fleets":   # the Fleets pages are the server's, which mark the label themselves
+        if s.get("href") and s["href"] not in ("/fleets", "/data"):   # server-written pages mark the label themselves
             assert section_for(s["href"]) == s["section"], s
 
 

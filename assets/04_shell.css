@@ -312,3 +312,17 @@
 }
 /* the home page has its own big search box, so the top bar's is hidden there only (owner, 24 Dec 2026) */
 body:has(#home-search) #top-search { display: none !important; }
+
+/* Buttons: one size and shape for every button and button-like link on the pages the server writes (owner, 24 Dec
+   2026: "standardise the button shape and size ... less rounded pills"). .st-btn-primary is the page's main action
+   (filled); plain .st-btn is the outline secondary. A label never wraps: on a narrow phone a row of buttons stacks. */
+.st-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--st-2); box-sizing: border-box;
+  min-height: var(--st-btn-h); padding: 0 var(--st-btn-px); border: 1px solid var(--st-control, var(--control));
+  border-radius: var(--st-btn-r); background: transparent; color: var(--st-fg, var(--fg)) !important; font: inherit;
+  font-size: var(--st-btn-fs); font-weight: 600; line-height: 1.2; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.st-btn:hover { background: var(--st-hover, var(--hover)); }
+.st-btn:focus-visible { outline: 2px solid var(--st-accent-hi, var(--accent-hi)); outline-offset: 2px; }
+.st-btn[hidden] { display: none; }
+.st-btn-primary { background: var(--st-accent, var(--accent)); border-color: var(--st-accent, var(--accent));
+  color: var(--st-on-accent, var(--on-accent)) !important; }
+.st-btn-primary:hover { background: var(--st-accent, var(--accent)); filter: brightness(1.08); }

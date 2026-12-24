@@ -110,9 +110,11 @@ def test_history_leads_to_each_view_and_back(page, base_url):
     assert page.locator(".x-ans:visible").count() == page.locator(".x-qa").count() > 20
     page.locator(".x-openall").click()
     expect(page.locator(".x-qa:visible")).to_have_count(0)
-    page.locator("#nav-data").click()                                 # the Data label opens Sources and credits
-    expect(page.locator("#sources-caution")).to_be_visible()
+    page.locator("#nav-data").click()                                 # the Data label opens the Data section
+    expect(page.locator("#page-data")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator("#nav-data")).to_have_class(re.compile(r"\bactive\b"))
+    page.go_back()                                                    # the footer is the Dash pages' (About from FAQ)
+    expect(page.locator(".x-openall")).to_be_visible(timeout=TIMEOUT)
     page.locator("#foot-about").click()
     expect(page.locator("#about-creator")).to_contain_text("Francis Nwobu", timeout=TIMEOUT)
     expect(page.locator(".st-topbar .st-nav .nav-link.active")).to_have_count(0)

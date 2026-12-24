@@ -382,6 +382,40 @@ def description(rec, det):
     return ". ".join(parts) + "."
 
 
+def data_box(sid, cite):
+    """"Get this satellite's data" (owner's pick, Data section round 5, B): the button beside "Show it on the globe"
+    opens, under the row, the same sections as the Data pages' panel for one record (owner, 24 Dec: one row of controls each):
+    Download (CSV | JSON switch, one Download button), Your link (one field with a copy button, plus the newest day
+    copy, which never changes, as a small link), Cite (one button: the citation is the page's own, below) and Use in
+    code (closed). With no script the button is a link to the box, which CSS shows while it is the target; the
+    switch and copy buttons need the script."""
+    from app.core import data_api
+    from app.core.data_controls import code_block, format_switch, link_field
+    base = f"{SITE}{data_api.API_PATH}/objects/{sid}"
+    csv_url, json_url = f"{base}.csv", f"{base}.json"
+    try:
+        days = [r["date"] for r in data_api.copies(get_app_data()["data"].get("datasets", {})).get("objects", [])
+                if r.get("kind") == "day" and not r.get("before_v1")]
+    except Exception:   # noqa: BLE001 - no index: the box simply has no dated link
+        days = []
+    day = ""
+    if days:
+        d = max(days)
+        day = (f'<p class="dt-gsmall"><a id="sat-data-day" href="{html.escape(f"{data_api.API_PATH}/objects/{sid}/daily/{d}.json")}">'
+               f'The {html.escape(d)} copy</a>, which never changes</p>')
+    alt = f' data-csv="{html.escape(csv_url[len(SITE):])}" data-json="{html.escape(json_url[len(SITE):])}"'
+    return ('<div class="x-panel x-getbox dt-get" id="sat-getdata" role="region" aria-label="Get this satellite\'s data">'
+            '<section class="dt-g" aria-labelledby="sat-g-dl"><h3 id="sat-g-dl">Download</h3>'
+            f'<div class="dt-grow">{format_switch("sat", True)}'
+            f'<a class="dt-btn dt-main" id="sat-data-dl" href="{html.escape(csv_url[len(SITE):])}"{alt} download>Download</a></div></section>'
+            '<section class="dt-g" aria-labelledby="sat-g-link"><h3 id="sat-g-link">Your link</h3>'
+            f'{link_field("sat", csv_url, json_url)}{day}</section>'
+            '<section class="dt-g" aria-labelledby="sat-g-cite"><h3 id="sat-g-cite">Cite</h3>'
+            f'<div class="dt-grow"><button type="button" class="dt-btn" id="sat-data-cite" data-copy="{html.escape(cite)}" hidden>'
+            'Copy citation</button></div></section>'
+            f'{code_block("sat", f"satellite-{sid}", csv_url, json_url)}</div>')
+
+
 def render_body(store, rec, det):
     """The page's content (everything between the top bar and the script)."""
     sid, name = rec["satcat_id"], display_name(rec)
@@ -401,10 +435,13 @@ def render_body(store, rec, det):
         f'<p class="x-plede" id="sat-desc">{html.escape(describe(rec, det))}</p>'
         + (f'<p class="x-sat-status" id="sat-status">{html.escape(status)}</p>' if status else "")
         + '<div class="x-sat-actions">'
-        f'<a class="x-cta" id="sat-open-globe" href="{TRACKER}#v=1&amp;sat={sid}">Show it on the globe</a>'
-        f'<button type="button" class="x-chip" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
-        'Copy link</button></div>'
-        f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
+        f'<a class="st-btn st-btn-primary" id="sat-open-globe" href="{TRACKER}#v=1&amp;sat={sid}">Show it on the globe</a>'
+        f'<a class="st-btn" id="sat-getdata-open" href="/satellite/{sid}#sat-getdata" role="button" aria-controls="sat-getdata" '
+        'aria-expanded="false">Get this satellite&#x27;s data</a>'
+        f'<button type="button" class="st-btn" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
+        'Copy page link</button></div>'
+        + data_box(sid, cite)
+        + f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
         + note + forecast + sections(rec, det, group)
         + '<section class="x-panel x-sat-sec" id="sat-sec-cite"><div class="x-phead"><h2>Cite this page</h2></div>'
         f'<p class="x-sat-cite" id="sat-citation">{html.escape(cite)}</p>'
