@@ -123,7 +123,7 @@ OPERATOR_NOTE_CURRENT = ("Counted by today's operator: the current owner GCAT re
 # fallback only (no fleet_yearly published): history_yearly's operator groups are by the operator at launch
 OPERATOR_NOTE = ("Counted by the operator at launch, as GCAT records it. Satellites sold or handed on since still count "
                  "for the operator that launched them; counting by today's operator comes with SatTrack's lifecycle data.")
-HOW_WORKING = ("GCAT's catalogue, through SatTrack's lifecycle data (D-086): a satellite counts as working on 31 December "
+HOW_WORKING = ("GCAT's catalogue, through SatTrack's lifecycle data: a satellite counts as working on 31 December "
                "of every year before the one GCAT gives as its end of operations (GCAT's psatcat TOp), and as in "
                "orbit until the year it came down. The latest year is counted to the date the data was published.")
 
