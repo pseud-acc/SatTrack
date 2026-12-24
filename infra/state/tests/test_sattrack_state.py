@@ -981,7 +981,13 @@ def test_an_export_without_a_copy_run_publishes_no_copies(env, capsys):
     assert "copy_run_id" in capsys.readouterr().out
 
 
-def test_run_copies_leave_the_index_after_seven_days_and_day_copies_stay(env, monkeypatch):
+def test_every_copy_is_kept_and_older_ones_move_to_month_files(env, monkeypatch):
+    """Owner, 24 Dec 2026: "Yes - drop the 7 day rule". Every copy stays listed for good: the index the app holds keeps
+    the last 31 days, and a month file (named by version and checksum) lists the older ones."""
+    import jsonschema
+    contracts = SCRIPT.parents[2] / "app" / "contracts"
+    index_contract = json.loads((contracts / "data_copies_index.schema.json").read_text(encoding="utf-8"))
+    month_contract = json.loads((contracts / "data_copies_month.schema.json").read_text(encoding="utf-8"))
     pull()
     run_id = run_pipeline(env)
     add_copies_export(env, run_id)
@@ -989,14 +995,55 @@ def test_run_copies_leave_the_index_after_seven_days_and_day_copies_stay(env, mo
     later = next_run(env, "run_2026-11-19T091702Z")
     add_copies_export(env, later)
     push()
-    eight_days = NOW + timedelta(days=8)
-    monkeypatch.setattr(state, "utcnow", lambda: eight_days)
-    newest = next_run(env, "run_2026-11-27T031702Z")
+    first = _index(env)
+    jsonschema.Draft202012Validator(index_contract).validate(first)
+    assert first["recent_days"] == 31 and first["months"] == [] and first["count"] == 5
+    weeks_later = NOW + timedelta(days=40)
+    monkeypatch.setattr(state, "utcnow", lambda: weeks_later)
+    newest = next_run(env, "run_2026-12-29T031702Z")
     add_copies_export(env, newest, datasets=("objects",))
     push()
-    stamps = {(r["dataset"], r["stamp"]) for r in _index(env)["records"]}
-    assert ("objects", "2026-11-19T0917Z") not in stamps                    # a run copy, 8 days old
-    assert {("objects", "2026-11-19T0317Z"), ("objects", "2026-11-27T0317Z")} <= stamps   # day copies stay
+    index = _index(env)
+    jsonschema.Draft202012Validator(index_contract).validate(index)
+    assert [(r["dataset"], r["stamp"]) for r in index["records"]] == [("objects", "2026-12-29T0317Z")]
+    [month] = index["months"]
+    assert month["month"] == "2026-11" and month["count"] == 5
+    body = next(b for v, b, _ in env.s3.objects["app/copies/v1/index/2026-11.json.gz"] if v == month["gz_version_id"])
+    assert hashlib.sha256(body).hexdigest() == month["gz_sha256"] and len(body) == month["gz_bytes"]
+    doc = json.loads(_gzip.decompress(body))
+    jsonschema.Draft202012Validator(month_contract).validate(doc)
+    assert [(r["dataset"], r["stamp"], r["kind"]) for r in doc["records"]] == [
+        r for r in [(r["dataset"], r["stamp"], r["kind"]) for r in first["records"]]]   # nothing dropped, run copies too
+    # an unchanged month is not written again
+    env.s3.writes.clear()
+    again = next_run(env, "run_2026-12-29T091702Z")
+    add_copies_export(env, again, datasets=("objects",))
+    push()
+    assert not [k for k in env.s3.writes if k.startswith(state.MONTHS_PREFIX)]
+    assert _index(env)["months"] == [month]
+    assert env.s3.json(state.COPIES_STATE_KEY)["months"]["2026-11"] == month
+
+
+def test_a_month_file_that_cannot_be_written_holds_back_only_the_copies(env, monkeypatch, capsys):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    first_index = env.s3.json(state.APP_POINTER_KEY)["files"]["data_copies_index.json.gz"]
+    monkeypatch.setattr(state, "utcnow", lambda: NOW + timedelta(days=40))
+    newest = next_run(env, "run_2026-12-29T031702Z")
+    add_copies_export(env, newest, datasets=("objects",))
+    real = env.s3.put_object
+
+    def refuse(**kw):
+        if kw["Key"].startswith(state.MONTHS_PREFIX):
+            raise RuntimeError("no")
+        return real(**kw)
+    monkeypatch.setattr(env.s3, "put_object", refuse)
+    push()
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == newest and p["files"]["data_copies_index.json.gz"] == first_index
+    assert "a month file could not be written" in capsys.readouterr().out
 
 
 def _stage_backfill(env, days):

@@ -2,7 +2,7 @@
 
 **Status:** Accepted, 24 Dec 2026 (owner's picks on the review page, round 1: q1 B, q2 to q7 A; with the data
 workbench answers of 23 Dec 2026). CelesTrak's usage policy was read the same day (q1's condition met): it is an access
-policy that neither permits nor forbids republishing, so CelesTrak-derived names go into v1 with the existing credit · **Date:** 2026-12-24 · **PRs:** #246 (record only; no code)
+policy that neither permits nor forbids republishing, so CelesTrak-derived names go into v1 with the existing credit · **Amended:** 2026-12-24, every copy kept for good (see "Amendment") · **Date:** 2026-12-24 · **PRs:** #246 (record only; no code)
 **Component:** `infra/state/sattrack_state.py` (the publish step), `pipeline/scripts/export_app_csvs.py` (the
 envelope's citation), `app/core/data_files.py` and a new `/data/v1` route module, `app/contracts/` (D-010 envelope),
 `infra/aws/sattrack-core.yaml` (one lifecycle rule) · **Tier:** full (public addresses people will cite are
@@ -336,6 +336,21 @@ skipped and listed, never filled from another day.
   which answer 410 with a pointer.
 - A data licence for SatTrack's own derived fields is not decided here (the credits follow each source's terms).
 
+## Amendment, 24 Dec 2026: every copy is kept for good
+Owner, 24 Dec 2026, on the 7-day rule: "Yes - drop the 7 day rule". This reverses decision 4's 7 days for per-run
+copies and the 410 half of q3 = A (and the lifecycle rule section 10 proposed). It is option 6C of this record.
+- **What changes:** no copy is ever deleted and there is no S3 lifecycle rule for `app/copies/` (no infra change). A run
+  address answers for good, with no 410. The cite-as line still names the run copy (q3 = A otherwise unchanged).
+  `runs/` and `kept/` stay as two stores so each day's copy is easy to find.
+- **Why:** a citation stays exact for good. Storage costs about $0.25 a month more for each year of copies (+11 GB a
+  year, Measurements). Keeping is reversible (a rule can be added later), deleting is not.
+- **Index size (new, robust over speed):** with every copy listed, an index of all copies grows by about 12,000 records
+  (about 5 MB of JSON) a year. Each app worker would hold that, parsed, for every year of copies. Instead the index the
+  app holds lists the **last 31 days** (`recent_days`). Older copies are listed in **one file per UTC month**
+  (`app/copies/v1/index/{YYYY-MM}.json.{br,gz}`, contract `data_copies_month`), which the index names by S3 version and
+  SHA-256. A month file is deterministic and is rewritten only when a copy joins an old month (a "before v1"
+  promotion). The app reads a month file only when asked for an older copy, checks it and keeps a few months.
+
 ## As built (pipeline half, 24 Dec 2026)
 Choices the build made within the decision, for review in its PR:
 - **The day copy is chosen per dataset:** the first run of a UTC day that writes a dataset's copy becomes that
@@ -359,7 +374,7 @@ Choices the build made within the decision, for review in its PR:
   on more than 1 % of `/data/v1` requests, or page response times rise during downloads: move dated copies (then
   `latest`) to CloudFront (option 3C, the owner's go).
 - Storage passes 50 GB or $2 a month: review keeping both encodings for day copies.
-- Any copies index passes 2 MB of JSON: split it by year.
+- The copies index or any month file passes 2 MB of JSON: shorten `recent_days`, or split month files by dataset.
 - CelesTrak's usage policy changes to address redistribution (republishing, attribution or commercial use): bring the
   owner the change before the next release that carries CelesTrak's names.
 - A paid key for bulk files is wanted (decision 2): revisit section 9.

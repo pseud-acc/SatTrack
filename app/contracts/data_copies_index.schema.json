@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.sattrackapp.com/contracts/data_copies_index.schema.json",
   "title": "SatTrack dated data copies index",
-  "description": "Every live dated copy of SatTrack's datasets (decision D-122 section 8): one record per copy, sorted by dataset and stamp. Written by infra/state/sattrack_state.py (the publish step) after the copies are uploaded and before the pointer, which names this file, so the app never sees an index naming a copy that is not there. Per-run copies older than run_copy_days leave the index. Additive changes keep the schema number; renaming a field or changing its meaning raises it.",
+  "description": "Every dated copy of SatTrack's datasets from the last recent_days days (decision D-122 section 8, as amended 24 Dec 2026: every copy is kept for good): one record per copy, sorted by dataset and stamp, and a list of month files (data_copies_month) that hold the older ones, so the index the app holds stays the same size however many years of copies there are. Written by infra/state/sattrack_state.py (the publish step) after the copies and month files are uploaded and before the pointer, which names this file, so the app never sees an index naming a copy that is not there. Additive changes keep the schema number; renaming a field or changing its meaning raises it.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,7 +12,8 @@
     "generated_at",
     "run_id",
     "key",
-    "run_copy_days",
+    "recent_days",
+    "months",
     "attribution",
     "caution",
     "records"
@@ -48,9 +49,16 @@
       ],
       "description": "The fields that identify a record, taken together."
     },
-    "run_copy_days": {
-      "const": 7,
-      "description": "Days a per-run copy is kept (D-122 decision 4)."
+    "recent_days": {
+      "const": 31,
+      "description": "The index lists the copies of the last this many UTC days; older copies are in the month files (months)."
+    },
+    "months": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/month"
+      },
+      "description": "One entry per UTC month with copies older than recent_days, sorted by month: where the app finds that month's data_copies_month file and how it checks it."
     },
     "attribution": {
       "type": "array",
@@ -108,7 +116,7 @@
             "run",
             "day"
           ],
-          "description": "run: a per-run copy, kept 7 days (run_copy_days); day: the UTC day's first run, kept for good."
+          "description": "run: a run's copy; day: the UTC day's first run (also served at its daily address). Both are kept for good."
         },
         "date": {
           "type": "string",
@@ -126,7 +134,7 @@
             "runs",
             "kept"
           ],
-          "description": "Where the copy is stored: runs (expires after 7 days) or kept (never expires)."
+          "description": "Where the copy is stored: runs (every run's copy) or kept (the day's first run). Both are kept for good."
         },
         "before_v1": {
           "type": "boolean",
@@ -181,6 +189,82 @@
             "null"
           ],
           "description": "The S3 ETag recorded when the file was written (the app reads the copy only if it still has this ETag); null when the write found the copy already there, so only the stored SHA-256 is checked."
+        }
+      }
+    },
+    "month": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "month",
+        "count",
+        "br_sha256",
+        "br_bytes",
+        "br_etag",
+        "br_version_id",
+        "gz_sha256",
+        "gz_bytes",
+        "gz_etag",
+        "gz_version_id"
+      ],
+      "properties": {
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$",
+          "description": "The UTC month (YYYY-MM) of the copies the file lists."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of records in the month file."
+        },
+        "br_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the month's Brotli file."
+        },
+        "br_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Size of the Brotli file in bytes."
+        },
+        "br_etag": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The S3 ETag returned when the file was written."
+        },
+        "br_version_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The S3 version written (a month file is rewritten when a copy joins it, so the app reads this exact version)."
+        },
+        "gz_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the month's gzip file."
+        },
+        "gz_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Size of the gzip file in bytes."
+        },
+        "gz_etag": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The S3 ETag returned when the file was written."
+        },
+        "gz_version_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The S3 version written (a month file is rewritten when a copy joins it, so the app reads this exact version)."
         }
       }
     }
