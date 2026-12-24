@@ -440,7 +440,8 @@ class FleetStore:
                  else "the satellites working today")
         return (f'<section class="x-panel" id="fleet-who"><div class="x-phead"><h2>{heading}</h2></div>'
                 f'<dl class="x-sat-dl fl-dl">{dl}</dl>'
-                f'<p class="x-cap">Operators, owner countries and mission: GCAT, for {whose}. Orbit and '
+                f'<p class="x-cap">Operators and mission: GCAT, for {whose}. Owner countries: Space-Track, with '
+                'GCAT\'s owner for Space-Track\'s CIS (USSR or Russia) and TBD objects. Orbit and '
                 'altitude: today\'s element sets from Space-Track (middle altitude of the working satellites).</p></section>')
 
     def _fleet_by_key_get(self, kind_, name):

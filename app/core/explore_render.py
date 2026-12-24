@@ -880,7 +880,7 @@ def render(A, topo):
                              "Purpose is the most common mission of a system's working satellites; owner, the two most common "
                              "owners. Rings are not to scale.")
                     + table(sy, "wi", "Satellite system", limit=40) + "</section>"
-                    + '<p class="srcline">System membership from CelesTrak; purpose, owner and launch years from GCAT; orbit class from the latest orbit data (USSPACECOM via Space-Track.org).</p>',
+                    + '<p class="srcline">System membership from CelesTrak; purpose and launch years from GCAT; owner and orbit class from the latest orbit data (USSPACECOM via Space-Track.org), with the owner from GCAT for Space-Track\'s CIS (USSR or Russia) and TBD objects.</p>',
                     sub="A satellite system is different satellites working together on one service, such as navigation or weather. A satellite can belong to more than one."))
 
     # ---------------------------------------------------------------- space junk

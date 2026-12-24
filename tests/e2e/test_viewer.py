@@ -383,6 +383,10 @@ def test_globe_survives_tab_switches_and_page_changes(page, viewer_url):
     # finish first: a request the test cancels by navigating away (a globe tile, a callback) isn't an app error.
     page.wait_for_load_state("networkidle")
     page.locator("#nav-home, a[href='/']").first.click()
+    # The home page must be drawn (the tracker and its canvas gone) before going back. Clicking Tracker while the
+    # home page's content was still on its way left the old tracker in place, so no new canvas ever came (CI, #240).
+    expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT_S * 1000)
+    expect(page.locator("#globe canvas")).to_have_count(0)
     page.locator("#nav-viz, a[href='/sat_visualisation']").first.click()
     wait_until(page, "() => !!document.querySelector('#globe canvas') && "
                      "document.querySelector('#globe canvas') !== window.__firstCanvas && window.sattrackViewer.ready")
