@@ -121,7 +121,6 @@ const ICON = {
   info: { d: ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 11v6"] , dot: true },
   close: { d: ["M6 6l12 12M18 6L6 18"] },
   more: { d: ["M5.5 12h.01M12 12h.01M18.5 12h.01"], w: 3 },
-  show: { d: ["M4 6h16M7 12h10M10 18h4"] },
 };
 const SVG_NS = "http://www.w3.org/2000/svg";
 function drawIcon({ d, w = 1.8, cls, dot }) {
@@ -1071,26 +1070,9 @@ class Viewer {
       if (t) t.setAttribute("aria-expanded", String(!this.keyFolded));
       S.keyFolded = this.keyFolded;
     });
-    // Tracker pick B (D-121): Filter and Colour are one "Show" chip at the bottom left that carries the key; it opens
-    // the drawer (Filter, Colour and Find, assets/11_rail.js) on Filter. Find is also the top bar's search.
-    const show = this.showEl = el("div", "sattrack-show");
-    show.id = "sattrack-show";
-    const showBtn = el("button", "sattrack-show-btn");
-    showBtn.type = "button"; showBtn.id = "sattrack-show-btn";
-    showBtn.setAttribute("aria-label", "Show: filter and colour the satellites");
-    showBtn.setAttribute("aria-controls", "tool-drawer");
-    showBtn.append(drawIcon(ICON.show), el("span", "sattrack-show-word", "Show"));
-    this.showBadge = el("span", "sattrack-show-badge");
-    this.showBadge.hidden = true;
-    showBtn.append(this.showBadge);
-    showBtn.addEventListener("click", () => {
-      const rail = window.sattrackRail;
-      if (rail && rail.open) rail.close(); else { const t = document.getElementById("panel-tab-filter"); if (t) t.click(); }
-    });
-    show.append(showBtn, this.keyEl);
     // One column down the left edge (status box, zoom, key at the foot): they stack, never overlap (viewer.css)
     const corner = el("div", "sattrack-viewer-corner");
-    corner.append(panel, show);
+    corner.append(panel, this.keyEl);
     this.container.append(corner, ...credits);
     this.onKey = (e) => {
       if (e.key !== "Escape" || !document.body.classList.contains("st-fullwindow")) return;

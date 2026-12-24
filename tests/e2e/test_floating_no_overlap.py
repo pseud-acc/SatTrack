@@ -108,8 +108,7 @@ def check(pg, where):
     boxes = settled(pg)
     sheet = pg.evaluate(SHEET_OVER_BAR)
     names = [b[0] for b in boxes]
-    # tracker pick B (D-121): on the globe the Show chip (a corner panel) opens the filters; the rail is out of view
-    opener = "tool rail" in names or "corner: sattrack-show" in names
+    opener = "tool rail" in names
     assert "view strip" in names and opener and "time bar" in names, (where, names)
     bad = [o for o in overlaps(boxes) if not (sheet and {o[0], o[1]} == {"time bar", "selection card"})]
     assert bad == [], (where, bad, boxes)

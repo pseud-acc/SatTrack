@@ -82,7 +82,7 @@
 .st-nav-pop-item:hover, .st-nav-pop-item:focus-visible { background: var(--st-hover); color: var(--st-fg); }
 /* The labels' preview menus (owner, 24 Dec 2026): the label, then a small chevron; the list opens under the label */
 .st-nav-pv { display: flex; align-items: center; }
-.st-nav-more { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 32px; margin-left: -2px;
+.st-nav-more { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 32px; margin-left: -4px;
   padding: 0; border: 0; border-radius: var(--st-r); background: none; color: var(--st-muted); cursor: pointer; }
 .st-nav-more:hover, .st-nav-more[aria-expanded=true] { color: var(--st-fg); background: var(--st-hover); }
 .st-nav-more:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
@@ -121,7 +121,7 @@
   .st-nav .nav-link.active .st-nav-ic { background: var(--st-accent-hi); }
   .st-nav-menu .st-nav-caret { display: none; }
   .st-nav-more, .st-nav-pop-pv { display: none !important; }   /* no preview menus on phones: the tab opens the page */
-  .st-nav-pv { display: flex; }
+  .st-nav-pv { display: flex; align-items: stretch; }
   .st-nav button.nav-link { font-size: var(--st-fs-xs); line-height: 1.2; }
   .st-nav-pop { position: fixed; top: auto; right: var(--st-2); bottom: calc(var(--st-tabs-h) + env(safe-area-inset-bottom, 0px) + 6px); }
   .st-nav-ic { display: block; width: 22px; height: 22px; background: currentColor; flex: none;

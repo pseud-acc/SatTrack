@@ -2934,9 +2934,9 @@ Events page, Fleets index's Space stations card, tracker controls. Record: [D-12
 (the bar's only drop-down, by ROADMAP's rule: Passes over me) and Data (`/sources`); a search that finds satellites,
 fleets and pages, with ISS, Hubble, Tiangong, Starlink and Space stations as its first suggestions; "Data updated" in
 the bar (hidden in full screen); six tabs on phones. Space stations always shown: pinned on `/fleets`, first in search,
-its switch first in the tracker's Show drawer (already in the filter spec). Home: hero with one button and one row of
-four linked figures. Events: one list of rows, the Coming up strip above. Tracker: Show chip (Filter, Colour, Find, the
-key) bottom left, one time chip bottom centre, a slim column top right with More (zoom, reset, Sources). Site info in
+its switch at the top of the tracker's Filter panel (already in the filter spec). Home: hero with one button and one row of
+four linked figures. Events: one list of rows, the Coming up strip above. Tracker: the rail and key stay top left (the
+first build's Show chip withdrawn, owner 24 Dec), one time chip bottom centre, a slim column top right with More (zoom, reset, Sources). Site info in
 the footer. No address moves.
 
 **Rejected.** Keeping the menus; option A's six plain labels; Passes inside Events (the owner found it buried).

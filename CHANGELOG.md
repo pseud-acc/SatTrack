@@ -65,6 +65,10 @@ tracker whose globe fills the screen.
   the one menu, for things that work out an answer from what you give them, starting with Passes over me. On a phone
   they are six tabs along the bottom of the screen, and the Tools tab opens Passes over me straight away (on a phone
   turned on its side they stay in the top bar).
+- Fleets, Events, History and Data each have a short menu beside the label: hover the label with a mouse, or use the
+  small arrow beside it (keyboard or touch), for their most used pages, ending with "All …". The label itself still
+  opens its page. Fleets lists Space stations and the four fleets with the most working satellites; Events lists
+  Upcoming launches, Coming down soon, Close passes and Orbit changes. Phones keep plain tabs.
 - The search box finds fleets (each opens its page) and pages as well as satellites, grouped Fleets, Satellites and
   Pages. Before you type it suggests the ISS, Hubble, Tiangong, Starlink and Space stations. Between 768 and 900 px
   wide it is an icon.
@@ -76,8 +80,8 @@ tracker whose globe fills the screen.
   link: objects in orbit now, coming down soon, close passes, and objects catalogued since 1957.
 - The Events page is one list: Coming down soon, Close passes and Orbit changes, each row a link, under the Coming up
   launches.
-- The tracker: the globe fills the screen. Filter and Colour are one Show button at the bottom left, with the colour key
-  (its panel also has Find); the time is one small chip (tap the time for a day back or forward, the date and the
+- The tracker: the globe fills the screen. Filter, Colour and Find stay at the top left, the colour key under
+  them, with a Space stations only switch at the top of Filter; the time is one small chip (tap the time for a day back or forward, the date and the
   speed); Globe, Flat map, List, Full screen and More (zoom, Reset view, Sources) are a slim column at the top right.
 - Sources, FAQ, About, Data definitions, Changelog and Report a problem are in the footer of every page.
 

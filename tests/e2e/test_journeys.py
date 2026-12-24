@@ -48,20 +48,11 @@ def wait_for_globe(page):
 
 
 def open_pane(page, key="filter", tap=False):
-    """Open the tracker's drawer on one pane as a visitor does: on the globe the Show chip, then the drawer's own tab
-    (tracker pick B, D-121); in List view (no globe, no Show chip) the rail's tab."""
+    """Open the tracker's drawer on one pane as a visitor does: the rail's tab for it (pressed only when not open)."""
     press = (lambda loc: loc.tap()) if tap else (lambda loc: loc.click())
     rail = page.locator(f"#panel-tab-{key}")
-    if rail.is_visible():
-        if rail.get_attribute("aria-expanded") != "true":
-            press(rail)
-        return
-    if not page.evaluate("document.body.classList.contains('st-drawer-open')"):
-        press(page.locator("#sattrack-show-btn"))
-    tab = page.locator(f"#drawer-tab-{key}")
-    tab.wait_for(state="visible", timeout=20_000)
-    if tab.get_attribute("aria-pressed") != "true":
-        press(tab)
+    if rail.get_attribute("aria-expanded") != "true":
+        press(rail)
     page.locator(f"#panel-pane-{key}").wait_for(state="visible", timeout=20_000)
 
 
@@ -154,7 +145,7 @@ def test_fleets_and_events_lead_where_the_old_menus_did(page, base_url):
     globe.click()
     expect(page).to_have_url(re.compile(r"/sat_visualisation\?(constellation|system)=.+$"))
     wait_for_globe(page)
-    expect(page.locator("#sattrack-show .sattrack-show-badge")).to_be_visible(timeout=TIMEOUT)   # on the Show chip (D-121)
+    expect(page.locator("#panel-tab-badge")).to_be_visible(timeout=TIMEOUT)   # the rail's Filter says filters changed
     page.wait_for_load_state("networkidle")   # the tracker's data in, before the labels move on
     for href, heading in (("/events/reentries/soon", "forecasts"), ("/events/reentries/history", "Re-entered objects")):
         page.locator("#nav-events").click()

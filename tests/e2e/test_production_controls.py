@@ -250,8 +250,6 @@ VIEWER_CHECKED = {"status-filter-checkbox", "orbit-filter-checkbox", "chip-x-orb
 # are checked in tests/e2e/test_panel_tabs.py (D-072), as are the drawer's Close and More / Less (look refresh).
 OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-search",
               "panel-tab-filter", "panel-tab-colour", "panel-tab-find",
-              # the drawer's own Filter / Colour / Find (tracker pick B, D-121): tests/e2e/test_panel_tabs.py
-              "drawer-tab-filter", "drawer-tab-colour", "drawer-tab-find",
               # the drawer's Close and (phones) More / Less open and close the drawer, filtering nothing: checked in
               # tests/e2e/test_panel_tabs.py (look refresh)
               "sheet-done", "drawer-size",
@@ -523,6 +521,20 @@ BAR_CONTROLS = {
     "foot-issues": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
     "app-version": "tests/app/test_version.py::test_footer_is_on_every_page_and_links_to_the_changelog",   # D-066
 }
+# The labels' preview menus (owner, 24 Dec 2026): each chevron and each entry (the fleets in them come from the data, so
+# they are matched by their ids' pattern) open by mouse, keyboard and touch in these two tests
+PREVIEW_TESTS = ("tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_mouse_and_keyboard",
+                 "tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone")
+PREVIEW_ID = re.compile(r"^nav-(fleets|events|history|data)-(more|pv-[a-z0-9-]+)$")
+
+
+def bar_check(ident):
+    """The test that checks a bar or footer control, or None."""
+    if ident in BAR_CONTROLS:
+        return BAR_CONTROLS[ident]
+    return PREVIEW_TESTS[0] if PREVIEW_ID.match(ident) else None
+
+
 BAR_CONTROLS_JS = """() => [...document.querySelectorAll('nav.st-topbar a[href], nav.st-topbar button, nav.st-topbar input,'
     + ' nav.st-topbar summary, #app-footer a[href], #app-footer button')].map(e => e.id || '(no id) ' + e.outerHTML.slice(0, 80))"""
 
@@ -534,7 +546,7 @@ def test_every_bar_and_footer_control_has_an_effect_check(browser, base_url, wid
     One menu is left (D-121): Tools, its button and its one entry; no <summary>."""
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
-    for where in set(BAR_CONTROLS.values()):
+    for where in set(BAR_CONTROLS.values()) | set(PREVIEW_TESTS):
         path, _, name = where.partition("::")
         text = (root / path).read_text(encoding="utf-8")
         assert not name or f"def {name}(" in text, where
@@ -550,8 +562,9 @@ def test_every_bar_and_footer_control_has_an_effect_check(browser, base_url, wid
             expect(pg.locator("#app-footer a").first).to_be_attached(timeout=CHANGE_TIMEOUT)
             found = pg.evaluate(BAR_CONTROLS_JS)
             for ident in found:
-                assert ident in BAR_CONTROLS, (path, ident)
+                assert bar_check(ident), (path, ident)
             seen |= set(found)
-        assert seen == set(BAR_CONTROLS)   # and every entry is a control somewhere
+        assert set(BAR_CONTROLS) <= seen   # and every entry is a control somewhere
+        assert {f"nav-{k}-pv-all" for k in ("fleets", "events", "history", "data")} <= seen   # the four preview menus
     finally:
         context.close()

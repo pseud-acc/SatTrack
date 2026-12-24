@@ -99,11 +99,6 @@ def create_filter_sidebar(options, summary, controls, colour=DEFAULT_COLOUR, cho
                 html.Div([
                     html.Span(className="st-sheet-grip"),
                     html.Strong(className="st-sheet-title"),
-                    # Tracker pick B (D-121): the rail is gone from view; the drawer's own tabs switch its pane
-                    html.Div([html.Button(label, id=f"drawer-tab-{key}", type="button", n_clicks=0,
-                                          className="st-drawer-tab", **{"data-pane": key})
-                              for key, label in (("filter", "Filter"), ("colour", "Colour"), ("find", "Find"))],
-                             className="st-drawer-tabs", role="group", **{"aria-label": "Show"}),
                     html.Button(id="drawer-size", className="st-sheet-size", **{"aria-label": "Make the panel taller or shorter"}),
                     html.Button(id="sheet-done", n_clicks=0, className="st-sheet-done st-icon-btn st-icon-btn-close",
                                 title="Close", **{"aria-label": "Close"}),

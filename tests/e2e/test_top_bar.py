@@ -167,6 +167,104 @@ def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(brow
         context.close()
 
 
+PREVIEWS = ("nav-fleets", "nav-events", "nav-history", "nav-data")
+
+
+def on_screen(pg, loc):
+    box, vw, vh = loc.bounding_box(), pg.viewport_size["width"], pg.viewport_size["height"]
+    return box["x"] >= 0 and box["x"] + box["width"] <= vw + 0.5 and box["y"] >= 0 and box["y"] + box["height"] <= vh
+
+
+@pytest.mark.parametrize("width", [1440, 1024, 768])
+def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
+    """Owner, 24 Dec 2026: "Should be similar for other tabs - events should also show preview options". With a mouse,
+    hovering a label opens its short list and leaving closes it; one list at a time; the chevron opens it by keyboard
+    (Enter on its first entry, Escape back on the chevron); the label itself still opens its page; each list is on the
+    screen, its entries never wider than it, the last one its page. A choice opens its page."""
+    context = context_for(browser, width)
+    try:
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        for path in ("/events", "/fleets"):   # a Dash page and a server-written one
+            pg.goto(base_url + path, wait_until="load")
+            expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
+            for i in PREVIEWS:
+                label, more, menu = pg.locator(f"#{i}"), pg.locator(f"#{i}-more"), pg.locator(f"#{i}-menu")
+                expect(menu).to_be_hidden()
+                label.hover()
+                expect(menu).to_be_visible(timeout=TIMEOUT)
+                expect(more).to_have_attribute("aria-expanded", "true")
+                assert pg.locator(".st-nav-pop:visible").count() == 1, i   # one at a time
+                items = menu.locator("a")
+                assert 2 <= items.count() <= 6, i
+                expect(items.last).to_have_attribute("href", label.get_attribute("href"))
+                for k in range(items.count()):
+                    it = items.nth(k)
+                    assert on_screen(pg, it), (i, k)
+                    assert it.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), (i, k)   # text never overflows
+                pg.mouse.move(5, pg.viewport_size["height"] - 5)   # leaving closes it
+                expect(menu).to_be_hidden(timeout=TIMEOUT)
+            more = pg.locator("#nav-events-more")
+            more.focus()
+            pg.keyboard.press("Enter")
+            expect(pg.locator("#nav-events-menu a").first).to_be_focused(timeout=TIMEOUT)
+            pg.keyboard.press("ArrowDown")
+            expect(pg.locator("#nav-events-menu a").nth(1)).to_be_focused()
+            pg.keyboard.press("Escape")
+            expect(pg.locator("#nav-events-menu")).to_be_hidden(timeout=TIMEOUT)
+            expect(more).to_be_focused()
+        # a click on the label opens its page (not the list); a choice in a list opens its page
+        pg.locator("#nav-history").click()
+        expect(pg).to_have_url(re.compile(r"/explore$"), timeout=TIMEOUT)
+        pg.locator("#nav-events").hover()
+        pg.locator("#nav-events-pv-close-passes").click()
+        expect(pg).to_have_url(re.compile(r"/events/close-passes$"), timeout=TIMEOUT)
+        expect(pg.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone(browser, base_url):
+    """Touch, no mouse: the chevron opens the list and a second tap closes it, a tap elsewhere closes it too, and the
+    label opens its page. On a phone the labels are tabs along the bottom with no chevrons: the tab opens the page."""
+    context = browser.new_context(viewport={"width": 820, "height": 1180}, has_touch=True, is_mobile=True)
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/fleets", wait_until="load")
+        expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
+        more, menu = pg.locator("#nav-fleets-more"), pg.locator("#nav-fleets-menu")
+        more.tap()
+        expect(menu).to_be_visible(timeout=TIMEOUT)
+        assert more.bounding_box()["height"] >= 32
+        pg.locator("#nav-events-more").tap()   # another opens and this one closes
+        expect(pg.locator("#nav-events-menu")).to_be_visible(timeout=TIMEOUT)
+        expect(menu).to_be_hidden()
+        pg.locator("#nav-events-more").tap()
+        expect(pg.locator("#nav-events-menu")).to_be_hidden(timeout=TIMEOUT)
+        more.tap()
+        expect(menu).to_be_visible(timeout=TIMEOUT)
+        pg.touchscreen.tap(400, 900)
+        expect(menu).to_be_hidden(timeout=TIMEOUT)
+        pg.locator("#nav-events").tap()
+        expect(pg).to_have_url(re.compile(r"/events$"), timeout=TIMEOUT)
+    finally:
+        context.close()
+    context = context_for(browser, 390)
+    try:
+        pg = context.new_page()
+        pg.goto(base_url + "/events", wait_until="load")
+        expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
+        for i in PREVIEWS:
+            expect(pg.locator(f"#{i}-more")).to_be_hidden()
+        pg.locator("#nav-fleets").click()
+        expect(pg).to_have_url(re.compile(r"/fleets$"), timeout=TIMEOUT)
+        expect(pg.locator(".st-nav-pop:visible")).to_have_count(0)
+    finally:
+        context.close()
+
+
 def rows(pg):
     return pg.locator("#top-search-list .st-search-row")
 

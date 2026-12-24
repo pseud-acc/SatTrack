@@ -69,7 +69,7 @@ def assert_tools_clear(pg, touch=False):
     assert col["y"] <= globe["y"] + 70 and col["x"] + col["width"] >= globe["x"] + globe["width"] - 30, (col, globe)
     assert col["y"] <= box["y"] and box["y"] + box["height"] <= col["y"] + col["height"] + 0.5, (box, col)
     assert box["x"] + box["width"] >= globe["x"] + globe["width"] - 30, (box, globe)
-    for other in ("#sattrack-key", "#sattrack-show", "#sattrack-timebar"):
+    for other in ("#sattrack-key", "#tool-rail", "#sattrack-timebar"):
         assert not boxes_overlap(box, pg.locator(other).bounding_box()), other
     shown = ["#sattrack-reset-view", "#sattrack-fullscreen"] + ([] if touch else ["#sattrack-zoom-in", "#sattrack-zoom-out"])
     for sel in shown:   # nothing else is drawn over a tool: the topmost element at its centre is the tool

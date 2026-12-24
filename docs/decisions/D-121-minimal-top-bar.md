@@ -61,7 +61,7 @@ compare and the embed builder (7.17). Round 1 B moved Passes into Events; the ow
   the text first, then a word that does ("iss" or "station" finds Space stations first). Placeholder "Search satellites,
   fleets and pages".
 - **Space stations, always shown** (owner, 24 Dec): pinned card at the top of `/fleets` above the tabs; first fleet in
-  search; the "Space stations only" switch moves to the top of the tracker's Show drawer (Filter). All three open or set
+  search; the "Space stations only" switch moves to the top of the tracker's Filter panel, beside the count. All three open or set
   D-103's existing filter (`?stations=1`, `preset_from`) from CelesTrak's station list (`flag_space_station`, D-043).
   The switch and the flag were already in the filter spec (12 Dec preview), so no filter-contract change is needed here.
   The "only when one is working" rule is gone: the ISS is always up.
@@ -75,19 +75,32 @@ compare and the embed builder (7.17). Round 1 B moved Passes into Events; the ow
   passes, Orbit changes. The Coming up launches strip (D-118) stays above them. The cards' other links (Re-entered
   objects since 1957, Re-entries in numbers, one satellite's orbit over time) and Passes over me (in Tools) are one quiet
   "Also:" line under the rows, so nothing the cards linked is lost.
-- **Tracker pick B**: the globe fills the screen. The rail (Filter, Colour, Find) leaves the view: Find is the top bar's
-  search; Filter and Colour are one **Show** chip at the bottom left that carries the colour key and opens the drawer,
-  whose head has its own Filter, Colour and Find tabs (the browsable Find list stays: browse-first UX); the chip shows the
-  "filters changed" count the rail's tab showed. **One time chip** at the bottom centre: pause, LIVE and the time; a tap
+- **Tracker pick B**: the globe fills the screen. The rail (Filter, Colour, Find) stays at the top left, the colour key
+  under it, as before this change (owner, 24 Dec 2026, after the first preview: "I much prefer the old positioning of the
+  filter. Bottom half of screen feels cluttered with new version"; the first build's bottom-left **Show** chip, carrying
+  the key and opening the drawer, is withdrawn). On phones the rail starts at the top, as the view switch is now the
+  column at the right. **One time chip** at the bottom centre: pause, LIVE and the time; a tap
   on the time opens the day back and forward, the date, the speed and the tape. A **slim column at the top right**:
   Globe, Flat map, List, Full screen and More, which opens zoom in and out (mouse screens; touch screens pinch), Reset
   view and Sources. The data-updated line stays in the top bar (min2-stamp=B), hidden in full screen.
+- **Preview menus** (owner, 24 Dec 2026, after the first preview: "yes, add the short fleets menu ... Should be similar
+  for other tabs - events should also show preview options"). This reverses round 1's "no drop-down menus" for the
+  labels, for previews only: each label still opens its landing page, so the context stays there, while its most used
+  pages are one click away. Fleets, Events, History and Data each get a chevron button beside the label
+  (`aria-expanded`, `aria-controls`, "More in Fleets"); with a mouse, hovering the label or the list opens it too and
+  leaving both closes it; Enter, Space or a tap on the chevron opens it, Esc closes it, one list at a time
+  (`13_topsearch.js`). At most six entries (`PREVIEW_MAX`), the last "All … →" (the label's page), each picked by a rule
+  from the data, never a hand list (`layout_navbar.preview_items`): Fleets, Space stations then the four constellations
+  and systems with the most satellites working now (ties by name); Events, Upcoming launches, Coming down soon (else
+  Re-entries), Close passes and Orbit changes, each only when the data has it; History, its views but the summary,
+  Re-entries and the fleet views; Data, the data definitions (until the Data section lands). Tracker stays a plain link;
+  Tools keeps its menu. Phones (tabs) have no previews: the tab opens the page.
 - **Footer** on every page: Sources, FAQ, About, Data definitions, Changelog, Report a problem, above the version line.
 
 | Old place | Now |
 |---|---|
 | Fleets menu › each fleet | Rows on `/fleets` (Fleets label); search |
-| Fleets menu › Space stations | Pinned card on `/fleets`; first in search; switch at the top of the tracker's Show drawer |
+| Fleets menu › Space stations | Pinned card on `/fleets`; first in search; switch at the top of the tracker's Filter panel |
 | Fleets menu › All constellations, All satellite systems | Linked on `/fleets`; History's rows |
 | Events menu › every entry | Rows on `/events` (Events label); search; Upcoming launches via the Coming up strip or a plain link |
 | Events cards' small figures (Re-entered objects, Re-entries in numbers, orbit history) | "Also:" line on `/events`; the event pages' own tabs |
@@ -97,8 +110,7 @@ compare and the embed builder (7.17). Round 1 B moved Passes into Events; the ow
 | Site info menu › About, FAQ, Changelog, Report a problem | Footer; search |
 | Home › Jump to ISS, Hubble, Tiangong, Starlink | The search box's first suggestions |
 | Home › See today's events, story cards | The row of four figures (each opens its page) |
-| Tracker › rail Filter, Colour | Show chip (bottom left) and its drawer's tabs |
-| Tracker › rail Find | Top bar search; Find tab in the Show drawer |
+| Tracker › rail Filter, Colour, Find | Unchanged (top left); Find is also the top bar's search |
 | Tracker › zoom, Reset view, Sources | More in the top-right column |
 | Tracker › −1 day, +1 day, date, speed | Tap the time chip |
 
@@ -112,6 +124,8 @@ footer and tracker control has an effect check). Click counts for the round-2 se
 
 ## Consequences
 - Tools is a drop-down again, but with one rule for what goes in it; anything that isn't a tool joins a label's page.
+- Four labels carry preview lists; they add a chevron each, so the 768 to 1099 px bar is tighter (chevrons 16 px wide,
+  tested at every width). A fleet that grows past another changes the Fleets list on the next data run.
 - History's page is the Explore summary at `/explore`; the Data label opens Sources until a Data page exists.
 - The story cards' pictures are no longer on home or Events; the event pages keep their own figures.
 - The tracker's controls moved but none was removed: each has one place (table above).
@@ -123,7 +137,7 @@ footer and tracker control has an effect check). Click counts for the round-2 se
 - A second tool joins Tools: the phone's Tools tab then opens its list instead of going straight to Passes.
 - A fourth tool joins Tools (check the phone's six tabs and the list's length), or a proposed entry isn't a tool by the
   ROADMAP rule.
-- Click counts or a first-click test show visitors missing Space stations, Passes or the Show chip.
+- Click counts or a first-click test show visitors missing Space stations or Passes.
 
 ## Related
 D-059, D-081 (Passes), D-090 (look refresh), D-103 (front page, Tools › Passes, Space stations link), D-043

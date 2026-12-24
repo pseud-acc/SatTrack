@@ -63,6 +63,74 @@ def test_the_tools_menu_is_a_button_and_a_list_on_both_kinds_of_page(client):
     assert '"aria-controls": "nav-tools-menu"' in dash and '"id": "nav-tools-passes"' in dash
 
 
+# ---- the labels' preview menus (owner, 24 Dec 2026: "Should be similar for other tabs - events should also show preview
+# options") ----------------------------------------------------------------------------------------------------------------
+
+def test_fleets_events_history_and_data_have_a_short_preview_ending_with_all():
+    """Tracker stays a link and Tools keeps its menu; each other label lists at most six entries, its own page last."""
+    from app.layouts.layout_navbar import PREVIEW_MAX, bar_model
+    model = {s["id"]: s for s in bar_model()}
+    assert "preview" not in model["nav-viz"] and "preview" not in model["nav-tools"]
+    for i, last in (("nav-fleets", "All fleets"), ("nav-events", "All events"), ("nav-history", "All of History"),
+                    ("nav-data", "All data and sources")):
+        s = model[i]
+        assert s["preview"] == f"{i}-menu" and s["more"] == f"{i}-more", i
+        assert 2 <= len(s["items"]) <= PREVIEW_MAX, (i, s["items"])
+        assert s["items"][-1] == {"id": f"{i}-pv-all", "label": last, "href": s["href"]}
+        ids = [x["id"] for x in s["items"]]
+        assert len(ids) == len(set(ids)) and all(len(x["label"]) <= 28 for x in s["items"]), s["items"]
+
+
+def test_the_fleets_preview_is_space_stations_then_the_largest_fleets_by_working_satellites():
+    """A rule from the data, never a hand list: the most satellites working now, ties by name."""
+    from app.core.state import get_app_data
+    from app.layouts.layout_navbar import PREVIEW_FLEETS, preview_items
+    items = preview_items("nav-fleets", "/fleets")
+    assert items[0]["label"] == "Space stations" and "stations=1" in items[0]["href"]
+    store = get_app_data()["data"]["fleet_pages"]
+    want = sorted(store.fleets, key=lambda f: (-f.working_now, f.name.lower()))[:PREVIEW_FLEETS]
+    assert [(x["label"], x["href"]) for x in items[1:-1]] == [(f.name, f"/fleets/{f.slug}") for f in want]
+
+
+def test_the_events_preview_lists_the_event_pages_the_data_has(client):
+    from app.layouts.layout_navbar import preview_items
+    items = preview_items("nav-events", "/events")
+    labels = [x["label"] for x in items]
+    assert labels[-1] == "All events" and "Upcoming launches" in labels and "Close passes" in labels
+    for x in items:
+        assert client.get(x["href"]).status_code == 200, x
+
+
+def test_the_history_and_data_previews_open_pages_that_answer(client):
+    from app.layouts.layout_navbar import preview_items
+    history = preview_items("nav-history", "/explore")
+    assert not {"Re-entries", "Constellations", "Satellite systems"} & {x["label"] for x in history}
+    for x in history:
+        assert client.get(x["href"]).status_code == 200, x
+    data = preview_items("nav-data", "/sources")
+    assert data[0]["href"].startswith("https://") and data[0].get("external")
+
+
+def test_a_broken_preview_still_leaves_its_all_entry(monkeypatch):
+    import app.layouts.layout_navbar as nav
+
+    def broken():
+        raise RuntimeError("no data")
+    monkeypatch.setitem(nav.PREVIEWS, "nav-fleets", (broken, "All fleets"))
+    assert nav.preview_items("nav-fleets", "/fleets") == [{"id": "nav-fleets-pv-all", "label": "All fleets", "href": "/fleets"}]
+
+
+def test_each_preview_is_a_link_a_chevron_and_a_list_on_both_kinds_of_page(client):
+    from app.layouts.layout_navbar import create_navbar
+    text = client.get("/fleets").get_data(as_text=True)
+    dash = json.dumps(create_navbar(), cls=PlotlyJSONEncoder)
+    for i in ("nav-fleets", "nav-events", "nav-history", "nav-data"):
+        assert re.search(rf'<button type="button" class="st-nav-more" id="{i}-more" aria-expanded="false" '
+                         rf'aria-controls="{i}-menu" data-st-menu="{i}-menu" aria-label="More in \w+">', text), i
+        assert f'<div class="st-nav-pop st-nav-pop-pv" id="{i}-menu" hidden>' in text and f'id="{i}-pv-all"' in text
+        assert f'"data-st-menu": "{i}-menu"' in dash and f'"id": "{i}-pv-all"' in dash, i
+
+
 def test_each_labels_section_is_what_its_pages_light():
     from app.callbacks.callback_navbar import section_for
     from app.layouts.layout_navbar import bar_model

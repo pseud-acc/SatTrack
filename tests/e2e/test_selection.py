@@ -633,7 +633,7 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     assert page.evaluate("window.sattrackViewer.fullWindow") is True
     page.keyboard.press("Escape")
     assert page.evaluate("window.sattrackViewer.fullWindow") is False
-    expect(page.locator("#sattrack-show-btn")).to_be_visible()             # back on the page, the Show chip still there
+    expect(page.locator("#tool-rail")).to_be_visible()                     # back on the page, the rail still there
     page.locator("#sattrack-fullscreen").click()
     wait_until(page, "() => window.sattrackViewer.fullWindow === true")
     page.wait_for_timeout(500)                                             # the browser's own full screen settles
@@ -708,9 +708,8 @@ GLOBE_CONTROLS = {
     "sattrack-zoom-out": "test_zoom_buttons_move_the_camera_in_and_out",
     "sattrack-reset-view": "test_reset_view_returns_to_the_whole_earth_and_stops_follow",
     "sattrack-fullscreen": "test_full_screen_fills_the_window_with_a_filter_drawer",
-    # tracker pick B (D-121): More opens zoom, Reset view and Sources; Show opens the drawer
+    # tracker pick B (D-121): More opens zoom, Reset view and Sources
     "sattrack-more": "test_more_opens_and_closes_the_columns_extra_tools",
-    "sattrack-show-btn": "test_panel_tabs.test_phone_show_chip_and_sheet",
     "sattrack-key-toggle": "test_the_colour_keys_title_folds_it_and_opens_it_again",
     # the (i) in the view strip (look refresh, owner's sources-placement B): opens Sources and credits; x, Esc and a
     # press outside close it
@@ -768,7 +767,7 @@ def test_every_globe_control_has_an_effect_check(page, base_url):
     full-screen test; the time bar's controls have the same check in tests/e2e/test_timebar.py)."""
     open_viewer(page, base_url)
     open_tools_more(page)   # zoom, Reset view and Sources show under More
-    seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button, .sattrack-tabtools button, #sattrack-show button')]
+    seen = set(page.evaluate("""() => [...document.querySelectorAll('#globe button, .sattrack-tabtools button')]
         .filter(e => !e.closest('#sattrack-select') && !e.closest('#sattrack-timebar') && e.id !== 'sattrack-select-pill'
                      && e.getBoundingClientRect().width > 0)
         .map(e => e.id)"""))
