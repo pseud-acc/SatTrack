@@ -76,6 +76,9 @@ def hero(data, events_href=None):
 
 # each figure's small line icon, the set the Events rows use (owner, 24 Dec 2026: "small and minimalist")
 ICON = {"now": "now", "down": "reentries", "close": "close", "history": "history"}
+# where each figure leads, said at its foot (owner, 24 Dec 2026: "inferred atm but not really intuitive")
+GO = {"now": "Open the tracker", "down": "See what's coming down", "close": "See close passes",
+      "history": "Explore the history"}
 
 
 def figures_strip(figs, updated):
@@ -90,8 +93,10 @@ def figures_strip(figs, updated):
         icon = html.Span(className=f"st-fp-tic st-fp-tic-{ICON.get(f['key'], f['key'])}", **{"aria-hidden": "true"})
         return html.A([html.Span([icon, f["tense"]], className=f"st-fp-tense st-fp-tense-{f['key']}"),
                        html.B(f["figure"], className="st-fh-big"),
-                       html.Span([f["label"], html.Span(" ›", **{"aria-hidden": "true"})], className="st-fh-label"),
-                       html.Span(line, className="st-fh-line") if line else None],
+                       html.Span(f["label"], className="st-fh-label"),
+                       html.Span(line, className="st-fh-line") if line else None,
+                       html.Span([GO.get(f["key"], "Open"), html.Span(" →", **{"aria-hidden": "true"})],
+                                 className="st-fh-go")],
                       href=f["href"], className=f"st-fh-cell st-fp-tense-{f['key']}", id=f"home-fig-{f['key']}")
     from app.core.home_now import sources
     stamp = " · ".join(([f"Updated {updated}"] if updated else []) + [", ".join(sources(figs))] * bool(sources(figs)))

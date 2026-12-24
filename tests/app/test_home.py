@@ -153,9 +153,9 @@ def cell(callbacks, key):
 
 
 def parts(c):
-    """(tense, figure, label, line or None, href) of one figure in the row."""
+    """(tense, figure, label, line or None, href) of one figure in the row (its last part is where it leads)."""
     kids = [k for k in c["props"]["children"] if k]
-    line = " ".join(prose(kids[3]).split()) if len(kids) > 3 else None
+    line = " ".join(prose(kids[3]).split()) if len(kids) > 4 else None
     return (text(kids[0]).strip(), text(kids[1]), " ".join(prose(kids[2]).split()).rstrip(" ›"), line, c["props"]["href"])
 
 
@@ -659,13 +659,28 @@ def test_each_figure_has_its_small_icon_in_the_tag(callbacks):
 
 
 def test_close_passes_when_the_screens_window_is_over_or_has_none_left():
-    """A screen older than its window (data a day or more old) counts its pairs and says it is the latest screen, never
-    a bare 0; a running window with none left says so."""
+    """A screen older than its window (data a day or more old) counts its pairs (never a bare 0) with no extra line
+    (owner, 24 Dec 2026: "adds bloat"); a running window with none left says so, briefly."""
     end = AT - timedelta(hours=2)
     cp = {"threshold_km": 1.0, "window_end": end, "passes": [(AT - timedelta(hours=5), 0.4), (AT - timedelta(hours=3), 0.8)]}
     f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]
-    assert (f["figure"], f["label"], f["line"]) == ("2", "close passes within 1 km in the latest screen",
-                                                    f"screened to {end.day} {end:%b}, {end:%H:%M} UTC")
+    assert (f["figure"], f["label"], f["line"]) == ("2", "close passes within 1 km", None)
     cp = {**cp, "window_end": AT + timedelta(hours=3)}
     f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]
-    assert (f["figure"], f["label"], f["line"]) == ("0", "close passes within 1 km", "none left in this screen, next 3 h")
+    assert (f["figure"], f["label"], f["line"]) == ("0", "close passes within 1 km", "none left in this screen")
+
+
+def test_each_figure_says_where_it_leads():
+    """Owner, 24 Dec 2026 ("is it worth actually indicating what each card takes them to"): each figure ends with one
+    short line naming its page."""
+    from app.layouts.layout_home import GO
+    assert GO == {"now": "Open the tracker", "down": "See what's coming down", "close": "See close passes",
+                  "history": "Explore the history"}
+    assert max(len(v) for v in GO.values()) <= 24   # one short line at 360 px
+
+
+def test_each_figures_last_line_is_its_destination(callbacks):
+    from app.layouts.layout_home import GO
+    for key in GO:
+        last = [k for k in cell(callbacks, key)["props"]["children"] if k][-1]
+        assert last["props"]["className"] == "st-fh-go" and prose(last).startswith(GO[key])

@@ -380,6 +380,8 @@
 .st-fh.st-fp-section { border-top: 0; padding-top: var(--st-3); }
 .st-fh-cell .st-fp-tense { display: inline-flex; align-items: center; gap: 6px; }
 .st-fh-cell .st-fp-tic { width: 14px; height: 14px; flex: none; }
+.st-fh-go { margin-top: auto; padding-top: var(--st-2); color: var(--st-accent-hi); font-size: var(--st-fs-sm); font-weight: 600; }
+.st-fh-cell:hover .st-fh-go { text-decoration: underline; }
 .st-fh-big { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .st-fh-label { font-size: var(--st-fs-sm); color: var(--st-fg); }
 .st-fh-line { font-size: var(--st-fs-xs); color: var(--st-muted); }

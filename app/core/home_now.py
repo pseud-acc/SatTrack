@@ -328,12 +328,10 @@ def figures_row(data, at):
         if left:   # the screen's window still running: the pairs still to come in it
             ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
             misses = [m for m in ahead if m is not None]
-            line = (f"closest {_dist(min(misses))}, next {left} h" if misses
-                    else f"none left in this screen, next {left} h")
-        else:      # the window is over (the data is older than a day): the latest screen's pairs, said so
-            ahead = cp.get("passes", [])
-            label += " in the latest screen"
-            line = f"screened to {end.day} {end:%b}, {end:%H:%M} UTC" if end is not None else None
+            line = f"closest {_dist(min(misses))}, next {left} h" if misses else "none left in this screen"
+        else:      # the window is over (data older than a day): the latest screen's pairs, never a bare 0 (owner,
+            ahead = cp.get("passes", [])   # 24 Dec 2026: no "screened to ..." line, it "adds bloat")
+            line = None
         out.append({"key": "close", "tense": "Next", "figure": _n(len(ahead)), "label": label,
                     "line": line, "href": "/events/close-passes", "sources": ["Space-Track"]})
     h = data.get("lifecycle_figures")
