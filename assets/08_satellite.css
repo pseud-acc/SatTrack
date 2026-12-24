@@ -5,6 +5,8 @@
 .x-frame .x-sat .x-plede { margin-bottom: 6px; }
 .x-frame .x-sat-status { margin: 0 0 6px; color: var(--muted); }
 .x-frame .x-sat-actions { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin: 18px 0 6px; }
+@media (max-width: 480px) { .x-frame .x-sat-actions { flex-direction: column; align-items: stretch; }
+  .x-frame .x-sat-actions .st-btn { width: 100%; } }   /* a narrow phone: the buttons stack, each label on one line */
 .x-frame .x-sat-actions button.x-chip, .x-frame .x-sat-sec button.x-chip { background: transparent; cursor: pointer; min-height: 32px; }
 .x-frame .x-sat-actions button.x-chip:focus-visible, .x-frame .x-sat-sec button.x-chip:focus-visible,
 .x-frame .x-sat .x-cta:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
@@ -23,18 +25,10 @@
 /* a note on its own line under the value: "Launched by ..." under today's operator */
 .x-frame .x-sat-below { display: block; overflow-wrap: anywhere; }
 
-/* "Get this satellite's data" (Data section round 5, B): the button under the title opens the box in place */
-.x-frame .x-getdata { margin: 0 0 14px; }
-.x-frame .x-getdata > summary { list-style: none; cursor: pointer; min-height: 32px; align-items: center; width: fit-content; }
-.x-frame .x-getdata > summary::-webkit-details-marker { display: none; }
-.x-frame .x-getdata > summary::after { content: "▾"; color: var(--muted); }
-.x-frame .x-getdata[open] > summary::after { content: "▴"; }
-.x-frame .x-getdata > summary:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
-.x-frame .x-getbox { margin-top: 8px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-.x-frame .x-addrs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.x-frame .x-addr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; min-width: 0; }
-.x-frame .x-al { grid-column: 1 / -1; font-size: var(--st-fs-sm); color: var(--muted); }
-.x-frame .x-al b { color: var(--fg); font-weight: 600; margin-right: 4px; }
-.x-frame .x-url { min-width: 0; overflow-wrap: anywhere; font-size: var(--st-fs-sm); }
-.x-frame .x-addr button.x-chip, .x-frame .x-getfoot button.x-chip { background: transparent; cursor: pointer; min-height: 32px; border-radius: 6px; }
-.x-frame .x-getfoot { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 12px 0 0; font-size: var(--st-fs-sm); }
+/* "Get this satellite's data" (Data section round 5, B): the button beside "Show it on the globe" opens the box under
+   the row. With no script the button is a link to the box, shown while it is the address's target */
+.x-frame .x-getbox { margin: 8px 0 14px; max-width: 520px; }
+.x-frame .x-getbox:not(:target):not(.is-open) { display: none; }
+.x-frame .x-getbox .dt-g:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.x-frame #sat-getdata-open::after { content: "▾"; font-weight: 400; color: var(--muted); }
+.x-frame #sat-getdata-open[aria-expanded="true"]::after { content: "▴"; }

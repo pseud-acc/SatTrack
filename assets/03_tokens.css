@@ -122,6 +122,11 @@
   /* Shape: 6 px corners, pills for chips, hairlines instead of shadows */
   --st-r: 6px;
   --st-r-pill: 999px;
+  /* Buttons (.st-btn, assets/04_shell.css): one size and shape everywhere; colour says which is the main action */
+  --st-btn-h: 40px;
+  --st-btn-px: 16px;
+  --st-btn-r: var(--st-r);
+  --st-btn-fs: var(--st-fs-sm);
   --st-bar-h: 48px;
 }
 

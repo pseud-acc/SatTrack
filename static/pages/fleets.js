@@ -51,10 +51,55 @@
       var text = source ? source.textContent : button.getAttribute("data-copy");
       copyText(text).then(function (ok) {
         state.copied = { id: button.id, text: text, ok: ok };
+        if (button.classList.contains("dt-iconbtn")) {   // an icon: the words go in its label, and the field shows the address
+          var was = button.getAttribute("aria-label");
+          button.setAttribute("aria-label", ok ? "Copied" : "Copy failed");
+          button.title = ok ? "Copied: " + text : "Copy failed";
+          button.setAttribute("data-done", ok ? "ok" : "fail");
+          var field = button.parentNode.querySelector("input.dt-url");
+          if (field) { field.focus(); field.select(); }
+          setTimeout(function () { button.setAttribute("aria-label", was); button.title = was; button.removeAttribute("data-done"); }, 1500);
+          return;
+        }
         button.textContent = ok ? "Copied" : "Copy failed";
         setTimeout(function () { button.textContent = label; }, 1500);
       });
     });
+  });
+
+  // ---- the download controls (app/core/data_controls.py): the CSV | JSON switch moves the Download button, the
+  // "Your link" field, its copy button and the code line to the chosen file; the field shows its whole address when
+  // focused (selected) and in its title
+  document.querySelectorAll("[data-seg]").forEach(function (seg) {
+    var box = seg.closest(".dt-get");
+    var radios = Array.prototype.slice.call(seg.querySelectorAll("[role=radio]"));
+    seg.hidden = false;
+    function pick(radio, focus) {
+      var fmt = radio.getAttribute("data-fmt");
+      radios.forEach(function (r) {
+        r.setAttribute("aria-checked", r === radio ? "true" : "false");
+        r.tabIndex = r === radio ? 0 : -1;
+      });
+      if (focus) radio.focus();
+      box.querySelectorAll("[data-csv][data-json]").forEach(function (el) {
+        var v = el.getAttribute("data-" + fmt);
+        if (el.tagName === "A") el.href = v;
+        else if (el.tagName === "INPUT") { el.value = v; el.title = v; }
+        else if (el.tagName === "BUTTON") el.setAttribute("data-copy", v);
+        else el.textContent = v;
+      });
+    }
+    radios.forEach(function (r, i) {
+      r.tabIndex = r.getAttribute("aria-checked") === "true" ? 0 : -1;
+      r.addEventListener("click", function () { pick(r, false); });
+      r.addEventListener("keydown", function (e) {
+        var step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+        if (step) { e.preventDefault(); pick(radios[(i + step + radios.length) % radios.length], true); }
+      });
+    });
+  });
+  document.querySelectorAll("input.dt-url").forEach(function (field) {
+    field.addEventListener("focus", function () { field.select(); });
   });
 
   // ---- tabs ---------------------------------------------------------------------------------------------------

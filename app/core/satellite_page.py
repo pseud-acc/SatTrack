@@ -383,32 +383,37 @@ def description(rec, det):
 
 
 def data_box(sid, cite):
-    """"Get this satellite's data" (owner's pick, Data section round 5, B): a button under the title that opens, in
-    place, the satellite's open-data addresses (JSON, CSV and the newest day copy, which never changes), each with
-    Copy link, and Copy citation. A details element, so it opens with no script; the copy buttons need the script."""
+    """"Get this satellite's data" (owner's pick, Data section round 5, B): the button beside "Show it on the globe"
+    opens, under the row, the same sections as the Data pages' panel for one record (owner, 24 Dec: one row of controls each):
+    Download (CSV | JSON switch, one Download button), Your link (one field with a copy button, plus the newest day
+    copy, which never changes, as a small link), Cite (one button: the citation is the page's own, below) and Use in
+    code (closed). With no script the button is a link to the box, which CSS shows while it is the target; the
+    switch and copy buttons need the script."""
     from app.core import data_api
+    from app.core.data_controls import code_block, format_switch, link_field
     base = f"{SITE}{data_api.API_PATH}/objects/{sid}"
-    rows = [("sat-data-json", "JSON", "Its catalogue and detail records", f"{base}.json"),
-            ("sat-data-csv", "CSV", "Its row of the catalogue file", f"{base}.csv")]
+    csv_url, json_url = f"{base}.csv", f"{base}.json"
     try:
         days = [r["date"] for r in data_api.copies(get_app_data()["data"].get("datasets", {})).get("objects", [])
                 if r.get("kind") == "day" and not r.get("before_v1")]
-    except Exception:   # noqa: BLE001 - no index: the box simply has no dated row
+    except Exception:   # noqa: BLE001 - no index: the box simply has no dated link
         days = []
+    day = ""
     if days:
-        day = max(days)
-        rows.append(("sat-data-day", f"{day} copy", "As it was that day; this address never changes",
-                     f"{base}/daily/{day}.json"))
-    items = "".join(
-        f'<li class="x-addr"><span class="x-al"><b>{html.escape(label)}</b> {html.escape(what)}</span>'
-        f'<a class="x-url" id="{key}" href="{html.escape(url[len(SITE):])}">{html.escape(url)}</a>'
-        f'<button type="button" class="x-chip" id="{key}-copy" data-copy="{html.escape(url)}" hidden '
-        f'aria-label="Copy the {html.escape(label)} link">Copy link</button></li>' for key, label, what, url in rows)
-    return ('<details class="x-getdata" id="sat-getdata"><summary class="x-chip" id="sat-getdata-open">'
-            'Get this satellite\'s data</summary><div class="x-getbox" id="sat-getdata-box">'
-            f'<ul class="x-addrs">{items}</ul><p class="x-getfoot">'
-            f'<button type="button" class="x-chip" id="sat-data-cite" data-copy="{html.escape(cite)}" hidden>Copy citation</button>'
-            '<a id="sat-data-api" href="/data/api">Using these addresses →</a></p></div></details>')
+        d = max(days)
+        day = (f'<p class="dt-gsmall"><a id="sat-data-day" href="{html.escape(f"{data_api.API_PATH}/objects/{sid}/daily/{d}.json")}">'
+               f'The {html.escape(d)} copy</a>, which never changes</p>')
+    alt = f' data-csv="{html.escape(csv_url[len(SITE):])}" data-json="{html.escape(json_url[len(SITE):])}"'
+    return ('<div class="x-getbox dt-get" id="sat-getdata" role="region" aria-label="Get this satellite\'s data">'
+            '<section class="dt-g" aria-labelledby="sat-g-dl"><h3 id="sat-g-dl">Download</h3>'
+            f'<div class="dt-grow">{format_switch("sat", True)}'
+            f'<a class="dt-btn dt-main" id="sat-data-dl" href="{html.escape(csv_url[len(SITE):])}"{alt} download>Download</a></div></section>'
+            '<section class="dt-g" aria-labelledby="sat-g-link"><h3 id="sat-g-link">Your link</h3>'
+            f'{link_field("sat", csv_url, json_url)}{day}</section>'
+            '<section class="dt-g" aria-labelledby="sat-g-cite"><h3 id="sat-g-cite">Cite</h3>'
+            f'<div class="dt-grow"><button type="button" class="dt-btn" id="sat-data-cite" data-copy="{html.escape(cite)}" hidden>'
+            'Copy citation</button></div></section>'
+            f'{code_block("sat", f"satellite-{sid}", csv_url, json_url)}</div>')
 
 
 def render_body(store, rec, det):
@@ -430,8 +435,10 @@ def render_body(store, rec, det):
         f'<p class="x-plede" id="sat-desc">{html.escape(describe(rec, det))}</p>'
         + (f'<p class="x-sat-status" id="sat-status">{html.escape(status)}</p>' if status else "")
         + '<div class="x-sat-actions">'
-        f'<a class="x-cta" id="sat-open-globe" href="{TRACKER}#v=1&amp;sat={sid}">Show it on the globe</a>'
-        f'<button type="button" class="x-chip" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
+        f'<a class="st-btn st-btn-primary" id="sat-open-globe" href="{TRACKER}#v=1&amp;sat={sid}">Show it on the globe</a>'
+        f'<a class="st-btn" id="sat-getdata-open" href="/satellite/{sid}#sat-getdata" role="button" aria-controls="sat-getdata" '
+        'aria-expanded="false">Get this satellite&#x27;s data</a>'
+        f'<button type="button" class="st-btn" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
         'Copy link</button></div>'
         + data_box(sid, cite)
         + f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'

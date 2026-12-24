@@ -130,11 +130,12 @@ def test_download_what_you_see_matches_the_page(client):
     records = pd.DataFrame(doc("reentries_recent")["records"])
     want = int((records.sat_type_class == "P").sum())
     text = page(client, "/data/reentries_recent?sat_type_class=P")
-    assert re.search(rf'id="data-dl-shown-what">Your {want:,} filtered rows<', text)
-    assert re.search(rf'id="data-dl-all-what">Every row: <a id="data-dl-all"[^>]*>CSV \({doc("reentries_recent")["count"]:,} rows\)', text)
+    assert re.search(rf'id="data-dl-shown-what">{want:,} rows match your filter<', text)
+    assert re.search(rf'<a id="data-dl-all" href="[^"]+" download>Download all {doc("reentries_recent")["count"]:,} rows instead</a>', text)
     href = re.search(r'id="data-dl-shown" href="([^"]+)"', text).group(1).replace("&amp;", "&")
-    assert re.search(r'id="data-link-csv" href="([^"]+)"', text).group(1).replace("&amp;", "&") == href   # Your link
-    resp = client.get(href.replace(SITE, ""))
+    assert re.search(r'id="data-link" type="text" readonly value="([^"]+)"', text).group(1).replace("&amp;", "&") \
+        == SITE + href   # Your link names the same file
+    resp = client.get(href)
     body = resp.get_data()
     resp.close()
     assert resp.headers["Content-Disposition"].startswith('attachment; filename="sattrack-reentries-recent-selection-')
@@ -182,17 +183,30 @@ def test_the_full_history_zip_is_the_pipelines_own(client):
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/data/satellite_lifecycle.csv.zip")
 
 
-def test_the_get_this_data_panel_starts_with_your_link(client):
-    """Round 5, B: "Your link" first (the open address of exactly the rows shown, with Copy link and its files), then
-    Cite and Use in code; nothing that downloads or copies sits with the table. The citation is a copy button with
-    its text in the ⓘ, not a visible block."""
+def test_the_get_this_data_panel_is_four_sections_of_one_control_row(client):
+    """Round 5, B, then the owner (24 Dec: no floating, unsectioned pills): Download (a CSV | JSON switch and one
+    Download button, small text links for the ZIP and every row), Your link (one field, one copy button), Cite (one
+    button, the citation in its ⓘ) and Use in code (closed). Notes in ⓘ; only the caution shown. Nothing that downloads
+    or copies sits with the table."""
     text = page(client, "/data/objects?object_type=DEBRIS&orbit_class=")
     panel = re.search(r'<aside class="dt-get".*?</aside>', text, flags=re.S).group(0)
-    assert re.findall(r'<h3 id="data-g-[a-z]+">([^<]+)</h3>', panel) == ["Your link", "Cite", "Use in code"]
+    assert re.findall(r'<h3 id="data-g-[a-z]+">([^<]+)</h3>', panel) == ["Download", "Your link", "Cite"]
+    assert '<details class="dt-g dt-code" id="data-code-box"><summary id="data-code-open">Use in code</summary>' in panel
     want = f"{SITE}/data/v1/objects/latest.csv?object_type=DEBRIS&amp;orbit_class="
-    assert f'id="data-link-csv" href="{want}"' in panel and f'data-copy="{want}"' in panel
-    assert f'id="data-link-json" href="{want.replace("latest.csv", "latest.json")}"' in panel
+    json_want = want.replace("latest.csv", "latest.json")
+    rel = want[len(SITE):]
+    # one Download button; the switch moves it, the field, the copy button and the code line to the JSON
+    assert panel.count('class="dt-btn dt-main"') == 1
+    assert f'id="data-dl-shown" href="{rel}" data-csv="{rel}" data-json="{json_want[len(SITE):]}" download>Download</a>' in panel
+    assert 'role="radiogroup" aria-label="File type" data-seg hidden' in panel
+    assert f'id="data-link" type="text" readonly value="{want}" title="{want}"' in panel
+    assert f'id="data-link-copy" data-copy="{want}" data-json="{json_want}" data-csv="{want}" hidden' in panel
+    assert panel.count('type="text"') == 1 and panel.count("dt-iconbtn") == 1
     assert f'curl --compressed -o objects.csv &quot;{want}&quot;' in panel
+    # notes in ⓘ, one visible caution, no paragraphs of text
+    assert re.findall(r'<p class="dt-gnote', panel) == []
+    assert "Each row has the" in re.search(r'id="data-dl-note-pop">(.*?)</span>', panel, flags=re.S).group(1)
+    assert panel.count('class="dt-foot"') == 1
     rest = text.replace(panel, "")
     assert "download" not in re.sub(r'<nav class="dt-sections".*?</nav>|<header.*?</header>|<nav[^>]*navbar.*?</nav>', "",
                                     rest.split("<main", 1)[1], flags=re.S).lower().replace("download as csv", ""), \
@@ -201,24 +215,25 @@ def test_the_get_this_data_panel_starts_with_your_link(client):
     assert 'class="dt-cite"' not in panel and 'id="data-copy-cite" data-copy="SatTrack (' in panel
     head = doc("objects")
     assert data_pages.esc(head.get("citation_url") or f"{SITE}/data/v1/objects/latest.json") in panel   # in the ⓘ
-    assert "Each row has the" in panel
-    # Your link gives the rows the page shows
+    # the link gives the rows the page shows, as CSV and as JSON
     records = pd.DataFrame(head["records"])
     shown = records[(records.object_type == "DEBRIS") & records.orbit_class.isna()]
-    resp = client.get(want.replace("&amp;", "&").replace(SITE, ""))
+    resp = client.get(rel.replace("&amp;", "&"))
     frame = read_csv(resp.get_data())
     resp.close()
     assert sorted(frame.satcat_id.astype(int)) == sorted(shown.satcat_id)
-    assert re.search(rf'id="data-dl-shown-what">Your {len(shown):,} filtered rows<', panel)
+    got = client.get(json_want[len(SITE):].replace("&amp;", "&")).get_json()
+    assert sorted(r["satcat_id"] for r in got["records"]) == sorted(shown.satcat_id)
+    assert re.search(rf'id="data-dl-shown-what">{len(shown):,} rows match your filter<', panel)
 
 
 def test_a_dataset_without_open_filters_links_its_download(client):
     text = page(client, "/data/reentries_recent?sat_type_class=P")
     panel = re.search(r'<aside class="dt-get".*?</aside>', text, flags=re.S).group(0)
-    assert f'id="data-link-csv" href="{SITE}/data/reentries_recent/download.csv?sat_type_class=P"' in panel
-    assert 'id="data-link-json"' not in panel       # no filtered JSON for it: no button that would ignore the filter
+    assert f'value="{SITE}/data/reentries_recent/download.csv?sat_type_class=P"' in panel
+    assert "data-seg" not in panel and "data-json" not in panel   # no filtered JSON for it: no switch to a file that ignores the filter
     whole = page(client, "/data/reentries_recent")
-    assert f'id="data-link-json" href="{SITE}/data/v1/reentries_recent/latest.json"' in whole
+    assert f'data-json="{SITE}/data/v1/reentries_recent/latest.json"' in whole and "data-seg" in whole
 
 
 def test_the_dictionary_shows_one_dataset_with_find_a_field(client):

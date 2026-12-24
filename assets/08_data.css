@@ -43,10 +43,10 @@
 .x-frame .dt-go { margin-left: auto; white-space: nowrap; font-size: var(--st-fs-sm); }
 
 /* buttons and chips: the site's look, gentle corners */
-.x-frame .dt-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 6px 12px;
-  border: 1px solid var(--control); border-radius: 6px; background: var(--raised); color: var(--fg) !important;
-  font: inherit; font-size: var(--st-fs-sm); text-decoration: none; cursor: pointer; max-width: 100%; overflow-wrap: anywhere;
-  text-align: center; }
+.x-frame .dt-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--st-btn-h);
+  padding: 0 var(--st-btn-px); border: 1px solid var(--control); border-radius: var(--st-btn-r); background: transparent;
+  color: var(--fg) !important; font: inherit; font-size: var(--st-btn-fs); font-weight: 600; line-height: 1.2;
+  white-space: nowrap; text-decoration: none; cursor: pointer; text-align: center; }   /* the same as .st-btn (04_shell.css) */
 .x-frame .dt-btn:hover { background: var(--hover); }
 .x-frame .dt-btn.dt-main { background: var(--accent); border-color: var(--accent); color: var(--on-accent) !important; font-weight: 600; }
 .x-frame .dt-btn:focus-visible, .x-frame .dt-sec:focus-visible, .x-frame .dt-count:focus-visible,
@@ -156,12 +156,34 @@
   .x-frame .dt-dict th.dt-fname { white-space: normal; overflow-wrap: anywhere; }
 }
 
-/* "Your link" (round 5, B): the address of exactly the rows shown, each with Copy link */
-.x-frame .dt-addrs { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
-.x-frame .dt-addr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: start; min-width: 0; }
-.x-frame .dt-al { font-size: var(--st-fs-sm); font-weight: 600; color: var(--muted); min-width: 3.2em; }
-.x-frame .dt-url { min-width: 0; overflow-wrap: anywhere; font-size: var(--st-fs-sm); }
-.x-frame .dt-copy { grid-column: 2; justify-self: start; min-height: 32px; padding: 2px 10px; }
+/* "Get this data" (round 5, B; owner 24 Dec: sectioned, one row of controls each): Download, Your link, Cite, Use in
+   code. The same classes draw each satellite page's "Get this satellite's data" box. */
+.x-frame .dt-get .dt-g h3 { display: block; }
+.x-frame .dt-grow { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0 0 6px; }
+.x-frame .dt-gsmall { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 4px 0 0; font-size: var(--st-fs-sm); }
+.x-frame .dt-seg { display: inline-flex; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; }
+.x-frame .dt-seg[hidden] { display: none; }
+.x-frame .dt-seg button { background: transparent; border: 0; color: var(--fg); min-height: 40px; padding: 6px 14px; cursor: pointer;
+  font-size: var(--st-fs-sm); }
+.x-frame .dt-seg button + button { border-left: 1px solid var(--control); }
+.x-frame .dt-seg button[aria-checked="true"] { background: var(--raised); font-weight: 600; }
+.x-frame .dt-seg button:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+.x-frame .dt-field { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--control); border-radius: 6px;
+  background: var(--raised); }
+.x-frame .dt-field:focus-within { border-color: var(--accent-hi); }
+.x-frame .dt-url { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--fg); font: inherit;
+  font-size: var(--st-fs-sm); padding: 8px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-frame .dt-url:focus { outline: none; text-overflow: clip; }
+.x-frame .dt-iconbtn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; min-height: 38px;
+  border: 0; border-left: 1px solid var(--control); background: transparent; color: var(--muted); cursor: pointer; }
+.x-frame .dt-iconbtn[hidden] { display: none; }
+.x-frame .dt-iconbtn:hover, .x-frame .dt-iconbtn[data-done="ok"] { color: var(--accent-hi); }
+.x-frame .dt-iconbtn:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+.x-frame .dt-iconbtn .dt-ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.x-frame .dt-code > summary { cursor: pointer; font-size: var(--st-fs-sm); font-weight: 600; color: var(--muted); }
+.x-frame .dt-code[open] > summary { margin-bottom: 6px; }
+.x-frame .dt-foot { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--st-fs-xs); color: var(--muted); }
 .x-frame .dt-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px;
   font-size: var(--st-fs-xs); font-weight: 400; color: var(--muted); }
 .x-frame .dt-dict tr.dt-sub th { background: var(--raised); font-weight: 600; padding-top: 12px; }
+.x-frame .dt-glinks { flex-direction: column; align-items: flex-start; gap: 4px; }

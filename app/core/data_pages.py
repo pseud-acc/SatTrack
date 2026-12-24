@@ -46,6 +46,7 @@ from urllib.parse import urlencode
 from flask import Response, abort, redirect, request
 
 from app.core import data_api, filter_spec, list_download, orbit_history
+from app.core.data_controls import code_block, format_switch, link_field
 from app.core.page_shell import SITE, Shell, html_response
 from app.core.state import get_app_data
 
@@ -486,47 +487,38 @@ def your_link(name, filters, ext="csv"):
     return link(f"{SITE}{ROUTE}/{name}/download.csv", filters)
 
 
-def copy_row(key, label, url):
-    """One address with its Copy link button (the button needs the script, so it starts hidden; the address is a link
-    either way)."""
-    return (f'<li class="dt-addr"><span class="dt-al">{esc(label)}</span><a class="dt-url" id="{key}" href="{esc(url)}">'
-            f'{esc(url)}</a><button type="button" class="dt-btn dt-copy" id="{key}-copy" data-copy="{esc(url)}" hidden '
-            f'aria-label="Copy the {esc(label)} link">Copy link</button></li>')
-
-
 def get_panel(name, head, filters, total):
-    """"Get this data" (owner's pick, Data section round 5, group B): "Your link" first, the address of exactly the
-    rows shown, with its files; then Cite and Use in code. The citation is a copy button with the text in its ⓘ, not a
-    block of text (owner, 24 Dec: visible citation blocks are clunky)."""
+    """"Get this data" (owner's picks, Data section round 5, group B, then 24 Dec: "too many floating, unsectioned pills
+    and buttons"): four sections, each a small heading over one row of controls. Download (the rows, a CSV | JSON
+    switch, one Download button, small text links for the ZIP and every row), Your link (one field with a copy button),
+    Cite (one button, the citation in its ⓘ) and Use in code (closed). Notes live in ⓘ; only the caution is shown."""
     every = head.get("count")
-    rows_text = f"Your {n(total)} filtered rows" if filters else f"All {n(every)} rows"
+    rows_text = f"{n(total)} rows match your filter" if filters else f"All {n(every)} rows"
     csv_url, json_url = your_link(name, filters), your_link(name, filters, "json")
-    addrs = copy_row("data-link-csv", "CSV", csv_url) + (copy_row("data-link-json", "JSON", json_url) if json_url else "")
-    zip_url = link(f"{ROUTE}/{name}/download.zip", filters)
-    files = (f'<p class="dt-gbtns"><a class="dt-btn dt-main" id="data-dl-shown" href="{esc(csv_url)}" download>Download CSV</a>'
-             f'<a class="dt-btn" id="data-dl-shown-zip" href="{esc(zip_url)}" download>ZIP: CSV with definitions</a></p>')
-    everything = (f'<p class="dt-gnote" id="data-dl-all-what">Every row: <a id="data-dl-all" href="{esc(your_link(name, {}))}" '
-                  f'download>CSV ({n(every)} rows)</a></p>') if filters else ""
     cat, det = _fields_of(name)
     what = (f"Each row has the {cat} catalogue fields, then the {det} detail fields." if det else
-            f"Each row has the {cat} fields.")
-    caution = f'<p class="dt-gnote" id="data-caution">{esc(head["caution"])}</p>' if head.get("caution") else ""
+            f"Each row has the {cat} fields.") + " The CSV starts with notes on the filters and sources. The link always gives the newest data."
+    def rel(url):   # the download button stays on this site (a preview or a copy of it); the link field names the address
+        return url[len(SITE):] if url and url.startswith(SITE) else url
+    alt = f' data-csv="{esc(rel(csv_url))}" data-json="{esc(rel(json_url))}"' if json_url else ""
+    small = [f'<a id="data-dl-shown-zip" href="{esc(link(f"{ROUTE}/{name}/download.zip", filters))}" download>With definitions (ZIP)</a>']
+    if filters:
+        small.append(f'<a id="data-dl-all" href="{esc(rel(your_link(name, {})))}" download>Download all {n(every)} rows instead</a>')
     cite, address = citation_text(name, head), citation_address(name, head)
-    code = f'curl --compressed -o {name}.csv "{csv_url}"'
+    caution = f'<p class="dt-foot" id="data-caution">{esc(head["caution"])}</p>' if head.get("caution") else ""
     return ('<aside class="dt-get" aria-labelledby="data-get-h"><h2 class="dt-geth" id="data-get-h">Get this data</h2>'
-            f'<section class="dt-g" aria-labelledby="data-g-link"><h3 id="data-g-link">Your link</h3>'
-            f'<p class="dt-gwhat" id="data-dl-shown-what">{rows_text}</p><ul class="dt-addrs">{addrs}</ul>{files}'
-            f'{everything}<p class="dt-gnote">{esc(what)} The CSV starts with notes on the filters and sources. '
-            'The link always gives the newest data.</p>'
-            f'{caution}</section>'
+            '<section class="dt-g" aria-labelledby="data-g-dl"><h3 id="data-g-dl">Download</h3>'
+            f'<p class="dt-gwhat" id="data-dl-shown-what">{rows_text}{info("data-dl-note", esc(what), "What the file holds")}</p>'
+            f'<div class="dt-grow">{format_switch("data", bool(json_url))}'
+            f'<a class="dt-btn dt-main" id="data-dl-shown" href="{esc(rel(csv_url))}"{alt} download>Download</a></div>'
+            f'<p class="dt-gsmall dt-glinks">{"".join(small)}</p></section>'
+            '<section class="dt-g" aria-labelledby="data-g-link"><h3 id="data-g-link">Your link</h3>'
+            f'{link_field("data", csv_url, json_url)}</section>'
             '<section class="dt-g" aria-labelledby="data-g-cite"><h3 id="data-g-cite">Cite</h3>'
-            f'<p class="dt-gbtns"><button type="button" class="dt-btn" id="data-copy-cite" data-copy="{esc(cite)}" hidden>'
+            f'<div class="dt-grow"><button type="button" class="dt-btn" id="data-copy-cite" data-copy="{esc(cite)}" hidden>'
             f'Copy citation</button>{info("data-cite", esc(cite) + "<br><br>It names a dated copy that never changes: " + f"<a href=\"{esc(address)}\">{esc(address)}</a>", "The citation")}'
-            f'<a class="dt-go" id="data-to-cite" href="{ROUTE}/cite">How to cite →</a></p></section>'
-            '<section class="dt-g" aria-labelledby="data-g-code"><h3 id="data-g-code">Use in code</h3>'
-            f'<pre class="dt-pre" id="data-code"><code>{esc(code)}</code></pre>'
-            '<p class="dt-gbtns"><button type="button" class="dt-btn" id="data-copy-code" data-copy-from="data-code" hidden>Copy</button>'
-            f'<a class="dt-go" id="data-to-api" href="{ROUTE}/api">API guide →</a></p></section></aside>')
+            f'<a class="dt-go" id="data-to-cite" href="{ROUTE}/cite">How to cite →</a></div></section>'
+            f'{code_block("data", name, csv_url, json_url)}{caution}</aside>')
 
 
 def dataset_page(name, src, filters, shell):

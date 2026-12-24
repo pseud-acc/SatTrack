@@ -64,10 +64,13 @@ A Data section, reached from the top bar's Data menu.
   with its rows, fields and a CSV download. Working satellites is a ready-made download inside the current catalogue's
   card; the catalogue includes each object's details (operator, maker, launch, mass and size).
 - A page per dataset at /data/<dataset>: counts you can click to narrow the preview table, and a "Get this data"
-  panel that starts with "Your link": the address of exactly the rows shown, with Copy link and its CSV, JSON and ZIP
-  files; then Cite (a Copy citation button, the citation in its ⓘ) and Use in code.
-- Each satellite's page has "Get this satellite's data" under its title: it opens its JSON and CSV addresses (and
-  the newest dated copy's), each with Copy link, and Copy citation.
+  panel in four sections: Download (the rows that match, a CSV | JSON switch and one Download button, with the ZIP
+  with definitions and every row as small links), Your link (the address of exactly those rows, with a copy button),
+  Cite (a Copy citation button, the citation in its ⓘ) and Use in code.
+- Each satellite's page has "Get this satellite's data" beside "Show it on the globe": it opens the same sections
+  for the one object.
+- Buttons on the satellite and Data pages share one size and shape (6 px corners, one line each; on a narrow phone
+  they stack).
 - /data/dictionary/<dataset>: what each field means, one dataset at a time, with "Find a field" and each field's
   source behind ⓘ; downloadable as CSV or JSON. The catalogue's list includes its detail fields, and marks the few
   fields only its JSON holds.

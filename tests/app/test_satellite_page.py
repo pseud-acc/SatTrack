@@ -375,9 +375,11 @@ def test_every_link_leads_somewhere(client, objects):
             # /data/v1/... are the open data addresses ("Get this satellite's data"), answered by the server
             assert parts.path == "/" or (parts.path == "/fleets" and client.get("/fleets").status_code == 200) \
                 or (parts.path.startswith("/data") and client.get(parts.path).status_code == 200) \
+                or parts.path == f"/satellite/{sid}" \
                 or page_for(parts.path) != "home", href
-            if parts.fragment:
-                assert parts.path == "/sat_visualisation" and parts.fragment == f"v=1&sat={sid}", href
+            if parts.fragment:   # into the tracker, or this page's own "Get this satellite's data" box
+                assert (parts.path == "/sat_visualisation" and parts.fragment == f"v=1&sat={sid}") or \
+                    (parts.path == f"/satellite/{sid}" and parts.fragment == "sat-getdata"), href
     for src in page.sheets + [s["src"] for s in page.scripts if s.get("src", "").startswith("/")]:
         assert client.get(src).status_code == 200, src
 
@@ -388,10 +390,12 @@ def test_every_button_is_wired_by_the_pages_script(client, objects):
     effect in a browser is checked in tests/e2e/test_satellite_page.py."""
     page = get(client, int(objects.index[0]))
     script = (REPO_ROOT / "static" / "pages" / "satellite.js").read_text(encoding="utf-8")
-    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite", "sat-data-json-copy", "sat-data-csv-copy", "sat-data-cite"}
+    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
     for b in page.buttons:
         if b["id"] == "navbar-toggler":
             assert b["aria-controls"] in page.by_id and '"navbar-toggler"' in script
+        elif b.get("role") == "radio":   # the CSV | JSON switch: its group starts hidden; the script shows and wires it
+            assert b["data-fmt"] in ("csv", "json") and '"[data-seg]"' in script
         else:
             assert "hidden" in b and ("data-copy" in b or b["data-copy-from"] in page.by_id)
     assert next(b for b in page.buttons if b["id"] == "sat-copy-link")["data-copy"] == \
@@ -454,8 +458,9 @@ def test_names_from_the_data_are_escaped(app_module):
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
         "inline", "/static/pages/bar.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
-    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite", "sat-data-json-copy", "sat-data-csv-copy", "sat-data-cite"}
-    assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current"} for a in page.links)
+    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
+    assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "role", "aria-controls", "aria-expanded",
+                          "download", "data-csv", "data-json"} for a in page.links)
 
 
 # ---- what is not a page ---------------------------------------------------------------------------------------------
@@ -550,18 +555,29 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
 
 def test_get_this_satellites_data_opens_its_addresses_in_place(client, objects):
     """Data section round 5, B: a button under the title (a details element: it opens with no script) holding the
-    satellite's open-data addresses, each with Copy link, and Copy citation. Each address answers."""
+    same sections as the Data pages' panel for one record: Download (CSV | JSON switch, one Download button), Your
+    link (one field, one copy button), Cite (one button) and Use in code. Each address answers."""
     sid = int(objects.index[0])
     text = client.get(f"/satellite/{sid}").get_data(as_text=True)
-    box = re.search(r'<details class="x-getdata" id="sat-getdata">.*?</details>', text, flags=re.S).group(0)
-    assert text.index('id="sat-name"') < text.index('id="sat-getdata"') < text.index('id="sat-headline"')
-    assert "<summary class=\"x-chip\" id=\"sat-getdata-open\">Get this satellite's data</summary>" in box
-    for key, ext in (("sat-data-json", "json"), ("sat-data-csv", "csv")):
-        url = f"{SITE}/data/v1/objects/{sid}.{ext}"
-        assert f'id="{key}" href="/data/v1/objects/{sid}.{ext}">{url}</a>' in box
-        assert f'id="{key}-copy" data-copy="{url}" hidden' in box
-        resp = client.get(f"/data/v1/objects/{sid}.{ext}")
-        assert resp.status_code == 200, ext
-        resp.close()
+    box = re.search(r'<div class="x-getbox dt-get" id="sat-getdata".*?(?=<section class="x-panel" id="sat-headline")', text,
+                    flags=re.S).group(0)
+    row = re.search(r'<div class="x-sat-actions">.*?</div>', text, flags=re.S).group(0)
+    # one row of buttons of one kind under the title: the globe filled, the others outline; the box opens under it
+    assert re.findall(r'class="(st-btn[^"]*)" id="([a-z-]+)"', row) == [
+        ("st-btn st-btn-primary", "sat-open-globe"), ("st-btn", "sat-getdata-open"), ("st-btn", "sat-copy-link")]
+    assert (f'id="sat-getdata-open" href="/satellite/{sid}#sat-getdata" role="button" aria-controls="sat-getdata" '
+            'aria-expanded="false">Get this satellite&#x27;s data</a>') in row
+    assert text.index('id="sat-name"') < text.index('class="x-sat-actions"') < text.index('id="sat-getdata"') \
+        < text.index('id="sat-headline"')
+    assert re.findall(r'<h3 id="sat-g-[a-z]+">([^<]+)</h3>', box) == ["Download", "Your link", "Cite"]
+    csv_url, json_url = f"{SITE}/data/v1/objects/{sid}.csv", f"{SITE}/data/v1/objects/{sid}.json"
+    assert (f'id="sat-data-dl" href="/data/v1/objects/{sid}.csv" data-csv="/data/v1/objects/{sid}.csv" '
+            f'data-json="/data/v1/objects/{sid}.json" download>Download</a>') in box
+    assert f'id="sat-link" type="text" readonly value="{csv_url}"' in box and f'data-json="{json_url}"' in box
+    assert box.count('class="dt-btn dt-main"') == 1 and 'id="sat-code-box"' in box
     assert 'id="sat-data-cite" data-copy="' in box and 'href="/data/api"' in box
-    assert "sat-data-day" not in box     # the sample has no dated copies: no row that leads nowhere
+    for url in (csv_url, json_url):
+        resp = client.get(url[len(SITE):])
+        assert resp.status_code == 200, url
+        resp.close()
+    assert "sat-data-day" not in box     # the sample has no dated copies: no link that leads nowhere
