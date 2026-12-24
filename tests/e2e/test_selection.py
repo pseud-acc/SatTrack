@@ -116,6 +116,7 @@ def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
     regrouped = [d for d in detail_records().values()
                  if d["operator_group_name"] and d["operator_group_name"] != d["operator_name"]
                  and d["operator_group_name"] not in " ".join(d["owner_org_names"])
+                 and d.get("current_operator_group_name") in (None, d["operator_group_name"])   # not sold or handed on
                  and records[d["satcat_id"]]["object_type"] == "PAYLOAD"]
     assert regrouped, "the sample has no payload whose grouped operator name differs from GCAT's own"
     det = regrouped[0]
@@ -129,7 +130,62 @@ def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
     if orgs.get_attribute("open") is None:
         orgs.locator("summary").click()
     expect(orgs.locator("dl")).to_contain_text(det["operator_group_name"])   # Operator: grouped
+    expect(orgs.locator("dl")).not_to_contain_text("Launched by")              # same operator today: no second line
     assert page.errors == []
+
+
+def changed_hands():
+    """The sample's payload that changed hands (today's operator differs from the one at launch) with the longest two
+    names together: the worst case for the card's Operator line."""
+    records = {r["satcat_id"]: r for r in sample_records()["records"]}
+    moved = [d for d in detail_records().values()
+             if d.get("current_operator_group_name") and d["operator_group_name"]
+             and d["current_operator_group_name"] != d["operator_group_name"]
+             and records[d["satcat_id"]]["object_type"] == "PAYLOAD"]
+    assert moved, "the sample has satellites that changed hands"
+    return max(moved, key=lambda d: (len(d["current_operator_group_name"]) + len(d["operator_group_name"]), -d["satcat_id"]))
+
+
+# What the Operator line shows, its pieces' boxes and whether anything runs out of the card
+OPERATOR_LINE = """() => { const c = document.getElementById('sattrack-select').getBoundingClientRect();
+  const dt = [...document.querySelectorAll('#sattrack-select-sec-organisations dt')].find(e => e.textContent === 'Operator');
+  if (!dt) return null; const dd = dt.nextElementSibling, below = dd.querySelector('.sattrack-select-below');
+  const r = dd.getBoundingClientRect(), b = below && below.getBoundingClientRect();
+  const first = document.createRange(); first.setStart(dd.firstChild, 0); first.setEnd(dd.firstChild, 1);
+  return { text: dd.textContent, below: below && below.textContent.trim(), firstTop: first.getBoundingClientRect().top,
+           belowTop: b && b.top, inCard: r.left >= c.left - 0.5 && r.right <= c.right + 0.5,
+           fits: dd.scrollWidth <= dd.clientWidth + 1 && (!below || below.scrollWidth <= below.clientWidth + 1) }; }"""
+
+
+@pytest.mark.parametrize("width,height", [(1440, 900), (1366, 768), (1280, 800), (1024, 768), (768, 1024), (390, 844),
+                                          (360, 800)])
+def test_a_satellite_that_changed_hands_shows_todays_operator_then_who_launched_it(browser, viewer_url, width, height):
+    """Owner, 24 Dec 2026: the details card shows today's operator, with "Launched by X" on its own line underneath
+    only when it differs, in the line under the name too, at every width from 1440 to 360 px with the longest names in
+    the sample: nothing runs out of the card and values wrap only between words."""
+    det = changed_hands()
+    today, launch = det["current_operator_group_name"], det["operator_group_name"]
+    touch = width < 600
+    pg = browser.new_page(viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch)
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    try:
+        open_viewer(pg, viewer_url)
+        pg.evaluate(f"window.sattrackViewer.selectSatcat({det['satcat_id']}, {{fly: false}})")
+        wait_detail(pg)
+        if touch and pg.locator("#sattrack-select-expand").is_visible():
+            pg.locator("#sattrack-select-expand").click()
+        expect(pg.locator("#sattrack-select .sattrack-select-desc")).to_contain_text(today)
+        pg.evaluate("document.querySelectorAll('#sattrack-select details').forEach(d => d.open = true)")
+        line = pg.evaluate(OPERATOR_LINE)
+        assert line and line["text"].startswith(today) and line["below"] == f"Launched by {launch}", line
+        assert line["belowTop"] > line["firstTop"] + 2, line          # on its own line, under today's operator
+        assert line["inCard"] and line["fits"], line
+        bad = pg.evaluate(VALUES_WRAP_AT_SPACES, "#sattrack-select dd")
+        assert bad == [], bad
+        assert pg.errors == []
+    finally:
+        pg.close()
 
 
 def geodetic(x, y, z):

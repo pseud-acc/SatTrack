@@ -137,6 +137,7 @@ it lists as working. GPS: tracker 37 working, GCAT 35. NRO: tracker 0 (none has 
 | 24 Dec 2026 | Today's operator in the objects file; operator pages, Satellites and the Operator filter by it | "yes add today's operator" | As built (current operator), point 9 |
 | 24 Dec 2026 | The globe's Colour by operator by today's operator | "yes, switch colour by operator to today's operator" | As built (current operator), point 9 |
 | 24 Dec 2026 | The fleet Data tab: recommendation A (no Data tab; its contents beside what they describe; one link to the site's Data entry) | "Happy with recommendation A" | As built (current operator), point 8 |
+| 24 Dec 2026 | The satellite details card: today's operator? | "1. Yes it should show today's operator" | As built (current operator), point 10 |
 
 ## As built (current operator), 24 Dec 2026
 Appended after acceptance; the decisions above are unchanged. Built on `fleet_yearly` (D-086, "As built: the app
@@ -223,6 +224,17 @@ both by GCAT's current owner (`current_operator`) and by the owner at launch (`l
    (`state.upgrade_pre_today_operator`, the worker's same rule), tested in
    `tests/app/test_data_reload.py::test_schema_5_objects_load_with_operators_at_launch_then_schema_6_swaps_in`.
    Remove the fallback 14 days after schema 6 data.
+10. **Today's operator on the details card** (owner, 24 Dec 2026: "1. Yes it should show today's operator"; follows
+   point 9, whose last sentence it supersedes). `object_detail` carries `current_operator_group_name` too (the same
+   mart column as objects; an additive field, so the file keeps schema 2; contract and export test updated). The
+   tracker's details card and the page per object (`/satellite/<id>`) show today's operator on the Operator line and
+   in the line under the name, with a muted "Launched by X" on its own line underneath only where the operator at
+   launch differs, so the card, the colour key and the Operator filter name the same operator. Until the next run
+   publishes the field, a details record without it takes the objects record's value, else the operator at launch
+   (`selection.js` `operatorToday`, `satellite_page.operator_today`; no "Launched by" line then). The list download
+   gives the field once, in object_detail's place, with the objects value. Tested on the sample's changed-hands
+   satellite with the longest names at 1440 to 360 px (`tests/e2e/test_selection.py`, `test_satellite_page.py`) and
+   card, colour key and filter together (`tests/e2e/test_panel_tabs.py`).
 
 ## Revisit when
 - The lifecycle dataset (D-086) reaches the app: operator pages for every operator (Q6), by current operator (Q7),

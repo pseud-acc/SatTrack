@@ -120,3 +120,31 @@ def test_on_a_phone_the_menu_button_opens_the_links(browser, base_url):
         assert errors == []
     finally:
         context.close()
+
+
+def test_a_satellite_that_changed_hands_shows_todays_operator_then_who_launched_it(browser, base_url):
+    """Owner, 24 Dec 2026: the page shows today's operator, with "Launched by X" on its own line underneath, on the
+    headline and in Organisations; with the sample's longest such names nothing runs out of its box and the page never
+    scrolls sideways at 1440 to 360 px."""
+    from tests.e2e.test_selection import changed_hands
+    det = changed_hands()
+    today, launch = det["current_operator_group_name"], det["operator_group_name"]
+    pg = browser.new_page(viewport={"width": 1440, "height": 900})
+    try:
+        assert pg.goto(f"{base_url}/satellite/{det['satcat_id']}").status == 200
+        for width in (1440, 1366, 1280, 1024, 768, 390, 360):
+            pg.set_viewport_size({"width": width, "height": 900})
+            pg.wait_for_timeout(100)
+            boxes = pg.evaluate("""() => [...document.querySelectorAll('dt')].filter(t => t.textContent === 'Operator').map(t => {
+                const dd = t.nextElementSibling, below = dd.querySelector('.x-sat-below'), dl = dd.closest('dl');
+                const r = dd.getBoundingClientRect(), b = below.getBoundingClientRect(), l = dl.getBoundingClientRect();
+                return { text: dd.textContent, below: below.textContent.trim(), under: b.top > r.top + 2,
+                         inside: r.right <= l.right + 0.5 && b.right <= l.right + 0.5,
+                         fits: dd.scrollWidth <= dd.clientWidth + 1 }; })""")
+            assert len(boxes) == 2, (width, boxes)   # the headline and Organisations
+            for box in boxes:
+                assert box["text"].startswith(today) and box["below"] == f"Launched by {launch}", (width, box)
+                assert box["under"] and box["inside"] and box["fits"], (width, box)
+            assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), width
+    finally:
+        pg.close()
