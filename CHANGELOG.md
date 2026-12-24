@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.27.0] - 2026-12-24
+## [2.30.0] - 2026-12-24
 
 ### Added
 - Events > Close passes shows past passes. One row of buttons picks what to see: Next 24 hours (the page as before),
@@ -63,9 +63,9 @@ version is deployed.
   then the last. Each day in the calendar shows its number of passes; a day still being re-screened is outlined dashed.
 - Each past pass shows the best distance SatTrack has, and whether the whole row is Predicted (worked out ahead of
   time) or Re-screened (worked out again about a day later with newer element sets): said once above the table when
-  every row listed shares it (Next 24 hours: "All passes below are predicted"), otherwise in a Status column. A distance in amber means the pass
-  turned out farther apart than 1 km. Its card gives what was predicted, what the re-screen found, or why there is no
-  re-screen yet or at all.
+  every row listed shares it (Next 24 hours: "All passes below are predicted"), otherwise in a Status column. A
+  distance in amber means the pass turned out farther apart than 1 km. Its card gives what was predicted, what the
+  re-screen found, or why there is no re-screen yet or at all.
 - Past ranges: a summary of the range that follows the Filter and the search ("14 of 36,289 close passes match your
   filter", with Clear filter); a search box for a satellite, catalogue number or operator; Newest first or Closest
   first. "Last day" is the newest day with re-screens, its date on the button.
@@ -80,6 +80,60 @@ version is deployed.
   internal notes (who decided what, and the error table's version).
 - The close-pass data contracts list the error buckets for element sets dated after the pass (`after_0_6` to
   `after_48_72`).
+
+## [2.29.0] - 2026-12-24
+
+Operator pages, their satellite lists and the tracker's Operator filter now all go by who runs each satellite today.
+
+### Added
+- The app's objects file names each object's operator today (`current_operator_group_name`, from GCAT's current
+  owner), beside the operator at launch. The file moves to schema 6.
+
+### Changed
+- An operator's page lists the satellites it runs today, and "See these on the globe" shows exactly those. Where a
+  satellite was launched by another operator, that name shows under today's, and the list's CSV has both.
+- The tracker's Operator filter picks satellites by today's operator, and "Colour by operator" on the globe colours
+  them the same way, so the colours and the filter agree.
+
+## [2.28.0] - 2026-12-24
+
+Fleet pages keep their old addresses when a fleet is renamed.
+
+### Added
+
+- When CelesTrak retitles a constellation or satellite system, or GCAT gives an operator a new name, the fleet's old
+  address (`/fleets/<old name>`, `/fleets/operator/<old name>`) now sends you to its page under the new name, for
+  good, so links and citations keep working. It happens automatically: each pipeline run records every name each
+  fleet has had, by the code its publisher keeps (D-120). An address that a different fleet uses now shows that fleet.
+- `/data/fleet_names.json`: every name each constellation, satellite system and operator group has had, with its
+  current name and when each name was first and last seen. Constellation groups: CelesTrak (Dr T.S. Kelso); operator
+  groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0.
+
+## [2.27.0] - 2026-12-24
+
+Operators are now counted by who runs their satellites today, every operator has its own page, and every fleet and
+operator page lists its satellites.
+
+### Added
+- A page for every operator in GCAT's catalogue (over 1,300), not only the 30 largest, and a list of them all at
+  /fleets/operator that sorts by any column. The Fleets index shows the 50 with the most working satellites and links
+  to the full list.
+- A Satellites tab on every constellation, satellite system and operator page: each satellite with its catalogue
+  number, status, launch day, orbit and operator, sortable, 100 to a page, each opening its own page, and a "Download
+  this list (CSV)" with what every column means and where it comes from.
+- "See these on the globe" on operator pages, which opens the tracker with the new Operator filter set. The filter is
+  also in the tracker's "More filters".
+- Pages for operators that no longer run any satellite in GCAT's catalogue, such as Contel, saying so, with a chart
+  of the satellites they launched.
+
+### Changed
+- Operators are counted by today's operator (the current owner GCAT records), so satellites that were sold or handed
+  on count for their new operator. Where the count by the operator that launched them differs, one line under the
+  headline says so, and the yearly table and CSV give both.
+- Each operator's yearly table has a column for the count by operator at launch.
+- Fleet and operator pages no longer have a Data tab. The yearly figures are under the Over time chart, behind "Show
+  as table", with "Download this chart's data (CSV)" and the citation beside them, and each page ends with an "All
+  SatTrack data" link.
 
 ## [2.26.1] - 2026-12-24
 
@@ -1004,8 +1058,10 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-24: Pipeline: one-off `scripts/data_copies_backfill.py stage` for D-122's "before v1" backfill (q6 A): the owner, with the admin profile, copies each UTC day's first-run dataset files from the 30-day `app/` versions to `warehouse/data_copies_backfill/v0/` with a manifest, before they expire (#250)
 - 2026-12-24: CI: the pipeline checks now run `build_docs_registry.py --check`, so a hand edit to the generated column docs, or a yml column with no sourced definition, fails the pull request instead of slipping through (as in #216 and #241)
 
+- 2026-12-24: Decision record D-122 (Accepted: owner's picks; CelesTrak's usage policy read the same day, no restriction on republishing, so its names go into v1 with its credit): dated data copies and the open JSON API under `/data/v1` (S3 copies written create-only by the publish step before the pointer, per-run copies 7 days, a day copy kept for good, a "cite as" line in every file, app-served with CloudFront as the agreed path), with storage, bandwidth and publish-time measurements and the owner's seven answers as its decisions log, including a one-off backfill of the 30-day versions as "before v1" day copies (#246)
 - 2026-12-23: Roadmap brought up to date: status at 23 Dec 2026 (2.21.0 to 2.25.0 live, what is in progress, what is designed); D-086 shown as accepted; 7.3, 7.20 and 7.6 (screen and history) marked built; 7.13 and the fleet part of 7.16 covered by the Fleets section; 3.19 done and superseded by the minimalist redesign (new 3.22); 3.21 front page recorded; new 7.24 Data section (designed) and ideas 7.25 to 7.27 (fragmentation events, space news summary, ham radio pass helper) (#243)
 - 2026-12-23: Decision record D-120, the Fleets section (`/fleets`, a server-written page per constellation and system, GCAT's count everywhere, sources on every page), with the owner's answers from the fleet mock round as its decisions log (#239)
 - 2026-12-23: Pipeline: a satellite system's history counts only payloads whose GCAT orbit category is an Earth orbit, so the 1989 Galileo Jupiter probe (GCAT S20298, Earth escape) no longer counts as a Galileo launch in `history_yearly`; new error test `assert__fct__satellite_lifecycle__system_members_in_earth_orbit` (#237)

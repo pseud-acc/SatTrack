@@ -35,6 +35,10 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   that had left the GP feed; 356 with an estimate, the rest debris and `UNKNOWN` objects GCAT gives no size for);
   nothing else changed. GCAT's 0 m sizes were then set to null (55 values), as the export now does (owner's
   decision, D-084: "Show as unknown").
+  On 24 Dec 2026 (D-120 as built, today's operator) the file moved to schema 6: `current_operator_group_name` was added
+  after `operator_group_name`, copied by satcat_id from `satellite_lifecycle.csv.zip` here (the lifecycle sample, a
+  pipeline export: 377 of the 384 records found, null for the 7 it lacks; 41 differ from `operator_group_name`), and
+  the file rebuilt with the export's own `check_envelope` and compression; nothing else changed.
 
 - `object_detail.json.br`, `object_detail.json.gz`: the selection panel's dataset (roadmap 3.4, D-054), cut from the
   28 Nov 2026 export (`run_2026-11-27T203808Z`) for the objects sample's satcat_ids: 380 records, as 4 sample

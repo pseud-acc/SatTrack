@@ -17,7 +17,7 @@ Only when every file passes are the temp files renamed over the published ones (
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
 A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary, history_yearly,
-fleet_yearly and satellite_lifecycle) never stops the files the tracker needs: when its
+fleet_yearly, fleet_names and satellite_lifecycle) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
@@ -29,7 +29,7 @@ and SHA-256.
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz},
-fleet_yearly.json.{br,gz}, satellite_lifecycle.json.{br,gz} and satellite_lifecycle.csv.zip (the same records as a CSV
+fleet_yearly.json.{br,gz}, fleet_names.json.{br,gz}, satellite_lifecycle.json.{br,gz} and satellite_lifecycle.csv.zip (the same records as a CSV
 with their definitions), zones.json.{br,gz}, places.json.{br,gz},
 wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), close_pass_history_index.json.{br,gz} (D-111: one record per close-pass history day, from
@@ -124,13 +124,20 @@ HISTORY_SUMMARY_ATTRIBUTION = [
     "Public orbits: USSPACECOM via Space-Track.org",
 ]
 
+# The fleet_names dataset (D-120 decision 11, as built): CelesTrak's group codes and titles (credited, D-026) and GCAT's
+# operator group codes and names (cited); no Space-Track field, so no caution (null).
+FLEET_NAMES_ATTRIBUTION = [
+    "Constellation groups: CelesTrak (Dr T.S. Kelso)",
+    "Operator groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+]
+
 # Upcoming launches (D-118): Launch Library 2's list, the third recorded exception to "take data only from its original
 # publishers", credited wherever shown. No Space-Track field, so no caution (null).
 LAUNCHES_ATTRIBUTION = ["Upcoming launches: Launch Library 2 (The Space Devs)"]
 
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
-    "objects": {"schema": 5, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084
+    "objects": {"schema": 6, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084; 6: D-120
     "object_detail": {"schema": 2, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 3.4, D-054; 2: D-061
     # Re-entry history (7.5b, D-064): GCAT only, keyed by GCAT's JCAT or by the fields of an aggregate
     "reentries_recent": {**REENTRY, "key": "jcat", "min_records": 1},
@@ -177,6 +184,14 @@ DATASETS = {
     # (94 kB Brotli) on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break.
     "fleet_yearly": {"schema": 1, "key": ["fleet_kind", "fleet_name", "year"], "min_records": 1_000,
                      "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
+    # Every name each constellation, satellite system and operator group has had (D-120 decision 11, as built): one
+    # record per fleet code and name, kept from run to run, so the app can redirect a former name's address to the
+    # current one. From the enrichment unit; optional: a missing mart or a failed check leaves only this dataset out
+    # (and the app, which refuses a reload that drops a dataset it serves, keeps the last good copy). About 3,200
+    # records (3,136 operator groups, 31 groupings on the 7 Dec 2026 warehouse): fewer than 10 means a break.
+    "fleet_names": {"schema": 1, "key": ["fleet_group_kind", "fleet_group_code", "fleet_group_name"],
+                    "min_records": 10, "attribution": FLEET_NAMES_ATTRIBUTION, "caution": None, "run": "details",
+                    "optional": True},
     # Upcoming launches (D-118): one record per launch in Launch Library 2's upcoming list that has not happened, keyed by
     # LL2's id, built by the enrichment unit. Optional, no floor: a missing mart or a failed check leaves only this
     # dataset out, and the app then shows no launches.
