@@ -23,11 +23,13 @@ Layout in the private bucket (versioning on):
                                  index naming a file that is not there. If they disagree, only the history is held
                                  back: the pointer names the previous index and the rest goes live
   app/copies/v1/{runs|kept}/<dataset>/<YYYY-MM-DDTHHMMZ>.json.{br,gz}   dated copies of the datasets (D-122): each
-                                 run's copies under runs/ (expired after 7 days by a lifecycle rule), the first run of
-                                 each UTC day under kept/ (never expire), plus "before v1" day copies promoted from the
+                                 run's copies under runs/, the first run of each UTC day under kept/ (both kept for
+                                 good, owner 24 Dec 2026), index/<YYYY-MM> month files listing copies older than 31
+                                 days, plus "before v1" day copies promoted from the
                                  owner's backfill staging (warehouse/data_copies_backfill/v0/). Create-only, uploaded
                                  BEFORE the pointer; app/data_copies_index.json.{br,gz} (a dataset the pointer names)
-                                 lists every live copy. If any copy fails, only the copies are held back: the pointer
+                                 lists the last 31 days' copies and the month files (by version and checksum).
+                                 Month files are rewritten only when a copy joins an old month. If any copy fails, only the copies are held back: the pointer
                                  names the previous index and the rest goes live
   warehouse/data_copies_published.json   what the copies have in S3 (every live copy, the index's pointer entries);
                                  written after the pointer
@@ -291,7 +293,13 @@ COPIED = ("objects", "object_detail", "satellite_lifecycle", "close_passes", "re
           "recent_manoeuvres", "history_yearly", "groupings")
 DAY_ONLY = frozenset({"satellite_lifecycle"})    # day copies only (D-122 decision 7)
 FROM_HISTORY = frozenset({"recent_manoeuvres"})  # made by the orbit-history step (D-106) into DATA_DIR/app_history
-RUN_COPY_DAYS = 7                                # per-run copies live 7 days (D-122 decision 4); day copies for good
+# Every copy is kept for good (owner, 24 Dec 2026: "Yes - drop the 7 day rule"; D-122 amendment). The index the app
+# holds lists the last RECENT_DAYS days; older copies are listed in one file per month (MONTHS_PREFIX), which the
+# index names by version and checksum, so what the app holds stays the same size as the years of copies grow.
+RECENT_DAYS = 31
+COPIES_MONTH = "data_copies_month"
+COPIES_MONTH_SCHEMA = 1
+MONTHS_PREFIX = COPIES_PREFIX + "index/"         # index/<YYYY-MM>.json.{br,gz}
 COPIES_API = "https://www.sattrackapp.com/data/v1"
 BACKFILL_PREFIX = "warehouse/data_copies_backfill/v0/"   # staged by pipeline/scripts/data_copies_backfill.py (owner)
 BACKFILL_MANIFEST_KEY = BACKFILL_PREFIX + "manifest.json"
@@ -454,35 +462,80 @@ def promote_before_v1(client, entries: list, first_v1_day: str, limit: int | Non
     return new
 
 
-def _stamp_time(stamp: str) -> datetime:
-    return datetime.strptime(stamp, "%Y-%m-%dT%H%MZ").replace(tzinfo=timezone.utc)
+COPIES_ATTRIBUTION = ["Dated copies of SatTrack's datasets (sattrackapp.com); each copy carries its own sources and "
+                      "citation"]
 
 
-def copies_index(entries: list, run_id: str, now: datetime) -> dict:
-    """The data_copies_index dataset (D-122 section 8; contract app/contracts/data_copies_index.schema.json): one record
-    per live copy, sorted by dataset and stamp. Each record's address is its public one; `store` says where the app
-    finds it (kept/ or runs/), so no S3 key is published."""
-    records = []
-    for e in sorted(entries, key=lambda e: (e["dataset"], e["stamp"])):
-        records.append({"dataset": e["dataset"], "stamp": e["stamp"], "kind": e["kind"], "date": e["date"],
-                        "address": copy_address(e["dataset"], e), "store": e["store"],
-                        "before_v1": bool(e.get("before_v1")), "schema": e.get("schema"), "count": e.get("count"),
-                        **{f"{enc}_{k}": e[enc][k] for enc in ENCODINGS for k in ("sha256", "bytes", "etag")}})
+def _copy_records(entries: list) -> list:
+    """Index records (contract app/contracts/data_copies_index.schema.json $defs.record), sorted by dataset and stamp.
+    Each record's address is its public one; `store` says where the app finds it (kept/ or runs/), so no S3 key is
+    published."""
+    return [{"dataset": e["dataset"], "stamp": e["stamp"], "kind": e["kind"], "date": e["date"],
+             "address": copy_address(e["dataset"], e), "store": e["store"],
+             "before_v1": bool(e.get("before_v1")), "schema": e.get("schema"), "count": e.get("count"),
+             **{f"{enc}_{k}": e[enc][k] for enc in ENCODINGS for k in ("sha256", "bytes", "etag")}}
+            for e in sorted(entries, key=lambda e: (e["dataset"], e["stamp"]))]
+
+
+def copies_index(entries: list, run_id: str, now: datetime, months: list | None = None) -> dict:
+    """The data_copies_index dataset (D-122 section 8, amended 24 Dec 2026): the copies of the last RECENT_DAYS days
+    and the month files that list the older ones (`months`, sorted)."""
+    records = _copy_records(entries)
     return {"dataset": COPIES_INDEX, "schema": COPIES_INDEX_SCHEMA, "count": len(records),
             "generated_at": now.isoformat(timespec="seconds"), "run_id": run_id, "key": ["dataset", "stamp"],
-            "run_copy_days": RUN_COPY_DAYS,
-            "attribution": ["Dated copies of SatTrack's datasets (sattrackapp.com); each copy carries its own sources "
-                            "and citation"],
-            "caution": None, "records": records}
+            "recent_days": RECENT_DAYS, "months": sorted(months or [], key=lambda m: m["month"]),
+            "attribution": COPIES_ATTRIBUTION, "caution": None, "records": records}
+
+
+def month_document(month: str, entries: list) -> dict:
+    """One month's data_copies_month file (contract app/contracts/data_copies_month.schema.json). No time stamp, so
+    the same copies always give the same bytes."""
+    records = _copy_records(entries)
+    return {"dataset": COPIES_MONTH, "schema": COPIES_MONTH_SCHEMA, "month": month, "count": len(records),
+            "key": ["dataset", "stamp"], "attribution": COPIES_ATTRIBUTION, "caution": None, "records": records}
+
+
+def _encoded(doc: dict) -> dict:
+    """{"br": bytes, "gz": bytes} of a JSON document, both deterministic."""
+    import brotli
+    import gzip
+    body = json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return {"br": brotli.compress(body, quality=11), "gz": gzip.compress(body, compresslevel=9, mtime=0)}
+
+
+def publish_months(client, old: list, written: dict) -> tuple[list, dict]:
+    """Write the month files of the copies older than RECENT_DAYS: a month whose file would come out the same as the
+    one already written (`written`, from the published record) is not written again; any other is uploaded (it may
+    replace an earlier version: the index names the version it means). Returns (the index's months list, the record's
+    {month: entry}). Raises on an upload error."""
+    by_month = {}
+    for e in old:
+        by_month.setdefault(e["date"][:7], []).append(e)
+    out = {}
+    for month, rows in sorted(by_month.items()):
+        files = _encoded(month_document(month, rows))
+        digest = {enc: hashlib.sha256(files[enc]).hexdigest() for enc in ENCODINGS}
+        before = written.get(month) or {}
+        if all(before.get(f"{enc}_sha256") == digest[enc] for enc in ENCODINGS):
+            out[month] = before
+            continue
+        entry = {"month": month, "count": len(rows)}
+        for enc in ENCODINGS:
+            resp = client.put_object(Bucket=bucket(), Key=f"{MONTHS_PREFIX}{month}.json.{enc}", Body=files[enc],
+                                     ContentType="application/json",
+                                     ChecksumSHA256=base64.b64encode(bytes.fromhex(digest[enc])).decode())
+            entry.update({f"{enc}_sha256": digest[enc], f"{enc}_bytes": len(files[enc]),
+                          f"{enc}_etag": resp.get("ETag"), f"{enc}_version_id": resp.get("VersionId")})
+        out[month] = entry
+    return [out[m] for m in sorted(out)], out
 
 
 def publish_data_copies(client, d: Path, now: datetime) -> CopiesPlan:
     """D-122's dated copies, part of the app publish: before the pointer, upload this run's copies create-only
     (runs/, or kept/ when this is the UTC day's first run with copies; the Full history only then), promote up to
-    BACKFILL_DAYS_PER_RUN staged "before v1" days, and write the index (every live copy; per-run copies older than
-    RUN_COPY_DAYS dropped). Any problem with this run's copies holds back only the copies: the plan names the previous
+    BACKFILL_DAYS_PER_RUN staged "before v1" days, write the month files of copies older than RECENT_DAYS and the
+    index (the recent copies and the month files; every copy is kept for good). Any problem with this run's copies holds back only the copies: the plan names the previous
     index and the rest of the run goes live (D-122 2A). A promotion problem only skips the promotion. Never raises."""
-    import gzip
     try:
         state = read_copies_state(client)
     except Exception as exc:  # noqa: BLE001 - reported by type only
@@ -525,26 +578,33 @@ def publish_data_copies(client, d: Path, now: datetime) -> CopiesPlan:
         entries += promote_before_v1(client, entries, first_v1)
     except Exception as exc:  # noqa: BLE001 - the staged copies wait for the next run
         log(f"WARNING: 'before v1' copies not promoted this run ({type(exc).__name__}: {str(exc)[:200]})")
-    cutoff = now - timedelta(days=RUN_COPY_DAYS)
-    live = [e for e in entries if e["kind"] != "run" or _stamp_time(e["stamp"]) > cutoff]
-    index = copies_index(live, run_id, now)
-    body = json.dumps(index, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    first_recent = (now - timedelta(days=RECENT_DAYS)).date().isoformat()
+    recent = [e for e in entries if e["date"] > first_recent]
+    old = [e for e in entries if e["date"] <= first_recent]
+    try:
+        months, month_record = publish_months(client, old, state.get("months") or {})
+    except Exception as exc:  # noqa: BLE001 - reported by type only
+        log(f"WARNING: data copies held back: a month file could not be written ({type(exc).__name__}) - the previous "
+            f"copies index stays; the rest of the app data is published")
+        return CopiesPlan(False, carried=carried, reason=type(exc).__name__)
+    index = copies_index(recent, run_id, now, months)
+    files = _encoded(index)
     folder = d / COPIES_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    import brotli
     paths = {COPIES_INDEX_FILES[0]: folder / COPIES_INDEX_FILES[0], COPIES_INDEX_FILES[1]: folder / COPIES_INDEX_FILES[1]}
-    paths[COPIES_INDEX_FILES[0]].write_bytes(brotli.compress(body, quality=11))
-    paths[COPIES_INDEX_FILES[1]].write_bytes(gzip.compress(body, compresslevel=9, mtime=0))
+    paths[COPIES_INDEX_FILES[0]].write_bytes(files["br"])
+    paths[COPIES_INDEX_FILES[1]].write_bytes(files["gz"])
     kinds = sorted({e["kind"] for e in uploaded})
-    log(f"data copies: {len(uploaded)} new ({'/'.join(kinds) or 'none'}, run {stamp}), "
-        f"{len(live)} live in the index (before the pointer)")
+    log(f"data copies: {len(uploaded)} new ({'/'.join(kinds) or 'none'}, run {stamp}), {len(recent)} in the index, "
+        f"{len(old)} in {len(months)} month files (before the pointer)")
 
     def after(pointer_files):
-        record = {"schema": 1, "updated_at": now.isoformat(timespec="seconds"), "copies": live,
+        record = {"schema": 1, "updated_at": now.isoformat(timespec="seconds"), "copies": entries,
+                  "months": month_record,
                   "index_files": {n: pointer_files[n] for n in COPIES_INDEX_FILES if n in pointer_files}}
         client.put_object(Bucket=bucket(), Key=COPIES_STATE_KEY, Body=json.dumps(record, indent=1).encode(),
                           ContentType="application/json")
-    return CopiesPlan(True, files=paths, rows=len(live), after=after)
+    return CopiesPlan(True, files=paths, rows=len(recent), after=after)
 
 
 CLOSE_PASS_HISTORY_DIR = "app_close_pass_history"   # written by pipeline/scripts/close_pass_history.py days

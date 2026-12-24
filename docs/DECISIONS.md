@@ -2890,6 +2890,36 @@ for monthly history (owner: yearly now).
 **Evidence.** 22 Dec 2026 live data: 31 fleets (19 with history), 29 operator groups; store 0.40 MB per worker with
 every page cached, build 144 ms, 0.4 ms per page (tracemalloc).
 
+**As built (current operator), 24 Dec 2026** (appended; the entry above is unchanged; the record's section of that
+name has the detail). With `fleet_yearly` (#241) operators count by GCAT's current owner, with the count by operator
+at launch beside it (a line on Now where they differ, a column on Data, both in the CSV); every operator it covers
+(1,374 on the sample) has a page and /fleets/operator lists them all; pages and CSVs sit in a 1.5 MiB least-recently-
+used cache (store at most about 4.8 MB per worker). Operator pages open the tracker through a new Operator filter
+(`operator_group_name`, `?operator=`), which supersedes decision 5's "no globe button"; every fleet and operator page
+has a Satellites tab (first 100 rows written by the server, the rest loaded, sorted and paged by the page script, CSV
+with definitions). Later the same day (owner's answers): operators found only at launch get pages too; the Data tab gave way
+to "Show as table", the chart's CSV and the citation under the chart plus one "All SatTrack data" link
+(recommendation A); and the objects file gained `current_operator_group_name` (schema 6), so operator pages, their
+Satellites tab and the Operator filter all go by today's operator.
+
+**As built (24 Dec 2026, rename redirects; owner: "start the automatic rename redirects").** Decision 11's pipeline
+half, automatic and with no hand list. Each fleet is keyed by the code its publisher keeps when only the name changes:
+CelesTrak's `GROUP` (`celestrak:gps-ops`), GCAT's operator group code (`gcat:ONEWEB`, D-061), a seed grouping's name
+(`seed:QZSS`). State between runs: one dbt incremental model, `int__xsrc__fleet_group_name_history` (delete+insert on
+kind, code and name; `full_refresh: false`; dbt-bouncer MAT-06 allows exactly this model), which adds each new name
+and moves each seen name's last run, never deletes; it lives in the warehouse with the enrichment unit, so a failed
+unit is restored from the live file and a failed run is never promoted (fail closed). Published as a new optional
+dataset `fleet_names` (one record per fleet code and name, with the current name on the record) rather than a list
+inside `groupings`, because operators are not in `groupings`. The app (`app/core/fleet_redirects.py`) answers a former
+name's slug with a 301 to the current page; a live page's slug is never redirected (the fleet that has a name now
+wins), a fleet with no live page has no target (404), and an old slug two fleets once had goes to the most recent
+holder, so every redirect is one hop. Rejected: a Python state table written after dbt (outside dbt's tests and
+lineage); slugs in the history (the slug rule lives in the app, and a second copy could drift). Evidence: two simulated
+runs on a copy of the 7 Dec warehouse with dbt 2.0.8 (a CelesTrak title and a GCAT phase name changed; the old names
+kept as former names; `--full-refresh` left the 3,169 rows as they were); tests in
+`pipeline/ingestion/tests/test_fleet_names.py`, `test_export_app_csvs.py` and `tests/app/test_fleet_pages.py`.
+Full detail: the record's "As built (rename redirects)".
+
 ## D-122 Dated data copies and the open JSON API under /data/v1
 **Status:** Accepted, 2026-12-24 (owner's picks, review page round 1: q1 B "hold the whole API until CelesTrak's usage
 policy has been read"; q2 A the file's own dataset names; q3 A cite the run address, 410 to the day copy after 7 days;
@@ -2903,6 +2933,7 @@ of requests (move to CloudFront).
 **Component:** `infra/state/sattrack_state.py`, `pipeline/scripts/export_app_csvs.py`, `app/core/data_files.py` and a
 new `/data/v1` route module, `app/contracts/`, `infra/aws/sattrack-core.yaml` (one lifecycle rule).
 Record: [D-122](decisions/D-122-dated-data-copies-and-api.md).
+**Amended 2026-12-24** (owner: "Yes - drop the 7 day rule"): every copy is kept for good, with no lifecycle rule and no 410. This reverses q3's 410 and q7. The index the app holds lists the last 31 days and names one month file per older month. See the record's amendment section.
 
 **Context.** The owner wants citable, downloadable data. The pointer and S3 versions (D-069) keep superseded files only
 30 days (`RollbackDays`, shared with the warehouse) and give them no address, so dated copies must be real objects.

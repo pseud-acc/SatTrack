@@ -901,7 +901,7 @@ wheels = [
 
 [[package]]
 name = "sattrack"
-version = "2.28.0"
+version = "2.33.0"
 source = { virtual = "." }
 dependencies = [
     { name = "boto3" },

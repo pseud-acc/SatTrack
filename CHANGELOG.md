@@ -55,29 +55,104 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.28.0] - 2026-12-24
-### Added
-- The Data section. /data lists every published dataset in one table (rows, when updated, CSV, ZIP and JSON), with
-  "Working satellites" as a ready-made download from the current catalogue. Each dataset has a page at
-  /data/<dataset>: counts you can click to narrow the preview table, "Download what you see" and "Download
-  everything" (CSV, or a ZIP with the definitions and a README), the JSON address and the citation. The owner-country
-  counts say how owners are assigned (Space-Track's country, GCAT's owner state for CIS and TBD).
-- /data/dictionary: every field of every dataset on one page with a side index, its definition and its source behind
-  ⓘ, downloadable as CSV or JSON (built from the sourced column definitions by
-  pipeline/scripts/build_data_dictionary.py; a pipeline test keeps the committed copy in step).
-- /data/api: the JSON address patterns (latest, runs kept 7 days, daily and monthly kept for good), curl and Python
-  examples, the "cite as" line; no key needed. /data/v1 points there.
-
-## [2.27.0] - 2026-12-24
+## [2.32.0] - 2026-12-24
 
 ### Added
 - An open data API with no key: every dataset's latest file at `/data/v1/<dataset>/latest.json`, and dated copies that
-  never change, so a citation points at exactly the data used: each run's copy for 7 days
-  (`/data/v1/<dataset>/runs/<YYYY-MM-DDTHHMMZ>.json`), the first run of each day kept for good
+  never change and are kept for good, so a citation points at exactly the data used: each run's copy
+  (`/data/v1/<dataset>/runs/<YYYY-MM-DDTHHMMZ>.json`), the first run of each day
   (`/data/v1/<dataset>/daily/<YYYY-MM-DD>.json`) and the first day of each month (`/data/v1/<dataset>/monthly/<YYYY-MM>.json`).
-  `/data/v1/index.json` lists the datasets and `/data/v1/<dataset>/index.json` every copy, with sizes and SHA-256
-  checksums; each dataset's field definitions are at `/data/v1/<dataset>/schema/<n>.json`. A run copy older than 7 days
-  answers "410 Gone" naming that day's kept copy. The site's own `/data/<dataset>.json` addresses are unchanged.
+  `/data/v1/index.json` lists the datasets, `/data/v1/<dataset>/index.json` the last 31 days' copies and
+  `/data/v1/<dataset>/index/<YYYY-MM>.json` each older month's, with sizes and SHA-256 checksums; each dataset's field
+  definitions are at `/data/v1/<dataset>/schema/<n>.json`. The site's own `/data/<dataset>.json` addresses are unchanged.
+
+## [2.31.0] - 2026-12-24
+
+A satellite's details now name who runs it today.
+
+### Changed
+- The tracker's details card and each satellite's page show the satellite's operator today. Where another operator
+  launched it, "Launched by" that operator shows underneath, so the card agrees with the Operator filter and
+  "Colour by operator".
+
+## [2.30.0] - 2026-12-24
+
+### Added
+- Events > Close passes shows past passes. One row of buttons picks what to see: Next 24 hours (the page as before),
+  Last day, Last 7 days, Last 30 days, or Choose dates, which opens a calendar under the buttons: tap the first day,
+  then the last. Each day in the calendar shows its number of passes; a day still being re-screened is outlined dashed.
+- Each past pass shows the best distance SatTrack has, and whether the whole row is Predicted (worked out ahead of
+  time) or Re-screened (worked out again about a day later with newer element sets), in a Status column right after
+  the time, on every list (Next 24 hours too, where every pass is Predicted). A distance in amber means the pass turned out farther apart than 1 km. Its card gives what was predicted, what the
+  re-screen found, or why there is no re-screen yet or at all.
+- Past ranges: a summary of the range that follows the Filter and the search ("14 of 36,289 close passes match your
+  filter", with Clear filter); a search box for a satellite, catalogue number or operator; Newest first or Closest
+  first. "Last day" is the newest day with re-screens, its date on the button.
+- Ranges over a week are counted by the app and listed a page at a time (a month is about 0.15 MB on a phone, not
+  6.6 MB); ranges up to 31 days. For ranges longer than three days the globe shows only the passes listed below it. A link with
+  `?days=YYYY-MM-DD..YYYY-MM-DD` opens on that range.
+
+### Changed
+- A re-screened pass's uncertainty is worded "measured for re-screens": it comes from SatTrack's measurement of element
+  sets run backwards to an earlier moment, as a re-screen does.
+- "How this is worked out" explains Predicted and Re-screened, puts the sources behind an ⓘ, and no longer shows
+  internal notes (who decided what, and the error table's version).
+- The close-pass data contracts list the error buckets for element sets dated after the pass (`after_0_6` to
+  `after_48_72`).
+
+## [2.29.0] - 2026-12-24
+
+Operator pages, their satellite lists and the tracker's Operator filter now all go by who runs each satellite today.
+
+### Added
+- The app's objects file names each object's operator today (`current_operator_group_name`, from GCAT's current
+  owner), beside the operator at launch. The file moves to schema 6.
+
+### Changed
+- An operator's page lists the satellites it runs today, and "See these on the globe" shows exactly those. Where a
+  satellite was launched by another operator, that name shows under today's, and the list's CSV has both.
+- The tracker's Operator filter picks satellites by today's operator, and "Colour by operator" on the globe colours
+  them the same way, so the colours and the filter agree.
+
+## [2.28.0] - 2026-12-24
+
+Fleet pages keep their old addresses when a fleet is renamed.
+
+### Added
+
+- When CelesTrak retitles a constellation or satellite system, or GCAT gives an operator a new name, the fleet's old
+  address (`/fleets/<old name>`, `/fleets/operator/<old name>`) now sends you to its page under the new name, for
+  good, so links and citations keep working. It happens automatically: each pipeline run records every name each
+  fleet has had, by the code its publisher keeps (D-120). An address that a different fleet uses now shows that fleet.
+- `/data/fleet_names.json`: every name each constellation, satellite system and operator group has had, with its
+  current name and when each name was first and last seen. Constellation groups: CelesTrak (Dr T.S. Kelso); operator
+  groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0.
+
+## [2.27.0] - 2026-12-24
+
+Operators are now counted by who runs their satellites today, every operator has its own page, and every fleet and
+operator page lists its satellites.
+
+### Added
+- A page for every operator in GCAT's catalogue (over 1,300), not only the 30 largest, and a list of them all at
+  /fleets/operator that sorts by any column. The Fleets index shows the 50 with the most working satellites and links
+  to the full list.
+- A Satellites tab on every constellation, satellite system and operator page: each satellite with its catalogue
+  number, status, launch day, orbit and operator, sortable, 100 to a page, each opening its own page, and a "Download
+  this list (CSV)" with what every column means and where it comes from.
+- "See these on the globe" on operator pages, which opens the tracker with the new Operator filter set. The filter is
+  also in the tracker's "More filters".
+- Pages for operators that no longer run any satellite in GCAT's catalogue, such as Contel, saying so, with a chart
+  of the satellites they launched.
+
+### Changed
+- Operators are counted by today's operator (the current owner GCAT records), so satellites that were sold or handed
+  on count for their new operator. Where the count by the operator that launched them differs, one line under the
+  headline says so, and the yearly table and CSV give both.
+- Each operator's yearly table has a column for the count by operator at launch.
+- Fleet and operator pages no longer have a Data tab. The yearly figures are under the Over time chart, behind "Show
+  as table", with "Download this chart's data (CSV)" and the citation beside them, and each page ends with an "All
+  SatTrack data" link.
 
 ## [2.26.1] - 2026-12-24
 
@@ -1002,7 +1077,11 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
-- 2026-12-24: Pipeline: D-122 dated data copies: the publish step writes each run's dataset copies create-only under `app/copies/v1/runs/` (the UTC day's first under `kept/`, the Full history only then) before the pointer, holding back only the copies on any problem; a `data_copies_index` dataset lists them; staged "before v1" days are promoted to `kept/`, 7 a run; every dataset envelope gains `citation_url` and `citation` (#254)
+<<<<<<< HEAD
+- 2026-12-24: Pipeline: D-122 dated data copies: the publish step writes each run's dataset copies create-only under `app/copies/v1/runs/` (the UTC day's first under `kept/`, the Full history only then) before the pointer, holding back only the copies on any problem; every copy is kept for good (no 7-day rule, owner 24 Dec 2026): a `data_copies_index` dataset lists the last 31 days' copies and names monthly files listing the older ones; staged "before v1" days are promoted to `kept/`, 7 a run; every dataset envelope gains `citation_url` and `citation` (#254)
+=======
+- 2026-12-24: Docs: `docs/UX_RULES.md`, the UX rulebook built from the owner's design feedback (46 rules, a pre-review checklist), and a Design and UX rule in `CLAUDE.md` pointing every agent to it (#258)
+>>>>>>> origin/main
 - 2026-12-24: Pipeline: one-off `scripts/data_copies_backfill.py stage` for D-122's "before v1" backfill (q6 A): the owner, with the admin profile, copies each UTC day's first-run dataset files from the 30-day `app/` versions to `warehouse/data_copies_backfill/v0/` with a manifest, before they expire (#250)
 - 2026-12-24: CI: the pipeline checks now run `build_docs_registry.py --check`, so a hand edit to the generated column docs, or a yml column with no sourced definition, fails the pull request instead of slipping through (as in #216 and #241)
 

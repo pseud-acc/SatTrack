@@ -143,8 +143,20 @@ export function operatorOf(det) {
   return (det && (det.operator_group_name || det.operator_name)) || null;
 }
 
+// Who runs it today (owner, 24 Dec 2026: the details card shows today's operator): the details file's operator group
+// today, else the objects file's (which the worker fills with the operator at launch in files before it), else the
+// operator at launch. launchedBy: the operator at launch, only when it is not today's (sold or handed on).
+export function operatorToday(rec, det) {
+  return (det && det.current_operator_group_name) || (rec && rec.current_operator_group_name) || operatorOf(det);
+}
+
+export function launchedBy(rec, det) {
+  const today = operatorToday(rec, det), atLaunch = operatorOf(det);
+  return today && atLaunch && atLaunch !== today ? atLaunch : null;
+}
+
 export function describe(rec, det) {
-  const who = operatorOf(det) || (det && (det.owner_org_names || [])[0]) || rec.owner_country || null;
+  const who = operatorToday(rec, det) || (det && (det.owner_org_names || [])[0]) || rec.owner_country || null;
   if (rec.object_type === "PAYLOAD") {
     const noun = rec.flag_space_station === 1 ? "space station" : "satellite";
     const status = rec.operational_status || "";
@@ -842,7 +854,9 @@ export class Selection {
     for (const part of String(value).split(/(\s+)/)) {
       if (/\S-\S/.test(part)) dd.append(el("span", "sattrack-select-nb", part)); else if (part) dd.append(part);
     }
-    if (note) dd.append(el("span", kind === "info" ? "sattrack-select-from" : "sattrack-select-unsure", ` ${note}`));
+    // a note on its own line under the value (kind "below"), else after it: where it came from ("info") or a doubt
+    if (note && kind === "below") dd.append(el("span", "sattrack-select-from sattrack-select-below", ` ${note}`));
+    else if (note) dd.append(el("span", kind === "info" ? "sattrack-select-from" : "sattrack-select-unsure", ` ${note}`));
     dl.append(dt, dd);
     return dd;
   }
@@ -989,7 +1003,7 @@ export class Selection {
       this.section("Organisations", [
         ["Owners", list(d.owner_org_names, 10)],
         ["Owner country", (d.owner_country_codes || []).join(", ") || r.owner_country],
-        ["Operator", operatorOf(d)],
+        ["Operator", operatorToday(r, d), launchedBy(r, d) ? `Launched by ${launchedBy(r, d)}` : null, "below"],
         ["Manufacturers", list(d.manufacturer_org_names, 10)],
         ["Launch agency", list(d.launch_agency_org_names, 10)],
       ], gcat);

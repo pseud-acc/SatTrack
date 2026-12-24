@@ -514,3 +514,5 @@ body.st-fullwindow .st-credits { display: none; }
   .sattrack-timebar-play, .sattrack-timebar-skip { width: 31px; }
 }
 
+/* a note on its own line under the value: "Launched by ..." under today's operator */
+.sattrack-select-below { display: block; font-size: 0.92em; overflow-wrap: anywhere; }

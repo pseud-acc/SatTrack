@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/data_copies_month.schema.json",
+  "title": "SatTrack dated data copies of one month",
+  "description": "The dated copies of one UTC month that are older than the index's recent_days (decision D-122, amended 24 Dec 2026): the same records as data_copies_index, sorted by dataset and stamp. Written by infra/state/sattrack_state.py before the index that names it; deterministic (no time stamp), so an unchanged month gives the same bytes and is not written again.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "month",
+    "count",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "data_copies_month"
+    },
+    "schema": {
+      "const": 1
+    },
+    "month": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}$",
+      "description": "The UTC month (YYYY-MM)."
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "key": {
+      "const": [
+        "dataset",
+        "stamp"
+      ]
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "caution": {
+      "type": "null"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset",
+        "stamp",
+        "kind",
+        "date",
+        "address",
+        "store",
+        "before_v1",
+        "schema",
+        "count",
+        "br_sha256",
+        "br_bytes",
+        "br_etag",
+        "gz_sha256",
+        "gz_bytes",
+        "gz_etag"
+      ],
+      "properties": {
+        "dataset": {
+          "type": "string",
+          "pattern": "^[a-z_0-9]+$",
+          "description": "The copied dataset's own name (its envelope's dataset field)."
+        },
+        "stamp": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{4}Z$",
+          "description": "The pipeline run's minute (UTC), YYYY-MM-DDTHHMMZ: the run id run_2026-12-22T151829Z gives 2026-12-22T1518Z."
+        },
+        "kind": {
+          "enum": [
+            "run",
+            "day"
+          ],
+          "description": "run: a run's copy; day: the UTC day's first run (also served at its daily address). Both are kept for good."
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "The run's UTC day."
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+          "description": "The copy's public address, the one its own citation names."
+        },
+        "store": {
+          "enum": [
+            "runs",
+            "kept"
+          ],
+          "description": "Where the copy is stored: runs (every run's copy) or kept (the day's first run). Both are kept for good."
+        },
+        "before_v1": {
+          "type": "boolean",
+          "description": "A day copy published before dated copies existed, taken from the 30-day versions of the latest files: it has no citation field and is served only at its daily and monthly addresses."
+        },
+        "schema": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "The copied dataset's own schema number."
+        },
+        "count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Number of records in the copy."
+        },
+        "br_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the copy's Brotli file."
+        },
+        "br_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Size of the Brotli file in bytes."
+        },
+        "br_etag": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The S3 ETag recorded when the file was written (the app reads the copy only if it still has this ETag); null when the write found the copy already there, so only the stored SHA-256 is checked."
+        },
+        "gz_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the copy's gzip file."
+        },
+        "gz_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Size of the gzip file in bytes."
+        },
+        "gz_etag": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The S3 ETag recorded when the file was written (the app reads the copy only if it still has this ETag); null when the write found the copy already there, so only the stored SHA-256 is checked."
+        }
+      }
+    }
+  }
+}

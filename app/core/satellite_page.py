@@ -36,10 +36,10 @@ SATCAT = re.compile(r"[1-9][0-9]{0,8}")   # the same rule as the share link's ha
 OBJECT_FIELDS = ("satcat_id", "object_id", "object_name", "object_type", "epoch", "orbital_period", "inclination",
                  "eccentricity", "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year",
                  "mission_category_labels", "satellite_constellation_name", "primary_satellite_system_name",
-                 "flag_space_station")
+                 "flag_space_station", "current_operator_group_name")
 DETAIL_FIELDS = ("jcat", "flag_catalog_match_uncertain", "object_type_source", "satellite_program",
                  "mission_details_source", "owner_org_names", "owner_country_codes", "operator_name",
-                 "operator_group_name", "manufacturer_org_names", "launch_agency_org_names", "launch_datetime",
+                 "operator_group_name", "current_operator_group_name", "manufacturer_org_names", "launch_agency_org_names", "launch_datetime",
                  "launch_datetime_precision", "launch_details_source", "launch_vehicle_type", "launch_vehicle_family",
                  "site_name", "site_latitude", "site_longitude", "flight_id", "apoapsis", "periapsis",
                  "flag_orbit_conflict", "mass_kg", "flag_mass_estimated", "dry_mass_kg", "span_m", "rcs_size",
@@ -107,6 +107,23 @@ def operator_of(det):
     return (det or {}).get("operator_group_name") or (det or {}).get("operator_name") or None
 
 
+def operator_today(rec, det):
+    """Who runs it today (owner, 24 Dec 2026): object_detail's current_operator_group_name, else the objects record's
+    (the operator at launch in files before it), else the operator at launch. As static/viewer/selection.js."""
+    return (det or {}).get("current_operator_group_name") or (rec or {}).get("current_operator_group_name") or operator_of(det)
+
+
+def launched_by(rec, det):
+    """The operator at launch, only when it is not today's operator (sold or handed on)."""
+    today, at_launch = operator_today(rec, det), operator_of(det)
+    return at_launch if today and at_launch and at_launch != today else None
+
+
+def operator_row(rec, det):
+    by = launched_by(rec, det)
+    return ("Operator", operator_today(rec, det), f"Launched by {by}" if by else None, "below")
+
+
 def name_list(names, limit=3):
     xs = [x for x in (names or []) if x]
     if not xs:
@@ -117,7 +134,7 @@ def name_list(names, limit=3):
 def describe(rec, det):
     """The line under the name: status and kind, GCAT's first mission category as written, and who runs it; for
     rocket bodies and debris, the launch year."""
-    who = operator_of(det) or next(iter((det or {}).get("owner_org_names") or []), None) or rec.get("owner_country")
+    who = operator_today(rec, det) or next(iter((det or {}).get("owner_org_names") or []), None) or rec.get("owner_country")
     if rec["object_type"] == "PAYLOAD":
         noun = "space station" if rec.get("flag_space_station") == 1 else "satellite"
         status = rec.get("operational_status") or ""
@@ -240,8 +257,11 @@ def _rows(rows):
         if value is None or value == "":
             continue
         note, kind = (rest + [None, None])[:2]
-        extra = (f' <span class="{"x-sat-from" if kind == "info" else "x-sat-unsure"}">{html.escape(note)}</span>'
-                 if note else "")
+        if note and kind == "below":   # on its own line under the value
+            extra = f' <span class="x-sat-from x-sat-below">{html.escape(note)}</span>'
+        else:
+            extra = (f' <span class="{"x-sat-from" if kind == "info" else "x-sat-unsure"}">{html.escape(note)}</span>'
+                     if note else "")
         out.append(f"<dt>{html.escape(term)}</dt><dd>{html.escape(str(value))}{extra}</dd>")
     return "".join(out)
 
@@ -277,7 +297,7 @@ def sections(rec, det, group):
         out.append(_section("Organisations", [
             ("Owners", name_list(d.get("owner_org_names"), 10)),
             ("Owner country", ", ".join(d.get("owner_country_codes") or []) or rec.get("owner_country")),
-            ("Operator", operator_of(d)),
+            operator_row(rec, d),
             ("Manufacturers", name_list(d.get("manufacturer_org_names"), 10)),
             ("Launch agency", name_list(d.get("launch_agency_org_names"), 10)),
         ], gcat))
@@ -346,7 +366,7 @@ def headline(rec, det, group):
     how = " ".join(x for x in (f"on {d['launch_vehicle_type']}" if d.get("launch_vehicle_type") else None,
                                f"from {d['site_name']}" if d.get("site_name") else None) if x)
     rows = [("Owner", (name_list(d.get("owner_org_names")) if det else None) or rec.get("owner_country")),
-            ("Operator", operator_of(d)),
+            operator_row(rec, d),
             ("Built by", name_list(d.get("manufacturer_org_names"))),
             ("Launched", f"{launched}{f' {how}' if how else ''}" if launched else None),
             ("Orbit", orbit_words(rec))]
