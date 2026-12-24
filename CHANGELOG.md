@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.27.0] - 2026-12-24
+## [2.29.0] - 2026-12-24
 
 A simpler SatTrack: a top bar with five labels and a Tools menu, one search, a lighter home page and Events page, and a
 tracker whose globe fills the screen.
@@ -85,6 +85,45 @@ tracker whose globe fills the screen.
 - The Fleets, Events, Explore, Data and Site info menus and the phone menu button. Every page they listed is one click
   from a label, Tools or the footer, and every old address still works.
 - The home page's Jump to row, its "See today's events" button and its story cards; the Events page's cards.
+## [2.28.0] - 2026-12-24
+
+Fleet pages keep their old addresses when a fleet is renamed.
+
+### Added
+
+- When CelesTrak retitles a constellation or satellite system, or GCAT gives an operator a new name, the fleet's old
+  address (`/fleets/<old name>`, `/fleets/operator/<old name>`) now sends you to its page under the new name, for
+  good, so links and citations keep working. It happens automatically: each pipeline run records every name each
+  fleet has had, by the code its publisher keeps (D-120). An address that a different fleet uses now shows that fleet.
+- `/data/fleet_names.json`: every name each constellation, satellite system and operator group has had, with its
+  current name and when each name was first and last seen. Constellation groups: CelesTrak (Dr T.S. Kelso); operator
+  groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0.
+
+## [2.27.0] - 2026-12-24
+
+Operators are now counted by who runs their satellites today, every operator has its own page, and every fleet and
+operator page lists its satellites.
+
+### Added
+- A page for every operator in GCAT's catalogue (over 1,300), not only the 30 largest, and a list of them all at
+  /fleets/operator that sorts by any column. The Fleets index shows the 50 with the most working satellites and links
+  to the full list.
+- A Satellites tab on every constellation, satellite system and operator page: each satellite with its catalogue
+  number, status, launch day, orbit and operator, sortable, 100 to a page, each opening its own page, and a "Download
+  this list (CSV)" with what every column means and where it comes from.
+- "See these on the globe" on operator pages, which opens the tracker with the new Operator filter set. The filter is
+  also in the tracker's "More filters".
+- Pages for operators that no longer run any satellite in GCAT's catalogue, such as Contel, saying so, with a chart
+  of the satellites they launched.
+
+### Changed
+- Operators are counted by today's operator (the current owner GCAT records), so satellites that were sold or handed
+  on count for their new operator. Where the count by the operator that launched them differs, one line under the
+  headline says so, and the yearly table and CSV give both.
+- Each operator's yearly table has a column for the count by operator at launch.
+- Fleet and operator pages no longer have a Data tab. The yearly figures are under the Over time chart, behind "Show
+  as table", with "Download this chart's data (CSV)" and the citation beside them, and each page ends with an "All
+  SatTrack data" link.
 
 ## [2.26.1] - 2026-12-24
 

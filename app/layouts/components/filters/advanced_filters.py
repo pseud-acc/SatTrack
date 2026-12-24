@@ -51,6 +51,10 @@ def create_advanced_filters(options, summary):
             dbc.Switch(id="system-primary-switch", label="Only satellites built for the system", value=False,
                        className="st-system-primary"),
         ])),
+        # Operator group (D-061): who runs the satellite, as GCAT names its operator at launch; the Fleets operator
+        # pages open the tracker with one picked (D-120 as built, 24 Dec 2026)
+        _row("operator", rows["operator"],
+             _dropdown(options["operator"], "Select operators...", "operator-filter-multi-dropdown")),
         _row("owner", rows["owner"],
              _dropdown(options["owner"], "Select owners...", "owner-filter-multi-dropdown")),
         _row("launchvehicle", rows["launchvehicle"],

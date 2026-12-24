@@ -38,15 +38,18 @@ CONTROLS = {
     "systemprimary": "system-primary-switch",
     # Space stations only (look refresh, 12 Dec 2026): the Fleets menu's "Space stations" link switches it on
     "stations": "stations-only-switch",
+    # Operator group (D-061): the Fleets operator pages' "See these on the globe" (D-120 as built, 24 Dec 2026)
+    "operator": "operator-filter-multi-dropdown",
 }
 
 # Chips, in the order they show. The type chip has no remove button: the switches right above it set the types.
 CHIPS = ["types", "status", "orbit", "satname", "satcatid", "owner", "launchvehicle", "purpose", "constellation",
-         "system", "stations", "year"]
+         "system", "operator", "stations", "year"]
 REMOVABLE_CHIPS = [c for c in CHIPS if c != "types"]
 
 # The "More filters" rows: control -> the filter-spec field whose label (D-030) the row shows.
-ROWS = {"constellation": "satellite_constellation_name", "system": "satellite_system_names", "owner": "owner_country",
+ROWS = {"constellation": "satellite_constellation_name", "system": "satellite_system_names",
+        "operator": "operator_group_name", "owner": "owner_country",
         "launchvehicle": "launch_vehicle_brand", "purpose": "mission_category_labels", "year": "launch_year"}
 
 
@@ -54,7 +57,7 @@ def default_controls():
     """The values the tracker opens with (owner, 26 Nov 2026; D-049). "Clear all" goes back to these."""
     return {"status": DEFAULT_STATUS, "orbit": list(DEFAULT_ORBITS), "satname": None, "satcatid": None, "owner": [],
             "launchvehicle": [], "purpose": [], "year": launch_year_bounds(), "types": list(DEFAULT_TYPES),
-            "constellation": [], "system": [], "systemprimary": False, "stations": False}
+            "constellation": [], "system": [], "systemprimary": False, "stations": False, "operator": []}
 
 
 def widened_controls():
@@ -63,7 +66,7 @@ def widened_controls():
     Inactive too."""
     return {"status": "All", "orbit": list(DEFAULT_ORBITS), "satname": None, "satcatid": None, "owner": [],
             "launchvehicle": [], "purpose": [], "year": launch_year_bounds(), "constellation": [], "system": [],
-            "stations": False}
+            "stations": False, "operator": []}
 
 
 def _picked(values):
@@ -104,6 +107,7 @@ def _chips(c, name_of=lambda satcat_id: None):
         # the label says which field filters: every system, or the primary one only
         "system": (f"{lbl('primary_satellite_system_name' if c['systemprimary'] else 'satellite_system_names')}: "
                    f"{_picked(c['system'])}" if c["system"] else None),
+        "operator": f"{lbl('operator_group_name')}: {_picked(c['operator'])}" if c.get("operator") else None,
         "stations": "Space stations only" if c.get("stations") else None,
         "year": None if years is None else f"{lbl('launch_year')}: {years}",
     }
@@ -163,7 +167,8 @@ def panel_summary(filter_table, controls):
         "chips": _chips(c, lambda i: _object_name(filter_table, i)),
         "rows": {"owner": _picked(c["owner"]), "launchvehicle": _picked(c["launchvehicle"]),
                  "purpose": _picked(c["purpose"]), "constellation": _picked(c["constellation"]),
-                 "system": _picked(c["system"]), "year": _years(c["year"]) or "Any"},
+                 "system": _picked(c["system"]), "operator": _picked(c.get("operator")),
+                 "year": _years(c["year"]) or "Any"},
         "changed": _normalised(c) != _normalised(default_controls()),
         "changes": _changes(c),
     }

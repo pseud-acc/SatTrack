@@ -36,13 +36,14 @@ from app.layouts.components.filters.colour_by import colour_from
 
 ## --- Define Dash layout ----
 def preset_from(search, options):
-    """Filter values from a tracker link's query string (?constellation=Starlink&status=All&types=all): only known
+    """Filter values from a tracker link's query string (?constellation=Starlink&status=All&types=all, or ?operator=SpaceX
+    from a Fleets operator page): only known
     controls, only values the panel offers. Anything else is ignored, so a mistyped link opens the usual view."""
     from urllib.parse import parse_qs
     from app.helper.helper__app_data import DEFAULT_ORBITS, OLD_ORBIT_CODES
     query = parse_qs((search or "").lstrip("?")[:2000])
     preset = {}
-    for key in ("constellation", "system", "owner", "launchvehicle", "purpose"):
+    for key in ("constellation", "system", "operator", "owner", "launchvehicle", "purpose"):
         offered = {(o["value"] if isinstance(o, dict) else o) for o in options.get(key, [])}
         values = [v for v in query.get(key, []) if v in offered]
         if values:

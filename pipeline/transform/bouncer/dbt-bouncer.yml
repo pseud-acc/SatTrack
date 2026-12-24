@@ -112,8 +112,22 @@ manifest_checks:
   - name: check_model_materialization_permitted
     description: "[MAT-02] Intermediate models and marts are tables."
     include: "^models/(intermediate|marts)/"
+    exclude: "^models/intermediate/satellite/int__xsrc__fleet_group_name_history\\.sql$"
     permitted_materializations:
       - table
+
+  - name: check_model_materialization_permitted
+    description: "[MAT-06] One named exception to MAT-02: the fleet name history (D-120 as built) keeps every name each fleet has had from run to run, so it is incremental."
+    include: "^models/intermediate/satellite/int__xsrc__fleet_group_name_history\\.sql$"
+    permitted_materializations:
+      - incremental
+
+  - name: check_bespoke_model_config_value
+    description: "[MAT-06] The fleet name history is never rebuilt from scratch: full_refresh is false."
+    include: "^models/intermediate/satellite/int__xsrc__fleet_group_name_history\\.sql$"
+    config_path: full_refresh
+    expected: false
+    required: true
 
   - name: check_model_has_contracts_enforced
     description: "[MAT-03] Marts enforce a contract."
