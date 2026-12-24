@@ -54,7 +54,7 @@ const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operati
                 "satellite_system_names"];
 const TRACK_POINTS = 180;
 // "Colour by" (roadmap 3.13): the fields the main thread colours points by, besides type and status
-const CAT_FIELDS = ["orbit_class", "owner_country", "operator_group_name", "satellite_constellation_name",
+const CAT_FIELDS = ["orbit_class", "owner_country", "current_operator_group_name", "satellite_constellation_name",
                     "primary_satellite_system_name"];
 const MISSING = 0xffff;
 

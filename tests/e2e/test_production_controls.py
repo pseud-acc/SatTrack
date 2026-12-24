@@ -111,7 +111,7 @@ def asked_for(df, s):
         keep &= (df["primary_satellite_system_name"].isin(s["system"]) if s["primary"]
                  else df["satellite_system_names"].map(lambda v: bool(set(v or []) & set(s["system"]))))
     if s.get("operator"):   # the operator group (D-061; the Fleets operator pages, D-120 as built)
-        keep &= df["operator_group_name"].isin(s["operator"])
+        keep &= df["current_operator_group_name"].isin(s["operator"])   # today's operator (schema 6)
     if s["stations"]:   # CelesTrak's space station list (flag_space_station)
         keep &= df["flag_space_station"] == 1
     return int(keep.sum())
@@ -166,7 +166,7 @@ def effects():
     vehicle = most_common("launch_vehicle_brand", active_payloads)
     constellation = most_common("satellite_constellation_name", active_payloads)
     system = hosted_system(active_payloads)
-    operator = most_common("operator_group_name", active_payloads)
+    operator = most_common("current_operator_group_name", active_payloads)
     return {
         "operator-filter-multi-dropdown": (_pick("operator-filter-multi-dropdown", operator),
                                            lambda s: {**s, "operator": [operator]}),

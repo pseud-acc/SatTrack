@@ -66,7 +66,8 @@ Operator pages, their satellite lists and the tracker's Operator filter now all 
 ### Changed
 - An operator's page lists the satellites it runs today, and "See these on the globe" shows exactly those. Where a
   satellite was launched by another operator, that name shows under today's, and the list's CSV has both.
-- The tracker's Operator filter picks satellites by today's operator.
+- The tracker's Operator filter picks satellites by today's operator, and "Colour by operator" on the globe colours
+  them the same way, so the colours and the filter agree.
 
 ## [2.27.0] - 2026-12-24
 

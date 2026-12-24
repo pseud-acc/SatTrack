@@ -153,7 +153,7 @@ to users or in the list download for now (owner: "Rank only, for now"). Nothing 
 reader of an older file finds the fields absent and must cope (no estimate).
 
 Schema 6 (D-120 as built, 24 Dec 2026; owner: "yes add today's operator") added `current_operator_group_name`, which
-the tracker's Operator filter and the Fleets operator pages read. Nothing else changed. A reader of a schema 5 file
+the tracker's Operator filter, the globe's "Colour by operator" and the Fleets operator pages read. Nothing else changed. A reader of a schema 5 file
 uses `operator_group_name` in its place (`app/core/state.py` `upgrade_pre_today_operator`, `static/viewer/worker.js`),
 as the app did before; to be removed 14 days after schema 6 data, as `upgrade_pre_d067` was.
 
