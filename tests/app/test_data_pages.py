@@ -49,7 +49,7 @@ PAGES = ["/data", "/data/dictionary/objects", "/data/api", "/data/cite"]
 
 
 def card(text, name):
-    found = re.search(rf'<article class="dt-card" id="data-card-{name}">.*?</article>', text, flags=re.S)
+    found = re.search(rf'<article class="dt-card[^"]*" id="data-card-{name}">.*?</article>', text, flags=re.S)
     return found.group(0) if found else None
 
 
@@ -61,7 +61,9 @@ def test_the_landing_has_an_equal_card_per_dataset_in_three_groups(client):
         for name in names:
             if name in present():
                 c = card(text, name)
-                assert c and f"{doc(name)['count']:,} rows" in c, name
+                count = (f'id="data-count-{name}">{doc(name)["count"]:,}<' if name in data_pages.CHOICES
+                         else f"{doc(name)['count']:,} rows")     # a catalogue choice has its count in its title
+                assert c and count in c, name
                 assert f'id="data-csv-{name}"' in c and f'href="/data/{name}"' in c, name
     assert card(text, "groupings") is None          # not in the sample: no card that leads nowhere
     assert card(text, "object_detail") is None      # part of the catalogue: every catalogue file holds the details
@@ -91,13 +93,47 @@ def test_every_data_page_has_the_four_sections_in_its_side_list(client):
     assert 'id="data-nav-ds-close_passes"' in nav   # the dataset open now, under Datasets
 
 
-def test_the_top_bar_data_menu_reaches_the_section(client):
+def test_the_top_bar_data_menu_is_datasets_dictionary_and_sources(client):
+    """Owner, 24 Dec: "limit to sources, dictionary and datasets - everything else can be options once clicked
+    through"."""
+    from app.layouts.layout_navbar import data_links
+    assert [(i["key"], i["title"], i["href"]) for i in data_links()] == [
+        ("data-datasets", "Datasets", "/data"), ("data-dictionary", "Data dictionary", "/data/dictionary"),
+        ("sources", "Sources", "/sources")]
     text = page(client, "/data")
-    for key, href in (("data-objects", "/data/objects"), ("data-satellite_lifecycle", "/data/satellite_lifecycle"),
-                      ("data-dictionary", "/data/dictionary"), ("data-api", "/data/api"), ("data-all", "/data")):
+    for key, href in (("data-datasets", "/data"), ("data-dictionary", "/data/dictionary"), ("sources", "/sources")):
         assert re.search(rf'id="nav-{key}"[^>]*href="{href}"|href="{href}"[^>]*id="nav-{key}"', text), key
-    menu = re.search(r'id="nav-data".*?</ul>|id="nav-data".*?</div>', text, flags=re.S)
-    assert menu and len(re.findall(r'id="nav-(?:data-|sources)', text)) <= 6     # a short preview menu (N4)
+    assert not re.search(r'id="nav-data-(?:objects|satellite_lifecycle|api|all)"', text)
+
+
+def test_the_two_catalogue_choices_sit_side_by_side_with_their_counts(client):
+    """Owner, 24 Dec: "not easy to see how to select the full catalogue". Objects in orbit now and Every object since
+    1957 are the first two cards, the count in each title, the full history saying how many came down (counted from
+    the file); and the switch above the table goes between them."""
+    text = page(client, "/data")
+    cards = re.findall(r'<article class="dt-card[^"]*" id="data-card-([a-z_]+)"', text)
+    assert cards[:2] == ["objects", "satellite_lifecycle"]
+    life = doc("satellite_lifecycle")
+    down = sum(1 for r in life["records"] if r["orbit_end_kind"] == "came_down_to_earth")
+    assert f'id="data-count-objects">{doc("objects")["count"]:,}<' in text
+    assert f'id="data-count-satellite_lifecycle">{life["count"]:,}<' in text
+    assert f"Including the {down:,} that came down to Earth." in card(text, "satellite_lifecycle")
+    for name, other in (("objects", "satellite_lifecycle"), ("satellite_lifecycle", "objects")):
+        switch = re.search(r'<nav class="dt-scope".*?</nav>', page(client, f"/data/{name}"), flags=re.S).group(0)
+        assert f'id="data-scope-{name}" href="/data/{name}" aria-current="page">' in switch
+        assert f'id="data-scope-{other}" href="/data/{other}">' in switch
+        assert switch.count("<a ") == 2
+    assert "dt-scope" not in page(client, "/data/close_passes")
+
+
+def test_a_catalogue_choice_not_held_says_so_instead_of_disappearing(client, monkeypatch):
+    real = data_pages.sources
+    monkeypatch.setattr(data_pages, "sources", lambda: {k: v for k, v in real().items() if k != "satellite_lifecycle"})
+    text = page(client, "/data")
+    off = card(text, "satellite_lifecycle")
+    assert off and "Not available right now" in off and "href" not in off      # drawn, with nothing that leads nowhere
+    switch = re.search(r'<nav class="dt-scope".*?</nav>', page(client, "/data/objects"), flags=re.S).group(0)
+    assert switch.count("<a ") == 1 and 'id="data-scope-satellite_lifecycle">Every object since 1957: not available right now' in switch
 
 
 def test_clicking_a_count_narrows_the_table_and_the_counts(client):

@@ -63,10 +63,10 @@ NAME = re.compile(r"^[a-z][a-z_0-9]*$")
 # The datasets, in the dictionary's order: (dataset, title, what it holds). Only the datasets the app has right now
 # get a card or a page, so nothing ever links to a missing page.
 CATALOGUE = (
-    ("objects", "Current catalogue",
+    ("objects", "Objects in orbit now",
      "Every object tracked today: what it is, who owns it, its orbit and latest elements, and its details: operator, "
      "maker, launch, mass and size."),
-    ("satellite_lifecycle", "Full history since 1957",
+    ("satellite_lifecycle", "Every object since 1957",
      "Everything catalogued since the first satellite, including the objects that came down: launch, orbit, owner and end."),
     ("close_passes", "Close passes",
      "Pairs of objects predicted to pass close to each other in the next 24 hours, with how close and how fast."),
@@ -414,6 +414,50 @@ def _fields_of(name):
     return len(_dictionary_by(name)), 0
 
 
+# The two catalogue choices (owner, 24 Dec 2026: "not easy to see how to select the full catalogue"): shown side by
+# side at the top of the landing page, and as a switch above the table on both pages. Both are always drawn: a dataset
+# the app does not hold right now says so instead of disappearing.
+CHOICES = ("objects", "satellite_lifecycle")
+CAME_DOWN = {}   # the full history's SHA-256 -> how many of its objects came down (one pass over the records, 0.8 s)
+
+
+def came_down(src):
+    """How many objects in the full history came down to Earth (its orbit_end_kind field), counted from the file."""
+    if src.sha not in CAME_DOWN:
+        CAME_DOWN.clear()
+        CAME_DOWN[src.sha] = sum(1 for r in src.records() if r.get("orbit_end_kind") == "came_down_to_earth")
+    return CAME_DOWN[src.sha]
+
+
+def choice_note(name, src):
+    """The line under a catalogue choice's title."""
+    if name == "satellite_lifecycle" and src is not None:
+        return f"Including the {n(came_down(src))} that came down to Earth."
+    return ""
+
+
+def unavailable_card(name):
+    return (f'<article class="dt-card dt-off" id="data-card-{name}"><h3 class="dt-ch">{icon(name)}<span>{esc(TITLES[name])}</span>'
+            '</h3><p class="dt-cd">' + esc(WHAT[name]) + '</p>'
+            f'<p class="dt-cm" id="data-off-{name}">Not available right now. It is back after the next data update.</p></article>')
+
+
+def scope_switch(current, srcs):
+    """"In orbit now" | "Every object since 1957": one segmented control of two links above the table (it changes
+    the dataset, so the filters start again)."""
+    items = []
+    for name, label in (("objects", "In orbit now"), ("satellite_lifecycle", "Every object since 1957")):
+        src = srcs.get(name)
+        count = f' <span class="dt-c">{n(src.head.get("count"))}</span>' if src is not None else ""
+        if name == current:
+            items.append(f'<a id="data-scope-{name}" href="{ROUTE}/{name}" aria-current="page">{esc(label)}{count}</a>')
+        elif src is not None:
+            items.append(f'<a id="data-scope-{name}" href="{ROUTE}/{name}">{esc(label)}{count}</a>')
+        else:
+            items.append(f'<span class="dt-scope-off" id="data-scope-{name}">{esc(label)}: not available right now</span>')
+    return f'<nav class="dt-scope" id="data-scope" aria-label="Which objects">{"".join(items)}</nav>'
+
+
 def _card(name, src, srcs):
     title = TITLES[name]
     count = src.head.get("count")
@@ -428,8 +472,17 @@ def _card(name, src, srcs):
             f'<li><a id="data-open-{k}" href="{esc(page)}">{esc(t)}</a><span class="dt-c">{n(c)}</span>'
             f'<a class="dt-csv" id="data-csv-{k}" href="{esc(csv)}" download aria-label="{esc(t)}: download CSV">CSV</a></li>'
             for k, t, c, page, csv in rows) + "</ul></div>")
-    return (f'<article class="dt-card" id="data-card-{name}"><h3 class="dt-ch">{icon(name)}<span>{esc(title)}</span></h3>'
-            f'<p class="dt-cd">{esc(WHAT[name])}</p><p class="dt-cm">{esc(meta)}</p>{slices}'
+    if name in CHOICES:   # the count in the title area, so the two choices compare at a glance
+        head = (f'<h3 class="dt-ch">{icon(name)}<span>{esc(title)}</span>'
+                f'<span class="dt-cnum" id="data-count-{name}">{n(count)}</span></h3>')
+        note = choice_note(name, src)
+        lede = f'<p class="dt-cd">{esc(WHAT[name])}{" " + esc(note) if note else ""}</p>'
+        meta = f"{fields + extra} fields"
+    else:
+        head = f'<h3 class="dt-ch">{icon(name)}<span>{esc(title)}</span></h3>'
+        lede = f'<p class="dt-cd">{esc(WHAT[name])}</p>'
+    return (f'<article class="dt-card" id="data-card-{name}">{head}'
+            f'{lede}<p class="dt-cm">{esc(meta)}</p>{slices}'
             f'<p class="dt-cf"><a class="dt-btn" id="data-csv-{name}" href="{ROUTE}/{name}/download.csv" download>Download CSV</a>'
             f'<a class="dt-go" id="data-open-{name}" href="{ROUTE}/{name}">See the dataset →</a></p></article>')
 
@@ -437,7 +490,8 @@ def _card(name, src, srcs):
 def landing(srcs, shell):
     groups = []
     for gi, (heading, names) in enumerate(GROUPS):
-        cards = [_card(name, srcs[name], srcs) for name in names if name in srcs]
+        cards = [_card(name, srcs[name], srcs) if name in srcs else unavailable_card(name)
+                 for name in names if name in srcs or name in CHOICES]
         if cards:
             groups.append(f'<section class="dt-group" aria-labelledby="data-g{gi}"><h2 class="dt-gh" id="data-g{gi}">'
                           f'{esc(heading)}</h2><div class="dt-cards">{"".join(cards)}</div></section>')
@@ -521,7 +575,7 @@ def get_panel(name, head, filters, total):
             f'{code_block("data", name, csv_url, json_url)}{caution}</aside>')
 
 
-def dataset_page(name, src, filters, shell):
+def dataset_page(name, src, filters, shell, srcs=None):
     head = src.head
     facets = FACETS.get(name, ())
     if name == "objects":
@@ -549,7 +603,7 @@ def dataset_page(name, src, filters, shell):
                f'<p class="dt-facts" id="data-facts">{n(every)} rows · {cat + det} fields · sources '
                f'{info("data-sources", credits_html(head), "Sources")}</p>'
                f'<div class="dt-ds{"" if facets else " dt-nofacets"}">'
-               f'<div class="dt-a-chosen">{chosen}</div>'
+               f'<div class="dt-a-chosen">{scope_switch(name, srcs or {name: src}) if name in CHOICES else ""}{chosen}</div>'
                + (f'<div class="dt-a-facets">{side}</div>' if facets else "")
                + f'<div class="dt-a-get">{get_panel(name, head, filters, total)}</div>'
                f'<div class="dt-a-table"><h2 class="fl-h2">Preview</h2><p class="x-cap">{esc(preview_note)}</p>'
@@ -958,7 +1012,7 @@ def register_data_pages(app):
             return html_response(missing_page(name, shell), status=404)
         filters = filters_from(request.args, FACETS.get(name, ()))
         key = ("dataset", name, tuple(sorted(filters.items())))
-        return page(key, srcs, lambda: dataset_page(name, src, filters, shell))
+        return page(key, srcs, lambda: dataset_page(name, src, filters, shell, srcs))
 
     @server.route(ROUTE + "/<name>/download.<ext>")
     def data_download(name, ext):

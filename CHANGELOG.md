@@ -77,10 +77,13 @@ A Data section, reached from the top bar's Data menu.
 - /data/api: a three-step quick start, the address of each copy (dated copies kept for good), curl and Python
   examples; no key needed. /data/cite: how to cite, and the publishers each citation credits.
 - Every Data page has a side list of the section's parts: Datasets, Dictionary, API, How to cite.
+- The two catalogues side by side at the top of /data, each with its count: Objects in orbit now and Every object
+  since 1957 (with how many came down to Earth); a switch above the table goes between them. A catalogue the site
+  doesn't hold right now says so rather than disappearing.
 
 ### Changed
-- The top bar's Data menu now lists Current catalogue, Full history since 1957, Data dictionary, API, Sources and
-  "All data →". The link to the external data definitions site is replaced by the Data dictionary.
+- The top bar's Data menu now lists Datasets, Data dictionary and Sources; the rest is a click away on the Data pages.
+  The link to the external data definitions site is replaced by the Data dictionary.
 
 ## [2.32.0] - 2026-12-24
 
