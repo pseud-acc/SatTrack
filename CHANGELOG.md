@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.26.0] - 2026-12-24
+## [2.27.0] - 2026-12-24
 
 A simpler top bar: five labels, one search, nothing hidden in drop-down menus.
 
@@ -75,6 +75,24 @@ A simpler top bar: five labels, one search, nothing hidden in drop-down menus.
 ### Removed
 - The Fleets, Events, Tools, Explore, Data and Site info menus and the phone menu button. Every page they listed is one
   click from a label or the footer, and every old address still works.
+
+## [2.26.0] - 2026-12-24
+
+A new public data file: "Full history", everything catalogued since 1957.
+
+### Added
+
+- `/data/satellite_lifecycle.json`: one record for every object in the satellite catalogue since Sputnik 1 in 1957,
+  about 72,000 of them, including the roughly 36,000 that have come down. Each record gives when the object was
+  launched, when it stopped working and transmitting, when and how its time in orbit ended (still in orbit, lost,
+  came down to Earth, or another end such as hitting the Moon), its owner at launch and its owner now, its mass, its
+  programme and its orbit. The data is GCAT's (J. McDowell, planet4589.org), CC BY 4.0, with constellation and system
+  names from CelesTrak. It is a download (1.8 MB compressed); the pages that use it come later.
+- The same Full history as a spreadsheet: `/data/satellite_lifecycle.csv.zip` (2.3 MB), a CSV with one row per object
+  and a second file that explains every column and where it comes from.
+- `/data/fleet_yearly.json`: a small summary for the coming fleet pages. For each constellation, satellite system and
+  operator, year by year since 1957: satellites launched, satellites that came down, and those in orbit and working at
+  the end of the year. Operators are counted both by who owns each satellite now and by who owned it at launch.
 
 ## [2.25.0] - 2026-12-24
 

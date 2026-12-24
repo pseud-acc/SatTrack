@@ -1,0 +1,633 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/satellite_lifecycle.schema.json",
+  "title": "SatTrack satellite_lifecycle dataset (Full history)",
+  "description": "Full history: everything catalogued since 1957. One record per object of GCAT's standard catalogue (the objects of the US SATCAT), in orbit or not, from the lifecycle mart fct__satellite_lifecycle: launch, end of operations and transmissions, descent, how its time in orbit ended, owner at launch and current owner, mass, programme and orbit category (docs/app-data-contract.md, decisions D-010 and D-086). Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema and checks the count against the mart before publishing. The app serves the file and never parses it (app/core/data_reload.py checks its envelope in a stream). Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Source: GCAT (J. McDowell, planet4589.org), CC BY 4.0; programme display names and satellite systems: CelesTrak (Dr T.S. Kelso).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "satellite_lifecycle"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records and the lifecycle mart's row count."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the lifecycle mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": "jcat",
+      "description": "The field that identifies a record (GCAT's JCAT; satcat_id is null for objects GCAT has not numbered)."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation and CelesTrak's credit for the constellation and system names."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field is carried, so there is no Space-Track caution."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jcat",
+        "satcat_id",
+        "cospar_id",
+        "gcat_name",
+        "sat_type",
+        "sat_type_class",
+        "gcat_launch_date",
+        "gcat_launch_date_start",
+        "gcat_launch_date_end",
+        "gcat_launch_date_precision",
+        "gcat_launch_date_month_band",
+        "first_separation_date",
+        "first_separation_date_precision",
+        "flag_still_operating",
+        "end_operation_date",
+        "end_operation_date_start",
+        "end_operation_date_end",
+        "end_operation_date_precision",
+        "end_operation_date_month_band",
+        "flag_still_transmitting",
+        "end_transmission_date",
+        "end_transmission_date_start",
+        "end_transmission_date_end",
+        "end_transmission_date_precision",
+        "end_transmission_date_month_band",
+        "operational_status",
+        "flag_gcat_in_orbit",
+        "descent_date",
+        "descent_date_start",
+        "descent_date_end",
+        "descent_date_precision",
+        "descent_date_month_band",
+        "orbit_end_kind",
+        "flag_earth_orbit",
+        "reentry_status_code",
+        "current_status",
+        "owner_code",
+        "operator_name",
+        "operator_group_name",
+        "owner_state_code",
+        "owner_state_name",
+        "flag_owner_state_is_org",
+        "current_owner_code",
+        "current_operator_group_name",
+        "current_owner_state_code",
+        "current_owner_state_name",
+        "flag_current_owner_state_is_org",
+        "mass_kg",
+        "flag_mass_estimated",
+        "satellite_program",
+        "purpose_group",
+        "satellite_program_family",
+        "satellite_program_display_name",
+        "satellite_program_display_name_source",
+        "mission_details_source",
+        "lifecycle_satellite_system_name",
+        "ownership_class_labels",
+        "orbit_regime",
+        "operational_orbit_class",
+        "gcat_updated_at"
+      ],
+      "properties": {
+        "jcat": {
+          "type": "string",
+          "pattern": "^S[0-9]+$",
+          "description": "GCAT's catalogue identifier (standard catalogue, prefix S), e.g. S25544; the key, and the first field of every record."
+        },
+        "satcat_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Space-Track catalogue (NORAD) number as GCAT gives it; null when GCAT has not numbered the object."
+        },
+        "cospar_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "International designator (GCAT Piece), e.g. 1998-067A."
+        },
+        "gcat_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's name for the object, e.g. Starlink 1465."
+        },
+        "sat_type": {
+          "type": "string",
+          "description": "GCAT's object type code as GCAT writes it (satcat Type), e.g. P for a payload, R2 for a second stage."
+        },
+        "sat_type_class": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "P",
+            "R",
+            "C",
+            "D",
+            null
+          ],
+          "description": "Broad type from the first letter of GCAT's type: P payload, R rocket stage, C component, D debris; null for GCAT's spurious entries (Z)."
+        },
+        "gcat_launch_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "GCAT launch date (satcat LDate), to the day; null for the few objects GCAT gives no launch date."
+        },
+        "gcat_launch_date_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Earliest day GCAT's launch date allows (vague-date rule)."
+        },
+        "gcat_launch_date_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Latest day GCAT's launch date allows (vague-date rule)."
+        },
+        "gcat_launch_date_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How much of the launch date GCAT knows, e.g. day, year?."
+        },
+        "gcat_launch_date_month_band": {
+          "type": "string",
+          "enum": [
+            "month_known",
+            "month_not_known",
+            "no_date"
+          ],
+          "description": "Whether a monthly count can place the launch in a month."
+        },
+        "first_separation_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "When the object first separated from its parent (GCAT currentcat SDate), to the second."
+        },
+        "first_separation_date_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How much of the separation date GCAT knows, e.g. minute, day?."
+        },
+        "flag_still_operating": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when GCAT believes the payload still operates (psatcat TOp '*'); null without a payload record."
+        },
+        "end_operation_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "End of operations (GCAT psatcat TOp), to the second; null while operating or without a payload record."
+        },
+        "end_operation_date_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "Earliest time GCAT's end-of-operations date allows."
+        },
+        "end_operation_date_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "Latest time GCAT's end-of-operations date allows."
+        },
+        "end_operation_date_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How much of the end-of-operations date GCAT knows; current while operating."
+        },
+        "end_operation_date_month_band": {
+          "type": "string",
+          "enum": [
+            "month_known",
+            "month_not_known",
+            "no_date"
+          ],
+          "description": "Whether a monthly count can place the end of operations in a month."
+        },
+        "flag_still_transmitting": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when GCAT believes the payload still transmits (psatcat TDate '*'); null without a payload record."
+        },
+        "end_transmission_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "End of transmissions (GCAT psatcat TDate), to the second."
+        },
+        "end_transmission_date_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "Earliest time GCAT's end-of-transmissions date allows."
+        },
+        "end_transmission_date_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "Latest time GCAT's end-of-transmissions date allows."
+        },
+        "end_transmission_date_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How much of the end-of-transmissions date GCAT knows; current while transmitting."
+        },
+        "end_transmission_date_month_band": {
+          "type": "string",
+          "enum": [
+            "month_known",
+            "month_not_known",
+            "no_date"
+          ],
+          "description": "Whether a monthly count can place the end of transmissions in a month."
+        },
+        "operational_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "Active",
+            "Inactive",
+            null
+          ],
+          "description": "Working or not, from GCAT only (D-086 as built, choice 7; not the tracker's rule for rocket bodies and debris)."
+        },
+        "flag_gcat_in_orbit": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when GCAT's descent date is blank (GCAT's 'still in orbit', which includes lost and deep-space objects)."
+        },
+        "descent_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "When the object re-entered or landed (GCAT currentcat DDate), to the second; null while in orbit."
+        },
+        "descent_date_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "Earliest time GCAT's descent date allows."
+        },
+        "descent_date_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "Latest time GCAT's descent date allows."
+        },
+        "descent_date_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How much of the descent date GCAT knows, e.g. day, minute?."
+        },
+        "descent_date_month_band": {
+          "type": "string",
+          "enum": [
+            "month_known",
+            "month_not_known",
+            "no_date"
+          ],
+          "description": "Whether a monthly count can place the descent in a month."
+        },
+        "orbit_end_kind": {
+          "type": "string",
+          "enum": [
+            "in_orbit",
+            "lost",
+            "came_down_to_earth",
+            "other_end"
+          ],
+          "description": "How the object's time in orbit ended, if it has (D-086 decision 11)."
+        },
+        "flag_earth_orbit": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when the object is in Earth orbit now by GCAT's status wording (D-086 decision 9)."
+        },
+        "reentry_status_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's status code for how it came down (e.g. R re-entered, L landed); null unless it came down to Earth."
+        },
+        "current_status": {
+          "type": "string",
+          "description": "GCAT's current status wording (currentcat ExpandedStatus), e.g. In Earth orbit, Impacted Luna."
+        },
+        "owner_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT org code of the owner at launch (satcat Owner), e.g. SPXS."
+        },
+        "operator_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's name for the operator at launch."
+        },
+        "operator_group_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Grouped operator name at launch (D-061), e.g. SpaceX."
+        },
+        "owner_state_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT org code of the owner's state at launch (satcat State), e.g. US, SU, I-ESA."
+        },
+        "owner_state_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Country or international organisation of the owner at launch, from GCAT's State (not Space-Track's country code)."
+        },
+        "flag_owner_state_is_org": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when owner_state_name is an international organisation, not a country."
+        },
+        "current_owner_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT org code of the current owner, or the owner when it came down (currentcat Owner)."
+        },
+        "current_operator_group_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Grouped name of the current owner (D-061's rule on currentcat Owner), e.g. SpaceX."
+        },
+        "current_owner_state_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT org code of the current owner's state (currentcat State)."
+        },
+        "current_owner_state_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Country or international organisation of the current owner, from GCAT's current State."
+        },
+        "flag_current_owner_state_is_org": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when current_owner_state_name is an international organisation, not a country."
+        },
+        "mass_kg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "GCAT mass at launch in kg (satcat Mass); GCAT's 0 means not known."
+        },
+        "flag_mass_estimated": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when GCAT marks the mass as an estimate (MassFlag '?')."
+        },
+        "satellite_program": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT programme (psatcat Program); a stage or debris takes its parent payload's."
+        },
+        "purpose_group": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The purpose group the payload counts under, from GCAT's mission category, e.g. Communications."
+        },
+        "satellite_program_family": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT programme family, a naming group, not an official constellation, e.g. Starlink, Flock."
+        },
+        "satellite_program_display_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The programme's display name: CelesTrak's constellation name by majority rule, else GCAT's family (D-086 decisions 1 and 10), e.g. PlanetScope."
+        },
+        "satellite_program_display_name_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "celestrak_program_majority",
+            "celestrak_family_majority",
+            "gcat_family",
+            null
+          ],
+          "description": "Where the display name came from."
+        },
+        "mission_details_source": {
+          "type": "string",
+          "enum": [
+            "own",
+            "inherited_parent",
+            "none"
+          ],
+          "description": "Whether programme and mission come from the object's own payload record or its parent payload's."
+        },
+        "lifecycle_satellite_system_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Satellite system (D-047) carried through the payload's GCAT programme family, e.g. GPS; payloads only."
+        },
+        "ownership_class_labels": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Ownership classes from GCAT psatcat Class, e.g. [\"Civil\"]; empty for non-payloads."
+        },
+        "orbit_regime": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT orbit category of the canonical orbit (OpOrbit before the /), e.g. LLEO, GEO."
+        },
+        "operational_orbit_class": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "LEO",
+            "MEO",
+            "GEO",
+            "GSO",
+            "VHEO",
+            null
+          ],
+          "description": "SatTrack's five orbit classes mapped from GCAT's OpOrbit; null outside Earth orbit."
+        },
+        "gcat_updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+          "description": "When GCAT last updated its catalogue files."
+        }
+      }
+    }
+  }
+}
