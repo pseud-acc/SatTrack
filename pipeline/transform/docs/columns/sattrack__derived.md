@@ -552,6 +552,12 @@ Source: SatTrack-derived: see `int__jsr__launch_events`, `fct__launch_event`. In
 Source: SatTrack-derived: see `int__celestrak__space_station`, `fct__satellite_master`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 11).
 {% enddocs %}
 
+{% docs col__flag_space_track_orbit %}
+1 when the object has a public orbit: it is in the Space-Track GP feed SatTrack loads (newest general perturbations element set per object, `DECAY_DATE` null, `EPOCH` within 10 days), linked to GCAT by `jcat`. E.g. 1 for the ISS (NORAD 25544); 0 for USA 37 (NORAD 19976), not in the feed.
+
+Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_master`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation (Batch 25).
+{% enddocs %}
+
 {% docs col__flag_standard_catalogue %}
 1 when the object is in GCAT's standard catalogue (JCAT prefix `S`, "stdcat (Standard catalog)"), whose numbers are "in one-to-one correspondence with the US SATCAT catalog numbers"; 0 for GCAT's other catalogues. E.g. 1 for Starlink 1465 (`S45731`); 0 for an auxiliary object such as `A00007`.
 
@@ -895,7 +901,7 @@ Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satelli
 {% enddocs %}
 
 {% docs col__lifecycle_satellite_system_name %}
-The satellite system a payload belongs to over its whole life: a system named by CelesTrak (or SatTrack's manual list) for today's members, carried to every payload of the same GCAT programme family (`Program`), retired or re-entered. E.g. "GPS" for Navstar 1 (NORAD 10684, launched 1978); "GLONASS" for Kosmos-1413 (NORAD 13603, 1982).
+The satellite system a payload belongs to over its whole life: a system named by CelesTrak (or SatTrack's manual list) for today's members, carried to every payload of the same GCAT programme family (`Program`), retired or re-entered, when GCAT's orbit category (`OpOrbit`) is an Earth orbit. E.g. "GPS" for Navstar 1 (NORAD 10684, launched 1978); "GLONASS" for Kosmos-1413 (NORAD 13603, 1982); none for the Galileo Jupiter probe (GCAT S20298, `OpOrbit` EEO, "Earth Escape"), though GCAT files it under the Galileo family.
 
 Source: SatTrack-derived: see `int__xsrc__satellite_program_family_system`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 24).
 {% enddocs %}
@@ -1177,15 +1183,15 @@ Source: SatTrack-derived: see `int__jsr__satellite_launch_cohort`, `fct__satelli
 {% enddocs %}
 
 {% docs col__owner_country %}
-The owning country or countries, resolved by SatTrack from Space-Track GP `COUNTRY_CODE` by exact name match to ISO country lists; unmatched owners stay organisations. E.g. "United States", "France / Germany".
+The owning country or countries, resolved by SatTrack from Space-Track GP `COUNTRY_CODE` by exact name match to ISO country lists; unmatched owners stay organisations. Space-Track's `CIS` (Commonwealth of Independent States) and `TBD` take the object's GCAT `State` instead. E.g. "United States", "France / Germany"; "USSR" or "Russian Federation" for `CIS`.
 
-Source: SatTrack-derived: see `int__xsrc__geo_owner_country`, `int__xsrc__geo_state_country`, `int__xsrc__geo_country_name_keys`, `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: Space-Track https://www.space-track.org/documentation; pycountry https://pypi.org/project/pycountry/ (Batch 8).
+Source: SatTrack-derived: see `int__xsrc__geo_owner_country`, `int__xsrc__geo_state_country`, `int__xsrc__geo_country_name_keys`, `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; pycountry https://pypi.org/project/pycountry/ (Batch 8).
 {% enddocs %}
 
 {% docs col__owner_country_code %}
-The owning country or countries, resolved by SatTrack from Space-Track GP `COUNTRY_CODE` by exact name match to ISO country lists; unmatched owners stay organisations. E.g. "United States", "France / Germany".
+The owning country or countries, resolved by SatTrack from Space-Track GP `COUNTRY_CODE` by exact name match to ISO country lists; unmatched owners stay organisations. Space-Track's `CIS` (Commonwealth of Independent States) and `TBD` take the object's GCAT `State` instead. E.g. "United States", "France / Germany"; "USSR" or "Russian Federation" for `CIS`.
 
-Source: SatTrack-derived: see `int__xsrc__geo_owner_country`, `int__xsrc__geo_state_country`, `int__xsrc__geo_country_name_keys`, `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: Space-Track https://www.space-track.org/documentation; pycountry https://pypi.org/project/pycountry/ (Batch 8).
+Source: SatTrack-derived: see `int__xsrc__geo_owner_country`, `int__xsrc__geo_state_country`, `int__xsrc__geo_country_name_keys`, `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; pycountry https://pypi.org/project/pycountry/ (Batch 8).
 {% enddocs %}
 
 {% docs col__owner_country_codes %}
@@ -1534,5 +1540,11 @@ Source: SatTrack-derived: see `int__spacetrack__satellite_catalogue`. Inputs: Sp
 How many of the GCAT programme's payloads (own GCAT payload record) are in the Space-Track GP feed now, the members whose CelesTrak constellation decides the programme's name. E.g. 80 for Iridium Next; 0 for Flock-3.
 
 Source: SatTrack-derived: see `int__xsrc__satellite_program_display_name`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 22).
+{% enddocs %}
+
+{% docs col__working_public_orbit_counts %}
+For a history_summary record's working payloads in Earth orbit now (GCAT psatcat `TOp` `*`), how many have a public orbit from Space-Track and how many do not: a list of `breakdown` (`all`, or `owner_state`: owner at launch, GCAT `State`), `group_name`, `flag_space_track_orbit` and `object_count`, zero counts left out; empty for other records. E.g. 17,099 working, 598 with no public orbit, 553 of them United States.
+
+Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation (Batch 25).
 {% enddocs %}
 

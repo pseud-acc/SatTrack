@@ -513,6 +513,10 @@ def test_the_source_bubbles_open_and_close(browser, base_url, width):
                 pg.mouse.move(2, 2)   # the pointer off the ⓘ, then back onto it
                 button.hover()
                 expect(pop).to_be_visible()
+                # ... and it stays open past the 150 ms close pause that leaving the ⓘ started (a stale close used to
+                # hide it, so the check above failed whenever it came late: CI, #241)
+                pg.wait_for_timeout(400)
+                expect(pop).to_be_visible()
                 pg.mouse.move(2, 2)
                 expect(pop).to_be_hidden()
                 button.click()

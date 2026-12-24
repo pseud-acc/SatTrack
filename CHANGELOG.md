@@ -69,6 +69,19 @@ Fleet pages keep their old addresses when a fleet is renamed.
   current name and when each name was first and last seen. Constellation groups: CelesTrak (Dr T.S. Kelso); operator
   groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0.
 
+## [2.26.1] - 2026-12-24
+
+Owner country credits now name both of their sources, and a fleet page's source bubble stays open when you
+hover back onto it.
+
+### Fixed
+- Explore's Countries page, the Satellite systems page, the fleet pages and the questions and answers said each
+  object's owner comes from GCAT. It comes from Space-Track (USSPACECOM), except where Space-Track lists Soviet and
+  Russian objects together (as CIS) or the owner as to be decided (TBD): for those the owner is GCAT's, which keeps
+  the USSR apart from Russia. The pages now say so.
+- On the fleet pages, moving the pointer off a source's ⓘ and straight back onto it opened its bubble and then
+  closed it a moment later. It now stays open.
+
 ## [2.26.0] - 2026-12-24
 
 A new public data file: "Full history", everything catalogued since 1957.
@@ -979,6 +992,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-24: CI: the pipeline checks now run `build_docs_registry.py --check`, so a hand edit to the generated column docs, or a yml column with no sourced definition, fails the pull request instead of slipping through (as in #216 and #241)
 
 - 2026-12-23: Roadmap brought up to date: status at 23 Dec 2026 (2.21.0 to 2.25.0 live, what is in progress, what is designed); D-086 shown as accepted; 7.3, 7.20 and 7.6 (screen and history) marked built; 7.13 and the fleet part of 7.16 covered by the Fleets section; 3.19 done and superseded by the minimalist redesign (new 3.22); 3.21 front page recorded; new 7.24 Data section (designed) and ideas 7.25 to 7.27 (fragmentation events, space news summary, ham radio pass helper) (#243)
 - 2026-12-23: Decision record D-120, the Fleets section (`/fleets`, a server-written page per constellation and system, GCAT's count everywhere, sources on every page), with the owner's answers from the fleet mock round as its decisions log (#239)

@@ -248,11 +248,12 @@ def topics(A):
 
     ownership = [
         q("Who owns the satellites in orbit?",
-          ["Each object's owner comes from GCAT. SatTrack shows the owning country, the operator, and whether the "
-           "owner is commercial, civil government, defence or academic."],
+          ["Each object's owning country comes from Space-Track (USSPACECOM), with GCAT filling in where "
+           "Space-Track lists Soviet and Russian objects together (as CIS) or the owner as to be decided (TBD). The "
+           "operator, and whether the owner is commercial, civil government, defence or academic, come from GCAT."],
           ("By country: " + "; ".join(f"{c['name']} ({n(c['t'])} objects)" for c in top_c) + "."
            + (" Working satellites by kind of owner: " + "; ".join(f"{c['name']} {n(c['w'])}" for c in classes) + "."
-              if classes else ""), "See the Countries view", "/explore/countries"), [GCAT]),
+              if classes else ""), "See the Countries view", "/explore/countries"), [SPACETRACK, GCAT]),
         q("Why does an object have more than one owner?",
           ["Some satellites are joint projects between countries or organisations, and the catalogue records every "
            "owner. International law expects this: where two or more states launch an object together, the "
@@ -263,9 +264,10 @@ def topics(A):
     if ussr:
         ownership.append(q(
             "Why does the USSR still own objects?",
-            ["The catalogue records the owner as it was when the object was launched, and SatTrack does not "
-             "reassign it. Objects launched by the Soviet Union stay listed under the USSR, separately from those "
-             "of the Russian Federation."],
+            ["Space-Track lists Soviet and Russian objects together, as CIS. For those, SatTrack takes the owner "
+             "from GCAT, which records it as it was when the object was launched, and does not reassign it. Objects "
+             "launched by the Soviet Union stay listed under the USSR, separately from those of the Russian "
+             "Federation."],
             (f"{n(ussr['t'])} objects are listed under the USSR"
              + (f", {n(ussr['w'])} of them working satellites." if ussr["w"] else "; none is a working satellite."),
              "Show them on the globe", html.unescape(flt(owner="USSR", status="All", types="all"))), [GCAT]))
