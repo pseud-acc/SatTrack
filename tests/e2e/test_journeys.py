@@ -84,7 +84,7 @@ def test_history_leads_to_each_view_and_back(page, base_url):
         page.locator("#nav-history").click()
         expect(page.locator(".x-lrow").first).to_be_visible(timeout=TIMEOUT)
         if key != "summary":
-            href = "/events/reentries" if key == "reentries" else f"/explore/{key}"
+            href = "/explore/reentries" if key == "reentries" else f"/explore/{key}"
             page.locator(f'.x-lrow[href="{href}"]').click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
         lit = "#nav-events" if key == "reentries" else "#nav-history"
@@ -591,7 +591,7 @@ def test_orbit_info_icon_is_a_short_explainer(page, base_url):
 
 # The Explore view pages (D-109)
 EXPLORE_PAGES = ["/explore/countries", "/explore/launches", "/explore/orbits", "/explore/missions", "/explore/constellations",
-                 "/explore/systems", "/explore/junk", "/events/reentries"]
+                 "/explore/systems", "/explore/junk", "/explore/reentries"]
 
 
 # The pages with an Over time tab so far (D-109, one page per PR; tests/e2e/test_explore_over_time.py)

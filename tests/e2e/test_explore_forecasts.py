@@ -27,7 +27,7 @@ def test_the_tabs_lead_to_each_part(page, base_url):
     expect(page.locator(".x-fx-tabs a[aria-current=page]")).to_have_text("Re-entered objects")
     page.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=60_000)
     page.locator("#fx-to-numbers").click()
-    expect(page).to_have_url(re.compile(r"/events/reentries$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     # leaving the globe page cancels what Cesium was still fetching (its worker chunks load lazily): the page fixture
     # skips those cancellations (conftest.watch_requests), anything else fails
@@ -35,10 +35,10 @@ def test_the_tabs_lead_to_each_part(page, base_url):
 
 
 def test_the_numbers_pages_links_open_both_events_pages(page, base_url):
-    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
+    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
     page.locator("#rx-go-soon").click()
     expect(page.locator("#fx-timeline")).to_be_visible(timeout=TIMEOUT)
-    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")
+    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
     page.locator("#rx-go-list").click()
     expect(page).to_have_url(re.compile(r"/events/reentries/history$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
@@ -56,7 +56,7 @@ def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_
     expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
     expect(page.locator("#nav-events.active")).to_have_count(1)
     page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
-    assert page.url == base_url + "/events/reentries"
+    assert page.url == base_url + "/explore/reentries"
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     assert page.errors == []
 

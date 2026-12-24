@@ -95,7 +95,7 @@ def test_every_control_on_the_page_works(page, orbit_url):
         id: e.id, href: e.getAttribute('href'), shown: e.offsetParent !== null}))""")
     assert controls and all(c["shown"] and c["href"] for c in controls), controls
     hrefs = {c["href"] for c in controls}
-    assert {"/", "/sources", "/events/reentries", "/events/reentries/soon", "/events/reentries/history",
+    assert {"/", "/sources", "/events/reentries/soon", "/events/reentries/history",
             "/events/close-passes", "/events/orbit-changes", "/events/orbit-history",
             "/events/launches", "/passes"} == hrefs, hrefs   # the Upcoming launches row (D-118); Passes (D-121)
     for href in sorted(hrefs):

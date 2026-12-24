@@ -91,7 +91,7 @@ def test_the_arrow_keys_move_the_year(page, base_url, rows):
 
 VIEWS = (("launches", "/explore/launches"), ("countries", "/explore/countries"),
          ("missions", "/explore/missions"), ("orbits", "/explore/orbits"), ("constellations", "/explore/constellations"),
-         ("systems", "/explore/systems"), ("junk", "/explore/junk"), ("reentries", "/events/reentries"))
+         ("systems", "/explore/systems"), ("junk", "/explore/junk"), ("reentries", "/explore/reentries"))
 
 
 def test_each_view_row_leads_to_its_page(page, base_url):
