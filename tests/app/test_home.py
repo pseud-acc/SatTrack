@@ -668,7 +668,7 @@ def test_close_passes_when_the_screens_window_is_over_or_has_none_left():
     end = AT - timedelta(hours=2)
     cp = {"threshold_km": 1.0, "window_end": end, "window_hours": 24.0, "passes": [(AT - timedelta(hours=5), 0.4), (AT - timedelta(hours=3), 0.8)]}
     f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]
-    assert (f["figure"], f["label"], f["short"], f["line"]) == ("2", f"close passes within 1 km, 24 h to {end.day} {end:%b}",
+    assert (f["figure"], f["label"], f["short"], f["line"]) == ("2", f"close passes within 1 km, 24\u00a0h to\u00a0{end.day}\u00a0{end:%b}",
                                                                 None, None)
     cp = {**cp, "window_end": AT + timedelta(hours=3)}
     f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]

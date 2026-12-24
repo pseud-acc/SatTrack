@@ -335,8 +335,8 @@ def figures_row(data, at):
         else:      # the window is over (stale data): its pairs and when it ended, never a bare 0
             ahead = cp.get("passes", [])
             hours = cp.get("window_hours")
-            to = f"{end.day} {end:%b}" if end is not None else None
-            label = f"{within}, {hours:g} h to {to}" if hours and to else within
+            to = f"{end.day}\u00a0{end:%b}" if end is not None else None   # the date never splits across lines
+            label = f"{within}, {hours:g}\u00a0h to\u00a0{to}" if hours and to else within
             short, line = None, None
         out.append({"key": "close", "tense": "Next", "figure": _n(len(ahead)), "label": label,
                     "short": short, "line": line, "href": "/events/close-passes", "sources": ["Space-Track"]})
