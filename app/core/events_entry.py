@@ -17,7 +17,8 @@ draws (the no-dead-controls rule).
 """
 from collections import Counter
 from datetime import timedelta
-from math import ceil
+
+NEXT_HOURS = 24   # the close passes counted: those in the next 24 hours, as on the home page (owner, 24 Dec 2026)
 
 from app.core.home_now import _dist, _km, _n, _when
 
@@ -76,16 +77,15 @@ def reentries_card(data, at):
 
 
 def close_passes_card(data, at):
-    """Close passes: the pairs still to come in SatTrack's latest screen and the closest of them, with the screen's
-    window and cut-off as the small figures. Drawn while the Close passes page is and its dataset is held."""
+    """Close passes: the pairs passing in the next 24 hours and the closest of them (owner, 24 Dec 2026: "in the next 24
+    hours", no "screen" in visitor text), with the window and cut-off as the small figures. Drawn while the Close
+    passes page is and its dataset is held."""
     cp = data.get("close_pass_summary")
     if "close-passes" not in data.get("explore_html", {}) or not cp:
         return None
-    ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
-    km, end, hours = cp.get("threshold_km"), cp.get("window_end"), cp.get("window_hours")
-    # what is left of the screened window, so "in the next N hours" holds for every pass counted
-    left = ceil((end - at).total_seconds() / 3600) if end is not None and end > at else None
-    span = f"in the next {left} {_plural(left, 'hour', 'hours')}" if left else "in SatTrack's latest screen"
+    ahead = [miss for t, miss in cp.get("passes", []) if at <= t < at + timedelta(hours=NEXT_HOURS)]
+    km, hours = cp.get("threshold_km"), cp.get("window_hours")
+    span = f"in the next {NEXT_HOURS} hours"
     misses = [m for m in ahead if m is not None]
     small = []
     if hours:
@@ -95,7 +95,7 @@ def close_passes_card(data, at):
         small.append({"icon": "target", "figure": _km(km), "words": "cut-off for a close pass",
                       "href": "/events/close-passes"})
     return {"key": "close", "tense": "Close passes", "art": "passes", "figure": _n(len(ahead)),
-            "label": f"{_plural(len(ahead), 'pair passes', 'pairs pass')} {f'within {_km(km)}' if km else 'close'} {span}",
+            "label": f"{_plural(len(ahead), 'pair passing', 'pairs passing')} {f'within {_km(km)}' if km else 'close'} {span}",
             "say": ["The closest still to come misses by ", (_dist(min(misses)), True), "."] if misses else None,
             "small": small, "go": "See close passes", "href": "/events/close-passes", "sources": ["Space-Track"]}
 

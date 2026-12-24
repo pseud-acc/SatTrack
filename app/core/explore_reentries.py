@@ -219,7 +219,8 @@ def render(R, topo, part="all"):
     return ('<div class="frame"><div class="page">'
             + explore_ui.page("reentries", R, "Re-entries in numbers", "Re-entries in numbers", finding,
                               "/events/reentries/history", now, sub=sub,
-                              section=("History", "/explore"))   # an aggregate: under History at /explore/reentries (D-122)
+                              section=("Explore", "/explore"))   # an aggregate: under History at /explore/reentries (D-123),
+                              # its crumbs as the other History views'
             + "</div></div>")
 
 

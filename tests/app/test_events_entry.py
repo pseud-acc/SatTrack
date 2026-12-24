@@ -126,6 +126,10 @@ def test_each_row_is_one_link_with_its_icon_name_line_and_figure(callbacks, orbi
     p = page(callbacks, "/events")
     assert cards(p) == ["events-card-launch", "events-card-reentries", "events-card-history",
                         "events-card-close", "events-card-orbit"]
+    # in three groups under their headings (owner, 24 Dec 2026), each row an H3 under its group's H2
+    groups = [n for n in walk(p) if (n.get("props", {}).get("className") or "") == "st-ev-group"]
+    assert [text(next(x for x in walk(g) if x.get("type") == "H2")) for g in groups] == [
+        "Coming up", "Coming down", "In orbit now"]
     # Coming down soon opens the dated list, not the numbers page (owner, 22 Dec 2026; D-115)
     for key, name, unit, href in (("reentries", "Coming down soon", "forecasts", "/events/reentries/soon"),
                                   ("close", "Close passes", "pairs", "/events/close-passes"),
@@ -133,7 +137,7 @@ def test_each_row_is_one_link_with_its_icon_name_line_and_figure(callbacks, orbi
         r = row(p, key)
         assert r["type"] == "Link" and r["props"]["href"] == href
         assert r["props"]["className"] == f"st-ev-row st-fp-tense-{key}"
-        assert text(next(n for n in walk(r) if n.get("type") == "H2")) == name
+        assert text(next(n for n in walk(r) if n.get("type") == "H3")) == name
         icon = next(n for n in walk(r) if (n.get("props", {}).get("className") or "").startswith("st-fp-tic "))
         assert icon["props"]["className"] == f"st-fp-tic st-fp-tic-{key}"
         assert figure(r)[1] == unit
@@ -169,12 +173,15 @@ def test_re_entries_reads_the_forecasts_and_gcats_history(callbacks, soon, histo
 def test_close_passes_reads_the_screen(callbacks, passes):
     at = forecast_time()
     r = row(page(callbacks, "/events"), "close")
-    n = len(passes["ahead"])
-    hours = math.ceil((passes["end"] - at).total_seconds() / 3600)
-    closest = passes["ahead"]["miss_km"].min()
-    dist = f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km"
+    day = passes["ahead"][passes["ahead"]["t"] < at + timedelta(hours=24)]   # the next 24 hours (owner, 24 Dec 2026)
+    n = len(day)
     assert figure(r) == (f"{n:,}", "pairs")
-    assert line(r) == f"Pairs pass within 1 km in the next {hours} hours. The closest still to come misses by {dist}."
+    if not n:   # the sample's passes may all fall later than 24 hours from its clock
+        assert line(r) == "Pairs passing within 1 km in the next 24 hours"
+        return
+    closest = day["miss_km"].min()
+    dist = f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km"
+    assert line(r) == f"Pairs passing within 1 km in the next 24 hours. The closest still to come misses by {dist}."
 
 
 def test_orbit_changes_reads_the_recent_manoeuvres_of_the_last_7_days(callbacks, orbit_on):
@@ -294,8 +301,7 @@ def test_close_passes_in_the_singular_with_a_cut_off_under_a_kilometre():
     data = {"explore_html": {"close-passes": "x"},
             "close_pass_summary": home_now.close_pass_summary(passes_doc([(-30, 0.1), (10, 0.42)], km=0.5))}
     c = events_entry.close_passes_card(data, AT)
-    # 18 hours of the 24-hour window are left
-    assert c["figure"] == "1" and c["label"] == "pair passes within 500 m in the next 18 hours"
+    assert c["figure"] == "1" and c["label"] == "pair passing within 500 m in the next 24 hours"
     assert c["say"] == ["The closest still to come misses by ", ("420 m", True), "."]
     assert [f["figure"] for f in c["small"]] == ["24 h", "500 m"]
 
@@ -304,7 +310,7 @@ def test_close_passes_with_none_ahead_and_the_window_over():
     data = {"explore_html": {"close-passes": "x"},
             "close_pass_summary": home_now.close_pass_summary(passes_doc([(-30, 0.1)], hours=1))}
     c = events_entry.close_passes_card(data, AT)
-    assert c["figure"] == "0" and c["label"] == "pairs pass within 1 km in SatTrack's latest screen" and c["say"] is None
+    assert c["figure"] == "0" and c["label"] == "pairs passing within 1 km in the next 24 hours" and c["say"] is None
 
 
 def test_orbit_changes_without_the_history_tab_has_one_tile():

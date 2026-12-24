@@ -23,7 +23,7 @@ OLD_MENU = ["/sat_visualisation", "/fleets", "/explore/constellations", "/explor
             "/events/reentries/soon", "/events/reentries/history", "/events/close-passes", "/events/launches", "/passes",
             "/explore",
             "/explore/countries", "/explore/missions", "/explore/orbits", "/explore/launches", "/explore/junk",
-            "/events/reentries", "/sources", "/about", "/faq", DOCS, CHANGELOG, ISSUES]
+            "/explore/reentries", "/sources", "/about", "/faq", DOCS, CHANGELOG, ISSUES]
 # the page each old Dash address shows (app/callbacks/callback_navbar.py page_for): never the home page
 PAGE = {"/sat_visualisation": "tracker", "/passes": "passes", "/events": "events", "/events/launches": "events",
         "/sources": "sources",

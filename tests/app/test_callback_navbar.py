@@ -11,7 +11,7 @@ import pytest
 @pytest.mark.parametrize("path, lit", [
     ("/", "home"), ("/sat_visualisation", "viz"), ("/no-such-page", "home"),
     ("/explore", "history"), ("/explore/constellations", "history"), ("/explore/", "history"),
-    ("/events", "events"), ("/events/reentries", "events"), ("/events/reentries/history", "events"),
+    ("/events", "events"), ("/explore/reentries", "history"), ("/events/reentries/history", "events"),
     ("/events/reentries/soon/", "events"), ("/sources", "data"), ("/faq", None), ("/about", None),
     ("/explorer", "home"), ("/passes", "tools"), ("/passes/", "tools"), ("/passes/x", "home")])
 def test_active_link(callbacks, path, lit):

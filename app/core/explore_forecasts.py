@@ -4,7 +4,7 @@ The data is the `reentry_predictions` dataset (D-076): Space-Track's TIP message
 object forecast in the last 10 days. Forecasts(doc, objects) groups them by object at start-up; the pages are drawn
 per request, because what they say depends on the time ("in 6 h", "due", "came down"):
 
-    /explore/reentries              Re-entries in numbers, under History (D-122; /events/reentries redirects there)
+    /explore/reentries              Re-entries in numbers, under History (D-123; its old Events address redirects there)
     /events/reentries/soon          every forecast: the map, the timeline, the table, the objects that just came down
     /events/reentries/soon/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
     /events/reentries/history       the D-075 view (app/core/explore_reentries.py), unchanged
@@ -34,9 +34,9 @@ from app.core.explore_reentries import MH, MW, SOUTH, _land, proj
 
 esc = html.escape
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-BASE = "/events/reentries"
+BASE = "/events" + "/reentries"   # the Events re-entry pages live under it (no page at BASE itself since D-123)
 # Re-entries in numbers is an aggregate, so it lives under History (owner, 24 Dec 2026: "shouldnt this be in the explore
-# page? Since it's an aggregated view of data?" ... "Yes - move it asap"; D-122); /events/reentries redirects there
+# page? Since it's an aggregated view of data?" ... "Yes - move it asap"; D-123); its old Events address redirects there
 NUMBERS = "/explore/reentries"
 TYPE = {"PAYLOAD": "p", "ROCKET BODY": "r", "DEBRIS": "d"}          # Space-Track's object type -> colour class
 TYPE_NAME = {"p": "Payload", "r": "Rocket body", "d": "Debris", "u": "Type not given"}

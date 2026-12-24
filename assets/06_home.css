@@ -329,38 +329,34 @@
 .st-ev-lasof { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); overflow-wrap: anywhere; }
 .st-ev-lasof-late { color: var(--st-warn); }
 
-/* Events pick B (minimalist redesign, D-121): the kinds of event in three groups, each under a heading with one divider
-   above it (owner, 24 Dec 2026: "feels v. listy ... grouped in someway to enable a horizontal divider"); in a group the
-   cards sit side by side and equal on wide screens, one column under 768 px. Each card is one link: icon, name, line,
-   then its figure (with its unit) and "See ... ->" along the foot, so figures and links line up across a row. */
-.st-ev-rows { margin-top: var(--st-5); }
-.st-ev-group { border-top: 1px solid var(--st-line); padding: var(--st-4) 0 var(--st-5); }
+/* Events pick B (minimalist redesign, D-121): one list of rows; each row is the link to its page. The rows sit in three
+   groups (owner, 24 Dec 2026: "the list format was fine, it just needed separators for the different groupings"): one
+   divider above each group, 32 px above it, the group's heading 12 px under it and 12 px over its first row; inside a
+   group the rows keep their separators. */
+.st-ev-rows { margin-top: var(--st-8); }
+.st-ev-group + .st-ev-group { margin-top: var(--st-8); }
+.st-ev-group { border-top: 1px solid var(--st-line); padding-top: var(--st-3); }
 .st-ev-gtitle { margin: 0 0 var(--st-3); color: var(--st-muted); font-size: var(--st-fs-sm); font-weight: 600; }
-.st-ev-gcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--st-4); }
-.st-ev-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: 1fr auto;
-  grid-template-areas: "ic text text" "ic fig see"; gap: var(--st-3) var(--st-4); align-items: start; min-width: 0;
-  padding: var(--st-4); border: 1px solid var(--st-line); border-radius: var(--st-r); background: var(--st-panel);
-  color: var(--st-fg); text-decoration: none; }
+.st-ev-gcards > .st-ev-row + .st-ev-row { border-top: 1px solid var(--st-line); }
+.st-ev-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 140px 150px;   /* the figures and "See" links line up row to row */ gap: var(--st-4); align-items: center;
+  min-height: 92px; padding: var(--st-4) var(--st-1); color: var(--st-fg); text-decoration: none; }
 .st-ev-row:hover, .st-ev-row:focus-visible { background: var(--st-hover); color: var(--st-fg); }
-.st-ev-ri { grid-area: ic; width: 40px; height: 40px; border-radius: var(--st-r); background: var(--st-raised, var(--st-panel));
-  display: flex; align-items: center; justify-content: center; }
+.st-ev-ri { width: 44px; height: 44px; border-radius: 10px; background: var(--st-panel); display: flex; align-items: center; justify-content: center; }
 .st-ev-ri .st-fp-tic { width: 18px; height: 18px; }   /* small line icons, as the home figures (18 px) */
-.st-ev-rtext { grid-area: text; min-width: 0; }
-.st-ev-rtitle { font-size: 17px; font-weight: 600; margin: 0 0 3px; line-height: 1.25; }
-.st-ev-rline { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.st-ev-rtitle { font-size: 18px; font-weight: 600; margin: 0 0 3px; line-height: 1.25; }
+.st-ev-rline { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: 1.4; }
 .st-ev-rline strong { color: var(--st-fp-t); font-weight: 600; }
-.st-ev-rfig { grid-area: fig; display: flex; align-items: baseline; gap: 6px; min-width: 0; align-self: end; }
-.st-ev-rfig b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-ev-rfig { display: flex; flex-direction: column; align-items: flex-end; text-align: right; min-width: 90px; }
+.st-ev-rfig b { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .st-ev-rfig small { color: var(--st-muted); font-size: var(--st-fs-xs); }
-/* "See ... ->": the card's destination, in words (owner, 24 Dec 2026) */
-.st-ev-rsee { grid-area: see; display: inline-flex; align-items: center; align-self: end; gap: var(--st-1); color: var(--st-accent-hi);
-  font-size: var(--st-fs-sm); font-weight: 600; white-space: nowrap; }
-@media (max-width: 767.98px) {
-  .st-ev-gcards { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: var(--st-3); }
-}
-@media (max-width: 399.98px) {
-  .st-ev-row { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "ic text" "ic fig" "ic see"; grid-template-rows: auto; }
-  .st-ev-rsee { justify-self: start; }
+/* "See ... ->": the row's destination, in words (owner, 24 Dec 2026) */
+.st-ev-rsee { display: inline-flex; align-items: center; justify-self: end; gap: var(--st-1); color: var(--st-accent-hi); font-size: var(--st-fs-sm);
+  font-weight: 600; white-space: nowrap; }
+@media (max-width: 599.98px) {
+  .st-ev-row { grid-template-columns: 40px minmax(0, 1fr); row-gap: 4px; min-height: 0; }
+  .st-ev-rfig { grid-column: 2; grid-row: 2; flex-direction: row; align-items: baseline; gap: 6px; text-align: left; min-width: 0; }
+  .st-ev-rfig b { font-size: 24px; }
+  .st-ev-rsee { grid-column: 2; grid-row: 3; justify-self: start; }
 }
 
 /* Home pick B (D-121): one row of four figures, each a link to its page */

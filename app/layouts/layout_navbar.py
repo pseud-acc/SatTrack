@@ -145,9 +145,10 @@ def _events_preview():
 
 def _history_preview():
     """Re-entries in numbers first (moved to History, owner 24 Dec 2026), then History's views in their own order,
-    leaving out the summary (the label's page) and the views of fleets (constellations and systems: under Fleets).
-    With PREVIEW_MAX the last view (Space junk) gives way; the History page lists them all."""
-    skip = {"summary", "constellations", "systems"}
+    leaving out the summary (the label's page), the views of fleets (constellations and systems: under Fleets) and
+    Countries, so Space junk fits in PREVIEW_MAX (owner, 24 Dec 2026: "would prefer that space junk takes the place of
+    countries - it's a key aspect of the app"). The History page lists them all."""
+    skip = {"summary", "constellations", "systems", "countries"}
     views = [(k, "Re-entries in numbers" if k == "reentries" else t, h) for k, t, h, _ in explore_links() if k not in skip]
     views.sort(key=lambda v: v[0] != "reentries")   # stable: the rest keep their order
     return [_item("nav-history", key, title, href) for key, title, href in views]

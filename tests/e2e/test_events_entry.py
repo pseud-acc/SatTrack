@@ -122,7 +122,7 @@ def test_the_events_label_leads_here_and_on_to_passes(page, base_url):
 def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, base_url):
     """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the Coming down soon row
     opens the dated list with Events lit. Re-entries in numbers is an aggregate, under History (owner, 24 Dec 2026; D-122):
-    its old address /events/reentries lands on /explore/reentries, "History / ...", History lit, and its link to the
+    its old address /events/reentries lands on /explore/reentries, "Explore / ...", History lit, and its link to the
     dated forecasts returns to Events."""
     events_lit = page.locator("#nav-events")
     explore_lit = page.locator("#nav-history")
@@ -140,7 +140,7 @@ def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, bas
     page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")   # the old address: a permanent redirect
     expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
     expect(page.locator(".x-ptitle").first).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
-    expect(page.locator(".x-crumbs").first).to_have_text("History / Re-entries in numbers")
+    expect(page.locator(".x-crumbs").first).to_have_text("Explore / Re-entries in numbers")
     expect(explore_lit).to_have_class(re.compile(r"\bactive\b"))
     expect(events_lit).not_to_have_class(re.compile(r"\bactive\b"))
     page.locator("#rx-go-soon").click()   # and links back to the dated forecasts, in Events

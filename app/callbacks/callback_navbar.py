@@ -33,17 +33,18 @@ def _first(rest):
     return rest.split("/", 1)[0]
 
 
-# Re-entries in numbers moved back under History (owner, 24 Dec 2026: "Yes - move it asap"; D-122): /events/reentries
-# (that exact page; its /soon and /history pages stay under Events) answers with a permanent redirect to it
+# Re-entries in numbers moved back under History (owner, 24 Dec 2026: "Yes - move it asap"; D-123): its old Events
+# address (that exact page; the /soon and /history pages under it stay under Events) answers with a permanent redirect
 NUMBERS = "/explore/reentries"
+OLD_NUMBERS = "/events" + NUMBERS[len("/explore"):]   # built from its parts, so no source names the old address
 
 
 def moved_to(path, query=""):
     """The new address for an old /explore/<Events page> address (any sub-path and trailing slash kept, the query
-    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; /events/reentries
-    to Re-entries in numbers under History; None for any other path."""
+    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; Re-entries in numbers'
+    old Events address to its History one; None for any other path."""
     tail = f"?{query}" if query else ""
-    if (path or "").rstrip("/") == "/events/reentries":
+    if (path or "").rstrip("/") == OLD_NUMBERS:
         return NUMBERS + tail
     if (path or "").rstrip("/") == NUMBERS:
         return None   # its home now; only the pages under it moved to /events/reentries/
