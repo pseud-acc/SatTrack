@@ -293,6 +293,12 @@ def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
     assert hrefs["fleet-stations"] == "/sat_visualisation?stations=1"
     text = client.get("/fleets").get_data(as_text=True)
     assert text.index('id="fleet-stations"') < text.index('role="tab"')   # above the tabs
+    # the History comparisons: two equal buttons above the table, not an "Also" line after the notes (owner, 24 Dec 2026)
+    assert p.by_id["fleet-more-constellations"] == "Compare all constellations →"
+    assert p.by_id["fleet-more-systems"] == "Compare all satellite systems →"
+    assert text.index('id="fleet-more-systems"') < text.index('role="tab"') and "Also:" not in p.visible
+    # the credits behind a ⓘ, the caution visible (UX rule D1)
+    assert 'id="fleet-src-info"' in text and text.index('id="fleet-src-pop"') < text.index('id="fleet-src-all"')
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "fleet_stations", {"working": 3, "inactive": 0, "href": "/sat_visualisation?stations=1"})
     assert "3 working" in Page(data["fleet_pages"].render_index()).by_id["fleet-stations"]
@@ -388,7 +394,7 @@ def test_names_from_the_data_are_escaped(app_module):
     p = Page(texts[0])
     assert p.h1 == HOSTILE and p.title.startswith(HOSTILE)
     assert {b["id"] for b in p.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {"fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
-                                                            "fleet-cite-info", "fleet-what-src-info"}
+                                                            "fleet-cite-info", "fleet-what-src-info", "fleet-src-info"}
 
 
 # ---- operators (owner, 23 Dec 2026: rows that open a page with Now and Over time; "Current operator - but leave a note

@@ -52,7 +52,7 @@ CONTROLS = {
     r"fleet-csv": "test_download_csv_saves_the_yearly_series",
     r"fleet-cite-working|fleet-copy-cite|fleet-copy-link": "test_the_copy_buttons_copy_the_figure_citation_and_link",
     r"fleet-crumb-.+": "test_the_tabs_show_one_pane_and_follow_the_address",
-    r"fleet-src-all": "test_the_tabs_show_one_pane_and_follow_the_address",
+    r"fleet-src-all|fleet-src-info": "test_the_tabs_show_one_pane_and_follow_the_address",   # credits behind ⓘ (D1)
     r"fleet-what(-(constellation|system|operator))?-src": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
     r"fleet-op-fleet-.+": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
     r"fleet-what(-(constellation|system|operator))?-src-info|fleet-src-definition-info": "test_the_source_bubbles_open_and_close",
@@ -129,6 +129,11 @@ def test_the_tabs_show_one_pane_and_follow_the_address(page, base_url):
     page.locator("#fleet-crumb-index").click()
     page.wait_for_url("**/fleets")
     expect(page.locator("h1")).to_have_text("Fleets")
+    # the credits sit behind a ⓘ (owner, 24 Dec 2026: "visible citation blocks are clunky"): only the caution shows
+    expect(page.locator("#fleet-src-pop")).to_be_hidden()
+    expect(page.locator("#fleet-sources")).to_contain_text("must not be used for conjunction")
+    page.locator("#fleet-src-info").click()
+    expect(page.locator("#fleet-src-pop")).to_contain_text("GCAT")
     page.locator("#fleet-src-all").click()
     page.wait_for_url("**/sources")
     expect(page.locator("#page-sources")).to_be_visible(timeout=TIMEOUT)

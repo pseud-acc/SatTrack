@@ -79,6 +79,10 @@ def test_each_row_opens_its_section(page, orbit_url):
         expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
         expect(page.locator("#events-title")).to_have_count(0, timeout=TIMEOUT)   # the router swapped the page in
         page.wait_for_load_state("networkidle")   # and the section's, before the next goto leaves it
+        # networkidle has already been reached by a router page change, so wait for each data file the section asked
+        # for to have finished (Close passes reads close_passes.json and the history index)
+        page.wait_for_function("""() => performance.getEntriesByType('resource')
+            .filter(e => e.name.includes('/data/')).every(e => e.responseEnd > 0)""", timeout=TIMEOUT)
     # Every failure counts here. The page fixture skips a request cut short by a page change (conftest.watch_requests),
     # but on a slow runner Chromium can report the cancelled data request (close_passes.json) a moment before the page
     # change registers (CI, 23 Dec 2026), so the test lets each page's data finish before leaving it.

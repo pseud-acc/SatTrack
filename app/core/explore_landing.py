@@ -388,11 +388,11 @@ def _stage_counts(hist, T, drawn):
     if hist and hist.get("came_down") is not None:
         items.append(("reentries", "down", hist["came_down"], "came back down",
                       VIEW_HREF["reentries"] if "reentries" in drawn else None, "down"))
-    note = no_orbit_note(hist["no_public_orbit"]) if from_history and hist.get("no_public_orbit") else None
+    # no line under any figure, so the four sit level (owner, 24 Dec 2026: "remove the text below working now as it
+    # means the numbers arent aligned"); the no-public-orbit note is in "How this is counted"
     out = []
     for ic, cls, v, lab, href, key in items:
-        extra = f'<small class="lnote" id="explore-working-note">{esc(note)}</small>' if key == "working" and note else ""
-        inner = f'{icon(ic, cls)}<b>{n(v)}</b><span>{esc(lab)}{extra}</span>'
+        inner = f'{icon(ic, cls)}<b>{n(v)}</b><span>{esc(lab)}</span>'
         out.append(f'<a class="lstage {cls}" id="explore-stage-{key}" href="{href}">{inner}</a>' if href
                    else f'<div class="lstage {cls}" id="explore-stage-{key}">{inner}</div>')
     return '<div class="lstages">' + "".join(out) + "</div>"
@@ -486,9 +486,12 @@ def render(A, hist):
                    "(J. McDowell, planet4589.org), CC BY 4.0")
     if h.get("rows") and h.get("no_public_orbit") and "Public orbits: USSPACECOM via Space-Track.org" not in credits:
         credits.insert(0, "Public orbits: USSPACECOM via Space-Track.org")
-    # with the no-public-orbit note shown beside the working count, the fold needs no second figure (owner, 22 Dec 2026)
+    # the no-public-orbit note (owner, 22 Dec 2026; no longer under the figure since 24 Dec), else both working counts
     tracked_note = ""
-    if h.get("rows") and not h.get("no_public_orbit"):
+    if h.get("rows") and h.get("no_public_orbit"):
+        note = no_orbit_note(h["no_public_orbit"])
+        tracked_note = f" The working count {note.replace('including', 'includes', 1)}."
+    elif h.get("rows"):
         tracked_note = (f" GCAT counts {n(h['working'])} satellites as working now; the tracker, which shows only "
                         f"objects with a public orbit from Space-Track, has {n(T['w'])}.")
     how = ("<details class=\"lhow\"><summary>How this is counted</summary><p>The history counts every object in GCAT's "

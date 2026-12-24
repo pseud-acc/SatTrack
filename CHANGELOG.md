@@ -82,6 +82,11 @@ tracker whose globe fills the screen.
   launches), Coming down (Coming down soon, Re-entered objects since 1957) and In orbit now (Close passes, Orbit
   changes). Each row has its figure and a "See …" link. Upcoming launches is always there; when the schedule can't be
   shown it says so. Close passes counts the pairs passing within 1 km in the next 24 hours.
+- Fleets: "Compare all constellations" and "Compare all satellite systems" are two buttons above the table, instead
+  of a line of links under it. The sources sit behind a small ⓘ on every Fleets page; the caution about public orbits
+  stays visible, and the note under the table is one short line.
+- History: the four figures line up; the note on working satellites with no public orbit moves into "How this is
+  counted".
 - Re-entries in numbers moves to History, at `/explore/reentries`; its old address `/events/reentries` takes you there.
   The re-entry pages under Events still link to it.
 - The tracker: the globe fills the screen. Filter, Colour and Find stay at the top left, the colour key under
