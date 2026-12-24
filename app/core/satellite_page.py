@@ -16,20 +16,17 @@ object selected (D-024's hash) and the card links to the page.
 - Also here: /sitemap.xml (the site's pages and every object's page) and /robots.txt (which names the sitemap).
 """
 import html
-import json
 import re
-import zlib
-from array import array
-from bisect import bisect_right
 
 from flask import Response, request
 
+from app.core.data_select import BLOCK as DATA_BLOCK, RecordStore
 from app.core.page_shell import SITE, Shell, html_response  # noqa: F401  (Shell: re-exported for callers of this module)
 from app.core.state import get_app_data
 
 TRACKER = "/sat_visualisation"
 ROUTE = "/satellite/"
-BLOCK = 32                                # objects per compressed block
+BLOCK = DATA_BLOCK                        # objects per compressed block (the shared record store's)
 SATCAT = re.compile(r"[1-9][0-9]{0,8}")   # the same rule as the share link's hash (selection.js parseHash)
 
 # The fields the page reads, written out (docs/app-data-contract.md names them all)
@@ -184,47 +181,39 @@ def citation(rec, det, generated_at):
 # ---- the records -------------------------------------------------------------------------------------------------
 
 class PageStore:
-    """The page's fields for every object, compressed in blocks; one block is read per page."""
+    """The page's fields for every object. The records themselves are the open data's own store (D-124:
+    data_select.RecordStore, every field, compressed in blocks; one block is read per page), shared with
+    /data/v1/objects/<id>.json so the app holds them once; this adds only the group counts."""
 
     def __init__(self, objects_doc, detail_records):
-        details = {r["satcat_id"]: r for r in (detail_records or [])}
-        records = sorted(objects_doc["records"], key=lambda r: r["satcat_id"])
-        self.has_details = bool(details)
+        self.records = RecordStore(objects_doc, detail_records)
+        self.has_details = bool(detail_records)
         self.generated_at = objects_doc.get("generated_at")
         self.attribution = list(objects_doc.get("attribution") or [])
         self.caution = objects_doc.get("caution") or ""
-        self.ids = array("I", (r["satcat_id"] for r in records))
+        self.ids = self.records.ids
         self.groups = {}   # (field, name) -> [objects, of which Active]: "One of 6,617 Starlink (6,601 active)"
-        self.firsts, self.blocks = [], []
-        for start in range(0, len(records), BLOCK):
-            rows = []
-            for r in records[start:start + BLOCK]:
-                for field in GROUP_FIELDS:
-                    if r.get(field):
-                        count = self.groups.setdefault((field, r[field]), [0, 0])
-                        count[0] += 1
-                        count[1] += r.get("operational_status") == "Active"
-                det = details.get(r["satcat_id"])
-                # values only, in the order of the field lists: the names are not repeated 33,000 times
-                rows.append([[r.get(k) for k in OBJECT_FIELDS], [det.get(k) for k in DETAIL_FIELDS] if det else None])
-            self.firsts.append(records[start]["satcat_id"])
-            self.blocks.append(zlib.compress(json.dumps(rows, separators=(",", ":")).encode("utf-8"), 6))
+        for r in objects_doc["records"]:
+            for field in GROUP_FIELDS:
+                if r.get(field):
+                    count = self.groups.setdefault((field, r[field]), [0, 0])
+                    count[0] += 1
+                    count[1] += r.get("operational_status") == "Active"
 
     def __len__(self):
         return len(self.ids)
 
     def size(self):
-        return sum(len(b) for b in self.blocks)
+        return self.records.size()
 
     def get(self, satcat_id):
         """(objects fields, object_detail fields or None) for one object, or None when it isn't tracked."""
-        i = bisect_right(self.firsts, satcat_id) - 1
-        if i < 0:
+        pair = self.records.get(satcat_id)
+        if pair is None:
             return None
-        for rec, det in json.loads(zlib.decompress(self.blocks[i])):
-            if rec[0] == satcat_id:   # OBJECT_FIELDS[0] is satcat_id
-                return dict(zip(OBJECT_FIELDS, rec)), dict(zip(DETAIL_FIELDS, det)) if det else None
-        return None
+        rec, det = pair
+        return ({k: rec.get(k) for k in OBJECT_FIELDS},
+                {k: det.get(k) for k in DETAIL_FIELDS} if det else None)
 
 
 # ---- drawing -----------------------------------------------------------------------------------------------------
@@ -458,7 +447,9 @@ def sitemap_xml(store, site_paths, more_paths=()):
             + "".join(f"<url><loc>{html.escape(u)}</loc></url>\n" for u in urls) + "</urlset>\n")
 
 
-ROBOTS = f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n"
+# Crawlers are kept off the years of dated data copies (D-122 section 9); the latest files and indexes stay open
+ROBOTS = ("User-agent: *\nAllow: /\nDisallow: /data/v1/*/runs/\nDisallow: /data/v1/*/daily/\n"
+          f"Disallow: /data/v1/*/monthly/\nSitemap: {SITE}/sitemap.xml\n")
 
 
 def register_satellite_routes(app):

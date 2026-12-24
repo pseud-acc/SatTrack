@@ -55,6 +55,23 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.33.0] - 2026-12-24
+
+### Added
+- An open data API with no key: every dataset's latest file at `/data/v1/<dataset>/latest.json`, and dated copies that
+  never change and are kept for good, so a citation points at exactly the data used: each run's copy
+  (`/data/v1/<dataset>/runs/<YYYY-MM-DDTHHMMZ>.json`), the first run of each day
+  (`/data/v1/<dataset>/daily/<YYYY-MM-DD>.json`) and the first day of each month (`/data/v1/<dataset>/monthly/<YYYY-MM>.json`).
+  `/data/v1/index.json` lists the datasets, `/data/v1/<dataset>/index.json` the last 31 days' copies and
+  `/data/v1/<dataset>/index/<YYYY-MM>.json` each older month's, with sizes and SHA-256 checksums; each dataset's field
+  definitions are at `/data/v1/<dataset>/schema/<n>.json`. The site's own `/data/<dataset>.json` addresses are unchanged.
+- Downloads as addresses, by what you want. One satellite: `/data/v1/objects/<catalogue number>.json` (its catalogue
+  and detail records, whole) or `.csv` (its catalogue row), also from any dated copy
+  (`/data/v1/objects/<catalogue number>/daily/<YYYY-MM-DD>.json`, `/runs/...`, `/monthly/...`). A fleet or operator:
+  `/data/v1/fleets/<name>/satellites.csv` or `.json`. Any other group: filters on the catalogue's address, named as the
+  file's own columns, e.g. `/data/v1/objects/latest.csv?satellite_constellation_name=Starlink&operational_status=Active`;
+  a name twice means either, an empty value means no value, and a filter that can't work answers with a plain message.
+
 ## [2.32.0] - 2026-12-24
 
 A simpler SatTrack: a top bar with five labels and a Tools menu, one search, a lighter home page and Events page, and a

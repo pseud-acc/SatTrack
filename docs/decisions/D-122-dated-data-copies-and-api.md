@@ -369,6 +369,23 @@ Choices the build made within the decision, for review in its PR:
   published before the build still passes the app's checks.
 - `recent_manoeuvres` is copied when the orbit-history step made it that run (it is published under `app/history/`).
 
+## As built (app routes, 24 Dec 2026)
+- `app/core/data_api.py`. `latest` is the same response as `/data/<name>.json` (same bytes, ETag, encodings).
+  `recent_manoeuvres` is served under `/data/v1` only while its pages are on (`SATTRACK_ORBIT_CHANGES`), so the API
+  never offers what the site hides.
+- Every run address answers for good (amendment above). A copy older than the index's 31 days is found through its
+  month file: read only when asked for, at the version the index names, checked against its SHA-256, and kept for
+  the next request (4 months per worker). `/data/v1/{dataset}/index/{YYYY-MM}.json` lists an older month. A "before
+  v1" copy has no run address (404 there; served at `daily/` and `monthly/`). `monthly/{YYYY-MM}` is the month's
+  earliest day copy, "before v1" included.
+- Each dated read asks S3 for the index's ETag (`If-Match`) with `ChecksumMode=ENABLED` and compares the stored
+  SHA-256 before the first byte. A local data folder (`SATTRACK_APP_DATA_DIR/copies/v1/...`) is hashed whole first.
+- The download cap is a per-worker semaphore (`SATTRACK_API_DOWNLOADS`, default 3), held while a body is sent and
+  freed when it ends or closes. Index and schema documents are never capped. `Access-Control-Allow-Origin: *` on every
+  `/data/v1` answer.
+- `/data/v1/{dataset}/schema/{n}.json` serves the current contract only. Older schema numbers answer 404 until their
+  contracts are kept (none has changed since v1).
+
 ## Revisit when
 - Heroku shows more than 500 GB a month of bandwidth (a quarter of the 2 TB soft limit), the download cap returns 503
   on more than 1 % of `/data/v1` requests, or page response times rise during downloads: move dated copies (then

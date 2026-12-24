@@ -148,6 +148,10 @@ register_all_callbacks(app)
 # Browser data files (docs/app-data-contract.md): GET /data/<dataset>.json, pre-compressed, with an ETag
 from app.core.data_files import register_data_routes  # noqa: E402
 register_data_routes(server)
+from app.core.data_api import register_api_routes  # noqa: E402
+register_api_routes(server)   # D-122: the open JSON API under /data/v1 (latest, dated copies, indexes)
+from app.core.data_select import register_select_routes  # noqa: E402
+register_select_routes(server)   # D-124: one satellite, named groups and filtered groups, as URLs
 from app.core.orbit_history import register_history_routes  # noqa: E402
 register_history_routes(server)   # 404 unless SATTRACK_ORBIT_CHANGES=1 (D-106)
 from app.core.close_pass_history import register_close_pass_history_routes  # noqa: E402
