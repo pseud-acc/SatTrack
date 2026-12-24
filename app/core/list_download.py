@@ -46,15 +46,15 @@ POSITION_YEARS = (1957, 2100)                 # a list position time outside the
 # operator_group_name and span_m: object_detail carries the same values (D-061), and the file gives each once, in
 # object_detail's place, as before objects had them (schema 4, D-073; schema 5, D-084); and but
 # estimated_standard_magnitude, used only to rank passes and not shown to users for now (owner, 7 Dec 2026: "Rank
-# only, for now", D-084). current_operator_group_name (today's operator, schema 6) is objects' own. On an older
+# only, for now", D-084). current_operator_group_name (today's operator) is in both files too: given once, in
+# object_detail's place, with the objects record's value (object_detail files before it lack the field). On an older
 # objects file the newer fields' cells are empty.
 NOT_DOWNLOADED = ("estimated_standard_magnitude",)
 OBJECT_FIELDS = (
     "satcat_id", "object_id", "object_name", "object_type", "epoch", "mean_motion", "eccentricity", "inclination",
     "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar", "mean_motion_dot", "mean_motion_ddot",
     "rev_at_epoch", "element_set_no", "ephemeris_type", "classification_type", "orbital_period",
-    "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "current_operator_group_name", "launch_year",
-    "mission_category_labels",
+    "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country", "launch_year", "mission_category_labels",
     "ownership_class_labels", "launch_vehicle_brand", "site_location_country", "satellite_constellation_name",
     "primary_satellite_system_name", "satellite_system_names", "flag_space_station",
     "length_m", "diameter_m", "shape",
@@ -65,7 +65,7 @@ DETAIL_FIELDS = (
     "flag_still_transmitting", "end_operation_date", "end_operation_date_precision", "end_transmission_date",
     "end_transmission_date_precision", "end_of_life_code", "flag_orbit_conflict", "owner_country_codes",
     "owner_country_source", "owner_org_codes", "owner_org_names", "operator_name", "operator_group_name",
-    "manufacturer_org_codes", "manufacturer_org_names", "launch_agency_org_codes", "launch_agency_org_names",
+    "current_operator_group_name", "manufacturer_org_codes", "manufacturer_org_names", "launch_agency_org_codes", "launch_agency_org_names",
     "launch_datetime", "launch_datetime_precision", "launch_details_source", "flag_catalog_match_uncertain",
     "site_code", "site_name", "site_latitude", "site_longitude", "launch_vehicle_type", "launch_vehicle_family",
     "flight_id", "satellite_program", "satellite_program_family", "constellation_plane", "mission_details_source",
@@ -73,6 +73,7 @@ DETAIL_FIELDS = (
     "gcat_updated_at",
 )
 COLUMNS = OBJECT_FIELDS + DETAIL_FIELDS
+FROM_OBJECTS = {"current_operator_group_name"}   # in object_detail's place, from the objects record (see above)
 
 LIST_SEPARATOR = "; "
 NEWLINE = "\r\n"            # RFC 4180
@@ -196,7 +197,8 @@ def build_table(objects_doc: dict, detail_records: list | None, elements_downloa
     for start in range(0, len(records), BUILD_ROWS):
         some, some_details = records[start:start + BUILD_ROWS], detail_rows[start:start + BUILD_ROWS]
         columns = ([_column([rec.get(f) for rec in some]) for f in OBJECT_FIELDS]
-                   + [_column([det.get(f) for det in some_details]) for f in DETAIL_FIELDS])
+                   + [_column([rec.get(f) for rec in some] if f in FROM_OBJECTS else [det.get(f) for det in some_details])
+                      for f in DETAIL_FIELDS])
         rows = [(",".join(cells) + NEWLINE).encode("utf-8") for cells in zip(*columns)]
         blocks += [zlib.compress(b"".join(rows[i:i + BLOCK_ROWS]), 6) for i in range(0, len(rows), BLOCK_ROWS)]
     return {

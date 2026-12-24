@@ -20,3 +20,5 @@
   .x-frame .x-sat-dl dt { font-size: var(--st-fs-sm); margin-top: 10px; }
   .x-frame .x-sat-dl dt:first-child { margin-top: 0; }
 }
+/* a note on its own line under the value: "Launched by ..." under today's operator */
+.x-frame .x-sat-below { display: block; overflow-wrap: anywhere; }

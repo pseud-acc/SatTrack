@@ -693,6 +693,22 @@ def test_objects_carry_todays_operator_beside_the_one_at_launch(run_export):
     assert keys.index("current_operator_group_name") == keys.index("operator_group_name") + 1   # the contract's order
 
 
+def test_object_detail_carries_todays_operator_beside_the_one_at_launch(run_export):
+    """The details card shows today's operator (owner, 24 Dec 2026), from the same mart column as objects; an additive
+    field, so object_detail keeps schema 2; null when GCAT gives no owner today."""
+    files = run_export([master_row(1317, operator_group_name="INTELSAT", current_operator_group_name="Intelsat SA (US)"),
+                        master_row(25544, current_operator_group_name=None)],
+                       [gp_row(1317), gp_row(25544)])
+    data = read_dataset(files, "object_detail")
+    assert data["schema"] == 2
+    got = {r["satcat_id"]: (r["operator_group_name"], r["current_operator_group_name"]) for r in data["records"]}
+    assert got == {1317: ("INTELSAT", "Intelsat SA (US)"), 25544: ("NASA", None)}
+    objects = {r["satcat_id"]: r["current_operator_group_name"] for r in read_dataset(files)["records"]}
+    assert objects == {k: v[1] for k, v in got.items()}   # the same value in both files
+    keys = list(data["records"][0])
+    assert keys.index("current_operator_group_name") == keys.index("operator_group_name") + 1   # the contract's order
+
+
 def test_objects_carry_gcat_size_and_estimated_brightness(run_export):
     """D-084 (schema 5): GCAT's Length, Diameter, Span and Shape and the standard magnitude estimated from them, as
     the satellite mart has them; null for an object GCAT gives no size (the estimate is null, never guessed) and for an
@@ -827,7 +843,7 @@ def test_object_detail_record_uses_warehouse_names(run_export):
         "end_transmission_date_precision": "current", "end_of_life_code": None, "flag_orbit_conflict": 0,
         "owner_country_codes": ["US", "RU"], "owner_country_source": "iso_exact",
         "owner_org_codes": ["NASA", "RKA"], "owner_org_names": ["NASA", "Roskosmos"], "operator_name": "NASA",
-        "operator_group_name": "NASA",
+        "operator_group_name": "NASA", "current_operator_group_name": "NASA",
         "manufacturer_org_codes": ["KHRU"], "manufacturer_org_names": ["Khrunichev"],
         "launch_agency_org_codes": ["RVSN"], "launch_agency_org_names": ["Strategic Rocket Forces"],
         "launch_datetime": "1998-11-20T06:40:00", "launch_datetime_precision": "minute", "launch_details_source": "own",
