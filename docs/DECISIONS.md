@@ -2960,13 +2960,15 @@ asks for compressed CSV requests, one download per update and a stop on any non-
 three.
 
 ## D-124 Data downloads as URLs, organised by intent
-**Status:** Proposed, 2026-12-24 (owner: "Yes - should go in as URLs", on two intents: one satellite, where a specific
-link per satellite "is generally the expectation", and a group of satellites).
+**Status:** Accepted, 2026-12-24 (owner: "Yes - should go in as URLs", on two intents: one satellite, where a specific
+link per satellite "is generally the expectation", and a group of satellites; round 5 picks dw5-sat B, a "Get this
+satellite's data" button under the title, and dw5-group B, "Your link" at the top of the side panel). Filter names
+(the columns' own) are provisional: the owner has not answered that question.
 **Component:** `app/core/data_api.py` (`/data/v1`), `app/core/data_pages.py`, `app/core/list_download.py`,
 `app/core/fleet_pages.py`, the satellite pages.
 Record: [D-124](decisions/D-124-data-downloads-as-urls-by-intent.md).
 
-**Decision (proposed).** One satellite at `/data/v1/objects/{satcat_id}.json|csv` (catalogue and detail fields, each
+**Decision.** One satellite at `/data/v1/objects/{satcat_id}.json|csv` (catalogue and detail fields, each
 dataset's record kept whole in JSON), with D-122's dated forms. Fleets and operators at
 `/data/v1/fleets/{slug}/satellites.json|csv` and `/data/v1/fleets/operator/{slug}/satellites.json|csv`. Any other group
 as query filters on the dataset's address by the fields' own names (the tracker's filterable fields), exact match,

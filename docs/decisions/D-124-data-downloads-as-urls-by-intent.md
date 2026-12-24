@@ -1,6 +1,6 @@
 # D-124 Data downloads as URLs, organised by intent
 
-**Status:** Proposed · **Date:** 2026-12-24 · **PRs:** this docs PR; built in #255 (routes) and #256 (pages)
+**Status:** Accepted · **Date:** 2026-12-24 · **PRs:** #259 (this record); built in #255 (routes) and #256 (pages)
 **Component:** `app/core/data_api.py` (`/data/v1`), `app/core/data_pages.py` (the Data section),
 `app/core/list_download.py` (the catalogue CSV), `app/core/fleet_pages.py` (fleet and operator CSVs), the satellite
 pages · **Tier:** full (public addresses are a promise once published: D-122 decision 4)
@@ -16,7 +16,10 @@ catalogue (option B). The owner found both cluttered and reframed downloads by w
 > similar questions to ask. I think the challenge here is - does the request detail come in the request payload or in
 > the url itself. Which is the more standard practice?"
 
-Answer, same day: **"Yes - should go in as URLs."**
+Answer, same day: **"Yes - should go in as URLs."** The owner then picked the page designs from round 5 of the Data
+section mocks (https://claude.ai/artifact/CZ5e68rNYhyZvyUTbJqgEU): **dw5-sat B**, a "Get this satellite's data" button
+under the satellite page's title that opens the box in place, and **dw5-group B**, "Your link" at the top of the dataset
+page's side panel, with Cite and Use in code below it.
 
 Constraints: 512 MB and 2 gunicorn workers (D-063's budgets); the D-122 addresses (`/data/v1/{dataset}/latest|runs|
 daily|monthly`) and their citations stay valid; the file's own field and dataset names, no mapping layers (D-010,
@@ -37,10 +40,10 @@ D-030, D-122 q2); no new storage or infrastructure.
 
 | Option | For | Against |
 |---|---|---|
-| **The file's own field names** (`?satellite_constellation_name=Starlink&operational_status=Active`) | Self-describing; the name in the link is the column in the file and in the dictionary; no mapping layer to keep in step (owner's rule: robust data contracts over speed) | Longer links |
+| **The file's own field names** (`?satellite_constellation_name=Starlink&operational_status=Active`); provisional: the owner has not answered this one, so the recommendation stands until they do | Self-describing; the name in the link is the column in the file and in the dictionary; no mapping layer to keep in step (owner's rule: robust data contracts over speed) | Longer links |
 | Short aliases (`?constellation=Starlink&status=Active`) | Shorter, friendlier | A second set of names to document, test and keep stable forever; drifts from the columns |
 
-## Decision (proposed)
+## Decision
 
 1. **One satellite, by its catalogue number, in the path.** `/data/v1/objects/{satcat_id}.json` and `.csv`: that
    object's catalogue fields and detail fields together, cut from the latest copy. Dated forms follow D-122:
@@ -59,7 +62,8 @@ D-030, D-122 q2); no new storage or infrastructure.
    fields (`app/contracts/filter_fields.yml`, D-033) by their own names: `object_type`, `operational_status`,
    `orbit_class`, `owner_country`, `launch_year`, `satellite_constellation_name`, `primary_satellite_system_name`,
    `satellite_system_names`, `mission_category_labels`, `launch_vehicle_brand`, `flag_space_station` (and any field
-   later added there). Semantics:
+   later added there). These names are provisional (the owner did not pick between field names and short aliases);
+   changing them before the routes are announced costs nothing. Semantics:
    - exact match on the value as the file holds it (case and spelling); a list field matches when the list holds it;
    - the same name twice means either (`?orbit_class=LEO&orbit_class=MEO`); different names must all hold;
    - an empty value selects a gap (`?satellite_constellation_name=` = not in a constellation);
@@ -68,9 +72,10 @@ D-030, D-122 q2); no new storage or infrastructure.
    - rows in catalogue order; columns in a fixed order, the same with or without filters.
    The other datasets (close passes, re-entries, history, groups) take filters the same way on the fields their
    dataset page offers as counts.
-4. **Pages show the link.** The dataset page's download area shows **"Your link"**: the exact URL for the filter in
-   use, with Copy, beside the CSV and JSON buttons. Each satellite's page and the tracker's details card get **"Get
-   this satellite's data"**, linking to its `/data/v1/objects/{satcat_id}` addresses. The API page's examples use
+4. **Pages show the link** (round 5, B and B). The dataset page's side panel starts with **"Your link"**: the exact URL
+   for the filter in use, with Copy link, CSV and JSON; Cite and Use in code follow below it. Each satellite's page
+   gets a **"Get this satellite's data"** button under its title that opens a box in place with its
+   `/data/v1/objects/{satcat_id}` addresses (JSON, CSV, the day's copy) and its citation, each with Copy link. The API page's examples use
    these URLs.
 5. **Object details stops being a separate dataset in the Data section.** Its fields come through 1-3 with the
    catalogue's. The dictionary lists them under the Current catalogue (as "Details"), so the catalogue's field count
