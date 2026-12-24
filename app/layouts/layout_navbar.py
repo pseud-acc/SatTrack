@@ -154,13 +154,15 @@ def _history_preview():
     return [_item("nav-history", key, title, href) for key, title, href in views]
 
 
-def _data_preview():
-    """Today's Data menu (until the Data section lands): the data definitions; Sources is the label's page."""
-    return [_item("nav-data", "docs", "Data definitions", DOCS, external=True)]
+def data_links():
+    """The Data menu, its one definition (the Data section's PR replaces these with Datasets, Data dictionary and
+    Sources): today the data definitions and Sources, the label's page. No "All ..." entry is added after them."""
+    return [_item("nav-data", "docs", "Data definitions", DOCS, external=True),
+            _item("nav-data", "sources", "Sources", "/sources")]
 
 
 PREVIEWS = {"nav-fleets": (_fleets_preview, "All fleets"), "nav-events": (_events_preview, "All events"),
-            "nav-history": (_history_preview, "All of History"), "nav-data": (_data_preview, "All data and sources")}
+            "nav-history": (_history_preview, "All of History"), "nav-data": (data_links, None)}   # Data: data_links() alone
 
 
 def preview_items(label_id, href):
@@ -169,10 +171,10 @@ def preview_items(label_id, href):
     if make is None:
         return []
     try:
-        items = make()[:PREVIEW_MAX - 1]
+        items = make()[:PREVIEW_MAX - (1 if all_label else 0)]
     except Exception:   # the bar must render even if the data didn't load
         items = []
-    return items + [_item(label_id, "all", all_label, href)]
+    return items + ([_item(label_id, "all", all_label, href)] if all_label else [])
 
 
 def bar_model():

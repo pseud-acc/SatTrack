@@ -71,14 +71,19 @@ def test_fleets_events_history_and_data_have_a_short_preview_ending_with_all():
     from app.layouts.layout_navbar import PREVIEW_MAX, bar_model
     model = {s["id"]: s for s in bar_model()}
     assert "preview" not in model["nav-viz"] and "preview" not in model["nav-tools"]
-    for i, last in (("nav-fleets", "All fleets"), ("nav-events", "All events"), ("nav-history", "All of History"),
-                    ("nav-data", "All data and sources")):
+    for i, last in (("nav-fleets", "All fleets"), ("nav-events", "All events"), ("nav-history", "All of History")):
         s = model[i]
         assert s["preview"] == f"{i}-menu" and s["more"] == f"{i}-more", i
         assert 2 <= len(s["items"]) <= PREVIEW_MAX, (i, s["items"])
         assert s["items"][-1] == {"id": f"{i}-pv-all", "label": last, "href": s["href"]}
         ids = [x["id"] for x in s["items"]]
         assert len(ids) == len(set(ids)) and all(len(x["label"]) <= 28 for x in s["items"]), s["items"]
+    # the Data menu is data_links(), its one definition, with nothing added (so no entry appears twice)
+    from app.layouts.layout_navbar import data_links
+    data = model["nav-data"]
+    assert data["preview"] == "nav-data-menu" and data["items"] == data_links()
+    labels = [x["label"] for x in data["items"]]
+    assert len(labels) == len(set(labels)) and not [x for x in data["items"] if x["id"].endswith("-pv-all")]
 
 
 def test_the_fleets_preview_is_space_stations_then_the_largest_fleets_by_working_satellites():
@@ -127,8 +132,9 @@ def test_each_preview_is_a_link_a_chevron_and_a_list_on_both_kinds_of_page(clien
     for i in ("nav-fleets", "nav-events", "nav-history", "nav-data"):
         assert re.search(rf'<button type="button" class="st-nav-more" id="{i}-more" aria-expanded="false" '
                          rf'aria-controls="{i}-menu" data-st-menu="{i}-menu" aria-label="More in \w+">', text), i
-        assert f'<div class="st-nav-pop st-nav-pop-pv" id="{i}-menu" hidden>' in text and f'id="{i}-pv-all"' in text
-        assert f'"data-st-menu": "{i}-menu"' in dash and f'"id": "{i}-pv-all"' in dash, i
+        last = "sources" if i == "nav-data" else "all"   # the Data menu ends with Sources (data_links), no "All ..."
+        assert f'<div class="st-nav-pop st-nav-pop-pv" id="{i}-menu" hidden>' in text and f'id="{i}-pv-{last}"' in text
+        assert f'"data-st-menu": "{i}-menu"' in dash and f'"id": "{i}-pv-{last}"' in dash, i
 
 
 def test_each_labels_section_is_what_its_pages_light():
