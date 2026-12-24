@@ -345,8 +345,14 @@
       pinned = button;
       openInfo(button);
     });
-    button.addEventListener("mouseenter", function () { if (!pinned) openInfo(button); });
-    button.addEventListener("mouseleave", function () { if (!pinned) setTimeout(function () { if (!pinned && !pop.matches(":hover")) closeInfo(button); }, 150); });
+    // Leaving the ⓘ closes its bubble after a short pause (time to move onto the bubble). Coming back within the pause
+    // cancels it: before, the pending close still ran and hid the bubble the pointer had just reopened.
+    var leaving = null;
+    button.addEventListener("mouseenter", function () { clearTimeout(leaving); if (!pinned) openInfo(button); });
+    button.addEventListener("mouseleave", function () {
+      clearTimeout(leaving);
+      if (!pinned) leaving = setTimeout(function () { if (!pinned && !pop.matches(":hover") && !button.matches(":hover")) closeInfo(button); }, 150);
+    });
     pop.addEventListener("mouseleave", function () { if (!pinned) closeInfo(button); });
     pop.addEventListener("click", function (e) { e.stopPropagation(); });
   });

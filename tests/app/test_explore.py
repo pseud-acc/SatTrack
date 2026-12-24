@@ -1252,3 +1252,20 @@ def test_orbits_head_gives_the_figures_without_repeating_the_finding(client, obj
     sub = visible(re.search(r'<p class="x-finding"[^>]*>.*?<em>(.*?)</em>', fragment(client, "orbits")).group(1))
     leo = int(((kinds == "w") & (objects["orbit_class"] == "LEO")).sum())
     assert sub == f"{leo:,} of {int((kinds == 'w').sum()):,} working satellites."
+
+
+def test_owner_is_credited_to_space_track_with_gcat_only_for_cis_and_tbd(client):
+    """The owner country is Space-Track's country code (GP COUNTRY_CODE); GCAT's owner State is used only where
+    Space-Track gives CIS or TBD (int__xsrc__satellite_gcat_matched, owner_country_source). The pages say both, and
+    none credits the owner to GCAT alone."""
+    countries = visible(fragment(client, "countries"))
+    assert "Owner and object type from USSPACECOM via Space-Track.org" in countries
+    assert "owner for Space-Track's CIS (USSR or Russia) and TBD objects from GCAT" in countries
+    assert "Owner is the country or organisation Space-Track (USSPACECOM) records for the object" in countries
+    systems = visible(fragment(client, "systems"))
+    assert "owner and orbit class from the latest orbit data (USSPACECOM via Space-Track.org)" in systems
+    faq = visible(fragment(client, "faq"))
+    assert "Each object's owning country comes from Space-Track (USSPACECOM)" in faq
+    for text in (countries, systems, faq):
+        assert "Owner from GCAT" not in text and "owner comes from GCAT" not in text
+        assert "purpose, owner and launch years from GCAT" not in text

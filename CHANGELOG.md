@@ -55,6 +55,40 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.27.0] - 2026-12-24
+
+Operators are now counted by who runs their satellites today, every operator has its own page, and every fleet and
+operator page lists its satellites.
+
+### Added
+- A page for every operator in GCAT's catalogue (over 1,300), not only the 30 largest, and a list of them all at
+  /fleets/operator that sorts by any column. The Fleets index shows the 50 with the most working satellites and links
+  to the full list.
+- A Satellites tab on every constellation, satellite system and operator page: each satellite with its catalogue
+  number, status, launch day, orbit and operator, sortable, 100 to a page, each opening its own page, and a "Download
+  this list (CSV)" with what every column means and where it comes from.
+- "See these on the globe" on operator pages, which opens the tracker with the new Operator filter set. The filter is
+  also in the tracker's "More filters".
+
+### Changed
+- Operators are counted by today's operator (the current owner GCAT records), so satellites that were sold or handed
+  on count for their new operator. Where the count by the operator that launched them differs, one line under the
+  headline says so, and the yearly table and CSV give both.
+- Each operator's yearly table has a column for the count by operator at launch.
+
+## [2.26.1] - 2026-12-24
+
+Owner country credits now name both of their sources, and a fleet page's source bubble stays open when you
+hover back onto it.
+
+### Fixed
+- Explore's Countries page, the Satellite systems page, the fleet pages and the questions and answers said each
+  object's owner comes from GCAT. It comes from Space-Track (USSPACECOM), except where Space-Track lists Soviet and
+  Russian objects together (as CIS) or the owner as to be decided (TBD): for those the owner is GCAT's, which keeps
+  the USSR apart from Russia. The pages now say so.
+- On the fleet pages, moving the pointer off a source's ⓘ and straight back onto it opened its bubble and then
+  closed it a moment later. It now stays open.
+
 ## [2.26.0] - 2026-12-24
 
 A new public data file: "Full history", everything catalogued since 1957.

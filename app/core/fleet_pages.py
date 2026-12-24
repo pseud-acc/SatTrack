@@ -25,8 +25,10 @@ The data, all already published (no new dataset):
   /fleets/operator lists them all. Each page counts by today's operator and gives the count by operator at launch
   beside it (a quiet line on Now when they differ, a column on Data and in the CSV). Constellations and systems take
   their series from fleet_yearly too. Without fleet_yearly (older data) the section falls back to history_yearly's
-  30 largest operator groups by the operator at launch, said so. An operator has no globe link: the tracker has no
-  operator filter.
+  30 largest operator groups by the operator at launch, said so. An operator page's globe link opens the tracker's
+  Operator filter (?operator=, the operator at launch, the only one the objects dataset names).
+- Satellites (owner, 24 Dec 2026): a tab on every fleet and operator page listing its payloads from the list view's
+  rows, the first SATS_PAGE written here, the rest from /fleets/<slug>/satellites.json, and a CSV with definitions.
 - Renamed groups (owner, 23 Dec 2026: "keep old addresses and redirect"): a groupings record's
   former_grouping_names, when the data carries them, give its old slugs, and /fleets/<old slug> answers 301 with the
   current address. Never a hand list.
@@ -728,7 +730,8 @@ class FleetStore:
                          "names the operator at launch)")
         return (f'<section class="x-panel" id="fleet-who"><div class="x-phead"><h2>{heading}</h2></div>'
                 + (f'<dl class="x-sat-dl fl-dl">{dl}</dl>' if dl else "")
-                + f'<p class="x-cap">Operators, owner countries and mission: GCAT, for {whose}. Orbit and '
+                + f'<p class="x-cap">Operators and mission: GCAT, for {whose}. Owner countries: Space-Track, with '
+                'GCAT\'s owner for Space-Track\'s CIS (USSR or Russia) and TBD objects. Orbit and '
                 'altitude: today\'s element sets from Space-Track (middle altitude of the working satellites).</p></section>')
 
     def _fleet_by_key_get(self, kind_, name):
