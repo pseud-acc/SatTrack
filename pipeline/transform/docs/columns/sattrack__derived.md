@@ -78,6 +78,12 @@ The country table's key, built by SatTrack from the ISO 3166-1 alpha-3 code, wit
 Source: SatTrack-derived: see `int__pycountry__geo_countries`, `dim__country`. Inputs: pycountry https://pypi.org/project/pycountry/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__current_fleet_group_name %}
+The fleet's name in the latest pipeline run, beside each name it has had, so a former name's record names where its address now points. Null when the latest run did not see the fleet. E.g. "GPS" on every GPS row.
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_name`, `dim__fleet_group_name` (Batch 30).
+{% enddocs %}
+
 {% docs col__current_operator_group_name %}
 The grouped name of the organisation that owns the object now (or owned it when it came down), from GCAT currentcat `Owner`, by the operator-group rule of `operator_group_name`. E.g. "SpaceX" for Starlink 1465 (`SPXS`); "NASA JSC" for the ISS Zarya module.
 
@@ -316,6 +322,12 @@ Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`
 1 when the GCAT organisation is a country or similar (orgs `Type` includes CY, IGO or AP); derived by SatTrack. E.g. 1 for `US`; 0 for SpaceX/Seattle.
 
 Source: SatTrack-derived: see `int__jsr__org_organisations`, `dim__org`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__flag_current_name %}
+1 when the row's name is the fleet's current name, 0 for a former name (or a fleet the latest run did not see). E.g. 1 for GPS's "GPS"; 0 for a title CelesTrak has since replaced.
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_name`, `dim__fleet_group_name`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 30).
 {% enddocs %}
 
 {% docs col__flag_current_owner_state_is_org %}
@@ -574,6 +586,48 @@ Source: SatTrack-derived: see `app__fleet_yearly`. Inputs: GCAT https://planet45
 Payloads of the fleet launched in the year, by GCAT launch date (satcat `LDate`). E.g. 3,169 Starlink payloads in 2025; 3,175 for SpaceX as current operator (GCAT, 27 Nov 2026).
 
 Source: SatTrack-derived: see `app__fleet_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 29).
+{% enddocs %}
+
+{% docs col__fleet_group_code %}
+The code a fleet keeps when only its name changes, prefixed by who sets it: `celestrak:` and CelesTrak's `GROUP` value, `gcat:` and GCAT's operator group code (UCode), or `seed:` and the seed row's name. E.g. `celestrak:gps-ops` for GPS; `gcat:ONEWEB` for OneWeb.
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_identity`, `dim__fleet_group_name`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 30).
+{% enddocs %}
+
+{% docs col__fleet_group_kind %}
+Which kind of fleet a row names, as the Fleets pages group them: `constellation` or `system` (CelesTrak's groups or the ad-hoc seed, D-047) or `operator` (a GCAT operator group, D-061). E.g. `system` for GPS; `operator` for SpaceX.
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_identity`, `dim__fleet_group_name`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 30).
+{% enddocs %}
+
+{% docs col__fleet_group_name %}
+A name the fleet has had, as the app shows it and builds its address from: CelesTrak's group title without "Operational", the seed's name, or GCAT's name for the operator group's current phase (D-061). E.g. "GPS" (`celestrak:gps-ops`); "SpaceX" (`gcat:SPX`).
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_identity`, `dim__fleet_group_name`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 30).
+{% enddocs %}
+
+{% docs col__fleet_group_name_first_seen_at %}
+When (UTC) and in which pipeline run SatTrack first saw the fleet with this name. E.g. 2026-12-24T12:00:00, `run_2026-12-24T120000Z` for every name on the first run.
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_name_history`, `dim__fleet_group_name` (Batch 30).
+{% enddocs %}
+
+{% docs col__fleet_group_name_first_seen_run_id %}
+When (UTC) and in which pipeline run SatTrack first saw the fleet with this name. E.g. 2026-12-24T12:00:00, `run_2026-12-24T120000Z` for every name on the first run.
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_name_history`, `dim__fleet_group_name` (Batch 30).
+{% enddocs %}
+
+{% docs col__fleet_group_name_last_seen_at %}
+When (UTC) and in which pipeline run SatTrack last saw the fleet with this name: the latest run for a current name, an earlier one for a former name. E.g. the latest run for "GPS".
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_name_history`, `dim__fleet_group_name` (Batch 30).
+{% enddocs %}
+
+{% docs col__fleet_group_name_last_seen_run_id %}
+When (UTC) and in which pipeline run SatTrack last saw the fleet with this name: the latest run for a current name, an earlier one for a former name. E.g. the latest run for "GPS".
+
+Source: SatTrack-derived: see `int__xsrc__fleet_group_name_history`, `dim__fleet_group_name` (Batch 30).
 {% enddocs %}
 
 {% docs col__fleet_in_orbit_end_of_year %}

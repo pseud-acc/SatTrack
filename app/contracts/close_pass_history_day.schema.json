@@ -633,7 +633,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264 for a set dated before the moment; for a set dated after it (run backwards, as most re-screens are; D-119) how long after: after_0_6, after_6_12, after_12_24, after_24_48 or after_48_72 (lower edge included). Null outside those ranges."
                   },
                   "error_p50_km": {
                     "type": [
@@ -738,7 +738,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264 for a set dated before the moment; for a set dated after it (run backwards, as most re-screens are; D-119) how long after: after_0_6, after_6_12, after_12_24, after_24_48 or after_48_72 (lower edge included). Null outside those ranges."
                   },
                   "error_p50_km": {
                     "type": [
@@ -992,7 +992,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264 for a set dated before the moment; for a set dated after it (run backwards, as most re-screens are; D-119) how long after: after_0_6, after_6_12, after_12_24, after_24_48 or after_48_72 (lower edge included). Null outside those ranges."
                   },
                   "error_p50_km": {
                     "type": [
@@ -1125,7 +1125,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264. Null outside that range."
+                    "description": "Element-set age at the closest moment, hours, as the error table's bucket (D-099): 0_6, 6_12, 12_24, 24_48, 48_72, 72_120 or 120_264 for a set dated before the moment; for a set dated after it (run backwards, as most re-screens are; D-119) how long after: after_0_6, after_6_12, after_12_24, after_24_48 or after_48_72 (lower edge included). Null outside those ranges."
                   },
                   "error_p50_km": {
                     "type": [

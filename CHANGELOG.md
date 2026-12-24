@@ -55,6 +55,85 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.30.0] - 2026-12-24
+
+### Added
+- Events > Close passes shows past passes. One row of buttons picks what to see: Next 24 hours (the page as before),
+  Last day, Last 7 days, Last 30 days, or Choose dates, which opens a calendar under the buttons: tap the first day,
+  then the last. Each day in the calendar shows its number of passes; a day still being re-screened is outlined dashed.
+- Each past pass shows the best distance SatTrack has, and whether the whole row is Predicted (worked out ahead of
+  time) or Re-screened (worked out again about a day later with newer element sets), in a Status column right after
+  the time, on every list (Next 24 hours too, where every pass is Predicted). A distance in amber means the pass turned out farther apart than 1 km. Its card gives what was predicted, what the
+  re-screen found, or why there is no re-screen yet or at all.
+- Past ranges: a summary of the range that follows the Filter and the search ("14 of 36,289 close passes match your
+  filter", with Clear filter); a search box for a satellite, catalogue number or operator; Newest first or Closest
+  first. "Last day" is the newest day with re-screens, its date on the button.
+- Ranges over a week are counted by the app and listed a page at a time (a month is about 0.15 MB on a phone, not
+  6.6 MB); ranges up to 31 days. For ranges longer than three days the globe shows only the passes listed below it. A link with
+  `?days=YYYY-MM-DD..YYYY-MM-DD` opens on that range.
+
+### Changed
+- A re-screened pass's uncertainty is worded "measured for re-screens": it comes from SatTrack's measurement of element
+  sets run backwards to an earlier moment, as a re-screen does.
+- "How this is worked out" explains Predicted and Re-screened, puts the sources behind an ⓘ, and no longer shows
+  internal notes (who decided what, and the error table's version).
+- The close-pass data contracts list the error buckets for element sets dated after the pass (`after_0_6` to
+  `after_48_72`).
+
+## [2.29.0] - 2026-12-24
+
+Operator pages, their satellite lists and the tracker's Operator filter now all go by who runs each satellite today.
+
+### Added
+- The app's objects file names each object's operator today (`current_operator_group_name`, from GCAT's current
+  owner), beside the operator at launch. The file moves to schema 6.
+
+### Changed
+- An operator's page lists the satellites it runs today, and "See these on the globe" shows exactly those. Where a
+  satellite was launched by another operator, that name shows under today's, and the list's CSV has both.
+- The tracker's Operator filter picks satellites by today's operator, and "Colour by operator" on the globe colours
+  them the same way, so the colours and the filter agree.
+
+## [2.28.0] - 2026-12-24
+
+Fleet pages keep their old addresses when a fleet is renamed.
+
+### Added
+
+- When CelesTrak retitles a constellation or satellite system, or GCAT gives an operator a new name, the fleet's old
+  address (`/fleets/<old name>`, `/fleets/operator/<old name>`) now sends you to its page under the new name, for
+  good, so links and citations keep working. It happens automatically: each pipeline run records every name each
+  fleet has had, by the code its publisher keeps (D-120). An address that a different fleet uses now shows that fleet.
+- `/data/fleet_names.json`: every name each constellation, satellite system and operator group has had, with its
+  current name and when each name was first and last seen. Constellation groups: CelesTrak (Dr T.S. Kelso); operator
+  groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0.
+
+## [2.27.0] - 2026-12-24
+
+Operators are now counted by who runs their satellites today, every operator has its own page, and every fleet and
+operator page lists its satellites.
+
+### Added
+- A page for every operator in GCAT's catalogue (over 1,300), not only the 30 largest, and a list of them all at
+  /fleets/operator that sorts by any column. The Fleets index shows the 50 with the most working satellites and links
+  to the full list.
+- A Satellites tab on every constellation, satellite system and operator page: each satellite with its catalogue
+  number, status, launch day, orbit and operator, sortable, 100 to a page, each opening its own page, and a "Download
+  this list (CSV)" with what every column means and where it comes from.
+- "See these on the globe" on operator pages, which opens the tracker with the new Operator filter set. The filter is
+  also in the tracker's "More filters".
+- Pages for operators that no longer run any satellite in GCAT's catalogue, such as Contel, saying so, with a chart
+  of the satellites they launched.
+
+### Changed
+- Operators are counted by today's operator (the current owner GCAT records), so satellites that were sold or handed
+  on count for their new operator. Where the count by the operator that launched them differs, one line under the
+  headline says so, and the yearly table and CSV give both.
+- Each operator's yearly table has a column for the count by operator at launch.
+- Fleet and operator pages no longer have a Data tab. The yearly figures are under the Over time chart, behind "Show
+  as table", with "Download this chart's data (CSV)" and the citation beside them, and each page ends with an "All
+  SatTrack data" link.
+
 ## [2.26.1] - 2026-12-24
 
 Owner country credits now name both of their sources, and a fleet page's source bubble stays open when you
