@@ -93,7 +93,8 @@ def figures_strip(figs, updated):
         icon = html.Span(className=f"st-fp-tic st-fp-tic-{ICON.get(f['key'], f['key'])}", **{"aria-hidden": "true"})
         return html.A([html.Span([icon, f["tense"]], className=f"st-fp-tense st-fp-tense-{f['key']}"),
                        html.B(f["figure"], className="st-fh-big"),
-                       html.Span(f["label"], className="st-fh-label"),
+                       html.Span([html.Span(f["label"], className="st-fh-full"), html.Span(f["short"], className="st-fh-short")]
+                                 if f.get("short") else f["label"], className="st-fh-label"),
                        html.Span(line, className="st-fh-line") if line else None,
                        html.Span([GO.get(f["key"], "Open"), html.Span(" →", **{"aria-hidden": "true"})],
                                  className="st-fh-go")],

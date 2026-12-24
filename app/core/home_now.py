@@ -324,16 +324,22 @@ def figures_row(data, at):
     if cp and "close-passes" in drawn:
         km, end = cp.get("threshold_km"), cp.get("window_end")
         left = ceil((end - at).total_seconds() / 3600) if end is not None and end > at else None
-        label = f"close passes within {_km(km)}" if km else "close passes"
-        if left:   # the screen's window still running: the pairs still to come in it
+        within = f"close passes within {_km(km)}" if km else "close passes"
+        # owner, 24 Dec 2026: "maybe it can just say '.. in the next 24 hours'"; no "screen" wording (it "adds bloat").
+        # The hours are those left of the window, so every pass counted is inside them; a short form for narrow cells.
+        if left:   # the window still running: the pairs still to come in it
             ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
             misses = [m for m in ahead if m is not None]
-            line = f"closest {_dist(min(misses))}, next {left} h" if misses else "none left in this screen"
-        else:      # the window is over (data older than a day): the latest screen's pairs, never a bare 0 (owner,
-            ahead = cp.get("passes", [])   # 24 Dec 2026: no "screened to ..." line, it "adds bloat")
-            line = None
+            label, short = f"{within} in the next {left} hours", f"{within}, next {left} h"
+            line = f"closest {_dist(min(misses))}" if misses else None
+        else:      # the window is over (stale data): its pairs and when it ended, never a bare 0
+            ahead = cp.get("passes", [])
+            hours = cp.get("window_hours")
+            to = f"{end.day} {end:%b}" if end is not None else None
+            label = f"{within}, {hours:g} h to {to}" if hours and to else within
+            short, line = None, None
         out.append({"key": "close", "tense": "Next", "figure": _n(len(ahead)), "label": label,
-                    "line": line, "href": "/events/close-passes", "sources": ["Space-Track"]})
+                    "short": short, "line": line, "href": "/events/close-passes", "sources": ["Space-Track"]})
     h = data.get("lifecycle_figures")
     if h and h.get("catalogued"):
         words = one_in(h["came_down"] / h["catalogued"]) if h.get("came_down") else None

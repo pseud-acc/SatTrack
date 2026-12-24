@@ -239,8 +239,11 @@ def test_next_reads_the_forecasts_and_the_close_passes(callbacks, soon, close_pa
     hours = int(-(-(close_passes["end"] - at).total_seconds() // 3600))   # rounded up: every pass counted is inside it
     closest = min(r["miss_km"] for r in ahead)
     dist = f"{round(closest * 1000):,} m" if closest < 1 else f"{closest:.1f} km"
-    assert parts(cell(callbacks, "close")) == ("Next", f"{len(ahead):,}", "close passes within 1 km",
-                                               f"closest {dist}, next {hours} h", "/events/close-passes")
+    c = cell(callbacks, "close")
+    assert parts(c)[:2] == ("Next", f"{len(ahead):,}") and parts(c)[3:] == (f"closest {dist}", "/events/close-passes")
+    label = [k for k in c["props"]["children"] if k][2]
+    assert [text(k) for k in label["props"]["children"]] == [f"close passes within 1 km in the next {hours} hours",
+                                                            f"close passes within 1 km, next {hours} h"]
 
 
 def test_without_history_summary_the_history_figure_is_left_out(callbacks, monkeypatch):
@@ -659,15 +662,19 @@ def test_each_figure_has_its_small_icon_in_the_tag(callbacks):
 
 
 def test_close_passes_when_the_screens_window_is_over_or_has_none_left():
-    """A screen older than its window (data a day or more old) counts its pairs (never a bare 0) with no extra line
-    (owner, 24 Dec 2026: "adds bloat"); a running window with none left says so, briefly."""
+    """Owner, 24 Dec 2026 ("maybe it can just say '.. in the next 24 hours'"): a running window says the hours left,
+    with a short form for narrow cells; one that has ended (stale data) counts its pairs (never a bare 0) and says when
+    it ended. No "screen" wording."""
     end = AT - timedelta(hours=2)
-    cp = {"threshold_km": 1.0, "window_end": end, "passes": [(AT - timedelta(hours=5), 0.4), (AT - timedelta(hours=3), 0.8)]}
+    cp = {"threshold_km": 1.0, "window_end": end, "window_hours": 24.0, "passes": [(AT - timedelta(hours=5), 0.4), (AT - timedelta(hours=3), 0.8)]}
     f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]
-    assert (f["figure"], f["label"], f["line"]) == ("2", "close passes within 1 km", None)
+    assert (f["figure"], f["label"], f["short"], f["line"]) == ("2", f"close passes within 1 km, 24 h to {end.day} {end:%b}",
+                                                                None, None)
     cp = {**cp, "window_end": AT + timedelta(hours=3)}
     f = home_now.figures_row({"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}, AT)[0]
-    assert (f["figure"], f["label"], f["line"]) == ("0", "close passes within 1 km", "none left in this screen")
+    assert (f["figure"], f["label"], f["short"], f["line"]) == ("0", "close passes within 1 km in the next 3 hours",
+                                                                "close passes within 1 km, next 3 h", None)
+    assert "screen" not in " ".join(str(v) for v in f.values())
 
 
 def test_each_figure_says_where_it_leads():
