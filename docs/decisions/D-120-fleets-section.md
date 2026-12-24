@@ -205,7 +205,8 @@ both by GCAT's current owner (`current_operator`) and by the owner at launch (`l
    exists. An old `#pane-fleet-data` link opens the page on Now.
 9. **Today's operator in the tracker's data** (owner, 24 Dec 2026: "yes add today's operator"; a PR stacked on the
    one above). `fct__satellite_master` gains `current_operator_group_name` (the lifecycle intermediate's, GCAT
-   currentcat `Owner` grouped by the D-061 rule, joined by `jcat`; definition `col__current_operator_group_name`, from
+   currentcat `Owner` grouped by the D-061 rule, carried by `jcat` through `int__jsr__org_satellite_org_lists`, which
+   keeps the mart within its six parent models; definition `col__current_operator_group_name`, from
    GCAT) and the objects file carries it (schema 6). Operator pages then go by today's operator on one basis: the
    facts ("What it runs"), the Satellites tab (its Operator column today's operator, with "launched by ..." under it
    where the operator at launch differs; the JSON and CSV add `launch_operator`) and the tracker's Operator filter
