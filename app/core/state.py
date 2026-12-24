@@ -281,7 +281,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
     from app.core.fleet_pages import build_store as build_fleet_pages
     fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
-                                    objects_doc.get("generated_at"), tle_metadata)
+                                    objects_doc.get("generated_at"), tle_metadata,
+                                    fleet_names_dataset=datasets.get("fleet_names"))
     if fleet_pages is not None:
         print(f" - Fleets section: {len(fleet_pages)} fleets, {len(fleet_pages.operators)} operators with history")
     del history
