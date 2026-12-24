@@ -34,7 +34,7 @@
 //   so the summary, the filter's counts, the list and the globe always cover the same passes. "Last day" is the newest
 //   day with re-screens. Each pass shows its
 //   best figure (the re-screen when there is one; amber when it is now farther than 1 km) and its status, Predicted or
-//   Re-screened, for the whole row: said once above the table when every row listed shares it, else a Status column; the predicted figure and why a pass was not re-screened are in its card. For
+//   Re-screened, for the whole row, in a Status column (on every list, Next 24 hours included); the predicted figure and why a pass was not re-screened are in its card. For
 //   ranges longer than 3 days the globe shows only the passes listed in the table, never the whole range.
 // Every data string is written with textContent.
 
@@ -476,32 +476,25 @@ export async function mount(root) {
   const ordered = (list) => { const f = COLS.find((c) => c[0] === st.sort.k)[2], d = st.sort.dir;
     return list.slice().sort((x, y) => { const a = f(x), b = f(y); if (a === null && b === null) return x.dm - y.dm; if (a === null) return 1; if (b === null) return -1; return ((a - b) * d) || (x.dm - y.dm) || (x.t - y.t); }); };
   const table = h("div", { class: "x-cp-table" });
-  function head(stCol) {
+  function head() {
     return h("thead", {}, h("tr", {}, ...COLS.map(([k, label, f]) => {
       const num = k === "miss" || k === "unc";
       if (!f) return h("th", { scope: "col", text: label });
       const on = st.sort.k === k;
       return h("th", { scope: "col", class: num ? "x-rx-num" : null, "aria-sort": on ? (st.sort.dir > 0 ? "ascending" : "descending") : "none" },
         h("button", { type: "button", class: "x-cp-sort", "data-k": k, onclick: () => { st.sort = on ? { k, dir: -st.sort.dir } : { k, dir: 1 }; resort(); } }, label));
-    }), stCol ? h("th", { scope: "col", class: "x-cp-c-st", text: "Status" }) : null));
+    }), h("th", { scope: "col", class: "x-cp-c-st", text: "Status" })));
   }
-  // Whether a pass's figures are its prediction or its re-screen applies to the whole row (owner, 24 Dec 2026: a tag
-  // under the time read as if only the time were predicted). When every row listed shares one, it is said once above
-  // the table; when they differ, each row has it in a Status column of its own (a word, not a colour: it reads at
-  // 360 px, where each row is a stack of labelled lines, without a legend).
-  const statusNote = h("p", { class: "x-cp-stnote", hidden: true });
-  const STATUS_ALL = { Predicted: "All passes below are predicted. Each is re-checked once it has happened.",
-    "Re-screened": "All passes below are re-screened: worked out again after they happened, from newer element sets." };
+  // Whether a pass's figures are its prediction or its re-screen applies to the whole row, so it has a Status column
+  // of its own, on every list (owner, 24 Dec 2026: a tag under the time read as if only the time were predicted; then
+  // "keep the status column for all instances"). A word, not a colour: at 360 px each row is a stack of labelled lines,
+  // so it reads without a legend. Status sits right after the time; the Objects column takes the spare width.
+  const statusOf = (p) => MODE.past ? p.tag : "Predicted";
   function paintTable() {
     const R = rows(), out = [];
     st.onPage = new Set();
-    // each section's rows in order (a long range: as the app sent them), then the statuses of the rows to be listed
+    // each section's rows in order (a long range: as the app sent them)
     const lists = Object.fromEntries(GROUPS.map(([g]) => [g, MODE.server ? (MODE.grp[g] || []) : ordered(R.filter((p) => p.g === g))]));
-    const tags = new Set(GROUPS.filter(([g]) => st.f.grp.has(g)).flatMap(([g]) => lists[g].slice(0, st.n[g] || ROWS0).map((p) => MODE.past ? p.tag : "Predicted")));
-    const stCol = MODE.past && tags.size > 1, one = tags.size === 1 ? [...tags][0] : null;
-    statusNote.hidden = !(one && (MODE.past || IDX.length));
-    statusNote.textContent = one ? STATUS_ALL[one] : "";
-    S0.status = stCol ? "column" : statusNote.hidden ? null : one;
     for (const [g, title, sub] of GROUPS) {
       // a long range: the app sends each section's first rows in order, with the section's count
       const gr = lists[g], on = st.f.grp.has(g), lim = st.n[g] || ROWS0;
@@ -520,10 +513,10 @@ export async function mount(root) {
           h("td", { class: "x-rx-num x-cp-c-miss" + (p.far ? " x-cp-far" : ""), "data-l": "Closest distance", text: p.hist ? distTxt(p) : kmTxt(p.miss) }),
           h("td", { class: "x-rx-num x-cp-c-unc", "data-l": "Uncertainty", text: p.k === "gone" ? "–" : uncTxt(p) }),
           h("td", { class: "x-cp-c-when", "data-l": "Time (UTC)" }, fdt(p.tca), p.past ? h("em", { text: "past" }) : null),
-          stCol ? h("td", { class: "x-cp-c-st", "data-l": "Status" }, h("span", { class: "x-cp-tag", text: p.tag })) : null));
+          h("td", { class: "x-cp-c-st", "data-l": "Status" }, h("span", { class: "x-cp-tag", text: statusOf(p) }))));
         if (MODE.pageGlobe) st.onPage.add(p.i);
       }
-      sec.append(h("div", { class: "tscroll" }, h("table", { class: "x-rx-table x-cp-tbl" + (stCol ? " x-cp-hasst" : "") }, h("caption", { class: "x-cp-sr", text: `${title}: close passes` }), head(stCol), body)));
+      sec.append(h("div", { class: "tscroll" }, h("table", { class: "x-rx-table x-cp-tbl" }, h("caption", { class: "x-cp-sr", text: `${title}: close passes` }), head(), body)));
       if (cnt > lim) sec.append(h("button", { type: "button", class: "x-cp-btn x-cp-tmore", disabled: !!MODE.busy, onclick: () => { st.n[g] = lim + ROWS_MORE; resort(); } }, `Show ${Math.min(ROWS_MORE, cnt - lim)} more of ${n0(cnt - lim)}`));
       out.push(sec);
     }
@@ -769,7 +762,7 @@ export async function mount(root) {
     const inside = viz.contains(document.activeElement) || document.activeElement === document.body;   // a repainted band leaves focus on the body
     if (!inside) return; if (!drawer.hidden) { setDrawer(false); railBtn.focus(); } else if (st.sel) select(null); };
   document.addEventListener("keydown", onEsc);
-  root.append(bar, viz, tools, statusNote, table, more2, live);
+  root.append(bar, viz, tools, table, more2, live);
   const G = makeGlobe();
   earthTexture(root.dataset.cesium).then((tx) => { TEX = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the Earth picture for the replay did not load; drawing outlines instead", e));
   skyTexture().then((tx) => { SKY = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the sky for the replay did not load; a plain dark sky instead", e));

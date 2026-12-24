@@ -151,7 +151,8 @@
 .x-frame table.x-cp-tbl th, .x-frame table.x-cp-tbl td { padding-inline: 14px; vertical-align: middle; }
 .x-frame table.x-cp-tbl th:first-child, .x-frame table.x-cp-tbl td:first-child { padding-left: 12px; }
 .x-frame table.x-cp-tbl .x-rx-num { text-align: right; width: 9em; }   /* numbers right-aligned, header with them */
-.x-frame table.x-cp-tbl .x-cp-c-when, .x-frame table.x-cp-tbl th:nth-child(4) { padding-left: 36px; width: 17em; }   /* a clear gap after the numbers */
+/* time and status sized to their content, side by side; the Objects column takes the spare width */
+.x-frame table.x-cp-tbl .x-cp-c-when, .x-frame table.x-cp-tbl th:nth-child(4) { padding-left: 36px; width: 1%; }   /* a clear gap after the numbers */
 .x-cp-tbl tbody tr { cursor: pointer; }
 .x-cp-tbl tbody tr:hover { background: var(--st-hover); }
 .x-cp-tbl tr[aria-current="true"] { background: var(--st-accent-soft); box-shadow: inset 3px 0 0 var(--st-accent); }
@@ -240,12 +241,13 @@ th[aria-sort="descending"] .x-cp-sort::after { content: "\2193"; opacity: 1; }
 /* a past pass's time and its tag: the tag drops under the time when the column has no room for both (never off screen) */
 .x-cp-rclear { margin-left: 6px; padding: 0 4px; min-height: 32px; }
 /* a pass's status (Predicted / Re-screened) is the whole row's: once above the table, or a Status column of its own */
-.x-cp-stnote { margin: 0 0 8px; color: var(--st-muted); font-size: var(--st-fs-sm); }
-.x-cp-stnote[hidden] { display: none; }
-.x-frame table.x-cp-tbl .x-cp-c-st { width: 7.5em; padding-left: 8px; white-space: nowrap; }
+.x-frame table.x-cp-tbl .x-cp-c-st { width: 1%; padding-left: 16px; white-space: nowrap; }
+.x-frame table.x-cp-tbl th:nth-child(4), .x-frame table.x-cp-tbl th:nth-child(4) .x-cp-sort { white-space: normal; }   /* the long header wraps, so the column is as wide as its times */
 .x-frame table.x-cp-tbl .x-cp-c-st .x-cp-tag { margin-left: 0; }
-/* with the Status column the other columns give up some room, so the row still fits from 701 px up */
-.x-frame table.x-cp-tbl.x-cp-hasst .x-rx-num { width: 7em; padding-inline: 10px; }
-.x-frame table.x-cp-tbl.x-cp-hasst .x-cp-c-when, .x-frame table.x-cp-tbl.x-cp-hasst th:nth-child(4) { width: auto; padding-left: 18px; white-space: normal; }
-.x-frame table.x-cp-tbl.x-cp-hasst th, .x-frame table.x-cp-tbl.x-cp-hasst th .x-cp-sort { white-space: normal; }
-@container (max-width: 700px) { .x-frame table.x-cp-tbl .x-cp-c-st, .x-frame table.x-cp-tbl.x-cp-hasst .x-rx-num, .x-frame table.x-cp-tbl.x-cp-hasst .x-cp-c-when { width: auto; padding: 2px 0; } }
+/* between phone rows and a wide table (701-1100 px) the numbers narrow and the time and headers wrap, so it all fits */
+@container (min-width: 701px) and (max-width: 1100px) {
+  .x-frame table.x-cp-tbl .x-rx-num { width: 7em; padding-inline: 10px; }
+  .x-frame table.x-cp-tbl .x-cp-c-when, .x-frame table.x-cp-tbl th:nth-child(4) { padding-left: 18px; white-space: normal; }
+  .x-frame table.x-cp-tbl th, .x-frame table.x-cp-tbl th .x-cp-sort { white-space: normal; }
+}
+@container (max-width: 700px) { .x-frame table.x-cp-tbl .x-cp-c-st { width: auto; padding: 2px 0; } }

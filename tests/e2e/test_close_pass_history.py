@@ -76,15 +76,15 @@ def show_all_rows(page):
         settled(page)
 
 
-def test_a_range_of_one_status_says_it_once_above_the_table(page, base_url):
-    """16 Dec is from before predictions were kept: every pass is re-screened, so no Status column, one line instead."""
+def test_a_range_of_one_status_still_has_the_status_column(page, base_url):
+    """16 Dec is from before predictions were kept: every pass is re-screened, and each row says so in its Status column."""
     first = DAYS[0]
     assert {tag(k) for _, k in events([first])} == {"Re-screened"}
     open_page(page, base_url, f"?days={first}..{first}")
     settled(page)
-    expect(page.locator(".x-cp-stnote")).to_have_text(re.compile(r"^All passes below are re-screened"))
-    expect(page.locator("th.x-cp-c-st")).to_have_count(0)
-    expect(page.locator(".x-cp-row .x-cp-tag")).to_have_count(0)
+    show_all_rows(page)
+    cells = page.locator(".x-cp-row td.x-cp-c-st")
+    assert cells.count() == len(events([first])) and set(cells.all_inner_texts()) == {"Re-screened"}
     assert page.errors == []
 
 
@@ -96,9 +96,12 @@ def test_the_range_row_opens_on_next_24_hours_and_leaves_that_page_as_it_was(pag
     expect(page.locator('[data-preset="next"]')).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("window.sattrackClosePasses.history().past") is False
     expect(page.locator(".x-cp-tools")).to_be_hidden()
-    expect(page.locator(".x-cp-tag")).to_have_count(0)            # no tags on the forward screen: said once instead
-    expect(page.locator(".x-cp-stnote")).to_have_text("All passes below are predicted. Each is re-checked once it has happened.")
-    expect(page.locator("th.x-cp-c-st")).to_have_count(0)
+    # the forward screen: every row Predicted, in the Status column too (owner, 24 Dec 2026: "for all instances")
+    rows = page.locator(".x-cp-row")
+    expect(rows.first).to_be_visible()
+    assert set(page.locator(".x-cp-row td.x-cp-c-st").all_inner_texts()) == {"Predicted"}
+    assert page.locator(".x-cp-row td.x-cp-c-st").count() == rows.count()
+    expect(page.locator(".x-cp-stnote")).to_have_count(0)
     n = page.evaluate("window.sattrackClosePasses.passes")
     assert n == json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))["count"]
     # out to a past range and back: the same page again
@@ -122,7 +125,6 @@ def test_last_day_lists_every_pass_with_its_tag_and_amber_when_farther(page, bas
     assert sorted(tags) == want
     expect(page.locator(".x-cp-row .x-cp-c-when .x-cp-tag")).to_have_count(0)
     expect(page.locator(".x-cp-tbl").first.locator("th.x-cp-c-st")).to_have_text("Status")
-    expect(page.locator(".x-cp-stnote")).to_be_hidden()
     far = sum(1 for _, k in evs if k in ("farther", "gone"))
     expect(page.locator(".x-cp-row .x-cp-c-miss.x-cp-far")).to_have_count(far)
     assert "days=" + LAST + ".." + LAST in page.url
@@ -288,7 +290,7 @@ CHECK = """(w) => {
           return out; }"""
 
 
-@pytest.mark.parametrize("width", WIDTHS)
+@pytest.mark.parametrize("width", WIDTHS + [1680])
 def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
     ctx = browser.new_context(viewport={"width": width, "height": 900}, is_mobile=width < 600, has_touch=width < 600)
     pg = ctx.new_page()
@@ -296,7 +298,7 @@ def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
         open_page(pg, base_url, f"?days={DAYS[0]}..{LAST}")
         settled(pg)
         check = lambda: pg.evaluate(CHECK, width)
-        assert pg.evaluate("window.sattrackClosePasses.status") == "column"    # the Status column is in the check
+        expect(pg.locator(".x-cp-row td.x-cp-c-st").first).to_be_visible()   # the Status column is in the check
         assert check() == []
         pg.fill(".x-cp-q", "MANGOSHRIKHAND")
         pg.wait_for_function("() => document.querySelectorAll('.x-cp-row').length > 0", timeout=TIMEOUT)

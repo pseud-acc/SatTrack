@@ -464,11 +464,11 @@ day files through the routes of PR 1.
   Choose dates (a month calendar under the row, two taps, each day with its count, an open day dashed, days without
   data disabled). The range is kept in the address (`?days=YYYY-MM-DD..YYYY-MM-DD`).
 - **The tag** (section 4's light indicator): Predicted or Re-screened, for the whole row. Owner, 24 Dec 2026 (14:23): a
-  tag under the time "infers that it's only the time that's predicted"; so when every row listed shares one status it
-  is said once above the table ("All passes below are predicted. Each is re-checked once it has happened." on Next 24
-  hours), and when they differ each row has a Status column (a word, not a coloured edge: at 360 px each row is a
-  stack of labelled lines, so it reads without a legend; from 701 px the other columns narrow and the time wraps so
-  the five columns fit at 768). Before that change: one word after the time; the distance is the
+  tag under the time "infers that it's only the time that's predicted"; then (15:00) "keep the status column for all
+  instances" and less space between time and status. So every list, Next 24 hours included, has a Status column
+  right after the time (a word, not a coloured edge: at 360 px each row is a stack of labelled lines, so it reads
+  without a legend). Time and Status are sized to their content and Objects takes the spare width (about 30 px from
+  the time to its status at 768-1680 px); from 701 to 1100 px the numbers narrow and the time and headers wrap. Before that change: one word after the time; the distance is the
   best figure (the re-screen when there is one), amber when the pass is now farther than 1 km; the predicted figure and
   the reason a pass has no re-screen are in its card. Owner, 24 Dec 2026: "Rescreened is the only tag that's needed
   'backfill' isn't necessary": re-screens from the one-off backfill carry the same tag, and the days before 18 Dec get
