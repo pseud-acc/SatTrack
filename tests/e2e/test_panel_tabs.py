@@ -130,7 +130,7 @@ def test_type_and_orbit_colour_every_dot_by_its_value(page, viewer_url, mode):
 
 
 @pytest.mark.parametrize("mode,field,other", [("owner", "owner_country", "Other owners"),
-                                              ("operator", "operator_group_name", "Other operators"),   # D-073
+                                              ("operator", "current_operator_group_name", "Other operators"),   # today's (D-120)
                                               ("constellation", "satellite_constellation_name", "Other or none"),
                                               ("system", "primary_satellite_system_name", "Other or none")])
 def test_owner_and_constellation_colour_the_six_largest_shown(page, viewer_url, mode, field, other):
@@ -296,3 +296,28 @@ def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url)
     finally:
         context.close()
 
+
+
+def test_colour_by_operator_and_the_operator_filter_agree_on_todays_operator(page, viewer_url):
+    """Owner, 24 Dec 2026: "yes, switch colour by operator to today's operator". For a working satellite that changed
+    hands (operator at launch differs from today's), the Operator filter picked on today's operator keeps it, and
+    Colour by operator puts it under that same name in the key, never under the operator at launch."""
+    df = records()
+    moved = df[(df.object_type == "PAYLOAD") & (df.operational_status == "Active")
+               & df.current_operator_group_name.notna() & df.operator_group_name.notna()
+               & (df.current_operator_group_name != df.operator_group_name)]
+    assert len(moved), "the sample has satellites that changed hands"
+    sat = moved.iloc[0]
+    today, launch = sat.current_operator_group_name, sat.operator_group_name
+    from urllib.parse import quote
+    page.goto(f"{viewer_url}/sat_visualisation?operator={quote(today)}&colour=operator", wait_until="domcontentloaded")
+    wait_until(page, "() => !!(window.sattrackViewer && window.sattrackViewer.ready)")
+    wait_until(page, "() => window.sattrackViewer.legend && window.sattrackViewer.legend.mode === 'operator'")
+    shown = shown_records(page)
+    assert int(sat.satcat_id) in set(shown.satcat_id)
+    assert set(shown.current_operator_group_name) == {today}
+    entries = page.evaluate("window.sattrackViewer.legend.entries")
+    key = {e["label"]: e for e in entries}
+    assert today in key and launch not in key and key[today]["count"] == len(shown)
+    assert [c.lower() for c in colours_of(page, [int(sat.satcat_id)])] == [key[today]["colour"].lower()]
+    assert page.errors == []

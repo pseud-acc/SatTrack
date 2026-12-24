@@ -90,6 +90,8 @@
 .x-frame .fl-citeline { margin-top: 10px; overflow-wrap: anywhere; }
 .x-frame .fl-citeline .fl-cite { margin-left: 4px; }
 .x-frame .fl-alldata { margin: 14px 0 0; }
+/* the Satellites tab: a satellite's operator at launch, under today's where they differ */
+.x-frame .fl-sats .fl-launchop { display: block; overflow-wrap: anywhere; }
 
 /* Space stations, pinned above the fleets on /fleets (owner, 24 Dec 2026: far too hidden) */
 .fl-pin { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: var(--st-4); align-items: center; margin: var(--st-4) 0;

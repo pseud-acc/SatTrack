@@ -162,6 +162,12 @@ models:
         description: '{{ doc("col__operator_group_name") }}'
         config:
           meta:
+            label: "Operator at launch"
+      - name: current_operator_group_name
+        data_type: varchar
+        description: '{{ doc("col__current_operator_group_name") }}'
+        config:
+          meta:
             label: "Operator"
       - name: manufacturer_name
         data_type: varchar

@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.29.0] - 2026-12-24
+## [2.30.0] - 2026-12-24
 
 A simpler SatTrack: a top bar with five labels and a Tools menu, one search, a lighter home page and Events page, and a
 tracker whose globe fills the screen.
@@ -85,6 +85,21 @@ tracker whose globe fills the screen.
 - The Fleets, Events, Explore, Data and Site info menus and the phone menu button. Every page they listed is one click
   from a label, Tools or the footer, and every old address still works.
 - The home page's Jump to row, its "See today's events" button and its story cards; the Events page's cards.
+
+## [2.29.0] - 2026-12-24
+
+Operator pages, their satellite lists and the tracker's Operator filter now all go by who runs each satellite today.
+
+### Added
+- The app's objects file names each object's operator today (`current_operator_group_name`, from GCAT's current
+  owner), beside the operator at launch. The file moves to schema 6.
+
+### Changed
+- An operator's page lists the satellites it runs today, and "See these on the globe" shows exactly those. Where a
+  satellite was launched by another operator, that name shows under today's, and the list's CSV has both.
+- The tracker's Operator filter picks satellites by today's operator, and "Colour by operator" on the globe colours
+  them the same way, so the colours and the filter agree.
+
 ## [2.28.0] - 2026-12-24
 
 Fleet pages keep their old addresses when a fleet is renamed.

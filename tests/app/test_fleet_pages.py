@@ -407,6 +407,17 @@ def operator_slug_rule(names):
 
 _OPS = {}
 _LAUNCHED = {}
+_RUNS = {}
+
+
+def run_by():
+    """{operator group: [payload records]} from the objects sample by today's operator (schema 6,
+    current_operator_group_name; owner, 24 Dec 2026: "yes add today's operator"), worked out here."""
+    if not _RUNS:
+        for r in read("objects.json.gz")["records"]:
+            if r["object_type"] == "PAYLOAD" and r.get("current_operator_group_name"):
+                _RUNS.setdefault(r["current_operator_group_name"], []).append(r)
+    return _RUNS
 
 
 def launched_by():
@@ -461,10 +472,11 @@ def test_every_operator_has_a_page_by_todays_operator(client):
             assert p.by_id["fleet-launch-basis"].startswith(f"By operator at launch: {launch[-1][1]:,} working.")
         else:
             assert "fleet-launch-basis" not in p.by_id
-        # the globe (owner, 24 Dec 2026: "no click through to tracker"): the tracker's Operator filter, which is the
-        # operator at launch, so only where the tracker has its satellites
-        launched = launched_by().get(name, [])
+        # the globe (owner, 24 Dec 2026: "no click through to tracker"): the tracker's Operator filter, which is
+        # today's operator, so only where the tracker has satellites it runs today
+        launched = run_by().get(name, [])
         globe = [a["href"] for a in p.links if a.get("id") == "fleet-open-globe"]
+        assert "fleet-globe-basis" not in p.by_id   # one basis: no "the satellites it launched" beside the button
         if launched:
             want = f"/sat_visualisation?operator={quote(name)}" + ("" if any(r["operational_status"] == "Active" for r in launched) else "&status=All")
             assert globe == [want], slug
@@ -859,7 +871,7 @@ def members_of(kind, name):
             continue
         if (kind == "constellation" and r["satellite_constellation_name"] == name) or \
            (kind == "system" and name in (r["satellite_system_names"] or [])) or \
-           (kind == "operator" and r.get("operator_group_name") == name):
+           (kind == "operator" and r.get("current_operator_group_name") == name):
             out.append(r)
     return out
 
@@ -875,11 +887,12 @@ def test_every_fleet_lists_its_satellites(client, expected):
         rows = doc.get_json()["rows"]
         assert sorted(r[0] for r in rows) == sorted(m["satcat_id"] for m in members)
         by_id = {m["satcat_id"]: m for m in members}
-        for sid, name, status, launch, orbit, alt, operator in rows:
+        for sid, name, status, launch, orbit, alt, operator, launch_operator in rows:
             m = by_id[sid]
             assert name == m["object_name"] and orbit == (m["orbit_class"] or "")
             assert status == ("Working" if m["operational_status"] == "Active" else "Not working")
-            assert operator == (detail.get(sid, {}).get("operator_name") or "")
+            # today's operator group, and the one at launch beside it (schema 6)
+            assert (operator, launch_operator) == (m["current_operator_group_name"] or "", m["operator_group_name"] or "")
             # GCAT's launch day, or blank where GCAT gives no day (app/core/list_view.py's rule, D-105)
             assert launch in ("", (detail.get(sid, {}).get("launch_datetime") or "")[:10])
         # newest launch first, then the highest catalogue number; the server writes the first 100 rows
@@ -890,22 +903,38 @@ def test_every_fleet_lists_its_satellites(client, expected):
         assert csv.headers["Content-Disposition"] == f'attachment; filename="sattrack-{slug}-satellites.csv"'
         lines = csv.get_data(as_text=True).splitlines()
         comments = [ln for ln in lines if ln.startswith("#")]
-        for col in ("satcat_id", "object_name", "status", "launch_date", "orbit_class", "mean_altitude_km", "operator"):
+        for col in ("satcat_id", "object_name", "status", "launch_date", "orbit_class", "mean_altitude_km", "operator",
+                    "launch_operator"):
             assert any(ln.startswith(f"# {col}: ") for ln in comments), col
         assert any("USSPACECOM via Space-Track.org" in ln for ln in comments) and any("GCAT" in ln for ln in comments)
         import csv as csv_mod
         body = list(csv_mod.reader([ln for ln in lines if not ln.startswith("#")]))
         assert body[0][0] == "satcat_id" and [int(r[0]) for r in body[1:]] == [r[0] for r in rows]
+        assert body[0][-2:] == ["operator", "launch_operator"] and [r[-2:] for r in body[1:]] == [r[-2:] for r in rows]
 
 
-def test_operator_satellites_are_those_it_launched(client):
+def test_operator_satellites_are_those_it_runs_today(client):
+    """An operator's Satellites tab lists the payloads it runs today; where one was launched by another operator, that
+    name shows under today's (sold or handed on)."""
     ops = operators_expected()
-    for name, launched in list(launched_by().items())[:40]:
+    moved = 0
+    for name, runs in run_by().items():
         slug = next((s for s, (nm, _, _) in ops.items() if nm == name), None)
         if slug is None:
             continue
         rows = client.get(f"/fleets/operator/{slug}/satellites.json").get_json()["rows"]
-        assert sorted(r[0] for r in rows) == sorted(r["satcat_id"] for r in launched)
+        assert sorted(r[0] for r in rows) == sorted(r["satcat_id"] for r in runs), name
+        _, p = page(client, f"/fleets/operator/{slug}")
+        assert "payloads it runs today in the tracker" in p.by_id["fleet-sats-count"]
+        text = page(client, f"/fleets/operator/{slug}")[0].get_data(as_text=True)
+        for r in rows[:100]:
+            if r[7] and r[7] != r[6]:
+                moved += 1
+                assert f'<small class="fl-from fl-launchop">launched by {html.escape(r[7])}</small>' in text, (name, r)
+        assert text.count('class="fl-from fl-launchop"') == sum(1 for r in rows[:100] if r[7] and r[7] != r[6])
+        if any(r[7] and r[7] != r[6] for r in rows):
+            assert "Where another operator launched one, its name is under today's operator." in p.by_id["fleet-sats-count"]
+    assert moved > 10   # the sample has satellites sold or handed on (INTELSAT to Intelsat SA (US), ...)
 
 
 @pytest.mark.parametrize("path", ["/fleets/nope/satellites.json", "/fleets/starlink/satellites", "/fleets/starlink/satellites.xml",
@@ -921,12 +950,12 @@ def test_the_tracker_opens_on_an_operator(app_module):
     from app.layouts.layout_sat_visualisations import preset_from
     from app.core.state import get_app_data
     options = get_app_data()["filter"]["options"]
-    name = sorted(launched_by(), key=lambda k: -len(launched_by()[k]))[0]
+    name = sorted(run_by(), key=lambda k: -len(run_by()[k]))[0]
     assert name in options["operator"]
     assert preset_from(f"?operator={quote(name)}", options) == {"operator": [name]}
     assert preset_from("?operator=Nobody%20at%20all", options) == {}
     spec = sidebar_filter_spec("All", list(DEFAULT_ORBITS), None, None, [], [], [], [1957, 2100], operator=[name])
-    assert {"field": "operator_group_name", "op": "in", "value": [name]} in spec["clauses"]
+    assert {"field": "current_operator_group_name", "op": "in", "value": [name]} in spec["clauses"]
 
 
 # ---- operators found only at launch (owner, 24 Dec 2026: "give launch-only operators pages") ---------------------------
@@ -970,6 +999,14 @@ def test_launch_only_operators_have_pages_that_say_so(client):
         series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
         assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == rows
         assert p.by_id["fleet-chart-panel"].startswith("Satellites it launched")
+        # the tracker's Operator filter is today's operator: nothing to open; its Satellites tab, where the tracker
+        # has any, lists the satellites it launched
+        assert "fleet-open-globe" not in p.by_id
+        launched = launched_by().get(name, [])
+        if launched:
+            got = client.get(f"/fleets/operator/{slug}/satellites.json").get_json()["rows"]
+            assert sorted(r[0] for r in got) == sorted(r["satcat_id"] for r in launched)
+            assert "it launched, all now run by others or no longer working" in p.by_id["fleet-sats-count"]
         table = re.search(r'id="fleet-yearly">(.*?)</table>', text, re.S).group(1)
         cells = [[int(v.replace(",", "")) for v in re.findall(r"<td class=fl-n>([\d,]+)</td>", r)]
                  for r in re.findall(r"<tr><td>\d{4}.*?</tr>", table)]
@@ -1007,6 +1044,33 @@ def test_operator_renames_redirect_under_todays_operator_addresses(app_module):
     assert c.status_code == 301 and c.headers["Location"].endswith("/fleets/operator/cas-uncertain")
     assert gone.status_code == 404   # the certain name's address was never this operator's
     assert lst.status_code == 404   # no list rows here, so the current page has no list: never a redirect to a 404
+
+
+def test_former_names_still_resolve_with_satellites_keyed_on_todays_operator(app_module):
+    """Schema 6 (today's operator in the objects file): a satellite launched by Old Launcher and run today by New Owner
+    is New Owner's. A former name of New Owner still redirects to its page, whose members and globe go by today's
+    operator; Old Launcher (launch-only) keeps its page and its former name's redirect, with no globe button."""
+    rows = [("current_operator", "New Owner", 2026, 1, 0, 4, 4), ("launch_operator", "New Owner", 2026, 0, 0, 0, 0),
+            ("launch_operator", "Old Launcher", 2025, 3, 0, 3, 3)]
+    names = [fleet_name("operator", "gcat:NEW", "Owner Ltd", "New Owner"),
+             fleet_name("operator", "gcat:NEW", "New Owner", "New Owner"),
+             fleet_name("operator", "gcat:OLDL", "Launcher Co", "Old Launcher"),
+             fleet_name("operator", "gcat:OLDL", "Old Launcher", "Old Launcher")]
+    from app.core.fleet_pages import FleetStore, yearly_index
+    rec = payload(1, operator_group_name="Old Launcher", current_operator_group_name="New Owner")
+    store = FleetStore([rec], None, None, "2026-12-23T15:00:00", "2026-12-23 15:00", yearly_index(yearly_doc(rows)),
+                       fleet_names=names)
+    assert store.today
+    new, old = store.get("operator/new-owner"), store.get("operator/old-launcher")
+    assert list(new.members) == [1] and new.working_now == 1 and old.launch_only
+    assert {k: f.slug for k, f in store.aliases.items()} == {
+        "operator/owner-ltd": "operator/new-owner", "operator/launcher-co": "operator/old-launcher"}
+    a, b, page_new, page_old = responses(app_module, store, "operator/owner-ltd", "operator/launcher-co",
+                                         "operator/new-owner", "operator/old-launcher")
+    assert a.status_code == 301 and a.headers["Location"].endswith("/fleets/operator/new-owner")
+    assert b.status_code == 301 and b.headers["Location"].endswith("/fleets/operator/old-launcher")
+    assert "/sat_visualisation?operator=New%20Owner" in page_new.get_data(as_text=True)
+    assert 'id="fleet-open-globe"' not in page_old.get_data(as_text=True)
 
 
 def test_a_former_names_satellites_list_redirects_over_http(client, monkeypatch):

@@ -403,7 +403,13 @@
         cell(tr, r[2]);
         cell(tr, r[3] || "–", "fl-d");
         cell(tr, r[4] + (r[5] !== null ? ", " + fmt(r[5]) + " km" : ""), "fl-wide");
-        cell(tr, r[6], "fl-wide");
+        var op = cell(tr, r[6], "fl-wide");
+        if (r[7] && r[7] !== r[6]) {   // sold or handed on: the operator at launch too, quietly
+          var small = document.createElement("small");
+          small.className = "fl-from fl-launchop";
+          small.textContent = "launched by " + r[7];
+          op.appendChild(small);
+        }
         body.appendChild(tr);
       });
       var paged = all.length > PAGE;

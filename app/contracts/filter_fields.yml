@@ -39,6 +39,7 @@ fields:
   # Space stations (PREVIEW, look refresh, 12 Dec 2026: the Fleets menu's "Space stations" link and the panel's switch)
   - name: flag_space_station
     model: fct__satellite_master
-  # Operator group (D-061; D-120 as built, 24 Dec 2026): the Fleets operator pages' "See these on the globe" link
-  - name: operator_group_name
+  # Today's operator group (GCAT's current owner, grouped by the D-061 rule; D-120 as built, 24 Dec 2026): the panel's
+  # Operator filter and the Fleets operator pages' "See these on the globe" link (owner: "yes add today's operator")
+  - name: current_operator_group_name
     model: fct__satellite_master
