@@ -2933,6 +2933,7 @@ of requests (move to CloudFront).
 **Component:** `infra/state/sattrack_state.py`, `pipeline/scripts/export_app_csvs.py`, `app/core/data_files.py` and a
 new `/data/v1` route module, `app/contracts/`, `infra/aws/sattrack-core.yaml` (one lifecycle rule).
 Record: [D-122](decisions/D-122-dated-data-copies-and-api.md).
+**Amended 2026-12-24** (owner: "Yes - drop the 7 day rule"): every copy is kept for good, with no lifecycle rule and no 410. This reverses q3's 410 and q7. The index the app holds lists the last 31 days and names one month file per older month. See the record's amendment section.
 
 **Context.** The owner wants citable, downloadable data. The pointer and S3 versions (D-069) keep superseded files only
 30 days (`RollbackDays`, shared with the warehouse) and give them no address, so dated copies must be real objects.

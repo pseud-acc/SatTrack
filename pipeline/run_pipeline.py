@@ -431,7 +431,9 @@ def main() -> int:
 
     # 8. app export: the Dash app's CSVs and the browser datasets (never fails the run; the script keeps the last
     # good files on error and prints "app export: <dir>" or the error)
-    reports["app_csv"] = run_report([sys.executable, str(ROOT / "scripts" / "export_app_csvs.py")], args.quiet)
+    # (--run-id: the datasets' "cite as" lines name this run's dated addresses, D-122)
+    reports["app_csv"] = run_report([sys.executable, str(ROOT / "scripts" / "export_app_csvs.py"), "--run-id", ctx.run_id],
+                                    args.quiet)
     # 9. orbit history and manoeuvres for the app (D-102, D-106): the recent part only (about 20 s); the frozen files
     # come from the monthly workflow. On by default (owner, 19 Dec 2026; SATTRACK_ORBIT_HISTORY_PRODUCTS=0 turns it
     # off); the pages stay behind SATTRACK_ORBIT_CHANGES. Reads what pipeline.yml prefetched before the run (the
