@@ -1,7 +1,7 @@
 # D-122 Dated data copies and the open JSON API under /data/v1
 
 **Status:** Proposed (record written 24 Dec 2026; the owner's data workbench answers of 23 Dec 2026 are its
-decisions so far, the rest awaits the owner) · **Date:** 2026-12-24 · **PRs:** this PR (record only; no code)
+decisions so far, the rest awaits the owner) · **Date:** 2026-12-24 · **PRs:** #246 (record only; no code)
 **Component:** `infra/state/sattrack_state.py` (the publish step), `pipeline/scripts/export_app_csvs.py` (the
 envelope's citation), `app/core/data_files.py` and a new `/data/v1` route module, `app/contracts/` (D-010 envelope),
 `infra/aws/sattrack-core.yaml` (one lifecycle rule) · **Tier:** full (public addresses people will cite are
