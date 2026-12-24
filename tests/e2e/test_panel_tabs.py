@@ -291,7 +291,8 @@ def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url)
 def test_colour_by_operator_and_the_operator_filter_agree_on_todays_operator(page, viewer_url):
     """Owner, 24 Dec 2026: "yes, switch colour by operator to today's operator". For a working satellite that changed
     hands (operator at launch differs from today's), the Operator filter picked on today's operator keeps it, and
-    Colour by operator puts it under that same name in the key, never under the operator at launch."""
+    Colour by operator puts it under that same name in the key, never under the operator at launch; its details card
+    names that operator too, with "Launched by" the one at launch."""
     df = records()
     moved = df[(df.object_type == "PAYLOAD") & (df.operational_status == "Active")
                & df.current_operator_group_name.notna() & df.operator_group_name.notna()
@@ -310,4 +311,13 @@ def test_colour_by_operator_and_the_operator_filter_agree_on_todays_operator(pag
     key = {e["label"]: e for e in entries}
     assert today in key and launch not in key and key[today]["count"] == len(shown)
     assert [c.lower() for c in colours_of(page, [int(sat.satcat_id)])] == [key[today]["colour"].lower()]
+    # and its details card names the same operator, with the one at launch underneath (owner, 24 Dec 2026)
+    page.evaluate(f"window.sattrackViewer.selectSatcat({int(sat.satcat_id)}, {{fly: false}})")
+    wait_until(page, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.detail")
+    expect(page.locator("#sattrack-select .sattrack-select-desc")).to_contain_text(today)
+    orgs = page.locator("#sattrack-select-sec-organisations")
+    if orgs.get_attribute("open") is None:
+        orgs.locator("summary").click()
+    operator = orgs.locator("dt", has_text=re.compile(r"^Operator$")).locator("xpath=following-sibling::dd[1]")
+    expect(operator).to_have_text(f"{today} Launched by {launch}")
     assert page.errors == []

@@ -194,7 +194,7 @@ def test_owner_operator_and_manufacturer(client, objects, details):
         page = get(client, sid)
         orgs = page.terms.get("sat-sec-organisations", {})
         assert orgs.get("Owners") == (", ".join(det["owner_org_names"][:10]) or None) or len(det["owner_org_names"]) > 10, sid
-        operator = det["operator_group_name"] or det["operator_name"]
+        operator = expected_operator(objects.loc[sid] if sid in objects.index else {}, det)
         assert orgs.get("Operator") == operator, sid
         assert page.terms["sat-headline"].get("Operator") == operator, sid
         assert orgs.get("Manufacturers") == (", ".join(det["manufacturer_org_names"][:10]) or None), sid
@@ -202,9 +202,51 @@ def test_owner_operator_and_manufacturer(client, objects, details):
             assert orgs["Owner country"] == ", ".join(det["owner_country_codes"]), sid
 
 
+def expected_operator(rec, det):
+    """The Operator line's text, worked out here: today's operator (object_detail's, else the objects record's, else
+    the operator at launch), then "Launched by <operator at launch>" when that differs (owner, 24 Dec 2026)."""
+    at_launch = det["operator_group_name"] or det["operator_name"] or None
+    today = det.get("current_operator_group_name") or rec.get("current_operator_group_name") or at_launch
+    return f"{today} Launched by {at_launch}" if today and at_launch and at_launch != today else today
+
+
+def test_a_satellite_that_changed_hands_shows_todays_operator_then_who_launched_it(client, objects, details):
+    """Owner, 24 Dec 2026: the details card shows today's operator, with "Launched by X" underneath only when it
+    differs; on the headline and in Organisations, and in the line under the name."""
+    moved = details[details["current_operator_group_name"].notna() & details["operator_group_name"].notna()
+                    & (details["current_operator_group_name"] != details["operator_group_name"])]
+    same = details[details["current_operator_group_name"].notna()
+                   & (details["current_operator_group_name"] == details["operator_group_name"])]
+    assert len(moved) > 10 and len(same) > 10
+    for sid, det in moved.iterrows():
+        page = get(client, sid)
+        want = f"{det['current_operator_group_name']} Launched by {det['operator_group_name']}"
+        assert page.terms["sat-sec-organisations"]["Operator"] == want, sid
+        assert page.terms["sat-headline"]["Operator"] == want, sid
+    for sid, det in same.head(20).iterrows():
+        page = get(client, sid)
+        assert page.terms["sat-sec-organisations"]["Operator"] == det["operator_group_name"], sid
+        assert "Launched by" not in " ".join(page.text), sid
+
+
+def test_details_before_todays_operator_fall_back_to_the_objects_file_then_the_one_at_launch():
+    """Until the next pipeline run publishes the field, a details record without it takes the objects record's today's
+    operator, and with neither, the operator at launch (no "Launched by" line then)."""
+    from app.core import satellite_page as sp
+    det = {"operator_group_name": "INTELSAT", "operator_name": "Intelsat"}
+    assert sp.operator_today({"current_operator_group_name": "Intelsat SA (US)"}, det) == "Intelsat SA (US)"
+    assert sp.launched_by({"current_operator_group_name": "Intelsat SA (US)"}, det) == "INTELSAT"
+    assert sp.operator_today({}, det) == "INTELSAT" and sp.launched_by({}, det) is None
+    assert sp.operator_today({}, {"operator_name": "Old Co"}) == "Old Co"
+    assert sp.operator_today({}, None) is None and sp.launched_by({}, None) is None
+    assert sp.operator_row({}, det) == ("Operator", "INTELSAT", None, "below")
+
+
 def test_operator_is_the_grouped_name_and_owners_keep_gcats_names(client, details):
     """D-061: "OneWeb" for GCAT's "One Web (NAA)" on the Operator lines; the Owners line keeps GCAT's own name."""
-    grouped = details[details["operator_group_name"].notna() & (details["operator_group_name"] != details["operator_name"])]
+    grouped = details[details["operator_group_name"].notna() & (details["operator_group_name"] != details["operator_name"])
+                      & (details["current_operator_group_name"].isna()
+                         | (details["current_operator_group_name"] == details["operator_group_name"]))]
     assert len(grouped) > 0
     for sid, det in grouped.iterrows():
         page = get(client, sid)
