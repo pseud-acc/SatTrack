@@ -51,7 +51,7 @@ def test_every_field_has_a_readable_label():
     assert set(fields) == {"satcat_id", "object_name", "object_type", "operational_status", "orbit_class",
                            "owner_country", "launch_vehicle_brand", "mission_category_labels", "launch_year",
                            "satellite_constellation_name", "primary_satellite_system_name",
-                           "satellite_system_names", "flag_space_station", "operator_group_name"}
+                           "satellite_system_names", "flag_space_station", "current_operator_group_name"}
     for name, f in fields.items():
         assert f["label"] and "_" not in f["label"] and f["label"] != name
     assert filter_spec.label("mission_category_labels") == "Purpose"
@@ -87,5 +87,5 @@ def test_browser_rules_follow_the_schema():
 
 def test_the_operator_field_is_the_operator_group():
     """D-120 as built (24 Dec 2026): the Fleets operator pages open the tracker filtered by operator group (D-061)."""
-    assert filter_spec.label("operator_group_name") == "Operator"
-    assert filter_spec.fields()["operator_group_name"]["kind"] == "string"
+    assert filter_spec.label("current_operator_group_name") == "Operator"   # today's operator (schema 6)
+    assert filter_spec.fields()["current_operator_group_name"]["kind"] == "string"

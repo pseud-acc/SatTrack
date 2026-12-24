@@ -44,6 +44,8 @@
 const TYPES = ["PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"];
 const FIELDS = ["satcat_id", "object_name", "object_id", "object_type", "operational_status", "orbit_class", "flag_highly_elliptical", "owner_country",
                 "operator_group_name",   // "Colour by" operator (D-073); missing in files before schema 4: null
+                // today's operator group, the Operator filter's field (D-120 as built); files before schema 6 lack it
+                "current_operator_group_name",
                 "launch_vehicle_brand", "mission_category_labels", "launch_year",
                 // the selection panel's headline (roadmap 3.4)
                 "epoch", "orbital_period", "inclination", "eccentricity", "satellite_constellation_name",
@@ -145,6 +147,8 @@ async function init({ data, detail, satellite, filterSpec, rules, spec: startSpe
     active[i] = r.operational_status === "Active" ? 1 : 0;
     const row = {};
     for (const f of FIELDS) row[f] = r[f] === undefined ? null : r[f];
+    // before schema 6, today's operator was not published: the operator at launch, as the app counted then
+    if (r.current_operator_group_name === undefined) row.current_operator_group_name = row.operator_group_name;
     rows[i] = row;
   });
   const cats = Object.fromEntries(CAT_FIELDS.map((f) => [f, encode(f)]));

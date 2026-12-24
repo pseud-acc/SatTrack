@@ -698,7 +698,45 @@ def test_schema_4_objects_load_with_a_warning_then_schema_5_swaps_in(tmp_path, c
                         install=state.set_app_data, shared=shared, after_swap=state._keep_current_satrecs)
     assert reloader.check_now() == "reloaded"
     served = json.loads(gzip.decompress(client.get("/data/objects.json", headers={"Accept-Encoding": "gzip"}).data))
-    assert served["schema"] == 5 and all(f in served["records"][0] for f in D084_FIELDS)
+    assert served["schema"] >= 5 and all(f in served["records"][0] for f in D084_FIELDS)   # the sample (6 since D-120)
+
+
+def test_schema_5_objects_load_with_operators_at_launch_then_schema_6_swaps_in(tmp_path, client, app_module,
+                                                                               restore_app_data, capsys):
+    """D-120 as built (today's operator, schema 6) deploy order: the app is merged before the pipeline publishes schema
+    6, so it first starts on a schema 5 objects file. That loads with a contract warning: the tracker, the Fleets pages
+    and the Operator filter work on the operator at launch (state.upgrade_pre_today_operator; the worker does the
+    same). The first schema 6 export then swaps in and the operator pages go by today's operator."""
+    from app.core.state import get_app_data
+    folder = tmp_path / "app"
+    shutil.copytree(APP_DATA_DIR, folder)
+    schema6 = {name: (folder / name).read_bytes() for name in ("objects.json.gz", "objects.json.br")}
+    old = json.loads(gzip.decompress(schema6["objects.json.gz"]))
+    old["schema"] = 5
+    old["records"] = [{k: v for k, v in r.items() if k != "current_operator_group_name"} for r in old["records"]]
+    for enc, body in encoded(old).items():
+        (folder / ("objects.json.gz" if enc == "gzip" else "objects.json.br")).write_bytes(body)
+
+    source = DirSource(folder)
+    shared = SharedState(source.identity(), root=tmp_path / "state")
+    state.set_app_data(data_reload.load_initial(state.initialise_app_data, source, shared))
+    out = capsys.readouterr().out
+    assert "objects: envelope breaks its contract at schema" in out
+    store = get_app_data()["data"]["fleet_pages"]
+    assert store is not None and not store.today and store.op_field == "operator_group_name"
+    assert "INTELSAT" in get_app_data()["filter"]["options"]["operator"]          # the operator at launch
+    assert client.get("/fleets/operator").status_code == 200
+    for path in ("/sat_visualisation", "/fleets"):
+        assert path == "/fleets" or app_module.display_page(path) is not None
+
+    for name, body in schema6.items():   # the pipeline's first schema 6 run
+        (folder / name).write_bytes(body)
+    reloader = Reloader(source, state.initialise_app_data, current=lambda: state._app_data_cache,
+                        install=state.set_app_data, shared=shared, after_swap=state._keep_current_satrecs)
+    assert reloader.check_now() == "reloaded"
+    store = get_app_data()["data"]["fleet_pages"]
+    assert store.today and store.op_field == "current_operator_group_name"
+    assert "Intelsat SA (US)" in get_app_data()["filter"]["options"]["operator"]   # today's operator
 
 
 def test_every_request_pokes_the_reloader(client, monkeypatch):

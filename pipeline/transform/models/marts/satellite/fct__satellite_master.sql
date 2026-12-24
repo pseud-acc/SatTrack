@@ -1,6 +1,6 @@
 -- One row per object in the Space-Track GP feed, combining Space-Track and GCAT primitives under the
 -- decided composite rules (field review 2026-10-25), plus its constellation and satellite systems (D-047). The app's
--- satellite table.
+-- satellite table. current_operator_group_name is the lifecycle intermediate's (GCAT's owner today, D-086), by jcat.
 with cte_int__xsrc__satellite_gcat_matched as (
     select
         satcat_id
@@ -131,6 +131,13 @@ with cte_int__xsrc__satellite_gcat_matched as (
     from {{ ref('int__celestrak__space_station') }}
 )
 
+, cte_int__jsr__satellite_lifecycle as (
+    select
+        jcat
+        , current_operator_group_name
+    from {{ ref('int__jsr__satellite_lifecycle') }}
+)
+
 , cte_satellite_master as ( -- joins only: unmatched joins get their documented defaults; owner country spans sources
     select
         sat.canonical_satellite_id
@@ -178,6 +185,8 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , orgs.operator_name
         -- the operator's grouped name (D-061): one name for every GCAT phase or site of the same organisation
         , orgs.operator_group_name
+        -- the operator group of the object's owner today (GCAT currentcat Owner, same grouping rule; D-120 as built)
+        , lc.current_operator_group_name
         , orgs.manufacturer_name
         , coalesce(orgs.owner_org_codes, cast([] as varchar[])) as owner_org_codes
         , coalesce(orgs.owner_org_names, cast([] as varchar[])) as owner_org_names
@@ -253,6 +262,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
     left join cte_int__jsr__satellite_launch_details as ld on ld.jcat = sat.jcat
     left join cte_int__xsrc__satellite_group_names as grp on grp.satcat_id = sat.satcat_id
     left join cte_int__celestrak__space_station as stn on stn.satcat_id = sat.satcat_id
+    left join cte_int__jsr__satellite_lifecycle as lc on lc.jcat = sat.jcat
 )
 
 , cte_final as (
@@ -290,6 +300,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , cast(owner_code as varchar) as owner_code
         , cast(operator_name as varchar) as operator_name
         , cast(operator_group_name as varchar) as operator_group_name
+        , cast(current_operator_group_name as varchar) as current_operator_group_name
         , cast(manufacturer_name as varchar) as manufacturer_name
         , cast(owner_org_codes as varchar[]) as owner_org_codes
         , cast(owner_org_names as varchar[]) as owner_org_names

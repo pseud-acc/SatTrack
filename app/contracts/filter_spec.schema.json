@@ -58,7 +58,7 @@
             "$ref": "#/$defs/flag_space_station"
           },
           {
-            "$ref": "#/$defs/operator_group_name"
+            "$ref": "#/$defs/current_operator_group_name"
           }
         ]
       }
@@ -1636,10 +1636,10 @@
         1
       ]
     },
-    "operator_group_name": {
+    "current_operator_group_name": {
       "title": "Operator",
       "x-kind": "string",
-      "x-source": "fct__satellite_master.operator_group_name",
+      "x-source": "fct__satellite_master.current_operator_group_name",
       "oneOf": [
         {
           "type": "object",
@@ -1651,7 +1651,7 @@
           ],
           "properties": {
             "field": {
-              "const": "operator_group_name"
+              "const": "current_operator_group_name"
             },
             "op": {
               "const": "eq"
@@ -1673,7 +1673,7 @@
           ],
           "properties": {
             "field": {
-              "const": "operator_group_name"
+              "const": "current_operator_group_name"
             },
             "op": {
               "const": "in"
@@ -1708,7 +1708,7 @@
           ],
           "properties": {
             "field": {
-              "const": "operator_group_name"
+              "const": "current_operator_group_name"
             },
             "op": {
               "const": "not_in"
@@ -1743,7 +1743,7 @@
           ],
           "properties": {
             "field": {
-              "const": "operator_group_name"
+              "const": "current_operator_group_name"
             },
             "op": {
               "const": "is_missing"

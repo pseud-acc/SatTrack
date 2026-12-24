@@ -24,6 +24,8 @@ analyses:
       operator; schema 4, D-073) feeds the globe's "Colour by". `length_m`, `diameter_m`, `span_m`, `shape` (GCAT)
       and `estimated_standard_magnitude` (how bright the object looks from 1,000 km, estimated from GCAT's size;
       schema 5, D-084) feed the Passes page's brightness; a size GCAT gives as 0 (no size) is published as null.
+      `current_operator_group_name` (the operator group of GCAT's owner today, from the lifecycle intermediate;
+      schema 6, D-120 as built) feeds the tracker's Operator filter and the Fleets operator pages.
       scripts/export_app_csvs.py wraps it in the dataset envelope and validates every record against
       app/contracts/objects.schema.json.
   - name: app__object_detail

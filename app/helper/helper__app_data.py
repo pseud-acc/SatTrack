@@ -96,7 +96,7 @@ def group_options(filter_table):
     constellations = sorted({v for v in filter_table["satellite_constellation_name"] if isinstance(v, str)})
     systems = sorted({s for v in filter_table["satellite_system_names"] if isinstance(v, (list, tuple)) for s in v})
     # operator groups (D-061): the Fleets operator pages open the tracker on one (D-120 as built, 24 Dec 2026)
-    operators = sorted({v for v in filter_table["operator_group_name"] if isinstance(v, str)}, key=lambda v: (v.lower(), v))
+    operators = sorted({v for v in filter_table["current_operator_group_name"] if isinstance(v, str)}, key=lambda v: (v.lower(), v))
     return {"constellation": constellations, "system": systems, "operator": operators}
 
 
@@ -117,8 +117,9 @@ def sidebar_filter_spec(status, orbit, satname, satcatid, owner, launchvehicle, 
     (`satellite_system_names`, hosted payloads included), or with `systemprimary` only on the system it was built
     for (`primary_satellite_system_name`).
 
-    Operators (D-120 as built, 24 Dec 2026): `operator` is "any of" on `operator_group_name` (the operator group at
-    launch, D-061), only when something is selected; the Fleets operator pages open the tracker with it.
+    Operators (D-120 as built, 24 Dec 2026): `operator` is "any of" on `current_operator_group_name` (the operator
+    group of GCAT's owner today; the operator at launch in data published before the field), only when something is
+    selected; the Fleets operator pages open the tracker with it.
 
     Space stations (preview, 12 Dec 2026): `stations` keeps only the objects CelesTrak lists as space stations
     (`flag_space_station` = 1).
@@ -156,7 +157,7 @@ def sidebar_filter_spec(status, orbit, satname, satcatid, owner, launchvehicle, 
         clauses.append({"field": "primary_satellite_system_name", "op": "in", "value": list(system)} if systemprimary
                        else {"field": "satellite_system_names", "op": "contains_any", "value": list(system)})
     if operator:
-        clauses.append({"field": "operator_group_name", "op": "in", "value": list(operator)})
+        clauses.append({"field": "current_operator_group_name", "op": "in", "value": list(operator)})
     if stations:
         clauses.append({"field": "flag_space_station", "op": "eq", "value": 1})
     return {"version": 1, "clauses": clauses}
