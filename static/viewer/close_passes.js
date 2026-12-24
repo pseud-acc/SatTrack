@@ -30,8 +30,9 @@
 //   opens a month calendar under the row (never over the globe): tap the first day, then the last; each day shows its
 //   number of passes, a day still being re-screened is outlined dashed, a day with no data can't be chosen. Next 24
 //   hours is the page as before. A past range reads the small index (/data/close_pass_history_index.json) for its
-//   totals at once, then the day files (/data/close_passes/history/<day>.json), newest first, one at a
-//   time: the newest day straight away, the rest when the list needs them or on "Load every day". Each pass shows its
+//   totals at once, then every day file of the range (/data/close_passes/history/<day>.json), newest first,
+//   so the summary, the filter's counts, the list and the globe always cover the same passes. "Last day" is the newest
+//   day with re-screens. Each pass shows its
 //   best figure (the re-screen when there is one; amber when it is now farther than 1 km) and a small word tag after
 //   the time, Predicted or Re-screened; the predicted figure and why a pass was not re-screened are in its card. For
 //   ranges longer than 3 days the globe shows only the passes listed in the table, never the whole range.
@@ -220,7 +221,6 @@ const dayAdd = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * DAYMS).toIS
 const dayTxt = (d) => { const t = new Date(d + "T00:00:00Z"); return `${t.getUTCDate()} ${MON[t.getUTCMonth()]}`; };
 const dayLong = (d) => { const t = new Date(d + "T00:00:00Z"); return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`; };
 const hmTxt = (iso) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}, ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())} UTC`; };
-const mbTxt = (b) => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : `${(b / 1e6).toFixed(1)} MB`;
 // What happened to one pass event (D-111 section 3): held, farther, gone (no close approach on re-screen), found (on
 // re-screen only), nopred (re-screen only, on a day with no predictions kept), due (re-screen to come), notrs (not
 // re-screened, with a reason)
@@ -484,13 +484,11 @@ export async function mount(root) {
     st.onPage = new Set();
     for (const [g, title, sub] of GROUPS) {
       const gr = ordered(R.filter((p) => p.g === g)), on = st.f.grp.has(g), lim = st.n[g] || ROWS0;
-      // a past range not fully loaded: the count is of the days loaded, beside the range's total from the index
-      const total = MODE.past ? MODE.rows.reduce((s2, r) => s2 + (r[g.replace("-", "_")] || 0), 0) : null;
-      const ct = !on ? "hidden" : MODE.past && MODE.loaded.size < MODE.days.length && !st.q && !Object.keys(FG).some(changed) ? `${n0(gr.length)} of ${n0(total)}` : n0(gr.length);
+      const ct = !on ? "hidden" : n0(gr.length);
       const sec = h("section", { class: "x-cp-tsec" + (on ? "" : " x-cp-off"), "data-g": g, "aria-label": title },
         h("header", { class: "x-cp-tsh" }, pairIcon(g, true), h("div", {}, h("h3", { text: title }), h("p", { text: sub })), h("span", { class: "x-cp-tct", text: ct })));
       if (!on) { sec.append(h("p", { class: "x-cp-none", text: "Hidden by the filter." })); out.push(sec); continue; }
-      if (!gr.length) { sec.append(h("p", { class: "x-cp-none", text: st.q ? `None involving “${st.qRaw}” in the days loaded.` : GROUP_COUNT[g] ? "None with these filters." : MODE.past && MODE.loaded.size < MODE.days.length ? "None in the days loaded so far." : MODE.past ? "None in these days." : "None in this window." })); out.push(sec); continue; }
+      if (!gr.length) { sec.append(h("p", { class: "x-cp-none", text: st.q ? `None involving “${st.qRaw}”.` : GROUP_COUNT[g] ? "None with these filters." : MODE.past && MODE.loaded.size < MODE.days.length ? "None in the days loaded so far." : MODE.past ? "None in these days." : "None in this window." })); out.push(sec); continue; }
       const body = h("tbody");
       for (const p of gr.slice(0, lim)) {
         const open = () => { select(p); stage.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); };
@@ -532,7 +530,7 @@ export async function mount(root) {
     if (st.sel && !R.includes(st.sel)) select(null);
     if (!drawer.hidden) { const ins = [...drawer.querySelectorAll("input")], fi = ins.indexOf(document.activeElement); paintDrawer(); if (fi >= 0) { const n = drawer.querySelectorAll("input")[fi]; if (n) n.focus(); } }   // keep focus on the same row
     S0.shown = R.length;
-    paintBand(); paintTable();
+    paintBand(); paintTable(); paintLabel();
   }
 
   /* ---------------------------------------------------------------- past passes: the range row and calendar */
@@ -548,9 +546,10 @@ export async function mount(root) {
   const IDX = (INDEX && Array.isArray(INDEX.records) ? INDEX.records : []).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(r.day)).sort((x, y) => (x.day < y.day ? -1 : 1));
   const IDXD = Object.fromEntries(IDX.map((r) => [r.day, r]));
   const FIRST = IDX.length ? IDX[0].day : null, LAST = IDX.length ? IDX[IDX.length - 1].day : null;
+  const LAST_RS = (IDX.filter((r) => r.rescreened > 0).pop() || IDX[IDX.length - 1] || {}).day || null;   // "Last day": the newest day with re-screens
   const ledeEl = document.querySelector(".x-cp-lede"), LEDE0 = ledeEl ? ledeEl.textContent : "";
   const rng = { sel: "next", from: null, to: null, calM: null, pick: null };
-  const PRESETS = [["next", "Next 24 hours"], ["1", "Last day"], ["7", "Last 7 days"], ["30", "Last 30 days"]];
+  const PRESETS = [["next", "Next 24 hours"], ["1", LAST_RS ? `Last day (${dayTxt(LAST_RS)})` : "Last day"], ["7", "Last 7 days"], ["30", "Last 30 days"]];
   const presetBtns = PRESETS.map(([k, t]) => h("button", { type: "button", class: "x-cp-pre", "data-preset": k, "aria-pressed": String(k === "next"), onclick: () => choose(k) }, t));
   const calBtn = h("button", { type: "button", class: "x-cp-pre x-cp-calbtn", "aria-expanded": "false", "aria-controls": "cp-cal", onclick: () => setCal(cal.hidden) }, "Choose dates", ICON.chev());
   const cal = h("div", { class: "x-cp-cal", id: "cp-cal", hidden: true, role: "group", "aria-label": "Choose the first and last day" });
@@ -570,6 +569,7 @@ export async function mount(root) {
   const sum = (rs, k) => rs.reduce((s2, r) => s2 + (r[k] || 0), 0);
   function choose(k) {
     if (k === "next") { setCal(false); showNext(); return; }
+    if (k === "1") { setCal(false); showRange(LAST_RS, LAST_RS, k); return; }   // the newest day with re-screens
     let from = dayAdd(LAST, -(Number(k) - 1)); if (from < FIRST) from = FIRST;
     setCal(false); showRange(from, LAST, k);
   }
@@ -603,18 +603,29 @@ export async function mount(root) {
     tools.hidden = false;
     const lab = from === to ? dayLong(from) : `${dayTxt(from)}${from.slice(0, 4) !== to.slice(0, 4) ? " " + from.slice(0, 4) : ""} – ${dayLong(to)}`;
     if (ledeEl) ledeEl.textContent = `Close passes on ${from === to ? dayLong(from) : `the ${days.length} days ${lab}`}, each labelled Predicted or Re-screened. Screening of public element sets, not collision predictions.`;
-    paintLabel(lab); update();
-    loadMore(1);
+    MODE.lab = lab; update();
+    loadMore(Infinity);   // the whole range, so every count on the page (summary, filter, list, globe) covers the same passes
   }
-  // the range's totals, from the index (counts by pair and kind of figure), and its notes
-  function paintLabel(lab) {
+  // The range's summary. Every count on the page covers the same passes: the whole range once its days are in (while
+  // they load, the line says how many days are in so far), narrowed by the filter and the search when either is on.
+  const isPred = (p) => !!p.ev.predicted;
+  const isRs = (p) => !!p.ev.rescreened && p.ev.rescreen_state === "rescreened" && p.ev.rescreened.outcome !== "not_rescreened";
+  function clearFilter() { for (const k of Object.keys(FG)) st.f[k] = new Set(DEF[k]); st.q = st.qRaw = ""; qIn.value = ""; st.n = {}; update(); }
+  function paintLabel() {
+    if (!MODE.past) return;
     const rs = MODE.rows, open = rs.filter((r) => r.status === "open").map((r) => r.day).sort(), nopred = rs.some((r) => !r.predicted);
     const notes = [];
     if (open.length) notes.push(`${open.length === 1 ? dayTxt(open[0]) : `${dayTxt(open[0])}–${dayTxt(open[open.length - 1])}`}: still being re-screened, so the latest passes show their prediction.`);
     if (nopred) notes.push("No predictions were kept before 18 Dec, so earlier days show re-screened passes only.");
+    const all = MODE.loaded.size === MODE.days.length, filtered = !!st.q || Object.keys(FG).some(changed), R = rows();
+    const cnt = (list) => `${n0(list.filter(isPred).length)} predicted, ${n0(list.filter(isRs).length)} re-screened`;
+    let line;
+    if (!all) line = ` · Loading the passes: ${MODE.loaded.size} of ${MODE.days.length} days in, ${n0(sum(rs, "events"))} close passes in all…`;
+    else if (filtered) line = ` · ${n0(R.length)} of ${n0(PASSES.length)} close passes match your filter (${cnt(R)}).`;
+    else line = ` · ${n0(PASSES.length)} close passes: ${cnt(PASSES)}.`;
     rlab.hidden = false;
     rlab.replaceChildren(...[
-      h("p", {}, h("b", { text: lab }), ` · ${n0(sum(rs, "events"))} close passes: ${n0(sum(rs, "predicted"))} predicted, ${n0(sum(rs, "rescreened"))} re-screened.`),
+      h("p", {}, h("b", { text: MODE.lab }), line, all && filtered ? h("button", { type: "button", class: "x-cp-clear x-cp-rclear", onclick: clearFilter }, "Clear filter") : null),
       notes.length ? h("p", { class: "x-cp-rnote", text: notes.join(" ") }) : null].filter(Boolean));
   }
   let loadToken = 0;
@@ -645,19 +656,12 @@ export async function mount(root) {
     } catch (e) {
       if (tok === MODE.token) MODE.error = "A day's passes could not be loaded just now. Try again in a minute.";
     } finally {
-      if (tok === MODE.token) { MODE.busy = false; S0.loading = false; S0.loadedDays = MODE.loaded.size; paintMore(); paintBand(); }
+      if (tok === MODE.token) { MODE.busy = false; S0.loading = false; S0.loadedDays = MODE.loaded.size; paintMore(); paintBand(); paintLabel(); }
     }
   }
-  function paintMore() {
-    const left = MODE.days.filter((d) => !MODE.loaded.has(d));
-    if (!left.length && !MODE.error) { more2.replaceChildren(); return; }
-    const bytes = left.reduce((s2, d) => s2 + ((IDXD[d] && IDXD[d].br_bytes) || 0), 0);
-    more2.replaceChildren(...[
-      h("p", { class: "x-cp-mnote", text: MODE.busy ? "Loading…" : `Listed: the passes of ${MODE.loaded.size} of ${MODE.days.length} days, newest first. Sorting, search and the filters cover the days listed.` }),
-      left.length ? h("div", { class: "x-cp-mbtns" },
-        h("button", { type: "button", class: "x-cp-btn", "data-act": "next-day", disabled: MODE.busy, onclick: () => loadMore(1) }, `Add ${dayTxt(left[0])}`),
-        left.length > 1 ? h("button", { type: "button", class: "x-cp-btn", "data-act": "all-days", disabled: MODE.busy, onclick: () => loadMore(Infinity) }, `Load every day (${left.length} more, about ${mbTxt(bytes)})`) : null) : null,
-      MODE.error ? h("p", { class: "x-cp-merr", text: MODE.error }) : null].filter(Boolean));
+  function paintMore() {   // only when a day failed to load: say so, with a way to try again
+    more2.replaceChildren(...(MODE.error ? [h("p", { class: "x-cp-merr", text: MODE.error }),
+      h("button", { type: "button", class: "x-cp-btn", "data-act": "retry", disabled: MODE.busy, onclick: () => loadMore(Infinity) }, "Try again")] : []));
   }
 
   // the calendar: one month, Monday first; each day its number of passes; a day still being re-screened dashed

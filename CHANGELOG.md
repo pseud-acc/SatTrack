@@ -65,9 +65,9 @@ version is deployed.
   time) or Re-screened (worked out again about a day later with newer element sets). A distance in amber means the pass
   turned out farther apart than 1 km. Its card gives what was predicted, what the re-screen found, or why there is no
   re-screen yet or at all.
-- Past ranges: the range's totals straight away, then the passes day by day, newest first ("Add" one more day or "Load
-  every day", with its download size); a search box for a satellite, catalogue number or operator; Newest first or
-  Closest first. For ranges longer than three days the globe shows only the passes listed below it. A link with
+- Past ranges: a summary of the range that follows the Filter and the search ("14 of 36,289 close passes match your
+  filter", with Clear filter); a search box for a satellite, catalogue number or operator; Newest first or Closest
+  first. "Last day" is the newest day with re-screens, its date on the button. For ranges longer than three days the globe shows only the passes listed below it. A link with
   `?days=YYYY-MM-DD..YYYY-MM-DD` opens on that range.
 
 ### Changed

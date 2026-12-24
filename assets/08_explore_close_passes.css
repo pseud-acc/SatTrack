@@ -230,10 +230,6 @@ th[aria-sort="descending"] .x-cp-sort::after { content: "\2193"; opacity: 1; }
 .x-cp-hist p { margin: 0; overflow-wrap: anywhere; }
 .x-cp-hist p:last-child:not(:first-child) { color: var(--st-muted); font-size: var(--st-fs-xs); }
 .x-cp-more2 { margin: -4px 0 16px; }
-.x-cp-mnote { margin: 0 0 6px; font-size: var(--st-fs-xs); color: var(--st-muted); }
-.x-cp-mbtns { display: flex; flex-wrap: wrap; gap: 8px; }
-.x-cp-mbtns .x-cp-btn { min-height: 44px; white-space: normal; text-align: center; }
-.x-cp-mbtns .x-cp-btn:disabled { opacity: .5; cursor: default; }
 .x-cp-merr { margin: 6px 0 0; font-size: var(--st-fs-xs); color: var(--st-warn); }
 /* a source behind a small ⓘ (static/viewer/close_passes.js opens it); with no script it is a plain line */
 .x-cp-info { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: var(--st-fs-sm); line-height: 1; cursor: pointer; min-width: 24px; min-height: 24px; }
@@ -246,3 +242,4 @@ th[aria-sort="descending"] .x-cp-sort::after { content: "\2193"; opacity: 1; }
 .x-cp-c-tagged .x-cp-t { white-space: nowrap; }
 .x-cp-c-tagged .x-cp-tag { margin-left: 0; margin-right: 0; }
 .x-cp-c-tagged .x-cp-t + .x-cp-tag { margin-left: 8px; }
+.x-cp-rclear { margin-left: 6px; padding: 0 4px; min-height: 32px; }

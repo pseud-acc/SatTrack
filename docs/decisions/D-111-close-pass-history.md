@@ -471,11 +471,15 @@ day files through the routes of PR 1.
 - **The ±** of a re-screened figure is worded "measured for re-screens" (D-119, replacing section 4's interim
   "measured for predictions; likely smaller here"); the contracts' `error_age_bucket` descriptions list D-119's
   backward buckets (descriptions only: the schema numbers are unchanged, as no field or meaning changed).
-- **Loading:** a range's totals come from the index at once; day files load newest first, one at a time: the newest
-  straight away, more with "Add <day>" or "Load every day" (its size from the index). Sorting, search and filters cover
-  the days loaded, and the page says so. Measured on the live files of 24 Dec 2026 (Brotli, as the index gives them):
-  a day is 0.18–0.41 MB; Last 7 days opens with one day file (0.18 MB) plus the 4 KB index, and all 7 days are 2.17 MB;
-  Last 30 days opens the same way, and all 30 days are 6.6 MB (9.9 MB where the browser takes gzip only).
+- **Loading (owner, 24 Dec 2026: counts that ignore the Filter "will be misleading"):** a range loads all its day files,
+  newest first, so the summary under the row, the filter's counts, the band, the list and the globe always cover the
+  same passes; with a filter or search on, the summary reads "14 of 36,289 close passes match your filter (…)" with a
+  Clear filter button. While days load the summary says how many are in. "Last day" is the newest day with re-screens,
+  its date on the button. Measured on the live files of 24 Dec 2026 (Brotli, as the index gives them): a day is
+  0.18–0.41 MB; Last 7 days 2.17 MB, Last 30 days 6.6 MB (9.9 MB where the browser takes gzip only); 30 days load in
+  about 4 s on the laptop and hold about 240 MB of browser memory (36,289 passes). Per-day aggregates in the index
+  (counts by pair, distance and uncertainty band) would let long ranges count without loading every file: a pipeline
+  export and contract change, not made here.
 - **The globe** for ranges longer than 3 days shows only the passes listed in the table (its billboards are made when
   first shown and cleared on a new range), never a whole month.
 - **Past ranges open the uncertainty filter on "Any"** (the forward screen keeps ±5 km): a record of what happened

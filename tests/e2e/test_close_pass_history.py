@@ -78,7 +78,8 @@ def show_all_rows(page):
 def test_the_range_row_opens_on_next_24_hours_and_leaves_that_page_as_it_was(page, base_url):
     open_page(page, base_url)
     pres = page.locator(".x-cp-pres button")
-    expect(pres).to_have_text(["Next 24 hours", "Last day", "Last 7 days", "Last 30 days", re.compile("Choose dates")])
+    last_rs = [r["day"] for r in index() if r["rescreened"] > 0][-1]
+    expect(pres).to_have_text(["Next 24 hours", f"Last day ({int(last_rs[8:])} Dec)", "Last 7 days", "Last 30 days", re.compile("Choose dates")])
     expect(page.locator('[data-preset="next"]')).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("window.sattrackClosePasses.history().past") is False
     expect(page.locator(".x-cp-tools")).to_be_hidden()
@@ -109,26 +110,37 @@ def test_last_day_lists_every_pass_with_its_tag_and_amber_when_farther(page, bas
     assert page.errors == []
 
 
-def test_a_long_range_loads_day_by_day_and_puts_only_the_listed_passes_on_the_globe(page, base_url):
+def test_a_long_range_loads_every_day_and_every_count_agrees_with_the_filter(page, base_url):
+    """Owner, 24 Dec 2026: the counts under the range must follow the Filter. The summary, the filter's own count, the
+    band and the list all cover the same passes: the whole range, narrowed by the filter."""
     open_page(page, base_url)
     page.click('[data-preset="30"]')
     h = settled(page)
-    assert h["days"] == DAYS[::-1] and h["loaded"] == [LAST] and h["pageGlobe"] is True
     rs = index()
-    lab = page.locator(".x-cp-rlab").inner_text()
-    assert f"{sum(r['events'] for r in rs)} close passes" in lab and "No predictions were kept before 18 Dec" in lab
-    assert h["onGlobe"] == len(h["listed"]) > 0                     # the globe shows the rows listed, no more
-    # "Add <day>" loads one more day; "Load every day" the rest
-    page.click('[data-act="next-day"]')
-    assert settled(page)["loaded"] == DAYS[::-1][:2]
-    page.click('[data-act="all-days"]')
-    h = settled(page)
-    assert sorted(h["loaded"]) == DAYS
-    expect(page.locator('[data-act="all-days"]')).to_have_count(0)
-    assert page.evaluate("window.sattrackClosePasses.passes") == sum(r["events"] for r in rs)
+    assert h["days"] == DAYS[::-1] and sorted(h["loaded"]) == DAYS and h["pageGlobe"] is True
+    total = sum(r["events"] for r in rs)
+    assert page.evaluate("window.sattrackClosePasses.passes") == total
+    lab = page.locator(".x-cp-rlab")
+    expect(lab).to_contain_text(f"{total} close passes: {sum(r['predicted'] for r in rs)} predicted, {sum(r['rescreened'] for r in rs)} re-screened.")
+    expect(lab).to_contain_text("No predictions were kept before 18 Dec")
+    expect(lab.locator(".x-cp-rclear")).to_have_count(0)
+    # a filter: debris x debris only. Worked out here from the sample's files
+    evs = events(DAYS)
+    want = [(ev, k) for ev, k in evs if ev["group"] == "deb_deb"]
+    page.evaluate("for (const g of ['sat-sat', 'sat-deb']) window.sattrackClosePasses.setFilter('grp', g, false)")
+    pred = sum(1 for ev, _ in want if ev["predicted"])
+    rsc = sum(1 for ev, k in want if ev["rescreened"] and ev["rescreen_state"] == "rescreened" and ev["rescreened"]["outcome"] != "not_rescreened")
+    expect(lab).to_contain_text(f"{len(want)} of {total} close passes match your filter ({pred} predicted, {rsc} re-screened).")
+    expect(page.locator(".x-cp-total")).to_have_text(str(len(want)))
+    page.locator(".x-cp-railbtn").click()
+    expect(page.locator(".x-cp-dcount")).to_have_text(f"{len(want)} of {total}")
+    page.locator(".x-cp-railbtn").click()
     show_all_rows(page)
     h = page.evaluate("window.sattrackClosePasses.history()")
-    assert h["onGlobe"] == len(h["listed"]) == sum(r["events"] for r in rs)
+    assert h["onGlobe"] == len(h["listed"]) == len(want)            # the globe shows the rows listed, no more
+    lab.locator(".x-cp-rclear").click()
+    expect(lab).to_contain_text(f"{total} close passes: ")
+    expect(page.locator(".x-cp-total")).to_have_text(str(total))
     assert "backfill" not in page.locator("body").inner_text().lower()
     assert page.errors == []
 
@@ -137,7 +149,6 @@ def test_newest_first_closest_first_and_search(page, base_url):
     open_page(page, base_url, f"?days={DAYS[0]}..{LAST}")
     h = settled(page)
     assert h["past"] and h["days"] == DAYS[::-1]
-    page.click('[data-act="all-days"]'); settled(page)
     expect(page.locator('[data-sort="t"]')).to_have_attribute("aria-pressed", "true")   # newest first by default
     first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row .x-cp-c-when').first.inner_text()
     evs = [(ev, k) for ev, k in events(DAYS) if ev["group"] == "sat_sat"]
@@ -164,7 +175,6 @@ def test_newest_first_closest_first_and_search(page, base_url):
 def test_each_case_is_told_in_its_card(page, base_url, want):
     open_page(page, base_url, f"?days={DAYS[0]}..{LAST}")
     settled(page)
-    page.click('[data-act="all-days"]'); settled(page)
     show_all_rows(page)
     i = page.evaluate(f"window.sattrackClosePasses.history().listed.find(x => x.k === '{want}').i")
     page.locator(f'.x-cp-row[data-i="{i}"]').click()
@@ -224,7 +234,6 @@ def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
     try:
         open_page(pg, base_url, f"?days={DAYS[0]}..{LAST}")
         settled(pg)
-        pg.locator('[data-act="all-days"]').click(); settled(pg)
         pg.fill(".x-cp-q", "MANGOSHRIKHAND")
         pg.wait_for_function("() => document.querySelectorAll('.x-cp-row').length > 0", timeout=TIMEOUT)
         pg.locator(".x-cp-row").first.click()
