@@ -190,7 +190,9 @@ query: `pipeline/transform/analyses/app_export/app__object_detail.sql`. Field gr
 - **Identity:** `satcat_id`, `jcat`, `object_name`, `object_id`, `satellite_program`, `satellite_program_family`,
   `constellation_plane`.
 - **Organisations:** `owner_org_codes` / `owner_org_names`, `operator_name`, `operator_group_name` (schema 2, D-061:
-  one name for every GCAT phase or site of the operator, e.g. "SpaceX" for "SpaceX/Seattle"), `manufacturer_org_codes` /
+  one name for every GCAT phase or site of the operator, e.g. "SpaceX" for "SpaceX/Seattle"),
+  `current_operator_group_name` (today's operator group, as in `objects` schema 6; added in schema 2 as an additive
+  field: readers fall back to `objects`' value, then `operator_group_name`, for files before it), `manufacturer_org_codes` /
   `manufacturer_org_names`, `launch_agency_org_codes` / `launch_agency_org_names` (ordered lists), and
   `owner_country_codes`.
 - **Launch:** `launch_date` with `launch_datetime_precision`, `site_code`, `site_name`, `site_latitude`,
@@ -212,7 +214,8 @@ Also, so every panel section can name its source and date: `apoapsis`, `periapsi
 
 `POST /download/objects.csv` is not a dataset: it is the two core datasets joined on `satcat_id` and written as CSV
 for the objects a filter spec selects. Its columns are these contracts' field names, unchanged: every `objects`
-field, then every `object_detail` field but the key. Its notes repeat the envelope's `attribution` and `caution` in
+field, then every `object_detail` field but the key (`current_operator_group_name`, in both, is given once, in
+`object_detail`'s place, with the `objects` value). Its notes repeat the envelope's `attribution` and `caution` in
 the Sources page's wording. Details: [app/README.md](../app/README.md).
 
 ## The re-entry datasets (published, plan 7.5b, D-064)

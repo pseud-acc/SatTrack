@@ -33,7 +33,7 @@ analyses:
       The object_detail dataset for the browser (object_detail.json.br / .gz; docs/app-data-contract.md, decisions
       D-010 and D-054): what the globe's selection panel shows beyond the objects dataset (roadmap 3.4), one record
       per object in the objects dataset (same scope, same keys), keyed by satcat_id, with the marts' own column
-      names: organisations with their roles (owners, operator, manufacturers, launch agencies), launch (date with
+      names: organisations with their roles (owners, operator at launch and today's operator group, manufacturers, launch agencies), launch (date with
       its GCAT precision, site, vehicle), status detail (still operating / transmitting, end dates with precision),
       physical facts (mass, dry mass, span (null where GCAT gives 0, D-084), radar size) and where each came from (the *_source columns, uncertainty
       flags, gcat_updated_at). From fct__satellite_master (enrichment, left join), scoped by fct__gp_elements.
