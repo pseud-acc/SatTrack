@@ -393,20 +393,20 @@
 .st-fp-tense-down { --st-fp-t: var(--st-warn); }
 @media (max-width: 1099.98px) {
   .st-fh-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .st-fh-cell:nth-child(3) { border-left: 0; padding-left: 0; }
+  .st-fh-cell:nth-child(3) { border-left: 0; }
   .st-fh-cell:nth-child(n+3) { border-top: 1px solid var(--st-line); }
 }
 @media (max-width: 599.98px) {
   .st-fh-row { grid-template-columns: minmax(0, 1fr); }
-  .st-fh-cell, .st-fh-cell:nth-child(n) { border-left: 0; min-height: 0; padding: var(--st-3) 0; }
+  .st-fh-cell { border-left: 0; min-height: 0; padding: var(--st-3) var(--st-4); }
   .st-fh-cell + .st-fh-cell { border-top: 1px solid var(--st-line); }
   .st-fh-big { font-size: 26px; }
 }
-/* Owner, 24 Dec 2026: the content sits close to each card's left divider, the same 12 px in every card, and the first
-   card's (each row's first, when they wrap) lines up with the hero above; the tag's hover highlight is a gentle 6 px
-   corner, its text still in line with the content */
-.st-fh-cell { padding: var(--st-4) var(--st-3); }
-.st-fh-cell:first-child { padding-left: 0; }
-.st-fh-cell .st-fp-tense { align-self: flex-start; padding: 0; border-radius: var(--st-r); background: transparent; }
-/* the highlight is drawn around the tag (a shadow), so the tag itself stays inside its card, in line with the content */
-.st-fh-cell:hover .st-fp-tense, .st-fh-cell:focus-visible .st-fp-tense { background: var(--st-glass); box-shadow: 0 0 0 4px var(--st-glass); }
+/* Owner, 24 Dec 2026: every card has the same 16 px inside its hover background, and the row is pulled out by those
+   16 px so the first card's content lines up with the hero above (the background reaches past the content, never cuts
+   it). The tag's hover highlight: 4 px by 10 px around the icon and label, a 6 px corner, inside the card, its text in
+   line with the content. */
+.st-fh-row { margin-inline: calc(-1 * var(--st-4)); }
+.st-fh-cell { padding: var(--st-4); }
+.st-fh-cell .st-fp-tense { align-self: flex-start; padding: 4px 10px; margin-left: -10px; border-radius: var(--st-r); background: transparent; }
+.st-fh-cell:hover .st-fp-tense, .st-fh-cell:focus-visible .st-fp-tense { background: var(--st-glass); }
