@@ -2958,3 +2958,27 @@ history), 4.9 GB a year kept, about $0.12 a month after a year and $0.60 after f
 risk (33 MB `objects`, 139 MB Full history). CelesTrak's usage policy (`celestrak.org/usage-policy.php`, read 24 Dec 2026)
 asks for compressed CSV requests, one download per update and a stop on any non-200; the pipeline already does all
 three.
+
+## D-124 Data downloads as URLs, organised by intent
+**Status:** Accepted, 2026-12-24 (owner: "Yes - should go in as URLs", on two intents: one satellite, where a specific
+link per satellite "is generally the expectation", and a group of satellites; round 5 picks dw5-sat B, a "Get this
+satellite's data" button under the title, and dw5-group B, "Your link" at the top of the side panel). Filter names
+(the columns' own) are provisional: the owner has not answered that question.
+**Component:** `app/core/data_api.py` (`/data/v1`), `app/core/data_pages.py`, `app/core/list_download.py`,
+`app/core/fleet_pages.py`, the satellite pages.
+Record: [D-124](decisions/D-124-data-downloads-as-urls-by-intent.md).
+
+**Decision.** One satellite at `/data/v1/objects/{satcat_id}.json|csv` (catalogue and detail fields, each
+dataset's record kept whole in JSON), with D-122's dated forms. Fleets and operators at
+`/data/v1/fleets/{slug}/satellites.json|csv` and `/data/v1/fleets/operator/{slug}/satellites.json|csv`. Any other group
+as query filters on the dataset's address by the fields' own names (the tracker's filterable fields), exact match,
+repeat a name for either, unknown names or values answer 400 with a plain message, fixed column order. Pages show
+"Your link" and "Get this satellite's data". Object details stops being a separate dataset in the Data section (its
+`/data/v1` addresses stay). No upcoming-launches dataset (D-118).
+
+**Rejected.** Filters in a POST body (not linkable, citable or cacheable; the tracker's export keeps it for long
+specs); static files per satellite (tens of thousands of files a run); short filter aliases (a second set of names).
+
+**Evidence.** 22 Dec data, one loaded app process: one satellite 6 ms, Starlink 11,136 rows 35 ms, working satellites
+16,629 rows 59 ms, about 1 MB added at most; filtering uses only what the app already holds.
+
