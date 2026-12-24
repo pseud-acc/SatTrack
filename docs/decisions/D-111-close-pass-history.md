@@ -453,3 +453,34 @@ makes from the laptop ("For 1b - it only needs to be done once, no? So its not a
 strictly just a backfill"); (2) "Yes, change to publish step is fine" (`push --keep-run-gate`); (3) the day-file
 wording: "provisionally yes, wording is fine" (18 Dec 2026 is when the close passes went live, #186); (4) objects that
 came down since: "Yes, fix that - any historic passes should be captured".
+
+## As built (PR 2, the page; 24 Dec 2026)
+Built from the owner's picks on the close-pass history mocks (24 Dec 2026: `cph3-range=A`, `cph1-badge=A`; `cph1-reach`
+and `cph2-year` left blank, superseded by the range row), in `static/viewer/close_passes.js`, `app/core/close_passes.py`
+and `assets/08_explore_close_passes.css`. No new route and no server memory: the browser reads the index dataset and the
+day files through the routes of PR 1.
+
+- **One row of buttons** above the picture: Next 24 hours (the page as before) · Last day · Last 7 days · Last 30 days ·
+  Choose dates (a month calendar under the row, two taps, each day with its count, an open day dashed, days without
+  data disabled). The range is kept in the address (`?days=YYYY-MM-DD..YYYY-MM-DD`).
+- **The tag** (section 4's light indicator): one word after the time, Predicted or Re-screened; the distance is the
+  best figure (the re-screen when there is one), amber when the pass is now farther than 1 km; the predicted figure and
+  the reason a pass has no re-screen are in its card. Owner, 24 Dec 2026: "Rescreened is the only tag that's needed
+  'backfill' isn't necessary": re-screens from the one-off backfill carry the same tag, and the days before 18 Dec get
+  one quiet note when the range includes them.
+- **The ±** of a re-screened figure is worded "measured for re-screens" (D-119, replacing section 4's interim
+  "measured for predictions; likely smaller here"); the contracts' `error_age_bucket` descriptions list D-119's
+  backward buckets (descriptions only: the schema numbers are unchanged, as no field or meaning changed).
+- **Loading:** a range's totals come from the index at once; day files load newest first, one at a time: the newest
+  straight away, more with "Add <day>" or "Load every day" (its size from the index). Sorting, search and filters cover
+  the days loaded, and the page says so. Measured on the live files of 24 Dec 2026 (Brotli, as the index gives them):
+  a day is 0.18–0.41 MB; Last 7 days opens with one day file (0.18 MB) plus the 4 KB index, and all 7 days are 2.17 MB;
+  Last 30 days opens the same way, and all 30 days are 6.6 MB (9.9 MB where the browser takes gzip only).
+- **The globe** for ranges longer than 3 days shows only the passes listed in the table (its billboards are made when
+  first shown and cleared on a new range), never a whole month.
+- **Past ranges open the uncertainty filter on "Any"** (the forward screen keeps ±5 km): a record of what happened
+  lists every pass. A "Now farther than 1 km" distance choice appears in past ranges only.
+- **The daily timeline** drawn in the first build was taken out before review (owner, 24 Dec 2026: "This plot isnt
+  needed for close passes - its clunky"); the summary line and the calendar's counts carry it.
+- **Visitor text** (owner, 24 Dec 2026): "How this is worked out" no longer shows the decision-log line or the error
+  table's version; it says plainly that this is a screen, not a collision forecast, and the sources sit behind an ⓘ.

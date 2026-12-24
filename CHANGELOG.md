@@ -55,6 +55,29 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.27.0] - 2026-12-24
+
+### Added
+- Events > Close passes shows past passes. One row of buttons picks what to see: Next 24 hours (the page as before),
+  Last day, Last 7 days, Last 30 days, or Choose dates, which opens a calendar under the buttons: tap the first day,
+  then the last. Each day in the calendar shows its number of passes; a day still being re-screened is outlined dashed.
+- Each past pass shows the best distance SatTrack has, with a small tag after its time: Predicted (worked out ahead of
+  time) or Re-screened (worked out again about a day later with newer element sets). A distance in amber means the pass
+  turned out farther apart than 1 km. Its card gives what was predicted, what the re-screen found, or why there is no
+  re-screen yet or at all.
+- Past ranges: the range's totals straight away, then the passes day by day, newest first ("Add" one more day or "Load
+  every day", with its download size); a search box for a satellite, catalogue number or operator; Newest first or
+  Closest first. For ranges longer than three days the globe shows only the passes listed below it. A link with
+  `?days=YYYY-MM-DD..YYYY-MM-DD` opens on that range.
+
+### Changed
+- A re-screened pass's uncertainty is worded "measured for re-screens": it comes from SatTrack's measurement of element
+  sets run backwards to an earlier moment, as a re-screen does.
+- "How this is worked out" explains Predicted and Re-screened, puts the sources behind an ⓘ, and no longer shows
+  internal notes (who decided what, and the error table's version).
+- The close-pass data contracts list the error buckets for element sets dated after the pass (`after_0_6` to
+  `after_48_72`).
+
 ## [2.26.1] - 2026-12-24
 
 Owner country credits now name both of their sources, and a fleet page's source bubble stays open when you

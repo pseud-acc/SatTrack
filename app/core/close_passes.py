@@ -57,13 +57,45 @@ def land_rings(topo, digits=1):
     return polys
 
 
+def _history_html():
+    """The panel's account of past passes (D-111 section 4's accepted wording, D-119's ± for re-screens), in plain
+    words: what Predicted and Re-screened mean, why a pass may have no re-screen, and the days with re-screens only."""
+    return ("<p><b>Past passes: Predicted and Re-screened.</b> Choose Last day, Last 7 days, Last 30 days or your own "
+            "dates to see passes that have happened. Each shows the best figure SatTrack has, with a small tag after "
+            "its time.</p>"
+            "<p><b>Predicted:</b> worked out ahead of time from the public element sets SatTrack collected from "
+            "Space-Track, by the last run before the pass. It stays a prediction after the moment has passed.</p>"
+            "<p><b>Re-screened:</b> worked out again about a day later, from the element sets SatTrack had by then, most "
+            "of them dated after the pass. SatTrack collects element sets every 6 hours, so a more precise set made in "
+            "the meantime, or the operator's own orbit data, could show a different distance. A re-screen is still worked out "
+            "from public element sets: a better estimate, not a measurement of what happened. A distance in amber means "
+            "the pass turned out farther apart than 1 km; its card shows what was predicted.</p>"
+            "<p><b>Uncertainty on a re-screen</b> is measured for re-screens: SatTrack ran 2025's element sets backwards "
+            "to earlier moments, as a re-screen does, and measured how far out they were. Most are much smaller than a "
+            "prediction's.</p>"
+            "<p><b>Not every pass has a re-screen.</b> The re-screen comes about 18 hours after each pass, so the most "
+            "recent passes show their prediction until then. A few are never re-screened: an object's element set was "
+            "too old, it left the catalogue or low orbit, or SatTrack's runs stopped for a while. Each card says "
+            "which.</p>"
+            "<p><b>Before 18 Dec 2026</b> no predictions were kept, so those days show re-screened passes only.</p>")
+
+
 def _when(iso):
     d = datetime.fromisoformat(iso.replace("Z", "+00:00"))
     return f"{d.day} {MON[d.month - 1]} {d.year}, {d.hour:02d}:{d.minute:02d} UTC"
 
 
-def page(doc, topo=None):
-    """The page, or None without passes. topo: the world outline (app/core/data/world_110m.json); read here if None."""
+def info(ident, inner_html):
+    """A source behind a small ⓘ button (owner rule: sources as bubbles, not visible lines). The button is shown by
+    static/viewer/close_passes.js, which also folds the source away; with no script the source is a plain line."""
+    return (f'<button type="button" class="x-cp-info" id="{ident}-info" aria-expanded="false" aria-controls="{ident}-pop" '
+            f'aria-label="Sources" hidden>\u24d8</button><span class="x-cp-pop" id="{ident}-pop">{inner_html}</span>')
+
+
+def page(doc, topo=None, history=False):
+    """The page, or None without passes. topo: the world outline (app/core/data/world_110m.json); read here if None.
+    history: past passes are published (the close_pass_history_index dataset, D-111), so the panel explains the
+    Predicted and Re-screened labels."""
     if not doc or doc.get("dataset") != "close_passes" or not doc.get("records"):
         return None
     if topo is None:
@@ -75,7 +107,6 @@ def page(doc, topo=None):
     every = doc.get("scope", "working") == "all"
     land = json.dumps(land_rings(topo), separators=(",", ":")).replace("</", "<\\/")
     cite = " · ".join(esc(a) for a in doc.get("attribution") or [])
-    table = doc.get("error_table")
     # the orbit classes' full names, as the tracker's orbit filter shows them (NASA Earth Observatory's names, GCAT's
     # classes; app/helper/helper__app_data.py), with the code from before D-067 read as its new one
     orbits = json.dumps({"names": ORBIT_NAMES, "old": OLD_ORBIT_CODES}, separators=(",", ":")).replace("</", "<\\/")
@@ -117,12 +148,16 @@ def page(doc, topo=None):
             "<p><b>How far off public element sets are.</b> NASA's Conjunction Assessment Handbook gives 600 m to 3 km for "
             "low Earth orbit above 500 km, up to three days ahead; SatTrack's measurement agrees at one to three days. "
             "Under a day ahead SatTrack's figures are smaller than NASA's: the later element set it compares against shares "
-            "part of the earlier one's error, so the smallest ± figures are likely too small.</p>"
+            "part of the earlier one's error, so the smallest ± figures are likely too small."
+            + info("cp-nasa", "NASA Spacecraft Conjunction Assessment and Collision Avoidance Best Practices "
+                   "Handbook.") + "</p>"
             "<p><b>The uncertainty filter</b> keeps passes whose ± is no larger than the choice. It opens at ±5 km; "
             "“Any” shows every pass, the not measured ones too.</p>"
-            + (f'<p class="x-cp-prov">Error table: {esc(table)}.</p>' if table else "")
-            + '<p class="x-cp-prov"><b>Decided (owner, 17 Dec 2026):</b> screening only, 1 km cut-off, every pair, no '
-            "chance of a collision ever shown. The table and the method may be updated as better sources are measured.</p>"
-            f'<p class="x-srcline">{cite}. Positions: python-sgp4 (Brandon Rhodes, MIT). Globe: CesiumJS (Apache-2.0); imagery '
-            "and land outline: Natural Earth (public domain).</p></div></details>"
+            + (_history_html() if history else "")
+            + f"<p><b>A screen, not a collision forecast.</b> SatTrack lists every pair passing within {esc(thr_txt)} and "
+            "never gives a chance of a collision. The error figures and the method may be improved as better sources are "
+            "measured.</p>"
+            + '<p class="x-cp-src">Sources' + info("cp-src", f"{cite}. Positions: python-sgp4 (Brandon Rhodes, MIT). Globe: "
+                                                   "CesiumJS (Apache-2.0); imagery and land outline: Natural Earth (public "
+                                                   "domain).") + "</p></div></details>"
             "</div></div>")

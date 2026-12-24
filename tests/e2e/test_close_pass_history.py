@@ -1,0 +1,245 @@
+"""Events > Close passes, past passes in the browser (D-111's page; the owner's picks of 24 Dec 2026: cph3-range=A,
+cph1-badge=A; the timeline was taken out the same day, "clunky").
+
+The sample holds five history days (16, 18, 20, 22 and 23 Dec 2026; 23 Dec still open; 16 Dec from before predictions
+were kept). Expected figures come from the sample's files, read here with gzip + json and worked out in plain Python
+(`kind`, `tag`), never from the page. No dead controls: every button in the range row, the calendar, the list's tools and
+the "load more" footer changes what the page shows, as checked here. Next 24 hours stays the page it was. Text never
+overflows at the eight widths, with the longest name in the data.
+"""
+import gzip
+import json
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+from _support import APP_DATA_DIR
+
+TIMEOUT = 20_000
+HISTORY = APP_DATA_DIR / "close_passes" / "history"
+WIDTHS = [1440, 1366, 1280, 1024, 768, 390, 360]
+
+
+def index():
+    return json.loads(gzip.decompress((APP_DATA_DIR / "close_pass_history_index.json.gz").read_bytes()))["records"]
+
+
+def day(d):
+    return json.loads(gzip.decompress((HISTORY / f"{d}.json.gz").read_bytes()))
+
+
+def kind(ev, predicted_h):
+    p, r = ev["predicted"], ev["rescreened"]
+    if p is None:
+        return "found" if predicted_h > 0 else "nopred"
+    if ev["rescreen_state"] == "due":
+        return "due"
+    if r is None or ev["rescreen_state"] != "rescreened" or r["outcome"] == "not_rescreened":
+        return "notrs"
+    return {"within_threshold": "held", "farther": "farther"}.get(r["outcome"], "gone")
+
+
+def tag(k):
+    return "Predicted" if k in ("due", "notrs") else "Re-screened"
+
+
+def events(days):
+    out = []
+    for d in days:
+        doc = day(d)
+        out += [(ev, kind(ev, doc["coverage"]["predicted_h"])) for ev in doc["records"]]
+    return out
+
+
+DAYS = [r["day"] for r in index()]
+LAST = DAYS[-1]
+
+
+def open_page(page, base_url, query=""):
+    page.goto(base_url + "/events/close-passes" + query, wait_until="domcontentloaded")
+    page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
+
+
+def settled(page):
+    page.wait_for_function("() => !window.sattrackClosePasses.loading", timeout=TIMEOUT)
+    return page.evaluate("window.sattrackClosePasses.history()")
+
+
+def show_all_rows(page):
+    """Press every section's "Show more" until each lists all its rows."""
+    for _ in range(20):
+        more = page.locator(".x-cp-tmore")
+        if not more.count():
+            return
+        more.first.click()
+
+
+def test_the_range_row_opens_on_next_24_hours_and_leaves_that_page_as_it_was(page, base_url):
+    open_page(page, base_url)
+    pres = page.locator(".x-cp-pres button")
+    expect(pres).to_have_text(["Next 24 hours", "Last day", "Last 7 days", "Last 30 days", re.compile("Choose dates")])
+    expect(page.locator('[data-preset="next"]')).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("window.sattrackClosePasses.history().past") is False
+    expect(page.locator(".x-cp-tools")).to_be_hidden()
+    expect(page.locator(".x-cp-tag")).to_have_count(0)            # no tags on the forward screen
+    n = page.evaluate("window.sattrackClosePasses.passes")
+    assert n == json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))["count"]
+    # out to a past range and back: the same page again
+    page.click('[data-preset="1"]'); settled(page)
+    page.click('[data-preset="next"]')
+    assert page.evaluate("window.sattrackClosePasses.passes") == n and "days=" not in page.url
+    assert page.errors == []
+
+
+def test_last_day_lists_every_pass_with_its_tag_and_amber_when_farther(page, base_url):
+    open_page(page, base_url)
+    page.click('[data-preset="1"]')
+    h = settled(page)
+    assert h["days"] == [LAST] and h["loaded"] == [LAST] and h["pageGlobe"] is False
+    show_all_rows(page)
+    evs = events([LAST])
+    tags = page.locator(".x-cp-row .x-cp-tag").all_inner_texts()
+    assert sorted(tags) == sorted(tag(k) for _, k in evs)
+    far = sum(1 for _, k in evs if k in ("farther", "gone"))
+    expect(page.locator(".x-cp-row .x-cp-c-miss.x-cp-far")).to_have_count(far)
+    assert "days=" + LAST + ".." + LAST in page.url
+    lab = page.locator(".x-cp-rlab").inner_text()
+    assert f"{len(evs)} close passes" in lab and "still being re-screened" in lab   # 23 Dec is open
+    assert page.errors == []
+
+
+def test_a_long_range_loads_day_by_day_and_puts_only_the_listed_passes_on_the_globe(page, base_url):
+    open_page(page, base_url)
+    page.click('[data-preset="30"]')
+    h = settled(page)
+    assert h["days"] == DAYS[::-1] and h["loaded"] == [LAST] and h["pageGlobe"] is True
+    rs = index()
+    lab = page.locator(".x-cp-rlab").inner_text()
+    assert f"{sum(r['events'] for r in rs)} close passes" in lab and "No predictions were kept before 18 Dec" in lab
+    assert h["onGlobe"] == len(h["listed"]) > 0                     # the globe shows the rows listed, no more
+    # "Add <day>" loads one more day; "Load every day" the rest
+    page.click('[data-act="next-day"]')
+    assert settled(page)["loaded"] == DAYS[::-1][:2]
+    page.click('[data-act="all-days"]')
+    h = settled(page)
+    assert sorted(h["loaded"]) == DAYS
+    expect(page.locator('[data-act="all-days"]')).to_have_count(0)
+    assert page.evaluate("window.sattrackClosePasses.passes") == sum(r["events"] for r in rs)
+    show_all_rows(page)
+    h = page.evaluate("window.sattrackClosePasses.history()")
+    assert h["onGlobe"] == len(h["listed"]) == sum(r["events"] for r in rs)
+    assert "backfill" not in page.locator("body").inner_text().lower()
+    assert page.errors == []
+
+
+def test_newest_first_closest_first_and_search(page, base_url):
+    open_page(page, base_url, f"?days={DAYS[0]}..{LAST}")
+    h = settled(page)
+    assert h["past"] and h["days"] == DAYS[::-1]
+    page.click('[data-act="all-days"]'); settled(page)
+    expect(page.locator('[data-sort="t"]')).to_have_attribute("aria-pressed", "true")   # newest first by default
+    first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row .x-cp-c-when').first.inner_text()
+    evs = [(ev, k) for ev, k in events(DAYS) if ev["group"] == "sat_sat"]
+    newest = max(evs, key=lambda e: (e[0]["rescreened"] if e[1] in ("held", "farther", "found", "nopred") else e[0]["predicted"])["closest_utc"])
+    t = (newest[0]["rescreened"] if newest[1] in ("held", "farther", "found", "nopred") else newest[0]["predicted"])["closest_utc"]
+    assert first.startswith(f"{int(t[8:10])} Dec 2026, {t[11:19]} UTC")
+    page.click('[data-sort="miss"]')
+    expect(page.locator('[data-sort="miss"]')).to_have_attribute("aria-pressed", "true")
+    best = lambda e: float("inf") if e[1] == "gone" else (e[0]["rescreened"] if e[1] in ("held", "farther", "found", "nopred") else e[0]["predicted"])["miss_km"]
+    m = min(best(e) for e in evs)
+    km = f"{round(m * 100) * 10} m" if m < 1 else f"{m:.1f} km"
+    expect(page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row .x-cp-c-miss').first).to_have_text(km)
+    # search by name: only passes involving that object stay
+    page.fill(".x-cp-q", "MANGOSHRIKHAND")
+    page.wait_for_function("() => document.querySelectorAll('.x-cp-row').length > 0 && [...document.querySelectorAll('.x-cp-row')].every(r => r.innerText.includes('MANGOSHRIKHAND'))", timeout=TIMEOUT)
+    want = sum(1 for ev, _ in events(DAYS) if "MANGOSHRIKHAND" in (ev["a"]["object_name"] + ev["b"]["object_name"]))
+    expect(page.locator(".x-cp-row")).to_have_count(want)
+    page.fill(".x-cp-q", "no such satellite")
+    expect(page.locator(".x-cp-row")).to_have_count(0)
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("want", ["farther", "gone", "notrs", "due", "found", "nopred", "held"])
+def test_each_case_is_told_in_its_card(page, base_url, want):
+    open_page(page, base_url, f"?days={DAYS[0]}..{LAST}")
+    settled(page)
+    page.click('[data-act="all-days"]'); settled(page)
+    show_all_rows(page)
+    i = page.evaluate(f"window.sattrackClosePasses.history().listed.find(x => x.k === '{want}').i")
+    page.locator(f'.x-cp-row[data-i="{i}"]').click()
+    card = page.locator(".x-cp-card")
+    expect(card).to_be_visible()
+    text = page.locator(".x-cp-hist").inner_text()
+    expected = {"farther": "no longer within 1 km", "gone": "so no longer a close pass", "notrs": "Not re-screened:",
+                "due": "Re-screen due after", "found": "Found on re-screen; not in the predictions",
+                "nopred": "No predictions were kept before 18 Dec 2026", "held": "worked out again about a day later"}[want]
+    assert expected in text
+    assert ("Predicted " in text) == (want not in ("found", "nopred"))       # the prediction, when there is one
+    expect(card.locator(".x-cp-tag")).to_have_text(tag(want))
+    if want in ("held", "farther", "found", "nopred"):
+        assert "measured for re-screens" in card.locator(".x-cp-unc").inner_text() or "not measured" in card.locator(".x-cp-unc").inner_text()
+    assert page.errors == []
+
+
+def test_the_calendar_on_a_phone_chooses_a_range_in_two_taps(browser, base_url):
+    ctx = browser.new_context(viewport={"width": 360, "height": 780}, is_mobile=True, has_touch=True)
+    pg = ctx.new_page()
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        open_page(pg, base_url)
+        pg.locator(".x-cp-calbtn").tap()
+        cal = pg.locator("#cp-cal")
+        expect(cal).to_be_visible()
+        stage, cb = pg.locator(".x-cp-stage").bounding_box(), cal.bounding_box()
+        assert cb["y"] + cb["height"] <= stage["y"] + 1                 # under the row, above the globe, never over it
+        assert pg.evaluate("document.documentElement.scrollWidth") <= 361
+        rs = {r["day"]: r for r in index()}
+        for d, r in rs.items():                                         # each day with data: its count; open days dashed
+            b = cal.locator(f'button[data-day="{d}"]')
+            expect(b.locator("small")).to_have_text(str(r["events"]))
+            assert ("x-cp-open" in (b.get_attribute("class") or "")) == (r["status"] == "open")
+            bb = b.bounding_box()
+            assert bb["height"] >= 44 and bb["x"] >= 0 and bb["x"] + bb["width"] <= 361
+        expect(cal.locator('button[aria-label^="17 Dec 2026"]')).to_be_disabled()   # no data that day
+        expect(cal.locator('[aria-label="Month before"]')).to_be_disabled()
+        cal.locator(f'button[data-day="{DAYS[1]}"]').tap()
+        expect(cal.locator(".x-cp-cn")).to_contain_text("Now tap the last day")
+        cal.locator(f'button[data-day="{DAYS[3]}"]').tap()
+        expect(cal).to_be_hidden()
+        h = settled(pg)
+        assert h["days"] == DAYS[1:4][::-1]
+        expect(pg.locator(".x-cp-calbtn")).to_have_class(re.compile(r"\bx-cp-on\b"))
+        assert f"days={DAYS[1]}..{DAYS[3]}" in pg.url
+        assert errors == []
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
+    ctx = browser.new_context(viewport={"width": width, "height": 900}, is_mobile=width < 600, has_touch=width < 600)
+    pg = ctx.new_page()
+    try:
+        open_page(pg, base_url, f"?days={DAYS[0]}..{LAST}")
+        settled(pg)
+        pg.locator('[data-act="all-days"]').click(); settled(pg)
+        pg.fill(".x-cp-q", "MANGOSHRIKHAND")
+        pg.wait_for_function("() => document.querySelectorAll('.x-cp-row').length > 0", timeout=TIMEOUT)
+        pg.locator(".x-cp-row").first.click()
+        pg.locator(".x-cp-calbtn").click()
+        bad = pg.evaluate("""(w) => {
+          const out = [];
+          if (document.documentElement.scrollWidth > w + 1) out.push('page ' + document.documentElement.scrollWidth);
+          for (const e of document.querySelectorAll('.x-cp-range *, .x-cp-tools *, .x-cp-more2 *, .x-cp-row *, .x-cp-hist *, .x-cp-ctop *')) {
+            if (!e.offsetParent || e.closest('svg')) continue;
+            const s = getComputedStyle(e);
+            if (s.overflowX === 'auto' || s.overflowX === 'scroll') continue;
+            if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && s.display !== 'inline') out.push(e.className + ': ' + (e.innerText || '').slice(0, 40));
+            const r = e.getBoundingClientRect(); if (r.right > w + 1) out.push('off screen ' + e.className);
+          }
+          return out; }""", width)
+        assert bad == []
+    finally:
+        ctx.close()
