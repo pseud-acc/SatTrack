@@ -34,7 +34,6 @@ import dash_bootstrap_components as dbc
 
 from app.core.state import get_app_data
 from app.layouts.layout_pages import explore_links, REPO
-from app.core.sources import DOCS
 from app.core.version import CHANGELOG_URL
 
 def events_links():
@@ -75,6 +74,17 @@ def launch_links():
     if get_app_data()["data"].get("launches") is None:
         return []
     return [("events-launches", "Upcoming launches", "/events/launches")]
+
+
+def data_links():
+    """The Data menu's links before Sources: the current catalogue and the full history (each only when the app holds
+    the dataset, so no link opens a missing page), the data dictionary and the API."""
+    held = get_app_data()["data"].get("datasets") or {}
+    out = [_item_model(f"data-{name}", title, f"/data/{name}", external=True)
+           for name, title in (("objects", "Current catalogue"), ("satellite_lifecycle", "Full history since 1957"))
+           if name in held]
+    return out + [_item_model("data-dictionary", "Data dictionary", "/data/dictionary", external=True),
+                  _item_model("data-api", "API: data in code", "/data/api", external=True)]
 
 
 def _n_of(n, word):
@@ -148,10 +158,11 @@ def bar_model():
          # the Re-entries overview is an aggregate: an Explore view
          + [_item_model("explore-reentries", "Re-entries in numbers" if len(events) > 1 else title, href)
             for key, title, href in events[:1]]},
-        # downloads, definitions, API and feeds, plus Sources: only what exists today
+        # the Data section (server-written pages, so full page loads): the two main datasets the app holds, the
+        # dictionary, the API, Sources, and "All data" last (docs/UX_RULES.md N3, N4: at most 6 items)
         {"kind": "menu", "id": "nav-data", "label": "Data", "className": "st-nav-menu",
-         "items": [_item_model("sources", "Sources", "/sources"),
-                   _item_model("data-docs", "Data definitions", DOCS, target="_blank", external=True)]},
+         "items": data_links() + [_item_model("sources", "Sources", "/sources"),
+                                  _item_model("data-all", "All data \u2192", "/data", external=True)]},
         # About, FAQ and the two GitHub links the app already has (the footer's changelog, the About page's issues)
         {"kind": "menu", "id": "nav-site", "label": "Site info", "className": "st-nav-menu",
          "items": [_item_model("about", "About", "/about"), _item_model("faq", "FAQ", "/faq"),

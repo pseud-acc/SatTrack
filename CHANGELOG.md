@@ -55,6 +55,26 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.33.0] - 2026-12-24
+
+A Data section, reached from the top bar's Data menu.
+
+### Added
+- /data: every dataset as a card of the same size in three groups (The catalogue, Events, History and groups), each
+  with its rows, fields and a CSV download. Working satellites and Object details are ready-made downloads inside the
+  current catalogue's card.
+- A page per dataset at /data/<dataset>: counts you can click to narrow the preview table, and a "Get this data"
+  panel with Download (it says which rows you get), Cite (the citation naming the dated copy) and Use in code.
+- /data/dictionary/<dataset>: what each field means, one dataset at a time, with "Find a field" and each field's
+  source behind ⓘ; downloadable as CSV or JSON.
+- /data/api: a three-step quick start, the address of each copy (dated copies kept for good), curl and Python
+  examples; no key needed. /data/cite: how to cite, and the publishers each citation credits.
+- Every Data page has a side list of the section's parts: Datasets, Dictionary, API, How to cite.
+
+### Changed
+- The top bar's Data menu now lists Current catalogue, Full history since 1957, Data dictionary, API, Sources and
+  "All data →". The link to the external data definitions site is replaced by the Data dictionary.
+
 ## [2.32.0] - 2026-12-24
 
 ### Added

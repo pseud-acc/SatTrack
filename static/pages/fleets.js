@@ -372,6 +372,11 @@
   });
   window.addEventListener("scroll", function () { infos.forEach(function (b) { if (b.getAttribute("aria-expanded") === "true") closeInfo(b); }); }, { passive: true });
 
+  // ---- the Data pages: the counts that narrow a dataset's table start folded on a phone (open with no script) ------
+  if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+    document.querySelectorAll("details.dt-facets[open]").forEach(function (d) { d.open = false; });
+  }
+
   // ---- the Satellites tab ----------------------------------------------------------------------------------------
   var sats = { load: function () {} };
   var satTable = document.getElementById("fleet-sats");

@@ -1,18 +1,22 @@
 """The Data section: /data, a page per dataset at /data/<dataset>, /data/dictionary and /data/api, written in full by
 the server like the Fleets pages (page_shell.py), and the downloads behind them.
 
-The owner's picks (Data section mocks, rounds 1-3, 24 Dec 2026):
-- /data: one compact table, a row per dataset or ready-made download (working satellites is a ready-made download
-  inside the current catalogue), with its size, when it was updated and its downloads. "A clear easy access entry
-  point for anyone interested in downloading data."
-- /data/<dataset>: counts you can click beside a preview of the table (each count narrows the table, as a plain link,
-  so it works with no script), "Download what you see" and "Download everything" (CSV, or a ZIP with the
-  definitions), the JSON address and the citation.
-- /data/dictionary: every field on one page with a side index; each field's source in its ⓘ help; downloadable as
-  CSV and JSON. The definitions are app/core/data/data_dictionary.json, built from the sourced column definitions by
-  pipeline/scripts/build_data_dictionary.py (the slug carries no pipeline/ or docs/).
-- /data/api: the address patterns (latest, runs kept 7 days, daily and monthly kept for good), the "cite as" line,
-  curl and Python examples, no key needed. The addresses themselves are app/core/data_api.py.
+The owner's picks (Data section mocks, rounds 1-4, 24 Dec 2026), built to docs/UX_RULES.md:
+- Every Data page has a side list of the section's four parts: Datasets, Dictionary, API, How to cite (a row of links
+  above the page below 1100 px). The top bar's Data menu reaches each (app/layouts/layout_navbar.py data_links).
+- /data: cards of the same size in three named groups (The catalogue, Events, History and groups). Working satellites
+  and Object details are ready-made downloads inside the current catalogue's card.
+- /data/<dataset>: the controls that change what the table shows (counts you can click, each a plain link, so it
+  works with no script) stay with the table; everything that acts on the data is only in the "Get this data" panel,
+  in three labelled groups: Download (says which rows it gives for the filter in use), Cite, Use in code. On a phone
+  the panel sits directly under the table's controls.
+- /data/dictionary/<dataset>: one dataset's fields at a time, a dataset switcher and "Find a field" (a GET form);
+  each field's source in its ⓘ help; downloadable as CSV and JSON. The definitions are app/core/data/data_dictionary.json,
+  built from the sourced column definitions by pipeline/scripts/build_data_dictionary.py.
+- /data/api: a three-step quick start, the address patterns (every dated copy kept for good), curl and Python
+  examples, no key needed. The addresses themselves are app/core/data_api.py.
+- /data/cite: each file's own citation, the publishers it credits and the cautions.
+Site fonts throughout; monospace only in code and addresses (S4).
 
 Owner country (owner, 24 Dec 2026): counted from the objects dataset's owner_country (Space-Track's country code;
 GCAT's owner state where Space-Track says CIS or TBD), and the page says so beside the counts.
@@ -43,7 +47,7 @@ from urllib.parse import urlencode
 
 from flask import Response, abort, redirect, request
 
-from app.core import data_api, list_download, orbit_history
+from app.core import data_api, filter_spec, list_download, orbit_history
 from app.core.page_shell import SITE, Shell, html_response
 from app.core.state import get_app_data
 
@@ -57,8 +61,8 @@ FACET_SHOWN = 8          # values shown per count list; the rest behind "All n v
 MISSING = ""             # the query value that selects a gap (no value)
 NAME = re.compile(r"^[a-z][a-z_0-9]*$")
 
-# The rows of the landing table, in order: (dataset, title, what it holds). Only the datasets the app has right now
-# get a row, so no row ever links to nothing.
+# The datasets, in the dictionary's order: (dataset, title, what it holds). Only the datasets the app has right now
+# get a card or a page, so nothing ever links to a missing page.
 CATALOGUE = (
     ("objects", "Current catalogue",
      "Every object tracked today: what it is, who owns it, its orbit class and its latest orbital elements."),
@@ -67,7 +71,7 @@ CATALOGUE = (
     ("satellite_lifecycle", "Full history since 1957",
      "Everything catalogued since the first satellite, including the objects that came down: launch, orbit, owner and end."),
     ("close_passes", "Close passes",
-     "Pairs of objects predicted to pass close to each other in the coming hours, with how close and how fast."),
+     "Pairs of objects predicted to pass close to each other in the next 24 hours, with how close and how fast."),
     ("reentry_predictions", "Re-entry predictions",
      "Space-Track's messages predicting when and where objects will come down."),
     ("reentries_recent", "Recent re-entries",
@@ -80,10 +84,41 @@ CATALOGUE = (
      "The constellations and satellite systems SatTrack groups satellites into, with where each comes from."),
 )
 TITLES = {name: title for name, title, _ in CATALOGUE}
+WHAT = {name: what for name, _, what in CATALOGUE}
+# The landing page's groups of equal cards (owner's pick, Data section round 4: three named groups). Object details is a
+# ready-made download inside the current catalogue's card (with Working satellites), not a card of its own.
+GROUPS = (
+    ("The catalogue", ("objects", "satellite_lifecycle")),
+    ("Events", ("close_passes", "reentry_predictions", "reentries_recent", "recent_manoeuvres")),
+    ("History and groups", ("history_yearly", "groupings")),
+)
+# The Data section's side list (owner's pick, round 4: a side list of sections): (key, title, address, icon)
+SECTIONS = (
+    ("datasets", "Datasets", ROUTE, "grid"),
+    ("dictionary", "Dictionary", ROUTE + "/dictionary", "book"),
+    ("api", "API", ROUTE + "/api", "code"),
+    ("cite", "How to cite", ROUTE + "/cite", "quote"),
+)
+# Line icons, 24-unit paths drawn at 18 px in the label colour (docs/UX_RULES.md S5)
+ICONS = {
+    "grid": '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/>'
+            '<rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+    "book": '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM8 7h7"/>',
+    "code": '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+    "quote": '<path d="M7 7h4v5H8c0 2 1 3 3 3M14 7h4v5h-3c0 2 1 3 3 3"/>',
+    "objects": '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"/>',
+    "satellite_lifecycle": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "close_passes": '<path d="M3 17C8 15 16 9 21 7M3 7c5 2 13 8 18 10"/>',
+    "reentry_predictions": '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
+    "reentries_recent": '<path d="M6 4c4 3 7 8 8 15M14 19l-4-2M14 19l2-4"/>',
+    "recent_manoeuvres": '<path d="M4 18c4-1 6-5 8-9s5-5 8-5M16 4h4v4"/>',
+    "history_yearly": '<path d="M3 19h18M5 16l4-5 4 3 6-8"/>',
+    "groupings": '<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/>',
+}
 # Fields whose counts can be clicked on a dataset's page, and the columns of its preview table (a nested field as
 # "a.object_name"). Hand-picked per dataset: the fields a person narrows by.
 FACETS = {
-    "objects": ("object_type", "operational_status", "orbit_class", "owner_country"),
+    "objects": ("object_type", "operational_status", "orbit_class", "owner_country", "satellite_constellation_name"),
     "reentry_predictions": ("object_type", "decay_direction", "flag_latest_message"),
     "reentries_recent": ("sat_type_class", "reentry_status_name"),
     "history_yearly": ("measure", "breakdown", "object_kind"),
@@ -336,31 +371,62 @@ def citation_text(name, head):
     return text
 
 
+def citation_address(name, head):
+    """The dated copy the citation names (its envelope's citation_url), else the latest address."""
+    return head.get("citation_url") or f"{SITE}{data_api.API_PATH}/{name}/latest.json"
+
+
 def link(path, params):
     q = urlencode({k: v for k, v in params.items()})
     return f"{path}?{q}" if q else path
 
 
 def label_of(value):
-    return "Unknown (no value)" if value is None else str(value)
+    return "No value" if value is None else str(value)
 
 
-def downloads_html(name, filters, total, key):
-    """'Download what you see' and 'Download everything': plain links (they work with no script)."""
-    base = f"{ROUTE}/{name}/download"
-    some = bool(filters)
-    what = (f'<a class="x-cta" id="data-dl-shown-{key}" href="{esc(link(base + ".csv", filters))}" download>'
-            f'Download what you see (CSV, {n(total)} rows)</a>'
-            f'<a class="x-chip dt-chip" id="data-dl-shown-zip-{key}" href="{esc(link(base + ".zip", filters))}" download>'
-            'ZIP with definitions</a>') if some else ""
-    every = (f'<a class="{"x-chip dt-chip" if some else "x-cta"}" id="data-dl-all-{key}" href="{esc(base + ".csv")}" download>'
-             'Download everything (CSV)</a>'
-             f'<a class="x-chip dt-chip" id="data-dl-all-zip-{key}" href="{esc(base + ".zip")}" download>ZIP with definitions</a>')
-    return f'<div class="dt-actions">{what}{every}</div>'
+def field_label(name, field):
+    """The name people see for a field: the tracker's own label for a catalogue field, else the field's name as the
+    files hold it (no invented labels)."""
+    if name == "objects":
+        try:
+            return filter_spec.label(field)
+        except KeyError:
+            pass
+    return field
+
+
+def icon(name):
+    return (f'<svg class="dt-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS.get(name, ICONS["grid"])}'
+            '</svg>')
+
+
+def sections_nav(current, dataset=None):
+    """The Data section's side list: Datasets (with the dataset open now under it), Dictionary, API, How to cite.
+    Below 1100 px wide it is a row of links above the page (assets/08_data.css)."""
+    items = []
+    for key, title, href, ico in SECTIONS:
+        on = key == current
+        sub = (f'<a class="dt-sub" id="data-nav-ds-{esc(dataset)}" href="{ROUTE}/{esc(dataset)}" aria-current="page">'
+               f'{esc(TITLES.get(dataset, dataset))}</a>') if key == "datasets" and dataset else ""
+        items.append(f'<li><a class="dt-sec{" dt-on" if on else ""}" id="data-nav-{key}" href="{href}"'
+                     f'{" aria-current=\"page\"" if on and not dataset else ""}>{icon(ico)}<span>{esc(title)}</span></a>{sub}</li>')
+    return f'<nav class="dt-sections" aria-label="Data sections"><ul>{"".join(items)}</ul></nav>'
+
+
+def frame(page_id, current, content, dataset=None):
+    return (f'<div class="x-frame"><div class="dt-wrap">{sections_nav(current, dataset)}'
+            f'<main class="x-page x-sat fl-page dt-page" id="{page_id}">{content}</main></div></div>')
+
+
+def crumb(*parts):
+    """Data › Datasets › … (each part (title, href))."""
+    links = [f'<a id="data-back" href="{ROUTE}">Data</a>'] + [f'<a href="{esc(h)}">{esc(t)}</a>' for t, h in parts]
+    return f'<p class="dt-crumb">{" <span aria-hidden=\"true\">›</span> ".join(links)}</p>'
 
 
 def table_html(name, cols, rows, ident):
-    head = "".join(f'<th scope="col"><code>{esc(c)}</code></th>' for c in cols)
+    head = "".join(f'<th scope="col">{esc(field_label(name, c))}</th>' for c in cols)
     body = "".join("<tr>" + "".join(f"<td>{esc(list_download.LIST_SEPARATOR.join(map(str, v)) if isinstance(v, list) else label_of(v) if v is None else str(v))}</td>"
                                     for v in r) + "</tr>" for r in rows)
     if not rows:
@@ -370,55 +436,55 @@ def table_html(name, cols, rows, ident):
 
 
 # ------------------------------------------------------------------------------------------------------ the pages
+def _fields_of(name):
+    if name == "objects":   # the catalogue's files hold every catalogue field and then every detail field
+        return len(list_download.OBJECT_FIELDS), len(list_download.DETAIL_FIELDS)
+    return len(_dictionary_by(name)), 0
+
+
+def _card(name, src, srcs):
+    title = TITLES[name]
+    count = src.head.get("count")
+    fields, extra = _fields_of(name)
+    meta = f"{n(count)} rows · {fields + extra} fields"
+    slices = ""
+    if name == "objects":
+        working, _, _ = summarise_objects(WORKING, rows=0)
+        rows = [("working", "Working satellites", working, link(f"{ROUTE}/objects", WORKING),
+                 link(f"{ROUTE}/objects/download.csv", WORKING))]
+        if "object_detail" in srcs:
+            rows.append(("object_detail", "Object details", srcs["object_detail"].head.get("count"),
+                         f"{ROUTE}/object_detail", f"{ROUTE}/object_detail/download.csv"))
+        slices = ('<div class="dt-slices"><p class="dt-slh">Ready-made</p><ul>' + "".join(
+            f'<li><a id="data-open-{k}" href="{esc(page)}">{esc(t)}</a><span class="dt-c">{n(c)}</span>'
+            f'<a class="dt-csv" id="data-csv-{k}" href="{esc(csv)}" download aria-label="{esc(t)}: download CSV">CSV</a></li>'
+            for k, t, c, page, csv in rows) + "</ul></div>")
+    return (f'<article class="dt-card" id="data-card-{name}"><h3 class="dt-ch">{icon(name)}<span>{esc(title)}</span></h3>'
+            f'<p class="dt-cd">{esc(WHAT[name])}</p><p class="dt-cm">{esc(meta)}</p>{slices}'
+            f'<p class="dt-cf"><a class="dt-btn" id="data-csv-{name}" href="{ROUTE}/{name}/download.csv" download>Download CSV</a>'
+            f'<a class="dt-go" id="data-open-{name}" href="{ROUTE}/{name}">See the dataset →</a></p></article>')
+
+
 def landing(srcs, shell):
-    rows = []
-    for name, title, what in CATALOGUE:
-        src = srcs.get(name)
-        if src is None:
-            continue
-        count = src.head.get("count")
-        rows.append(_landing_row(name, title, what, count, src.head.get("generated_at"),
-                                 f"{ROUTE}/{name}", f"{ROUTE}/{name}/download.csv", f"{ROUTE}/{name}/download.zip"))
-        if name == "objects":
-            working, _, _ = summarise_objects(WORKING, rows=0)
-            rows.append(_landing_row("working", "Working satellites",
-                                     "Ready-made from the current catalogue: the payloads still working today.",
-                                     working, src.head.get("generated_at"), link(f"{ROUTE}/objects", WORKING),
-                                     link(f"{ROUTE}/objects/download.csv", WORKING),
-                                     link(f"{ROUTE}/objects/download.zip", WORKING), sub=True))
-    body = (f'<div class="x-frame"><main class="x-page x-sat fl-page dt-page" id="page-data">'
-            '<h1 class="x-ptitle">Data</h1>'
-            '<p class="x-finding" id="data-finding">Every dataset behind SatTrack, free to download as CSV or JSON, '
-            'with what each field means and where it comes from. No sign-up and no key.</p>'
-            '<div class="dt-scroll" tabindex="0" role="region" aria-label="Datasets">'
-            '<table class="fl-table dt-landing" id="data-datasets"><thead><tr><th scope="col">Dataset</th>'
-            '<th scope="col" class="fl-n">Rows</th><th scope="col" class="fl-wide">Updated</th>'
-            f'<th scope="col">Download</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
-            '<ul class="dt-more" id="data-more">'
-            f'<li><a id="data-open-dictionary" href="{ROUTE}/dictionary">Data dictionary</a>: every field, what it means '
-            'and its source.</li>'
-            f'<li><a id="data-open-api" href="{ROUTE}/api">For scripts and notebooks</a>: fixed JSON addresses, dated '
-            'copies kept for good, and how to cite them.</li></ul>'
-            '</main></div>')
-    return shell.document("Data · SatTrack", body, current="nav-data",
+    groups = []
+    for gi, (heading, names) in enumerate(GROUPS):
+        cards = [_card(name, srcs[name], srcs) for name in names if name in srcs]
+        if cards:
+            groups.append(f'<section class="dt-group" aria-labelledby="data-g{gi}"><h2 class="dt-gh" id="data-g{gi}">'
+                          f'{esc(heading)}</h2><div class="dt-cards">{"".join(cards)}</div></section>')
+    content = ('<h1 class="x-ptitle">Data</h1>'
+               '<p class="x-finding" id="data-finding">Every dataset behind SatTrack, free to download as CSV or JSON, '
+               'with what each field means and where it comes from. No sign-up and no key.</p>' + "".join(groups))
+    return shell.document("Data · SatTrack", frame("page-data", "datasets", content), current="nav-data",
                           description="Download SatTrack's satellite datasets as CSV or JSON: the current catalogue, "
                                       "working satellites, the full history since 1957 and more, with definitions.",
                           canonical=f"{SITE}{ROUTE}")
 
 
-def _landing_row(key, title, what, count, generated, page, csv_href, zip_href, sub=False):
-    return (f'<tr class="{"dt-sub" if sub else ""}" id="data-row-{key}"><td class="fl-name">'
-            f'<a id="data-open-{key}" href="{esc(page)}">{esc(title)}</a><span class="fl-part">{esc(what)}</span></td>'
-            f'<td class="fl-n">{n(count)}</td><td class="fl-wide dt-when">{esc(when(generated))}</td>'
-            f'<td class="dt-dl"><a id="data-csv-{key}" href="{esc(csv_href)}" download>CSV</a> '
-            f'<a id="data-zip-{key}" href="{esc(zip_href)}" download>ZIP</a>'
-            + ("" if key == "working" else f' <a id="data-json-{key}" href="{data_api.API_PATH}/{key}/latest.json">JSON</a>')
-            + "</td></tr>")
-
-
 def facet_html(name, field, counts, filters, head):
     chosen = filters.get(field)
     items = sorted(counts.items(), key=lambda kv: (-kv[1], label_of(kv[0])))
+
     def one(value, count, i):
         key = MISSING if value is None else str(value)
         on = chosen is not None and chosen == key
@@ -435,10 +501,44 @@ def facet_html(name, field, counts, filters, head):
     more = (f'<details class="dt-allv"><summary id="data-f-{field}-more">All {n(len(items))} values</summary>'
             f'<ul class="dt-counts">{rest}</ul></details>') if rest else ""
     d = definition(name, field) or {}
-    note = (f'<p class="dt-note" id="data-owner-note">{esc(OWNER_NOTE)}</p>' if field == "owner_country" else "")
+    extra = f"<br><br>{esc(OWNER_NOTE)}" if field == "owner_country" else ""
     return (f'<section class="dt-facet" aria-labelledby="data-fh-{field}"><h3 class="dt-fh" id="data-fh-{field}">'
-            f'<code>{esc(field)}</code>{info(f"data-fd-{field}", esc(d.get("definition", "")) + " " + source_html(name, field, head), "What this means")}</h3>'
-            f'<ul class="dt-counts">{shown}</ul>{more}{note}</section>')
+            f'{esc(field_label(name, field))}{info(f"data-fd-{field}", esc(d.get("definition", "")) + " " + source_html(name, field, head) + extra, "What this means")}</h3>'
+            f'<ul class="dt-counts">{shown}</ul>{more}</section>')
+
+
+def get_panel(name, head, filters, total):
+    """"Get this data": everything that acts on the data, and nothing else, in three labelled groups (owner, 24 Dec:
+    clear what each group of buttons does). Download says which rows it gives for the filter in use."""
+    base = f"{ROUTE}/{name}/download"
+    every = head.get("count")
+
+    def files(key, params, rows_text):
+        return (f'<p class="dt-gwhat" id="data-dl-{key}-what">{rows_text}</p><p class="dt-gbtns">'
+                f'<a class="dt-btn dt-main" id="data-dl-{key}" href="{esc(link(base + ".csv", params))}" download>CSV</a>'
+                f'<a class="dt-btn" id="data-dl-{key}-zip" href="{esc(link(base + ".zip", params))}" download>ZIP: CSV with definitions</a></p>')
+    if filters:
+        download = files("shown", filters, f"Your {n(total)} filtered rows") + files("all", {}, f"All {n(every)} rows")
+    else:
+        download = files("all", {}, f"All {n(every)} rows")
+    cat, det = _fields_of(name)
+    what = (f"Each row has the {cat} catalogue fields, then the {det} detail fields." if det else
+            f"Each row has the {cat} fields.")
+    caution = f'<p class="dt-gnote" id="data-caution">{esc(head["caution"])}</p>' if head.get("caution") else ""
+    address = citation_address(name, head)
+    code = f"curl --compressed -o {name}.json {SITE}{data_api.API_PATH}/{name}/latest.json"
+    return ('<aside class="dt-get" aria-labelledby="data-get-h"><h2 class="dt-geth" id="data-get-h">Get this data</h2>'
+            f'<section class="dt-g" aria-labelledby="data-g-dl"><h3 id="data-g-dl">Download</h3>{download}'
+            f'<p class="dt-gnote">{esc(what)} The CSV starts with notes on the filters and sources.</p>{caution}</section>'
+            '<section class="dt-g" aria-labelledby="data-g-cite"><h3 id="data-g-cite">Cite</h3>'
+            f'<p class="dt-cite" id="data-cite-text">{esc(citation_text(name, head))}</p>'
+            '<p class="dt-gbtns"><button type="button" class="dt-btn" id="data-copy-cite" data-copy-from="data-cite-text" hidden>'
+            'Copy citation</button></p>'
+            f'<p class="dt-gnote">It names this dated copy, which never changes: <code id="data-cite-url">{esc(address)}</code></p></section>'
+            '<section class="dt-g" aria-labelledby="data-g-code"><h3 id="data-g-code">Use in code</h3>'
+            f'<pre class="dt-pre" id="data-code"><code>{esc(code)}</code></pre>'
+            '<p class="dt-gbtns"><button type="button" class="dt-btn" id="data-copy-code" data-copy-from="data-code" hidden>Copy</button>'
+            f'<a class="dt-go" id="data-to-api" href="{ROUTE}/api">API guide →</a></p></section></aside>')
 
 
 def dataset_page(name, src, filters, shell):
@@ -449,45 +549,36 @@ def dataset_page(name, src, filters, shell):
     else:
         total, counts, shown = summarise(src, filters, facets, PREVIEW.get(name, ()))
     title = TITLES[name]
-    what = next(w for d, _, w in CATALOGUE if d == name)
-    fields = (_dictionary_by(name))
-    chips = "".join(f'<a class="x-chip dt-chip dt-on" id="data-clear-{f}" href="{esc(link(f"{ROUTE}/{name}", {g: v for g, v in filters.items() if g != f}))}">'
-                    f'<code>{esc(f)}</code> = {esc(label_of(None if v == MISSING else v))} <span aria-hidden="true">×</span>'
+    every = head.get("count")
+    cat, det = _fields_of(name)
+    chips = "".join(f'<a class="dt-chip" id="data-clear-{f}" href="{esc(link(f"{ROUTE}/{name}", {g: v for g, v in filters.items() if g != f}))}">'
+                    f'{esc(field_label(name, f))}: {esc(label_of(None if v == MISSING else v))} <span aria-hidden="true">×</span>'
                     f'<span class="visually-hidden"> (remove)</span></a>' for f, v in filters.items())
-    clear = (f'<p class="dt-chosen" id="data-chosen">Showing {n(total)} of {n(head.get("count"))} rows where {chips} '
-             f'<a id="data-clear-all" href="{ROUTE}/{name}">Show every row</a></p>') if filters else ""
-    side = "".join(facet_html(name, f, counts[f], filters, head) for f in facets)
-    preview_note = (f'The first {min(PREVIEW_ROWS, total)} of {n(total)} rows, a few of the {len(fields)} fields.'
-                    if total else "")
-    caution = (f'<p class="dt-caution" id="data-caution">{esc(head["caution"])}</p>' if head.get("caution") else "")
-    cite = citation_text(name, head)
-    api = f"{SITE}{data_api.API_PATH}/{name}/latest.json"
-    field_list = "".join(f'<li><a href="{ROUTE}/dictionary#{esc(name)}-{esc(f)}"><code>{esc(f)}</code></a></li>'
-                         for f in fields)
-    body = (f'<div class="x-frame"><main class="x-page x-sat fl-page dt-page" id="page-data-{esc(name)}">'
-            f'<p class="dt-crumb"><a id="data-back" href="{ROUTE}">Data</a></p>'
-            f'<h1 class="x-ptitle">{esc(title)}</h1>'
-            f'<p class="x-finding" id="data-finding">{esc(what)}</p>'
-            f'<p class="fl-when" id="data-facts">{n(head.get("count"))} rows · {len(fields)} fields · updated '
-            f'{esc(when(head.get("generated_at")))} · sources {info("data-sources", credits_html(head), "Sources")}</p>'
-            f'{caution}{downloads_html(name, filters, total, "top")}{clear}'
-            f'<div class="dt-split{" dt-nofacets" if not facets else ""}">'
-            + (f'<aside class="dt-side" aria-label="Counts: choose one to narrow the table">{side}</aside>' if facets else "")
-            + f'<div class="dt-main"><h2 class="fl-h2">Preview</h2><p class="x-cap">{esc(preview_note)}</p>'
-            f'{table_html(name, PREVIEW.get(name, ()), shown, "data-preview")}</div></div>'
-            '<h2 class="fl-h2" id="data-json">JSON address</h2>'
-            f'<p class="dt-code"><code id="data-json-url">{esc(api)}</code> '
-            f'<button type="button" class="x-chip fl-cite" id="data-copy-json" data-copy="{esc(api)}" hidden>Copy</button></p>'
-            f'<p class="x-cap">The same data as one JSON file, always the latest. Dated copies and how to fetch them: '
-            f'<a id="data-to-api" href="{ROUTE}/api">for scripts and notebooks</a>.</p>'
-            '<h2 class="fl-h2" id="data-cite">Cite as</h2>'
-            f'<p class="dt-cite" id="data-cite-text">{esc(cite)}</p>'
-            f'<button type="button" class="x-chip fl-cite" id="data-copy-cite" data-copy-from="data-cite-text" hidden>Copy citation</button>'
-            f'<h2 class="fl-h2" id="data-fields">Fields</h2><p class="x-cap">Each links to its definition and source.</p>'
-            f'<ul class="dt-fields">{field_list}</ul>'
-            '</main></div>')
-    return shell.document(f"{title} · Data · SatTrack", body, current="nav-data",
-                          description=f"{title}: {what} Download as CSV or JSON.",
+    chosen = (f'<p class="dt-chosen" id="data-chosen">Showing {n(total)} of {n(every)} rows {chips} '
+              f'<a id="data-clear-all" href="{ROUTE}/{name}">Show every row</a></p>') if filters else \
+        f'<p class="dt-chosen" id="data-chosen">Showing all {n(every)} rows.</p>'
+    side = ""
+    if facets:
+        picked = f" · {len(filters)} chosen" if filters else ""
+        side = (f'<details class="dt-facets" id="data-facets" open><summary id="data-facets-toggle">Narrow the table{picked}'
+                f'</summary><div class="dt-facetlist" aria-label="Counts: choose one to narrow the table">'
+                + "".join(facet_html(name, f, counts[f], filters, head) for f in facets) + '</div></details>')
+    preview_note = (f"The first {min(PREVIEW_ROWS, total)} rows, a few of the {cat + det} fields." if total else "")
+    content = (crumb(("Datasets", ROUTE))
+               + f'<h1 class="x-ptitle">{esc(title)}</h1><p class="x-finding" id="data-finding">{esc(WHAT[name])}</p>'
+               f'<p class="dt-facts" id="data-facts">{n(every)} rows · {cat + det} fields · sources '
+               f'{info("data-sources", credits_html(head), "Sources")}</p>'
+               f'<div class="dt-ds{"" if facets else " dt-nofacets"}">'
+               f'<div class="dt-a-chosen">{chosen}</div>'
+               + (f'<div class="dt-a-facets">{side}</div>' if facets else "")
+               + f'<div class="dt-a-get">{get_panel(name, head, filters, total)}</div>'
+               f'<div class="dt-a-table"><h2 class="fl-h2">Preview</h2><p class="x-cap">{esc(preview_note)}</p>'
+               f'{table_html(name, PREVIEW.get(name, ()), shown, "data-preview")}'
+               f'<p class="x-cap" id="data-fields">What each of the {cat + det} fields means: '
+               f'<a id="data-to-dictionary" href="{ROUTE}/dictionary/{name}">data dictionary →</a></p>'
+               '</div></div>')
+    return shell.document(f"{title} · Data · SatTrack", frame(f"page-data-{esc(name)}", "datasets", content, dataset=name),
+                          current="nav-data", description=f"{title}: {WHAT[name]} Download as CSV or JSON.",
                           canonical=f"{SITE}{ROUTE}/{name}", index=not filters)
 
 
@@ -496,100 +587,145 @@ def _dictionary_by(name):
     return list(_dictionary.by.get(name, {}))
 
 
-def dictionary_page(srcs, shell):
+def dictionary_page(name, srcs, query, shell):
+    """One dataset's fields at a time, with a dataset switcher and "Find a field" (a plain GET form: it works with no
+    script and the address keeps the search)."""
     doc = _dictionary()
-    index, sections = [], []
-    for ds in doc["datasets"]:
-        name = ds["dataset"]
-        title = TITLES.get(name, name)
-        head = srcs[name].head if name in srcs else {}
-        index.append(f'<li><a href="#{esc(name)}">{esc(title)}</a> <span class="fl-from">{len(ds["fields"])}</span></li>')
-        items = "".join(
-            f'<div class="dt-def" id="{esc(name)}-{esc(f["field"])}"><dt><code>{esc(f["field"])}</code>'
-            f'{info(f"dd-{name}-{f["field"]}", source_html(name, f["field"], head))}</dt>'
-            f'<dd>{esc(f["definition"])}</dd></div>' for f in ds["fields"])
-        page = (f' <a class="dt-to" href="{ROUTE}/{esc(name)}">Open the dataset</a>' if name in srcs else "")
-        sections.append(f'<section class="dt-dsec" id="{esc(name)}" aria-labelledby="{esc(name)}-h">'
-                        f'<h2 class="fl-h2" id="{esc(name)}-h">{esc(title)} <code class="dt-name">{esc(name)}</code></h2>'
-                        f'<p class="x-cap">{len(ds["fields"])} fields.{page}</p><dl class="dt-defs">{items}</dl></section>')
-    body = ('<div class="x-frame"><main class="x-page x-sat fl-page dt-page dt-dict" id="page-data-dictionary">'
-            f'<p class="dt-crumb"><a id="data-back" href="{ROUTE}">Data</a></p>'
-            '<h1 class="x-ptitle">Data dictionary</h1>'
-            '<p class="x-finding" id="data-finding">Every field of every dataset: what it means, with an example, '
-            'in the order the files hold them. The ⓘ beside each field names its source.</p>'
-            '<div class="dt-actions">'
-            f'<a class="x-cta" id="data-dict-csv" href="{ROUTE}/dictionary.csv" download>Download the dictionary (CSV)</a>'
-            f'<a class="x-chip dt-chip" id="data-dict-json" href="{ROUTE}/dictionary.json">JSON</a></div>'
-            '<div class="dt-dgrid"><nav class="dt-index" aria-label="Datasets in the dictionary"><p class="dt-ih">Datasets</p>'
-            f'<ul>{"".join(index)}</ul></nav><div class="dt-dbody">{"".join(sections)}</div></div>'
-            '</main></div>')
-    return shell.document("Data dictionary · SatTrack", body, current="nav-data",
-                          description="Every field of SatTrack's datasets, defined in plain words with its source.",
-                          canonical=f"{SITE}{ROUTE}/dictionary")
+    names = [ds["dataset"] for ds in doc["datasets"] if ds["dataset"] in srcs or ds["dataset"] == name]
+    ds = next(d for d in doc["datasets"] if d["dataset"] == name)
+    head = srcs[name].head if name in srcs else {}
+    q = (query or "").strip()
+    fields = [f for f in ds["fields"] if not q or q.lower() in f["field"].lower() or q.lower() in f["definition"].lower()]
+    tabs = "".join(f'<a class="dt-tab{" dt-on" if d == name else ""}" id="data-dict-{esc(d)}" href="{ROUTE}/dictionary/{esc(d)}"'
+                   f'{" aria-current=\"page\"" if d == name else ""}>{esc(TITLES.get(d, d))}</a>' for d in names)
+    rows = "".join(
+        f'<tr id="{esc(f["field"])}"><th scope="row" class="dt-fname">{esc(field_label(name, f["field"]))}'
+        + (f'<span class="dt-fid">{esc(f["field"])}</span>' if field_label(name, f["field"]) != f["field"] else "")
+        + f'</th><td>{esc(f["definition"])}</td><td class="dt-fsrc">{info(f"dd-{f["field"]}", source_html(name, f["field"], head))}</td></tr>'
+        for f in fields)
+    if not fields:
+        rows = f'<tr><td colspan="3">No field of this dataset matches "{esc(q)}".</td></tr>'
+    found = (f'{len(fields)} of {len(ds["fields"])} fields match "{esc(q)}". <a id="data-dict-clear" href="{ROUTE}/dictionary/{esc(name)}">'
+             'Show every field</a>') if q else f'{len(ds["fields"])} fields, in the order the files hold them.'
+    content = (crumb()
+               + '<h1 class="x-ptitle">Data dictionary</h1>'
+               '<p class="x-finding" id="data-finding">What each field means, with an example. The ⓘ names its source.</p>'
+               f'<nav class="dt-tabs" aria-label="Datasets">{tabs}</nav>'
+               f'<form class="dt-find" method="get" action="{ROUTE}/dictionary/{esc(name)}" role="search">'
+               f'<label for="data-find">Find a field</label><input id="data-find" name="q" type="search" value="{esc(q)}" '
+               'placeholder="e.g. launch, owner, mass">'
+               '<button type="submit" class="dt-btn" id="data-find-go">Find</button></form>'
+               f'<p class="x-cap" id="data-dict-count">{found}</p>'
+               '<div class="dt-scroll" tabindex="0" role="region" aria-label="Fields">'
+               f'<table class="fl-table dt-dict" id="data-dict"><thead><tr><th scope="col">Field</th><th scope="col">What it means</th>'
+               f'<th scope="col"><span class="visually-hidden">Source</span></th></tr></thead><tbody>{rows}</tbody></table></div>'
+               '<p class="dt-gbtns dt-dictdl">'
+               f'<a class="dt-btn" id="data-dict-csv" href="{ROUTE}/dictionary.csv?dataset={esc(name)}" download>This list: CSV</a>'
+               f'<a class="dt-btn" id="data-dict-all-csv" href="{ROUTE}/dictionary.csv" download>Every dataset: CSV</a>'
+               f'<a class="dt-btn" id="data-dict-json" href="{ROUTE}/dictionary.json">Every dataset: JSON</a></p>')
+    return shell.document(f"{TITLES.get(name, name)} fields · Data dictionary · SatTrack",
+                          frame("page-data-dictionary", "dictionary", content), current="nav-data",
+                          description=f"Every field of SatTrack's {TITLES.get(name, name)} dataset, in plain words with its source.",
+                          canonical=f"{SITE}{ROUTE}/dictionary/{name}", index=not q)
+
+
+ADDRESSES = (
+    ("latest", "Latest", "/{dataset}/latest.json", "The newest copy, replaced at every update"),
+    ("runs", "Each update", "/{dataset}/runs/{YYYY-MM-DDTHHMMZ}.json", "Kept for good"),
+    ("daily", "Each day", "/{dataset}/daily/{YYYY-MM-DD}.json", "The day's first update, kept for good"),
+    ("monthly", "Each month", "/{dataset}/monthly/{YYYY-MM}.json", "The month's first daily copy, kept for good"),
+    ("list", "List of copies", "/{dataset}/index.json", "The last 31 days' copies, with links to each older month's list"),
+)
 
 
 def api_page(srcs, shell):
     names = list(srcs)
     first = "objects" if "objects" in srcs else (names[0] if names else "objects")
-    cite = citation_text(first, srcs[first].head) if first in srcs else ""
     base = f"{SITE}{data_api.API_PATH}"
-    patterns = (
-        ("latest", "/{dataset}/latest.json", "The newest data, replaced at every update", "Always"),
-        ("runs", "/{dataset}/runs/{YYYY-MM-DDTHHMMZ}.json", "Each update's own copy", "7 days"),
-        ("daily", "/{dataset}/daily/{YYYY-MM-DD}.json", "The day's first update", "For good"),
-        ("monthly", "/{dataset}/monthly/{YYYY-MM}.json", "The month's first daily copy", "For good"),
-        ("list", "/{dataset}/index.json", "Every dated copy there is, newest first", "Always"),
-    )
-    rows = "".join(f'<tr id="api-row-{k}"><td><code class="dt-addr">{esc(p)}</code><span class="fl-part">{esc(w)}</span></td>'
-                   f'<td>{esc(kept)}</td></tr>' for k, p, w, kept in patterns)
-    ds_list = "".join(f'<li><code>{esc(n_)}</code> <span class="fl-from">{esc(TITLES.get(n_, ""))}</span></li>' for n_ in names)
+    rows = "".join(f'<tr id="api-row-{k}"><th scope="row">{esc(t)}</th><td><code class="dt-addr">{esc(p)}</code></td>'
+                   f'<td>{esc(kept)}</td></tr>' for k, t, p, kept in ADDRESSES)
+    ds_rows = "".join(f'<tr><td><code>{esc(n_)}</code></td><td><a href="{ROUTE}/{esc(n_)}">{esc(TITLES.get(n_, n_))}</a></td></tr>'
+                      for n_ in names)
     curl = f"curl --compressed -o {first}.json {base}/{first}/latest.json"
     python = (f'import requests\n\ndoc = requests.get("{base}/{first}/latest.json", timeout=60).json()\n'
               'print(doc["count"], "rows, updated", doc["generated_at"])\n'
               'rows = doc["records"]          # a list of records; pandas: pd.DataFrame(rows)\n'
               'print(doc.get("citation"))     # how to cite this copy')
-    dated = f"curl --compressed {base}/{first}/index.json"
-    body = ('<div class="x-frame"><main class="x-page x-sat fl-page dt-page" id="page-data-api">'
-            f'<p class="dt-crumb"><a id="data-back" href="{ROUTE}">Data</a></p>'
-            '<h1 class="x-ptitle">For scripts and notebooks</h1>'
-            '<p class="x-finding" id="data-finding">Every dataset has fixed JSON addresses. No key and no sign-up are '
-            'needed. The newest copy is always at the same address, and dated copies stay at theirs, so a result can '
-            'be checked against the exact data it used.</p>'
-            f'<h2 class="fl-h2">Addresses</h2><p class="x-cap">Each address starts <code>{esc(base)}</code>.</p>'
-            '<div class="dt-scroll" tabindex="0" role="region" aria-label="Address patterns">'
-            '<table class="fl-table dt-api" id="api-patterns"><thead><tr><th scope="col">Address</th>'
-            f'<th scope="col">Kept</th></tr></thead><tbody>{rows}</tbody></table></div>'
-            f'<p class="x-cap">Datasets (<code>{{dataset}}</code>):</p><ul class="dt-dslist" id="api-datasets">{ds_list}</ul>'
-            f'<p class="x-cap">All of them, with their latest update and links: <a id="api-index" href="{data_api.API_PATH}/index.json">'
-            f'{esc(data_api.API_PATH)}/index.json</a>. Each dataset\'s fields are in the <a href="{ROUTE}/dictionary">data '
-            f'dictionary</a>, and its JSON Schema at <code>/{{dataset}}/schema/{{n}}.json</code>.</p>'
-            '<h2 class="fl-h2">Examples</h2><p class="x-cap">Download the newest copy:</p>'
-            f'<pre class="dt-pre" id="api-curl"><code>{esc(curl)}</code></pre>'
-            f'<button type="button" class="x-chip fl-cite" id="api-copy-curl" data-copy-from="api-curl" hidden>Copy</button>'
-            '<p class="x-cap">In Python:</p>'
-            f'<pre class="dt-pre" id="api-python"><code>{esc(python)}</code></pre>'
-            f'<button type="button" class="x-chip fl-cite" id="api-copy-python" data-copy-from="api-python" hidden>Copy</button>'
-            '<p class="x-cap">List the dated copies:</p>'
-            f'<pre class="dt-pre" id="api-dated"><code>{esc(dated)}</code></pre>'
-            '<h2 class="fl-h2">Cite as</h2>'
-            '<p class="x-cap">Every file carries its own citation, naming the dated copy it came from:</p>'
-            f'<p class="dt-cite" id="api-cite">{esc(cite)}</p>'
-            '<h2 class="fl-h2">Fair use</h2>'
-            '<p class="x-cap" id="api-fair">Dated copies never change, so keep the ones you use. A few downloads at a '
-            'time, please: when the server is busy it answers 503 with a Retry-After time. A run copy older than 7 days '
-            'answers 410 and names the day\'s copy, which is kept for good.</p>'
-            '</main></div>')
-    return shell.document("For scripts and notebooks · Data · SatTrack", body, current="nav-data",
+    steps = (("1", "Choose a dataset", f"Each has a name, as in its file: {len(names)} in the table below."),
+             ("2", "Fetch its address", "The latest copy, or a dated copy that never changes."),
+             ("3", "Cite the copy", "Each file carries a ready-made citation naming its dated copy."))
+    content = (crumb()
+               + '<h1 class="x-ptitle">API: SatTrack data in code</h1>'
+               '<p class="x-finding" id="data-finding">Every dataset has fixed JSON addresses. '
+               '<span class="dt-key" id="api-nokey">No key, no sign-up</span></p>'
+               '<ol class="dt-steps" id="api-steps">' + "".join(
+                   f'<li class="dt-step"><span class="dt-num" aria-hidden="true">{k}</span><h2>{esc(t)}</h2><p>{esc(d)}</p></li>'
+                   for k, t, d in steps) + '</ol>'
+               f'<h2 class="fl-h2" id="api-addresses">Addresses</h2><p class="x-cap">Each starts <code>{esc(base)}</code>.</p>'
+               '<div class="dt-scroll" tabindex="0" role="region" aria-label="Addresses">'
+               '<table class="fl-table dt-api" id="api-patterns"><thead><tr><th scope="col">Copy</th><th scope="col">Address</th>'
+               f'<th scope="col">Kept</th></tr></thead><tbody>{rows}</tbody></table></div>'
+               f'<p class="x-cap">Every dataset with its newest copy: <a id="api-index" href="{data_api.API_PATH}/index.json">'
+               f'{esc(data_api.API_PATH)}/index.json</a>. Field definitions: the <a href="{ROUTE}/dictionary">data dictionary</a>, '
+               'or each dataset\'s JSON Schema at <code>/{dataset}/schema/{n}.json</code>.</p>'
+               '<h2 class="fl-h2" id="api-examples">Examples</h2><p class="x-cap">Download the newest copy:</p>'
+               f'<pre class="dt-pre" id="api-curl"><code>{esc(curl)}</code></pre>'
+               '<p class="dt-gbtns"><button type="button" class="dt-btn" id="api-copy-curl" data-copy-from="api-curl" hidden>Copy</button></p>'
+               '<p class="x-cap">In Python:</p>'
+               f'<pre class="dt-pre" id="api-python"><code>{esc(python)}</code></pre>'
+               '<p class="dt-gbtns"><button type="button" class="dt-btn" id="api-copy-python" data-copy-from="api-python" hidden>Copy</button></p>'
+               '<h2 class="fl-h2" id="api-datasets-h">Datasets</h2>'
+               '<div class="dt-scroll" tabindex="0" role="region" aria-label="Datasets">'
+               '<table class="fl-table dt-api" id="api-datasets"><thead><tr><th scope="col">Name</th><th scope="col">Dataset</th></tr></thead>'
+               f'<tbody>{ds_rows}</tbody></table></div>'
+               '<h2 class="fl-h2" id="api-fair-h">Fair use</h2>'
+               '<p class="x-cap" id="api-fair">Dated copies never change, so keep the ones you use. A few downloads at a '
+               'time, please: when the server is busy it answers 503 with a Retry-After time.</p>')
+    return shell.document("API · Data · SatTrack", frame("page-data-api", "api", content), current="nav-data",
                           description="SatTrack's open JSON addresses: the latest data and dated copies, no key needed.",
                           canonical=f"{SITE}{ROUTE}/api")
 
 
+def cite_page(srcs, shell):
+    """How to cite: every file's own citation, the publishers to credit, and the caution on public element sets."""
+    first = "objects" if "objects" in srcs else next(iter(srcs), None)
+    example = citation_text(first, srcs[first].head) if first else ""
+    credits = []
+    for src in srcs.values():
+        for line in src.head.get("attribution") or []:
+            if line not in credits and not line.startswith("Definitions:"):
+                credits.append(line)
+    cautions = []
+    for src in srcs.values():
+        c = src.head.get("caution")
+        if c and c not in cautions:
+            cautions.append(c)
+    content = (crumb()
+               + '<h1 class="x-ptitle">How to cite</h1>'
+               '<p class="x-finding" id="data-finding">Every file carries its own citation, naming the dated copy it came '
+               'from. Dated copies never change, so anyone can check a result against the exact data it used.</p>'
+               '<h2 class="fl-h2">A citation</h2>'
+               f'<p class="dt-cite" id="cite-example">{esc(example)}</p>'
+               '<p class="dt-gbtns"><button type="button" class="dt-btn" id="cite-copy" data-copy-from="cite-example" hidden>'
+               'Copy citation</button></p>'
+               '<p class="x-cap">Each dataset\'s page has its own, under "Get this data", and each JSON file has it in its '
+               '<code>citation</code> field.</p>'
+               '<h2 class="fl-h2">The publishers it credits</h2>'
+               f'<ul class="dt-credits" id="cite-credits">{"".join(f"<li>{esc(c)}</li>" for c in credits)}</ul>'
+               f'<p class="x-cap">Licences and full credits: <a id="cite-sources" href="/sources">Sources</a>.</p>'
+               + ('<h2 class="fl-h2">Please keep these cautions</h2><ul class="dt-credits" id="cite-cautions">'
+                  + "".join(f"<li>{esc(c)}</li>" for c in cautions) + "</ul>" if cautions else ""))
+    return shell.document("How to cite · Data · SatTrack", frame("page-data-cite", "cite", content), current="nav-data",
+                          description="How to cite SatTrack's datasets: each file's own citation and the publishers it credits.",
+                          canonical=f"{SITE}{ROUTE}/cite")
+
+
 def missing_page(name, shell):
-    body = ('<div class="x-frame"><main class="x-page x-sat fl-page dt-page" id="page-data-missing">'
-            '<h1 class="x-ptitle">No dataset at this address</h1>'
-            f'<p class="x-plede">SatTrack has no dataset called "{esc(name)}" at the moment.</p>'
-            f'<div class="x-sat-actions"><a class="x-cta" id="data-open-index" href="{ROUTE}">All datasets</a></div></main></div>')
-    return shell.document("No such dataset · SatTrack", body, index=False, current="nav-data")
+    content = ('<h1 class="x-ptitle">No dataset at this address</h1>'
+               f'<p class="x-plede">SatTrack has no dataset called "{esc(name)}" at the moment.</p>'
+               f'<div class="x-sat-actions"><a class="x-cta" id="data-open-index" href="{ROUTE}">All datasets</a></div>')
+    return shell.document("No such dataset · SatTrack", frame("page-data-missing", "datasets", content), index=False,
+                          current="nav-data")
 
 
 # --------------------------------------------------------------------------------------------------- downloads
@@ -748,6 +884,7 @@ def register_data_pages(app):
     /data/<dataset>/download.csv|.zip on the Flask server behind the Dash app."""
     server = app.server
     shell = Shell(app, script=SCRIPT)
+    _dictionary()
     cache = PageCache()
 
     def fresh():
@@ -766,12 +903,30 @@ def register_data_pages(app):
     @server.route(ROUTE + "/dictionary")
     def data_dictionary():
         srcs = sources()
-        return page(("dictionary",), srcs, lambda: dictionary_page(srcs, shell))
+        first = next((d["dataset"] for d in _dictionary()["datasets"] if d["dataset"] in srcs), None)
+        return redirect(f"{ROUTE}/dictionary/{first or _dictionary()['datasets'][0]['dataset']}", code=302)
+
+    @server.route(ROUTE + "/dictionary/<name>")
+    def data_dictionary_of(name):
+        srcs = sources()
+        if not NAME.fullmatch(name) or name not in _dictionary.by or (name not in srcs and name != "object_detail"):
+            return html_response(missing_page(name, shell), status=404)
+        q = (request.args.get("q") or "")[:80]
+        return page(("dictionary", name, q), srcs, lambda: dictionary_page(name, srcs, q, shell))
 
     @server.route(ROUTE + "/dictionary.csv")
     def data_dictionary_csv():
-        return html_response(dictionary_csv(), request.headers.get("If-None-Match"), mimetype="text/csv",
-                             extra_headers={"Content-Disposition": 'attachment; filename="sattrack-data-dictionary.csv"'})
+        only = request.args.get("dataset")
+        if only is not None and only not in _dictionary.by:
+            abort(404)
+        fname = f"sattrack-data-dictionary{'-' + only.replace('_', '-') if only else ''}.csv"
+        return html_response(dictionary_csv(only), request.headers.get("If-None-Match"), mimetype="text/csv",
+                             extra_headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+    @server.route(ROUTE + "/cite")
+    def data_cite():
+        srcs = sources()
+        return page(("cite",), srcs, lambda: cite_page(srcs, shell))
 
     @server.route(ROUTE + "/dictionary.json")
     def data_dictionary_json():
