@@ -81,6 +81,10 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   features, evidence, revisit triggers); template in `docs/decisions/README.md`. **Before scoping or building a
   feature, read the records for the components it touches** and raise any "Revisit when" trigger that fires.
 
+**Design and UX**
+- Read `docs/UX_RULES.md` before drawing a mock or building any page, and run its checklist before the owner sees
+  anything. Brief every UI subagent with it. When the owner flags a new design issue, add it there as a rule.
+
 **Dependencies**
 - uv only. App: root `pyproject.toml`; pipeline: `pipeline/pyproject.toml`. Commit `uv.lock` with its
   `pyproject.toml`. Heroku installs `uv sync --locked --no-default-groups`, so test-only packages go in `dev`.
