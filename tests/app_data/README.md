@@ -48,7 +48,9 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   from the pipeline's own `int__xsrc__org_operator_group` built on GCAT's orgs table of 29 Nov (looked up by each
   record's first owner org code; 175 of the 380 records get a name different from `operator_name`); nothing else
   changed. On 7 Dec 2026 (D-084) `span_m` 0 (GCAT's "no size") was set to null in 18 records, as the export now
-  does; the schema stays 2.
+  does; the schema stays 2. On 24 Dec 2026 (D-120 as built, point 10) `current_operator_group_name` was added after
+  `operator_group_name`, copied from the objects sample's field for the same satcat_id (373 records named, 35 of
+  them differ from `operator_group_name`); the schema stays 2 (an additive field).
 
 - `launches_upcoming.json.br`, `launches_upcoming.json.gz`: upcoming launches (D-118), The Space Devs' Launch Library 2
   list of 23 Dec 2026, 17:33 UTC (`/2.3.0/launches/upcoming/?limit=100&mode=normal`, one public request on the free

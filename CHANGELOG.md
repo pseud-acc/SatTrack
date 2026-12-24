@@ -55,6 +55,15 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.30.0] - 2026-12-24
+
+A satellite's details now name who runs it today.
+
+### Changed
+- The tracker's details card and each satellite's page show the satellite's operator today. Where another operator
+  launched it, "Launched by" that operator shows underneath, so the card agrees with the Operator filter and
+  "Colour by operator".
+
 ## [2.29.0] - 2026-12-24
 
 Operator pages, their satellite lists and the tracker's Operator filter now all go by who runs each satellite today.
