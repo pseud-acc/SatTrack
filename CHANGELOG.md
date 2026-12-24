@@ -55,6 +55,32 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.27.0] - 2026-12-24
+
+Operators are now counted by who runs their satellites today, every operator has its own page, and every fleet and
+operator page lists its satellites.
+
+### Added
+- A page for every operator in GCAT's catalogue (over 1,300), not only the 30 largest, and a list of them all at
+  /fleets/operator that sorts by any column. The Fleets index shows the 50 with the most working satellites and links
+  to the full list.
+- A Satellites tab on every constellation, satellite system and operator page: each satellite with its catalogue
+  number, status, launch day, orbit and operator, sortable, 100 to a page, each opening its own page, and a "Download
+  this list (CSV)" with what every column means and where it comes from.
+- "See these on the globe" on operator pages, which opens the tracker with the new Operator filter set. The filter is
+  also in the tracker's "More filters".
+- Pages for operators that no longer run any satellite in GCAT's catalogue, such as Contel, saying so, with a chart
+  of the satellites they launched.
+
+### Changed
+- Operators are counted by today's operator (the current owner GCAT records), so satellites that were sold or handed
+  on count for their new operator. Where the count by the operator that launched them differs, one line under the
+  headline says so, and the yearly table and CSV give both.
+- Each operator's yearly table has a column for the count by operator at launch.
+- Fleet and operator pages no longer have a Data tab. The yearly figures are under the Over time chart, behind "Show
+  as table", with "Download this chart's data (CSV)" and the citation beside them, and each page ends with an "All
+  SatTrack data" link.
+
 ## [2.26.1] - 2026-12-24
 
 Owner country credits now name both of their sources, and a fleet page's source bubble stays open when you

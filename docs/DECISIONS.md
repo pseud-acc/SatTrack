@@ -2890,6 +2890,15 @@ for monthly history (owner: yearly now).
 **Evidence.** 22 Dec 2026 live data: 31 fleets (19 with history), 29 operator groups; store 0.40 MB per worker with
 every page cached, build 144 ms, 0.4 ms per page (tracemalloc).
 
+**As built (current operator), 24 Dec 2026** (appended; the entry above is unchanged; the record's section of that
+name has the detail). With `fleet_yearly` (#241) operators count by GCAT's current owner, with the count by operator
+at launch beside it (a line on Now where they differ, a column on Data, both in the CSV); every operator it covers
+(1,374 on the sample) has a page and /fleets/operator lists them all; pages and CSVs sit in a 1.5 MiB least-recently-
+used cache (store at most about 4.8 MB per worker). Operator pages open the tracker through a new Operator filter
+(`operator_group_name`, `?operator=`), which supersedes decision 5's "no globe button"; every fleet and operator page
+has a Satellites tab (first 100 rows written by the server, the rest loaded, sorted and paged by the page script, CSV
+with definitions).
+
 ## D-122 Dated data copies and the open JSON API under /data/v1
 **Status:** Accepted, 2026-12-24 (owner's picks, review page round 1: q1 B "hold the whole API until CelesTrak's usage
 policy has been read"; q2 A the file's own dataset names; q3 A cite the run address, 410 to the day copy after 7 days;
