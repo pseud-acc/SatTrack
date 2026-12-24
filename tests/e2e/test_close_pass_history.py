@@ -76,6 +76,18 @@ def show_all_rows(page):
         settled(page)
 
 
+def test_a_range_of_one_status_says_it_once_above_the_table(page, base_url):
+    """16 Dec is from before predictions were kept: every pass is re-screened, so no Status column, one line instead."""
+    first = DAYS[0]
+    assert {tag(k) for _, k in events([first])} == {"Re-screened"}
+    open_page(page, base_url, f"?days={first}..{first}")
+    settled(page)
+    expect(page.locator(".x-cp-stnote")).to_have_text(re.compile(r"^All passes below are re-screened"))
+    expect(page.locator("th.x-cp-c-st")).to_have_count(0)
+    expect(page.locator(".x-cp-row .x-cp-tag")).to_have_count(0)
+    assert page.errors == []
+
+
 def test_the_range_row_opens_on_next_24_hours_and_leaves_that_page_as_it_was(page, base_url):
     open_page(page, base_url)
     pres = page.locator(".x-cp-pres button")
@@ -84,7 +96,9 @@ def test_the_range_row_opens_on_next_24_hours_and_leaves_that_page_as_it_was(pag
     expect(page.locator('[data-preset="next"]')).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("window.sattrackClosePasses.history().past") is False
     expect(page.locator(".x-cp-tools")).to_be_hidden()
-    expect(page.locator(".x-cp-tag")).to_have_count(0)            # no tags on the forward screen
+    expect(page.locator(".x-cp-tag")).to_have_count(0)            # no tags on the forward screen: said once instead
+    expect(page.locator(".x-cp-stnote")).to_have_text("All passes below are predicted. Each is re-checked once it has happened.")
+    expect(page.locator("th.x-cp-c-st")).to_have_count(0)
     n = page.evaluate("window.sattrackClosePasses.passes")
     assert n == json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))["count"]
     # out to a past range and back: the same page again
@@ -101,8 +115,14 @@ def test_last_day_lists_every_pass_with_its_tag_and_amber_when_farther(page, bas
     assert h["days"] == [LAST] and h["loaded"] == [LAST] and h["pageGlobe"] is False
     show_all_rows(page)
     evs = events([LAST])
-    tags = page.locator(".x-cp-row .x-cp-tag").all_inner_texts()
-    assert sorted(tags) == sorted(tag(k) for _, k in evs)
+    want = sorted(tag(k) for _, k in evs)
+    assert len(set(want)) == 2                                     # the sample's 23 Dec mixes both
+    # the status is the whole row's (owner, 24 Dec 2026): its own Status column, never beside the time
+    tags = page.locator(".x-cp-row td.x-cp-c-st .x-cp-tag").all_inner_texts()
+    assert sorted(tags) == want
+    expect(page.locator(".x-cp-row .x-cp-c-when .x-cp-tag")).to_have_count(0)
+    expect(page.locator(".x-cp-tbl").first.locator("th.x-cp-c-st")).to_have_text("Status")
+    expect(page.locator(".x-cp-stnote")).to_be_hidden()
     far = sum(1 for _, k in evs if k in ("farther", "gone"))
     expect(page.locator(".x-cp-row .x-cp-c-miss.x-cp-far")).to_have_count(far)
     assert "days=" + LAST + ".." + LAST in page.url
@@ -255,18 +275,7 @@ def test_the_calendar_on_a_phone_chooses_a_range_in_two_taps(browser, base_url):
         ctx.close()
 
 
-@pytest.mark.parametrize("width", WIDTHS)
-def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
-    ctx = browser.new_context(viewport={"width": width, "height": 900}, is_mobile=width < 600, has_touch=width < 600)
-    pg = ctx.new_page()
-    try:
-        open_page(pg, base_url, f"?days={DAYS[0]}..{LAST}")
-        settled(pg)
-        pg.fill(".x-cp-q", "MANGOSHRIKHAND")
-        pg.wait_for_function("() => document.querySelectorAll('.x-cp-row').length > 0", timeout=TIMEOUT)
-        pg.locator(".x-cp-row").first.click()
-        pg.locator(".x-cp-calbtn").click()
-        bad = pg.evaluate("""(w) => {
+CHECK = """(w) => {
           const out = [];
           if (document.documentElement.scrollWidth > w + 1) out.push('page ' + document.documentElement.scrollWidth);
           for (const e of document.querySelectorAll('.x-cp-range *, .x-cp-tools *, .x-cp-more2 *, .x-cp-row *, .x-cp-hist *, .x-cp-ctop *')) {
@@ -276,7 +285,25 @@ def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
             if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && s.display !== 'inline') out.push(e.className + ': ' + (e.innerText || '').slice(0, 40));
             const r = e.getBoundingClientRect(); if (r.right > w + 1) out.push('off screen ' + e.className);
           }
-          return out; }""", width)
+          return out; }"""
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
+    ctx = browser.new_context(viewport={"width": width, "height": 900}, is_mobile=width < 600, has_touch=width < 600)
+    pg = ctx.new_page()
+    try:
+        open_page(pg, base_url, f"?days={DAYS[0]}..{LAST}")
+        settled(pg)
+        check = lambda: pg.evaluate(CHECK, width)
+        assert pg.evaluate("window.sattrackClosePasses.status") == "column"    # the Status column is in the check
+        assert check() == []
+        pg.fill(".x-cp-q", "MANGOSHRIKHAND")
+        pg.wait_for_function("() => document.querySelectorAll('.x-cp-row').length > 0", timeout=TIMEOUT)
+        settled(pg)
+        pg.locator(".x-cp-row").first.click()
+        pg.locator(".x-cp-calbtn").click()
+        bad = check()
         assert bad == []
     finally:
         ctx.close()

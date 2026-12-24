@@ -463,7 +463,12 @@ day files through the routes of PR 1.
 - **One row of buttons** above the picture: Next 24 hours (the page as before) · Last day · Last 7 days · Last 30 days ·
   Choose dates (a month calendar under the row, two taps, each day with its count, an open day dashed, days without
   data disabled). The range is kept in the address (`?days=YYYY-MM-DD..YYYY-MM-DD`).
-- **The tag** (section 4's light indicator): one word after the time, Predicted or Re-screened; the distance is the
+- **The tag** (section 4's light indicator): Predicted or Re-screened, for the whole row. Owner, 24 Dec 2026 (14:23): a
+  tag under the time "infers that it's only the time that's predicted"; so when every row listed shares one status it
+  is said once above the table ("All passes below are predicted. Each is re-checked once it has happened." on Next 24
+  hours), and when they differ each row has a Status column (a word, not a coloured edge: at 360 px each row is a
+  stack of labelled lines, so it reads without a legend; from 701 px the other columns narrow and the time wraps so
+  the five columns fit at 768). Before that change: one word after the time; the distance is the
   best figure (the re-screen when there is one), amber when the pass is now farther than 1 km; the predicted figure and
   the reason a pass has no re-screen are in its card. Owner, 24 Dec 2026: "Rescreened is the only tag that's needed
   'backfill' isn't necessary": re-screens from the one-off backfill carry the same tag, and the days before 18 Dec get

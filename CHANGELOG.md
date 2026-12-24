@@ -61,8 +61,9 @@ version is deployed.
 - Events > Close passes shows past passes. One row of buttons picks what to see: Next 24 hours (the page as before),
   Last day, Last 7 days, Last 30 days, or Choose dates, which opens a calendar under the buttons: tap the first day,
   then the last. Each day in the calendar shows its number of passes; a day still being re-screened is outlined dashed.
-- Each past pass shows the best distance SatTrack has, with a small tag after its time: Predicted (worked out ahead of
-  time) or Re-screened (worked out again about a day later with newer element sets). A distance in amber means the pass
+- Each past pass shows the best distance SatTrack has, and whether the whole row is Predicted (worked out ahead of
+  time) or Re-screened (worked out again about a day later with newer element sets): said once above the table when
+  every row listed shares it (Next 24 hours: "All passes below are predicted"), otherwise in a Status column. A distance in amber means the pass
   turned out farther apart than 1 km. Its card gives what was predicted, what the re-screen found, or why there is no
   re-screen yet or at all.
 - Past ranges: a summary of the range that follows the Filter and the search ("14 of 36,289 close passes match your
