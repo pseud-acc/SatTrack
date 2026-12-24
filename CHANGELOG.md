@@ -85,6 +85,12 @@ A Data section, reached from the top bar's Data menu.
   `/data/v1/index.json` lists the datasets, `/data/v1/<dataset>/index.json` the last 31 days' copies and
   `/data/v1/<dataset>/index/<YYYY-MM>.json` each older month's, with sizes and SHA-256 checksums; each dataset's field
   definitions are at `/data/v1/<dataset>/schema/<n>.json`. The site's own `/data/<dataset>.json` addresses are unchanged.
+- Downloads as addresses, by what you want. One satellite: `/data/v1/objects/<catalogue number>.json` (its catalogue
+  and detail records, whole) or `.csv` (its catalogue row), also from any dated copy
+  (`/data/v1/objects/<catalogue number>/daily/<YYYY-MM-DD>.json`, `/runs/...`, `/monthly/...`). A fleet or operator:
+  `/data/v1/fleets/<name>/satellites.csv` or `.json`. Any other group: filters on the catalogue's address, named as the
+  file's own columns, e.g. `/data/v1/objects/latest.csv?satellite_constellation_name=Starlink&operational_status=Active`;
+  a name twice means either, an empty value means no value, and a filter that can't work answers with a plain message.
 
 ## [2.31.0] - 2026-12-24
 

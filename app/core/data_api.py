@@ -32,6 +32,7 @@ byte is sent. Any mismatch or read error is a 503, never other data.
 from __future__ import annotations
 
 import base64
+import codecs
 import gzip
 import json
 import os
@@ -183,6 +184,34 @@ def find_day(rows: list, day: str):
 def find_month(rows: list, month: str):
     days = [r for r in rows if r["kind"] == "day" and r["date"].startswith(month + "-")]
     return min(days, key=lambda r: r["date"]) if days else None
+
+
+def iter_records(gz_body):
+    """A dataset's records, one at a time, from its gzip bytes: decompressed and decoded a piece at a time, so a large
+    file is never held parsed (or even whole as text)."""
+    inflate, decode, parse = zlib.decompressobj(31), codecs.getincrementaldecoder("utf-8")(), json.JSONDecoder()
+    buf, pos, started = "", 0, False
+    view = memoryview(gz_body)
+    for start in range(0, len(view), 1 << 16):
+        buf += decode.decode(inflate.decompress(view[start:start + (1 << 16)]))
+        if not started:
+            found = re.search(r'"records"\s*:\s*\[', buf)
+            if not found:
+                continue
+            started, pos = True, found.end()
+        while True:
+            while pos < len(buf) and buf[pos] in " \t\r\n,":
+                pos += 1
+            if pos >= len(buf):
+                break
+            if buf[pos] == "]":
+                return
+            try:
+                record, pos = parse.raw_decode(buf, pos)
+            except json.JSONDecodeError:   # the record runs on into the next piece
+                break
+            yield record
+        buf, pos = buf[pos:], 0
 
 
 # ---- envelope headers (for the dataset list) ----------------------------------------------------------------------
@@ -396,6 +425,9 @@ def register_api_routes(server):
     def api_latest(name):
         if not served(name):
             abort(404)
+        if name == "objects" and request.args:   # D-124: a group by query filters
+            from app.core.data_select import filtered_json
+            return filtered_json(request.args)
         if name in datasets():
             response = dataset_response(name, request.headers.get("Accept-Encoding"),
                                         request.headers.get("If-None-Match"))
