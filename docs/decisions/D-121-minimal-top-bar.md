@@ -58,6 +58,7 @@ redesign"); D-120 had made the server pages' bar the Dash bar's twin, drawn from
 | Fleets › All constellations, All satellite systems | Linked on `/fleets` ("compared in History") and rows on History's page |
 | Events › All events | Events label |
 | Events › Coming down soon, Re-entered objects, Close passes, Orbit changes | Cards on `/events` (as before) and search |
+| Events › Upcoming launches | The Coming up strip on `/events`, or a plain link there when the strip is not drawn; search |
 | Tools › Passes over me | "Passes over you" link on `/events` (Passes joins Events) and search; Passes lights Events |
 | Explore › summary and each view, Re-entries in numbers | History label (the summary), whose rows open each view; search |
 | Data › Sources | Data label and footer |

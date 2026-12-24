@@ -18,7 +18,8 @@ The owner's picks (minimalist mocks, 23 Dec 2026, round 1 direction B and round 
 Where each old menu entry went (every page stays reachable; tests/app/test_top_bar.py checks each one):
 - Fleets menu: each fleet and Space stations are rows or links on /fleets and search results; All constellations
   and All satellite systems are linked from /fleets and stay in History's own page list.
-- Events menu: every entry is a card on /events. Tools > Passes over me: a link on /events (Passes joins Events).
+- Events menu: every entry is a card on /events (Upcoming launches: the Coming up strip, or a plain link when the
+  strip is not drawn). Tools > Passes over me: a link on /events (Passes joins Events).
 - Explore menu: the History label opens /explore, whose page list names every view.
 - Data menu: the Data label opens Sources and credits (which links the data definitions); both are in the footer too.
 
@@ -65,6 +66,14 @@ def orbit_change_links():
     if "orbit-changes" not in get_app_data()["data"].get("explore_html", {}):
         return []
     return [("events-orbit-changes", "Orbit changes", "/events/orbit-changes")]
+
+
+def launch_links():
+    """(key, title, href) for Upcoming launches (D-118), when the launches dataset is held. The page itself says when
+    the list is out of date, so the link stays while the dataset is held."""
+    if get_app_data()["data"].get("launches") is None:
+        return []
+    return [("events-launches", "Upcoming launches", "/events/launches")]
 
 
 # ---- the one definition of the bar ------------------------------------------------------------------------------------
@@ -130,6 +139,7 @@ def _page_entries():
               for _, title, href in events[:1]]
     pages += [(title, href, "re-entries reentries events") for _, title, href in events[1:]]
     pages += [(title, href, "events conjunctions") for _, title, href in close_pass_links() + orbit_change_links()]
+    pages += [(title, href, "launches rockets coming up schedule") for _, title, href in launch_links()]
     pages.append(("Passes over you", "/passes", "passes over me when can i see the iss tonight sky"))
     pages += [("History" if key == "summary" else f"{title} in History", href, "explore history summary catalogue")
               for key, title, href, _ in explore_links() if key != "reentries"]

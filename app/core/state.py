@@ -314,6 +314,16 @@ def initialise_app_data(raw=None, source=None, origin=None):
         except (KeyError, TypeError, ValueError) as error:
             print(f" - Re-entry forecasts not shown ({type(error).__name__}: {error})")
             forecasts = None
+    # Upcoming launches (D-118): Launch Library 2's list, for the Events page's Coming up strip and Events > Upcoming
+    # launches. Optional; what is still to come, and whether the list is too old to show, is worked out per request
+    from app.core import launches as launch_list
+    try:
+        launches = launch_list.load(_dataset_doc(datasets.get("launches_upcoming"), "launches_upcoming"))
+        if launches is not None:
+            print(f" - Upcoming launches: {len(launches):,} launches, fetched {launches.fetched_at}")
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Upcoming launches not shown ({type(error).__name__}: {error})")
+        launches = None
     # The home page's Close passes card (front-page refresh): each pass's closest moment and pair type, read once from
     # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
     from app.core.home_now import close_pass_summary
@@ -380,6 +390,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['home_figures'] = home_figs   # app/core/home_now.py home_figures
     app_data['data']['lifecycle_figures'] = lifecycle_figs   # None until the history_summary dataset is published
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
+    app_data['data']['launches'] = launches   # app/core/launches.py (None: not published; D-118)
     app_data['data']['reentry_history_figures'] = history_figures
     # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
     # numbers adds them up; only while that page is drawn

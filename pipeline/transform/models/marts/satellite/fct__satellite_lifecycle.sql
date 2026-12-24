@@ -7,6 +7,9 @@
 -- (int__xsrc__satellite_program_display_name, D-086 decisions 1 and 10), so a dataset that shows it credits CelesTrak.
 -- lifecycle_satellite_system_name carries a satellite system (D-047) back through time by GCAT programme family
 -- (int__xsrc__satellite_program_family_system), payloads only, so retired and re-entered GPS satellites count too.
+-- Only payloads whose GCAT orbit category (OpOrbit) is an Earth orbit take the system (operational_orbit_class not
+-- null, helper__classify_gcat_orbit_class), so a family's deep-space namesake stays out: GCAT's "Galileo" family also
+-- holds the 1989 Galileo Jupiter probe (S20298, OpOrbit EEO, Earth escape), which is not part of the Galileo system.
 -- Unmatched joins keep null names: no State name when GCAT gives no State or its orgs table lacks the code.
 with cte_int__jsr__satellite_lifecycle as (
     select
@@ -169,6 +172,7 @@ with cte_int__jsr__satellite_lifecycle as (
     left join cte_int__xsrc__satellite_program_family_system as fam
         on fam.satellite_program_family = lc.satellite_program_family
         and lc.sat_type_class = 'P'
+        and lc.operational_orbit_class is not null
 )
 
 , cte_final as (

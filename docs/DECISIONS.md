@@ -2637,6 +2637,11 @@ Brotli. A day file that fails its check holds back only the history (the pointer
 next good run republishes what S3 lacks), owner 23 Dec 2026; the route is public from merge. Detail in the
 record's "As built" section.
 
+**Amended (owner, 23 Dec 2026): "backfill from 16 Nov, plus predictions since 18 Dec".** Decision 7 changes from "none"
+to a one-off backfill (`close-pass-backfill.yml`): predictions since 18 Dec recovered from earlier published versions,
+and re-screens labelled "re-screened (backfill)" of every day from 16 Nov to where the scheduled re-screen began.
+Detail in the record's "Backfill (owner, 23 Dec 2026)" section.
+
 ## D-112 /events is the Events page: one card per kind of event
 **Status:** Accepted, 2026-12-22 (owner: "events-entry=A", "next-card-button=events"). Fires D-108's `/events`
 revisit trigger; nothing else in D-108 changes. **Component:** the router (`page_for`, `display_page`,
@@ -2849,6 +2854,41 @@ cells now (left for the yearly refresh).
 **Evidence.** 23 Dec 2026, 2025 store, 5,007 objects sampled: 756,627 backward comparisons, 280 s for both directions.
 95th percentile at 12-24 h, forward / backward: debris 650-1,000 km 2.29 / 0.62 km; rocket bodies 650-1,000 km 0.36 /
 0.25 km; working satellites 450-650 km 5.8 / 1.8 km; Starlink 450-650 km 26 / 14 km; Starlink under 450 km 140 / 93 km.
+
+## D-120 The Fleets section: /fleets and a server-written page per fleet, GCAT's count everywhere
+**Status:** Accepted for the owner's decisions, 2026-12-23 (mock round "Fleet dashboards mocks"; owner, 23 Dec 2026:
+picks `fleet1-layout: A` tabs, `fleet1-index: A` league table, `fleet1-count: B` GCAT's count with the change this year
+small beside one headline figure, `fleet1-cadence: A` yearly now; Q5 own section at /fleets; Q6 every operator once
+the lifecycle dataset lands; Q7 current operator with a note about the operator at launch; Q8 Galileo family Earth
+orbit only (#237); Q9 now-only pages for fleets without history; Q10 server-written. Follow-ups, same day: operators
+"go with (a)", by operator at launch with a note, each with a page; menu entries open the pages, "Yes, but have a see
+on globe button in easy reach"; Dash pages' frame "leave for now and wait for minimalist redesign"; renames "keep old
+addresses and redirect"; the three words defined from published sources). Proposed: the pipeline half of the
+redirects (former names by CelesTrak group code). Revisit: the lifecycle dataset reaches the app.
+**Component:** `app/core/fleet_pages.py`, `app/core/page_shell.py`, `static/pages/fleets.js`, `assets/08_fleets.css`.
+Record: [D-120](decisions/D-120-fleets-section.md).
+
+**Context.** Analysts and journalists want one address per fleet with its figures, yearly history, sources and the
+series behind the chart; roadmap 7.13 and 7.16 describe that page. D-062's trigger "a second kind of server-written
+page" fires.
+
+**Decision.** `/fleets` (sortable league tables of constellations, systems and, by operator at launch, operator groups)
+and `/fleets/<slug>` (slug: the name, lower case, letters and digits joined by hyphens) for each constellation and
+system with a working payload, `/fleets/operator/<slug>` for each operator group; tabs Now / Over time / Data; `/fleets/<slug>.csv` for the yearly series. Headline:
+GCAT's working payloads at the latest year end in `history_yearly`; the tracker's count, marked, where a fleet has no
+history (a now-only page). Server-written like D-062, sharing `Shell` from `app/core/page_shell.py`. Every page names
+GCAT (CC BY), CelesTrak's groups and Space-Track with the conjunction caution. Each page rendered on first request and
+cached per worker. Sitemap lists them; Fleets > All fleets opens the index.
+
+**Why.** Citable figures need one stable address, a stated source and a date; GCAT counts satellites with no public
+orbit (NRO: 345 working by GCAT, 0 in the tracker), so its count is the one to cite.
+
+**Rejected.** Dash pages (not readable by search engines and link previews); one long page (owner picked tabs); cards
+for the index (owner picked a table); the tracker's count everywhere (misses satellites with no public orbit); waiting
+for monthly history (owner: yearly now).
+
+**Evidence.** 22 Dec 2026 live data: 31 fleets (19 with history), 29 operator groups; store 0.40 MB per worker with
+every page cached, build 144 ms, 0.4 ms per page (tracemalloc).
 
 ## D-121 The top bar: five labels, each a page, one search, no menus; site info in the footer
 **Status:** Accepted, 2026-12-23 (owner's minimalist mocks: round 1 direction B; round 2 min2-fleets=A, min2-stamp=B;

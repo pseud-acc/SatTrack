@@ -94,8 +94,10 @@ def test_the_page_has_its_breadcrumb_title_and_subtitle(callbacks):
     crumbs = by_id(p, "events-crumbs")
     assert prose(crumbs) == "SatTrack / Events" and links(crumbs) == ["/"]
     assert text(by_id(p, "events-title")) == "Events"
+    # with upcoming launches in the sample the Coming up strip leads, and the subtitle says what is going up too (D-118;
+    # without them: tests/app/test_launches.py)
     assert prose(by_id(p, "events-lede")) == (
-        "What is coming down, what is passing close, and which satellites changed orbit.")
+        "What is going up, what is coming down, what is passing close, and which satellites changed orbit.")
     assert page(callbacks, "/events/")["props"]["id"] == "page-events"   # a trailing slash is the same page
 
 
@@ -327,8 +329,9 @@ def test_without_any_events_page_the_label_still_opens_events(monkeypatch):
     data = get_app_data()["data"]
     monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items()
                                                if k not in ("reentries", "close-passes", "orbit-changes")})
+    monkeypatch.setitem(data, "launches", None)   # Upcoming launches (D-118) is an Events page too
     tree = json.loads(json.dumps(create_events_entry_layout(), cls=__import__("plotly").utils.PlotlyJSONEncoder))
-    assert {"events-passes"} <= ids(tree)
+    assert {"events-passes"} <= ids(tree) and "events-launches-link" not in ids(tree)
 
 
 def test_the_sitemap_lists_the_events_page(client):

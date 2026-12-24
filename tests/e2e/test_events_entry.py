@@ -128,7 +128,9 @@ def test_tile_and_button_text_keeps_clear_of_the_borders(browser, orbit_url, wid
             assert min(t["left"], t["right"], t["textTop"], t["bottom"]) >= 9.5, (width, t)
             assert t["figureLines"] == 1 and not t["figureCut"], (width, t)
         buttons = pg.evaluate(BUTTONS)
-        assert [b["id"] for b in buttons] == [f"events-card-{k}-go" for k in ("reentries", "close", "orbit")]
+        # the Coming up strip's button first (D-118; its own checks: tests/e2e/test_launches.py)
+        assert [b["id"] for b in buttons] == ["events-launches-go"] + [f"events-card-{k}-go"
+                                                                       for k in ("reentries", "close", "orbit")]
         for b in buttons:
             assert b["left"] >= 12 and b["right"] >= 12 and b["top"] >= 8 and b["bottom"] >= 8, (width, b)
     finally:
@@ -161,7 +163,8 @@ def test_every_control_on_the_page_works(page, orbit_url):
     assert page.locator("#page-events button").count() == 0
     hrefs = {c["href"] for c in controls}
     assert {"/", "/sources", "/events/reentries", "/events/reentries/soon", "/events/reentries/history",
-            "/events/close-passes", "/events/orbit-changes", "/events/orbit-history", "/passes"} == hrefs, hrefs
+            "/events/close-passes", "/events/orbit-changes", "/events/orbit-history",
+            "/events/launches", "/passes"} == hrefs, hrefs   # the Coming up strip (D-118); Passes (D-121)
     for href in sorted(hrefs):
         assert page.request.get(orbit_url + href).status == 200, href
     page.locator("#events-crumbs a").click()

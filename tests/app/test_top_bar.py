@@ -4,7 +4,7 @@ footer.
 
 The old menus (look refresh, 12 Dec 2026, to 2.23.0) linked, on the sample data: Tracker; Fleets (each fleet's page,
 Space stations, All fleets, All constellations, All satellite systems); Events (All events, Coming down soon,
-Re-entered objects, Close passes, and Orbit changes behind its flag); Tools (Passes over me); Explore (the summary, six
+Re-entered objects, Close passes, Upcoming launches, and Orbit changes behind its flag); Tools (Passes over me); Explore (the summary, six
 views, Launches, Space junk, Re-entries in numbers); Data (Sources, Data definitions); Site info (About, FAQ, the
 changelog, Report a problem). OLD_MENU is that list as it was, written out here rather than read from the app, so a
 page dropped from the app fails here.
@@ -19,11 +19,13 @@ DOCS = "https://pseud-acc.github.io/SatTrack/"
 CHANGELOG = "https://github.com/pseud-acc/SatTrack/blob/main/CHANGELOG.md"
 ISSUES = "https://github.com/pseud-acc/SatTrack/issues"
 OLD_MENU = ["/sat_visualisation", "/fleets", "/explore/constellations", "/explore/systems", "/events",
-            "/events/reentries/soon", "/events/reentries/history", "/events/close-passes", "/passes", "/explore",
+            "/events/reentries/soon", "/events/reentries/history", "/events/close-passes", "/events/launches", "/passes",
+            "/explore",
             "/explore/countries", "/explore/missions", "/explore/orbits", "/explore/launches", "/explore/junk",
             "/events/reentries", "/sources", "/about", "/faq", DOCS, CHANGELOG, ISSUES]
 # the page each old Dash address shows (app/callbacks/callback_navbar.py page_for): never the home page
-PAGE = {"/sat_visualisation": "tracker", "/passes": "passes", "/events": "events", "/sources": "sources",
+PAGE = {"/sat_visualisation": "tracker", "/passes": "passes", "/events": "events", "/events/launches": "events",
+        "/sources": "sources",
         "/about": "about", "/faq": "faq"}
 
 
