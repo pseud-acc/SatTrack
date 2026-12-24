@@ -453,3 +453,56 @@ makes from the laptop ("For 1b - it only needs to be done once, no? So its not a
 strictly just a backfill"); (2) "Yes, change to publish step is fine" (`push --keep-run-gate`); (3) the day-file
 wording: "provisionally yes, wording is fine" (18 Dec 2026 is when the close passes went live, #186); (4) objects that
 came down since: "Yes, fix that - any historic passes should be captured".
+
+## As built (PR 2, the page; 24 Dec 2026)
+Built from the owner's picks on the close-pass history mocks (24 Dec 2026: `cph3-range=A`, `cph1-badge=A`; `cph1-reach`
+and `cph2-year` left blank, superseded by the range row), in `static/viewer/close_passes.js`, `app/core/close_passes.py`
+and `assets/08_explore_close_passes.css`. No new route and no server memory: the browser reads the index dataset and the
+day files through the routes of PR 1.
+
+- **One row of buttons** above the picture: Next 24 hours (the page as before) · Last day · Last 7 days · Last 30 days ·
+  Choose dates (a month calendar under the row, two taps, each day with its count, an open day dashed, days without
+  data disabled). The range is kept in the address (`?days=YYYY-MM-DD..YYYY-MM-DD`).
+- **The tag** (section 4's light indicator): Predicted or Re-screened, for the whole row. Owner, 24 Dec 2026 (14:23): a
+  tag under the time "infers that it's only the time that's predicted"; then (15:00) "keep the status column for all
+  instances" and less space between time and status. So every list, Next 24 hours included, has a Status column
+  right after the time (a word, not a coloured edge: at 360 px each row is a stack of labelled lines, so it reads
+  without a legend). Time and Status are sized to their content and Objects takes the spare width (about 30 px from
+  the time to its status at 768-1680 px); from 701 to 1100 px the numbers narrow and the time and headers wrap. Before that change: one word after the time; the distance is the
+  best figure (the re-screen when there is one), amber when the pass is now farther than 1 km; the predicted figure and
+  the reason a pass has no re-screen are in its card. Owner, 24 Dec 2026: "Rescreened is the only tag that's needed
+  'backfill' isn't necessary": re-screens from the one-off backfill carry the same tag, and the days before 18 Dec get
+  one quiet note when the range includes them.
+- **The ±** of a re-screened figure is worded "measured for re-screens" (D-119, replacing section 4's interim
+  "measured for predictions; likely smaller here"); the contracts' `error_age_bucket` descriptions list D-119's
+  backward buckets (descriptions only: the schema numbers are unchanged, as no field or meaning changed).
+- **Loading and counting (owner, 24 Dec 2026: counts that ignore the Filter "will be misleading"; coordinator: a month
+  must not stall a phone).** Every count on the page (the summary under the row, the filter's counts, the band, the
+  section counts) covers the same passes as the list and the globe; with a filter or search on, the summary reads "14 of
+  36,289 close passes match your filter (…)" with a Clear filter button. "Last day" is the newest day with re-screens,
+  its date on the button.
+  - Up to a week (by the calendar) the browser loads every day file of the range and counts in the page.
+  - Over a week the app counts: `GET /data/close_passes/history/query.json?from&to&grp&dist&unc&q&sort&dir&n&thr`
+    (`app/core/close_pass_query.py`) returns the range's totals, the matching totals, each filter choice's count with
+    the other filters applied, each section's count, and that section's first rows in the chosen order (each the day
+    file's own record). The page asks again on every filter, search, order or "Show more". The rules repeat the page
+    script's (the pass's kind, best figure, distance bands from the screen's threshold, uncertainty caps, order); tests
+    work them out again from the sample.
+  - Server cost: a compact copy of each day (numpy columns plus the search text and where each record starts, about
+    0.17 MB a day) per worker, LRU-capped at 6 MB, keyed by the day file's SHA-256; rows are read from the day files
+    through the 4 MB history cache. Ranges are capped at 31 days (the calendar disables days further away). Measured
+    on the laptop, live files of 24 Dec: first request for 30 days about 1 s (building the compact days), then about
+    0.01–0.13 s a request; 5.2 MB of compact days for 30 days.
+  - Phone (390 px headless Chromium, live files of 24 Dec): Last 7 days 2.41 MB downloaded, JS heap 86 MB in all;
+    Last 30 days 0.15 MB downloaded (two answers, about 7 KB gzip each), JS heap 59 MB in all (+3 MB for the range).
+    Loading every file for 30 days had been 6.6 MB and about 240 MB.
+  - Rejected: per-day aggregates in the index (a pipeline export and contract change): counts by pair x band x
+    uncertainty cannot answer the search box, and the list still needs rows across the range in order.
+- **The globe** for ranges longer than 3 days shows only the passes listed in the table (its billboards are made when
+  first shown and cleared on a new range), never a whole month.
+- **Past ranges open the uncertainty filter on "Any"** (the forward screen keeps ±5 km): a record of what happened
+  lists every pass. A "Now farther than 1 km" distance choice appears in past ranges only.
+- **The daily timeline** drawn in the first build was taken out before review (owner, 24 Dec 2026: "This plot isnt
+  needed for close passes - its clunky"); the summary line and the calendar's counts carry it.
+- **Visitor text** (owner, 24 Dec 2026): "How this is worked out" no longer shows the decision-log line or the error
+  table's version; it says plainly that this is a screen, not a collision forecast, and the sources sit behind an ⓘ.
