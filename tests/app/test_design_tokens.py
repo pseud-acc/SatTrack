@@ -51,12 +51,12 @@ def test_assets_load_in_order():
     """Dash includes assets/*.css in filename order: Bootstrap, then the font, the tokens, then the component styles."""
     names = sorted(p.name for p in ASSETS.glob("*.css"))
     assert names == ["01_bootstrap-5.3.8.min.css", "02_ibm-plex-sans.css", "03_tokens.css", "04_shell.css",
-                     "05_panel.css", "06_home.css", "08_explore.css", "08_explore_close_passes.css", "08_explore_countries_orbits.css", "08_explore_faq.css", "08_explore_forecasts.css", "08_explore_landing.css",
+                     "05_panel.css", "06_home.css", "08_data.css", "08_explore.css", "08_explore_close_passes.css", "08_explore_countries_orbits.css", "08_explore_faq.css", "08_explore_forecasts.css", "08_explore_landing.css",
                      "08_explore_more.css", "08_explore_orbit_changes.css", "08_explore_over_time.css", "08_explore_reentries.css", "08_fleets.css", "08_satellite.css",
                      "14_list.css"]
 
 
-@pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/08_fleets.css", "assets/06_home.css", "assets/08_satellite.css", "assets/08_explore_reentries.css",
+@pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/08_fleets.css", "assets/08_data.css", "assets/06_home.css", "assets/08_satellite.css", "assets/08_explore_reentries.css",
                                  "assets/08_explore_forecasts.css", "assets/08_explore_landing.css", "assets/08_explore_close_passes.css", "assets/08_explore_countries_orbits.css",
                                  "assets/08_explore_over_time.css", "assets/14_list.css",
                                  "static/viewer/viewer.css", "static/passes/passes.css"])

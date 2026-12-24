@@ -1,0 +1,3002 @@
+{
+ "schema": 1,
+ "datasets": [
+  {
+   "dataset": "objects",
+   "fields": [
+    {
+     "field": "satcat_id",
+     "definition": "CCSDS: \"NORAD Catalog Number ('Satellite Number')\", the object's US catalog number. From Space-Track GP NORAD_CAT_ID. E.g. 25544 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_id",
+     "definition": "CCSDS: \"Object identifier\", the international (COSPAR) designator: launch year, launch number and piece letter; UNKNOWN if not available. From Space-Track GP OBJECT_ID. E.g. 1998-067A (ISS).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_name",
+     "definition": "CCSDS: \"Name of the spacecraft\" whose orbit data is given. From Space-Track GP OBJECT_NAME. E.g. ISS (ZARYA) (NORAD 25544); FENGYUN 1C DEB.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_type",
+     "definition": "Space-Track: object type, \"Payload, Rocket Body, Debris, Unknown\". From Space-Track GP OBJECT_TYPE. E.g. PAYLOAD for the ISS; DEBRIS, ROCKET BODY.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "epoch",
+     "definition": "CCSDS: \"Epoch of the mean Keplerian elements\": the moment the orbit is described for. From Space-Track GP EPOCH, or CelesTrak SupGP's EPOCH where element_source names SupGP. E.g. 2026-11-09 11:10:18 UTC for the ISS's current elements.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "mean_motion",
+     "definition": "CCSDS: \"Keplerian mean motion\" in revolutions per day. From Space-Track GP MEAN_MOTION, or CelesTrak SupGP's MEAN_MOTION where element_source names SupGP. E.g. 15.49 for the ISS (about 15.5 orbits a day); 1.0027 for geostationary satellites.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "eccentricity",
+     "definition": "CCSDS: \"Eccentricity\" (dimensionless): 0 for a circular orbit, near 1 for a very elongated one. From Space-Track GP ECCENTRICITY, or CelesTrak SupGP's ECCENTRICITY where element_source names SupGP. E.g. 0.0007 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "inclination",
+     "definition": "CCSDS: \"Inclination\", in degrees: the tilt of the orbit to Earth's equator. From Space-Track GP INCLINATION, or CelesTrak SupGP's INCLINATION where element_source names SupGP. E.g. 51.63° for the ISS; 53.16° for many Starlinks.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "ra_of_asc_node",
+     "definition": "CCSDS: \"Right ascension of the ascending node\", in degrees: where the orbit crosses the equator heading north. From Space-Track GP RA_OF_ASC_NODE, or CelesTrak SupGP's RA_OF_ASC_NODE where element_source names SupGP. E.g. 301.18° for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "arg_of_pericenter",
+     "definition": "CCSDS: \"Argument of pericenter\", in degrees: where in the orbit the lowest point lies. From Space-Track GP ARG_OF_PERICENTER, or CelesTrak SupGP's ARG_OF_PERICENTER where element_source names SupGP. E.g. 6.30° for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "mean_anomaly",
+     "definition": "CCSDS: \"Mean anomaly\", in degrees: the object's position along its orbit at epoch. From Space-Track GP MEAN_ANOMALY, or CelesTrak SupGP's MEAN_ANOMALY where element_source names SupGP. E.g. 353.81° for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "bstar",
+     "definition": "CCSDS: \"Drag-like ballistic coefficient required by SGP4\", in 1/Earth radii; larger means more atmospheric drag. From Space-Track GP BSTAR, or CelesTrak SupGP's BSTAR where element_source names SupGP. E.g. 0.000163 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "mean_motion_dot",
+     "definition": "CCSDS: \"First time derivative of the mean motion\" (a drag term), in rev/day². From Space-Track GP MEAN_MOTION_DOT, or CelesTrak SupGP's MEAN_MOTION_DOT where element_source names SupGP. E.g. 0.000086 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "mean_motion_ddot",
+     "definition": "CCSDS: \"Second time derivative of the mean motion\" (a drag term), in rev/day³. From Space-Track GP MEAN_MOTION_DDOT, or CelesTrak SupGP's MEAN_MOTION_DDOT where element_source names SupGP. E.g. 0 for the ISS and almost every object.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "rev_at_epoch",
+     "definition": "CCSDS: \"Revolution number at epoch\": how many orbits the object has completed. From Space-Track GP REV_AT_EPOCH, or CelesTrak SupGP's REV_AT_EPOCH where element_source names SupGP. E.g. 59,427 for the ISS; 1 on every SupGP set CelesTrak served on 13 Dec 2026.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "element_set_no",
+     "definition": "CCSDS: \"Element set number for this satellite... Used to distinguish different TLEs.\" From Space-Track GP ELEMENT_SET_NO, or CelesTrak SupGP's ELEMENT_SET_NO where element_source names SupGP. E.g. 999 on Space-Track sets; on SupGP sets CelesTrak's number, set \"to allow users to track the SupGPE back to the source data\" (347 on 13 Dec 2026).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "ephemeris_type",
+     "definition": "CCSDS: TLE ephemeris type, \"default 0\". From Space-Track GP EPHEMERIS_TYPE, or CelesTrak SupGP's EPHEMERIS_TYPE where element_source names SupGP. E.g. 0, every row.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "classification_type",
+     "definition": "CCSDS: classification, \"default U\" (unclassified). From Space-Track GP CLASSIFICATION_TYPE, or CelesTrak SupGP's CLASSIFICATION_TYPE where element_source names SupGP. E.g. U on every Space-Track set; C on SupGP sets (CelesTrak: \"Supplemental GPEs will have a 'C'\").",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "orbital_period",
+     "definition": "Orbital period in minutes, which Space-Track derives as 1,440 divided by the mean motion. From Space-Track GP PERIOD; where element_source names SupGP, 1,440 divided by the SupGP set's mean motion. E.g. 92.9 minutes for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operational_status",
+     "definition": "Whether the object is working, from GCAT only: Active when GCAT says it's still operating (and not a zombie), else Inactive. Derived by SatTrack. E.g. Active for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "orbit_class",
+     "definition": "One of five orbit classes SatTrack sets from Space-Track GP period, inclination and eccentricity, with GCAT's boundaries, as a code: LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit); the app shows NASA Earth Observatory's full names. E.g. LEO for the ISS (NORAD 25544); GEO for GOES 16 (NORAD 41866).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "NASA",
+        "https://science.nasa.gov/earth/earth-observatory/catalog-of-earth-satellite-orbits/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_highly_elliptical",
+     "definition": "1 when the orbit's eccentricity is 0.50 or more, GCAT's boundary for its Highly Elliptical class, at any period; else 0. From Space-Track GP ECCENTRICITY. E.g. 1 for Chandra (CXO, NORAD 25867); 0 for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_country",
+     "definition": "The owning country or countries, resolved by SatTrack from Space-Track GP COUNTRY_CODE by exact name match to ISO country lists; unmatched owners stay organisations. Space-Track's CIS (Commonwealth of Independent States) and TBD take the object's GCAT State instead. E.g. \"United States\", \"France / Germany\"; \"USSR\" or \"Russian Federation\" for CIS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "ISO 3166 country lists (pycountry)",
+        "https://pypi.org/project/pycountry/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operator_group_name",
+     "definition": "The grouped name of an object's operator: one name for every GCAT phase or site of the same organisation. The seed's name, else GCAT's name for the group's current phase. E.g. \"SpaceX\" for STARLINK-1008 (NORAD 44714); \"OneWeb\"; \"Planet\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_year",
+     "definition": "The year of launch_date, computed by SatTrack. E.g. 1998 for the ISS; 2025 is the most common.",
+     "source": {
+      "derived": true,
+      "publishers": []
+     }
+    },
+    {
+     "field": "mission_category_labels",
+     "definition": "The payload's mission categories as a list of codes and readable labels, split by SatTrack from GCAT psatcat Category. E.g. [SS] / [Spaceship] for the ISS; [COM] / [Communications].",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "ownership_class_labels",
+     "definition": "The payload's ownership class as readable labels, mapped by SatTrack from GCAT psatcat Class letters. E.g. [Civil] for the ISS; [Business (commercial)], [Defense].",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_vehicle_brand",
+     "definition": "A rocket name SatTrack derives from GCAT's vehicle name (upper stages and variant words dropped), then GCAT lv LV_Family when the name starts with it. E.g. Thor for Thor Delta and Thor Agena; Falcon for Falcon 9.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "site_location_country",
+     "definition": "The launch site's responsible state (site_state, from GCAT) and the country it lies in (site_location_country: the nearest GeoNames city's country; at sea, the country of the operator's state, GCAT Parent → StateCode), with its ISO code; derived by SatTrack. E.g. \"USSR\"; Sea Launch (KLA): \"United States\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "ISO 3166 country lists (pycountry)",
+        "https://pypi.org/project/pycountry/"
+       ],
+       [
+        "GeoNames",
+        "https://download.geonames.org/export/dump/readme.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_constellation_name",
+     "definition": "The constellation an object belongs to: near-identical satellites working together. Named by CelesTrak's group title, or by SatTrack's manual list for the few CelesTrak lacks; NULL when none. E.g. \"Starlink\" for STARLINK-1008 (NORAD 44714); \"Sentinel-2\" for SENTINEL 2A (NORAD 40697).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "primary_satellite_system_name",
+     "definition": "The satellite system an object was built for, from CelesTrak's system groups completed with GCAT programme families; NULL when it has none (e.g. a weather satellite that only hosts a search-and-rescue repeater). E.g. \"GPS\" for NAVSTAR 48 (NORAD 26407).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_system_names",
+     "definition": "Every satellite system the object belongs to, as a list: its primary system first, then systems it hosts a payload for, by name; empty when none. E.g. [\"GOES\", \"Search & Rescue (SARSAT)\"] for EWS-G3 (GOES 14) (NORAD 35491).",
+     "source": {
+      "derived": true,
+      "publishers": []
+     }
+    },
+    {
+     "field": "flag_space_station",
+     "definition": "1 when the object is in CelesTrak's \"Space Stations\" group, else 0: station modules and the crew and cargo spacecraft listed with them. E.g. 1 for ISS (ZARYA) (NORAD 25544) and CSS (TIANHE) (NORAD 48274); 0 for STARLINK-1008 (NORAD 44714).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "length_m",
+     "definition": "GCAT: \"Longest dimension of the main body of the object in metres.\" From GCAT satcat Length. E.g. 12.6 m for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "diameter_m",
+     "definition": "GCAT: \"the second longest dimension of the main body of the object in metres.\" From GCAT satcat Diameter. E.g. 4.2 m for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "span_m",
+     "definition": "GCAT: \"the largest dimension in metres of the entire object across all appendages (booms, solar arrays, antennae).\" From GCAT satcat Span. E.g. 23.9 m for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "shape",
+     "definition": "GCAT: \"A string giving the approximate shape of the object.\" From GCAT satcat Shape. E.g. Cyl + 2 Pan (cylinder with two panels) for the ISS Zarya module; Box + pan.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "estimated_standard_magnitude",
+     "definition": "An estimate of how bright the object looks from 1,000 km when half lit by the Sun (its \"standard magnitude\"; lower is brighter), from its size in GCAT (Length × Diameter), treated as a matt sphere of albedo 0.175 (NASA ODPO's method). E.g. 3.8 for the ISS (NORAD 25544, Zarya module only); 11.1 for the cubesat DUPLEX.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "dataset": "object_detail",
+   "fields": [
+    {
+     "field": "satcat_id",
+     "definition": "CCSDS: \"NORAD Catalog Number ('Satellite Number')\", the object's US catalog number. From Space-Track GP NORAD_CAT_ID. E.g. 25544 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "jcat",
+     "definition": "GCAT: \"an alphanumeric identifier (JCAT...) to uniquely tag space objects\": a catalog prefix letter plus a sequence number. From GCAT satcat JCAT. E.g. S25544, the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "jcat_link_method",
+     "definition": "How SatTrack linked the Space-Track object to its GCAT record: s_norad (GCAT ID S + NORAD number), cospar (matching international designator) or none. E.g. s_norad for the ISS (S25544).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_type_source",
+     "definition": "Where object_type came from: spacetrack (Space-Track GP) or gcat (GCAT, used when Space-Track says UNKNOWN). Set by SatTrack. E.g. spacetrack for the ISS; gcat for 2 objects.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operational_status_source",
+     "definition": "Which GCAT record set operational_status: gcat_psatcat (payload catalog), gcat_currentcat (current catalog only) or default_inactive (no GCAT record). Set by SatTrack. E.g. gcat_psatcat for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_still_operating",
+     "definition": "1 when GCAT says the payload is still operating (psatcat TOp is *, \"believed to be still operating\"); derived by SatTrack. E.g. 1 for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_still_transmitting",
+     "definition": "1 when GCAT says the payload is still transmitting (psatcat TDate is *, \"believed to be still transmitting\"); derived by SatTrack. E.g. 1 for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_operation_date",
+     "definition": "GCAT: \"The date on which the satellite is believed to have completed regular operations.\" From GCAT psatcat TOp (a Vague Date); NULL while still operating. E.g. 1988-01-01.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_operation_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of end_operation_date (GCAT psatcat TOp) by GCAT's vague-date rule. * (\"believed still operating\") gives precision current. NULL when blank or when the object has no payload-catalog record. E.g. 1960?: 1959-01-01 to 1962-01-01, year?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_transmission_date",
+     "definition": "GCAT: \"the date after which the satellite became completely silent and unresponsive, or when no further contact was made by its owners.\" From GCAT psatcat TDate (a Vague Date). E.g. 1988-01-01.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_transmission_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of end_transmission_date (GCAT psatcat TDate) by GCAT's vague-date rule. * (\"believed still transmitting\") gives precision current. NULL when blank or when the object has no payload-catalog record. E.g. 1964 Mar: 1964-03-01 to 1964-04-01, month.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_of_life_code",
+     "definition": "GCAT: \"End of life special flags.\" From GCAT psatcat TF. E.g. Z (\"Zombie satellite: no longer controlled, but continues emitting a beacon signal\"), X (end-of-life date is a guess).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_orbit_conflict",
+     "definition": "1 when Space-Track still tracks the object in orbit but GCAT says it has come down; flags a disagreement. Derived by SatTrack. E.g. 0 for the ISS; 1 for 36 objects.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_country_codes",
+     "definition": "ISO codes of the owning countries, in name order, resolved by SatTrack; former countries use their ISO 3166-3 code. Empty when the owner is an organisation. E.g. [US]; [CN, BR] for \"China / Brazil\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "ISO 3166 country lists (pycountry)",
+        "https://pypi.org/project/pycountry/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_country_source",
+     "definition": "Where SatTrack's owner country came from: the owner-name rule (e.g. iso_exact), or GCAT's State for CIS and TBD owners (gcat_state, gcat_state_tbd); none without a code. E.g. iso_exact.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_org_codes",
+     "definition": "Every organisation code in GCAT's owner, manufacturer or launch-agency field, split by SatTrack into a list in written order. E.g. [JSC], [KHRR], [RVSNR] for the ISS; GSFC/ESA → [GSFC, ESA].",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_org_names",
+     "definition": "Display names for the owner, manufacturer and launch-agency code lists, in the same order, from GCAT's orgs table via SatTrack. E.g. [NASA JSC], [Khrunichev], [RVSN RF] for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operator_name",
+     "definition": "Display name of the object's owner/operator: the first organisation in GCAT satcat Owner, named by SatTrack from GCAT's orgs table. E.g. \"NASA JSC\" for the ISS; \"SpaceX/Seattle\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operator_group_name",
+     "definition": "The grouped name of an object's operator: one name for every GCAT phase or site of the same organisation. The seed's name, else GCAT's name for the group's current phase. E.g. \"SpaceX\" for STARLINK-1008 (NORAD 44714); \"OneWeb\"; \"Planet\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "manufacturer_org_codes",
+     "definition": "Every organisation code in GCAT's owner, manufacturer or launch-agency field, split by SatTrack into a list in written order. E.g. [JSC], [KHRR], [RVSNR] for the ISS; GSFC/ESA → [GSFC, ESA].",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "manufacturer_org_names",
+     "definition": "Display names for the owner, manufacturer and launch-agency code lists, in the same order, from GCAT's orgs table via SatTrack. E.g. [NASA JSC], [Khrunichev], [RVSN RF] for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_agency_org_codes",
+     "definition": "Every organisation code in GCAT's owner, manufacturer or launch-agency field, split by SatTrack into a list in written order. E.g. [JSC], [KHRR], [RVSNR] for the ISS; GSFC/ESA → [GSFC, ESA].",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_agency_org_names",
+     "definition": "Display names for the owner, manufacturer and launch-agency code lists, in the same order, from GCAT's orgs table via SatTrack. E.g. [NASA JSC], [Khrunichev], [RVSN RF] for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_datetime",
+     "definition": "launch_datetime: the GCAT launch log Launch_Date (\"the UTC Gregorian calendar date of launch\") as written, as a UTC timestamp; _start, _end and _precision by GCAT's vague-date rule. E.g. the ISS Zarya launch: 1998-11-20 06:40:00 UTC, second.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_datetime_precision",
+     "definition": "launch_datetime: the GCAT launch log Launch_Date (\"the UTC Gregorian calendar date of launch\") as written, as a UTC timestamp; _start, _end and _precision by GCAT's vague-date rule. E.g. the ISS Zarya launch: 1998-11-20 06:40:00 UTC, second.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_details_source",
+     "definition": "Where the object's launch details come from: own (its own GCAT launch-log row), inherited_launch (its launch's row, for stages and debris) or none. Set by SatTrack. E.g. own for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_catalog_match_uncertain",
+     "definition": "1 when GCAT matched this satellite to its catalog number arbitrarily, so it may be swapped with another payload on the same launch; derived from launch log SatType (a ? in position 9). E.g. 1 for 674 rows.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/llog.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "site_code",
+     "definition": "GCAT: the launch site \"tells you where the rocket went up from\"; a code in GCAT's Sites file. From GCAT launch log Launch_Site. E.g. GIK-5 (Baykonur) for the ISS Zarya launch; CC (Canaveral) is the most common.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/llog.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "site_name",
+     "definition": "GCAT: \"Transliterated full name of the launch site, in host country's language.\" From GCAT sites Name. E.g. GIK-5, Baykonur, Kazakstan.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/sites/index.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "site_latitude",
+     "definition": "GCAT: \"latitude in decimal degrees.\" From GCAT sites Latitude. E.g. 46.0 for Baykonur (GIK-5); 28.46 (Canaveral).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/sites/index.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "site_longitude",
+     "definition": "GCAT: \"geographic longitude (east-positive)... in decimal degrees.\" From GCAT sites Longitude. E.g. 63.0 for Baykonur (GIK-5).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/sites/index.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_vehicle_type",
+     "definition": "GCAT: \"name of the type of rocket used, as given in the LV table.\" From GCAT launch log LV_Type. E.g. Proton-K (ISS Zarya launch); Falcon 9 is the most common.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/llog.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "launch_vehicle_family",
+     "definition": "GCAT: \"Launch vehicle family.\" From GCAT lv LV_Family. E.g. Falcon9 for Falcon 9; Thor, Terrier.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/lvs/lv/index.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flight_id",
+     "definition": "GCAT: \"an identifier for the particular launch, for example the serial number of the launch vehicle or the mission number or name assigned by the launch agency.\" From GCAT launch log Flight_ID. E.g. 395-01 (ISS Zarya launch).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/llog.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_program",
+     "definition": "GCAT: \"This field identifies groups of related satellites.\" From GCAT psatcat Program. E.g. TsM for the ISS Zarya module; Starlink 2MO S1; FY-1.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_program_family",
+     "definition": "A programme family SatTrack derives from the leading letters of GCAT psatcat Program; a naming group, not an official constellation. E.g. Starlink from \"Starlink 2MO S1\"; GPS from \"GPS IIF\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "constellation_plane",
+     "definition": "The constellation plane or shell label GCAT gives the payload, as a short string: as observed, one or two numbers (e.g. 1 1, 9 0, 2), sometimes with letters (e.g. 1 PA, X). For example, STARLINK-38457 (NORAD 101256) has 10 1 and ONEWEB-0708 (NORAD 61613) has 1 1. GCAT doesn't document the parts of the label.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "mission_details_source",
+     "definition": "Where the object's mission category and programme come from: own (its GCAT payload record), inherited_parent (the payload it came from, for stages and debris) or none. Set by SatTrack. E.g. own for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "apoapsis",
+     "definition": "Apogee height in km (highest point above Earth's surface), which Space-Track derives from the semi-major axis and eccentricity. From Space-Track GP APOAPSIS. E.g. 423.8 km for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "periapsis",
+     "definition": "Perigee height in km (lowest point above Earth's surface), which Space-Track derives from the semi-major axis and eccentricity. From Space-Track GP PERIAPSIS. E.g. 413.9 km for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "rcs_size",
+     "definition": "Space-Track: scaled radar cross-section: Small (< 0.1 m²), Medium (0.1–1 m²), Large (> 1 m²). From Space-Track GP RCS_SIZE. E.g. LARGE for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "mass_kg",
+     "definition": "GCAT: \"Mass of this GCAT object in kg, at launch (meaning, at initial orbital insertion), not including mass of attached objects.\" From GCAT satcat Mass. E.g. 20,281 kg (ISS Zarya).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_mass_estimated",
+     "definition": "1 when GCAT marks the object's launch mass as an estimate (satcat MassFlag is ?, \"good to about 20%\"); derived by SatTrack. E.g. 0 for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "dry_mass_kg",
+     "definition": "GCAT: \"Dry mass of this GCAT object (which is a reasonable proxy for the mass of the object after its active lifetime). Value is in kg.\" From GCAT satcat DryMass. E.g. 19,000 kg (ISS Zarya).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "span_m",
+     "definition": "GCAT: \"the largest dimension in metres of the entire object across all appendages (booms, solar arrays, antennae).\" From GCAT satcat Span. E.g. 23.9 m for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_updated_at",
+     "definition": "GCAT's own update time for the catalog file behind this row (its # Updated line); NULL without a GCAT link. Taken by SatTrack. E.g. 2026-11-09 00:53 UTC.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "dataset": "satellite_lifecycle",
+   "fields": [
+    {
+     "field": "jcat",
+     "definition": "GCAT: \"an alphanumeric identifier (JCAT...) to uniquely tag space objects\": a catalog prefix letter plus a sequence number. From GCAT satcat JCAT. E.g. S25544, the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satcat_id",
+     "definition": "CCSDS: \"NORAD Catalog Number ('Satellite Number')\", the object's US catalog number. From Space-Track GP NORAD_CAT_ID. E.g. 25544 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "cospar_id",
+     "definition": "GCAT: \"The piece designation for the object. For objects in the US SATCAT this is the COSPAR (International) designation.\" From GCAT satcat Piece. E.g. 1998-067A (ISS Zarya).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_name",
+     "definition": "GCAT: \"My recommended name for the object. The name is based on that used by the owner/operator.\" From GCAT satcat Name. E.g. Zarya; deb FY-1C (debris from Fengyun-1C).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "sat_type",
+     "definition": "GCAT: \"At the coarsest level, we characterize the object as payload (P), rocket stage (R), component (C) or debris (D).\" From GCAT satcat Type. E.g. PPTH-MU (ISS Zarya).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "sat_type_class",
+     "definition": "The object's broad type letter, taken by SatTrack from the first letter of GCAT satcat Type: payload (P), rocket stage (R), component (C) or debris (D). E.g. P for the ISS Zarya module.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_launch_date",
+     "definition": "GCAT: \"The launch date is given in UTC, with 1 day precision.\" From GCAT satcat LDate (a Vague Date). E.g. 1998-11-20 for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_launch_date_start",
+     "definition": "Start, end and precision of the GCAT date range of gcat_launch_date (GCAT satcat LDate) by GCAT's vague-date rule. NULL when blank. E.g. the ISS Zarya module: 1998-11-20 to 1998-11-21, day.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_launch_date_end",
+     "definition": "Start, end and precision of the GCAT date range of gcat_launch_date (GCAT satcat LDate) by GCAT's vague-date rule. NULL when blank. E.g. the ISS Zarya module: 1998-11-20 to 1998-11-21, day.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_launch_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of gcat_launch_date (GCAT satcat LDate) by GCAT's vague-date rule. NULL when blank. E.g. the ISS Zarya module: 1998-11-20 to 1998-11-21, day.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_launch_date_month_band",
+     "definition": "Whether a monthly count can place the GCAT date in a month: month_known, month_not_known (GCAT gives only a quarter, year or decade, so it counts in its year's own band) or no_date. E.g. month_not_known for Kosmos-87's end of operation, GCAT 1966?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "first_separation_date",
+     "definition": "GCAT: \"the time when the object first separated from its parent\", useful \"for determining when debris objects appeared in orbit.\" From GCAT currentcat SDate. E.g. 2026-03-29 for a Starlink-34343 fragment (NORAD 69730).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/curcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "first_separation_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of first_separation_date (GCAT currentcat SDate) by GCAT's vague-date rule. NULL when blank. E.g. 2018 Jan?: 2017-12-01 to 2018-03-01, month?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_still_operating",
+     "definition": "1 when GCAT says the payload is still operating (psatcat TOp is *, \"believed to be still operating\"); derived by SatTrack. E.g. 1 for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_operation_date",
+     "definition": "GCAT: \"The date on which the satellite is believed to have completed regular operations.\" From GCAT psatcat TOp (a Vague Date); NULL while still operating. E.g. 1988-01-01.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_operation_date_start",
+     "definition": "Start, end and precision of the GCAT date range of end_operation_date (GCAT psatcat TOp) by GCAT's vague-date rule. * (\"believed still operating\") gives precision current. NULL when blank or when the object has no payload-catalog record. E.g. 1960?: 1959-01-01 to 1962-01-01, year?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_operation_date_end",
+     "definition": "Start, end and precision of the GCAT date range of end_operation_date (GCAT psatcat TOp) by GCAT's vague-date rule. * (\"believed still operating\") gives precision current. NULL when blank or when the object has no payload-catalog record. E.g. 1960?: 1959-01-01 to 1962-01-01, year?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_operation_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of end_operation_date (GCAT psatcat TOp) by GCAT's vague-date rule. * (\"believed still operating\") gives precision current. NULL when blank or when the object has no payload-catalog record. E.g. 1960?: 1959-01-01 to 1962-01-01, year?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_operation_date_month_band",
+     "definition": "Whether a monthly count can place the GCAT date in a month: month_known, month_not_known (GCAT gives only a quarter, year or decade, so it counts in its year's own band) or no_date. E.g. month_not_known for Kosmos-87's end of operation, GCAT 1966?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_still_transmitting",
+     "definition": "1 when GCAT says the payload is still transmitting (psatcat TDate is *, \"believed to be still transmitting\"); derived by SatTrack. E.g. 1 for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_transmission_date",
+     "definition": "GCAT: \"the date after which the satellite became completely silent and unresponsive, or when no further contact was made by its owners.\" From GCAT psatcat TDate (a Vague Date). E.g. 1988-01-01.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_transmission_date_start",
+     "definition": "Start, end and precision of the GCAT date range of end_transmission_date (GCAT psatcat TDate) by GCAT's vague-date rule. * (\"believed still transmitting\") gives precision current. NULL when blank or when the object has no payload-catalog record. E.g. 1964 Mar: 1964-03-01 to 1964-04-01, month.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_transmission_date_end",
+     "definition": "Start, end and precision of the GCAT date range of end_transmission_date (GCAT psatcat TDate) by GCAT's vague-date rule. * (\"believed still transmitting\") gives precision current. NULL when blank or when the object has no payload-catalog record. E.g. 1964 Mar: 1964-03-01 to 1964-04-01, month.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_transmission_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of end_transmission_date (GCAT psatcat TDate) by GCAT's vague-date rule. * (\"believed still transmitting\") gives precision current. NULL when blank or when the object has no payload-catalog record. E.g. 1964 Mar: 1964-03-01 to 1964-04-01, month.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "end_transmission_date_month_band",
+     "definition": "Whether a monthly count can place the GCAT date in a month: month_known, month_not_known (GCAT gives only a quarter, year or decade, so it counts in its year's own band) or no_date. E.g. month_not_known for Kosmos-87's end of operation, GCAT 1966?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operational_status",
+     "definition": "Whether the object is working, from GCAT only: Active when GCAT says it's still operating (and not a zombie), else Inactive. Derived by SatTrack. E.g. Active for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_gcat_in_orbit",
+     "definition": "1 when GCAT says the object is still in orbit (currentcat DDate blank); derived by SatTrack. E.g. 1 for the ISS Zarya module.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_date",
+     "definition": "GCAT: \"the time when the object reentered the atmosphere or landed. If blank, the object is still in orbit.\" From GCAT currentcat DDate (a Vague Date). E.g. 2019-03-21.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/curcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_date_start",
+     "definition": "Start, end and precision of the GCAT date range of descent_date (GCAT currentcat DDate) by GCAT's vague-date rule. NULL when blank. E.g. 1958-06-28 to 1958-06-29, day.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_date_end",
+     "definition": "Start, end and precision of the GCAT date range of descent_date (GCAT currentcat DDate) by GCAT's vague-date rule. NULL when blank. E.g. 1958-06-28 to 1958-06-29, day.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of descent_date (GCAT currentcat DDate) by GCAT's vague-date rule. NULL when blank. E.g. 1958-06-28 to 1958-06-29, day.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_date_month_band",
+     "definition": "Whether a monthly count can place the GCAT date in a month: month_known, month_not_known (GCAT gives only a quarter, year or decade, so it counts in its year's own band) or no_date. E.g. month_not_known for Kosmos-87's end of operation, GCAT 1966?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "orbit_end_kind",
+     "definition": "How the object's time in orbit ended, if it has, from GCAT's Current Catalog: in_orbit, lost, came_down_to_earth or other_end. E.g. came_down_to_earth for Starlink 1465 (NORAD 45731); other_end for Luna 2 (\"Impacted Luna\").",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_earth_orbit",
+     "definition": "1 when the object is in orbit around Earth now, from GCAT currentcat ExpandedStatus: \"In Earth orbit\", or docked with or attached to an object that is. E.g. 1 for the ISS Zarya module (NORAD 25544) and Tianzhou-10 (\"Docked with S48274 Tianhe\"); 0 for lost objects.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "reentry_status_code",
+     "definition": "How the object came down to Earth, as GCAT's phase status code, derived by SatTrack from the wording of GCAT currentcat ExpandedStatus. E.g. R for \"Reentered Earth atmosphere\" (Starlink 1465, NORAD 45731); L for \"Landed on Earth\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "current_status",
+     "definition": "GCAT: \"the current status of the object... derived from the Status and Dest fields for the most recent phase.\" From GCAT currentcat ExpandedStatus. E.g. In Earth orbit (ISS Zarya); Reentered Earth atmosphere.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/curcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_code",
+     "definition": "GCAT: \"The OrgCode for the owner/operator of this object.\" From GCAT satcat Owner. E.g. JSC for the ISS Zarya module; SPXS (SpaceX) is the most common.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operator_name",
+     "definition": "Display name of the object's owner/operator: the first organisation in GCAT satcat Owner, named by SatTrack from GCAT's orgs table. E.g. \"NASA JSC\" for the ISS; \"SpaceX/Seattle\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operator_group_name",
+     "definition": "The grouped name of an object's operator: one name for every GCAT phase or site of the same organisation. The seed's name, else GCAT's name for the group's current phase. E.g. \"SpaceX\" for STARLINK-1008 (NORAD 44714); \"OneWeb\"; \"Planet\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_state_code",
+     "definition": "GCAT: \"The OrgCode for the country/state associated with the owner/operator.\" From GCAT satcat State. E.g. US for the ISS Zarya module; SU for Soviet objects.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_state_name",
+     "definition": "The country, or international organisation, of the object's owner at launch: GCAT satcat State named by SatTrack, with 1 in the flag when it is an organisation, not a country. E.g. \"United States\" for the ISS Zarya module; \"International Telecommunications Satellite Organization\" for INTELSAT IV F2.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_owner_state_is_org",
+     "definition": "The country, or international organisation, of the object's owner at launch: GCAT satcat State named by SatTrack, with 1 in the flag when it is an organisation, not a country. E.g. \"United States\" for the ISS Zarya module; \"International Telecommunications Satellite Organization\" for INTELSAT IV F2.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "current_owner_code",
+     "definition": "GCAT: \"the organization which currently owns the object if it is still in space, otherwise the organization which owned the object at the time of reentry.\" From GCAT currentcat Owner. E.g. JSC (ISS Zarya).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/curcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "current_operator_group_name",
+     "definition": "The grouped name of the organisation that owns the object now (or owned it when it came down), from GCAT currentcat Owner, by the operator-group rule of operator_group_name. E.g. \"SpaceX\" for Starlink 1465 (SPXS); \"NASA JSC\" for the ISS Zarya module.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "current_owner_state_code",
+     "definition": "GCAT: \"The country (or equivalent) associated with the owner.\" The owner is the current one, or the last before re-entry. Uses GCAT codes, not ISO. From GCAT currentcat State. E.g. US (ISS Zarya), SU (USSR), I-ESA (ESA).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/curcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "current_owner_state_name",
+     "definition": "The country, or international organisation, of the object's current owner (or its last before it came down): GCAT currentcat State named by SatTrack, with 1 in the flag for an organisation. E.g. \"United States\" for INTELSAT IV F2 (now SES); \"USSR\" for Luna 2.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_current_owner_state_is_org",
+     "definition": "The country, or international organisation, of the object's current owner (or its last before it came down): GCAT currentcat State named by SatTrack, with 1 in the flag for an organisation. E.g. \"United States\" for INTELSAT IV F2 (now SES); \"USSR\" for Luna 2.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "mass_kg",
+     "definition": "GCAT: \"Mass of this GCAT object in kg, at launch (meaning, at initial orbital insertion), not including mass of attached objects.\" From GCAT satcat Mass. E.g. 20,281 kg (ISS Zarya).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_mass_estimated",
+     "definition": "1 when GCAT marks the object's launch mass as an estimate (satcat MassFlag is ?, \"good to about 20%\"); derived by SatTrack. E.g. 0 for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_program",
+     "definition": "GCAT: \"This field identifies groups of related satellites.\" From GCAT psatcat Program. E.g. TsM for the ISS Zarya module; Starlink 2MO S1; FY-1.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "purpose_group",
+     "definition": "The one purpose group a satellite is counted under for its constellation or system: the group of the first mission category GCAT psatcat Category lists, a SatTrack rule. E.g. Navigation for QZS-1R (NORAD 49336, GCAT NAV/COM); Communications for LEMUR 2 AFFIE-WAUWIE (NORAD 66295, COM/MET-RO).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_program_family",
+     "definition": "A programme family SatTrack derives from the leading letters of GCAT psatcat Program; a naming group, not an official constellation. E.g. Starlink from \"Starlink 2MO S1\"; GPS from \"GPS IIF\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_program_display_name",
+     "definition": "The name shown for the object's GCAT programme across all of history: the CelesTrak constellation name most of the programme's tracked payloads carry, else GCAT's family name. E.g. \"PlanetScope\" for Flock-3 (none left in orbit); \"Iridium\" for Iridium 21, \"Iridium NEXT\" for the new Iridiums.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_program_display_name_source",
+     "definition": "Which step of the naming rule gave satellite_program_display_name: celestrak_program_majority, celestrak_family_majority or gcat_family. E.g. celestrak_family_majority for Flock-3; gcat_family for the first Iridiums.",
+     "source": {
+      "derived": true,
+      "publishers": []
+     }
+    },
+    {
+     "field": "mission_details_source",
+     "definition": "Where the object's mission category and programme come from: own (its GCAT payload record), inherited_parent (the payload it came from, for stages and debris) or none. Set by SatTrack. E.g. own for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "lifecycle_satellite_system_name",
+     "definition": "The satellite system a payload belongs to over its whole life: a system named by CelesTrak (or SatTrack's manual list) for today's members, carried to every payload of the same GCAT programme family (Program), retired or re-entered, when GCAT's orbit category (OpOrbit) is an Earth orbit. E.g. \"GPS\" for Navstar 1 (NORAD 10684, launched 1978); \"GLONASS\" for Kosmos-1413 (NORAD 13603, 1982); none for the Galileo Jupiter probe (GCAT S20298, OpOrbit EEO, \"Earth Escape\"), though GCAT files it under the Galileo family.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "ownership_class_labels",
+     "definition": "The payload's ownership class as readable labels, mapped by SatTrack from GCAT psatcat Class letters. E.g. [Civil] for the ISS; [Business (commercial)], [Defense].",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "orbit_regime",
+     "definition": "The two halves of GCAT's orbit class OpOrbit, split by SatTrack at the /: the height band and the inclination type. E.g. LLEO and I (\"Lower LEO/Intermediate\") for the ISS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operational_orbit_class",
+     "definition": "The object's orbit class, as SatTrack's five codes (LEO, MEO, GEO, GSO, VHEO), mapped from GCAT's operational orbit category OpOrbit with GCAT's own period ranges; null outside Earth orbit or suborbital. E.g. LEO for the ISS (\"LLEO/I\"); GEO for GOES 16 (\"GEO/S\").",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_updated_at",
+     "definition": "GCAT's own update time for the catalog file behind this row (its # Updated line); NULL without a GCAT link. Taken by SatTrack. E.g. 2026-11-09 00:53 UTC.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "dataset": "close_passes",
+   "fields": [
+    {
+     "field": "closest_utc",
+     "definition": "The closest moment (UTC, millisecond).",
+     "source": null
+    },
+    {
+     "field": "miss_km",
+     "definition": "Distance between the two at the closest moment, km.",
+     "source": null
+    },
+    {
+     "field": "relative_speed_km_s",
+     "definition": "How fast the two move relative to each other at the closest moment, km/s, worked out by SatTrack from both element sets (SGP4).",
+     "source": null
+    },
+    {
+     "field": "a",
+     "definition": "The first object of the pair (the lower catalogue number): who and what it is, as in the objects dataset, and where SatTrack's SGP4 places it at the closest moment.",
+     "source": null
+    },
+    {
+     "field": "b",
+     "definition": "The second object of the pair (the higher catalogue number), with the same fields as a.",
+     "source": null
+    },
+    {
+     "field": "distance_min_p68_km",
+     "definition": "Nearest the two could be at the closest moment, km: the nearest point of the two objects' combined prediction error on the encounter plane, each axis's error sized at the 68th percentile of SatTrack's measured errors. 0 when the error reaches the other object. Null when either object's error is not measured. Not a probability.",
+     "source": null
+    },
+    {
+     "field": "distance_max_p68_km",
+     "definition": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p68_km. Null when either object's error is not measured.",
+     "source": null
+    },
+    {
+     "field": "distance_min_p95_km",
+     "definition": "Nearest the two could be at the closest moment, km: the nearest point of the two objects' combined prediction error on the encounter plane, each axis's error sized at the 95th percentile of SatTrack's measured errors. 0 when the error reaches the other object. Null when either object's error is not measured. Not a probability.",
+     "source": null
+    },
+    {
+     "field": "distance_max_p95_km",
+     "definition": "Farthest apart the two could be at the closest moment, km, on the same basis as distance_min_p95_km. Null when either object's error is not measured.",
+     "source": null
+    },
+    {
+     "field": "record_kind",
+     "definition": "What the record is: 'prediction', worked out ahead of time from the element sets collected at element_pull_utc; it stays a prediction after its moment has passed. Optional: missing in screens stored before the close-pass history.",
+     "source": null
+    }
+   ]
+  },
+  {
+   "dataset": "reentry_predictions",
+   "fields": [
+    {
+     "field": "tip_message_id",
+     "definition": "Space-Track: \"Unique ID assigned by JSpOC mission system\" to a TIP (Tracking and Impact Prediction) message, one re-entry forecast for one object. From Space-Track TIP ID. E.g. 5144, the last message for object 40589 in Space-Track's example.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satcat_id",
+     "definition": "CCSDS: \"NORAD Catalog Number ('Satellite Number')\", the object's US catalog number. From Space-Track GP NORAD_CAT_ID. E.g. 25544 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_name",
+     "definition": "CCSDS: \"Name of the spacecraft\" whose orbit data is given. From Space-Track GP OBJECT_NAME. E.g. ISS (ZARYA) (NORAD 25544); FENGYUN 1C DEB.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_type",
+     "definition": "Space-Track: object type, \"Payload, Rocket Body, Debris, Unknown\". From Space-Track GP OBJECT_TYPE. E.g. PAYLOAD for the ISS; DEBRIS, ROCKET BODY.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "message_epoch",
+     "definition": "Space-Track: \"Time of message generation by the JSpOC\": when the forecast was made. From Space-Track TIP MSG_EPOCH. E.g. 2015-04-22 20:20:00 for message 5144; 2015-04-19 02:12:00 for 5137, the first for the same object.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "message_insert_epoch",
+     "definition": "Space-Track: \"Time the message was uploaded to Space-Track\". From Space-Track TIP INSERT_EPOCH. E.g. 2015-04-22 20:26:44 for message 5144, generated at 20:20:00.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "predicted_decay_epoch",
+     "definition": "Space-Track: \"Predicted reentry date and time in UTC\". From Space-Track TIP DECAY_EPOCH. E.g. 2015-04-22 19:00:00 in message 5144; 23:57:00 that day in 5137, issued three days earlier.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "decay_window_minutes",
+     "definition": "Space-Track: \"Uncertainty in predicted reentry time in minutes\"; its documentation writes the predicted time as \"+/- XX Hours\", so SatTrack reads it as plus or minus. From Space-Track TIP WINDOW. E.g. 2880 in message 5137, 1 in 5144.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "decay_rev_number",
+     "definition": "Space-Track: \"Orbit number\" given with the predicted re-entry. From Space-Track TIP REV. E.g. 132 in message 5137, 129 in 5144.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "decay_direction",
+     "definition": "Space-Track: \"Direction of travel at predicted reentry time\": ascending or descending. From Space-Track TIP DIRECTION. E.g. descending in message 5144, ascending in 5140.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "predicted_latitude",
+     "definition": "Space-Track: \"Latitude of predicted reentry\", in degrees: with the longitude, \"the location above which an object is predicted to arrive at 10km altitude during its descent, not the predicted Earth impact location\". From Space-Track TIP LAT. E.g. 26 in message 5144; -50.9 in 5137.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "predicted_longitude",
+     "definition": "Space-Track: \"Longitude of predicted reentry\", in degrees: with the latitude, where the object is \"predicted to arrive at 10km altitude during its descent, not the predicted Earth impact location\". From Space-Track TIP LON. E.g. 19 in message 5144; 215.5 in 5140.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "tip_inclination",
+     "definition": "Space-Track: \"Orbital inclination\" given in the TIP message, in degrees. From Space-Track TIP INCL. E.g. 51.6 for object 40589 (51.7 in two of its eight messages).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "next_report_hours",
+     "definition": "Space-Track: \"Time of next report in hours\". From Space-Track TIP NEXT_REPORT. E.g. 72 in message 5137; 0 in 5143 and 5144, the last two.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documents/TIP%20message%20example.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_high_interest",
+     "definition": "1 when Space-Track marks the re-entry high interest (TIP HIGH_INTEREST = Y: \"payloads, objects ≥ 1m2 or objects that historically survive reentry\"), 0 for N, null for any other value. E.g. 1 for object 40589 in Space-Track's example.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_latest_message",
+     "definition": "1 for an object's most recent Space-Track TIP message (latest MSG_EPOCH, then highest ID), 0 for its earlier ones: the forecast in force for the object. E.g. 1 for message 5144 of object 40589, 0 for messages 5137 to 5143.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "dataset": "reentries_recent",
+   "fields": [
+    {
+     "field": "jcat",
+     "definition": "GCAT: \"an alphanumeric identifier (JCAT...) to uniquely tag space objects\": a catalog prefix letter plus a sequence number. From GCAT satcat JCAT. E.g. S25544, the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satcat_id",
+     "definition": "CCSDS: \"NORAD Catalog Number ('Satellite Number')\", the object's US catalog number. From Space-Track GP NORAD_CAT_ID. E.g. 25544 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "cospar_id",
+     "definition": "GCAT: \"The piece designation for the object. For objects in the US SATCAT this is the COSPAR (International) designation.\" From GCAT satcat Piece. E.g. 1998-067A (ISS Zarya).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_name",
+     "definition": "GCAT: \"My recommended name for the object. The name is based on that used by the owner/operator.\" From GCAT satcat Name. E.g. Zarya; deb FY-1C (debris from Fengyun-1C).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "sat_type_class",
+     "definition": "The object's broad type letter, taken by SatTrack from the first letter of GCAT satcat Type: payload (P), rocket stage (R), component (C) or debris (D). E.g. P for the ISS Zarya module.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_launch_date",
+     "definition": "GCAT: \"The launch date is given in UTC, with 1 day precision.\" From GCAT satcat LDate (a Vague Date). E.g. 1998-11-20 for the ISS Zarya module.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "gcat_launch_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of gcat_launch_date (GCAT satcat LDate) by GCAT's vague-date rule. NULL when blank. E.g. the ISS Zarya module: 1998-11-20 to 1998-11-21, day.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "reentry_status_code",
+     "definition": "How the object came down to Earth, as GCAT's phase status code, derived by SatTrack from the wording of GCAT currentcat ExpandedStatus. E.g. R for \"Reentered Earth atmosphere\" (Starlink 1465, NORAD 45731); L for \"Landed on Earth\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "reentry_status_name",
+     "definition": "GCAT's short description of the status code, verbatim from its status table. E.g. Reentered (R), Deorbited (D), Landed (L), Reentered attached (AR).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "reentry_status_interpretation",
+     "definition": "GCAT's full interpretation of the status code, verbatim. E.g. for D: \"Sep from P at t1, destroyed in C's atmosphere at t2 via active deorbit maneuver\" (P the parent object, C the central body).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_landed",
+     "definition": "1 when the status means the object reached Earth's surface: GCAT's Landed (L), Failed landing (LF), Landed attached (AL) or Landed inside (AL IN); 0 for the re-entry codes. E.g. 1 for a Dragon capsule; 0 for R.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_reentry_status_uncertain",
+     "definition": "1 when GCAT marks the object's fate as uncertain: its currentcat ExpandedStatus ends in ? or begins \"Possibly\". E.g. 1 for \"Landed on Earth?\"; 0 for \"Reentered Earth atmosphere\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_date",
+     "definition": "GCAT: \"the time when the object reentered the atmosphere or landed. If blank, the object is still in orbit.\" From GCAT currentcat DDate (a Vague Date). E.g. 2019-03-21.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/curcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_date_precision",
+     "definition": "Start, end and precision of the GCAT date range of descent_date (GCAT currentcat DDate) by GCAT's vague-date rule. NULL when blank. E.g. 1958-06-28 to 1958-06-29, day.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "days_from_launch_to_descent",
+     "definition": "Whole days from GCAT's launch date (currentcat LDate) to its descent date (DDate), both as written. NULL when either is missing or the descent is dated before the launch. E.g. 84 for LINK (NORAD 69792): launched 2026-07-03, re-entered 2026-09-25.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_location",
+     "definition": "Where the object came down, as GCAT writes it: GCAT satcat Dest, \"the reentry or landing location\", free text or longitude and latitude. NULL when GCAT gives none. E.g. 104W 18S? for LINK (NORAD 69792); KSC RW33; POR.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_longitude",
+     "definition": "Longitude (east positive) and latitude (north positive) in degrees of descent_location, when GCAT gives it as \"longitude/latitude coordinates (e.g. 74W 22S)\". NULL for free-text locations. E.g. -104 and -18 for 104W 18S?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "descent_latitude",
+     "definition": "Longitude (east positive) and latitude (north positive) in degrees of descent_location, when GCAT gives it as \"longitude/latitude coordinates (e.g. 74W 22S)\". NULL for free-text locations. E.g. -104 and -18 for 104W 18S?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_descent_location_uncertain",
+     "definition": "1 when GCAT marks the descent location as uncertain (satcat Dest ends in ?), 0 when not; NULL when there is no location. E.g. 1 for 104W 18S?.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "current_owner_state_code",
+     "definition": "GCAT: \"The country (or equivalent) associated with the owner.\" The owner is the current one, or the last before re-entry. Uses GCAT codes, not ISO. From GCAT currentcat State. E.g. US (ISS Zarya), SU (USSR), I-ESA (ESA).",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/curcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_program",
+     "definition": "GCAT: \"This field identifies groups of related satellites.\" From GCAT psatcat Program. E.g. TsM for the ISS Zarya module; Starlink 2MO S1; FY-1.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/pcols.html"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_program_family",
+     "definition": "A programme family SatTrack derives from the leading letters of GCAT psatcat Program; a naming group, not an official constellation. E.g. Starlink from \"Starlink 2MO S1\"; GPS from \"GPS IIF\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "dataset": "recent_manoeuvres",
+   "fields": [
+    {
+     "field": "satcat_id",
+     "definition": "CCSDS: \"NORAD Catalog Number ('Satellite Number')\", the object's US catalog number. From Space-Track GP NORAD_CAT_ID. E.g. 25544 for the ISS.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_name",
+     "definition": "CCSDS: \"Name of the spacecraft\" whose orbit data is given. From Space-Track GP OBJECT_NAME. E.g. ISS (ZARYA) (NORAD 25544); FENGYUN 1C DEB.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "CCSDS",
+        "https://public.ccsds.org/Pubs/502x0b3e1.pdf"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "operator_group_name",
+     "definition": "The grouped name of an object's operator: one name for every GCAT phase or site of the same organisation. The seed's name, else GCAT's name for the group's current phase. E.g. \"SpaceX\" for STARLINK-1008 (NORAD 44714); \"OneWeb\"; \"Planet\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "owner_country",
+     "definition": "The owning country or countries, resolved by SatTrack from Space-Track GP COUNTRY_CODE by exact name match to ISO country lists; unmatched owners stay organisations. Space-Track's CIS (Commonwealth of Independent States) and TBD take the object's GCAT State instead. E.g. \"United States\", \"France / Germany\"; \"USSR\" or \"Russian Federation\" for CIS.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "ISO 3166 country lists (pycountry)",
+        "https://pypi.org/project/pycountry/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "window_start",
+     "definition": "UTC: 24 hours before the epoch of the last element set still showing the old orbit.",
+     "source": null
+    },
+    {
+     "field": "window_end",
+     "definition": "UTC: the epoch of the first element set showing the new orbit.",
+     "source": null
+    },
+    {
+     "field": "orbit_class",
+     "definition": "One of five orbit classes SatTrack sets from Space-Track GP period, inclination and eccentricity, with GCAT's boundaries, as a code: LEO, MEO, GSO (geosynchronous), GEO (geostationary) or VHEO (very high Earth orbit); the app shows NASA Earth Observatory's full names. E.g. LEO for the ISS (NORAD 25544); GEO for GOES 16 (NORAD 41866).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ],
+       [
+        "NASA",
+        "https://science.nasa.gov/earth/earth-observatory/catalog-of-earth-satellite-orbits/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "height_change_km",
+     "definition": "Median semi-major axis of the 3 sets after minus the 3 before, decay removed: the change in mean height, km.",
+     "source": null
+    },
+    {
+     "field": "size_uncertainty_km",
+     "definition": "Three times the object's own noise (sigma of the detrended change in semi-major axis), km.",
+     "source": null
+    },
+    {
+     "field": "inclination_change_deg",
+     "definition": "Median inclination of the 3 sets after minus the 3 before, degrees.",
+     "source": null
+    },
+    {
+     "field": "height_before_km",
+     "definition": "Median mean height ((apogee + perigee) / 2) of the 3 sets before, km.",
+     "source": null
+    },
+    {
+     "field": "height_after_km",
+     "definition": "Median mean height of the 3 sets after, km.",
+     "source": null
+    },
+    {
+     "field": "trigger",
+     "definition": "Which test flagged the change.",
+     "source": null
+    }
+   ]
+  },
+  {
+   "dataset": "history_yearly",
+   "fields": [
+    {
+     "field": "measure",
+     "definition": "What a history_yearly record counts: in_orbit_end_of_year (objects in Earth orbit on 31 December), entered_orbit, came_down (to Earth, by GCAT DDate) or orbital_launches (GCAT launch log, category O). E.g. 324 orbital launches in 2025 (GCAT, 27 Nov 2026).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "breakdown",
+     "definition": "How a history_yearly count is split: for every object all, owner_state (owner at launch, GCAT State), orbit_class (GCAT OpOrbit); for payloads purpose_group, constellation (CelesTrak), satellite_system, ownership_class (GCAT Class), operator_group (top 30); for launches launch_site, launch_site_country, launch_vehicle_brand. E.g. the USSR under owner_state.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "group_name",
+     "definition": "The group a history_yearly record counts within its breakdown: all, or the mart's own name, such as the owner State, orbit class, mission group, system or launch site. E.g. \"USSR\" (owner_state, owner at launch); \"Starlink\" (constellation, CelesTrak's name); \"GPS\" (satellite_system); \"Baikonur\" (launch_site).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_kind",
+     "definition": "What a history_yearly record counts, from GCAT's broad type Type: payload (in Earth orbit at a year end: payload_working if GCAT's end of operations TOp is '*' or later, else payload_inactive), rocket_stage, component, debris; orbital_launch for launches. E.g. 17,099 working payloads at the end of 2026 (GCAT, 27 Nov 2026).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "year",
+     "definition": "The calendar year (UTC) a history_yearly record counts. An object enters orbit in its GCAT launch year, or for debris and components at the later of launch and separation (SDate): Fengyun 1C debris (parent launched 1999) enters in 2007.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "object_count",
+     "definition": "Number of objects (or, for orbital_launches, launches) a history_yearly record stands for; never 0. E.g. 4,985 pieces of debris in Earth orbit at the end of 1994 (GCAT, 27 Nov 2026).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "dataset": "groupings",
+   "fields": [
+    {
+     "field": "grouping_kind",
+     "definition": "Whether a row is about a constellation (near-identical satellites working together) or a system (non-identical satellites working together). E.g. constellation for PlanetScope; system for GOES.",
+     "source": {
+      "derived": true,
+      "publishers": []
+     }
+    },
+    {
+     "field": "grouping_name",
+     "definition": "The name SatTrack shows for a constellation or system: CelesTrak's group title without \"Operational\", or a manual row's name. E.g. \"GPS\" for CelesTrak's gps-ops (\"GPS Operational\"); \"PlanetScope\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "grouping_origin",
+     "definition": "Where a constellation or system comes from: celestrak (CelesTrak's groups) or manual (SatTrack's short seed for ones CelesTrak lacks, each with its publisher's quote). E.g. celestrak for Starlink; manual for GOES.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "definition_operator",
+     "definition": "Who runs a manual constellation or system, as its publisher names it. E.g. \"NOAA\" for GOES; \"Planet Labs\" for PlanetScope. NULL for CelesTrak ones (CelesTrak publishes the group title only).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "definition_purpose",
+     "definition": "What a manual constellation or system is for, in a few words from its publisher. E.g. \"Weather\" for GOES; \"Earth observation (radar)\" for Sentinel-1. NULL for CelesTrak ones.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "definition_description",
+     "definition": "About 30 plain-English words on a manual constellation or system, written from its publisher's page, with an example satellite. E.g. GOES: \"NOAA's Geostationary Operational Environmental Satellites, which NASA builds and launches and NOAA operates...\". NULL for CelesTrak ones.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "definition_source_name",
+     "definition": "The publisher whose page defines a manual constellation or system. E.g. \"European Space Agency (ESA)\" for Sentinel-2; \"NOAA NESDIS; NASA\" for GOES. NULL for CelesTrak ones.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "definition_source_url",
+     "definition": "The publisher's page that supports a manual constellation or system (https only). E.g. https://www.esa.int/Applications/Observing_the_Earth/Copernicus/Sentinel-2/Satellite_constellation for Sentinel-2. NULL for CelesTrak ones.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "definition_source_quote",
+     "definition": "The words on the publisher's page that support a manual constellation or system, quoted as written. E.g. Sentinel-1: \"The Copernicus Sentinel-1 mission is designed as a two-satellite constellation.\" NULL for CelesTrak ones.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "grouping_source_name",
+     "definition": "Who names or lists the constellation or system: CelesTrak for its groups, else the publisher of the manual row's page. E.g. \"CelesTrak (Dr T.S. Kelso)\" for Starlink; \"European Space Agency (ESA)\" for Sentinel-2. Never NULL.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "grouping_source_url",
+     "definition": "The page that names or lists the constellation or system: CelesTrak's element-set index page for its groups, else the manual row's publisher page. E.g. https://celestrak.org/NORAD/elements/ for GPS; https://www.nesdis.noaa.gov/our-satellites/currently-flying/geostationary-satellites for GOES.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "CelesTrak (Dr T.S. Kelso)",
+        "https://celestrak.org/NORAD/elements/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "satellite_count",
+     "definition": "How many objects in the Space-Track GP feed the constellation or system names (for systems, primary and hosted together). E.g. Starlink's 11,000-plus satellites; 1 or more for every listed name.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "active_satellite_count",
+     "definition": "How many of the constellation's or system's objects in the Space-Track GP feed are working (operational_status Active, from GCAT) and how many are not. E.g. 37 working and 42 inactive for GPS; 80 and 0 for Iridium NEXT (27 Nov 2026).",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ],
+       [
+        "Space-Track.org",
+        "https://www.space-track.org/documentation"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_hosted_system",
+     "definition": "1 when a system's satellites only host its payload as a guest, so it is no satellite's primary system; else 0. E.g. 1 for MSAS on QZS-3 (NORAD 42917) and for Search & Rescue (SARSAT); 0 for GOES.",
+     "source": {
+      "derived": true,
+      "publishers": []
+     }
+    }
+   ]
+  }
+ ]
+}

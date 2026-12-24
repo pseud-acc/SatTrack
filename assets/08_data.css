@@ -1,0 +1,79 @@
+/* The Data section, /data, /data/<dataset>, /data/dictionary and /data/api (app/core/data_pages.py). Built on the
+   Fleets pages' styles (assets/08_fleets.css: tables, ⓘ bubbles, copy buttons) and the design tokens; no colours of
+   its own. Every class is dt-, scoped to .x-frame. Long names, addresses and code wrap: text never overflows. */
+.x-frame .dt-page { max-width: 1120px; }
+.x-frame .dt-page code { overflow-wrap: anywhere; word-break: break-word; }
+.x-frame .dt-crumb { margin: 0 0 6px; font-size: var(--st-fs-sm); }
+.x-frame .dt-crumb a, .x-frame .dt-page .x-cap a, .x-frame .dt-more a, .x-frame .dt-fields a, .x-frame .dt-to,
+.x-frame .dt-chosen a, .x-frame .dt-index a, .x-frame .dt-dl a { color: var(--accent-hi); }
+.x-frame .dt-scroll { overflow-x: auto; max-width: 100%; }
+.x-frame .dt-scroll:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.x-frame .dt-landing .fl-name { min-width: 0; }
+.x-frame .dt-landing .fl-name a { font-weight: 600; }
+.x-frame .dt-landing .fl-part, .x-frame .dt-api .fl-part { overflow-wrap: anywhere; }
+.x-frame .dt-landing tr.dt-sub .fl-name { padding-left: 26px; }
+.x-frame .dt-landing tr.dt-sub .fl-name a { font-weight: 500; }
+.x-frame .dt-when { color: var(--muted); white-space: nowrap; }
+.x-frame .dt-dl { white-space: nowrap; }
+.x-frame .dt-dl a { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; }
+.x-frame .dt-more { margin: 16px 0 0; padding-left: 18px; font-size: var(--st-fs-sm); }
+.x-frame .dt-more li { margin: 6px 0; }
+.x-frame .dt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; align-items: center; }
+.x-frame .dt-actions a { text-decoration: none; }
+.x-frame .dt-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; color: var(--fg);
+  border: 1px solid var(--line); border-radius: 18px; background: var(--raised); max-width: 100%; overflow-wrap: anywhere; }
+.x-frame .dt-chip.dt-on { border-color: var(--accent-hi); }
+.x-frame .dt-chosen { font-size: var(--st-fs-sm); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.x-frame .dt-caution { font-size: var(--st-fs-sm); color: var(--muted); max-width: 80ch; }
+.x-frame .dt-split { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 20px; margin-top: 8px; }
+.x-frame .dt-split.dt-nofacets { grid-template-columns: minmax(0, 1fr); }
+.x-frame .dt-side { min-width: 0; }
+.x-frame .dt-main { min-width: 0; }
+.x-frame .dt-facet { margin: 0 0 14px; }
+.x-frame .dt-fh { font-size: var(--st-fs-sm); font-weight: 600; margin: 0 0 4px; display: flex; align-items: center; gap: 2px; }
+.x-frame .dt-counts { list-style: none; margin: 0; padding: 0; }
+.x-frame .dt-count { display: flex; justify-content: space-between; gap: 10px; min-height: 32px; align-items: center;
+  padding: 2px 8px; border-radius: 6px; color: var(--fg); text-decoration: none; font-size: var(--st-fs-sm); }
+.x-frame .dt-count:hover { background: var(--hover); }
+.x-frame .dt-count.dt-on { background: var(--raised); outline: 1px solid var(--accent-hi); }
+.x-frame .dt-count .dt-v { min-width: 0; overflow-wrap: anywhere; }
+.x-frame .dt-count .dt-c { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.x-frame .dt-allv summary { cursor: pointer; font-size: var(--st-fs-sm); color: var(--accent-hi); min-height: 32px;
+  display: flex; align-items: center; padding: 0 8px; }
+.x-frame .dt-note { font-size: var(--st-fs-xs); color: var(--muted); margin: 6px 8px 0; }
+.x-frame .dt-table td { overflow-wrap: break-word; word-break: normal; max-width: 260px; }
+.x-frame .dt-table th code { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.x-frame .dt-table th code, .x-frame .dt-table td { font-size: var(--st-fs-xs); }
+.x-frame .dt-code, .x-frame .dt-cite { font-size: var(--st-fs-sm); overflow-wrap: anywhere; max-width: 90ch; }
+.x-frame .dt-cite { padding: 8px 10px; border-left: 3px solid var(--line); background: var(--raised); border-radius: 4px; }
+.x-frame .dt-fields, .x-frame .dt-dslist { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px;
+  font-size: var(--st-fs-sm); }
+.x-frame .dt-fields li, .x-frame .dt-dslist li { min-width: 0; max-width: 100%; }
+.x-frame .dt-fields a { display: inline-flex; min-height: 28px; align-items: center; }
+.x-frame .dt-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--raised);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin: 4px 0 6px; max-width: 100%; }
+.x-frame .dt-addr { font-size: var(--st-fs-sm); }
+.x-frame .dt-dgrid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; }
+.x-frame .dt-index { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 90px); overflow-y: auto;
+  font-size: var(--st-fs-sm); }
+.x-frame .dt-index ul { list-style: none; padding: 0; margin: 0; }
+.x-frame .dt-index li { margin: 0; }
+.x-frame .dt-index a { display: inline-flex; min-height: 32px; align-items: center; }
+.x-frame .dt-ih { color: var(--muted); margin: 0 0 4px; }
+.x-frame .dt-dbody { min-width: 0; }
+.x-frame .dt-dsec { scroll-margin-top: 72px; }
+.x-frame .dt-name { font-size: var(--st-fs-sm); color: var(--muted); font-weight: 400; }
+.x-frame .dt-defs { margin: 0; }
+.x-frame .dt-def { padding: 8px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 72px; }
+.x-frame .dt-def dt { font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; }
+.x-frame .dt-def dd { margin: 2px 0 0; font-size: var(--st-fs-sm); max-width: 80ch; overflow-wrap: anywhere; }
+.x-frame .dt-def:target { background: var(--raised); }
+@media (max-width: 900px) {
+  .x-frame .dt-split, .x-frame .dt-dgrid { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .dt-index { position: static; max-height: none; }
+  .x-frame .dt-index ul { display: flex; flex-wrap: wrap; gap: 0 14px; }
+}
+@media (max-width: 700px) {
+  .x-frame .dt-landing .fl-wide { display: none; }
+  .x-frame .dt-landing tr.dt-sub .fl-name { padding-left: 14px; }
+}

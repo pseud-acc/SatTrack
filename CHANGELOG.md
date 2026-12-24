@@ -55,6 +55,19 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.28.0] - 2026-12-24
+### Added
+- The Data section. /data lists every published dataset in one table (rows, when updated, CSV, ZIP and JSON), with
+  "Working satellites" as a ready-made download from the current catalogue. Each dataset has a page at
+  /data/<dataset>: counts you can click to narrow the preview table, "Download what you see" and "Download
+  everything" (CSV, or a ZIP with the definitions and a README), the JSON address and the citation. The owner-country
+  counts say how owners are assigned (Space-Track's country, GCAT's owner state for CIS and TBD).
+- /data/dictionary: every field of every dataset on one page with a side index, its definition and its source behind
+  ⓘ, downloadable as CSV or JSON (built from the sourced column definitions by
+  pipeline/scripts/build_data_dictionary.py; a pipeline test keeps the committed copy in step).
+- /data/api: the JSON address patterns (latest, runs kept 7 days, daily and monthly kept for good), curl and Python
+  examples, the "cite as" line; no key needed. /data/v1 points there.
+
 ## [2.27.0] - 2026-12-24
 
 ### Added
