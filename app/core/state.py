@@ -366,6 +366,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
+    records = satellite_pages.records   # D-124: the same store answers /data/v1/objects/<id>.json
     print(f" - Satellite pages: {len(satellite_pages):,} objects, {satellite_pages.size():,} bytes compressed")
     # The list download's rows (roadmap 5.5, D-063): every object's CSV row rendered once, from the same two parses
     download = build_download_table(objects_doc, detail_records, tle_metadata)
@@ -421,6 +422,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     from app.core.events_entry import reentry_totals
     app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"))
                                           if "reentries" in explore_html else None)
+    app_data['data']['records'] = records
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['fleet_pages'] = fleet_pages   # app/core/fleet_pages.py, served at /fleets (None: not built)
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
