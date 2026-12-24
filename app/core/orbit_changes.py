@@ -80,7 +80,7 @@ def about_html():
         "<p><b>How a likely manoeuvre is found.</b> Each satellite's height is followed set by set. A change is flagged "
         "when the next three element sets all differ from the three before by more than the satellite's own usual noise "
         "times its band's threshold; its size is the difference between the median heights after and before, and its "
-        "time is a window between the last set showing the old orbit and the first showing the new one (decision D-092). "
+        "time is a window between the last set showing the old orbit and the first showing the new one. "
         "Satellites only: debris and rocket bodies have no engines.</p>"
         "<p><b>What it misses, and how sure it is.</b> Slow, continuous raising, such as a new Starlink climbing to its "
         "working height over weeks, is mostly not detected. "

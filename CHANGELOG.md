@@ -55,6 +55,15 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.26.2] - 2026-12-24
+
+The Orbit changes pages explain their method in plain words, without internal reference numbers.
+
+### Fixed
+- Orbit changes: "How a likely manoeuvre is found" and each satellite's "How sure" line ended with an internal
+  decision number (D-092). They now just say what was measured. A new check stops decision numbers, "Decided
+  (owner, ...)" lines and internal table names from reaching the pages it covers.
+
 ## [2.26.1] - 2026-12-24
 
 Owner country credits now name both of their sources, and a fleet page's source bubble stays open when you

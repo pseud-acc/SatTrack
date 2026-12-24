@@ -730,7 +730,7 @@ async function mountRecent(root) {
         h("dt", { text: "Launched" }), h("dd", { text: m.launch ? String(m.launch) : "Not known" }),
         h("dt", { text: "Constellation" }), h("dd", { text: m.con || "None" })),
       chartBox,
-      h("p", { class: "x-oc-conf", text: b ? `How sure: for satellites ${(BAND_WORDS[m.orbit_class] || [0, `in the ${m.orbit_class} band`])[1]}, about ${Math.round(b.precision * 100)}% of flagged changes are real manoeuvres; false alarms run at about ${b.false_per_object_year} per satellite per year (${b.measured_year ? `measured in ${b.measured_year}` : "measured 2004 onwards"}, D-092).` : "" }),
+      h("p", { class: "x-oc-conf", text: b ? `How sure: for satellites ${(BAND_WORDS[m.orbit_class] || [0, `in the ${m.orbit_class} band`])[1]}, about ${Math.round(b.precision * 100)}% of flagged changes are real manoeuvres; false alarms run at about ${b.false_per_object_year} per satellite per year (${b.measured_year ? `measured in ${b.measured_year}` : "measured 2004 onwards"}).` : "" }),
       h("p", { class: "x-oc-note", text: "Estimated from public element sets: we see the orbit before and after, not the engine firing." }),
       h("div", { class: "x-oc-links" },
         h("a", { class: "x-cp-btn", href: `/events/orbit-history/${m.satcat_id}`, text: "See its whole orbit history →" }),
