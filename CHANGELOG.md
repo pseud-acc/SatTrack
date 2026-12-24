@@ -61,12 +61,16 @@ A Data section, reached from the top bar's Data menu.
 
 ### Added
 - /data: every dataset as a card of the same size in three groups (The catalogue, Events, History and groups), each
-  with its rows, fields and a CSV download. Working satellites and Object details are ready-made downloads inside the
-  current catalogue's card.
+  with its rows, fields and a CSV download. Working satellites is a ready-made download inside the current catalogue's
+  card; the catalogue includes each object's details (operator, maker, launch, mass and size).
 - A page per dataset at /data/<dataset>: counts you can click to narrow the preview table, and a "Get this data"
-  panel with Download (it says which rows you get), Cite (the citation naming the dated copy) and Use in code.
+  panel that starts with "Your link": the address of exactly the rows shown, with Copy link and its CSV, JSON and ZIP
+  files; then Cite (a Copy citation button, the citation in its ⓘ) and Use in code.
+- Each satellite's page has "Get this satellite's data" under its title: it opens its JSON and CSV addresses (and
+  the newest dated copy's), each with Copy link, and Copy citation.
 - /data/dictionary/<dataset>: what each field means, one dataset at a time, with "Find a field" and each field's
-  source behind ⓘ; downloadable as CSV or JSON.
+  source behind ⓘ; downloadable as CSV or JSON. The catalogue's list includes its detail fields, and marks the few
+  fields only its JSON holds.
 - /data/api: a three-step quick start, the address of each copy (dated copies kept for good), curl and Python
   examples; no key needed. /data/cite: how to cite, and the publishers each citation credits.
 - Every Data page has a side list of the section's parts: Datasets, Dictionary, API, How to cite.

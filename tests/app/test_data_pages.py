@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from app.core import data_pages
+from app.core import data_pages, list_download
 
 DATA = Path(__file__).resolve().parents[1] / "app_data"
 DICTIONARY = json.loads(data_pages.DICTIONARY.read_text(encoding="utf-8"))
@@ -44,6 +44,7 @@ def read_csv(body):
     return pd.read_csv(io.BytesIO(body), comment="#", encoding="utf-8-sig", keep_default_na=False)
 
 
+SITE = "https://www.sattrackapp.com"
 PAGES = ["/data", "/data/dictionary/objects", "/data/api", "/data/cite"]
 
 
@@ -63,10 +64,8 @@ def test_the_landing_has_an_equal_card_per_dataset_in_three_groups(client):
                 assert c and f"{doc(name)['count']:,} rows" in c, name
                 assert f'id="data-csv-{name}"' in c and f'href="/data/{name}"' in c, name
     assert card(text, "groupings") is None          # not in the sample: no card that leads nowhere
-    assert card(text, "object_detail") is None      # a ready-made download inside the catalogue's card instead
-    catalogue = card(text, "objects")
-    assert 'id="data-open-object_detail" href="/data/object_detail"' in catalogue
-    assert f"{doc('object_detail')['count']:,}" in catalogue
+    assert card(text, "object_detail") is None      # part of the catalogue: every catalogue file holds the details
+    assert "object_detail" not in card(text, "objects")
 
 
 def test_working_satellites_is_a_ready_made_download_of_the_catalogue(client):
@@ -132,9 +131,10 @@ def test_download_what_you_see_matches_the_page(client):
     want = int((records.sat_type_class == "P").sum())
     text = page(client, "/data/reentries_recent?sat_type_class=P")
     assert re.search(rf'id="data-dl-shown-what">Your {want:,} filtered rows<', text)
-    assert re.search(rf'id="data-dl-all-what">All {doc("reentries_recent")["count"]:,} rows<', text)
+    assert re.search(rf'id="data-dl-all-what">Every row: <a id="data-dl-all"[^>]*>CSV \({doc("reentries_recent")["count"]:,} rows\)', text)
     href = re.search(r'id="data-dl-shown" href="([^"]+)"', text).group(1).replace("&amp;", "&")
-    resp = client.get(href)
+    assert re.search(r'id="data-link-csv" href="([^"]+)"', text).group(1).replace("&amp;", "&") == href   # Your link
+    resp = client.get(href.replace(SITE, ""))
     body = resp.get_data()
     resp.close()
     assert resp.headers["Content-Disposition"].startswith('attachment; filename="sattrack-reentries-recent-selection-')
@@ -182,20 +182,43 @@ def test_the_full_history_zip_is_the_pipelines_own(client):
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/data/satellite_lifecycle.csv.zip")
 
 
-def test_the_get_this_data_panel_holds_every_action_in_three_groups(client):
-    """Everything that acts on the data is in the panel, in Download, Cite and Use in code; nothing that downloads or
-    copies sits with the table (owner, 24 Dec: clear what each group of buttons does)."""
-    text = page(client, "/data/objects?object_type=DEBRIS")
+def test_the_get_this_data_panel_starts_with_your_link(client):
+    """Round 5, B: "Your link" first (the open address of exactly the rows shown, with Copy link and its files), then
+    Cite and Use in code; nothing that downloads or copies sits with the table. The citation is a copy button with
+    its text in the ⓘ, not a visible block."""
+    text = page(client, "/data/objects?object_type=DEBRIS&orbit_class=")
     panel = re.search(r'<aside class="dt-get".*?</aside>', text, flags=re.S).group(0)
-    assert re.findall(r'<h3 id="data-g-[a-z]+">([^<]+)</h3>', panel) == ["Download", "Cite", "Use in code"]
+    assert re.findall(r'<h3 id="data-g-[a-z]+">([^<]+)</h3>', panel) == ["Your link", "Cite", "Use in code"]
+    want = f"{SITE}/data/v1/objects/latest.csv?object_type=DEBRIS&amp;orbit_class="
+    assert f'id="data-link-csv" href="{want}"' in panel and f'data-copy="{want}"' in panel
+    assert f'id="data-link-json" href="{want.replace("latest.csv", "latest.json")}"' in panel
+    assert f'curl --compressed -o objects.csv &quot;{want}&quot;' in panel
     rest = text.replace(panel, "")
     assert "download" not in re.sub(r'<nav class="dt-sections".*?</nav>|<header.*?</header>|<nav[^>]*navbar.*?</nav>', "",
                                     rest.split("<main", 1)[1], flags=re.S).lower().replace("download as csv", ""), \
         "a download outside the panel"
     assert "data-copy" not in rest.split("<main", 1)[1]
+    assert 'class="dt-cite"' not in panel and 'id="data-copy-cite" data-copy="SatTrack (' in panel
     head = doc("objects")
-    assert data_pages.esc(head.get("citation_url") or "https://www.sattrackapp.com/data/v1/objects/latest.json") in panel
-    assert "curl --compressed" in panel and "Each row has the" in panel
+    assert data_pages.esc(head.get("citation_url") or f"{SITE}/data/v1/objects/latest.json") in panel   # in the ⓘ
+    assert "Each row has the" in panel
+    # Your link gives the rows the page shows
+    records = pd.DataFrame(head["records"])
+    shown = records[(records.object_type == "DEBRIS") & records.orbit_class.isna()]
+    resp = client.get(want.replace("&amp;", "&").replace(SITE, ""))
+    frame = read_csv(resp.get_data())
+    resp.close()
+    assert sorted(frame.satcat_id.astype(int)) == sorted(shown.satcat_id)
+    assert re.search(rf'id="data-dl-shown-what">Your {len(shown):,} filtered rows<', panel)
+
+
+def test_a_dataset_without_open_filters_links_its_download(client):
+    text = page(client, "/data/reentries_recent?sat_type_class=P")
+    panel = re.search(r'<aside class="dt-get".*?</aside>', text, flags=re.S).group(0)
+    assert f'id="data-link-csv" href="{SITE}/data/reentries_recent/download.csv?sat_type_class=P"' in panel
+    assert 'id="data-link-json"' not in panel       # no filtered JSON for it: no button that would ignore the filter
+    whole = page(client, "/data/reentries_recent")
+    assert f'id="data-link-json" href="{SITE}/data/v1/reentries_recent/latest.json"' in whole
 
 
 def test_the_dictionary_shows_one_dataset_with_find_a_field(client):
@@ -203,8 +226,17 @@ def test_the_dictionary_shows_one_dataset_with_find_a_field(client):
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/data/dictionary/objects")
     for ds in DICTIONARY["datasets"]:
         name = ds["dataset"]
-        if name not in present():
+        if name not in present() and name != "object_detail":
             assert client.get(f"/data/dictionary/{name}").status_code == 404, name
+            continue
+        if name == "object_detail":   # part of the catalogue: listed on its page, under the catalogue's fields
+            resp = client.get("/data/dictionary/object_detail")
+            assert resp.status_code == 301 and resp.headers["Location"].endswith("/data/dictionary/objects#details")
+            text = page(client, "/data/dictionary/objects")
+            assert '<tr class="dt-sub" id="details">' in text
+            for f in ds["fields"]:
+                if f["field"] not in ("satcat_id", *list_download.FROM_OBJECTS):
+                    assert f'<tr id="detail-{f["field"]}">' in text, f["field"]
             continue
         text = page(client, f"/data/dictionary/{name}")
         for f in ds["fields"]:
@@ -214,13 +246,29 @@ def test_the_dictionary_shows_one_dataset_with_find_a_field(client):
     found = page(client, "/data/dictionary/objects?q=launch")
     want = [f["field"] for d in DICTIONARY["datasets"] if d["dataset"] == "objects" for f in d["fields"]
             if "launch" in f["field"].lower() or "launch" in f["definition"].lower()]
-    assert re.findall(r'<tr id="([a-z_0-9]+)">', found) == want and want
+    want += ["detail-" + f["field"] for d in DICTIONARY["datasets"] if d["dataset"] == "object_detail"
+             for f in d["fields"] if f["field"] not in ("satcat_id", *list_download.FROM_OBJECTS)
+             and ("launch" in f["field"].lower() or "launch" in f["definition"].lower())]
+    assert re.findall(r'<tr id="([a-z_0-9-]+)">', found) == want and want
     assert '<meta name="robots" content="noindex">' in found
     resp = client.get("/data/dictionary.csv")
     frame = read_csv(resp.get_data())
     assert len(frame) == sum(len(d["fields"]) for d in DICTIONARY["datasets"])
     frame = read_csv(client.get("/data/dictionary.csv?dataset=close_passes").get_data())
     assert set(frame.dataset) == {"close_passes"}
+    frame = read_csv(client.get("/data/dictionary.csv?dataset=objects").get_data())
+    assert set(frame.dataset) == {"objects", "object_detail"}     # the catalogue's files hold both
+
+
+def test_the_catalogue_dictionary_says_which_fields_the_csv_holds(client):
+    text = page(client, "/data/dictionary/objects")
+    by = {d["dataset"]: [f["field"] for f in d["fields"]] for d in DICTIONARY["datasets"]}
+    json_only = [f for f in by["objects"] if f not in list_download.OBJECT_FIELDS + tuple(list_download.FROM_OBJECTS)]
+    total = len(by["objects"]) + len([f for f in by["object_detail"] if f not in ("satcat_id", *list_download.FROM_OBJECTS)])
+    csv_cols = len(list_download.COLUMNS)
+    assert f"{total} fields, in the order the files hold them. The CSV holds {csv_cols} of them" in visible_text(text)
+    assert text.count('<span class="dt-tag">JSON only</span>') == len(json_only) == total - csv_cols
+    assert f"{csv_cols} fields" in visible_text(page(client, "/data/objects"))
     assert client.get("/data/dictionary.csv?dataset=nothing").status_code == 404
     assert client.get("/data/dictionary.json").get_json() == DICTIONARY
 
@@ -262,6 +310,8 @@ def test_unknown_and_internal_names_are_404(client):
 
 def test_the_old_addresses_still_answer(client):
     assert client.get("/data/objects.json").status_code == 200
+    resp = client.get("/data/object_detail")    # the details are part of the catalogue now
+    assert resp.status_code == 301 and resp.headers["Location"].endswith("/data/objects")
     assert client.get("/data/satellite_lifecycle.csv.zip").status_code == 200
 
 
@@ -277,7 +327,8 @@ def test_every_link_on_the_data_pages_answers(client):
     paths = PAGES + [f"/data/{n}" for n in present()] + ["/data/objects?object_type=DEBRIS"]
     seen = set()
     for path in paths:
-        for href in re.findall(r'href="(/[^"#]*)', page(client, path)):
+        text = page(client, path)
+        for href in re.findall(r'href="(/[^"#]*)', text) + re.findall(rf'href="{re.escape(SITE)}(/[^"#]*)', text):
             href = href.replace("&amp;", "&")
             if href in seen or href.startswith(("/assets/", "/static/", "/_favicon")):
                 continue

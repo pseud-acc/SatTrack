@@ -382,6 +382,35 @@ def description(rec, det):
     return ". ".join(parts) + "."
 
 
+def data_box(sid, cite):
+    """"Get this satellite's data" (owner's pick, Data section round 5, B): a button under the title that opens, in
+    place, the satellite's open-data addresses (JSON, CSV and the newest day copy, which never changes), each with
+    Copy link, and Copy citation. A details element, so it opens with no script; the copy buttons need the script."""
+    from app.core import data_api
+    base = f"{SITE}{data_api.API_PATH}/objects/{sid}"
+    rows = [("sat-data-json", "JSON", "Its catalogue and detail records", f"{base}.json"),
+            ("sat-data-csv", "CSV", "Its row of the catalogue file", f"{base}.csv")]
+    try:
+        days = [r["date"] for r in data_api.copies(get_app_data()["data"].get("datasets", {})).get("objects", [])
+                if r.get("kind") == "day" and not r.get("before_v1")]
+    except Exception:   # noqa: BLE001 - no index: the box simply has no dated row
+        days = []
+    if days:
+        day = max(days)
+        rows.append(("sat-data-day", f"{day} copy", "As it was that day; this address never changes",
+                     f"{base}/daily/{day}.json"))
+    items = "".join(
+        f'<li class="x-addr"><span class="x-al"><b>{html.escape(label)}</b> {html.escape(what)}</span>'
+        f'<a class="x-url" id="{key}" href="{html.escape(url[len(SITE):])}">{html.escape(url)}</a>'
+        f'<button type="button" class="x-chip" id="{key}-copy" data-copy="{html.escape(url)}" hidden '
+        f'aria-label="Copy the {html.escape(label)} link">Copy link</button></li>' for key, label, what, url in rows)
+    return ('<details class="x-getdata" id="sat-getdata"><summary class="x-chip" id="sat-getdata-open">'
+            'Get this satellite\'s data</summary><div class="x-getbox" id="sat-getdata-box">'
+            f'<ul class="x-addrs">{items}</ul><p class="x-getfoot">'
+            f'<button type="button" class="x-chip" id="sat-data-cite" data-copy="{html.escape(cite)}" hidden>Copy citation</button>'
+            '<a id="sat-data-api" href="/data/api">Using these addresses →</a></p></div></details>')
+
+
 def render_body(store, rec, det):
     """The page's content (everything between the top bar and the script)."""
     sid, name = rec["satcat_id"], display_name(rec)
@@ -404,7 +433,8 @@ def render_body(store, rec, det):
         f'<a class="x-cta" id="sat-open-globe" href="{TRACKER}#v=1&amp;sat={sid}">Show it on the globe</a>'
         f'<button type="button" class="x-chip" id="sat-copy-link" data-copy="{html.escape(page_url(sid))}" hidden>'
         'Copy link</button></div>'
-        f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
+        + data_box(sid, cite)
+        + f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
         + note + forecast + sections(rec, det, group)
         + '<section class="x-panel x-sat-sec" id="sat-sec-cite"><div class="x-phead"><h2>Cite this page</h2></div>'
         f'<p class="x-sat-cite" id="sat-citation">{html.escape(cite)}</p>'

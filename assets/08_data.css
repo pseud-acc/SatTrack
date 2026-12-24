@@ -155,3 +155,13 @@
   .x-frame .dt-ds.dt-nofacets { grid-template-areas: "chosen" "get" "table"; }
   .x-frame .dt-dict th.dt-fname { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* "Your link" (round 5, B): the address of exactly the rows shown, each with Copy link */
+.x-frame .dt-addrs { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.x-frame .dt-addr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: start; min-width: 0; }
+.x-frame .dt-al { font-size: var(--st-fs-sm); font-weight: 600; color: var(--muted); min-width: 3.2em; }
+.x-frame .dt-url { min-width: 0; overflow-wrap: anywhere; font-size: var(--st-fs-sm); }
+.x-frame .dt-copy { grid-column: 2; justify-self: start; min-height: 32px; padding: 2px 10px; }
+.x-frame .dt-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px;
+  font-size: var(--st-fs-xs); font-weight: 400; color: var(--muted); }
+.x-frame .dt-dict tr.dt-sub th { background: var(--raised); font-weight: 600; padding-top: 12px; }

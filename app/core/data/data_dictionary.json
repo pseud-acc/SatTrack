@@ -413,6 +413,19 @@
      }
     },
     {
+     "field": "current_operator_group_name",
+     "definition": "The grouped name of the organisation that owns the object now (or owned it when it came down), from GCAT currentcat Owner, by the operator-group rule of operator_group_name. E.g. \"SpaceX\" for Starlink 1465 (SPXS); \"NASA JSC\" for the ISS Zarya module.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
      "field": "launch_year",
      "definition": "The year of launch_date, computed by SatTrack. E.g. 1998 for the ISS; 2025 is the most common.",
      "source": {
@@ -854,6 +867,19 @@
     {
      "field": "operator_group_name",
      "definition": "The grouped name of an object's operator: one name for every GCAT phase or site of the same organisation. The seed's name, else GCAT's name for the group's current phase. E.g. \"SpaceX\" for STARLINK-1008 (NORAD 44714); \"OneWeb\"; \"Planet\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "current_operator_group_name",
+     "definition": "The grouped name of the organisation that owns the object now (or owned it when it came down), from GCAT currentcat Owner, by the operator-group rule of operator_group_name. E.g. \"SpaceX\" for Starlink 1465 (SPXS); \"NASA JSC\" for the ISS Zarya module.",
      "source": {
       "derived": true,
       "publishers": [

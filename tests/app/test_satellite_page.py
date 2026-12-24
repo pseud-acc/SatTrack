@@ -372,7 +372,9 @@ def test_every_link_leads_somewhere(client, objects):
             parts = urlsplit(href)
             assert not parts.netloc, href   # the page's links are all to the app itself
             # /fleets is the Fleets section, written by the server (D-120; tests/app/test_fleet_pages.py)
+            # /data/v1/... are the open data addresses ("Get this satellite's data"), answered by the server
             assert parts.path == "/" or (parts.path == "/fleets" and client.get("/fleets").status_code == 200) \
+                or (parts.path.startswith("/data") and client.get(parts.path).status_code == 200) \
                 or page_for(parts.path) != "home", href
             if parts.fragment:
                 assert parts.path == "/sat_visualisation" and parts.fragment == f"v=1&sat={sid}", href
@@ -386,13 +388,14 @@ def test_every_button_is_wired_by_the_pages_script(client, objects):
     effect in a browser is checked in tests/e2e/test_satellite_page.py."""
     page = get(client, int(objects.index[0]))
     script = (REPO_ROOT / "static" / "pages" / "satellite.js").read_text(encoding="utf-8")
-    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite"}
+    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite", "sat-data-json-copy", "sat-data-csv-copy", "sat-data-cite"}
     for b in page.buttons:
         if b["id"] == "navbar-toggler":
             assert b["aria-controls"] in page.by_id and '"navbar-toggler"' in script
         else:
             assert "hidden" in b and ("data-copy" in b or b["data-copy-from"] in page.by_id)
-    assert page.buttons[1]["data-copy"] == f"{SITE}/satellite/{int(objects.index[0])}"
+    assert next(b for b in page.buttons if b["id"] == "sat-copy-link")["data-copy"] == \
+        f"{SITE}/satellite/{int(objects.index[0])}"
     assert "button[data-copy], button[data-copy-from]" in script and "button.hidden = false" in script
 
 
@@ -451,7 +454,7 @@ def test_names_from_the_data_are_escaped(app_module):
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
         "inline", "/static/pages/bar.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
-    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite"}
+    assert {b["id"] for b in page.buttons} == {"navbar-toggler", "sat-copy-link", "sat-copy-cite", "sat-data-json-copy", "sat-data-csv-copy", "sat-data-cite"}
     assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current"} for a in page.links)
 
 
@@ -543,3 +546,22 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
     assert robots.get_data(as_text=True).splitlines() == [
         "User-agent: *", "Allow: /", "Disallow: /data/v1/*/runs/", "Disallow: /data/v1/*/daily/",
         "Disallow: /data/v1/*/monthly/", f"Sitemap: {SITE}/sitemap.xml"]
+
+
+def test_get_this_satellites_data_opens_its_addresses_in_place(client, objects):
+    """Data section round 5, B: a button under the title (a details element: it opens with no script) holding the
+    satellite's open-data addresses, each with Copy link, and Copy citation. Each address answers."""
+    sid = int(objects.index[0])
+    text = client.get(f"/satellite/{sid}").get_data(as_text=True)
+    box = re.search(r'<details class="x-getdata" id="sat-getdata">.*?</details>', text, flags=re.S).group(0)
+    assert text.index('id="sat-name"') < text.index('id="sat-getdata"') < text.index('id="sat-headline"')
+    assert "<summary class=\"x-chip\" id=\"sat-getdata-open\">Get this satellite's data</summary>" in box
+    for key, ext in (("sat-data-json", "json"), ("sat-data-csv", "csv")):
+        url = f"{SITE}/data/v1/objects/{sid}.{ext}"
+        assert f'id="{key}" href="/data/v1/objects/{sid}.{ext}">{url}</a>' in box
+        assert f'id="{key}-copy" data-copy="{url}" hidden' in box
+        resp = client.get(f"/data/v1/objects/{sid}.{ext}")
+        assert resp.status_code == 200, ext
+        resp.close()
+    assert 'id="sat-data-cite" data-copy="' in box and 'href="/data/api"' in box
+    assert "sat-data-day" not in box     # the sample has no dated copies: no row that leads nowhere

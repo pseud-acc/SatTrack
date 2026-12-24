@@ -32,13 +32,11 @@ tracker's own file (app/core/list_download.py: rendered once at start-up).
 """
 from __future__ import annotations
 
-import codecs
 import io
 import html
 import json
 import re
 import zipfile
-import zlib
 from collections import Counter, OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -65,9 +63,8 @@ NAME = re.compile(r"^[a-z][a-z_0-9]*$")
 # get a card or a page, so nothing ever links to a missing page.
 CATALOGUE = (
     ("objects", "Current catalogue",
-     "Every object tracked today: what it is, who owns it, its orbit class and its latest orbital elements."),
-    ("object_detail", "Object details",
-     "For every tracked object: owner and operator, maker, launch site and vehicle, mass and size, and end-of-life dates."),
+     "Every object tracked today: what it is, who owns it, its orbit and latest elements, and its details: operator, "
+     "maker, launch, mass and size."),
     ("satellite_lifecycle", "Full history since 1957",
      "Everything catalogued since the first satellite, including the objects that came down: launch, orbit, owner and end."),
     ("close_passes", "Close passes",
@@ -85,8 +82,8 @@ CATALOGUE = (
 )
 TITLES = {name: title for name, title, _ in CATALOGUE}
 WHAT = {name: what for name, _, what in CATALOGUE}
-# The landing page's groups of equal cards (owner's pick, Data section round 4: three named groups). Object details is a
-# ready-made download inside the current catalogue's card (with Working satellites), not a card of its own.
+# The landing page's groups of equal cards (owner's pick, Data section round 4: three named groups). The object details
+# are part of the catalogue (every catalogue file holds them after the catalogue fields), not a dataset of their own.
 GROUPS = (
     ("The catalogue", ("objects", "satellite_lifecycle")),
     ("Events", ("close_passes", "reentry_predictions", "reentries_recent", "recent_manoeuvres")),
@@ -127,7 +124,6 @@ FACETS = {
 PREVIEW = {
     "objects": ("satcat_id", "object_name", "object_type", "operational_status", "orbit_class", "owner_country",
                 "launch_year"),
-    "object_detail": ("satcat_id", "operator_name", "manufacturer_org_names", "launch_datetime", "site_name", "mass_kg"),
     "satellite_lifecycle": ("jcat", "satcat_id", "gcat_name", "sat_type_class", "gcat_launch_date"),
     "close_passes": ("closest_utc", "miss_km", "relative_speed_km_s", "a.object_name", "b.object_name"),
     "reentry_predictions": ("satcat_id", "object_name", "predicted_decay_epoch", "decay_window_minutes",
@@ -180,32 +176,7 @@ def value_at(record, path):
     return record
 
 
-def iter_records(gz_body):
-    """A dataset's records, one at a time, from its gzip bytes: decompressed and decoded a piece at a time, so a large
-    file is never held parsed (or even whole as text)."""
-    inflate, decode, parse = zlib.decompressobj(31), codecs.getincrementaldecoder("utf-8")(), json.JSONDecoder()
-    buf, pos, started = "", 0, False
-    view = memoryview(gz_body)
-    for start in range(0, len(view), 1 << 16):
-        buf += decode.decode(inflate.decompress(view[start:start + (1 << 16)]))
-        if not started:
-            found = re.search(r'"records"\s*:\s*\[', buf)
-            if not found:
-                continue
-            started, pos = True, found.end()
-        while True:
-            while pos < len(buf) and buf[pos] in " \t\r\n,":
-                pos += 1
-            if pos >= len(buf):
-                break
-            if buf[pos] == "]":
-                return
-            try:
-                record, pos = parse.raw_decode(buf, pos)
-            except json.JSONDecodeError:   # the record runs on into the next piece
-                break
-            yield record
-        buf, pos = buf[pos:], 0
+iter_records = data_api.iter_records   # a dataset's records one at a time from its gzip bytes
 
 
 class Source:
@@ -452,9 +423,6 @@ def _card(name, src, srcs):
         working, _, _ = summarise_objects(WORKING, rows=0)
         rows = [("working", "Working satellites", working, link(f"{ROUTE}/objects", WORKING),
                  link(f"{ROUTE}/objects/download.csv", WORKING))]
-        if "object_detail" in srcs:
-            rows.append(("object_detail", "Object details", srcs["object_detail"].head.get("count"),
-                         f"{ROUTE}/object_detail", f"{ROUTE}/object_detail/download.csv"))
         slices = ('<div class="dt-slices"><p class="dt-slh">Ready-made</p><ul>' + "".join(
             f'<li><a id="data-open-{k}" href="{esc(page)}">{esc(t)}</a><span class="dt-c">{n(c)}</span>'
             f'<a class="dt-csv" id="data-csv-{k}" href="{esc(csv)}" download aria-label="{esc(t)}: download CSV">CSV</a></li>'
@@ -507,34 +475,54 @@ def facet_html(name, field, counts, filters, head):
             f'<ul class="dt-counts">{shown}</ul>{more}</section>')
 
 
-def get_panel(name, head, filters, total):
-    """"Get this data": everything that acts on the data, and nothing else, in three labelled groups (owner, 24 Dec:
-    clear what each group of buttons does). Download says which rows it gives for the filter in use."""
-    base = f"{ROUTE}/{name}/download"
-    every = head.get("count")
+def your_link(name, filters, ext="csv"):
+    """The address of exactly these rows: the catalogue's open address with the filters in its query (named as the
+    file's own columns; an empty value is a gap), else the dataset's download address. None when there is none
+    (a filtered JSON of a dataset other than the catalogue)."""
+    if name == "objects":
+        return link(f"{SITE}{data_api.API_PATH}/objects/latest.{ext}", filters)
+    if ext == "json":
+        return None if filters else f"{SITE}{data_api.API_PATH}/{name}/latest.json"
+    return link(f"{SITE}{ROUTE}/{name}/download.csv", filters)
 
-    def files(key, params, rows_text):
-        return (f'<p class="dt-gwhat" id="data-dl-{key}-what">{rows_text}</p><p class="dt-gbtns">'
-                f'<a class="dt-btn dt-main" id="data-dl-{key}" href="{esc(link(base + ".csv", params))}" download>CSV</a>'
-                f'<a class="dt-btn" id="data-dl-{key}-zip" href="{esc(link(base + ".zip", params))}" download>ZIP: CSV with definitions</a></p>')
-    if filters:
-        download = files("shown", filters, f"Your {n(total)} filtered rows") + files("all", {}, f"All {n(every)} rows")
-    else:
-        download = files("all", {}, f"All {n(every)} rows")
+
+def copy_row(key, label, url):
+    """One address with its Copy link button (the button needs the script, so it starts hidden; the address is a link
+    either way)."""
+    return (f'<li class="dt-addr"><span class="dt-al">{esc(label)}</span><a class="dt-url" id="{key}" href="{esc(url)}">'
+            f'{esc(url)}</a><button type="button" class="dt-btn dt-copy" id="{key}-copy" data-copy="{esc(url)}" hidden '
+            f'aria-label="Copy the {esc(label)} link">Copy link</button></li>')
+
+
+def get_panel(name, head, filters, total):
+    """"Get this data" (owner's pick, Data section round 5, group B): "Your link" first, the address of exactly the
+    rows shown, with its files; then Cite and Use in code. The citation is a copy button with the text in its ⓘ, not a
+    block of text (owner, 24 Dec: visible citation blocks are clunky)."""
+    every = head.get("count")
+    rows_text = f"Your {n(total)} filtered rows" if filters else f"All {n(every)} rows"
+    csv_url, json_url = your_link(name, filters), your_link(name, filters, "json")
+    addrs = copy_row("data-link-csv", "CSV", csv_url) + (copy_row("data-link-json", "JSON", json_url) if json_url else "")
+    zip_url = link(f"{ROUTE}/{name}/download.zip", filters)
+    files = (f'<p class="dt-gbtns"><a class="dt-btn dt-main" id="data-dl-shown" href="{esc(csv_url)}" download>Download CSV</a>'
+             f'<a class="dt-btn" id="data-dl-shown-zip" href="{esc(zip_url)}" download>ZIP: CSV with definitions</a></p>')
+    everything = (f'<p class="dt-gnote" id="data-dl-all-what">Every row: <a id="data-dl-all" href="{esc(your_link(name, {}))}" '
+                  f'download>CSV ({n(every)} rows)</a></p>') if filters else ""
     cat, det = _fields_of(name)
     what = (f"Each row has the {cat} catalogue fields, then the {det} detail fields." if det else
             f"Each row has the {cat} fields.")
     caution = f'<p class="dt-gnote" id="data-caution">{esc(head["caution"])}</p>' if head.get("caution") else ""
-    address = citation_address(name, head)
-    code = f"curl --compressed -o {name}.json {SITE}{data_api.API_PATH}/{name}/latest.json"
+    cite, address = citation_text(name, head), citation_address(name, head)
+    code = f'curl --compressed -o {name}.csv "{csv_url}"'
     return ('<aside class="dt-get" aria-labelledby="data-get-h"><h2 class="dt-geth" id="data-get-h">Get this data</h2>'
-            f'<section class="dt-g" aria-labelledby="data-g-dl"><h3 id="data-g-dl">Download</h3>{download}'
-            f'<p class="dt-gnote">{esc(what)} The CSV starts with notes on the filters and sources.</p>{caution}</section>'
+            f'<section class="dt-g" aria-labelledby="data-g-link"><h3 id="data-g-link">Your link</h3>'
+            f'<p class="dt-gwhat" id="data-dl-shown-what">{rows_text}</p><ul class="dt-addrs">{addrs}</ul>{files}'
+            f'{everything}<p class="dt-gnote">{esc(what)} The CSV starts with notes on the filters and sources. '
+            'The link always gives the newest data.</p>'
+            f'{caution}</section>'
             '<section class="dt-g" aria-labelledby="data-g-cite"><h3 id="data-g-cite">Cite</h3>'
-            f'<p class="dt-cite" id="data-cite-text">{esc(citation_text(name, head))}</p>'
-            '<p class="dt-gbtns"><button type="button" class="dt-btn" id="data-copy-cite" data-copy-from="data-cite-text" hidden>'
-            'Copy citation</button></p>'
-            f'<p class="dt-gnote">It names this dated copy, which never changes: <code id="data-cite-url">{esc(address)}</code></p></section>'
+            f'<p class="dt-gbtns"><button type="button" class="dt-btn" id="data-copy-cite" data-copy="{esc(cite)}" hidden>'
+            f'Copy citation</button>{info("data-cite", esc(cite) + "<br><br>It names a dated copy that never changes: " + f"<a href=\"{esc(address)}\">{esc(address)}</a>", "The citation")}'
+            f'<a class="dt-go" id="data-to-cite" href="{ROUTE}/cite">How to cite →</a></p></section>'
             '<section class="dt-g" aria-labelledby="data-g-code"><h3 id="data-g-code">Use in code</h3>'
             f'<pre class="dt-pre" id="data-code"><code>{esc(code)}</code></pre>'
             '<p class="dt-gbtns"><button type="button" class="dt-btn" id="data-copy-code" data-copy-from="data-code" hidden>Copy</button>'
@@ -591,22 +579,46 @@ def dictionary_page(name, srcs, query, shell):
     """One dataset's fields at a time, with a dataset switcher and "Find a field" (a plain GET form: it works with no
     script and the address keeps the search)."""
     doc = _dictionary()
-    names = [ds["dataset"] for ds in doc["datasets"] if ds["dataset"] in srcs or ds["dataset"] == name]
+    names = [ds["dataset"] for ds in doc["datasets"] if ds["dataset"] in TITLES and (ds["dataset"] in srcs or ds["dataset"] == name)]
     ds = next(d for d in doc["datasets"] if d["dataset"] == name)
     head = srcs[name].head if name in srcs else {}
     q = (query or "").strip()
-    fields = [f for f in ds["fields"] if not q or q.lower() in f["field"].lower() or q.lower() in f["definition"].lower()]
+
+    def hits(fields):
+        return [f for f in fields if not q or q.lower() in f["field"].lower() or q.lower() in f["definition"].lower()]
+    fields = hits(ds["fields"])
+    total = len(ds["fields"])
+    # The catalogue's files hold the object details after the catalogue fields: listed here, under their own heading
+    detail = next((d for d in doc["datasets"] if d["dataset"] == "object_detail"), None) if name == "objects" else None
+    # (not its catalogue number, nor a field the files take from the catalogue record, already listed above)
+    skip = {"satcat_id", *list_download.FROM_OBJECTS}
+    detail_fields = [f for f in hits(detail["fields"]) if f["field"] not in skip] if detail else []
+    if detail:
+        total += len([f for f in detail["fields"] if f["field"] not in skip])
     tabs = "".join(f'<a class="dt-tab{" dt-on" if d == name else ""}" id="data-dict-{esc(d)}" href="{ROUTE}/dictionary/{esc(d)}"'
                    f'{" aria-current=\"page\"" if d == name else ""}>{esc(TITLES.get(d, d))}</a>' for d in names)
-    rows = "".join(
-        f'<tr id="{esc(f["field"])}"><th scope="row" class="dt-fname">{esc(field_label(name, f["field"]))}'
-        + (f'<span class="dt-fid">{esc(f["field"])}</span>' if field_label(name, f["field"]) != f["field"] else "")
-        + f'</th><td>{esc(f["definition"])}</td><td class="dt-fsrc">{info(f"dd-{f["field"]}", source_html(name, f["field"], head))}</td></tr>'
-        for f in fields)
+    def row(ds_name, f, anchor):
+        label = field_label(ds_name, f["field"])
+        json_only = ds_name == "objects" and f["field"] not in (*list_download.OBJECT_FIELDS, *list_download.FROM_OBJECTS)
+        return (f'<tr id="{esc(anchor)}"><th scope="row" class="dt-fname">{esc(label)}'
+                + (f'<span class="dt-fid">{esc(f["field"])}</span>' if label != f["field"] else "")
+                + ('<span class="dt-tag">JSON only</span>' if json_only else "")
+                + f'</th><td>{esc(f["definition"])}</td><td class="dt-fsrc">'
+                f'{info(f"dd-{anchor}", source_html(ds_name, f["field"], head))}</td></tr>')
+    rows = "".join(row(name, f, f["field"]) for f in fields)
+    if detail_fields:
+        rows += ('<tr class="dt-sub" id="details"><th scope="rowgroup" colspan="3">Object details: the fields after the '
+                 'catalogue fields in every catalogue file</th></tr>'
+                 + "".join(row("object_detail", f, "detail-" + f["field"]) for f in detail_fields))
+    fields = fields + detail_fields
     if not fields:
         rows = f'<tr><td colspan="3">No field of this dataset matches "{esc(q)}".</td></tr>'
-    found = (f'{len(fields)} of {len(ds["fields"])} fields match "{esc(q)}". <a id="data-dict-clear" href="{ROUTE}/dictionary/{esc(name)}">'
-             'Show every field</a>') if q else f'{len(ds["fields"])} fields, in the order the files hold them.'
+    found = (f'{len(fields)} of {total} fields match "{esc(q)}". <a id="data-dict-clear" href="{ROUTE}/dictionary/{esc(name)}">'
+             'Show every field</a>') if q else f'{total} fields, in the order the files hold them.'
+    if name == "objects" and not q:
+        cat, det = _fields_of("objects")
+        found = (f'{total} fields, in the order the files hold them. The CSV holds {cat + det} of them: '
+                 f'{total - cat - det} marked JSON only are in the JSON file alone.')
     content = (crumb()
                + '<h1 class="x-ptitle">Data dictionary</h1>'
                '<p class="x-finding" id="data-finding">What each field means, with an example. The ⓘ names its source.</p>'
@@ -777,8 +789,8 @@ def objects_csv_chunks(filters, now):
 def dictionary_rows(only=None):
     out = []
     for ds in _dictionary()["datasets"]:
-        if only and ds["dataset"] != only:
-            continue
+        if only and ds["dataset"] != only and not (only == "objects" and ds["dataset"] == "object_detail"):
+            continue   # the catalogue's list includes its object details (every catalogue file holds them)
         for f in ds["fields"]:
             src = f.get("source") or {}
             pubs = "; ".join(f"{p} ({u})" for p, u in src.get("publishers") or [])
@@ -908,8 +920,10 @@ def register_data_pages(app):
 
     @server.route(ROUTE + "/dictionary/<name>")
     def data_dictionary_of(name):
+        if name == "object_detail":   # part of the catalogue now: its fields are listed there
+            return redirect(f"{ROUTE}/dictionary/objects#details", code=301)
         srcs = sources()
-        if not NAME.fullmatch(name) or name not in _dictionary.by or (name not in srcs and name != "object_detail"):
+        if not NAME.fullmatch(name) or name not in _dictionary.by or name not in TITLES or name not in srcs:
             return html_response(missing_page(name, shell), status=404)
         q = (request.args.get("q") or "")[:80]
         return page(("dictionary", name, q), srcs, lambda: dictionary_page(name, srcs, q, shell))
@@ -944,8 +958,10 @@ def register_data_pages(app):
 
     @server.route(ROUTE + "/<name>")
     def data_dataset(name):
+        if name == "object_detail":   # part of the catalogue now (every catalogue file holds the details)
+            return redirect(f"{ROUTE}/objects", code=301)
         srcs = sources()
-        src = srcs.get(name) if NAME.fullmatch(name) else None
+        src = srcs.get(name) if NAME.fullmatch(name) and name in TITLES else None
         if src is None:
             return html_response(missing_page(name, shell), status=404)
         filters = filters_from(request.args, FACETS.get(name, ()))
