@@ -31,6 +31,11 @@ CLOCK = re.compile(r"^LIVE · \d{1,2} [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d UTC$")
 STATE = "window.sattrackViewer.timeState()"
 
 
+
+def tabs_top(pg):
+    """Where the phone's five tabs begin (D-121): the screen's bottom edge for the tracker's sheets."""
+    return pg.evaluate("document.querySelector('.st-topbar .st-nav').getBoundingClientRect().top")
+
 def settled(page):
     wait_until(page, f"() => {STATE}.settled")
     page.wait_for_timeout(150)
@@ -783,7 +788,7 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
                     card.locator(".sattrack-select-expand").tap()
                 pg.wait_for_timeout(300)
                 c = card.bounding_box()
-                assert abs(c["y"] + c["height"] - 844) <= 1 and c["x"] <= 0.5 and c["width"] >= 389, c
+                assert abs(c["y"] + c["height"] - tabs_top(pg)) <= 1 and c["x"] <= 0.5 and c["width"] >= 389, c
                 b = bar.bounding_box()
                 if boxes_overlap(b, c):
                     assert pg.evaluate(f"!!document.elementFromPoint({b['x'] + b['width'] / 2}, {max(b['y'], c['y']) + 4}).closest('#sattrack-select')")
@@ -792,7 +797,7 @@ def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
             expect(pill).to_be_visible()
             assert not boxes_overlap(bar.bounding_box(), pill.bounding_box())
             pg.evaluate("window.sattrackViewer.clearSelection()")
-        # full screen: the bar stays at the bottom of the screen, the canvas above it. Since the look refresh the rail
+        # full screen (which covers the phone tabs): the bar stays at the bottom of the screen, the canvas above it. Since the look refresh the rail
         # opens the filters as a bottom sheet that lies over the bar while it is open (whole, on top, so a tap meant
         # for the sheet never reaches the bar) and closing it gives the bar back where it was
         pg.locator("#sattrack-fullscreen").tap()

@@ -28,6 +28,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DETAIL = REPO_ROOT / "tests" / "app_data" / "object_detail.json.gz"
 
 
+
+def tabs_top(pg):
+    """Where the phone's five tabs begin (D-121): the screen's bottom edge for the tracker's sheets."""
+    return pg.evaluate("document.querySelector('.st-topbar .st-nav').getBoundingClientRect().top")
+
 def detail_records():
     return {r["satcat_id"]: r for r in json.loads(gzip.decompress(DETAIL.read_bytes()))["records"]}
 
@@ -457,9 +462,9 @@ def test_on_phones_a_small_card_that_expands_drags_and_keeps_its_top_in_view(bro
         wait_until(pg, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
         panel = pg.locator("#sattrack-select")
         globe, box = pg.locator("#globe").bounding_box(), panel.bounding_box()
-        # a sheet at the very bottom of the screen, the full width (look refresh: it lies over the time bar while open;
+        # a sheet at the bottom of the screen, on the tabs (D-121), the full width (look refresh: it lies over the time bar while open;
         # the pill gives the bar back, tests/e2e/test_timebar.py)
-        assert box["width"] >= globe["width"] - 2 and abs(box["y"] + box["height"] - 844) <= 1
+        assert box["width"] >= globe["width"] - 2 and abs(box["y"] + box["height"] - tabs_top(pg)) <= 1
         assert box["height"] < globe["height"] * 0.3                    # small: the globe stays visible
         expect(pg.locator(".sattrack-select-peek-live")).to_contain_text(" km · LEO · ")
         expect(pg.locator(".sattrack-select-facts")).to_be_hidden()

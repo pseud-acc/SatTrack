@@ -62,7 +62,7 @@ A simpler top bar: five labels, one search, nothing hidden in drop-down menus.
 ### Changed
 - The top bar has five labels, each opening a page: Tracker, Fleets, Events, History (the Explore pages) and Data
   (Sources and credits). The drop-down menus are gone; on a phone the five labels are tabs along the bottom of the
-  screen, one tap each.
+  screen, one tap each (on a phone turned on its side they stay in the top bar).
 - The search box finds fleets (each opens its page on `/fleets`) and pages as well as satellites, grouped Fleets,
   Satellites and Pages. Between 768 and 900 px wide it is an icon, so the five labels fit.
 - "Data updated" stays at the right of the top bar at every width, shortened on narrower screens and phones. The

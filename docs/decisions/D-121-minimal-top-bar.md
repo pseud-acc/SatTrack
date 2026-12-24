@@ -38,7 +38,9 @@ redesign"); D-120 had made the server pages' bar the Dash bar's twin, drawn from
   icon that opens the box under the bar; below 1100 px the time reads "Updated 22 Dec, 15:18 UTC" instead of "Data
   updated 22 Dec 2026, 15:18 UTC" (screen readers get the full line at every width). On phones (under 768 px) the labels
   are five tabs along the bottom (56 px, an icon over each name; `--st-tabs-h`, which the tracker's height subtracts) and
-  the bar keeps the brand, the short time and the search icon. The tracker's full screen covers the bar and the tabs.
+  the bar keeps the brand, the short time and the search icon. A phone on its side (under 500 px tall, e.g. 740 x 360)
+  keeps the labels in the bar as from 768 px instead: tabs would take a sixth of the screen and squeeze the tracker's
+  card. The tracker's full screen covers the bar and the tabs; the tracker's card and sheets sit on the tabs.
 - **Search** (`13_topsearch.js`): results grouped Fleets (up to 3), Satellites (up to 8, as before), Pages (up to 3);
   names that start with what was typed first. Fleets: each constellation, system and operator with a page on `/fleets`,
   largest first, and Space stations (the tracker's filter) when any is working; choosing one opens its page (round 2's

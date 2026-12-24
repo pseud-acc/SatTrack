@@ -18,6 +18,7 @@ from test_journeys import wait_for_globe
 
 TIMEOUT = 20_000
 WIDTHS = [1440, 1366, 1280, 1024, 900, 768, 390, 360]
+LANDSCAPE = (740, 360)   # a phone on its side: the labels stay in the bar, no tabs (too short a screen for them)
 LABELS = [("nav-viz", "Tracker", "/sat_visualisation"), ("nav-fleets", "Fleets", "/fleets"),
           ("nav-events", "Events", "/events"), ("nav-history", "History", "/explore"), ("nav-data", "Data", "/sources")]
 
@@ -46,15 +47,16 @@ def overlaps(a, b):
         and b["t"] < a["b"] - 0.5
 
 
-def context_for(browser, width):
+def context_for(browser, width, height=None):
     phone = width < 768
-    return browser.new_context(viewport={"width": width, "height": 844 if phone else 800}, has_touch=phone,
+    return browser.new_context(viewport={"width": width, "height": height or (844 if phone else 800)}, has_touch=phone,
                                is_mobile=phone)
 
 
-@pytest.mark.parametrize("width", WIDTHS)
-def test_the_bar_fits_at_every_width(browser, base_url, width):
-    context = context_for(browser, width)
+@pytest.mark.parametrize("width,height", [(w, None) for w in WIDTHS] + [LANDSCAPE])
+def test_the_bar_fits_at_every_width(browser, base_url, width, height):
+    context = context_for(browser, width, height)
+    tabs = width < 768 and height is None   # the phone's tabs along the bottom
     try:
         pg = context.new_page()
         errors = []
@@ -73,7 +75,7 @@ def test_the_bar_fits_at_every_width(browser, base_url, width):
                     (path, width, x["id"], b)
                 assert x["hits"], (path, width, x["id"], "covered")
                 assert not x["clipped"], (path, width, x["id"], "name cut off")
-                assert b["h"] >= (44 if width < 768 else 24), (path, width, x["id"], b["h"])   # a thumb's target on phones
+                assert b["h"] >= (44 if tabs else 24), (path, width, x["id"], b["h"])   # a thumb's target on phones
                 for y in m["labels"][i + 1:]:
                     assert not overlaps(b, y["box"]), (path, width, x["id"], y["id"])
                 for p in parts:
@@ -85,8 +87,10 @@ def test_the_bar_fits_at_every_width(browser, base_url, width):
             f = m["fresh"]
             assert f["shown"] and f["l"] >= 0 and f["r"] <= m["vw"] + 0.5, (path, width, f)
             assert m["freshText"].startswith("Data updated " if width >= 1100 else "Updated "), (path, width, m["freshText"])
-            if width < 768:   # phones: the labels are tabs along the bottom, the bar keeps brand, time and search
+            if tabs:   # phones: the labels are tabs along the bottom, the bar keeps brand, time and search
                 assert all(abs(x["box"]["b"] - m["vh"]) < 1 for x in m["labels"]), (path, width)
+            else:      # in the bar, on its one line
+                assert all(x["box"]["b"] <= m["brand"]["b"] + 16 for x in m["labels"]), (path, width, height)
         assert errors == []
     finally:
         context.close()

@@ -40,7 +40,8 @@
 /* Brand, the search box, five labels (each a page, no menus) and the data's update time, on one line at every width
    from 768 px: the search shrinks to an icon below 900 px and the time to its short form below 1100 px. On phones the
    labels are five tabs along the bottom of the screen (--st-tabs-h), and the bar keeps the brand, the short time and
-   the search icon. The tracker's full screen covers the bar (and its time) and the tabs. */
+   the search icon. A phone on its side (under 500 px tall) keeps the labels in the bar as from 768 px, so the tabs
+   don't take a sixth of a short screen. The tracker's full screen covers the bar (and its time) and the tabs. */
 :root { --st-tabs-h: 0px; }
 .st-topbar {
   min-height: var(--st-bar-h);
@@ -71,14 +72,14 @@
 .st-fresh-short { display: none; }
 @media (max-width: 1099.98px) { .st-fresh-full { display: none; } .st-fresh-short { display: inline; } }
 .st-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st-ok); flex: none; }
-@media (min-width: 768px) and (max-width: 899.98px) {   /* five labels and the icon: the search box waits behind it */
+@media (min-width: 768px) and (max-width: 899.98px), (max-width: 767.98px) and (max-height: 499.98px) {   /* five labels and the icon: the search box waits behind it */
   .st-topbar-inner { gap: var(--st-4); }
   .st-nav { gap: var(--st-4); }
   .st-topbar-inner > .st-topsearch { order: 3; margin-left: 0; }
   .st-topbar-inner > .st-fresh { margin-left: auto; }
 }
 /* Phones: the labels become tabs along the bottom, an icon over each name, 44 px and more to tap */
-@media (max-width: 767.98px) {
+@media (max-width: 767.98px) and (min-height: 500px) {
   :root { --st-tabs-h: 56px; }
   body { padding-bottom: calc(var(--st-tabs-h) + env(safe-area-inset-bottom, 0px)); }
   .st-topbar-inner { gap: var(--st-2); padding-left: var(--st-3); padding-right: var(--st-2); }
@@ -95,7 +96,7 @@
   .st-nav-ic { display: block; width: 22px; height: 22px; background: currentColor; flex: none;
     -webkit-mask: var(--st-nav-icon) center / contain no-repeat; mask: var(--st-nav-icon) center / contain no-repeat; }
 }
-@media (max-width: 339.98px) { .st-fresh-word { display: none; } }
+@media (max-width: 339.98px), (max-width: 767.98px) and (max-height: 499.98px) { .st-fresh-word { display: none; } }
 .st-nav-tracker { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3C/svg%3E"); }
 .st-nav-fleets { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='6' cy='8' r='2'/%3E%3Ccircle cx='12' cy='6' r='2'/%3E%3Ccircle cx='18' cy='8' r='2'/%3E%3Cpath d='M3 16c3-3 15-3 18 0'/%3E%3C/svg%3E"); }
 .st-nav-events { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 18c5-1 9-5 12-12'/%3E%3Ccircle cx='17' cy='5' r='1.6'/%3E%3C/svg%3E"); }
