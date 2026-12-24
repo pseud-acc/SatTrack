@@ -250,6 +250,8 @@ VIEWER_CHECKED = {"status-filter-checkbox", "orbit-filter-checkbox", "chip-x-orb
 # are checked in tests/e2e/test_panel_tabs.py (D-072), as are the drawer's Close and More / Less (look refresh).
 OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-search",
               "panel-tab-filter", "panel-tab-colour", "panel-tab-find",
+              # the drawer's own Filter / Colour / Find (tracker pick B, D-121): tests/e2e/test_panel_tabs.py
+              "drawer-tab-filter", "drawer-tab-colour", "drawer-tab-find",
               # the drawer's Close and (phones) More / Less open and close the drawer, filtering nothing: checked in
               # tests/e2e/test_panel_tabs.py (look refresh)
               "sheet-done", "drawer-size",

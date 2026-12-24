@@ -201,7 +201,7 @@ def test_search_finds_a_fleet_a_page_and_a_satellite(browser, base_url, width):
         expect(pg.locator("h1")).to_have_text("Starlink")
         # a page, from a server-written page, by its old menu name ("passes over me")
         box = type_("passes over", "/fleets")
-        row = rows(pg).filter(has_text="Passes over you")
+        row = rows(pg).filter(has_text="Passes over me")
         expect(row).to_have_count(1, timeout=TIMEOUT)
         (row.tap if phone else row.click)()
         pg.wait_for_url("**/passes", timeout=TIMEOUT)
