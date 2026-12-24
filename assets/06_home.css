@@ -359,25 +359,29 @@
   .st-ev-rsee { grid-column: 2; grid-row: 3; justify-self: start; }
 }
 
-/* Home pick B (D-121): one row of four figures, each a link to its page */
-.st-fh-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--st-line); border-bottom: 1px solid var(--st-line); }
-.st-fh-cell { display: flex; flex-direction: column; gap: 2px; padding: var(--st-4) var(--st-4); min-height: 136px; color: var(--st-fg); text-decoration: none;
-  border-left: 1px solid var(--st-line); }
-.st-fh-cell:first-child { border-left: 0; }
-.st-fh-cell:hover, .st-fh-cell:focus-visible { background: var(--st-hover); color: var(--st-fg); }
-.st-fh-cell .st-fp-tense { position: static; color: var(--st-fp-t); font-size: var(--st-fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
-/* one rule above the row (owner, 24 Dec 2026: "double divider looks odd"): the row's own, not the section's too */
-.st-fh.st-fp-section { border-top: 0; padding-top: var(--st-3); }
-.st-fh-cell .st-fp-tense { display: inline-flex; align-items: center; gap: 6px; }
-.st-fh-cell .st-fp-tic { width: 18px; height: 18px; flex: none; }
-/* a long label has a short form for narrow cells, so it stays one line (owner, 24 Dec 2026) */
-.st-fh-cell { container-type: inline-size; }
-.st-fh-short { display: none; }
-@container (max-width: 330px) { .st-fh-full { display: none; } .st-fh-short { display: inline; } }
-.st-fh-go { margin-top: auto; padding-top: var(--st-2); color: var(--st-accent-hi); font-size: var(--st-fs-sm); font-weight: 600; }
-.st-fh-cell:hover .st-fh-go { text-decoration: underline; }
-.st-fh-big { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.st-fh-label { font-size: var(--st-fs-sm); color: var(--st-fg); }
+/* Home pick home1 A (owner, 24 Dec 2026): three story cards, History, Now, Next; each its picture, figure, one line and
+   one link at the foot, no small figures and no big button. Side by side from 1000 px, one height; stacked below. */
+.st-hs.st-fp-section { gap: var(--st-4); }
+.st-hs-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--st-4); }
+.st-hs-cards.st-hs-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-hs-cards.st-hs-n1 { grid-template-columns: minmax(0, 1fr); }
+.st-hs-card { position: relative; display: grid; grid-template-rows: 112px 1fr auto; min-width: 0; overflow: hidden;
+  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r); }
+.st-hs-card .st-fp-art { height: 112px; }
+.st-hs-body { display: grid; align-content: start; gap: var(--st-2); padding: var(--st-4) 18px 0; min-width: 0; }
+.st-hs-foot { margin: var(--st-4) 18px 0; padding: 14px 0 var(--st-4); border-top: 1px solid var(--st-line); }
+.st-hs-go { display: inline-flex; align-items: center; gap: 6px; color: var(--st-accent-hi); font-weight: 600; text-decoration: none; }
+.st-hs-go:hover, .st-hs-go:focus-visible { text-decoration: underline; color: var(--st-accent-hi); }
+@media (max-width: 999.98px) { .st-hs-cards, .st-hs-cards.st-hs-n2 { grid-template-columns: minmax(0, 1fr); } }
+/* the credits behind a ⓘ (assets/14_home.js opens it) */
+.st-info { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; margin-left: 2px;
+  border: 0; background: transparent; color: var(--st-muted); font-size: 15px; line-height: 1; cursor: pointer; vertical-align: middle; border-radius: var(--st-r); }
+.st-info:hover, .st-info[aria-expanded="true"] { color: var(--st-fg); }
+.st-info-pop { display: block; max-width: min(520px, 100%); margin-top: var(--st-2); padding: var(--st-2) var(--st-3); background: var(--st-bar);
+  border: 1px solid var(--st-line); border-radius: var(--st-r); color: var(--st-fg); }
+.st-info-pop[hidden] { display: none; }
+/* Jump to as a 2 by 2 grid on the narrowest phones (owner's pick, 24 Dec 2026) */
+@media (max-width: 379.98px) { .st-fp-qrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .st-fh-line { font-size: var(--st-fs-xs); color: var(--st-muted); }
 .st-fh-line .st-fp-name { color: var(--st-warn); font-weight: 600; white-space: nowrap; }
 .st-fp-tense-down { --st-fp-t: var(--st-warn); }

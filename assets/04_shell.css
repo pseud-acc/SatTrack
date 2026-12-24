@@ -310,3 +310,5 @@
 @media (max-width: 767.98px) and (max-height: 499.98px) {   /* landscape phones: no preview menus either */
   .st-nav-more, .st-nav-pop-pv { display: none !important; }
 }
+/* the home page has its own big search box, so the top bar's is hidden there only (owner, 24 Dec 2026) */
+body:has(#home-search) #top-search { display: none !important; }

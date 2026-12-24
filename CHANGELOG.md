@@ -76,8 +76,9 @@ tracker whose globe fills the screen.
   screen covers it.
 - Space stations are easy to find: a card at the top of Fleets, first in search for "ISS" or "station", and the "Space
   stations only" switch first in the tracker's filters. Shown whenever the data has them.
-- The home page: the headline, a bigger search, Open the tracker and See today's events, the Jump to row, then one
-  row of four figures, each a link: objects in orbit now, coming down soon, close passes, and objects catalogued since 1957.
+- The home page: the headline, the search, Open the tracker and See today's events, the Jump to row, then three story
+  cards, History, Now and Next, each with its picture, one figure, one line and one link. The top bar's search is
+  hidden on the home page, which has its own; the credits sit behind a small ⓘ under the cards.
 - The Events page is one list of equal rows in three groups, each under a heading and a divider: Coming up (Upcoming
   launches), Coming down (Coming down soon, Re-entered objects since 1957) and In orbit now (Close passes, Orbit
   changes). Each row has its figure and a "See …" link. Upcoming launches is always there; when the schedule can't be
@@ -97,7 +98,7 @@ tracker whose globe fills the screen.
 ### Removed
 - The Fleets, Events, Explore, Data and Site info menus and the phone menu button. Every page they listed is one click
   from a label, Tools or the footer, and every old address still works.
-- The home page's story cards; the Events page's cards and its
+- The home page's small figures and big buttons inside the story cards; the Events page's cards and its
   Coming up strip (Upcoming launches is now one of its rows).
 
 ## [2.31.0] - 2026-12-24

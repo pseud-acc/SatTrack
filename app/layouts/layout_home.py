@@ -6,10 +6,10 @@ The home page: home pick B of the minimalist redesign (owner, 23 Dec 2026; D-121
   (assets/13_topsearch.js; its first suggestions are ISS, Hubble, Tiangong, Starlink and Space stations), Open the
   tracker and See today's events, and the Jump to row; on the right the live globe (static/viewer/home_globe.js). On a
   phone the globe sits on top, smaller.
-- One row of four figures, each a link to its page (app/core/home_now.py figures_row): Now, objects in orbit; Next,
-  coming down soon; Next, close passes; History, objects catalogued since 1957; dated by the run they come from.
-- Then the sources and credits line.
-No figure on this page is typed in. The story cards that were here (W1) are gone with pick B.
+- The story in numbers: three cards in time order, History, Now and Next (app/core/home_now.py home_story; owner's
+  pick home1 A, 24 Dec 2026), each its picture, one figure, one line and one link.
+- Then the Space-Track caution, with the credits behind a ⓘ.
+No figure on this page is typed in.
 """
 import json
 
@@ -85,8 +85,10 @@ def hero(data):
         html.Div([
             html.H1(TAGLINE, id="home-title"),
             html.P(lede(t), className="st-fp-lede", id="home-lede"),
+            # the page's one search box: the top bar hides its own on this page (assets/04_shell.css)
             html.Div(id="home-search", className="st-topsearch st-homesearch",
-                     **{"data-src": "/data/search.json", "data-placeholder": SEARCH_PLACEHOLDER}),
+                     **{"data-src": "/data/search.json", "data-placeholder": SEARCH_PLACEHOLDER,
+                        "data-placeholder-short": "Search satellites and fleets"}),
             html.Div([
                 html.A("Open the tracker", href=TRACKER, className="btn btn-primary btn-lg st-fp-cta",
                        id="get-started-button"),
@@ -104,54 +106,58 @@ def hero(data):
     ], className="st-fp-hero", id="home-hero")
 
 
-# each figure's small line icon, the set the Events rows use (owner, 24 Dec 2026: "small and minimalist")
-ICON = {"now": "now", "down": "reentries", "close": "close", "history": "history"}
-# where each figure leads, said at its foot (owner, 24 Dec 2026: "inferred atm but not really intuitive")
-GO = {"now": "Open the tracker", "down": "See what's coming down", "close": "See close passes",
-      "history": "Explore the history"}
+def story_card(c):
+    """One story card (owner's pick home1 A, 24 Dec 2026): the picture with its tense, the big figure and its words (a
+    link to the card's page), one line, and one link at the foot. No small figures and no big button."""
+    return html.Article([
+        html.Div([html.Span(className="st-fp-art-globe"), html.Span(className="st-fp-art-rings")] if c["art"] == "orbit"
+                 else None, className=f"st-fp-art st-fp-art-{c['art']}", **{"aria-hidden": "true"}),
+        html.P([html.Span(className=f"st-fp-tic st-fp-tic-{c['key']}", **{"aria-hidden": "true"}), c["tense"],
+                html.Span(c["when"], className="st-fp-when") if c.get("when") else None], className="st-fp-tense"),
+        html.Div([
+            html.A([html.Span(c["figure"], className="st-fp-sbig"), html.Span(c["label"], className="st-fp-slabel")],
+                   href=c["href"], className="st-fp-shead", id=f"home-story-{c['key']}-figure"),
+            html.P([html.Strong(p[0]) if isinstance(p, tuple) else p for p in c["say"]], className="st-fp-say")
+            if c.get("say") else None,
+        ], className="st-hs-body"),
+        html.Div(html.A([c["go"], html.Span(" →", **{"aria-hidden": "true"})], href=c["go_href"], className="st-hs-go",
+                        id=f"home-story-{c['key']}-go"), className="st-hs-foot"),
+    ], className=f"st-hs-card st-fp-tense-{c['key']}", id=f"home-story-{c['key']}")
 
 
-def figures_strip(figs):
-    """One row of four figures under the hero, each a link to its page (home pick B)."""
-    if not figs:
+def story_section(cards):
+    """The story in numbers: History, Now, Next, side by side from 1000 px, stacked below."""
+    if not cards:
         return None
-    def cell(f):
-        line = f.get("line")
-        if line and f.get("name"):   # an object's name is one unbreakable piece (owner, 22 Dec 2026)
-            head, _, tail = line.partition(f["name"])
-            line = [head, html.Span(f["name"], className="st-fp-name"), tail]
-        icon = html.Span(className=f"st-fp-tic st-fp-tic-{ICON.get(f['key'], f['key'])}", **{"aria-hidden": "true"})
-        return html.A([html.Span([icon, f["tense"]], className=f"st-fp-tense st-fp-tense-{f['key']}"),
-                       html.B(f["figure"], className="st-fh-big"),
-                       html.Span([html.Span(f["label"], className="st-fh-full"), html.Span(f["short"], className="st-fh-short")]
-                                 if f.get("short") else f["label"], className="st-fh-label"),
-                       html.Span(line, className="st-fh-line") if line else None,
-                       html.Span([GO.get(f["key"], "Open"), html.Span(" →", **{"aria-hidden": "true"})],
-                                 className="st-fh-go")],
-                      href=f["href"], className=f"st-fh-cell st-fp-tense-{f['key']}", id=f"home-fig-{f['key']}")
-    # no "Updated ... · sources" line under the row (owner, 24 Dec 2026): the top bar shows when the data was updated
-    # and the credits below name every publisher the figures draw on
-    return html.Section([html.Div([cell(f) for f in figs], className=f"st-fh-row st-fh-n{len(figs)}", id="home-figures")],
-                        className="st-fp-section st-fh", id="home-story")
+    return html.Section([html.H2("The story in numbers", className="st-fp-h2"),
+                         html.Div([story_card(c) for c in cards], className=f"st-hs-cards st-hs-n{len(cards)}")],
+                        className="st-fp-section st-hs", id="home-story")
+
+
+CREDITS = ("Orbits: USSPACECOM via Space-Track.org. Satellite details and re-entry history: GCAT (J. McDowell, "
+           "planet4589.org), CC BY 4.0. Constellation groups: CelesTrak (Dr T.S. Kelso). Free and open source (AGPL-3.0). ")
 
 
 def credits():
+    """The Space-Track caution in view, the credits behind a ⓘ (owner, 24 Dec 2026: "visible citation blocks are clunky
+    and should be avoided"; assets/14_home.js opens it by click, hover and keyboard)."""
     return html.Footer([
-        html.P("Orbits: USSPACECOM via Space-Track.org. Public element sets must not be used for conjunction assessment.",
-               id="home-caution"),
-        html.P(["Satellite details and re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0 · Constellation "
-                "groups: CelesTrak (Dr T.S. Kelso) · Free and open source (AGPL-3.0) · ",
-                dcc.Link("Sources", href="/sources", className="st-home-link")]),
+        html.P(["Public element sets must not be used for conjunction (collision) assessment. ",
+                html.Button("\u24d8", type="button", className="st-info", id="home-src-info",
+                            **{"aria-label": "Sources and credits", "aria-expanded": "false",
+                               "aria-controls": "home-src-pop"}),
+                html.Span([CREDITS, dcc.Link("Sources", href="/sources", className="st-home-link", id="home-src-all")],
+                          className="st-info-pop", id="home-src-pop", hidden=True)], id="home-caution"),
     ], className="st-fp-credits", id="home-sources")
 
 
 def create_dash_layout(app):
     """The home page (front-page refresh D-103; the story in numbers, owner's pick W1, 20 Dec 2026)."""
     from app.core.explore_forecasts import now
-    from app.core.home_now import figures_row
+    from app.core.home_now import home_story
     data = get_app_data()["data"]
     return html.Div([
         hero(data),
-        figures_strip(figures_row(data, now())),
+        story_section(home_story(data, now())),
         credits(),
     ], className="st-home st-fp")

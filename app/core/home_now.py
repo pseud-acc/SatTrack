@@ -300,52 +300,37 @@ def story(data, at):
 HOME_ORBITS = ["LEO", "GSO", "GEO"]
 
 
-# ---- home pick B (minimalist mocks, round 1, 23 Dec 2026; D-121): one row of four linked figures ---------------------
-def figures_row(data, at):
-    """The home page's row of four figures, each a link to its page, in the order Now, Next (coming down), Next (close
-    passes), History; each only while the data gives it and its page is drawn: [{"key", "tense", "figure", "label",
-    "line", "href", "sources"}]. Counted as the old story cards counted them (now_card, next_card, history_card)."""
-    out = []
-    f = data.get("home_figures") or {}
-    if f.get("tracked"):
-        out.append({"key": "now", "tense": "Now", "figure": _n(f["tracked"]), "label": "objects in orbit now",
-                    "line": f"{_n(f['debris'])} of them debris" if f.get("debris") else None,
-                    "href": "/sat_visualisation", "sources": ["Space-Track"]})
-    drawn = data.get("explore_html", {})
-    forecasts = data.get("forecasts")
-    if forecasts is not None and "reentries" in drawn:
-        soon = forecasts.soon(at)
-        nxt = next((o for o in soon if o["last"]["due"] >= at), None)
-        out.append({"key": "down", "tense": "Next", "figure": _n(len(soon)), "label": "coming down soon",
-                    "line": f"Next: {nxt['name']}, about {_when(nxt['last']['due'], at)}" if nxt else None,
-                    "name": nxt["name"] if nxt else None,
-                    "href": "/events/reentries/soon", "sources": ["Space-Track"]})
+# ---- the home page's three story cards (owner's pick home1 A, 24 Dec 2026): History, Now, Next, each a picture, its
+# figure, one line and one link, counted as the cards above count them ------------------------------------------------
+def pairs_next_day(data, at):
+    """The close passes due in the next 24 hours, or None when the Close passes page or its data is not there."""
     cp = data.get("close_pass_summary")
-    if cp and "close-passes" in drawn:
-        km, end = cp.get("threshold_km"), cp.get("window_end")
-        left = ceil((end - at).total_seconds() / 3600) if end is not None and end > at else None
-        within = f"close passes within {_km(km)}" if km else "close passes"
-        # owner, 24 Dec 2026: "maybe it can just say '.. in the next 24 hours'"; no "screen" wording (it "adds bloat").
-        # A short form for narrow cells.
-        if left:   # the window still running: the pairs still to come in it
-            ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
-            misses = [m for m in ahead if m is not None]
-            # owner's pick, 24 Dec 2026: a fixed "next 24 hours" (every pass counted is due within it)
-            label, short = f"{within} in the next 24 hours", f"{within}, next 24 h"
-            line = f"closest {_dist(min(misses))}" if misses else None
-        else:      # the window is over (stale data): its pairs and when it ended, never a bare 0
-            ahead = cp.get("passes", [])
-            hours = cp.get("window_hours")
-            to = f"{end.day}\u00a0{end:%b}" if end is not None else None   # the date never splits across lines
-            label = f"{within}, {hours:g}\u00a0h to\u00a0{to}" if hours and to else within
-            short, line = None, None
-        out.append({"key": "close", "tense": "Next", "figure": _n(len(ahead)), "label": label,
-                    "short": short, "line": line, "href": "/events/close-passes", "sources": ["Space-Track"]})
-    h = data.get("lifecycle_figures")
-    if h and h.get("catalogued"):
-        words = one_in(h["came_down"] / h["catalogued"]) if h.get("came_down") else None
-        out.append({"key": "history", "tense": "History", "figure": _n(h["catalogued"]),
-                    "label": f"objects catalogued since {h['first_year']}" if h.get("first_year") else "objects catalogued",
-                    "line": f"{words[0].upper()}{words[1:]} have come back down" if words else None,
-                    "href": "/explore", "sources": ["GCAT"]})
+    if not cp or "close-passes" not in data.get("explore_html", {}):
+        return None
+    return sum(1 for t, _ in cp.get("passes", []) if at <= t < at + timedelta(hours=24))
+
+
+def home_story(data, at):
+    """The home page's cards in time order: [{"key", "tense", "when", "art", "figure", "label", "href", "say", "go",
+    "go_href"}], each only when the data can fill it (history_card, now_card, next_card). One line and one link each:
+    History's line says how many have come back down; Now's says Starlink's share and its link opens Fleets (owner's
+    pick home1-nowlink: fleets); Next counts the forecasts and its line the close passes of the next 24 hours (owner's
+    pick home1-next: one figure)."""
+    out = []
+    h = history_card(data)
+    if h:
+        out.append({**h, "go": "Explore the history", "go_href": "/explore"})
+    n_ = now_card(data)
+    if n_:
+        out.append({**n_, "go": "See who owns them", "go_href": "/fleets"})
+    x = next_card(data, at)
+    if x:
+        pairs = pairs_next_day(data, at)
+        km = (data.get("close_pass_summary") or {}).get("threshold_km")
+        within = f"within {_km(km)}" if km else "close"
+        say = x["say"]
+        if x["href"] != "/events/close-passes" and pairs is not None:   # the figure is the forecasts: the line, the passes
+            say = [(_n(pairs), True), f" pair{' will' if pairs == 1 else 's will'} pass {within} of each other in the "
+                   "next 24 hours."]
+        out.append({**x, "say": say, "go": "See all events", "go_href": "/events"})
     return out

@@ -82,6 +82,14 @@
     var input = document.createElement("input");
     input.type = "search"; input.id = pre + "-input"; input.className = "st-topsearch-input";
     input.placeholder = el.getAttribute("data-placeholder") || "Search satellites"; input.autocomplete = "off"; input.setAttribute("aria-label", "Search");
+    // a shorter placeholder on the narrowest screens, where the long one is cut (owner's pick, 24 Dec 2026)
+    var shortPh = el.getAttribute("data-placeholder-short");
+    if (shortPh && window.matchMedia) {
+      var narrow = window.matchMedia("(max-width: 360px)");
+      var setPh = function () { input.placeholder = narrow.matches ? shortPh : (el.getAttribute("data-placeholder") || "Search satellites"); };
+      setPh();
+      if (narrow.addEventListener) narrow.addEventListener("change", setPh);
+    }
     input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", pre + "-list");
     input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-autocomplete", "list");
     var list = document.createElement("div");
