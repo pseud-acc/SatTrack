@@ -430,9 +430,23 @@ def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url
 ONE_MEASURE: set = set()
 
 
+# Each Explore page's "Get this data" button: the Data section page it opens from Now (and from Over time). Constellations
+# and Satellite systems link to the groupings dataset, which the sample data lacks: no button there (no dead link).
+DATA_BUTTONS = {
+    "countries": ("/data/objects", "/data/history_yearly?breakdown=owner_state"),
+    "launches": ("/data/objects", "/data/history_yearly?measure=orbital_launches"),
+    "orbits": ("/data/objects", None),
+    "missions": ("/data/objects?object_type=PAYLOAD&operational_status=Active", "/data/history_yearly?breakdown=purpose_group"),
+    "junk": ("/data/objects?operational_status=Inactive", None),
+    "reentries": ("/data/history_yearly?measure=came_down", None),
+}
+
+
 def test_explore_tab_rows_hold_no_dead_control(page, base_url):
     """D-109: on every Explore view page the tab row draws no control while it has nothing to switch to: Now is a label
-    until a page has Over time, and the Data button stays hidden until the data workbench ships (owner, 22 Dec 2026).
+    until a page has Over time. Its one link, "Get this data" (shown since the Data section shipped), is the shared
+    button with its label on one line, and opens the Data section page of the view shown, which loads (status 200) with
+    the page's filter chosen and its rows counted; with Over time it follows the tab.
     Each page has one finding sentence, with words in it. A page with Over time has exactly the two tabs, and each
     shows its own pane; every measure chip on its Over time tab redraws the chart with its own figures (its strip label
     and a chart unlike the other chip's), and a page with one measure shows no chip at all.
@@ -445,8 +459,22 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
         assert page.locator(".x-finding").inner_text().strip(), path
         controls = page.evaluate("""() => [...document.querySelectorAll('.x-tabrow a, .x-tabrow button, .x-tabrow [role=tab], .x-tabrow input')]
             .filter(e => e.getBoundingClientRect().width > 0).map(e => e.id)""")
+        view = path.rsplit("/", 1)[1]
+        want = DATA_BUTTONS.get(view)
+        if want:
+            assert controls[-1:] == [f"data-{view}"], (path, controls)
+            controls = controls[:-1]
+            btn = page.locator(f"#data-{view}")
+            assert btn.inner_text().strip() == "Get this data", path
+            box = btn.bounding_box()
+            assert box["height"] < 48, (path, box)   # one line: the 40 px button, label unwrapped
+            assert btn.get_attribute("href") == want[0], path
+        else:
+            assert page.locator(".x-databtn").count() == 0, path
         if path not in OVER_TIME_PAGES:
             assert controls == [], (path, controls)
+            if want:
+                _opens_its_data_page(page, base_url, view, want[0])
             continue
         view = path.rsplit("/", 1)[1]
         assert controls == [f"tab-{view}-now", f"tab-{view}-over"], (path, controls)
@@ -455,6 +483,11 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
             expect(page.locator(f"#pane-{view}-{key}")).to_be_visible()
             expect(page.locator(f"#pane-{view}-{other}")).to_be_hidden()
         page.locator(f"#tab-{view}-over").click()
+        if want:   # the button follows the tab, then back
+            assert page.locator(f"#data-{view}").get_attribute("href") == want[1], path
+            page.locator(f"#tab-{view}-now").click()
+            assert page.locator(f"#data-{view}").get_attribute("href") == want[0], path
+            page.locator(f"#tab-{view}-over").click()
         expect(page.locator(f"#pane-{view}-over svg.x-ot-svg path").first).to_be_attached(timeout=CHANGE_TIMEOUT)
         chips = page.locator(f"#pane-{view}-over button.x-ot-chip")
         if path in ONE_MEASURE:
@@ -479,7 +512,19 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
             label = {"up": "Total in orbit, each year", "launched": "Total launched, each year",
                      "country": "Total launches, each year"}[key]
             expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text(label)
+        if want:   # from Over time, the yearly history
+            _opens_its_data_page(page, base_url, view, want[1])
     assert page.errors == []
+
+
+def _opens_its_data_page(page, base_url, view, href):
+    """Click "Get this data": the Data section page opens with the filter chosen and its rows counted."""
+    with page.expect_navigation():
+        page.locator(f"#data-{view}").click()
+    assert page.url == base_url + href, (view, page.url)
+    expect(page.locator(".dt-count.dt-on")).to_have_count(href.count("="))
+    if "?" in href:
+        expect(page.get_by_text(re.compile(r"[0-9,]+ rows match your filter")).first).to_be_visible()
 
 
 def test_every_fleets_page_control_has_an_effect_check(page, base_url):

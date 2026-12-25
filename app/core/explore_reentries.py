@@ -166,10 +166,10 @@ EVENTS_SLOT = "<!--rx-events-->"   # where the numbers page's links to the two E
 LIST_SLOT = "<!--rx-list-head-->"  # the list page's head (the Events pages' links), put in by explore_forecasts
 
 
-def render(R, topo, part="all"):
+def render(R, topo, part="all", data_href=""):
     """part (look refresh, owner, 12 Dec 2026: Explore is aggregations, Events is dated records): "all" is the D-075
     view, as shown when no forecasts are published; "numbers" is its counts and charts only (Explore: Re-entries in
-    numbers); "list" is its list of the last 12 months' re-entries only (Events: Re-entered objects)."""
+    numbers), whose "Get this data" button opens data_href (explore_ui.data_link; none if ""); "list" is its list of the last 12 months' re-entries only (Events: Re-entered objects)."""
     src = ('<p class="srcline">Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0. Counts are objects in '
            "GCAT's standard catalogue (the Space-Track catalogue) that came down on their own; objects that came down "
            "attached to or inside another are left out. GCAT's parts (fairings, adapters) are counted as debris, as on "
@@ -218,7 +218,7 @@ def render(R, topo, part="all"):
     sub = (f"{n(R['total'])} have come down since {R['first_year']}. " if "recent_count" in R else "") + lede
     return ('<div class="frame"><div class="page">'
             + explore_ui.page("reentries", R, "Re-entries in numbers", "Re-entries in numbers", finding,
-                              "/events/reentries/history", now, sub=sub,
+                              data_href, now, sub=sub,
                               section=("Explore", "/explore"))   # an aggregate: under History at /explore/reentries (D-123),
                               # its crumbs as the other History views'
             + "</div></div>")

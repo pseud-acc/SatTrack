@@ -184,8 +184,8 @@ def test_no_bar_chart_and_no_dead_buttons_on_the_forecast_pages(client, soon):
                 # opened in a new tab
                 assert 'target="_blank"' in tag and "noopener" in tag, tag
                 continue
-            # /events: the crumbs' Events link (D-115)
-            assert re.fullmatch(r"/explore|/events|/events/reentries(/soon(/\d+)?|/history)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
+            # /events: the crumbs' Events link (D-115); /data/...: the page's "Get this data" button
+            assert re.fullmatch(r"/data/[a-z_]+(\?[\w=&;%.,+-]+)?|/explore|/events|/events/reentries(/soon(/\d+)?|/history)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
 
 
 def test_an_objects_page_gives_its_latest_forecast_and_every_message(client, latest):

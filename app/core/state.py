@@ -292,7 +292,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The Explore landing and Over time tabs (D-109) read the two history datasets, each optional (#208, #209): counted
     # once, here
     history = {name: _dataset_doc(datasets.get(name), name) for name in ("history_yearly", "history_summary")}
-    explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history)
+    explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history, datasets=set(datasets))
     # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
     # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
     from app.core.fleet_pages import build_store as build_fleet_pages
@@ -436,16 +436,18 @@ def initialise_app_data(raw=None, source=None, origin=None):
 
     return app_data
 
-def draw_explore(objects, details, reentry=None, history=None):
+def draw_explore(objects, details, reentry=None, history=None, datasets=None):
     """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn.
     reentry: {dataset name: records or None} for the Re-entries view (D-075); without reentry_summary there is no
     such view, and a fault in it leaves the other views drawn. history: {dataset name: document or None} for the
     landing page's lifecycle (D-109; app/core/explore_landing.py); without them, or if they cannot be counted, the
     landing keeps what the tracked catalogue gives. The Over time tabs (app/core/explore_over_time.py) read
-    history_yearly; without it a page has no such tab."""
+    history_yearly; without it a page has no such tab. datasets: the names of the datasets the app holds, so a page's
+    "Get this data" button links only to a Data section page that exists (None: not checked)."""
     agg = build_explore(objects, details)
     if not agg:
         return {}
+    agg["datasets"] = None if datasets is None else frozenset(datasets)
     from app.core import explore_reentries
     try:
         r = reentry or {}
