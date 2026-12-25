@@ -1,7 +1,6 @@
 /* The panels charts of the Over time tabs of Orbits, Space junk, Re-entries in numbers, Constellations and Satellite
    systems (app/core/explore_panels.py, assets/09_explore_panels.js; the owner's final picks of 25 Dec 2026). Every
-   colour from the tokens; the extra colours of the other systems are set here once. */
-.x-frame .x-pn { --pn-x1: #7fd6cf; --pn-x2: #b9a3ff; --pn-x3: #e6e6e6; }
+   colour from the tokens (the other systems' extra colours are --st-cat-9 to -11). */
 
 /* chips above views stacked in one grid cell: a switch moves nothing below */
 .x-frame .x-pn-chips { margin: 0 0 12px; }

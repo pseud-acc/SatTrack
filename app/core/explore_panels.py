@@ -436,7 +436,7 @@ def draw_constellations(A: dict) -> str:
 
 PURPOSE_WORD = {"Imaging (optical)": "imaging", "Imaging (radar)": "radar imaging", "Meteorology (imaging)": "weather",
                 "Communications": "communications"}   # one plain word each in the panel title
-SYS_OTHER_COLOURS = (CAT[6], CAT[7], "var(--pn-x1)", "var(--pn-x2)", "var(--pn-x3)")   # none shared with the navigation lines
+SYS_OTHER_COLOURS = (CAT[6], CAT[7], "var(--st-cat-9)", "var(--st-cat-10)", "var(--st-cat-11)")   # none shared with the navigation lines
 
 
 def system_purpose(A: dict, name: str) -> str:
