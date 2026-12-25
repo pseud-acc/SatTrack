@@ -52,6 +52,22 @@ def events(days):
     return out
 
 
+def split(evs):
+    """The summary's split: by each row's status tag, so the two parts add up to the count."""
+    rs = sum(1 for _, k in evs if tag(k) == "Re-screened")
+    return f"{rs} re-screened, {len(evs) - rs} predicted"
+
+
+def globe_ready(page):
+    page.wait_for_function("() => window.sattrackClosePasses.globeReady || window.sattrackClosePasses.globeError", timeout=60_000)
+    assert page.evaluate("window.sattrackClosePasses.globeError") is None
+
+
+def dots_drawn(page):
+    """How many dots the globe has drawn (the Cesium collection's own length)."""
+    return page.evaluate("window.sattrackClosePasses.dotsLayer ? window.sattrackClosePasses.dotsLayer.length : 0")
+
+
 DAYS = [r["day"] for r in index()]
 LAST = DAYS[-1]
 
@@ -130,6 +146,11 @@ def test_last_day_lists_every_pass_with_its_tag_and_amber_when_farther(page, bas
     assert "days=" + LAST + ".." + LAST in page.url
     lab = page.locator(".x-cp-rlab").inner_text()
     assert f"{len(evs)} close passes" in lab and "still being re-screened" in lab   # 23 Dec is open
+    assert f"{len(evs)} close passes: {split(evs)}." in lab
+    # up to 3 days every pass is a crossing: the band's count covers the globe, with the usual hint and no second count
+    expect(page.locator(".x-cp-bglobe")).to_have_count(0)
+    expect(page.locator(".x-cp-bhint")).to_have_text("Tap a crossing on the globe, or a row below.")
+    assert page.evaluate("window.sattrackClosePasses.history().onGlobe") == len(evs)
     assert page.errors == []
 
 
@@ -140,10 +161,15 @@ def _filter_check(page, days, total):
     want = [(ev, k) for ev, k in events(days) if ev["group"] == "deb_deb"]
     page.evaluate("for (const g of ['sat-sat', 'sat-deb']) window.sattrackClosePasses.setFilter('grp', g, false)")
     settled(page)
-    pred = sum(1 for ev, _ in want if ev["predicted"])
-    rsc = sum(1 for ev, k in want if ev["rescreened"] and ev["rescreen_state"] == "rescreened" and ev["rescreened"]["outcome"] != "not_rescreened")
-    expect(lab).to_contain_text(f"{len(want)} of {total} close passes match your filter ({pred} predicted, {rsc} re-screened).")
+    expect(lab).to_contain_text(f"{len(want)} of {total} close passes match your filter ({split(want)}).")
     expect(page.locator(".x-cp-total")).to_have_text(str(len(want)))
+    # the globe follows the filter with the summary: a dot for every matching pass, and its line says how many
+    page.wait_for_function(f"() => window.sattrackClosePasses.dotsLayer && window.sattrackClosePasses.dotsLayer.length === {len(want)}", timeout=TIMEOUT)
+    listed = len(page.evaluate("window.sattrackClosePasses.history()")["listed"])
+    if listed < len(want):
+        expect(page.locator(".x-cp-bglobe")).to_have_text(f"On the globe: all {len(want)}, the {listed} listed below as crossings (tap one) and the rest as dots.")
+    else:
+        expect(page.locator(".x-cp-bglobe")).to_have_text("The globe shows the passes listed below. Tap one, or a row.")
     page.locator(".x-cp-railbtn").click()
     expect(page.locator(".x-cp-dcount")).to_have_text(f"{len(want)} of {total}")
     expect(page.locator('fieldset[data-g="grp"] input[data-k="deb-deb"] ~ .x-cp-fct')).to_have_text(str(len(want)))
@@ -153,8 +179,9 @@ def _filter_check(page, days, total):
     assert h["onGlobe"] == len(h["listed"]) == len(want)            # the globe shows the rows listed, no more
     lab.locator(".x-cp-rclear").click()
     settled(page)
-    expect(lab).to_contain_text(f"{total} close passes: ")
+    expect(lab).to_contain_text(f"{total} close passes: {split(events(days))}.")
     expect(page.locator(".x-cp-total")).to_have_text(str(total))
+    page.wait_for_function(f"() => window.sattrackClosePasses.dotsLayer.length === {total}", timeout=TIMEOUT)
 
 
 def test_a_week_loads_every_pass_and_every_count_agrees_with_the_filter(page, base_url):
@@ -164,9 +191,10 @@ def test_a_week_loads_every_pass_and_every_count_agrees_with_the_filter(page, ba
     h = settled(page)
     days = [d for d in DAYS if d >= "2026-12-17"]
     assert h["server"] is False and sorted(h["loaded"]) == days
-    rs = [r for r in index() if r["day"] in days]
-    total = sum(r["events"] for r in rs)
-    expect(page.locator(".x-cp-rlab")).to_contain_text(f"{total} close passes: {sum(r['predicted'] for r in rs)} predicted, {sum(r['rescreened'] for r in rs)} re-screened.")
+    total = len(events(days))
+    expect(page.locator(".x-cp-rlab")).to_contain_text(f"{total} close passes: {split(events(days))}.")
+    globe_ready(page)
+    assert h["pageGlobe"] is True and dots_drawn(page) == total     # four days: every pass a dot, the listed ones crossings
     _filter_check(page, days, total)
     assert page.errors == []
 
@@ -179,11 +207,16 @@ def test_a_month_is_counted_by_the_app_and_every_count_agrees_with_the_filter(pa
         page.click('[data-preset="30"]')
     assert q.value.ok
     h = settled(page)
-    rs = index()
-    total = sum(r["events"] for r in rs)
+    total = sum(r["events"] for r in index())
+    assert total == len(events(DAYS))
     assert h["server"] is True and h["loaded"] == [] and h["pageGlobe"] is True
     lab = page.locator(".x-cp-rlab")
-    expect(lab).to_contain_text(f"{total} close passes: {sum(r['predicted'] for r in rs)} predicted, {sum(r['rescreened'] for r in rs)} re-screened.")
+    expect(lab).to_contain_text(f"{total} close passes: {split(events(DAYS))}.")
+    # the globe draws every pass of the range, not only the rows listed: one dot each, and says so with the same count
+    globe_ready(page)
+    page.wait_for_function(f"() => window.sattrackClosePasses.dotsLayer && window.sattrackClosePasses.dotsLayer.length === {total}", timeout=TIMEOUT)
+    listed = len(page.evaluate("window.sattrackClosePasses.history()")["listed"])
+    expect(page.locator(".x-cp-bglobe")).to_have_text(f"On the globe: all {total}, the {listed} listed below as crossings (tap one) and the rest as dots.")
     expect(lab).to_contain_text("No predictions were kept before 18 Dec")
     expect(lab.locator(".x-cp-rclear")).to_have_count(0)
     assert len(h["listed"]) <= 3 * 8 < total                       # only the first rows of each section are in hand
@@ -280,7 +313,7 @@ def test_the_calendar_on_a_phone_chooses_a_range_in_two_taps(browser, base_url):
 CHECK = """(w) => {
           const out = [];
           if (document.documentElement.scrollWidth > w + 1) out.push('page ' + document.documentElement.scrollWidth);
-          for (const e of document.querySelectorAll('.x-cp-range *, .x-cp-tools *, .x-cp-more2 *, .x-cp-row *, .x-cp-hist *, .x-cp-ctop *')) {
+          for (const e of document.querySelectorAll('.x-cp-range *, .x-cp-tools *, .x-cp-more2 *, .x-cp-row *, .x-cp-hist *, .x-cp-ctop *, .x-cp-band *')) {
             if (!e.offsetParent || e.closest('svg')) continue;
             const s = getComputedStyle(e);
             if (s.overflowX === 'auto' || s.overflowX === 'scroll') continue;
@@ -299,6 +332,7 @@ def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
         settled(pg)
         check = lambda: pg.evaluate(CHECK, width)
         expect(pg.locator(".x-cp-row td.x-cp-c-st").first).to_be_visible()   # the Status column is in the check
+        expect(pg.locator(".x-cp-bglobe")).to_be_visible()                  # the globe's line is in the check
         assert check() == []
         pg.fill(".x-cp-q", "MANGOSHRIKHAND")
         pg.wait_for_function("() => document.querySelectorAll('.x-cp-row').length > 0", timeout=TIMEOUT)

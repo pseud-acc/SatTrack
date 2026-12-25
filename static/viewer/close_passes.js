@@ -35,7 +35,10 @@
 //   day with re-screens. Each pass shows its
 //   best figure (the re-screen when there is one; amber when it is now farther than 1 km) and its status, Predicted or
 //   Re-screened, for the whole row, in a Status column (on every list, Next 24 hours included); the predicted figure and why a pass was not re-screened are in its card. For
-//   ranges longer than 3 days the globe shows only the passes listed in the table, never the whole range.
+//   ranges longer than 3 days the globe draws the passes listed in the table as crossings and every other matching pass
+//   as a small dot coloured by object type (the app sends a month's dots packed, about 160 KB), so the globe always
+//   shows as many passes as the summary counts, and the band under it says so. The summary's split by status (Re-screened,
+//   Predicted) follows each row's tag, so its parts add up to the count.
 // Every data string is written with textContent.
 
 // The Earth's look (imagery dimming, day and night, sky, Sun, city lights, software drawing) is the tracker's, shared
@@ -384,7 +387,7 @@ export async function mount(root) {
   const paintKey = () => key.replaceChildren(
     h("span", {}, h("i", { style: `background:${COL.pay}` }), "Satellite"), h("span", {}, h("i", { style: `background:${COL.rck}` }), "Rocket body"),
     h("span", {}, h("i", { style: `background:${COL.deb}` }), "Debris"),
-    ...(PASSES.some((p) => p.ca === "unk" || p.cb === "unk") ? [h("span", {}, h("i", { style: `background:${COL.unk}` }), "Type not known")] : []));
+    ...(PASSES.some((p) => p.ca === "unk" || p.cb === "unk") || (MODE.dots && MODE.dots.unk) ? [h("span", {}, h("i", { style: `background:${COL.unk}` }), "Type not known")] : []));
   paintKey();
 
   const card = h("aside", { class: "x-cp-card", hidden: true, "aria-label": "The chosen close pass", tabindex: "-1" });
@@ -457,12 +460,20 @@ export async function mount(root) {
       chips.push(h("span", { class: "x-cp-chip", "data-g": k }, label, h("button", { type: "button", class: "x-cp-chipx", "aria-label": `Remove filter: ${label}`, onclick: () => { st.f[k] = off; update(); } }, ICON.close())));
     }
     const n = matchN();
-    band.replaceChildren(
+    // the globe's own line (a range longer than 3 days): every matching pass is on it, the listed ones as crossings
+    const d = MODE.pageGlobe ? MODE.dots : null, listed = st.onPage ? st.onPage.size : 0;
+    // (up to 3 days every pass is a crossing, so the count beside it says it all: the usual hint instead)
+    const gline = st.sel || !MODE.pageGlobe ? null : !d ? "Counting the passes for the globe…"
+      : d.n > listed ? `On the globe: all ${n0(d.n)}, the ${n0(listed)} listed below as crossings (tap one) and the rest as dots.`
+      : d.n ? "The globe shows the passes listed below. Tap one, or a row." : null;
+    S0.globeLine = gline;
+    band.replaceChildren(...[
       h("span", { class: "x-cp-bn" }, h("b", { class: "x-cp-total", text: n0(n) }), ` of ${n0(totalN())} close passes`,
         MODE.past && !MODE.server && MODE.loaded.size < MODE.days.length ? ` (${MODE.loaded.size} of ${MODE.days.length} days loaded)` : ""),
       chips.length ? h("span", { class: "x-cp-bchips" }, h("span", { class: "x-cp-blab", text: "Filtered by" }), ...chips,
-        h("button", { type: "button", class: "x-cp-clear", onclick: () => { for (const k of Object.keys(FG)) st.f[k] = new Set(DEF[k]); update(); } }, "Clear all"))
-        : h("span", { class: "x-cp-bhint", text: st.sel ? "Close the card to see every pass again." : MODE.pageGlobe ? "The globe shows the passes listed below. Tap one, or a row." : "Tap a crossing on the globe, or a row below." }));
+        h("button", { type: "button", class: "x-cp-clear", onclick: () => { for (const k of Object.keys(FG)) st.f[k] = new Set(DEF[k]); update(); } }, "Clear all")) : null,
+      gline ? h("span", { class: "x-cp-bhint x-cp-bglobe", text: gline })
+        : chips.length ? null : h("span", { class: "x-cp-bhint", text: st.sel ? "Close the card to see every pass again." : "Tap a crossing on the globe, or a row below." })].filter(Boolean));
     const nOn = Object.keys(FG).filter((k) => changed(k)).length;   // the badge counts filters changed from the defaults
     badge.hidden = !nOn; badge.textContent = String(nOn);
   }
@@ -525,7 +536,7 @@ export async function mount(root) {
     table.replaceChildren(...out);
     if (MODE.past) paintMore();
     else more2.replaceChildren();
-    if (MODE.pageGlobe) G.setShown(st.onPage);
+    if (MODE.pageGlobe) { G.setShown(st.onPage); G.setDots(MODE.dots); }
     if (fs >= 0) { const n = table.querySelectorAll(".x-cp-sort")[fs]; if (n) n.focus(); }   // keep focus on the header pressed
   }
 
@@ -545,10 +556,11 @@ export async function mount(root) {
   function render() {
     const R = rows();
     if (!MODE.pageGlobe) G.setShown(new Set(R.map((p) => p.i)));
+    else if (!MODE.server) MODE.dots = dotsOf(R);   // a week or less: the dots from the passes in hand
     if (st.sel && !R.includes(st.sel)) select(null);
     if (!drawer.hidden) { const ins = [...drawer.querySelectorAll("input")], fi = ins.indexOf(document.activeElement); paintDrawer(); if (fi >= 0) { const n = drawer.querySelectorAll("input")[fi]; if (n) n.focus(); } }   // keep focus on the same row
     S0.shown = R.length;
-    paintBand(); paintTable(); paintLabel();
+    paintTable(); paintBand(); paintLabel();   // the table first: the band counts the rows it lists
   }
 
   /* ---------------------------------------------------------------- past passes: the range row and calendar */
@@ -619,7 +631,7 @@ export async function mount(root) {
     // over a week (by the calendar): counted and paged by the app, so a phone never holds a month of passes
     const server = (Date.parse(to) - Date.parse(from)) / 864e5 + 1 > LOCAL_DAYS;
     MODE = { past: true, server, token: tok, days, rows: days.map((d) => IDXD[d]), loaded: new Set(), dayInfo: {}, cases: {}, busy: false, error: null,
-      pageGlobe: days.length > 3 || server, res: null, grp: {}, cache: new Map() };
+      pageGlobe: days.length > 3 || server, res: null, grp: {}, cache: new Map(), dots: null, ptsKey: null };
     PASSES = []; st.sort = { k: "t", dir: -1 }; defaults(); qIn.value = ""; st.qRaw = "";
     if (st.sel) select(null);
     G.reset(); paintKey(); paintPresets(); paintSort(); setUrl();
@@ -633,8 +645,10 @@ export async function mount(root) {
   }
   // The range's summary. Every count on the page covers the same passes: the whole range once its days are in (while
   // they load, the line says how many days are in so far), narrowed by the filter and the search when either is on.
-  const isPred = (p) => !!p.ev.predicted;
-  const isRs = (p) => !!p.ev.rescreened && p.ev.rescreen_state === "rescreened" && p.ev.rescreened.outcome !== "not_rescreened";
+  // the split follows each row's status tag, so the two parts add up to the count (a pass with both a kept prediction
+  // and a re-screen is one Re-screened row)
+  const isRsTag = (p) => p.tag === "Re-screened";
+  const split = (rs, pred) => `${n0(rs)} re-screened, ${n0(pred)} predicted`;
   function clearFilter() { for (const k of Object.keys(FG)) st.f[k] = new Set(DEF[k]); st.q = st.qRaw = ""; qIn.value = ""; st.n = {}; update(); }
   function paintLabel() {
     if (!MODE.past) return;
@@ -644,11 +658,11 @@ export async function mount(root) {
     if (nopred) notes.push("No predictions were kept before 18 Dec, so earlier days show re-screened passes only.");
     const filtered = !!st.q || Object.keys(FG).some(changed), r = MODE.res;
     const all = MODE.server ? !!r : MODE.loaded.size === MODE.days.length, R = MODE.server ? [] : rows();
-    const cnt = (list) => `${n0(list.filter(isPred).length)} predicted, ${n0(list.filter(isRs).length)} re-screened`;
+    const cnt = (list) => { const k = list.filter(isRsTag).length; return split(k, list.length - k); };
     let line;
     if (MODE.server) line = !r ? (MODE.error ? " · The passes could not be counted just now." : " · Counting the passes…")
-      : filtered ? ` · ${n0(r.matched)} of ${n0(r.total)} close passes match your filter (${n0(r.matched_predicted)} predicted, ${n0(r.matched_rescreened)} re-screened).`
-      : ` · ${n0(r.total)} close passes: ${n0(r.total_predicted)} predicted, ${n0(r.total_rescreened)} re-screened.`;
+      : filtered ? ` · ${n0(r.matched)} of ${n0(r.total)} close passes match your filter (${split(r.matched_rescreened, r.matched_predicted)}).`
+      : ` · ${n0(r.total)} close passes: ${split(r.total_rescreened, r.total_predicted)}.`;
     else if (!all) line = ` · Loading the passes: ${MODE.loaded.size} of ${MODE.days.length} days in, ${n0(sum(rs, "events"))} close passes in all…`;
     else if (filtered) line = ` · ${n0(R.length)} of ${n0(PASSES.length)} close passes match your filter (${cnt(R)}).`;
     else line = ` · ${n0(PASSES.length)} close passes: ${cnt(PASSES)}.`;
@@ -656,6 +670,26 @@ export async function mount(root) {
     rlab.replaceChildren(...[
       h("p", {}, h("b", { text: MODE.lab }), line, all && filtered ? h("button", { type: "button", class: "x-cp-clear x-cp-rclear", onclick: clearFilter }, "Clear filter") : null),
       notes.length ? h("p", { class: "x-cp-rnote", text: notes.join(" ") }) : null].filter(Boolean));
+  }
+  // The globe's dots: every matching pass as { n, lat, lon (degrees), ck (first object's colour x 4 + the second's:
+  // 0 satellite, 1 rocket body, 2 debris, 3 not known) }. From the passes in hand, or unpacked from the app's answer
+  // (close_pass_query.points: all latitudes, all longitudes, in hundredths of a degree as int16 little-endian, then the
+  // colour bytes, base64)
+  const CK = { pay: 0, rck: 1, deb: 2, unk: 3 };
+  function dotsOf(list) {
+    const n = list.length, d = { n, lat: new Float32Array(n), lon: new Float32Array(n), ck: new Uint8Array(n), unk: false };
+    list.forEach((p, j) => { d.lat[j] = p.lat; d.lon[j] = p.lon; d.ck[j] = CK[p.ca] * 4 + CK[p.cb]; });
+    d.unk = list.some((p) => p.cb === "unk");   // a dot takes the second object's colour
+    return d;
+  }
+  function unpackDots(b64, n) {
+    const bin = atob(b64), raw = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) raw[j] = bin.charCodeAt(j);
+    if (raw.length !== n * 5) throw new Error("the globe's dots did not match the count");
+    const v = new DataView(raw.buffer), d = { n, lat: new Float32Array(n), lon: new Float32Array(n), ck: raw.slice(4 * n), unk: false };
+    for (let j = 0; j < n; j++) { d.lat[j] = v.getInt16(2 * j, true) / 100; d.lon[j] = v.getInt16(2 * (n + j), true) / 100; }
+    d.unk = d.ck.some((k) => (k & 3) === 3);
+    return d;
   }
   let loadToken = 0;
   async function loadDay(day, tok) {
@@ -699,6 +733,9 @@ export async function mount(root) {
     const tok = ++qTok, mt = MODE.token;
     const u = new URLSearchParams({ from: rng.from, to: rng.to, grp: [...st.f.grp].join(","), dist: [...st.f.dist].join(","), unc: [...st.f.unc][0] || "uany",
       q: st.q || "", sort: st.sort.k, dir: String(st.sort.dir < 0 ? -1 : 1), n: GROUPS.map(([g]) => st.n[g] || ROWS0).join(","), thr: String(THR) });
+    // the globe's dots change only with the range, the filter or the search: asked for again only then
+    const pkey = ["from", "to", "grp", "dist", "unc", "q"].map((k) => u.get(k)).join("|");
+    if (MODE.ptsKey !== pkey) u.set("pts", "1");
     MODE.busy = true; S0.loading = true;
     try {
       const res = await fetch(`/data/close_passes/history/query.json?${u}`, { credentials: "same-origin" });
@@ -713,6 +750,7 @@ export async function mount(root) {
         if (!p) { p = fromHistory(event, info[day]); MODE.cache.set(key, p); }
         list.push(p); return p;
       });
+      if (typeof r.points === "string") { MODE.dots = unpackDots(r.points, r.matched); MODE.ptsKey = pkey; }
       MODE.res = r; MODE.error = null; PASSES = list; S0.passes = r.total;
       paintKey();
     } catch (e) {
@@ -778,16 +816,17 @@ export async function mount(root) {
   S0.ready = true;
   const byI = (i) => PASSES.find((p) => p.i === i) || null;
   Object.assign(S0, { selectIndex: (i) => select(byI(i)), passInfo: (i) => { const p = byI(i); return p ? { tca: p.tca, vrel: p.vrel } : null; }, rows: () => S0.shown, replay: RP,
-    history: () => ({ past: !!MODE.past, server: !!MODE.server, days: MODE.past ? MODE.days.slice() : [], loaded: MODE.past ? [...MODE.loaded] : [], pageGlobe: !!MODE.pageGlobe, onGlobe: G.shown.size,
+    history: () => ({ past: !!MODE.past, server: !!MODE.server, days: MODE.past ? MODE.days.slice() : [], loaded: MODE.past ? [...MODE.loaded] : [], pageGlobe: !!MODE.pageGlobe, onGlobe: G.shown.size, dots: G.dotsShown || 0, globeLine: S0.globeLine || null,
       listed: PASSES.filter((p) => st.onPage && st.onPage.has(p.i)).map((p) => ({ i: p.i, k: p.k, tag: p.tag, dm: p.dm, day: p.day })) }),
     setFilter: (g, k, on) => { const inp = drawer.hidden ? null : drawer.querySelector(`fieldset[data-g="${g}"] input[data-k="${k}"]`); if (on === undefined) on = !st.f[g].has(k); if (on) st.f[g].add(k); else st.f[g].delete(k); update(); return !!inp; } });
 
   /* ================================================================ the Cesium globe with the crossing lines */
   function makeGlobe() {
-    const api = { shown: new Set(), sel: null,
+    const api = { shown: new Set(), sel: null, dots: null, dotsShown: 0,
       select(p) { api.sel = p; api.apply && api.apply(); if (p && api.fly) api.fly(p); },
       setShown(set) { api.shown = set; api.apply && api.apply(); },
-      reset() { api.sel = null; api.shown = new Set(); if (api.clear) api.clear(); } };
+      setDots(d) { if (d === api.dots) return; api.dots = d || null; if (api.paintDots) api.paintDots(); },
+      reset() { api.sel = null; api.shown = new Set(); api.dots = null; if (api.clear) api.clear(); if (api.paintDots) api.paintDots(); } };
     const level = webglLevel();
     if (!level) { gwait.textContent = "This browser can't draw the globe (it needs WebGL). The table below has the same passes."; S0.globeError = "no WebGL"; console.error("SatTrack close passes: no WebGL in this browser"); return api; }
     const start = () => startCesium(api, level).catch((e) => {
@@ -850,14 +889,33 @@ export async function mount(root) {
     ctl2.enableTilt = false; ctl2.enableLook = false; ctl2.enableTranslate = false;
     ctl2.minimumZoomDistance = 3e5; ctl2.maximumZoomDistance = 6e7;
 
+    // every matching pass of a long range as a small, half-clear dot below the crossings (10 km up, the crossings 20 km),
+    // so a busy region reads denser; coloured by the second object of the pair (the satellite is first, so this is the
+    // debris or rocket body when there is one); not pickable (the listed passes are the crossings)
+    const dotsC = scene.primitives.add(new C.PointPrimitiveCollection());
+    const DOTC = [COL.pay, COL.rck, COL.deb, COL.unk].map((c) => C.Color.fromCssColorString(c));
+    let dotsDim = null;
+    const dimDots = () => { const dim = !!api.sel; if (dim === dotsDim) return; dotsDim = dim;
+      const a = dim ? 0.15 : 0.5;
+      for (let j = 0; j < dotsC.length; j++) { const pt = dotsC.get(j); pt.color = DOTC[pt._ck & 3].withAlpha(a); } };
+    api.paintDots = () => {
+      dotsC.removeAll(); dotsDim = null;
+      const d = api.dots, sc = new C.Cartesian3();
+      if (d) for (let j = 0; j < d.n; j++) {
+        const k = d.ck[j];
+        const pt = dotsC.add({ position: C.Cartesian3.fromDegrees(d.lon[j], d.lat[j], 10000, undefined, sc), pixelSize: 2, color: DOTC[k & 3] });
+        pt._ck = k;
+      }
+      api.dotsShown = d ? d.n : 0; S0.dotsLayer = dotsC; dimDots(); scene.requestRender();
+    };
     // two billboards per pass, each one object's line, turned to its direction over the ground (aligned to local north)
     const bbs = scene.primitives.add(new C.BillboardCollection());
     const ring = scene.primitives.add(new C.BillboardCollection());
     const IMG = { pay: tickImage(COL.pay), rck: tickImage(COL.rck), deb: tickImage(COL.deb), unk: tickImage(COL.unk) };
     const rc = document.createElement("canvas"); rc.width = rc.height = 44; { const g = rc.getContext("2d"); g.setLineDash([4, 3]); g.lineWidth = 1.6; g.strokeStyle = "#ffffff"; g.beginPath(); g.arc(22, 22, 18, 0, TAU); g.stroke(); }
     const selRing = ring.add({ image: rc, show: false, disableDepthTestDistance: 0 });
-    // Two billboards per pass, made when the pass is first shown: a long past range draws only the passes listed (never
-    // a month's tens of thousands), and choosing another range clears them
+    // Two billboards per pass, made when the pass is first shown: a long past range draws crossings only for the passes
+    // listed (the rest are the dots above), and choosing another range clears them
     const M = new Map();
     const ensure = (p) => {
       if (M.has(p.i)) return;
@@ -878,9 +936,10 @@ export async function mount(root) {
       }
       const s = api.sel && M.get(api.sel.i);
       selRing.show = !!s; if (s) selRing.position = s.pos;
+      dimDots();
       scene.requestRender();
     };
-    api.apply();
+    api.paintDots(); api.apply();
     const farNow = () => { const w = scene.canvas.clientWidth || 1, hh = scene.canvas.clientHeight || 1, half = Math.atan(Math.tan(Math.PI / 6) * Math.min(w, hh) / Math.max(w, hh)); return 6378137 / Math.sin(Math.atan(0.8 * Math.tan(half))); };
     const viewOver = (lon, lat, distance) => ({ destination: C.Cartesian3.multiplyByScalar(C.Cartesian3.normalize(C.Cartesian3.fromDegrees(lon, lat), new C.Cartesian3()), distance, new C.Cartesian3()), orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 } });
     const lookAt = (lon, lat, s, distance) => { camera.cancelFlight(); const v = viewOver(lon, lat, distance || farNow()); if (!s || reduced()) { camera.setView(v); scene.requestRender(); } else camera.flyTo({ ...v, duration: s }); };
@@ -888,7 +947,9 @@ export async function mount(root) {
     // a light zoom: the pair centred (the stage moves the globe aside for the card), still showing where on Earth it is
     api.fly = (p) => lookAt(p.lon, p.lat, 0.7, Math.min(C.Cartesian3.magnitude(camera.positionWC), farNow() * 0.75));
     const handler = new C.ScreenSpaceEventHandler(scene.canvas);
-    const pickAt = (pos) => { const hit = scene.drillPick(pos, 4, 10, 10).find((o) => o && o.collection === bbs && M.has(o.id) && (M.get(o.id).ta.show)); return hit ? M.get(hit.id).p : null; };
+    // the dots are left out of picking (hidden for the pick only), so a crowd of them never hides a crossing
+    const pickAt = (pos) => { const was = dotsC.show; dotsC.show = false; let picks; try { picks = scene.drillPick(pos, 4, 10, 10); } finally { dotsC.show = was; }
+      const hit = picks.find((o) => o && o.collection === bbs && M.has(o.id) && (M.get(o.id).ta.show)); return hit ? M.get(hit.id).p : null; };
     handler.setInputAction((c) => { const p = pickAt(c.position); if (p) select(p); }, C.ScreenSpaceEventType.LEFT_CLICK);
     let hoverT = 0;
     handler.setInputAction((mv) => { if (hoverT) return; hoverT = setTimeout(() => { hoverT = 0; if (!widget.isDestroyed()) scene.canvas.style.cursor = pickAt(mv.endPosition) ? "pointer" : ""; }, 80); }, C.ScreenSpaceEventType.MOUSE_MOVE);

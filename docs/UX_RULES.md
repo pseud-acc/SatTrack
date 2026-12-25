@@ -280,7 +280,7 @@ Every visible control works in the production config and is listed in test_produ
 - *Owner:* #82 shipped switches that did nothing — late Nov
 
 ### E2 · Fast on a phone
-Set and measure download and memory budgets for heavy pages (e.g. 30 days of close passes: 0.15 MB, 59 MB).
+Set and measure download and memory budgets for heavy pages (e.g. 30 days of close passes, every pass on the globe: 0.35 MB, 82 MB).
 - *Check:* Measure on a 390 px headless phone profile.
 - *Owner:* performance, trust and accessibility gate every tool — 11 Dec
 
