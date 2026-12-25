@@ -450,6 +450,7 @@ body.st-fullwindow .st-credits { display: none; }
 .sattrack-timebar-now { border-color: var(--st-accent); color: var(--st-accent-hi); }
 .sattrack-timebar-toggle { flex: 0 0 auto; }
 .sattrack-timebar-val { font-weight: 600; }
+.sattrack-timebar-toggle.is-slowed .sattrack-timebar-val { color: var(--st-warn); }   /* lowered by the keep-up guard */
 .sattrack-timebar-label { color: var(--st-muted); font-size: var(--st-fs-xs); white-space: nowrap; min-width: 5em; }
 .sattrack-timebar-rates { display: flex; flex: 0 1 420px; min-width: 0; border: 1px solid var(--st-control); border-radius: 6px; overflow: hidden; }
 .sattrack-timebar-rates .sattrack-timebar-btn { flex: 1 1 0; min-width: 0; border: 0; border-radius: 0; }
@@ -491,6 +492,16 @@ body.st-fullwindow .st-credits { display: none; }
 }
 @container timebar (max-width: 720px) {
   .sattrack-timebar-away { order: 10; flex: 1 1 100%; justify-content: space-between; }
+}
+/* Wider bars: the player row never wraps, so Speed keeps its place at the right end (owner, 25 Dec 2026: at 100× the
+   button had dropped to a line of its own). "x ahead of now · estimated" is the part that gives: it takes the room
+   left and, when that is short (long offsets on a 768 px tablet), runs to a second line inside its own space instead
+   of being cut */
+@container timebar (min-width: 720.02px) {
+  .sattrack-timebar-main { flex-wrap: nowrap; }
+  .sattrack-timebar-main > :not(.sattrack-timebar-away) { flex-shrink: 0; }
+  .sattrack-timebar-away { flex: 1 1 auto; }
+  .sattrack-timebar-offset { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
 }
 /* Narrow bars (phones, or raised text): the player row stays one line (owner's phone: 412 px with ~115% text) */
 @container timebar (max-width: 560px) {

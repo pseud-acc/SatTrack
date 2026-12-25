@@ -22,8 +22,8 @@
 // - The tape: 1 hour = 120 px, marks every 15 minutes, labelled at whole hours in the zone shown (the date at
 //   midnight), a line at "now", hatching beyond a day either side. Drag (mouse, finger or pen) or keys: arrows 15 min,
 //   Page Up / Page Down an hour. A drag snaps to 5 minutes when let go; within ten minutes of now is live again.
-// - A play speed the device cannot keep up with is lowered by the viewer (the keep-up guard); the bar shows the
-//   speed actually playing and what it was lowered from.
+// - A play speed the device cannot keep up with is lowered by the viewer (the keep-up guard); the Speed button shows
+//   the speed actually playing, in the warning colour, with what it was lowered from in its tooltip.
 // - The clock text is not a live region (it would be read out every second); changes of state (paused, a new speed,
 //   a skip, back to live, the end of the range) go to a polite status line that only screen readers get.
 // - Native buttons; the tape is a focusable role="slider" with its value in words.
@@ -393,10 +393,9 @@ export class TimeBar {
     this.localBtn.setAttribute("aria-pressed", String(this.local));
     const localZone = zoneText(st.ms);
     if (this.localZone.textContent !== localZone) this.localZone.textContent = localZone;
-    // Away from live: how far from now, that these are estimates, and the speed playing (with what it was lowered from)
-    let away = `${offsetText(st.offsetMs)} · estimated`;
-    if (st.playing && st.rate !== 1) away += ` · ${st.rate}×`;
-    if (st.playing && st.rate < st.wanted) away += ` (slowed from ${st.wanted}×)`;
+    // Away from live: how far from now and that these are estimates. The speed is on the Speed button only, so the
+    // line stays short enough for Speed to keep its place in the bar (owner, 25 Dec 2026)
+    const away = `${offsetText(st.offsetMs)} · estimated`;
     this.away.hidden = st.live;
     if (!st.live && this.offset.textContent !== away) this.offset.textContent = away;
     const play = st.playing ? "pause" : "play";
@@ -406,8 +405,16 @@ export class TimeBar {
       this.playBtn.setAttribute("aria-label", st.playing ? "Pause" : "Play");
     }
     for (const [r, b] of this.rateBtns) b.setAttribute("aria-pressed", String(r === st.wanted));
-    if (this.speedVal.textContent !== `${st.wanted}×`) this.speedVal.textContent = `${st.wanted}×`;
-    this.speedBtn.setAttribute("aria-label", `Speed: ${speedWords(st.wanted)}. ${this.open.speed ? "Hide" : "Show"} the speeds`);
+    // The Speed button shows the speed actually playing; lowered by the keep-up guard, it says so in the warning colour
+    // and in its tooltip (and the hint over the globe), so the bar needs no second line for it
+    const slowed = st.playing && st.rate < st.wanted;
+    const val = `${slowed ? st.rate : st.wanted}×`;
+    if (this.speedVal.textContent !== val) this.speedVal.textContent = val;
+    this.speedBtn.classList.toggle("is-slowed", slowed);
+    const why = slowed ? `Slowed from ${st.wanted.toLocaleString()}×, the fastest this device can keep smooth` : "";
+    if (this.speedBtn.title !== why) this.speedBtn.title = why;
+    this.speedBtn.setAttribute("aria-label", `Speed: ${speedWords(slowed ? st.rate : st.wanted)}` +
+      `${slowed ? `, slowed from ${st.wanted.toLocaleString()} times` : ""}. ${this.open.speed ? "Hide" : "Show"} the speeds`);
     // A skip that would only run into the end of the range is greyed out
     const edge = this.rangeMs - 5 * MIN;
     this.backBtn.disabled = st.offsetMs <= -edge;
