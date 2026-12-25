@@ -12,11 +12,14 @@ GET /data/close_passes/history/query.json for the counts and one page of passes:
     &sort=t|miss|unc&dir=1|-1        the list's order (time, best distance or uncertainty), with the page's tie rules
     &n=8,8,8                         how many rows of each pair group to send
     &thr=1                           the screen's threshold, km (the bands are its fifth, half and whole)
+    &pts=1                           also send every matching pass as a dot for the globe (points(); the page asks only
+                                     when the filter or search changed, not for a new order or more rows)
 
-It answers the range's totals, the matching totals, each filter choice's count with the other filters applied (the
-drawer's counts), each group's matching count, and that many rows per group: each the day file's own event, unchanged,
-with its day. The rules mirror static/viewer/close_passes.js (caseOf, the best figure, the bands); tests check the two
-give the same answers on the sample.
+It answers the range's totals and the matching totals (each split by the rows' status tag, so the parts add up), each
+filter choice's count with the other filters applied (the drawer's counts), each group's matching count, and that many
+rows per group: each the day file's own event, unchanged, with its day; with pts=1, also a dot for every match. The
+rules mirror static/viewer/close_passes.js (caseOf, the best figure, the bands); tests check the two give the same
+answers on the sample.
 
 Memory: a compact copy of each day (a few numbers per pass, its search text and where its record starts, about
 0.17 MB a day) is kept per worker,
@@ -25,6 +28,7 @@ day files through close_pass_history's own 4 MB cache.
 """
 from __future__ import annotations
 
+import base64
 import gzip
 import json
 import math
@@ -64,6 +68,13 @@ def _num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
 
 
+COLOURS = {"PAYLOAD": 0, "ROCKET BODY": 1, "DEBRIS": 2}   # the page's colour keys: pay, rck, deb; anything else unk (3)
+
+
+def _colour(o):
+    return COLOURS.get((o.get("object_type") or "").upper(), 3)
+
+
 def _obj(facts, geo):
     o = {**(facts or {}), **(geo or {})}
     name = o.get("object_name") or f"NORAD {o.get('satcat_id')}"
@@ -79,16 +90,18 @@ def _nice(name):
 
 class Day:
     """One day's passes as a few numpy columns: time (s), best distance (km), uncertainty (km, NaN when not measured),
-    pair group (0 sat-sat, 1 sat-deb, 2 deb-deb), Predicted / Re-screened flags, and the search text (each pass's
-    names, numbers, operators, owners and constellations, upper case, one line each), as the page script builds them."""
-    __slots__ = ("day", "n", "t", "dm", "e", "g", "pred", "rs", "text", "starts", "nbytes", "info", "at")
+    pair group (0 sat-sat, 1 sat-deb, 2 deb-deb), the row's status tag, the globe's dot (where and its colours), and
+    the search text (each pass's names, numbers, operators, owners and constellations, upper case, one line each), as
+    the page script builds them."""
+    __slots__ = ("day", "n", "t", "dm", "e", "g", "tag", "lat", "lon", "ck", "text", "starts", "nbytes", "info",
+                 "at")
 
     def __init__(self, doc, raw=""):
         cov = doc.get("coverage") or {}
         self.day = doc["day"]
         self.info = {"day": self.day, "status": doc.get("status"), "predicted_h": cov.get("predicted_h") or 0,
                      "latest_rescreen": cov.get("latest_rescreen")}
-        t, dm, e, g, pred, rs, lines = [], [], [], [], [], [], []
+        t, dm, e, g, tag, lat, lon, ck, lines = [], [], [], [], [], [], [], [], []
         for ev in doc.get("records") or []:
             k = kind(ev, self.info["predicted_h"])
             geo = ev["rescreened"] if k in ("held", "farther", "found", "nopred") else ev["predicted"]
@@ -101,15 +114,27 @@ class Day:
             b, nb = _obj(ev.get("b"), geo.get("b"))
             sa, sb = (a.get("object_type") or "").upper() == "PAYLOAD", (b.get("object_type") or "").upper() == "PAYLOAD"
             g.append(0 if sa and sb else 1 if sa or sb else 2)
-            pred.append(bool(ev.get("predicted")))
-            r = ev.get("rescreened")
-            rs.append(bool(r and ev.get("rescreen_state") == "rescreened" and r.get("outcome") != "not_rescreened"))
+            # where the globe draws it and its two colours, as passOf in the page script: the satellite first, the
+            # point halfway between the two (by latitude; by longitude unless they straddle the date line)
+            if not sa and sb:
+                a, b = b, a
+            la, lb, oa, ob = (_num(a.get("latitude")) or 0.0, _num(b.get("latitude")) or 0.0,
+                              _num(a.get("longitude")) or 0.0, _num(b.get("longitude")) or 0.0)
+            lat.append((la + lb) / 2)
+            lon.append((oa + ob) / 2 if abs(oa - ob) < 180 else oa)
+            ck.append(_colour(a) * 4 + _colour(b))
+            tag.append(k not in ("due", "notrs"))
             words = [na, nb, _nice(na), _nice(nb), a.get("satcat_id"), b.get("satcat_id"), a.get("operator_group_name"),
                      b.get("operator_group_name"), a.get("owner_country"), b.get("owner_country"),
                      a.get("satellite_constellation_name"), b.get("satellite_constellation_name")]
             lines.append(" ".join(str(w) for w in words if w not in (None, "")).upper().replace("\n", " "))
         self.t, self.dm, self.e = np.array(t, float), np.array(dm, float), np.array(e, float)
-        self.g, self.pred, self.rs = np.array(g, np.int8), np.array(pred, bool), np.array(rs, bool)
+        # tag: the row's status, Re-screened (True) or Predicted
+        self.g, self.tag = np.array(g, np.int8), np.array(tag, bool)
+        # the globe's dot: where (hundredths of a degree) and its two colours
+        self.lat = np.round(np.array(lat, float) * 100).astype(np.int16)
+        self.lon = np.round(np.array(lon, float) * 100).astype(np.int16)
+        self.ck = np.array(ck, np.uint8)
         self.n = len(t)
         lens = np.array([len(x) + 1 for x in lines], np.int64)
         self.starts = np.concatenate([[0], np.cumsum(lens)[:-1]]) if self.n else np.zeros(0, np.int64)
@@ -121,7 +146,7 @@ class Day:
             at.append(i)
             i = raw.find(mark, i + 1)
         self.at = np.array(at, np.int64) if len(at) == self.n else None
-        self.nbytes = self.t.nbytes * 3 + self.n * 3 + self.starts.nbytes + len(self.text) + 600
+        self.nbytes = self.t.nbytes * 3 + self.n * 7 + self.starts.nbytes + len(self.text) + 600
 
     def search(self, q):
         """A mask of the passes whose search text holds q (upper case), or None for no search."""
@@ -205,13 +230,22 @@ def records(d, row, picks):
     return {i: _decoder.raw_decode(text, int(d.at[i]))[0] for i in picks}
 
 
-def query(days, rows_by_day, grp, dist, unc, q, sort="t", direction=-1, n=(8, 8, 8), thr=1.0):
+def points(lat, lon, ck):
+    """Every matching pass as a dot for the globe, packed: all latitudes, then all longitudes (in hundredths of a
+    degree, as Day keeps them: int16 little-endian), then all colour keys (one byte: the first object's colour x 4 +
+    the second's; colours 0 satellite, 1 rocket body, 2 debris, 3 not known), base64. Five bytes a pass; about 160 KB
+    compressed for a month."""
+    la, lo = np.asarray(lat).astype("<i2"), np.asarray(lon).astype("<i2")
+    return base64.b64encode(la.tobytes() + lo.tobytes() + np.asarray(ck, np.uint8).tobytes()).decode("ascii")
+
+
+def query(days, rows_by_day, grp, dist, unc, q, sort="t", direction=-1, n=(8, 8, 8), thr=1.0, want_points=False):
     """The counts and rows for one request, by the page script's rules (match, ordered). `days`: [Day];
     rows_by_day: {day: index record}, to read the rows sent; thr: the screen's threshold (km), whose fifth and half
-    split the distance bands."""
+    split the distance bands; want_points: also send every matching pass as a dot for the globe (points())."""
     cat = lambda name: np.concatenate([getattr(d, name) for d in days]) if days else np.zeros(0)
     t, dm, e, g = cat("t"), cat("dm"), cat("e"), cat("g").astype(int)
-    pred, rs = cat("pred").astype(bool), cat("rs").astype(bool)
+    tag = cat("tag").astype(bool)
     which = np.concatenate([np.full(d.n, k) for k, d in enumerate(days)]) if days else np.zeros(0, int)
     pos = np.concatenate([np.arange(d.n) for d in days]) if days else np.zeros(0, int)
     hits = [d.search(q) for d in days]
@@ -244,9 +278,14 @@ def query(days, rows_by_day, grp, dist, unc, q, sort="t", direction=-1, n=(8, 8,
     docs = {day: records(by_day[day], rows_by_day[day], picks) for day, picks in want.items()}
     for name in GROUPS:
         groups[name]["rows"] = [{"day": d.day, "event": docs[d.day][i]} for d, i in groups[name]["rows"]]
-    return {"total": int(len(t)), "total_predicted": int(pred.sum()), "total_rescreened": int(rs.sum()),
-            "matched": int(m.sum()), "matched_predicted": int((m & pred).sum()), "matched_rescreened": int((m & rs).sum()),
-            "options": opt, "groups": groups, "days": [d.info for d in days]}
+    # the split by each row's status tag (Re-screened or Predicted), so its two parts add up to the count; a pass with
+    # both a kept prediction and a re-screen counts once, as Re-screened
+    out = {"total": int(len(t)), "total_rescreened": int(tag.sum()), "total_predicted": int((~tag).sum()),
+           "matched": int(m.sum()), "matched_rescreened": int((m & tag).sum()), "matched_predicted": int((m & ~tag).sum()),
+           "options": opt, "groups": groups, "days": [d.info for d in days]}
+    if want_points:
+        out["points"] = points(cat("lat")[m], cat("lon")[m], cat("ck")[m])
+    return out
 
 
 def register_close_pass_query_route(server):
@@ -283,12 +322,13 @@ def register_close_pass_query_route(server):
             abort(400)
         if not (0 < thr < 100):
             abort(400)
+        want_points = request.args.get("pts", "0") == "1"
         chosen = {k: v for k, v in days.items() if a <= k <= b}
         if len(chosen) > MAX_DAYS:
             abort(400)
         try:
             summaries = [summary(chosen[k], k) for k in sorted(chosen)]
-            out = query(summaries, chosen, grp, dist, unc, q, sort, direction, n, thr)
+            out = query(summaries, chosen, grp, dist, unc, q, sort, direction, n, thr, want_points)
         except cph.Unavailable:
             return Response(b'{"error":"close-pass history is unavailable just now"}', status=503,
                             mimetype="application/json", headers={"Retry-After": "60"})

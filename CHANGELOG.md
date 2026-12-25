@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.35.1] - 2026-12-25
+## [2.35.2] - 2026-12-25
 
 The tracker's Speed button stays in the time bar when you fast-forward, instead of dropping to a line of its own.
 
@@ -65,6 +65,20 @@ The tracker's Speed button stays in the time bar when you fast-forward, instead 
   and tablets the row never wraps: when room is short, the "ahead of now" words take a second line in their own space.
   A speed lowered by the device's keep-up guard shows on the button in the warning colour, with the speed asked for in
   its tooltip.
+
+## [2.35.1] - 2026-12-25
+
+Close passes: the globe now shows every pass the summary counts, and the summary's split adds up.
+
+### Fixed
+- Close passes, ranges longer than 3 days: the globe drew only the 20 or so passes listed in the table, while the
+  summary counted hundreds or thousands. It now draws every matching pass: the listed ones as crossings, as before,
+  and all the others as small dots coloured by object type. A line under the globe gives the same count as the
+  summary ("On the globe: all 36,289, the 24 listed below as crossings (tap one) and the rest as dots"), and it
+  changes with the filter and the search, as every other count does. A month's dots add about 0.17 MB to download.
+- Close passes, past ranges: the split under the dates ("158 predicted, 778 re-screened") could add up to more than
+  the number of passes, because a pass with both a kept prediction and a re-screen was counted in both. The split now
+  follows each row's Status, so its two parts always add up to the total ("778 re-screened, 36 predicted").
 
 ## [2.35.0] - 2026-12-24
 
@@ -1199,6 +1213,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-25: CI: browser tests run in 4 groups instead of 3, with refreshed timings, so a slow runner no longer cancels a deploy at the 20-minute limit (#263)
 - 2026-12-24: Tests: browser tests no longer fail when Chromium reports a data request cancelled by navigation a moment before the navigation itself (the flaky failures on the #255 and #256 merges) (#261)
 - 2026-12-24: Docs: D-124, data downloads as URLs organised by intent: one satellite, named groups and filtered groups, with measurements (#259)
 - 2026-12-24: Pipeline: D-122 dated data copies: the publish step writes each run's dataset copies create-only under `app/copies/v1/runs/` (the UTC day's first under `kept/`, the Full history only then) before the pointer, holding back only the copies on any problem; every copy is kept for good (no 7-day rule, owner 24 Dec 2026): a `data_copies_index` dataset lists the last 31 days' copies and names monthly files listing the older ones; staged "before v1" days are promoted to `kept/`, 7 a run; every dataset envelope gains `citation_url` and `citation` (#254)
