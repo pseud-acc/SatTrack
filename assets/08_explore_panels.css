@@ -1,0 +1,82 @@
+/* The panels charts of the Over time tabs of Orbits, Space junk, Re-entries in numbers, Constellations and Satellite
+   systems (app/core/explore_panels.py, assets/09_explore_panels.js; the owner's final picks of 25 Dec 2026). Every
+   colour from the tokens; the extra colours of the other systems are set here once. */
+.x-frame .x-pn { --pn-x1: #7fd6cf; --pn-x2: #b9a3ff; --pn-x3: #e6e6e6; }
+
+/* chips above views stacked in one grid cell: a switch moves nothing below */
+.x-frame .x-pn-chips { margin: 0 0 12px; }
+.x-frame .x-pn-stack { display: grid; }
+.x-frame .x-pn-stack > .x-pn-v { grid-area: 1 / 1; min-width: 0; }
+.x-frame .x-pn-stack > .x-pn-off { visibility: hidden; pointer-events: none; }
+
+/* the chart */
+.x-frame .x-pn-chart { margin-top: 8px; }
+.x-frame .x-pn-wrap { position: relative; }
+.x-frame .x-pn-svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+.x-frame .x-pn-svg:focus-visible, .x-frame .x-pn-spark:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 3px; border-radius: 4px; }
+.x-frame .x-pn-svg text { font-family: inherit; }
+.x-frame .x-pn-pt { font-size: 13.5px; font-weight: 600; fill: var(--fg); }
+.x-frame .x-pn-ax { font-size: 11.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.x-frame .x-pn-el { font-size: 12.5px; font-weight: 600; }
+.x-frame .x-pn-el.x-pn-fg, .x-frame .x-pn-ev { fill: var(--fg); }
+.x-frame .x-pn-ev { font-weight: 400; }
+.x-frame .x-pn-svg a .x-pn-el { text-decoration: underline; text-underline-offset: 2px; }
+.x-frame .x-pn-grid { stroke: var(--line); stroke-width: 1; }
+.x-frame .x-pn-zero { stroke: var(--fg); stroke-opacity: .6; stroke-width: 1; }
+.x-frame .x-pn-dec { stroke: var(--fg); stroke-opacity: .2; stroke-dasharray: 2 3; }
+.x-frame .x-pn-guide { stroke: var(--fg); stroke-width: 1; stroke-opacity: .8; pointer-events: none; }
+.x-frame .x-pn-sarea { fill: var(--fg); fill-opacity: .14; }
+.x-frame .x-pn-sline { fill: none; stroke: var(--fg); stroke-width: 1.6; }
+.x-frame .x-pn-sdot { fill: var(--fg); }
+.x-frame .x-pn-sl { font-size: 12.5px; fill: var(--fg); font-weight: 600; }
+
+/* numbered break-up marks and their bubbles */
+.x-frame .x-pn-nline { stroke: var(--fg); stroke-opacity: .5; stroke-dasharray: 2 2; pointer-events: none; }
+.x-frame .x-pn-nmk { cursor: pointer; outline: none; }
+.x-frame .x-pn-nmk circle { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+.x-frame .x-pn-nmk text { font-size: 11.5px; font-weight: 600; fill: var(--fg); pointer-events: none; }
+.x-frame .x-pn-nmk:focus-visible circle, .x-frame .x-pn-nmk.x-pn-on circle { stroke: var(--st-accent); stroke-width: 2.5; }
+.x-frame .x-pn-tip { position: absolute; z-index: 3; background: var(--bar); border: 1px solid var(--control); border-radius: 6px;
+  padding: 7px 10px; font-size: 13px; line-height: 1.45; min-width: 190px; max-width: min(280px, 100%); box-shadow: 0 6px 18px var(--st-shadow);
+  overflow-wrap: anywhere; }
+.x-frame .x-pn-tip b, .x-frame .x-pn-tip span { display: block; }
+.x-frame .x-pn-tip[hidden] { display: none; }
+
+/* the key under the chart: the year pointed at, each figure once */
+.x-frame .x-pn-key { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.x-frame .x-pn-kg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 4px; }
+.x-frame .x-pn-kg span { display: inline-flex; align-items: center; gap: 5px; }
+.x-frame .x-pn-ky { color: var(--fg); font-weight: 600; min-width: 7.5em; }
+.x-frame .x-pn-kp { color: var(--fg); min-width: 7.5em; }
+.x-frame .x-pn-key b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.x-frame .x-pn-key a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.x-frame .x-pn-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; margin-right: 6px; }
+.x-frame .x-pn-key .x-pn-sw { margin-right: 0; }
+
+/* small charts */
+.x-frame .x-pn-spark { display: block; width: 100%; height: 52px; margin: 6px 0 2px; touch-action: pan-y; }
+.x-frame .x-pn-spark .x-pn-pk { stroke: var(--fg); }
+.x-frame .x-pn-spark .x-pn-hd { fill: var(--fg); }
+.x-frame .x-pn-sc { display: block; font-size: 12.5px; color: var(--muted); min-height: 2.6em; }
+
+/* the biggest break-ups, under the chart */
+.x-frame .x-pn-bk { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px 12px; padding: 7px 0;
+  border-bottom: 1px solid var(--line); font-size: 14px; align-items: baseline; }
+.x-frame .x-pn-nn { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--fg);
+  font-size: 11.5px; font-weight: 600; }
+.x-frame .x-pn-bv { text-align: right; font-variant-numeric: tabular-nums; }
+.x-frame .x-pn-bv small { display: block; color: var(--muted); font-size: 12.5px; }
+.x-frame .x-pn-msg { margin: 2px 0 6px; font-size: var(--st-fs-md); color: var(--fg); }
+.x-frame .x-pn-order { margin: 4px 0 10px; }
+
+/* a caveat behind a small ⓘ (the Fleets bubbles' look); with no script the text is a plain line */
+.x-frame .x-pn-pop { color: var(--muted); font-size: var(--st-fs-xs); font-weight: 400; }
+.x-frame .x-pn-info { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: var(--st-fs-sm); font-weight: 400; line-height: 1;
+  cursor: pointer; min-width: 24px; min-height: 24px; vertical-align: middle; }
+.x-frame .x-pn-info:hover, .x-frame .x-pn-info[aria-expanded="true"] { color: var(--accent-hi); }
+.x-frame .x-pn-info:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; border-radius: 4px; }
+.x-frame .x-pn-pop.x-pn-pop-on { position: fixed; z-index: 1050; max-width: min(320px, calc(100vw - 16px)); background: var(--bar);
+  border: 1px solid var(--control); border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px var(--st-shadow);
+  font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; color: var(--fg); }
+.x-frame .x-pn-pop[hidden] { display: none; }
+@media (max-width: 559px) { .x-frame .x-pn-pt { font-size: 12.5px; } }

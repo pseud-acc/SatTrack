@@ -597,7 +597,10 @@ EXPLORE_PAGES = ["/explore/countries", "/explore/launches", "/explore/orbits", "
 
 
 # The pages with an Over time tab so far (D-109, one page per PR; tests/e2e/test_explore_over_time.py)
-OVER_TIME_PAGES = {"/explore/countries", "/explore/missions", "/explore/launches"}
+OVER_TIME_PAGES = {"/explore/countries", "/explore/missions", "/explore/launches", "/explore/orbits", "/explore/junk",
+                   "/explore/reentries", "/explore/constellations", "/explore/systems"}
+# ... of which these draw stacked panels (app/core/explore_panels.py; tests/e2e/test_explore_panels.py)
+PANEL_PAGES = {"/explore/orbits", "/explore/junk", "/explore/reentries", "/explore/constellations", "/explore/systems"}
 
 
 # Each page's one finding and its tab row are checked in a browser by test_production_controls.py

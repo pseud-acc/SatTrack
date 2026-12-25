@@ -437,7 +437,7 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
     shows its own pane; every measure chip on its Over time tab redraws the chart with its own figures (its strip label
     and a chart unlike the other chip's), and a page with one measure shows no chip at all.
     (23 Dec 2026: folded in test_journeys.py's finding-and-tab-row test and this file's chip test, one load per page.)"""
-    from test_journeys import EXPLORE_PAGES, OVER_TIME_PAGES
+    from test_journeys import EXPLORE_PAGES, OVER_TIME_PAGES, PANEL_PAGES
     for path in EXPLORE_PAGES:
         page.goto(base_url + path, wait_until="domcontentloaded")
         expect(page.locator(".x-tabrow")).to_be_visible(timeout=CHANGE_TIMEOUT)
@@ -455,6 +455,9 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
             expect(page.locator(f"#pane-{view}-{key}")).to_be_visible()
             expect(page.locator(f"#pane-{view}-{other}")).to_be_hidden()
         page.locator(f"#tab-{view}-over").click()
+        if path in PANEL_PAGES:   # their controls: test_every_panels_control_has_an_effect_check below
+            expect(page.locator(f"#pane-{view}-over svg.x-pn-svg *").first).to_be_attached(timeout=CHANGE_TIMEOUT)
+            continue
         expect(page.locator(f"#pane-{view}-over svg.x-ot-svg path").first).to_be_attached(timeout=CHANGE_TIMEOUT)
         chips = page.locator(f"#pane-{view}-over button.x-ot-chip")
         if path in ONE_MEASURE:
@@ -479,6 +482,41 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
             label = {"up": "Total in orbit, each year", "launched": "Total launched, each year",
                      "country": "Total launches, each year"}[key]
             expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text(label)
+    assert page.errors == []
+
+
+# The Over time panels' controls (app/core/explore_panels.py), each kind with the test that checks what it does
+PANEL_CONTROLS = {
+    r"pn-orbits-(all|working)": "test_orbits_chips_switch_every_text_to_the_chips_set_without_moving_anything",
+    r"chart": "test_tabs_switch_by_click_and_the_key_follows_the_year_pointed_at",
+    r"spark": "test_tabs_switch_by_click_and_the_key_follows_the_year_pointed_at",
+    r"mark": "test_every_breakup_mark_opens_its_bubble_inside_the_chart",
+    r"[a-z]+-(all-|working-)?(over|now)-info": "test_the_count_caveats_open_and_close",
+    r"link /fleets/[a-z0-9-]+": "tests/app/test_explore_panels.py",
+    r"how": "tests/app/test_explore.py",
+}
+PANEL_CONTROLS_JS = """(view) => [...document.querySelectorAll('#pane-' + view + '-over a[href], #pane-' + view + '-over button,'
+    + ' #pane-' + view + '-over [tabindex], #pane-' + view + '-over summary, .x-finding button')].map(e =>
+    e.id ? e.id : e.matches('svg.x-pn-svg') ? 'chart' : e.matches('svg.x-pn-spark') ? 'spark' : e.matches('.x-pn-nmk') ? 'mark'
+    : e.matches('summary') ? 'how' : e.matches('a') ? 'link ' + e.getAttribute('href') : '(unknown) ' + e.outerHTML.slice(0, 80))"""
+
+
+def test_every_panels_control_has_an_effect_check(page, base_url):
+    """On the five pages drawn with stacked panels: every control a visitor can reach on the Over time tab (and the ⓘ
+    beside the head's total) is a kind in PANEL_CONTROLS, which names the test that checks what it does; a chart's
+    links open a page that exists."""
+    import tests.e2e.test_explore_panels as panel_tests
+    from test_journeys import PANEL_PAGES
+    for name in PANEL_CONTROLS.values():
+        assert "/" in name or callable(getattr(panel_tests, name, None)), name
+    for path in sorted(PANEL_PAGES):
+        view = path.rsplit("/", 1)[1]
+        page.goto(base_url + path + "?view=over-time", wait_until="load")
+        expect(page.locator(f"#pane-{view}-over svg.x-pn-svg *").first).to_be_attached(timeout=CHANGE_TIMEOUT)
+        for ident in page.evaluate(PANEL_CONTROLS_JS, view):
+            assert any(re.fullmatch(p, ident) for p in PANEL_CONTROLS), (path, ident)
+            if ident.startswith("link "):
+                assert page.request.get(base_url + ident[5:]).status == 200, (path, ident)
     assert page.errors == []
 
 

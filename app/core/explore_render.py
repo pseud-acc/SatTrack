@@ -36,6 +36,7 @@ def _prefix(fragment):
 
 
 def render(A, topo):
+    from app.core.explore_panels import now_caveat   # the ⓘ where the Now and Over time tabs count different sets
     esc = html.escape
     n = lambda v: f"{v:,}"
     # ---------------------------------------------------------------- map (Equal Earth)
@@ -942,7 +943,7 @@ def render(A, topo):
                      "junk", A, "Space junk", "Space junk", junk_finding, flt(status="Inactive", types="all", view="list"),
                      jstrip + band_panel + src_panel + owner_panel
                      + '<p class="srcline">Object type from USSPACECOM via Space-Track.org; whether a satellite still works, and owners, from GCAT. Only tracked objects with published orbits are counted.</p>',
-                     sub=f'{n(junk)} of {n(A["tracked"])} objects, sharing orbit with {n(T["w"])} working satellites. Space junk is objects in orbit that no longer serve a purpose.'))
+                     sub=f'{n(junk)} of {n(A["tracked"])} objects{now_caveat(A, "junk")}, sharing orbit with {n(T["w"])} working satellites. Space junk is objects in orbit that no longer serve a purpose.'))
 
     RX = A.get("reentries")
     from app.core.explore_landing import render as render_landing

@@ -189,7 +189,8 @@ def page_parts(A: dict, flt) -> dict:
     he = A.get("highly_elliptical", {})
     he_t = sum(he.get(k, 0) for k in KEYS)
     finding = esc(ui.sentence(ui.share_of(leo_w, T["w"], "working satellites"))) + " fly within 2,000 km of the ground"
-    sub = f'{n(leo_w)} of {n(T["w"])} working satellites.'   # the figures only: the finding already says it (owner, 22 Dec)
+    from app.core.explore_panels import now_caveat   # why the Over time tab's total differs
+    sub = f'{n(leo_w)} of {n(T["w"])} working satellites{now_caveat(A, "orbits")}.'   # the figures only: the finding already says it (owner, 22 Dec)
     now = (ui.panel(drawing_finding(oc, T["w"]), drawing(oc) + drawing(oc, True),
                     cap="Drawn to scale from the Earth's centre. Each number counts the working satellites in that band.",
                     method=(f'Geostationary and geosynchronous satellites share one ring: they fly at the same height. '

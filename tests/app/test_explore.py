@@ -77,7 +77,9 @@ def hrefs(text):
 
 
 def visible(text):
-    """The fragment's text as a reader sees it: tags and soft hyphens out, entities decoded, spaces collapsed."""
+    """The fragment's text as a reader sees it: tags and soft hyphens out, entities decoded, spaces collapsed. A caveat
+    behind an ⓘ (explore_panels.info) is hidden until asked for, so it is left out with its button."""
+    text = re.sub(r'<button type="button" class="x-pn-info".*?</button><span class="x-pn-pop"[^>]*>.*?</span>', "", text)
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).replace("­", "").split())
 
 
@@ -422,7 +424,7 @@ def test_the_tracker_opens_with_a_links_filter(callbacks, app_module):
 # ---- the page head, tab row and Data button (D-109) ----------------------------------------------------------------
 
 # The pages with an Over time tab so far (D-109: one page per PR; app/core/explore_over_time.py)
-OVER_TIME_VIEWS = {"countries", "missions", "launches"}
+OVER_TIME_VIEWS = {"countries", "missions", "launches", "orbits", "junk", "reentries", "constellations", "systems"}
 
 # Each view page's address for its fragment (written out here, not read from the app)
 SHELL = {
