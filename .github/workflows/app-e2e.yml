@@ -2,7 +2,7 @@
 # sample with a frozen clock. Called by pr.yml (early signal, not a required check) and merge.yml (the deploy
 # waits for it). Third-party requests from the page (analytics, CDN stylesheets, map tiles) are blocked or
 # stubbed by the tests, so no hits leave the runner.
-# The tests run in 3 parallel jobs ("browser journeys (N/3)"), split by pytest-split from the per-test times in
+# The tests run in 4 parallel jobs ("browser journeys (N/4)"), split by pytest-split from the per-test times in
 # tests/e2e/.test_durations (refresh steps in tests/e2e/split_groups.py). A last job, "browser journeys", checks
 # that every collected test ran exactly once across the groups and carries the overall result under the old name.
 # On pull requests the target branch is also checked out (baseline/) in the group that holds the viewer's start-up
@@ -31,24 +31,24 @@ defaults:
 
 jobs:
   e2e:
-    name: browser journeys (${{ matrix.group }}/3)
+    name: browser journeys (${{ matrix.group }}/4)
     if: inputs.run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false   # one group's failure should not hide the others' results
       matrix:
-        group: [1, 2, 3]
+        group: [1, 2, 3, 4]
     env:
       DO_NOT_TRACK: "1"
       PYTHONUNBUFFERED: "1"
       PYTHONDONTWRITEBYTECODE: "1"
-      # pytest-split: duration_based_chunks cuts the suite, in collection order, into 3 runs of about equal recorded
+      # pytest-split: duration_based_chunks cuts the suite, in collection order, into 4 runs of about equal recorded
       # time, so each test file stays in one group or two neighbouring ones and its module fixtures and session
       # servers are built in as few jobs as possible (least_duration balances as well but spreads every file over
-      # all 3 groups).
+      # all 4 groups).
       SPLIT_ARGS: >-
-        --splits 3 --group ${{ matrix.group }}
+        --splits 4 --group ${{ matrix.group }}
         --splitting-algorithm duration_based_chunks
         --durations-path tests/e2e/.test_durations
     steps:
@@ -154,7 +154,7 @@ jobs:
           mkdir -p "$dir"
           # This run's artifacts, through the API (the repo's allow-list has no download-artifact action).
           api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
-          for group in 1 2 3; do
+          for group in 1 2 3 4; do
             id=$(gh api "$api" --jq ".artifacts[] | select(.name == \"e2e-junit-$group\") | .id" | head -n 1)
             if [ -z "$id" ]; then
               echo "::error::No e2e-junit-$group artifact: group $group did not report its tests."
@@ -167,6 +167,6 @@ jobs:
           python3 tests/e2e/split_groups.py check \
             --collected "$dir"/*/collected.txt --junit "$dir"/*/junit.xml
           if [ "$GROUPS_RESULT" != "success" ]; then
-            echo "::error::A browser test group did not pass ($GROUPS_RESULT); see the browser journeys (N/3) jobs."
+            echo "::error::A browser test group did not pass ($GROUPS_RESULT); see the browser journeys (N/4) jobs."
             exit 1
           fi
