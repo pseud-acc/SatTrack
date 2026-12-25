@@ -606,6 +606,38 @@ def test_a_reload_that_drops_the_zipped_csv_is_refused(shared, capsys):
     assert "satellite_lifecycle: zipped CSV served now but missing from the new data" in capsys.readouterr().out
 
 
+DEBRIS_RECORD = {"launch_cospar_id": "1999-025", "separation_year": 2007, "parent_jcat": "S25730",
+                 "parent_name": "Feng Yun 1C", "parent_owner_state": "China", "debris_pieces": 3572,
+                 "debris_pieces_in_orbit": 2126}
+
+
+@pytest.mark.parametrize("override, why", [
+    ({}, None),
+    ({"key": "launch_cospar_id"}, "debris_breakups: envelope breaks its contract at key"),   # the two fields together
+    ({"caution": "x"}, "debris_breakups: envelope breaks its contract at caution"),          # GCAT only: no caution
+    ({"count": 2}, "debris_breakups: count 2 but 1 records"),
+])
+def test_the_debris_breakups_dataset_is_held_against_its_contract(override, why):
+    """debris_breakups (D-125) is an optional dataset like any other: the app holds it when its envelope meets
+    app/contracts/debris_breakups.schema.json (the pipeline validated each record) and refuses the run otherwise."""
+    doc = envelope("debris_breakups", [DEBRIS_RECORD],
+                   attribution=["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0"], **override)
+    assert data_reload.dataset_problems({"debris_breakups": held(doc)}) == ([why] if why else [])
+
+
+def test_the_debris_breakups_contract_takes_the_exporters_records():
+    """The record shape: a parent outside the catalogue (no ID, the COSPAR id as its name) is valid; a group under 50
+    pieces, an empty name or a NORAD number in place of a GCAT ID is not."""
+    import jsonschema
+    schema = json.loads((CONTRACTS / "debris_breakups.schema.json").read_text(encoding="utf-8"))
+    record = jsonschema.Draft202012Validator({**schema["$defs"]["record"], "$defs": schema["$defs"]})
+    assert record.is_valid(DEBRIS_RECORD)
+    assert record.is_valid({**DEBRIS_RECORD, "launch_cospar_id": "1961 OMI", "parent_jcat": None,
+                            "parent_name": "1961 OMI", "parent_owner_state": None})
+    for bad in ({"debris_pieces": 49}, {"parent_name": ""}, {"parent_jcat": "25730"}, {"separation_year": 1956}):
+        assert not record.is_valid({**DEBRIS_RECORD, **bad}), bad
+
+
 def copy_sample_before_reentries(folder):
     """The sample as an export from before the re-entry datasets (D-064): the tests below publish reentry_summary as
     the new dataset. (The sample itself has held the re-entry datasets since D-075.)"""

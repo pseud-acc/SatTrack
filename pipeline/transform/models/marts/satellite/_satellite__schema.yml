@@ -1274,6 +1274,60 @@ models:
       - name: inserted_by
         data_type: varchar
         description: '{{ doc("col__inserted_by") }}'
+  - name: fct__satellite_parent
+    description: "One row per GCAT object (satcat + satcat100k) with its GCAT parent: the object it was attached to at the start of its phase (GCAT cols.html Parent), as GCAT writes it, as a JCAT ID and by that object's GCAT satcat name. For debris, the object the piece broke off (S25730 Feng Yun 1C for the 2007 test's debris). Keyed by jcat. Feeds the debris_breakups export, which names each break-up from GCAT alone. D-125."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__fct__satellite_parent__pk_unique
+          arguments: {check: pk_unique, columns: [jcat]}
+      - model_health:
+          name: mh__fct__satellite_parent__pk_not_null
+          arguments: {check: pk_not_null, columns: [jcat]}
+      - model_health:
+          name: mh__fct__satellite_parent__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__jsr__satellite_parent_payload')"
+            relationship: equal
+      # every standard-catalogue debris object had a GCAT Parent on the 27 Nov 2026 files; the debris_breakups names
+      # rely on it, so a gap warns (the export then falls back to the launch's COSPAR id)
+      - dbt_utils.expression_is_true:
+          name: debris_has_parent__fct__satellite_parent
+          arguments:
+            expression: "parent_jcat is not null"
+          config:
+            where: "sat_type_class = 'D' and jcat like 'S%'"
+            severity: warn
+    columns:
+      - name: jcat
+        data_type: varchar
+        description: '{{ doc("col__jcat") }}'
+        constraints:
+          - type: not_null
+      - name: sat_type_class
+        data_type: varchar
+        description: '{{ doc("col__sat_type_class") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__satellite_parent__sat_type_class
+              arguments: {values: ["P", "R", "C", "D"]}
+      - name: parent_ref
+        data_type: varchar
+        description: '{{ doc("col__parent_ref") }}'
+      - name: parent_jcat
+        data_type: varchar
+        description: '{{ doc("col__parent_jcat") }}'
+      - name: parent_gcat_name
+        data_type: varchar
+        description: '{{ doc("col__parent_gcat_name") }}'
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'
   - name: fct__satellite_lifecycle
     description: "One row per object of GCAT's standard catalogue (the objects of the US SATCAT), from launch to its end, from GCAT alone: launch, end of operation and transmission, descent, how its time in orbit ended (orbit_end_kind), whether it is in Earth orbit now, owner and current owner with their State, mass at launch, programme and GCAT orbit category. Every catalogued object once, whatever its end. Keyed by jcat. The programme display name is CelesTrak's constellation name by a majority rule; every other column is GCAT's or derived from GCAT. D-086 (Proposed; the owner's decisions of 11 Dec 2026)."
     config:

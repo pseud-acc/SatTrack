@@ -173,3 +173,10 @@ export's own `build_csv_zip` (CSV, definitions from the dbt docs blocks, README)
 `fleet_yearly.json.gz` (23 Dec 2026, the Fleets pages' summary): the whole dataset (33,225 records), built by the
 export's own `build_dataset` from the same local warehouse build (`run_id` "manual", `generated_at` that build time),
 so its counts cover the whole catalogue, not only the lifecycle sample's records.
+
+`debris_breakups.json.br`, `debris_breakups.json.gz` (25 Dec 2026, the Space junk page's break-up notes, D-125): the
+whole dataset (87 records, 2 kB Brotli), built by the export's own `build_dataset` (envelope, contract validation)
+and compression from a local build of the warehouse on the 27 Nov 2026 GCAT files (`fct__satellite_lifecycle` and the
+new `fct__satellite_parent` built 25 Dec 2026; `run_id` "manual", `generated_at` that build time). Checks: Feng Yun 1C
+(1999-025, 2007) 3,572 pieces, 2,117 in Earth orbit; Kosmos-1408 1,805; Kosmos-2251 1,722; CZ-6A Y2 Stage 2 800;
+Pegasus F05 Stage 4 754; CZ-6A Y21 Stage 2 705; Iridium 33 680. GCAT (J. McDowell, planet4589.org), CC BY 4.0.

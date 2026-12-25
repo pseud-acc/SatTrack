@@ -145,6 +145,33 @@ analyses:
         description: '{{ doc("col__fleet_group_name_first_seen_at") }}'
       - name: last_seen_at
         description: '{{ doc("col__fleet_group_name_last_seen_at") }}'
+  - name: app__debris_breakups
+    description: >-
+      The debris_breakups dataset for the app (debris_breakups.json.br / .gz; docs/app-data-contract.md, decisions
+      D-010 and D-125): behind the Space junk page's numbered break-up notes. Catalogued debris (GCAT type D;
+      components, parts released on purpose, left out) grouped by the launch part of its international designator and
+      its separation year (the later of launch and GCAT's separation date, first_separation_date, as history_yearly),
+      groups of at least 50 pieces, one record per group, keyed by the two together. The parent is the group's most
+      common GCAT Parent (parent_jcat in fct__satellite_parent), named by its GCAT satcat Name (parent_gcat_name), or
+      by the launch's COSPAR id when GCAT gives none, with its owner State at launch. Counts: catalogued pieces and
+      those in Earth orbit now. From fct__satellite_lifecycle and fct__satellite_parent. The envelope cites GCAT; no Space-Track field, so no
+      caution. Validated against app/contracts/debris_breakups.schema.json; optional (left out, not fatal, if its marts
+      are missing or a check fails).
+    columns:
+      - name: launch_cospar_id
+        description: '{{ doc("col__debris_launch_cospar_id") }}'
+      - name: separation_year
+        description: '{{ doc("col__debris_separation_year") }}'
+      - name: parent_jcat
+        description: '{{ doc("col__debris_parent_jcat") }}'
+      - name: parent_name
+        description: '{{ doc("col__debris_parent_name") }}'
+      - name: parent_owner_state
+        description: '{{ doc("col__debris_parent_owner_state") }}'
+      - name: debris_pieces
+        description: '{{ doc("col__debris_pieces") }}'
+      - name: debris_pieces_in_orbit
+        description: '{{ doc("col__debris_pieces_in_orbit") }}'
   - name: app__history_summary
     description: >-
       The history_summary dataset for the app (history_summary.json.br / .gz; docs/app-data-contract.md, decisions
