@@ -222,6 +222,25 @@ def test_the_fleet_yearly_sample_follows_the_contract_and_is_served(client):
     assert r.status_code == 200 and json.loads(gzip.decompress(r.data)) == d
 
 
+def test_the_debris_breakups_sample_follows_the_contract_and_is_served(client):
+    """debris_breakups (D-125): the whole dataset of a real export, both copies the same, the largest break-ups the
+    Space junk page names among its records, and served like any dataset."""
+    import brotli
+    import jsonschema
+    gz = gzip.decompress((APP_DATA_DIR / "debris_breakups.json.gz").read_bytes())
+    assert brotli.decompress((APP_DATA_DIR / "debris_breakups.json.br").read_bytes()) == gz
+    d = json.loads(gz)
+    schema = json.loads((REPO_ROOT / "app" / "contracts" / "debris_breakups.schema.json").read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(d)
+    keys = [(r["launch_cospar_id"], r["separation_year"]) for r in d["records"]]
+    assert keys == sorted(set(keys)) and d["count"] == len(keys)
+    largest = sorted(d["records"], key=lambda r: -r["debris_pieces"])[:7]
+    assert [r["parent_name"] for r in largest] == ["Feng Yun 1C", "Kosmos-1408", "Kosmos-2251", "CZ-6A Y2 Stage 2",
+                                                   "Pegasus F05 Stage 4", "CZ-6A Y21 Stage 2", "Iridium 33"]
+    r = client.get("/data/debris_breakups.json", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and json.loads(gzip.decompress(r.data)) == d
+
+
 def test_uncompressed_is_sent_in_chunks_not_decompressed_whole(monkeypatch):
     """The uncompressed copy of a large dataset is decompressed as it is sent, a chunk at a time."""
     from app.core import data_files
