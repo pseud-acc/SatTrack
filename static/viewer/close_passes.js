@@ -462,8 +462,8 @@ export async function mount(root) {
     const n = matchN();
     // the globe's own line (a range longer than 3 days): every matching pass is on it, the listed ones as crossings
     const d = MODE.pageGlobe ? MODE.dots : null, listed = st.onPage ? st.onPage.size : 0;
-    const gline = st.sel || !MODE.past ? null : !MODE.pageGlobe ? (n ? `On the globe: all ${n0(n)}, as crossings. Tap one, or a row below.` : null)
-      : !d ? "Counting the passes for the globe…"
+    // (up to 3 days every pass is a crossing, so the count beside it says it all: the usual hint instead)
+    const gline = st.sel || !MODE.pageGlobe ? null : !d ? "Counting the passes for the globe…"
       : d.n > listed ? `On the globe: all ${n0(d.n)}, the ${n0(listed)} listed below as crossings (tap one) and the rest as dots.`
       : d.n ? "The globe shows the passes listed below. Tap one, or a row." : null;
     S0.globeLine = gline;

@@ -147,7 +147,10 @@ def test_last_day_lists_every_pass_with_its_tag_and_amber_when_farther(page, bas
     lab = page.locator(".x-cp-rlab").inner_text()
     assert f"{len(evs)} close passes" in lab and "still being re-screened" in lab   # 23 Dec is open
     assert f"{len(evs)} close passes: {split(evs)}." in lab
-    expect(page.locator(".x-cp-bglobe")).to_have_text(f"On the globe: all {len(evs)}, as crossings. Tap one, or a row below.")
+    # up to 3 days every pass is a crossing: the band's count covers the globe, with the usual hint and no second count
+    expect(page.locator(".x-cp-bglobe")).to_have_count(0)
+    expect(page.locator(".x-cp-bhint")).to_have_text("Tap a crossing on the globe, or a row below.")
+    assert page.evaluate("window.sattrackClosePasses.history().onGlobe") == len(evs)
     assert page.errors == []
 
 

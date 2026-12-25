@@ -516,7 +516,8 @@ predicted, 778 re-screened" added up to 936. Owner, 25 Dec 2026: "start the fix 
   every other match as a small half-clear dot, coloured by the pair's second object (the satellite is first, so this
   is the debris or rocket body when there is one), 10 km below the crossings and not pickable. A line under the globe
   gives its count ("On the globe: all N, the K listed below as crossings (tap one) and the rest as dots"); up to 3 days
-  it reads "On the globe: all N, as crossings". Over a week the dots come from query.json with `&pts=1`: per match the
+  every pass is a crossing and the band keeps its usual hint, as the count beside it already covers the globe (owner,
+  25 Dec 2026: one colour per dot is fine; no repeated count on short ranges). Over a week the dots come from query.json with `&pts=1`: per match the
   latitude and longitude in hundredths of a degree (int16) and one colour byte, packed column by column and base64,
   5 bytes a pass. The page asks for them only when the range, filter or search changes, not for a new order or more
   rows. Up to a week the page makes the dots from the passes it has loaded.
