@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.35.1] - 2026-12-25
+
+Close passes: the globe now shows every pass the summary counts, and the summary's split adds up.
+
+### Fixed
+- Close passes, ranges longer than 3 days: the globe drew only the 20 or so passes listed in the table, while the
+  summary counted hundreds or thousands. It now draws every matching pass: the listed ones as crossings, as before,
+  and all the others as small dots coloured by object type. A line under the globe gives the same count as the
+  summary ("On the globe: all 36,289, the 24 listed below as crossings (tap one) and the rest as dots"), and it
+  changes with the filter and the search, as every other count does. A month's dots add about 0.17 MB to download.
+- Close passes, past ranges: the split under the dates ("158 predicted, 778 re-screened") could add up to more than
+  the number of passes, because a pass with both a kept prediction and a re-screen was counted in both. The split now
+  follows each row's Status, so its two parts always add up to the total ("778 re-screened, 36 predicted").
+
 ## [2.35.0] - 2026-12-24
 
 Every History page now has a "Get this data" button that opens the data behind it in the Data section.

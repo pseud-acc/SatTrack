@@ -506,3 +506,27 @@ day files through the routes of PR 1.
   needed for close passes - its clunky"); the summary line and the calendar's counts carry it.
 - **Visitor text** (owner, 24 Dec 2026): "How this is worked out" no longer shows the decision-log line or the error
   table's version; it says plainly that this is a screen, not a collision forecast, and the sources sit behind an ⓘ.
+
+## Fix: the globe and the split follow the summary (25 Dec 2026)
+Found on the live page (26 Nov to 25 Dec): the summary counted 814 passes while the globe drew about 20, and "158
+predicted, 778 re-screened" added up to 936. Owner, 25 Dec 2026: "start the fix PR". This changes two points of the
+"As built (PR 2)" list above (UX rule W5: every count on a page describes the same set):
+
+- **The globe** for ranges longer than 3 days draws every matching pass: the listed rows as crossings, as before, and
+  every other match as a small half-clear dot, coloured by the pair's second object (the satellite is first, so this
+  is the debris or rocket body when there is one), 10 km below the crossings and not pickable. A line under the globe
+  gives its count ("On the globe: all N, the K listed below as crossings (tap one) and the rest as dots"); up to 3 days
+  it reads "On the globe: all N, as crossings". Over a week the dots come from query.json with `&pts=1`: per match the
+  latitude and longitude in hundredths of a degree (int16) and one colour byte, packed column by column and base64,
+  5 bytes a pass. The page asks for them only when the range, filter or search changes, not for a new order or more
+  rows. Up to a week the page makes the dots from the passes it has loaded.
+- **The split** under the range follows each row's Status tag (Re-screened, or Predicted for a pass still due or not
+  re-screened), so the two parts add up to the count. A pass with both a kept prediction and a re-screen counts once,
+  as Re-screened. Before, each figure counted every pass with that part, so a pass with both was counted twice.
+- **Measured** (390 px headless Chromium, live files of 24 Dec, 25 Nov to 24 Dec: 36,289 passes): the first answer is
+  170 KB compressed (was about 7 KB), 0.35 MB for the page's data in all with the next-24-hours file; JS heap 82 MB
+  with the dots, 60 MB with the same page's dots removed (+22 MB); a camera frame renders in a few ms either way.
+  The 7-day path, which already ships, uses 86 MB, so a month with every dot stays under the page's own worst case:
+  **no cap**. Server: the compact days gain the dot (5 bytes a pass) and the tag, and lose the two old flags; 31 days
+  take 5.3 MB, under the 6 MB cap. If passes grow so that a month's heap passes about 100 MB on a phone, cap the dots
+  with wording on the globe ("Showing N of M: narrow the range or filter to see all") or draw density shading.

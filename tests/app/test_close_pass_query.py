@@ -46,6 +46,7 @@ def passes(days):
                         "e": max(0.0, hi - geo["miss_km"]) if lo is not None and hi is not None else None,
                         "t": datetime.fromisoformat((geo.get("closest_utc") or ev["closest_utc"]).replace("Z", "+00:00")).timestamp(),
                         "pred": p is not None, "rs": r is not None and ev["rescreen_state"] == "rescreened" and r["outcome"] != "not_rescreened",
+                        "tag": "Predicted" if k in ("due", "notrs") else "Re-screened", "geo": geo,
                         "text": text})
     return out
 
@@ -64,8 +65,12 @@ def test_the_whole_range_is_counted_and_each_section_sends_its_first_rows_newest
     want = passes(DAYS)
     out = get(client)
     assert (out["total"], out["matched"]) == (len(want), len(want))
-    assert out["total_predicted"] == sum(p["pred"] for p in want)
-    assert out["total_rescreened"] == sum(p["rs"] for p in want)
+    # the split follows each row's status tag, so it adds up to the total (a pass with both a kept prediction and a
+    # re-screen is one Re-screened row, not one of each)
+    assert out["total_rescreened"] == sum(p["tag"] == "Re-screened" for p in want)
+    assert out["total_predicted"] == sum(p["tag"] == "Predicted" for p in want)
+    assert out["total_rescreened"] + out["total_predicted"] == out["total"]
+    assert sum(p["pred"] and p["rs"] for p in want) > 0          # the sample has passes with both, where the old split overcounted
     for g in ("sat-sat", "sat-deb", "deb-deb"):
         mine = sorted((p for p in want if p["g"] == g), key=lambda p: (-p["t"], p["dm"]))
         assert out["groups"][g]["count"] == len(mine)
@@ -82,8 +87,9 @@ def test_filter_counts_follow_every_other_filter_as_the_drawer_shows_them(client
     ok_u = lambda p: p["e"] is not None and p["e"] <= 5
     m = [p for p in want if p["g"] != "sat-sat" and band(p["dm"]) != "d4" and ok_u(p)]
     assert out["matched"] == len(m)
-    assert out["matched_predicted"] == sum(p["pred"] for p in m)
-    assert out["matched_rescreened"] == sum(p["rs"] for p in m)
+    assert out["matched_predicted"] == sum(p["tag"] == "Predicted" for p in m)
+    assert out["matched_rescreened"] == sum(p["tag"] == "Re-screened" for p in m)
+    assert out["matched_predicted"] + out["matched_rescreened"] == out["matched"]
     assert out["total"] == len(want)
     assert out["options"]["grp"] == {g: sum(1 for p in want if p["g"] == g and band(p["dm"]) != "d4" and ok_u(p))
                                      for g in ("sat-sat", "sat-deb", "deb-deb")}
@@ -137,3 +143,49 @@ def test_the_compact_days_are_kept_per_worker_within_their_cap():
     for d in days:
         small.put(d.day, d)
     assert small.size <= small.cap and 1 <= len(small.items) < len(days)
+
+
+def dots_expected(ps):
+    """Each pass's dot worked out with pandas from its record: halfway between the two objects (by longitude unless they
+    straddle the date line, then the first object's), the satellite first, its colours by object type."""
+    import pandas as pd
+    colour = {"PAYLOAD": 0, "ROCKET BODY": 1, "DEBRIS": 2}
+    rows = []
+    for p in ps:
+        ev, geo = p["ev"], p["geo"]
+        a, b = {**ev["a"], **geo["a"]}, {**ev["b"], **geo["b"]}
+        if a.get("object_type") != "PAYLOAD" and b.get("object_type") == "PAYLOAD":
+            a, b = b, a
+        rows.append({"lat_a": a["latitude"], "lat_b": b["latitude"], "lon_a": a["longitude"], "lon_b": b["longitude"],
+                     "ca": colour.get(a.get("object_type"), 3), "cb": colour.get(b.get("object_type"), 3)})
+    df = pd.DataFrame(rows)
+    df["lat"] = ((df.lat_a + df.lat_b) / 2 * 100).round().astype(int)
+    mid = ((df.lon_a + df.lon_b) / 2).where((df.lon_a - df.lon_b).abs() < 180, df.lon_a)
+    df["lon"] = (mid * 100).round().astype(int)
+    df["ck"] = df.ca * 4 + df.cb
+    return sorted(zip(df.lat, df.lon, df.ck))
+
+
+def dots_sent(b64, n):
+    """The packed dots read back with the standard library: n latitudes, n longitudes (int16 little-endian), n bytes."""
+    import base64
+    import struct
+    raw = base64.b64decode(b64)
+    assert len(raw) == 5 * n
+    lat, lon = struct.unpack(f"<{n}h", raw[:2 * n]), struct.unpack(f"<{n}h", raw[2 * n:4 * n])
+    return sorted(zip(lat, lon, raw[4 * n:]))
+
+
+def test_the_globe_gets_a_dot_for_every_matching_pass_only_when_asked(client):
+    """Every matching pass is drawn on the globe, not only the rows listed: the answer carries a packed dot per match."""
+    want = passes(DAYS)
+    assert "points" not in get(client)                                 # not asked: a new order or more rows
+    out = get(client, pts="1")
+    assert out["matched"] == len(want) > 3 * 8                         # more passes than rows listed
+    assert dots_sent(out["points"], out["matched"]) == dots_expected(want)
+    # filtered: the dots follow the filter, as every count does
+    out = get(client, pts="1", grp="sat-deb,deb-deb", dist="d1,d2,d3")
+    m = [p for p in want if p["g"] != "sat-sat" and band(p["dm"]) != "d4"]
+    assert out["matched"] == len(m) and dots_sent(out["points"], out["matched"]) == dots_expected(m)
+    none = get(client, pts="1", grp="")
+    assert none["matched"] == 0 and none["points"] == ""
