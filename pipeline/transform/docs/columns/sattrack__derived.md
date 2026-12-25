@@ -1291,15 +1291,15 @@ Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_mast
 {% enddocs %}
 
 {% docs col__parent_jcat %}
-The GCAT ID of the object's parent, taken by SatTrack from GCAT satcat `Parent` without suffixes; NULL for a central body. E.g. `S25545` for the ISS Zarya module.
+The GCAT ID of the object's parent, taken by SatTrack from GCAT satcat `Parent` without suffixes; NULL for a central body. E.g. `S25730` (Feng Yun 1C) for the debris of the 2007 test.
 
-Source: SatTrack-derived: see `int__jsr__satellite_parent_payload`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+Source: SatTrack-derived: see `int__jsr__satellite_parent_payload`; published in Full history (`fct__satellite_lifecycle`). Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
 {% docs col__parent_gcat_name %}
 The name of the object's parent (parent_jcat) in GCAT satcat `Name`, "my recommended name for the object", rather than the current catalogue's name, which can change after a break-up. E.g. `Feng Yun 1C` (currently `FY-1C main debris`) for the 2007 test's debris; NULL when the parent is in no GCAT catalogue.
 
-Source: SatTrack-derived: GCAT satcat `Name` of `Parent`, https://planet4589.org/space/gcat/web/cat/cols.html.
+Source: SatTrack-derived: GCAT satcat `Name` of `Parent`. Inputs: GCAT https://planet4589.org/space/gcat/web/cat/cols.html.
 {% enddocs %}
 
 {% docs col__parent_payload_depth %}

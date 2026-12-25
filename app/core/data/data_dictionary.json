@@ -1432,6 +1432,32 @@
      }
     },
     {
+     "field": "parent_jcat",
+     "definition": "The GCAT ID of the object's parent, taken by SatTrack from GCAT satcat Parent without suffixes; NULL for a central body. E.g. S25730 (Feng Yun 1C) for the debris of the 2007 test.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "parent_gcat_name",
+     "definition": "The name of the object's parent (parent_jcat) in GCAT satcat Name, \"my recommended name for the object\", rather than the current catalogue's name, which can change after a break-up. E.g. Feng Yun 1C (currently FY-1C main debris) for the 2007 test's debris; NULL when the parent is in no GCAT catalogue.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "GCAT (J. McDowell)",
+        "https://planet4589.org/space/gcat/web/cat/cols.html"
+       ]
+      ]
+     }
+    },
+    {
      "field": "flag_still_operating",
      "definition": "1 when GCAT says the payload is still operating (psatcat TOp is *, \"believed to be still operating\"); derived by SatTrack. E.g. 1 for the ISS Zarya module.",
      "source": {

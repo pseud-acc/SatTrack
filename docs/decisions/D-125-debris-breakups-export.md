@@ -6,6 +6,10 @@
 object with the parent's satcat name), `pipeline/transform/analyses/app_export/app__debris_breakups.sql`,
 `pipeline/scripts/export_app_csvs.py` (`DATASETS`), `app/contracts/debris_breakups.schema.json`, `docs/app-data-contract.md` · **Tier:** light (one new optional dataset,
 one small new mart; additive, reversible by dropping both)
+· Amended 25 Dec 2026 (owner, on review of the PR): Full history (`satellite_lifecycle`) carries `parent_jcat` and
+`parent_gcat_name` too (additive, schema 1 kept). The parent rule moved to the intermediate
+`int__jsr__satellite_parent_name`, which both `fct__satellite_parent` and `fct__satellite_lifecycle` read (option G's
+columns, without a second copy of the rule); the 50-piece threshold and GCAT's spellings stay.
 
 ## Context
 The Space junk page's numbered break-up notes ("2007 · Feng Yun 1C: 3,572 pieces, 2,126 still in orbit") need the

@@ -260,7 +260,8 @@ LIFECYCLE_TYPES = {
     "sat_type_class": "varchar", "gcat_launch_date": "timestamp", "gcat_launch_date_start": "timestamp",
     "gcat_launch_date_end": "timestamp", "gcat_launch_date_precision": "varchar",
     "gcat_launch_date_month_band": "varchar", "first_separation_date": "timestamp",
-    "first_separation_date_precision": "varchar", "flag_still_operating": "integer", "end_operation_date": "timestamp",
+    "first_separation_date_precision": "varchar", "parent_jcat": "varchar", "parent_gcat_name": "varchar",
+    "flag_still_operating": "integer", "end_operation_date": "timestamp",
     "end_operation_date_start": "timestamp", "end_operation_date_end": "timestamp",
     "end_operation_date_precision": "varchar", "end_operation_date_month_band": "varchar",
     "flag_still_transmitting": "integer", "end_transmission_date": "timestamp",
@@ -310,7 +311,8 @@ def lifecycle_row(jcat, sat_type_class="P", launch=datetime(2020, 1, 29), end="i
 
 
 # The parent mart (D-125), every column but the audit fields: one row per GCAT object with its GCAT Parent, built here
-# from the lifecycle rows' parent_jcat / parent_gcat_name (null unless a row gives them).
+# from the lifecycle rows' parent_jcat / parent_gcat_name (null unless a row gives them), which Full history also
+# carries (the same intermediate feeds both marts).
 PARENT_TYPES = {"parent_ref": "varchar", "parent_jcat": "varchar", "parent_gcat_name": "varchar"}
 
 
@@ -1750,6 +1752,19 @@ def test_full_history_has_one_record_per_mart_row_with_every_column(run_export):
     assert records["S00114"]["current_status"] == "Impacted Luna"
     u = records["S99999"]
     assert u["satcat_id"] is None and u["gcat_launch_date"] is None and u["gcat_launch_date_month_band"] == "no_date"
+
+
+def test_full_history_names_each_objects_gcat_parent(run_export):
+    """Owner, 25 Dec 2026: Full history carries the GCAT parent (parent_jcat, parent_gcat_name), as the parent mart
+    gives it, so a debris piece names what it broke off; null for an object with no catalogued parent."""
+    piece = lifecycle_row("S31000", sat_type_class="D", launch=datetime(1999, 5, 10), parent_jcat="S25730",
+                          parent_gcat_name="Feng Yun 1C")
+    files = run_export(*ISS, lifecycle=[piece, UNNUMBERED])
+    _, records = lifecycle_records(files)
+    assert (records["S31000"]["parent_jcat"], records["S31000"]["parent_gcat_name"]) == ("S25730", "Feng Yun 1C")
+    assert (records["S99999"]["parent_jcat"], records["S99999"]["parent_gcat_name"]) == (None, None)
+    fields = list(records["S31000"])
+    assert fields.index("parent_jcat") == fields.index("first_separation_date_precision") + 1   # beside its separation
 
 
 def test_full_history_envelope_cites_gcat_and_celestrak_with_the_enrichment_run(run_export):

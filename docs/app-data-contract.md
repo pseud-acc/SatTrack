@@ -428,7 +428,9 @@ systems; `caution` is `null` (no Space-Track field).
 **Fields.** Every column of the mart but its audit fields, under the mart's names and in its order (their definitions
 are the dbt docs blocks the analysis's YAML names): identity, GCAT's launch, separation, end of operations, end of
 transmissions and descent dates, each with its range (`_start`, `_end`), GCAT's precision and the monthly band
-(D-086 decision 2), `orbit_end_kind` and `flag_earth_orbit` (decisions 9 and 11), status, owner, mass, programme
+(D-086 decision 2), the GCAT parent (`parent_jcat`, `parent_gcat_name`: what the object was attached to at the start
+of its phase, by the parent's satcat name, e.g. `S25730` Feng Yun 1C for the 2007 test's debris; added 25 Dec 2026,
+additive, schema 1 kept), `orbit_end_kind` and `flag_earth_orbit` (decisions 9 and 11), status, owner, mass, programme
 (with its CelesTrak display name, decisions 1 and 10), satellite system, ownership classes and orbit category.
 Dates are text: launch dates to the day (`YYYY-MM-DD`; GCAT's launch dates carry no time), every other date to the
 second (`YYYY-MM-DDTHH:MM:SS`); the precision says how much of it GCAT knows.

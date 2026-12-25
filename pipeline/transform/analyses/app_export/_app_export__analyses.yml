@@ -274,6 +274,10 @@ analyses:
         description: '{{ doc("col__first_separation_date") }}'
       - name: first_separation_date_precision
         description: '{{ doc("col__first_separation_date_precision") }}'
+      - name: parent_jcat
+        description: '{{ doc("col__parent_jcat") }}'
+      - name: parent_gcat_name
+        description: '{{ doc("col__parent_gcat_name") }}'
       - name: flag_still_operating
         description: '{{ doc("col__flag_still_operating") }}'
       - name: end_operation_date

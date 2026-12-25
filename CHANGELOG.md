@@ -69,6 +69,8 @@ Satellite systems.
   pieces (point at, tap or tab to one for its name, owner and pieces still in orbit), with the list under the chart.
   They come from a new published dataset, `debris_breakups`: debris from one launch that broke off in one year,
   50 pieces or more, named after its parent as GCAT records it.
+- Full history (the `satellite_lifecycle` download): every record now names its GCAT parent, `parent_jcat` and
+  `parent_gcat_name` (what the object was attached to, or for debris what it broke off).
 - Re-entries in numbers, Over time: what came down each year by kind, how it came down (re-entered, steered down or
   landed, each on its own scale) and what is still up from each decade's launches. These charts moved here from Now.
 - Constellations, Over time: the satellites of each constellation in orbit each year, as counts and as shares.

@@ -1410,6 +1410,12 @@ models:
       - name: first_separation_date_precision
         data_type: varchar
         description: '{{ doc("col__first_separation_date_precision") }}'
+      - name: parent_jcat
+        data_type: varchar
+        description: '{{ doc("col__parent_jcat") }}'
+      - name: parent_gcat_name
+        data_type: varchar
+        description: '{{ doc("col__parent_gcat_name") }}'
       - name: flag_still_operating
         data_type: integer
         description: '{{ doc("col__flag_still_operating") }}'
