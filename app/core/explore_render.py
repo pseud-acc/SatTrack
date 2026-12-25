@@ -32,7 +32,10 @@ def ha(row):
 
 
 def _prefix(fragment):
-    return re.sub(r'class="([^"]*)"', lambda m: 'class="' + " ".join("x-" + c for c in m.group(1).split()) + '"', fragment)
+    """Every class gets "x-" so none meets Bootstrap's, except the site's shared styles ("st-", e.g. .st-btn), which
+    are meant to apply as they are."""
+    return re.sub(r'class="([^"]*)"', lambda m: 'class="' + " ".join(c if c.startswith("st-") else "x-" + c
+                                                                     for c in m.group(1).split()) + '"', fragment)
 
 
 def render(A, topo):
@@ -282,9 +285,16 @@ def render(A, topo):
     st = A["sites"]
 
     # ---------------------------------------------------------------- 5 orbits
+    # Each page's "Get this data" button (explore_ui.data_link): the Data section page of the dataset behind it, with
+    # the page's filter chosen where that page has one; with an Over time tab, the yearly history of the same breakdown
+    held = A.get("datasets")
+    def data(dataset, **filters):
+        return ui.data_link(held, dataset, **filters)
+
     op = explore_orbits.page_parts(A, flt)
     orbits = frame("orbits", "explore", ui.page("orbits", A, "Orbits", "Orbits and altitudes", op["finding"],
-                                                flt(status="All", types="all", view="list"), op["now"], sub=op["sub"]))
+                                                data("objects"), op["now"], sub=op["sub"],
+                                                data_over_href=data("history_yearly", breakdown="orbit_class")))
 
     # ---------------------------------------------------------------- 6 missions: drawn with the operators, below (D-114)
 
@@ -524,7 +534,7 @@ def render(A, topo):
                     "in 2007." if fengyun_note(ycount) else ".")
                  + f" Objects with no launch on record ({n(A['no_launch'])}) are left out.")
     launches = frame("launches", "explore", ui.page(
-                     "launches", A, "Launches", "Launch sites and vehicles", launches_finding, flt(status="All", types="all", view="list"),
+                     "launches", A, "Launches", "Launch sites and vehicles", launches_finding, data("objects"),
                      ui.figures([(icon_svg(CICON["Launches"]), "w", n(A["launches"]), "launches", "have left something in orbit"),
                                  (icon_svg(ICON["Navigation"]), "w", str(len(st)), "launch sites", "with objects still up"),
                                  (icon_svg(CICON["Satellite systems"]), "w", f"{ui.pct(w2020, wdated)}%", "of working satellites",
@@ -542,7 +552,8 @@ def render(A, topo):
                                 "Objects still in orbit, by the year they were launched. Point at a year for its figures.",
                                 years_how, pid="launch-years")
                      + f'<p class="srcline">Launch site and vehicle from GCAT. {n(A["no_launch"])} objects have no launch on record.</p>',
-                     sub=f'{n(vw["w"])} of {n(T["w"])}. The launch sites and rockets behind the objects in orbit today; objects that have re-entered are not counted.'))
+                     sub=f'{n(vw["w"])} of {n(T["w"])}. The launch sites and rockets behind the objects in orbit today; objects that have re-entered are not counted.',
+                      data_over_href=data("history_yearly", measure="orbital_launches")))
 
 
     # ---- headings, plainer
@@ -598,7 +609,8 @@ def render(A, topo):
 
     cp = explore_countries.page_parts(A, shapes, ALIAS, W, H, flt)
     countries = frame("countries", "explore", ui.page("countries", A, "Countries", "Ownership by country", cp["finding"],
-                                                      flt(status="All", types="all", view="list"), cp["now"], sub=cp["sub"]))
+                                                      data("objects"), cp["now"], sub=cp["sub"],
+                                                      data_over_href=data("history_yearly", breakdown="owner_state")))
 
     # ---- Missions and operators (D-114, the owner's pick "B2" of 22 Dec 2026), the Missions page's Now view; it replaces
     # the Operators page. A figures strip (working satellites; the four kinds of operator), then a grid: mission names
@@ -711,7 +723,8 @@ def render(A, topo):
                            + (f', and {ui.share_of(lead_kind["sats"], mg_total, "working satellites")} are run by '
                               f'{TNAME[lead_kind["k"]].lower()} operators' if lead_kind else ""))
     missions = frame("missions", "explore", ui.page(
-                     "missions", A, "Missions and operators", "Missions and operators", missions_finding, flt(view="list"),
+                     "missions", A, "Missions and operators", "Missions and operators", missions_finding,
+                     data("objects", object_type="PAYLOAD", operational_status="Active"),
                      mg_strip
                      + with_table(ui.panel(grid_title, grid, "",
                                            "A bigger dot means more working satellites; dashed dots are the rest of that kind "
@@ -719,7 +732,8 @@ def render(A, topo):
                                            mg_method, pid="missions-grid"), table(miss, "wi", "Mission", len(miss)))
                      + '<p class="srcline">Operator, ownership class and mission categories from GCAT (J. McDowell, planet4589.org). '
                        'An organisation GCAT lists under several names, over time or by site, is shown as one operator.</p>',
-                     sub=f'{n(lead["w"])} of {n(T["w"])}. What the working satellites do, and who runs them.'))
+                     sub=f'{n(lead["w"])} of {n(T["w"])}. What the working satellites do, and who runs them.',
+                      data_over_href=data("history_yearly", breakdown="purpose_group")))
 
     # ---- constellations: one card each, satellites as dots around the Earth
     def swarm(count_w, count_i, per=10, gap=4.6):
@@ -785,7 +799,7 @@ def render(A, topo):
     cons_key = ('<div class="legend"><span><i class="sw w dotsw"></i>One dot is 10 working satellites</span><span><i class="sw i dotsw"></i>'
                 '10 inactive, still in orbit</span><span><i class="sw dotsw hollow"></i>Fewer than 10</span></div>')
     constellations = frame("constellations", "explore", ui.page(
-                           "constellations", A, "Constellations", "Satellite constellations", cons_finding, flt(view="list"),
+                           "constellations", A, "Constellations", "Satellite constellations", cons_finding, data("groupings", grouping_kind="constellation"),
                            ui.figures([(icon_svg(CICON["Constellations"]), "w", str(len(cn)), "constellations", "on record"),
                                        (icon_svg(CICON["Satellite systems"]), "w", n(in_cons), "working satellites belong to one",
                                         f"{ui.pct(in_cons, T['w'])}% of all working satellites")])
@@ -873,7 +887,7 @@ def render(A, topo):
                '<span><i class="sw dotsw leo"></i>Low Earth</span><span><i class="sw dotsw meo"></i>Medium Earth</span>'
                '<span><i class="sw dotsw geo"></i>Geostationary or geosynchronous</span></div>')
     systems = frame("systems", "explore", ui.page(
-                    "systems", A, "Satellite systems", "Satellite systems", sys_finding, flt(view="list"),
+                    "systems", A, "Satellite systems", "Satellite systems", sys_finding, data("groupings", grouping_kind="system"),
                     f'<section class="cgroup" id="sys-cards"><div class="phead"><h2>{sys_title}</h2>{sys_key}</div>'
                     + sys_sections
                     + ui.caption("Select a system to see its satellites on the globe.")
@@ -940,7 +954,7 @@ def render(A, topo):
     junk_share = ui.share_of(junk, A["tracked"], "tracked objects", half="everything tracked")
     junk_finding = esc(ui.sentence(junk_share) + (" is junk" if "half of" in junk_share else " are junk"))
     junkpage = frame("junk", "explore", ui.page(
-                     "junk", A, "Space junk", "Space junk", junk_finding, flt(status="Inactive", types="all", view="list"),
+                     "junk", A, "Space junk", "Space junk", junk_finding, data("objects", operational_status="Inactive"),
                      jstrip + band_panel + src_panel + owner_panel
                      + '<p class="srcline">Object type from USSPACECOM via Space-Track.org; whether a satellite still works, and owners, from GCAT. Only tracked objects with published orbits are counted.</p>',
                      sub=f'{n(junk)} of {n(A["tracked"])} objects{now_caveat(A, "junk")}, sharing orbit with {n(T["w"])} working satellites. Space junk is objects in orbit that no longer serve a purpose.'))
@@ -955,6 +969,7 @@ def render(A, topo):
         from app.core.explore_reentries import render as render_reentries
         views["reentries"] = render_reentries(RX, topo)
         # the same view in two parts (owner, 12 Dec 2026), served when re-entry forecasts are published
-        views["reentries_numbers"] = render_reentries(RX, topo, "numbers")
+        views["reentries_numbers"] = render_reentries(RX, topo, "numbers",
+                                                     data_href=data("history_yearly", measure="came_down"))
         views["reentries_list"] = render_reentries(RX, topo, "list")
     return {k: _prefix(v) for k, v in views.items()}

@@ -106,9 +106,9 @@
 .x-frame button.x-xtab { cursor: pointer; }
 .x-frame button.x-xtab:hover { color: var(--fg); }
 .x-frame .x-xtab.x-on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
-.x-frame .x-databtn { margin-left: auto; margin-bottom: 6px; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--control); border-radius: 6px; font-size: var(--st-fs-sm); color: var(--fg); text-decoration: none; }
-.x-frame .x-databtn:hover { border-color: var(--accent-hi); background: var(--hover); }
-.x-frame .x-databtn .x-ico { width: 16px; height: 16px; stroke: currentColor; }
+/* "Get this data": the shared .st-btn (04_shell.css), placed at the tab row's right end; its label never wraps */
+.x-frame .x-databtn.st-btn { margin-left: auto; margin-bottom: 6px; flex: none; }
+.x-frame .x-databtn .x-ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .x-frame .x-tabpane > .x-panel:first-child, .x-frame .x-tabpane > .x-figs + .x-panel { margin-top: 0; }
 .x-frame .x-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 0 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 .x-frame .x-fig { display: flex; gap: 12px; align-items: center; padding: 14px 18px; border-left: 1px solid var(--line); min-width: 0; }

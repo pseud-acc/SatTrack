@@ -1,7 +1,13 @@
 # D-109 Explore pages get Now and Over time tabs; Now keeps today's pictures, cleaned up
 
 **Status:** Accepted · **Date:** 2026-12-22 · **PRs:** this PR (docs); build PRs to follow
-· Amended 22 Dec 2026: the Data button stays hidden until the data workbench ships (owner)
+· Amended 22 Dec 2026: the Data button stays hidden until the data workbench ships (owner) · Amended 24 Dec 2026: shown again as "Get this data", opening the matching Data section page (`/data/<dataset>` with the page's filter; on Over time the yearly history), v2.35.0
+· Amended 25 Dec 2026: the last five pages' Over time (Orbits, Space junk, Re-entries in numbers, Constellations,
+Satellite systems) built together in one PR at the owner's request, v2.36.0: stacked panels on one year axis
+(`app/core/explore_panels.py`) from `history_yearly`, `fleet_yearly`, the re-entry datasets and `debris_breakups`
+(D-125), picked over six mock rounds (https://claude.ai/artifact/ReoNzK7RAg1zP9nTjFFvMR). Every text of a chip's view
+describes that chip's set; where the two tabs count different sets (GCAT's catalogue against Space-Track's tracked
+objects) both numbers stay, with an ⓘ beside each total saying why they differ (owner).
 **Component:** the Explore layout and renderers (`app/core/explore_render.py`, `app/core/explore_data.py`,
 `app/layouts/`), the History landing page, the `history_yearly` and `history_summary` datasets (#208, #209)
 · **Tier:** full (it sets the structure of every Explore page and the History narrative)

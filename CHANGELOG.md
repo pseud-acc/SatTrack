@@ -55,6 +55,41 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.36.0] - 2026-12-25
+
+Five more History pages have an Over time tab: Orbits, Space junk, Re-entries in numbers, Constellations and
+Satellite systems.
+
+### Added
+- Orbits, Over time: how each orbit band's share of everything in orbit changed since the first years of spaceflight,
+  with the total under it, and each band's own growth in small charts. Two chips switch between everything in orbit
+  and working satellites, and every title, figure and sentence on the card changes with them.
+- Space junk, Over time: inactive satellites, rocket bodies and debris in orbit each year; debris added and come down
+  each year; and how much of each orbit band is junk. Numbered marks show the break-ups that left the most catalogued
+  pieces (point at, tap or tab to one for its name, owner and pieces still in orbit), with the list under the chart.
+- Re-entries in numbers, Over time: what came down each year by kind, how it came down (re-entered, steered down or
+  landed, each on its own scale) and what is still up from each decade's launches. These charts moved here from Now.
+- Constellations, Over time: the satellites of each constellation in orbit each year, as counts and as shares.
+- Satellite systems, Over time: working satellites in each navigation system and in the other systems, on one scale so
+  they compare directly; each name opens the system's page.
+- Space junk and Orbits: where the Now and Over time tabs count different sets (objects with a current public orbit,
+  against everything recorded in orbit), a small ⓘ beside each total says why the two numbers differ.
+
+### Changed
+- The chosen chip on every Over time tab is now the site's blue.
+- Orbits: on the Over time tab, "Get this data" opens the yearly history by orbit band.
+
+## [2.35.0] - 2026-12-24
+
+Every History page now has a "Get this data" button that opens the data behind it in the Data section.
+
+### Added
+- History pages: a "Get this data" button at the right of the Now and Over time tabs opens the matching dataset page
+  in the Data section, with the page's filter already chosen and the matching rows counted. Space junk opens the
+  objects in orbit that no longer work; Missions and operators the working satellites; Countries, Launches and Orbits
+  every object in orbit now; Constellations and Satellite systems their lists of groups; Re-entries in numbers the
+  yearly counts of objects that came down. On a page's Over time tab the button opens the yearly history instead.
+
 ## [2.34.1] - 2026-12-24
 
 The Orbit changes pages explain their method in plain words, without internal reference numbers.

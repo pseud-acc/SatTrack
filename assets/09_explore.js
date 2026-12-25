@@ -28,6 +28,9 @@
       var pane = document.getElementById(b.getAttribute("aria-controls"));
       if (pane) pane.hidden = !on;
     });
+    // the "Get this data" button opens the data of the view shown (app/core/explore_ui.py tab_row)
+    var data = tab.closest(".x-tabrow").querySelector("a.x-databtn[data-over-href]");
+    if (data) data.setAttribute("href", data.getAttribute(/-over$/.test(tab.id) ? "data-over-href" : "data-now-href"));
   });
 
   // FAQ: a topic heading opens and closes its questions

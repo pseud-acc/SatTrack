@@ -225,6 +225,8 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
         if href.startswith("https://"):
             continue
         parts = urlsplit(href)
+        if parts.path.startswith("/data/"):   # the "Get this data" button: test_every_data_button_opens_a_data_page
+            continue
         assert parts.path == "/" or page_for(parts.path) != "home", href
         if parts.path.startswith("/explore/"):
             assert parts.path.split("/explore/")[1] in drawn, href
@@ -451,8 +453,11 @@ def test_every_view_page_has_the_head_and_tab_row(client, view):
     head = text.split('class="x-tabrow"')[0]
     assert 'class="x-crumbs"' in head and 'class="x-ptitle"' in head
     assert len(re.findall(r'<p class="x-finding" id="finding-[a-z]+">', head)) == 1   # one finding sentence
-    row = re.search(r'<div class="x-tabrow">(.*?</div>)</div>', text).group(1)
-    assert hrefs(row) == [] and "x-databtn" not in text   # Data stays hidden until the data workbench (owner, 22 Dec 2026)
+    row = re.search(r'<div class="x-tabrow">(.*?)</div>\s*<div class="x-tabpane"', text, re.S).group(1)
+    # one link in the row: "Get this data" (test_every_data_button_opens_a_data_page), unless its dataset is missing
+    links = hrefs(row)
+    assert len(links) <= 1 and all(h.startswith("/data/") for h in links), links
+    assert text.count("x-databtn") == len(links)
     assert text.count('class="x-tabrow"') == 1
     if view in OVER_TIME_VIEWS:   # Now and Over time, both buttons, Now selected and the Over time pane hidden
         assert re.findall(r'<button type="button" role="tab" class="[^"]*" id="tab-[a-z]+-(now|over)"[^>]*aria-selected="(true|false)">([^<]+)</button>', row) \
@@ -556,14 +561,95 @@ def test_a_registered_over_time_view_brings_the_second_tab(monkeypatch):
     assert "<button" not in plain and "pane-junk-over" not in plain
 
 
-def test_the_data_button_is_switched_on_in_one_place(monkeypatch):
-    """Hidden until the data workbench ships (owner, 22 Dec 2026); explore_ui.SHOW_DATA brings it back on every page."""
-    from app.core import explore_ui
-    assert explore_ui.SHOW_DATA is False
-    monkeypatch.setattr(explore_ui, "SHOW_DATA", True)
-    text = explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", "/sat_visualisation?status=Inactive", "<p>now</p>")
-    assert hrefs(re.search(r'<div class="tabrow">(.*?)</a></div>', text).group(1)) == ["/sat_visualisation?status=Inactive"]
+def test_the_data_button_is_the_shared_button_with_one_line_label():
+    """"Get this data" at the tab row's right end, in the site's one button style (.st-btn, kept unprefixed); with an
+    Over time tab it carries both views' addresses for the tab switch; no address, no button (no dead control)."""
+    from app.core import explore_render, explore_ui
+    href = explore_ui.data_link(None, "objects", operational_status="Inactive")
+    assert href == "/data/objects?operational_status=Inactive"
+    assert explore_ui.data_link({"objects"}, "groupings", grouping_kind="system") == ""   # not held: no link
+    text = explore_render._prefix(explore_ui.page("junk", {}, "Space junk", "Space junk", "Finding", href, "<p>now</p>"))
+    row = re.search(r'<div class="x-tabrow">(.*?)</a></div>', text).group(1)
+    assert hrefs(row) == ["/data/objects?operational_status=Inactive"]
+    assert 'class="st-btn x-databtn" id="data-junk"' in row and visible(row).endswith("Get this data")
+    assert "data-over-href" not in row   # one view only: nothing to swap
     assert "databtn" not in explore_ui.page("junk", {}, "J", "J", "F", "", "<p>now</p>")   # no target, no button
+
+
+def test_the_data_button_follows_the_over_time_tab(monkeypatch):
+    from app.core import explore_ui
+    monkeypatch.setitem(explore_ui.OVER_TIME, "junk", lambda agg: "<p>years</p>")
+    now, over = explore_ui.data_link(None, "objects"), explore_ui.data_link(None, "history_yearly", breakdown="owner_state")
+    text = explore_ui.page("junk", {}, "J", "J", "F", now, "<p>now</p>", data_over_href=over)
+    assert f'href="{now}" data-now-href="{now}" data-over-href="{over}"' in text
+
+
+# What each page's button opens (the dataset behind the page, with its filter); the Over time tab's where it has one
+DATA_BUTTONS = {
+    "countries": ("/data/objects", "/data/history_yearly?breakdown=owner_state"),
+    "launches": ("/data/objects", "/data/history_yearly?measure=orbital_launches"),
+    "orbits": ("/data/objects", "/data/history_yearly?breakdown=orbit_class"),
+    "missions": ("/data/objects?object_type=PAYLOAD&operational_status=Active",
+                 "/data/history_yearly?breakdown=purpose_group"),
+    "junk": ("/data/objects?operational_status=Inactive", None),
+    "reentries_numbers": ("/data/history_yearly?measure=came_down", None),
+    # the sample data has no groupings dataset, so these two pages draw no button there (no link to a missing page)
+    "constellations": ("/data/groupings?grouping_kind=constellation", None),
+    "systems": ("/data/groupings?grouping_kind=system", None),
+}
+
+
+def test_every_data_button_names_a_data_page_and_its_filters():
+    """Whatever the data held: each address is a Data section dataset page, and every filter is one of its count
+    fields with a value the pipeline writes (the sample has no groupings, so this covers those two pages too)."""
+    from app.core import data_pages
+    values = {"object_type": {"PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"}, "operational_status": {"Active", "Inactive"},
+              "grouping_kind": {"constellation", "system"}, "breakdown": {"owner_state", "purpose_group", "orbit_class"},
+              "measure": {"orbital_launches", "came_down"}}
+    for view, pair in DATA_BUTTONS.items():
+        for href in filter(None, pair):
+            parts = urlsplit(href)
+            assert parts.path.split("/")[1:2] == ["data"] and parts.path.split("/")[2] in data_pages.TITLES, href
+            for field, (value,) in parse_qs(parts.query).items():
+                assert field in data_pages.FACETS[parts.path.split("/")[2]] and value in values[field], href
+
+
+def data_button(text, view):
+    found = re.search(rf'<a class="st-btn x-databtn" id="data-{view.split("_")[0]}"[^>]*>', text)
+    return found and found.group(0)
+
+
+@pytest.mark.parametrize("view", sorted(DATA_BUTTONS))
+def test_every_data_button_opens_a_data_page(client, view):
+    """Each Explore page's "Get this data" opens a Data section page that is there (200) with the filter it names, every
+    filter one that page accepts (a count field of the dataset, data_pages.FACETS) and a value that page offers."""
+    from app.core import data_pages
+    from app.core.state import get_app_data
+    drawn = get_app_data()["data"]["explore_html"]
+    if view not in drawn:
+        pytest.skip(f"{view} is not drawn from the sample data")
+    held = set(data_pages.sources())
+    button = data_button(drawn[view], view)
+    now, over = DATA_BUTTONS[view]
+    dataset = urlsplit(now).path.split("/")[2]
+    if dataset not in held:
+        assert button is None, view   # the dataset is missing: no button rather than a dead link
+        return
+    assert button, view
+    found = [html.unescape(h) for h in re.findall(r'(?:href|data-over-href)="([^"]*)"', button)]
+    assert found[0] == now and (found[-1] == over if over else "data-over-href" not in button), (view, found)
+    for href in {now, over} - {None}:
+        parts = urlsplit(href)
+        name = parts.path.split("/")[2]
+        query = parse_qs(parts.query)
+        assert set(query) <= set(data_pages.FACETS.get(name, ())), href
+        resp = client.get(href)
+        assert resp.status_code == 200, href
+        body = resp.get_data(as_text=True)
+        for field in query:   # the page shows the filter as chosen ...
+            assert f'class="dt-count dt-on" id="data-f-{field}-' in body, href
+        if query:             # ... and counts the rows it gives
+            assert re.search(r"[0-9,]+ rows match your filter", body), href
 
 
 # ---- D-109 PR 3: Launches, Missions, Constellations, Satellite systems, Re-entries in numbers cleaned up -----------
