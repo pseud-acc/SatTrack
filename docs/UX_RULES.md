@@ -202,6 +202,13 @@ A tag describes whatever it sits next to. A status that applies to a whole row g
 Summary, filter counts, list and globe change together; a filtered view says "14 of 36,289 match", with Clear filter.
 - *Check:* Apply a filter: every number on the page updates.
 - *Owner:* “the counts below the date filter dont change when you apply the actual filter … Will be misleading” — 24 Dec · close passes
+- A chip that switches a chart switches every sentence with it: title, caption, figures, labels, key and ⓘ text, each
+  worked out for that chip's set (write the true finding for each set; reserve room so nothing moves).
+- Where two tabs count different sets (e.g. GCAT's everything-in-orbit against Space-Track's tracked objects), keep
+  both numbers and put an ⓘ beside each total that quotes both and says why they differ.
+- *Owner:* “'Every band holds more now than ever' - shouldn't this also filter down to working satellites when filter
+  is clicked?” · “happy to list the values but note down the caveats too so it's clear to the user why they differ”
+  — 25 Dec · History Over time
 
 ### W6 · Numbers say what they count; cards say where they go
 "8 launches", not a bare 8; each card ends with its destination ("See close passes →").

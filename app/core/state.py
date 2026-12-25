@@ -292,6 +292,11 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The Explore landing and Over time tabs (D-109) read the two history datasets, each optional (#208, #209): counted
     # once, here
     history = {name: _dataset_doc(datasets.get(name), name) for name in ("history_yearly", "history_summary")}
+    # ... and Constellations', Satellite systems' and Space junk's Over time tabs read fleet_yearly and debris_breakups
+    # (app/core/explore_panels.py), each optional
+    fleet_doc = _dataset_doc(datasets.get("fleet_yearly"), "fleet_yearly")
+    history["fleet_yearly"] = fleet_doc
+    history["debris_breakups"] = _dataset_doc(datasets.get("debris_breakups"), "debris_breakups")
     explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history, datasets=set(datasets))
     # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
     # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
@@ -300,13 +305,13 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # page; parsed here and dropped once the store has taken its series
     fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
                                     objects_doc.get("generated_at"), tle_metadata,
-                                    _dataset_doc(datasets.get("fleet_yearly"), "fleet_yearly"), objects_df,
+                                    fleet_doc, objects_df,
                                     today=today_published, fleet_names_dataset=datasets.get("fleet_names"))
     if fleet_pages is not None:
         basis = "today's operator" if fleet_pages.current else "operator at launch"
         print(f" - Fleets section: {len(fleet_pages)} fleets, {len(fleet_pages.operators)} operators by {basis}; "
               f"satellites by {'today' if fleet_pages.today else 'launch'}'s operator")
-    del history
+    del history, fleet_doc
     # Events > Close passes (design round 19; PROVISIONAL dataset, pipeline/scripts/screen_close_passes.py): drawn only
     # when the close_passes dataset is published with passes in it; the browser reads the passes from /data/close_passes.json
     from app.core import close_passes
@@ -462,6 +467,19 @@ def draw_explore(objects, details, reentry=None, history=None, datasets=None):
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Explore without Over time ({type(error).__name__}: {error})")
         agg["history_yearly"] = None
+    from app.core import explore_panels   # registers Orbits', Space junk's, Re-entries', Constellations' and Systems'
+    from app.core.fleet_pages import yearly_index
+    try:   # only the constellations and systems: the operators' series stay with the Fleets section
+        doc = (history or {}).get("fleet_yearly")
+        doc = dict(doc, records=[r for r in doc["records"] if r.get("fleet_kind") in ("constellation", "satellite_system")]) \
+            if isinstance(doc, dict) and isinstance(doc.get("records"), list) else None
+        agg["fleet_yearly"] = yearly_index(doc)
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Constellations and systems without Over time ({type(error).__name__}: {error})")
+        agg["fleet_yearly"] = None
+    agg["debris_breakups"] = (history or {}).get("debris_breakups")
+    if agg.get("reentries") and agg.get("history_yearly"):
+        agg["reentries"]["part"] = explore_over_time.part_year(agg["history_yearly"])
     from app.core import explore_landing
     try:
         h = history or {}

@@ -108,6 +108,48 @@ Whole days from the date GCAT says the object "first separated from its parent" 
 Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
+{% docs col__debris_launch_cospar_id %}
+The launch a debris_breakups group's pieces came from: the launch part of their international designator (GCAT satcat `Piece`, "the COSPAR (International) designation"). E.g. `1999-025` for Feng Yun 1C's debris `1999-025ABC`; `1961 OMI` for the old Greek-letter form.
+
+Source: SatTrack-derived: see `app__debris_breakups`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 31).
+{% enddocs %}
+
+{% docs col__debris_parent_jcat %}
+The GCAT ID of the object a debris_breakups group came from: the most common GCAT satcat `Parent` among its pieces, ties to the lower ID; NULL when no piece has one. E.g. `S25730` (Feng Yun 1C).
+
+Source: SatTrack-derived: see `app__debris_breakups`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 31).
+{% enddocs %}
+
+{% docs col__debris_parent_name %}
+The name of the object a debris_breakups group came from: GCAT satcat `Name` of parent_jcat ("my recommended name for the object"), or the launch's COSPAR id when GCAT gives none. E.g. `Feng Yun 1C`; `Iridium 33`.
+
+Source: SatTrack-derived: see `app__debris_breakups`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 31).
+{% enddocs %}
+
+{% docs col__debris_parent_owner_state %}
+The country of the parent object's owner at launch (GCAT satcat `State`, named by SatTrack, as history_yearly's owner_state), or the pieces' most common one when the parent is outside the standard catalogue. E.g. `USSR` for Kosmos-1408.
+
+Source: SatTrack-derived: see `app__debris_breakups`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 31).
+{% enddocs %}
+
+{% docs col__debris_pieces %}
+How many catalogued debris pieces (GCAT satcat `Type` D) a debris_breakups group holds, whatever happened to them since; groups of 50 or more only. E.g. 3,572 for the 2007 Feng Yun 1C test (GCAT, 22 Dec 2026).
+
+Source: SatTrack-derived: see `app__debris_breakups`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 31).
+{% enddocs %}
+
+{% docs col__debris_pieces_in_orbit %}
+How many of a debris_breakups group's pieces are in Earth orbit now (flag_earth_orbit 1, from GCAT currentcat status "In Earth orbit"). E.g. 2,126 of the Feng Yun 1C test's 3,572 (GCAT, 22 Dec 2026).
+
+Source: SatTrack-derived: see `app__debris_breakups`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 31).
+{% enddocs %}
+
+{% docs col__debris_separation_year %}
+The year a debris_breakups group's pieces became separate objects: the later of launch (`LDate`) and GCAT's separation date (`SDate`, "when the object first separated from its parent"). E.g. 2007 for Feng Yun 1C's debris, launched 1999.
+
+Source: SatTrack-derived: see `app__debris_breakups`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 31).
+{% enddocs %}
+
 {% docs col__definition_description %}
 About 30 plain-English words on a manual constellation or system, written from its publisher's page, with an example satellite. E.g. GOES: "NOAA's Geostationary Operational Environmental Satellites, which NASA builds and launches and NOAA operates...". NULL for CelesTrak ones.
 
@@ -1248,10 +1290,16 @@ The payload's ownership class as readable labels, mapped by SatTrack from GCAT p
 Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 8).
 {% enddocs %}
 
-{% docs col__parent_jcat %}
-The GCAT ID of the object's parent, taken by SatTrack from GCAT satcat `Parent` without suffixes; NULL for a central body. E.g. `S25545` for the ISS Zarya module.
+{% docs col__parent_gcat_name %}
+The name of the object's parent (parent_jcat) in GCAT satcat `Name`, "my recommended name for the object", rather than the current catalogue's name, which can change after a break-up. E.g. `Feng Yun 1C` (currently `FY-1C main debris`) for the 2007 test's debris; NULL when the parent is in no GCAT catalogue.
 
-Source: SatTrack-derived: see `int__jsr__satellite_parent_payload`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+Source: SatTrack-derived: see `int__jsr__satellite_parent_name`, `fct__satellite_parent`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 31).
+{% enddocs %}
+
+{% docs col__parent_jcat %}
+The GCAT ID of the object's parent, taken by SatTrack from GCAT satcat `Parent` without suffixes; NULL for a central body. E.g. `S25730` (Feng Yun 1C) for the debris of the 2007 test.
+
+Source: SatTrack-derived: see `int__jsr__satellite_parent_payload`, `int__jsr__satellite_parent_name`, `fct__satellite_parent`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
 {% docs col__parent_payload_depth %}

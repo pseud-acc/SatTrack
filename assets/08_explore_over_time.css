@@ -26,7 +26,7 @@
 .x-frame .x-ot-chip { font: inherit; font-size: var(--st-fs-sm); min-height: 36px; padding: 5px 14px; border-radius: var(--st-r-pill);
   border: 1px solid var(--control); background: transparent; color: var(--muted); cursor: pointer; }
 .x-frame .x-ot-chip:hover { border-color: var(--accent-hi); color: var(--fg); }
-.x-frame .x-ot-chip[aria-pressed="true"] { background: var(--st-fg); border-color: var(--st-fg); color: var(--st-bg); font-weight: 600; }
+.x-frame .x-ot-chip[aria-pressed="true"] { background: var(--st-accent); border-color: var(--st-accent); color: var(--st-on-accent); font-weight: 600; }   /* the site's blue (owner, 25 Dec 2026) */
 .x-frame .x-ot-chip:focus-visible, .x-frame .x-ot-svg:focus-visible, .x-frame .x-ot-spark:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 3px; border-radius: 4px; }
 .x-frame .x-ot-cap { margin: 6px 0 10px; }
 

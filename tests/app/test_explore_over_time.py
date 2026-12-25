@@ -210,8 +210,8 @@ def test_draw_explore_reads_the_dataset_and_fails_closed(doc):
     assert 'id="tab-countries-over"' in with_it["countries"] and 'class="x-ot"' in with_it["countries"]
     without = draw_explore(objects, details, None, None)
     assert 'id="tab-countries-over"' not in without["countries"] and 'class="x-ot"' not in without["countries"]
-    # the other pages have no Over time yet: Now stays a label there
-    assert "tab-junk-over" not in with_it["junk"]
+    # Space junk's tab is drawn from the same dataset (app/core/explore_panels.py); without it, Now is a label there
+    assert "tab-junk-over" in with_it["junk"] and "tab-junk-over" not in without["junk"]
 
 
 def test_another_page_reuses_the_component_with_a_spec(doc, frame):

@@ -35,6 +35,7 @@ to the same envelope.
 | `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded (also as `satellite_lifecycle.csv.zip`); the app serves it and never parses it | **Published** (D-086 decision 4); the Data page that offers it follows |
 | `fleet_yearly` | Feature | Yearly payload counts per CelesTrak constellation, satellite system and operator group (by current owner and by owner at launch): launched, came down, in orbit and working at year end (GCAT, D-086) | Whole file, with the Fleets pages | **Published** (the owner, 23 Dec 2026); the Fleets pages that read it follow |
 | `fleet_names` | Feature | Every name each constellation, satellite system and operator group has had, by the code its publisher keeps (CelesTrak's group code, GCAT's operator group code), with the current name; for the Fleets pages' rename redirects (D-120 as built) | Whole file, at start-up (server only) | **Published** (owner, 24 Dec 2026: "start the automatic rename redirects") |
+| `debris_breakups` | Feature | Catalogued debris grouped by the break-up it came from (launch and separation year, groups of 50 or more pieces): the parent object's GCAT ID, name and owner State, pieces catalogued and still in Earth orbit (GCAT, D-125) | Whole file, with the Space junk page | **Published** (owner, 24 Dec 2026: "yes, add the named break-ups in this PR"); the page's break-up notes read it |
 | `launch_sites`, `organisations` | Feature | Reference lists | Whole file | With plan 5.2 |
 | `events` | Feature | Launched this week, newly catalogued, re-entered | Whole file | With event pages |
 
@@ -427,7 +428,9 @@ systems; `caution` is `null` (no Space-Track field).
 **Fields.** Every column of the mart but its audit fields, under the mart's names and in its order (their definitions
 are the dbt docs blocks the analysis's YAML names): identity, GCAT's launch, separation, end of operations, end of
 transmissions and descent dates, each with its range (`_start`, `_end`), GCAT's precision and the monthly band
-(D-086 decision 2), `orbit_end_kind` and `flag_earth_orbit` (decisions 9 and 11), status, owner, mass, programme
+(D-086 decision 2), the GCAT parent (`parent_jcat`, `parent_gcat_name`: what the object was attached to at the start
+of its phase, by the parent's satcat name, e.g. `S25730` Feng Yun 1C for the 2007 test's debris; added 25 Dec 2026,
+additive, schema 1 kept), `orbit_end_kind` and `flag_earth_orbit` (decisions 9 and 11), status, owner, mass, programme
 (with its CelesTrak display name, decisions 1 and 10), satellite system, ownership classes and orbit category.
 Dates are text: launch dates to the day (`YYYY-MM-DD`; GCAT's launch dates carry no time), every other date to the
 second (`YYYY-MM-DDTHH:MM:SS`); the precision says how much of it GCAT knows.
@@ -470,6 +473,42 @@ owner when the payload came down; the basis the Fleets pages count operators by)
 31 December `in_orbit_end_of_year` (in Earth orbit; lost payloads count in no past year) and `working_end_of_year`
 (GCAT says still operating). A year with all four counts 0 has no record. The export tests check every count against
 the Full history records counted again with plain Python.
+
+## `debris_breakups` (published, D-125): the Space junk page's break-up notes
+
+Catalogued debris grouped by the break-up it came from, worked out by rule from GCAT alone, for the numbered notes on
+the Space junk page ("2007 · Feng Yun 1C: 3,572 pieces, 2,126 still in orbit"). From the lifecycle mart and the parent mart
+`fct__satellite_parent` (GCAT `Parent` per object, with the parent's satcat name); key
+`["launch_cospar_id", "separation_year"]`, schema 1, optional (rules above). Query:
+`analyses/app_export/app__debris_breakups.sql`; contract: `app/contracts/debris_breakups.schema.json`. `run_id` is the
+enrichment unit's run. Attribution: GCAT's citation only (no CelesTrak or Space-Track field); `caution` is `null`.
+87 records (17 kB of JSON, 2 kB Brotli) on the 27 Nov 2026 GCAT files; fewer than 20 means a break.
+
+**What counts.** Objects of GCAT's standard catalogue whose type is debris (`sat_type_class` D). Components (C) are
+left out: GCAT gives that type to parts released on purpose (lens covers, adapters, the West Ford needles of
+1963-014, items set loose from Salyut 7 and Mir), not to fragments of a break-up; the big break-up groups hold at most
+a handful (6 beside 281 debris pieces for 1992-093 in 1992). A piece belongs to the group of its launch, the launch part of its international designator (GCAT `Piece`:
+`1999-025` from `1999-025ABC`; for the old Greek-letter form, the designator without its piece number, `1961 OMI`),
+and its separation year, the later of launch and GCAT's separation date (`SDate`), the entry rule `history_yearly`
+uses. Only groups of at least 50 catalogued pieces are published. A launch with two break-ups in different years has
+two records; two break-ups of one launch in the same year share one, named after the commoner parent.
+
+**The parent.** `parent_jcat` is the most common GCAT `Parent` among the group's pieces (the object each was
+attached to at the start of its phase; ties to the lower ID), and `parent_name` that object's GCAT satcat `Name`
+(`Feng Yun 1C`, not the current catalogue's `FY-1C main debris`). When GCAT gives no usable name, `parent_name` is
+the launch's COSPAR id, so every record has a label. No name comes from anywhere but GCAT; there is no hand-kept list.
+`parent_owner_state` is the parent's owner State at launch (as `history_yearly`'s `owner_state`, so the USSR stays the
+USSR); for a parent outside the standard catalogue, the pieces' most common owner State.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `launch_cospar_id` | string | no | Launch part of the pieces' international designator, e.g. `1999-025` |
+| `separation_year` | integer | no | Later of launch year and GCAT separation year, e.g. 2007 |
+| `parent_jcat` | string | yes | GCAT ID of the most common parent, e.g. `S25730`; null when no piece has a parent |
+| `parent_name` | string | no | GCAT satcat `Name` of the parent, else `launch_cospar_id` |
+| `parent_owner_state` | string | yes | Parent's owner State at launch, e.g. `China`; null when GCAT gives none |
+| `debris_pieces` | integer | no | Catalogued debris pieces in the group; at least 50 |
+| `debris_pieces_in_orbit` | integer | no | Of those, pieces in Earth orbit now (`flag_earth_orbit` 1) |
 
 ## `fleet_names` (published, D-120 decision 11 as built): the Fleets pages' rename redirects
 

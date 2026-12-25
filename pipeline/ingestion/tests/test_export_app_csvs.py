@@ -260,7 +260,8 @@ LIFECYCLE_TYPES = {
     "sat_type_class": "varchar", "gcat_launch_date": "timestamp", "gcat_launch_date_start": "timestamp",
     "gcat_launch_date_end": "timestamp", "gcat_launch_date_precision": "varchar",
     "gcat_launch_date_month_band": "varchar", "first_separation_date": "timestamp",
-    "first_separation_date_precision": "varchar", "flag_still_operating": "integer", "end_operation_date": "timestamp",
+    "first_separation_date_precision": "varchar", "parent_jcat": "varchar", "parent_gcat_name": "varchar",
+    "flag_still_operating": "integer", "end_operation_date": "timestamp",
     "end_operation_date_start": "timestamp", "end_operation_date_end": "timestamp",
     "end_operation_date_precision": "varchar", "end_operation_date_month_band": "varchar",
     "flag_still_transmitting": "integer", "end_transmission_date": "timestamp",
@@ -303,10 +304,16 @@ def lifecycle_row(jcat, sat_type_class="P", launch=datetime(2020, 1, 29), end="i
                descent_date=descent, owner_state_name=owner, purpose_group=purpose, operational_orbit_class=regime,
                flag_still_operating=operating, end_operation_date=op_end, operator_group_name=operator,
                ownership_class_labels=classes or [], lifecycle_satellite_system_name=system)
-    unknown = set(other) - set(LIFECYCLE_TYPES)
-    assert not unknown, f"not a lifecycle mart column: {unknown}"
+    unknown = set(other) - set(LIFECYCLE_TYPES) - set(PARENT_TYPES)
+    assert not unknown, f"not a lifecycle or parent mart column: {unknown}"
     row.update(other)
     return row
+
+
+# The parent mart (D-125), every column but the audit fields: one row per GCAT object with its GCAT Parent, built here
+# from the lifecycle rows' parent_jcat / parent_gcat_name (null unless a row gives them), which Full history also
+# carries (the same intermediate feeds both marts).
+PARENT_TYPES = {"parent_ref": "varchar", "parent_jcat": "varchar", "parent_gcat_name": "varchar"}
 
 
 LIFECYCLE = [lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family",
@@ -320,6 +327,13 @@ def add_lifecycle_mart(con, lifecycle: list[dict]) -> None:
     for r in lifecycle:
         con.execute(f"insert into marts.fct__satellite_lifecycle ({', '.join(cols)}) values ({', '.join('?' * len(cols))})",
                     [r[c] for c in cols])
+    con.execute("create table marts.fct__satellite_parent (jcat varchar, sat_type_class varchar, "
+                + ", ".join(f"{c} {t}" for c, t in PARENT_TYPES.items()) + ", inserted_date_time timestamp, "
+                "inserted_by varchar)")
+    for r in lifecycle:
+        con.execute("insert into marts.fct__satellite_parent values (?, ?, ?, ?, ?, ?, ?)",
+                    [r["jcat"], r["sat_type_class"], r.get("parent_jcat"), r.get("parent_jcat"),
+                     r.get("parent_gcat_name"), ENRICH_BUILT, ENRICH_RUN])
 
 
 # The launch marts, as the history_yearly analysis reads them: launch events (one per payload of a launch) and sites.
@@ -452,6 +466,10 @@ def run_export(tmp_path, monkeypatch):
     for name in export_app_csvs.DATASETS:
         spec = export_app_csvs.DATASETS[name]
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
+    # debris_breakups keeps only groups of 50 or more debris pieces (D-125), which most fixtures here don't hold: an
+    # empty file is published, not skipped, so their manifests stay as they are. Its own tests restore a floor.
+    monkeypatch.setitem(export_app_csvs.DATASETS, "debris_breakups",
+                        {**export_app_csvs.DATASETS["debris_breakups"], "min_records": 0})
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
            lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),), fleet_names=FLEET_NAMES,
@@ -523,7 +541,9 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           # the ISS under its current operator, 1998
                                                           "fleet_yearly.json.br": 1, "fleet_yearly.json.gz": 1,
                                                           "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1,
-                                                          "fleet_names.json.br": 3, "fleet_names.json.gz": 3}
+                                                          "fleet_names.json.br": 3, "fleet_names.json.gz": 3,
+                                                          # no break-up of 50 debris pieces: an empty file
+                                                          "debris_breakups.json.br": 0, "debris_breakups.json.gz": 0}
 
 
 def test_scope(run_export):
@@ -605,7 +625,8 @@ def test_analyses_follow_the_export_rules():
                                                     "object_detail", "reentries_recent", "reentry_summary",
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
                                                     "history_summary", "history_yearly", "satellite_lifecycle",
-                                                    "fleet_yearly", "launches_upcoming", "fleet_names"}
+                                                    "fleet_yearly", "launches_upcoming", "fleet_names",
+                                                    "debris_breakups"}
 
 
 def read_dataset(files, name="objects"):
@@ -993,7 +1014,8 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "satellite_lifecycle.json.br", "satellite_lifecycle.json.gz", "satellite_lifecycle.csv.zip",
                           "fleet_yearly.json.br", "fleet_yearly.json.gz",
                           "launches_upcoming.json.br", "launches_upcoming.json.gz",   # nor these (D-118)
-                          "fleet_names.json.br", "fleet_names.json.gz"}               # nor these (D-120)
+                          "fleet_names.json.br", "fleet_names.json.gz",               # nor these (D-120)
+                          "debris_breakups.json.br", "debris_breakups.json.gz"}       # nor these (D-125)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
         (name, "marts not built yet") for name in ["history_summary", *sorted(REENTRY_DATASETS)]]
@@ -1019,7 +1041,7 @@ def test_a_core_dataset_is_never_optional():
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
         *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly",
-        "satellite_lifecycle", "fleet_yearly", "launches_upcoming", "fleet_names"}
+        "satellite_lifecycle", "fleet_yearly", "launches_upcoming", "fleet_names", "debris_breakups"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -1465,7 +1487,8 @@ def test_without_the_lifecycle_mart_only_the_history_datasets_are_left_out(run_e
     assert "history_summary.json.br" not in files and {"objects.json.br", "reentry_summary.json.br"} <= set(files)
     assert "history_yearly.json.br" not in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
-    assert [(s["dataset"], s["reason"]) for s in skipped] == [("fleet_yearly", "marts not built yet"),
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("debris_breakups", "marts not built yet"),
+                                                               ("fleet_yearly", "marts not built yet"),
                                                                ("history_summary", "marts not built yet"),
                                                                ("history_yearly", "marts not built yet"),
                                                                ("satellite_lifecycle", "marts not built yet")]
@@ -1729,6 +1752,19 @@ def test_full_history_has_one_record_per_mart_row_with_every_column(run_export):
     assert records["S00114"]["current_status"] == "Impacted Luna"
     u = records["S99999"]
     assert u["satcat_id"] is None and u["gcat_launch_date"] is None and u["gcat_launch_date_month_band"] == "no_date"
+
+
+def test_full_history_names_each_objects_gcat_parent(run_export):
+    """Owner, 25 Dec 2026: Full history carries the GCAT parent (parent_jcat, parent_gcat_name), as the parent mart
+    gives it, so a debris piece names what it broke off; null for an object with no catalogued parent."""
+    piece = lifecycle_row("S31000", sat_type_class="D", launch=datetime(1999, 5, 10), parent_jcat="S25730",
+                          parent_gcat_name="Feng Yun 1C")
+    files = run_export(*ISS, lifecycle=[piece, UNNUMBERED])
+    _, records = lifecycle_records(files)
+    assert (records["S31000"]["parent_jcat"], records["S31000"]["parent_gcat_name"]) == ("S25730", "Feng Yun 1C")
+    assert (records["S99999"]["parent_jcat"], records["S99999"]["parent_gcat_name"]) == (None, None)
+    fields = list(records["S31000"])
+    assert fields.index("parent_jcat") == fields.index("first_separation_date_precision") + 1   # beside its separation
 
 
 def test_full_history_envelope_cites_gcat_and_celestrak_with_the_enrichment_run(run_export):
@@ -2010,3 +2046,108 @@ def test_the_fleet_names_floor_is_set():
     """About 3,200 records (3,136 operator groups and 31 groupings on the 7 Dec 2026 warehouse): fewer than 10 is a
     break, and leaves the dataset out."""
     assert export_app_csvs.DATASETS["fleet_names"]["min_records"] == 10
+
+
+# ---- debris_breakups: debris grouped by the break-up it came from, named from GCAT's Parent field (D-125) -----------
+
+def _pieces(prefix, launch_tag, n, launch, separation, parents, owner, earth_from=0, kind="D", start=1):
+    """n GCAT-shaped pieces of one launch: designators <launch_tag><letters>, JCATs S<prefix><i>; parents: a list of
+    (parent_jcat, parent_gcat_name) handed out in turn; pieces before earth_from have come down."""
+    letters = lambda i: "".join(chr(65 + int(d)) for d in f"{i:03d}")   # noqa: E731 - 3 letters per piece
+    rows = []
+    for i in range(start, start + n):
+        parent_jcat, parent_name = parents[i % len(parents)] if parents else (None, None)
+        up = int(i - start >= earth_from)
+        rows.append(lifecycle_row(f"S{prefix}{i:04d}", kind, launch=launch, separation=separation, owner=owner,
+                                  earth=up, end="in_orbit" if up else "came_down_to_earth",
+                                  descent=None if up else datetime(2015, 6, 1), cospar_id=f"{launch_tag}{letters(i)}"
+                                  if "-" in launch_tag else f"{launch_tag} {i}",
+                                  parent_jcat=parent_jcat, parent_gcat_name=parent_name))
+    return rows
+
+
+FY1C = ("S25730", "Feng Yun 1C")
+BREAKUP_ROWS = [
+    # Feng Yun 1C itself (the parent), as GCAT's current catalogue renames it after the test
+    lifecycle_row("S25730", launch=datetime(1999, 5, 10), owner="China", cospar_id="1999-025A",
+                  gcat_name="FY-1C main debris"),
+    # its 2007 test: 52 pieces, 50 from Feng Yun 1C and 2 from one of its own fragments; 20 have come down
+    *_pieces("71", "1999-025", 50, datetime(1999, 5, 10), datetime(2007, 1, 11), [FY1C], "China", earth_from=20),
+    *_pieces("72", "1999-025", 2, datetime(1999, 5, 10), datetime(2007, 3, 1), [("S710005", "deb FY-1C")], "China",
+             start=51),
+    # 3 older pieces of the same launch, shed in 1999: a group under 50, so not published
+    *_pieces("73", "1999-025", 3, datetime(1999, 5, 10), datetime(1999, 6, 1), [FY1C], "China", start=60),
+    # a parent in no GCAT catalogue: no name, so the COSPAR id; the pieces' commonest owner State
+    *_pieces("74", "1993-036", 48, datetime(1993, 6, 16), datetime(2009, 2, 10), [("S99999", None)],
+             "Russian Federation"),
+    *_pieces("75", "1993-036", 2, datetime(1993, 6, 16), datetime(2009, 2, 10), [("S99999", None)], "USSR", start=49),
+    # the old Greek-letter designators and no parent at all
+    *_pieces("76", "1961 OMI", 50, datetime(1961, 6, 29), None, [], "United States"),
+    # a tie between two parents: the lower JCAT ID wins
+    *_pieces("77", "2022-151", 50, datetime(2022, 11, 11), datetime(2022, 11, 12),
+             [("S54236", "CZ-6A Y2 Stage 2"), ("S54237", "CZ-6A Y2 Stage 2 part")], "China"),
+    # 60 components released on purpose (the West Ford needles): never a break-up
+    *_pieces("78", "1963-014", 60, datetime(1963, 5, 9), None, [("S00574", "Midas 7")], "United States", kind="C"),
+]
+
+
+def debris_groups_by_hand(rows, floor=50):
+    """The groups recomputed with plain Python, independently of the analysis: debris only, by designator launch part
+    and the later of launch and separation; the commonest parent (ties: lower ID); counts."""
+    from collections import Counter, defaultdict
+    groups = defaultdict(list)
+    for r in rows:
+        if r["sat_type_class"] != "D":
+            continue
+        piece = r["cospar_id"]
+        launch_part = piece[:8] if piece[4] == "-" else piece.rsplit(" ", 1)[0]
+        start = max(d for d in (r["gcat_launch_date"], r["first_separation_date"]) if d is not None)
+        groups[(launch_part, start.year)].append(r)
+    by_jcat = {r["jcat"]: r for r in rows}
+    out = []
+    for (launch_part, year), pieces in sorted(groups.items()):
+        if len(pieces) < floor:
+            continue
+        parents = Counter(p.get("parent_jcat") for p in pieces if p.get("parent_jcat"))
+        parent = min(parents, key=lambda j: (-parents[j], j)) if parents else None
+        name = (next((p.get("parent_gcat_name") for p in pieces if p.get("parent_jcat") == parent), None)
+                if parent else None)
+        owners = Counter(p["owner_state_name"] for p in pieces if p["owner_state_name"])
+        owner = (by_jcat[parent]["owner_state_name"] if parent in by_jcat
+                 else min(owners, key=lambda o: (-owners[o], o)) if owners else None)
+        out.append({"launch_cospar_id": launch_part, "separation_year": year, "parent_jcat": parent,
+                    "parent_name": name or launch_part, "parent_owner_state": owner, "debris_pieces": len(pieces),
+                    "debris_pieces_in_orbit": sum(p["flag_earth_orbit"] for p in pieces)})
+    return out
+
+
+def test_debris_breakups_match_the_groups_counted_again_by_hand(run_export, monkeypatch):
+    monkeypatch.setitem(export_app_csvs.DATASETS, "debris_breakups",
+                        {**export_app_csvs.DATASETS["debris_breakups"], "min_records": 1})
+    doc = read_dataset(run_export(*ISS, lifecycle=[*LIFECYCLE, *BREAKUP_ROWS]), "debris_breakups")
+    assert doc["records"] == debris_groups_by_hand([*LIFECYCLE, *BREAKUP_ROWS])
+    by_key = {(r["launch_cospar_id"], r["separation_year"]): r for r in doc["records"]}
+    assert sorted(by_key) == [("1961 OMI", 1961), ("1993-036", 2009), ("1999-025", 2007), ("2022-151", 2022)]
+    fy = by_key[("1999-025", 2007)]
+    # named from GCAT satcat's name of the commonest parent, not the current catalogue's "FY-1C main debris"
+    assert (fy["parent_jcat"], fy["parent_name"], fy["parent_owner_state"]) == ("S25730", "Feng Yun 1C", "China")
+    assert (fy["debris_pieces"], fy["debris_pieces_in_orbit"]) == (52, 32)
+    assert by_key[("1993-036", 2009)]["parent_name"] == "1993-036"                    # no name: the COSPAR id
+    assert by_key[("1993-036", 2009)]["parent_owner_state"] == "Russian Federation"   # pieces' commonest State
+    assert by_key[("1961 OMI", 1961)]["parent_jcat"] is None and by_key[("1961 OMI", 1961)]["parent_name"] == "1961 OMI"
+    assert by_key[("2022-151", 2022)]["parent_jcat"] == "S54236"                      # a tie: the lower ID
+    assert ("1963-014", 1963) not in by_key and ("1999-025", 1999) not in by_key      # components; under 50
+
+
+def test_debris_breakups_envelope_and_key(run_export):
+    doc = read_dataset(run_export(*ISS, lifecycle=[*LIFECYCLE, *BREAKUP_ROWS]), "debris_breakups")
+    assert doc["dataset"] == "debris_breakups" and doc["schema"] == 1 and doc["count"] == len(doc["records"]) == 4
+    assert doc["key"] == ["launch_cospar_id", "separation_year"]
+    assert doc["attribution"] == ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0"]
+    assert doc["caution"] is None and doc["run_id"] == ENRICH_RUN
+    assert all(0 <= r["debris_pieces_in_orbit"] <= r["debris_pieces"] for r in doc["records"])
+
+
+def test_the_debris_breakups_floor_is_set():
+    """87 break-ups of 50 or more pieces on the 27 Nov 2026 GCAT files: fewer than 20 is a break."""
+    assert export_app_csvs.DATASETS["debris_breakups"]["min_records"] == 20
