@@ -59,15 +59,15 @@ def now_kinds(objects):
 
 BREAKUPS = {"dataset": "debris_breakups", "generated_at": "2026-12-21T21:10:03", "records": [
     {"launch_cospar_id": "1999-025", "separation_year": 2007, "parent_jcat": "S25730", "parent_name": "Fengyun 1C",
-     "parent_owner_state": "CN", "debris_pieces": 3532, "debris_pieces_in_orbit": 2721},
+     "parent_owner_state": "China", "debris_pieces": 3532, "debris_pieces_in_orbit": 2721},
     {"launch_cospar_id": "1993-036", "separation_year": 2009, "parent_jcat": "S22675", "parent_name": "Kosmos 2251",
-     "parent_owner_state": "SU", "debris_pieces": 1715, "debris_pieces_in_orbit": 502},
+     "parent_owner_state": "USSR", "debris_pieces": 1715, "debris_pieces_in_orbit": 502},
     {"launch_cospar_id": "1997-051", "separation_year": 2009, "parent_jcat": "S24946", "parent_name": "Iridium 33",
-     "parent_owner_state": "US", "debris_pieces": 657, "debris_pieces_in_orbit": 255},
+     "parent_owner_state": "United States", "debris_pieces": 657, "debris_pieces_in_orbit": 255},
     {"launch_cospar_id": "1982-092", "separation_year": 2021, "parent_jcat": "S13552", "parent_name": "Kosmos <1408>",
-     "parent_owner_state": "RU", "debris_pieces": 1807, "debris_pieces_in_orbit": 0},
+     "parent_owner_state": "Russian Federation", "debris_pieces": 1807, "debris_pieces_in_orbit": 0},
     {"launch_cospar_id": "1960-001", "separation_year": 1961, "parent_jcat": "S00001", "parent_name": "Small one",
-     "parent_owner_state": "US", "debris_pieces": 60, "debris_pieces_in_orbit": 0}]}
+     "parent_owner_state": "United States", "debris_pieces": 60, "debris_pieces_in_orbit": 0}]}
 
 
 @pytest.fixture(scope="module")
@@ -284,7 +284,10 @@ def test_constellations_counts_shares_named_rule_and_title(agg, fy):
         want = [int(v) for v in (up.loc[s["n"]] if s["n"] != "Other" else up.loc[[n for n in order if n not in named]].sum())]
         assert s["v"] == want
     assert spec["i0"] == i0
-    assert all(s.get("href") == "/fleets/" + "-".join(re.findall(r"[a-z0-9]+", s["n"].lower())) for s in got if s["n"] != "Other")
+    paged = set(pd.DataFrame(doc("objects")["records"]).satellite_constellation_name.dropna())
+    for x in got:   # a link only where the fleet has its page (a constellation of today's catalogue)
+        want = "/fleets/" + "-".join(re.findall(r"[a-z0-9]+", x["n"].lower())) if x["n"] in paged else None
+        assert x.get("href") == want, x["n"]
     leader = max(order, key=lambda n: (up.loc[n, ys[-1]], -order.index(n)))
     base = ys.index(2019) if tot[2019] else i0
     said = words(text)

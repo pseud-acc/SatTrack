@@ -100,6 +100,11 @@ def info(ident: str, text: str, label: str = "Why this count differs") -> str:
             f'aria-label="{esc(label)}" hidden>ⓘ</button><span class="pn-pop" id="{ident}-pop" role="note">{esc(text)}</span>')
 
 
+def tied(word: str, bubble: str, after: str = "") -> str:
+    """A word, its ⓘ and the punctuation after it kept on one line (a line never starts with the ⓘ or a comma)."""
+    return f'<span class="pn-nb">{word}{bubble}{after}</span>' if bubble else f"{word}{after}"
+
+
 def first_at(total: list[int], least: int = SHARE_MIN) -> int:
     return next((i for i, t in enumerate(total) if t >= least), 0)
 
@@ -161,7 +166,7 @@ def draw_orbits(A: dict) -> str:
         i0 = first_at(tot)
         over_t, now_t = caveat_texts(tot[-1], orbits_now_total(A, key), nouns)
         figs = ot.figures_row([(ot.ICON["globe"], "past", ui.n(tot[i2000]), f"{nouns} at the end of 2000"),
-                               (ot.ICON["satellite"], "now", ui.n(tot[-1]) + info(f"orbits-{key}-over", over_t), f"{nouns} now")],
+                               (ot.ICON["satellite"], "now", tied(ui.n(tot[-1]), info(f"orbits-{key}-over", over_t)), f"{nouns} now")],
                               f"{esc(ui.sentence(nouns))} grew <b>{times(tot[-1], tot[i2000])} times</b> over since 2000.")
         rise = ("more than in all the years before" if gain > leo[i2019] else f"a {round(100 * gain / leo[i2019])}% rise") if leo[i2019] else ""
         spec = {"years": years, "part": part, "i0": i0, "R": 176,
@@ -261,7 +266,7 @@ def draw_junk(A: dict) -> str:
                         "series": [{"n": "Added", "c": KIND["d"], "v": j["added"]}, {"n": "Came down", "c": KIND["i"], "v": j["down"]}]},
                        {"type": "lines", "title": "Share of each orbit band that is junk", "short": "Junk share", "h": 130, "pct": True, "series": band_lines}]}
     over_t, _ = caveat_texts(tot[-1], junk_now_total(A), "junk objects")
-    title = (f"Junk grew to {ui.n(tot[-1])} objects{info('junk-over', over_t)}; "
+    title = (f"Junk grew to {ui.n(tot[-1])} {tied('objects', info('junk-over', over_t), ';')} "
              f"{ot.share(j['band']['LEO'][-1], tot[-1])} of it is in low Earth orbit")
     lead = (f"Each numbered break-up adds a year of debris at once, which takes years to come down; working satellites have "
             f"cut junk to {round(leo_now)}% of low Earth orbit." if bks and leo_now is not None else
@@ -400,7 +405,9 @@ def draw_constellations(A: dict) -> str:
         return ""
     up, tot, i0 = F["up"], F["total"], F["i0"]
     colour = {n: CAT[k % 8] for k, n in enumerate(F["order"])}
-    series = [{"n": n, "c": colour[n], "v": up[n], "href": f"/fleets/{slugify(n)}"} for n in F["named"]]
+    paged = {c["name"] for c in A.get("constellations", []) if c.get("name")}   # a fleet page exists only for these
+    series = [dict({"n": n, "c": colour[n], "v": up[n]}, **({"href": f"/fleets/{slugify(n)}"} if n in paged else {}))
+              for n in F["named"]]
     if F["rest"]:
         series.append({"n": "Other", "c": OTHER, "v": F["other"]})
     r = runs(up, years, i0)
@@ -453,10 +460,12 @@ def draw_systems(A: dict) -> str:
     nav = [n for n in wk if system_purpose(A, n) == "Navigation"]
     rest = [n for n in wk if n not in nav]
     cons = {slugify(c["name"]) for c in A.get("constellations", []) if c.get("name")}
+    paged = {x["name"] for x in A.get("systems", []) if x.get("name")}   # a fleet page exists only for these
 
     def lines(names, colours):
         names = sorted(names, key=lambda n: (-wk[n][-1], n))
-        return [{"n": short_name(n), "c": colours[k % len(colours)], "thick": k == 0, "href": f"/fleets/{fleet_slug('system', n, cons)}",
+        return [{"n": short_name(n), "c": colours[k % len(colours)], "thick": k == 0,
+                 **({"href": f"/fleets/{fleet_slug('system', n, cons)}"} if n in paged else {}),
                  "v": [None if i < start[n] else v for i, v in enumerate(wk[n])]} for k, n in enumerate(names)]
     i0 = min(next((i for i, v in enumerate(wk[n]) if v > 0), len(years) - 1) for n in wk)
     ten = len(years) - 11

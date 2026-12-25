@@ -69,6 +69,8 @@
 .x-frame .x-pn-msg { margin: 2px 0 6px; font-size: var(--st-fs-md); color: var(--fg); }
 .x-frame .x-pn-order { margin: 4px 0 10px; }
 
+.x-frame .x-pn-nb { white-space: nowrap; }
+.x-frame .x-pn-nb .x-pn-pop { white-space: normal; }
 /* a caveat behind a small ⓘ (the Fleets bubbles' look); with no script the text is a plain line */
 .x-frame .x-pn-pop { color: var(--muted); font-size: var(--st-fs-xs); font-weight: 400; }
 .x-frame .x-pn-info { background: none; border: 0; padding: 0 4px; color: var(--muted); font-size: var(--st-fs-sm); font-weight: 400; line-height: 1;
