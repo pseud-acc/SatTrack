@@ -96,6 +96,11 @@
   --st-cat-7: #4C6FFF;       /* royal blue */
   --st-cat-8: #C8A27A;       /* sand */
   --st-cat-other: #5B6B85;   /* the rest */
+  /* Three more for the Satellite systems Over time tab only, where up to eleven systems are named beside the navigation
+     lines (owner's pick, 25 Dec 2026) */
+  --st-cat-9: #7FD6CF;       /* mint */
+  --st-cat-10: #B9A3FF;      /* lilac */
+  --st-cat-11: #E6E6E6;      /* light grey */
   /* Gradual climbs and descents on the orbit-history height charts (D-107; owner's pick, 19 Dec 2026): a faint band
      of this amber and its tooltip's first line */
   --st-gradual: #E6A23C;

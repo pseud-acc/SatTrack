@@ -76,12 +76,15 @@ def build(recent, summary, cohorts):
         return None
     by_year = defaultdict(Counter)
     how_all = Counter()
+    how_by_year = defaultdict(Counter)   # the Over time tab's "how it came down" by year (app/core/explore_panels.py)
     interp = {}
     for r in summary:
         by_year[r["descent_year"]][kind(r["sat_type_class"])] += r["object_count"]
         how_all[r["reentry_status_code"]] += r["object_count"]
+        how_by_year[r["descent_year"]][r["reentry_status_code"]] += r["object_count"]
         interp.setdefault(r["reentry_status_code"], (r["reentry_status_name"], r.get("reentry_status_interpretation")))
     R = {"by_year": {y: dict(c) for y, c in sorted(by_year.items())}, "how_all": dict(how_all), "interp": interp,
+         "how_by_year": {y: dict(c) for y, c in sorted(how_by_year.items())},
          "total": sum(how_all.values()), "first_year": min(by_year), "last_year": max(by_year)}
     if recent:
         recs = [dict(r, sat_type_class=kind(r["sat_type_class"])) for r in recent]
@@ -194,11 +197,14 @@ def render(R, topo, part="all", data_href=""):
         stats.append((n(R["top_family"][1]), f"of the last 12 months' were from GCAT's {esc(R['top_family'][0])} programme"))
     if part != "numbers":   # the numbers page states these in its head instead: one finding, no repeated figures (D-109)
         out.append('<div class="stats">' + "".join(f'<div class="stat"><div class="sv">{v}</div><div class="sl">{l}</div></div>' for v, l in stats) + "</div>")
-    out.append(_years(R))
+    # the numbers page with an Over time tab: the by-year and by-decade charts are there instead (D-109)
+    over = part == "numbers" and bool(R.get("how_by_year"))
+    if not over:
+        out.append(_years(R))
     out.append(_how(R))
     if R.get("days"):
         out.append(_long(R))
-    if "decades" in R:
+    if "decades" in R and not over:
         out.append(_cohorts(R))
     if R.get("located"):
         # round 5 (owner, 12 Dec 2026): the numbers page answers "over land or sea?" with an aggregate; the places

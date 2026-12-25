@@ -91,6 +91,8 @@
         "gcat_launch_date_month_band",
         "first_separation_date",
         "first_separation_date_precision",
+        "parent_jcat",
+        "parent_gcat_name",
         "flag_still_operating",
         "end_operation_date",
         "end_operation_date_start",
@@ -239,6 +241,21 @@
             "null"
           ],
           "description": "How much of the separation date GCAT knows, e.g. minute, day?."
+        },
+        "parent_jcat": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Z][0-9]+$",
+          "description": "GCAT ID of the object's parent: what it was attached to at the start of its phase (satcat Parent), e.g. S25730 (Feng Yun 1C) for the 2007 test's debris; null for a central body."
+        },
+        "parent_gcat_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The parent's GCAT satcat name, e.g. Feng Yun 1C; null when the parent is in no GCAT catalogue."
         },
         "flag_still_operating": {
           "type": [

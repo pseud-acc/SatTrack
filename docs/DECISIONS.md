@@ -3008,3 +3008,27 @@ specs); static files per satellite (tens of thousands of files a run); short fil
 **Evidence.** 22 Dec data, one loaded app process: one satellite 6 ms, Starlink 11,136 rows 35 ms, working satellites
 16,629 rows 59 ms, about 1 MB added at most; filtering uses only what the app already holds.
 
+
+## D-125 Debris grouped by break-up, named from GCAT's Parent field
+**Status:** Accepted, 2026-12-25 (owner, 24 Dec 2026: "yes, add the named break-ups in this PR").
+**Component:** new mart `fct__satellite_parent` (`parent_jcat`, `parent_gcat_name`), `app__debris_breakups.sql`,
+`pipeline/scripts/export_app_csvs.py`, `app/contracts/debris_breakups.schema.json`.
+Record: [D-125](decisions/D-125-debris-breakups-export.md).
+
+**Decision.** A new optional dataset `debris_breakups` (schema 1, key `["launch_cospar_id", "separation_year"]`) for
+the Space junk page's break-up notes: GCAT debris (type D; components, parts released on purpose, left out) grouped by
+the launch part of the international designator and the separation year (the later of launch and GCAT `SDate`, as
+`history_yearly`), groups of 50 or more pieces, with pieces catalogued and still in Earth orbit. The name is the
+group's most common GCAT `Parent`, by that object's GCAT satcat `Name`, else the launch's COSPAR id; the parent's
+owner State at launch. A new public mart `fct__satellite_parent` carries GCAT `Parent` and the parent's satcat name
+(not on the lifecycle mart, whose every column Full history publishes).
+
+**Why.** Grouping and names by rule from GCAT alone (no hand-kept list, no general knowledge); the satcat name
+because GCAT's current catalogue renames a broken parent ("FY-1C main debris").
+
+**Rejected.** The parent's current name; the launch's piece A name (wrong for stage break-ups); stripping "main
+debris" from names; a hand-kept list; grouping by parent alone (splits secondary fragments); counting components.
+
+**Evidence.** 27 Nov 2026 GCAT files: 87 groups; Feng Yun 1C 2007 3,572, Kosmos-1408 2021 1,805, Kosmos-2251 2009
+1,722, CZ-6A Y2 2022 800, Pegasus F05 1996 754, CZ-6A Y21 2024 705, Iridium 33 2009 680, matching the owner's counts
+from the 22 Dec lifecycle file; every standard-catalogue debris object has a GCAT Parent.

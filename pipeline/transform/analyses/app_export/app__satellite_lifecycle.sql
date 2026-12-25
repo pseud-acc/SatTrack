@@ -2,7 +2,7 @@
 -- Everything catalogued since 1957: one record per object of GCAT's standard catalogue (the objects of the US SATCAT),
 -- in orbit or not, from fct__satellite_lifecycle, one record per mart row (the export checks the count against the
 -- mart). Every column of the mart but its audit fields, under the mart's own names, so each record carries its own
--- dates with their precision and month band, how its time in orbit ended, its owner at launch and its current owner
+-- dates with their precision and month band, its GCAT parent (what it was attached to or broke off), how its time in orbit ended, its owner at launch and its current owner
 -- (each with GCAT's State), mass, programme and orbit category: no lookup table to join.
 -- Keyed by jcat, because GCAT has not numbered some objects (satcat_id is then null). jcat is the first field of each
 -- record: the app counts records in the served file by it without parsing them (app/core/data_reload.py).
@@ -29,6 +29,8 @@ with cte_fct__satellite_lifecycle as (
         , gcat_launch_date_month_band
         , first_separation_date
         , first_separation_date_precision
+        , parent_jcat
+        , parent_gcat_name
         , flag_still_operating
         , end_operation_date
         , end_operation_date_start
@@ -94,6 +96,8 @@ with cte_fct__satellite_lifecycle as (
         , cast(gcat_launch_date_month_band as varchar) as gcat_launch_date_month_band
         , strftime(first_separation_date, '%Y-%m-%dT%H:%M:%S') as first_separation_date
         , cast(first_separation_date_precision as varchar) as first_separation_date_precision
+        , cast(parent_jcat as varchar) as parent_jcat
+        , cast(parent_gcat_name as varchar) as parent_gcat_name
         , cast(flag_still_operating as integer) as flag_still_operating
         , strftime(end_operation_date, '%Y-%m-%dT%H:%M:%S') as end_operation_date
         , strftime(end_operation_date_start, '%Y-%m-%dT%H:%M:%S') as end_operation_date_start
