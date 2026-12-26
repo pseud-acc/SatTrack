@@ -380,8 +380,14 @@
 .st-info-pop { display: block; max-width: min(520px, 100%); margin-top: var(--st-2); padding: var(--st-2) var(--st-3); background: var(--st-bar);
   border: 1px solid var(--st-line); border-radius: var(--st-r); color: var(--st-fg); }
 .st-info-pop[hidden] { display: none; }
-/* Jump to as a 2 by 2 grid on the narrowest phones (owner's pick, 24 Dec 2026) */
-@media (max-width: 379.98px) { .st-fp-qrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Jump to on one line on every phone (owner, 26 Dec 2026; it was a 2 by 2 grid under 380 px): the four links spread
+   across the row, a little closer and smaller on the narrowest */
+@media (max-width: 419.98px) {
+  .st-fp-quick { width: 100%; }
+  .st-fp-qrow { flex-wrap: nowrap; justify-content: space-between; column-gap: var(--st-2); }
+  .st-fp-chip { white-space: nowrap; }
+}
+@media (max-width: 379.98px) { .st-fp-chip { gap: 4px; font-size: 13px; } .st-fp-qic { width: 16px; height: 16px; } }
 .st-fh-line { font-size: var(--st-fs-xs); color: var(--st-muted); }
 .st-fh-line .st-fp-name { color: var(--st-warn); font-weight: 600; white-space: nowrap; }
 .st-fp-tense-down { --st-fp-t: var(--st-warn); }

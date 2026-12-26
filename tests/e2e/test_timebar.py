@@ -151,7 +151,7 @@ def test_pause_play_speeds_and_back_to_live(page, viewer_url):
     b = page.evaluate(f"[{STATE}.ms, performance.now()]")
     rate_seen = (b[0] - a[0]) / (b[1] - a[1])
     assert 80 <= rate_seen <= 120, rate_seen
-    expect(bar.locator(".sattrack-timebar-offset")).to_contain_text("ahead of now · estimated · 100×")
+    expect(bar.locator(".sattrack-timebar-offset")).to_have_text(re.compile(r"ahead of now · estimated$"))   # the speed: on its button only
     assert "replay" not in bar.inner_text().lower()
     speed.click()                                    # the speeds fold away again
     expect(speed).to_have_attribute("aria-expanded", "false")
@@ -600,7 +600,11 @@ def test_a_speed_the_worker_cannot_keep_is_lowered_and_says_so(page, viewer_url)
     assert st["wanted"] == 1000 and st["rate"] in (200, 500), st
     expect(page.locator("#sattrack-time-rate-1000")).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".sattrack-viewer-hint")).to_contain_text(f"Playing at {st['rate']}×, not 1000×")
-    expect(page.locator(".sattrack-timebar-offset")).to_contain_text(f"{st['rate']}× (slowed from 1000×)")
+    speed = page.locator("#sattrack-time-speed")                    # the button shows the speed playing, marked as lowered
+    expect(speed.locator(".sattrack-timebar-val")).to_have_text(f"{st['rate']}×")
+    expect(speed).to_have_class(re.compile(r"\bis-slowed\b"))
+    expect(speed).to_have_attribute("title", re.compile(r"Slowed from 1,000×"))
+    expect(page.locator(".sattrack-timebar-offset")).not_to_contain_text("×")
     expect(page.locator("#sattrack-timebar [role=status]")).to_contain_text("fastest this device can keep smooth")
     page.wait_for_timeout(2500)                       # past the change itself
     share, frames = starved_share(page, 5)
@@ -614,6 +618,7 @@ def test_a_speed_the_worker_cannot_keep_is_lowered_and_says_so(page, viewer_url)
     assert 0.8 * st["rate"] <= (b[0] - a[0]) / (b[1] - a[1]) <= 1.2 * st["rate"]
     page.evaluate("window.sattrackViewer.slowWorker(0)")
     wait_until(page, f"() => {STATE}.rate === 1000", timeout_s=40)
+    expect(page.locator("#sattrack-time-speed")).not_to_have_class(re.compile(r"\bis-slowed\b"))
     expect(page.locator(".sattrack-viewer-hint")).not_to_contain_text("not 1000×")
     assert page.evaluate("window.sattrackViewer.speedLimited") is None
     assert page.errors == []
@@ -741,6 +746,63 @@ def test_on_a_phone_the_player_row_is_one_line_not_live_at_360_with_115_text(bro
     finally:
         context.close()
 
+
+
+@pytest.mark.parametrize("width", [1440, 1366, 1280, 1024, 768])
+def test_playing_fast_away_from_live_keeps_speed_in_the_bar_row(browser, viewer_url, width):
+    """Owner, 25 Dec 2026: playing at 100× ahead of now, the Speed button had dropped to a line of its own under the
+    player row ("12 min ahead of now · estimated · 100×" and Back to live took its room). The speed is now on its button
+    only, the row never wraps on bars wider than 720 px (the "x ahead" text takes a second line inside its own space
+    when room is short, never cut), and Speed stays on the player row at every laptop and tablet width, the speeds row
+    open or folded; checked with a long offset too (23 h ahead)."""
+    context = browser.new_context(viewport={"width": width, "height": 900})
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    pg = context.new_page()
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    try:
+        open_viewer(pg, viewer_url)
+        chip_open(pg)
+        rate(pg, 100)
+        wait_until(pg, f"() => {STATE}.offsetMs > 60000", timeout_s=20)   # a minute and more ahead of now, playing
+        expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
+        expect(pg.locator("#sattrack-time-now")).to_be_visible()
+        expect(pg.locator(".sattrack-timebar-offset")).to_contain_text("ahead of now")
+        for speeds_open in (True, False):
+            if not speeds_open:
+                pg.locator("#sattrack-time-speed").click()
+                expect(pg.locator("#sattrack-timebar-speeds")).to_be_hidden()
+            pg.wait_for_timeout(300)
+            box = pg.evaluate("""() => {
+                const main = document.querySelector('.sattrack-timebar-main');
+                const shown = [...main.children].filter(e => e.getClientRects().length && !e.classList.contains('sattrack-timebar-away'));
+                const off = document.querySelector('.sattrack-timebar-offset');
+                const r = shown.map(e => e.getBoundingClientRect());
+                const sp = document.getElementById('sattrack-time-speed').getBoundingClientRect();
+                const play = document.getElementById('sattrack-time-play').getBoundingClientRect();
+                const bar = document.querySelector('.sattrack-timebar').getBoundingClientRect();
+                return {tallest: Math.max(...r.map(b => b.height)), top: Math.min(...r.map(b => b.top)),
+                        bottom: Math.max(...r.map(b => b.bottom)), right: Math.max(...r.map(b => b.right)),
+                        barRight: bar.right, speedMid: (sp.top + sp.bottom) / 2, playTop: play.top, playBottom: play.bottom,
+                        offsetCut: off.scrollWidth > off.clientWidth + 1};
+            }""")
+            assert box["playTop"] <= box["speedMid"] <= box["playBottom"], (width, speeds_open, box)   # Speed on the player row
+            assert box["bottom"] - box["top"] <= box["tallest"] + 1, (width, speeds_open, box)   # the player row: one line
+            assert not box["offsetCut"], (width, speeds_open, box)                                # "x ahead" never cut
+            assert box["right"] <= box["barRight"] + 0.5, (width, speeds_open, box)
+        pg.evaluate("window.sattrackViewer.seek(Date.now() + 23 * 3600000 + 59 * 60000)")   # the longest offset words
+        expect(pg.locator(".sattrack-timebar-offset")).to_contain_text(" h ")
+        pg.wait_for_timeout(300)
+        long = pg.evaluate("""() => { const sp = document.getElementById('sattrack-time-speed').getBoundingClientRect();
+            const play = document.getElementById('sattrack-time-play').getBoundingClientRect();
+            const off = document.querySelector('.sattrack-timebar-offset');
+            return {speedMid: (sp.top + sp.bottom) / 2, playTop: play.top, playBottom: play.bottom,
+                    cut: off.scrollWidth > off.clientWidth + 1}; }""")
+        assert long["playTop"] <= long["speedMid"] <= long["playBottom"] and not long["cut"], (width, long)
+        assert no_sideways_scroll(pg)
+        assert pg.errors == []
+    finally:
+        context.close()
 
 
 @pytest.mark.parametrize("width", [1366, 1280, 1024, 768])
