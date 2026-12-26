@@ -613,9 +613,9 @@ def render(A, topo):
                                                       data_over_href=data("history_yearly", breakdown="owner_state")))
 
     # ---- Missions and operators (D-114, the owner's pick "B2" of 22 Dec 2026), the Missions page's Now view; it replaces
-    # the Operators page. A figures strip (working satellites; the four kinds of operator), then a grid: mission names
+    # the Operators page. A summary (working satellites by mission, D-127), then a grid: mission names
     # over their columns, operators in rows grouped by kind, one dot per cell sized by its satellites, coloured by kind.
-    # Counting (explore_data.mission_grid): each operator under its main kind, so the strip adds up to the group rows.
+    # Counting (explore_data.mission_grid): each operator under its main kind, so the group headings add up to the total.
     TNAME = {"com": "Commercial", "civ": "Civil", "def": "Defence", "aca": "Academic and non-profit"}
     TICON = {
         "com": '<rect x="4" y="8" width="16" height="12" rx="1.5"/><path d="M9 8V5.500h6V8M4 13h16M11 13v2h2v-2"/>',
@@ -637,26 +637,40 @@ def render(A, topo):
                 'M15 12h2M12 9V6.500M10.500 5h3"/>')
     col_icon = lambda c: icon_svg(OTHER_ICON) if c == "Other missions" else icon(c)
     mg_total = MG["total"]
-    # The summary (the owner's pick "S2", 23 Dec 2026): the total, one strip split by kind (each kind at least
-    # MIN_SLIVER of its length, so a small kind stays visible; its figures on hover, tap or focus), then a card per kind
-    # edged in its colour, leading with its share
+    # The summary answers what the working satellites are for (D-127): the total, one strip split by mission (each at
+    # least MIN_SLIVER of its length, so a small one stays visible; its figures on hover, tap or focus), then a card per
+    # mission edged in its colour, leading with its share. Who runs them is the grid's job, in its group headings.
     MIN_SLIVER = 0.012
-    kind_sats = {k: by_kind[k]["sats"] if k in by_kind else 0 for k in KINDS4}
-    kind_ops = {k: by_kind[k]["nops"] if k in by_kind else 0 for k in KINDS4}
-    kind_tip = {k: f'{TNAME[k]}|{ui.pct(kind_sats[k], mg_total)}% of working satellites|{plural(kind_sats[k], "satellite")}, '
-                   f'{plural(kind_ops[k], "operator")}' for k in KINDS4}
+    SCIENCE = "Scientific studies"
+
+    def mix_name(keys):
+        return col_label(keys[0]) if len(keys) == 1 else "Science and other" if SCIENCE in keys else "Other missions"
+
+    def mix_icon(keys):
+        return col_icon(keys[0] if len(keys) == 1 else SCIENCE if SCIENCE in keys else "Other missions")
+
+    def mix_share(v):
+        """A mission's share of the working satellites: one decimal under 10%, so the small ones can be told apart."""
+        share = 100 * v / mg_total if mg_total else 0
+        return f"{share:.1f}%" if round(share, 1) < 10 else f"{ui.pct(v, mg_total)}%"
+
+    def mix_tip(m):
+        return (f'{mix_name(m["keys"])}|{mix_share(m["sats"])} of working satellites|{plural(m["sats"], "satellite")}, '
+                f'{plural(m["nops"], "operator")}')
+
+    mix = list(enumerate(MG["mix"], start=1))   # the number picks the colour (assets/08_explore_more.css, mm-1 to mm-8)
     mg_strip = (
         f'<div class="mgsum"><p class="mgsum-tot"><b>{n(mg_total)}</b> <span>working satellites, run by '
         f'{plural(MG["nops"], "operator")}</span></p>'
-        '<div class="mgstrip" role="group" aria-label="Working satellites by kind of operator">'
-        + "".join(f'<span class="mgseg seg-{k}" style="flex-grow:{max(kind_sats[k], mg_total * MIN_SLIVER):.1f}" tabindex="0" '
-                  f'role="img" aria-label="{esc(kind_tip[k].replace("|", ", "))}" data-tip="{esc(kind_tip[k])}"></span>'
-                  for k in KINDS4 if kind_sats[k])
-        + '</div><div class="mgkinds">'
-        + "".join(f'<div class="mgkind k-{k}"><p class="mgk-name">{ticon(k)}<span>{TNAME[k]}</span></p>'
-                  f'<p class="mgk-pct">{ui.pct(kind_sats[k], mg_total)}%</p>'
-                  f'<p class="mgk-sub">{plural(kind_sats[k], "satellite")}, {plural(kind_ops[k], "operator")}</p></div>'
-                  for k in KINDS4)
+        '<div class="mgstrip" role="group" aria-label="Working satellites by mission">'
+        + "".join(f'<span class="mgseg mm-{i}" style="flex-grow:{max(m["sats"], mg_total * MIN_SLIVER):.1f}" tabindex="0" '
+                  f'role="img" aria-label="{esc(mix_tip(m).replace("|", ", "))}" data-tip="{esc(mix_tip(m))}"></span>'
+                  for i, m in mix)
+        + '</div><div class="mgmix">'
+        + "".join(f'<div class="mgcard mm-{i}"><p class="mgk-name">{mix_icon(m["keys"])}<span>{esc(mix_name(m["keys"]))}</span></p>'
+                  f'<p class="mgk-pct">{mix_share(m["sats"])}</p>'
+                  f'<p class="mgk-sub">{plural(m["sats"], "satellite")}, {plural(m["nops"], "operator")}</p></div>'
+                  for i, m in mix)
         + "</div></div>")
     mx = max(MG["max"], 1)
     cols = MG["columns"]
@@ -679,7 +693,8 @@ def render(A, topo):
         rows_html = []
         for g in MG["groups"]:
             k = g["k"]
-            rows_html.append(f'<tr class="mg-gh"><th colspan="{len(cols) + 1}" scope="rowgroup"><span>{ticon(k)}<b>{TNAME[k]}</b>'
+            rows_html.append(f'<tr class="mg-gh gh-{k}"><th colspan="{len(cols) + 1}" scope="rowgroup"><span>{ticon(k)}<b>{TNAME[k]}</b>'
+                             f'<strong>{ui.pct(g["sats"], mg_total)}%</strong>'
                              f'<em>{plural(g["nops"], "operator")} run{"s" if g["nops"] == 1 else ""} '
                              f'{plural(g["sats"], "satellite")}</em></span></th></tr>')
             for row in g["rows"]:
@@ -691,8 +706,6 @@ def render(A, topo):
                 rows_html.append(f'<tr class="mg-others"><th scope="row" class="mg-nm">{n(rest["nops"])} other{"" if rest["nops"] == 1 else "s"} '
                                  f'<em>{n(rest["n"])}</em></th>'
                                  + "".join(mg_dot(rest["cells"].get(c["key"], 0), k, who, c["key"], True) for c in cols) + "</tr>")
-        rows_html.append('<tr class="mg-ct"><th scope="row" class="mg-nm">All operators</th>'
-                         + "".join(f'<td><span class="mg-tot">{n(c["total"])}</span></td>' for c in cols) + "</tr>")
         grid = (f'<div class="mgscroll"><table class="mgrid" style="--mg-cols:{len(cols)}">'
                 '<caption class="mg-cap">Working satellites by operator and mission</caption>'
                 '<thead><tr><th class="mg-nm" scope="col">Operator, working satellites</th>'
@@ -707,15 +720,18 @@ def render(A, topo):
                   f'{plural(max(MG["nops"] - 1, 0), "operator")} share the rest')
     other_note = (f' Other missions joins the mission categories with the fewest satellites ({esc(ui.and_list(MG["other"]))}).'
                   if MG["other"] else "")
+    joined = MG["mix"][-1]["keys"] if MG["mix"] and len(MG["mix"][-1]["keys"]) > 1 else []
+    joined_note = (f' In the cards, {mix_name(joined)} joins {esc(ui.and_list([col_label(c).lower() for c in joined]))}, each '
+                   'satellite once.' if joined else "")
     unassigned_note = (f' {plural(MG["unassigned"], "working satellite")} with no operator on record '
                        f'{"is" if MG["unassigned"] == 1 else "are"} left out.' if MG["unassigned"] else "")
     mg_method = ("Working satellites are payloads with the status Active. Operator, ownership class and mission categories "
                  "are GCAT's. Each operator is counted under its main kind: the ownership class most of its working "
                  "satellites carry (a tie goes to the first of commercial, civil, defence, and academic and non-profit). "
-                 "All of its satellites count there, so the four kinds above add up to the working satellites, and each "
-                 "group's row matches its figure. A satellite with two jobs counts in both columns, so a row's dots can add "
-                 "up to more than its satellites. Weather joins GCAT's two meteorology categories, imaging and radio "
-                 f"occultation.{other_note} In the strip under the total each kind is drawn at least {round(100 * MIN_SLIVER, 1)}% of its length, so a small kind stays visible; the cards give the true shares. Dashed dots are the rest of that kind's operators together. A dot's size "
+                 "All of its satellites count there, so the four kinds add up to the working satellites. "
+                 "A satellite with two jobs counts in both missions, so the missions' shares, and a row's dots, can add "
+                 "up to slightly more than the total. Weather joins GCAT's two meteorology categories, imaging and radio "
+                 f"occultation.{other_note}{joined_note} In the strip under the total each mission is drawn at least {round(100 * MIN_SLIVER, 1)}% of its length, so a small one stays visible; the cards give the true shares. Dashed dots are the rest of that kind's operators together. A dot's size "
                  "grows with its count, up to the largest cell." + unassigned_note)
     lead = miss[0] if miss else {"name": "Communications", "w": 0, "i": 0}
     lead_kind = max(MG["groups"], key=lambda g: (g["sats"], -KINDS4.index(g["k"]))) if MG["groups"] else None
