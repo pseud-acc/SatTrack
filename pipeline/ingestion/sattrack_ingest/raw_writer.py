@@ -57,7 +57,8 @@ def land_records(con, ctx: RunContext, schema: str, table: str, records: list[di
             if k not in keys:
                 keys.append(k)
     buf = io.StringIO()
-    w = csv.writer(buf, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, escapechar=None)
+    w = csv.writer(buf, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, quotechar=None,
+                   escapechar=None)   # a double quote is plain text, as land_delimited reads it (quote = '')
     w.writerow(keys)
     for r in records:
         w.writerow(["" if r.get(k) is None else str(r.get(k)).replace("\t", " ").replace("\n", " ") for k in keys])

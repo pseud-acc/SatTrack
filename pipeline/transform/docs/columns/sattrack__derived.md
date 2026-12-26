@@ -25,7 +25,7 @@ Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`
 {% enddocs %}
 
 {% docs col__celestrak_group_kind %}
-How SatTrack's config uses a CelesTrak group: `constellation`, `system`, `system_hosted` (guest payloads), a space `station` group, or `excluded`. E.g. `constellation` for `starlink`; `system` for `gps-ops`; `system_hosted` for `sarsat`; `excluded` for `gnss` (the umbrella term for all navigation systems).
+How SatTrack's config uses a CelesTrak group: `constellation`, `system`, `system_hosted` (guest payloads), a space `station` group, the `amateur` radio group, or `excluded`. E.g. `constellation` for `starlink`; `system` for `gps-ops`; `system_hosted` for `sarsat`; `excluded` for `gnss` (the umbrella term for all navigation systems).
 
 Source: SatTrack-derived: see `stg__celestrak__group_config`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 11).
 {% enddocs %}

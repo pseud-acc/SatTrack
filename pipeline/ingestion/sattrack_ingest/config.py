@@ -79,9 +79,12 @@ CELESTRAK_MEMBER_NAME_PREFIX: dict[str, str] = {}
 # The space station group (D-043): downloaded like the groups above, but it sets flag_space_station and never the
 # constellation (the ISS and Tiangong modules plus the spacecraft visiting them are not a constellation).
 CELESTRAK_STATION_GROUPS = ["stations"]
+# The amateur radio group (D-126): a membership and a source of the names operators use (SO-50 for SAUDISAT 1C), never
+# a constellation or a system (D-047 is unchanged).
+CELESTRAK_AMATEUR_GROUPS = ["amateur"]
 CELESTRAK_EXCLUDED_GROUPS = [
     "last-30-days", "visual", "active", "analyst", "fengyun-1c-debris", "iridium-33-debris",
-    "cosmos-2251-debris", "weather", "resource", "sar", "argos", "geo", "amateur", "satnogs", "x-comm",
+    "cosmos-2251-debris", "weather", "resource", "sar", "argos", "geo", "satnogs", "x-comm",
     "other-comm", "science", "geodetic", "engineering", "education", "military", "radar", "cubesat",
     # gnss: "GNSS" is the umbrella term for every navigation system, not a system itself (owner, D-047); it also
     # lists SBAS host satellites. Its systems come from their own groups or the ad-hoc seed (NavIC, QZSS).
