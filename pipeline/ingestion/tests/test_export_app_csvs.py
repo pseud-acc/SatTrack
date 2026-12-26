@@ -401,10 +401,58 @@ def add_upcoming_mart(con, rows: list[dict]) -> None:
                     [r[c] for c in cols])
 
 
+# The radio marts (D-126, D-128): SO-50's voice channel and a signal of a satellite outside the GP feed (never published),
+# AMSAT's SO-50 [FM] listing and one without a catalogue number, and SO-50's name. Values of 26 Dec 2026. The ISS stands in
+# for SO-50, as it is the satellite most tests here build.
+RADIO_LOADED = datetime(2026, 12, 26, 18, 0)
+
+
+def signal_row(**kw):
+    row = dict(satnogs_transmitter_id="Y9P45XRJH8yAsbDDe4qHnE", satcat_id=25544, satcat_id_source="own",
+               signal_group="amateur", signal_group_rule="unknown_in_amateur_band",
+               satnogs_description="Mode V/U FM Voice CTCSS 67.0 Hz", satnogs_transmitter_type="Transceiver",
+               satnogs_uplink_low_hz=145850000, satnogs_uplink_high_hz=None, satnogs_downlink_low_hz=436795000,
+               satnogs_downlink_high_hz=None, satnogs_downlink_drift_ppb=-4579, satnogs_downlink_mode="FM",
+               satnogs_uplink_mode="FM", flag_inverted_transponder=0, satnogs_baud=None,
+               satnogs_satellite_id="IRES-5964-9687-1982-0089", satnogs_service="Unknown",
+               satnogs_iaru_coordination="N/A", satnogs_iaru_coordination_url=None, flag_frequency_violation=0,
+               flag_unconfirmed=0, satnogs_citation="https://example.org", satnogs_updated_at=datetime(2019, 6, 15, 17, 55, 11),
+               _loaded_at=RADIO_LOADED)
+    row.update(kw)
+    return row
+
+
+def report_row(**kw):
+    row = dict(amsat_listing_name="SO-50_[FM]", amsat_listing_display_name="SO-50 [FM]", satcat_id=25544,
+               amsat_website=None, heard_report_count=524, telemetry_report_count=0, crew_active_report_count=0,
+               not_heard_report_count=17, latest_heard_time=datetime(2026, 12, 26, 17, 18), latest_telemetry_time=None,
+               latest_crew_active_time=None, latest_not_heard_time=datetime(2026, 12, 25, 4, 0),
+               latest_signal_time=datetime(2026, 12, 26, 17, 18), _loaded_at=RADIO_LOADED)
+    row.update(kw)
+    return row
+
+
+RADIO = {"fct__radio_signal": [signal_row(), signal_row(satnogs_transmitter_id="elsewhere", satcat_id=11)],
+         "fct__radio_report": [report_row(), report_row(amsat_listing_name="CO-128_[TLM]", satcat_id=None)],
+         "dim__radio_satellite_name": [dict(satcat_id=25544, radio_satellite_name="SO-50",
+                                            radio_satellite_name_source="amsat")]}
+RADIO_TYPES = {"satcat_id": "integer", "satnogs_baud": "double", "satnogs_updated_at": "timestamp", "_loaded_at": "timestamp"}
+
+
+def add_radio_marts(con, radio: dict[str, list[dict]]) -> None:
+    for mart, rows in radio.items():
+        kind = {c: RADIO_TYPES.get(c) or ("bigint" if c.endswith("_hz") else "timestamp" if c.endswith("_time") else
+                                          "integer" if c.endswith(("_count", "_ppb")) or c.startswith("flag_") else "varchar")
+                for c in rows[0]}
+        con.execute(f"create table marts.{mart} ({', '.join(f'{c} {t}' for c, t in kind.items())})")
+        con.executemany(f"insert into marts.{mart} values ({', '.join('?' * len(kind))})", [list(r.values()) for r in rows])
+
+
 def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None,
              predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
              lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES,
-             upcoming: list[dict] | None = (upcoming_row(),), fleet_names: list[dict] | None = FLEET_NAMES) -> Path:
+             upcoming: list[dict] | None = (upcoming_row(),), fleet_names: list[dict] | None = FLEET_NAMES,
+             radio: dict[str, list[dict]] = RADIO) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
     there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
@@ -413,7 +461,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
     leaves the mart out. launches: rows of the launch event fact, with the two sites above (one launch by default;
     history_yearly reads them); None leaves both launch marts out. upcoming: rows of the upcoming-launches mart (one
     by default, D-118); None leaves it out. fleet_names: rows of the fleet names mart (three by default); None leaves it
-    out."""
+    out. radio: rows of each radio mart (D-126); a mart not named is left out."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -451,6 +499,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         add_upcoming_mart(con, list(upcoming))
     if fleet_names is not None:
         add_fleet_name_mart(con, list(fleet_names))
+    add_radio_marts(con, radio)
     con.close()
     return path
 
@@ -473,13 +522,13 @@ def run_export(tmp_path, monkeypatch):
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
            lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),), fleet_names=FLEET_NAMES,
-           copy_run_id=None):
+           copy_run_id=None, radio=RADIO):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them.
         close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
         close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
-                      groupings, lifecycle, launches, upcoming, fleet_names)
+                      groupings, lifecycle, launches, upcoming, fleet_names, radio)
         monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
         if close_passes is not None:
             close_passes(db)
@@ -542,6 +591,10 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           "fleet_yearly.json.br": 1, "fleet_yearly.json.gz": 1,
                                                           "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1,
                                                           "fleet_names.json.br": 3, "fleet_names.json.gz": 3,
+                                                          # radio (D-126): only what is on a tracked satellite
+                                                          "transmitters.json.br": 1, "transmitters.json.gz": 1,
+                                                          "amateur_reports.json.br": 1, "amateur_reports.json.gz": 1,
+                                                          "amateur_names.json.br": 1, "amateur_names.json.gz": 1,
                                                           # no break-up of 50 debris pieces: an empty file
                                                           "debris_breakups.json.br": 0, "debris_breakups.json.gz": 0}
 
@@ -626,7 +679,8 @@ def test_analyses_follow_the_export_rules():
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
                                                     "history_summary", "history_yearly", "satellite_lifecycle",
                                                     "fleet_yearly", "launches_upcoming", "fleet_names",
-                                                    "debris_breakups"}
+                                                    "debris_breakups", "transmitters", "amateur_reports",
+                                                    "amateur_names"}
 
 
 def read_dataset(files, name="objects"):
@@ -826,7 +880,8 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
                                   "reentry_launch_cohorts", "reentry_predictions", "groupings", "history_summary",
-                                  "history_yearly", "satellite_lifecycle", "fleet_yearly", "fleet_names"])
+                                  "history_yearly", "satellite_lifecycle", "fleet_yearly", "fleet_names",
+                                  "transmitters", "amateur_reports", "amateur_names"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
     same names (the marts' own)."""
@@ -1015,6 +1070,9 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "fleet_yearly.json.br", "fleet_yearly.json.gz",
                           "launches_upcoming.json.br", "launches_upcoming.json.gz",   # nor these (D-118)
                           "fleet_names.json.br", "fleet_names.json.gz",               # nor these (D-120)
+                          "transmitters.json.br", "transmitters.json.gz",             # nor these (D-126)
+                          "amateur_reports.json.br", "amateur_reports.json.gz",
+                          "amateur_names.json.br", "amateur_names.json.gz",
                           "debris_breakups.json.br", "debris_breakups.json.gz"}       # nor these (D-125)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
@@ -1041,7 +1099,8 @@ def test_a_core_dataset_is_never_optional():
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
         *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly",
-        "satellite_lifecycle", "fleet_yearly", "launches_upcoming", "fleet_names", "debris_breakups"}
+        "satellite_lifecycle", "fleet_yearly", "launches_upcoming", "fleet_names", "debris_breakups",
+        "transmitters", "amateur_reports", "amateur_names"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -1950,6 +2009,34 @@ def test_fleet_yearly_envelope_and_floor(run_export):
 def test_the_fleet_yearly_floor_is_set():
     """About 33,000 records on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break."""
     assert export_app_csvs.DATASETS["fleet_yearly"]["min_records"] == 1_000
+
+
+# ---- Radio (D-126, D-128) ------------------------------------------------------------------------------------------
+def test_radio_datasets_keep_their_licences_apart(run_export):
+    """Three files, one per licence: SatNOGS DB's (CC BY-SA) carries its credit alone and no AMSAT or name field; AMSAT's
+    carries counts and times only. Signals and listings of satellites SatTrack doesn't track are left out."""
+    files = run_export(*ISS)
+    signals, reports, names = (read_dataset(files, n) for n in ("transmitters", "amateur_reports", "amateur_names"))
+    assert signals["attribution"] == ["Radio frequencies: SatNOGS DB (db.satnogs.org), CC BY-SA 4.0"]
+    assert reports["attribution"] == ["Satellite status data: AMSAT, https://status.amsat.org"]
+    assert names["attribution"] == [*reports["attribution"], "Amateur radio satellite names: CelesTrak (Dr T.S. Kelso)"]
+    (signal,), (report,), (name,) = signals["records"], reports["records"], names["records"]
+    assert signal["satnogs_downlink_low_hz"] == 436795000 and signal["signal_group"] == "amateur"
+    assert signal["satnogs_updated_at"] == "2019-06-15T17:55:11" and signal["fetched_at"] == "2026-12-26T18:00:00"
+    assert not [f for f in signal if "amsat" in f or "name" in f or "object" in f]
+    assert report["latest_signal_time"] == "2026-12-26T17:18:00" and report["heard_report_count"] == 524
+    assert not [f for f in report if "call" in f or "grid" in f]
+    assert name == {"satcat_id": 25544, "radio_satellite_name": "SO-50", "radio_satellite_name_source": "amsat"}
+
+
+def test_a_radio_mart_that_is_missing_or_breaks_its_contract_leaves_only_its_dataset_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")],
+                       radio={"fct__radio_signal": [signal_row(signal_group="unsure")],
+                              "dim__radio_satellite_name": RADIO["dim__radio_satellite_name"]})
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert {(s["dataset"], s["reason"]) for s in skipped} == {("transmitters", "failed its checks"),
+                                                              ("amateur_reports", "marts not built yet")}
+    assert "amateur_names.json.br" in files and "objects.json.br" in files
 
 
 # ---- D-122: the "cite as" line in every envelope ------------------------------------------------------------------

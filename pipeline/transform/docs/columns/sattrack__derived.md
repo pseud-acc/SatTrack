@@ -6,6 +6,48 @@ How many of the constellation's or system's objects in the Space-Track GP feed a
 Source: SatTrack-derived: see `int__xsrc__satellite_grouping_purpose`, `int__xsrc__satellite_constellation_definition`, `int__xsrc__satellite_system_definition`, `dim__satellite_constellation`, `dim__satellite_system`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation (Batch 19).
 {% enddocs %}
 
+{% docs col__allocation_area %}
+Where an amateur-satellite band is allocated, as the IARU's guide says: "World-wide", or ITU Regions. E.g. "World-wide" for 144-146 MHz; "Regions 2 and 3" for 3400-3410 MHz.
+
+Source: SatTrack-derived: see `manual_amateur_satellite_band`. Inputs: IARU https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf (Batch 34).
+{% enddocs %}
+
+{% docs col__allocation_status %}
+The standing of the amateur-satellite service in a band, as the IARU's guide says: Primary, Secondary or Non-interference basis. E.g. Primary for 144-146 MHz; Non-interference basis for 435-438 MHz (Radio Regulations 5.282).
+
+Source: SatTrack-derived: see `manual_amateur_satellite_band`. Inputs: IARU https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf (Batch 34).
+{% enddocs %}
+
+{% docs col__band_high_khz %}
+The top of a frequency band allocated to the amateur-satellite service, in kHz, from the IARU's guide, Annex III. E.g. 438000 for 435-438 MHz.
+
+Source: SatTrack-derived: see `manual_amateur_satellite_band`. Inputs: IARU https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf (Batch 34).
+{% enddocs %}
+
+{% docs col__band_low_khz %}
+The bottom of a frequency band allocated to the amateur-satellite service, in kHz, from the IARU's guide for satellite developers, Annex III. E.g. 435000 for 435-438 MHz; 144000 for 144-146 MHz.
+
+Source: SatTrack-derived: see `manual_amateur_satellite_band`. Inputs: IARU https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf (Batch 34).
+{% enddocs %}
+
+{% docs col__band_source_name %}
+The publisher whose document lists the band. E.g. "IARU", the International Amateur Radio Union.
+
+Source: SatTrack-derived: see `manual_amateur_satellite_band`. Inputs: IARU https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf (Batch 34).
+{% enddocs %}
+
+{% docs col__band_source_quote %}
+The document's own words for the band. E.g. "144 - 146 MHz PRIMARY World-wide".
+
+Source: SatTrack-derived: see `manual_amateur_satellite_band` (Batch 34).
+{% enddocs %}
+
+{% docs col__band_source_url %}
+The document that lists the band. E.g. https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf.
+
+Source: SatTrack-derived: see `manual_amateur_satellite_band` (Batch 34).
+{% enddocs %}
+
 {% docs col__canonical_satellite_id %}
 The master table's key: the object's NORAD catalog number as text, taken by SatTrack from Space-Track GP `NORAD_CAT_ID`. E.g. `25544` for the ISS.
 
@@ -76,6 +118,12 @@ Source: SatTrack-derived: see `int__pycountry__geo_countries`, `dim__country`. I
 The country table's key, built by SatTrack from the ISO 3166-1 alpha-3 code, with `-H` added for a former country. E.g. `GBR` (United Kingdom), `SUN-H` (USSR).
 
 Source: SatTrack-derived: see `int__pycountry__geo_countries`, `dim__country`. Inputs: pycountry https://pypi.org/project/pycountry/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__crew_active_report_count %}
+How many reports of the last 30 days are `Crew Active` (AMSAT: "ISS crew voice active"). E.g. 3 for ISS [Crew] on 26 Dec 2026.
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
 {% enddocs %}
 
 {% docs col__current_fleet_group_name %}
@@ -594,6 +642,12 @@ Source: SatTrack-derived: see `int__jsr__launch_events`, `fct__launch_event`. In
 Source: SatTrack-derived: see `int__celestrak__space_station`, `fct__satellite_master`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 11).
 {% enddocs %}
 
+{% docs col__flag_space_to_earth %}
+1 when a satellite may send down in the band, 0 when the amateur-satellite service is "limited to the Earth-to-space direction" there (Radio Regulations 5.282, quoted by the IARU's guide). E.g. 1 for 435-438 MHz; 0 for 1260-1270 MHz.
+
+Source: SatTrack-derived: see `manual_amateur_satellite_band`. Inputs: IARU https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf (Batch 34).
+{% enddocs %}
+
 {% docs col__flag_space_track_orbit %}
 1 when the object has a public orbit: it is in the Space-Track GP feed SatTrack loads (newest general perturbations element set per object, `DECAY_DATE` null, `EPOCH` within 10 days), linked to GCAT by `jcat`. E.g. 1 for the ISS (NORAD 25544); 0 for USA 37 (NORAD 19976), not in the feed.
 
@@ -768,6 +822,12 @@ The page that names or lists the constellation or system: CelesTrak's element-se
 Source: SatTrack-derived: see `int__xsrc__satellite_grouping_definition`, `dim__satellite_grouping`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 21).
 {% enddocs %}
 
+{% docs col__heard_report_count %}
+How many reports of the last 30 days say a listing was `Heard` (AMSAT: "Satellite active"). E.g. 524 for SO-50 [FM] on 26 Dec 2026.
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
+{% enddocs %}
+
 {% docs col__history_breakdown %}
 How a history_yearly count is split: for every object `all`, `owner_state` (owner at launch, GCAT `State`), `orbit_class` (GCAT `OpOrbit`); for payloads `purpose_group`, `constellation` (CelesTrak), `satellite_system`, `ownership_class` (GCAT `Class`), `operator_group` (top 30); for launches `launch_site`, `launch_site_country`, `launch_vehicle_brand`. E.g. the USSR under `owner_state`.
 
@@ -850,6 +910,36 @@ Source: SatTrack-derived: see `int__jsr__satellite_status`. Inputs: GCAT https:/
 The earliest and latest GCAT launch date (satcat `LDate`, UTC) among the objects a history_summary record counts; empty when none has a launch date. E.g. 1957-10-04 for payloads that came down (1-y ISZ, NORAD 2) and rocket stages that came down (8K71PS No. M1-10 Stage 2, NORAD 1).
 
 Source: SatTrack-derived: see `app__history_summary`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 23).
+{% enddocs %}
+
+{% docs col__latest_crew_active_time %}
+When a listing was last reported `Crew Active` (AMSAT), in UTC; empty when it was not in the last 30 days. E.g. 2026-12-10 12:35:01 for ISS [Crew].
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
+{% enddocs %}
+
+{% docs col__latest_heard_time %}
+When a listing was last reported `Heard` (AMSAT), in UTC; empty when it was not in the last 30 days. E.g. 2026-12-26 17:18 for SO-50 [FM].
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
+{% enddocs %}
+
+{% docs col__latest_not_heard_time %}
+When a listing was last reported `Not Heard` (AMSAT), in UTC; empty when it was not in the last 30 days. E.g. 2026-12-25 04:00 for SO-50 [FM].
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
+{% enddocs %}
+
+{% docs col__latest_signal_time %}
+When a listing was last reported to be sending anything: the latest of AMSAT's `Heard`, `Telemetry Only` and `Crew Active`, in UTC. E.g. 2026-12-26 17:18 for SO-50 [FM]; empty when nothing was reported in 30 days.
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
+{% enddocs %}
+
+{% docs col__latest_telemetry_time %}
+When a listing was last reported `Telemetry Only` (AMSAT), in UTC; empty when it was not in the last 30 days. E.g. 2026-12-22 13:30 for AO-7 [V/a].
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
 {% enddocs %}
 
 {% docs col__launch_agency_name %}
@@ -1060,6 +1150,12 @@ Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`. Inpu
 Distance in km from the GCAT launch site to `nearest_city`, computed by SatTrack (great-circle). E.g. 49.2 km for Baykonur; 18.5 km for Canaveral.
 
 Source: SatTrack-derived: see `int__jsr__launch_sites`, `dim__launch_site`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__not_heard_report_count %}
+How many reports of the last 30 days are `Not Heard` (AMSAT: "No signal"). E.g. 17 for SO-50 [FM] on 26 Dec 2026.
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
 {% enddocs %}
 
 {% docs col__object_count %}
@@ -1368,6 +1464,18 @@ The broad purposes SatTrack files a satellite under, as a list: one of nine grou
 Source: SatTrack-derived: see `helper__classify_purpose_group`, `int__jsr__satellite_status`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 19).
 {% enddocs %}
 
+{% docs col__radio_satellite_name %}
+The name radio operators use for a satellite: AMSAT's listing name without its mode, else the OSCAR-style designation in the name CelesTrak's `amateur` group gives it. E.g. SO-50 for SAUDISAT 1C (NORAD 27607); AO-7 for OSCAR 7 (NORAD 7530).
+
+Source: SatTrack-derived: see `int__xsrc__radio_satellite_name`, `dim__radio_satellite_name`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/; AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
+{% enddocs %}
+
+{% docs col__radio_satellite_name_source %}
+Where a satellite's radio name comes from: `amsat` (AMSAT's listings) or `celestrak_amateur` (CelesTrak's `amateur` group). E.g. `amsat` for SO-50.
+
+Source: SatTrack-derived: see `int__xsrc__radio_satellite_name`, `dim__radio_satellite_name`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/; AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
+{% enddocs %}
+
 {% docs col__reentry_status_code %}
 How the object came down to Earth, as GCAT's phase status code, derived by SatTrack from the wording of GCAT currentcat `ExpandedStatus`. E.g. `R` for "Reentered Earth atmosphere" (Starlink 1465, NORAD 45731); `L` for "Landed on Earth".
 
@@ -1416,6 +1524,12 @@ The object's broad type letter, taken by SatTrack from the first letter of GCAT 
 Source: SatTrack-derived: see `int__jsr__satellite_catalogue`, `int__xsrc__satellite_gcat_matched`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__satcat_id_source %}
+How a radio signal got its satellite: `own` when SatNOGS DB files it under a number in the Space-Track GP feed, `followed` when it files it under another number and follows a satellite in the feed. E.g. `own` for SO-50; `followed` for PHOBOS (98347, following 68467).
+
+Source: SatTrack-derived: see `int__satnogs__radio_signal`, `fct__radio_signal`. Inputs: Space-Track https://www.space-track.org/documentation; SatNOGS DB https://db.satnogs.org/api/transmitters/ (Batch 34).
+{% enddocs %}
+
 {% docs col__satellite_constellation_name %}
 The constellation an object belongs to: near-identical satellites working together. Named by CelesTrak's group title, or by SatTrack's manual list for the few CelesTrak lacks; NULL when none. E.g. "Starlink" for STARLINK-1008 (NORAD 44714); "Sentinel-2" for SENTINEL 2A (NORAD 40697).
 
@@ -1456,6 +1570,18 @@ Source: SatTrack-derived: see `int__xsrc__satellite_system_membership`, `fct__sa
 Every satellite system the object belongs to, as a list: its primary system first, then systems it hosts a payload for, by name; empty when none. E.g. ["GOES", "Search & Rescue (SARSAT)"] for EWS-G3 (GOES 14) (NORAD 35491).
 
 Source: SatTrack-derived: see `int__xsrc__satellite_group_names`, `fct__satellite_master` (Batch 12).
+{% enddocs %}
+
+{% docs col__signal_group %}
+Which list a radio signal is shown in: `amateur` or `other`, by `signal_group_rule`. E.g. `amateur` for SO-50's 436.795 MHz voice channel; `other` for PHOBOS's 2240.75 MHz downlink.
+
+Source: SatTrack-derived: see `int__satnogs__radio_signal`, `fct__radio_signal` (Batch 34).
+{% enddocs %}
+
+{% docs col__signal_group_rule %}
+Why a signal is in its group: `service_amateur` (SatNOGS DB's service is Amateur), `unknown_in_amateur_band` (its service is Unknown and the whole downlink is inside one amateur-satellite downlink band) or `not_amateur`. E.g. `service_amateur` for RS-44's transponder; `unknown_in_amateur_band` for SO-50.
+
+Source: SatTrack-derived: see `int__satnogs__radio_signal`, `fct__radio_signal`. Inputs: SatNOGS DB https://db.satnogs.org/api/transmitters/ (Batch 34).
 {% enddocs %}
 
 {% docs col__site_display_name %}
@@ -1576,6 +1702,12 @@ Source: SatTrack-derived: see `int__xsrc__satellite_constellation_definition`, `
 Which rule put the satellite in the system: `celestrak_system_group`, `manual`, `celestrak_hosted_group` or `celestrak_member_name`. E.g. `celestrak_system_group` for GPS on NAVSTAR 48 (NORAD 26407); `manual` for GOES on GOES 14.
 
 Source: SatTrack-derived: see `int__xsrc__satellite_system_membership`, `fct__satellite_system` (Batch 12).
+{% enddocs %}
+
+{% docs col__telemetry_report_count %}
+How many reports of the last 30 days are `Telemetry Only` (AMSAT: "Telemetry or beacon only"). E.g. 1 for AO-7 [V/a] on 26 Dec 2026.
+
+Source: SatTrack-derived: see `int__amsat__radio_listing`, `fct__radio_report`. Inputs: AMSAT https://status.amsat.org/api/v1/overview.php (Batch 34).
 {% enddocs %}
 
 {% docs col__tle_age_days %}

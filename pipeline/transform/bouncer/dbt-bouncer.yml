@@ -32,6 +32,8 @@ manifest_checks:
       - geonames
       - celestrak
       - ll2
+      - satnogs
+      - amsat
       - sattrack
 
   - name: check_model_directories
@@ -43,6 +45,7 @@ manifest_checks:
       - geography
       - organisation
       - launch
+      - radio
 
   - name: check_model_directories
     description: "[NAM-03] Mart folders are business domains."
@@ -53,6 +56,7 @@ manifest_checks:
       - geography
       - organisation
       - launch
+      - radio
 
   - name: check_model_names
     description: "[NAM-04] Staging models are stg__<source>__<table>."
@@ -78,6 +82,16 @@ manifest_checks:
     description: "[NAM-04] Staging models are stg__<source>__<table>."
     include: "^models/staging/celestrak/"
     model_name_pattern: "^stg__celestrak__[a-z0-9_]+$"
+
+  - name: check_model_names
+    description: "[NAM-04] Staging models are stg__<source>__<table>."
+    include: "^models/staging/satnogs/"
+    model_name_pattern: "^stg__satnogs__[a-z0-9_]+$"
+
+  - name: check_model_names
+    description: "[NAM-04] Staging models are stg__<source>__<table>."
+    include: "^models/staging/amsat/"
+    model_name_pattern: "^stg__amsat__[a-z0-9_]+$"
 
   - name: check_model_names
     description: "[NAM-04] Staging models are stg__<source>__<table>."

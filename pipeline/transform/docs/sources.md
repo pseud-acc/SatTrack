@@ -59,3 +59,26 @@ The Space Devs' [Launch Library 2](https://ll.thespacedevs.com/docs/) (LL2), API
 One row per launch in LL2's upcoming list (`/2.3.0/launches/upcoming/?limit=100&mode=normal`, soonest first): the fields SatTrack reads, named by their JSON path with `__` between levels. Replaced only when the whole answer is usable (every launch has an id, a NET and a status); otherwise the last good copy stays.
 {% enddocs %}
 
+{% docs src__satnogs %}
+[SatNOGS DB](https://db.satnogs.org/) (Libre Space Foundation and contributors), a volunteer catalogue of satellites' radio transmitters: the fourth recorded exception to "take data only from its original publishers" (D-126, D-128). One request at most every 20 hours, never retried, the last good copy kept on any failure. Licence CC BY-SA 4.0 ([API docs](https://docs.satnogs.org/projects/satnogs-db/en/latest/api.html): "All API data are freely distributed under the CC BY-SA license."), so its data stays in its own dataset. Credit: "Radio frequencies: SatNOGS DB (db.satnogs.org), CC BY-SA 4.0".
+{% enddocs %}
+
+{% docs tbl__satnogs__transmitter %}
+One row per transmitter in SatNOGS DB (`/api/transmitters/?format=json`), every service and status. Replaced only when the whole answer is usable; otherwise the last good copy stays.
+{% enddocs %}
+
+{% docs src__amsat %}
+[AMSAT's satellite status API](https://status.amsat.org/api/v1/overview.php) (version 1.5): radio operators' reports of which satellites they heard, collected by AMSAT itself. SatTrack lands counts and times only, never anything about an operator (D-126). Asked at most once an hour, never retried. Licence CC BY 4.0. Credit: "Satellite status data: AMSAT, https://status.amsat.org".
+{% enddocs %}
+
+{% docs tbl__amsat__catalog %}
+One row per AMSAT status listing, a satellite and mode such as "SO-50 [FM]" (`/api/v1/catalog.php`): its names, page and catalogue number.
+{% enddocs %}
+
+{% docs tbl__amsat__report_summary %}
+One row per AMSAT status listing and report value over the last 30 days (`/api/v1/summary.php?hours=720`): how many reports, and the latest observation time. A listing has a row only for the values it had.
+{% enddocs %}
+
+{% docs tbl__sattrack__manual_amateur_satellite_band %}
+SatTrack's ad-hoc seed of the frequency bands allocated to the amateur-satellite service (`pipeline/transform/seeds/manual_amateur_satellite_band.csv`, D-128), copied from Annex III of the [IARU's guide for satellite developers](https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf), which lists the ITU Radio Regulations' allocations. Used only to put a SatNOGS DB entry whose service is Unknown in the amateur or the other group. The allocations change only at a World Radiocommunication Conference, every few years.
+{% enddocs %}

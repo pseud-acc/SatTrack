@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: stg__amsat__catalog
+    description: '{{ doc("tbl__amsat__catalog") }}'
+    config:
+      tags: ["enrichment"]   # built and published with the enrichment unit
+    data_tests:
+      - model_health:
+          name: mh__stg__amsat__catalog__pk_unique
+          arguments: {check: pk_unique, columns: [amsat_listing_name]}
+      - model_health:
+          name: mh__stg__amsat__catalog__pk_not_null
+          arguments: {check: pk_not_null, columns: [amsat_listing_name]}
+      - model_health:
+          name: mh__stg__amsat__catalog__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "source('amsat', 'catalog')"
+            relationship: equal
+    columns:
+      - name: amsat_listing_name
+        description: '{{ doc("col__amsat_listing_name") }}'
+      - name: amsat_listing_display_name
+        description: '{{ doc("col__amsat_listing_display_name") }}'
+      - name: amsat_website
+        description: '{{ doc("col__amsat_website") }}'
+      - name: amsat_satcat_id
+        description: '{{ doc("col__amsat_satcat_id") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
+
+  - name: stg__amsat__report_summary
+    description: '{{ doc("tbl__amsat__report_summary") }}'
+    config:
+      tags: ["enrichment"]   # built and published with the enrichment unit
+    data_tests:
+      - model_health:
+          name: mh__stg__amsat__report_summary__pk_unique
+          arguments: {check: pk_unique, columns: [amsat_listing_name, amsat_report_value]}
+      - model_health:
+          name: mh__stg__amsat__report_summary__pk_not_null
+          arguments: {check: pk_not_null, columns: [amsat_listing_name, amsat_report_value]}
+      - model_health:
+          name: mh__stg__amsat__report_summary__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "source('amsat', 'report_summary')"
+            relationship: equal
+    columns:
+      - name: amsat_listing_name
+        description: '{{ doc("col__amsat_listing_name") }}'
+      - name: amsat_report_value
+        description: '{{ doc("col__amsat_report_value") }}'
+      - name: amsat_report_count
+        description: '{{ doc("col__amsat_report_count") }}'
+      - name: amsat_latest_observation_time
+        description: '{{ doc("col__amsat_latest_observation_time") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'

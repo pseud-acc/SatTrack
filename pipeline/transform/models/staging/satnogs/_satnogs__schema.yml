@@ -1,0 +1,71 @@
+version: 2
+
+models:
+  - name: stg__satnogs__transmitter
+    description: '{{ doc("tbl__satnogs__transmitter") }}'
+    config:
+      tags: ["enrichment"]   # built and published with the enrichment unit
+    data_tests:
+      - model_health:
+          name: mh__stg__satnogs__transmitter__pk_unique
+          arguments: {check: pk_unique, columns: [satnogs_transmitter_id]}
+      - model_health:
+          name: mh__stg__satnogs__transmitter__pk_not_null
+          arguments: {check: pk_not_null, columns: [satnogs_transmitter_id]}
+      - model_health:
+          name: mh__stg__satnogs__transmitter__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "source('satnogs', 'transmitter')"
+            relationship: equal
+    columns:
+      - name: satnogs_transmitter_id
+        description: '{{ doc("col__satnogs_transmitter_id") }}'
+      - name: satnogs_description
+        description: '{{ doc("col__satnogs_description") }}'
+      - name: satnogs_status
+        description: '{{ doc("col__satnogs_status") }}'
+      - name: satnogs_transmitter_type
+        description: '{{ doc("col__satnogs_transmitter_type") }}'
+      - name: satnogs_uplink_low_hz
+        description: '{{ doc("col__satnogs_uplink_low_hz") }}'
+      - name: satnogs_uplink_high_hz
+        description: '{{ doc("col__satnogs_uplink_high_hz") }}'
+      - name: satnogs_downlink_low_hz
+        description: '{{ doc("col__satnogs_downlink_low_hz") }}'
+      - name: satnogs_downlink_high_hz
+        description: '{{ doc("col__satnogs_downlink_high_hz") }}'
+      - name: satnogs_downlink_drift_ppb
+        description: '{{ doc("col__satnogs_downlink_drift_ppb") }}'
+      - name: satnogs_downlink_mode
+        description: '{{ doc("col__satnogs_downlink_mode") }}'
+      - name: satnogs_uplink_mode
+        description: '{{ doc("col__satnogs_uplink_mode") }}'
+      - name: flag_inverted_transponder
+        description: '{{ doc("col__flag_inverted_transponder") }}'
+      - name: satnogs_baud
+        description: '{{ doc("col__satnogs_baud") }}'
+      - name: satnogs_satellite_id
+        description: '{{ doc("col__satnogs_satellite_id") }}'
+      - name: satnogs_satcat_id
+        description: '{{ doc("col__satnogs_satcat_id") }}'
+      - name: satnogs_followed_satcat_id
+        description: '{{ doc("col__satnogs_followed_satcat_id") }}'
+      - name: satnogs_service
+        description: '{{ doc("col__satnogs_service") }}'
+      - name: satnogs_iaru_coordination
+        description: '{{ doc("col__satnogs_iaru_coordination") }}'
+      - name: satnogs_iaru_coordination_url
+        description: '{{ doc("col__satnogs_iaru_coordination_url") }}'
+      - name: flag_frequency_violation
+        description: '{{ doc("col__flag_frequency_violation") }}'
+      - name: flag_unconfirmed
+        description: '{{ doc("col__flag_unconfirmed") }}'
+      - name: satnogs_citation
+        description: '{{ doc("col__satnogs_citation") }}'
+      - name: satnogs_updated_at
+        description: '{{ doc("col__satnogs_updated_at") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'

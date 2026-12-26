@@ -52,6 +52,20 @@ reports: 6,066 in 30 days for listings with a catalogue number. Rivals' pages we
 /amateur-radio-satellite-passes, n2yo.com ISS and NOAA 19 pages. AMSAT's reports come from active operators, so they
 understate beginners; how visitors will react is judgement, not measured.
 
+## As built (the data, 26 Dec 2026)
+- **Bands:** seed `manual_amateur_satellite_band`, from Annex III of the IARU's guide for satellite developers, which lists
+  the ITU Radio Regulations' allocations. The guide's text dates from 2006; 47 CFR 97.207(c)(2) gives the same edges for the
+  eight bands it lists in MHz or GHz. ITU's own file refused an automated download, so Article 5 itself was not read. 1260-1270
+  and 5650-5670 MHz are "limited to the Earth-to-space direction" (RR 5.282), so a downlink there is not amateur.
+- **Newly launched satellites:** SatNOGS files them under temporary numbers and follows the catalogued object. Those matches
+  are used and marked (`satcat_id_source`), which raises the totals to 2,624 signals on 1,409 satellites: 703 amateur, 1,921
+  other. The ISS stays at 11 and 30.
+- **Flagged** means only that the IARU declined or did not coordinate the frequency (SatNOGS DB's own code), so that is what
+  the label says.
+- **Known limits:** the ISS's HamTV (2395 MHz, Unknown) is just outside the band and lands in other signals; an entry named
+  "Possibly Voice" (435.4 MHz) lands in amateur.
+- **Published drift:** `satnogs_downlink_drift_ppb` is carried, as SO-50 is found near 436.793 MHz, not its listed 436.795.
+
 ## Consequences
 - An entry's last-edited date matters more: old entries are shown, so the date is always beside them.
 - D-126's finding stands that few GEO communications satellites have an entry (11 of 416). A page without entries shows no

@@ -162,6 +162,17 @@ def create_sources_layout():
                        rel="noopener noreferrer", className="st-home-link"),
                 ", a compiled schedule. Once a launch has happened, its objects come from Space-Track and GCAT."],
                className="st-home-card-text", id="sources-launches"),
+        # D-126, D-128: the frequencies are the fourth recorded exception, on their own line for the same reason
+        html.P(["Radio frequencies: ",
+                html.A("SatNOGS DB", href="https://db.satnogs.org", target="_blank", rel="noopener noreferrer",
+                       className="st-home-link"),
+                ", a catalogue kept by volunteers, shared under ",
+                html.A("CC BY-SA 4.0", href="https://creativecommons.org/licenses/by-sa/4.0/", target="_blank",
+                       rel="noopener noreferrer", className="st-home-link"),
+                ". Satellite status data: AMSAT, ",
+                html.A("https://status.amsat.org", href="https://status.amsat.org", target="_blank",
+                       rel="noopener noreferrer", className="st-home-link"), "."],
+               className="st-home-card-text", id="sources-radio"),
         html.Div([
             *[source(*entry) for entry in DATA_SOURCES],   # also cited in the list download
             source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",

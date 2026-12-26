@@ -57,8 +57,8 @@ class Feed:
 
 TRANSMITTERS = Feed(
     "satnogs", "transmitter", "https://db.satnogs.org/api/transmitters/?format=json",
-    ("uuid", "description", "alive", "type", "uplink_low", "uplink_high", "downlink_low", "downlink_high", "mode",
-     "uplink_mode", "invert", "baud", "sat_id", "norad_cat_id", "norad_follow_id", "status", "updated", "citation",
+    ("uuid", "description", "alive", "type", "uplink_low", "uplink_high", "downlink_low", "downlink_high",
+     "downlink_drift", "mode", "uplink_mode", "invert", "baud", "sat_id", "norad_cat_id", "norad_follow_id", "status", "updated", "citation",
      "service", "iaru_coordination", "iaru_coordination_url", "frequency_violation", "unconfirmed"),
     key=("uuid",), required=("uuid", "type", "status", "updated"))
 SUMMARY = Feed(
