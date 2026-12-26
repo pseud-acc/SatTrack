@@ -3032,3 +3032,26 @@ debris" from names; a hand-kept list; grouping by parent alone (splits secondary
 **Evidence.** 27 Nov 2026 GCAT files: 87 groups; Feng Yun 1C 2007 3,572, Kosmos-1408 2021 1,805, Kosmos-2251 2009
 1,722, CZ-6A Y2 2022 800, Pegasus F05 1996 754, CZ-6A Y21 2024 705, Iridium 33 2009 680, matching the owner's counts
 from the 22 Dec lifecycle file; every standard-catalogue debris object has a GCAT Parent.
+
+
+## D-126 Amateur radio: frequencies from SatNOGS DB, a fourth recorded exception; "last heard" from AMSAT's reports
+**Status:** Accepted, 2026-12-26 (owner: yes to all six questions in the record). **Component:** new pipeline ingestion
+for SatNOGS DB and AMSAT, CelesTrak's `amateur` group, new feature datasets, satellite pages, Passes, the Sources page,
+CLAUDE.md "Security and data". Record: [D-126](decisions/D-126-amateur-radio-sources.md).
+
+**Context.** Amateur radio operators are the next audience. They ask which satellites are working and on what
+frequency, and SatTrack publishes neither. SatNOGS DB is a volunteer catalogue, not the original publisher, so it needs
+an exception; AMSAT collects its own reports and does not.
+
+**Decision.** Frequencies from SatNOGS DB for amateur satellites only, in their own CC BY-SA 4.0 dataset, credited, with
+each entry's edit date. "Last heard" from AMSAT's reports, once per pipeline run, as counts and times only. The
+operator's name leads ("SO-50 (SAUDISAT 1C)"), from CelesTrak's `amateur` group and AMSAT. RS-44 stays a rocket body,
+with "carries a working radio payload". No GEO or commercial frequencies. The first release comes before the wider
+search work.
+
+**Rejected.** AMSAT's and IARU's frequency pages (no reuse terms that allow it; linked instead); JE9PEL's list
+(copyright, no reuse terms found); reports without frequencies.
+
+**Evidence.** 26 Dec 2026: 183 amateur satellites in SatTrack have an active frequency entry; 18 of 20 AMSAT listings
+match SatNOGS; matching by catalogue number keeps 89% of AMSAT's 6,591 reports in 30 days; only 11 of 416 active GEO
+satellites have an active entry.
