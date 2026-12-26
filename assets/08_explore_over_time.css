@@ -9,6 +9,8 @@
 .x-frame .x-ot-co { --c: var(--ot-co); }
 
 /* the figures row: a line icon per figure (explore_over_time.ICON, the Explore icon style), and the finding */
+/* the switch between a page's sets of charts (Missions: by mission, by operator type) */
+.x-frame .x-ot-by { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 18px; }
 .x-frame .x-ot-ab { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 28px; margin: 4px 0 20px; align-items: center; }
 .x-frame .x-ot-ab div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; }
 .x-frame .x-ico.x-ot-fico { grid-row: span 2; width: 30px; height: 30px; fill: none; stroke-width: 1.7; }

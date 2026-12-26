@@ -55,6 +55,25 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.37.0] - 2026-12-26
+
+Missions and operators now opens with what the working satellites are for, then shows who runs them, now and over time.
+
+### Added
+- Missions and operators, Over time: a switch between By mission and By operator type. By operator type shows
+  commercial, defence, civil, and academic and non-profit operators' satellites every year since 1957, in orbit or
+  launched each year. "Get this data" and the page's address follow the switch.
+
+### Changed
+- Missions and operators, Over time: each mission has the same colour as on the Now tab, and the sentence at the top
+  compares shares of the satellites in orbit now and ten years ago.
+- Missions and operators: the summary at the top splits the working satellites by mission, as one strip with a card per
+  mission (its share, satellites and operators). It replaces the split by kind of operator, which the grid below
+  already gives.
+- In the grid, each kind of operator has a heading band in its colour, with its share of the working satellites. The
+  totals row at the bottom is gone, as the cards at the top now give those figures. The largest dots are a little
+  smaller, so they keep clear of the lines around them.
+
 ## [2.36.1] - 2026-12-26
 
 The tracker's Speed button stays in the time bar when you fast-forward, and the home page's Jump to links fit on one

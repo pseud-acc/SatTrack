@@ -113,7 +113,7 @@ def test_chips_switch_the_measure(pg, base_url):
 
 
 def card_rows(page):
-    tip = page.locator(".x-ot-tip")
+    tip = page.locator(".x-ot:not([hidden]) .x-ot-tip")
     expect(tip).to_be_visible()
     head = tip.locator("b").inner_text()
     rows = {r.locator("span").nth(0).inner_text(): r.locator("span").nth(1).inner_text() for r in tip.locator(".x-ot-tr").all()}
@@ -148,8 +148,8 @@ def check_card(page, key, year):
 
 def point_at_year(page, year):
     """Hover (desktop) or tap (phone) the chart at a year's x, from the drawing's own scale."""
-    svg = page.locator("svg.x-ot-svg")
-    x = page.evaluate("""([y]) => { const s = document.querySelector('svg.x-ot-svg'), f = s._f,
+    svg = page.locator("svg.x-ot-svg:visible")   # Missions has a second set of charts behind its switch
+    x = page.evaluate("""([y]) => { const s = document.querySelector('.x-ot:not([hidden]) svg.x-ot-svg'), f = s._f,
         d = JSON.parse(s.closest('.x-ot').getAttribute('data-ot')), i = d.years.indexOf(y);
         return f.x(i) * s.getBoundingClientRect().width / f.W; }""", [year])
     if page.width < 500:
@@ -295,7 +295,7 @@ def purpose_counts(key):
 def open_missions_over_time(page, base_url):
     page.goto(base_url + MISSIONS + "?view=over-time", wait_until="domcontentloaded")
     expect(page.locator("#pane-missions-over")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#pane-missions-over svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
+    expect(page.locator("#ot-missions svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
 
 
 def test_missions_tab_is_present_and_switches(pg, base_url):
@@ -307,10 +307,10 @@ def test_missions_tab_is_present_and_switches(pg, base_url):
     expect(pg.locator("#pane-missions-over")).to_be_visible()
     expect(pg.locator("#pane-missions-now")).to_be_hidden()
     assert "view=over-time" in pg.url
-    expect(pg.locator("#pane-missions-over svg.x-ot-svg path.x-ot-band").first).to_be_attached()
-    expect(pg.locator("#pane-missions-over .x-ot-title span:visible")).to_have_text(
+    expect(pg.locator("#ot-missions svg.x-ot-svg path.x-ot-band").first).to_be_attached()
+    expect(pg.locator("#ot-missions .x-ot-title span:visible")).to_have_text(
         re.compile(r"^Communications satellites have been the largest group in orbit since \d{4}; science satellites were "))
-    expect(pg.locator("#pane-missions-over .x-ot-ab p")).to_contain_text("Communications satellites rose from")
+    expect(pg.locator("#ot-missions .x-ot-ab p")).to_contain_text(re.compile(r"Communications satellites are \d+% of those in orbit now, up from \d+% at the end of \d{4}"))
     no_sideways_scroll(pg)
     now.click()
     expect(pg.locator("#pane-missions-now")).to_be_visible()
@@ -321,15 +321,15 @@ def test_missions_tab_is_present_and_switches(pg, base_url):
 def test_missions_chips_switch_and_the_card_matches_the_data(pg, base_url):
     open_missions_over_time(pg, base_url)
     up, launched = pg.locator("#ot-missions-up"), pg.locator("#ot-missions-launched")
-    title = pg.locator("#pane-missions-over .x-ot-title span:visible")
-    before_svg = pg.locator("svg.x-ot-svg").inner_html()
+    title = pg.locator("#ot-missions .x-ot-title span:visible")
+    before_svg = pg.locator("#ot-missions svg.x-ot-svg").inner_html()
     launched.click()
     expect(launched).to_have_attribute("aria-pressed", "true")
     expect(up).to_have_attribute("aria-pressed", "false")
     expect(title).to_contain_text("Communications satellites have been the largest group launched every year since")
-    assert pg.locator("svg.x-ot-svg").inner_html() != before_svg
-    expect(pg.locator('.x-ot-key[data-m="launched"]')).to_be_visible()
-    expect(pg.locator('.x-ot-key[data-m="up"]')).to_be_hidden()
+    assert pg.locator("#ot-missions svg.x-ot-svg").inner_html() != before_svg
+    expect(pg.locator('#ot-missions .x-ot-key[data-m="launched"]')).to_be_visible()
+    expect(pg.locator('#ot-missions .x-ot-key[data-m="up"]')).to_be_hidden()
     # the hover card for 1991: eight purposes, All others (Other, no category) and the total
     point_at_year(pg, 1991)
     by, tot = purpose_counts("launched")
@@ -339,7 +339,7 @@ def test_missions_chips_switch_and_the_card_matches_the_data(pg, base_url):
     assert "Other" not in rows and "Human spaceflight" in rows and "Weather" in rows
     assert rows == expected_rows(named_labels(pg), by, tot, 1991)
     # 1957: only the purposes with a satellite that year have a row (no "0 · 0%")
-    svg = pg.locator("svg.x-ot-svg")
+    svg = pg.locator("#ot-missions svg.x-ot-svg")
     svg.focus()
     svg.press("Home")
     head, rows = card_rows(pg)
@@ -354,30 +354,30 @@ def test_missions_chips_switch_and_the_card_matches_the_data(pg, base_url):
 
 def test_missions_layout_and_every_control_does_something(pg, base_url):
     open_missions_over_time(pg, base_url)
-    texts = pg.evaluate("""() => [...document.querySelectorAll('#pane-missions-over svg.x-ot-svg text')].map(t => {
+    texts = pg.evaluate("""() => [...document.querySelectorAll('#ot-missions svg.x-ot-svg text')].map(t => {
         const r = t.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height,
         size: parseFloat(getComputedStyle(t).fontSize)}; })""")
     assert texts and min(t["size"] for t in texts) >= 12 and overlaps(texts) is None
-    keys = [s.bounding_box() for s in pg.locator('#pane-missions-over .x-ot-key[data-m="up"] > span').all()]
+    keys = [s.bounding_box() for s in pg.locator('#ot-missions .x-ot-key[data-m="up"] > span').all()]
     # All others has nothing in the latest year, so it has no key entry or label (owner: "only show actual data")
     assert len(keys) == 8 and overlaps(keys) is None
-    assert "All others" not in pg.locator('#pane-missions-over .x-ot-key[data-m="up"]').inner_text()
+    assert "All others" not in pg.locator('#ot-missions .x-ot-key[data-m="up"]').inner_text()
     if pg.width > 500:
-        assert pg.locator("#pane-missions-over svg.x-ot-svg rect.x-ot-swr").count() == 8
-        assert "All others" not in pg.locator("#pane-missions-over svg.x-ot-svg").inner_html()
-    assert pg.locator('#pane-missions-over .x-ot-key[data-m="up"] svg.x-ot-ico').count() == 8   # purpose icons
-    assert len(pg.locator("#pane-missions-over .x-ot-sm:visible .x-ot-box").all()) == 8
+        assert pg.locator("#ot-missions svg.x-ot-svg rect.x-ot-swr").count() == 8
+        assert "All others" not in pg.locator("#ot-missions svg.x-ot-svg").inner_html()
+    assert pg.locator('#ot-missions .x-ot-key[data-m="up"] svg.x-ot-ico').count() == 8   # purpose icons
+    assert len(pg.locator("#ot-missions .x-ot-sm:visible .x-ot-box").all()) == 8
     # the two extra colours are real, distinct colours (the tokens resolve), not the default
-    fills = pg.evaluate("""() => [...document.querySelectorAll('#pane-missions-over svg.x-ot-svg path.x-ot-band')]
+    fills = pg.evaluate("""() => [...document.querySelectorAll('#ot-missions svg.x-ot-svg path.x-ot-band')]
         .map(p => getComputedStyle(p).fill)""")
     assert len(fills) == 9 and len(set(fills)) == 9, fills
     controls = pg.evaluate("""() => [...document.querySelectorAll('#pane-missions-over button, #pane-missions-over a, '
         + '#pane-missions-over summary, #pane-missions-over [tabindex]')].filter(e => e.getClientRects().length)
         .map(e => e.id || e.className.baseVal || e.className || e.tagName)""")
-    assert sorted(set(controls)) == sorted({"ot-missions-up", "ot-missions-launched", "x-ot-svg", "x-ot-spark", "SUMMARY"}), controls
-    pg.locator("#pane-missions-over details.x-how summary").click()
-    expect(pg.locator("#pane-missions-over details.x-how p")).to_contain_text("The eight purposes named")
-    box = pg.locator('#pane-missions-over .x-ot-sm[data-m="up"] .x-ot-box').filter(has_text="Science")
+    assert sorted(set(controls)) == sorted({"ot-missions-by", "ot-operators-by", "ot-missions-up", "ot-missions-launched", "x-ot-svg", "x-ot-spark", "SUMMARY"}), controls
+    pg.locator("#ot-missions details.x-how summary").click()
+    expect(pg.locator("#ot-missions details.x-how p")).to_contain_text("The eight purposes named")
+    box = pg.locator('#ot-missions .x-ot-sm[data-m="up"] .x-ot-box').filter(has_text="Science")
     spark, cap = box.locator("svg.x-ot-spark"), box.locator(".x-ot-sc")
     bb = spark.bounding_box()
     (spark.tap if pg.width < 500 else spark.hover)(position={"x": 2, "y": bb["height"] / 2})
@@ -392,9 +392,9 @@ def test_missions_human_spaceflight_reads_and_hovers(pg, base_url):
     open_missions_over_time(pg, base_url)
     by, tot = purpose_counts("up")
     last = max(tot)
-    key = pg.locator('#pane-missions-over .x-ot-key[data-m="up"] > span').filter(has_text="Human spaceflight")
+    key = pg.locator('#ot-missions .x-ot-key[data-m="up"] > span').filter(has_text="Human spaceflight")
     expect(key).to_contain_text(f"Human spaceflight {by[last]['Human spaceflight']:,}")
-    box = pg.locator('#pane-missions-over .x-ot-sm[data-m="up"] .x-ot-box').filter(has_text="Human spaceflight")
+    box = pg.locator('#ot-missions .x-ot-sm[data-m="up"] .x-ot-box').filter(has_text="Human spaceflight")
     spark, cap = box.locator("svg.x-ot-spark"), box.locator(".x-ot-sc")
     expect(spark.locator("path").first).to_be_attached()
     spark.focus()
@@ -405,6 +405,39 @@ def test_missions_human_spaceflight_reads_and_hovers(pg, base_url):
     point_at_year(pg, 2000)
     _, rows = card_rows(pg)
     assert rows["Human spaceflight"] == f"{by[2000]['Human spaceflight']:,} · {pct(by[2000]['Human spaceflight'], tot[2000])}"
+    assert pg.errors == []
+
+
+def test_missions_switches_to_operator_types_and_keeps_the_measure(pg, base_url):
+    """By mission or By operator type, one at a time (owner, 26 Dec 2026): the measure, the data link and the address
+    follow the switch, and the address opens it."""
+    open_missions_over_time(pg, base_url)
+    missions, kinds = pg.locator("#ot-missions"), pg.locator("#ot-operators")
+    expect(kinds).to_be_hidden()
+    pg.locator("#ot-missions-launched").click()
+    pg.locator("#ot-operators-by").click()
+    expect(kinds).to_be_visible()
+    expect(missions).to_be_hidden()
+    expect(pg.locator("#ot-operators-launched")).to_have_attribute("aria-pressed", "true")
+    expect(pg.locator("#data-missions")).to_have_attribute("href", re.compile("breakdown=ownership_class"))
+    assert "view=over-time" in pg.url and "by=operator-type" in pg.url
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "history_yearly.json.gz").read_bytes()))
+    civil = sum(r["object_count"] for r in doc["records"] if r["measure"] == MEASURES["launched"][0] and r["year"] == 1991
+                and r["object_kind"] in MEASURES["launched"][1] and r["breakdown"] == "ownership_class" and r["group_name"] == "Civil")
+    point_at_year(pg, 1991)
+    _, rows = card_rows(pg)
+    assert rows["Civil operators"].split(" ")[0] == f"{civil:,}"
+    texts = pg.evaluate("""() => [...document.querySelectorAll('#ot-operators svg.x-ot-svg text')].map(t => {
+        const r = t.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; })""")
+    assert texts and overlaps(texts) is None
+    no_sideways_scroll(pg)
+    pg.goto(base_url + MISSIONS + "?view=over-time&by=operator-type", wait_until="domcontentloaded")
+    expect(kinds.locator("svg.x-ot-svg path.x-ot-band").first).to_be_visible(timeout=TIMEOUT)
+    expect(missions).to_be_hidden()
+    pg.locator("#ot-missions-by").click()
+    expect(missions).to_be_visible()
+    assert "by=" not in pg.url
+    expect(pg.locator("#data-missions")).to_have_attribute("href", re.compile("breakdown=purpose_group"))
     assert pg.errors == []
 
 

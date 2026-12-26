@@ -315,13 +315,13 @@ def test_missions_figures_row(frame, missions):
     ever_all, now_all = int(totals(frame, LAUNCHED).sum()), int(totals(frame, IN_ORBIT).iloc[-1])
     assert re.findall(r"<b>([\d,]+)</b>", head)[:2] == [f"{ever_all:,}", f"{now_all:,}"]
     assert "satellites launched since 1957" in head and "in orbit now, working or not" in head
-    # the purpose whose share rose most from everything ever launched to what is in orbit now
-    ever = purposes(frame, LAUNCHED).sum(axis=1) / ever_all
-    now = purposes(frame, IN_ORBIT).iloc[:, -1].reindex(ever.index, fill_value=0) / now_all
-    top = (now - ever).idxmax()
+    # the purpose whose share of the satellites in orbit rose most over ten years: one set of satellites at two dates
+    up, year = purposes(frame, IN_ORBIT), years_of(frame)[-1] - 10
+    then, now = up[year] / int(totals(frame, IN_ORBIT)[year]), up.iloc[:, -1] / now_all
+    top = (now - then).idxmax()
     assert top == "Communications"
-    assert head.endswith(f"<p>Communications satellites rose from <b>{round(100 * ever[top])}%</b> of all satellites ever launched "
-                         f"to <b>{round(100 * now[top])}%</b> of those in orbit now.</p></div>")
+    assert head.endswith(f"<p>Communications satellites are <b>{round(100 * now[top])}%</b> of those in orbit now, up from "
+                         f"<b>{round(100 * then[top])}%</b> at the end of {year}.</p></div>")
     icons = re.findall(r'class="ico ot-fico ot-(past|now)"', head)
     assert icons == ["past", "now"] and "<i " not in head
 
@@ -349,6 +349,37 @@ def test_missions_pane_key_icons_method_and_credit(doc, frame, missions):
     assert "SatTrack's group Other, kept out of the names" in method
     assert "Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0" in pane and "CelesTrak" not in pane
     assert ">Other<" not in pane and "Other <b>" not in pane
+
+
+KINDS = {"Business (commercial)": "Commercial operators", "Civil": "Civil operators", "Defense": "Defence operators",
+         "Amateur/academic/non-profit": "Academic and non-profit"}
+
+
+@pytest.mark.parametrize("j, measure", [(0, IN_ORBIT), (1, LAUNCHED)])
+def test_operator_types_over_time_match_the_data(doc, frame, j, measure):
+    """The second set of charts (owner, 26 Dec 2026): the same satellites by GCAT's ownership class."""
+    from app.core import explore_over_time as ot
+    built = ot.build(ot.index(doc), ot.OPERATOR_KINDS)
+    table, total = wide(frame, measure, "ownership_class"), totals(frame, measure)
+    assert sorted(built["groups"]) == sorted(KINDS) and built["labels"] == [KINDS[g] for g in built["groups"]]
+    m = built["measures"][j]
+    for k, g in enumerate(built["groups"]):
+        assert m["series"][k] == [int(v) for v in table.loc[g]], g
+    assert m["total"] == [int(v) for v in total]
+    rest = (total - table.loc[built["groups"]].sum()).clip(lower=0)
+    assert (m["series"][-1] == [int(v) for v in rest]) if m["others"] else not rest.any()
+    leader, since, _ = runs(table)[-1]
+    assert leader == "Business (commercial)" and m["title"].startswith("Commercial operators have ") and f"since {since}" in m["title"]
+
+
+def test_missions_switch_shows_one_set_of_charts_and_colours_never_clash(doc):
+    from app.core import explore_over_time as ot
+    html = ot.draw_missions({"history_yearly": ot.index(doc)})
+    assert re.findall(r'data-by="([\w-]+)" data-breakdown="(\w+)" aria-controls="[\w-]+" aria-pressed="(\w+)">([^<]+)<', html) == [
+        ("ot-missions", "purpose_group", "true", "By mission"), ("ot-operators", "ownership_class", "false", "By operator type")]
+    assert re.search(r'id="ot-operators"[^>]*? hidden data-ot', html) and not re.search(r'id="ot-missions"[^>]*? hidden data-ot', html)
+    # no mission uses the categories nearest the operator kinds' blue, orange and yellow (--com, --def, --aca)
+    assert len(set(ot.MISSIONS.colours.values())) == 8 and not set(ot.MISSIONS.colours.values()) & {f"var(--st-cat-{k})" for k in (1, 2, 3)}
 
 
 def test_missions_over_time_is_registered_and_fails_closed(doc):
