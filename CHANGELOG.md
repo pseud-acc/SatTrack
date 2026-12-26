@@ -57,9 +57,16 @@ version is deployed.
 
 ## [2.37.0] - 2026-12-26
 
-Missions and operators now opens with what the working satellites are for, then shows who runs them.
+Missions and operators now opens with what the working satellites are for, then shows who runs them, now and over time.
+
+### Added
+- Missions and operators, Over time: a switch between By mission and By operator type. By operator type shows
+  commercial, defence, civil, and academic and non-profit operators' satellites every year since 1957, in orbit or
+  launched each year. "Get this data" and the page's address follow the switch.
 
 ### Changed
+- Missions and operators, Over time: each mission has the same colour as on the Now tab, and the sentence at the top
+  compares shares of the satellites in orbit now and ten years ago.
 - Missions and operators: the summary at the top splits the working satellites by mission, as one strip with a card per
   mission (its share, satellites and operators). It replaces the split by kind of operator, which the grid below
   already gives.

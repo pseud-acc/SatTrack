@@ -3041,7 +3041,8 @@ from the 22 Dec lifecycle file; every standard-catalogue debris object has a GCA
 
 **Decision.** The summary's strip and cards split the working satellites by mission: the seven largest, then the rest
 together. The split by kind of operator is only in the grid's group headings, as bands in the kind's colour with its
-share. The grid's totals row is removed. Mission colours never reuse an operator kind's colour.
+share. The grid's totals row is removed. Mission colours never reuse an operator kind's colour. The Over time tab has a
+switch, By mission or By operator type, showing one set of charts at a time.
 
 **Why.** The page gave the operator split twice and buried the mission mix in small grey totals.
 

@@ -29,8 +29,13 @@ headline and once in small grey totals at the bottom of the grid.
   in its 44 px row (owner: "circle is too close to edge").
 - **Totals row** removed: the cards and the table fold give those figures.
 - **Colours.** Missions use category tokens that are not an operator kind's blue, green, orange or yellow. The Over time
-  tab keeps its own mission colours, so a mission's colour differs between the two tabs. Clashing within one screen was
-  judged worse.
+  tab uses the same colours for the same missions and kinds.
+- **Over time by operator type** (owner: "there's no capture of operator [type] over time"): `history_yearly`'s
+  `ownership_class`, drawn by the same component. A switch shows one set of charts at a time, By mission or By operator
+  type; stacking both was rejected (owner: "Duplication of tooling ... Would mean less scrolling"). The measure picked
+  carries over. Types read "Defence operators", as Defence is also a mission.
+- **Over time sentence.** It compares a group's share of the satellites in orbit now and ten years earlier. Before, it
+  compared a share of all launches with a share of those in orbit (owner: "not clear what the 65% ... refers to").
 
 ## Evidence
 Data of 22 Dec 2026: 16,629 working satellites; communications 85%, optical imaging 4.7%, technology 3.4%, navigation
@@ -46,6 +51,8 @@ pandas and check the text at eight widths from 1440 to 320 px.
 - An eighth mission grows past the seventh's share and stays there, or two missions swap places often (the colours
   follow the ranking).
 - The Over time tab's colours are redesigned.
+- Readers are confused that shares differ between the tabs: Now counts working satellites under their operator's main
+  kind (commercial 88%); Over time counts all in orbit by each satellite's own class (75%).
 
 ## Related
 D-109 (Now and Over time), D-114 (the combined page), `docs/UX_RULES.md` S9.
