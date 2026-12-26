@@ -3034,6 +3034,28 @@ debris" from names; a hand-kept list; grouping by parent alone (splits secondary
 from the 22 Dec lifecycle file; every standard-catalogue debris object has a GCAT Parent.
 
 
+## D-126 Amateur radio: frequencies from SatNOGS DB, a fourth recorded exception; "last heard" from AMSAT's reports
+**Status:** Accepted, 2026-12-26 (owner: yes to all six questions in the record). **Component:** new pipeline ingestion
+for SatNOGS DB and AMSAT, CelesTrak's `amateur` group, new feature datasets, satellite pages, Passes, the Sources page,
+CLAUDE.md "Security and data". Record: [D-126](decisions/D-126-amateur-radio-sources.md).
+
+**Context.** Amateur radio operators are the next audience. They ask which satellites are working and on what
+frequency, and SatTrack publishes neither. SatNOGS DB is a volunteer catalogue, not the original publisher, so it needs
+an exception; AMSAT collects its own reports and does not.
+
+**Decision.** Frequencies from SatNOGS DB for amateur satellites only, in their own CC BY-SA 4.0 dataset, credited, with
+each entry's edit date. "Last heard" from AMSAT's reports, once per pipeline run, as counts and times only. The
+operator's name leads ("SO-50 (SAUDISAT 1C)"), from CelesTrak's `amateur` group and AMSAT. RS-44 stays a rocket body,
+with "carries a working radio payload". No GEO or commercial frequencies. The first release comes before the wider
+search work.
+
+**Rejected.** AMSAT's and IARU's frequency pages (no reuse terms that allow it; linked instead); JE9PEL's list
+(copyright, no reuse terms found); reports without frequencies.
+
+**Evidence.** 26 Dec 2026: 183 amateur satellites in SatTrack have an active frequency entry; 18 of 20 AMSAT listings
+match SatNOGS; matching by catalogue number keeps 89% of AMSAT's 6,591 reports in 30 days; only 11 of 416 active GEO
+satellites have an active entry.
+
 ## D-127 Missions and operators: the summary says what for, the grid says who
 **Status:** Accepted, 2026-12-26 (owner's pick "G", round 3, with notes). Replaces D-114's summary (S2) and totals row.
 **Component:** the Missions page's Now view (`app/core/explore_render.py`, `explore_data.mission_grid`,
