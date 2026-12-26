@@ -25,6 +25,8 @@ headline and once in small grey totals at the bottom of the grid.
   when it holds GCAT's scientific studies, else "Other missions".
 - **Grid headings.** Each kind of operator is a band tinted in its colour with a solid edge, and its share in large
   white text (owner: "the % gets lost otherwise in a sea of mostly grey").
+- **Dots** on a laptop are 3 + 12·(v / largest cell)^0.35 px in radius (D-114 had 17), so the largest keeps clear space
+  in its 44 px row (owner: "circle is too close to edge").
 - **Totals row** removed: the cards and the table fold give those figures.
 - **Colours.** Missions use category tokens that are not an operator kind's blue, green, orange or yellow. The Over time
   tab keeps its own mission colours, so a mission's colour differs between the two tabs. Clashing within one screen was

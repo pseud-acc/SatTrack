@@ -676,7 +676,7 @@ def render(A, topo):
     cols = MG["columns"]
 
     def mg_dot(v, k, who, c, rest=False):
-        """One cell: a dot of radius 3 + 17 (v / largest cell)^0.35 px, and on a phone (the CSS shows the other circle)
+        """One cell: a dot of radius 3 + 12 (v / largest cell)^0.35 px, and on a phone (the CSS shows the other circle)
         2 + 6 (v / largest cell)^0.35 px. The whole cell is the target: focusable, its figures on hover, tap or focus."""
         if not v:
             return "<td></td>"
@@ -685,7 +685,7 @@ def render(A, topo):
         dash = " mg-dash" if rest else ""
         return (f'<td class="mg-cell" tabindex="0" aria-label="{esc(tip.replace("|", ", "))}" data-tip="{esc(tip)}">'
                 f'<svg class="mgdot" viewBox="-21 -21 42 42" width="42" height="42" aria-hidden="true">'
-                f'<circle r="{3 + 17 * f:.1f}" class="mg-{k} mg-wide{dash}" vector-effect="non-scaling-stroke"/>'
+                f'<circle r="{3 + 12 * f:.1f}" class="mg-{k} mg-wide{dash}" vector-effect="non-scaling-stroke"/>'
                 f'<circle r="{(2 + 6 * f) * 42 / 16:.1f}" class="mg-{k} mg-narrow{dash}" vector-effect="non-scaling-stroke"/>'
                 f'</svg></td>')
 

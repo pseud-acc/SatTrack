@@ -64,7 +64,8 @@ Missions and operators now opens with what the working satellites are for, then 
   mission (its share, satellites and operators). It replaces the split by kind of operator, which the grid below
   already gives.
 - In the grid, each kind of operator has a heading band in its colour, with its share of the working satellites. The
-  totals row at the bottom is gone, as the cards at the top now give those figures.
+  totals row at the bottom is gone, as the cards at the top now give those figures. The largest dots are a little
+  smaller, so they keep clear of the lines around them.
 
 ## [2.36.1] - 2026-12-26
 

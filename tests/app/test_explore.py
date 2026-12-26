@@ -1300,12 +1300,12 @@ def test_missions_grid_columns_rows_and_dots(client, grid):
             if not v:
                 assert td == ""
                 continue
-            # the laptop dot, 3 + 17 (v / largest)^0.35 px; the phone dot, 2 + 6 (v / largest)^0.35 px in a 16 px box
+            # the laptop dot, 3 + 12 (v / largest)^0.35 px; the phone dot, 2 + 6 (v / largest)^0.35 px in a 16 px box
             circles = re.findall(r'<circle r="([0-9.]+)" class="([^"]*)"', inner)
             dash = " x-mg-dash" if cls == "x-mg-others" else ""
             kind = re.fullmatch(r"x-mg-(com|civ|def|aca) x-mg-wide" + dash, circles[0][1]).group(1)
             assert len(circles) == 2 and circles[1][1] == f"x-mg-{kind} x-mg-narrow{dash}"
-            assert float(circles[0][0]) == pytest.approx(3 + 17 * (v / biggest) ** 0.35, abs=0.051)
+            assert float(circles[0][0]) == pytest.approx(3 + 12 * (v / biggest) ** 0.35, abs=0.051)
             assert float(circles[1][0]) == pytest.approx((2 + 6 * (v / biggest) ** 0.35) * 42 / 16, abs=0.051)
             assert 'class="x-mg-cell"' in attrs   # the whole cell is the target
             tip = html.unescape(re.search(r'data-tip="([^"]*)"', td).group(1)).split("|")
