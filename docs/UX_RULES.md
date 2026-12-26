@@ -11,7 +11,7 @@ Every design issue the owner has flagged, turned into a rule with the owner's wo
 5. **Could any label be read the wrong way?** What does it sit next to, and what will people think it describes (W4)?
 6. **Do all counts on the page describe the same set?** Change the filter and watch every number (W5).
 7. **Spacing:** content not flush to card edges, hover highlights inside the card, gentle 4–6 px corners, no double dividers, no big gaps between related columns (L3–L6).
-8. **Style:** site fonts only (monospace only in code), no rings, no basic bars, no ornamental plots, small line icons, controls styled like the existing ones (S1–S6).
+8. **Style:** site fonts only (monospace only in code), no rings, no basic bars, no ornamental plots, small line icons, controls styled like the existing ones (S1–S6). No two panels say the same thing or reuse a colour for another meaning (S9).
 9. **Is every visible control working in the production config,** and listed in test_production_controls (E1)?
 10. **Visitor text in plain words:** no decision-log text, no internal ids, sources as ⓘ only, no Wikipedia (W1, D1).
 
@@ -147,6 +147,11 @@ No donuts, rings or radial gauges anywhere; previews use icons or pictures, neve
 Drop a plot whose message is already in the numbers beside it.
 - *Check:* Say in one sentence what the chart shows that nothing else on the page does.
 - *Owner:* “This plot isnt needed for close passes - its clunky” — 24 Dec · passes-per-day timeline
+
+### S9 · Design against the whole page, not the new piece alone
+Before drawing, list what each thing already on the page says. Give every plot one message nothing else carries. Don't repeat a neighbour's form, don't restate its figures, and don't use its colours for a different meaning. Changing or removing something beats adding. Show options as the whole page.
+- *Check:* Name each panel's message in a few words; no two match. Each colour means one thing on the page.
+- *Owner:* “you're not looking at the design holistically i.e. in reference to what already exists on the page … there's visual duplication which removes the intuitiveness and focus on message that each plot is supposed to represent” — 26 Dec · Missions
 
 ### S4 · Site fonts only
 Monospace only inside real code or URL snippets, never for table columns or labels.

@@ -3032,3 +3032,19 @@ debris" from names; a hand-kept list; grouping by parent alone (splits secondary
 **Evidence.** 27 Nov 2026 GCAT files: 87 groups; Feng Yun 1C 2007 3,572, Kosmos-1408 2021 1,805, Kosmos-2251 2009
 1,722, CZ-6A Y2 2022 800, Pegasus F05 1996 754, CZ-6A Y21 2024 705, Iridium 33 2009 680, matching the owner's counts
 from the 22 Dec lifecycle file; every standard-catalogue debris object has a GCAT Parent.
+
+
+## D-127 Missions and operators: the summary says what for, the grid says who
+**Status:** Accepted, 2026-12-26 (owner's pick "G", round 3, with notes). Replaces D-114's summary (S2) and totals row.
+**Component:** the Missions page's Now view (`app/core/explore_render.py`, `explore_data.mission_grid`,
+`assets/08_explore_more.css`). Record: [D-127](decisions/D-127-missions-summary-what-then-who.md).
+
+**Decision.** The summary's strip and cards split the working satellites by mission: the seven largest, then the rest
+together. The split by kind of operator is only in the grid's group headings, as bands in the kind's colour with its
+share. The grid's totals row is removed. Mission colours never reuse an operator kind's colour. The Over time tab has a
+switch, By mission or By operator type, showing one set of charts at a time.
+
+**Why.** The page gave the operator split twice and buried the mission mix in small grey totals.
+
+**Rejected.** A second strip and cards under the first (duplication, clashing colours); moving the totals row to the
+top of the grid (its dot scale understates how far communications leads); neutral grey blocks (too little colour).

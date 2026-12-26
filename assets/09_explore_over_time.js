@@ -220,6 +220,31 @@
     paint(box);
   }
 
+  // the switch between a page's sets of charts (Missions: by mission, by operator type): one shown at a time, the
+  // measure picked carries over, and "Get this data" and the address follow
+  function setBy(btn) {
+    var pane = btn.closest(".x-tabpane"), from = pane.querySelector(".x-ot:not([hidden])"), to = document.getElementById(btn.getAttribute("data-by"));
+    if (!to || !from || to === from) return;
+    var key = measure(from).key;
+    pane.querySelectorAll(".x-ot-by button").forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+    hide(from); from.hidden = true; to.hidden = false;
+    setMeasure(to, key);
+    var a = document.querySelector("a.x-databtn[data-over-href]");
+    if (a) {
+      var was = a.getAttribute("data-over-href"), now = was.replace(/breakdown=[^&]*/, "breakdown=" + btn.getAttribute("data-breakdown"));
+      a.setAttribute("data-over-href", now);
+      if (a.getAttribute("href") === was) a.setAttribute("href", now);
+    }
+    if (!window.history || !history.replaceState) return;
+    var url = new URL(location.href);
+    if (btn.previousElementSibling) url.searchParams.set("by", "operator-type"); else url.searchParams.delete("by");
+    if (url.href !== location.href) history.replaceState(history.state, "", url.href);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".x-ot-by button[data-by]") : null;
+    if (b) setBy(b);
+  });
+
   function mount(box) {
     if (box._otMounted || !figures(box)) return;
     box._otMounted = true;
@@ -275,6 +300,8 @@
     if (/[?&]view=over-time(&|$)/.test(location.search)) {
       var pane = box.closest(".x-tabpane"), tab = pane && document.getElementById(pane.getAttribute("aria-labelledby"));
       if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
+      var by = /[?&]by=operator-type(&|$)/.test(location.search) && box.id === "ot-operators" && document.getElementById("ot-operators-by");
+      if (by) setBy(by);
     }
   }
 
@@ -283,9 +310,11 @@
     var tab = e.target.closest ? e.target.closest(".x-tabrow button[role=tab]") : null;
     if (!tab || !window.history || !history.replaceState) return;
     var over = /-over$/.test(tab.id), url = new URL(location.href);
-    if (over) url.searchParams.set("view", "over-time"); else url.searchParams.delete("view");
+    if (over) url.searchParams.set("view", "over-time"); else { url.searchParams.delete("view"); url.searchParams.delete("by"); }
+    var second = over && document.querySelector('.x-ot-by button[data-by="ot-operators"][aria-pressed="true"]');
+    if (second) url.searchParams.set("by", "operator-type");
     if (url.href !== location.href) history.replaceState(history.state, "", url.href);
-    var pane = document.getElementById(tab.getAttribute("aria-controls")), box = pane && pane.querySelector(".x-ot");
+    var pane = document.getElementById(tab.getAttribute("aria-controls")), box = pane && pane.querySelector(".x-ot:not([hidden])");
     if (box) window.requestAnimationFrame(function () { paint(box); });
   });
 

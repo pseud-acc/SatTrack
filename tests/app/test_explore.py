@@ -1155,6 +1155,11 @@ def grid(objects, kinds, details):
     jobs["col"] = jobs["col"].where(jobs["col"].isin(named), "Other missions")
     jobs = jobs.drop_duplicates(["satcat_id", "col"])
     cols = named + (["Other missions"] if len(ranked) > 11 else [])
+    # the summary (D-127): the seven largest missions, then every other column together, a satellite counted once
+    mix = []
+    for keys in [[c] for c in cols[:7]] + ([cols[7:]] if cols[7:] else []):
+        part = jobs[jobs["col"].isin(keys)]
+        mix.append((keys, part["satcat_id"].nunique(), part["op"].nunique()))
     cells = jobs.groupby(["op", "col"]).size()
     n_op = w.groupby("op").size()
     groups = []
@@ -1163,7 +1168,7 @@ def grid(objects, kinds, details):
         if ops:
             groups.append({"k": k, "ops": ops, "top": ops[:MG_TOP[k]], "rest": ops[MG_TOP[k]:], "sats": int(n_op[ops].sum())})
     return {"cols": cols, "cells": cells, "n_op": n_op, "groups": groups, "total": len(w), "unassigned": unassigned,
-            "totals": jobs.groupby("col").size(), "other": sorted(set(jobs.loc[jobs["col"] == "Other missions", "mission_category_labels"]))}
+            "mix": mix, "totals": jobs.groupby("col").size(), "other": sorted(set(jobs.loc[jobs["col"] == "Other missions", "mission_category_labels"]))}
 
 
 def mg_cell(grid, ops, col):
@@ -1187,6 +1192,7 @@ def test_mission_grid_counts_match_plain_pandas(agg, grid):
         else:
             assert got["rest"] is None
     assert mg["other"] == grid["other"]
+    assert [(m["keys"], m["sats"], m["nops"]) for m in mg["mix"]] == grid["mix"]
 
 
 def test_mission_grid_rules_on_hand_made_records():
@@ -1226,39 +1232,44 @@ def test_mission_grid_rules_on_hand_made_records():
     assert [c["total"] for c in mg["columns"]] == [4, 2] + [1] * 9 + [3]
     assert mg["other"] == ["M09", "M10", "Navigation"]
     assert mg["max"] == 2
+    # the summary: seven missions named, the rest together; A's satellite with Navigation counts once in the rest
+    assert [m["keys"] for m in mg["mix"]] == [[k] for k in keys[:7]] + [keys[7:]]
+    assert [(m["sats"], m["nops"]) for m in mg["mix"]] == [(4, 2), (2, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (7, 2)]
 
 
-def test_missions_page_strip_adds_up_to_the_grid(client, grid):
+def mg_share(v, total):
+    share = 100 * v / total
+    return f"{share:.1f}%" if round(share, 1) < 10 else f"{round(share)}%"
+
+
+def test_missions_page_summary_says_what_for_and_the_grid_headings_say_who(client, grid):
+    """D-127: the summary is the missions (a strip and a card each); the operator kinds and their shares are in the
+    grid's headings only, so neither split is on the page twice."""
     text = shell_page(client, "missions")
     assert visible(re.search(r"<h1[^>]*>(.*?)</h1>", text).group(1)) == "Missions and operators"
-    # the summary (owner's pick "S2"): the total, one strip split by kind, a card per kind leading with its share
+    s_ = lambda v: "" if v == 1 else "s"
     summary = text.split('<div class="x-mgsum">')[1].split('<section')[0]
     assert visible(re.search(r'<p class="x-mgsum-tot">(.*?)</p>', summary).group(1)) == (
-        f"{grid['total']:,} working satellites, run by {len(grid['n_op']):,} operator{'' if len(grid['n_op']) == 1 else 's'}")
-    want = {g["k"]: g for g in grid["groups"]}
-    segs = re.findall(r'<span class="x-mgseg x-seg-([a-z]+)" style="flex-grow:([0-9.]+)" tabindex="0" role="img" '
+        f"{grid['total']:,} working satellites, run by {len(grid['n_op']):,} operator{s_(len(grid['n_op']))}")
+    segs = re.findall(r'<span class="x-mgseg x-mm-([0-9]+)" style="flex-grow:([0-9.]+)" tabindex="0" role="img" '
                       r'aria-label="([^"]*)" data-tip="([^"]*)"></span>', summary)
-    assert [k for k, _, _, _ in segs] == [k for k in MG_ORDER if k in want]   # a kind with no satellites has no segment
-    for k, grow, label, tip in segs:
-        sats, nops = want[k]["sats"], len(want[k]["ops"])
-        share = round(100 * sats / grid["total"])
+    cards = re.findall(r'<div class="x-mgcard x-mm-([0-9]+)">(.*?)</div>', summary)
+    numbers = [str(i) for i in range(1, len(grid["mix"]) + 1)]
+    assert [i for i, *_ in segs] == [i for i, _ in cards] == numbers   # one colour each, the strip's and the card's the same
+    for (_, grow, label, tip), (_, card), (keys, sats, nops) in zip(segs, cards, grid["mix"]):
+        name = MG_SHORT.get(keys[0], keys[0]) if len(keys) == 1 else (
+            "Science and other" if "Scientific studies" in keys else "Other missions")
+        share, count = mg_share(sats, grid["total"]), f"{sats:,} satellite{s_(sats)}, {nops:,} operator{s_(nops)}"
         assert float(grow) == pytest.approx(max(sats, 0.012 * grid["total"]), abs=0.051)   # at least a 1.2% sliver
-        assert html.unescape(tip).split("|") == [MG_NAME[k], f"{share}% of working satellites",
-                                                f"{sats:,} satellite{'' if sats == 1 else 's'}, {nops:,} operator{'' if nops == 1 else 's'}"]
+        assert html.unescape(tip).split("|") == [name, f"{share} of working satellites", count]
         assert html.unescape(label) == html.unescape(tip).replace("|", ", ")
-    cards = re.findall(r'<div class="x-mgkind x-k-([a-z]+)">(.*?)</div>', summary)
-    assert [k for k, _ in cards] == MG_ORDER
-    for k, card in cards:
-        sats = want[k]["sats"] if k in want else 0
-        nops = len(want[k]["ops"]) if k in want else 0
-        assert re.findall(r"<p[^>]*>(.*?)</p>", card)[1:] == [
-            f"{round(100 * sats / grid['total'])}%", f"{sats:,} satellite{'' if sats == 1 else 's'}, {nops:,} operator{'' if nops == 1 else 's'}"]
-        assert visible(card).startswith(MG_NAME[k])
-    # the group header rows say the same numbers
-    heads = [visible(h) for h in re.findall(r'<tr class="x-mg-gh">(.*?)</tr>', text)]
-    assert heads == [f"{MG_NAME[g['k']]} {len(g['ops']):,} operator{'' if len(g['ops']) == 1 else 's'} "
-                     f"run{'s' if len(g['ops']) == 1 else ''} {g['sats']:,} satellite{'' if g['sats'] == 1 else 's'}"
-                     for g in grid["groups"]]
+        assert visible(card).startswith(name)
+        assert re.findall(r"<p[^>]*>(.*?)</p>", card)[1:] == [share, count]
+    assert not any(name in visible(summary) for name in MG_NAME.values())   # who runs them is not repeated here
+    heads = re.findall(r'<tr class="x-mg-gh x-gh-([a-z]+)">(.*?)</tr>', text)
+    assert [(k, " ".join(visible(h).split())) for k, h in heads] == [
+        (g["k"], f"{MG_NAME[g['k']]} {round(100 * g['sats'] / grid['total'])}% {len(g['ops']):,} operator{s_(len(g['ops']))} "
+                 f"run{'s' if len(g['ops']) == 1 else ''} {g['sats']:,} satellite{s_(g['sats'])}") for g in grid["groups"]]
 
 
 def test_missions_grid_columns_rows_and_dots(client, grid):
@@ -1271,15 +1282,14 @@ def test_missions_grid_columns_rows_and_dots(client, grid):
                   + [mg_cell(grid, g["rest"], c) for g in grid["groups"] for c in grid["cols"]])
     want = []
     for g in grid["groups"]:
-        want.append(("x-mg-gh", None, None))
+        want.append((f"x-mg-gh x-gh-{g['k']}", None, None))
         want += [("", op, [mg_cell(grid, [op], c) for c in grid["cols"]]) for op in g["top"]]
         if g["rest"]:
             want.append(("x-mg-others", f"{len(g['rest']):,} other{'' if len(g['rest']) == 1 else 's'}",
                          [mg_cell(grid, g["rest"], c) for c in grid["cols"]]))
-    want.append(("x-mg-ct", "All operators", None))
     assert [r[0] for r in rows] == [w[0] for w in want]
     for (cls, cells_html), (_, name, counts) in zip(rows, want):
-        if cls in ("x-mg-gh", "x-mg-ct"):
+        if cls.startswith("x-mg-gh"):
             continue
         label = html.unescape(re.search(r'<th scope="row" class="x-mg-nm">([^<]*) <em>', cells_html).group(1))
         assert label == name
@@ -1290,27 +1300,25 @@ def test_missions_grid_columns_rows_and_dots(client, grid):
             if not v:
                 assert td == ""
                 continue
-            # the laptop dot, 3 + 17 (v / largest)^0.35 px; the phone dot, 2 + 6 (v / largest)^0.35 px in a 16 px box
+            # the laptop dot, 3 + 12 (v / largest)^0.35 px; the phone dot, 2 + 6 (v / largest)^0.35 px in a 16 px box
             circles = re.findall(r'<circle r="([0-9.]+)" class="([^"]*)"', inner)
             dash = " x-mg-dash" if cls == "x-mg-others" else ""
             kind = re.fullmatch(r"x-mg-(com|civ|def|aca) x-mg-wide" + dash, circles[0][1]).group(1)
             assert len(circles) == 2 and circles[1][1] == f"x-mg-{kind} x-mg-narrow{dash}"
-            assert float(circles[0][0]) == pytest.approx(3 + 17 * (v / biggest) ** 0.35, abs=0.051)
+            assert float(circles[0][0]) == pytest.approx(3 + 12 * (v / biggest) ** 0.35, abs=0.051)
             assert float(circles[1][0]) == pytest.approx((2 + 6 * (v / biggest) ** 0.35) * 42 / 16, abs=0.051)
             assert 'class="x-mg-cell"' in attrs   # the whole cell is the target
             tip = html.unescape(re.search(r'data-tip="([^"]*)"', td).group(1)).split("|")
             assert tip[1:] == [f"{v:,} working satellite{'' if v == 1 else 's'}", f"Mission: {MG_SHORT.get(col, col)}"]
             assert 'tabindex="0"' in attrs   # reachable by keyboard, figures on focus (assets/09_explore.js)
-    totals = re.findall(r'<td><span class="x-mg-tot">([0-9,]+)</span></td>', rows[-1][1])
-    assert totals == [f"{int(grid['totals'][c]):,}" for c in grid["cols"]]
 
 
 def test_missions_page_says_how_it_is_counted(client, grid):
     text = panel_of(shell_page(client, "missions"), "missions-grid")
     note = visible(re.search(r'<details class="x-how">(.*?)</details>', text, re.S).group(1))
     assert "the ownership class most of its working satellites carry" in note
-    assert "A satellite with two jobs counts in both columns" in note
-    assert "the four kinds above add up to the working satellites" in note
+    assert "A satellite with two jobs counts in both missions" in note
+    assert "the four kinds add up to the working satellites" in note
     if grid["other"]:
         assert f"({', '.join(grid['other'][:-1])} and {grid['other'][-1]})" in note or f"({grid['other'][0]})" in note
     if grid["unassigned"]:

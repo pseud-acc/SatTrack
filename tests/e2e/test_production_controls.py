@@ -492,29 +492,42 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
             expect(page.locator(f"#pane-{view}-over svg.x-pn-svg *").first).to_be_attached(timeout=CHANGE_TIMEOUT)
             continue
         expect(page.locator(f"#pane-{view}-over svg.x-ot-svg path").first).to_be_attached(timeout=CHANGE_TIMEOUT)
-        chips = page.locator(f"#pane-{view}-over button.x-ot-chip")
         if path in ONE_MEASURE:
-            assert chips.count() == 0 and page.locator(f"#pane-{view}-over .x-ot-chips").count() == 0, path
+            assert page.locator(f"#pane-{view}-over button.x-ot-chip").count() == 0 and page.locator(f"#pane-{view}-over .x-ot-chips").count() == 0, path
             expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text("Total launches, each year")
             continue
-        assert chips.count() == 2, path
+        # each set of charts in turn: one on most pages; Missions has two behind its switch, whose buttons each show
+        # their own set and hide the other
+        switch = page.locator(f"#pane-{view}-over .x-ot-by button")
+        assert switch.count() == (2 if view == "missions" else 0), path
+        sets = [f"#{b.get_attribute('data-by')}" for b in switch.all()] or [f"#ot-{view}"]
+        assert page.locator(f"#pane-{view}-over .x-ot").count() == len(sets), path
         seen = set()
-        for i in reversed(range(chips.count())):
-            chips.nth(i).click()
-            expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
-            key = chips.nth(i).get_attribute("data-m")
-            if key == "rocket":   # Launches by rocket: its own rows, drawn in the page, in place of the stacked chart
-                expect(page.locator(f"#pane-{view}-over .x-ot-rk")).to_be_visible()
-                expect(page.locator(f"#pane-{view}-over .x-ot-wrap")).to_be_hidden()
-                assert page.locator(f"#pane-{view}-over .x-ot-rk .x-ot-rr[data-r]").count() >= 2, path
-                continue
-            expect(page.locator(f"#pane-{view}-over .x-ot-wrap")).to_be_visible()
-            drawn = page.locator(f"#pane-{view}-over svg.x-ot-svg").inner_html()
-            assert drawn not in seen, path
-            seen.add(drawn)
-            label = {"up": "Total in orbit, each year", "launched": "Total launched, each year",
-                     "country": "Total launches, each year"}[key]
-            expect(page.locator(f"#pane-{view}-over svg.x-ot-svg")).to_contain_text(label)
+        for k in reversed(range(len(sets))):   # last first, so every click changes something
+            if switch.count():
+                switch.nth(k).click()
+                expect(switch.nth(k)).to_have_attribute("aria-pressed", "true")
+                for other in sets:
+                    expect(page.locator(other)).to_be_visible(visible=other == sets[k])
+            box = page.locator(sets[k])
+            chips = box.locator("button.x-ot-chip")
+            assert chips.count() == 2, path
+            for i in reversed(range(chips.count())):
+                chips.nth(i).click()
+                expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
+                key = chips.nth(i).get_attribute("data-m")
+                if key == "rocket":   # Launches by rocket: its own rows, drawn in the page, in place of the stacked chart
+                    expect(box.locator(".x-ot-rk")).to_be_visible()
+                    expect(box.locator(".x-ot-wrap")).to_be_hidden()
+                    assert box.locator(".x-ot-rk .x-ot-rr[data-r]").count() >= 2, path
+                    continue
+                expect(box.locator(".x-ot-wrap")).to_be_visible()
+                drawn = box.locator("svg.x-ot-svg").inner_html()
+                assert drawn not in seen, path
+                seen.add(drawn)
+                label = {"up": "Total in orbit, each year", "launched": "Total launched, each year",
+                         "country": "Total launches, each year"}[key]
+                expect(box.locator("svg.x-ot-svg")).to_contain_text(label)
         if want:   # from Over time, the yearly history
             _opens_its_data_page(page, base_url, view, want[1])
     assert page.errors == []
