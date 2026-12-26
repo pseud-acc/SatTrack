@@ -3048,3 +3048,18 @@ switch, By mission or By operator type, showing one set of charts at a time.
 
 **Rejected.** A second strip and cards under the first (duplication, clashing colours); moving the totals row to the
 top of the grid (its dot scale understates how far communications leads); neutral grey blocks (too little colour).
+
+## D-128 Radio: the amateur answer first, every recorded signal underneath
+**Status:** Accepted, 2026-12-26 (owner). Replaces D-126's "amateur satellites only", "no GEO or commercial frequencies" and
+"Doppler follows". **Component:** the radio datasets, satellite pages, the amateur radio page, Passes. Record:
+[D-128](decisions/D-128-radio-scope-every-signal.md).
+
+**Decision.** Publish every active signal SatNOGS DB records for every satellite tracked, in two groups by rule: amateur
+(labelled Amateur, or Unknown inside an allocated amateur-satellite band) and other signals. The amateur answer comes
+first; the rest is one tap down. Flagged entries are shown with a label. Doppler and "overhead now" are in scope.
+
+**Why.** satellitemap already shows every signal and Orbital Radar already gives Doppler. SatTrack wins on accessibility: a
+simple entry point with full depth beneath it, never a smaller scope for ease of deployment.
+
+**Rejected.** Amateur-labelled entries only (SO-50 and FO-29 blank); one mixed list (41 entries on the ISS); other signals
+only on amateur satellites (687 of 2,340 signals).

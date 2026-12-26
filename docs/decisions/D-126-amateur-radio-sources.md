@@ -2,6 +2,7 @@
 
 **Status:** Accepted (owner, 26 Dec 2026: yes to all six questions below) · **Date:** 2026-12-26 · **PRs:** this PR
 (docs/radio-sources-decision); build follows in its own feature PR
+**Replaced in part by D-128** (26 Dec 2026): every satellite, not only amateur ones, and Doppler in scope
 **Component:** new pipeline ingestion for SatNOGS DB and AMSAT, CelesTrak's `amateur` group
 (`pipeline/ingestion/sattrack_ingest/config.py`), new feature datasets (`transmitters` and one for AMSAT's reports),
 satellite pages, Passes, the Sources page, CLAUDE.md "Security and data" · **Tier:** full (a fourth exception to "never
