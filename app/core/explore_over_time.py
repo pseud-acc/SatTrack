@@ -76,6 +76,8 @@ class PageSpec:
     credit: Callable[[str], bool] = lambda line: True                     # which attribution lines to show
     icons: dict = field(default_factory=dict)                             # group -> 24 px line icon path (optional)
     groups: int = GROUPS            # how many groups the page names (at most 8, one per categorical colour)
+    holds: str = "are"              # "Communications satellites are 79%", "Commercial operators have 75%"
+    colours: dict = field(default_factory=dict)   # group -> CSS colour, for a group with a colour of its own on the page
     fold: frozenset = frozenset()   # groups never named or counted as leaders: a catch-all such as "Other" (in All others)
 
 
@@ -395,8 +397,9 @@ def _rows(built: dict, m: dict) -> str:
     return ("".join(out) + f'<div class="ot-rr ot-rax" aria-hidden="true"><span></span><div class="ot-rt">{ticks}</div></div>')
 
 
-def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
-    """The Over time pane's HTML (unprefixed class names; explore_render prefixes them), or '' without figures."""
+def render(spec: PageSpec, built: dict | None, idx: dict | None = None, shown: bool = True) -> str:
+    """The Over time pane's HTML (unprefixed class names; explore_render prefixes them), or '' without figures.
+    shown: False for a set of charts that starts hidden behind the page's switch (by_switch)."""
     if not built:
         return ""
     years = built["years"]
@@ -432,7 +435,9 @@ def render(spec: PageSpec, built: dict | None, idx: dict | None = None) -> str:
         src += f"{'. ' if src else ''}Published {d.day} {d.strftime('%B %Y')}"
     head = spec.figures(built, spec) if spec.figures else ""
     method = spec.method(built) if callable(spec.method) else spec.method
-    return (f'<div class="ot" id="ot-{spec.view}" data-ot="{esc(_payload(built))}">{head}'
+    own = "".join(f"--ot-c{i + 1}:{spec.colours[g]};" for i, g in enumerate(built["groups"]) if g in spec.colours)
+    style = f' style="{own}"' if own else ""
+    return (f'<div class="ot" id="ot-{spec.view}"{style}{"" if shown else " hidden"} data-ot="{esc(_payload(built))}">{head}'
             f'<section class="panel ot-sec" id="ot-{spec.view}-chart"><div class="ot-mrow"><h2 class="ot-title">{titles}</h2>'
             + (f'<div class="ot-chips" role="group" aria-label="Measure">{chips}</div>' if len(ms) > 1 else "")   # no lone chip
             + f'</div>{caps}'
@@ -568,20 +573,22 @@ def _mission_name(name: str, start: bool) -> str:
     return ui.sentence(text) if start else text
 
 
+SINCE_YEARS = 10   # how far back the figures row's finding looks
+
+
 def _missions_figures(built: dict, spec: PageSpec) -> str:
-    """Satellites launched since 1957, satellites in orbit now, and the purpose whose share rose most from all
-    satellites ever launched to those in orbit now."""
+    """Satellites launched since 1957, satellites in orbit now, and the purpose (or kind of operator) whose share of those in
+    orbit rose most over the last ten years (one set of satellites, two dates; owner, 26 Dec 2026)."""
     up, launched = built["measures"][0], built["measures"][1]
     ever_all, now_all = sum(launched["total"]), up["total"][-1]
-    ever = {g: sum(row) for g, row in launched["all_groups"].items()}
-    now = {g: row[-1] for g, row in up["all_groups"].items()}
-    text = ""
-    if ever_all and now_all:
-        rise = lambda g: now.get(g, 0) / now_all - ever.get(g, 0) / ever_all
-        top = max(set(ever) | set(now), key=lambda g: (rise(g), g), default=None)
+    rows, text, back = up["all_groups"], "", len(built["years"]) - 1 - SINCE_YEARS
+    then_all = up["total"][back] if back >= 0 else 0
+    if then_all and now_all:
+        rise = lambda g: rows[g][-1] / now_all - rows[g][back] / then_all
+        top = max(rows, key=lambda g: (rise(g), g), default=None)
         if top and rise(top) > 0:
-            text = (f"{esc(spec.sentence_name(top, True))} rose from <b>{share(ever.get(top, 0), ever_all)}</b> of all satellites "
-                    f"ever launched to <b>{share(now.get(top, 0), now_all)}</b> of those in orbit now.")
+            text = (f"{esc(spec.sentence_name(top, True))} {spec.holds} <b>{share(rows[top][-1], now_all)}</b> of those in orbit now, up from "
+                    f"<b>{share(rows[top][back], then_all)}</b> at the end of {built['years'][back]}.")
     return figures_row([(ICON["rocket"], "past", ui.n(ever_all), f"satellites launched since {built['years'][0]}"),
                         (ICON["satellite"], "now", ui.n(now_all), "in orbit now, working or not")], text)
 
@@ -607,13 +614,82 @@ def _missions_method(built: dict) -> str:
 MISSIONS = PageSpec(
     view="missions", breakdown="purpose_group", measures=(MISSION_SATELLITES_IN_ORBIT, MISSION_SATELLITES_LAUNCHED),
     sentence_name=_mission_name, figures=_missions_figures, method=_missions_method, credit=lambda line: "GCAT" in line,
-    icons=MISSION_ICON, groups=8, fold=frozenset({"Other"}))
+    icons=MISSION_ICON, groups=8, fold=frozenset({"Other"}),
+    # the Now tab's colours for the same missions (assets/08_explore_more.css), none of them a kind of operator's (D-127)
+    colours={"Communications": "var(--st-cat-10)", "Earth observation": "var(--st-cat-6)", "Technology": "var(--st-cat-9)",
+             "Navigation": "var(--st-cat-4)", "Defence": "var(--st-cat-5)", "Science": "var(--st-cat-11)",
+             "Weather": "var(--st-cat-8)", "Human spaceflight": "var(--st-cat-7)"})
+
+
+# Kinds of operator (D-127): the same satellites by GCAT's ownership class, behind the switch, in the Now grid's names,
+# icons and colours.
+OPERATOR_KIND = {"Business (commercial)": "Commercial", "Civil": "Civil", "Defense": "Defence",
+                 "Amateur/academic/non-profit": "Academic and non-profit"}
+OPERATOR_ICON = {
+    "Business (commercial)": '<rect x="4" y="8" width="16" height="12" rx="1.5"/><path d="M9 8V5.500h6V8M4 13h16M11 13v2h2v-2"/>',
+    "Civil": '<path d="M3 9.500L12 4l9 5.500zM5 20h14M6.500 10v7M10.200 10v7M13.800 10v7M17.500 10v7M4 17.500h16"/>',
+    "Defense": '<path d="M12 3l7.500 3v5.500c0 4.500-3.200 8-7.500 9.500-4.300-1.500-7.500-5-7.500-9.500V6z"/><path d="M9 12l2.200 2.200L15.200 10"/>',
+    "Amateur/academic/non-profit": ('<path d="M2.500 9.500L12 5l9.500 4.500L12 14zM6.500 11.500v4.500c1.500 1.500 3.500 2.200 5.500 2.200s4-.7 '
+                                    '5.500-2.200v-4.500M21.500 9.500v5.500"/>'),
+}
+KIND_SATELLITES_IN_ORBIT = Measure(
+    key="up", chip="In orbit", measure="in_orbit_end_of_year", kinds=("payload_working", "payload_inactive"),
+    unit="satellites in orbit at the end of the year", total="Total in orbit", flow=False,
+    lead="{leader} have had the most satellites in orbit since {since}",
+    lead_prev="{prev} had the most {span}",
+    lead_always="{leader} have had the most satellites in orbit every year since {since}",
+    grow_title="{names}; the other {count} have more in orbit now than ever",
+    grow_all_high="All {count} kinds of operator have more satellites in orbit now than ever before")
+KIND_SATELLITES_LAUNCHED = Measure(
+    key="launched", chip="Launched each year", measure="entered_orbit", kinds=("payload",),
+    unit="satellites launched each year", total="Total launched", flow=True,
+    lead="{leader} have launched the most satellites every year since {since}",
+    lead_prev="{prev} launched the most {span}",
+    lead_always="{leader} have launched the most satellites every year since {since}",
+    grow_title="{who} launched {n} satellites in {year}, the most by any kind of operator in one year")
+
+
+def _kind_name(name: str, start: bool) -> str:
+    """A kind of operator as a sentence uses it: "commercial operators", "academic and non-profit operators"."""
+    text = f"{OPERATOR_KIND.get(name, name).lower()} operators"
+    return ui.sentence(text) if start else text
+
+
+def _kind_label(name: str) -> str:
+    """"Defence operators", not "Defence": the missions have a Defence of their own."""
+    kind = OPERATOR_KIND.get(name, name)
+    return kind if " " in kind else f"{kind} operators"
+
+
+OPERATOR_KINDS = PageSpec(
+    view="operators", breakdown="ownership_class", measures=(KIND_SATELLITES_IN_ORBIT, KIND_SATELLITES_LAUNCHED),
+    label=_kind_label, sentence_name=_kind_name, figures=_missions_figures, holds="have", credit=lambda line: "GCAT" in line,
+    icons=OPERATOR_ICON, groups=4,
+    colours={"Business (commercial)": "var(--com)", "Civil": "var(--civ)", "Defense": "var(--def)",
+             "Amateur/academic/non-profit": "var(--aca)"},
+    method=("The same satellites as By mission: payloads in GCAT, working or not. Each is counted under the "
+            "ownership class GCAT gives it: business, civil, defense, or amateur, academic and non-profit. All others holds "
+            "satellites with no class on record. The Now tab counts working satellites only, and puts all of an operator's "
+            "satellites under its main kind, so its shares differ from these."))
+
+
+def by_switch(items: list[tuple[str, str, str]]) -> str:
+    """The switch between a page's sets of charts, one shown at a time (owner, 26 Dec 2026: "Would mean less
+    scrolling"): (id of the set, label, its breakdown in history_yearly) each; assets/09_explore_over_time.js."""
+    return '<div class="ot-by" role="group" aria-label="Show satellites by">' + "".join(
+        f'<button type="button" class="ot-chip" id="{key}-by" data-by="{key}" data-breakdown="{breakdown}" '
+        f'aria-controls="{key}" aria-pressed="{"true" if i == 0 else "false"}">{esc(label)}</button>'
+        for i, (key, label, breakdown) in enumerate(items)) + "</div>"
 
 
 def draw_missions(agg: dict) -> str:
     idx = agg.get("history_yearly")
     try:
-        return render(MISSIONS, build(idx, MISSIONS), idx)
+        missions = build(idx, MISSIONS)
+        kinds = render(OPERATOR_KINDS, build(idx, OPERATOR_KINDS), idx, shown=False) if missions else ""
+        switch = by_switch([("ot-missions", "By mission", MISSIONS.breakdown),
+                            ("ot-operators", "By operator type", OPERATOR_KINDS.breakdown)]) if kinds else ""
+        return switch + render(MISSIONS, missions, idx) + kinds
     except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError) as error:   # fail closed: no Over time tab
         print(f" - Missions Over time not drawn ({type(error).__name__}: {error})")
         return ""

@@ -44,6 +44,7 @@ OPERATOR_KINDS = ("com", "civ", "def", "aca")
 TOP_PER_KIND = {"com": 6, "civ": 3, "def": 4, "aca": 2}   # operators named in each group; the rest share one row
 NAMED_MISSIONS = 11   # mission columns named; any further missions share the column OTHER_MISSIONS
 WEATHER, OTHER_MISSIONS = "Weather", "Other missions"
+MIX_NAMED = 7   # missions with a part and a card of their own in the page's summary; the smaller ones share the last
 
 
 def mission_column(label: str) -> str:
@@ -65,7 +66,9 @@ def mission_grid(objects: list[dict], det) -> dict:
     Columns: the NAMED_MISSIONS largest by satellites, then OTHER_MISSIONS for the rest, if any.
     Returns {"columns": [{"key", "total"}], "other": [GCAT categories in OTHER_MISSIONS], "groups": [{"k", "nops",
     "sats", "rows": [{"name", "n", "cells"}], "rest": {"nops", "n", "cells"} or None}], "total", "nops",
-    "unassigned": working satellites with no operator, "max": the largest single cell}."""
+    "unassigned": working satellites with no operator, "max": the largest single cell, "mix": the summary's missions,
+    largest first, [{"keys": [columns], "sats", "nops"}]}. The mix names the MIX_NAMED largest columns; the last entry
+    joins the rest, each satellite and operator once however many of those missions it has."""
     sats, unassigned = [], 0
     for r in objects:
         if kind(r) != "w":
@@ -105,8 +108,14 @@ def mission_grid(objects: list[dict], det) -> dict:
                        if rest else None})
     drawn = [v for g in groups for row in g["rows"] + ([g["rest"]] if g["rest"] else []) for v in row["cells"].values()]
     other = sorted({m for _, _, _, raw in sats for m in raw if m and mission_column(m) in merged})
+    shown = [c["key"] for c in columns]
+    parts = [[c] for c in shown[:MIX_NAMED]] + ([shown[MIX_NAMED:]] if shown[MIX_NAMED:] else [])
+    mix = []
+    for keys in parts:
+        has = [name for name, _, cols, _ in sats if {c if c in named else OTHER_MISSIONS for c in cols} & set(keys)]
+        mix.append({"keys": keys, "sats": len(has), "nops": len(set(has))})
     return {"columns": columns, "other": other, "groups": groups, "total": len(sats), "nops": len(count),
-            "unassigned": unassigned, "max": max(drawn, default=0)}
+            "unassigned": unassigned, "max": max(drawn, default=0), "mix": mix}
 
 
 def build_explore(objects: list[dict], details: list[dict] | None) -> dict | None:

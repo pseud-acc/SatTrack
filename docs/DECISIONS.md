@@ -3055,3 +3055,18 @@ search work.
 **Evidence.** 26 Dec 2026: 183 amateur satellites in SatTrack have an active frequency entry; 18 of 20 AMSAT listings
 match SatNOGS; matching by catalogue number keeps 89% of AMSAT's 6,591 reports in 30 days; only 11 of 416 active GEO
 satellites have an active entry.
+
+## D-127 Missions and operators: the summary says what for, the grid says who
+**Status:** Accepted, 2026-12-26 (owner's pick "G", round 3, with notes). Replaces D-114's summary (S2) and totals row.
+**Component:** the Missions page's Now view (`app/core/explore_render.py`, `explore_data.mission_grid`,
+`assets/08_explore_more.css`). Record: [D-127](decisions/D-127-missions-summary-what-then-who.md).
+
+**Decision.** The summary's strip and cards split the working satellites by mission: the seven largest, then the rest
+together. The split by kind of operator is only in the grid's group headings, as bands in the kind's colour with its
+share. The grid's totals row is removed. Mission colours never reuse an operator kind's colour. The Over time tab has a
+switch, By mission or By operator type, showing one set of charts at a time.
+
+**Why.** The page gave the operator split twice and buried the mission mix in small grey totals.
+
+**Rejected.** A second strip and cards under the first (duplication, clashing colours); moving the totals row to the
+top of the grid (its dot scale understates how far communications leads); neutral grey blocks (too little colour).

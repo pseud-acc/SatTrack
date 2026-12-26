@@ -1,10 +1,11 @@
 """Missions and operators in the browser (D-114, the owner's pick "B2" of 22 Dec 2026), on the sample, headless Chromium.
 
 - No text in the summary or the grid overflows its box, and the page never scrolls sideways, at 1440, 1280,
-  1024, 768, 390, 360 and 320 px (owner's rule: text never overflows or is cut). Below the width where the full grid
+  1024, 901, 768, 390, 360 and 320 px (owner's rule: text never overflows or is cut). Below the width where the full grid
   fits (the owner's pick "phone-grid B"), the grid fits its panel with no sideways scrolling: every column header is
   inside the panel, no text is ellipsised, and operator names wrap between words, never inside one.
-- The summary strip (the owner's pick "S2"): its segments fill it, and each shows its kind's figures on focus.
+- The summary strip (D-127): its segments fill it, and each shows its mission's figures on focus. No colour in the
+  summary is one the grid uses for a kind of operator, and each kind's heading is a band in its colour.
 - A dot shows its operator, count and mission on hover, on keyboard focus and on a tap; the count of the largest
   operator's dot in the largest mission's column is counted here with plain pandas.
 - The old Operators address lands on this page.
@@ -20,7 +21,7 @@ from _support import APP_DATA_DIR, objects_sample
 
 TIMEOUT = 20_000
 PATH = "/explore/missions"
-WIDTHS = [1440, 1280, 1024, 768, 390, 360, 320]
+WIDTHS = [1440, 1280, 1024, 901, 768, 390, 360, 320]
 
 # Every element with text of its own in the strip and the grid panel: its text must sit inside its box (the nearest
 # block-level box, for inline text), and that box must not overflow. Elements hidden from view (a closed fold, the
@@ -126,9 +127,9 @@ def test_on_a_phone_the_whole_grid_fits_its_panel(browser, base_url, width):
         assert got["headersOutside"] == [] and got["ellipsis"] == [] and got["splitWords"] == [], got
         assert set(got["upright"]) == {"vertical-rl"}   # mission names written upright over the columns
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
-        # every column is on screen: the last header and the last cell of the totals row sit inside the panel
+        # every column is on screen: the last header and the last cell of the last row sit inside the panel
         panel = pg.locator("#missions-grid").bounding_box()
-        last = pg.locator("#missions-grid .x-mg-ct td").last.bounding_box()
+        last = pg.locator("#missions-grid .x-mgrid tbody tr:last-child td").last.bounding_box()
         assert last["x"] + last["width"] <= panel["x"] + panel["width"] + 1
         # long operator names wrap onto more lines (the row grows) rather than being cut
         heights = pg.evaluate("[...document.querySelectorAll('#missions-grid tbody th.x-mg-nm')].map(t => t.scrollHeight <= t.clientHeight + 1)")
@@ -157,7 +158,7 @@ def test_the_summary_strip_fills_its_width_and_shows_figures_on_focus_and_hover(
     sums = page.evaluate("""() => { const s = document.querySelector('.x-mgstrip'), segs = [...s.querySelectorAll('.x-mgseg')];
         const gap = parseFloat(getComputedStyle(s).columnGap) || 0;
         return {strip: s.getBoundingClientRect().width, segs: segs.map(e => e.getBoundingClientRect().width), gap}; }""")
-    assert sums["segs"] and min(sums["segs"]) >= 4   # the smallest kind is still a visible sliver
+    assert sums["segs"] and min(sums["segs"]) >= 4   # the smallest mission is still a visible sliver
     assert sum(sums["segs"]) + sums["gap"] * (len(sums["segs"]) - 1) == pytest.approx(sums["strip"], abs=1)
     segs = page.locator(".x-mgstrip .x-mgseg")
     for i in range(segs.count()):
@@ -167,8 +168,25 @@ def test_the_summary_strip_fills_its_width_and_shows_figures_on_focus_and_hover(
         assert tip_lines(page) == want
         assert seg.get_attribute("aria-label") == ", ".join(want)
     segs.first.hover()
-    assert tip_lines(page)[0] == "Commercial"
+    assert tip_lines(page)[0] == segs.first.get_attribute("data-tip").split("|")[0]
     assert page.errors == []
+
+
+def test_mission_colours_are_not_operator_colours_and_kind_headings_are_bands(page, base_url):
+    open_page(page, base_url)
+    got = page.evaluate("""() => {
+        const bg = e => getComputedStyle(e).backgroundColor;
+        return {missions: [...document.querySelectorAll('.x-mgstrip .x-mgseg')].map(bg),
+                edges: [...document.querySelectorAll('.x-mgmix .x-mgcard')].map(e => getComputedStyle(e).borderLeftColor),
+                kinds: [...document.querySelectorAll('#missions-grid circle.x-mg-wide:not(.x-mg-dash)')].map(e => getComputedStyle(e).color),
+                bands: [...document.querySelectorAll('#missions-grid .x-mg-gh th')].map(bg),
+                shares: [...document.querySelectorAll('#missions-grid .x-mg-gh strong')].map(e => getComputedStyle(e).color),
+                title: getComputedStyle(document.querySelector('.x-ptitle')).color,
+                panel: bg(document.querySelector('#missions-grid'))}; }""")
+    assert got["missions"] == got["edges"] and len(set(got["missions"])) == len(got["missions"])
+    assert got["kinds"] and not set(got["missions"]) & set(got["kinds"])
+    assert len(set(got["bands"])) == len(got["bands"]) and got["panel"] not in got["bands"]
+    assert set(got["shares"]) == {got["title"]}   # the share is in the full text colour, not the grid's grey
 
 
 def dot_for(pg, operator, mission_label):

@@ -1,6 +1,6 @@
 # D-114 Missions and operators on one page
 
-**Status:** Accepted · **Date:** 2026-12-22 · **PRs:** this PR (stacked on #214 and #222)
+**Status:** Accepted; the summary and the totals row replaced by D-127 · **Date:** 2026-12-22 · **PRs:** this PR (stacked on #214 and #222)
 **Component:** the Explore Missions page (`app/core/explore_render.py`, `app/core/explore_data.mission_grid`), the
 router (`app/callbacks/callback_navbar.py` `MERGED_VIEWS`, `moved_to`), the Explore menu (`app/layouts/layout_pages.py`)
 · **Tier:** light (contained: one page; the old address keeps working through a redirect)
