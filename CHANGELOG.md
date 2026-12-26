@@ -55,9 +55,10 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.36.1] - 2026-12-25
+## [2.36.1] - 2026-12-26
 
-The tracker's Speed button stays in the time bar when you fast-forward, instead of dropping to a line of its own.
+The tracker's Speed button stays in the time bar when you fast-forward, and the home page's Jump to links fit on one
+line on phones.
 
 ### Fixed
 - Tracker time bar: playing at 100× or 1000× away from live, the Speed button no longer drops below the player row.
@@ -65,6 +66,8 @@ The tracker's Speed button stays in the time bar when you fast-forward, instead 
   and tablets the row never wraps: when room is short, the "ahead of now" words take a second line in their own space.
   A speed lowered by the device's keep-up guard shows on the button in the warning colour, with the speed asked for in
   its tooltip.
+- Home page on phones: the Jump to links (ISS, Hubble, Tiangong, Starlink) sit on one line; on narrow phones they were
+  split over two.
 
 ## [2.36.0] - 2026-12-25
 

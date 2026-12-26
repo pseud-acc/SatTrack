@@ -342,17 +342,26 @@ def test_the_story_cards_in_order_whole_and_level_at_every_width(request, browse
         pg.goto(url + "/", wait_until="domcontentloaded")
         expect(pg.locator("#home-story")).to_be_visible(timeout=TIMEOUT)
         pg.evaluate("document.fonts.ready")
+        # the sample data holds only some of the Jump to links: add the live site's others, so the row is as full as there
+        pg.evaluate("""() => { const row = document.querySelector('.st-fp-qrow'), first = row.querySelector('.st-fp-chip');
+            const have = [...row.querySelectorAll('.st-fp-chip')].map(e => e.textContent.trim());
+            for (const name of ['ISS', 'Hubble', 'Tiangong', 'Starlink'].filter(x => !have.includes(x))) {
+                const c = first.cloneNode(true); c.lastChild.textContent = name; row.append(c); } }""")
         assert pg.evaluate("[...document.querySelector('.st-fp').children].map(e => e.id)") == [
             "home-hero", "home-story", "home-sources"]   # the hero, the cards and the credits: nothing else
         for width in CARD_WIDTHS:
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
             check_cards(pg.evaluate(CARDS), width, STORY)
-            # the shorter placeholder at 360 px and under; Jump to in two columns under 380 px
+            # the shorter placeholder at 360 px and under; Jump to on one line at every width (owner, 26 Dec 2026)
             want = "Search satellites and fleets" if width <= 360 else "Search satellites, fleets and pages"
             pg.wait_for_function("w => document.getElementById('home-search-input').placeholder === w", arg=want, timeout=5000)
-            cols = pg.evaluate("getComputedStyle(document.querySelector('.st-fp-qrow')).gridTemplateColumns")
-            assert (len(cols.split()) == 2) == (width < 380), (width, cols)
+            jump = pg.evaluate("""() => { const c = [...document.querySelectorAll('.st-fp-chip')].map(e => e.getBoundingClientRect());
+                const row = document.querySelector('.st-fp-qrow').getBoundingClientRect();
+                return {n: c.length, tops: new Set(c.map(r => Math.round(r.top))).size,
+                        gap: Math.min(...c.slice(1).map((r, i) => r.left - c[i].right)),
+                        past: Math.max(...c.map(r => r.right)) - row.right}; }""")
+            assert jump["n"] == 4 and jump["tops"] == 1 and jump["gap"] >= 8 and jump["past"] <= 1, (width, jump)
         assert errors == []
     finally:
         context.close()
