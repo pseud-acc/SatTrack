@@ -55,6 +55,16 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.38.0] - 2026-12-26
+
+### Added
+
+- **Three new open datasets about satellite radio**, on the Data pages and in the open API, ahead of the amateur radio
+  pages: `transmitters`, every active radio signal SatNOGS DB records on the satellites SatTrack follows (CC BY-SA 4.0);
+  `amateur_reports`, how often and how recently AMSAT's volunteers heard each amateur satellite over the last 30 days; and
+  `amateur_names`, the names radio operators use, such as SO-50 for SAUDISAT 1C.
+- **The Sources page credits SatNOGS DB and AMSAT.**
+
 ## [2.37.0] - 2026-12-26
 
 Missions and operators now opens with what the working satellites are for, then shows who runs them, now and over time.

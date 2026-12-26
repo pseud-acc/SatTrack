@@ -30,7 +30,9 @@ to the same envelope.
 | `close_pass_history_index` | Feature | One record per close-pass history day: status (open, then frozen), event counts by group, hours predicted, re-screened and in gaps, and the SHA-256 of the day's two files | Whole file (a few KB) | **Published** (D-111) once the first history day exists, then in every run (never drops a day); contract `app/contracts/close_pass_history_index.schema.json`. The day files themselves (`app/close_passes/history/YYYY-MM-DD.json.br/.gz`, contract `close_pass_history_day.schema.json`) are served one at a time at `/data/close_passes/history/YYYY-MM-DD.json` |
 | `launches_upcoming` | Feature | Upcoming launches from The Space Devs' Launch Library 2 (the third recorded exception, D-118): NET and its precision, window, status, provider, rocket, mission, target orbit, pad, site and country, and when SatTrack fetched the list | Whole file, read by the server for the Events page's Coming up strip and Events > Upcoming launches | **Published** (D-118); contract `app/contracts/launches_upcoming.schema.json` |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
-| `transmitters` | Feature | Radio frequencies (SatNOGS DB, CC BY-SA, so its own file) | One object or whole file | With plan 7 |
+| `transmitters` | Feature | Every active radio signal SatNOGS DB records on a tracked satellite, in two groups, amateur and other (SatNOGS DB, CC BY-SA 4.0, so its own file; D-126, D-128) | Whole file; the radio pages will read it | **Published** (D-128) |
+| `amateur_reports` | Feature | AMSAT's status reports of the last 30 days: counts and latest times per satellite and mode (AMSAT, CC BY 4.0; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
+| `amateur_names` | Feature | The names radio operators use, e.g. SO-50 for SAUDISAT 1C (AMSAT, CelesTrak; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
 | `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded (also as `satellite_lifecycle.csv.zip`); the app serves it and never parses it | **Published** (D-086 decision 4); the Data page that offers it follows |
 | `fleet_yearly` | Feature | Yearly payload counts per CelesTrak constellation, satellite system and operator group (by current owner and by owner at launch): launched, came down, in orbit and working at year end (GCAT, D-086) | Whole file, with the Fleets pages | **Published** (the owner, 23 Dec 2026); the Fleets pages that read it follow |
@@ -267,6 +269,27 @@ kind of object: `object_count`, `in_orbit_count` (GCAT gives no descent date; in
 and objects lost without a date), `descended_to_earth_count` (attached ones included) and `other_end_count` (another
 world, exploded, lost with a date). The three add up to `object_count`. Behind share still in orbit by decade of
 launch. 31 records, 0.6 kB Brotli.
+
+## `transmitters`, `amateur_reports` and `amateur_names` (published, D-126, D-128)
+
+Three files, because their licences differ. All are schema 1 and optional, may hold no records, cover only satellites in
+`objects`, and have a null `caution`; `run_id` is the enrichment unit's run. Times are UTC, `YYYY-MM-DDTHH:MM:SS`, and
+`fetched_at` is when SatTrack fetched the source.
+
+**`transmitters`** (key `satnogs_transmitter_id`; query `app__transmitters.sql`): one record per active signal in SatNOGS DB,
+the fourth recorded exception. **CC BY-SA 4.0: never add another source's field to this file.** Frequencies are in Hz, before
+Doppler shift. `signal_group` is `amateur` or `other`, and `signal_group_rule` says why. `satcat_id_source` is `followed`
+when SatNOGS files a new launch under a temporary number and has matched it to the satellite, which can change. Always show
+`satnogs_updated_at` beside a frequency. Show `flag_frequency_violation` as "Not coordinated with the IARU" (or "Declined by
+the IARU", from `satnogs_iaru_coordination`). A satellite's SatNOGS page is
+`https://db.satnogs.org/satellite/<satnogs_satellite_id>`. 2,624 records on 1,409 satellites on 26 Dec 2026.
+
+**`amateur_reports`** (key `amsat_listing_name`; query `app__amateur_reports.sql`): one record per AMSAT listing, a satellite
+and mode, with its report counts over 30 days and the latest time of each kind. `latest_signal_time` is the latest of Heard,
+Telemetry Only and Crew Active. Nothing about an operator is ever included. The app hides reports two days old or more.
+
+**`amateur_names`** (key `satcat_id`; query `app__amateur_names.sql`): one record per satellite with a name operators use,
+from AMSAT's listings, else CelesTrak's `amateur` group.
 
 ## `launches_upcoming` (published, D-118)
 

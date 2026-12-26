@@ -127,3 +127,59 @@ seeds:
         data_tests:
           - not_null:
               name: not_null__manual_operator_group__definition_note
+
+  - name: manual_amateur_satellite_band
+    description: '{{ doc("tbl__sattrack__manual_amateur_satellite_band") }}'
+    config:
+      column_types:
+        band_low_khz: bigint
+        band_high_khz: bigint
+        allocation_area: varchar
+        allocation_status: varchar
+        flag_space_to_earth: integer
+        band_source_name: varchar
+        band_source_url: varchar
+        band_source_quote: varchar
+    columns:
+      - name: band_low_khz
+        description: '{{ doc("col__band_low_khz") }}'
+        data_tests:
+          - unique:
+              name: unique__manual_amateur_satellite_band__band_low_khz
+          - not_null:
+              name: not_null__manual_amateur_satellite_band__band_low_khz
+      - name: band_high_khz
+        description: '{{ doc("col__band_high_khz") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_amateur_satellite_band__band_high_khz
+      - name: allocation_area
+        description: '{{ doc("col__allocation_area") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_amateur_satellite_band__allocation_area
+      - name: allocation_status
+        description: '{{ doc("col__allocation_status") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_amateur_satellite_band__allocation_status
+      - name: flag_space_to_earth
+        description: '{{ doc("col__flag_space_to_earth") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_amateur_satellite_band__flag_space_to_earth
+      - name: band_source_name
+        description: '{{ doc("col__band_source_name") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_amateur_satellite_band__band_source_name
+      - name: band_source_url
+        description: '{{ doc("col__band_source_url") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_amateur_satellite_band__band_source_url
+      - name: band_source_quote
+        description: '{{ doc("col__band_source_quote") }}'
+        data_tests:
+          - not_null:
+              name: not_null__manual_amateur_satellite_band__band_source_quote

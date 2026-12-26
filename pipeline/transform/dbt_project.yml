@@ -41,6 +41,10 @@ models:
         +tags: ["enrichment"]
       ll2:
         +tags: ["enrichment"]   # upcoming launches (D-118)
+      satnogs:
+        +tags: ["enrichment"]   # radio frequencies (D-126, D-128)
+      amsat:
+        +tags: ["enrichment"]   # amateur radio reports (D-126)
       # celestrak: no folder tag. Its models carry their unit in _celestrak__schema.yml: the group models
       # (D-026) are built with the enrichment unit, stg__celestrak__supgp (D-091) with the tracking unit
       sattrack:
@@ -53,6 +57,8 @@ models:
       tracking:
         +tags: ["tracking"]
       satellite:
+        +tags: ["enrichment"]
+      radio:
         +tags: ["enrichment"]
       geography:
         +tags: ["enrichment"]
@@ -67,6 +73,9 @@ models:
         +schema: marts_tracking
         +tags: ["tracking"]
       satellite:
+        +schema: marts
+        +tags: ["enrichment"]
+      radio:
         +schema: marts
         +tags: ["enrichment"]
       geography:

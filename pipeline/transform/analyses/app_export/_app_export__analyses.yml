@@ -385,4 +385,21 @@ analyses:
       launch's NET and how exact it is, its window, LL2's status, provider, rocket, mission, target orbit, pad, site
       and country, whether the payload is announced and whether the date is confirmed, and fetched_at, when SatTrack
       fetched the list. Times are UTC. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
-
+  - name: app__transmitters
+    description: >-
+      The transmitters dataset for the app (transmitters.json.br / .gz; docs/app-data-contract.md, decisions D-126 and
+      D-128): one record per active radio signal SatNOGS DB records on a satellite SatTrack tracks, keyed by
+      satnogs_transmitter_id, with its group (amateur or other), frequencies in Hz, modes, IARU coordination, and when the
+      entry was last edited. SatNOGS DB data only, so the file stays under CC BY-SA 4.0. Credit: "Radio frequencies: SatNOGS
+      DB (db.satnogs.org), CC BY-SA 4.0".
+  - name: app__amateur_reports
+    description: >-
+      The amateur_reports dataset for the app (amateur_reports.json.br / .gz; docs/app-data-contract.md, decision D-126):
+      one record per AMSAT status listing (a satellite and mode) of a satellite SatTrack tracks, keyed by
+      amsat_listing_name: report counts over 30 days and the latest time of each kind, in UTC, and fetched_at. Counts and
+      times only, nothing about an operator. Credit: "Satellite status data: AMSAT, https://status.amsat.org".
+  - name: app__amateur_names
+    description: >-
+      The amateur_names dataset for the app (amateur_names.json.br / .gz; docs/app-data-contract.md, decision D-126): one
+      record per tracked satellite with a name radio operators use for it, keyed by satcat_id, and where the name comes
+      from (AMSAT's listings, else CelesTrak's amateur group). E.g. SO-50 for SAUDISAT 1C (NORAD 27607).

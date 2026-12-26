@@ -45,6 +45,8 @@ ORIGINS = [  # read order = precedence for names defined in several origins
     "celestrak__groups",
     "celestrak__supgp",
     "ll2__launches",
+    "satnogs__transmitters",
+    "amsat__status",
     "reference__labels_countries_cities",
     "sattrack__derived",
     "sattrack__metadata",
@@ -60,6 +62,9 @@ PUBLISHERS = [  # (pattern in a derived definition, citation) for the inputs of 
     (r"GeoNames", "GeoNames https://download.geonames.org/export/dump/readme.txt"),
     (r"CelesTrak", "CelesTrak https://celestrak.org/NORAD/elements/"),
     (r"Launch Library 2", "Launch Library 2 (The Space Devs) https://ll.thespacedevs.com/docs/"),
+    (r"SatNOGS", "SatNOGS DB https://db.satnogs.org/api/transmitters/"),
+    (r"AMSAT", "AMSAT https://status.amsat.org/api/v1/overview.php"),
+    (r"IARU", "IARU https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf"),
     (r"NASA Earth Observatory", "NASA Earth Observatory "
      "https://science.nasa.gov/earth/earth-observatory/catalog-of-earth-satellite-orbits/"),   # orbit class names, D-067
 ]

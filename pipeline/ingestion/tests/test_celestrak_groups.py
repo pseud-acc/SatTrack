@@ -112,7 +112,8 @@ def test_config_lists_d047_groups_in_order_and_covers_the_whole_index():
         [(g, "constellation") for g in ("starlink", "oneweb", "kuiper", "qianfan", "hulianwang", "iridium-NEXT",
                                          "globalstar", "orbcomm")]
         + [(g, "system") for g in ("gps-ops", "glo-ops", "galileo", "beidou", "tdrss", "dmc")]
-        + [("sarsat", "system_hosted"), ("sbas", "system_hosted_umbrella"), ("stations", "station")])
+        + [("sarsat", "system_hosted"), ("sbas", "system_hosted_umbrella"), ("stations", "station"),
+           ("amateur", "amateur")])   # D-126: a membership and a source of names, never a constellation or system
     # D-047: gnss is the umbrella term for all navigation systems, not a system; it isn't downloaded
     assert "gnss" in config.CELESTRAK_EXCLUDED_GROUPS
     # D-047: operator fleets are neither constellations nor systems, so they are no longer downloaded
@@ -157,7 +158,8 @@ def test_the_real_index_page_lists_47_groups_all_known_and_titled():
         "orbcomm": "Orbcomm", "gps-ops": "GPS Operational", "glo-ops": "GLONASS Operational", "galileo": "Galileo",
         "beidou": "Beidou", "tdrss": "Tracking and Data Relay Satellite System (TDRSS)", "dmc": "Disaster Monitoring",
         "sarsat": "Search & Rescue (SARSAT)",
-        "sbas": "Satellite-Based Augmentation System (WAAS/EGNOS/MSAS)", "stations": "Space Stations"}
+        "sbas": "Satellite-Based Augmentation System (WAAS/EGNOS/MSAS)", "stations": "Space Stations",
+        "amateur": "Amateur Radio"}
     assert titles["active"] == "Active Satellites" and titles["sarsat"] == "Search & Rescue (SARSAT)"
     assert [r["GROUP"] for r in celestrak_groups.parse_index(html)][:2] == ["last-30-days", "stations"]
 

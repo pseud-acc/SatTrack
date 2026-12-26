@@ -30,8 +30,8 @@ import duckdb
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "ingestion"))
 
-from sattrack_ingest import (audit, celestrak_groups, celestrak_supgp, extractors, launch_library, orbit_history,  # noqa: E402
-                             reference_data, runlog)
+from sattrack_ingest import (amateur_radio, audit, celestrak_groups, celestrak_supgp, extractors,  # noqa: E402
+                             launch_library, orbit_history, reference_data, runlog)
 from sattrack_ingest.config import BUILD_DB, DATA_DIR, LIVE_DB, OPS_DB, WAREHOUSE_DIR, RunContext, connect  # noqa: E402
 from sattrack_ingest.raw_writer import prune_history  # noqa: E402
 
@@ -274,7 +274,10 @@ def main() -> int:
                                 ("reference", reference_data.ingest_reference_data, []),
                                 # Launch Library 2's upcoming launches (D-118) hold no unit: one request a run, never
                                 # retried; a refusal or a bad answer keeps the last copy
-                                ("launch_library", launch_library.ingest_launch_library, [])]:
+                                ("launch_library", launch_library.ingest_launch_library, []),
+                                # amateur radio (D-126) holds no unit: never retried, a refusal keeps the last copy
+                                ("satnogs", amateur_radio.ingest_satnogs, []),
+                                ("amsat", amateur_radio.ingest_amsat, [])]:
             t0 = time.time()
             try:
                 rows = fn(con, ops, ctx)

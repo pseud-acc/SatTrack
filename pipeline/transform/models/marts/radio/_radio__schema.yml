@@ -1,0 +1,261 @@
+version: 2
+
+models:
+  - name: fct__radio_signal
+    description: "One row per active radio signal SatNOGS DB records on a satellite in the GP feed, the fourth recorded exception to taking data only from original publishers (D-126, D-128). CC BY-SA 4.0: never joined into a file with another licence; credited to SatNOGS DB with each entry's last-edited date wherever shown."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__fct__radio_signal__pk_unique
+          arguments: {check: pk_unique, columns: [satnogs_transmitter_id]}
+      - model_health:
+          name: mh__fct__radio_signal__pk_not_null
+          arguments: {check: pk_not_null, columns: [satnogs_transmitter_id]}
+      - model_health:
+          name: mh__fct__radio_signal__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__satnogs__radio_signal')"
+            relationship: equal
+    columns:
+      - name: satnogs_transmitter_id
+        data_type: varchar
+        description: '{{ doc("col__satnogs_transmitter_id") }}'
+        constraints:
+          - type: not_null
+      - name: satcat_id
+        data_type: integer
+        description: '{{ doc("col__satcat_id") }}'
+        constraints:
+          - type: not_null
+      - name: satcat_id_source
+        data_type: varchar
+        description: '{{ doc("col__satcat_id_source") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__radio_signal__satcat_id_source
+              arguments: {values: [own, followed]}
+      - name: signal_group
+        data_type: varchar
+        description: '{{ doc("col__signal_group") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__radio_signal__signal_group
+              arguments: {values: [amateur, other]}
+      - name: signal_group_rule
+        data_type: varchar
+        description: '{{ doc("col__signal_group_rule") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__radio_signal__signal_group_rule
+              arguments: {values: [service_amateur, unknown_in_amateur_band, not_amateur]}
+      - name: satnogs_description
+        data_type: varchar
+        description: '{{ doc("col__satnogs_description") }}'
+      - name: satnogs_transmitter_type
+        data_type: varchar
+        description: '{{ doc("col__satnogs_transmitter_type") }}'
+        constraints:
+          - type: not_null
+      - name: satnogs_uplink_low_hz
+        data_type: bigint
+        description: '{{ doc("col__satnogs_uplink_low_hz") }}'
+      - name: satnogs_uplink_high_hz
+        data_type: bigint
+        description: '{{ doc("col__satnogs_uplink_high_hz") }}'
+      - name: satnogs_downlink_low_hz
+        data_type: bigint
+        description: '{{ doc("col__satnogs_downlink_low_hz") }}'
+      - name: satnogs_downlink_high_hz
+        data_type: bigint
+        description: '{{ doc("col__satnogs_downlink_high_hz") }}'
+      - name: satnogs_downlink_drift_ppb
+        data_type: integer
+        description: '{{ doc("col__satnogs_downlink_drift_ppb") }}'
+      - name: satnogs_downlink_mode
+        data_type: varchar
+        description: '{{ doc("col__satnogs_downlink_mode") }}'
+      - name: satnogs_uplink_mode
+        data_type: varchar
+        description: '{{ doc("col__satnogs_uplink_mode") }}'
+      - name: flag_inverted_transponder
+        data_type: integer
+        description: '{{ doc("col__flag_inverted_transponder") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__radio_signal__flag_inverted_transponder
+              arguments: {values: [0, 1]}
+      - name: satnogs_baud
+        data_type: double
+        description: '{{ doc("col__satnogs_baud") }}'
+      - name: satnogs_satellite_id
+        data_type: varchar
+        description: '{{ doc("col__satnogs_satellite_id") }}'
+      - name: satnogs_service
+        data_type: varchar
+        description: '{{ doc("col__satnogs_service") }}'
+        constraints:
+          - type: not_null
+      - name: satnogs_iaru_coordination
+        data_type: varchar
+        description: '{{ doc("col__satnogs_iaru_coordination") }}'
+      - name: satnogs_iaru_coordination_url
+        data_type: varchar
+        description: '{{ doc("col__satnogs_iaru_coordination_url") }}'
+      - name: flag_frequency_violation
+        data_type: integer
+        description: '{{ doc("col__flag_frequency_violation") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__radio_signal__flag_frequency_violation
+              arguments: {values: [0, 1]}
+      - name: flag_unconfirmed
+        data_type: integer
+        description: '{{ doc("col__flag_unconfirmed") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__fct__radio_signal__flag_unconfirmed
+              arguments: {values: [0, 1]}
+      - name: satnogs_citation
+        data_type: varchar
+        description: '{{ doc("col__satnogs_citation") }}'
+      - name: satnogs_updated_at
+        data_type: timestamp
+        description: '{{ doc("col__satnogs_updated_at") }}'
+      - name: _loaded_at
+        data_type: timestamp
+        description: '{{ doc("col___loaded_at") }}'
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: fct__radio_report
+    description: "One row per AMSAT status listing (a satellite and mode) with its reports of the last 30 days (D-126): counts and times only, nothing about an operator. CC BY 4.0, credited 'Satellite status data: AMSAT, https://status.amsat.org'. A listing AMSAT has no catalogue number for has a null satcat_id."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__fct__radio_report__pk_unique
+          arguments: {check: pk_unique, columns: [amsat_listing_name]}
+      - model_health:
+          name: mh__fct__radio_report__pk_not_null
+          arguments: {check: pk_not_null, columns: [amsat_listing_name]}
+      - model_health:
+          name: mh__fct__radio_report__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__amsat__radio_listing')"
+            relationship: equal
+    columns:
+      - name: amsat_listing_name
+        data_type: varchar
+        description: '{{ doc("col__amsat_listing_name") }}'
+        constraints:
+          - type: not_null
+      - name: amsat_listing_display_name
+        data_type: varchar
+        description: '{{ doc("col__amsat_listing_display_name") }}'
+      - name: satcat_id
+        data_type: integer
+        description: '{{ doc("col__satcat_id") }}'
+      - name: amsat_website
+        data_type: varchar
+        description: '{{ doc("col__amsat_website") }}'
+      - name: heard_report_count
+        data_type: integer
+        description: '{{ doc("col__heard_report_count") }}'
+        constraints:
+          - type: not_null
+      - name: telemetry_report_count
+        data_type: integer
+        description: '{{ doc("col__telemetry_report_count") }}'
+        constraints:
+          - type: not_null
+      - name: crew_active_report_count
+        data_type: integer
+        description: '{{ doc("col__crew_active_report_count") }}'
+        constraints:
+          - type: not_null
+      - name: not_heard_report_count
+        data_type: integer
+        description: '{{ doc("col__not_heard_report_count") }}'
+        constraints:
+          - type: not_null
+      - name: latest_heard_time
+        data_type: timestamp
+        description: '{{ doc("col__latest_heard_time") }}'
+      - name: latest_telemetry_time
+        data_type: timestamp
+        description: '{{ doc("col__latest_telemetry_time") }}'
+      - name: latest_crew_active_time
+        data_type: timestamp
+        description: '{{ doc("col__latest_crew_active_time") }}'
+      - name: latest_not_heard_time
+        data_type: timestamp
+        description: '{{ doc("col__latest_not_heard_time") }}'
+      - name: latest_signal_time
+        data_type: timestamp
+        description: '{{ doc("col__latest_signal_time") }}'
+      - name: _loaded_at
+        data_type: timestamp
+        description: '{{ doc("col___loaded_at") }}'
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: dim__radio_satellite_name
+    description: "One row per satellite with a name radio operators use for it, e.g. SO-50 for SAUDISAT 1C (D-126 decision 3), from AMSAT's listings, then CelesTrak's amateur group."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__dim__radio_satellite_name__pk_unique
+          arguments: {check: pk_unique, columns: [satcat_id]}
+      - model_health:
+          name: mh__dim__radio_satellite_name__pk_not_null
+          arguments: {check: pk_not_null, columns: [satcat_id]}
+      - model_health:
+          name: mh__dim__radio_satellite_name__row_count_match
+          arguments:
+            check: row_count_match
+            compare_to: "ref('int__xsrc__radio_satellite_name')"
+            relationship: equal
+    columns:
+      - name: satcat_id
+        data_type: integer
+        description: '{{ doc("col__satcat_id") }}'
+        constraints:
+          - type: not_null
+      - name: radio_satellite_name
+        data_type: varchar
+        description: '{{ doc("col__radio_satellite_name") }}'
+        constraints:
+          - type: not_null
+      - name: radio_satellite_name_source
+        data_type: varchar
+        description: '{{ doc("col__radio_satellite_name_source") }}'
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              name: accepted_values__dim__radio_satellite_name__radio_satellite_name_source
+              arguments: {values: [amsat, celestrak_amateur]}
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'

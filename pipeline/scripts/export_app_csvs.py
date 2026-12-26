@@ -140,6 +140,13 @@ DEBRIS_ATTRIBUTION = ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC
 # publishers", credited wherever shown. No Space-Track field, so no caution (null).
 LAUNCHES_ATTRIBUTION = ["Upcoming launches: Launch Library 2 (The Space Devs)"]
 
+# Radio (D-126, D-128): three datasets, one per licence. transmitters holds SatNOGS DB's data alone and keeps its CC BY-SA
+# 4.0; amateur_reports is AMSAT's (CC BY 4.0, its own credit wording); amateur_names takes names from AMSAT and CelesTrak.
+# No Space-Track field but the catalogue number, so no caution (null).
+TRANSMITTERS_ATTRIBUTION = ["Radio frequencies: SatNOGS DB (db.satnogs.org), CC BY-SA 4.0"]
+AMSAT_ATTRIBUTION = ["Satellite status data: AMSAT, https://status.amsat.org"]
+AMATEUR_NAMES_ATTRIBUTION = [*AMSAT_ATTRIBUTION, "Amateur radio satellite names: CelesTrak (Dr T.S. Kelso)"]
+
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
     "objects": {"schema": 6, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084; 6: D-120
@@ -209,6 +216,15 @@ DATASETS = {
     # dataset out, and the app then shows no launches.
     "launches_upcoming": {"schema": 1, "key": "ll2_launch_id", "min_records": 0, "attribution": LAUNCHES_ATTRIBUTION,
                           "caution": None, "run": "details", "optional": True},
+    # Radio (D-126, D-128): SatNOGS DB's active signals, AMSAT's report counts and the names operators use, built by the
+    # enrichment unit. Optional, no floor (a first run may get nothing): a missing mart or a failed check leaves only that
+    # dataset out. 2,624 signals, 47 listings and 37 names on the 26 Dec 2026 data.
+    "transmitters": {"schema": 1, "key": "satnogs_transmitter_id", "min_records": 0,
+                     "attribution": TRANSMITTERS_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
+    "amateur_reports": {"schema": 1, "key": "amsat_listing_name", "min_records": 0, "attribution": AMSAT_ATTRIBUTION,
+                        "caution": None, "run": "details", "optional": True},
+    "amateur_names": {"schema": 1, "key": "satcat_id", "min_records": 0, "attribution": AMATEUR_NAMES_ATTRIBUTION,
+                      "caution": None, "run": "details", "optional": True},
 }
 
 # The zipped CSV of a dataset (csv_zip): its definitions come from the dbt docs blocks its analysis's YAML names

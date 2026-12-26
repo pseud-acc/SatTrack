@@ -1,0 +1,191 @@
+{
+ "data": [
+  {
+   "id": 153,
+   "name": "AO-123_[FM]",
+   "display_name": "AO-123 [FM]",
+   "website": "https://www.amsat.org/live-fm-satellites/",
+   "norad_cat_id": 61781,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=AO-123_%5BFM%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=AO-123_%5BFM%5D"
+   }
+  },
+  {
+   "id": 170,
+   "name": "AO-123_[SSDV]",
+   "display_name": "AO-123 [SSDV]",
+   "website": "https://www.amsat.org/image-transmitting-satellites/",
+   "norad_cat_id": 61781,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=AO-123_%5BSSDV%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=AO-123_%5BSSDV%5D"
+   }
+  },
+  {
+   "id": 2,
+   "name": "AO-7_[U/v]",
+   "display_name": "AO-7 [U/v]",
+   "website": "https://www.amsat.org/live-linear-satellites/",
+   "norad_cat_id": 7530,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=AO-7_%5BU%2Fv%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=AO-7_%5BU%2Fv%5D"
+   }
+  },
+  {
+   "id": 1,
+   "name": "AO-7_[V/a]",
+   "display_name": "AO-7 [V/a]",
+   "website": "https://www.amsat.org/live-linear-satellites/",
+   "norad_cat_id": 7530,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=AO-7_%5BV%2Fa%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=AO-7_%5BV%2Fa%5D"
+   }
+  },
+  {
+   "id": 3,
+   "name": "FO-29_[V/u]",
+   "display_name": "FO-29 [V/u]",
+   "website": "https://www.amsat.org/live-linear-satellites/",
+   "norad_cat_id": 24278,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=FO-29_%5BV%2Fu%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=FO-29_%5BV%2Fu%5D"
+   }
+  },
+  {
+   "id": 225,
+   "name": "ISS_[Crew]",
+   "display_name": "ISS [Crew]",
+   "website": "https://www.amsat.org/live-fm-satellites/",
+   "norad_cat_id": 25544,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=ISS_%5BCrew%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=ISS_%5BCrew%5D"
+   }
+  },
+  {
+   "id": 63,
+   "name": "ISS_[DATV]",
+   "display_name": "ISS [DATV]",
+   "website": "https://www.ariss.org/current-status-of-iss-stations.html",
+   "norad_cat_id": 25544,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=ISS_%5BDATV%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=ISS_%5BDATV%5D"
+   }
+  },
+  {
+   "id": 7,
+   "name": "ISS_[FM]",
+   "display_name": "ISS [FM]",
+   "website": "https://www.amsat.org/live-fm-satellites/",
+   "norad_cat_id": 25544,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=ISS_%5BFM%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=ISS_%5BFM%5D"
+   }
+  },
+  {
+   "id": 8,
+   "name": "ISS_[SSTV]",
+   "display_name": "ISS [SSTV]",
+   "website": "https://www.amsat.org/image-transmitting-satellites/",
+   "norad_cat_id": 25544,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=ISS_%5BSSTV%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=ISS_%5BSSTV%5D"
+   }
+  },
+  {
+   "id": 224,
+   "name": "ISS_[UHF_Digi]",
+   "display_name": "ISS [UHF Digi]",
+   "website": "https://www.amsat.org/live-digipeater-satellites/",
+   "norad_cat_id": 25544,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=ISS_%5BUHF_Digi%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=ISS_%5BUHF_Digi%5D"
+   }
+  },
+  {
+   "id": 223,
+   "name": "ISS_[VHF_Digi]",
+   "display_name": "ISS [VHF Digi]",
+   "website": "https://www.amsat.org/live-digipeater-satellites/",
+   "norad_cat_id": 25544,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=ISS_%5BVHF_Digi%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=ISS_%5BVHF_Digi%5D"
+   }
+  },
+  {
+   "id": 185,
+   "name": "QO-100_[NB]",
+   "display_name": "QO-100 [NB]",
+   "website": "https://www.amsat.org/live-linear-satellites/",
+   "norad_cat_id": 43700,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=QO-100_%5BNB%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=QO-100_%5BNB%5D"
+   }
+  },
+  {
+   "id": 207,
+   "name": "QO-100_[WB]",
+   "display_name": "QO-100 [WB]",
+   "website": "https://www.amsat.org/live-linear-satellites/",
+   "norad_cat_id": 43700,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=QO-100_%5BWB%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=QO-100_%5BWB%5D"
+   }
+  },
+  {
+   "id": 122,
+   "name": "RS-44_[V/u]",
+   "display_name": "RS-44 [V/u]",
+   "website": "https://www.amsat.org/live-linear-satellites/",
+   "norad_cat_id": 44909,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=RS-44_%5BV%2Fu%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=RS-44_%5BV%2Fu%5D"
+   }
+  },
+  {
+   "id": 5,
+   "name": "SO-50_[FM]",
+   "display_name": "SO-50 [FM]",
+   "website": "https://www.amsat.org/live-fm-satellites/",
+   "norad_cat_id": 27607,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=SO-50_%5BFM%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=SO-50_%5BFM%5D"
+   }
+  },
+  {
+   "id": 252,
+   "name": "ARICA-2_[UHF_Digi]",
+   "display_name": "ARICA-2 [UHF Digi]",
+   "website": "https://www.amsat.org/live-digipeater-satellites/",
+   "norad_cat_id": null,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=ARICA-2_%5BUHF_Digi%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=ARICA-2_%5BUHF_Digi%5D"
+   }
+  },
+  {
+   "id": 219,
+   "name": "BALKAN-1_[Music]",
+   "display_name": "BALKAN-1 [Music]",
+   "website": "https://www.amsat.org/live-miscellaneous-mode-satellites/",
+   "norad_cat_id": null,
+   "links": {
+    "self": "https://status.amsat.org/api/v1/catalog.php?name=BALKAN-1_%5BMusic%5D",
+    "reports": "https://status.amsat.org/api/v1/reports.php?name=BALKAN-1_%5BMusic%5D"
+   }
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+band_low_khz,band_high_khz,allocation_area,allocation_status,flag_space_to_earth,band_source_name,band_source_url,band_source_quote
+7000,7100,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,7.0 - 7.1 MHz PRIMARY World-wide
+14000,14250,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,14.0 - 14.25 MHz PRIMARY World-wide
+18068,18168,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,18.068 - 18.168 MHz PRIMARY World-wide
+21000,21450,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,21.0 - 21.45 MHz PRIMARY World-wide
+24890,24990,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,24.89 - 24.99 MHz PRIMARY World-wide
+28000,29700,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,28.0 - 29.7 MHz PRIMARY World-wide
+144000,146000,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,144 - 146 MHz PRIMARY World-wide
+435000,438000,World-wide,Non-interference basis,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,435 - 438 MHz Non-interference basis World-wide
+1260000,1270000,World-wide,Non-interference basis,0,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,The use of the bands 1 260-1 270 MHz and 5 650-5 670 MHz by the amateur-satellite service is limited to the Earth-to-space direction. (RR 5.282)
+2400000,2450000,World-wide,Secondary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,2400 - 2450 MHz Secondary World-wide
+3400000,3410000,Regions 2 and 3,Non-interference basis,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,3400 - 3410 MHz Non-interference basis Region 2 Region 3
+5650000,5670000,World-wide,Non-interference basis,0,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,The use of the bands 1 260-1 270 MHz and 5 650-5 670 MHz by the amateur-satellite service is limited to the Earth-to-space direction. (RR 5.282)
+5830000,5850000,World-wide,Secondary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,5830 - 5850 MHz Secondary space-to-Earth
+10450000,10500000,World-wide,Secondary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,10.45 - 10.5 GHz Secondary World-wide
+24000000,24050000,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,24.0 - 24.05 GHz PRIMARY World-wide
+47000000,47200000,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,47.0 - 47.2 GHz PRIMARY World-wide
+75500000,76000000,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,75.5 - 76.0 GHz PRIMARY World-wide
+76000000,81000000,World-wide,Secondary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,76 - 81 GHz Secondary World-wide
+142000000,144000000,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,142 - 144 GHz PRIMARY World-wide
+144000000,149000000,World-wide,Secondary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,144 - 149 GHz Secondary World-wide
+241000000,248000000,World-wide,Secondary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,241 - 248 GHz Secondary World-wide
+248000000,250000000,World-wide,Primary,1,IARU,https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf,248 - 250 GHz PRIMARY World-wide
