@@ -1263,6 +1263,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-26: Decision record D-126: amateur radio frequencies from SatNOGS DB (fourth source exception) and "last heard" from AMSAT's reports (#267)
 - 2026-12-25: CI: browser tests run in 4 groups instead of 3, with refreshed timings, so a slow runner no longer cancels a deploy at the 20-minute limit (#263)
 - 2026-12-24: Tests: browser tests no longer fail when Chromium reports a data request cancelled by navigation a moment before the navigation itself (the flaky failures on the #255 and #256 merges) (#261)
 - 2026-12-24: Docs: D-124, data downloads as URLs organised by intent: one satellite, named groups and filtered groups, with measurements (#259)

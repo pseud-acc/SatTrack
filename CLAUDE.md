@@ -113,6 +113,11 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   upcoming/`), fetched only by the pipeline, one request per run on the free tier (15 an hour), never retried, last good
   data kept on any failure; launches that have not happened only (past launches, objects and orbits stay GCAT and
   Space-Track); credited "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time wherever shown.
+  Fourth (D-126): amateur radio frequencies from SatNOGS DB, amateur satellites only (no GEO or commercial
+  frequencies), fetched only by the pipeline, published in their own CC BY-SA 4.0 dataset and never joined into another
+  file; credited to SatNOGS DB with its licence, and each entry's last-edited date, wherever shown.
+  AMSAT's status reports (original publisher, CC BY 4.0, D-126) are published as counts and times only, never callsigns
+  or grid squares, credited "Satellite status data: AMSAT, https://status.amsat.org".
   CelesTrak is the golden source for constellations and systems; a hand-written grouping (the ad-hoc seed
   `manual_satellite_grouping`) is allowed only for one CelesTrak lacks, with a clear quote from its publisher.
 
