@@ -76,13 +76,24 @@ SECTIONS = (
     ("nav-history", "History", "/explore", "history"),
     ("nav-data", "Data", "/data", "data"),
 )
-SERVER_PAGES = ("/fleets", "/data")   # labels whose page the server writes in full (a full page load from a Dash page)
+SERVER_PAGES = ("/fleets", "/data", "/radio")   # labels whose page the server writes in full (a full page load from a Dash page)
 
 # The one menu in the bar (owner, 24 Dec 2026: "It should go back to tools > passes (as other tools may pop up)").
 # Its rule, so it is no vague container (docs/ROADMAP.md, Tools): a tool takes the visitor's input (a place, a
 # satellite, a date) and works out an answer. Passes now; later height history (7.3), compare and the embed builder
 # (7.17). (id, label, href); it sits before Data.
 TOOLS = (("nav-tools-passes", "Passes over me", "/passes"),)
+
+
+def tools():
+    """The Tools menu's entries: Passes, then Radio satellites while the data has signals (D-128)."""
+    from app.core.radio import links
+    try:
+        return TOOLS + tuple(links())
+    except Exception:   # the bar must render even if the data didn't load
+        return TOOLS
+
+
 TOOLS_MENU = {"id": "nav-tools", "label": "Tools", "section": "tools", "menu": "nav-tools-menu"}
 
 # The footer's links on every page (site info, moved out of the bar): (id, label, href, opens in a new tab)
@@ -190,8 +201,8 @@ def bar_model():
         if items:
             s.update(preview=f"{i}-menu", more=f"{i}-more", items=items)
         out.append(s)
-    tools = dict(TOOLS_MENU, items=[{"id": i, "label": label, "href": href} for i, label, href in TOOLS])
-    return out[:-1] + [tools] + out[-1:]
+    menu = dict(TOOLS_MENU, items=[{"id": i, "label": label, "href": href} for i, label, href in tools()])
+    return out[:-1] + [menu] + out[-1:]
 
 
 # ---- what the search box finds besides satellites ----------------------------------------------------------------------
@@ -250,6 +261,8 @@ def _page_entries():
     pages += [(title, href, "events conjunctions") for _, title, href in close_pass_links() + orbit_change_links()]
     pages += [(title, href, "launches rockets coming up schedule") for _, title, href in launch_links()]
     pages.append(("Passes over me", "/passes", "tools passes over you when can i see the iss tonight sky"))
+    pages += [(title, href, "tools amateur ham radio frequencies doppler transponder repeater scanner")
+              for _, title, href in tools()[len(TOOLS):]]
     pages += [("History" if key == "summary" else f"{title} in History", href, "explore history summary catalogue")
               for key, title, href, _ in explore_links() if key != "reentries"]
     pages += [("Data: sources and credits", "/sources", "data sources credits citation"),
@@ -389,7 +402,7 @@ def _dash_menu(s):
                      html.Span(className="st-nav-caret", **{"aria-hidden": "true"})],
                     type="button", id=s["id"], className=f"nav-link st-nav-{s['section']}", n_clicks=0,
                     **{"aria-expanded": "false", "aria-controls": s["menu"], "data-st-menu": s["menu"]}),
-        html.Div([dcc.Link(i["label"], href=i["href"], id=i["id"], className="st-nav-pop-item") for i in s["items"]],
+        html.Div([_dash_item(i) for i in s["items"]],
                  id=s["menu"], className="st-nav-pop", hidden=True),
     ], className="nav-item st-nav-menu")
 

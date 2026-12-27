@@ -548,7 +548,7 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
     for url in others:
         assert url.startswith(SITE)
         path = url[len(SITE):]
-        assert path == "/" or path.startswith("/fleets") or page_for(path) != "home", url   # /fleets: server pages (D-120)
+        assert path == "/" or path.startswith("/fleets") or path == "/radio" or page_for(path) != "home", url   # server pages (D-120, D-128)
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.mimetype == "text/plain"
     assert robots.get_data(as_text=True).splitlines() == [

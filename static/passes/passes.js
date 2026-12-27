@@ -1120,6 +1120,7 @@ function filterFromQuery(q) {
 // The choice a link carries: ?sat=<one or more SATCAT numbers>, ?which=all|filter|chosen; anything else is ignored
 function fromAddress(q) {
   S.sat = null; S.which = "best"; S.chosen = []; S.pickOnStart = false;
+  if (q.get("show") === "all") S.filter = "all";   // from a radio page: a pass is worth having in daylight too (D-128)
   if (!S.filterSpec) S.filterSpec = stationsPick();
   const sat = q.get("sat");
   const ids = sat ? sat.split(",") : [];

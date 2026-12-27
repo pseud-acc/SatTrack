@@ -59,6 +59,15 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   Electron of 05:16 UTC that day had flown and was dropped). The app tests freeze the launches' clock 20 minutes after
   the fetch (`_support.launches_time`). Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
 
+- `transmitters.json.br/.gz`, `amateur_reports.json.br/.gz`, `amateur_names.json.br/.gz`: satellite radio (D-126, D-128),
+  cut on 27 Dec 2026 from the radio datasets of 26 Dec 2026 (SatNOGS DB and AMSAT, fetched once each and put through the
+  dbt models' SQL): every record of the ten sample objects with a signal, plus the ISS, SO-50 and RS-44, which are not in
+  the objects sample (the unit tests add stand-in objects for them; the app must ignore them). Every report and fetch time
+  was moved back by 35 days and 4 hours, so the reports sit beside the element sets of 21 Nov 2026; nothing else changed.
+  The tests freeze the radio pages' clock 20 minutes after that fetch (`_support.radio_time`). Credits: "Radio
+  frequencies: SatNOGS DB (db.satnogs.org), CC BY-SA 4.0"; "Satellite status data: AMSAT, https://status.amsat.org";
+  "Amateur radio satellite names: CelesTrak (Dr T.S. Kelso)".
+
 CI's Heroku build check (`.github/scripts/heroku_build_check.sh`) starts the app with
 `SATTRACK_APP_DATA_DIR` pointing here. For a local run without S3:
 

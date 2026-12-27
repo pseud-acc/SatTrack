@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.39.0] - 2026-12-27
+
+Radio satellites: a new page under Tools that shows which amateur radio satellites are working, where to tune, and when
+they next pass over you.
+
+### Added
+- **Radio satellites**, under Tools: the amateur satellites, the ones people have heard most recently first, each with
+  the frequency to listen on and its next pass over your place. Open one to see how high the pass climbs, which way to
+  look, and the frequencies to listen and transmit on from start to end, allowing for the satellite's motion (Doppler).
+  A satellite that never sets, such as QO-100, shows where to point a fixed dish.
+- **All signals**: every signal SatNOGS DB records on the satellites SatTrack follows, amateur or not, and **Above me
+  now**: only the satellites in your sky at the moment. Search by name or catalogue number, or filter by kind of signal
+  and by the frequencies your radio covers.
+- **Remind me** saves the pass to your calendar with its frequencies in it.
+- Satellite pages have a **Radio** section with every recorded signal, and the tracker's card says when a satellite
+  carries amateur radio.
+- Your place is worked out and used only in your browser. It is never sent to SatTrack.
+
 ## [2.38.0] - 2026-12-26
 
 ### Added

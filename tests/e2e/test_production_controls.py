@@ -607,6 +607,7 @@ BAR_CONTROLS = {
     "nav-data": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
     "nav-tools": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
     "nav-tools-passes": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-tools-radio": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
     "top-search-input": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
     "top-search-open": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
     "foot-sources": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",

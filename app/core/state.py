@@ -353,6 +353,17 @@ def initialise_app_data(raw=None, source=None, origin=None):
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Upcoming launches not shown ({type(error).__name__}: {error})")
         launches = None
+    # Satellite radio (D-126, D-128): SatNOGS's signals, AMSAT's reports and the names operators use, for /radio and the
+    # Radio section of the satellite pages. Optional: without the signals neither is shown
+    from app.core import radio as radio_pages
+    try:
+        radio = radio_pages.load({name: _dataset_doc(datasets.get(name), name)
+                                  for name in ("transmitters", "amateur_reports", "amateur_names")}, objects_doc["records"])
+        if radio is not None:
+            print(f" - Satellite radio: {len(radio):,} satellites with a signal, {len(radio.amateur):,} amateur")
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Satellite radio not shown ({type(error).__name__}: {error})")
+        radio = None
     # The home page's Close passes card (front-page refresh): each pass's closest moment and pair type, read once from
     # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
     from app.core.home_now import close_pass_summary
@@ -421,6 +432,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['lifecycle_figures'] = lifecycle_figs   # None until the history_summary dataset is published
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['launches'] = launches   # app/core/launches.py (None: not published; D-118)
+    app_data['data']['radio'] = radio   # app/core/radio.py (None: not published; D-128)
     app_data['data']['reentry_history_figures'] = history_figures
     # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
     # numbers adds them up; only while that page is drawn

@@ -88,6 +88,14 @@ def launches_time():
     return datetime.fromisoformat(doc["records"][0]["fetched_at"]) + timedelta(minutes=20)
 
 
+def radio_time():
+    """Twenty minutes after the sample's radio reports were fetched (amateur_reports' fetched_at, UTC): the radio pages
+    say "Today", "Yesterday" and "in the last 2 days" from their own clock (app.core.radio), frozen here."""
+    import gzip
+    doc = json.loads(gzip.decompress((APP_DATA_DIR / "amateur_reports.json.gz").read_bytes()))
+    return datetime.fromisoformat(doc["records"][0]["fetched_at"]) + timedelta(minutes=20)
+
+
 def frozen_datetime(moment):
     """A datetime class whose utcnow() is `moment`, to replace the app's clock."""
     class Frozen(datetime):
