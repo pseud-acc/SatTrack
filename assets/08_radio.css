@@ -39,10 +39,11 @@
 
 .rd-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .rd-allpasses { padding: 8px 0; color: var(--st-accent-hi); }
-.rd-gh { font-size: var(--st-fs-md); font-weight: 600; margin: 18px 0 8px; }
-.rd-group:first-of-type .rd-gh { margin-top: 8px; }
-.rd-head, .rd-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.25fr) minmax(0, 1fr) 104px; gap: 2px 14px; align-items: center; }
-.rd-head { padding: 0 15px 2px; font-size: var(--st-fs-sm); color: var(--st-muted); }
+.x-frame .rd-gh { font-size: var(--st-fs-sm); font-weight: 400; color: var(--st-muted); margin: 18px 0 8px; }
+.x-frame .rd-group:first-of-type .rd-gh { margin-top: 0; }
+.rd-head, .rd-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.25fr) minmax(0, 1.15fr) 124px; gap: 2px 14px; align-items: center; }
+.rd-head { padding: 8px 15px 10px; margin-bottom: 12px; align-items: start; border-bottom: 1px solid var(--st-control); font-size: var(--st-fs-sm); color: var(--st-muted); }
+.rd-head b { display: block; font-size: var(--st-fs-md); font-weight: 600; color: var(--st-fg); }
 .rd-row { padding: 9px 14px; margin-bottom: 6px; min-height: 58px; border: 1px solid var(--st-line); border-radius: 6px; background: var(--st-panel); color: var(--st-fg); text-decoration: none; }
 .rd-row:hover { background: var(--st-hover); color: var(--st-fg); }
 .rd-row[aria-current] { background: var(--st-accent-soft); border-color: var(--st-accent-hi); }
@@ -50,6 +51,7 @@
 .rd-row b { font-weight: 600; }
 .rd-row .rd-mu { font-size: var(--st-fs-sm); }
 .rd-c2, .rd-c3, .rd-c4 { font-variant-numeric: tabular-nums; }
+.rd-row .rd-c3 .rd-mu { display: inline; }
 .rd-group[data-group="recent"] .rd-c3 { color: var(--st-ok); }
 .rd-morebtn { margin-top: 4px; }
 
@@ -113,7 +115,9 @@
   .rd-tools > :first-child, .rd-now { grid-column: 1 / -1; }
   .rd-tools > :not(:first-child) { border-top: 1px solid var(--st-line); }
   .rd-tools > :nth-child(2), .rd-now { border-left: 0; }
-  .rd-head { display: none; }
+  .rd-head { grid-template-columns: minmax(0, 1fr) 108px; padding-inline: 13px; }
+  .rd-head > :nth-child(2), .rd-head > .rd-hh { display: none; }
+  .rd-row .rd-c2::after { content: " MHz"; }
   .rd-row { grid-template-columns: minmax(0, 1fr) 108px; padding: 9px 12px; }
   .rd-row .rd-c3 { display: none; }
   .rd-row .rd-c2 { grid-column: 1; grid-row: 2; font-size: var(--st-fs-sm); }

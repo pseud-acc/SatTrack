@@ -199,8 +199,8 @@ class Radio:
         recent = [s for s in self.amateur if s.heard_at and s.heard_at >= at - timedelta(hours=48)]
         month = [s for s in self.amateur if s.heard_at and s.heard_at < at - timedelta(hours=48)]
         rest = [s for s in self.amateur if not s.heard_at]
-        return [g for g in (("recent", "Heard in the last 2 days", recent), ("month", "Heard in the last 30 days", month),
-                            ("rest", "No reports in the last 30 days", rest)) if g[2]]
+        return [g for g in (("recent", "heard in the last 2 days", recent), ("month", "heard in the last 30 days", month),
+                            ("rest", "with no reports in the last 30 days", rest)) if g[2]]
 
     def signals_json(self):
         """The page script's file: every satellite with a signal, its element set and its signals. Built once."""
@@ -261,7 +261,7 @@ def row(sat, at):
     return (f'<a class="rd-row" href="/satellite/{sat.id}#sat-sec-radio" data-sat="{sat.id}" data-kinds="{" ".join(sat.kinds)}">'
             f'<span class="rd-c1"><b>{esc(sat.name)}</b><span class="rd-mu">{KIND_SHORT[s["k"]]}{known}</span></span>'
             f'<span class="rd-c2">{band(s["d"], s["D"])}</span>'
-            f'<span class="rd-c3">{heard_words(sat, at)}</span>'
+            f'<span class="rd-c3">{heard_words(sat, at) or "No reports"}</span>'
             '<span class="rd-c4" data-next></span></a>')
 
 
@@ -270,7 +270,7 @@ def render_page(radio, at, config):
     kinds = [k for k in KINDS if any(k in s.kinds for s in radio.amateur)]
     options = "".join(f'<option value="{k}">{KIND_SHORT[k]}{", other" if k == "beacon" else ""}</option>' for k in kinds)
     lists = "".join(
-        f'<section class="rd-group" data-group="{key}"><h2 class="rd-gh">{title} <span class="rd-mu" data-count>{len(sats)}</span></h2>'
+        f'<section class="rd-group" data-group="{key}"><h2 class="rd-gh"><span data-count>{len(sats)}</span> {title}</h2>'
         f'{"".join(row(s, at) for s in sats)}</section>' for key, title, sats in groups)
     return (
         '<div class="x-frame"><main class="x-page rd-page" id="page-radio" '
@@ -285,14 +285,14 @@ def render_page(radio, at, config):
         '<div class="rd-tools" id="rd-tools" role="group" aria-label="Find and filter" hidden>'
         '<input type="search" id="rd-find" placeholder="Find a satellite, such as ISS or SO-50" '
         'aria-label="Find a satellite by name or catalogue number" autocomplete="off" spellcheck="false">'
-        f'<select id="rd-kind" aria-label="Kind of signal"><option value="">Any kind</option>{options}</select>'
+        f'<select id="rd-kind" aria-label="Kind of signal"><option value="">Any kind</option><option value="two">Two-way contact</option>{options}</select>'
         '<select id="rd-band" aria-label="Frequency your radio covers"></select>'
         '<label class="rd-now"><input type="checkbox" id="rd-now"> Above me now</label></div>'
         '<div class="rd-cols"><div class="rd-main"><div id="rd-list">'
         f'<div class="rd-sum"><p id="rd-count"><b>{len(radio.amateur)} satellites</b> with an amateur signal.</p>'
         '<a class="rd-allpasses" id="rd-allpasses" hidden>See all their passes</a></div>'
-        '<div class="rd-head" aria-hidden="true"><span>Satellite</span><span>Listen, MHz</span><span>Last heard, UTC</span>'
-        f'<span data-next-head></span></div>{lists}</div>'
+        '<div class="rd-head" aria-hidden="true"><span><b>Satellite</b>and its signal</span><span><b>Listen on</b>MHz</span>'
+        f'<span class="rd-hh"><b>Last heard</b>by radio operators, UTC</span><span data-next-head hidden><b>Next pass</b>your local time</span></div>{lists}</div>'
         '<div id="rd-found" aria-live="polite" hidden></div></div>'
         '<aside class="rd-side" id="rd-side" aria-live="polite" hidden></aside></div>'
         '<p class="x-hint">"Heard" means an amateur radio operator told AMSAT they heard the satellite. Transmitting needs '

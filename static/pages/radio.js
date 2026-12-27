@@ -78,11 +78,17 @@
     if (!r) return null;
     var facts = core.orbitFactsOf(s.o[1], s.o[2], s.o[3]);
     if (!facts || !core.canRise(facts, S.place.lat, MIN_ANGLE)) return null;
-    var spans = [[0, 4], [4, 12], [12, 24]];
+    // Already up: look through the whole day in one go, so a pass of many hours (a very high orbit) is this pass, not the next
+    var up = eng.angle(r, obs, now) > MIN_ANGLE, spans = up ? [[0, 24]] : [[0, 4], [4, 12], [12, 24]];
     for (var i = 0; i < spans.length; i++) {
       var out = eng.findPasses(r, obs, now + spans[i][0] * HOUR, now + spans[i][1] * HOUR, MIN_ANGLE, s.p);
-      if (out.always) { if (i === 0 && (s.p || 0) > 1200) return { always: true }; continue; }
-      if (out.passes.length) return out.passes[0];
+      if (out.always) { if (up || (i === 0 && (s.p || 0) > 1200)) return { always: true }; continue; }
+      if (out.passes.length) {
+        var p = out.passes[0], t = p.rise.t;
+        while (up && t > now - 24 * HOUR && eng.angle(r, obs, t - 60000) > MIN_ANGLE) t -= 60000;   // its real start
+        if (t < p.rise.t) { var l = eng.look(r, obs, t); p.rise = Object.assign({}, p.rise, { t: t, az: l ? l.az : p.rise.az }); }
+        return p;
+      }
     }
     return null;
   }
@@ -178,13 +184,14 @@
       if (queue.length) setTimeout(step, 0); else { S.done = true; }
     })();
   }
+  var lasts = function (p) { var m = Math.max(1, Math.round((p.set.t - p.rise.t) / 60000)); return m < 90 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60 ? m % 60 + " min" : ""); };
   function fillRow(id) {
     if (!(id in S.next)) return;
     var cell = document.querySelector('#rd-list .rd-row[data-sat="' + id + '"] [data-next]'), p = S.next[id];
     if (!cell) return;
     var up = p && !p.always && p.rise.t <= Date.now();
     cell.replaceChildren.apply(cell, !p ? [h("span", { class: "rd-mu" }, "None in 24 h")] : p.always ? [h("b", null, "Always up")]
-      : [h("b", null, up ? "Up now" : when(p.rise.t)), h("span", { class: "rd-mu" }, up ? "until " + hm(p.set.t) : "up to " + Math.round(p.peak.el) + "°")]);
+      : [h("b", null, up ? "Up now" : when(p.rise.t)), h("span", { class: "rd-mu" }, up ? "until " + when(p.set.t) : "for " + lasts(p))]);
   }
 
   // What is above 10 degrees now: {id: its height}
@@ -210,7 +217,7 @@
     el.appendChild(svg("polyline", { points: pts.map(function (q, k) { return X(k).toFixed(1) + "," + Y(q[1]).toFixed(1); }).join(" "), class: "rd-path" }));
     var top = pts.reduce(function (b, q, k) { return q[1] > pts[b][1] ? k : b; }, 0), five = [0, 10, 20, 30, 40];
     five.forEach(function (k) { el.appendChild(svg("circle", { cx: X(k), cy: Y(pts[k][1]), r: 3.5, class: "rd-dot" })); });
-    el.appendChild(svg("text", { x: X(top), y: Y(pts[top][1]) - 10, "text-anchor": "middle" }, Math.round(p.peak.el) + "°"));
+    el.appendChild(svg("text", { x: X(top), y: Y(pts[top][1]) - 10, "text-anchor": "middle" }, "highest, " + Math.round(p.peak.el) + "° up"));
     var line = function (label, f, strong) {
       return h("tr", null, h("th", { scope: "row" }, label), five.map(function (k) { return h("td", null, strong ? h("b", null, f(k)) : f(k)); }));
     };
@@ -250,7 +257,7 @@
   // Which signals the choices and filters allow; a satellite's own order puts its amateur signals first
   function allowed() {
     var b = BANDS.find(function (x) { return x[0] === S.band; });
-    return function (g) { return (S.all || g.a) && (!S.kind || g.k === S.kind) && g.d >= b[2] && g.d < b[3]; };
+    return function (g) { return (S.all || g.a) && (!S.kind || (S.kind === "two" ? g.a && g.u !== null : g.k === S.kind)) && g.d >= b[2] && g.d < b[3]; };
   }
   function panel(s) {
     var g = s.s.find(allowed()) || s.s[0], p = S.next[s.id], heard = s.h, now = Date.now();
@@ -264,7 +271,7 @@
     var remind = null, live = l ? h("p", null, "Look ", h("b", null, core.dir16(l.az) + ", " + Math.round(l.el) + "° up"), ". Tune to ", h("b", null, mhz(hear(g, v)) + " MHz"), " now.") : null;
     if (S.place && p && !p.always) {
       out.push(h("div", { class: "rd-pass" }, h("h3", null, l ? "Up now, until " + when(p.set.t) : "Next pass: " + when(p.rise.t) + " to " + hm(p.set.t)), live,
-        h("p", { class: "rd-mu" }, Math.max(1, Math.round((p.set.t - p.rise.t) / 60000)) + " min, " + core.dir16(p.rise.az) + " to " + core.dir16(p.set.az)), passChart(s, g, p)));
+        h("p", { class: "rd-mu" }, lasts(p) + ", " + core.dir16(p.rise.az) + " to " + core.dir16(p.set.az)), passChart(s, g, p)));
       if (p.rise.t > now) remind = h("button", { type: "button", class: "st-btn st-btn-primary", id: "rd-remind", onclick: function () { download("sattrack-" + s.id + "-radio.ics", reminder(s, g, p)); } }, "Remind me");
     } else if (S.place && s.id in S.next) {
       out.push(h("div", { class: "rd-pass" }, p ? [h("h3", null, "Always above your horizon"), live] : h("p", null, "It doesn't rise above 10° here in the next 24 hours.")));
@@ -312,7 +319,7 @@
     var all = Object.keys(S.hits), rest = all.filter(function (id) { return !here[id]; }).map(function (id) { return S.hits[id]; });
     if (!all.length) { box.replaceChildren(h("p", null, "No satellite with a recorded signal matches \u201c" + S.query + "\u201d. Try part of its name or its catalogue number.")); return; }
     if (!rest.length) { box.replaceChildren(); return; }
-    box.replaceChildren(h("h2", { class: "rd-gh" }, "Matches outside your filters ", h("span", { class: "rd-mu" }, String(rest.length))),
+    box.replaceChildren(h("h2", { class: "rd-gh" }, rest.length + (rest.length === 1 ? " match" : " matches") + " outside your filters"),
       h("div", null, rest.slice(0, 12).map(function (s) {
         var why = !S.all && !s.s.some(function (g) { return g.a; }) ? "No amateur signal" : S.now && !(s.id in S.over) ? "Not above you now" : "Another kind of signal or frequency";
         return h("a", { class: "rd-row rd-hit", href: "/satellite/" + s.id + "#sat-sec-radio" }, h("span", { class: "rd-c1" }, h("b", null, s.n), h("span", { class: "rd-mu" }, why)),
@@ -329,18 +336,18 @@
     var g = s.s.find(ok);
     return h("a", { class: "rd-row", href: "/satellite/" + s.id + "#sat-sec-radio", "data-sat": s.id },
       h("span", { class: "rd-c1" }, h("b", null, s.n), h("span", { class: "rd-mu" }, (g.a ? KIND[g.k] : "Not amateur") + (s.c ? ", " + s.c : ""))),
-      h("span", { class: "rd-c2" }, band(g.d, g.D)), h("span", { class: "rd-c3" }, heardWords(s)), h("span", { class: "rd-c4", "data-next": "" }));
+      h("span", { class: "rd-c2" }, band(g.d, g.D)), h("span", { class: "rd-c3" }, heardWords(s) || h("span", { class: "rd-mu" }, "No reports")), h("span", { class: "rd-c4", "data-next": "" }));
   }
   // One list for every choice: the most recently heard first, then the rest (amateur first; highest first when it is "now")
   function draw() {
     var ok = allowed(), needPlace = S.now && !S.place, twoDays = Date.now() - 48 * HOUR, side = $("rd-side"), list = $("rd-list");
     [["amateur", !S.all], ["all", S.all]].forEach(function (b) { $("rd-" + b[0]).setAttribute("aria-pressed", String(b[1])); $("rd-" + b[0]).classList.toggle("x-on", b[1]); });
     $("rd-now").checked = S.now;
-    document.querySelector("[data-next-head]").textContent = S.place ? "Next pass" : "";
+    document.querySelector("[data-next-head]").hidden = !S.place;
     var shown = needPlace ? [] : sats.filter(function (s) { return (!S.now || s.id in S.over) && (!S.hits || s.id in S.hits) && s.s.some(ok); });
     var t = function (s) { return s.h && s.h[0] ? Date.parse(s.h[0] + (/Z|[+-]\d\d:/.test(s.h[0].slice(10)) ? "" : "Z")) : 0; }, am = function (s) { return s.s.some(function (g) { return g.a; }) ? 0 : 1; };
-    var groups = [["recent", "Heard in the last 2 days", shown.filter(function (s) { return t(s) >= twoDays; })], ["month", "Heard in the last 30 days", shown.filter(function (s) { return t(s) && t(s) < twoDays; })],
-      ["rest", "No reports in the last 30 days", shown.filter(function (s) { return !t(s); })]];
+    var groups = [["recent", "heard in the last 2 days", shown.filter(function (s) { return t(s) >= twoDays; })], ["month", "heard in the last 30 days", shown.filter(function (s) { return t(s) && t(s) < twoDays; })],
+      ["rest", "with no reports in the last 30 days", shown.filter(function (s) { return !t(s); })]];
     $("rd-count").replaceChildren.apply($("rd-count"), needPlace ? ["Set your place to see what is above you now."] : [h("b", null, shown.length.toLocaleString("en-GB") + (shown.length === 1 ? " satellite" : " satellites")),
       (S.now ? " above you at " + hm(S.at) : "") + (S.all ? " with a recorded signal" : " with an amateur signal") + (S.hits ? ", matching \u201c" + S.query + "\u201d" : "") + "."]);
     document.querySelector(".rd-cols").appendChild(side);   // out of the list while it is redrawn
@@ -351,7 +358,7 @@
       x[2].sort(x[0] === "rest" ? function (a, b) { return am(a) - am(b) || (S.now ? S.over[b.id] - S.over[a.id] : a.n.localeCompare(b.n)); } : function (a, b) { return t(b) - t(a); });
       var part = x[0] === "rest" ? x[2].slice(0, S.limit) : x[2], left = x[2].length - part.length;
       part.forEach(function (s) { S.listed.push(s.id); });
-      list.appendChild(h("section", { class: "rd-group", "data-group": x[0] }, h("h2", { class: "rd-gh" }, x[1] + " ", h("span", { class: "rd-mu", "data-count": "" }, x[2].length.toLocaleString("en-GB"))),
+      list.appendChild(h("section", { class: "rd-group", "data-group": x[0] }, h("h2", { class: "rd-gh" }, h("span", { "data-count": "" }, x[2].length.toLocaleString("en-GB")), " " + x[1]),
         part.map(function (s) { return rowOf(s, ok); }), left ? h("button", { type: "button", class: "st-btn rd-morebtn", onclick: function () { S.limit += MORE; draw(); passes(); } }, "Show " + Math.min(MORE, left) + " more") : null));
     });
     list.querySelector(".rd-head").hidden = !shown.length;
