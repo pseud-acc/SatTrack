@@ -121,6 +121,29 @@ analyses:
         description: '{{ doc("col__fleet_in_orbit_end_of_year") }}'
       - name: working_end_of_year
         description: '{{ doc("col__fleet_working_end_of_year") }}'
+  - name: app__fleet_daily
+    description: >-
+      The fleet_daily dataset for the app (fleet_daily.json.br / .gz; docs/app-data-contract.md, decisions D-010, D-086
+      and D-131): the Fleets pages' Over time chart by day. One record per fleet_kind, fleet_name and day on which a
+      count changed, each count a running total at the end of that day, by the fleets and counting rules of
+      app__fleet_yearly, so a year's last record equals that year's figures. The envelope cites GCAT and credits
+      CelesTrak's names; no Space-Track field, so no caution. Validated against app/contracts/fleet_daily.schema.json;
+      optional.
+    columns:
+      - name: fleet_kind
+        description: '{{ doc("col__fleet_kind") }}'
+      - name: fleet_name
+        description: '{{ doc("col__fleet_name") }}'
+      - name: date
+        description: '{{ doc("col__fleet_date") }}'
+      - name: launched_total
+        description: '{{ doc("col__fleet_launched_total") }}'
+      - name: came_down_total
+        description: '{{ doc("col__fleet_came_down_total") }}'
+      - name: in_orbit
+        description: '{{ doc("col__fleet_in_orbit") }}'
+      - name: working
+        description: '{{ doc("col__fleet_working") }}'
   - name: app__fleet_names
     description: >-
       The fleet_names dataset for the app (fleet_names.json.br / .gz; docs/app-data-contract.md, decisions D-010 and

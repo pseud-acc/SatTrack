@@ -13,6 +13,7 @@ import html
 import json
 import re
 from collections import defaultdict
+from datetime import date, timedelta
 
 from urllib.parse import quote
 
@@ -70,6 +71,33 @@ def expected():
     return out
 
 
+def fleet_daily():
+    """{(fleet_kind, fleet_name): its fleet_daily records}, from the sample's file."""
+    if not _DAILY:
+        for r in read("fleet_daily.json.gz")["records"]:
+            _DAILY.setdefault((r["fleet_kind"], r["fleet_name"]), []).append(r)
+    return _DAILY
+
+
+_DAILY = {}
+
+
+def check_daily(text, records):
+    """The page's chart holds exactly the dataset's records: each day, in orbit split into working and not."""
+    series = json.loads(html.unescape(re.search(r'data-daily="([^"]+)"', text).group(1)))
+    day = [(date(1970, 1, 1) + timedelta(days=d)).isoformat() for d in series["days"]]
+    assert list(zip(day, series["w"], series["i"], series["launched"], series["down"])) == [
+        (r["date"], r["working"], r["in_orbit"] - r["working"], r["launched_total"], r["came_down_total"]) for r in records]
+    assert series["to"] >= series["days"][-1]
+
+
+def table_rows(text):
+    """The year-end table's figures, oldest first."""
+    table = re.search(r'id="fleet-yearly">(.*?)</table>', text, re.S).group(1)
+    return [tuple([int(re.match(r"<tr><td>(\d{4})", r).group(1))] + [int(v.replace(",", "")) for v in re.findall(r"<td class=fl-n>([\d,]+)</td>", r)])
+            for r in re.findall(r"<tr><td>\d{4}.*?</tr>", table)][::-1]
+
+
 _PAGES = {}
 
 
@@ -120,7 +148,8 @@ def test_each_page_has_its_tabs_and_panes_and_no_dead_control(client, expected):
         # the Data tab's content sits by what it describes: the table and the CSV under the chart, the citation under
         # the chart (or under Now with no chart), and one quiet link to the site's Data entry
         assert ("fleet-show-table" in p.by_id) == e["history"] and "pane-fleet-data" not in p.by_id
-        assert p.by_id.get("fleet-csv", "Download this chart's data (CSV)") == "Download this chart's data (CSV)"
+        assert p.by_id.get("fleet-daily-csv", "Download this chart's data (CSV)") == "Download this chart's data (CSV)"
+        assert p.by_id.get("fleet-csv", "Download these yearly figures (CSV)") == "Download these yearly figures (CSV)"
         cite_in = "pane-fleet-over" if e["history"] else "pane-fleet-now"
         panes = dict(re.findall(r'<div class="x-tabpane fl-pane" id="(pane-fleet-\w+)"(.*?)(?=<div class="x-tabpane|<p class="fl-what")',
                                 response.get_data(as_text=True), re.S))
@@ -142,8 +171,8 @@ def test_the_chart_series_and_the_csv_are_the_history_rows(client, expected):
             continue
         response, p = page(client, f"/fleets/{slug}")
         text = response.get_data(as_text=True)
-        series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
-        assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == e["rows"]
+        assert table_rows(text) == e["rows"]
+        check_daily(text, fleet_daily()[("constellation" if e["kind"] == "constellation" else "satellite_system", e["name"])])
         csv = client.get(f"/fleets/{slug}.csv")
         assert csv.status_code == 200 and csv.mimetype == "text/csv"
         assert csv.headers["Content-Disposition"] == f'attachment; filename="sattrack-{slug}-yearly.csv"'
@@ -475,6 +504,7 @@ def operators_expected():
 
 
 def test_every_operator_has_a_page_by_todays_operator(client):
+    by_year = []
     for slug, (name, rows, launch) in operators_expected().items():
         response, p = page(client, f"/fleets/operator/{slug}")
         assert p.h1 == name and p.canonical == f"{SITE}/fleets/operator/{slug}"
@@ -502,10 +532,16 @@ def test_every_operator_has_a_page_by_todays_operator(client):
         assert "by current operator" in p.by_id["fleet-citation"]
         assert [a["href"] for a in p.links if a.get("id") == "fleet-crumb-kind"] == ["/fleets/operator"]
         text = response.get_data(as_text=True)
-        series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
-        assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == rows
+        assert [r[:5] for r in table_rows(text)] == rows
+        if ("current_operator", name) in fleet_daily():
+            check_daily(text, fleet_daily()[("current_operator", name)])
+        else:   # the samples are four weeks apart: a fleet with no daily record keeps the chart by year
+            by_year.append(name)
+            series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
+            assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == rows
         launch_col = re.findall(r"<td class=fl-n>([\d,]+)</td></tr>", re.search(r'id="fleet-yearly">(.*?)</table>', text, re.S).group(1))
         assert [int(v.replace(",", "")) for v in launch_col] == [r[1] for r in reversed(launch)]
+    assert sorted(by_year) == ["Huoyan", "SECM"]
 
 
 def test_every_operator_csv_has_both_counts(client):
@@ -612,6 +648,56 @@ def test_without_fleet_yearly_operators_fall_back_to_the_operator_at_launch(app_
         listing = fleet_response(store, shell, "operator")
     assert "Counted by the operator at launch" in text and "by operator at launch" in text
     assert listing.status_code == 404 and "/fleets/operator" not in store.paths()
+
+
+# ---- by day (owner, 27 Dec 2026: "per day growth (cumulative) rather than by year"; D-131) ----------------------------
+
+def test_the_daily_csv_has_every_day_a_figure_changed(client):
+    """A row per changed day; an operator's both ways side by side, each carried forward from its last change."""
+    got = client.get("/fleets/starlink/daily.csv")
+    assert got.status_code == 200 and got.mimetype == "text/csv"
+    assert got.headers["Content-Disposition"] == 'attachment; filename="sattrack-starlink-daily.csv"'
+    fields = ("working", "in_orbit", "launched_total", "came_down_total")
+    body = [ln for ln in got.get_data(as_text=True).splitlines() if not ln.startswith("#")]
+    assert body[0] == "date," + ",".join(fields)
+    assert body[1:] == [",".join([r["date"], *(str(r[k]) for k in fields)]) for r in fleet_daily()[("constellation", "Starlink")]]
+
+    sides = [{r["date"]: [str(r[k]) for k in fields] for r in fleet_daily()[(k_, "NRO")]}
+             for k_ in ("current_operator", "launch_operator")]
+    want, now = [], [["0"] * 4, ["0"] * 4]
+    for d in sorted(set(sides[0]) | set(sides[1])):
+        now = [s.get(d, was) for s, was in zip(sides, now)]
+        want.append(",".join([d, *now[0], *now[1]]))
+    body = [ln for ln in client.get("/fleets/operator/nro/daily.csv").get_data(as_text=True).splitlines() if ln[0] != "#"]
+    assert body[0].endswith("launch_operator_came_down_total") and body[1:] == want
+    for path in ("/fleets/no-such-fleet/daily.csv", "/fleets/search-rescue-sarsat/daily.csv", "/fleets/../daily.csv"):
+        assert client.get(path).status_code == 404, path
+
+
+def test_the_daily_page_says_what_it_counts_and_how_vague_dates_fall(client):
+    _, p = page(client, "/fleets/starlink")
+    assert p.by_id["fleet-chart-panel"].startswith("Satellites launched, in orbit and working, day by day since February 2018")
+    assert "it counts on the first day of that month or year" in p.by_id["fleet-chart-panel"]
+    last = fleet_daily()[("constellation", "Starlink")][-1]
+    assert p.by_id["fleet-chart-finding"].startswith(f"{last['launched_total']:,} launched so far, {last['came_down_total']:,} of them came down")
+    assert p.by_id["fleet-daily-csv"] == "Download this chart's data (CSV)"
+    assert p.by_id["fleet-csv"] == "Download these yearly figures (CSV)"
+
+
+@pytest.mark.parametrize("doc", [None, {}, {"dataset": "fleet_daily", "records": []}, {"dataset": "fleet_yearly", "records": [{}]}])
+def test_without_fleet_daily_the_chart_is_by_year(app_module, doc):
+    from app.core.fleet_pages import FleetStore, Shell, daily_index, fleet_response, yearly_index
+    assert daily_index(doc) is None
+    rows = [("constellation", "Alpha", 2025, 2, 0, 2, 2), ("constellation", "Alpha", 2026, 1, 1, 2, 1)]
+    store = FleetStore([payload(1, constellation="Alpha")], None, None, "2026-12-23T15:00:00", "2026-12-23 15:00",
+                       yearly_index(yearly_doc(rows)), daily=daily_index(doc))
+    shell = Shell(app_module.app, script="fleets.js")
+    with app_module.server.test_request_context("/fleets/alpha"):
+        text = fleet_response(store, shell, "alpha").get_data(as_text=True)
+        assert fleet_response(store, shell, "alpha/daily.csv").status_code == 404
+    series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
+    assert (series["years"], series["w"], series["add"], series["down"]) == ([2025, 2026], [2, 1], [2, 1], [0, 1])
+    assert "data-daily" not in text and "Show as table" in text and "fleet-daily-csv" not in text
 
 
 def test_the_page_cache_is_bounded_and_a_page_rendered_again_is_the_same(app_module, monkeypatch):
@@ -1011,8 +1097,7 @@ def test_launch_only_operators_have_pages_that_say_so(client):
             assert p.by_id["fleet-launch-basis"].startswith(f"By operator at launch: {rows[-1][1]:,} working.")
         assert "fleet-change" not in p.by_id
         text = response.get_data(as_text=True)
-        series = json.loads(html.unescape(re.search(r'data-series="([^"]+)"', text).group(1)))
-        assert list(zip(series["years"], series["w"], series["i"], series["add"], series["down"])) == rows
+        check_daily(text, fleet_daily()[("launch_operator", name)])
         assert p.by_id["fleet-chart-panel"].startswith("Satellites it launched")
         # the tracker's Operator filter is today's operator: nothing to open; its Satellites tab, where the tracker
         # has any, lists the satellites it launched
